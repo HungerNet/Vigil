@@ -7,6 +7,7 @@
 #include "../detection/config_binding.h"
 #include "../detection/engine.h"
 #include "../detection/trace.h"
+#include "../shadow/shadow.h"
 #include "../ui/app.h"
 #include "chat.h"
 #include "context.h"
@@ -78,6 +79,9 @@ private:
     // Hands the engine a snapshot of its parameters whenever the settings registry changed; run at
     // the top of every pump, so a whole pump sees one consistent configuration (RUST_PLAN.md P1).
     detection::SettingsSync settingsSync_;
+    // RUST_PLAN.md P4: the Rust engine in shadow mode. It receives what engine_ receives, at the same
+    // points, and is compared after every frame; it never affects engine_ or writes the user's files.
+    shadow::Shadow shadow_;
     detection::TraceWriter trace_;   // diagnostic recording (Status → Diagnostics), off by default
     std::string lastTracePath_;
     bool pendingWorldChange_ = false;
@@ -138,6 +142,8 @@ private:
     // The RenderGlobal hook is installed the first time someone needs highlighting, not at startup.
     bool worldHookNeeded_ = false;
     Setting* anyServer_ = nullptr;
+    // Hidden (no group): the shadow's emergency switch, read at start (docs/LIVE_VALIDATION.md L20).
+    Setting* shadowEnabled_ = nullptr;
 };
 
 }  // namespace vigil::game

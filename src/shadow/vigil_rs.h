@@ -1,0 +1,132 @@
+#pragma once
+/* Vigil — the C ABI of the Rust engine (vigil_rs.lib; RUST_PLAN.md §6.1, P4_PLAN.md §3.2).
+ *
+ * Hand-written twin of rust/crates/vigil-ffi/src/abi.rs (no binding generator: the workspace has no
+ * third-party dependencies). The two are kept in step by
+ *   - VIGIL_RS_ABI_VERSION, bumped whenever a function, a struct or a meaning changes, and
+ *   - vigil_rs_layout_digest(): a digest of every struct's size, alignment and field offsets,
+ *     which the host recomputes with sizeof/alignof/offsetof (shadow.cpp) before using anything.
+ *
+ * Ownership: inputs are borrowed for the duration of a call; nothing is freed across the boundary.
+ * An engine handle is released with vigil_rs_engine_free, a dump buffer with vigil_rs_buffer_free.
+ * Threading: one handle, one thread at a time. Every function that does work catches panics: a
+ * panic returns VIGIL_RS_PANICKED and poisons the handle (later calls return VIGIL_RS_POISONED). */
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define VIGIL_RS_ABI_VERSION 1u
+
+#define VIGIL_RS_OK 0
+#define VIGIL_RS_REFUSED 1   /* null pointer, bad document or frame: nothing changed */
+#define VIGIL_RS_PANICKED 2  /* a panic was caught; the engine is poisoned */
+#define VIGIL_RS_POISONED 3  /* an earlier call panicked; nothing was done */
+
+/* Digest kinds (src/shadow/digest.h, vigil-detection/src/digest.rs). */
+#define VIGIL_RS_DIGEST_PULSE 1u
+#define VIGIL_RS_DIGEST_SWEEP_SLOTS 2u
+#define VIGIL_RS_DIGEST_SWEEP 3u
+#define VIGIL_RS_DIGEST_MARKS 4u
+#define VIGIL_RS_DIGEST_CONFIG 5u
+
+typedef struct VigilRsEngine VigilRsEngine; /* opaque */
+
+typedef struct VigilRsStr {
+    const uint8_t* ptr; /* may be null when len is 0 */
+    size_t len;
+} VigilRsStr;
+
+/* detection::PlayerFrame, flat. Booleans are 0 / 1 bytes. */
+typedef struct VigilRsPlayerFrame {
+    int32_t entity_id;
+    int32_t held_item;
+    int32_t swing_progress;
+    int32_t hurt_time;
+    int32_t potion_speed;
+    int32_t potion_slowness;
+    int32_t potion_jump_boost;
+    int32_t potion_count;
+    int32_t block_below;
+    int32_t block_above_head;
+    int32_t ping_ms;
+    float yaw;
+    float pitch;
+    float health;
+    double pos[3];
+    double move_speed_attribute;
+    VigilRsStr uuid;
+    VigilRsStr name;
+    uint8_t is_local;
+    uint8_t is_teammate;
+    uint8_t server_position;
+    uint8_t on_ground;
+    uint8_t sprinting;
+    uint8_t sneaking;
+    uint8_t using_item;
+    uint8_t blocking;
+    uint8_t invisible;
+    uint8_t riding;
+    uint8_t in_water;
+    uint8_t in_lava;
+    uint8_t on_ladder;
+    uint8_t in_web;
+    uint8_t dead;
+    uint8_t swing_in_progress;
+    uint8_t potions_known;
+    uint8_t potion_particles;
+    uint8_t sprint_modifier;
+    uint8_t wall_near;
+    uint8_t wall_mask;
+    uint8_t burning;
+    uint8_t tab_known;
+    uint8_t tab_listed;
+} VigilRsPlayerFrame;
+
+/* detection::WorldFrame, flat. `context` is a GameContext value (0-4). */
+typedef struct VigilRsFrame {
+    int64_t tick;
+    double time_ms;
+    int32_t skipped_ticks;
+    uint8_t context;
+    uint8_t world_changed;
+    VigilRsStr context_detail;
+    const VigilRsPlayerFrame* players;
+    size_t player_count;
+    const VigilRsStr* chat;
+    size_t chat_count;
+} VigilRsFrame;
+
+/* A Rust-owned buffer; release with vigil_rs_buffer_free. */
+typedef struct VigilRsBuffer {
+    uint8_t* ptr;
+    size_t len;
+} VigilRsBuffer;
+
+uint32_t vigil_rs_abi_version(void);
+uint64_t vigil_rs_layout_digest(void);
+VigilRsStr vigil_rs_build_info(void);
+uint32_t vigil_rs_panic_unwinds(void);
+
+int32_t vigil_rs_engine_new(VigilRsEngine** out);
+void vigil_rs_engine_free(VigilRsEngine* engine);
+int32_t vigil_rs_engine_check_schema(VigilRsEngine* engine, VigilRsStr schema_document);
+int32_t vigil_rs_engine_set_config(VigilRsEngine* engine, VigilRsStr config_document);
+int32_t vigil_rs_engine_set_marks(VigilRsEngine* engine, VigilRsStr marks_document);
+int32_t vigil_rs_engine_load_history(VigilRsEngine* engine, VigilRsStr history_bytes, uint8_t present);
+int32_t vigil_rs_engine_reset_session(VigilRsEngine* engine, double now_ms);
+int32_t vigil_rs_engine_world_changed(VigilRsEngine* engine);
+int32_t vigil_rs_engine_frame(VigilRsEngine* engine, const VigilRsFrame* frame);
+int32_t vigil_rs_engine_digest(VigilRsEngine* engine, uint32_t kind, uint64_t slot, uint64_t* out);
+int32_t vigil_rs_engine_dump(VigilRsEngine* engine, VigilRsBuffer* out);
+void vigil_rs_buffer_free(VigilRsBuffer buffer);
+size_t vigil_rs_engine_message(VigilRsEngine* engine, uint8_t* buf, size_t cap);
+/* Test entry (tests/shadow_tests.cpp): panics inside the guard. Never called by the DLL. */
+int32_t vigil_rs_engine_selftest_panic(VigilRsEngine* engine);
+
+#ifdef __cplusplus
+}
+#endif

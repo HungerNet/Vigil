@@ -39,6 +39,31 @@ Rect systemCard(Ui& ui, const Rect& rc, Icon icon, const char* title) {
 
 std::string yesNo(bool b) { return b ? "yes" : "no"; }
 
+std::string thousands(std::uint64_t n) {
+    std::string s = std::to_string(n);
+    for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3) s.insert(static_cast<std::size_t>(i), ",");
+    return s;
+}
+
+// The Rust engine in shadow mode (RUST_PLAN.md P4): one line for the Diagnostics row.
+std::string shadowValue(const RuntimeStatus& rs) {
+    const ShadowInfo& s = rs.shadow;
+    if (!rs.hosted) return "in game only";
+    switch (s.state) {
+        case ShadowInfo::NotBuilt: return "not in this build";
+        case ShadowInfo::Off: return "off";
+        case ShadowInfo::Running:
+            return s.frames == 0 ? "starting" : thousands(s.frames) + " frames \xC2\xB7 no differences";
+        case ShadowInfo::Different: return "difference found \xC2\xB7 details saved";
+        case ShadowInfo::Stopped: return "stopped";
+    }
+    return "off";
+}
+
+std::string shadowCost(const ShadowInfo& s) {
+    return formatNumber(s.avgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.peakMicros / 1000.0, 2) + " ms peak per frame";
+}
+
 std::string localStamp(const char* format) {
     const std::time_t now = std::time(nullptr);
     std::tm tmv{};
@@ -103,6 +128,18 @@ std::string buildDiagnosticsReport(const PageContext& ctx) {
     }
     line("chat reader " + (rs.hosted ? (rs.chatReader ? "yes, " + std::to_string(rs.chatLines) + " lines" : "unavailable") : std::string("preview")));
     line("");
+    line("[Rust engine (shadow)]");
+    {
+        const ShadowInfo& s = rs.shadow;
+        line("engine parity: " + shadowValue(rs) + (s.reason.empty() ? "" : " (" + s.reason + ")"));
+        if (rs.hosted && s.state != ShadowInfo::NotBuilt && s.state != ShadowInfo::Off) {
+            line("frames compared " + std::to_string(s.frames) + " \xC2\xB7 sweep slots " + std::to_string(s.slots) + " \xC2\xB7 differences " +
+                 std::to_string(s.differences) + " \xC2\xB7 cost " + shadowCost(s));
+            line("library " + s.buildInfo + " \xC2\xB7 ABI " + std::to_string(s.abi));
+            if (!s.report.empty()) line("difference report: shadow\\" + s.report + " (contains player names; not included here)");
+        }
+    }
+    line("");
     line("[Records & data]");
     const auto& marks = e.marks();
     line(std::to_string(marks.confirmedCount()) + " confirmed \xC2\xB7 " + std::to_string(marks.watchedCount() - marks.confirmedCount()) +
@@ -165,7 +202,24 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
                                  : ti.path.empty() ? "off"
                                                    : "last: " + std::filesystem::path(ti.path).filename().string() +
                                                          (ti.stopReason.empty() ? "" : " (" + ti.stopReason + ")");
-    statusRow(ui, cx, ry, cw, ti.active ? State::Ok : State::Off, "Trace recording", traceState);
+    ry = statusRow(ui, cx, ry, cw, ti.active ? State::Ok : State::Off, "Trace recording", traceState);
+    {
+        // The Rust engine running beside the C++ engine (RUST_PLAN.md P4, docs/LIVE_VALIDATION.md L20).
+        const ShadowInfo& s = rs.shadow;
+        const State st = !rs.hosted ? State::Off
+                       : s.state == ShadowInfo::Running ? (s.frames ? State::Ok : State::Info)
+                       : s.state == ShadowInfo::Different || s.state == ShadowInfo::Stopped ? State::Warn
+                                                                                             : State::Off;
+        statusRow(ui, cx, ry, cw, st, "Engine parity", shadowValue(rs));
+        std::string tip = "The Rust engine runs beside the C++ engine on the same frames and is compared after every frame. "
+                          "Only the C++ engine's results are used.";
+        if (rs.hosted && s.state != ShadowInfo::NotBuilt && s.state != ShadowInfo::Off) {
+            tip += "\n" + thousands(s.frames) + " frames, " + thousands(s.slots) + " sweep slots compared \xC2\xB7 " + shadowCost(s);
+        }
+        if (!s.reason.empty()) tip += "\n" + s.reason;
+        if (!s.report.empty()) tip += "\nDetails: shadow\\" + s.report + " in your data folder (contains player names).";
+        ui.tooltip(hashId("diag-shadow"), {cx, ry - 4.f, cw, 24.f}, tip);
+    }
 
     // Actions (right column).
     const float bx = c.x + c.w * 0.5f + 10.f;

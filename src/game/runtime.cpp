@@ -22,6 +22,8 @@
 #include <cmath>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 namespace vigil::game {
 
@@ -73,6 +75,10 @@ void Runtime::registerSettings() {
                       "Where checks run", true);
     anyServer_->warning = "Other servers use different scoreboards and mechanics; contexts may be misread.";
     anyServer_->warnWhen = [](const Setting& s) { return s.b(); };
+    // No group: not shown in Settings (as ui.onboarded); kept in config.json. The live checklist
+    // documents it as the way to switch the shadow off should it ever misbehave (RUST_PLAN P4).
+    shadowEnabled_ = &S.addBool("diagnostics.engineShadow", "Rust engine shadow", true,
+                                "Run the Rust engine beside the C++ engine and compare them (Status, Diagnostics).");
 }
 
 void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
@@ -123,10 +129,33 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         S.save();
     }
     settingsSync_.sync(engine_, S);   // the loaded values, before anything reads them
-    engine_.setHistoryPath((std::filesystem::path(dataDir_) / "history" / "players.json").string());
+    const std::string historyPath = (std::filesystem::path(dataDir_) / "history" / "players.json").string();
+    engine_.setHistoryPath(historyPath);
     engine_.setMarksPath((std::filesystem::path(dataDir_) / "history" / "marks.json").string());
     engine_.setJournalDirectory((std::filesystem::path(dataDir_) / "sessions").string());
-    engine_.resetSession(nowMs());
+    // RUST_PLAN P4: the Rust engine in shadow mode. It starts from what engine_ has now — the
+    // configuration, the marks, and the history bytes engine_ just read (the file is not written
+    // before the first resetSession) — and has no path of its own.
+    {
+        shadow::ShadowOptions so;
+        so.reportDirectory = (std::filesystem::path(dataDir_) / "shadow").string();
+        so.version = std::string(VIGIL_VERSION_STRING) + " (build " + VIGIL_BUILD_ID + ")";
+        shadow_.configure(so);
+        if (!shadow::Shadow::built()) {
+            log::write("runtime", "engine shadow: not in this build");
+        } else if (!shadowEnabled_->b()) {
+            shadow_.disable("switched off (diagnostics.engineShadow in config.json)");
+            log::write("runtime", "engine shadow: switched off in config.json");
+        } else {
+            std::ifstream in(historyPath, std::ios::binary);
+            std::string history;
+            if (in) history.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            shadow_.start(engine_, in ? &history : nullptr);
+        }
+    }
+    const double startMs = nowMs();
+    engine_.resetSession(startMs);
+    shadow_.resetSession(engine_, startMs);
     if (engine_.marks().readOnly()) log::writef("vigil", "records: %s", engine_.marks().loadNote().c_str());
     initialized_ = true;
 }
@@ -198,6 +227,23 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
         st.bindingsObfuscated = b.obfuscated;
         st.bindingNotes = b.notes;
     }
+    const shadow::ShadowStatus& ss = shadow_.status();
+    switch (ss.state) {
+        case shadow::ShadowState::NotBuilt: st.shadow.state = ui::ShadowInfo::NotBuilt; break;
+        case shadow::ShadowState::Off: st.shadow.state = ui::ShadowInfo::Off; break;
+        case shadow::ShadowState::Running: st.shadow.state = ui::ShadowInfo::Running; break;
+        case shadow::ShadowState::Different: st.shadow.state = ui::ShadowInfo::Different; break;
+        case shadow::ShadowState::Stopped: st.shadow.state = ui::ShadowInfo::Stopped; break;
+    }
+    st.shadow.reason = ss.reason;
+    st.shadow.buildInfo = ss.buildInfo;
+    st.shadow.abi = ss.abi;
+    st.shadow.frames = ss.frames;
+    st.shadow.slots = ss.slotsCompared;
+    st.shadow.differences = ss.differences;
+    st.shadow.report = ss.reportPath.empty() ? std::string() : std::filesystem::path(ss.reportPath).filename().string();
+    st.shadow.avgMicros = ss.avgMicros;
+    st.shadow.peakMicros = ss.peakMicros;
     return st;
 }
 
@@ -343,6 +389,7 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
     const bool sampled = sampler_.sample(env, mc, frame, worldChanged);
     if (worldChanged) {
         engine_.onWorldChanged();
+        shadow_.worldChanged(engine_);
         utilities_.onWorldChanged();
         identity::Service::instance().resetGame();
         // Also carried on the next frame, so a recorded trace replays the world change (the
@@ -360,7 +407,11 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
             trace_.write(frame);
             if (!trace_.active()) log::writef("runtime", "trace recording stopped: %s", trace_.stopReason().c_str());
         }
+        // The shadow takes the configuration and marks the C++ engine is about to run with, then
+        // the same frame, and compares (P4_PLAN.md §3.3).
+        shadow_.beforeFrame(engine_);
         engine_.onFrame(frame);
+        shadow_.afterFrame(engine_, frame);
         utilities_.onSpawns(sampler_.takeSpawns(), now);
         announceMatch(env, mc, now);
     }
@@ -380,6 +431,7 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
         }
         if (reset) {
             engine_.resetSession(now);
+            shadow_.resetSession(engine_, now);
             alertSeq_ = engine_.alertSeq();
             printChat(env, mc, chatPrefix() + "\xC2\xA7" "7Started a new session.");
         }
@@ -796,6 +848,7 @@ void Runtime::shutdown(JNIEnv* env) {
     trace_.stop("game closed");
     settingsSync_.sync(engine_, Settings::instance());   // "Player history" may have changed since the last pump
     engine_.flushHistory();
+    shadow_.stop();
     Settings::instance().save();
     identity::Service::instance().stop();
     if (env && menuScreen_) {

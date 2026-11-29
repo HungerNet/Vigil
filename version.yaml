@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.15'
+version: '1.0-dev.16'
 description: |
   Dev 1:
   - Initial release
@@ -48,3 +48,11 @@ description: |
     - Implement Rust simulator
     - Property tests
     - Test parity matrix
+  Dev 16:
+  - Rust rewrite Phase 4:
+    - Linked the Rust engine into the actual DLL
+    - Built a safe C ABI between C++ and Rust
+    - Runs Rust alongside C++ every frame in shadow mode
+    - Compares both engines live and reports any differences
+    - Added the Engine parity diagnostic and difference-report system
+    - Rust is now running in Vigil, but C++ still controls everything

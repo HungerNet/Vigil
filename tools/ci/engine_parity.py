@@ -9,7 +9,10 @@ requires byte-identical results:
   generated  N generated scenarios (tests/generator.h): one full-state digest, one summary line
              and (P3B) one "sinks" line per scenario — the session journal, the history file after
              every flush, the "detections" log, the marks file, captured profiles and the records'
-             history fields, with wall-clock values masked on both sides
+             history fields, with wall-clock values masked on both sides — and (P4) one "shadow"
+             line: the shadow-mode digests (src/shadow/digest.h, digest.rs) after every frame,
+             of every configuration and of every sweep slot at the end, so the digests the DLL
+             compares live are proven to be twins
   marks      (P3B) M random action scripts over the whole marks state machine: the state after
              every action, the marks file included
 
@@ -63,8 +66,10 @@ def explain(args, kind, plan_dir, cpp_out, rust_out, base_cmd):
     target = None
     if len(words) >= 3 and words[0] == "variant":
         target = (words[1], words[2], "")
-    elif len(words) >= 2 and words[0] in ("summary", "sinks"):
+    elif len(words) >= 2 and words[0] in ("summary", "sinks", "shadow"):
         target = ("generated", words[1], ".sinks.txt" if words[0] == "sinks" else "")
+        if words[0] == "shadow":
+            print("  (a shadow digest differs: if the full states below agree, the C++ and Rust digests are not twins)")
     elif len(words) >= 2 and words[0] == "marks":
         target = ("marks", words[1], "")
     if target:
@@ -197,7 +202,13 @@ def main():
     rust_out = os.path.join(args.work, "generated-rust.txt")
     run([args.rust, plan, rust_out])
     if read(expected) == read(rust_out):
-        print(f"generated: IDENTICAL ({args.count} scenarios, seed {args.seed}; full state, summaries and sinks)")
+        shadow = [l for l in read(expected).splitlines() if l.startswith(b"shadow ")]
+        frames = sum(int(f.split(b"=")[1]) for l in shadow for f in l.split() if f.startswith(b"frames="))
+        print(f"generated: IDENTICAL ({args.count} scenarios, seed {args.seed}; full state, summaries, sinks and "
+              f"shadow digests of {frames} frames)")
+        if len(shadow) != args.count:
+            problems += 1
+            print(f"generated: {len(shadow)} shadow lines for {args.count} scenarios")
     else:
         problems += 1
         explain(args, "generated", plan, expected, rust_out, base)

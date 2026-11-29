@@ -1,0 +1,29 @@
+[package]
+name = "vigil-ffi"
+description = "The C ABI of Vigil's Rust engine (RUST_PLAN.md P4): vigil_rs.lib, linked into Vigil.dll and run in shadow mode beside the C++ engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Only the workspace's own crates (P3A_PLAN.md §1.1).
+[dependencies]
+vigil-detection = { path = "../vigil-detection" }
+vigil-formats = { path = "../vigil-formats" }
+
+[lib]
+# vigil_rs.lib (RUST_PLAN.md §6.1). The rlib lets the crate's own tests call the ABI in-process.
+name = "vigil_rs"
+crate-type = ["staticlib", "rlib"]
+
+# The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the
+# one module that reads the boundary structs (src/abi.rs) can allow it (P4_PLAN.md §3.2). Every
+# unsafe block there carries a SAFETY comment (clippy::undocumented_unsafe_blocks).
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"

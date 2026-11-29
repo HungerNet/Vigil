@@ -25,15 +25,20 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 | `detection/` | `vigil_detection` | `vigil_core` | std only | Windows, JNI, OpenGL, WinHTTP, UI |
 | `identity/`, `utilities/`, `net/` | `vigil_services` | `vigil_core`, WinHTTP | worker threads (identity) | JNI, OpenGL |
 | `ui/` | `vigil_ui` | all of the above | OpenGL 1.x, GDI fonts, winmm | JNI |
-| `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_ui` | JNI, Win32 hooks | — |
+| `shadow/` (digests, dump) | `vigil_shadow_core` | `vigil_detection` | std only | Windows, JNI, OpenGL, the registry |
+| `shadow/` (host) | `vigil_shadow` | `vigil_shadow_core`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h` | JNI, OpenGL, UI; writing anything but its difference report |
+| `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_ui`, `vigil_shadow` | JNI, Win32 hooks | — |
 | launcher | `VigilApp` → `Vigil.exe` | `vigil_ui` | Win32, BCrypt, version.lib | JNI |
 
 The library split is enforced by the linker: `detection_tests`, `records_tests`,
-`validation_tests`, `VigilReplay`, `VigilParity` and `VigilFormats` link **only** `vigil_detection`,
-so any accidental dependency on Windows, the UI or the network fails the build.
+`validation_tests`, `VigilReplay`, `VigilParity` and `VigilFormats` link **only** `vigil_detection`
+(`VigilParity` also `vigil_shadow_core`, which is itself pure), so any accidental dependency on
+Windows, the UI or the network fails the build.
 
-**Rust (`rust/`, RUST_PLAN P2–P3).** A Cargo workspace beside the C++ tree, not linked into any
-shipped binary yet. `vigil-formats` reads and writes every persisted format and the trace/outcome
+**Rust (`rust/`, RUST_PLAN P2–P4).** A Cargo workspace beside the C++ tree. Since P4 its engine is
+linked into `Vigil.dll` (`vigil-ffi` → `vigil_rs.lib`, C ABI `src/shadow/vigil_rs.h`) and runs in
+**shadow mode** (§2): it receives what the C++ engine receives and is compared after every frame,
+but only the C++ engine's results are used. `vigil-formats` reads and writes every persisted format and the trace/outcome
 pair byte-for-byte like `core/json` and the C++ readers (VALIDATION.md §8); the C++ tool
 `VigilFormats` is its twin and generates the shared fixtures in `tests/fixtures/formats`.
 `vigil-detection` is all of `src/detection` except the registry binding (host): the engine (P3A),
@@ -42,9 +47,9 @@ scenario corpus under every configuration and on generated scenarios; and (P3B) 
 profile capture and the profile store, the cross-session history, the session journal and the
 "detections" log channel, which write the C++ bytes (VALIDATION.md §9). `VigilParity` and
 `vigil-parity` are twins. Every C++ engine test has a Rust counterpart of the same name that counts
-the same expectations and feeds the engine the same frames (VALIDATION.md §10). The DLL link (P4)
-comes later; until then the C++ engine drives the product, a file's meaning is defined by the C++
-reader, and the Rust side is proven to agree.
+the same expectations and feeds the engine the same frames (VALIDATION.md §10). Until the switch
+(P5) the C++ engine drives the product, a file's meaning is defined by the C++ reader, and the Rust
+side is proven to agree — offline on every build, and live by the shadow (VALIDATION.md §11).
 
 ## 2. Data flow (one client tick)
 
@@ -57,6 +62,7 @@ reader, and the Rust side is proven to agree.
      sampler.sample ───────────── WorldFrame { tick, time, context, chat, players[PlayerFrame] }
         │                          (+ optional TraceWriter: the same frame to traces/*.vtrace)
         ▼
+     shadow.beforeFrame ───────── the Rust engine gets the configuration / marks if they changed
      Engine::onFrame(WorldFrame)
         match tracker ─ phase & scene (Lobby · Queue · Match · Post-game · Replay)
         tracks ──────── per entity history (positions, swings, air segments, data quality)
@@ -65,11 +71,20 @@ reader, and the Rust side is proven to agree.
         exemptions ──── per-tick situations (knockback, liquids, stalls …) + user exemptions
         checks ──────── evidence (with behavioral envelope) → ConfidenceModel → Detection/Alert
         combat ──────── attributed hits → onCombat / onHitTaken
+     shadow.afterFrame ────────── the same frame through the C ABI into the Rust engine; digests
+                                  compared (pulse, one sweep slot, marks); a difference is reported
      dispatchAlerts ── chat line, Minecraft sound
      handleMenu ────── opens/closes the host screen
  Render thread (SwapBuffers hook)
    App::render ─────── menu (pages) or HUD (notifications, briefing, notices)
 ```
+
+**Shadow mode (RUST_PLAN P4).** `shadow::Shadow` (src/shadow) mirrors the host's five engine calls —
+configuration, world change, frame, session reset, and the marks the UI edits between pumps — into
+the Rust engine at the same points, with the same arguments; it holds only a `const Engine&`, and
+the Rust engine has no path or sink, so it changes nothing the user sees or keeps. On the first
+difference it stops comparing and writes `shadow/difference-<time>.txt`; it also stops on a caught
+Rust panic, a refused input or a cost above 2 ms per frame (P4_PLAN.md §3).
 
 `WorldFrame` is the **only input** to detection besides its configuration. Everything Vigil
 concludes is a function of the frame sequence and one `EngineConfig` snapshot, which is what makes
@@ -106,6 +121,7 @@ change in the middle of `Engine::onFrame`.
 | `sessions/*.jsonl` | `Session::journal` | evidence/detection lines | Optional (Settings → Data) |
 | `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped 15 min / 64 MB |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
+| `shadow/difference-*.txt` | `shadow::Shadow` | plain text: both engines' full state, documents, last frames | At most one per game start; contains player names (never in the Diagnostics report) |
 | `logs/<channel>.log` | `log` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
 
@@ -122,6 +138,9 @@ change in the middle of `Engine::onFrame`.
 | `detection/marks.*` | The user's decisions (watch, confirmed, exempt), name binding |
 | `detection/snapshot.*` | Saved profiles: format, capture, store, export/import |
 | `detection/trace.*`, `replay.*` | Diagnostic traces and outcome comparison |
+| `shadow/shadow.*` | The Rust engine beside the C++ engine: mirroring, comparison, difference report, cost budget |
+| `shadow/digest.*`, `dump.*` | Shadow digests (twins of `vigil-detection/src/digest.rs`) and the `VigilParity` full-state dump |
+| `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start) |
 | `ui/app.cpp` | Shell: rail, top bar, keyboard routing, settings for appearance/accessibility, match cleanup |
 | `ui/widgets.*` | Immediate-mode controls, keyboard focus, numeric entry, scrolling |
 | `ui/page_*.cpp` | One file per page; `page_records.cpp` hosts the add-player picker |
@@ -177,3 +196,6 @@ change in the middle of `Engine::onFrame`.
 4. JNI calls happen on the Minecraft thread only, through `game/`.
 5. The UI never blocks: file and network work is small (records) or on the identity worker.
 6. Persisted formats carry a format number; readers never destroy what they don't understand.
+7. Shadow mode only reads the C++ engine (`const Engine&`); the Rust engine it runs has no path and
+   no sink, and every Rust entry point catches panics (RUST_PLAN §5). Nothing crosses the C ABI but
+   data; nothing is freed on the other side.

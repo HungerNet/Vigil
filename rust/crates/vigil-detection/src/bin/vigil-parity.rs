@@ -12,7 +12,8 @@
 //!   digest per run, full default dumps);
 //! * generated plans: one digest line, one summary line and (P3B) one `sinks` line per scenario
 //!   (`expected.txt`): the journal, the history file after every flush, the "detections" log, the
-//!   marks file, captured profiles and the records' history fields, written by the Rust sinks.
+//!   marks file, captured profiles and the records' history fields, written by the Rust sinks;
+//!   and (P4) one `shadow` line: the shadow-mode digests of every frame (`digest.rs`).
 //!
 //! Exit 0 written · 2 usage or unreadable input.
 
@@ -21,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use vigil_detection::clock::{Clock, LocalTime};
+use vigil_detection::digest::{self, Digest};
 use vigil_detection::engine::Engine;
 use vigil_detection::marks::Marks;
 use vigil_detection::parity::{
@@ -111,9 +113,10 @@ fn replay(
     run: &Run,
     frames: &[WorldFrame],
     sinks: Option<&Sinks>,
-) -> Result<(Engine, Vec<Vec<u8>>), String> {
+) -> Result<(Engine, Vec<Vec<u8>>, ShadowRun), String> {
     let mut e = Engine::new();
     let mut flushes = Vec::new();
+    let mut shadow = ShadowRun::default();
     match sinks {
         None => {
             if !run.marks.is_empty() {
@@ -142,6 +145,8 @@ fn replay(
         if !e.set_config(&run.configs[next].1) {
             return Err("configuration does not fit the engine's schema".into());
         }
+        shadow.config.uint(digest::config(e.config()));
+        shadow.configs += 1;
         next += 1;
     }
     if let Some(first) = frames.first() {
@@ -153,9 +158,15 @@ fn replay(
     for (i, f) in frames.iter().enumerate() {
         while next < run.configs.len() && run.configs[next].0 == i as i64 {
             e.set_config(&run.configs[next].1);
+            shadow.config.uint(digest::config(e.config()));
+            shadow.configs += 1;
             next += 1;
         }
         e.on_frame(f);
+        if sinks.is_some() {
+            shadow.pulse.uint(digest::pulse(&e));
+            shadow.marks.uint(digest::marks(e.marks()));
+        }
         if sinks.is_some() && e.recording() && f.time_ms - last_flush > 60000.0 {
             last_flush = f.time_ms;
             flushes.extend(snapshot(sinks));
@@ -164,8 +175,25 @@ fn replay(
     if sinks.is_some() {
         e.flush_history(); // what the host does when it stops
         flushes.extend(snapshot(sinks));
+        shadow.slots = digest::sweep_slots(&e);
+        for s in 0..shadow.slots {
+            shadow.sweep.uint(digest::sweep(&e, s));
+        }
     }
-    Ok((e, flushes))
+    Ok((e, flushes, shadow))
+}
+
+/// The shadow-mode digests of one generated run (P4_PLAN.md §3.4): every frame's pulse and marks
+/// digest, every configuration's digest, and every sweep slot at the end, each folded with the
+/// digests' own step (`parity.cpp` `Fold`).
+#[derive(Debug, Default)]
+struct ShadowRun {
+    pulse: Digest,
+    marks: Digest,
+    config: Digest,
+    configs: i32,
+    sweep: Digest,
+    slots: u64,
 }
 
 // ── Marks scripts (parity.cpp `marksScripts`, P3B_PLAN.md §3.6) ──────────────────────────────
@@ -428,7 +456,7 @@ fn run_plan(dir: &Path, out_path: &Path, full: Option<(&str, &str, &Path)>) -> R
         };
         frames_total += frames.len();
         let sinks = if corpus { None } else { Some(Sinks::for_run(dir, &run.scenario)) };
-        let (e, flushes) = replay(dir, &run, frames, sinks.as_ref())?;
+        let (e, flushes, shadow) = replay(dir, &run, frames, sinks.as_ref())?;
         let mut d = Out::default();
         dump_engine(&e, &mut d);
         o.line(
@@ -456,6 +484,19 @@ fn run_plan(dir: &Path, out_path: &Path, full: Option<(&str, &str, &Path)>) -> R
             let (line, text) =
                 sinks_text(&e, &s.journal, &s.log, &s.marks, &history, flushes.len() as i32, lo, hi, &run.scenario);
             o.s.extend(line);
+            o.line(
+                "shadow %s frames=%zu pulse=%016llx marks=%016llx config=%016llx:%d sweep=%016llx:%llu",
+                &[
+                    Arg::S(&run.scenario),
+                    Arg::U(frames.len() as u64),
+                    Arg::U(shadow.pulse.value()),
+                    Arg::U(shadow.marks.value()),
+                    Arg::U(shadow.config.value()),
+                    Arg::from(shadow.configs),
+                    Arg::U(shadow.sweep.value()),
+                    Arg::U(shadow.slots),
+                ],
+            );
             sinks_full = Some(text);
             s.clear();
         }

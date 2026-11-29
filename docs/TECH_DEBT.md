@@ -1,13 +1,25 @@
 # Technical debt report
 
-Last reviewed in the Rust P3B pass. Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+Last reviewed in the Rust P4 pass. Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+
+## Introduced deliberately in Rust P4 (accepted)
+
+| Item | Why | When to revisit |
+|---|---|---|
+| Two engines run in the game (the Rust engine in shadow mode beside the C++ engine) | RUST_PLAN §6.3: one release of live comparison before the switch. Cost measured offline (report V7); bounded live by a 2 ms/frame budget, a caught-panic stop and a hidden switch (`diagnostics.engineShadow`) | P5 switches the default; the shadow (and the comparison) is removed with the C++ engine one release later |
+| The C ABI header `src/shadow/vigil_rs.h` is written by hand (no `cbindgen`: no third-party crates) | Small, data-only boundary; checked at every start by a layout digest (sizes, alignments, every field offset) and an ABI version | If the ABI grows past a few structs, generate it (and admit the tool with a recorded reason) |
+| Shadow digests exist twice (`src/shadow/digest.cpp`, `digest.rs`) and must list the same fields | Comparing the full text dump every frame is far too slow in a long session (megabytes); the twins are proven equal on every build (`engine_parity.py` `shadow` lines) | Removed with the shadow (P5 + 1) |
+| The shadow stops comparing at the first difference of a run | After a difference the two engines no longer hold the same state; every later frame would repeat it. A run therefore reports at most one difference; the live criterion counts sessions | If differences turn out to be frequent and benign, mask the benign class instead (RUST_PLAN §6.3) |
+| Rust's `std` adds imports to `Vigil.dll`: `bcryptprimitives.dll!ProcessPrng` (hash-map seeds), `api-ms-win-core-synch-l1-2-0.dll` (`WaitOnAddress`), `ntdll` (`NtWriteFile`, `RtlNtStatusToDosError`) and a few `kernel32` functions; the DLL grows by ≈ 0.8 MB; 112 bytes of static TLS, no TLS callbacks | What any Rust code in a DLL brings (RUST_PLAN §9, antivirus heuristics) | Recheck with common antivirus before P5; `ProcessPrng` disappears if the engine's one `std::HashMap` (the schema index) moves to a fixed hasher |
+| `.cargo/config.toml` builds every Rust target with the static CRT (`+crt-static`) | The C++ side is `/MT`; one CRT in one DLL (RUST_PLAN §6.2). Every CRT fixture re-proves the engine under it | — |
+| A trace cannot carry non-finite numbers (written as 0) and does not record settings or marks changed mid-session | Pre-existing format limits; the shadow does not use traces (frames cross the ABI as `#[repr(C)]` mirrors, bit for bit), but a live difference is reproduced offline from a trace (LIVE_VALIDATION §6) | A trace format 2 with exact non-finite numbers and configuration/marks events, if a live difference ever needs it |
 
 ## Found in Rust P3B, left as they are (behavior-preserving pass)
 
 | Item | Effect | Suggested fix |
 |---|---|---|
 | **Importing a crafted profile can terminate the process.** `SnapshotStore::uniqueId` names a profile after its save time through `localtime_s`; for a time it cannot represent (`savedAt` ≥ 3.25 × 10¹⁶ ms, or `1e300`, which casts to `INT64_MIN`) the CRT's invalid-parameter handler fail-fasts (`0xC0000409`, probed in P3B). Inside the game that would close Lunar | A hostile file from another person (Records → Import, or the imports folder) crashes Vigil and the game. Never seen in practice; no Vigil writer produces such a time | Treat a save time outside `0 … 32 536 799 999 s` like a missing one (use the current time), as the Rust port does; one line in `stampOf`/`uniqueId`, with a records test |
-| `Engine::setConfig` (C++) accepts a snapshot of a *compatible* schema; the Rust `set_config` checks only the number of values (a Rust `EngineConfig` carries no schema) | None today: every Rust snapshot is built against the engine's own schema | P4: pass configuration documents across the C ABI, never raw value arrays |
+| `Engine::setConfig` (C++) accepts a snapshot of a *compatible* schema; the Rust `set_config` checks only the number of values (a Rust `EngineConfig` carries no schema) | None today: every Rust snapshot is built against the engine's own schema | **Addressed in P4** at the boundary: the ABI takes configuration documents (all parameters required), the shadow checks at start that both engines declare the same schema document, and after every change that the snapshots are equal bit for bit. The Rust `set_config` itself is unchanged |
 | 129 tracked files are stored with CRLF in the index since the P3A commit (most fixtures, several docs, some Rust sources) | None: every reader strips `\r`; `VigilFormats check` compares without `\r` | Commit `.gitattributes` with `* text=auto` and `tests/fixtures/** -text`, then `git add --renormalize .` in a commit of its own |
 | `Marks::save` does not check that the temporary file was fully written (`out << …` unchecked) | A full disk could replace marks.json with a truncated file | Check the stream before renaming (the profile store already does) |
 
@@ -16,7 +28,7 @@ Last reviewed in the Rust P3B pass. Long-term direction: [RUST_PLAN.md](../RUST_
 | Item | Why | When to revisit |
 |---|---|---|
 | The Rust side reproduces MSVC `std::sort` (`msvcsort`) | `Marks::all()` and the profile list order equal keys the way MSVC's introsort does above 32 elements | After P5, a stable sort may replace it as a deliberate, reviewed change |
-| Wall clock and local time are injected (`clock`); the default local time is UTC | Rust `std` has no time zones and the workspace allows neither `unsafe` nor dependencies | P4: the host passes its local-time conversion (or the `windows` crate is admitted with a recorded reason) |
+| Wall clock and local time are injected (`clock`); the default local time is UTC | Rust `std` has no time zones and the workspace allows neither `unsafe` nor dependencies | P5 (moved from P4): in shadow mode the Rust engine writes no file, so nothing reads local time and no compared value depends on the wall clock (P4_PLAN §3.1). When Rust writes the files (P5), the host passes its clock and local-time conversion across the ABI |
 | A registry stand-in in the Rust tests (`tests/common/registry.rs`) | Three engine-facing tests go through the C++ settings registry, which is host code | When `core/settings` is ported, replace the stand-in with the real registry |
 | `tests/sim.h` hashes every frame a test feeds (`test_framework.h --counts`) | The test parity matrix proves each Rust test feeds the same frames as its C++ original | Remove with the C++ suites |
 
@@ -91,7 +103,7 @@ Last reviewed in the Rust P3B pass. Long-term direction: [RUST_PLAN.md](../RUST_
 
 | Item | Why it remains | Suggested next step |
 |---|---|---|
-| UI reads `PlayerRecord`s straight from the engine | Simple and fast in one process | When the engine moves behind an ABI: a revision-based record mirror (RUST_PLAN §6.1) |
+| UI reads `PlayerRecord`s straight from the engine | Simple and fast in one process | P5, when the Rust engine drives: a revision-based record mirror (RUST_PLAN §6.1). P4's shadow needs no outputs but digests |
 | `game/minecraft_util.cpp` still holds Bed Wars team-name helpers and unused legacy string utilities | Team-color resolution is tangled with them and proven in game | Extract a `TeamResolver`; delete the rest after live validation |
 | `game/world_render.cpp` keeps the legacy JNI cache structure | Proven RenderGlobal hook path | Shrink after live validation |
 | Immediate-mode layout uses hand-tuned constants per page | Speed of delivery | Row/column helpers if pages keep growing |

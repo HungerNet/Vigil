@@ -1,15 +1,15 @@
 # Vigil — Rust workspace (RUST_PLAN.md §6.2).
 #
 # P2: `vigil-formats` reads and writes every Vigil file format byte-for-byte like the C++ code, and
-# `replay-check` reads a trace and an outcome. Later phases add the engine (P3) and link a staticlib
-# into Vigil.dll (P4). Nothing here is part of the shipped binaries yet.
+# `replay-check` reads a trace and an outcome. P3: `vigil-detection`, the engine. P4: `vigil-ffi`,
+# the C ABI, built as vigil_rs.lib and linked into Vigil.dll, where the engine runs in shadow mode.
 #
 #   cargo fmt --check · cargo clippy --all-targets -- -D warnings · cargo test
 #   (from this directory; docs/VALIDATION.md §8)
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-formats", "crates/vigil-detection"]
+members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-ffi"]
 
 [workspace.package]
 version = "0.1.0"
@@ -25,7 +25,8 @@ missing_debug_implementations = "warn"
 all = { level = "warn", priority = -1 }
 
 [profile.release]
-# RUST_PLAN.md §5: unwinding, never abort, so a future FFI boundary can catch panics.
+# RUST_PLAN.md §5: unwinding, never abort, so the FFI boundary (vigil-ffi) can catch panics; the DLL
+# checks it (vigil_rs_panic_unwinds) before it starts the shadow engine.
 panic = "unwind"
 
 # P3A: integer arithmetic wraps in every profile, as the C++ engine's does in practice (hostile

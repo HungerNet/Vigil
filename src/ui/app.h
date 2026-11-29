@@ -26,6 +26,21 @@ struct SignalStatus {
     std::string feeds;        // checks that depend on it
 };
 
+// The Rust engine in shadow mode (RUST_PLAN.md P4): Status → Diagnostics "Engine parity" and the
+// report. Plain data, so the UI does not depend on the shadow library. No player names.
+struct ShadowInfo {
+    enum State { NotBuilt, Off, Running, Different, Stopped };
+    State state = Off;
+    std::string reason;            // why off / stopped / the difference (kind, frame, tick)
+    std::string buildInfo;
+    unsigned abi = 0;
+    std::uint64_t frames = 0;      // frames compared
+    std::uint64_t slots = 0;       // sweep slots compared
+    unsigned differences = 0;
+    std::string report;            // file name of the difference report in shadow/
+    double avgMicros = 0.0, peakMicros = 0.0;
+};
+
 // Health of the runtime as reported by the host (Status page, rail health card).
 struct RuntimeStatus {
     bool hosted = false;               // running inside the game (false in the preview)
@@ -52,6 +67,7 @@ struct RuntimeStatus {
     std::string runtimeBuild;
     int bindingsTotal = 0, bindingsMissing = 0, bindingsObfuscated = 0;
     std::vector<std::string> bindingNotes;   // "missing: isBurning", "posX → s"
+    ShadowInfo shadow;
 };
 
 // Diagnostic trace recording (Status → Diagnostics). Hosts that can't record report !supported.

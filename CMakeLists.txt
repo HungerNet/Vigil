@@ -134,6 +134,51 @@ add_library(vigil_ui STATIC
 )
 target_link_libraries(vigil_ui PUBLIC vigil_detection vigil_services opengl32 gdi32 user32 winmm)
 
+# ── Shadow mode: the Rust engine beside the C++ engine (RUST_PLAN.md P4, P4_PLAN.md) ─────────
+#   vigil_shadow_core  the shadow digests and the full-state dump (pure C++ over the engine's
+#                      reads; VigilParity uses them too, so it stays a C++-only oracle)
+#   vigil_shadow       the host that runs vigil_rs.lib through its C ABI and compares
+# With VIGIL_RUST_ENGINE=ON cargo builds vigil_rs.lib (rust/crates/vigil-ffi) and Vigil.dll runs
+# the Rust engine in shadow mode; without it vigil_shadow is a stub ("not in this build"). CI and
+# therefore every release turn it on.
+option(VIGIL_RUST_ENGINE "Link the Rust engine (vigil_rs.lib) into Vigil.dll and run it in shadow mode (needs cargo)" OFF)
+add_library(vigil_shadow_core STATIC
+    src/shadow/digest.cpp
+    src/shadow/dump.cpp
+)
+target_link_libraries(vigil_shadow_core PUBLIC vigil_detection)
+add_library(vigil_shadow STATIC src/shadow/shadow.cpp)
+target_link_libraries(vigil_shadow PUBLIC vigil_shadow_core)
+set(VIGIL_CARGO_TARGET "${CMAKE_BINARY_DIR}/cargo")
+if(VIGIL_RUST_ENGINE)
+    find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
+    set(VIGIL_RS_LIB "${VIGIL_CARGO_TARGET}/release/vigil_rs.lib")
+    file(GLOB_RECURSE VIGIL_RS_SOURCES CONFIGURE_DEPENDS
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/src/*.rs")
+    add_custom_command(OUTPUT "${VIGIL_RS_LIB}"
+        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release -p vigil-ffi --lib
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
+        DEPENDS ${VIGIL_RS_SOURCES}
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.lock"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/Cargo.toml"
+        COMMENT "cargo build -p vigil-ffi (vigil_rs.lib, static CRT, panic = unwind)"
+        VERBATIM)
+    add_custom_target(vigil_rs_build DEPENDS "${VIGIL_RS_LIB}")
+    add_library(vigil_rs STATIC IMPORTED GLOBAL)
+    # What Rust's std needs (`cargo rustc -p vigil-ffi --crate-type staticlib -- --print
+    # native-static-libs`; the static CRT, libcmt, is already the C++ default with /MT).
+    set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
+                          INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp")
+    add_dependencies(vigil_shadow vigil_rs_build)
+    target_link_libraries(vigil_shadow PUBLIC vigil_rs)
+    target_compile_definitions(vigil_shadow PRIVATE VIGIL_SHADOW_RUST=1)
+endif()
+
 # ── Vigil.dll (runtime injected into the game) and Vigil.exe (the only file users run) ───────
 if(VIGIL_BUILD_DLL)
     find_package(JNI REQUIRED)
@@ -155,7 +200,7 @@ if(VIGIL_BUILD_DLL)
         assets/vigil.rc
     )
     target_include_directories(Vigil PRIVATE ${JNI_INCLUDE_DIRS})
-    target_link_libraries(Vigil PRIVATE vigil_ui bcrypt version)
+    target_link_libraries(Vigil PRIVATE vigil_ui vigil_shadow bcrypt version)
 
     # Vigil.exe embeds Vigil.dll as a plain (uncompressed, unencrypted) resource and writes it to
     # a fixed, versioned path at run time. The embedding script is generated so it can name the
@@ -211,22 +256,34 @@ if(VIGIL_BUILD_TESTS)
 
     # Full-state engine parity probe over the scenario corpus (tests/corpus.h, P1_PLAN.md §3).
     add_executable(VigilParity tools/parity/parity.cpp)
-    target_link_libraries(VigilParity PRIVATE vigil_detection)
+    target_link_libraries(VigilParity PRIVATE vigil_detection vigil_shadow_core)
 
     # Format fixtures shared with the Rust side (P2_PLAN.md): canonical forms, generators, and a
     # check that the committed fixtures are exactly what this build produces.
     add_executable(VigilFormats tools/formats/formats.cpp)
     target_link_libraries(VigilFormats PRIVATE vigil_detection)
     add_test(NAME format_fixtures COMMAND VigilFormats check "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/formats")
+
+    # P4: the shadow host as the DLL builds it, over vigil_rs.lib (P4_PLAN.md V3-V5, V7).
+    if(VIGIL_RUST_ENGINE)
+        add_executable(shadow_tests tests/shadow_tests.cpp)
+        target_link_libraries(shadow_tests PRIVATE vigil_shadow)
+        target_compile_definitions(shadow_tests PRIVATE VIGIL_TRACE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/traces")
+        add_test(NAME shadow COMMAND shadow_tests)
+        add_executable(VigilShadow tools/shadow/shadow.cpp)
+        target_link_libraries(VigilShadow PRIVATE vigil_shadow)
+        add_test(NAME shadow_mode COMMAND VigilShadow --all --count 1000 --work "${CMAKE_BINARY_DIR}/shadow-mode"
+                 --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace")
+    endif()
 endif()
 
-# ── Rust (optional): the vigil-formats workspace (RUST_PLAN.md §6.2) ─────────────────────────
-# Not part of the shipped binaries before P4. With VIGIL_BUILD_RUST=ON, `cmake --build` runs the
-# Rust quality gates and tests, and CTest runs the cross-language format round trips.
+# ── Rust (optional): the workspace's tools and tests (RUST_PLAN.md §6.2) ─────────────────────
+# With VIGIL_BUILD_RUST=ON, `cmake --build` builds the Rust tools and CTest runs the Rust tests, the
+# cross-language format round trips, engine parity and test parity. (Linking the engine into
+# Vigil.dll is VIGIL_RUST_ENGINE, above; both share the cargo target directory.)
 option(VIGIL_BUILD_RUST "Build and test the Rust workspace in rust/ (needs cargo)" OFF)
 if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
-    set(VIGIL_CARGO_TARGET "${CMAKE_BINARY_DIR}/cargo")
     add_custom_target(vigil_rust ALL
         COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release --bins
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"

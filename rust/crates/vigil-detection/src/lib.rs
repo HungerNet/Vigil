@@ -21,6 +21,7 @@ pub mod clock;
 pub mod combat;
 pub mod config;
 pub mod cpp;
+pub mod digest;
 pub mod engine;
 pub mod evidence;
 pub mod hashorder;

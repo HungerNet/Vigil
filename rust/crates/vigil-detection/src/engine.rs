@@ -256,6 +256,12 @@ impl Engine {
         self.history_path = Some(path.to_path_buf());
         self.session.load_history(std::fs::read(path).ok().as_deref());
     }
+    /// The history a file with these bytes holds (`None`: no file), without a path: nothing is
+    /// ever written back. What `setHistoryPath` loads; the shadow engine of P4 receives the bytes
+    /// the C++ engine read.
+    pub fn load_history(&mut self, bytes: Option<&[u8]>) {
+        self.session.load_history(bytes);
+    }
     /// `setJournalDirectory`.
     pub fn set_journal_directory(&mut self, dir: &Path) {
         self.journal_dir = if dir.as_os_str().is_empty() { None } else { Some(dir.as_os_str().to_owned()) };

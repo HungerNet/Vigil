@@ -5,7 +5,8 @@
 #
 #   Required:      lint · metadata · build (warnings as errors, every test suite, golden trace,
 #                  self-check, embedded-runtime hash, Rust gates, C++ <-> Rust format round
-#                  trips, engine parity and test parity) · "Validation complete"
+#                  trips, engine parity and test parity, the Rust engine linked into Vigil.dll
+#                  and its shadow mode checked offline) · "Validation complete"
 #   Informational: UI smoke renders, Java shim reproducibility
 #
 # See docs/RELEASE_PROCESS.md and docs/VALIDATION.md.
@@ -80,14 +81,26 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configure (warnings are errors)
-        run: cmake -S . -B build -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON
+      # Before configuring: Vigil.dll links the Rust engine (vigil_rs.lib, RUST_PLAN P4).
+      - name: Rust toolchain (pinned by rust/rust-toolchain.toml)
+        working-directory: rust
+        run: rustup toolchain install
+
+      - name: Configure (warnings are errors; the Rust engine in the DLL, shadow mode)
+        run: cmake -S . -B build -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON -DVIGIL_RUST_ENGINE=ON
 
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test suites (detection, features, records, validation, ui_logic)
+      - name: Test suites (detection, features, records, validation, ui_logic, shadow host, shadow mode offline)
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: The shipped Vigil.dll contains the Rust engine
+        shell: pwsh
+        run: |
+          $dll = [System.IO.File]::ReadAllBytes("$PWD/build/Release/Vigil.dll")
+          $text = [System.Text.Encoding]::ASCII.GetString($dll)
+          if (-not $text.Contains('(Vigil Rust engine, C ABI 1)')) { throw "Vigil.dll was built without the Rust engine (VIGIL_RUST_ENGINE); shadow mode would be missing from the release." }
 
       - name: Golden trace replays to its committed outcome
         shell: pwsh
@@ -102,10 +115,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "VigilParity failed." }
           ./build/Release/VigilParity.exe parity-2.txt
           if ((Get-FileHash parity-1.txt).Hash -ne (Get-FileHash parity-2.txt).Hash) { throw "The engine is not deterministic: two identical runs of the corpus differ (docs/VALIDATION.md)." }
-
-      - name: Rust toolchain (pinned by rust/rust-toolchain.toml)
-        working-directory: rust
-        run: rustup toolchain install
 
       - name: Rust quality gates (format, lints, tests)
         working-directory: rust

@@ -87,13 +87,16 @@ build\Release\VigilReplay.exe tests\traces\golden-arena.vtrace --expect tests\tr
 build\Release\Vigil.exe --self-check report.json   # verifies the exe and its embedded runtime; starts nothing
 build\Release\VigilParity.exe parity.txt           # full engine state over the scenario corpus (compare two builds)
 
-# Rust (rust/, not part of the shipped binaries yet; toolchain pinned in rust/rust-toolchain.toml)
+# Rust (rust/; toolchain pinned in rust/rust-toolchain.toml)
 cd rust; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test --release; cd ..
 python tools\ci\cross_formats.py --cpp build\Release\VigilFormats.exe --rust rust\target\release\vigil-fmt.exe --fixtures tests\fixtures --work build\round-trips
 ```
 
-`-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the Rust workspace and adds the Rust tests and
-the C++ ↔ Rust format round trips to CTest.
+`-DVIGIL_RUST_ENGINE=ON` links the Rust engine into `Vigil.dll`, where it runs in shadow mode beside
+the C++ engine (RUST_PLAN P4; Status → Diagnostics "Engine parity"), and adds the shadow tests
+(`shadow_tests`, `VigilShadow`) to CTest; CI and therefore every release build with it. Without it
+the DLL says "not in this build". `-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the Rust tools
+and adds the Rust tests, the format round trips, engine parity and test parity to CTest.
 
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
 `Vigil.dll`. The version comes from `version.yaml`. The Java shims (`src/game/bytecode/`) are
@@ -110,14 +113,16 @@ src/identity/    nick detection and denickers; src/net/ HTTPS for them          
 src/ui/          native OpenGL interface: renderer, fonts, icons, themes, widgets, pages, records
 src/game/        Minecraft adapter over JNI: sampler, context, chat, utilities, alerts, highlight
 src/platform/    DLL bootstrap, render/input hooks, runtime version guard, Vigil.exe launcher
-tests/           five suites, shared framework, simulator, scenario corpus and generator,
-                 golden trace, fixtures shared with Rust (tests/fixtures)
-tools/           preview harness, trace replay, parity probe, format fixtures, CI checks,
-                 Java and brand asset builders
-rust/            Cargo workspace: vigil-formats (every file format, byte-compatible) and
+src/shadow/      the Rust engine in shadow mode: host, C ABI header, digests, full-state dump
+tests/           five suites (+ the shadow host's), shared framework, simulator, scenario corpus
+                 and generator, golden trace, fixtures shared with Rust (tests/fixtures)
+tools/           preview harness, trace replay, parity probe, shadow mode offline, format
+                 fixtures, CI checks, Java and brand asset builders
+rust/            Cargo workspace: vigil-formats (every file format, byte-compatible),
                  vigil-detection (the engine and the rest of src/detection — marks, profiles,
                  history, journal, log channel — proven identical to C++; every C++ engine test
-                 mirrored by name; replay-check, vigil-parity)
+                 mirrored by name; replay-check, vigil-parity) and vigil-ffi (the C ABI:
+                 vigil_rs.lib, linked into Vigil.dll)
 docs/            architecture, validation, release process, audits and reports
 ```
 

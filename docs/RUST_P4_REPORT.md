@@ -1,0 +1,109 @@
+# Rust migration — P4 implementation report
+
+Phase P4 of [RUST_PLAN.md](../RUST_PLAN.md) §7: the Rust engine in `Vigil.dll`, in shadow mode.
+Plan: [P4_PLAN.md](../P4_PLAN.md). **P5 was not started.**
+
+| | |
+|---|---|
+| Status | ✅ implementation criteria met (P4_PLAN §6.1) · 🟡 **live exit criterion open**: one release of live checklist sessions without meaningful differences (RUST_PLAN §7, LIVE_VALIDATION L20) — only a released build in Lunar Client can meet it |
+| User-visible change | One row in Status → Diagnostics (**Engine parity**) and one section in the Diagnostics report. Nothing else: the C++ engine drives every result; the Rust engine writes no file; no format changed; no C++ engine code changed |
+| Evidence | The shadow, built exactly as in the DLL (host + `vigil_rs.lib` through the C ABI), agrees with the C++ engine on the golden trace, the corpus and 1 000 generated sessions with live-like host events (UI marks actions, world changes, session resets, history files) — 0 differences; it reports each of 8 injected faults; P3 parity still holds byte for byte under the static CRT; the digests it compares are proven twins on every frame of 1 000 scenarios |
+
+---
+
+## 1. Audit of P3
+
+Before any P4 code, every P3A and P3B exit criterion was re-run on a separate, clean build of the
+committed tree (`da34d26`, released by the user as 1.0-dev.15). Details in
+[P4_PLAN.md](../P4_PLAN.md) §1.3; summary:
+
+| Criterion | Re-verified |
+|---|---|
+| P3A — full state byte-identical (corpus × 416 configurations, 1 000 generated scenarios), golden outcome, determinism | ✅ CTest 10/10 (`engine_parity` 766 s: corpus 2 912 digests, 1 000 `variant`/`summary`/`sinks` lines, 300 marks scripts — all IDENTICAL); `replay-check --strict --engine` ✅; `VigilParity` twice byte-identical (SHA-256 `BD8432B1…`, as recorded in P3A and P3B) |
+| P3B — test parity | ✅ 54 C++ tests, 53 mirrored; 438 = 427 + 11 host-only |
+| No C++ behavior change since P1/P2 | ✅ only the user's launcher title fix in `src/`; `src/detection` untouched |
+| Gates | ✅ suites 66 / 550, fmt, clippy, `cargo test`, `--self-check` |
+
+The code audit (P4_PLAN §1.2) fixed what P4 had to respect: configuration crosses as documents
+(P3B finding A1); the UI mutates marks between pumps and the engine binds marks during a frame, so
+marks are mirrored by revision *before* each frame; the history is read once and never written by
+`saveHistory`'s merge, so the shadow gets the same bytes once; the shadow must have no path and no
+sink; **the trace format writes non-finite numbers as 0, so frames must not cross as trace text**;
+the full parity dump is megabytes in a long session, so per-frame comparison needs digests.
+
+## 2. What was built
+
+| Area | Contents |
+|---|---|
+| `rust/crates/vigil-ffi` (new, ≈ 700 lines) | `vigil_rs.lib`: the C ABI (`abi.rs` — the workspace's only `unsafe` module; boundary structs; 16 exported functions; validation and bounds; `catch_unwind` in every entry point; a recording panic hook; poisoning) over a safe wrapper (`shadow.rs`: the engine with no path or sink; schema check; configuration and marks documents; history bytes; digests; dump). Tests: `tests/abi.rs` (4) |
+| `vigil-detection` | `digest.rs` (new): pulse, sweep, marks and configuration digests, with a unit test that a single-field difference always changes a digest; `Engine::load_history(bytes)`; `vigil-parity` writes a `shadow` line per generated scenario |
+| `src/shadow` (new, C++) | `vigil_rs.h` (the C ABI, hand-written), `shadow.{h,cpp}` (the host: start checks, mirroring, marshalling, comparison, sweep schedule, difference report, cost budget, status), `digest.{h,cpp}` (C++ twin of `digest.rs`), `dump.{h,cpp}` (the `VigilParity` full-state dump, moved unchanged from `tools/parity`) |
+| DLL (`src/game/runtime.*`) | The shadow mirrors `resetSession`, `onWorldChanged`, `onFrame` (with configuration and marks before it) and stops with the game; history bytes read right after the C++ engine read them; hidden switch `diagnostics.engineShadow`; status into `RuntimeStatus` |
+| UI (`src/ui/app.h`, `page_status.cpp`) | `ShadowInfo` in `RuntimeStatus`; Diagnostics row **Engine parity** with a tooltip; report section `[Rust engine (shadow)]` (no player names) |
+| Tools | `tools/shadow/shadow.cpp` → `VigilShadow` (new): trace, corpus, generated sessions with host events, sensitivity, bench. `tools/parity/parity.cpp`: the dump moved out; `shadow` lines. `tools/ci/engine_parity.py`: `shadow` lines explained, counted, required |
+| Tests | `tests/shadow_tests.cpp` (new, CTest `shadow`): 9 tests, 52 expectations. CTest `shadow_mode`: `VigilShadow --all --count 1000` |
+| Build / CI | CMake: `vigil_shadow_core`, `vigil_shadow`, `VIGIL_RUST_ENGINE` (cargo custom command, imported `vigil_rs`, `std`'s system libraries); `rust/.cargo/config.toml` (`+crt-static`). CI: toolchain before configure, `-DVIGIL_RUST_ENGINE=ON`, the DLL must contain the Rust engine |
+| Docs | P4_PLAN, this report; RUST_PLAN (status, §6.2, §6.3, §7, §8, §10.4); ARCHITECTURE (§1, §2, §4, §5, §7); VALIDATION (§1, §2, §6, §7, §9, §11 new); LIVE_VALIDATION (tools, L20, checklist, §6 new); TECH_DEBT; README; rust/README; `rust/Cargo.toml` |
+
+## 3. Design decisions
+
+1. **Frames cross as `#[repr(C)]` mirrors, not as trace text.** Reusing the trace format would have
+   cost no new marshalling code, but it writes non-finite numbers as 0 — a NaN from the game would
+   reach the two engines as different values and appear as an engine difference. The flat structs
+   are what RUST_PLAN §6.1 specifies; strings are `{ptr, len}` into the C++ frame (no copy on the
+   C++ side), booleans are bytes (never Rust `bool`), the context is validated. `abi.rs` proves that
+   a frame through the ABI drives the engine exactly as the frame itself, NaN payloads included.
+2. **A hand-written header, checked at run time.** No `cbindgen` (no third-party crates). Instead
+   `vigil_rs_layout_digest()` hashes every struct's size, alignment and field offsets in Rust, the
+   host computes the same with `sizeof`/`alignof`/`offsetof`, and the shadow refuses to start on a
+   mismatch — as it does on another ABI version, a `panic = "abort"` build, or another schema.
+3. **Digests, not text, every frame.** The `VigilParity` dump is the exact instrument of P3 but
+   reaches megabytes; formatting it 20 times a second inside the game is not acceptable. The
+   *pulse* covers everything in the dump that is not an unbounded list after every frame; the
+   *sweep* covers the lists one record at a time (every record at least every 100 frames); the
+   *marks* digest covers the user's marks. Each hashing step is a bijection of the state, so a
+   single differing field *always* changes the digest. The digests exist twice (C++, Rust), so they
+   are proven twins on every build (`shadow` lines in `engine_parity.py`).
+4. **Marks before the frame, by revision.** The C++ host lets the UI change marks between pumps and
+   lets the engine bind names during a frame. The shadow pushes the C++ marks (as the document
+   `Marks::save` writes — key order, byte for byte) whenever the revision changed, *before* the C++
+   frame, and compares the marks after it; a binding is therefore performed by both engines and
+   compared, not copied.
+5. **One difference per run.** After a difference the engines no longer hold the same state; every
+   later frame would report it again. The shadow stops comparing, writes a report that contains
+   everything needed to classify it, and says so. "Engine parity: N differences" (RUST_PLAN §6.3)
+   is therefore counted per session.
+6. **The game first.** The shadow holds only a `const Engine&`; the Rust engine has no path or sink;
+   every entry point catches panics (a caught panic stops the shadow, never Vigil); it suspends
+   itself above 2 ms per frame (average over 200 frames); `diagnostics.engineShadow` switches it
+   off. The cost budget is not active offline (a loaded CI machine must not stop a run).
+7. **Static CRT everywhere in Rust.** One C runtime in the DLL (RUST_PLAN §6.2). Applying
+   `+crt-static` to the whole workspace means the CRT fixtures (math, printf, sort and hash order)
+   and the whole parity suite re-prove the engine under the runtime it now runs on.
+8. **No wall clock or local time across the ABI yet.** The shadow writes no file, so nothing reads
+   local time, and no compared value depends on the wall clock; passing them is P5's job, when
+   Rust writes the files (TECH_DEBT updated).
+
+## 4. Validation results
+
+*(filled in below)*
+
+## 5. Falsification
+
+*(filled in below)*
+
+## 6. Findings
+
+*(filled in below)*
+
+## 7. Differences and their classification (RUST_PLAN §6.3)
+
+*(filled in below)*
+
+## 8. Criteria
+
+*(filled in below)*
+
+## 9. State of the migration and next steps
+
+*(filled in below)*

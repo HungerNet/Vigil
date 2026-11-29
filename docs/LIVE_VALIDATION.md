@@ -14,6 +14,7 @@ item without guessing.
 | **Trace recording** | Status → Diagnostics → Record a trace | Record exactly what Vigil saw; a developer replays it with `VigilReplay` and can turn it into a regression test. Stops itself after 15 min or 64 MB. Contains player names. |
 | **Logs** | `%LOCALAPPDATA%\Vigil\logs` | `launcher.log` (new: versions, runtime handshake, failure reasons), `vigil.log`, `runtime.log` (sampler signals, hooks, traces), `detections.log` |
 | **Self-check** | `Vigil-<ver>.exe --self-check report.json` | Prove the downloaded file is intact (versions, build IDs, embedded runtime hash) without starting anything |
+| **Engine parity** (Rust P4) | Status → Diagnostics (row, tooltip and the report's `[Rust engine (shadow)]` section); `%LOCALAPPDATA%\Vigil\shadow\difference-*.txt` | See whether the Rust engine, running beside the C++ engine, agreed on every frame of the session; if not, the difference report says where (it contains player names) |
 
 ## 2. Status of every live-only system
 
@@ -41,6 +42,7 @@ item without guessing.
 | L17 | Trace recording during real play | dev.9 | 🆕 | — |
 | L18 | Records, exemptions, saved profiles persist across game restarts | dev.9 | 🆕 | — |
 | L19 | Settings reach the engine on the next client tick (EngineConfig sync at the top of each pump) | Rust P1 | 🆕 | — |
+| L20 | The Rust engine in shadow mode: no live differences; no effect on the game (frame rate, stability) | Rust P4 | 🆕 | Switched off: `"diagnostics.engineShadow": false` in `config.json` (the C++ engine is unaffected either way) |
 
 ## 3. How to validate each item
 
@@ -66,6 +68,7 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L17 | Record a 2-minute trace in a match; stop | File in `traces/`; `VigilReplay` on it reproduces the session's detections | The trace (contains names) |
 | L18 | Exempt a friend, confirm someone by name, save a profile; restart the game | All three are still in Records; the friend is listed but never judged | `history/marks.json`, report |
 | L19 | Settings → General → Analyze yourself on, sprint-jump low under a slab (or any self-evidence); then switch Checks → Speed off, then Monitoring off; finally restart the game | Evidence on yourself starts as soon as Analyze yourself is on; stops at once when Speed is off; Status says *paused* immediately with Monitoring off; after the restart every setting is as you left it and is applied | Report (changed settings), trace |
+| L20 | Every session of this checklist counts. Start **Record a trace** at the beginning of each game (it stops itself after 15 min). During play also: confirm, exempt and watch a few players, add one by name, change a check's sensitivity, start a new session (`/vigil reset`), change worlds. At the end of each session open Status → Diagnostics | *Engine parity* reads "N frames · no differences" with N growing; *Tick cost* and fps as without the shadow (compare with `"diagnostics.engineShadow": false` once); no stutter, no crash. Write N down per session | If it reads "difference found": the report, `shadow\difference-*.txt` and the session's trace (both contain names — send privately). If "stopped": the report (reason) and `runtime.log` |
 
 ## 4. Per-release checklist
 
@@ -87,6 +90,7 @@ L8  ping / Velocity window ..... [ ]     L16 clipboard import ........... [ ]
 L9  isBurning .................. [ ]     L17 trace recording ............ [ ]
 L10 over-head markers .......... [ ]     L18 records persist ............ [ ]
                                          L19 settings applied live ...... [ ]
+L20 engine parity (shadow) ..... [ ]   sessions: __  frames compared: ______  differences: __
 [ ] One full Bed Wars game: no false detection on legitimate players you know
 [ ] Two minutes of sprint-jumping with Analyze yourself on: no evidence on yourself
 Notes / failures (attach report, logs, traces):
@@ -97,3 +101,35 @@ Notes / failures (attach report, logs, traces):
 * Mark items confirmed in §2 (⚠️ → ✅) in the same pull request that records the checklist.
 * A failure gets an issue with the report and, where possible, a trace; once fixed, the trace (or a
   synthetic equivalent) becomes a regression test ([VALIDATION.md](VALIDATION.md) §4).
+
+## 6. Engine parity (L20): the shadow-mode exit criterion of RUST_PLAN P4
+
+RUST_PLAN P4 closes after **one release with no meaningful live differences across the checklist
+sessions**, with every observed difference reviewed and classified and no unresolved regression.
+How a difference is handled:
+
+1. **Collect.** The difference report (`%LOCALAPPDATA%\Vigil\shadow\difference-<time>.txt`) names
+   the frame, the tick and which comparison differed, and holds both engines' full state, the first
+   differing line, the configuration and marks, and the last 200 frames. The session's trace is what
+   makes it reproducible from the session's start.
+2. **Reproduce offline.** Replay the trace through both engines: `VigilShadow --trace <file>
+   --config <cfg.json> --marks <marks.json> [--history <players.json>]` (the configuration and marks
+   sections of the report saved as files; the history file from the data folder), or `VigilReplay`
+   and `replay-check --engine`. A trace holds the frames only — settings or marks changed during the
+   session are not in it — so a difference that does not reproduce points at those, at the host (the
+   order of host calls, marks or configuration mirroring), or at an input the trace did not capture.
+3. **Classify** (RUST_PLAN §6.3) and record it in the release's tracking issue:
+   * *expected implementation difference* — documented (e.g. the C++ crash on an unrepresentable
+     profile time, P3B report §7);
+   * *benign* — no effect on any decision or anything the user sees; masked from the comparison
+     with a written reason;
+   * *regression* — fixed on the Rust side, with the trace (or a synthetic equivalent) added as a
+     test. **Only regressions block P5.**
+4. A run stops comparing at its first difference (the engines no longer hold the same state), so a
+   session yields at most one difference; the next game start compares afresh.
+
+**Emergency switch.** Should the shadow ever affect the game, set `"diagnostics.engineShadow": false`
+in `%LOCALAPPDATA%\Vigil\config.json` (with the game closed) — the shadow stays off from the next
+start and Diagnostics says so. The shadow also stops itself if it ever costs more than 2 ms per frame
+on average over 200 frames, or if the Rust engine panics (the panic is caught; Vigil keeps running on
+the C++ engine).
