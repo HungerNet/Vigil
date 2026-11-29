@@ -1,6 +1,6 @@
-## Vigil 1.0-dev.16 — records, keyboard, validation
+## Vigil 1.0-dev.17 — records, keyboard, validation
 
-Download **`Vigil-1.0-dev.16.exe`** below; `SHA256SUMS` lets you verify it. It is still the only
+Download **`Vigil-1.0-dev.17.exe`** below; `SHA256SUMS` lets you verify it. It is still the only
 file you need.
 
 **Records** — a new page under Investigate
