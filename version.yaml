@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.19'
+version: '1.0-dev.20'
 description: |
   Dev 1:
   - Initial release
@@ -67,3 +67,5 @@ description: |
     - Rust now writes marks, history, journal, and detections data
   Dev 19:
   - Fix taskbar title to show the full version
+  Dev 20:
+  - Update every matching taskbar pin to the full version

@@ -233,10 +233,10 @@ void updatePinnedTaskbarLabel() {
 
     std::wstring title = L"Vigil ";
     for (const char* p = VIGIL_VERSION_STRING; *p; ++p) title.push_back(static_cast<wchar_t>(*p));
-    std::wstring desiredName = title;
-    desiredName += L".lnk";
+    const std::wstring desiredName = title + L".lnk";
     const std::wstring executable = fs::path(exePath).lexically_normal().wstring();
 
+    std::vector<fs::path> matchingShortcuts;
     fs::directory_iterator it(pinnedDir, ec), end;
     for (; !ec && it != end; it.increment(ec)) {
         if (_wcsicmp(it->path().extension().c_str(), L".lnk") != 0) continue;
@@ -250,7 +250,7 @@ void updatePinnedTaskbarLabel() {
 
         IPersistFile* persistFile = nullptr;
         hr = shellLink->QueryInterface(IID_PPV_ARGS(&persistFile));
-        if (SUCCEEDED(hr)) hr = persistFile->Load(it->path().c_str(), STGM_READWRITE);
+        if (SUCCEEDED(hr)) hr = persistFile->Load(it->path().c_str(), STGM_READ);
 
         wchar_t target[MAX_PATH] = {};
         WIN32_FIND_DATAW findData{};
@@ -259,36 +259,59 @@ void updatePinnedTaskbarLabel() {
         const bool matchesExecutable =
             SUCCEEDED(hr) &&
             CompareStringOrdinal(executable.c_str(), -1, fs::path(target).lexically_normal().c_str(), -1, TRUE) == CSTR_EQUAL;
-        if (matchesExecutable) {
-            hr = shellLink->SetDescription(title.c_str());
-            if (SUCCEEDED(hr)) hr = persistFile->Save(it->path().c_str(), TRUE);
-        }
 
         if (persistFile) persistFile->Release();
         shellLink->Release();
-        if (!matchesExecutable) continue;
+        if (matchesExecutable) matchingShortcuts.push_back(it->path());
+    }
+
+    if (ec) log::writef("launcher", "could not enumerate pinned taskbar shortcuts (error %d)", ec.value());
+
+    for (const fs::path& shortcutPath : matchingShortcuts) {
+        IShellLinkW* shellLink = nullptr;
+        HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shellLink));
+        if (FAILED(hr)) {
+            log::writef("launcher", "could not update pinned taskbar shortcut (error 0x%08lx)", static_cast<unsigned long>(hr));
+            continue;
+        }
+
+        IPersistFile* persistFile = nullptr;
+        hr = shellLink->QueryInterface(IID_PPV_ARGS(&persistFile));
+        if (SUCCEEDED(hr)) hr = persistFile->Load(shortcutPath.c_str(), STGM_READWRITE);
+        if (SUCCEEDED(hr)) hr = shellLink->SetDescription(title.c_str());
+        if (SUCCEEDED(hr)) hr = persistFile->Save(shortcutPath.c_str(), TRUE);
+        if (persistFile) persistFile->Release();
+        shellLink->Release();
         if (FAILED(hr)) {
             log::writef("launcher", "could not update pinned taskbar description (error 0x%08lx)", static_cast<unsigned long>(hr));
         }
 
-        const fs::path shortcutPath = it->path();
-        if (CompareStringOrdinal(shortcutPath.filename().c_str(), -1, desiredName.c_str(), -1, TRUE) == CSTR_EQUAL) {
-            SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, shortcutPath.c_str(), nullptr);
-            break;
+        fs::path renamedPath = shortcutPath.parent_path() / desiredName;
+        if (CompareStringOrdinal(shortcutPath.filename().c_str(), -1, desiredName.c_str(), -1, TRUE) != CSTR_EQUAL) {
+            unsigned duplicate = 2;
+            std::error_code existsError;
+            while (fs::exists(renamedPath, existsError)) {
+                if (existsError) break;
+                renamedPath = shortcutPath.parent_path() / (title + L" (" + std::to_wstring(duplicate++) + L").lnk");
+            }
+            if (existsError) {
+                log::writef("launcher", "could not check pinned taskbar label destination (error %d)", existsError.value());
+                continue;
+            }
+        } else {
+            renamedPath = shortcutPath;
         }
-        const fs::path renamedPath = shortcutPath.parent_path() / desiredName;
-        if (!MoveFileExW(shortcutPath.c_str(), renamedPath.c_str(), MOVEFILE_WRITE_THROUGH)) {
+
+        if (renamedPath != shortcutPath && !MoveFileExW(shortcutPath.c_str(), renamedPath.c_str(), MOVEFILE_WRITE_THROUGH)) {
             log::writef("launcher", "could not update pinned taskbar label (error %lu)", GetLastError());
-            break;
+            continue;
         }
-        SHChangeNotify(SHCNE_RENAMEITEM, SHCNF_PATHW, shortcutPath.c_str(), renamedPath.c_str());
+        if (renamedPath != shortcutPath) SHChangeNotify(SHCNE_RENAMEITEM, SHCNF_PATHW, shortcutPath.c_str(), renamedPath.c_str());
         SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, renamedPath.c_str(), nullptr);
-        log::writef("launcher", "updated pinned taskbar label to Vigil %s", VIGIL_VERSION_STRING);
-        break;
+        log::writef("launcher", "updated a pinned taskbar label to Vigil %s", VIGIL_VERSION_STRING);
     }
 
     CoUninitialize();
-    if (ec) log::writef("launcher", "could not enumerate pinned taskbar shortcuts (error %d)", ec.value());
 }
 
 void work() {
