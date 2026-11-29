@@ -27,6 +27,8 @@
 #include <windows.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <shobjidl.h>
 #include <tlhelp32.h>
 
 #include <algorithm>
@@ -200,9 +202,86 @@ std::string menuKeyName() {
     return keyName(vk);
 }
 
+void updatePinnedTaskbarLabel() {
+    wchar_t exePath[MAX_PATH] = {};
+    const DWORD exeLength = GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+    if (exeLength == 0 || exeLength >= MAX_PATH) {
+        log::writef("launcher", "could not resolve executable path for taskbar shortcut update (error %lu)", GetLastError());
+        return;
+    }
+
+    wchar_t appData[MAX_PATH] = {};
+    const HRESULT appDataResult = SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, appData);
+    if (FAILED(appDataResult)) {
+        log::writef("launcher", "could not resolve app data path for taskbar shortcut update (error 0x%08lx)",
+                    static_cast<unsigned long>(appDataResult));
+        return;
+    }
+    const fs::path pinnedDir = fs::path(appData) / L"Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar";
+    std::error_code ec;
+    if (!fs::is_directory(pinnedDir, ec)) {
+        if (ec) log::writef("launcher", "could not inspect pinned taskbar shortcuts (error %d)", ec.value());
+        return;
+    }
+
+    const HRESULT initResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(initResult)) {
+        log::writef("launcher", "could not initialize COM for taskbar shortcut update (error 0x%08lx)",
+                    static_cast<unsigned long>(initResult));
+        return;
+    }
+
+    std::wstring desiredName = L"Vigil ";
+    for (const char* p = VIGIL_VERSION_STRING; *p; ++p) desiredName.push_back(static_cast<wchar_t>(*p));
+    desiredName += L".lnk";
+    const std::wstring executable = fs::path(exePath).lexically_normal().wstring();
+
+    fs::directory_iterator it(pinnedDir, ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (_wcsicmp(it->path().extension().c_str(), L".lnk") != 0) continue;
+
+        IShellLinkW* shellLink = nullptr;
+        HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shellLink));
+        if (FAILED(hr)) {
+            log::writef("launcher", "could not read pinned taskbar shortcut (error 0x%08lx)", static_cast<unsigned long>(hr));
+            break;
+        }
+
+        IPersistFile* persistFile = nullptr;
+        hr = shellLink->QueryInterface(IID_PPV_ARGS(&persistFile));
+        if (SUCCEEDED(hr)) hr = persistFile->Load(it->path().c_str(), STGM_READ);
+
+        wchar_t target[MAX_PATH] = {};
+        WIN32_FIND_DATAW findData{};
+        if (SUCCEEDED(hr)) hr = shellLink->GetPath(target, MAX_PATH, &findData, SLGP_RAWPATH);
+
+        if (persistFile) persistFile->Release();
+        shellLink->Release();
+        if (FAILED(hr)) continue;
+
+        const std::wstring shortcutTarget = fs::path(target).lexically_normal().wstring();
+        if (CompareStringOrdinal(executable.c_str(), -1, shortcutTarget.c_str(), -1, TRUE) != CSTR_EQUAL) continue;
+
+        const fs::path shortcutPath = it->path();
+        if (CompareStringOrdinal(shortcutPath.filename().c_str(), -1, desiredName.c_str(), -1, TRUE) == CSTR_EQUAL) break;
+        const fs::path renamedPath = shortcutPath.parent_path() / desiredName;
+        if (!MoveFileExW(shortcutPath.c_str(), renamedPath.c_str(), MOVEFILE_WRITE_THROUGH)) {
+            log::writef("launcher", "could not update pinned taskbar label (error %lu)", GetLastError());
+            break;
+        }
+        SHChangeNotify(SHCNE_RENAMEITEM, SHCNF_PATHW, shortcutPath.c_str(), renamedPath.c_str());
+        log::writef("launcher", "updated pinned taskbar label to Vigil %s", VIGIL_VERSION_STRING);
+        break;
+    }
+
+    CoUninitialize();
+    if (ec) log::writef("launcher", "could not enumerate pinned taskbar shortcuts (error %d)", ec.value());
+}
+
 void work() {
     log::init((fs::path(paths::dataDirectory()) / "logs").string());
     log::writef("launcher", "Vigil.exe %s (build %s) starting", VIGIL_VERSION_STRING, VIGIL_BUILD_ID);
+    updatePinnedTaskbarLabel();
     // 1. Prepare.
     setStep(0, StepState::Active);
     std::wstring dll;
