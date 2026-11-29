@@ -180,6 +180,14 @@ impl Marks {
         self.save();
     }
 
+    /// The user's marks after an edit made in the C++ UI (P5_PLAN.md §3.4): replaces every mark,
+    /// keeps the path and the read-only state, and saves as any change does (`changed`). The UI's
+    /// operations ran on the C++ marks store the UI edits; this engine owns the file.
+    pub fn replace_from_user(&mut self, marks: BTreeMap<Text, Mark>) {
+        self.marks = marks;
+        self.changed();
+    }
+
     /// `touch`: the mark for `key` (created on first use), its name and update time.
     fn touch(&mut self, key: &[u8], name: &[u8]) -> &mut Mark {
         let now = self.clock.now_ms();

@@ -121,17 +121,170 @@ fn boundary_layout_is_stable() {
     assert_eq!(size_of::<VigilRsPlayerFrame>(), 144);
     assert_eq!(size_of::<VigilRsFrame>(), 72);
     assert_eq!(size_of::<VigilRsBuffer>(), 16);
+    assert_eq!(size_of::<VigilRsWStr>(), 16);
     let mut d = digest::Digest::default();
     for v in layout() {
         d.uint(v);
     }
     assert_eq!(vigil_rs_layout_digest(), d.value());
-    assert_eq!(vigil_rs_abi_version(), 1);
+    assert_eq!(vigil_rs_abi_version(), 2);
     assert_eq!(vigil_rs_panic_unwinds(), 1, "the workspace builds with panic = unwind");
     let info = vigil_rs_build_info();
     // SAFETY: a static string.
     let text = unsafe { std::slice::from_raw_parts(info.ptr, info.len) };
-    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 1)"));
+    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 2)"));
+}
+
+fn utf16(p: &Path) -> Vec<u16> {
+    p.to_string_lossy().encode_utf16().collect()
+}
+
+fn take(h: *mut VigilRsEngine, f: unsafe extern "C" fn(*mut VigilRsEngine, *mut VigilRsBuffer) -> i32) -> Vec<u8> {
+    let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
+    // SAFETY: live handle, valid out pointer; the buffer is copied and released once.
+    unsafe {
+        assert_eq!(f(h, &mut buf), STATUS_OK);
+        let v = std::slice::from_raw_parts(buf.ptr, buf.len).to_vec();
+        vigil_rs_buffer_free(buf);
+        v
+    }
+}
+
+unsafe extern "C" fn view_delta(h: *mut VigilRsEngine, out: *mut VigilRsBuffer) -> i32 {
+    // SAFETY: forwarded unchanged.
+    unsafe { vigil_rs_engine_view(h, 0, out) }
+}
+
+unsafe extern "C" fn view_full(h: *mut VigilRsEngine, out: *mut VigilRsBuffer) -> i32 {
+    // SAFETY: forwarded unchanged.
+    unsafe { vigil_rs_engine_view(h, 1, out) }
+}
+
+/// ABI 2, the primary role (P5_PLAN.md §3.3): with paths the engine writes the user's files, queues
+/// its log messages, and its view updates are framed, incremental and complete on request.
+#[test]
+fn primary_role_owns_the_files_and_sends_views() {
+    let dir = std::env::temp_dir().join(format!("vigil-ffi-primary-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("history")).unwrap();
+    let (history, marks, journal) =
+        (dir.join("history/players.json"), dir.join("history/marks.json"), dir.join("sessions"));
+    let (wh, wm, wj) = (utf16(&history), utf16(&marks), utf16(&journal));
+    let frames = golden();
+    let h = new_engine();
+    // SAFETY: live handle; every range outlives its call.
+    unsafe {
+        assert_eq!(
+            vigil_rs_engine_set_paths(h, VigilRsWStr::of(&wh), VigilRsWStr::of(&wm), VigilRsWStr::of(&wj)),
+            STATUS_OK
+        );
+        assert_eq!(vigil_rs_engine_reset_session(h, frames[0].time_ms), STATUS_OK);
+    }
+    let first = take(h, view_delta);
+    assert!(first.starts_with(b"VGVW") && first.ends_with(b"VEND"), "framed");
+    assert_eq!(first[8], 1, "the first update is a full one");
+    for f in &frames {
+        let m = marshal(f);
+        // SAFETY: live handle; `m` keeps every range alive for the call.
+        assert_eq!(unsafe { vigil_rs_engine_frame(h, &m.frame) }, STATUS_OK);
+        let v = take(h, view_delta);
+        assert_eq!(v[8], 0, "later updates are deltas");
+    }
+    let quiet = take(h, view_delta);
+    let full = take(h, view_full);
+    assert!(quiet.len() < 600, "nothing changed: a small update ({} bytes)", quiet.len());
+    assert!(full.len() > 10 * quiet.len(), "a full update carries every record ({} bytes)", full.len());
+    assert_eq!(full[8], 1);
+    // The golden arena's hopper is detected: its evidence went to the journal, its detection to the
+    // log queue.
+    let log = take(h, vigil_rs_engine_take_log);
+    let count = u32::from_le_bytes([log[8], log[9], log[10], log[11]]);
+    assert!(count > 0, "detections queued for the host's log");
+    assert!(log.windows(9).any(|w| w == b"DETECTION"), "a detection line");
+    assert_eq!(take(h, vigil_rs_engine_take_log)[8..12], [0, 0, 0, 0], "taken once");
+    assert!(std::fs::read_dir(&journal).map(|d| d.count()).unwrap_or(0) == 1, "one journal file");
+    // A UI edit (the view's marks encoding) is saved to the marks file.
+    let mut user = std::collections::BTreeMap::new();
+    user.insert(
+        b"name:Friend".to_vec(),
+        vigil_formats::marks::Mark {
+            key: b"name:Friend".to_vec(),
+            name: b"Friend".to_vec(),
+            exempt: true,
+            ..Default::default()
+        },
+    );
+    let bytes = vigil_detection::view::encode_marks(&user);
+    // SAFETY: live handle; `bytes` outlives the calls.
+    unsafe {
+        assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr::of(&bytes)), STATUS_OK);
+        assert_eq!(vigil_rs_engine_flush_history(h), STATUS_OK);
+        vigil_rs_engine_free(h);
+    }
+    let saved = std::fs::read_to_string(&marks).expect("marks saved");
+    assert!(saved.contains("\"name:Friend\"") && saved.contains("\"exempt\": true"), "{saved}");
+    assert!(std::fs::read_to_string(&history).expect("history flushed").contains("\"players\""));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ABI 2 entry points refuse what they must and never panic; a poisoned engine refuses them all.
+#[test]
+fn abi2_hostile_inputs_are_refused() {
+    let h = new_engine();
+    let nul: Vec<u16> = "C:\\a\0b".encode_utf16().collect();
+    let long = vec![u16::from(b'a'); vigil_rs::MAX_PATH_UNITS + 1];
+    // SAFETY: live handle; null pointers and bad lengths are what the functions must refuse.
+    unsafe {
+        let null_len = VigilRsWStr { ptr: std::ptr::null(), len: 4 };
+        assert_eq!(vigil_rs_engine_set_paths(h, null_len, VigilRsWStr::EMPTY, VigilRsWStr::EMPTY), STATUS_REFUSED);
+        assert_eq!(
+            vigil_rs_engine_set_paths(h, VigilRsWStr::of(&nul), VigilRsWStr::EMPTY, VigilRsWStr::EMPTY),
+            STATUS_REFUSED
+        );
+        assert_eq!(
+            vigil_rs_engine_set_paths(h, VigilRsWStr::EMPTY, VigilRsWStr::of(&long), VigilRsWStr::EMPTY),
+            STATUS_REFUSED
+        );
+        for bad in [&b"x"[..], &[1, 0, 0, 0], &[0xff, 0xff, 0xff, 0x7f], &[0, 0, 0, 0, 9]] {
+            assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr::of(bad)), STATUS_REFUSED);
+        }
+        assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr { ptr: std::ptr::null(), len: 1 }), STATUS_REFUSED);
+        assert_eq!(vigil_rs_engine_view(h, 0, std::ptr::null_mut()), STATUS_REFUSED);
+        assert_eq!(vigil_rs_engine_take_log(h, std::ptr::null_mut()), STATUS_REFUSED);
+        assert_eq!(vigil_rs_engine_flush_history(std::ptr::null_mut()), STATUS_REFUSED);
+        // Without paths: the shadow role writes nothing and queues nothing.
+        assert_eq!(take(h, vigil_rs_engine_take_log), [0u8; 12]);
+        assert_eq!(vigil_rs_engine_flush_history(h), STATUS_OK);
+        // Empty marks are valid; the engine still works.
+        assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr::of(&[0, 0, 0, 0])), STATUS_OK);
+        assert_eq!(vigil_rs_engine_selftest_panic(h), STATUS_PANICKED);
+        assert_eq!(
+            vigil_rs_engine_set_paths(h, VigilRsWStr::EMPTY, VigilRsWStr::EMPTY, VigilRsWStr::EMPTY),
+            STATUS_POISONED
+        );
+        assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr::of(&[0, 0, 0, 0])), STATUS_POISONED);
+        assert_eq!(vigil_rs_engine_flush_history(h), STATUS_POISONED);
+        let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 7 };
+        assert_eq!(vigil_rs_engine_view(h, 1, &mut buf), STATUS_POISONED);
+        assert!(buf.ptr.is_null() && buf.len == 0, "no buffer from a poisoned engine");
+        assert_eq!(vigil_rs_engine_take_log(h, &mut buf), STATUS_POISONED);
+        vigil_rs_engine_free(h);
+    }
+}
+
+/// The log queue keeps at most `MAX_QUEUED_LOG_LINES` messages and counts what it dropped.
+#[test]
+fn log_queue_is_bounded() {
+    use vigil_detection::sinks::LogSink;
+    let max = vigil_rs::handle::MAX_QUEUED_LOG_LINES;
+    let mut q = vigil_rs::handle::LogQueue::default();
+    for i in 0..max + 25 {
+        q.write("detections", format!("line {i}").as_bytes());
+    }
+    let (lines, dropped) = q.take();
+    assert_eq!((lines.len(), dropped), (max, 25));
+    assert_eq!(lines[0].1, b"line 25", "the oldest are dropped");
+    assert_eq!(q.take(), (Vec::new(), 0), "taking empties the queue and its count");
 }
 
 /// A frame through the ABI drives the engine exactly as the frame itself: every digest equal after

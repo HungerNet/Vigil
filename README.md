@@ -92,11 +92,14 @@ cd rust; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo tes
 python tools\ci\cross_formats.py --cpp build\Release\VigilFormats.exe --rust rust\target\release\vigil-fmt.exe --fixtures tests\fixtures --work build\round-trips
 ```
 
-`-DVIGIL_RUST_ENGINE=ON` links the Rust engine into `Vigil.dll`, where it runs in shadow mode beside
-the C++ engine (RUST_PLAN P4; Status → Diagnostics "Engine parity"), and adds the shadow tests
-(`shadow_tests`, `VigilShadow`) to CTest; CI and therefore every release build with it. Without it
-the DLL says "not in this build". `-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the Rust tools
-and adds the Rust tests, the format round trips, engine parity and test parity to CTest.
+`-DVIGIL_RUST_ENGINE=ON` links the Rust engine into `Vigil.dll`, where it **drives Vigil** (RUST_PLAN
+P5; the C++ engine runs beside it as the standby and is the hidden fallback for one release,
+`"diagnostics.cppEngine": true`; Status → Diagnostics "Engine", "Engine parity"), and adds the
+engine host tests (`shadow_tests`, `VigilShadow`) to CTest; CI and therefore every release build with
+it. It needs `rust/.cargo/config.toml` (the static CRT) and refuses to configure without it.
+Without the option the DLL runs on the C++ engine alone. `-DVIGIL_BUILD_RUST=ON` makes
+`cmake --build` build the Rust tools and adds the Rust tests, the format round trips, engine parity
+and test parity to CTest.
 
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
 `Vigil.dll`. The version comes from `version.yaml`. The Java shims (`src/game/bytecode/`) are
@@ -113,7 +116,8 @@ src/identity/    nick detection and denickers; src/net/ HTTPS for them          
 src/ui/          native OpenGL interface: renderer, fonts, icons, themes, widgets, pages, records
 src/game/        Minecraft adapter over JNI: sampler, context, chat, utilities, alerts, highlight
 src/platform/    DLL bootstrap, render/input hooks, runtime version guard, Vigil.exe launcher
-src/shadow/      the Rust engine in shadow mode: host, C ABI header, digests, full-state dump
+src/shadow/      the engine host (Rust drives, C++ standby and fallback, failover), the view of
+                 the Rust engine, its C ABI header and wrapper, digests, full-state dump, P4 shadow
 tests/           five suites (+ the shadow host's), shared framework, simulator, scenario corpus
                  and generator, golden trace, fixtures shared with Rust (tests/fixtures)
 tools/           preview harness, trace replay, parity probe, shadow mode offline, format
@@ -133,7 +137,8 @@ docs/            architecture, validation, release process, audits and reports
 [Live validation](docs/LIVE_VALIDATION.md) · [Release process](docs/RELEASE_PROCESS.md) ·
 [Rust plan](RUST_PLAN.md) ([P1](P1_PLAN.md), [P2](P2_PLAN.md), [report](docs/RUST_P1_P2_REPORT.md);
 [P3](P3_PLAN.md), [P3A](P3A_PLAN.md), [report](docs/RUST_P3A_REPORT.md);
-[P3B](P3B_PLAN.md), [report](docs/RUST_P3B_REPORT.md)) ·
+[P3B](P3B_PLAN.md), [report](docs/RUST_P3B_REPORT.md);
+[P4](P4_PLAN.md), [report](docs/RUST_P4_REPORT.md); [P5](P5_PLAN.md), [report](docs/RUST_P5_REPORT.md)) ·
 [Tech debt](docs/TECH_DEBT.md)
 
 **Design and earlier passes:** [Quality report](docs/QUALITY_REPORT.md) ·

@@ -10,6 +10,10 @@
 
 namespace vigil::detection {
 
+// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
+// the failover set this object's state directly. No logic in the engine depends on it.
+struct EngineAccess;
+
 struct EvidenceValue {
     // Measure   a measured quantity (the first one with a limit is what the evidence is about)
     // Expected  what vanilla play produces in this player's context (the envelope's center)
@@ -114,6 +118,8 @@ public:
     void resume(double nowMs, float carry = 1.f);
 
 private:
+    friend struct EngineAccess;
+
     float value_ = 0.f;
     double lastMs_ = -1.0;
     double lastDetectionMs_ = -1e18;

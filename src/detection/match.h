@@ -18,6 +18,10 @@
 
 namespace vigil::detection {
 
+// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
+// the failover set this object's state directly. No logic in the engine depends on it.
+struct EngineAccess;
+
 enum class GamePhase : std::uint8_t { Idle, Lobby, Queue, Match, PostGame, Replay };
 
 const char* gamePhaseName(GamePhase p);
@@ -51,6 +55,8 @@ public:
     bool inMatch() const { return phase_ == GamePhase::Match || phase_ == GamePhase::PostGame; }
 
 private:
+    friend struct EngineAccess;
+
     GamePhase phase_ = GamePhase::Idle;
     GamePhase lastSolid_ = GamePhase::Idle;   // last phase other than Idle (scoreboard flicker)
     bool postGame_ = false;

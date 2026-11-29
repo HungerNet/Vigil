@@ -499,6 +499,10 @@ void App::initialize(Host* host, detection::Engine* engine) {
 
 bool App::initialized() const { return d_->ready; }
 
+void App::setEngine(detection::Engine* engine) {
+    if (engine) d_->engine = engine;
+}
+
 void App::open() {
     Impl& d = *d_;
     if (d.open && !d.closing) return;

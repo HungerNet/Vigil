@@ -18,6 +18,7 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 | Rust engine parity | The Rust engine's entire state equals the C++ engine's on the corpus under 416 configurations and on ≥ 1 000 generated scenarios, and so do its persistence sinks (journal, history, log channel, marks file, profiles) and the marks state machine; it reproduces the golden outcome byte for byte | `engine_parity.py`, `replay-check --engine`, `cargo test` | CI (§9) |
 | Rust test parity | Every C++ engine test has a Rust counterpart of the same name that passes, counts the same expectations and feeds the engine the same frames; property tests of every §5 invariant | `test_parity.py`, `cargo test` | CI (§10) |
 | Shadow mode | The Rust engine as linked into `Vigil.dll` (C ABI, host, digests) agrees with the C++ engine on recorded, corpus and generated sessions with live-like host events, and reports every injected difference; the ABI refuses hostile input and contains panics | `shadow_tests`, `VigilShadow`, `vigil-ffi` tests | CI (§11); in game: Status → Diagnostics "Engine parity" |
+| Engine switch | The Rust engine drives through the DLL's engine host: the view equals it after every call, the C++ standby agrees every frame, the files it writes are the C++ engine's bytes with one writer, a Rust failure hands over to the C++ engine without losing the session, and every injected fault is handled | `VigilShadow --primary/--sinks/--failover/--host-sensitivity`, `shadow_tests`, `vigil-ffi` tests | CI (§12); in game: Status → Diagnostics "Engine", "Engine parity" |
 | Self-check | `Vigil.exe` embeds the runtime of the same version and build | `Vigil.exe --self-check` | CI (build + publish) |
 | UI smoke | Every page renders | `VigilPreview --shot` | CI (informational) |
 | Preview review | Layout, language, motion look right | `VigilPreview` screenshots | Each UI change, by hand |
@@ -32,7 +33,7 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 | `records` | 11 | 78 | Marks (confirm/watch/exempt rules, notes, reasons, search), add-by-name binding, engine exemption, marks/settings format guards, JSON round trip, saved profiles (round trip, check remapping, hostile files, store) |
 | `validation` | 11 | 208 | Confidence invariants, match lifecycle, player-state table, envelopes, determinism, trace round trip, golden trace; engine configuration (declaration = committed fixture, registry changes only between frames, engines share nothing, exact config documents, hostile documents refused) |
 | `ui_logic` | 5 | 60 | Typed slider values, focus order, uncertain-finding wording, interface sounds, higher contrast |
-| `shadow` (P4, `-DVIGIL_RUST_ENGINE=ON`) | 9 | 52 | The shadow host over `vigil_rs.lib`: ABI and start checks, the golden trace with host events, the marks document (= `Marks::save` bytes, read back identically by C++ and Rust), refusals, a caught panic poisons the handle, the difference report, kill switch, cost budget, no file written, configuration changes |
+| `shadow` (P4, P5; `-DVIGIL_RUST_ENGINE=ON`) | 14 | 81 | The engine host (P5): which engine drives (default, fallback switch, standby off), the user's marks untouched at start and an edit saved by Rust, one writer per file (each detection logged once, one journal), failover keeps the session (= the C++ engine alone, no log line lost or doubled; a new C++ engine without a standby), a broken view repaired or handed over. The shadow (P4): ABI and start checks, the golden trace with host events, the marks document, refusals, a caught panic poisons the handle, the difference report, kill switch, cost budget, no file written, configuration changes |
 
 Run them:
 
@@ -153,8 +154,8 @@ falsified once (docs/RUST_P3B_REPORT.md §5).
 | Job | Required | What |
 |---|---|---|
 | Workflow lint | ✅ | `actionlint` (with shellcheck) on every workflow |
-| Version, release notes, docs, golden trace, engine globals | ✅ | `tools/ci/validate_repo.py metadata · links · golden · engine-globals` |
-| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the released DLL links the Rust engine); all suites, the shadow host tests and shadow mode offline (§11), the format fixtures; the DLL contains the Rust engine; golden replay; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; C++ ↔ Rust engine parity with sinks, shadow digests and marks scripts (§9); test parity (§10); `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
+| Version, changelog, docs, golden trace, engine globals | ✅ | `tools/ci/validate_repo.py metadata · links · golden · engine-globals` |
+| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the released DLL is driven by the Rust engine); all suites, the engine host tests, shadow mode and the engine switch offline (§11, §12), the format fixtures; the DLL contains the Rust engine; golden replay; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; C++ ↔ Rust engine parity with sinks, shadow digests and marks scripts (§9); test parity (§10); `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
 | UI smoke renders | informational | Every page rendered on the runner; screenshots uploaded |
 | Java shims reproducible | informational | javac output differs across JDK patches |
 | Validation complete | ✅ | One status for branch protection |
@@ -333,7 +334,52 @@ perturbation that changes only internal state for a moment — one player 0.25 b
 single frame — is not a behavioral difference; the sensitivity faults are therefore chosen to reach
 the outputs (a one-ulp position error surfaces at the next 10-tick speed sample, 9 frames later).
 
+Since P5 this is the **C++ fallback mode** (`diagnostics.cppEngine`): the code path is unchanged
+(it runs inside the engine host, §12) and `VigilShadow --all` keeps proving it.
+
 **Live differences** are classified as RUST_PLAN §6.3 requires, from the difference report
 ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) L20): reproduce offline from a trace of the session, then
 record the classification (expected implementation difference, benign, regression) in the release's
 tracking issue and, for a regression, fix the Rust side and add the trace as a test.
+
+## 12. The engine switch (RUST_PLAN P5)
+
+Since P5 the Rust engine **drives** `Vigil.dll` ([P5_PLAN.md](../P5_PLAN.md) §3). The host is
+`src/shadow/host.*`: it decides which engine drives (the Rust engine; the C++ engine when
+`diagnostics.cppEngine` is on, the build has no Rust engine, or the Rust engine cannot start), gives
+the driving engine the user's files, and runs the other one beside it. The UI reads the **view**: a
+C++ `Engine` that never computes, updated after every Rust call from `vigil_rs_engine_view`
+(`vigil-detection/src/view.rs` writes it, `src/shadow/view.cpp` reads it). Only what changed
+crosses; every delta is exact by construction (ids where the items have them; the push counts of
+`Fifo`/`Series`, which allow no other mutation, where they do not), and the host checks anyway.
+
+**What the host checks, after every call, in the game.** The view against the Rust engine with
+the P4 digests (pulse, marks, one sweep slot per frame — every slot within 100 frames): a mismatch
+triggers a full update, checked in every slot; a second mismatch hands over to the C++ engine. The
+C++ standby against the Rust engine with the same digests: a difference is reported as in P4 (the
+report says which engine drove) and the standby stops. Any failure of the Rust engine — a caught
+panic, a refusal, a view that cannot be repaired — hands over to the standby in the same pump (it
+already ran the call; its log lines of that call are written if the Rust engine's were not), or,
+without a standby in agreement, to a new C++ engine with a new session.
+
+| Instrument | Where | Proves |
+|---|---|---|
+| Rust drives exactly | `VigilShadow --primary` (CTest `shadow_mode`, CI): the golden trace, the corpus, 1 000 generated sessions with live-like host events; every sweep slot after every call for the first 200 (`--strict-count`) | The view = the Rust engine on every call (digests), and = the standby in what the digests do not cover (match tracker, session start, marks state; `EngineAccess::extrasDifference`); the full state equals the Rust engine's own dump at the end; the standby agrees on every frame; no repair, no failover |
+| One writer, the C++ bytes | `VigilShadow --sinks` (part of `--all`, 200 generated + golden + corpus) | Each session through the host in C++ mode and in Rust mode (with the standby) in fresh data folders: marks file, history, journal (all files, in name order) and the detections log (without timestamps) identical, wall clock masked as §9 masks it |
+| Failover | `VigilShadow --failover` (100 sessions), `shadow_tests` | A Rust panic (test entry) at a different frame in each session: the standby drives from that frame on, every later frame and the final state equal the C++ engine alone's, and so do the files; without a standby a new C++ engine takes over |
+| Faults the host must handle | `VigilShadow --host-sensitivity` | A corrupted, a value-altered and a truncated view update are repaired (one full update each); permanently corrupted updates and a Rust engine running another configuration than the UI's hand over to the C++ engine; a Rust-only world change, session reset or marks change is a standby difference with a complete report while the view stays exact |
+| ABI 2 | `cargo test` (`vigil-ffi/tests/abi.rs`) | Paths, user marks, history flush, view and log queue: the primary role writes the files and frames its updates; hostile paths (null with a length, a NUL inside, too long), malformed marks and null outputs are refused; a poisoned engine refuses all of them; the log queue is bounded |
+| Cost | `VigilShadow --host-bench` (by hand) | Per frame, compute only and with the data folder: C++ alone, C++ + Rust shadow (P4), Rust alone, Rust + C++ standby (P5_PLAN V10) |
+
+```powershell
+build\Release\VigilShadow.exe --primary --count 1000 --trace tests\traces\golden-arena.vtrace
+build\Release\VigilShadow.exe --sinks --count 200 --trace tests\traces\golden-arena.vtrace
+build\Release\VigilShadow.exe --failover --count 100
+build\Release\VigilShadow.exe --host-sensitivity --trace tests\traces\golden-arena.vtrace
+build\Release\VigilShadow.exe --host-bench --count 100
+```
+
+**Live** (LIVE_VALIDATION L21): Status → Diagnostics "Engine" says which engine drives;
+"Engine parity" counts the frames on which the C++ standby agreed with it. A difference is
+classified exactly as in §11. The fallback for one release: `"diagnostics.cppEngine": true` in
+`config.json`.

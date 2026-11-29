@@ -29,6 +29,7 @@ use crate::cpp;
 use crate::evidence::{Detection, Evidence, EvidenceValue, Text, derive_envelope};
 use crate::fmt;
 use crate::hashorder::{FastMap, HashOrder};
+use crate::lists::{Fifo, Series};
 use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
@@ -125,7 +126,7 @@ pub struct Engine {
     match_: MatchTracker,
     marks: Marks,
     alerts: VecDeque<Alert>,
-    debug_log: VecDeque<DebugLine>,
+    debug_log: Fifo<DebugLine>,
     recent_combat: Vec<CombatEvent>,
     filtered: Vec<FilteredEntity>,
     stats: EngineStats,
@@ -179,7 +180,7 @@ impl Engine {
             match_: MatchTracker::default(),
             marks: Marks::default(),
             alerts: VecDeque::new(),
-            debug_log: VecDeque::new(),
+            debug_log: Fifo::new(),
             recent_combat: Vec::new(),
             filtered: Vec::new(),
             stats: EngineStats::default(),
@@ -288,7 +289,7 @@ impl Engine {
     pub fn alert_seq(&self) -> u64 {
         self.alert_seq
     }
-    pub fn debug_log(&self) -> &VecDeque<DebugLine> {
+    pub fn debug_log(&self) -> &Fifo<DebugLine> {
         &self.debug_log
     }
     pub fn stats(&self) -> &EngineStats {
@@ -338,6 +339,11 @@ impl Engine {
     }
     pub fn stalled(&self) -> bool {
         self.tick < self.stall_until
+    }
+    /// The tick until which the world is treated as stalled (`stalled()` compares it; a view of the
+    /// engine carries the value itself).
+    pub fn stall_until(&self) -> Tick {
+        self.stall_until
     }
     pub fn track(&self, entity_id: i32) -> Option<&PlayerTrack> {
         self.tracked.get(&entity_id).map(|t| &t.track)
@@ -739,14 +745,14 @@ impl Engine {
         }
     }
 
-    fn push_point(h: &mut Vec<ConfidencePoint>, t: f64, v: f32) {
+    fn push_point(h: &mut Series<ConfidencePoint>, t: f64, v: f32) {
         h.push(ConfidencePoint { time_ms: t, value: v });
         if h.len() > 720 {
             // Keep the whole session visible: halve resolution of the older half.
             let half = h.len() / 2;
             let compact: Vec<ConfidencePoint> =
                 h.iter().enumerate().filter(|(i, _)| !(*i < half && i % 2 == 1)).map(|(_, p)| *p).collect();
-            *h = compact;
+            h.replace(compact);
         }
     }
 

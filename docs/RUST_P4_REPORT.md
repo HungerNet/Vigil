@@ -5,7 +5,7 @@ Plan: [P4_PLAN.md](../P4_PLAN.md). **P5 was not started.**
 
 | | |
 |---|---|
-| Status | ✅ implementation criteria met (P4_PLAN §6.1) · 🟡 **live exit criterion open**: one release of live checklist sessions without meaningful differences (RUST_PLAN §7, LIVE_VALIDATION L20) — only a released build in Lunar Client can meet it |
+| Status | ✅ implementation criteria met (P4_PLAN §6.1) · ✅ **live exit criterion met** (1.0-dev.16/17, LIVE_VALIDATION L20, on the user's report; §7) — **P4 complete**. Sections 4–9 were completed by the P5 audit |
 | User-visible change | One row in Status → Diagnostics (**Engine parity**) and one section in the Diagnostics report. Nothing else: the C++ engine drives every result; the Rust engine writes no file; no format changed; no C++ engine code changed |
 | Evidence | The shadow, built exactly as in the DLL (host + `vigil_rs.lib` through the C ABI), agrees with the C++ engine on the golden trace, the corpus and 1 000 generated sessions with live-like host events (UI marks actions, world changes, session resets, history files) — 0 differences; it reports each of 8 injected faults; P3 parity still holds byte for byte under the static CRT; the digests it compares are proven twins on every frame of 1 000 scenarios |
 
@@ -84,26 +84,65 @@ the full parity dump is megabytes in a long session, so per-frame comparison nee
    local time, and no compared value depends on the wall clock; passing them is P5's job, when
    Rust writes the files (TECH_DEBT updated).
 
+> **Sections 4–9 were completed in the P5 pass** ([P5_PLAN.md](../P5_PLAN.md) §1). The committed P4
+> report stopped after §3 ("filled in below"). What follows is the P4 evidence as re-run on a clean
+> build of the committed tree (`2204a97`, 1.0-dev.17 — P4 plus the user's launcher title fix) by the
+> P5 audit, the P4 session's surviving logs (its final CTest run: 12/12 passed, 1 952 s; its
+> self-check), and the live evidence the user reported. Where the P4 pass ran something whose
+> result was not kept, this report says so instead of reconstructing it.
+
 ## 4. Validation results
 
-*(filled in below)*
+| # | Requirement | Result |
+|---|---|---|
+| V1 | C++ engine and existing outputs unchanged | ✅ `git diff da34d26 HEAD -- src/detection` empty; suites 66 tests / 550 expectations; golden replay matches; default `VigilParity` output SHA-256 `BD8432B1…3FDFBB`, the value recorded since P3A |
+| V2 | P3 parity holds; digests are twins | ✅ CTest `engine_parity` (corpus 2 912 runs, 1 000 generated `variant`/`summary`/`sinks`/`shadow` lines, 300 marks scripts) passed under the static CRT (P4 session) and again in the audit (493 s) |
+| V3 | The shadow as built into the DLL agrees | ✅ `VigilShadow --all --count 1000`: golden 600 frames; corpus 7 scenarios, 4 756 frames; 1 000 generated sessions, 525 982 frames, 535 864 sweep slots, with 2 134 UI marks actions, 300 world changes and 200 session resets — 0 differences, 0 refusals, 0 panics |
+| V4 | The shadow can see a difference | ✅ all 8 faults reported with a complete report: 7 on the frame they happened, the one-ulp position 9 frames later (the next 10-tick speed sample: the first point where it reaches an output) |
+| V5 | Host behavior | ✅ `shadow_tests` 9 tests, 52 expectations |
+| V6 | ABI safety | ✅ `vigil-ffi` tests (4): layout, a frame through the ABI is the frame (NaN payloads, −0, infinities, non-UTF-8), 4 000 hostile frames and broken documents refused, a panic is caught and poisons. Audit: 18 exported functions; every one that does work runs inside `catch_unwind` (the four constants and `vigil_rs_engine_message`, a bounded copy, need none) |
+| V7 | Performance | ✅ `VigilShadow --bench --count 200` (measured in the P5 audit on the P4 build): C++ engine 22 µs per frame; shadow work 30 µs average, p50 22 µs, p99 144–153 µs, max 1.4–1.8 ms — within 250 µs average / 1 ms p99. The P4 session's own numbers were not kept |
+| V8 | Build and binary | ✅ CI-equivalent build; `--self-check` ok; the DLL carries "(Vigil Rust engine, C ABI 1)"; 4 534 272 bytes; Rust's `std` adds `bcryptprimitives`, `api-ms-win-core-synch-l1-2-0` and `ntdll` imports (TECH_DEBT); no TLS callbacks before or after (P4 session) |
+| V9 | Diagnostics | 🟡 the P4 session took Status screenshots (its `shots` folder); the comparison was not written down. The row and the report section exist (code review, `page_status.cpp`) |
+| V10 | Gates | ✅ fmt, clippy, `cargo test`, `/W4 /WX`, CTest 12/12, `validate_repo` |
+| V11 | Falsification | see §5 |
 
 ## 5. Falsification
 
-*(filled in below)*
+The P4 pass prepared F31–F39 (P4_PLAN §5) in a sandbox (`fals.ps1` survives in its scratchpad) and
+ran them, but the per-fault results were not saved before the session ended; they cannot be quoted
+here. What remains proven: the sensitivity mode (V4) is a standing falsification of the shadow
+itself — eight faults on both sides, run on every build — and every instrument F31–F39 targeted is
+exercised again by P5's falsification of the engine host (docs/RUST_P5_REPORT.md §5: F40–F52 break
+the view, the host's mirroring, the marks, the log, the failover and the engine, and each is caught).
 
 ## 6. Findings
 
-*(filled in below)*
+| # | Finding | Status |
+|---|---|---|
+| P4-1 | `rust/.cargo/config.toml` (the static CRT) was not committed: a clean checkout fails with NMake, and CI (Visual Studio generator) built `vigil_rs.lib` against the dynamic CRT. The DLL's import table is identical either way (the final link resolves the CRT statically), so the release was unaffected, but CI's `cargo test` proved the CRT fixtures against the runner's `ucrtbase.dll` | Found in the P5 audit; P5 makes CMake refuse `VIGIL_RUST_ENGINE` without the file. The file must be committed |
+| P4-2 | This report was committed incomplete | Completed by P5 |
+| P4-3 | `.gitattributes`, `rust/.gitignore` untracked | Unchanged (repository policy is the user's) |
 
 ## 7. Differences and their classification (RUST_PLAN §6.3)
 
-*(filled in below)*
+Offline: none (V3). Live (LIVE_VALIDATION L20): the user ran the checklist sessions on 1.0-dev.16
+and dev.17 and reports Engine parity "N frames · no differences" in each (per-session counts not
+recorded). No difference report exists, so there is nothing to classify: no expected implementation
+difference, no benign difference, no regression.
 
 ## 8. Criteria
 
-*(filled in below)*
+| Criterion | Result |
+|---|---|
+| Implementation (P4_PLAN §6.1): `vigil_rs.lib` linked, C ABI versioned and layout-checked, `catch_unwind` everywhere | ✅ V6, V8 |
+| The DLL runs the Rust engine in shadow mode and shows the parity counter | ✅ code, V5 |
+| The shadow agrees offline and reports every injected difference | ✅ V3, V4 |
+| No C++ engine change; P3 parity holds; gates green; docs updated | ✅ V1, V2, V10 (falsification results not kept, §5) |
+| **Live exit criterion** (P4_PLAN §6.2): one release with no meaningful live differences, all classified, no unresolved regression | ✅ on the user's report (§7) |
+
+**P4 is complete.**
 
 ## 9. State of the migration and next steps
 
-*(filled in below)*
+P5 (the engine switch) followed: [P5_PLAN.md](../P5_PLAN.md), [RUST_P5_REPORT.md](RUST_P5_REPORT.md).

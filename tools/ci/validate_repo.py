@@ -1,8 +1,10 @@
 """Repository checks run by .github/workflows/validate.yml (docs/RELEASE_PROCESS.md).
 
     python tools/ci/validate_repo.py metadata [--github-output FILE]
-        version.yaml is well formed, has a changelog entry for the version, and the release notes
-        name the version. Writes version, run, tag and asset name to FILE (GitHub step outputs).
+        version.yaml is well formed and has a changelog entry for the version.
+        Writes version, run, tag and asset name to FILE (GitHub step outputs).
+    python tools/ci/validate_repo.py release-body --output FILE
+        Writes the current version's changelog entry from version.yaml as Markdown.
     python tools/ci/validate_repo.py links
         Every relative link in the repository's Markdown files points at an existing file.
     python tools/ci/validate_repo.py golden
@@ -54,16 +56,38 @@ def check_metadata(github_output):
     if dev and not re.search(rf"(?m)^\s*Dev {dev.group(1)}\b", text) and not re.search(
             rf"(?m)^\s*Dev [\d-]*\b{dev.group(1)}:", text):
         problems.append(f"version.yaml description has no 'Dev {dev.group(1)}:' entry")
-    notes = ROOT / "docs" / "RELEASE_NOTES.md"
-    if not notes.exists():
-        problems.append("docs/RELEASE_NOTES.md is missing (it becomes the release body)")
-    elif version and version not in notes.read_text(encoding="utf-8")[:600]:
-        problems.append(f"docs/RELEASE_NOTES.md does not mention {version} near the top (it becomes the release body)")
     if github_output:
         with open(github_output, "a", encoding="utf-8") as out:
             out.write(f"version={version}\nrun={run}\ntag={version}\nasset={asset_name(version)}\n")
     print(f"version {version}, run={run}, asset {asset_name(version)}")
     return problems
+
+
+def make_release_body():
+    _, version, _ = read_version()
+    dev = re.search(r"-dev\.(\d+)$", version)
+    text = (ROOT / "version.yaml").read_text(encoding="utf-8")
+    headings = list(re.finditer(r"(?m)^  Dev ([\d-]+):\s*$", text))
+    selected = None
+    if dev:
+        number = dev.group(1)
+        selected = next((heading for heading in headings
+                         if heading.group(1) == number or heading.group(1).endswith(f"-{number}")), None)
+    elif headings:
+        selected = headings[-1]
+    if selected is None:
+        raise ValueError(f"version.yaml has no changelog entry for {version}")
+
+    end = next((heading.start() for heading in headings if heading.start() > selected.start()), len(text))
+    lines = []
+    for line in text[selected.end():end].splitlines():
+        if line.startswith("  "):
+            line = line[2:]
+        if line.strip():
+            lines.append(line)
+    if not lines:
+        raise ValueError(f"version.yaml changelog entry for {version} is empty")
+    return f"## Vigil {version}\n\n" + "\n".join(lines) + "\n"
 
 
 def check_links():
@@ -138,6 +162,18 @@ def main(argv):
     if cmd == "metadata":
         out = argv[argv.index("--github-output") + 1] if "--github-output" in argv else None
         return fail(check_metadata(out))
+    if cmd == "release-body":
+        if "--output" not in argv:
+            print("release-body requires --output FILE")
+            return 2
+        output = pathlib.Path(argv[argv.index("--output") + 1])
+        try:
+            output.write_text(make_release_body(), encoding="utf-8")
+        except (OSError, ValueError) as error:
+            print(f"::error::{error}")
+            return 1
+        print(f"release body written to {output}")
+        return 0
     if cmd == "links":
         return fail(check_links())
     if cmd == "golden":

@@ -1,14 +1,15 @@
 #pragma once
 // Vigil shadow mode — the Rust engine beside the C++ engine (RUST_PLAN.md §6.3, P4_PLAN.md §3).
 //
-// The C++ engine drives the product. A Shadow owns one Rust engine (vigil_rs.lib, C ABI in
-// vigil_rs.h) and hands it exactly what the C++ engine receives — the same frames, configuration
-// snapshots, marks and history, at the same points — then compares the two after every frame with
-// binary digests (digest.h). Nothing the Rust engine concludes reaches the user: the Shadow only
-// ever holds a const reference to the C++ engine, and the Rust engine has no path and no sink, so
-// it writes none of the user's files.
+// Since RUST_PLAN P5 the Rust engine drives Vigil (host.h); this is Vigil's C++ fallback mode
+// (`diagnostics.cppEngine`), exactly as P4 built it: the C++ engine drives the product, and a Shadow
+// owns one Rust engine (rust_engine.h, the C ABI in vigil_rs.h) and hands it exactly what the C++
+// engine receives — the same frames, configuration snapshots, marks and history, at the same points
+// — then compares the two after every frame with binary digests (digest.h). Nothing the Rust engine
+// concludes reaches the user: the Shadow only ever holds a const reference to the C++ engine, and
+// the Rust engine has no path and no sink, so it writes none of the user's files.
 //
-// Host call sequence (game/runtime.cpp; tools/shadow/shadow.cpp does the same offline):
+// Host call sequence (EngineHost in C++ mode; tools/shadow/shadow.cpp does the same offline):
 //
 //   engine.setHistoryPath / setMarksPath / setJournalDirectory
 //   shadow.start(engine, historyBytes)                 checks, schema, configuration, marks, history
@@ -27,6 +28,7 @@
 // "not in this build".
 
 #include "../detection/engine.h"
+#include "rust_engine.h"
 
 #include <cstdint>
 #include <deque>
@@ -56,18 +58,33 @@ struct ShadowStatus {
     long long differenceTick = 0;
     std::string differenceKind;      // "pulse", "sweep slot 4", "marks", "configuration", …
     std::string reportPath;          // the difference report, when one was written
-    double avgMicros = 0.0;          // shadow cost per frame (Rust frame + digests on both sides)
+    double avgMicros = 0.0;          // comparison cost per frame (the other engine's frame + digests)
     double peakMicros = 0.0;
 };
 
 struct ShadowOptions {
     std::string reportDirectory;     // where difference reports go (empty: none are written)
     std::string version;             // product version and build, for reports
+    std::string driver = "C++";      // which engine drives the product (said in reports)
     std::size_t frameRing = 200;     // frames kept for a difference report
     std::size_t sweepPeriod = 100;   // every sweep slot is compared at least every this many frames
     double budgetMicros = 2000.0;    // average shadow cost per frame above which the shadow suspends
     std::size_t budgetWindow = 200;  // frames the average is taken over (0: no budget)
 };
+
+// Everything a difference report holds (RUST_PLAN §6.3): written by the shadow (C++ drives) and by
+// the engine host's standby comparison (Rust drives). Contains player names.
+struct DifferenceReport {
+    std::string directory, version, buildInfo, driver;
+    std::uint32_t abi = 0;
+    std::uint64_t frame = 0;
+    long long tick = 0;
+    std::string kind, historyNote;
+    std::string cppDump, rustDump, configDocument, marksDocument;
+    std::vector<const detection::WorldFrame*> lastFrames;   // oldest first
+};
+// Writes shadow/difference-<local time>.txt; returns its path ("" when none was written).
+std::string writeDifferenceReport(const DifferenceReport& report);
 
 class Shadow {
 public:
@@ -106,9 +123,8 @@ private:
     void sync(const detection::Engine& cpp);
     void difference(const detection::Engine& cpp, const std::string& kind);
     void halt(const std::string& reason);
-    bool ok(int status, const char* what);
+    bool ok(bool succeeded);   // a failed Rust call stops the shadow with its reason
     void compareState(const detection::Engine& cpp, const char* where, bool sweep);
-    std::string rustMessage() const;
 
     ShadowOptions options_;
     ShadowStatus status_;

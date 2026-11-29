@@ -76,9 +76,12 @@ void Runtime::registerSettings() {
     anyServer_->warning = "Other servers use different scoreboards and mechanics; contexts may be misread.";
     anyServer_->warnWhen = [](const Setting& s) { return s.b(); };
     // No group: not shown in Settings (as ui.onboarded); kept in config.json. The live checklist
-    // documents it as the way to switch the shadow off should it ever misbehave (RUST_PLAN P4).
-    shadowEnabled_ = &S.addBool("diagnostics.engineShadow", "Rust engine shadow", true,
-                                "Run the Rust engine beside the C++ engine and compare them (Status, Diagnostics).");
+    // documents both (RUST_PLAN P4, P5): the engine beside the driving one, and the C++ engine as
+    // the driving one — the fallback kept for one release after the switch to the Rust engine.
+    shadowEnabled_ = &S.addBool("diagnostics.engineShadow", "Engine beside the driving one", true,
+                                "Run the other engine beside the one that drives Vigil and compare them (Status, Diagnostics).");
+    cppEngine_ = &S.addBool("diagnostics.cppEngine", "C++ engine (fallback)", false,
+                            "Let the C++ engine drive Vigil instead of the Rust engine (read at start).");
 }
 
 void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
@@ -96,12 +99,13 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         log::write("vigil", "migrated settings and history from the previous data folder");
     }
 
-    engine_.initialize();
+    host_.initialize();
     // Engine parameters first, so the registry (and config.json) keep their order.
-    detection::registerEngineSettings(Settings::instance(), engine_.schema());
+    detection::registerEngineSettings(Settings::instance(), host_.declaration().schema());
     registerSettings();
-    // UI, utility and identity settings are registered by the UI; do it before loading.
-    ui::App::instance().initialize(this, &engine_);
+    // UI, utility and identity settings are registered by the UI; do it before loading. The engine
+    // it reads is known once the settings are loaded (the host decides which one drives).
+    ui::App::instance().initialize(this, &host_.engine());
     menuKey_ = Settings::instance().find("ui.menuKey");
 
     auto& S = Settings::instance();
@@ -128,35 +132,25 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         if (n > 0) log::writef("vigil", "migrated %d legacy settings", n);
         S.save();
     }
-    settingsSync_.sync(engine_, S);   // the loaded values, before anything reads them
-    const std::string historyPath = (std::filesystem::path(dataDir_) / "history" / "players.json").string();
-    engine_.setHistoryPath(historyPath);
-    engine_.setMarksPath((std::filesystem::path(dataDir_) / "history" / "marks.json").string());
-    engine_.setJournalDirectory((std::filesystem::path(dataDir_) / "sessions").string());
-    // RUST_PLAN P4: the Rust engine in shadow mode. It starts from what engine_ has now — the
-    // configuration, the marks, and the history bytes engine_ just read (the file is not written
-    // before the first resetSession) — and has no path of its own.
+    // RUST_PLAN P5: the host decides which engine drives — the Rust engine, unless the fallback is
+    // switched on or the Rust engine cannot start — gives it the loaded settings and the files, and
+    // starts the session. The other engine runs beside it and is compared after every frame.
     {
-        shadow::ShadowOptions so;
-        so.reportDirectory = (std::filesystem::path(dataDir_) / "shadow").string();
-        so.version = std::string(VIGIL_VERSION_STRING) + " (build " + VIGIL_BUILD_ID + ")";
-        shadow_.configure(so);
-        if (!shadow::Shadow::built()) {
-            log::write("runtime", "engine shadow: not in this build");
-        } else if (!shadowEnabled_->b()) {
-            shadow_.disable("switched off (diagnostics.engineShadow in config.json)");
-            log::write("runtime", "engine shadow: switched off in config.json");
-        } else {
-            std::ifstream in(historyPath, std::ios::binary);
-            std::string history;
-            if (in) history.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-            shadow_.start(engine_, in ? &history : nullptr);
-        }
+        const std::filesystem::path data(dataDir_);
+        shadow::HostFiles files;
+        files.historyPath = (data / "history" / "players.json").string();
+        files.marksPath = (data / "history" / "marks.json").string();
+        files.journalDirectory = (data / "sessions").string();
+        shadow::HostOptions o;
+        o.cppEngine = cppEngine_->b();
+        o.companion = shadowEnabled_->b();
+        o.reportDirectory = (data / "shadow").string();
+        o.version = std::string(VIGIL_VERSION_STRING) + " (build " + VIGIL_BUILD_ID + ")";
+        host_.start(files, o, [&](detection::Engine& e) { settingsSync_.sync(e, S); }, nowMs());
+        ui::App::instance().setEngine(&host_.engine());
+        engineGeneration_ = host_.engineGeneration();
     }
-    const double startMs = nowMs();
-    engine_.resetSession(startMs);
-    shadow_.resetSession(engine_, startMs);
-    if (engine_.marks().readOnly()) log::writef("vigil", "records: %s", engine_.marks().loadNote().c_str());
+    if (host_.engine().marks().readOnly()) log::writef("vigil", "records: %s", host_.engine().marks().loadNote().c_str());
     initialized_ = true;
 }
 
@@ -227,7 +221,17 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
         st.bindingsObfuscated = b.obfuscated;
         st.bindingNotes = b.notes;
     }
-    const shadow::ShadowStatus& ss = shadow_.status();
+    const shadow::HostStatus hs = host_.status();
+    st.shadow.engine = hs.mode == shadow::EngineMode::Rust ? "Rust" : "C++";
+    st.shadow.engineReason = hs.reason;
+    st.shadow.failedOver = hs.failedOver;
+    st.shadow.viewUpdates = hs.viewUpdates;
+    st.shadow.viewBytes = hs.viewBytes;
+    st.shadow.viewChecks = hs.viewChecks;
+    st.shadow.viewRepairs = hs.viewRepairs;
+    st.shadow.hostAvgMicros = hs.avgMicros;
+    st.shadow.hostPeakMicros = hs.peakMicros;
+    const shadow::ShadowStatus& ss = hs.parity;
     switch (ss.state) {
         case shadow::ShadowState::NotBuilt: st.shadow.state = ui::ShadowInfo::NotBuilt; break;
         case shadow::ShadowState::Off: st.shadow.state = ui::ShadowInfo::Off; break;
@@ -236,8 +240,8 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
         case shadow::ShadowState::Stopped: st.shadow.state = ui::ShadowInfo::Stopped; break;
     }
     st.shadow.reason = ss.reason;
-    st.shadow.buildInfo = ss.buildInfo;
-    st.shadow.abi = ss.abi;
+    st.shadow.buildInfo = hs.rustBuild;
+    st.shadow.abi = hs.abi;
     st.shadow.frames = ss.frames;
     st.shadow.slots = ss.slotsCompared;
     st.shadow.differences = ss.differences;
@@ -316,9 +320,9 @@ void Runtime::ensureHooks(JNIEnv* env, jobject mc) {
     // outline (most sessions never do), never at startup.
     if (!worldHookNeeded_) {
         const float threshold = highlightAt_->f();
-        for (const auto& r : engine_.session().players()) {
+        for (const auto& r : host_.engine().session().players()) {
             if (!r.present || r.local) continue;
-            if (r.suspicion >= threshold || (highlightConfirmed_->b() && engine_.marks().confirmed(r.key))) {
+            if (r.suspicion >= threshold || (highlightConfirmed_->b() && host_.engine().marks().confirmed(r.key))) {
                 worldHookNeeded_ = true;
                 log::writef("runtime", "world highlight needed (%s); installing the RenderGlobal hook", r.name.c_str());
                 break;
@@ -366,7 +370,7 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
     updateRates(now);
     // Settings changed since the last pump (the menu, a preset, a reset) reach the engine here,
     // before anything in this pump runs it.
-    settingsSync_.sync(engine_, Settings::instance());
+    settingsSync_.sync(host_.engine(), Settings::instance());
 
     jclass mcClass = env->GetObjectClass(mc);
     VigilUpdateHypixelServerWhitelist(env, mc, mcClass);
@@ -388,8 +392,8 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
     bool worldChanged = false;
     const bool sampled = sampler_.sample(env, mc, frame, worldChanged);
     if (worldChanged) {
-        engine_.onWorldChanged();
-        shadow_.worldChanged(engine_);
+        host_.worldChanged();
+        followEngine();
         utilities_.onWorldChanged();
         identity::Service::instance().resetGame();
         // Also carried on the next frame, so a recorded trace replays the world change (the
@@ -407,11 +411,9 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
             trace_.write(frame);
             if (!trace_.active()) log::writef("runtime", "trace recording stopped: %s", trace_.stopReason().c_str());
         }
-        // The shadow takes the configuration and marks the C++ engine is about to run with, then
-        // the same frame, and compares (P4_PLAN.md §3.3).
-        shadow_.beforeFrame(engine_);
-        engine_.onFrame(frame);
-        shadow_.afterFrame(engine_, frame);
+        // The engine that drives, and the one beside it, compared after the frame (P5_PLAN.md §3).
+        host_.frame(frame);
+        followEngine();
         utilities_.onSpawns(sampler_.takeSpawns(), now);
         announceMatch(env, mc, now);
     }
@@ -430,9 +432,9 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
             std::swap(reset, newSessionRequested_);
         }
         if (reset) {
-            engine_.resetSession(now);
-            shadow_.resetSession(engine_, now);
-            alertSeq_ = engine_.alertSeq();
+            host_.resetSession(now);
+            followEngine();
+            alertSeq_ = host_.engine().alertSeq();
             printChat(env, mc, chatPrefix() + "\xC2\xA7" "7Started a new session.");
         }
     }
@@ -451,16 +453,16 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
 }
 
 void Runtime::dispatchAlerts(JNIEnv* env, jobject mc) {
-    for (const detection::Alert& a : engine_.alerts()) {
+    for (const detection::Alert& a : host_.engine().alerts()) {
         if (a.seq <= alertSeq_) continue;
         alertSeq_ = a.seq;
-        const auto& checks = engine_.checks();
+        const auto& checks = host_.engine().checks();
         const std::string checkName = (a.check >= 0 && a.check < static_cast<int>(checks.size())) ? checks[a.check]->name() : "Check";
         if (alertChat_->b()) {
             ChatMarks cm;
             cm.glyph = ui::tierGlyph(ui::tierOf(a.confidence));
-            cm.confirmed = engine_.marks().confirmed(a.playerKey);
-            cm.watched = engine_.marks().watched(a.playerKey);
+            cm.confirmed = host_.engine().marks().confirmed(a.playerKey);
+            cm.watched = host_.engine().marks().watched(a.playerKey);
             if (!printJsonChat(env, mc, buildAlertJson(a, checkName, alertClick_->b(), cm))) {
                 printChat(env, mc, buildAlertLegacy(a, checkName, cm));
             }
@@ -472,16 +474,16 @@ void Runtime::dispatchAlerts(JNIEnv* env, jobject mc) {
 // Match briefing in chat (Settings → Alerts → Match briefing: "Screen and chat"). The on-screen
 // card is drawn by the UI; both use ui::buildBriefing, three seconds into the match.
 void Runtime::announceMatch(JNIEnv* env, jobject mc, double /*now*/) {
-    const auto& m = engine_.match();
+    const auto& m = host_.engine().match();
     if (m.matchCount() != briefedMatch_) {
         briefedMatch_ = m.matchCount();
         briefingChatDueMs_ = m.matchStartedMs() + 3000.0;
     }
-    if (briefingChatDueMs_ <= 0.0 || engine_.lastTimeMs() < briefingChatDueMs_) return;
+    if (briefingChatDueMs_ <= 0.0 || host_.engine().lastTimeMs() < briefingChatDueMs_) return;
     briefingChatDueMs_ = -1.0;
     const Setting* mode = Settings::instance().find("alerts.briefing");
     if (!mode || mode->i() != 2 || !m.inMatch()) return;
-    const ui::Briefing b = ui::buildBriefing(engine_);
+    const ui::Briefing b = ui::buildBriefing(host_.engine());
     if (b.entries.empty()) return;
     std::string line = chatPrefix() + "\xC2\xA7" "7Match briefing \xC2\xB7 " + std::to_string(b.players) + " players:";
     const std::size_t shown = std::min<std::size_t>(4, b.entries.size());
@@ -616,7 +618,7 @@ void Runtime::runCommand(JNIEnv* env, jobject mc, const std::string& raw) {
         return;
     }
     focusRequest_.clear();
-    for (const auto& r : engine_.session().players()) {
+    for (const auto& r : host_.engine().session().players()) {
         if (LowerAscii(r.name) == lower) { focusRequest_ = r.key; break; }
     }
     if (focusRequest_.empty()) {
@@ -642,10 +644,10 @@ void Runtime::onRenderEntities(JNIEnv* env, jobject mc, jclass /*mcClass*/) {
         return (static_cast<int>(c.r * 255.f + 0.5f) << 16) | (static_cast<int>(c.g * 255.f + 0.5f) << 8) | static_cast<int>(c.b * 255.f + 0.5f);
     };
     RenderSuspectHighlights(env, mc, [&](int entityId, HighlightStyle& s) {
-        for (const auto& r : engine_.session().players()) {
+        for (const auto& r : host_.engine().session().players()) {
             if (r.entityId != entityId || !r.present || r.local) continue;
-            if (engine_.marks().exempt(r.key)) return false;   // exempt players are never highlighted
-            const bool confirmed = confirmedToo && engine_.marks().confirmed(r.key);
+            if (host_.engine().marks().exempt(r.key)) return false;   // exempt players are never highlighted
+            const bool confirmed = confirmedToo && host_.engine().marks().confirmed(r.key);
             if (r.suspicion < threshold && !confirmed) return false;
             const ui::Tier tier = ui::tierOf(r.suspicion);
             // Outline: the verdict color for a confirmed player, otherwise Vigil's severity color.
@@ -663,6 +665,17 @@ void Runtime::onRenderEntities(JNIEnv* env, jobject mc, jclass /*mcClass*/) {
         }
         return false;
     });
+}
+
+void Runtime::followEngine() {
+    if (host_.engineGeneration() == engineGeneration_) return;
+    // A failover: the C++ engine took over from the Rust engine (P5_PLAN.md §3.7). The UI reads the
+    // new engine from now on; its alerts continue the same sequence (the standby) or start a new one
+    // (a fresh session), and none that was already dispatched is announced again.
+    engineGeneration_ = host_.engineGeneration();
+    ui::App::instance().setEngine(&host_.engine());
+    alertSeq_ = std::min(alertSeq_, host_.engine().alertSeq());
+    log::writef("runtime", "the UI follows the engine that drives now (%s)", host_.status().reason.c_str());
 }
 
 void Runtime::signalLauncher() {
@@ -846,9 +859,8 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
 void Runtime::shutdown(JNIEnv* env) {
     if (!initialized_) return;
     trace_.stop("game closed");
-    settingsSync_.sync(engine_, Settings::instance());   // "Player history" may have changed since the last pump
-    engine_.flushHistory();
-    shadow_.stop();
+    settingsSync_.sync(host_.engine(), Settings::instance());   // "Player history" may have changed since the last pump
+    host_.shutdown();   // the driving engine flushes the history; both engines stop
     Settings::instance().save();
     identity::Service::instance().stop();
     if (env && menuScreen_) {

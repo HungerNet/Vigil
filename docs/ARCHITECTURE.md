@@ -14,7 +14,8 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
             │ runtime · find game ·    │────────────▶│  platform/  dllmain · hooks · guard   │
             │ version handshake        │  events +  │  game/      JNI adapter               │
             └──────────────────────────┘  shared mem│  ui/        OpenGL interface + HUD    │
-                                                     │  detection/ engine (pure C++)         │
+                                                     │  shadow/    engine host: Rust drives  │
+                                                     │  detection/ C++ engine (standby)      │
                                                      │  identity/ utilities/ net/ core/      │
                                                      └────────────────────────────────────────┘
 ```
@@ -25,8 +26,8 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 | `detection/` | `vigil_detection` | `vigil_core` | std only | Windows, JNI, OpenGL, WinHTTP, UI |
 | `identity/`, `utilities/`, `net/` | `vigil_services` | `vigil_core`, WinHTTP | worker threads (identity) | JNI, OpenGL |
 | `ui/` | `vigil_ui` | all of the above | OpenGL 1.x, GDI fonts, winmm | JNI |
-| `shadow/` (digests, dump) | `vigil_shadow_core` | `vigil_detection` | std only | Windows, JNI, OpenGL, the registry |
-| `shadow/` (host) | `vigil_shadow` | `vigil_shadow_core`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h` | JNI, OpenGL, UI; writing anything but its difference report |
+| `shadow/` (digests, dump, view) | `vigil_shadow_core` | `vigil_detection` | std only; `EngineAccess` (the view writes engine internals) | Windows, JNI, OpenGL, the registry |
+| `shadow/` (engine host, Rust wrapper, P4 shadow) | `vigil_shadow` | `vigil_shadow_core`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file but the difference report and what the driving engine writes |
 | `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_ui`, `vigil_shadow` | JNI, Win32 hooks | — |
 | launcher | `VigilApp` → `Vigil.exe` | `vigil_ui` | Win32, BCrypt, version.lib | JNI |
 
@@ -35,10 +36,11 @@ The library split is enforced by the linker: `detection_tests`, `records_tests`,
 (`VigilParity` also `vigil_shadow_core`, which is itself pure), so any accidental dependency on
 Windows, the UI or the network fails the build.
 
-**Rust (`rust/`, RUST_PLAN P2–P4).** A Cargo workspace beside the C++ tree. Since P4 its engine is
-linked into `Vigil.dll` (`vigil-ffi` → `vigil_rs.lib`, C ABI `src/shadow/vigil_rs.h`) and runs in
-**shadow mode** (§2): it receives what the C++ engine receives and is compared after every frame,
-but only the C++ engine's results are used. `vigil-formats` reads and writes every persisted format and the trace/outcome
+**Rust (`rust/`, RUST_PLAN P2–P5).** A Cargo workspace beside the C++ tree. Its engine is linked into
+`Vigil.dll` (`vigil-ffi` → `vigil_rs.lib`, C ABI `src/shadow/vigil_rs.h`) and, **since P5, drives
+Vigil** (§2): the UI reads a view of its state, it writes the user's files, and the C++ engine runs
+beside it as the standby, compared after every frame, and is the hidden fallback for one release
+(P4's shadow mode, the roles exchanged). `vigil-formats` reads and writes every persisted format and the trace/outcome
 pair byte-for-byte like `core/json` and the C++ readers (VALIDATION.md §8); the C++ tool
 `VigilFormats` is its twin and generates the shared fixtures in `tests/fixtures/formats`.
 `vigil-detection` is all of `src/detection` except the registry binding (host): the engine (P3A),
@@ -47,9 +49,10 @@ scenario corpus under every configuration and on generated scenarios; and (P3B) 
 profile capture and the profile store, the cross-session history, the session journal and the
 "detections" log channel, which write the C++ bytes (VALIDATION.md §9). `VigilParity` and
 `vigil-parity` are twins. Every C++ engine test has a Rust counterpart of the same name that counts
-the same expectations and feeds the engine the same frames (VALIDATION.md §10). Until the switch
-(P5) the C++ engine drives the product, a file's meaning is defined by the C++ reader, and the Rust
-side is proven to agree — offline on every build, and live by the shadow (VALIDATION.md §11).
+the same expectations and feeds the engine the same frames (VALIDATION.md §10). Since the switch
+(P5) the Rust engine drives the product; a file's meaning is still defined by the C++ reader (the
+formats are shared and proven both ways), and the two engines are proven to agree — offline on
+every build, and live by the standby (VALIDATION.md §11, §12).
 
 ## 2. Data flow (one client tick)
 
@@ -62,8 +65,10 @@ side is proven to agree — offline on every build, and live by the shadow (VALI
      sampler.sample ───────────── WorldFrame { tick, time, context, chat, players[PlayerFrame] }
         │                          (+ optional TraceWriter: the same frame to traces/*.vtrace)
         ▼
-     shadow.beforeFrame ───────── the Rust engine gets the configuration / marks if they changed
-     Engine::onFrame(WorldFrame)
+     host.frame(WorldFrame) ───── shadow/host.cpp (Rust mode; C++ mode is P4: C++ engine + shadow)
+        inputs ──────── the UI's configuration and marks edits, if they changed → Rust, standby
+        standby ─────── C++ Engine::onFrame (no path; its log lines kept aside)
+        Rust engine ─── vigil_rs_engine_frame (C ABI), the same pipeline:
         match tracker ─ phase & scene (Lobby · Queue · Match · Post-game · Replay)
         tracks ──────── per entity history (positions, swings, air segments, data quality)
         classify ────── Player / NPC / Duplicate (roster.h)
@@ -71,15 +76,27 @@ side is proven to agree — offline on every build, and live by the shadow (VALI
         exemptions ──── per-tick situations (knockback, liquids, stalls …) + user exemptions
         checks ──────── evidence (with behavioral envelope) → ConfidenceModel → Detection/Alert
         combat ──────── attributed hits → onCombat / onHitTaken
-     shadow.afterFrame ────────── the same frame through the C ABI into the Rust engine; digests
-                                  compared (pulse, one sweep slot, marks); a difference is reported
+        log ─────────── the Rust engine's queued "detections" lines → core/log
+        view ────────── vigil_rs_engine_view → the view (what the UI reads); checked with the
+                        digests against Rust (pulse, marks, one sweep slot); a full update repairs
+        compare ─────── the standby against Rust (the same digests); a difference is reported
+        failover ────── any Rust failure: the standby (or a new C++ engine) drives from here on
      dispatchAlerts ── chat line, Minecraft sound
      handleMenu ────── opens/closes the host screen
  Render thread (SwapBuffers hook)
    App::render ─────── menu (pages) or HUD (notifications, briefing, notices)
 ```
 
-**Shadow mode (RUST_PLAN P4).** `shadow::Shadow` (src/shadow) mirrors the host's five engine calls —
+**The engine host (RUST_PLAN P5).** `shadow::EngineHost` (src/shadow/host.*) decides at start which
+engine drives — the Rust engine, unless `diagnostics.cppEngine` is on, the build has no Rust engine,
+or the Rust engine cannot start — and owns both engines. The runtime and the UI read only
+`host.engine()`: the view in Rust mode, the C++ engine in C++ mode or after a failover (the UI is
+re-pointed then, `App::setEngine`). The UI's edits reach the engines only as inputs: the settings
+through the registry snapshot (as since P1), the marks by revision before the next call — the Rust
+engine saves them. In Rust mode the Rust engine is the only writer of the marks, history and
+journal; its "detections" lines go through the host to `core/log`.
+
+**Shadow mode (RUST_PLAN P4; the C++ fallback mode since P5).** `shadow::Shadow` (src/shadow) mirrors the host's five engine calls —
 configuration, world change, frame, session reset, and the marks the UI edits between pumps — into
 the Rust engine at the same points, with the same arguments; it holds only a `const Engine&`, and
 the Rust engine has no path or sink, so it changes nothing the user sees or keeps. On the first
@@ -114,14 +131,14 @@ change in the middle of `Engine::onFrame`.
 | Path | Owner | Format | Version rules |
 |---|---|---|---|
 | `config.json` | `Settings` | `{format:1, writtenBy, settings{}}` | Unknown keys are kept and written back |
-| `history/players.json` | `Session` | cross-session player history | — |
-| `history/marks.json` | `Marks` | format 2 (watch, confirmed, exempt, notes) | Format 1 loads; newer formats open read-only |
+| `history/players.json` | `Session` — the Rust engine's while it drives, else the C++ engine's | cross-session player history | — |
+| `history/marks.json` | `Marks` — the Rust engine's while it drives (the UI edits the view's store, the host pushes the edits), else the C++ engine's | format 2 (watch, confirmed, exempt, notes) | Format 1 loads; newer formats open read-only |
 | `profiles/*.json` | `SnapshotStore` | `vigil-profile` format 1 | Checks referenced by id; newer formats refused with a message |
 | `exports/`, `imports/` | `RecordsService` | profile files in/out | Imports are re-serialized, never copied verbatim |
-| `sessions/*.jsonl` | `Session::journal` | evidence/detection lines | Optional (Settings → Data) |
+| `sessions/*.jsonl` | `Session::journal` (the driving engine) | evidence/detection lines | Optional (Settings → Data) |
 | `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped 15 min / 64 MB |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
-| `shadow/difference-*.txt` | `shadow::Shadow` | plain text: both engines' full state, documents, last frames | At most one per game start; contains player names (never in the Diagnostics report) |
+| `shadow/difference-*.txt` | `shadow::Shadow` (C++ mode), `shadow::EngineHost` (the standby, Rust mode) | plain text: which engine drove, both engines' full state, documents, last frames | At most one per game start; contains player names (never in the Diagnostics report) |
 | `logs/<channel>.log` | `log` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
 
@@ -138,7 +155,10 @@ change in the middle of `Engine::onFrame`.
 | `detection/marks.*` | The user's decisions (watch, confirmed, exempt), name binding |
 | `detection/snapshot.*` | Saved profiles: format, capture, store, export/import |
 | `detection/trace.*`, `replay.*` | Diagnostic traces and outcome comparison |
-| `shadow/shadow.*` | The Rust engine beside the C++ engine: mirroring, comparison, difference report, cost budget |
+| `shadow/host.*` | The engine host: which engine drives, the view, the standby and its comparison, failover, the Rust engine's files and log lines |
+| `shadow/view.*` | The view of the Rust engine (reader of `view.rs` updates) and `EngineAccess`, the only door into engine internals |
+| `shadow/rust_engine.*` | One Rust engine behind the C ABI: start checks, frame marshalling, documents, digests, view, log queue |
+| `shadow/shadow.*` | The C++ fallback mode's Rust shadow (P4): mirroring, comparison, difference report, cost budget |
 | `shadow/digest.*`, `dump.*` | Shadow digests (twins of `vigil-detection/src/digest.rs`) and the `VigilParity` full-state dump |
 | `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start) |
 | `ui/app.cpp` | Shell: rail, top bar, keyboard routing, settings for appearance/accessibility, match cleanup |
@@ -199,3 +219,6 @@ change in the middle of `Engine::onFrame`.
 7. Shadow mode only reads the C++ engine (`const Engine&`); the Rust engine it runs has no path and
    no sink, and every Rust entry point catches panics (RUST_PLAN §5). Nothing crosses the C ABI but
    data; nothing is freed on the other side.
+8. One writer per file, whichever engine drives: the engine beside it (the standby or the shadow)
+   has no path and writes no log line. The view never computes (`onFrame` is never called on it).
+9. Only `shadow/` touches engine internals, and only through `detection::EngineAccess`.

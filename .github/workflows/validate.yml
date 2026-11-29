@@ -45,7 +45,7 @@ jobs:
           ./actionlint -color
 
   metadata:
-    name: Version, release notes, docs, golden trace
+    name: Version, changelog, docs, golden trace
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Version and release notes
+      - name: Version and changelog metadata
         id: meta
         run: python tools/ci/validate_repo.py metadata --github-output "$GITHUB_OUTPUT"
       - name: Documentation links
@@ -100,7 +100,7 @@ jobs:
         run: |
           $dll = [System.IO.File]::ReadAllBytes("$PWD/build/Release/Vigil.dll")
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
-          if (-not $text.Contains('(Vigil Rust engine, C ABI 1)')) { throw "Vigil.dll was built without the Rust engine (VIGIL_RUST_ENGINE); shadow mode would be missing from the release." }
+          if (-not $text.Contains('(Vigil Rust engine, C ABI 2)')) { throw "Vigil.dll was built without the Rust engine (VIGIL_RUST_ENGINE); the release would run on the C++ fallback." }
 
       - name: Golden trace replays to its committed outcome
         shell: pwsh

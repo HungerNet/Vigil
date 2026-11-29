@@ -14,7 +14,8 @@ item without guessing.
 | **Trace recording** | Status → Diagnostics → Record a trace | Record exactly what Vigil saw; a developer replays it with `VigilReplay` and can turn it into a regression test. Stops itself after 15 min or 64 MB. Contains player names. |
 | **Logs** | `%LOCALAPPDATA%\Vigil\logs` | `launcher.log` (new: versions, runtime handshake, failure reasons), `vigil.log`, `runtime.log` (sampler signals, hooks, traces), `detections.log` |
 | **Self-check** | `Vigil-<ver>.exe --self-check report.json` | Prove the downloaded file is intact (versions, build IDs, embedded runtime hash) without starting anything |
-| **Engine parity** (Rust P4) | Status → Diagnostics (row, tooltip and the report's `[Rust engine (shadow)]` section); `%LOCALAPPDATA%\Vigil\shadow\difference-*.txt` | See whether the Rust engine, running beside the C++ engine, agreed on every frame of the session; if not, the difference report says where (it contains player names) |
+| **Engine** (Rust P5) | Status → Diagnostics (row and tooltip) and the report's `[Engines]` section | See which engine drives Vigil: "Rust", or "C++" and why (the fallback switch, a build without Rust, Rust could not start, or the C++ engine took over during the session) |
+| **Engine parity** (Rust P4, P5) | Status → Diagnostics (row, tooltip and the report's `[Engines]` section); `%LOCALAPPDATA%\Vigil\shadow\difference-*.txt` | See whether the engine beside the one that drives — the C++ standby since P5, the Rust shadow in the fallback — agreed on every frame of the session; if not, the difference report says where (it contains player names) |
 
 ## 2. Status of every live-only system
 
@@ -42,7 +43,8 @@ item without guessing.
 | L17 | Trace recording during real play | dev.9 | 🆕 | — |
 | L18 | Records, exemptions, saved profiles persist across game restarts | dev.9 | 🆕 | — |
 | L19 | Settings reach the engine on the next client tick (EngineConfig sync at the top of each pump) | Rust P1 | 🆕 | — |
-| L20 | The Rust engine in shadow mode: no live differences; no effect on the game (frame rate, stability) | Rust P4 | 🆕 | Switched off: `"diagnostics.engineShadow": false` in `config.json` (the C++ engine is unaffected either way) |
+| L20 | The Rust engine in shadow mode: no live differences; no effect on the game (frame rate, stability) | Rust P4 | ✅ 1.0-dev.16/17: no differences in the checklist sessions (the user's report; per-session counts not recorded) | Switched off: `"diagnostics.engineShadow": false` in `config.json` (the C++ engine is unaffected either way) |
+| L21 | The Rust engine drives Vigil: everything behaves as on the C++ engine; the C++ standby agrees on every frame; no effect on the game | Rust P5 | 🆕 | The C++ engine drives: `"diagnostics.cppEngine": true` in `config.json`; the standby off: `"diagnostics.engineShadow": false` |
 
 ## 3. How to validate each item
 
@@ -70,6 +72,8 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L19 | Settings → General → Analyze yourself on, sprint-jump low under a slab (or any self-evidence); then switch Checks → Speed off, then Monitoring off; finally restart the game | Evidence on yourself starts as soon as Analyze yourself is on; stops at once when Speed is off; Status says *paused* immediately with Monitoring off; after the restart every setting is as you left it and is applied | Report (changed settings), trace |
 | L20 | Every session of this checklist counts. Start **Record a trace** at the beginning of each game (it stops itself after 15 min). During play also: confirm, exempt and watch a few players, add one by name, change a check's sensitivity, start a new session (`/vigil reset`), change worlds. At the end of each session open Status → Diagnostics | *Engine parity* reads "N frames · no differences" with N growing; *Tick cost* and fps as without the shadow (compare with `"diagnostics.engineShadow": false` once); no stutter, no crash. Write N down per session | If it reads "difference found": the report, `shadow\difference-*.txt` and the session's trace (both contain names — send privately). If "stopped": the report (reason) and `runtime.log` |
 
+| L21 | Every session of this checklist counts, exactly as for L20 (a trace per game; confirm, exempt and watch players, add one by name, change a check's sensitivity, `/vigil reset`, change worlds). At the start open Status → Diagnostics once: *Engine* reads "Rust". At the end of each session open it again. Once in the release, restart the game with `"diagnostics.cppEngine": true` and play a game: *Engine* reads "C++ · fallback switched on" and everything works as before; then switch it back | *Engine* "Rust" throughout (never "took over"); *Engine parity* "N frames · no differences" with N growing; records, exemptions, notes and profiles persist across restarts as before (L18); alerts, highlights and the briefing as before; *Tick cost* and fps as on dev.17. Write N down per session | "difference found": the report, `shadow\difference-*.txt` and the session's trace (both contain names — send privately). "took over" or "could not start": the report (reason) and `runtime.log` |
+
 ## 4. Per-release checklist
 
 Copy this block into the release's tracking issue and fill it in.
@@ -90,7 +94,8 @@ L8  ping / Velocity window ..... [ ]     L16 clipboard import ........... [ ]
 L9  isBurning .................. [ ]     L17 trace recording ............ [ ]
 L10 over-head markers .......... [ ]     L18 records persist ............ [ ]
                                          L19 settings applied live ...... [ ]
-L20 engine parity (shadow) ..... [ ]   sessions: __  frames compared: ______  differences: __
+L21 Rust engine drives ......... [ ]   sessions: __  frames compared: ______  differences: __
+    fallback (cppEngine) once .. [ ]   Engine row says "Rust" in every session ... [ ]
 [ ] One full Bed Wars game: no false detection on legitimate players you know
 [ ] Two minutes of sprint-jumping with Analyze yourself on: no evidence on yourself
 Notes / failures (attach report, logs, traces):
@@ -128,8 +133,27 @@ How a difference is handled:
 4. A run stops comparing at its first difference (the engines no longer hold the same state), so a
    session yields at most one difference; the next game start compares afresh.
 
+### 6.1 Since P5 (L21): the C++ engine beside the Rust engine
+
+The procedure above applies unchanged with the roles exchanged: the Rust engine drives, the C++
+engine is the standby, and *Engine parity* counts the frames on which they agreed. The difference
+report says "driving engine: Rust". RUST_PLAN P5 closes after **one release with no regression
+reports**; every difference is classified as above, and only regressions block the removal of the
+C++ engine. Two more things can appear in Diagnostics:
+
+* *Engine* "C++ · took over from Rust": the Rust engine failed during the session (its reason is in
+  the report and `runtime.log`) and the C++ engine continued from the same state. Not a regression
+  of what you see, but always a bug report: send the report and `runtime.log`.
+* *Engine* "C++ · Rust could not start": the DLL's Rust engine refused to start (the reason says
+  why); Vigil ran on the C++ engine. Send the report.
+
+**Fallback switch (one release).** `"diagnostics.cppEngine": true` in
+`%LOCALAPPDATA%\Vigil\config.json` (with the game closed) makes the C++ engine drive from the next
+start, with the Rust engine beside it as in 1.0-dev.16/17.
+
 **Emergency switch.** Should the shadow ever affect the game, set `"diagnostics.engineShadow": false`
 in `%LOCALAPPDATA%\Vigil\config.json` (with the game closed) — the shadow stays off from the next
 start and Diagnostics says so. The shadow also stops itself if it ever costs more than 2 ms per frame
 on average over 200 frames, or if the Rust engine panics (the panic is caught; Vigil keeps running on
-the C++ engine).
+the C++ engine). Since P5 the same switch turns off the C++ standby beside the Rust engine (the Rust
+engine keeps driving; a failure would then start a new C++ engine instead of continuing the session).

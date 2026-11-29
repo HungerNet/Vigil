@@ -7,7 +7,7 @@
 #include "../detection/config_binding.h"
 #include "../detection/engine.h"
 #include "../detection/trace.h"
-#include "../shadow/shadow.h"
+#include "../shadow/host.h"
 #include "../ui/app.h"
 #include "chat.h"
 #include "context.h"
@@ -43,7 +43,9 @@ public:
     bool onWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& result);
     void shutdown(JNIEnv* env);
 
-    detection::Engine& engine() { return engine_; }
+    // The engine the UI and the runtime read: the view of the Rust engine, or the C++ engine when it
+    // drives (RUST_PLAN P5, shadow/host.h).
+    detection::Engine& engine() { return host_.engine(); }
     const std::string& dataDir() const { return dataDir_; }
 
     // ui::Host
@@ -69,19 +71,20 @@ private:
     void announceMatch(JNIEnv* env, jobject mc, double now);   // match briefing chat line
     void updateRates(double now);
     void signalLauncher();
+    void followEngine();   // after a failover the UI and the alert sequence follow the new engine
 
     std::atomic<bool> initialized_{false};  // set on the bootstrap thread, read on the game thread
     std::string dllDir_;
     std::string dataDir_;
     HWND hwnd_ = nullptr;
 
-    detection::Engine engine_;
+    // RUST_PLAN.md P5: the Rust engine drives; the C++ engine runs beside it (the standby) and is the
+    // hidden fallback (diagnostics.cppEngine). host_.engine() is what everything here reads.
+    shadow::EngineHost host_;
+    std::uint64_t engineGeneration_ = 0;   // host_.engineGeneration() the UI was last given
     // Hands the engine a snapshot of its parameters whenever the settings registry changed; run at
     // the top of every pump, so a whole pump sees one consistent configuration (RUST_PLAN.md P1).
     detection::SettingsSync settingsSync_;
-    // RUST_PLAN.md P4: the Rust engine in shadow mode. It receives what engine_ receives, at the same
-    // points, and is compared after every frame; it never affects engine_ or writes the user's files.
-    shadow::Shadow shadow_;
     detection::TraceWriter trace_;   // diagnostic recording (Status → Diagnostics), off by default
     std::string lastTracePath_;
     bool pendingWorldChange_ = false;
@@ -142,8 +145,11 @@ private:
     // The RenderGlobal hook is installed the first time someone needs highlighting, not at startup.
     bool worldHookNeeded_ = false;
     Setting* anyServer_ = nullptr;
-    // Hidden (no group): the shadow's emergency switch, read at start (docs/LIVE_VALIDATION.md L20).
+    // Hidden (no group), read at start (docs/LIVE_VALIDATION.md L20, L21): the engine beside the one
+    // that drives (the emergency switch of P4), and the C++ engine as the driving one (the fallback
+    // kept for one release, RUST_PLAN P5).
     Setting* shadowEnabled_ = nullptr;
+    Setting* cppEngine_ = nullptr;
 };
 
 }  // namespace vigil::game

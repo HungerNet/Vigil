@@ -13,6 +13,10 @@
 
 namespace vigil::detection {
 
+// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
+// the failover set this object's state directly. No logic in the engine depends on it.
+struct EngineAccess;
+
 struct ConfidencePoint {
     double timeMs = 0.0;
     float value = 0.f;
@@ -151,6 +155,8 @@ public:
     void journal(const std::string& line) const;
 
 private:
+    friend struct EngineAccess;
+
     struct HistoryEntry {
         std::string name;
         int sessions = 0;

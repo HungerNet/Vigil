@@ -5,10 +5,16 @@
  * third-party dependencies). The two are kept in step by
  *   - VIGIL_RS_ABI_VERSION, bumped whenever a function, a struct or a meaning changes, and
  *   - vigil_rs_layout_digest(): a digest of every struct's size, alignment and field offsets,
- *     which the host recomputes with sizeof/alignof/offsetof (shadow.cpp) before using anything.
+ *     which the host recomputes with sizeof/alignof/offsetof (rust_engine.cpp) before using anything.
  *
  * Ownership: inputs are borrowed for the duration of a call; nothing is freed across the boundary.
- * An engine handle is released with vigil_rs_engine_free, a dump buffer with vigil_rs_buffer_free.
+ * An engine handle is released with vigil_rs_engine_free; every buffer (a dump, a view update,
+ * queued log messages) with vigil_rs_buffer_free.
+ *
+ * ABI 2 (RUST_PLAN.md P5, P5_PLAN.md 3.3): the primary role. vigil_rs_engine_set_paths makes the
+ * engine the writer of the user's files; the host reads its state through vigil_rs_engine_view
+ * (src/shadow/view.h), pushes the marks the user edits (vigil_rs_engine_set_user_marks) and writes
+ * its queued log messages (vigil_rs_engine_take_log). Every ABI 1 function is unchanged.
  * Threading: one handle, one thread at a time. Every function that does work catches panics: a
  * panic returns VIGIL_RS_PANICKED and poisons the handle (later calls return VIGIL_RS_POISONED). */
 
@@ -19,7 +25,7 @@
 extern "C" {
 #endif
 
-#define VIGIL_RS_ABI_VERSION 1u
+#define VIGIL_RS_ABI_VERSION 2u
 
 #define VIGIL_RS_OK 0
 #define VIGIL_RS_REFUSED 1   /* null pointer, bad document or frame: nothing changed */
@@ -100,6 +106,12 @@ typedef struct VigilRsFrame {
     size_t chat_count;
 } VigilRsFrame;
 
+/* A UTF-16 range: a Windows path exactly as the host opens it (std::filesystem::path::wstring()). */
+typedef struct VigilRsWStr {
+    const uint16_t* ptr; /* may be null when len is 0 */
+    size_t len;
+} VigilRsWStr;
+
 /* A Rust-owned buffer; release with vigil_rs_buffer_free. */
 typedef struct VigilRsBuffer {
     uint8_t* ptr;
@@ -124,7 +136,13 @@ int32_t vigil_rs_engine_digest(VigilRsEngine* engine, uint32_t kind, uint64_t sl
 int32_t vigil_rs_engine_dump(VigilRsEngine* engine, VigilRsBuffer* out);
 void vigil_rs_buffer_free(VigilRsBuffer buffer);
 size_t vigil_rs_engine_message(VigilRsEngine* engine, uint8_t* buf, size_t cap);
-/* Test entry (tests/shadow_tests.cpp): panics inside the guard. Never called by the DLL. */
+/* ABI 2: the primary role. */
+int32_t vigil_rs_engine_set_paths(VigilRsEngine* engine, VigilRsWStr history_path, VigilRsWStr marks_path, VigilRsWStr journal_directory);
+int32_t vigil_rs_engine_set_user_marks(VigilRsEngine* engine, VigilRsStr marks);
+int32_t vigil_rs_engine_flush_history(VigilRsEngine* engine);
+int32_t vigil_rs_engine_view(VigilRsEngine* engine, uint8_t full, VigilRsBuffer* out);
+int32_t vigil_rs_engine_take_log(VigilRsEngine* engine, VigilRsBuffer* out);
+/* Test entry (tests/shadow_tests.cpp, tools/shadow): panics inside the guard. Never called by the DLL. */
 int32_t vigil_rs_engine_selftest_panic(VigilRsEngine* engine);
 
 #ifdef __cplusplus

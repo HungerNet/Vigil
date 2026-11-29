@@ -51,7 +51,7 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             {
               echo "### Not published: ${VERSION} already exists"
-              echo "A published version is never replaced. Bump \`version\` in version.yaml (and the release notes) to publish this build."
+              echo "A published version is never replaced. Bump \`version\` and its changelog entry in version.yaml to publish this build."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -71,6 +71,13 @@ jobs:
       ASSET: ${{ needs.validate.outputs.asset }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate release body from version.yaml
+        run: python tools/ci/validate_repo.py release-body --output release-body.md
 
       - name: Download the validated build
         uses: actions/download-artifact@v4
@@ -100,7 +107,7 @@ jobs:
           tag_name: ${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           name: Vigil ${{ env.VERSION }}
-          body_path: docs/RELEASE_NOTES.md
+          body_path: release-body.md
           fail_on_unmatched_files: true
           files: |
             ${{ env.ASSET }}

@@ -64,6 +64,20 @@ std::string shadowCost(const ShadowInfo& s) {
     return formatNumber(s.avgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.peakMicros / 1000.0, 2) + " ms peak per frame";
 }
 
+// Which engine drives Vigil (RUST_PLAN.md P5): one line for the Diagnostics row.
+std::string engineValue(const RuntimeStatus& rs) {
+    const ShadowInfo& s = rs.shadow;
+    if (!rs.hosted) return "in game only";
+    if (s.engine == "Rust") return "Rust";
+    if (s.failedOver) return "C++ \xC2\xB7 took over from Rust";
+    if (s.engineReason.find("config.json") != std::string::npos) return "C++ \xC2\xB7 fallback switched on";
+    if (s.engineReason.find("no Rust engine") != std::string::npos) return "C++ \xC2\xB7 no Rust engine in this build";
+    return "C++ \xC2\xB7 Rust could not start";
+}
+
+// The engine beside the one that drives (P4's "Engine parity").
+std::string otherEngine(const ShadowInfo& s) { return s.engine == "Rust" ? "C++ standby" : "Rust shadow"; }
+
 std::string localStamp(const char* format) {
     const std::time_t now = std::time(nullptr);
     std::tm tmv{};
@@ -128,16 +142,22 @@ std::string buildDiagnosticsReport(const PageContext& ctx) {
     }
     line("chat reader " + (rs.hosted ? (rs.chatReader ? "yes, " + std::to_string(rs.chatLines) + " lines" : "unavailable") : std::string("preview")));
     line("");
-    line("[Rust engine (shadow)]");
+    line("[Engines]");
     {
         const ShadowInfo& s = rs.shadow;
-        line("engine parity: " + shadowValue(rs) + (s.reason.empty() ? "" : " (" + s.reason + ")"));
+        line("driving: " + engineValue(rs) + (s.engineReason.empty() ? "" : " (" + s.engineReason + ")"));
+        if (rs.hosted && s.engine == "Rust") {
+            line("view: " + std::to_string(s.viewUpdates) + " updates, " + formatNumber(static_cast<double>(s.viewBytes) / (1024.0 * 1024.0), 1) +
+                 " MB, " + std::to_string(s.viewChecks) + " checks, " + std::to_string(s.viewRepairs) + " repairs \xC2\xB7 host " +
+                 formatNumber(s.hostAvgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.hostPeakMicros / 1000.0, 2) + " ms peak per frame");
+        }
+        line("engine parity (" + otherEngine(s) + "): " + shadowValue(rs) + (s.reason.empty() ? "" : " (" + s.reason + ")"));
         if (rs.hosted && s.state != ShadowInfo::NotBuilt && s.state != ShadowInfo::Off) {
             line("frames compared " + std::to_string(s.frames) + " \xC2\xB7 sweep slots " + std::to_string(s.slots) + " \xC2\xB7 differences " +
                  std::to_string(s.differences) + " \xC2\xB7 cost " + shadowCost(s));
-            line("library " + s.buildInfo + " \xC2\xB7 ABI " + std::to_string(s.abi));
-            if (!s.report.empty()) line("difference report: shadow\\" + s.report + " (contains player names; not included here)");
         }
+        if (rs.hosted && !s.buildInfo.empty()) line("library " + s.buildInfo + " \xC2\xB7 ABI " + std::to_string(s.abi));
+        if (!s.report.empty()) line("difference report: shadow\\" + s.report + " (contains player names; not included here)");
     }
     line("");
     line("[Records & data]");
@@ -176,7 +196,7 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
     RuntimeStatus rs;
     if (ctx.host) rs = ctx.host->runtimeStatus();
     const TraceInfo ti = ctx.host ? ctx.host->traceInfo() : TraceInfo{};
-    const Rect c{x, y, w, 178.f};
+    const Rect c{x, y, w, 204.f};
     card(ui, c);
     drawIcon(ui.r, Icon::Pulse, c.x + 20.f, c.y + 17.f, 16.f, t.textMuted);
     ui.fonts.draw(ui.r, type::Overline, c.x + 44.f, c.y + 19.f, "DIAGNOSTICS", t.textFaint);
@@ -204,15 +224,35 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
                                                          (ti.stopReason.empty() ? "" : " (" + ti.stopReason + ")");
     ry = statusRow(ui, cx, ry, cw, ti.active ? State::Ok : State::Off, "Trace recording", traceState);
     {
-        // The Rust engine running beside the C++ engine (RUST_PLAN.md P4, docs/LIVE_VALIDATION.md L20).
+        // Which engine drives (RUST_PLAN.md P5, docs/LIVE_VALIDATION.md L21).
+        const ShadowInfo& s = rs.shadow;
+        const State est = !rs.hosted ? State::Off : s.engine == "Rust" ? State::Ok : s.failedOver ? State::Warn : State::Info;
+        statusRow(ui, cx, ry, cw, est, "Engine", engineValue(rs));
+        std::string tip = s.engine == "Rust"
+                              ? "Vigil runs on its Rust engine. The C++ engine is kept for this release as a fallback."
+                              : "Vigil runs on its C++ engine.";
+        if (!s.engineReason.empty()) tip += "\n" + s.engineReason;
+        if (rs.hosted && s.engine == "Rust") {
+            tip += "\n" + thousands(s.viewUpdates) + " updates of what you see, each checked against the engine";
+            if (s.viewRepairs) tip += " \xC2\xB7 " + std::to_string(s.viewRepairs) + " repaired";
+        }
+        if (!s.buildInfo.empty() && rs.hosted) tip += "\n" + s.buildInfo;
+        ui.tooltip(hashId("diag-engine"), {cx, ry - 4.f, cw, 24.f}, tip);
+        ry += 26.f;
+    }
+    {
+        // The other engine beside the one that drives (RUST_PLAN.md P4, P5; LIVE_VALIDATION L20, L21).
         const ShadowInfo& s = rs.shadow;
         const State st = !rs.hosted ? State::Off
                        : s.state == ShadowInfo::Running ? (s.frames ? State::Ok : State::Info)
                        : s.state == ShadowInfo::Different || s.state == ShadowInfo::Stopped ? State::Warn
                                                                                              : State::Off;
         statusRow(ui, cx, ry, cw, st, "Engine parity", shadowValue(rs));
-        std::string tip = "The Rust engine runs beside the C++ engine on the same frames and is compared after every frame. "
-                          "Only the C++ engine's results are used.";
+        std::string tip = s.engine == "Rust"
+                              ? "The C++ engine runs beside the Rust engine on the same frames and is compared after every frame. "
+                                "Only the Rust engine's results are used."
+                              : "The Rust engine runs beside the C++ engine on the same frames and is compared after every frame. "
+                                "Only the C++ engine's results are used.";
         if (rs.hosted && s.state != ShadowInfo::NotBuilt && s.state != ShadowInfo::Off) {
             tip += "\n" + thousands(s.frames) + " frames, " + thousands(s.slots) + " sweep slots compared \xC2\xB7 " + shadowCost(s);
         }

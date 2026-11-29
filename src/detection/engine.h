@@ -28,6 +28,10 @@
 
 namespace vigil::detection {
 
+// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
+// the failover set this object's state directly. No logic in the engine depends on it.
+struct EngineAccess;
+
 struct EngineStats {
     double avgTickMicros = 0.0;
     double peakTickMicros = 0.0;
@@ -133,6 +137,8 @@ public:
     int swingRelayFloor() const override { return relayFloor_; }
 
 private:
+    friend struct EngineAccess;
+
     struct Tracked {
         PlayerTrack track;
         std::vector<std::unique_ptr<PlayerCheckState>> states;

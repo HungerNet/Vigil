@@ -26,9 +26,19 @@ struct SignalStatus {
     std::string feeds;        // checks that depend on it
 };
 
-// The Rust engine in shadow mode (RUST_PLAN.md P4): Status → Diagnostics "Engine parity" and the
+// The engines (RUST_PLAN.md P4, P5): Status → Diagnostics "Engine" and "Engine parity", and the
 // report. Plain data, so the UI does not depend on the shadow library. No player names.
 struct ShadowInfo {
+    // Which engine drives (P5): "Rust", or "C++" with the reason (the fallback, or a failover).
+    std::string engine;
+    std::string engineReason;
+    bool failedOver = false;
+    // The view of the Rust engine the UI reads (Rust mode): updates, bytes, checks, repairs.
+    std::uint64_t viewUpdates = 0, viewBytes = 0, viewChecks = 0;
+    unsigned viewRepairs = 0;
+    double hostAvgMicros = 0.0, hostPeakMicros = 0.0;
+    // The other engine beside the one that drives, compared after every frame (P4's counter): the
+    // C++ standby while Rust drives, the Rust shadow while C++ drives.
     enum State { NotBuilt, Off, Running, Different, Stopped };
     State state = Off;
     std::string reason;            // why off / stopped / the difference (kind, frame, tick)
@@ -106,6 +116,9 @@ public:
     // Registers UI, utility and identity settings. Call before Settings::load().
     void initialize(Host* host, detection::Engine* engine);
     bool initialized() const;
+    // The engine the UI reads from now on (RUST_PLAN P5: decided after the settings are loaded,
+    // and changed only if the C++ engine takes over from the Rust engine). Same thread as render.
+    void setEngine(detection::Engine* engine);
 
     // Menu lifecycle.
     void open();

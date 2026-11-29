@@ -11,11 +11,14 @@
 > be more than twice P1 + P2 and would mix two kinds of proof). P3A (engine port, differential
 > proof) — [P3A_PLAN.md](P3A_PLAN.md), [docs/RUST_P3A_REPORT.md](docs/RUST_P3A_REPORT.md). P3B
 > (test parity, property tests, the rest of `detection/`) — [P3B_PLAN.md](P3B_PLAN.md),
-> [docs/RUST_P3B_REPORT.md](docs/RUST_P3B_REPORT.md). **P4 is implemented and awaits live
-> validation** ([P4_PLAN.md](P4_PLAN.md), [docs/RUST_P4_REPORT.md](docs/RUST_P4_REPORT.md)): the
-> engine is linked into `Vigil.dll` and runs in shadow mode; its exit criterion is one release of
-> live checklist sessions without meaningful differences (LIVE_VALIDATION L20). P5 does not start
-> before that.
+> [docs/RUST_P3B_REPORT.md](docs/RUST_P3B_REPORT.md). **P4 is complete** ([P4_PLAN.md](P4_PLAN.md),
+> [docs/RUST_P4_REPORT.md](docs/RUST_P4_REPORT.md)): the engine ran in shadow mode in `Vigil.dll`
+> for one release (1.0-dev.16/17) and the live checklist sessions showed no differences
+> (LIVE_VALIDATION L20, on the user's report). **P5 is implemented and awaits live validation**
+> ([P5_PLAN.md](P5_PLAN.md), [docs/RUST_P5_REPORT.md](docs/RUST_P5_REPORT.md)): **the Rust engine
+> drives Vigil**; the C++ engine runs beside it as the standby and is kept for one release as the
+> hidden fallback (`diagnostics.cppEngine`). Its live criterion is one release with no regression
+> reports (L21); deleting the C++ engine completes P5 after that. P6 does not start before it.
 
 Contents: §1 Summary · §2 Current architecture · §3 Why Rust (and why not) · §4 Layer-by-layer
 feasibility · §5 JNI, injection, hooks and platform integration · §6 Migration strategy and
@@ -140,7 +143,11 @@ Vigil.dll (C++)                                   vigil_rs.lib (Rust staticlib)
   `vigil_abi_version()` checked at startup.
 * **Outputs cross as data, not pointers**: the UI keeps its C++ `PlayerRecord` mirror, updated
   incrementally from the engine's `Session::revision()` (only changed records are serialized). This
-  keeps the UI port independent of the engine port.
+  keeps the UI port independent of the engine port. ✅ P5: the **view** (`src/shadow/view.*`,
+  `vigil-detection/src/view.rs`) — a C++ `Engine` that never computes, updated after every Rust call
+  with only what changed (changed records by a signature of every field; list items by id or by the
+  push counts of `Fifo`/`Series`, exact by construction), and proven equal to the Rust engine after
+  every call with the P4 digests.
 * **Settings cross as one config document** (JSON or a flat key/value array) on change, replacing
   the `Setting*` reads inside checks (preparation step P1, §7). ✅ P1: `EngineConfig` +
   `configToJson` (`vigil-engine-config` format 1); the C++ host already hands the engine a new
@@ -186,6 +193,12 @@ every start by a layout digest. `unsafe` exists in exactly one module (`vigil-ff
 Frames cross as `#[repr(C)]` mirrors (not trace text: the trace format writes non-finite numbers
 as 0); configuration and marks cross as documents; outputs are digests.
 
+**Status after P5:** ABI 2 (`VigilRsWStr` for UTF-16 paths; `set_paths`, `set_user_marks`,
+`flush_history`, `view`, `take_log`; every ABI 1 function unchanged). CMake refuses
+`VIGIL_RUST_ENGINE` without `rust/.cargo/config.toml` (it was untracked after P4, so CI had built the
+library on the dynamic CRT; P5_PLAN §1.3 A2). The C ABI wrapper is shared by the shadow and the
+engine host (`src/shadow/rust_engine.*`).
+
 ### 6.3 Shadow mode before switching
 
 For the engine (and later utilities), the DLL runs **both** implementations on every frame for at
@@ -213,6 +226,14 @@ then. The classification procedure is LIVE_VALIDATION §6. Safety: the shadow ne
 engine or the user's files, every Rust entry point catches panics (a panic stops the shadow, not
 Vigil), it suspends itself above 2 ms per frame, and `diagnostics.engineShadow` switches it off.
 
+**After the switch (P5)** the roles are exchanged: the Rust engine drives and the C++ engine runs
+beside it as the *standby* — the same inputs, compared after every frame with the same digests,
+reported in the same Diagnostics row and difference report; `diagnostics.engineShadow` still
+switches the other engine off. The standby has no path; its "detections" lines are kept aside and
+written only if it takes over. If the Rust engine fails (a caught panic, a refusal, a view it
+cannot be shown through), the standby takes over within the same pump (*failover*); without a
+standby a fresh C++ engine does (P5_PLAN §3.7). The P4 shadow remains as the C++ fallback mode.
+
 ## 7. Roadmap
 
 Each phase ends with a release. No phase starts before the previous one's exit criteria hold.
@@ -225,8 +246,8 @@ Each phase ends with a release. No phase starts before the previous one's exit c
 | **P3 — Rust engine (offline)** ✅ | Port `detection/` check by check behind the same outcome; property tests for confidence invariants; differential testing | No meaningful behavioral differences on the golden trace and on ≥ 1 000 generated scenarios. Detection outcomes, evidence generation and confidence trends must remain equivalent. Every C++ detection test mirrored. Met when **P3A and P3B** are both met ([P3_PLAN.md](P3_PLAN.md) §5) — met |
 | ↳ **P3A — Engine port, differential proof** ✅ | The complete per-frame engine in Rust; engine-facing marks; differential harness; ≥ 1 000 generated scenarios; `replay-check --engine`; tick-cost benchmark ([P3A_PLAN.md](P3A_PLAN.md)) | Full engine state byte-identical to C++ on the golden trace, the corpus under all 416 configurations and ≥ 1 000 generated scenarios; golden outcome reproduced; declaration identical; deterministic; no panic on hostile input; falsification recorded — met: [report](docs/RUST_P3A_REPORT.md) |
 | ↳ **P3B — Test parity, rest of `detection/`** ✅ | Rust simulator; every C++ engine test mirrored by name; property tests for the confidence invariants; full marks state machine, profile capture, history/journal/log sinks ([P3B_PLAN.md](P3B_PLAN.md)) | Test parity matrix complete and green; every invariant property-tested and falsified; sinks write the C++ bytes; P3A parity still holds — met: [report](docs/RUST_P3B_REPORT.md) |
-| **P4 — Engine in the DLL (shadow)** 🟡 implemented, awaiting live validation | Link `vigil_rs.lib`; C ABI; run in shadow mode; parity counter in diagnostics | One release with no meaningful live differences across the live checklist sessions. All observed differences must be reviewed and classified. No unresolved regressions may remain. — Implementation criteria met ([P4_PLAN.md](P4_PLAN.md) §6.1, [report](docs/RUST_P4_REPORT.md)): the shadow as built into the DLL agrees offline on the golden trace, the corpus and 1 000 generated sessions with live-like host events, and reports every injected difference. The live criterion (L20) is open |
-| **P5 — Engine switch** | Rust engine drives; C++ engine kept one release as fallback (hidden setting), then deleted | No regression reports for one release; C++ engine removed |
+| **P4 — Engine in the DLL (shadow)** ✅ | Link `vigil_rs.lib`; C ABI; run in shadow mode; parity counter in diagnostics | One release with no meaningful live differences across the live checklist sessions. All observed differences must be reviewed and classified. No unresolved regressions may remain. — met: implementation ([P4_PLAN.md](P4_PLAN.md) §6.1, [report](docs/RUST_P4_REPORT.md)); live: 1.0-dev.16/17, no differences (L20, the user's report; nothing to classify) |
+| **P5 — Engine switch** 🟡 implemented, awaiting live validation | Rust engine drives; C++ engine kept one release as fallback (hidden setting), then deleted | No regression reports for one release; C++ engine removed. — Implementation criteria met ([P5_PLAN.md](P5_PLAN.md) §7.1, [report](docs/RUST_P5_REPORT.md)): the Rust engine drives the DLL through a view proven equal to it after every call and is the only writer of the engine's files; the fallback (setting, start failure, failover) is validated; parity infrastructure retained. Open: the live release (L21, §7.2), then the removal of the C++ engine (§7.3) |
 | **P6 — Services** | Utilities and identity (fetcher injectable, same tests) | Feature tests ported and green; network behavior identical (requests logged) |
 | **P7 — UI** | Port widgets, pages, HUD, theme, fonts; preview harness in Rust | Preview screenshot diffs within tolerance on every page × 3 themes × 2 scales; keyboard and a11y tests ported. Minor visual differences that do not change functionality, accessibility, workflow, or overall visual identity are acceptable. |
 | **P8 — Launcher** | `Vigil.exe` in Rust (self-check, extraction, handshake, injection) | `--self-check` parity; live checklist L13; AV spot checks |
@@ -283,6 +304,15 @@ MSVC's `localtime_s` terminates the process for a time outside `0 … 32 536 799
 fixtures (math, `powf`, printf, hash order, sort order, random) still match, and the corpus, the
 1 000 generated scenarios with their sinks, and the marks scripts are still byte-identical. Through
 the C ABI, a frame drives the Rust engine exactly as the frame itself, NaN payloads and −0 included.
+
+**Verified in P5:** the view of the Rust engine equals it after every one of 533 252 calls over the
+golden trace, the corpus and 1 000 generated sessions with live-like host events (every sweep slot
+after every call for the first 200), and its full state equals the Rust engine's in the parity
+format at the end of each session; the C++ standby agreed on every frame; the files the Rust
+engine writes as the driver (marks, history, journal, detections log) are byte-identical to the
+C++ engine's on 208 sessions (wall clock masked). The Rust engine's clock is the C++ engine's
+(`SystemTime` and `system_clock` both read `GetSystemTimePreciseAsFileTime`), and nothing it writes
+needs local time once log timestamps come from the host's `core/log`: no clock crosses the ABI.
 
 ## 9. Risks
 
@@ -353,6 +383,16 @@ the C ABI, a frame drives the Rust engine exactly as the frame itself, NaN paylo
 | **Shadow digests** (pulse, sweep, marks, configuration; twins proven every build) | A cheap, exact per-frame comparison usable for as long as two engines exist |
 | **Live parity counter and difference reports** (Status → Diagnostics, `shadow/`) | The live exit criterion is measurable per session; any difference arrives with what is needed to classify it |
 | **Static CRT everywhere in Rust** | One C runtime in the DLL; the CRT fixtures prove the engine under the runtime it actually uses |
+
+### 10.5 Added by P5
+
+| Preparation | Why it matters for the removal of the C++ engine and for P6–P7 |
+|---|---|
+| **The engine host** (`src/shadow/host.*`) | One place decides which engine drives; removing the C++ engine means removing its two roles there (standby, fallback) and nothing in the runtime or the UI |
+| **The view** (`view.rs`, `view.cpp`, `EngineAccess`) | The UI already reads nothing but Rust's state; when the UI is ported (P7) the view goes, and with it the last reader of C++ engine types |
+| **Counted lists** (`Fifo`, `Series`) and the session's membership epoch | Any future incremental consumer of the engine's state (a Rust UI, a remote viewer) can follow it exactly without diffing |
+| **Failover and the offline host harness** (`VigilShadow --primary/--sinks/--failover/--host-sensitivity/--host-bench`) | The same host code that runs in the game is proven on every build, including what happens when the engine fails |
+| **The Rust engine owns the files** | Marks, history and journal have one writer, the Rust engine; the UI-side marks store stays C++ until P7 (TECH_DEBT) |
 
 ## 11. Working agreements for future passes (Claude)
 

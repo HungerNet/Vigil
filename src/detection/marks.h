@@ -29,6 +29,10 @@
 
 namespace vigil::detection {
 
+// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
+// the failover set this object's state directly. No logic in the engine depends on it.
+struct EngineAccess;
+
 struct Mark {
     std::string key;                    // record key, or "user:<lowercase name>" (added by name, not seen yet)
     std::string name;                   // last known name
@@ -97,6 +101,8 @@ public:
     std::uint64_t revision() const { return revision_; }
 
 private:
+    friend struct EngineAccess;
+
     void changed();
     Mark& touch(const std::string& key, const std::string& name);
     std::map<std::string, Mark> marks_;

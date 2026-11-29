@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.17'
+version: '1.0-dev.18'
 description: |
   Dev 1:
   - Initial release
@@ -58,3 +58,10 @@ description: |
     - Rust is now running in Vigil, but C++ still controls everything
   Dev 17:
   - Fixed app title
+  Dev 18:
+  - Rust rewrite Phase 5:
+    - Rust engine now drives Vigil
+    - Added automatic failover to the C++ engine
+    - Retained C++ standby and fallback modes for validation
+    - Added engine host, state view, and engine status diagnostics
+    - Rust now writes marks, history, journal, and detections data

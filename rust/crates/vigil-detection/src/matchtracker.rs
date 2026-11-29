@@ -67,6 +67,22 @@ pub struct Update {
     pub match_ended: bool,
 }
 
+/// [MatchTracker::state]: the tracker's fields, in declaration order.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MatchState {
+    pub phase: GamePhase,
+    pub last_solid: GamePhase,
+    pub post_game: bool,
+    pub end_reported: bool,
+    pub pending_scene_change: bool,
+    pub scene: i32,
+    pub match_scene: i32,
+    pub queue_scene: i32,
+    pub match_started_ms: f64,
+    pub match_ended_ms: f64,
+    pub matches: u64,
+}
+
 #[derive(Clone, Debug)]
 pub struct MatchTracker {
     phase: GamePhase,
@@ -121,6 +137,23 @@ impl MatchTracker {
     }
     pub fn match_count(&self) -> u64 {
         self.matches
+    }
+    /// Every field, for a view of the engine (P5, `view.rs`): the C++ view holds the tracker's
+    /// whole state, including what only `onFrame` reads.
+    pub fn state(&self) -> MatchState {
+        MatchState {
+            phase: self.phase,
+            last_solid: self.last_solid,
+            post_game: self.post_game,
+            end_reported: self.end_reported,
+            pending_scene_change: self.pending_scene_change,
+            scene: self.scene,
+            match_scene: self.match_scene,
+            queue_scene: self.queue_scene,
+            match_started_ms: self.match_started_ms,
+            match_ended_ms: self.match_ended_ms,
+            matches: self.matches,
+        }
     }
     pub fn in_match(&self) -> bool {
         self.phase == GamePhase::Match || self.phase == GamePhase::PostGame

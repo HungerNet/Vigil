@@ -134,24 +134,35 @@ add_library(vigil_ui STATIC
 )
 target_link_libraries(vigil_ui PUBLIC vigil_detection vigil_services opengl32 gdi32 user32 winmm)
 
-# ── Shadow mode: the Rust engine beside the C++ engine (RUST_PLAN.md P4, P4_PLAN.md) ─────────
-#   vigil_shadow_core  the shadow digests and the full-state dump (pure C++ over the engine's
-#                      reads; VigilParity uses them too, so it stays a C++-only oracle)
-#   vigil_shadow       the host that runs vigil_rs.lib through its C ABI and compares
-# With VIGIL_RUST_ENGINE=ON cargo builds vigil_rs.lib (rust/crates/vigil-ffi) and Vigil.dll runs
-# the Rust engine in shadow mode; without it vigil_shadow is a stub ("not in this build"). CI and
-# therefore every release turn it on.
-option(VIGIL_RUST_ENGINE "Link the Rust engine (vigil_rs.lib) into Vigil.dll and run it in shadow mode (needs cargo)" OFF)
+# ── The engines: Rust drives, C++ beside it (RUST_PLAN.md P4, P5; P4_PLAN.md, P5_PLAN.md) ────
+#   vigil_shadow_core  the shadow digests, the full-state dump and the view of the Rust engine
+#                      (pure C++ over the engine; VigilParity uses them too, so it stays a C++-only
+#                      oracle)
+#   vigil_shadow       the engine host (host.*: which engine drives, the view, the standby, the
+#                      failover), the Rust engine's C ABI wrapper and the P4 shadow
+# With VIGIL_RUST_ENGINE=ON cargo builds vigil_rs.lib (rust/crates/vigil-ffi) and the Rust engine
+# drives Vigil.dll, the C++ engine kept beside it as the standby and as the fallback; without it
+# only the C++ engine exists ("no Rust engine in this build"). CI and therefore every release turn
+# it on.
+option(VIGIL_RUST_ENGINE "Link the Rust engine (vigil_rs.lib) into Vigil.dll, where it drives (needs cargo)" OFF)
 add_library(vigil_shadow_core STATIC
     src/shadow/digest.cpp
     src/shadow/dump.cpp
+    src/shadow/view.cpp
 )
 target_link_libraries(vigil_shadow_core PUBLIC vigil_detection)
-add_library(vigil_shadow STATIC src/shadow/shadow.cpp)
+add_library(vigil_shadow STATIC src/shadow/shadow.cpp src/shadow/rust_engine.cpp src/shadow/host.cpp)
 target_link_libraries(vigil_shadow PUBLIC vigil_shadow_core)
 set(VIGIL_CARGO_TARGET "${CMAKE_BINARY_DIR}/cargo")
 if(VIGIL_RUST_ENGINE)
     find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
+    # rust/.cargo/config.toml puts every Rust target on the static CRT the DLL uses (/MT). Without it
+    # cargo silently builds against the dynamic CRT and the CRT fixtures prove the wrong runtime
+    # (P5_PLAN.md §1.3 A2: the file was untracked after P4), so refuse instead.
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml")
+        message(FATAL_ERROR "rust/.cargo/config.toml is missing: VIGIL_RUST_ENGINE needs it (static CRT, RUST_PLAN.md §6.2). "
+                            "It is part of the repository; restore it (git checkout -- rust/.cargo/config.toml).")
+    endif()
     set(VIGIL_RS_LIB "${VIGIL_CARGO_TARGET}/release/vigil_rs.lib")
     file(GLOB_RECURSE VIGIL_RS_SOURCES CONFIGURE_DEPENDS
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/src/*.rs"
@@ -264,7 +275,7 @@ if(VIGIL_BUILD_TESTS)
     target_link_libraries(VigilFormats PRIVATE vigil_detection)
     add_test(NAME format_fixtures COMMAND VigilFormats check "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/formats")
 
-    # P4: the shadow host as the DLL builds it, over vigil_rs.lib (P4_PLAN.md V3-V5, V7).
+    # P4/P5: the engine host as the DLL builds it, over vigil_rs.lib (P4_PLAN.md V3-V7, P5_PLAN.md V3-V10).
     if(VIGIL_RUST_ENGINE)
         add_executable(shadow_tests tests/shadow_tests.cpp)
         target_link_libraries(shadow_tests PRIVATE vigil_shadow)

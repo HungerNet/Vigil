@@ -7,8 +7,8 @@ what protects each step.
 
 1. Set `version` in `version.yaml` (`1.0-dev.N`), add the `Dev N:` changelog entry under
    `description`, and keep `run: true`.
-2. Rewrite `docs/RELEASE_NOTES.md` for the version (its first lines must name it; it becomes the
-   release body).
+2. Add the release details under the matching `Dev N:` entry in `version.yaml`; that entry becomes
+   the GitHub release body.
 3. Merge to `master`. `release.yml` runs Validate, the release gate and Publish.
 4. After publishing, run the live checklist ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §4).
 
@@ -38,7 +38,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | Risk | Check |
 |---|---|
 | A broken workflow discovered at release time | `actionlint` on every change |
-| A version string that doesn't parse, a missing changelog entry, release notes for the wrong version | `validate_repo.py metadata` |
+| A version string that doesn't parse or a missing changelog entry | `validate_repo.py metadata` |
 | Broken documentation links | `validate_repo.py links` |
 | A compiler warning regression | `VIGIL_WARNINGS_AS_ERRORS=ON` (`/WX`) |
 | A behavior change in detection | five suites + golden trace replay; corpus determinism (`VigilParity` twice) |

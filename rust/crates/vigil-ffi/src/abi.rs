@@ -2,8 +2,13 @@
 //!
 //! The only module of the workspace with unsafe code (P4_PLAN.md §3.2). Unsafe operations here are
 //! exactly: reading the boundary structs and the byte ranges they point to, writing an `out`
-//! argument, taking back ownership of what [`vigil_rs_engine_new`] and [`vigil_rs_engine_dump`]
-//! handed out, and the `no_mangle` exports. Everything else is the safe [`Shadow`].
+//! argument, taking back ownership of what [`vigil_rs_engine_new`] and the buffer functions
+//! ([`vigil_rs_engine_dump`], [`vigil_rs_engine_view`], [`vigil_rs_engine_take_log`]) handed out, and
+//! the `no_mangle` exports. Everything else is the safe [`Handle`].
+//!
+//! ABI 2 (P5_PLAN.md §3.3) adds the primary role: file paths (UTF-16, exactly the paths the C++
+//! host opens), the user's marks after a UI edit, a history flush, the view update and the log
+//! queue. Every ABI 1 function is unchanged.
 //!
 //! **Contract with the caller** (the C++ host, `src/shadow/shadow.cpp`):
 //!
@@ -25,10 +30,12 @@ use std::sync::{Mutex, Once};
 use vigil_detection::digest::Digest;
 use vigil_formats::trace::{GameContext, PlayerFrame, Potions, WorldFrame};
 
-use crate::shadow::Shadow;
+use std::path::PathBuf;
+
+use crate::handle::Handle;
 use crate::{
-    ABI_VERSION, BUILD_INFO, MAX_CHAT_LINES, MAX_DOCUMENT, MAX_PLAYERS, MAX_STRING, STATUS_OK, STATUS_PANICKED,
-    STATUS_POISONED, STATUS_REFUSED,
+    ABI_VERSION, BUILD_INFO, MAX_CHAT_LINES, MAX_DOCUMENT, MAX_PATH_UNITS, MAX_PLAYERS, MAX_STRING, STATUS_OK,
+    STATUS_PANICKED, STATUS_POISONED, STATUS_REFUSED,
 };
 
 // ── Boundary structs ─────────────────────────────────────────────────────────────────────────
@@ -46,6 +53,23 @@ impl VigilRsStr {
     /// A range over `s` (tests and Rust callers).
     pub fn of(s: &[u8]) -> VigilRsStr {
         VigilRsStr { ptr: s.as_ptr(), len: s.len() }
+    }
+}
+
+/// A UTF-16 range owned by the caller (`VigilRsWStr`): a Windows path exactly as the C++ host
+/// opens it (`std::filesystem::path::wstring()`), so both sides can only mean the same file.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VigilRsWStr {
+    pub ptr: *const u16,
+    pub len: usize,
+}
+
+impl VigilRsWStr {
+    pub const EMPTY: VigilRsWStr = VigilRsWStr { ptr: std::ptr::null(), len: 0 };
+    /// A range over `s` (tests and Rust callers).
+    pub fn of(s: &[u16]) -> VigilRsWStr {
+        VigilRsWStr { ptr: s.as_ptr(), len: s.len() }
     }
 }
 
@@ -124,14 +148,14 @@ pub struct VigilRsBuffer {
 /// One engine (`VigilRsEngine`, opaque to C).
 #[derive(Debug)]
 pub struct VigilRsEngine {
-    shadow: Shadow,
+    handle: Handle,
     poisoned: bool,
     message: Vec<u8>,
 }
 
 // ── Layout check ─────────────────────────────────────────────────────────────────────────────
 
-/// Size, alignment and every field offset of the four boundary structs, in declaration order —
+/// Size, alignment and every field offset of the five boundary structs, in declaration order —
 /// the C++ side computes the same list with `sizeof`/`alignof`/`offsetof` (`shadow.cpp`).
 pub fn layout() -> Vec<u64> {
     use std::mem::{align_of, offset_of, size_of};
@@ -151,6 +175,7 @@ pub fn layout() -> Vec<u64> {
     all.extend(of!(VigilRsFrame; tick, time_ms, skipped_ticks, context, world_changed, context_detail, players,
         player_count, chat, chat_count));
     all.extend(of!(VigilRsBuffer; ptr, len));
+    all.extend(of!(VigilRsWStr; ptr, len));
     all
 }
 
@@ -180,14 +205,14 @@ fn panic_text() -> Vec<u8> {
 ///
 /// # Safety
 /// `handle` is null or a live handle from [`vigil_rs_engine_new`], not used by another thread.
-unsafe fn call(handle: *mut VigilRsEngine, f: impl FnOnce(&mut Shadow) -> Result<(), String>) -> i32 {
+unsafe fn call(handle: *mut VigilRsEngine, f: impl FnOnce(&mut Handle) -> Result<(), String>) -> i32 {
     // SAFETY: the caller guarantees `handle` is null or live and exclusively ours for this call.
     let Some(h) = (unsafe { handle.as_mut() }) else { return STATUS_REFUSED };
     if h.poisoned {
         return STATUS_POISONED;
     }
-    let shadow = &mut h.shadow;
-    match panic::catch_unwind(AssertUnwindSafe(|| f(shadow))) {
+    let engine = &mut h.handle;
+    match panic::catch_unwind(AssertUnwindSafe(|| f(engine))) {
         Ok(Ok(())) => {
             h.message.clear();
             STATUS_OK
@@ -222,6 +247,63 @@ unsafe fn bytes<'a>(s: &VigilRsStr, max: usize, what: &str) -> Result<&'a [u8], 
     // SAFETY: non-null and readable for `len` bytes (the caller's contract); `len <= max` keeps the
     // range far below isize::MAX.
     Ok(unsafe { std::slice::from_raw_parts(s.ptr, s.len) })
+}
+
+/// The path a `{ptr, len}` UTF-16 range names, or why it is refused. An empty range is an empty
+/// path (that sink is not used); unpaired surrogates are kept (Windows file names may hold them).
+///
+/// # Safety
+/// A non-null `s.ptr` is readable for `s.len` UTF-16 units for the duration of the call.
+unsafe fn wide(s: &VigilRsWStr, what: &str) -> Result<PathBuf, String> {
+    if s.len == 0 {
+        return Ok(PathBuf::new());
+    }
+    // SAFETY: as for `array` (the caller's contract).
+    let units = unsafe { array(s.ptr, s.len, MAX_PATH_UNITS, what) }?;
+    if units.contains(&0) {
+        return Err(format!("{what}: a NUL inside the path"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStringExt;
+        Ok(PathBuf::from(std::ffi::OsString::from_wide(units)))
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(PathBuf::from(String::from_utf16_lossy(units)))
+    }
+}
+
+/// A Rust-owned buffer holding `v` (released by [`vigil_rs_buffer_free`]).
+fn into_buffer(v: Vec<u8>) -> VigilRsBuffer {
+    let boxed = v.into_boxed_slice();
+    let len = boxed.len();
+    VigilRsBuffer { ptr: Box::into_raw(boxed).cast::<u8>(), len }
+}
+
+/// Runs `produce` inside the guard and hands its bytes out through `out` (a null buffer when the
+/// call did not succeed).
+///
+/// # Safety
+/// `handle` is null or live; `out` is non-null and valid for one write.
+unsafe fn buffer_call(
+    handle: *mut VigilRsEngine,
+    out: *mut VigilRsBuffer,
+    produce: impl FnOnce(&mut Handle) -> Vec<u8>,
+) -> i32 {
+    let mut bytes = Vec::new();
+    // SAFETY: the caller's contract for `handle`.
+    let status = unsafe {
+        call(handle, |h| {
+            bytes = produce(h);
+            Ok(())
+        })
+    };
+    let buffer =
+        if status == STATUS_OK { into_buffer(bytes) } else { VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 } };
+    // SAFETY: `out` is non-null and writable (the caller's contract).
+    unsafe { out.write(buffer) };
+    status
 }
 
 /// A `{ptr, count}` array, or why it is refused.
@@ -378,7 +460,7 @@ pub unsafe extern "C" fn vigil_rs_engine_new(out: *mut *mut VigilRsEngine) -> i3
     }
     install_hook();
     let made = panic::catch_unwind(|| {
-        Box::into_raw(Box::new(VigilRsEngine { shadow: Shadow::new(), poisoned: false, message: Vec::new() }))
+        Box::into_raw(Box::new(VigilRsEngine { handle: Handle::new(), poisoned: false, message: Vec::new() }))
     });
     let (handle, status) = match made {
         Ok(h) => (h, STATUS_OK),
@@ -556,30 +638,100 @@ pub unsafe extern "C" fn vigil_rs_engine_dump(handle: *mut VigilRsEngine, out: *
     if out.is_null() {
         return STATUS_REFUSED;
     }
-    let mut text = Vec::new();
-    // SAFETY: the caller's contract for `handle`.
-    let status = unsafe {
-        call(handle, |s| {
-            text = s.dump();
-            Ok(())
-        })
-    };
-    let buffer = if status == STATUS_OK {
-        let boxed = text.into_boxed_slice();
-        let len = boxed.len();
-        VigilRsBuffer { ptr: Box::into_raw(boxed).cast::<u8>(), len }
-    } else {
-        VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 }
-    };
-    // SAFETY: `out` is non-null and writable (the caller's contract).
-    unsafe { out.write(buffer) };
-    status
+    // SAFETY: the caller's contract for `handle`; `out` is non-null.
+    unsafe { buffer_call(handle, out, |h| h.dump()) }
 }
 
-/// Releases a buffer from [`vigil_rs_engine_dump`] (a null buffer is ignored).
+// ── ABI 2: the primary role (P5_PLAN.md §3.3) ────────────────────────────────────────────────
+
+/// Makes this engine the writer of the user's files: loads the history and the marks from their
+/// files, takes the journal directory, and queues its log messages from now on.
 ///
 /// # Safety
-/// `buffer` came from [`vigil_rs_engine_dump`] and is released exactly once.
+/// `handle` is null or live; each range satisfies the UTF-16 range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_engine_set_paths(
+    handle: *mut VigilRsEngine,
+    history: VigilRsWStr,
+    marks: VigilRsWStr,
+    journal: VigilRsWStr,
+) -> i32 {
+    // SAFETY: the caller's contract for `handle` and the three ranges.
+    unsafe {
+        call(handle, |h| {
+            let history = wide(&history, "history path")?;
+            let marks = wide(&marks, "marks path")?;
+            let journal = wide(&journal, "journal directory")?;
+            h.set_paths(&history, &marks, &journal);
+            Ok(())
+        })
+    }
+}
+
+/// The user's marks after an edit in the C++ UI (the view's marks encoding); replaces the engine's
+/// marks and saves them as any change does. Malformed bytes are refused (nothing changes).
+///
+/// # Safety
+/// As [`vigil_rs_engine_check_schema`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_engine_set_user_marks(handle: *mut VigilRsEngine, marks: VigilRsStr) -> i32 {
+    // SAFETY: the caller's contract for `handle` and `marks`.
+    unsafe {
+        call(handle, |h| {
+            let b = bytes(&marks, MAX_DOCUMENT, "user marks")?;
+            h.set_user_marks(b)
+        })
+    }
+}
+
+/// `Engine::flushHistory()` (the host's shutdown).
+///
+/// # Safety
+/// `handle` is null or live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_engine_flush_history(handle: *mut VigilRsEngine) -> i32 {
+    // SAFETY: the caller's contract for `handle`.
+    unsafe {
+        call(handle, |h| {
+            h.flush_history();
+            Ok(())
+        })
+    }
+}
+
+/// The view update since the last call (`full` non-zero: everything; the receiver starts over), in
+/// a buffer the caller releases with [`vigil_rs_buffer_free`].
+///
+/// # Safety
+/// `handle` is null or live; `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_engine_view(handle: *mut VigilRsEngine, full: u8, out: *mut VigilRsBuffer) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    // SAFETY: the caller's contract for `handle`; `out` is non-null.
+    unsafe { buffer_call(handle, out, |h| h.view(full != 0)) }
+}
+
+/// The log messages queued since the last call, in a buffer the caller releases with
+/// [`vigil_rs_buffer_free`] (see `Handle::take_log` for the encoding).
+///
+/// # Safety
+/// `handle` is null or live; `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_engine_take_log(handle: *mut VigilRsEngine, out: *mut VigilRsBuffer) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    // SAFETY: the caller's contract for `handle`; `out` is non-null.
+    unsafe { buffer_call(handle, out, |h| h.take_log()) }
+}
+
+/// Releases a buffer from [`vigil_rs_engine_dump`], [`vigil_rs_engine_view`] or
+/// [`vigil_rs_engine_take_log`] (a null buffer is ignored).
+///
+/// # Safety
+/// `buffer` came from one of those functions and is released exactly once.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_buffer_free(buffer: VigilRsBuffer) {
     if buffer.ptr.is_null() {

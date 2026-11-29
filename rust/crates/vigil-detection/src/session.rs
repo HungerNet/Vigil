@@ -14,6 +14,7 @@ use vigil_formats::json::{self, Value};
 use crate::cpp;
 use crate::evidence::{ConfidenceModel, Detection, Evidence, Text};
 use crate::hashorder::FastMap;
+use crate::lists::{Fifo, Series};
 use crate::types::Tick;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -68,7 +69,7 @@ pub struct CheckRecord {
     pub detections: i32,
     pub last_evidence_ms: f64,
     pub indicator_counts: Vec<i32>,
-    pub history: Vec<ConfidencePoint>,
+    pub history: Series<ConfidencePoint>,
     pub last_sampled: f32,
 }
 
@@ -81,7 +82,7 @@ impl Default for CheckRecord {
             detections: 0,
             last_evidence_ms: 0.0,
             indicator_counts: Vec::new(),
-            history: Vec::new(),
+            history: Series::new(),
             last_sampled: -1.0,
         }
     }
@@ -97,7 +98,7 @@ pub struct BehaviorStats {
     pub reach_sum: f64,
     pub reach_samples: i32,
     pub reach_max: f64,
-    pub reach_recent: VecDeque<f32>,
+    pub reach_recent: Fifo<f32>,
     pub aim_outside_sum: f64,
     pub cps_peak: f64,
     pub cps_recent: f64,
@@ -106,7 +107,7 @@ pub struct BehaviorStats {
     pub speed_samples: i32,
     pub jumps: i32,
     pub air_ticks_sum: f64,
-    pub speed_recent: VecDeque<f32>,
+    pub speed_recent: Fifo<f32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -123,11 +124,11 @@ pub struct PlayerRecord {
     pub checks: Vec<CheckRecord>,
     pub evidence: VecDeque<Evidence>,
     pub detections: Vec<Detection>,
-    pub timeline: VecDeque<TimelineEvent>,
+    pub timeline: Fifo<TimelineEvent>,
     pub stats: BehaviorStats,
     pub suspicion: f32,
     pub peak_suspicion: f32,
-    pub suspicion_history: Vec<ConfidencePoint>,
+    pub suspicion_history: Series<ConfidencePoint>,
     pub scene: i32,
     pub match_scene: i32,
     pub scenes_seen: i32,
@@ -154,11 +155,11 @@ impl Default for PlayerRecord {
             checks: Vec::new(),
             evidence: VecDeque::new(),
             detections: Vec::new(),
-            timeline: VecDeque::new(),
+            timeline: Fifo::new(),
             stats: BehaviorStats::default(),
             suspicion: 0.0,
             peak_suspicion: 0.0,
-            suspicion_history: Vec::new(),
+            suspicion_history: Series::new(),
             scene: -1,
             match_scene: -1,
             scenes_seen: 0,
@@ -232,6 +233,10 @@ pub struct Session {
     next_evidence_id: u64,
     next_detection_id: u64,
     revision: u64,
+    /// Bumped whenever records are removed (`reset`, `prune`): records are otherwise only appended,
+    /// which is what lets a view follow the roster incrementally (`view.rs`). Never read by the
+    /// engine itself.
+    membership: u64,
     journal_path: Option<PathBuf>,
 }
 
@@ -249,6 +254,7 @@ impl Default for Session {
             next_evidence_id: 1,
             next_detection_id: 1,
             revision: 1,
+            membership: 0,
             journal_path: None,
         }
     }
@@ -267,6 +273,7 @@ impl Session {
         self.total_evidence = 0;
         self.total_detections = 0;
         self.revision += 1;
+        self.membership += 1;
     }
 
     pub fn start_epoch_ms(&self) -> u64 {
@@ -424,6 +431,7 @@ impl Session {
             self.index.insert(r.key.clone(), i);
         }
         self.revision += 1;
+        self.membership += 1;
         (before - self.players.len()) as i32
     }
 
@@ -454,6 +462,10 @@ impl Session {
     }
     pub fn revision(&self) -> u64 {
         self.revision
+    }
+    /// See the field: changes exactly when records were removed.
+    pub fn membership(&self) -> u64 {
+        self.membership
     }
     pub fn bump(&mut self) {
         self.revision += 1;

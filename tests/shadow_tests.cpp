@@ -6,8 +6,11 @@
 // poisoning, the difference report, the kill switch and the cost budget.
 
 #include "../src/core/json.h"
+#include "../src/core/log.h"
 #include "../src/detection/trace.h"
 #include "../src/shadow/digest.h"
+#include "../src/shadow/dump.h"
+#include "../src/shadow/host.h"
 #include "../src/shadow/shadow.h"
 #include "../src/shadow/vigil_rs.h"
 #include "test_framework.h"
@@ -76,13 +79,13 @@ void abiChecks() {
     EXPECT(vigil_rs_panic_unwinds() == 1, "built with panic = unwind");
     const VigilRsStr info = vigil_rs_build_info();
     const std::string s(reinterpret_cast<const char*>(info.ptr), info.len);
-    EXPECT(s.find("(Vigil Rust engine, C ABI 1)") != std::string::npos, "build info: %s", s.c_str());
+    EXPECT(s.find("(Vigil Rust engine, C ABI 2)") != std::string::npos, "build info: %s", s.c_str());
     // start() compares the layout digest with this side's sizeof/offsetof.
     Shadow sh;
     Engine e;
     e.initialize();
     EXPECT(sh.start(e, nullptr) && sh.comparing(), "starts: %s", sh.status().reason.c_str());
-    EXPECT(sh.status().abi == 1 && sh.status().buildInfo == s, "status carries the build");
+    EXPECT(sh.status().abi == 2 && sh.status().buildInfo == s, "status carries the build");
 }
 
 void goldenAgrees() {
@@ -278,10 +281,197 @@ void configChangesReachRust() {
     EXPECT(st.state == ShadowState::Running && st.frames == 600, "configuration changes mid-session: %s", st.reason.c_str());
 }
 
+// ── P5: the engine host (P5_PLAN.md V8) ─────────────────────────────────────────────────────
+
+struct HostResult {
+    HostStatus status;
+    std::uint64_t pulse = 0;
+    std::string dump;
+    std::uint64_t generation = 0;
+};
+
+HostFiles filesIn(const fs::path& dir) {
+    HostFiles f;
+    f.historyPath = (dir / "history" / "players.json").string();
+    f.marksPath = (dir / "history" / "marks.json").string();
+    f.journalDirectory = (dir / "sessions").string();
+    return f;
+}
+
+// The golden trace through an engine host, as game/runtime.cpp drives it; `before(host, i)` runs
+// before frame i (host events, faults).
+HostResult runHost(const fs::path& dir, bool rust, bool companion, const std::function<void(EngineHost&, std::size_t)>& before = {}) {
+    const auto frames = golden();
+    log::init((dir / "logs").string());
+    EngineHost host;
+    host.initialize();
+    HostOptions o;
+    o.cppEngine = !rust;
+    o.companion = companion;
+    o.reportDirectory = (dir / "reports").string();
+    o.version = "test";
+    o.budgetWindow = 0;
+    o.verifyEverySlot = true;
+    host.start(filesIn(dir), o, [](Engine&) {}, frames.front().timeMs);
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        if (before) before(host, i);
+        host.frame(frames[i]);
+    }
+    HostResult r;
+    r.pulse = pulseDigest(host.engine());
+    r.dump = engineDump(host.engine());
+    r.generation = host.engineGeneration();
+    host.shutdown();
+    r.status = host.status();
+    log::init("");
+    return r;
+}
+
+std::size_t countOf(const std::string& text, const std::string& what) {
+    std::size_t n = 0;
+    for (std::size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) ++n;
+    return n;
+}
+
+void hostChoosesTheEngine() {
+    const fs::path dir = tempDir("vigil-host-mode");
+    const HostResult rust = runHost(dir / "rust", true, true);
+    EXPECT(rust.status.mode == EngineMode::Rust && rust.status.reason.empty(), "the Rust engine drives by default: %s", rust.status.reason.c_str());
+    EXPECT(rust.status.viewUpdates >= 600 && rust.status.viewChecks == rust.status.viewUpdates && rust.status.viewRepairs == 0,
+           "every view update checked, none repaired (%llu updates)", static_cast<unsigned long long>(rust.status.viewUpdates));
+    EXPECT(rust.status.parity.state == ShadowState::Stopped && rust.status.parity.reason == "the game is closing" &&
+               rust.status.parity.frames == 600,
+           "the C++ standby agreed on every frame: %s", rust.status.parity.reason.c_str());
+    const HostResult cpp = runHost(dir / "cpp", false, true);
+    EXPECT(cpp.status.mode == EngineMode::Cpp && cpp.status.reason.find("diagnostics.cppEngine") != std::string::npos,
+           "the fallback switch: %s", cpp.status.reason.c_str());
+    EXPECT(cpp.status.parity.frames == 600 && cpp.status.parity.differences == 0, "the Rust shadow agreed on every frame (P4)");
+    EXPECT(rust.pulse == cpp.pulse && rust.dump == cpp.dump, "the same session either way, in the full state");
+    const HostResult alone = runHost(dir / "alone", true, false);
+    EXPECT(alone.status.mode == EngineMode::Rust && alone.status.parity.state == ShadowState::Off, "no standby when switched off");
+    EXPECT(alone.dump == rust.dump, "and the same session");
+}
+
+void hostKeepsTheUsersFiles() {
+    // The user's marks file before Vigil starts.
+    const fs::path dir = tempDir("vigil-host-marks");
+    {
+        Marks m;
+        m.setPath((dir / "history" / "marks.json").string());
+        m.confirm("00000000-0000-4000-8000-0000000000aa", "Alpha", {"Reach"}, 72.5f);
+        m.setExempt("name:Friend", "Friend", true);
+        m.addByName("Later", MarkKind::Watch);
+    }
+    const std::string before = readAll(dir / "history" / "marks.json");
+    EXPECT(!before.empty(), "a marks file to start from");
+    std::string afterStart;
+    const HostResult r = runHost(dir, true, true, [&](EngineHost& host, std::size_t i) {
+        if (i == 0) {
+            afterStart = readAll(dir / "history" / "marks.json");
+            EXPECT(host.engine().marks().confirmed("00000000-0000-4000-8000-0000000000aa") && host.engine().marks().exempt("name:Friend"),
+                   "the view shows the marks the Rust engine loaded");
+        }
+        if (i == 100) host.engine().marks().setWatch("name:Edited", "Edited", true);   // an edit in the UI
+    });
+    EXPECT(afterStart == before, "starting the Rust engine leaves the marks file as it was");
+    const std::string end = readAll(dir / "history" / "marks.json");
+    EXPECT(end.find("\"name:Edited\"") != std::string::npos && end.find("\"name:Friend\"") != std::string::npos &&
+               end.find("\"user:later\"") != std::string::npos,
+           "the edit was saved by the Rust engine, nothing lost");
+    EXPECT(r.status.mode == EngineMode::Rust && r.status.parity.differences == 0, "the standby got the edit too: %s", r.status.parity.reason.c_str());
+    // The file the C++ engine would have written for the same session and the same edit.
+    const fs::path cdir = tempDir("vigil-host-marks-cpp");
+    fs::create_directories(cdir / "history");
+    std::ofstream(cdir / "history" / "marks.json", std::ios::binary) << before;
+    runHost(cdir, false, false, [&](EngineHost& host, std::size_t i) {
+        if (i == 100) host.engine().marks().setWatch("name:Edited", "Edited", true);
+    });
+    Marks a, b;
+    a.setPath((dir / "history" / "marks.json").string());
+    b.setPath((cdir / "history" / "marks.json").string());
+    EXPECT(marksDigest(a) == marksDigest(b), "the same marks as the C++ engine writes (wall-clock times aside)");
+}
+
+void oneWriterPerFile() {
+    const fs::path rdir = tempDir("vigil-host-writer-rust"), cdir = tempDir("vigil-host-writer-cpp");
+    runHost(rdir, true, true);
+    runHost(cdir, false, false);
+    const std::string rl = readAll(rdir / "logs" / "detections.log"), cl = readAll(cdir / "logs" / "detections.log");
+    EXPECT(countOf(cl, "DETECTION ") > 0, "the golden arena's hopper is detected (%zu lines)", countOf(cl, "DETECTION "));
+    EXPECT(countOf(rl, "DETECTION ") == countOf(cl, "DETECTION "), "each detection logged once with the standby beside Rust (%zu vs %zu)",
+           countOf(rl, "DETECTION "), countOf(cl, "DETECTION "));
+    std::size_t rj = 0, cj = 0;
+    std::string rjText, cjText;
+    for (const auto& e : fs::directory_iterator(rdir / "sessions")) { ++rj; rjText = readAll(e.path()); }
+    for (const auto& e : fs::directory_iterator(cdir / "sessions")) { ++cj; cjText = readAll(e.path()); }
+    EXPECT(rj == 1 && cj == 1, "one journal file (%zu, %zu)", rj, cj);
+    EXPECT(countOf(rjText, "\"type\":\"evidence\"") == countOf(cjText, "\"type\":\"evidence\"") && countOf(rjText, "\n") == countOf(cjText, "\n"),
+           "the same journal lines");
+    EXPECT(fs::exists(rdir / "history" / "players.json"), "the history was written by the Rust engine");
+}
+
+void failoverKeepsTheSession() {
+    const fs::path dir = tempDir("vigil-host-failover");
+    bool armed = false;
+    const HostResult r = runHost(dir / "rust", true, true, [&](EngineHost& host, std::size_t i) {
+        if (i == 300) {
+            armed = true;
+            host.afterRustCall = [&armed](RustEngine& rust) {
+                if (armed) { armed = false; rust.selftestPanic(); }
+            };
+        }
+    });
+    const HostResult cpp = runHost(dir / "cpp", false, false);
+    EXPECT(r.status.failedOver && r.status.mode == EngineMode::Cpp && r.status.reason.find("panicked") != std::string::npos,
+           "the C++ engine took over: %s", r.status.reason.c_str());
+    EXPECT(r.generation == 1, "the UI is told to follow it (generation %llu)", static_cast<unsigned long long>(r.generation));
+    EXPECT(r.dump == cpp.dump, "the session continued exactly as the C++ engine alone runs it");
+    EXPECT(countOf(readAll(dir / "rust" / "logs" / "detections.log"), "DETECTION ") == countOf(readAll(dir / "cpp" / "logs" / "detections.log"), "DETECTION "),
+           "no log line lost or doubled across the failover");
+    // Without a standby: a new C++ engine and a new session.
+    armed = false;
+    const HostResult fresh = runHost(dir / "fresh", true, false, [&](EngineHost& host, std::size_t i) {
+        if (i == 300) {
+            armed = true;
+            host.afterRustCall = [&armed](RustEngine& rust) {
+                if (armed) { armed = false; rust.selftestPanic(); }
+            };
+        }
+    });
+    EXPECT(fresh.status.failedOver && fresh.status.mode == EngineMode::Cpp, "a new C++ engine took over");
+    EXPECT(fresh.dump != cpp.dump && !fresh.dump.empty(), "with a new session (it saw frames 301-600 only)");
+}
+
+void brokenViewIsRepaired() {
+    const fs::path dir = tempDir("vigil-host-repair");
+    int left = 0;
+    const HostResult r = runHost(dir, true, true, [&](EngineHost& host, std::size_t i) {
+        if (i == 200) {
+            left = 1;
+            host.tamperView = [&left](std::string& u) {
+                if (left > 0 && u.size() > 100) { --left; u[u.size() - 10] ^= 0x10; }
+            };
+        }
+    });
+    EXPECT(r.status.mode == EngineMode::Rust && !r.status.failedOver, "the Rust engine still drives");
+    EXPECT(r.status.viewRepairs == 1 && !r.status.lastRepair.empty(), "the bad update was found and repaired: %s", r.status.lastRepair.c_str());
+    EXPECT(r.status.parity.differences == 0, "the engines never disagreed");
+    // Every update broken from then on: the Rust engine cannot be shown, so the C++ engine drives.
+    const HostResult b = runHost(dir / "always", true, true, [&](EngineHost& host, std::size_t i) {
+        if (i == 200) host.tamperView = [](std::string& u) { if (u.size() > 40) u[30] ^= 0x01; };
+    });
+    EXPECT(b.status.failedOver && b.status.reason.find("view") != std::string::npos, "an unrepairable view hands over: %s", b.status.reason.c_str());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     static const vigil::test::Test tests[] = {
+        {"host chooses the engine", hostChoosesTheEngine},
+        {"host keeps the user's files", hostKeepsTheUsersFiles},
+        {"one writer per file", oneWriterPerFile},
+        {"failover keeps the session", failoverKeepsTheSession},
+        {"a broken view is repaired", brokenViewIsRepaired},
         {"abi and start checks", abiChecks},
         {"golden trace with host events", goldenAgrees},
         {"marks document round trip", marksDocumentRoundTrips},
