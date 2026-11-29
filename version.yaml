@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.18'
+version: '1.0-dev.19'
 description: |
   Dev 1:
   - Initial release
@@ -65,3 +65,5 @@ description: |
     - Retained C++ standby and fallback modes for validation
     - Added engine host, state view, and engine status diagnostics
     - Rust now writes marks, history, journal, and detections data
+  Dev 19:
+  - Fix taskbar title to show the full version
