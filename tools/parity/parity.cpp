@@ -13,9 +13,13 @@
 //   mid-session changes (monitoring paused, preset switched, debug on, checks disabled, sampling,
 //   weights, roles) applied between frames, the way the UI changes settings.
 //
-// Parameters reach the engine through the registry exactly as in the DLL (SettingsSync). (In P1 the
-// default mode also compiled against the pre-P1 engine to produce that phase's baseline; the P3A
-// modes below need EngineConfig, so the tool now requires the P1 engine.)
+// Parameters reach the engine through the registry exactly as in the DLL (SettingsSync).
+//
+// The engine (RUST_PLAN.md P5): the Rust engine as Vigil.dll runs it — behind the engine host
+// (src/shadow/host.h), its state read from the view, which the host checks after every call. Until
+// the C++ engine was removed this tool ran the C++ engine; its outputs then are the frozen reference
+// (tests/fixtures/engine-reference), and tools/ci/engine_parity.py requires this tool's output, the
+// reference and the Rust tool's (vigil-parity, the engine without the host) to be identical.
 //
 // P3A (P3A_PLAN.md §2) — the C++ half of the differential harness:
 //
@@ -25,9 +29,10 @@
 //       arrived (-1 = before resetSession), as differences from the schema defaults. The Rust
 //       engine replays the plan (`vigil-parity <dir> <out>`) and must write the same <out.txt>.
 //   VigilParity --generate <dir> [--count N] [--seed S]
-//       N generated scenarios (tests/generator.h): traces, marks files, plan.jsonl and the C++
-//       result dir/expected.txt (one digest line and one summary line per scenario; P3B adds one
-//       "sinks" line: journal, history flushes, log channel, marks file, profiles, history fields).
+//       N generated scenarios (tests/generator.h): traces, marks files, plan.jsonl and the result
+//       dir/expected.txt (one digest line and one summary line per scenario; P3B adds one "sinks"
+//       line: journal, history flushes, log channel, marks file, profiles, history fields; P4 one
+//       "shadow" line: the shadow digests after every frame).
 //   VigilParity --marks <dir> [--count N] [--seed S]
 //       P3B: N random action scripts over the full marks state machine (see marksScripts); the
 //       state after every action, dir/plan.jsonl + dir/expected.txt (one digest line per script).
@@ -35,7 +40,8 @@
 //       also writes the full state of that one run (generated runs: also <dump.txt>.sinks.txt;
 //       marks scripts: --full marks <script> <dump.txt>), to locate a difference.
 //   VigilParity --bench <reps>
-//       engine tick cost on the corpus under the defaults (twin: vigil-parity --bench).
+//       cost per frame on the corpus under the defaults, through the engine host (the engine alone:
+//       vigil-parity --bench).
 
 #include "../../src/core/json.h"
 #include "../../src/core/log.h"
@@ -43,8 +49,10 @@
 #include "../../src/detection/engine.h"
 #include "../../src/detection/snapshot.h"
 #include "../../src/detection/trace.h"
+#include "../../src/detection/config_binding.h"
 #include "../../src/shadow/digest.h"
 #include "../../src/shadow/dump.h"
+#include "../../src/shadow/host.h"
 #include "../../tests/corpus.h"
 #include "../../tests/generator.h"
 
@@ -55,13 +63,6 @@
 #include <filesystem>
 #include <random>
 #include <sstream>
-
-#if __has_include("../../src/detection/config_binding.h")
-#include "../../src/detection/config_binding.h"
-#define VIGIL_PARITY_ENGINE_CONFIG 1
-#else
-#define VIGIL_PARITY_ENGINE_CONFIG 0
-#endif
 
 #include <cstdarg>
 #include <cstdint>
@@ -116,11 +117,29 @@ const char* typeName(SettingType t) {
     }
 }
 
-// ── Host glue (the only lines that differ between the two engine generations) ───────────────
+// ── Host glue ────────────────────────────────────────────────────────────────────────────────
 
-#if VIGIL_PARITY_ENGINE_CONFIG
 SettingsSync g_sync;
-#endif
+
+// One run's engine, as Vigil.dll runs it (src/shadow/host.h). `log`: where its "detections" lines
+// go (null: nowhere).
+shadow::HostOptions hostOptions(bool log) {
+    shadow::HostOptions o;
+    o.restarts = 0;   // a failure must surface, not be absorbed by a fresh engine
+    if (!log) o.log = [](const std::string&, const std::string&) {};
+    return o;
+}
+
+// A run whose host repaired the view, restarted or stopped is not a valid result: the tool fails.
+int g_hostProblems = 0;
+void checkHost(const shadow::EngineHost& host, const std::string& run) {
+    const shadow::HostStatus st = host.status();
+    if (st.state == shadow::EngineState::Running && st.viewRepairs == 0) return;
+    if (++g_hostProblems <= 5) {
+        std::printf("%s: the engine host %s (%s)\n", run.c_str(), st.viewRepairs ? "repaired the view" : "did not run the Rust engine",
+                    st.viewRepairs ? st.lastRepair.c_str() : st.reason.c_str());
+    }
+}
 
 // ── Plan capture (--export, P3A) ────────────────────────────────────────────────────────────
 
@@ -150,21 +169,14 @@ struct Capture {
 };
 Capture g_capture;
 
-void initEngine(Engine& e) {
-    e.initialize();
-#if VIGIL_PARITY_ENGINE_CONFIG
+// The registry declares this engine's parameters (an initialized model: the view, or a probe).
+void registerEngine(const Engine& e) {
     registerEngineSettings(Settings::instance(), e.schema());
     g_sync = SettingsSync{};
-#endif
 }
 
 void syncEngine(Engine& e, long long frame = -1) {
-#if VIGIL_PARITY_ENGINE_CONFIG
     if (g_sync.sync(e, Settings::instance())) g_capture.record(e, frame);
-#else
-    (void)e;
-    (void)frame;
-#endif
 }
 
 bool writeText(const std::filesystem::path& p, const std::string& text) {
@@ -185,13 +197,7 @@ std::string traceText(const std::string& note, const std::vector<WorldFrame>& fr
 }
 
 void presetAll(Engine& e, int preset) {
-    for (const auto& c : e.checks()) {
-#if VIGIL_PARITY_ENGINE_CONFIG
-        applyPreset(Settings::instance(), *c, preset);
-#else
-        c->applyPreset(preset);
-#endif
-    }
+    for (const auto& c : e.checks()) applyPreset(Settings::instance(), *c, preset);
 }
 
 // ── Registry dump ───────────────────────────────────────────────────────────────────────────
@@ -860,8 +866,10 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
         run["trace"] = json::Value(trace);
         run["full"] = json::Value(false);
         const double wallStart = epochNowMs();
-        Engine e;
-        e.initialize();
+        shadow::EngineHost host;
+        host.initialize();
+        Engine& e = host.engine();
+        shadow::HostFiles files;
         const std::filesystem::path work = dir / "work";
         const std::filesystem::path marksWork = work / (sc.name + ".marks.json");
         if (!sc.marks.empty()) {
@@ -870,7 +878,7 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
             writeText(dir / marks, sc.marks);
             writeText(marksWork, sc.marks);
             run["marks"] = json::Value(marks);
-            e.setMarksPath(marksWork.string());
+            files.marksPath = marksWork.string();
         }
         const std::filesystem::path historyWork = work / (sc.name + ".history.json");
         const std::filesystem::path journalDir = work / (sc.name + "-journal");
@@ -888,8 +896,8 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
             writeText(historyWork, historyIn);
             run["history"] = json::Value(history);
         }
-        e.setHistoryPath(historyWork.string());
-        e.setJournalDirectory(journalDir.string());
+        files.historyPath = historyWork.string();
+        files.journalDirectory = journalDir.string();
         log::init(logDir.string());
         std::vector<std::string> flushes;
         json::Value configs = json::Value::array();
@@ -910,13 +918,14 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
             ++configsApplied;
         };
         std::size_t next = 0;
-        while (next < sc.configs.size() && sc.configs[next].first < 0) apply(sc.configs[next++].second);
-        if (!sc.frames.empty()) e.resetSession(sc.frames.front().timeMs);
+        // The configurations before the session, then the files and the session reset (start).
+        host.start(files, hostOptions(true), [&](Engine&) { while (next < sc.configs.size() && sc.configs[next].first < 0) apply(sc.configs[next++].second); },
+                   sc.frames.empty() ? 0.0 : sc.frames.front().timeMs);
         flushes.push_back(readText(historyWork));   // resetSession flushed (when data.history is on)
-        double lastFlush = 0.0;                      // Engine::lastHistoryFlushMs_, mirrored
+        double lastFlush = 0.0;                      // the engine's last history flush, mirrored
         for (std::size_t f = 0; f < sc.frames.size(); ++f) {
             while (next < sc.configs.size() && sc.configs[next].first == static_cast<long long>(f)) apply(sc.configs[next++].second);
-            e.onFrame(sc.frames[f]);
+            host.frame(sc.frames[f]);
             pulses.add(shadow::pulseDigest(e));
             marksRun.add(shadow::marksDigest(e.marks()));
             if (e.recording() && sc.frames[f].timeMs - lastFlush > 60000.0) {
@@ -924,7 +933,8 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
                 flushes.push_back(readText(historyWork));
             }
         }
-        e.flushHistory();   // what the host does when it stops
+        checkHost(host, sc.name);
+        host.shutdown();   // the history flushed, as when the game closes
         flushes.push_back(readText(historyWork));
         const std::uint64_t slots = shadow::sweepSlots(e);
         for (std::uint64_t s = 0; s < slots; ++s) sweepRun.add(shadow::sweepDigest(e, s));
@@ -968,11 +978,13 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
     if (!writeText(dir / "plan.jsonl", plan) || !writeText(dir / "expected.txt", expected)) return 1;
     std::printf("%d generated scenarios (%lld frames, seed %llu) -> %s\n", count, frames, static_cast<unsigned long long>(seed),
                 dir.string().c_str());
-    return 0;
+    if (g_hostProblems) std::printf("%d runs not valid: the engine host did not run the Rust engine exactly\n", g_hostProblems);
+    return g_hostProblems ? 1 : 0;
 }
 
-// --bench: engine tick cost (RUST_PLAN §8 performance): each corpus scenario under the defaults,
-// `reps` times, timing only Engine::onFrame (construction and frame building excluded).
+// --bench: cost per frame (RUST_PLAN §8 performance): each corpus scenario under the defaults,
+// `reps` times, timing only the host's frame calls — the Rust engine, the view and its checks
+// (construction and frame building excluded).
 int bench(int reps) {
     const auto corpus = vigil::test::scenarioCorpus();
     double totalMicros = 0.0;
@@ -980,12 +992,13 @@ int bench(int reps) {
     for (const auto& sc : corpus) {
         double micros = 0.0;
         for (int r = 0; r < reps; ++r) {
-            Engine e;
-            e.initialize();
-            e.resetSession(sc.frames.front().timeMs);
+            shadow::EngineHost host;
+            host.initialize();
+            host.start(shadow::HostFiles{}, hostOptions(false), [](Engine&) {}, sc.frames.front().timeMs);
             const auto t0 = std::chrono::steady_clock::now();
-            for (const auto& f : sc.frames) e.onFrame(f);
+            for (const auto& f : sc.frames) host.frame(f);
             micros += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+            checkHost(host, "bench " + sc.name);
         }
         totalMicros += micros;
         totalFrames += sc.frames.size() * static_cast<std::size_t>(reps);
@@ -1023,7 +1036,8 @@ int main(int argc, char** argv) {
     Out o;
     o.line("# VigilParity format 1");
     Engine probe;
-    initEngine(probe);
+    probe.initialize();
+    registerEngine(probe);
     rememberFreshValues();
     dumpRegistry(o);
     const auto corpus = vigil::test::scenarioCorpus();
@@ -1060,16 +1074,19 @@ int main(int argc, char** argv) {
             resetEngineSettings();   // every (configuration, scenario) starts from a fresh install
             g_capture = Capture{};
             g_capture.on = exporting;
-            Engine e;
-            initEngine(e);
+            shadow::EngineHost host;
+            host.initialize();
+            Engine& e = host.engine();
+            registerEngine(e);
             if (var.before) var.before(e);
-            syncEngine(e, -1);
-            if (!sc.frames.empty()) e.resetSession(sc.frames.front().timeMs);
+            host.start(shadow::HostFiles{}, hostOptions(false), [](Engine& v) { syncEngine(v, -1); },
+                       sc.frames.empty() ? 0.0 : sc.frames.front().timeMs);
             for (std::size_t i = 0; i < sc.frames.size(); ++i) {
                 if (var.during) var.during(e, i, sc.frames.size());
                 syncEngine(e, static_cast<long long>(i));
-                e.onFrame(sc.frames[i]);
+                host.frame(sc.frames[i]);
             }
+            checkHost(host, var.name + " / " + sc.name);
             Out d;
             dumpEngine(e, d);
             o.line("variant %s %s digest=%016llx evidence=%d detections=%d alerts=%llu", var.name.c_str(), sc.name.c_str(),
@@ -1096,7 +1113,8 @@ int main(int argc, char** argv) {
     std::ofstream out(outPath, std::ios::binary | std::ios::trunc);
     out << o.s;
     if (exporting && !writeText(std::filesystem::path(exportDir) / "plan.jsonl", plan)) return 1;
-    std::printf("%zu configurations x %zu scenarios -> %s (%s)\n", vs.size(), corpus.size(), outPath.c_str(),
-                VIGIL_PARITY_ENGINE_CONFIG ? "EngineConfig engine" : "registry engine");
-    return out ? 0 : 1;
+    std::printf("%zu configurations x %zu scenarios -> %s (the Rust engine through the engine host)\n", vs.size(), corpus.size(),
+                outPath.c_str());
+    if (g_hostProblems) std::printf("%d runs not valid: the engine host did not run the Rust engine exactly\n", g_hostProblems);
+    return out && !g_hostProblems ? 0 : 1;
 }

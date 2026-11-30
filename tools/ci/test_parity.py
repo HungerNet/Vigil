@@ -8,9 +8,14 @@ with --nocapture, and requires for every C++ test:
   * a Rust test that prints the same name (`Expect::new("<C++ name>")`) and passes;
   * the same number of expectations — minus the host-only expectations listed in
     tests/test-parity.json for tests that exercise the C++ settings registry;
-  * the same frames: the digest of every frame the test fed to engines (tests/sim.h `World::frame`,
-    tests/common/sim.rs) is identical, so the Rust test drove the engine with exactly the input
-    the C++ test did.
+  * the same frames: the digest of every frame the test fed to engines (tests/sim.h
+    `FrameWorld::frame`, tests/common/sim.rs) is identical, so the Rust test drove the engine with
+    exactly the input the C++ test did.
+
+Since the C++ engine was removed (RUST_PLAN P5) the C++ suites drive the Rust engine through the
+DLL's engine host (tests/engine_world.h). The C++ tests of removed units are listed with class
+"retired" and the counts of their last C++ run: their Rust twin must still match that record, and
+the C++ suite must no longer contain them.
 
   python tools/ci/test_parity.py --cpp-dir build/Release --rust-dir rust [--markdown matrix.md]
 
@@ -75,6 +80,15 @@ def main():
         cpp = parse(out)
         if code != 0:
             problems.append(f"{suite}: the C++ suite itself fails")
+        # Retired tests: the C++ side is their recorded last run.
+        for (s_suite, s_name), s in special.items():
+            if s_suite != suite or s["class"] != "retired":
+                continue
+            if s_name in cpp:
+                problems.append(f"{suite} / {s_name}: listed as retired but the C++ suite still runs it")
+                continue
+            rec = s["cpp"]
+            cpp[s_name] = {"expectations": int(rec["expectations"]), "frames": (rec["frames"][0], int(rec["frames"][1])), "failed": 0}
         code, out = run([args.cargo, "test", "--release", "-p", "vigil-detection", "--test", names["rust"], "--",
                          "--nocapture", "--test-threads", "1"], cwd=args.rust_dir)
         rust = parse(out)
@@ -138,7 +152,9 @@ def main():
         for pr in problems:
             print("  " + pr)
         return 1
-    print("TEST PARITY: complete (every C++ engine test mirrored by name, same expectations, same frames)")
+    retired = sum(1 for t in config["tests"] if t["class"] == "retired")
+    print(f"TEST PARITY: complete (every C++ engine test mirrored by name, same expectations, same frames; "
+          f"{retired} retired with the C++ engine, matched against their last C++ run)")
     return 0
 
 

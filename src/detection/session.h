@@ -1,20 +1,22 @@
 #pragma once
-// Vigil detection framework — session records, timelines and cross-session history.
+// Vigil detection framework — session records and timelines.
+//
+// The records of the current session as the Rust engine last reported them (the view,
+// src/shadow/view.cpp). The Rust engine also keeps the cross-session history (history/players.json:
+// the prior* fields below) and the session journal (sessions/*.jsonl).
 
 #include "evidence.h"
 
 #include <cstdint>
 #include <deque>
-#include <functional>
-#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace vigil::detection {
 
-// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
-// the failover set this object's state directly. No logic in the engine depends on it.
+// Host access to the internals (src/shadow/view.h): the view of the Rust engine sets this object's
+// state directly.
 struct EngineAccess;
 
 struct ConfidencePoint {
@@ -95,7 +97,7 @@ struct PlayerRecord {
     bool participant = false;         // seen during the current match (or its queue / post-game)
     std::string displaySuffix;        // disambiguates two listed players with the same name
 
-    // Cross-session history (loaded from disk).
+    // Cross-session history (history/players.json, read by the Rust engine).
     int priorSessions = 0;
     int priorDetections = 0;
     float priorPeak = 0.f;
@@ -131,52 +133,24 @@ public:
     const PlayerRecord* find(const std::string& key) const;
     std::vector<PlayerRecord>& players() { return players_; }
     const std::vector<PlayerRecord>& players() const { return players_; }
-    // Removes records for which `drop` returns true; returns how many were removed.
-    int prune(const std::function<bool(const PlayerRecord&)>& drop);
-
     double startMs() const { return startMs_; }
     std::uint64_t startEpochMs() const { return startEpochMs_; }
     int totalEvidence() const { return totalEvidence_; }
     int totalDetections() const { return totalDetections_; }
-    void countEvidence() { ++totalEvidence_; }
-    void countDetection() { ++totalDetections_; }
-    std::uint64_t nextEvidenceId() { return nextEvidenceId_++; }
-    std::uint64_t nextDetectionId() { return nextDetectionId_++; }
     std::uint64_t revision() const { return revision_; }
     void bump() { ++revision_; }
-
-    // Cross-session history persistence.
-    void loadHistory(const std::string& path);
-    void saveHistory(const std::string& path, const std::vector<std::string>& checkIds) const;
-    void applyHistory(PlayerRecord& r) const;
-
-    // Optional session journal (JSON lines).
-    void setJournal(const std::string& path) { journalPath_ = path; }
-    void journal(const std::string& line) const;
 
 private:
     friend struct EngineAccess;
 
-    struct HistoryEntry {
-        std::string name;
-        int sessions = 0;
-        int detections = 0;
-        float peak = 0.f;
-        double lastSeen = 0.0;
-    };
-
     std::vector<PlayerRecord> players_;
     std::unordered_map<std::string, std::size_t> index_;
-    std::map<std::string, HistoryEntry> history_;
     std::size_t checkCount_ = 0;
     double startMs_ = 0.0;
     std::uint64_t startEpochMs_ = 0;
     int totalEvidence_ = 0;
     int totalDetections_ = 0;
-    std::uint64_t nextEvidenceId_ = 1;
-    std::uint64_t nextDetectionId_ = 1;
     std::uint64_t revision_ = 1;
-    std::string journalPath_;
 };
 
 }  // namespace vigil::detection

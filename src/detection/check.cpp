@@ -1,41 +1,8 @@
 #include "check.h"
 
 #include <algorithm>
-#include <cstdarg>
-#include <cstdio>
 
 namespace vigil::detection {
-
-std::string fmt(const char* format, ...) {
-    char buf[512];
-    va_list ap;
-    va_start(ap, format);
-    std::vsnprintf(buf, sizeof(buf), format, ap);
-    va_end(ap);
-    return buf;
-}
-
-std::string Exemptions::describe() const {
-    std::string s;
-    auto add = [&](bool on, const char* what) {
-        if (!on) return;
-        if (!s.empty()) s += ", ";
-        s += what;
-    };
-    add(knockback, "recent knockback");
-    add(teleport, "teleport");
-    add(riding, "riding");
-    add(liquid, "in liquid");
-    add(climbing, "climbing");
-    add(web, "in cobweb");
-    add(ice, "on ice");
-    add(slime, "slime");
-    add(flying, "flying");
-    add(fresh, "just appeared");
-    add(dead, "dead");
-    add(stall, "server lag");
-    return s;
-}
 
 Check::Check(std::string id, std::string name, CheckCategory category, std::string summary, std::string about)
     : id_(std::move(id)), name_(std::move(name)), summary_(std::move(summary)), about_(std::move(about)), category_(category) {}

@@ -1,7 +1,11 @@
 // Vigil detection tests — synthetic traces built from vanilla 1.8.9 movement physics.
 //
-// Each scenario drives the real Engine with WorldFrames, exactly as the game adapter does, and
-// asserts that legitimate behavior stays quiet while cheating behavior produces detections.
+// Each scenario drives the engine with WorldFrames, exactly as the game adapter does — since the C++
+// engine was removed (RUST_PLAN.md P5), the Rust engine through the DLL's engine host
+// (tests/engine_world.h) — and asserts that legitimate behavior stays quiet while cheating
+// behavior produces detections. The C++ unit tests of the removed confidence model and match
+// tracker ("confidence model", "match tracker phases") live on as their Rust twins
+// (rust/crates/vigil-detection/tests/detection.rs; tests/test-parity.json, class "retired").
 
 #include "../src/core/json.h"
 #include "../src/core/settings.h"
@@ -21,7 +25,7 @@
 using namespace vigil;
 using namespace vigil::detection;
 
-#include "sim.h"
+#include "engine_world.h"
 #include "test_framework.h"
 
 using namespace vigil::test;
@@ -443,27 +447,6 @@ static void testNoSlow() {
            w.evidence(legit, "noslow"));
 }
 
-static void testConfidenceModel() {
-    ConfidenceParams p;
-    p.halfLifeSec = 10.f;
-    p.minEvidence = 3;
-    p.alertThreshold = 50.f;
-    ConfidenceModel m;
-    m.add(0.0, 1.f, 1.f, 0, p);
-    EXPECT(std::fabs(m.value() - 25.f) < 0.01f, "first evidence %.2f", m.value());
-    m.add(0.0, 1.f, 1.f, 0, p);
-    m.add(0.0, 1.f, 1.f, 0, p);
-    EXPECT(m.value() > 50.f && m.canDetect(0.0, p), "after three: %.2f", m.value());
-    m.decayTo(10000.0, p.halfLifeSec);
-    const float after = m.value();
-    m.decayTo(20000.0, p.halfLifeSec);
-    EXPECT(std::fabs(m.value() - after * 0.5f) < 0.05f, "half-life decay %.2f -> %.2f", after, m.value());
-    ConfidenceModel single;
-    ConfidenceParams strong = p;
-    single.add(0.0, 4.f, 1.f, 0, strong);
-    EXPECT(!single.canDetect(0.0, strong), "single strong observation must not detect (%.1f)", single.value());
-}
-
 static void testJsonAndSettings() {
     json::Value v = json::Value::object();
     v["name"] = json::Value("Vigil \"quoted\" \xE2\x80\xA2");
@@ -738,36 +721,6 @@ static void testNoSlowLagCatchUp() {
     EXPECT(w.evidence(eater, "noslow") == 0, "noslow evidence from lag while eating=%d", w.evidence(eater, "noslow"));
 }
 
-// Phases: queue, match, post-game, new world.
-static void testMatchTracker() {
-    MatchTracker m;
-    std::vector<std::string> none;
-    m.onFrame(GameContext::Lobby, none, 0);
-    EXPECT(m.phase() == GamePhase::Lobby, "lobby");
-    m.onWorldChanged();
-    auto u = m.onFrame(GameContext::Pregame, none, 100);
-    EXPECT(m.phase() == GamePhase::Queue && u.sceneChanged, "queue in a new world");
-    const int queueScene = m.scene();
-    u = m.onFrame(GameContext::Unknown, none, 150);
-    EXPECT(m.phase() == GamePhase::Queue && !u.sceneChanged, "scoreboard flicker holds the phase");
-    u = m.onFrame(GameContext::InGame, none, 200);
-    EXPECT(m.phase() == GamePhase::Match && u.matchStarted && m.scene() == queueScene + 1, "queue → match starts a match");
-    EXPECT(m.queueScene() == queueScene, "the queue belongs to this match");
-    u = m.onFrame(GameContext::InGame, {"[MVP+] Someone: winner: me lol"}, 300);
-    EXPECT(m.phase() == GamePhase::Match && !u.matchEnded, "player chat does not end the match");
-    u = m.onFrame(GameContext::InGame, {"                  1st Killer - Kestrel - 7"}, 400);
-    EXPECT(m.phase() == GamePhase::PostGame && u.matchEnded, "end announcement → post-game");
-    u = m.onFrame(GameContext::InGame, none, 500);
-    EXPECT(m.phase() == GamePhase::PostGame && !u.matchStarted, "post-game holds");
-    m.onWorldChanged();
-    u = m.onFrame(GameContext::Lobby, none, 600);
-    EXPECT(m.phase() == GamePhase::Lobby && u.sceneChanged && !u.matchEnded, "new world after post-game: one end only");
-    m.onWorldChanged();
-    u = m.onFrame(GameContext::InGame, none, 700);
-    EXPECT(u.matchStarted && m.queueScene() == -1, "rejoin straight into a game starts a match without a queue");
-    EXPECT(matchesGameEnd("Reward Summary") && !matchesGameEnd("Kestrel: reward summary pls"), "end trigger matching");
-}
-
 static void testPostGameIsQuiet() {
     World w;
     Sim local(1, "Observer");
@@ -951,7 +904,6 @@ int main(int argc, char** argv) {
     const Test tests[] = {
         {"physics baseline", testPhysicsBaseline},
         {"json & settings", testJsonAndSettings},
-        {"confidence model", testConfidenceModel},
         {"presets keep defaults", testPresetsKeepDefaults},
         {"legit movement is quiet", testLegitMovementIsQuiet},
         {"speed potion legit", testSpeedPotionLegit},
@@ -973,7 +925,6 @@ int main(int argc, char** argv) {
         {"wall collision is not air strafe", testWallCollisionIsNotStrafe},
         {"server stall", testServerStall},
         {"noslow ignores lag catch-ups", testNoSlowLagCatchUp},
-        {"match tracker phases", testMatchTracker},
         {"post-game is not judged", testPostGameIsQuiet},
         {"confidence holds while away", testConfidenceHoldsWhileAway},
         {"carry-over to the next game", testCarryOverToNextGame},

@@ -526,53 +526,33 @@ std::string EngineAccess::encodeMarks(const Marks& marks) {
     return o.s;
 }
 
-void EngineAccess::copyMarks(const Marks& from, Marks& to) {
-    to.marks_ = from.marks_;
-    to.readOnly_ = from.readOnly_;
-    to.loadNote_ = from.loadNote_;
-    ++to.revision_;
-}
+void EngineAccess::setMarksPath(Marks& marks, const std::string& path) { marks.path_ = path; }
 
-void EngineAccess::setFiles(Engine& e, const std::string& historyPath, const std::string& marksPath,
-                            const std::string& journalDirectory, std::uint64_t sessionEpochMs) {
-    e.session_.startEpochMs_ = sessionEpochMs;
-    e.historyPath_ = historyPath;
-    e.journalDir_ = journalDirectory;
-    e.marks_.path_ = marksPath;
-}
-
-std::string EngineAccess::extrasDifference(const Engine& a, const Engine& b, bool tickCost) {
-    auto num = [](const char* what, double x, double y) -> std::string {
-        if (bitsOf(x) == bitsOf(y)) return {};
-        return std::string(what) + ": " + std::to_string(x) + " vs " + std::to_string(y);
+std::uint64_t EngineAccess::extrasDigest(const Engine& e) {
+    std::uint64_t h = 1469598103934665603ull;
+    auto add = [&h](std::uint64_t v) {
+        h = (h ^ v) * 1099511628211ull;
+        h ^= h >> 32;
     };
-    auto whole = [](const char* what, long long x, long long y) -> std::string {
-        if (x == y) return {};
-        return std::string(what) + ": " + std::to_string(x) + " vs " + std::to_string(y);
-    };
-    const MatchTracker &ma = a.match_, &mb = b.match_;
-    for (const std::string& d : {
-             whole("match phase", static_cast<int>(ma.phase_), static_cast<int>(mb.phase_)),
-             whole("match last solid phase", static_cast<int>(ma.lastSolid_), static_cast<int>(mb.lastSolid_)),
-             whole("match post-game", ma.postGame_, mb.postGame_),
-             whole("match end reported", ma.endReported_, mb.endReported_),
-             whole("match pending scene change", ma.pendingSceneChange_, mb.pendingSceneChange_),
-             whole("match scene", ma.scene_, mb.scene_),
-             whole("match scene of the match", ma.matchScene_, mb.matchScene_),
-             whole("match queue scene", ma.queueScene_, mb.queueScene_),
-             num("match started", ma.matchStartedMs_, mb.matchStartedMs_),
-             num("match ended", ma.matchEndedMs_, mb.matchEndedMs_),
-             whole("matches", static_cast<long long>(ma.matches_), static_cast<long long>(mb.matches_)),
-             num("session start", a.session_.startMs_, b.session_.startMs_),
-             whole("marks read-only", a.marks_.readOnly_, b.marks_.readOnly_),
-             a.marks_.loadNote_ == b.marks_.loadNote_ ? std::string() : std::string("marks load note"),
-             whole("stall window", a.stallUntil_, b.stallUntil_),
-             tickCost ? num("tick cost (average)", a.stats_.avgTickMicros, b.stats_.avgTickMicros) : std::string(),
-             tickCost ? num("tick cost (peak)", a.stats_.peakTickMicros, b.stats_.peakTickMicros) : std::string(),
-         }) {
-        if (!d.empty()) return d;
-    }
-    return {};
+    const MatchTracker& m = e.match_;
+    add(static_cast<std::uint64_t>(m.phase_));
+    add(static_cast<std::uint64_t>(m.lastSolid_));
+    add(m.postGame_ ? 1 : 0);
+    add(m.endReported_ ? 1 : 0);
+    add(m.pendingSceneChange_ ? 1 : 0);
+    add(static_cast<std::uint64_t>(static_cast<std::int64_t>(m.scene_)));
+    add(static_cast<std::uint64_t>(static_cast<std::int64_t>(m.matchScene_)));
+    add(static_cast<std::uint64_t>(static_cast<std::int64_t>(m.queueScene_)));
+    add(bitsOf(m.matchStartedMs_));
+    add(bitsOf(m.matchEndedMs_));
+    add(m.matches_);
+    add(bitsOf(e.session_.startMs_));
+    add(e.marks_.readOnly_ ? 1 : 0);
+    std::uint64_t note = 1469598103934665603ull;
+    for (unsigned char c : e.marks_.loadNote_) { note ^= c; note *= 1099511628211ull; }
+    add(note);
+    add(static_cast<std::uint64_t>(e.stallUntil_));
+    return h;
 }
 
 }  // namespace vigil::detection

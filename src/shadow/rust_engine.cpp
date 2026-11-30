@@ -1,8 +1,6 @@
 #include "rust_engine.h"
 
 #include "view.h"
-
-#if VIGIL_SHADOW_RUST
 #include "../detection/config.h"
 #include "vigil_rs.h"
 
@@ -10,13 +8,10 @@
 #include <cstddef>
 #include <cstring>
 #include <filesystem>
-#endif
 
 namespace vigil::shadow {
 
 using namespace vigil::detection;
-
-#if VIGIL_SHADOW_RUST
 
 namespace {
 
@@ -106,8 +101,6 @@ struct RustEngine::Impl {
 RustEngine::RustEngine() : impl_(std::make_unique<Impl>()) {}
 RustEngine::~RustEngine() = default;
 
-bool RustEngine::built() { return true; }
-
 bool RustEngine::check(int st, const char* what) {
     if (st == VIGIL_RS_OK) return true;
     std::string msg;
@@ -166,15 +159,6 @@ bool RustEngine::checkSchema(const ConfigSchema& schema) {
 bool RustEngine::setConfig(const EngineConfig& config) {
     const std::string doc = configToJson(config, -1);
     return check(vigil_rs_engine_set_config(impl_->engine, str(doc)), "a configuration document");
-}
-
-bool RustEngine::setMarksDocument(const std::string& document) {
-    return check(vigil_rs_engine_set_marks(impl_->engine, str(document)), "a marks document");
-}
-
-bool RustEngine::loadHistory(const std::string* bytes) {
-    const std::string history = bytes ? *bytes : std::string();
-    return check(vigil_rs_engine_load_history(impl_->engine, str(history), b(bytes != nullptr)), "the history");
 }
 
 bool RustEngine::setPaths(const std::string& historyPath, const std::string& marksPath, const std::string& journalDirectory) {
@@ -314,33 +298,5 @@ std::string RustEngine::dump() {
 }
 
 bool RustEngine::selftestPanic() { return check(vigil_rs_engine_selftest_panic(impl_->engine), "a self-test"); }
-
-#else  // built without the Rust engine
-
-struct RustEngine::Impl {};
-
-RustEngine::RustEngine() : impl_(std::make_unique<Impl>()) { failure_ = "not in this build"; }
-RustEngine::~RustEngine() = default;
-bool RustEngine::built() { return false; }
-bool RustEngine::check(int, const char*) { return false; }
-bool RustEngine::create() { failure_ = "not in this build"; return false; }
-void RustEngine::destroy() {}
-bool RustEngine::checkSchema(const ConfigSchema&) { return false; }
-bool RustEngine::setConfig(const EngineConfig&) { return false; }
-bool RustEngine::setMarksDocument(const std::string&) { return false; }
-bool RustEngine::loadHistory(const std::string*) { return false; }
-bool RustEngine::setPaths(const std::string&, const std::string&, const std::string&) { return false; }
-bool RustEngine::setUserMarks(const Marks&) { return false; }
-bool RustEngine::flushHistory() { return false; }
-bool RustEngine::resetSession(double) { return false; }
-bool RustEngine::worldChanged() { return false; }
-bool RustEngine::frame(const WorldFrame&) { return false; }
-bool RustEngine::digest(std::uint32_t, std::uint64_t, std::uint64_t&) { return false; }
-bool RustEngine::view(bool, std::string&) { return false; }
-bool RustEngine::takeLog(std::vector<LogLine>&, std::uint64_t&) { return false; }
-std::string RustEngine::dump() { return {}; }
-bool RustEngine::selftestPanic() { return false; }
-
-#endif
 
 }  // namespace vigil::shadow

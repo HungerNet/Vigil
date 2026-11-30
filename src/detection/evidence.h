@@ -4,14 +4,13 @@
 #include "types.h"
 
 #include <cstdint>
-#include <deque>
 #include <string>
 #include <vector>
 
 namespace vigil::detection {
 
-// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
-// the failover set this object's state directly. No logic in the engine depends on it.
+// Host access to the internals (src/shadow/view.h): the view of the Rust engine sets this object's
+// state directly.
 struct EngineAccess;
 
 struct EvidenceValue {
@@ -96,34 +95,23 @@ struct ConfidenceParams {
     float gain = 0.25f;            // fraction of remaining headroom one unit of evidence adds
 };
 
-// Evidence accumulates with diminishing returns and decays exponentially. A detection can only
-// fire when the score crosses the threshold AND the evidence gate is satisfied, so a single
-// outlier can never produce a flag on its own.
+// The confidence of one check for one player (0..100). Evidence accumulates with diminishing
+// returns and decays exponentially, and a detection can only fire when the score crosses the
+// threshold AND the evidence gate is satisfied — computed by the Rust engine (evidence.rs). This
+// is the displayed state the view receives (src/shadow/view.cpp) and a saved profile restores.
 class ConfidenceModel {
 public:
     float value() const { return value_; }
-    void decayTo(double nowMs, float halfLifeSec);
-    // Returns the contribution in points.
-    float add(double nowMs, float weight, float severity, int indicator, const ConfidenceParams& p);
-    void gate(double nowMs, const ConfidenceParams& p, int& count, int& distinct) const;
-    bool canDetect(double nowMs, const ConfidenceParams& p) const;
-    void markDetected(double nowMs) { lastDetectionMs_ = nowMs; }
     // A saved profile shows the value it had; it never evolves (snapshot.h).
     void restore(float value) { value_ = value < 0.f ? 0.f : value > 100.f ? 100.f : value; }
     double lastDetectionMs() const { return lastDetectionMs_; }
     void reset() { *this = ConfidenceModel{}; }
-    // The player was out of view: nothing was observed, so nothing decays. Restarts the decay clock
-    // at `nowMs` without charging the absence. `carry` < 1 (a new game) scales the value and empties
-    // the evidence-gate window, so carried confidence can never complete a detection on its own.
-    void resume(double nowMs, float carry = 1.f);
 
 private:
     friend struct EngineAccess;
 
     float value_ = 0.f;
-    double lastMs_ = -1.0;
     double lastDetectionMs_ = -1e18;
-    std::deque<std::pair<double, int>> recent_;
 };
 
 }  // namespace vigil::detection

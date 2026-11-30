@@ -26,12 +26,6 @@ ReplayOutcome summarize(const Engine& engine, int frames) {
     return o;
 }
 
-ReplayOutcome replayFrames(Engine& engine, const std::vector<WorldFrame>& frames) {
-    if (!frames.empty()) engine.resetSession(frames.front().timeMs);
-    for (const WorldFrame& f : frames) engine.onFrame(f);
-    return summarize(engine, static_cast<int>(frames.size()));
-}
-
 std::string outcomeToJson(const ReplayOutcome& o) {
     json::Value root = json::Value::object();
     root["kind"] = json::Value("vigil-outcome");

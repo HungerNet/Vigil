@@ -3,46 +3,31 @@
 //
 // The scoreboard tells Vigil whether it is in a lobby, a pre-game queue, a match or a replay. It
 // cannot see the end of a match (the scoreboard is unchanged after a win), and nothing marks the
-// start of one. The MatchTracker adds both:
+// start of one. The match tracker adds both (the Rust engine's, matchtracker.rs):
 //
 //   phase   Idle · Lobby · Queue · Match · Post-game · Replay
 //   scene   a counter that advances on every world change and every match start. Players are
 //           "in this game" when they were seen in the current scene.
 //
-// Pure C++: tests and the preview drive it with synthetic contexts and chat lines.
+// This is its state as the view receives it (src/shadow/view.cpp): the UI reads the phase, the
+// scene and the match times.
 
 #include "types.h"
 
-#include <string>
-#include <vector>
+#include <cstdint>
 
 namespace vigil::detection {
 
-// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
-// the failover set this object's state directly. No logic in the engine depends on it.
+// Host access to the internals (src/shadow/view.h): the view of the Rust engine sets this object's
+// state directly.
 struct EngineAccess;
 
 enum class GamePhase : std::uint8_t { Idle, Lobby, Queue, Match, PostGame, Replay };
 
 const char* gamePhaseName(GamePhase p);
 
-// End-of-game announcements across Hypixel modes ("1st Killer -", "Reward Summary", "Winner:",
-// "VICTORY!", "GAME OVER!"). Player chat ("Name: winner: me") never matches.
-bool matchesGameEnd(const std::string& cleanLine);
-
 class MatchTracker {
 public:
-    struct Update {
-        bool sceneChanged = false;
-        bool matchStarted = false;
-        bool matchEnded = false;
-    };
-
-    void onWorldChanged();
-    // Call once per frame with the scoreboard context and the chat lines received since the last
-    // frame (formatting stripped).
-    Update onFrame(GameContext context, const std::vector<std::string>& chat, double nowMs);
-
     GamePhase phase() const { return phase_; }
     int scene() const { return scene_; }
     int matchScene() const { return matchScene_; }       // scene of the current or last match (-1 = none)

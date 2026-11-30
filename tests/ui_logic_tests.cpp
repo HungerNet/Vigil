@@ -45,7 +45,7 @@ static void testFocusOrder() {
 static void testConcernLanguage() {
     detection::Engine e;
     e.initialize();
-    e.resetSession(1000.0);
+    e.session().reset(1000.0, e.checks().size());
     EXPECT(categoryConcern(detection::CheckCategory::Movement) == "Unusual movement", "category phrase");
     detection::PlayerRecord& r = e.session().record("k", "k", "Someone", 1000.0);
     EXPECT(concernLabel(e, r).empty(), "nothing observed, nothing said");

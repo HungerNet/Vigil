@@ -1,7 +1,7 @@
 {
   "kind": "vigil-test-parity",
   "format": 1,
-  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why.",
+  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it.",
   "suites": {
     "detection": {"cpp": "detection_tests", "rust": "detection"},
     "validation": {"cpp": "validation_tests", "rust": "validation"},
@@ -49,6 +49,30 @@
       "class": "host",
       "host": 5,
       "why": "Tests only the C++ settings registry's file handling (core/settings). No Rust counterpart until the core layer is ported (RUST_PLAN.md section 4)."
+    },
+    {
+      "suite": "detection",
+      "name": "confidence model",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 4, "frames": ["14650fb0739d0383", 0]},
+      "why": "Tested the C++ ConfidenceModel's arithmetic directly; removed with the C++ engine (P5 completion). The Rust twin tests the Rust model with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "match tracker phases",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 11, "frames": ["14650fb0739d0383", 0]},
+      "why": "Tested the C++ MatchTracker's update directly; removed with the C++ engine (P5 completion). The Rust twin tests the Rust match tracker with the same expectations."
+    },
+    {
+      "suite": "validation",
+      "name": "confidence invariants",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 9, "frames": ["14650fb0739d0383", 0]},
+      "why": "Tested the C++ ConfidenceModel's invariants directly; removed with the C++ engine (P5 completion). The Rust twin, and the property tests (properties.rs), test the Rust model."
     }
   ]
 }

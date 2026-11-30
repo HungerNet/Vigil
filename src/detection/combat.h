@@ -1,10 +1,10 @@
 #pragma once
-// Vigil detection framework — melee hit attribution.
+// Vigil detection framework — attributed melee hits.
 //
 // The client never sees "player A attacked player B". It sees B's hurt animation start and the
-// arm swings of nearby players. The resolver attributes each hurt to the swinging player whose
-// aim best explains it, records how certain that attribution is, and waits a few ticks for
-// late position/rotation packets before publishing the event to checks.
+// arm swings of nearby players; the Rust engine's resolver (combat.rs) attributes each hurt to the
+// swinging player whose aim best explains it. The last 64 events are part of the engine's state
+// (Status, the Evidence Explorer), as the view receives them.
 
 #include "types.h"
 
@@ -12,8 +12,6 @@
 #include <vector>
 
 namespace vigil::detection {
-
-class PlayerTrack;
 
 struct CombatEvent {
     std::uint64_t id = 0;
@@ -35,33 +33,6 @@ struct CombatEvent {
     bool victimOnGround = false;
     bool attackerSprinting = false;
     int attackerItem = -1;
-};
-
-struct CombatSettings {
-    int swingWindowTicks = 2;     // a hurt may follow the swing by this many ticks
-    double candidateRange = 6.0;  // eye→hitbox, blocks
-    int settleTicks = 3;          // wait for late packets before evaluating
-    int compensationTicks = 5;    // victim position history used for reach
-};
-
-class CombatResolver {
-public:
-    // Call once per tick after all tracks were updated. `tracks` must contain every player.
-    void update(Tick tick, double timeMs, const std::vector<PlayerTrack*>& tracks, const CombatSettings& s);
-    // Events that became final this tick.
-    const std::vector<CombatEvent>& ready() const { return ready_; }
-    void reset() { pending_.clear(); ready_.clear(); }
-
-private:
-    struct Pending {
-        CombatEvent ev;
-        Tick resolveAt = 0;
-    };
-    void finalize(Pending& p, const std::vector<PlayerTrack*>& tracks, const CombatSettings& s);
-
-    std::vector<Pending> pending_;
-    std::vector<CombatEvent> ready_;
-    std::uint64_t nextId_ = 1;
 };
 
 }  // namespace vigil::detection

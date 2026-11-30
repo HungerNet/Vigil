@@ -1,9 +1,11 @@
 #pragma once
-// Vigil detection framework — replaying traces and comparing outcomes (docs/VALIDATION.md).
+// Vigil detection framework — trace outcomes and their comparison (docs/VALIDATION.md).
 //
 // An outcome is what an engine concluded from a frame sequence, per player and per check: how
-// many observations, how many detections, the final and peak confidence. Two engines (two
-// versions, or C++ and a future Rust port) agree on a trace when their outcomes are equal.
+// many observations, how many detections, the final and peak confidence. Two runs (two builds, or
+// the engine against a committed expectation such as the golden trace's) agree when their outcomes
+// are equal. The frames run through the engine host (tests/engine_world.h replayThroughHost; the
+// Rust tool replay-check --engine); summarize() reads the result.
 
 #include "types.h"
 
@@ -28,8 +30,7 @@ struct ReplayOutcome {
     std::map<std::string, PlayerOutcome> players;   // keyed by name (stable across runs)
 };
 
-// Feeds `frames` to `engine` (initialized, fresh session) and summarizes the result.
-ReplayOutcome replayFrames(Engine& engine, const std::vector<WorldFrame>& frames);
+// The outcome held by `engine` (the view of the engine that replayed `frames` frames).
 ReplayOutcome summarize(const Engine& engine, int frames);
 
 std::string outcomeToJson(const ReplayOutcome& o);

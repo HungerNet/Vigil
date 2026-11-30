@@ -1,7 +1,8 @@
 // Vigil UI preview — runs the real UI and detection engine outside Minecraft.
 //
 // A small simulated arena (legitimate players and players running specific cheats) feeds the
-// engine with WorldFrames, exactly like the game adapter, so every screen shows real evidence.
+// engine with WorldFrames, exactly like the game adapter, so every screen shows real evidence. The
+// engine is the Rust engine behind the engine host, as in Vigil.dll (RUST_PLAN.md P5).
 //
 //   VigilPreview.exe                       interactive window
 //   VigilPreview.exe --shot out.png [--page evidence] [--theme 0..4] [--size 1600x1000]
@@ -18,6 +19,7 @@
 #include "../../src/detection/config_binding.h"
 #include "../../src/detection/engine.h"
 #include "../../src/identity/identity.h"
+#include "../../src/shadow/host.h"
 #include "../../src/ui/app.h"
 #include "../../src/ui/gfx.h"
 #include "../../src/ui/records.h"
@@ -597,14 +599,17 @@ int main(int argc, char** argv) {
     log::write("runtime", "sampler: resolved=1 serverPos=1 head=1 potions=1 attribute=1 blocks=1 item=1 swing=1 hurt=1");
     log::write("runtime", "present hook: 1 import slots patched");
     log::write("runtime", "window procedure hooked");
-    Engine engine;
-    engine.initialize();
+    // The engine as Vigil.dll runs it: the Rust engine behind the engine host (RUST_PLAN.md P5); the
+    // UI reads its view.
+    shadow::EngineHost engineHost;
+    engineHost.initialize();
+    Engine& engine = engineHost.engine();
     registerEngineSettings(Settings::instance(), engine.schema());
     // Like the runtime: the engine receives the registry's values between frames.
     SettingsSync settingsSync;
     auto engineFrame = [&](const WorldFrame& frame) {
         settingsSync.sync(engine, Settings::instance());
-        engine.onFrame(frame);
+        engineHost.frame(frame);
     };
     PreviewHost host;
     host.engine = &engine;
@@ -614,17 +619,20 @@ int main(int argc, char** argv) {
     Settings::instance().find("ui.accent")->set(o.accent);
     Settings::instance().find("ui.onboarded")->set(o.onboarding ? 0.0 : 1.0);
     Settings::instance().find("ui.scale")->set(o.scale);
-    // Marks: one confirmed player and one watched player, in a scratch file.
+    // Marks: one confirmed player and one watched player, in a scratch file the Rust engine loads
+    // when it starts (below), as it loads the user's file in the game.
+    shadow::HostFiles files;
+    files.marksPath = (std::filesystem::path(tmp) / "marks.json").string();
     {
-        const std::string marks = (std::filesystem::path(tmp) / "marks.json").string();
-        std::remove(marks.c_str());
-        engine.setMarksPath(marks);
-        engine.marks().confirm(Arena::uuidOf(4), "Kestrel", {"KillAura"}, 82.f);
-        engine.marks().setNote(Arena::uuidOf(4), "Snaps onto targets every fight; reported after game 2.");
-        engine.marks().setWatch(Arena::uuidOf(7), "Morrow", true);
-        engine.marks().setWatch("5f1c0063-7a2b-4c3d-9e8f-000000999999", "Halloway", true);   // not seen this session
-        engine.marks().setExempt(Arena::uuidOf(8), "", true);                                  // a friend in the arena
-        engine.marks().addByName("Vexley", detection::MarkKind::Confirm);                       // added by name, never seen
+        std::remove(files.marksPath.c_str());
+        detection::Marks marks;
+        marks.setPath(files.marksPath);
+        marks.confirm(Arena::uuidOf(4), "Kestrel", {"KillAura"}, 82.f);
+        marks.setNote(Arena::uuidOf(4), "Snaps onto targets every fight; reported after game 2.");
+        marks.setWatch(Arena::uuidOf(7), "Morrow", true);
+        marks.setWatch("5f1c0063-7a2b-4c3d-9e8f-000000999999", "Halloway", true);   // not seen this session
+        marks.setExempt(Arena::uuidOf(8), "", true);                                  // a friend in the arena
+        marks.addByName("Vexley", detection::MarkKind::Confirm);                       // added by name, never seen
     }
     // Interface sounds are never played by the harness; records live in a scratch folder.
     ui::setSoundOutputEnabled(false);
@@ -665,8 +673,9 @@ int main(int argc, char** argv) {
     seedDemoServices(arena);
     const int warmTicks = 20 * 240;
     const double start = qpcMs() - warmTicks * 50.0;
-    settingsSync.sync(engine, Settings::instance());
-    engine.resetSession(start);
+    // Its "detections" lines go to the preview's temporary log, as the C++ engine's did.
+    engineHost.start(files, shadow::HostOptions{}, [&](Engine& e) { settingsSync.sync(e, Settings::instance()); }, start);
+    if (!engineHost.running()) std::printf("[preview] %s\n", engineHost.status().reason.c_str());
     Tick tick = 0;
     arena.previousGame = true;   // the first minute is an earlier game in another world
     for (; tick < warmTicks; ++tick) {

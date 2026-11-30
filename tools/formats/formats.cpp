@@ -23,6 +23,7 @@
 #include "../../src/detection/snapshot.h"
 #include "../../src/detection/trace.h"
 #include "../../tests/corpus.h"
+#include "../../tests/engine_world.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -549,11 +550,11 @@ std::string edgeTrace() {
     return out;
 }
 
-// Real saved profiles: players from corpus sessions, captured as the Records page saves them.
+// Real saved profiles: players from corpus sessions, captured as the Records page saves them — from
+// the view of the Rust engine as Vigil.dll runs it (tests/engine_world.h; RUST_PLAN.md P5).
 std::string sessionProfile(const std::vector<WorldFrame>& frames, const std::string& player) {
-    Engine e;
-    e.initialize();
-    replayFrames(e, frames);
+    const auto run = vigil::test::replayThroughHost(frames);
+    const Engine& e = run->engine;
     for (const PlayerRecord& r : e.session().players()) {
         if (r.name != player) continue;
         ProfileSnapshot s = captureSnapshot(e, r);

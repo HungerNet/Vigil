@@ -1,6 +1,7 @@
 #pragma once
-// Vigil test simulator — a minimal vanilla 1.8.9 movement model and a World that feeds the real
-// Engine with WorldFrames exactly as the game adapter does. Shared by every engine-level suite.
+// Vigil test simulator — a minimal vanilla 1.8.9 movement model and the frames of a simulated
+// world (FrameWorld), built exactly as the game adapter builds them. Shared by every engine-level
+// suite, the scenario corpus and the generator; tests/engine_world.h feeds them to the engine.
 
 #include "../src/detection/engine.h"
 #include "../src/detection/trace.h"
@@ -137,8 +138,10 @@ struct Sim {
     }
 };
 
-struct World {
-    Engine engine;
+// The frames of a simulated world, built exactly as the game adapter builds them (server relay
+// delay, cadence and freezes included). The corpus, the golden scenario and the generator use it
+// as it is; tests/engine_world.h adds the engine (World).
+struct FrameWorld {
     std::vector<Sim*> sims;
     Tick tick = 1000;
     GameContext context = GameContext::InGame;
@@ -147,10 +150,11 @@ struct World {
     std::vector<Sim*> hidden;           // out of view this frame
     std::vector<WorldFrame>* recorded = nullptr;   // when set, every frame is also appended here
 
-    World() {
-        engine.initialize();
-        engine.resetSession(tick * 50.0);
-    }
+    FrameWorld() = default;
+    FrameWorld(const FrameWorld&) = delete;
+    FrameWorld& operator=(const FrameWorld&) = delete;
+    virtual ~FrameWorld() = default;
+
     void add(Sim& s) { sims.push_back(&s); }
     void frame() {
         WorldFrame w;
@@ -166,37 +170,12 @@ struct World {
         }
         if (recorded) recorded->push_back(w);
         feedFrameDigest(traceFrameLine(w));   // test parity (test_framework.h --counts)
-        engine.onFrame(w);
+        deliver(w);
     }
-    const PlayerRecord* rec(const Sim& s) const { return engine.session().find(s.f.uuid); }
-    int detections(const Sim& s, const char* checkId) const {
-        const PlayerRecord* r = rec(s);
-        const Check* c = engine.checkById(checkId);
-        if (!r || !c) return 0;
-        return r->checks[static_cast<std::size_t>(c->index())].detections;
-    }
-    int evidence(const Sim& s, const char* checkId) const {
-        const PlayerRecord* r = rec(s);
-        const Check* c = engine.checkById(checkId);
-        if (!r || !c) return 0;
-        return r->checks[static_cast<std::size_t>(c->index())].evidence;
-    }
-    int indicatorCount(const Sim& s, const char* checkId, const char* indicator) const {
-        const PlayerRecord* r = rec(s);
-        const Check* c = engine.checkById(checkId);
-        if (!r || !c) return 0;
-        const auto& cr = r->checks[static_cast<std::size_t>(c->index())];
-        for (std::size_t i = 0; i < c->indicators().size(); ++i) {
-            if (c->indicators()[i].id == indicator) return i < cr.indicatorCounts.size() ? cr.indicatorCounts[i] : 0;
-        }
-        return 0;
-    }
-    int totalDetections(const Sim& s) const {
-        const PlayerRecord* r = rec(s);
-        return r ? static_cast<int>(r->detections.size()) : 0;
-    }
-};
 
+protected:
+    virtual void deliver(const WorldFrame&) {}
+};
 // Places `s` on a far-away observer position so the local player exists.
 inline void setupLocal(Sim& local) {
     local.f.isLocal = true;

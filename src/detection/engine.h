@@ -1,17 +1,21 @@
 #pragma once
-// Vigil detection framework — the engine.
+// Vigil detection framework — the engine model.
 //
-// Owns player tracks, the combat resolver, all checks, the session, the match tracker and the
-// user's marks. Fed one WorldFrame per client tick by the game adapter (or by tests / the UI
-// preview with synthetic frames).
+// The detection engine is the Rust engine (rust/crates/vigil-detection), linked into Vigil.dll and
+// driven by the engine host (src/shadow/host.h). Since the C++ engine was removed (RUST_PLAN.md P5,
+// P5_COMPLETION_PLAN.md §3.1) this class computes nothing: it is the state the UI (C++ until
+// RUST_PLAN P7) reads — the view of the Rust engine, written after every engine call by
+// src/shadow/view.cpp through EngineAccess — and the engine's declaration.
 //
-// Per frame:  phase & scene → tracks → who is a player (NPCs, duplicates) → records (relevance,
-//             presence) → exemptions (incl. server stalls) → checks → combat → history.
+// Declaration: initialize() declares every parameter in the ConfigSchema — the global ones here,
+// each check's in its class (checks/*.cpp) — exactly as the Rust engine declares them (proven by
+// tests/fixtures/engine-schema.json and the registry dump of VigilParity). The settings registry
+// registers them (config_binding.h); the host hands this object the registry's snapshot between
+// frames with setConfig() and pushes it to the Rust engine.
 //
-// Configuration: initialize() declares every parameter in the engine's ConfigSchema and starts on
-// its defaults. The host replaces the snapshot between frames with setConfig() (in Vigil, from the
-// settings registry: config_binding.h). The engine reads no global state: what it concludes is a
-// function of the frames it receives and the EngineConfig it runs with (docs/ARCHITECTURE.md §6).
+// State: records, alerts, statistics, match phase and scene, the user's marks (the UI edits them
+// here; the host pushes the edits to the Rust engine, which saves them), filtered entities, debug
+// lines and combat events — as the Rust engine last reported them.
 
 #include "check.h"
 #include "combat.h"
@@ -21,15 +25,13 @@
 #include "session.h"
 
 #include <deque>
-#include <functional>
 #include <memory>
-#include <unordered_map>
 #include <vector>
 
 namespace vigil::detection {
 
-// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
-// the failover set this object's state directly. No logic in the engine depends on it.
+// Host access to the internals (src/shadow/view.h): the view of the Rust engine sets this object's
+// state directly.
 struct EngineAccess;
 
 struct EngineStats {
@@ -62,26 +64,24 @@ struct FilteredEntity {
     std::string reason;
 };
 
-class Engine final : public CheckContext {
+class Engine final {
 public:
     Engine();
-    ~Engine() override;
+    ~Engine();
+    Engine(const Engine&) = delete;
+    Engine& operator=(const Engine&) = delete;
 
-    // Creates the checks and declares every parameter in schema(); the engine starts on the
+    // Creates the checks and declares every parameter in schema(); the model starts on the
     // schema's defaults. Hosts that show or persist parameters register them in the settings
     // registry afterwards (registerEngineSettings, before Settings::load()).
     void initialize();
 
-    // Configuration (config.h). setConfig() takes effect from the next frame; it refuses a
-    // snapshot built for a different schema and returns false.
+    // Configuration (config.h): the snapshot the UI and the host read. It refuses a snapshot built
+    // for a different schema and returns false.
     const ConfigSchema& schema() const { return *schema_; }
     std::shared_ptr<const ConfigSchema> schemaPtr() const { return schema_; }
-    const EngineConfig& config() const override { return config_; }
+    const EngineConfig& config() const { return config_; }
     bool setConfig(const EngineConfig& config);
-
-    void onFrame(const WorldFrame& frame);
-    void onWorldChanged();             // entity ids become invalid; session continues
-    void resetSession(double nowMs);
 
     const std::vector<std::unique_ptr<Check>>& checks() const { return checks_; }
     Check* checkById(const std::string& id) const;
@@ -97,8 +97,8 @@ public:
     bool active() const { return active_; }           // checks are running
     bool recording() const { return recording_; }     // players are being recorded
     bool monitoringEnabled() const { return monitoringEnabled(config_); }
-    // The same question asked of another snapshot of this engine's schema (the UI asks the
-    // registry's current values, so a toggle shows on the frame it happens).
+    // The same question asked of another snapshot of this schema (the UI asks the registry's
+    // current values, so a toggle shows on the frame it happens).
     bool monitoringEnabled(const EngineConfig& c) const;
     Tick lastTick() const { return tick_; }
     double lastTimeMs() const { return timeMs_; }
@@ -118,61 +118,12 @@ public:
     PlayerState playerState(const PlayerRecord& r) const { return playerState(r, config_); }
     PlayerState playerState(const PlayerRecord& r, const EngineConfig& c) const;
 
-    // Persistence hooks (set by the host).
-    void setHistoryPath(const std::string& p) { historyPath_ = p; session_.loadHistory(p); }
-    void setMarksPath(const std::string& p) { marks_.setPath(p); }
-    void setJournalDirectory(const std::string& d) { journalDir_ = d; }
-    void flushHistory();
-
-    // CheckContext
-    Tick tick() const override { return tick_; }
-    double timeMs() const override { return timeMs_; }
-    const Exemptions& exemptions(const PlayerTrack& t) const override;
-    PlayerTrack* track(int entityId) const override;
-    const PlayerTrack* localTrack() const override;
-    void emit(const PlayerTrack& subject, int indicator, float severity, std::string summary, std::string detail,
-              std::vector<EvidenceValue> values, std::string target) override;
-    bool debugEnabled() const override;
-    void debug(const PlayerTrack& subject, const std::string& line) override;
-    int swingRelayFloor() const override { return relayFloor_; }
-
 private:
     friend struct EngineAccess;
 
-    struct Tracked {
-        PlayerTrack track;
-        std::vector<std::unique_ptr<PlayerCheckState>> states;
-        Exemptions ex;
-        Tick lastSeen = 0;
-        std::string recordKey;
-        // Who this entity is.
-        EntityObservation obs;
-        Vec3 firstPos;
-        EntityVerdict verdict;
-        // Unlisted and still inside the tab-list grace: not recorded or judged until it is listed
-        // or the grace ends (a real player is listed almost immediately).
-        bool pending = false;
-        bool isPlayer() const { return verdict.kind == EntityKind::Player && !pending; }
-    };
-
     void registerGlobalParams(ConfigSchema& schema);
-    bool phaseAnalyzed(GamePhase p) const;
-    bool phaseRecorded(GamePhase p) const;
-    void computeExemptions(Tracked& t);
-    void classifyAll(const std::string& localName);
-    void detectStall();
-    void updateStats(Tracked& t, PlayerRecord& r);
-    void sampleHistory(PlayerRecord& r, bool observing);
-    void refreshSuspicion(PlayerRecord& r);
-    void updateRelayFloor(const PlayerTrack& t);
-    PlayerRecord& recordFor(Tracked& t);
-    bool shouldAnalyze(const Tracked& t) const;
-    void pruneRecords();
-    void freshStates(Tracked& t);
 
     std::vector<std::unique_ptr<Check>> checks_;
-    std::unordered_map<int, Tracked> tracked_;
-    CombatResolver combat_;
     Session session_;
     MatchTracker match_;
     Marks marks_;
@@ -188,42 +139,19 @@ private:
     std::string contextDetail_;
     bool active_ = false;
     bool recording_ = false;
-    int localId_ = -1;
     std::uint64_t alertSeq_ = 0;
-    int relayFloor_ = 0;
-    double lastHistoryFlushMs_ = 0.0;
-    std::string historyPath_;
-    std::string journalDir_;
     Tick stallUntil_ = -1;
-    int noUpdateRun_ = 0;
 
-    // Evaluation context for emit()/debug().
-    Check* current_ = nullptr;
-
-    // The parameters this engine declared, and the snapshot it runs with.
+    // The parameters this model declared, and the snapshot it holds.
     std::shared_ptr<ConfigSchema> schema_;
     EngineConfig config_;
 
     ParamId monitoring_ = kNoParam;
-    ParamId runInGame_ = kNoParam;
-    ParamId runPregame_ = kNoParam;
-    ParamId runLobby_ = kNoParam;
-    ParamId runReplay_ = kNoParam;
     ParamId analyzeSelf_ = kNoParam;
     ParamId ignoreTeammates_ = kNoParam;
-    ParamId kbTicks_ = kNoParam;
-    ParamId teleportTicks_ = kNoParam;
-    ParamId iceTicks_ = kNoParam;
-    ParamId freshTicks_ = kNoParam;
-    ParamId swingWindow_ = kNoParam;
-    ParamId settleTicks_ = kNoParam;
-    ParamId compTicks_ = kNoParam;
-    ParamId combatRange_ = kNoParam;
-    ParamId journal_ = kNoParam;
-    ParamId history_ = kNoParam;
 };
 
-// Implemented in checks/registry.cpp.
+// Implemented in checks/registry.cpp: the declarations of every check, in the engine's order.
 std::vector<std::unique_ptr<Check>> createAllChecks();
 
 }  // namespace vigil::detection

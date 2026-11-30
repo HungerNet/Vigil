@@ -17,7 +17,7 @@ namespace vigil::test {
 // plus a game-end announcement in chat near the end (post-game: nothing judged afterwards).
 inline std::vector<WorldFrame> goldenArena() {
     std::vector<WorldFrame> frames;
-    World w;
+    FrameWorld w;
     w.recorded = &frames;
     Sim local(1, "Observer");
     setupLocal(local);

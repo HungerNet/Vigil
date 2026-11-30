@@ -26,29 +26,21 @@ struct SignalStatus {
     std::string feeds;        // checks that depend on it
 };
 
-// The engines (RUST_PLAN.md P4, P5): Status → Diagnostics "Engine" and "Engine parity", and the
-// report. Plain data, so the UI does not depend on the shadow library. No player names.
-struct ShadowInfo {
-    // Which engine drives (P5): "Rust", or "C++" with the reason (the fallback, or a failover).
-    std::string engine;
-    std::string engineReason;
-    bool failedOver = false;
-    // The view of the Rust engine the UI reads (Rust mode): updates, bytes, checks, repairs.
-    std::uint64_t viewUpdates = 0, viewBytes = 0, viewChecks = 0;
-    unsigned viewRepairs = 0;
-    double hostAvgMicros = 0.0, hostPeakMicros = 0.0;
-    // The other engine beside the one that drives, compared after every frame (P4's counter): the
-    // C++ standby while Rust drives, the Rust shadow while C++ drives.
-    enum State { NotBuilt, Off, Running, Different, Stopped };
-    State state = Off;
-    std::string reason;            // why off / stopped / the difference (kind, frame, tick)
+// The Rust engine (RUST_PLAN.md P5): Status → Diagnostics "Engine" and "Engine view", and the
+// report. Plain data, so the UI does not depend on the engine host. No player names.
+struct EngineInfo {
+    // The engine host's state (shadow/host.h).
+    enum State { Unavailable, Running, Restarted, Stopped };
+    State state = Unavailable;
+    std::string reason;            // why it restarted, stopped or is unavailable
+    unsigned restarts = 0;
     std::string buildInfo;
     unsigned abi = 0;
-    std::uint64_t frames = 0;      // frames compared
-    std::uint64_t slots = 0;       // sweep slots compared
-    unsigned differences = 0;
-    std::string report;            // file name of the difference report in shadow/
-    double avgMicros = 0.0, peakMicros = 0.0;
+    std::uint64_t frames = 0;      // frames the Rust engine ran
+    // The view of the Rust engine the UI reads: updates, bytes, checks, sweep slots, repairs.
+    std::uint64_t viewUpdates = 0, viewBytes = 0, viewChecks = 0, viewSlots = 0;
+    unsigned viewRepairs = 0;
+    double hostAvgMicros = 0.0, hostPeakMicros = 0.0;
 };
 
 // Health of the runtime as reported by the host (Status page, rail health card).
@@ -77,7 +69,7 @@ struct RuntimeStatus {
     std::string runtimeBuild;
     int bindingsTotal = 0, bindingsMissing = 0, bindingsObfuscated = 0;
     std::vector<std::string> bindingNotes;   // "missing: isBurning", "posX → s"
-    ShadowInfo shadow;
+    EngineInfo engine;
 };
 
 // Diagnostic trace recording (Status → Diagnostics). Hosts that can't record report !supported.
@@ -116,8 +108,9 @@ public:
     // Registers UI, utility and identity settings. Call before Settings::load().
     void initialize(Host* host, detection::Engine* engine);
     bool initialized() const;
-    // The engine the UI reads from now on (RUST_PLAN P5: decided after the settings are loaded,
-    // and changed only if the C++ engine takes over from the Rust engine). Same thread as render.
+    // The engine the UI reads from now on (RUST_PLAN P5: the view of the Rust engine, given again
+    // when a fresh Rust engine replaced a failed one, so the UI's alert cursor restarts). Same thread
+    // as render.
     void setEngine(detection::Engine* engine);
 
     // Menu lifecycle.

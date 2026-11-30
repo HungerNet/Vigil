@@ -4,10 +4,10 @@
 //! Built as a static library (`vigil_rs.lib`) and linked into `Vigil.dll`. Since P5 this engine
 //! **drives** Vigil: the C++ host gives it the user's files ([`abi::vigil_rs_engine_set_paths`]),
 //! runs every frame through it, and shows the user its state through a C++ view
-//! ([`abi::vigil_rs_engine_view`]); the C++ engine runs beside it as the standby. In the C++
-//! fallback mode (a hidden setting) the roles of P4 apply: the C++ engine drives and this one runs
-//! in **shadow mode**, with no file of its own. In both, the two engines are compared after every
-//! frame with the digests of `vigil_detection::digest`.
+//! ([`abi::vigil_rs_engine_view`]), checked against it after every call with the digests of
+//! `vigil_detection::digest`. Since the completion of P5 it is Vigil's only engine: the C++ engine
+//! (the P5 standby and fallback, and the P4 driver this engine shadowed) was removed. The shadow
+//! role's entry points stay in ABI 2, unused by the host, so that no function changes meaning.
 //!
 //! The boundary (`src/shadow/vigil_rs.h` is its C declaration, kept in step by hand and checked at
 //! run time with [`abi::vigil_rs_layout_digest`]):

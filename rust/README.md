@@ -1,16 +1,16 @@
 # Vigil — Rust workspace
 
 The Rust side of the migration in [RUST_PLAN.md](../RUST_PLAN.md). The engine is linked into the
-shipped `Vigil.dll` (`vigil_rs.lib`) and, **since P5, drives Vigil**: it writes the user's files and
-the UI reads a view of its state; the C++ engine runs beside it on the same frames as the standby,
-compared after every frame, and is the hidden fallback for one release (in which the roles of P4
-apply: C++ drives, this engine is its shadow).
+shipped `Vigil.dll` (`vigil_rs.lib`) and is **Vigil's detection engine**: it writes the user's files
+and the UI reads a view of its state. It drove beside the C++ engine for one release (P5); the C++
+engine was then removed, and what it produced on the offline instruments is kept as a frozen
+reference (`../tests/fixtures/engine-reference`) that this engine is compared with on every build.
 
 | Crate | Since | Contents |
 |---|---|---|
 | `crates/vigil-formats` | P2 | Every Vigil file format, byte-compatible with the C++ code: JSON layer (`json`), traces (`trace`), outcomes and their comparison (`outcome`), saved profiles (`profile`), marks (`marks`), engine schema and configuration (`config`), check catalog (`catalog`). Binary: `vigil-fmt` (canonical forms, twin of `VigilFormats`) |
 | `crates/vigil-detection` | P3A, P3B | All of `src/detection` except the registry binding: the engine, a behavior-preserving port whose **entire state** is byte-identical to the C++ engine's on the corpus under 416 configurations and on generated scenarios ([P3A_PLAN.md](../P3A_PLAN.md)); and the rest ([P3B_PLAN.md](../P3B_PLAN.md)) — the user's marks (`marks`, with the file), profile capture and the profile store (`snapshot`), the cross-session history and the session journal (`session`), the "detections" log channel (`sinks`), all writing the C++ bytes. Modules mirror the C++ files (`engine`, `check`, `checks/*`, `track`, `combat`, `matchtracker`, `roster`, `session`, `marks`, `snapshot`, `evidence`, `config`, `types`, `replay`) plus the C++ semantics they need (`cpp`, `printf`, `hashorder`, `msvcsort`), the injected wall clock and local time (`clock`), the parity dump (`parity`), (P4) the shadow-mode digests (`digest`, twin of `src/shadow/digest.cpp`) and (P5) the view writer (`view`: incremental updates of the engine's state for the C++ UI, read by `src/shadow/view.cpp`) with the counted lists it relies on (`lists`: `Fifo`, `Series`). Binaries: `replay-check` (reads a trace and an outcome; `--engine` replays the trace through the Rust engine) and `vigil-parity` (twin of `VigilParity`: corpus and generated plans with their sinks and shadow digests, marks scripts) |
-| `crates/vigil-ffi` | P4, P5 | The C ABI (version 2), built as `vigil_rs.lib` (`staticlib`) and linked into `Vigil.dll` ([P4_PLAN.md](../P4_PLAN.md) §3.2, [P5_PLAN.md](../P5_PLAN.md) §3.3; C declaration `src/shadow/vigil_rs.h`). `abi.rs` is the **only module of the workspace with `unsafe` code** (reading the boundary structs and UTF-16 paths, the exports); every entry point catches panics and poisons its handle; inputs are validated and bounded; outputs are digests and Rust-owned buffers (dump, view update, log queue). `handle.rs` is the engine behind a handle: as the shadow (no path, no sink) or as the driving engine (`set_paths`: the user's files; its log lines queued for the host) |
+| `crates/vigil-ffi` | P4, P5 | The C ABI (version 2), built as `vigil_rs.lib` (`staticlib`) and linked into `Vigil.dll` ([P4_PLAN.md](../P4_PLAN.md) §3.2, [P5_PLAN.md](../P5_PLAN.md) §3.3; C declaration `src/shadow/vigil_rs.h`). `abi.rs` is the **only module of the workspace with `unsafe` code** (reading the boundary structs and UTF-16 paths, the exports); every entry point catches panics and poisons its handle; inputs are validated and bounded; outputs are digests and Rust-owned buffers (dump, view update, log queue). `handle.rs` is the engine behind a handle: as the driving engine (`set_paths`: the user's files; its log lines queued for the host) — what the host uses — or as the P4 shadow (no path, no sink; kept in ABI 2, unused since the C++ engine was removed) |
 
 Tests of `vigil-detection`: `detection.rs`, `validation.rs`, `records.rs` mirror the C++ suites
 test for test (same names, same expectation counts, same frames — `tools/ci/test_parity.py`), on a
@@ -29,8 +29,8 @@ cargo clippy --all-targets -- -D warnings
 cargo test --release
 target\release\replay-check.exe ..\tests\traces\golden-arena.vtrace ..\tests\traces\golden-arena.expect.json --strict --engine
 target\release\vigil-fmt.exe canon profile some.vigil-profile.json out.json --schema ..\tests\fixtures\engine-schema.json
-# parity with the C++ engine and its tests (needs a C++ build; docs/VALIDATION.md §9–§11)
-python ..\tools\ci\engine_parity.py --cpp ..\build\Release\VigilParity.exe --rust target\release\vigil-parity.exe --work parity-work
+# parity with the C++ engine's recorded outputs and its tests (needs a C++ build; docs/VALIDATION.md §9–§12)
+python ..\tools\ci\engine_parity.py --cpp ..\build\Release\VigilParity.exe --rust target\release\vigil-parity.exe --reference ..\tests\fixtures\engine-reference --work parity-work
 python ..\tools\ci\test_parity.py --cpp-dir ..\build\Release --rust-dir .
 # the staticlib on its own (CMake does this with -DVIGIL_RUST_ENGINE=ON)
 cargo build --release -p vigil-ffi --lib
@@ -46,9 +46,10 @@ as the C++ `/MT` — CMake refuses to build the DLL without that file), so the C
 runtime the DLL uses; integer arithmetic wraps in
 every profile, as the C++ engine's does. The engine is ported expression for expression (same
 operation order, same `float`/`double` promotions, STL `max`/`min`/`clamp` semantics, MSVC
-container and sort order); refactoring waits until the C++ engine is removed (the end of P5). The
+container and sort order). The C++ engine is removed (P5 complete): refactoring is now possible, as
+deliberate, reviewed changes measured against the frozen reference (TECH_DEBT lists the candidates). The
 engine's lists that a view follows (timeline, debug lines, recent speeds and reaches, confidence
 histories) are `Fifo`/`Series`, which allow no mutation the view cannot follow. Wall-clock time
 and local time are injectable (`clock`); in the DLL the engine reads the system clock, as the C++
-engine does, and its log timestamps come from the host. The C++ ↔ Rust contracts and their fixtures are described in
+engine did, and its log timestamps come from the host. The C++ ↔ Rust contracts and their fixtures are described in
 [docs/VALIDATION.md §8–§11](../docs/VALIDATION.md).

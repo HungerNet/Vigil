@@ -1,6 +1,5 @@
 // Vigil validation tests — properties that must hold for every release (docs/VALIDATION.md):
 //
-//   confidence    invariants of the confidence model (bounds, decay, gate, carry-over)
 //   lifecycle     queue → match → post-game → new world, and what each phase may do
 //   player state  every kind of entity and player: listed? judged? alerted?
 //   envelopes     every observation says what was expected and what happened
@@ -11,12 +10,18 @@
 //                 matches its committed fixture, registry changes arrive only between frames,
 //                 engines share nothing, configuration documents round-trip exactly and hostile
 //                 ones are refused
+//
+// The engine is the Rust engine as Vigil.dll runs it (tests/engine_world.h, RUST_PLAN.md P5). The
+// confidence model's invariants are tested on the Rust side ("confidence invariants" in
+// rust/crates/vigil-detection/tests/validation.rs, and properties.rs); its C++ unit test retired
+// with the C++ engine (tests/test-parity.json).
 
 #include "../src/core/json.h"
 #include "../src/core/settings.h"
 #include "../src/detection/config_binding.h"
 #include "../src/detection/replay.h"
 #include "../src/detection/trace.h"
+#include "engine_world.h"
 #include "scenarios.h"
 #include "test_framework.h"
 
@@ -37,18 +42,6 @@ using namespace vigil::test;
 #endif
 
 namespace {
-
-ConfidenceParams params() {
-    ConfidenceParams p;
-    p.alertThreshold = 70.f;
-    p.halfLifeSec = 30.f;
-    p.minEvidence = 3;
-    p.minIndicators = 1;
-    p.windowSec = 60.f;
-    p.cooldownSec = 20.f;
-    p.gain = 0.25f;
-    return p;
-}
 
 // One low-hopping step at 0.55 b/tick (Speed and BHop evidence).
 void lowHop(Sim& s) {
@@ -108,49 +101,6 @@ EngineConfig strictConfig(const Engine& e) {
 
 }  // namespace
 
-// ── Confidence ──────────────────────────────────────────────────────────────────────────────
-
-static void testConfidenceInvariants() {
-    const ConfidenceParams p = params();
-    ConfidenceModel m;
-    float last = 0.f;
-    bool monotone = true, bounded = true;
-    for (int i = 0; i < 200; ++i) {
-        m.add(i * 10.0, 4.f, 1.f, i % 3, p);   // maximal evidence, 10 ms apart (no decay)
-        monotone = monotone && m.value() >= last;
-        bounded = bounded && m.value() >= 0.f && m.value() <= 100.f;
-        last = m.value();
-    }
-    EXPECT(monotone, "evidence never lowers confidence");
-    EXPECT(bounded && m.value() <= 100.f, "confidence stays within 0..100 (%.2f)", m.value());
-
-    ConfidenceModel d;
-    d.add(0.0, 2.f, 1.f, 0, p);
-    const float v0 = d.value();
-    d.decayTo(30000.0, p.halfLifeSec);
-    EXPECT(std::fabs(d.value() - v0 * 0.5f) < 0.05f, "one half-life halves confidence (%.2f → %.2f)", v0, d.value());
-    d.decayTo(30000.0 + 30000.0 * 20, p.halfLifeSec);
-    EXPECT(d.value() == 0.f, "long quiet periods return to exactly 0");
-
-    // The gate: a single huge observation can never detect.
-    ConfidenceModel g;
-    g.add(0.0, 4.f, 1.f, 0, p);
-    g.add(10.0, 4.f, 1.f, 0, p);
-    EXPECT(!g.canDetect(20.0, p) || g.value() < p.alertThreshold, "two observations are below the evidence gate");
-    g.add(20.0, 4.f, 1.f, 0, p);
-    EXPECT(g.canDetect(30.0, p), "the third observation completes the gate (%.1f%%)", g.value());
-    // Carried confidence (a new game) empties the gate: no detection without new evidence.
-    g.resume(40.0, 0.5f);
-    EXPECT(!g.canDetect(50.0, p), "carried confidence cannot complete a detection");
-    // Cooldown.
-    ConfidenceModel c;
-    for (int i = 0; i < 6; ++i) c.add(i * 10.0, 4.f, 1.f, 0, p);
-    c.markDetected(60.0);
-    c.add(70.0, 4.f, 1.f, 0, p);
-    EXPECT(!c.canDetect(80.0, p), "cooldown between detections");
-    EXPECT(c.canDetect(60.0 + p.cooldownSec * 1000.0 + 1.0, p), "after the cooldown");
-}
-
 // ── Lifecycle ───────────────────────────────────────────────────────────────────────────────
 
 static void testMatchLifecycle() {
@@ -206,8 +156,7 @@ static void testMatchLifecycle() {
 
 static void testPlayerStateTable() {
     TempFile marks("vigil_test_state_marks.json");
-    World w;
-    w.engine.setMarksPath(marks.path);
+    World w(marks.path);
     Sim local(1, "Observer"), plain(2, "Plain"), mate(3, "Mate"), exempt(4, "Buddy"), npc(5, "Shopkeeper");
     setupLocal(local);
     mate.f.isTeammate = true;
@@ -282,11 +231,8 @@ static void testEnvelopes() {
 
 static void testDeterminism() {
     const auto frames = goldenArena();
-    Engine a, b;
-    a.initialize();
-    b.initialize();
-    const ReplayOutcome oa = replayFrames(a, frames);
-    const ReplayOutcome ob = replayFrames(b, frames);
+    const ReplayOutcome oa = replayOutcome(frames);
+    const ReplayOutcome ob = replayOutcome(frames);
     const auto diffs = compareOutcomes(oa, ob, 0.f);
     EXPECT(diffs.empty(), "two engines, same frames, same outcome (%zu differences: %s)", diffs.size(),
            diffs.empty() ? "" : diffs.front().c_str());
@@ -319,10 +265,7 @@ static void testTraceRoundTrip() {
         }
     }
     EXPECT(exact, "frames survive the trace format exactly");
-    Engine a, b;
-    a.initialize();
-    b.initialize();
-    const auto diffs = compareOutcomes(replayFrames(a, frames), replayFrames(b, back), 0.f);
+    const auto diffs = compareOutcomes(replayOutcome(frames), replayOutcome(back), 0.f);
     EXPECT(diffs.empty(), "a replayed trace reproduces the session (%s)", diffs.empty() ? "" : diffs.front().c_str());
     WorldFrame bad;
     EXPECT(!parseTraceFrame("{\"pl\":[{\"e\":1}]}", bad, error), "a player without a position is refused");
@@ -339,9 +282,7 @@ static void testGoldenTrace() {
     EXPECT(readTrace(dir + "/golden-arena.vtrace", header, frames, error), "golden trace readable (%s)", error.c_str());
     ReplayOutcome expected;
     EXPECT(outcomeFromJson(readAll(dir + "/golden-arena.expect.json"), expected, error), "expectation readable (%s)", error.c_str());
-    Engine e;
-    e.initialize();
-    const auto diffs = compareOutcomes(expected, replayFrames(e, frames));
+    const auto diffs = compareOutcomes(expected, replayOutcome(frames));
     for (const auto& d : diffs) std::printf("      %s\n", d.c_str());
     EXPECT(diffs.empty(), "golden trace outcome (%zu differences)", diffs.size());
     // The committed trace is the scenario as written today: if the simulator changes, regenerate.
@@ -438,21 +379,23 @@ static void testSettingsReachEngineBetweenFrames() {
 // reach exactly the outcome they reach alone: nothing is shared, nothing global is read.
 static void testEnginesShareNothing() {
     const auto frames = goldenArena();
-    Engine a, b, soloA, soloB;
-    for (Engine* e : {&a, &b, &soloA, &soloB}) e->initialize();
-    const EngineConfig strict = strictConfig(b);
-    EXPECT(b.setConfig(strict) && soloB.setConfig(strict), "strict configuration accepted");
+    // Four engines as Vigil.dll runs them (tests/engine_world.h); a configuration reaches each
+    // through its view, as the settings sync hands it over.
+    const double start = frames.front().timeMs;
+    EngineRun a(start), b(start), soloA(start), soloB(start);
+    const EngineConfig strict = strictConfig(b.engine);
+    EXPECT(b.engine.setConfig(strict) && soloB.engine.setConfig(strict), "strict configuration accepted");
     const std::uint64_t revision = Settings::instance().revision();
-    a.resetSession(frames.front().timeMs);
-    b.resetSession(frames.front().timeMs);
     for (const WorldFrame& f : frames) {
-        a.onFrame(f);
-        b.onFrame(f);
+        a.frame(f);
+        b.frame(f);
     }
     const int n = static_cast<int>(frames.size());
-    const ReplayOutcome oa = summarize(a, n), ob = summarize(b, n);
-    const auto da = compareOutcomes(replayFrames(soloA, frames), oa, 0.f);
-    const auto db = compareOutcomes(replayFrames(soloB, frames), ob, 0.f);
+    const ReplayOutcome oa = summarize(a.engine, n), ob = summarize(b.engine, n);
+    for (const WorldFrame& f : frames) soloA.frame(f);
+    for (const WorldFrame& f : frames) soloB.frame(f);
+    const auto da = compareOutcomes(summarize(soloA.engine, n), oa, 0.f);
+    const auto db = compareOutcomes(summarize(soloB.engine, n), ob, 0.f);
     EXPECT(da.empty(), "default engine unaffected by its neighbour (%s)", da.empty() ? "" : da.front().c_str());
     EXPECT(db.empty(), "strict engine unaffected by its neighbour (%s)", db.empty() ? "" : db.front().c_str());
     EXPECT(!compareOutcomes(oa, ob, 0.f).empty(), "the two configurations really differ in outcome");
@@ -532,7 +475,6 @@ static void testConfigDocuments() {
 
 int main(int argc, char** argv) {
     const Test tests[] = {
-        {"confidence invariants", testConfidenceInvariants},
         {"match lifecycle", testMatchLifecycle},
         {"player state table", testPlayerStateTable},
         {"envelopes", testEnvelopes},

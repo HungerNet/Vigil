@@ -1,29 +1,34 @@
-// VigilShadow — shadow mode, offline (RUST_PLAN.md P4, P4_PLAN.md V3, V4, V7).
+// VigilShadow — the engine host, offline (RUST_PLAN.md P4, P5; P5_PLAN.md V4–V10,
+// P5_COMPLETION_PLAN.md V3, V5–V7).
 //
-// Runs the shadow host exactly as Vigil.dll builds it (src/shadow/shadow.cpp + vigil_rs.lib through
-// the C ABI) beside the C++ engine, with the host calls game/runtime.cpp makes, over recorded and
-// generated sessions:
+// Runs the engine host exactly as Vigil.dll builds it (src/shadow/host.cpp + vigil_rs.lib through
+// the C ABI), with the host calls game/runtime.cpp makes, over recorded and generated sessions:
 //
 //   VigilShadow --trace <file.vtrace> [--marks <marks.json>] [--config <engine-config.json>]
-//               [--history <players.json>]
-//         a recorded trace (the golden trace in CI), optionally from a live session's start state
-//         (a difference report holds the configuration and marks; mid-session changes of settings
-//         or marks are not in a trace, so a live difference that needs them may not reproduce)
-//   VigilShadow --corpus                     the scenario corpus (tests/corpus.h), defaults
-//   VigilShadow --generated [--count N] [--seed S]
-//         N generated scenarios (tests/generator.h) with their configuration changes and marks, a
-//         history file, and live-like host events drawn from a generator of their own: the user's
-//         marks actions between frames (watch, confirm, exempt, notes, remove, add by name), world
-//         changes reported directly as well as in the next frame, and session resets
-//   VigilShadow --sensitivity                faults the shadow must see: the Rust engine is handed a
-//         different frame (one ulp of a position, a flipped flag, a shifted time, a repeated frame),
-//         or the C++ engine alone gets a configuration change, a marks change, a world change or a
-//         session reset; every one must be reported, with a difference report
-//   VigilShadow --bench [--count N]          the shadow's cost per frame beside the C++ engine's
-//   VigilShadow --all [--count N] [--trace <file>]    trace (if given), corpus, generated, sensitivity
-//   common: --work <dir> (marks, history and difference reports; default ./shadow-work)
+//               [--history <players.json>] [--expect <host-sessions.txt>]
+//         a recorded trace (a live session's start state may be given: mid-session changes of
+//         settings or marks are not in a trace)
+//   VigilShadow --primary [--count N] [--seed S] [--trace <golden>] [--strict-count N] [--expect <file>]
+//         the golden trace, the corpus and N generated sessions with live-like host events — the
+//         user's marks actions between frames, world changes reported directly and in the next
+//         frame, session resets, a history file: the view equals the Rust engine after every call
+//         (in every sweep slot for the first --strict-count generated sessions), its full state at
+//         the end equals the Rust engine's own dump, and every session's line — what the engine
+//         concluded after every frame, at the end, and the files it wrote — equals the C++ engine's
+//         frozen reference (tests/fixtures/engine-reference/host-sessions.txt)
+//   VigilShadow --reference <out> [--count N] [--seed S] [--trace <golden>]
+//         writes those lines (an intended behavior change: tests/fixtures/engine-reference/README.md)
+//   VigilShadow --restart [--count N]        a Rust panic at a different frame of each session: a
+//         fresh Rust engine takes over in the same frame and runs every later one; a second panic
+//         stops it, and the user's marks edits are still saved
+//   VigilShadow --host-sensitivity [--trace <f>] [--expect <file>]   faults the host repairs,
+//         restarts or stops on, and faults only the reference can see
+//   VigilShadow --host-bench [--count N]     the cost per frame
+//   VigilShadow --all [--count N] [--trace <file>] [--expect <file>]   trace, primary, restart,
+//         host sensitivity
+//   common: --work <dir> (data folders; default ./shadow-work)
 //
-// Exit 0: no difference where none was injected and every injected one seen · 1 otherwise · 2 usage.
+// Exit 0: everything as specified · 1 otherwise · 2 usage.
 
 #include "../../src/core/json.h"
 #include "../../src/core/log.h"
@@ -31,7 +36,6 @@
 #include "../../src/shadow/digest.h"
 #include "../../src/shadow/dump.h"
 #include "../../src/shadow/host.h"
-#include "../../src/shadow/shadow.h"
 #include "../../src/shadow/view.h"
 #include "../../tests/corpus.h"
 #include "../../tests/generator.h"
@@ -45,16 +49,13 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <map>
 #include <random>
 #include <string>
 #include <vector>
 
 using namespace vigil;
 using namespace vigil::detection;
-using vigil::shadow::Shadow;
-using vigil::shadow::ShadowOptions;
-using vigil::shadow::ShadowState;
-using vigil::shadow::ShadowStatus;
 
 namespace fs = std::filesystem;
 
@@ -69,6 +70,13 @@ bool writeText(const fs::path& p, const std::string& text) {
     return static_cast<bool>(out << text);
 }
 
+bool readText(const fs::path& p, std::string& out) {
+    std::ifstream in(p, std::ios::binary);
+    if (!in) return false;
+    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return true;
+}
+
 // ── Host events (what the DLL's runtime does between frames) ────────────────────────────────
 
 enum class EventKind { WorldChange, Reset, Marks };
@@ -80,33 +88,6 @@ struct Event {
     std::string key, name;   // marks: whom
 };
 
-// The ways a session can be disturbed on one side only (--sensitivity).
-enum class Fault {
-    None,
-    PositionUlp,      // the Rust engine sees every player's x one ulp higher (from the fault frame on)
-    FlagFlip,         // … every player's onGround flipped (from the fault frame on)
-    TimeShift,        // … the frame 1 ms later
-    RepeatedFrame,    // … the previous frame again
-    CppConfig,        // the C++ engine alone runs one frame with monitoring switched off
-    CppMarks,         // the C++ engine alone sees a player exempted for one frame
-    CppWorldChange,   // the C++ engine alone is told the world changed
-    CppReset,         // the C++ engine alone resets its session
-};
-
-const char* faultName(Fault f) {
-    switch (f) {
-        case Fault::PositionUlp: return "positions +1 ulp from then on (Rust frames)";
-        case Fault::FlagFlip: return "onGround flipped from then on (Rust frames)";
-        case Fault::TimeShift: return "time +1 ms (Rust frame)";
-        case Fault::RepeatedFrame: return "previous frame repeated (Rust frame)";
-        case Fault::CppConfig: return "monitoring off for one frame (C++ configuration)";
-        case Fault::CppMarks: return "player exempted (C++ marks)";
-        case Fault::CppWorldChange: return "world change (C++ only)";
-        case Fault::CppReset: return "session reset (C++ only)";
-        default: return "none";
-    }
-}
-
 struct Session {
     std::string name;
     std::vector<WorldFrame> frames;
@@ -115,16 +96,6 @@ struct Session {
     bool hasHistory = false;
     std::string history;               // history file bytes
     std::vector<Event> events;
-    Fault fault = Fault::None;
-    std::size_t faultFrame = 0;
-};
-
-struct Result {
-    ShadowStatus status;
-    std::size_t frames = 0;
-    std::size_t marksActions = 0, worldChanges = 0, resets = 0;
-    std::vector<double> shadowMicros;  // per frame (bench)
-    double cppMicros = 0.0;
 };
 
 void applyMarks(Engine& e, const Event& ev) {
@@ -140,109 +111,6 @@ void applyMarks(Engine& e, const Event& ev) {
         case 7: m.remove(ev.key); break;
         default: m.addByName(ev.name, ev.action % 2 ? MarkKind::Watch : MarkKind::Exempt); break;
     }
-}
-
-// One session through the C++ engine and the shadow, as Runtime::initialize / pump do it.
-Result runSession(const Session& s, bool timing, const std::string& reportTag) {
-    Result res;
-    const fs::path work = g_work / "sessions" / s.name;
-    std::error_code ec;
-    fs::remove_all(work, ec);
-    fs::create_directories(work, ec);
-
-    Engine e;
-    e.initialize();
-    std::size_t next = 0;
-    while (next < s.configs.size() && s.configs[next].first < 0) e.setConfig(s.configs[next++].second);
-    if (!s.marks.empty()) writeText(work / "marks.json", s.marks);
-    if (s.hasHistory) writeText(work / "players.json", s.history);
-    e.setHistoryPath((work / "players.json").string());
-    e.setMarksPath((work / "marks.json").string());
-
-    Shadow sh;
-    ShadowOptions o;
-    o.reportDirectory = (g_work / "reports" / reportTag).string();
-    o.version = "VigilShadow";
-    o.budgetWindow = 0;   // no cost budget offline (a loaded CI machine must not stop the run)
-    sh.configure(o);
-    sh.start(e, s.hasHistory ? &s.history : nullptr);
-    if (s.frames.empty()) { res.status = sh.status(); return res; }
-    e.resetSession(s.frames.front().timeMs);
-    sh.resetSession(e, s.frames.front().timeMs);
-
-    std::size_t ev = 0;
-    const WorldFrame* previous = nullptr;
-    for (std::size_t f = 0; f < s.frames.size(); ++f) {
-        WorldFrame frame = s.frames[f];
-        // Top of the pump: settings → engine.
-        while (next < s.configs.size() && s.configs[next].first == static_cast<long long>(f)) e.setConfig(s.configs[next++].second);
-        for (; ev < s.events.size() && s.events[ev].frame == f; ++ev) {
-            const Event& x = s.events[ev];
-            if (x.kind == EventKind::WorldChange) {
-                e.onWorldChanged();
-                sh.worldChanged(e);
-                frame.worldChanged = true;   // the runtime also carries it on the next frame
-                ++res.worldChanges;
-            } else if (x.kind == EventKind::Reset) {
-                e.resetSession(frame.timeMs);
-                sh.resetSession(e, frame.timeMs);
-                ++res.resets;
-            } else {
-                applyMarks(e, x);   // the UI, between pumps
-                ++res.marksActions;
-            }
-        }
-        const bool faultNow = s.fault != Fault::None && f == s.faultFrame;
-        EngineConfig restore = e.config();
-        const auto t0 = std::chrono::steady_clock::now();
-        sh.beforeFrame(e);
-        const auto t1 = std::chrono::steady_clock::now();
-        // Faults on the C++ side: applied after the shadow synchronized, so only C++ sees them.
-        if (faultNow && s.fault == Fault::CppConfig) {
-            EngineConfig c = e.config();
-            c.set(e.schema().find("general.monitoring"), 0.0);
-            e.setConfig(c);
-        }
-        if (faultNow && s.fault == Fault::CppMarks && !frame.players.empty()) {
-            const PlayerFrame& p = frame.players.back();
-            e.marks().setExempt(p.uuid.empty() ? "name:" + p.name : p.uuid, p.name, true);
-        }
-        if (faultNow && s.fault == Fault::CppWorldChange) e.onWorldChanged();
-        if (faultNow && s.fault == Fault::CppReset) e.resetSession(frame.timeMs);
-        e.onFrame(frame);
-        const auto t2 = std::chrono::steady_clock::now();
-        if (faultNow && s.fault == Fault::CppConfig) e.setConfig(restore);
-        // Faults on the Rust side. Position and flag faults persist from the fault frame on, for every
-        // player: a difference that never reaches the engine's outputs is not a behavioral difference
-        // and is not reported (the comparison is over outputs, as P3's), so the fault must be one that
-        // can reach them.
-        WorldFrame rustFrame;
-        const WorldFrame* forRust = &frame;
-        const bool persistent = s.fault == Fault::PositionUlp || s.fault == Fault::FlagFlip;
-        if ((persistent && f >= s.faultFrame) || (faultNow && s.fault == Fault::TimeShift)) {
-            rustFrame = frame;
-            for (PlayerFrame& p : rustFrame.players) {
-                if (s.fault == Fault::PositionUlp) p.pos.x = std::nextafter(p.pos.x, 1e300);
-                if (s.fault == Fault::FlagFlip) p.onGround = !p.onGround;
-            }
-            if (s.fault == Fault::TimeShift) rustFrame.timeMs += 1.0;
-            forRust = &rustFrame;
-        }
-        if (faultNow && s.fault == Fault::RepeatedFrame && previous) forRust = previous;
-        sh.afterFrame(e, *forRust);
-        const auto t3 = std::chrono::steady_clock::now();
-        if (timing) {
-            res.cppMicros += std::chrono::duration<double, std::micro>(t2 - t1).count();
-            res.shadowMicros.push_back(std::chrono::duration<double, std::micro>((t1 - t0) + (t3 - t2)).count());
-        }
-        previous = &s.frames[f];
-        ++res.frames;
-        if (!sh.comparing() && s.fault == Fault::None) break;
-    }
-    sh.stop();
-    res.status = sh.status();
-    if (res.status.state == ShadowState::Stopped && res.status.reason == "the game is closing") res.status.state = ShadowState::Running;
-    return res;
 }
 
 // ── Inputs ───────────────────────────────────────────────────────────────────────────────────
@@ -318,372 +186,28 @@ Session generatedSession(std::uint64_t seed, int i, const std::shared_ptr<const 
     return s;
 }
 
-// ── Modes ────────────────────────────────────────────────────────────────────────────────────
-
-std::string describe(const ShadowStatus& st) {
-    switch (st.state) {
-        case ShadowState::Running: return "no differences";
-        case ShadowState::Different: return "DIFFERENCE: " + st.reason + (st.reportPath.empty() ? "" : " -> " + st.reportPath);
-        case ShadowState::Stopped: return "STOPPED: " + st.reason;
-        case ShadowState::NotBuilt: return "NOT BUILT: this binary has no Rust engine";
-        default: return "OFF: " + st.reason;
-    }
-}
-
-struct Totals {
-    int sessions = 0, failed = 0;
-    std::size_t frames = 0, slots = 0, marksActions = 0, worldChanges = 0, resets = 0;
-    void add(const Result& r) {
-        ++sessions;
-        frames += r.frames;
-        slots += r.status.slotsCompared;
-        marksActions += r.marksActions;
-        worldChanges += r.worldChanges;
-        resets += r.resets;
-        if (r.status.state != ShadowState::Running) ++failed;
-    }
-};
-
-// Optional start state for --trace (a live session's, e.g. from a difference report's sections).
-std::string g_marksFile, g_configFile, g_historyFile;
-
-bool readFile(const std::string& path, std::string& out) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) return false;
-    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    return true;
-}
-
-int runTrace(const std::string& path) {
-    TraceHeader h;
-    Session s;
-    std::string error;
-    if (!readTrace(path, h, s.frames, error)) { std::printf("cannot read %s: %s\n", path.c_str(), error.c_str()); return 2; }
-    s.name = fs::path(path).stem().string();
-    if (!g_marksFile.empty() && !readFile(g_marksFile, s.marks)) { std::printf("cannot read %s\n", g_marksFile.c_str()); return 2; }
-    if (!g_historyFile.empty()) {
-        if (!readFile(g_historyFile, s.history)) { std::printf("cannot read %s\n", g_historyFile.c_str()); return 2; }
-        s.hasHistory = true;
-    }
-    if (!g_configFile.empty()) {
-        Engine probe;
-        probe.initialize();
-        std::string doc;
-        EngineConfig c(probe.schemaPtr());
-        if (!readFile(g_configFile, doc) || !configFromJson(doc, probe.schemaPtr(), c, error)) {
-            std::printf("cannot use %s as an engine configuration: %s\n", g_configFile.c_str(), error.c_str());
-            return 2;
-        }
-        s.configs.push_back({-1, c});
-    }
-    const Result r = runSession(s, false, "trace");
-    std::printf("trace %s: %zu frames, %llu sweep slots compared: %s\n", s.name.c_str(), r.frames,
-                static_cast<unsigned long long>(r.status.slotsCompared), describe(r.status).c_str());
-    return r.status.state == ShadowState::Running && r.frames == s.frames.size() ? 0 : 1;
-}
-
-int runCorpus() {
-    Totals t;
-    for (const auto& sc : vigil::test::scenarioCorpus()) {
-        Session s;
-        s.name = "corpus-" + sc.name;
-        s.frames = sc.frames;
-        const Result r = runSession(s, false, "corpus");
-        t.add(r);
-        if (r.status.state != ShadowState::Running) std::printf("corpus %s: %s\n", sc.name.c_str(), describe(r.status).c_str());
-    }
-    std::printf("corpus: %d scenarios, %zu frames, %zu sweep slots compared: %s\n", t.sessions, t.frames, t.slots,
-                t.failed ? "DIFFERENCES" : "no differences");
-    return t.failed ? 1 : 0;
-}
-
-int runGenerated(int count, std::uint64_t seed) {
-    Engine probe;
-    probe.initialize();
-    Totals t;
-    for (int i = 0; i < count; ++i) {
-        const Session s = generatedSession(seed, i, probe.schemaPtr());
-        const Result r = runSession(s, false, "generated");
-        t.add(r);
-        if (r.status.state != ShadowState::Running) {
-            std::printf("generated %s: %s\n", s.name.c_str(), describe(r.status).c_str());
-            if (t.failed >= 5) break;
-        }
-        if ((i + 1) % 250 == 0) std::printf("  %d/%d scenarios\n", i + 1, count);
-    }
-    std::printf("generated: %d scenarios (seed %llu), %zu frames, %zu sweep slots compared; host events: %zu marks actions, "
-                "%zu world changes, %zu session resets: %s\n",
-                t.sessions, static_cast<unsigned long long>(seed), t.frames, t.slots, t.marksActions, t.worldChanges, t.resets,
-                t.failed ? "DIFFERENCES" : "no differences");
-    return t.failed ? 1 : 0;
-}
-
-int runSensitivity(const std::string& tracePath) {
-    // The base session: the golden trace when given (players recorded and judged from early on),
-    // else the corpus' duels.
-    Session base;
-    if (!tracePath.empty()) {
-        TraceHeader h;
-        std::string error;
-        if (!readTrace(tracePath, h, base.frames, error)) { std::printf("cannot read %s: %s\n", tracePath.c_str(), error.c_str()); return 2; }
-        base.name = "sensitivity-" + fs::path(tracePath).stem().string();
-    } else {
-        for (const auto& sc : vigil::test::scenarioCorpus()) {
-            if (sc.name == "duels") { base.frames = sc.frames; base.name = "sensitivity-duels"; }
-        }
-    }
-    if (base.frames.size() < 10) { std::printf("sensitivity: no base session\n"); return 2; }
-    const Result clean = runSession(base, false, "sensitivity-clean");
-    std::printf("sensitivity base %s (%zu frames): %s\n", base.name.c_str(), clean.frames, describe(clean.status).c_str());
-    int missed = clean.status.state == ShadowState::Running ? 0 : 1;
-    // Late enough that players are recorded and judged, early enough to leave frames after it.
-    const std::size_t at = base.frames.size() / 3;
-    for (Fault f : {Fault::PositionUlp, Fault::FlagFlip, Fault::TimeShift, Fault::RepeatedFrame, Fault::CppConfig, Fault::CppMarks,
-                    Fault::CppWorldChange, Fault::CppReset}) {
-        Session s = base;
-        s.fault = f;
-        s.faultFrame = at;
-        const Result r = runSession(s, false, "sensitivity");
-        const bool seen = r.status.state == ShadowState::Different;
-        bool reportOk = false;
-        if (seen && !r.status.reportPath.empty()) {
-            std::ifstream in(r.status.reportPath, std::ios::binary);
-            const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-            reportOk = text.find("== C++ full state") != std::string::npos && text.find("== Rust full state") != std::string::npos &&
-                       text.find("== last frames") != std::string::npos;
-        }
-        if (seen) {
-            std::printf("  %-48s seen at frame %llu (fault at %zu, +%lld) in the %s%s\n", faultName(f),
-                        static_cast<unsigned long long>(r.status.differenceFrame), at + 1,
-                        static_cast<long long>(r.status.differenceFrame) - static_cast<long long>(at + 1), r.status.differenceKind.c_str(),
-                        reportOk ? "; report complete" : "; REPORT MISSING OR INCOMPLETE");
-        } else {
-            std::printf("  %-48s NOT SEEN (%s)\n", faultName(f), describe(r.status).c_str());
-        }
-        if (!seen || !reportOk) ++missed;
-    }
-    std::printf("sensitivity: %s\n", missed ? "FAILED" : "every injected difference seen and reported");
-    return missed ? 1 : 0;
-}
-
-double percentile(std::vector<double> v, double p) {
-    if (v.empty()) return 0.0;
-    std::sort(v.begin(), v.end());
-    const std::size_t i = std::min(v.size() - 1, static_cast<std::size_t>(p * static_cast<double>(v.size() - 1) + 0.5));
-    return v[i];
-}
-
-int runBench(int count, std::uint64_t seed) {
-    Engine probe;
-    probe.initialize();
-    std::vector<double> all;
-    double cpp = 0.0;
-    std::size_t frames = 0;
-    for (int i = 0; i < count; ++i) {
-        const Session s = generatedSession(seed, i, probe.schemaPtr());
-        const Result r = runSession(s, true, "bench");
-        all.insert(all.end(), r.shadowMicros.begin(), r.shadowMicros.end());
-        cpp += r.cppMicros;
-        frames += r.frames;
-    }
-    double sum = 0.0;
-    for (double v : all) sum += v;
-    const double avg = all.empty() ? 0.0 : sum / static_cast<double>(all.size());
-    std::printf("bench: %d generated scenarios, %zu frames\n", count, frames);
-    std::printf("  C++ engine        avg %8.2f us/frame\n", frames ? cpp / static_cast<double>(frames) : 0.0);
-    std::printf("  shadow (all work) avg %8.2f us/frame  p50 %.2f  p99 %.2f  max %.2f us\n", avg, percentile(all, 0.5), percentile(all, 0.99),
-                percentile(all, 1.0));
-    const bool within = avg <= 250.0 && percentile(all, 0.99) <= 1000.0;
-    std::printf("  budget (P4_PLAN V7: avg <= 250 us, p99 <= 1000 us): %s\n", within ? "within" : "EXCEEDED");
-    return within ? 0 : 1;
-}
-
-// ── P5: the engine host, the Rust engine driving (P5_PLAN.md V3-V7, V10) ─────────────────────
-//
-// The same sessions through shadow::EngineHost exactly as Vigil.dll runs it: the UI's engine (the
-// view, or the C++ engine) is what host events and configuration changes act on, and the host does
-// the rest. In Rust mode the host itself proves after every call that the view equals the Rust
-// engine (here in every sweep slot: verifyEverySlot) and compares the standby; this harness adds
-// what the digests do not cover (extras), the full state at the end in the parity format, the files
-// (--sinks), the failover (--failover), injected faults (--transfer-sensitivity) and the cost.
-
-struct HostSetup {
-    bool rust = true;              // diagnostics.cppEngine off
-    bool companion = true;         // diagnostics.engineShadow on
-    bool strict = true;            // every sweep slot after every call
-    fs::path dir;                  // the session's data folder (files, logs, reports)
-    bool timing = false;
-    bool files = true;             // false: no data folder (the engines' compute alone, --host-bench)
-    // Fault injection: before frame f (host events already applied).
-    std::function<void(shadow::EngineHost&, std::size_t)> beforeFrame;
-    // Per-frame observation after the frame (reference digests, failover checks).
-    std::function<void(shadow::EngineHost&, std::size_t)> afterFrame;
-};
-
-struct HostRun {
-    shadow::HostStatus status;
-    std::size_t frames = 0, marksActions = 0, worldChanges = 0, resets = 0;
-    std::string problem;                 // the first disagreement this harness found itself
-    std::vector<double> frameMicros;     // host.frame per frame (timing)
-    std::string finalDump;               // the UI engine's full state at the end (parity format)
-};
-
-shadow::HostFiles filesIn(const fs::path& dir) {
-    shadow::HostFiles f;
-    f.historyPath = (dir / "history" / "players.json").string();
-    f.marksPath = (dir / "history" / "marks.json").string();
-    f.journalDirectory = (dir / "sessions").string();
-    return f;
-}
-
-HostRun runHost(const Session& s, const HostSetup& h) {
-    HostRun res;
-    std::error_code ec;
-    fs::remove_all(h.dir, ec);
-    fs::create_directories(h.dir / "history", ec);
-    if (!s.marks.empty()) writeText(h.dir / "history" / "marks.json", s.marks);
-    if (s.hasHistory) writeText(h.dir / "history" / "players.json", s.history);
-    log::init(h.files ? (h.dir / "logs").string() : std::string());
-
-    shadow::EngineHost host;
-    host.initialize();
-    std::size_t next = 0;
-    std::vector<const EngineConfig*> initial;
-    while (next < s.configs.size() && s.configs[next].first < 0) initial.push_back(&s.configs[next++].second);
-    shadow::HostOptions o;
-    o.cppEngine = !h.rust;
-    o.companion = h.companion;
-    o.reportDirectory = (h.dir / "reports").string();
-    o.version = "VigilShadow";
-    o.budgetWindow = 0;   // no cost budget offline
-    o.verifyEverySlot = h.strict;
-    if (s.frames.empty()) return res;
-    host.start(h.files ? filesIn(h.dir) : shadow::HostFiles{}, o, [&](Engine& e) { for (const EngineConfig* c : initial) e.setConfig(*c); },
-               s.frames.front().timeMs);
-
-    std::size_t ev = 0;
-    for (std::size_t f = 0; f < s.frames.size(); ++f) {
-        WorldFrame frame = s.frames[f];
-        // Top of the pump: settings -> the UI's engine (what SettingsSync does).
-        while (next < s.configs.size() && s.configs[next].first == static_cast<long long>(f)) host.engine().setConfig(s.configs[next++].second);
-        for (; ev < s.events.size() && s.events[ev].frame == f; ++ev) {
-            const Event& x = s.events[ev];
-            if (x.kind == EventKind::WorldChange) {
-                host.worldChanged();
-                frame.worldChanged = true;
-                ++res.worldChanges;
-            } else if (x.kind == EventKind::Reset) {
-                host.resetSession(frame.timeMs);
-                ++res.resets;
-            } else {
-                applyMarks(host.engine(), x);   // the UI, between pumps, on the engine it reads
-                ++res.marksActions;
-            }
-        }
-        if (h.beforeFrame) h.beforeFrame(host, f);
-        const auto t0 = std::chrono::steady_clock::now();
-        host.frame(frame);
-        if (h.timing) res.frameMicros.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count());
-        ++res.frames;
-        if (h.afterFrame) h.afterFrame(host, f);
-        // What the digests do not cover: the view against the standby, every frame.
-        if (res.problem.empty() && host.mode() == shadow::EngineMode::Rust && host.standby() && h.strict) {
-            const std::string d = EngineAccess::extrasDifference(host.engine(), *host.standby(), false);
-            if (!d.empty()) res.problem = "frame " + std::to_string(f + 1) + ": view and standby differ in " + d;
-        }
-    }
-    // The full state in the parity format: the view = the Rust engine's own dump (= the standby's).
-    if (host.mode() == shadow::EngineMode::Rust && res.problem.empty()) {
-        const std::string view = shadow::engineDump(host.engine());
-        const std::string rust = host.rust().dump();
-        if (view != rust) res.problem = "the view's full state differs from the Rust engine's at the end";
-        else if (host.standby() && shadow::engineDump(*host.standby()) != view) res.problem = "the standby's full state differs from the Rust engine's at the end";
-    }
-    res.finalDump = shadow::engineDump(host.engine());
-    host.shutdown();
-    res.status = host.status();
-    return res;
-}
-
-// A Rust-mode run is clean when the Rust engine drove throughout, the view never needed a repair,
-// the standby agreed on every frame and the harness found nothing either.
-std::string hostVerdict(const HostRun& r, bool companion) {
-    const shadow::HostStatus& st = r.status;
-    if (!r.problem.empty()) return "PROBLEM: " + r.problem;
-    if (st.failedOver || st.mode != shadow::EngineMode::Rust) return "C++ TOOK OVER: " + st.reason;
-    if (st.viewRepairs) return "VIEW REPAIRED " + std::to_string(st.viewRepairs) + "x: " + st.lastRepair;
-    if (companion && !(st.parity.state == ShadowState::Stopped && st.parity.reason == "the game is closing")) {
-        return "STANDBY: " + describe(st.parity);
-    }
-    return {};
-}
-
-int g_strictCount = 200;   // generated sessions compared in every sweep slot after every call (--strict-count)
-
-int runPrimary(int count, std::uint64_t seed, const std::string& tracePath) {
-    std::vector<Session> sessions;
+// The fixed sessions: the trace (when given) and the corpus.
+bool fixedSessions(const std::string& tracePath, std::vector<Session>& out) {
     if (!tracePath.empty()) {
         TraceHeader th;
         Session s;
         std::string error;
-        if (!readTrace(tracePath, th, s.frames, error)) { std::printf("cannot read %s: %s\n", tracePath.c_str(), error.c_str()); return 2; }
+        if (!readTrace(tracePath, th, s.frames, error)) { std::printf("cannot read %s: %s\n", tracePath.c_str(), error.c_str()); return false; }
         s.name = "trace-" + fs::path(tracePath).stem().string();
-        sessions.push_back(std::move(s));
+        out.push_back(std::move(s));
     }
     for (const auto& sc : vigil::test::scenarioCorpus()) {
         Session s;
         s.name = "corpus-" + sc.name;
         s.frames = sc.frames;
-        sessions.push_back(std::move(s));
+        out.push_back(std::move(s));
     }
-    Engine probe;
-    probe.initialize();
-    const std::size_t fixed = sessions.size();
-    int failed = 0;
-    std::size_t frames = 0, marks = 0, worlds = 0, resets = 0;
-    std::uint64_t updates = 0, bytes = 0, checks = 0, slots = 0, standbySlots = 0;
-    for (std::size_t i = 0; i < fixed + static_cast<std::size_t>(count); ++i) {
-        const Session s = i < fixed ? sessions[i] : generatedSession(seed, static_cast<int>(i - fixed), probe.schemaPtr());
-        HostSetup h;
-        h.dir = g_work / "host" / "primary";
-        h.strict = i < fixed + static_cast<std::size_t>(g_strictCount);
-        const HostRun r = runHost(s, h);
-        frames += r.frames;
-        marks += r.marksActions;
-        worlds += r.worldChanges;
-        resets += r.resets;
-        updates += r.status.viewUpdates;
-        bytes += r.status.viewBytes;
-        checks += r.status.viewChecks;
-        slots += r.status.viewSlots;
-        standbySlots += r.status.parity.slotsCompared;
-        const std::string v = hostVerdict(r, true);
-        if (!v.empty()) {
-            std::printf("primary %s: %s\n", s.name.c_str(), v.c_str());
-            if (++failed >= 5) break;
-        }
-        if (i >= fixed && (i - fixed + 1) % 250 == 0) std::printf("  %zu/%d generated sessions\n", i - fixed + 1, count);
-    }
-    std::printf("primary (Rust drives): %zu fixed + %d generated sessions (seed %llu; %d in every slot), %zu frames; host events: "
-                "%zu marks actions, %zu world changes, %zu resets; view: %llu updates, %.1f MB, %llu checks, %llu slots verified; "
-                "standby: %llu slots compared: %s\n",
-                fixed, count, static_cast<unsigned long long>(seed), std::min(count, g_strictCount), frames, marks, worlds, resets,
-                static_cast<unsigned long long>(updates), static_cast<double>(bytes) / (1024.0 * 1024.0), static_cast<unsigned long long>(checks),
-                static_cast<unsigned long long>(slots), static_cast<unsigned long long>(standbySlots),
-                failed ? "DIFFERENCES" : "the view = the Rust engine = the C++ standby on every call");
-    return failed ? 1 : 0;
-}
-
-// ── Files: Rust mode writes what C++ mode writes (P5_PLAN.md V5) ─────────────────────────────
-
-bool readText(const fs::path& p, std::string& out) {
-    std::ifstream in(p, std::ios::binary);
-    if (!in) return false;
-    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     return true;
 }
 
-// Numbers inside the runs' wall-clock window become NOW (VALIDATION.md §9: the same rule as the
+// ── The files the engine wrote ───────────────────────────────────────────────────────────────
+
+// Numbers inside the run's wall-clock window become NOW (VALIDATION.md §9: the same rule as the
 // parity harness); everything else must be byte-identical.
 std::string maskClock(const std::string& text, double lo, double hi) {
     std::string out;
@@ -737,134 +261,400 @@ std::string engineFiles(const fs::path& dir, double lo, double hi) {
     return out;
 }
 
-int runSinks(int count, std::uint64_t seed, const std::string& tracePath) {
+// ── The per-session reference line (P5 completion: tests/fixtures/engine-reference) ─────────
+
+struct Fold {
+    std::uint64_t h = 1469598103934665603ull;
+    void add(std::uint64_t v) {
+        h = (h ^ v) * 1099511628211ull;
+        h ^= h >> 32;
+    }
+};
+
+std::uint64_t fnvOf(const std::string& s) {
+    std::uint64_t h = 1469598103934665603ull;
+    for (unsigned char c : s) { h ^= c; h *= 1099511628211ull; }
+    return h;
+}
+
+// What the engine concluded after every frame (the pulse, the extras the digests do not cover, the
+// marks) and at the end (every sweep slot), folded.
+struct SessionTrace {
+    Fold pulse, extras, marks, sweep;
+    std::size_t frames = 0;
+    std::uint64_t slots = 0;
+    void afterFrame(const Engine& e) {
+        pulse.add(shadow::pulseDigest(e));
+        extras.add(EngineAccess::extrasDigest(e));
+        marks.add(shadow::marksDigest(e.marks()));
+        ++frames;
+    }
+    void atEnd(const Engine& e) {
+        slots = shadow::sweepSlots(e);
+        for (std::uint64_t s = 0; s < slots; ++s) sweep.add(shadow::sweepDigest(e, s));
+    }
+};
+
+std::string sessionLine(const std::string& name, const SessionTrace& t, const std::string& dump, const std::string& files) {
+    char buf[512];
+    std::snprintf(buf, sizeof buf, "host %s frames=%zu pulse=%016llx extras=%016llx marks=%016llx sweep=%016llx:%llu dump=%016llx files=%016llx:%zu",
+                  name.c_str(), t.frames, static_cast<unsigned long long>(t.pulse.h), static_cast<unsigned long long>(t.extras.h),
+                  static_cast<unsigned long long>(t.marks.h), static_cast<unsigned long long>(t.sweep.h),
+                  static_cast<unsigned long long>(t.slots), static_cast<unsigned long long>(fnvOf(dump)),
+                  static_cast<unsigned long long>(fnvOf(files)), files.size());
+    return buf;
+}
+
+// The reference (--expect): session name -> line.
+std::map<std::string, std::string> g_reference;
+std::string g_referencePath;
+
+bool loadReference(const std::string& path) {
+    std::string text;
+    if (!readText(path, text)) { std::printf("cannot read the reference %s\n", path.c_str()); return false; }
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        std::size_t nl = text.find('\n', pos);
+        if (nl == std::string::npos) nl = text.size();
+        std::string line = text.substr(pos, nl - pos);
+        pos = nl + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.rfind("host ", 0) != 0) continue;
+        const std::size_t sp = line.find(' ', 5);
+        g_reference[line.substr(5, sp - 5)] = line;
+    }
+    g_referencePath = path;
+    std::printf("reference: %zu sessions (%s)\n", g_reference.size(), path.c_str());
+    return true;
+}
+
+// "" when `line` is the reference's line of its session (or no reference was given); else why not.
+// `missing` counts sessions the reference has no line for.
+std::string againstReference(const std::string& name, const std::string& line, std::size_t* missing) {
+    if (g_referencePath.empty()) return {};
+    auto it = g_reference.find(name);
+    if (it == g_reference.end()) {
+        if (missing) ++*missing;
+        return {};
+    }
+    if (it->second == line) return {};
+    return "differs from the C++ engine's reference\n     reference: " + it->second + "\n     now:       " + line;
+}
+
+// ── One session through the engine host, as Runtime::initialize / pump do it ─────────────────
+
+struct HostSetup {
+    bool strict = true;            // every sweep slot after every call
+    fs::path dir;                  // the session's data folder (files, logs)
+    bool timing = false;
+    bool files = true;             // false: no data folder (the engine's compute alone, --host-bench)
+    int restarts = 0;              // fresh engines the host may start after a failure
+    // Fault injection: before frame f (host events already applied).
+    std::function<void(shadow::EngineHost&, std::size_t)> beforeFrame;
+    // Per-frame observation after the frame.
+    std::function<void(shadow::EngineHost&, std::size_t)> afterFrame;
+};
+
+struct HostRun {
+    shadow::HostStatus status;
+    std::size_t frames = 0, marksActions = 0, worldChanges = 0, resets = 0;
+    std::string problem;                 // the first disagreement this harness found itself
+    std::vector<double> frameMicros;     // host.frame per frame (timing)
+    std::string finalDump;               // the view's full state at the end (parity format)
+    std::string viewMarks;               // the view's marks at the end (marks digest, hex)
+    bool viewMarksReadOnly = false;
+    SessionTrace trace;
+    std::string files;                   // engineFiles() after the run
+    std::uint64_t generation = 0;
+};
+
+shadow::HostFiles filesIn(const fs::path& dir) {
+    shadow::HostFiles f;
+    f.historyPath = (dir / "history" / "players.json").string();
+    f.marksPath = (dir / "history" / "marks.json").string();
+    f.journalDirectory = (dir / "sessions").string();
+    return f;
+}
+
+HostRun runHost(const Session& s, const HostSetup& h) {
+    HostRun res;
+    std::error_code ec;
+    fs::remove_all(h.dir, ec);
+    fs::create_directories(h.dir / "history", ec);
+    if (!s.marks.empty()) writeText(h.dir / "history" / "marks.json", s.marks);
+    if (s.hasHistory) writeText(h.dir / "history" / "players.json", s.history);
+    log::init(h.files ? (h.dir / "logs").string() : std::string());
+    const double lo = epochNowMs() - 1.0;
+
+    shadow::EngineHost host;
+    host.initialize();
+    std::size_t next = 0;
+    std::vector<const EngineConfig*> initial;
+    while (next < s.configs.size() && s.configs[next].first < 0) initial.push_back(&s.configs[next++].second);
+    shadow::HostOptions o;
+    o.verifyEverySlot = h.strict;
+    o.restarts = h.restarts;
+    if (s.frames.empty()) return res;
+    host.start(h.files ? filesIn(h.dir) : shadow::HostFiles{}, o, [&](Engine& e) { for (const EngineConfig* c : initial) e.setConfig(*c); },
+               s.frames.front().timeMs);
+
+    std::size_t ev = 0;
+    for (std::size_t f = 0; f < s.frames.size(); ++f) {
+        WorldFrame frame = s.frames[f];
+        // Top of the pump: settings -> the view (what SettingsSync does).
+        while (next < s.configs.size() && s.configs[next].first == static_cast<long long>(f)) host.engine().setConfig(s.configs[next++].second);
+        for (; ev < s.events.size() && s.events[ev].frame == f; ++ev) {
+            const Event& x = s.events[ev];
+            if (x.kind == EventKind::WorldChange) {
+                host.worldChanged();
+                frame.worldChanged = true;   // the runtime also carries it on the next frame
+                ++res.worldChanges;
+            } else if (x.kind == EventKind::Reset) {
+                host.resetSession(frame.timeMs);
+                ++res.resets;
+            } else {
+                applyMarks(host.engine(), x);   // the UI, between pumps, on the view
+                ++res.marksActions;
+            }
+        }
+        if (h.beforeFrame) h.beforeFrame(host, f);
+        const auto t0 = std::chrono::steady_clock::now();
+        host.frame(frame);
+        if (h.timing) res.frameMicros.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count());
+        ++res.frames;
+        res.trace.afterFrame(host.engine());
+        if (h.afterFrame) h.afterFrame(host, f);
+    }
+    // The full state in the parity format: the view = the Rust engine's own dump.
+    if (host.running() && host.rust().exists()) {
+        const std::string view = shadow::engineDump(host.engine());
+        if (view != host.rust().dump()) res.problem = "the view's full state differs from the Rust engine's at the end";
+    }
+    res.finalDump = shadow::engineDump(host.engine());
+    res.trace.atEnd(host.engine());
+    char marks[32];
+    std::snprintf(marks, sizeof marks, "%016llx", static_cast<unsigned long long>(shadow::marksDigest(host.engine().marks())));
+    res.viewMarks = marks;
+    res.viewMarksReadOnly = host.engine().marks().readOnly();
+    res.generation = host.engineGeneration();
+    host.shutdown();
+    res.status = host.status();
+    if (h.files) res.files = engineFiles(h.dir, lo, epochNowMs() + 1.0);
+    return res;
+}
+
+// A run is clean when the Rust engine ran throughout, the view never needed a repair and the
+// harness found nothing either.
+std::string hostVerdict(const HostRun& r) {
+    const shadow::HostStatus& st = r.status;
+    if (!r.problem.empty()) return "PROBLEM: " + r.problem;
+    if (st.state != shadow::EngineState::Running) return "ENGINE NOT RUNNING: " + st.reason;
+    if (st.viewRepairs) return "VIEW REPAIRED " + std::to_string(st.viewRepairs) + "x: " + st.lastRepair;
+    if (r.files.find("MALFORMED") != std::string::npos) return "a malformed log line";
+    return {};
+}
+
+// Optional start state for --trace (a live session's).
+std::string g_marksFile, g_configFile, g_historyFile;
+
+int runTrace(const std::string& path) {
+    TraceHeader h;
+    Session s;
+    std::string error;
+    if (!readTrace(path, h, s.frames, error)) { std::printf("cannot read %s: %s\n", path.c_str(), error.c_str()); return 2; }
+    s.name = "trace-" + fs::path(path).stem().string();
+    if (!g_marksFile.empty() && !readText(g_marksFile, s.marks)) { std::printf("cannot read %s\n", g_marksFile.c_str()); return 2; }
+    if (!g_historyFile.empty()) {
+        if (!readText(g_historyFile, s.history)) { std::printf("cannot read %s\n", g_historyFile.c_str()); return 2; }
+        s.hasHistory = true;
+    }
+    if (!g_configFile.empty()) {
+        Engine probe;
+        probe.initialize();
+        std::string doc;
+        EngineConfig c(probe.schemaPtr());
+        if (!readText(g_configFile, doc) || !configFromJson(doc, probe.schemaPtr(), c, error)) {
+            std::printf("cannot use %s as an engine configuration: %s\n", g_configFile.c_str(), error.c_str());
+            return 2;
+        }
+        s.configs.push_back({-1, c});
+    }
+    HostSetup hs;
+    hs.dir = g_work / "host" / "trace";
+    const HostRun r = runHost(s, hs);
+    std::string why = hostVerdict(r);
+    // A trace with a start state of its own is not the reference's session.
+    if (why.empty() && g_marksFile.empty() && g_historyFile.empty() && g_configFile.empty()) {
+        why = againstReference(s.name, sessionLine(s.name, r.trace, r.finalDump, r.files), nullptr);
+    }
+    std::printf("trace %s: %zu frames, %llu view updates, %llu slots verified: %s\n", s.name.c_str(), r.frames,
+                static_cast<unsigned long long>(r.status.viewUpdates), static_cast<unsigned long long>(r.status.viewSlots),
+                why.empty() ? "the view = the Rust engine on every call" : why.c_str());
+    return why.empty() && r.frames == s.frames.size() ? 0 : 1;
+}
+
+int g_strictCount = 200;   // generated sessions checked in every sweep slot after every call (--strict-count)
+
+int runPrimary(int count, std::uint64_t seed, const std::string& tracePath) {
     std::vector<Session> sessions;
-    if (!tracePath.empty()) {
-        TraceHeader th;
-        Session s;
-        std::string error;
-        if (readTrace(tracePath, th, s.frames, error)) { s.name = "trace"; sessions.push_back(std::move(s)); }
-    }
-    for (const auto& sc : vigil::test::scenarioCorpus()) {
-        Session s;
-        s.name = "corpus-" + sc.name;
-        s.frames = sc.frames;
-        sessions.push_back(std::move(s));
-    }
+    if (!fixedSessions(tracePath, sessions)) return 2;
     Engine probe;
     probe.initialize();
-    for (int i = 0; i < count; ++i) sessions.push_back(generatedSession(seed, i, probe.schemaPtr()));
+    const std::size_t fixed = sessions.size();
     int failed = 0;
-    std::size_t journals = 0, logBytes = 0;
-    for (const Session& s : sessions) {
-        const double lo = epochNowMs() - 1.0;
-        HostSetup cpp;
-        cpp.rust = false;
-        cpp.companion = false;
-        cpp.strict = false;
-        cpp.dir = g_work / "host" / "sinks-cpp";
-        const HostRun a = runHost(s, cpp);
-        HostSetup rust;
-        rust.strict = false;
-        rust.dir = g_work / "host" / "sinks-rust";
-        const HostRun b = runHost(s, rust);
-        const double hi = epochNowMs() + 1.0;
-        const std::string fa = engineFiles(cpp.dir, lo, hi), fb = engineFiles(rust.dir, lo, hi);
-        std::string why = hostVerdict(b, true);
-        if (why.empty() && a.finalDump != b.finalDump) why = "the final states differ";
-        if (why.empty() && fa != fb) {
-            std::size_t at = 0;
-            while (at < fa.size() && at < fb.size() && fa[at] == fb[at]) ++at;
-            const std::size_t from = at > 80 ? at - 80 : 0;
-            why = "the files differ at byte " + std::to_string(at) + "\n   C++ : " + fa.substr(from, 160) + "\n   Rust: " + fb.substr(from, 160);
+    std::size_t frames = 0, marks = 0, worlds = 0, resets = 0, matched = 0, missing = 0;
+    std::uint64_t updates = 0, bytes = 0, checks = 0, slots = 0;
+    for (std::size_t i = 0; i < fixed + static_cast<std::size_t>(count); ++i) {
+        const Session s = i < fixed ? sessions[i] : generatedSession(seed, static_cast<int>(i - fixed), probe.schemaPtr());
+        HostSetup h;
+        h.dir = g_work / "host" / "primary";
+        h.strict = i < fixed + static_cast<std::size_t>(g_strictCount);
+        const HostRun r = runHost(s, h);
+        frames += r.frames;
+        marks += r.marksActions;
+        worlds += r.worldChanges;
+        resets += r.resets;
+        updates += r.status.viewUpdates;
+        bytes += r.status.viewBytes;
+        checks += r.status.viewChecks;
+        slots += r.status.viewSlots;
+        std::string v = hostVerdict(r);
+        if (v.empty()) {
+            const std::size_t before = missing;
+            v = againstReference(s.name, sessionLine(s.name, r.trace, r.finalDump, r.files), &missing);
+            if (v.empty() && missing == before && !g_referencePath.empty()) ++matched;
         }
-        if (why.empty() && fa.find("MALFORMED") != std::string::npos) why = "a malformed log line";
-        if (!why.empty()) {
-            std::printf("sinks %s: %s\n", s.name.c_str(), why.c_str());
+        if (!v.empty()) {
+            std::printf("primary %s: %s\n", s.name.c_str(), v.c_str());
             if (++failed >= 5) break;
         }
-        journals += std::count(fa.begin(), fa.end(), '\n') > 0 ? 1 : 0;
-        logBytes += fb.size();
+        if (i >= fixed && (i - fixed + 1) % 250 == 0) std::printf("  %zu/%d generated sessions\n", i - fixed + 1, count);
     }
-    std::printf("sinks: %zu sessions through the host in C++ mode (the C++ engine writes) and in Rust mode with the standby "
-                "(the Rust engine writes): marks, history, journal and detections log %s\n",
-                sessions.size(), failed ? "DIFFER" : "identical (wall clock masked); one writer");
-    (void)journals;
-    (void)logBytes;
+    std::printf("primary: %zu fixed + %d generated sessions (seed %llu; %d in every slot), %zu frames; host events: %zu marks actions, "
+                "%zu world changes, %zu resets; view: %llu updates, %.1f MB, %llu checks, %llu slots verified: %s\n",
+                fixed, count, static_cast<unsigned long long>(seed), std::min(count, g_strictCount), frames, marks, worlds, resets,
+                static_cast<unsigned long long>(updates), static_cast<double>(bytes) / (1024.0 * 1024.0), static_cast<unsigned long long>(checks),
+                static_cast<unsigned long long>(slots), failed ? "PROBLEMS" : "the view = the Rust engine on every call");
+    if (!g_referencePath.empty()) {
+        std::printf("primary against the C++ engine's reference: %zu sessions identical (state after every frame, at the end, files)%s\n",
+                    matched, missing ? (", " + std::to_string(missing) + " not in the reference").c_str() : "");
+    }
     return failed ? 1 : 0;
 }
 
-// ── Failover (P5_PLAN.md V7) ─────────────────────────────────────────────────────────────────
-
-int runFailover(int count, std::uint64_t seed) {
+int runReference(int count, std::uint64_t seed, const std::string& tracePath, const std::string& out) {
+    std::vector<Session> sessions;
+    if (!fixedSessions(tracePath, sessions)) return 2;
     Engine probe;
     probe.initialize();
-    int failed = 0, tested = 0, fresh = 0;
+    std::string text = "# VigilShadow host sessions, format 1: the Rust engine driving the engine host alone (seed " + std::to_string(seed) + ")\n";
+    int failed = 0;
+    const std::size_t fixed = sessions.size();
+    for (std::size_t i = 0; i < fixed + static_cast<std::size_t>(count); ++i) {
+        const Session s = i < fixed ? sessions[i] : generatedSession(seed, static_cast<int>(i - fixed), probe.schemaPtr());
+        HostSetup h;
+        h.strict = false;
+        h.dir = g_work / "host" / "reference";
+        const HostRun r = runHost(s, h);
+        const std::string why = hostVerdict(r);
+        if (!why.empty()) {
+            std::printf("reference %s: %s\n", s.name.c_str(), why.c_str());
+            ++failed;
+        }
+        text += sessionLine(s.name, r.trace, r.finalDump, r.files) + "\n";
+        if (i >= fixed && (i - fixed + 1) % 250 == 0) std::printf("  %zu/%d generated sessions\n", i - fixed + 1, count);
+    }
+    if (!writeText(out, text)) { std::printf("cannot write %s\n", out.c_str()); return 1; }
+    std::printf("reference: %zu sessions -> %s\n", fixed + static_cast<std::size_t>(count), out.c_str());
+    return failed ? 1 : 0;
+}
+
+// ── Restart (P5_COMPLETION_PLAN.md V5) ───────────────────────────────────────────────────────
+
+// The marks file the run left, as the C++ store reads it, against the view's marks at the end.
+std::string marksFileAgrees(const fs::path& dir, const HostRun& r) {
+    if (r.viewMarksReadOnly) return {};   // a newer-format file is never written
+    Marks m;
+    m.setPath((dir / "history" / "marks.json").string());
+    char d[32];
+    std::snprintf(d, sizeof d, "%016llx", static_cast<unsigned long long>(shadow::marksDigest(m)));
+    return d == r.viewMarks ? std::string() : "the marks file lost what the user sees (file " + std::string(d) + ", view " + r.viewMarks + ")";
+}
+
+int runRestart(int count, std::uint64_t seed) {
+    Engine probe;
+    probe.initialize();
+    int failed = 0, tested = 0;
     for (int i = 0; i < count && failed < 5; ++i) {
-        const Session s = generatedSession(seed, i, probe.schemaPtr());
+        Session s = generatedSession(seed, i, probe.schemaPtr());
         if (s.frames.size() < 40) continue;
         const std::size_t at = 10 + (static_cast<std::size_t>(i) * 7919u) % (s.frames.size() - 20);
-        // The reference: the C++ engine alone, its pulse after every frame.
-        std::vector<std::uint64_t> ref;
-        HostSetup c;
-        c.rust = false;
-        c.companion = false;
-        c.strict = false;
-        c.dir = g_work / "host" / "failover-cpp";
-        c.afterFrame = [&](shadow::EngineHost& h, std::size_t) { ref.push_back(shadow::pulseDigest(h.engine())); };
-        const double lo = epochNowMs() - 1.0;
-        const HostRun a = runHost(s, c);
-        // Rust drives; at frame `at` the Rust engine panics inside its guard (the test entry).
-        bool armed = false;
+        // One panic: a fresh Rust engine takes over in the same frame and runs every later one.
         std::string why;
-        std::uint64_t generation = 0;
-        HostSetup r;
-        r.strict = false;
-        r.dir = g_work / "host" / "failover-rust";
-        r.beforeFrame = [&](shadow::EngineHost& h, std::size_t f) {
+        int armed = 0;
+        HostSetup h;
+        h.strict = true;
+        h.restarts = 1;
+        h.dir = g_work / "host" / "restart";
+        h.beforeFrame = [&](shadow::EngineHost& host, std::size_t f) {
             if (f == at) {
-                armed = true;
-                generation = h.engineGeneration();
-                h.afterRustCall = [&armed](shadow::RustEngine& rust) {
-                    if (armed) { armed = false; rust.selftestPanic(); }
+                armed = 1;
+                host.afterRustCall = [&armed](shadow::RustEngine& rust) {
+                    if (armed > 0) { --armed; rust.selftestPanic(); }
                 };
             }
         };
-        r.afterFrame = [&](shadow::EngineHost& h, std::size_t f) {
-            if (!why.empty()) return;
-            if (f == at && (h.mode() != shadow::EngineMode::Cpp || h.engineGeneration() == generation)) why = "no failover at the panic";
-            if (f < ref.size() && shadow::pulseDigest(h.engine()) != ref[f]) why = "frame " + std::to_string(f + 1) + " differs from the C++ engine alone";
+        h.afterFrame = [&](shadow::EngineHost& host, std::size_t f) {
+            if (!why.empty() || f < at) return;
+            if (host.state() != shadow::EngineState::Restarted || host.engineGeneration() != 1) why = "no restart at the panic";
+            else if (host.engine().lastTick() != s.frames[f].tick) why = "frame " + std::to_string(f + 1) + ": the fresh engine did not run it";
         };
-        const HostRun b = runHost(s, r);
-        const double hi = epochNowMs() + 1.0;
-        if (why.empty() && !b.status.failedOver) why = "the status does not say the C++ engine took over";
-        if (why.empty() && a.finalDump != b.finalDump) why = "the final state differs from the C++ engine alone";
-        if (why.empty() && engineFiles(c.dir, lo, hi) != engineFiles(r.dir, lo, hi)) why = "the files differ from the C++ engine alone's";
-        // Without a standby: a fresh C++ engine takes over and keeps running.
-        HostSetup n = r;
-        n.companion = false;
-        n.dir = g_work / "host" / "failover-fresh";
-        n.afterFrame = [&](shadow::EngineHost& h, std::size_t f) {
-            if (why.empty() && f == at && h.mode() != shadow::EngineMode::Cpp) why = "no failover without a standby";
-            if (why.empty() && f > at && h.engine().lastTick() != s.frames[f].tick) why = "the new C++ engine does not run";
+        const HostRun a = runHost(s, h);
+        if (why.empty() && (a.status.restarts != 1 || a.status.viewRepairs != 0)) why = "restarts " + std::to_string(a.status.restarts) + ", repairs " + std::to_string(a.status.viewRepairs);
+        if (why.empty() && !a.problem.empty()) why = a.problem;
+        if (why.empty()) why = marksFileAgrees(h.dir, a);
+        // A second panic stops the engine; a marks edit after it is still saved.
+        const std::size_t at2 = at + (s.frames.size() - at) / 2;
+        Event edit{at2 + 2, EventKind::Marks, 0, "name:AfterStop", "AfterStop"};
+        if (at2 + 2 < s.frames.size()) {
+            s.events.push_back(edit);
+            std::stable_sort(s.events.begin(), s.events.end(), [](const Event& x, const Event& y) { return x.frame < y.frame; });
+        }
+        HostSetup b = h;
+        b.dir = g_work / "host" / "restart-stop";
+        b.beforeFrame = [&](shadow::EngineHost& host, std::size_t f) {
+            if (f == at || f == at2) {
+                armed = 1;
+                host.afterRustCall = [&armed](shadow::RustEngine& rust) {
+                    if (armed > 0) { --armed; rust.selftestPanic(); }
+                };
+            }
         };
-        const HostRun d = runHost(s, n);
-        if (why.empty() && !d.status.failedOver) why = "no failover status without a standby";
+        b.afterFrame = [&](shadow::EngineHost& host, std::size_t f) {
+            if (why.empty() && f >= at2 && host.state() != shadow::EngineState::Stopped) why = "not stopped after the second panic";
+        };
+        const HostRun c = runHost(s, b);
+        if (why.empty() && c.status.state != shadow::EngineState::Stopped) why = "the second failure did not stop the engine";
+        if (why.empty() && at2 + 2 < s.frames.size() && !c.viewMarksReadOnly) {
+            std::string file;
+            readText(b.dir / "history" / "marks.json", file);
+            if (file.find("\"name:AfterStop\"") == std::string::npos) why = "a marks edit after the stop was not saved";
+        }
+        if (why.empty()) why = marksFileAgrees(b.dir, c);
         if (!why.empty()) {
-            std::printf("failover %s (panic at frame %zu): %s\n", s.name.c_str(), at + 1, why.c_str());
+            std::printf("restart %s (panic at frame %zu): %s\n", s.name.c_str(), at + 1, why.c_str());
             ++failed;
         }
         ++tested;
-        ++fresh;
     }
-    std::printf("failover: %d sessions, a Rust panic at a different frame in each: the standby took over in the same frame and every "
-                "later frame, the final state and the files equal the C++ engine alone's; without a standby a new C++ engine took over "
-                "(%d): %s\n",
-                tested, fresh, failed ? "FAILED" : "ok");
+    std::printf("restart: %d sessions, a Rust panic at a different frame in each: a fresh Rust engine took over in the same frame and ran "
+                "every later one, the view exact, the marks file = what the user sees; a second panic stopped it and a later marks edit "
+                "was saved: %s\n",
+                tested, failed ? "FAILED" : "ok");
     return failed ? 1 : 0;
 }
 
-// ── Faults the host must see in Rust mode (P5_PLAN.md V6) ────────────────────────────────────
+// ── Faults the host and the reference must see (P5_COMPLETION_PLAN.md V6) ────────────────────
 
 int runHostSensitivity(const std::string& tracePath) {
     Session base;
@@ -872,62 +662,68 @@ int runHostSensitivity(const std::string& tracePath) {
         TraceHeader th;
         std::string error;
         if (!readTrace(tracePath, th, base.frames, error)) { std::printf("cannot read %s\n", tracePath.c_str()); return 2; }
+        base.name = "trace-" + fs::path(tracePath).stem().string();
     } else {
         for (const auto& sc : vigil::test::scenarioCorpus()) if (sc.name == "duels") base.frames = sc.frames;
+        base.name = "corpus-duels";
     }
-    base.name = "host-sensitivity";
     if (base.frames.size() < 10) return 2;
     const std::size_t at = base.frames.size() / 3;
+    const bool reference = g_reference.count(base.name) != 0;
     int missed = 0;
+    enum Expect { Repaired, Stopped, Restarted, Reference };
     struct Case {
         const char* name;
         // what is injected before frame `at` (and maybe after)
-        std::function<void(shadow::EngineHost&, std::size_t, int&)> inject;
-        // expectation on the end status: 0 repaired, 1 failover, 2 standby difference
-        int expect;
+        std::function<void(shadow::EngineHost&, int&)> inject;
+        Expect expect;
     };
     const std::vector<Case> cases = {
-        {"one view update corrupted (one byte)", [](shadow::EngineHost& h, std::size_t, int& state) {
+        {"none (the clean session)", [](shadow::EngineHost&, int&) {}, Reference},
+        {"one view update corrupted (one byte)", [](shadow::EngineHost& h, int& state) {
              h.tamperView = [&state](std::string& u) { if (state == 1 && u.size() > 200) { u[u.size() / 2] ^= 0x5A; state = 2; } };
-         }, 0},
+         }, Repaired},
         // Byte 30 lies in the alert sequence: the update still parses, only the digests can tell.
-        {"one value corrupted (only a digest can tell)", [](shadow::EngineHost& h, std::size_t, int& state) {
+        {"one value corrupted (only a digest can tell)", [](shadow::EngineHost& h, int& state) {
              h.tamperView = [&state](std::string& u) { if (state == 1 && u.size() > 40) { u[30] ^= 0x01; state = 2; } };
-         }, 0},
-        {"one view update truncated", [](shadow::EngineHost& h, std::size_t, int& state) {
+         }, Repaired},
+        {"one view update truncated", [](shadow::EngineHost& h, int& state) {
              h.tamperView = [&state](std::string& u) { if (state == 1) { u.resize(u.size() / 2); state = 2; } };
-         }, 0},
-        {"every view update corrupted from then on", [](shadow::EngineHost& h, std::size_t, int& state) {
+         }, Repaired},
+        // Every engine's updates broken: the restarted engine cannot be shown either.
+        {"every view update corrupted from then on", [](shadow::EngineHost& h, int& state) {
              h.tamperView = [&state](std::string& u) { if (state >= 1 && u.size() > 40) u[30] ^= 0x01; };
-         }, 1},
-        {"world change (Rust only)", [](shadow::EngineHost& h, std::size_t, int& state) {
-             h.afterRustCall = [&state](shadow::RustEngine& r) { if (state == 1) { state = 2; r.worldChanged(); } };
-         }, 2},
-        {"session reset (Rust only)", [](shadow::EngineHost& h, std::size_t, int& state) {
-             h.afterRustCall = [&state](shadow::RustEngine& r) { if (state == 1) { state = 2; r.resetSession(1.0); } };
-         }, 2},
-        // A Rust engine running another configuration than the UI's cannot be shown: the view (whose
-        // configuration is the registry's) never equals it, even after a full update, so the C++
-        // engine takes over — as for any Rust engine the host cannot trust.
-        {"monitoring off (Rust configuration only)", [](shadow::EngineHost& h, std::size_t, int& state) {
+         }, Stopped},
+        // A Rust engine running another configuration than the UI's cannot be shown; the fresh
+        // engine gets the UI's configuration and can.
+        {"monitoring off (Rust configuration only)", [](shadow::EngineHost& h, int& state) {
              EngineConfig c = h.engine().config();
              c.set(h.engine().schema().find("general.monitoring"), 0.0);
              h.afterRustCall = [&state, c](shadow::RustEngine& r) { if (state == 1) { state = 2; r.setConfig(c); } };
-         }, 1},
-        {"a player exempted (Rust marks only)", [](shadow::EngineHost& h, std::size_t, int& state) {
+         }, Restarted},
+        // Engine-side faults the view faithfully shows: only the reference can see them.
+        {"world change (Rust only)", [](shadow::EngineHost& h, int& state) {
+             h.afterRustCall = [&state](shadow::RustEngine& r) { if (state == 1) { state = 2; r.worldChanged(); } };
+         }, Reference},
+        {"session reset (Rust only)", [](shadow::EngineHost& h, int& state) {
+             h.afterRustCall = [&state](shadow::RustEngine& r) { if (state == 1) { state = 2; r.resetSession(1.0); } };
+         }, Reference},
+        {"a player exempted (Rust marks only)", [](shadow::EngineHost& h, int& state) {
              Marks m = h.engine().marks();
              for (const auto& r : h.engine().session().players()) { m.setExempt(r.key, r.name, true); break; }
              h.afterRustCall = [&state, m](shadow::RustEngine& r) { if (state == 1) { state = 2; r.setUserMarks(m); } };
-         }, 2},
+         }, Reference},
     };
-    for (const Case& c : cases) {
+    for (std::size_t k = 0; k < cases.size(); ++k) {
+        const Case& c = cases[k];
         int state = 0;
         HostSetup h;
         h.strict = true;   // every slot after every call: a corrupted byte anywhere is found at once
+        h.restarts = 1;
         h.dir = g_work / "host" / "sensitivity";
         h.beforeFrame = [&](shadow::EngineHost& host, std::size_t f) {
             if (f == at) {
-                c.inject(host, f, state);
+                c.inject(host, state);
                 state = 1;
             }
         };
@@ -935,107 +731,98 @@ int runHostSensitivity(const std::string& tracePath) {
         const shadow::HostStatus& st = r.status;
         bool ok = false;
         std::string seen;
-        if (c.expect == 0) {
-            ok = st.viewRepairs == 1 && st.mode == shadow::EngineMode::Rust && !st.failedOver &&
-                 st.parity.state == ShadowState::Stopped && st.parity.reason == "the game is closing";
+        if (c.expect == Repaired) {
+            ok = st.viewRepairs == 1 && st.state == shadow::EngineState::Running;
             seen = "repaired " + std::to_string(st.viewRepairs) + "x (" + st.lastRepair + ")";
-        } else if (c.expect == 1) {
-            ok = st.failedOver && st.reason.find("view") != std::string::npos;
-            seen = st.failedOver ? "C++ " + st.reason : "no failover";
+        } else if (c.expect == Stopped) {
+            ok = st.state == shadow::EngineState::Stopped && st.restarts == 1 && st.reason.find("view") != std::string::npos;
+            seen = "restarted " + std::to_string(st.restarts) + "x, then " + (st.state == shadow::EngineState::Stopped ? "stopped: " + st.reason : "NOT STOPPED");
+        } else if (c.expect == Restarted) {
+            ok = st.state == shadow::EngineState::Restarted && st.restarts == 1;
+            seen = st.state == shadow::EngineState::Restarted ? "a fresh engine took over: " + st.reason : "NOT RESTARTED (" + st.reason + ")";
+        } else if (!reference) {
+            ok = true;
+            seen = "not checked: the reference has no line for " + base.name;
         } else {
-            bool report = false;
-            if (!st.parity.reportPath.empty()) {
-                std::string t;
-                report = readText(st.parity.reportPath, t) && t.find("driving engine: Rust") != std::string::npos &&
-                         t.find("== C++ full state") != std::string::npos && t.find("== Rust full state") != std::string::npos;
-            }
-            ok = st.parity.state == ShadowState::Different && report && st.viewRepairs == 0 && !st.failedOver;
-            seen = st.parity.state == ShadowState::Different
-                       ? "standby difference at frame " + std::to_string(st.parity.differenceFrame) + " in the " + st.parity.differenceKind +
-                             (report ? "; report complete" : "; REPORT MISSING") + (st.viewRepairs ? "; VIEW REPAIRED" : "; view exact")
-                       : "NOT SEEN (" + describe(st.parity) + ")";
+            const std::string diff = againstReference(base.name, sessionLine(base.name, r.trace, r.finalDump, r.files), nullptr);
+            const bool clean = k == 0;
+            ok = st.state == shadow::EngineState::Running && st.viewRepairs == 0 && (clean ? diff.empty() : !diff.empty());
+            seen = clean ? (diff.empty() ? "= the C++ engine's reference" : "DIFFERS from the reference")
+                         : (diff.empty() ? "NOT SEEN by the reference" : "the view exact, the session differs from the C++ engine's reference");
         }
         std::printf("  %-46s %s%s\n", c.name, seen.c_str(), ok ? "" : "  <-- unexpected");
         if (!ok) ++missed;
     }
-    std::printf("host sensitivity (Rust drives): %s\n", missed ? "FAILED" : "every injected fault handled as specified");
+    std::printf("host sensitivity: %s\n", missed ? "FAILED" : "every injected fault handled as specified");
     return missed ? 1 : 0;
 }
 
-// ── Cost (P5_PLAN.md V10) ────────────────────────────────────────────────────────────────────
+// ── Cost ─────────────────────────────────────────────────────────────────────────────────────
+
+double percentile(std::vector<double> v, double p) {
+    if (v.empty()) return 0.0;
+    std::sort(v.begin(), v.end());
+    const std::size_t i = std::min(v.size() - 1, static_cast<std::size_t>(p * static_cast<double>(v.size() - 1) + 0.5));
+    return v[i];
+}
 
 int runHostBench(int count, std::uint64_t seed) {
     Engine probe;
     probe.initialize();
     std::vector<Session> sessions;
     for (int i = 0; i < count; ++i) sessions.push_back(generatedSession(seed, i, probe.schemaPtr()));
-    struct Config {
-        const char* name;
-        bool rust, companion;
-        double best = 1e300;
-        std::vector<double> bestSamples;
-    };
     bool within = true;
-    // Twice: the engines' compute alone (no data folder: the budget applies here), then the product
+    // Twice: the engine's compute alone (no data folder: the budget applies here), then the product
     // as it runs, with the journal, history, marks and log files (reported; disk-bound and noisy).
     for (const bool files : {false, true}) {
-        Config configs[] = {{"C++ alone (fallback, shadow off)", false, false},
-                            {"C++ + Rust shadow (P4 / fallback)", false, true},
-                            {"Rust alone (standby off)", true, false},
-                            {"Rust + C++ standby (default)", true, true}};
+        double best = 1e300;
+        std::vector<double> bestSamples;
         for (int round = 0; round < 3; ++round) {
-            for (Config& c : configs) {
-                std::vector<double> all;
-                for (const Session& s : sessions) {
-                    HostSetup h;
-                    h.rust = c.rust;
-                    h.companion = c.companion;
-                    h.strict = false;
-                    h.timing = true;
-                    h.files = files;
-                    h.dir = g_work / "host" / "bench";
-                    const HostRun r = runHost(s, h);
-                    all.insert(all.end(), r.frameMicros.begin(), r.frameMicros.end());
-                }
-                double sum = 0.0;
-                for (double v : all) sum += v;
-                const double avg = all.empty() ? 0.0 : sum / static_cast<double>(all.size());
-                if (avg < c.best) { c.best = avg; c.bestSamples = all; }
+            std::vector<double> all;
+            for (const Session& s : sessions) {
+                HostSetup h;
+                h.strict = false;
+                h.timing = true;
+                h.files = files;
+                h.dir = g_work / "host" / "bench";
+                const HostRun r = runHost(s, h);
+                all.insert(all.end(), r.frameMicros.begin(), r.frameMicros.end());
             }
+            double sum = 0.0;
+            for (double v : all) sum += v;
+            const double avg = all.empty() ? 0.0 : sum / static_cast<double>(all.size());
+            if (avg < best) { best = avg; bestSamples = all; }
         }
-        std::printf("bench (%s): %d generated sessions, best of 3 alternating rounds, per frame (host.frame: all the engine work of a pump)\n",
+        std::printf("bench (%s): %d generated sessions, best of 3 rounds, per frame (host.frame: all the engine work of a pump)\n",
                     files ? "with the data folder: journal, history, marks, log" : "compute only, no data folder", count);
-        for (const Config& c : configs) {
-            std::printf("  %-36s avg %8.2f us  p50 %8.2f  p99 %8.2f  max %9.2f\n", c.name, c.best, percentile(c.bestSamples, 0.5),
-                        percentile(c.bestSamples, 0.99), percentile(c.bestSamples, 1.0));
-        }
+        std::printf("  %-36s avg %8.2f us  p50 %8.2f  p99 %8.2f  max %9.2f\n", "the Rust engine through the host", best,
+                    percentile(bestSamples, 0.5), percentile(bestSamples, 0.99), percentile(bestSamples, 1.0));
         if (files) continue;
-        const double cppAlone = configs[0].best, p4 = configs[1].best, rustAlone = configs[2].best, rustStandby = configs[3].best;
-        within = rustAlone <= cppAlone + 250.0 && rustStandby <= p4 + 250.0 &&
-                 percentile(configs[3].bestSamples, 0.99) <= percentile(configs[1].bestSamples, 0.99) + 1000.0;
-        std::printf("  budget (P5_PLAN V10, compute: Rust alone <= C++ alone + 250 us; Rust + standby <= P4 + 250 us; p99 overhead <= 1 ms): %s\n",
-                    within ? "within" : "EXCEEDED");
+        within = best <= 250.0 && percentile(bestSamples, 0.99) <= 1000.0;
+        std::printf("  budget (compute: avg <= 250 us, p99 <= 1 ms per frame): %s\n", within ? "within" : "EXCEEDED");
     }
     return within ? 0 : 1;
 }
 
 int usage() {
-    std::printf("usage: VigilShadow (--trace <f> | --corpus | --generated | --sensitivity | --bench | --primary | --sinks | --failover |\n"
-                "                    --host-sensitivity | --host-bench | --all) [--count N] [--seed S] [--strict-count N] [--work <dir>]\n");
+    std::printf("usage: VigilShadow (--trace <f> | --primary | --reference <out> | --restart | --host-sensitivity | --host-bench | --all)\n"
+                "                   [--count N] [--seed S] [--strict-count N] [--expect <host-sessions.txt>] [--work <dir>]\n"
+                "                   [--marks <f>] [--config <f>] [--history <f>]   (with --trace)\n");
     return 2;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string mode, trace;
+    std::string mode, trace, referenceOut, expect;
     int count = 1000;
     std::uint64_t seed = 20261127;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--trace" && i + 1 < argc) { trace = argv[++i]; if (mode.empty()) mode = "trace"; }
-        else if (a == "--corpus" || a == "--generated" || a == "--sensitivity" || a == "--bench" || a == "--all" || a == "--primary" ||
-                 a == "--sinks" || a == "--failover" || a == "--host-sensitivity" || a == "--host-bench") mode = a.substr(2);
+        else if (a == "--primary" || a == "--restart" || a == "--host-sensitivity" || a == "--host-bench" || a == "--all") mode = a.substr(2);
+        else if (a == "--reference" && i + 1 < argc) { mode = "reference"; referenceOut = argv[++i]; }
+        else if (a == "--expect" && i + 1 < argc) expect = argv[++i];
         else if (a == "--count" && i + 1 < argc) count = std::atoi(argv[++i]);
         else if (a == "--strict-count" && i + 1 < argc) g_strictCount = std::atoi(argv[++i]);
         else if (a == "--seed" && i + 1 < argc) seed = std::strtoull(argv[++i], nullptr, 10);
@@ -1046,31 +833,19 @@ int main(int argc, char** argv) {
         else return usage();
     }
     if (mode.empty()) return usage();
-    if (!Shadow::built()) { std::printf("this VigilShadow was built without the Rust engine (VIGIL_RUST_ENGINE=OFF)\n"); return 2; }
-    std::error_code ec;
-    fs::remove_all(g_work / "reports", ec);
+    if (!expect.empty() && !loadReference(expect)) return 2;
     if (mode == "trace") return runTrace(trace);
-    if (mode == "corpus") return runCorpus();
-    if (mode == "generated") return runGenerated(count, seed);
-    if (mode == "sensitivity") return runSensitivity(trace);
-    if (mode == "bench") return runBench(count, seed);
     if (mode == "primary") return runPrimary(count, seed, trace);
-    if (mode == "sinks") return runSinks(count, seed, trace);
-    if (mode == "failover") return runFailover(count, seed);
+    if (mode == "reference") return runReference(count, seed, trace, referenceOut);
+    if (mode == "restart") return runRestart(count, seed);
     if (mode == "host-sensitivity") return runHostSensitivity(trace);
     if (mode == "host-bench") return runHostBench(count, seed);
     int rc = 0;
-    // The C++ fallback mode: P4's shadow, unchanged.
     if (!trace.empty()) rc |= runTrace(trace);
-    rc |= runCorpus();
-    rc |= runGenerated(count, seed);
-    rc |= runSensitivity(trace);
-    // The Rust engine driving (P5).
     rc |= runPrimary(count, seed, trace);
-    rc |= runSinks(std::min(count, 200), seed, trace);
-    rc |= runFailover(std::min(count, 100), seed);
+    rc |= runRestart(std::min(count, 100), seed);
     rc |= runHostSensitivity(trace);
-    fs::remove_all(g_work / "sessions", ec);
+    std::error_code ec;
     fs::remove_all(g_work / "host", ec);
     return rc ? 1 : 0;
 }

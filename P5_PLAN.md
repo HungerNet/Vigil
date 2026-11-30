@@ -311,6 +311,12 @@ release (§11.4): `src/detection` engine code, the standby, the fallback setting
 suites go (the Rust suites already say everything they say, VALIDATION §10); the view stays until
 the UI is Rust (P7). It is not started here.
 
+**Done** after the live release: [P5_COMPLETION_PLAN.md](P5_COMPLETION_PLAN.md),
+[docs/RUST_P5_COMPLETION_REPORT.md](docs/RUST_P5_COMPLETION_REPORT.md). One deviation from the
+sentence above, recorded there: the C++ engine suites were not deleted — they now drive the Rust
+engine through the engine host, with their expectations and frames unchanged; only the three tests
+of removed C++ units were retired.
+
 ## 8. Notes for the user
 
 * **Commit `rust/.cargo/config.toml`** with this pass (A2): it has been untracked since P4, and the

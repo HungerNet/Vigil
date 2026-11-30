@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.20'
+version: '1.0-dev.21'
 description: |
   Dev 1:
   - Initial release
@@ -69,3 +69,5 @@ description: |
   - Fix taskbar title to show the full version
   Dev 20:
   - Update every matching taskbar pin to the full version
+  Dev 21:
+  - Fully removed the C++ engine and all of its code, including the fallback and validation modes

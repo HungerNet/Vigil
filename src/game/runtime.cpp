@@ -75,13 +75,9 @@ void Runtime::registerSettings() {
                       "Where checks run", true);
     anyServer_->warning = "Other servers use different scoreboards and mechanics; contexts may be misread.";
     anyServer_->warnWhen = [](const Setting& s) { return s.b(); };
-    // No group: not shown in Settings (as ui.onboarded); kept in config.json. The live checklist
-    // documents both (RUST_PLAN P4, P5): the engine beside the driving one, and the C++ engine as
-    // the driving one — the fallback kept for one release after the switch to the Rust engine.
-    shadowEnabled_ = &S.addBool("diagnostics.engineShadow", "Engine beside the driving one", true,
-                                "Run the other engine beside the one that drives Vigil and compare them (Status, Diagnostics).");
-    cppEngine_ = &S.addBool("diagnostics.cppEngine", "C++ engine (fallback)", false,
-                            "Let the C++ engine drive Vigil instead of the Rust engine (read at start).");
+    // RUST_PLAN P5 completion: "diagnostics.engineShadow" and "diagnostics.cppEngine" (the hidden
+    // switches of the two-engine releases) are no longer registered. A config.json that holds them
+    // keeps them (unknown keys are written back), and they do nothing.
 }
 
 void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
@@ -101,10 +97,10 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
 
     host_.initialize();
     // Engine parameters first, so the registry (and config.json) keep their order.
-    detection::registerEngineSettings(Settings::instance(), host_.declaration().schema());
+    detection::registerEngineSettings(Settings::instance(), host_.engine().schema());
     registerSettings();
-    // UI, utility and identity settings are registered by the UI; do it before loading. The engine
-    // it reads is known once the settings are loaded (the host decides which one drives).
+    // UI, utility and identity settings are registered by the UI; do it before loading. The UI reads
+    // the view of the Rust engine (shadow/host.h), which starts once the settings are loaded.
     ui::App::instance().initialize(this, &host_.engine());
     menuKey_ = Settings::instance().find("ui.menuKey");
 
@@ -132,21 +128,16 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         if (n > 0) log::writef("vigil", "migrated %d legacy settings", n);
         S.save();
     }
-    // RUST_PLAN P5: the host decides which engine drives — the Rust engine, unless the fallback is
-    // switched on or the Rust engine cannot start — gives it the loaded settings and the files, and
-    // starts the session. The other engine runs beside it and is compared after every frame.
+    // RUST_PLAN P5: the host starts the Rust engine with the loaded settings and the user's files and
+    // starts the session (shadow/host.h; if it cannot start, Vigil runs without detection and the
+    // Records keep working).
     {
         const std::filesystem::path data(dataDir_);
         shadow::HostFiles files;
         files.historyPath = (data / "history" / "players.json").string();
         files.marksPath = (data / "history" / "marks.json").string();
         files.journalDirectory = (data / "sessions").string();
-        shadow::HostOptions o;
-        o.cppEngine = cppEngine_->b();
-        o.companion = shadowEnabled_->b();
-        o.reportDirectory = (data / "shadow").string();
-        o.version = std::string(VIGIL_VERSION_STRING) + " (build " + VIGIL_BUILD_ID + ")";
-        host_.start(files, o, [&](detection::Engine& e) { settingsSync_.sync(e, S); }, nowMs());
+        host_.start(files, shadow::HostOptions{}, [&](detection::Engine& e) { settingsSync_.sync(e, S); }, nowMs());
         ui::App::instance().setEngine(&host_.engine());
         engineGeneration_ = host_.engineGeneration();
     }
@@ -222,32 +213,24 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
         st.bindingNotes = b.notes;
     }
     const shadow::HostStatus hs = host_.status();
-    st.shadow.engine = hs.mode == shadow::EngineMode::Rust ? "Rust" : "C++";
-    st.shadow.engineReason = hs.reason;
-    st.shadow.failedOver = hs.failedOver;
-    st.shadow.viewUpdates = hs.viewUpdates;
-    st.shadow.viewBytes = hs.viewBytes;
-    st.shadow.viewChecks = hs.viewChecks;
-    st.shadow.viewRepairs = hs.viewRepairs;
-    st.shadow.hostAvgMicros = hs.avgMicros;
-    st.shadow.hostPeakMicros = hs.peakMicros;
-    const shadow::ShadowStatus& ss = hs.parity;
-    switch (ss.state) {
-        case shadow::ShadowState::NotBuilt: st.shadow.state = ui::ShadowInfo::NotBuilt; break;
-        case shadow::ShadowState::Off: st.shadow.state = ui::ShadowInfo::Off; break;
-        case shadow::ShadowState::Running: st.shadow.state = ui::ShadowInfo::Running; break;
-        case shadow::ShadowState::Different: st.shadow.state = ui::ShadowInfo::Different; break;
-        case shadow::ShadowState::Stopped: st.shadow.state = ui::ShadowInfo::Stopped; break;
+    switch (hs.state) {
+        case shadow::EngineState::Unavailable: st.engine.state = ui::EngineInfo::Unavailable; break;
+        case shadow::EngineState::Running: st.engine.state = ui::EngineInfo::Running; break;
+        case shadow::EngineState::Restarted: st.engine.state = ui::EngineInfo::Restarted; break;
+        case shadow::EngineState::Stopped: st.engine.state = ui::EngineInfo::Stopped; break;
     }
-    st.shadow.reason = ss.reason;
-    st.shadow.buildInfo = hs.rustBuild;
-    st.shadow.abi = hs.abi;
-    st.shadow.frames = ss.frames;
-    st.shadow.slots = ss.slotsCompared;
-    st.shadow.differences = ss.differences;
-    st.shadow.report = ss.reportPath.empty() ? std::string() : std::filesystem::path(ss.reportPath).filename().string();
-    st.shadow.avgMicros = ss.avgMicros;
-    st.shadow.peakMicros = ss.peakMicros;
+    st.engine.reason = hs.reason;
+    st.engine.restarts = hs.restarts;
+    st.engine.buildInfo = hs.rustBuild;
+    st.engine.abi = hs.abi;
+    st.engine.frames = hs.frames;
+    st.engine.viewUpdates = hs.viewUpdates;
+    st.engine.viewBytes = hs.viewBytes;
+    st.engine.viewChecks = hs.viewChecks;
+    st.engine.viewSlots = hs.viewSlots;
+    st.engine.viewRepairs = hs.viewRepairs;
+    st.engine.hostAvgMicros = hs.avgMicros;
+    st.engine.hostPeakMicros = hs.peakMicros;
     return st;
 }
 
@@ -669,13 +652,12 @@ void Runtime::onRenderEntities(JNIEnv* env, jobject mc, jclass /*mcClass*/) {
 
 void Runtime::followEngine() {
     if (host_.engineGeneration() == engineGeneration_) return;
-    // A failover: the C++ engine took over from the Rust engine (P5_PLAN.md §3.7). The UI reads the
-    // new engine from now on; its alerts continue the same sequence (the standby) or start a new one
-    // (a fresh session), and none that was already dispatched is announced again.
+    // A fresh Rust engine replaced one that failed (shadow/host.h, Restarted): the view holds its new
+    // session, whose alerts start a new sequence; none that was already dispatched is announced again.
     engineGeneration_ = host_.engineGeneration();
     ui::App::instance().setEngine(&host_.engine());
     alertSeq_ = std::min(alertSeq_, host_.engine().alertSeq());
-    log::writef("runtime", "the UI follows the engine that drives now (%s)", host_.status().reason.c_str());
+    log::writef("runtime", "the UI follows the restarted Rust engine (%s)", host_.status().reason.c_str());
 }
 
 void Runtime::signalLauncher() {
@@ -860,7 +842,7 @@ void Runtime::shutdown(JNIEnv* env) {
     if (!initialized_) return;
     trace_.stop("game closed");
     settingsSync_.sync(host_.engine(), Settings::instance());   // "Player history" may have changed since the last pump
-    host_.shutdown();   // the driving engine flushes the history; both engines stop
+    host_.shutdown();   // the Rust engine flushes the history and stops
     Settings::instance().save();
     identity::Service::instance().stop();
     if (env && menuScreen_) {

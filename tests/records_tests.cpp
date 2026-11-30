@@ -1,11 +1,13 @@
 // Vigil records tests — the user's durable records: marks (watch, confirmed by you, exempt),
 // players added by name, saved/exported/imported profiles, and the data-format guards that keep
-// one Vigil version from destroying another version's files (PLAN.md §3.4, §10.1).
+// one Vigil version from destroying another version's files (PLAN.md §3.4, §10.1). The marks store
+// and saved profiles are C++ (UI-side until RUST_PLAN P7); the engine is the Rust engine as Vigil.dll
+// runs it (tests/engine_world.h).
 
 #include "../src/core/json.h"
 #include "../src/core/settings.h"
 #include "../src/detection/snapshot.h"
-#include "sim.h"
+#include "engine_world.h"
 #include "test_framework.h"
 
 #include <filesystem>
@@ -107,8 +109,7 @@ static void testAddByNameBinding() {
 // The engine never judges an exempt player, and binds name-added marks on first sight.
 static void testEngineExemptAndBinding() {
     TempFile f("vigil_test_marks_engine.json");
-    World w;
-    w.engine.setMarksPath(f.path);
+    World w(f.path);
     Sim local(1, "Observer");
     setupLocal(local);
     Sim friendSim(2, "Buddy");

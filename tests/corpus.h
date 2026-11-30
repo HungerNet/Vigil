@@ -103,7 +103,7 @@ inline void listed(std::initializer_list<Sim*> sims, int ping = -1) {
 // teammate and by the local player, with ice, a knockback launch, a lag freeze and a teleport.
 inline std::vector<WorldFrame> phasesAndRoles() {
     std::vector<WorldFrame> frames;
-    World w;
+    FrameWorld w;
     w.recorded = &frames;
     Sim local(1, "Observer"), cheat(2, "Hopper"), mate(3, "Mate"), runner(4, "Runner");
     local.f.isLocal = true;
@@ -145,7 +145,7 @@ inline std::vector<WorldFrame> phasesAndRoles() {
 // ticks after the swing (attribution window), and a crowded hit with two swinging candidates.
 inline std::vector<WorldFrame> duels() {
     std::vector<WorldFrame> frames;
-    World w;
+    FrameWorld w;
     w.recorded = &frames;
     Sim local(1, "Observer");
     setupLocal(local);
@@ -196,7 +196,7 @@ inline std::vector<WorldFrame> duels() {
 // KillAura multi-targeting plus snaps: one attacker alternating between two victims.
 inline std::vector<WorldFrame> multiTarget() {
     std::vector<WorldFrame> frames;
-    World w;
+    FrameWorld w;
     w.recorded = &frames;
     Sim local(1, "Observer");
     setupLocal(local);
@@ -252,7 +252,7 @@ inline std::vector<WorldFrame> multiTarget() {
 // Click timing: a machine clicker, a human, a relay-floor setter and a 12-tick comboer.
 inline std::vector<WorldFrame> clickers() {
     std::vector<WorldFrame> frames;
-    World w;
+    FrameWorld w;
     w.recorded = &frames;
     Sim local(1, "Observer");
     setupLocal(local);
@@ -300,7 +300,7 @@ inline std::vector<WorldFrame> clickers() {
 // Movement under item use (NoSlow) and mid-air turns (BHop air strafe / acceleration).
 inline std::vector<WorldFrame> movement() {
     std::vector<WorldFrame> frames;
-    World w;
+    FrameWorld w;
     w.recorded = &frames;
     Sim local(1, "Observer");
     setupLocal(local);
@@ -367,7 +367,7 @@ inline std::vector<WorldFrame> movement() {
 // Blocking and bridging: AutoBlock, Scaffold (Flat), Scaffold (Keep-Y) and LegitScaff (eagle).
 inline std::vector<WorldFrame> blocksAndBridges() {
     std::vector<WorldFrame> frames;
-    World w;
+    FrameWorld w;
     w.recorded = &frames;
     Sim local(1, "Observer");
     setupLocal(local);

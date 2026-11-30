@@ -92,14 +92,14 @@ cd rust; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo tes
 python tools\ci\cross_formats.py --cpp build\Release\VigilFormats.exe --rust rust\target\release\vigil-fmt.exe --fixtures tests\fixtures --work build\round-trips
 ```
 
-`-DVIGIL_RUST_ENGINE=ON` links the Rust engine into `Vigil.dll`, where it **drives Vigil** (RUST_PLAN
-P5; the C++ engine runs beside it as the standby and is the hidden fallback for one release,
-`"diagnostics.cppEngine": true`; Status → Diagnostics "Engine", "Engine parity"), and adds the
-engine host tests (`shadow_tests`, `VigilShadow`) to CTest; CI and therefore every release build with
-it. It needs `rust/.cargo/config.toml` (the static CRT) and refuses to configure without it.
-Without the option the DLL runs on the C++ engine alone. `-DVIGIL_BUILD_RUST=ON` makes
-`cmake --build` build the Rust tools and adds the Rust tests, the format round trips, engine parity
-and test parity to CTest.
+`-DVIGIL_RUST_ENGINE=ON` (the default; needs cargo) builds the Rust engine, **Vigil's detection
+engine** (RUST_PLAN P5; Status → Diagnostics "Engine", "Engine view"), and everything that runs it:
+`Vigil.dll`, the preview, the engine-level suites, the tools and the engine host tests
+(`shadow_tests`, `VigilShadow`). It needs `rust/.cargo/config.toml` (the static CRT) and refuses to
+configure without it. Without it only the core, services and UI-logic tests build (the C++ engine
+was removed when P5 completed). `-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the Rust tools
+and adds the Rust tests, the format round trips, engine parity (against the C++ engine's frozen
+outputs, `tests/fixtures/engine-reference`) and test parity to CTest.
 
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
 `Vigil.dll`. The version comes from `version.yaml`. The Java shims (`src/game/bytecode/`) are
@@ -110,23 +110,25 @@ generated from `java/src` with `python tools/build_java.py`; brand assets with
 
 ```
 src/core/        logging, JSON, paths, typed settings registry                  (vigil_core)
-src/detection/   engine, checks, engine configuration, records formats, traces   (vigil_detection)
+src/detection/   engine model and declaration (checks, configuration), marks store,
+                 profiles, traces, outcomes — the engine itself is Rust          (vigil_detection)
 src/utilities/   Auto Who, Fast Buy, party detectors (pure logic)                (vigil_services)
 src/identity/    nick detection and denickers; src/net/ HTTPS for them           (vigil_services)
 src/ui/          native OpenGL interface: renderer, fonts, icons, themes, widgets, pages, records
 src/game/        Minecraft adapter over JNI: sampler, context, chat, utilities, alerts, highlight
 src/platform/    DLL bootstrap, render/input hooks, runtime version guard, Vigil.exe launcher
-src/shadow/      the engine host (Rust drives, C++ standby and fallback, failover), the view of
-                 the Rust engine, its C ABI header and wrapper, digests, full-state dump, P4 shadow
-tests/           five suites (+ the shadow host's), shared framework, simulator, scenario corpus
-                 and generator, golden trace, fixtures shared with Rust (tests/fixtures)
-tools/           preview harness, trace replay, parity probe, shadow mode offline, format
+src/shadow/      the engine host (the Rust engine, restart and stop), the view of the Rust engine,
+                 its C ABI header and wrapper, digests, full-state dump
+tests/           five suites (+ the engine host's), shared framework, simulator, engine world,
+                 scenario corpus and generator, golden trace, fixtures shared with Rust, the C++
+                 engine's frozen outputs (tests/fixtures/engine-reference)
+tools/           preview harness, trace replay, parity probe, engine host offline, format
                  fixtures, CI checks, Java and brand asset builders
 rust/            Cargo workspace: vigil-formats (every file format, byte-compatible),
-                 vigil-detection (the engine and the rest of src/detection — marks, profiles,
-                 history, journal, log channel — proven identical to C++; every C++ engine test
-                 mirrored by name; replay-check, vigil-parity) and vigil-ffi (the C ABI:
-                 vigil_rs.lib, linked into Vigil.dll)
+                 vigil-detection (the engine — ported from C++ and proven identical to it — with
+                 marks, profiles, history, journal, log channel; every C++ engine test mirrored by
+                 name; replay-check, vigil-parity) and vigil-ffi (the C ABI: vigil_rs.lib, linked
+                 into Vigil.dll)
 docs/            architecture, validation, release process, audits and reports
 ```
 

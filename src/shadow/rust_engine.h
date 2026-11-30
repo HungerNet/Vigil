@@ -1,13 +1,14 @@
 #pragma once
-// Vigil — one Rust engine behind the C ABI (vigil_rs.lib, vigil_rs.h), for the C++ host.
+// Vigil — one Rust engine behind the C ABI (vigil_rs.lib, vigil_rs.h), for the C++ engine host.
 //
-// Shared by the shadow (RUST_PLAN P4: the Rust engine beside the C++ engine, which is Vigil's C++
-// fallback mode since P5) and the engine host (P5: the Rust engine driving Vigil). create() checks
-// the ABI version, the layout of the boundary structs and the panic policy before it makes an
-// engine. Every call says whether it succeeded; a failure keeps its reason in one line — and when
-// it was a caught panic, the engine is poisoned and every later call fails without touching it.
+// create() checks the ABI version, the layout of the boundary structs and the panic policy before
+// it makes an engine. Every call says whether it succeeded; a failure keeps its reason in one line
+// — and when it was a caught panic, the engine is poisoned and every later call fails without
+// touching it (the host then starts a fresh engine or stops: host.h).
 //
-// Built without the Rust engine (VIGIL_RUST_ENGINE=OFF), create() fails with "not in this build".
+// The ABI's shadow-role functions (vigil_rs_engine_set_marks, vigil_rs_engine_load_history: a
+// pathless engine given its marks and history as documents, RUST_PLAN P4) are not used since the
+// C++ engine was removed; they stay in ABI 2 unchanged.
 
 #include "../detection/engine.h"
 
@@ -25,9 +26,6 @@ public:
     RustEngine(const RustEngine&) = delete;
     RustEngine& operator=(const RustEngine&) = delete;
 
-    // Whether this binary contains the Rust engine.
-    static bool built();
-
     // Checks the library (ABI, layout, panic policy) and creates an engine (replacing any).
     bool create();
     void destroy();
@@ -40,11 +38,10 @@ public:
 
     bool checkSchema(const detection::ConfigSchema& schema);
     bool setConfig(const detection::EngineConfig& config);                 // a vigil-engine-config document
-    bool setMarksDocument(const std::string& document);                   // shadow role (P4)
-    bool loadHistory(const std::string* bytes);                           // shadow role (P4); null: no file
-    // Primary role (P5): the user's files, as this host opens them.
+    // The user's files, as this host opens them: the engine loads the history and the marks and
+    // becomes the writer of the marks, the history, the journal, and of its queued log lines.
     bool setPaths(const std::string& historyPath, const std::string& marksPath, const std::string& journalDirectory);
-    bool setUserMarks(const detection::Marks& marks);
+    bool setUserMarks(const detection::Marks& marks);                     // the marks after a UI edit
     bool flushHistory();
     bool resetSession(double nowMs);
     bool worldChanged();

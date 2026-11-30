@@ -45,38 +45,30 @@ std::string thousands(std::uint64_t n) {
     return s;
 }
 
-// The Rust engine in shadow mode (RUST_PLAN.md P4): one line for the Diagnostics row.
-std::string shadowValue(const RuntimeStatus& rs) {
-    const ShadowInfo& s = rs.shadow;
-    if (!rs.hosted) return "in game only";
-    switch (s.state) {
-        case ShadowInfo::NotBuilt: return "not in this build";
-        case ShadowInfo::Off: return "off";
-        case ShadowInfo::Running:
-            return s.frames == 0 ? "starting" : thousands(s.frames) + " frames \xC2\xB7 no differences";
-        case ShadowInfo::Different: return "difference found \xC2\xB7 details saved";
-        case ShadowInfo::Stopped: return "stopped";
-    }
-    return "off";
-}
-
-std::string shadowCost(const ShadowInfo& s) {
-    return formatNumber(s.avgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.peakMicros / 1000.0, 2) + " ms peak per frame";
-}
-
-// Which engine drives Vigil (RUST_PLAN.md P5): one line for the Diagnostics row.
+// The Rust engine (RUST_PLAN.md P5): one line for the Diagnostics "Engine" row.
 std::string engineValue(const RuntimeStatus& rs) {
-    const ShadowInfo& s = rs.shadow;
     if (!rs.hosted) return "in game only";
-    if (s.engine == "Rust") return "Rust";
-    if (s.failedOver) return "C++ \xC2\xB7 took over from Rust";
-    if (s.engineReason.find("config.json") != std::string::npos) return "C++ \xC2\xB7 fallback switched on";
-    if (s.engineReason.find("no Rust engine") != std::string::npos) return "C++ \xC2\xB7 no Rust engine in this build";
-    return "C++ \xC2\xB7 Rust could not start";
+    switch (rs.engine.state) {
+        case EngineInfo::Running: return "Rust";
+        case EngineInfo::Restarted: return "Rust \xC2\xB7 restarted";
+        case EngineInfo::Stopped: return "stopped";
+        case EngineInfo::Unavailable: return "unavailable";
+    }
+    return "unavailable";
 }
 
-// The engine beside the one that drives (P4's "Engine parity").
-std::string otherEngine(const ShadowInfo& s) { return s.engine == "Rust" ? "C++ standby" : "Rust shadow"; }
+// The view of the Rust engine the UI reads (P5): one line for the "Engine view" row.
+std::string viewValue(const RuntimeStatus& rs) {
+    const EngineInfo& s = rs.engine;
+    if (!rs.hosted) return "in game only";
+    if (s.state == EngineInfo::Unavailable) return "off";
+    if (s.viewUpdates == 0) return "starting";
+    return thousands(s.viewUpdates) + " updates \xC2\xB7 " + (s.viewRepairs ? std::to_string(s.viewRepairs) + " repaired" : std::string("verified"));
+}
+
+std::string hostCost(const EngineInfo& s) {
+    return formatNumber(s.hostAvgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.hostPeakMicros / 1000.0, 2) + " ms peak per frame";
+}
 
 std::string localStamp(const char* format) {
     const std::time_t now = std::time(nullptr);
@@ -142,22 +134,17 @@ std::string buildDiagnosticsReport(const PageContext& ctx) {
     }
     line("chat reader " + (rs.hosted ? (rs.chatReader ? "yes, " + std::to_string(rs.chatLines) + " lines" : "unavailable") : std::string("preview")));
     line("");
-    line("[Engines]");
+    line("[Rust engine]");
     {
-        const ShadowInfo& s = rs.shadow;
-        line("driving: " + engineValue(rs) + (s.engineReason.empty() ? "" : " (" + s.engineReason + ")"));
-        if (rs.hosted && s.engine == "Rust") {
+        const EngineInfo& s = rs.engine;
+        line("state: " + engineValue(rs) + (s.reason.empty() ? "" : " (" + s.reason + ")"));
+        if (rs.hosted && s.state != EngineInfo::Unavailable) {
+            line("frames " + std::to_string(s.frames) + " \xC2\xB7 restarts " + std::to_string(s.restarts));
             line("view: " + std::to_string(s.viewUpdates) + " updates, " + formatNumber(static_cast<double>(s.viewBytes) / (1024.0 * 1024.0), 1) +
-                 " MB, " + std::to_string(s.viewChecks) + " checks, " + std::to_string(s.viewRepairs) + " repairs \xC2\xB7 host " +
-                 formatNumber(s.hostAvgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.hostPeakMicros / 1000.0, 2) + " ms peak per frame");
-        }
-        line("engine parity (" + otherEngine(s) + "): " + shadowValue(rs) + (s.reason.empty() ? "" : " (" + s.reason + ")"));
-        if (rs.hosted && s.state != ShadowInfo::NotBuilt && s.state != ShadowInfo::Off) {
-            line("frames compared " + std::to_string(s.frames) + " \xC2\xB7 sweep slots " + std::to_string(s.slots) + " \xC2\xB7 differences " +
-                 std::to_string(s.differences) + " \xC2\xB7 cost " + shadowCost(s));
+                 " MB, " + std::to_string(s.viewChecks) + " checks, " + std::to_string(s.viewSlots) + " sweep slots, " +
+                 std::to_string(s.viewRepairs) + " repairs \xC2\xB7 host " + hostCost(s));
         }
         if (rs.hosted && !s.buildInfo.empty()) line("library " + s.buildInfo + " \xC2\xB7 ABI " + std::to_string(s.abi));
-        if (!s.report.empty()) line("difference report: shadow\\" + s.report + " (contains player names; not included here)");
     }
     line("");
     line("[Records & data]");
@@ -224,41 +211,44 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
                                                          (ti.stopReason.empty() ? "" : " (" + ti.stopReason + ")");
     ry = statusRow(ui, cx, ry, cw, ti.active ? State::Ok : State::Off, "Trace recording", traceState);
     {
-        // Which engine drives (RUST_PLAN.md P5, docs/LIVE_VALIDATION.md L21).
-        const ShadowInfo& s = rs.shadow;
-        const State est = !rs.hosted ? State::Off : s.engine == "Rust" ? State::Ok : s.failedOver ? State::Warn : State::Info;
+        // The Rust engine (RUST_PLAN.md P5, docs/LIVE_VALIDATION.md L22).
+        const EngineInfo& s = rs.engine;
+        const State est = !rs.hosted ? State::Off : s.state == EngineInfo::Running ? State::Ok : State::Warn;
         statusRow(ui, cx, ry, cw, est, "Engine", engineValue(rs));
-        std::string tip = s.engine == "Rust"
-                              ? "Vigil runs on its Rust engine. The C++ engine is kept for this release as a fallback."
-                              : "Vigil runs on its C++ engine.";
-        if (!s.engineReason.empty()) tip += "\n" + s.engineReason;
-        if (rs.hosted && s.engine == "Rust") {
-            tip += "\n" + thousands(s.viewUpdates) + " updates of what you see, each checked against the engine";
-            if (s.viewRepairs) tip += " \xC2\xB7 " + std::to_string(s.viewRepairs) + " repaired";
+        std::string tip;
+        switch (s.state) {
+            case EngineInfo::Running: tip = "Vigil runs on its Rust engine."; break;
+            case EngineInfo::Restarted:
+                tip = "The Rust engine failed and a fresh one took over with a new session. Your records are kept.";
+                break;
+            case EngineInfo::Stopped:
+                tip = "The Rust engine stopped after failing again: no detection until the game restarts. Your records are kept.";
+                break;
+            case EngineInfo::Unavailable:
+                tip = "The Rust engine could not start: no detection until the game restarts. Your records are kept.";
+                break;
         }
+        if (!rs.hosted) tip = "Vigil runs on its Rust engine (in game).";
+        if (rs.hosted && !s.reason.empty()) tip += "\n" + s.reason;
+        if (rs.hosted && s.state != EngineInfo::Unavailable) tip += "\n" + thousands(s.frames) + " frames";
         if (!s.buildInfo.empty() && rs.hosted) tip += "\n" + s.buildInfo;
         ui.tooltip(hashId("diag-engine"), {cx, ry - 4.f, cw, 24.f}, tip);
         ry += 26.f;
     }
     {
-        // The other engine beside the one that drives (RUST_PLAN.md P4, P5; LIVE_VALIDATION L20, L21).
-        const ShadowInfo& s = rs.shadow;
-        const State st = !rs.hosted ? State::Off
-                       : s.state == ShadowInfo::Running ? (s.frames ? State::Ok : State::Info)
-                       : s.state == ShadowInfo::Different || s.state == ShadowInfo::Stopped ? State::Warn
-                                                                                             : State::Off;
-        statusRow(ui, cx, ry, cw, st, "Engine parity", shadowValue(rs));
-        std::string tip = s.engine == "Rust"
-                              ? "The C++ engine runs beside the Rust engine on the same frames and is compared after every frame. "
-                                "Only the Rust engine's results are used."
-                              : "The Rust engine runs beside the C++ engine on the same frames and is compared after every frame. "
-                                "Only the C++ engine's results are used.";
-        if (rs.hosted && s.state != ShadowInfo::NotBuilt && s.state != ShadowInfo::Off) {
-            tip += "\n" + thousands(s.frames) + " frames, " + thousands(s.slots) + " sweep slots compared \xC2\xB7 " + shadowCost(s);
+        // What you see: the view of the Rust engine, checked after every engine call (RUST_PLAN.md P5).
+        const EngineInfo& s = rs.engine;
+        const State st = !rs.hosted || s.state == EngineInfo::Unavailable ? State::Off
+                       : s.viewUpdates == 0                                ? State::Info
+                       : s.viewRepairs                                     ? State::Info
+                                                                           : State::Ok;
+        statusRow(ui, cx, ry, cw, st, "Engine view", viewValue(rs));
+        std::string tip = "What you see is a copy of the Rust engine's state, updated after every engine call and checked against the "
+                          "engine each time. A copy that ever differs is replaced by a complete one.";
+        if (rs.hosted && s.state != EngineInfo::Unavailable) {
+            tip += "\n" + thousands(s.viewChecks) + " checks, " + thousands(s.viewSlots) + " sweep slots \xC2\xB7 host " + hostCost(s);
         }
-        if (!s.reason.empty()) tip += "\n" + s.reason;
-        if (!s.report.empty()) tip += "\nDetails: shadow\\" + s.report + " in your data folder (contains player names).";
-        ui.tooltip(hashId("diag-shadow"), {cx, ry - 4.f, cw, 24.f}, tip);
+        ui.tooltip(hashId("diag-view"), {cx, ry - 4.f, cw, 24.f}, tip);
     }
 
     // Actions (right column).

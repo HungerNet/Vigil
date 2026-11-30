@@ -2,10 +2,11 @@
 //!
 //! A handle plays one of two roles (P5_PLAN.md §3.1), decided by the host:
 //!
-//! * **shadow** (P4; Vigil's C++ fallback mode): the engine has no file of its own — its marks come
-//!   from documents and are never saved, its history comes from bytes and is never flushed, it has
-//!   no journal directory and no log sink. It cannot write any of the user's files.
-//! * **primary** (P5; the default): [`Handle::set_paths`] makes it the only writer of the marks
+//! * **shadow** (P4, and the C++ fallback mode of P5; unused by the host since the C++ engine was
+//!   removed, kept in ABI 2): the engine has no file of its own — its marks come from documents and
+//!   are never saved, its history comes from bytes and is never flushed, it has no journal
+//!   directory and no log sink. It cannot write any of the user's files.
+//! * **primary** (P5; what the host uses): [`Handle::set_paths`] makes it the only writer of the marks
 //!   file, the cross-session history and the session journal, and queues its "detections" log
 //!   messages for the host, which writes them with its own `core/log` ([`Handle::take_log`]). The
 //!   host reads its state through the view ([`Handle::view`], `vigil_detection::view`) and pushes the

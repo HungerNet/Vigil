@@ -5,8 +5,8 @@
 #
 #   Required:      lint · metadata · build (warnings as errors, every test suite, golden trace,
 #                  self-check, embedded-runtime hash, Rust gates, C++ <-> Rust format round
-#                  trips, engine parity and test parity, the Rust engine linked into Vigil.dll
-#                  and its shadow mode checked offline) · "Validation complete"
+#                  trips, engine parity against the C++ engine's frozen outputs and test parity,
+#                  the Rust engine in Vigil.dll and its engine host checked offline) · "Validation complete"
 #   Informational: UI smoke renders, Java shim reproducibility
 #
 # See docs/RELEASE_PROCESS.md and docs/VALIDATION.md.
@@ -86,13 +86,13 @@ jobs:
         working-directory: rust
         run: rustup toolchain install
 
-      - name: Configure (warnings are errors; the Rust engine in the DLL, shadow mode)
+      - name: Configure (warnings are errors; the Rust engine, the only engine since P5)
         run: cmake -S . -B build -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON -DVIGIL_RUST_ENGINE=ON
 
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test suites (detection, features, records, validation, ui_logic, shadow host, shadow mode offline)
+      - name: Test suites (detection, features, records, validation, ui_logic, engine host, engine host offline)
         run: ctest --test-dir build -C Release --output-on-failure
 
       - name: The shipped Vigil.dll contains the Rust engine
@@ -100,7 +100,7 @@ jobs:
         run: |
           $dll = [System.IO.File]::ReadAllBytes("$PWD/build/Release/Vigil.dll")
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
-          if (-not $text.Contains('(Vigil Rust engine, C ABI 2)')) { throw "Vigil.dll was built without the Rust engine (VIGIL_RUST_ENGINE); the release would run on the C++ fallback." }
+          if (-not $text.Contains('(Vigil Rust engine, C ABI 2)')) { throw "Vigil.dll does not contain the Rust engine (C ABI 2): it would have no detection engine." }
 
       - name: Golden trace replays to its committed outcome
         shell: pwsh
@@ -108,7 +108,7 @@ jobs:
           ./build/Release/VigilReplay.exe tests/traces/golden-arena.vtrace --expect tests/traces/golden-arena.expect.json
           if ($LASTEXITCODE -ne 0) { throw "The golden trace no longer replays to its expected outcome (docs/VALIDATION.md)." }
 
-      - name: Engine determinism under every parameter (scenario corpus, run twice)
+      - name: Engine determinism under every parameter (scenario corpus through the engine host, run twice)
         shell: pwsh
         run: |
           ./build/Release/VigilParity.exe parity-1.txt
@@ -139,14 +139,14 @@ jobs:
           ./rust/target/release/replay-check.exe tests/traces/golden-arena.vtrace tests/traces/golden-arena.expect.json --strict --engine
           if ($LASTEXITCODE -ne 0) { throw "replay-check failed on the golden trace." }
 
-      - name: C++ <-> Rust engine parity (corpus x 416 configurations, 1000 generated scenarios with sinks, marks scripts)
+      - name: Engine parity against the C++ engine's frozen outputs (corpus x 416 configurations, 1000 generated scenarios with sinks, marks scripts)
         shell: pwsh
         run: |
-          python tools/ci/engine_parity.py --cpp ./build/Release/VigilParity.exe --rust ./rust/target/release/vigil-parity.exe --work engine-parity --count 1000 --marks-count 300
-          if ($LASTEXITCODE -ne 0) { throw "The C++ and Rust engines disagree (docs/VALIDATION.md §9; the log names the first differing run and line)." }
+          python tools/ci/engine_parity.py --cpp ./build/Release/VigilParity.exe --rust ./rust/target/release/vigil-parity.exe --reference tests/fixtures/engine-reference --work engine-parity --count 1000 --marks-count 300
+          if ($LASTEXITCODE -ne 0) { throw "The Rust engine no longer reproduces the C++ engine's outputs (docs/VALIDATION.md §9; the log names the first differing run and line)." }
           Remove-Item -Recurse -Force engine-parity
 
-      - name: Test parity — every C++ engine test mirrored in Rust by name (same expectations, same frames)
+      - name: Test parity — every C++ engine test mirrored in Rust by name (same expectations, same frames; retired tests against their record)
         shell: pwsh
         run: |
           python tools/ci/test_parity.py --cpp-dir ./build/Release --rust-dir rust

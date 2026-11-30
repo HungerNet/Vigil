@@ -1,4 +1,5 @@
-// VigilReplay — replays a diagnostic trace through the detection engine (docs/VALIDATION.md).
+// VigilReplay — replays a diagnostic trace through the detection engine (docs/VALIDATION.md): the Rust
+// engine as Vigil.dll runs it, behind the engine host (tests/engine_world.h, RUST_PLAN.md P5).
 //
 //   VigilReplay <trace.vtrace>                         prints what the engine concluded
 //   VigilReplay <trace.vtrace> --json <out.json>       writes the outcome
@@ -17,6 +18,7 @@
 #include "../../src/detection/engine.h"
 #include "../../src/detection/replay.h"
 #include "../../src/detection/trace.h"
+#include "../../tests/engine_world.h"
 #include "../../tests/scenarios.h"
 #include "core/version.h"
 
@@ -86,12 +88,12 @@ int main(int argc, char** argv) {
         std::printf("cannot read trace: %s\n", error.c_str());
         return 1;
     }
-    Engine engine;
+    Engine engine;   // the declaration a configuration document is read against
     engine.initialize();
+    EngineConfig config(engine.schemaPtr());
     for (int i = 2; i + 1 < argc; i += 2) {
         if (std::strcmp(argv[i], "--config") != 0) continue;
         std::string text;
-        EngineConfig config;
         ConfigReadReport report;
         if (!readText(argv[i + 1], text) || !configFromJson(text, engine.schemaPtr(), config, error, &report) || !engine.setConfig(config)) {
             std::printf("cannot use configuration %s: %s\n", argv[i + 1], error.empty() ? "unreadable" : error.c_str());
@@ -100,7 +102,7 @@ int main(int argc, char** argv) {
         std::printf("configuration %s (%zu unknown keys ignored, %zu defaults kept)\n", argv[i + 1], report.unknown.size(),
                     report.missing.size());
     }
-    const ReplayOutcome outcome = replayFrames(engine, frames);
+    const ReplayOutcome outcome = vigil::test::replayOutcome(frames, &config);
     std::printf("trace recorded by Vigil %s (build %s), %d frames\n", header.vigil.c_str(), header.build.c_str(), outcome.frames);
     for (const auto& kv : outcome.players) {
         std::printf("  %-18s suspicion %5.1f%%  peak %5.1f%%", kv.first.c_str(), kv.second.suspicion, kv.second.peak);

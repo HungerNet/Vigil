@@ -29,8 +29,8 @@
 
 namespace vigil::detection {
 
-// Host access to the internals (src/shadow/view.h, RUST_PLAN P5): the view of the Rust engine and
-// the failover set this object's state directly. No logic in the engine depends on it.
+// Host access to the internals (src/shadow/view.h): the view of the Rust engine sets this object's
+// state directly, and the engine host makes it the file's writer when no Rust engine is left.
 struct EngineAccess;
 
 struct Mark {
