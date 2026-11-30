@@ -28,7 +28,8 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 | `ui/` | `vigil_ui` | all of the above | OpenGL 1.x, GDI fonts, winmm | JNI |
 | `shadow/` (digests, dump, view) | `vigil_shadow_core` | `vigil_detection` | std only; `EngineAccess` (the view writes model internals) | Windows, JNI, OpenGL, the registry |
 | `shadow/` (engine host, Rust wrapper) | `vigil_shadow` | `vigil_shadow_core`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file (the Rust engine writes its own; the marks store only when no Rust engine is left) |
-| `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_ui`, `vigil_shadow` | JNI, Win32 hooks | — |
+| `shadow/` (services shadow: mirrors, identity tap lines, services digests, the services' ABI wrapper) | `vigil_services_shadow` | `vigil_services`, `vigil_shadow` | `ServicesAccess` (the digests read the services' private state); one report file | JNI, OpenGL, UI, the registry; any request |
+| `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_ui`, `vigil_shadow`, `vigil_services_shadow` | JNI, Win32 hooks | — |
 | launcher | `VigilApp` → `Vigil.exe` | `vigil_ui` | Win32, BCrypt, version.lib | JNI |
 
 The library split is enforced by the linker: `vigil_detection` (the engine model) links only
@@ -55,6 +56,17 @@ Rust counterpart of the same name that counts the same expectations and feeds th
 frames (VALIDATION.md §10); the C++ suites now drive the Rust engine through the host. A file's
 meaning is still defined by the C++ reader where one exists (the formats are shared and proven both
 ways).
+
+**The services in Rust (P6).** `vigil-services` holds the utilities and identity tools ported
+expression for expression (the two `std::regex` patterns as matchers that follow MSVC's backtracking
+order), the identity service's state machine and a threaded service with an injectable fetcher and
+clock, and the services' settings declaration. In `Vigil.dll` it runs **beside** the C++ services,
+which still drive: `UtilitiesRuntime`'s three utility objects are mirrors (`shadow/services_script.h`)
+that record each call with its C++ result, the identity service hands a *tap* every section it runs
+under its mutex (with the settings and clock values it read and the fetch result), and once per pump
+`shadow::ServicesShadow` runs the pump's events through the Rust services (`vigil_rs_services_run`,
+ABI 3) and compares the results line by line. The Rust services never send a request; the transport
+(`net/http.cpp`) stays C++ until the services switch (P7's first step).
 
 **What remains in `src/detection` (until the UI is Rust, P7).** The engine *model*: the types and
 state the UI reads (`Engine`, `Session`, `PlayerRecord`, `MatchTracker`, `ConfidenceModel`'s
@@ -89,6 +101,8 @@ outcomes, the settings binding. None of it computes a detection.
                         digests against Rust (pulse, marks, one sweep slot); a full update repairs
         failure ─────── a fresh Rust engine with a new session (once per game start); a second
                         failure stops detection until the game restarts
+     utilities.update ─ Auto Who, party detectors, Fast Buy (C++ objects behind mirrors)
+     servicesShadow ── the pump's service events through the Rust services, compared (P6)
      dispatchAlerts ── chat line, Minecraft sound
      handleMenu ────── opens/closes the host screen
  Render thread (SwapBuffers hook)
@@ -136,7 +150,7 @@ change in the middle of `Engine::onFrame`.
 | Minecraft client thread | `Runtime::pump`, the engine, sampler, utilities, chat, menu screen | Every JNI call happens here |
 | Render thread (Lunar: the same thread) | `App::render`, HUD, fonts, GL objects | Reads engine state; the UI mutates only marks, settings and records |
 | Window procedure | input routing into `App::onKey/onMouse…` | Queues; never touches GL or JNI |
-| Identity worker | HTTPS lookups (Mojang, Bordic) | Results read under a mutex |
+| Identity worker | HTTPS lookups (Mojang, Bordic) | Results read under a mutex; with the services shadow on, each locked section is also handed to its tap (queued, compared on the Minecraft thread at the next pump) |
 
 ## 4. Persistence (`%LOCALAPPDATA%\Vigil`)
 
@@ -151,6 +165,7 @@ change in the middle of `Engine::onFrame`.
 | `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped 15 min / 64 MB |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
 | `shadow/difference-*.txt` | No longer written (P4/P5 difference reports of the two-engine releases; old files are left alone) | plain text | Contain player names |
+| `shadow/services-difference-*.txt` | The services shadow (P6), on its first difference | plain text (events, C++ and Rust results) | Contain chat lines and names; the Bordic key is masked |
 | `logs/<channel>.log` | `log` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
 
@@ -171,7 +186,13 @@ change in the middle of `Engine::onFrame`.
 | `shadow/view.*` | The view of the Rust engine (reader of `view.rs` updates) and `EngineAccess`, the only door into model internals |
 | `shadow/rust_engine.*` | One Rust engine behind the C ABI: start checks, frame marshalling, documents, digests, view, log queue |
 | `shadow/digest.*`, `dump.*` | Digests (twins of `vigil-detection/src/digest.rs`; the view check) and the `VigilParity` full-state dump |
-| `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start) |
+| `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start; ABI 3 adds the services) |
+| `shadow/services_shadow.*` | The Rust services beside the C++ services: recording, one Rust call per pump, comparison, stop and report |
+| `shadow/services_script.*` | The services script, C++ side: the utility mirrors, the identity tap's event and result lines, key masking (twin of `vigil-services/src/script.rs`) |
+| `shadow/services_digest.cpp`, `services_access.h` | The services digests (twin of `vigil-services/src/digest.rs`) and the only door into the services' private state |
+| `shadow/rust_services.*` | The Rust services behind the C ABI (library checks shared with `RustEngine`) |
+| `identity/identity.*` | Nick detection, textures, counters, the denicker service (worker, injectable fetcher, settings snapshot per section, tap) |
+| `utilities/utilities.*` | Auto Who, the party detectors, Fast Buy's menu test, the activity log |
 | `ui/app.cpp` | Shell: rail, top bar, keyboard routing, settings for appearance/accessibility, match cleanup |
 | `ui/widgets.*` | Immediate-mode controls, keyboard focus, numeric entry, scrolling |
 | `ui/page_*.cpp` | One file per page; `page_records.cpp` hosts the add-player picker |
@@ -235,4 +256,7 @@ VALIDATION.md §9). A deliberate change of any point below is a behavior change,
    never reaches the game. Nothing crosses the C ABI but data; nothing is freed on the other side.
 8. One writer per file: the Rust engine while it runs; the UI-side marks store only when no Rust
    engine is left. The view never computes; the engine model has no code that could.
-9. Only `shadow/` touches the model's internals, and only through `detection::EngineAccess`.
+9. Only `shadow/` touches the model's internals, and only through `detection::EngineAccess`; the
+   services' internals only through `ServicesAccess`.
+10. A shadow never acts: the services shadow sends no request, sends no chat line and changes no C++
+    service; it only compares (RUST_PLAN §6.3).

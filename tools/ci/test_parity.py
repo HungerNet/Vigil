@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Test parity matrix: every C++ engine test has a Rust counterpart (RUST_PLAN P3B, P3B_PLAN.md §3.2).
 
-For the three engine-level C++ suites (detection, validation, records) it runs the C++ executable
-with --counts and the Rust suite of the same name (rust/crates/vigil-detection/tests/<suite>.rs)
+For the three engine-level C++ suites (detection, validation, records) — and since P6 the services
+suite (features, in rust/crates/vigil-services; a suite's "crate" in tests/test-parity.json) — it runs
+the C++ executable with --counts and the Rust suite of the same name (rust/crates/<crate>/tests/<suite>.rs)
 with --nocapture, and requires for every C++ test:
 
   * a Rust test that prints the same name (`Expect::new("<C++ name>")`) and passes;
@@ -58,7 +59,7 @@ def run(cmd, cwd=None, env=None):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--cpp-dir", required=True, help="directory with detection_tests.exe, validation_tests.exe, records_tests.exe")
+    p.add_argument("--cpp-dir", required=True, help="directory with detection_tests.exe, validation_tests.exe, records_tests.exe, feature_tests.exe")
     p.add_argument("--rust-dir", required=True, help="the Cargo workspace (rust/)")
     p.add_argument("--config", default=os.path.join(os.path.dirname(__file__), "..", "..", "tests", "test-parity.json"))
     p.add_argument("--cargo", default="cargo")
@@ -89,7 +90,7 @@ def main():
                 continue
             rec = s["cpp"]
             cpp[s_name] = {"expectations": int(rec["expectations"]), "frames": (rec["frames"][0], int(rec["frames"][1])), "failed": 0}
-        code, out = run([args.cargo, "test", "--release", "-p", "vigil-detection", "--test", names["rust"], "--",
+        code, out = run([args.cargo, "test", "--release", "-p", names.get("crate", "vigil-detection"), "--test", names["rust"], "--",
                          "--nocapture", "--test-threads", "1"], cwd=args.rust_dir)
         rust = parse(out)
         if code != 0:
@@ -153,7 +154,7 @@ def main():
             print("  " + pr)
         return 1
     retired = sum(1 for t in config["tests"] if t["class"] == "retired")
-    print(f"TEST PARITY: complete (every C++ engine test mirrored by name, same expectations, same frames; "
+    print(f"TEST PARITY: complete (every C++ engine and services test mirrored by name, same expectations, same frames; "
           f"{retired} retired with the C++ engine, matched against their last C++ run)")
     return 0
 

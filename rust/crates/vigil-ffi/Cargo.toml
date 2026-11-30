@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 vigil-detection = { path = "../vigil-detection" }
 vigil-formats = { path = "../vigil-formats" }
+vigil-services = { path = "../vigil-services" }
 
 [lib]
 # vigil_rs.lib (RUST_PLAN.md §6.1). The rlib lets the crate's own tests call the ABI in-process.

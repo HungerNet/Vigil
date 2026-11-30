@@ -21,8 +21,13 @@
 > Vigil for one release (1.0-dev.18–20) with no regression reports (L21, on the user's report), and
 > the **C++ engine has been removed** — the standby, the fallback and the dual-engine parity
 > infrastructure with it; its last outputs are kept as a frozen reference that every build is
-> compared with. **The Rust engine is Vigil's only detection engine. P6 (services) is the next
-> phase.**
+> compared with. **The Rust engine is Vigil's only detection engine.** **P6 is complete**
+> ([P6_PLAN.md](P6_PLAN.md), [docs/RUST_P6_REPORT.md](docs/RUST_P6_REPORT.md)): the utilities and
+> identity tools are a Rust crate (`vigil-services`), equal to the C++ services on every event and
+> every request of 1 000 generated sessions and on every text function, with the feature tests
+> mirrored; they run beside the C++ services in `Vigil.dll` in shadow mode (the C++ services still
+> drive). **P7 (UI) is the next phase; it begins with the services switch** once the shadow release
+> shows no differences (LIVE_VALIDATION L23).
 
 Contents: §1 Summary · §2 Current architecture · §3 Why Rust (and why not) · §4 Layer-by-layer
 feasibility · §5 JNI, injection, hooks and platform integration · §6 Migration strategy and
@@ -209,6 +214,18 @@ VigilReplay, VigilFormats, VigilShadow); `vigil_shadow` is the engine host and t
 shadow. The Rust side is unchanged (ABI 2, its layout digest, the DLL marker); the shadow-role
 functions stay in ABI 2, unused by the host.
 
+**Status after P6:** `crates/vigil-services` (no dependency but `vigil-formats`, no `unsafe`): the
+utilities, the identity tools with their state machine and a threaded service with an injectable
+fetcher and clock, the services' settings declaration, the services digests and the *services
+script* — one text language for events and results shared by the shadow, the offline harness and
+the native runner (`vigil-services run`). ABI 3 adds the services handle (`vigil_rs_services_*`);
+no struct changed (the layout digest is ABI 2's). CMake: `vigil_services_shadow` (the mirrors, the
+identity tap's lines, the services' ABI wrapper, the shadow), linked into `Vigil.dll`;
+`VigilServices` (the harness) and `services_shadow_tests`; CTest `services_shadow`,
+`services_mode`, `services_parity`; CI runs `services_parity.py`, and `test_parity.py` now includes
+the `features` suite. The HTTPS transport stays C++ (`net/http.cpp`) until the services switch
+(P6_PLAN §3.6).
+
 ### 6.3 Shadow mode before switching
 
 For the engine (and later utilities), the DLL runs **both** implementations on every frame for at
@@ -250,6 +267,19 @@ a Rust failure starts a fresh Rust engine with a new session (once per game star
 stops detection with the user's records kept (P5_COMPLETION_PLAN §3.2). Offline, the comparison with
 the C++ engine continues against its recorded outputs (`tests/fixtures/engine-reference`).
 
+**The services (P6)** follow the same rule: the C++ services drive and the Rust services run beside
+them in `Vigil.dll` (`shadow/services_shadow.*`). Every call the runtime makes on a utility object
+goes through a mirror, and every section the identity service runs under its mutex reaches a tap;
+each is recorded as an event with its C++ result, and once per pump the Rust services run the pump's
+events and must return the same results line for line (state digests included). The Rust services
+never send a request: an identity event carries the C++ service's request and response, and the
+Rust state machine must compute the same URL. On the first difference the shadow stops comparing and
+writes `shadow/services-difference-<time>.txt` (the Bordic key masked); a caught panic, a refused
+chunk, a tap overflow or a cost above budget stops it; `diagnostics.servicesShadow` switches it off.
+Status → Diagnostics shows *Services shadow* "N events · no differences" (LIVE_VALIDATION L23). The
+switch (Rust services drive, C++ standby for one release) is the first step of P7, the removal one
+release later (§11.4).
+
 ## 7. Roadmap
 
 Each phase ends with a release. No phase starts before the previous one's exit criteria hold.
@@ -264,8 +294,8 @@ Each phase ends with a release. No phase starts before the previous one's exit c
 | ↳ **P3B — Test parity, rest of `detection/`** ✅ | Rust simulator; every C++ engine test mirrored by name; property tests for the confidence invariants; full marks state machine, profile capture, history/journal/log sinks ([P3B_PLAN.md](P3B_PLAN.md)) | Test parity matrix complete and green; every invariant property-tested and falsified; sinks write the C++ bytes; P3A parity still holds — met: [report](docs/RUST_P3B_REPORT.md) |
 | **P4 — Engine in the DLL (shadow)** ✅ | Link `vigil_rs.lib`; C ABI; run in shadow mode; parity counter in diagnostics | One release with no meaningful live differences across the live checklist sessions. All observed differences must be reviewed and classified. No unresolved regressions may remain. — met: implementation ([P4_PLAN.md](P4_PLAN.md) §6.1, [report](docs/RUST_P4_REPORT.md)); live: 1.0-dev.16/17, no differences (L20, the user's report; nothing to classify) |
 | **P5 — Engine switch** ✅ | Rust engine drives; C++ engine kept one release as fallback (hidden setting), then deleted | No regression reports for one release; C++ engine removed. — met: implementation ([P5_PLAN.md](P5_PLAN.md) §7.1, [report](docs/RUST_P5_REPORT.md)); live: 1.0-dev.18–20, no regression reports, no differences (L21, the user's report; nothing to classify); C++ engine removed ([P5_COMPLETION_PLAN.md](P5_COMPLETION_PLAN.md), [report](docs/RUST_P5_COMPLETION_REPORT.md)): every instrument green against the C++ engine's frozen outputs, the C++ suites green through the engine host, falsification recorded |
-| **P6 — Services** ⏭ next | Utilities and identity (fetcher injectable, same tests) | Feature tests ported and green; network behavior identical (requests logged) |
-| **P7 — UI** | Port widgets, pages, HUD, theme, fonts; preview harness in Rust | Preview screenshot diffs within tolerance on every page × 3 themes × 2 scales; keyboard and a11y tests ported. Minor visual differences that do not change functionality, accessibility, workflow, or overall visual identity are acceptable. |
+| **P6 — Services** ✅ | Utilities and identity (fetcher injectable, same tests) | Feature tests ported and green; network behavior identical (requests logged) — met: [P6_PLAN.md](P6_PLAN.md) §7, [report](docs/RUST_P6_REPORT.md): the 7 `features` tests mirrored (52 = 52 expectations) and in the test parity matrix; on 1 000 generated sessions every event and every one of 1 613 requests identical (C++, Rust natively, Rust through the ABI; the request logs compared); every text function equal on the fixture corpus; in `Vigil.dll` in shadow mode (live: L23, the gate of the switch) |
+| **P7 — UI** ⏭ next | **First the services switch** (after L23: the Rust services drive with the C++ services as standby for one release, then the C++ services and `net/` move or go — §6.3, §11.4, P6_PLAN §8); then port widgets, pages, HUD, theme, fonts; preview harness in Rust | Services: no differences in the shadow release (L23), then no regression for one release. UI: preview screenshot diffs within tolerance on every page × 3 themes × 2 scales; keyboard and a11y tests ported. Minor visual differences that do not change functionality, accessibility, workflow, or overall visual identity are acceptable. |
 | **P8 — Launcher** | `Vigil.exe` in Rust (self-check, extraction, handshake, injection) | `--self-check` parity; live checklist L13; AV spot checks |
 | **P9 — Game adapter** | JNI layer in Rust, bindings table + fallbacks, binding report | Live checklist fully green on two Lunar versions; binding report identical |
 | **P10 — Platform hooks** | DllMain, IAT and WndProc hooks in Rust; C++ removed | Live checklist + overlay compatibility (L12) green; no crashes over a week of use |
@@ -338,6 +368,15 @@ on the corpus under 416 configurations, on 1 000 generated scenarios with their 
 and on 300 marks scripts, and through the host on every one of the 1 008 sessions, after every
 frame and in the files it writes — and the C++ engine suites, now driving the Rust engine through
 the host, pass with their expectations and frames unchanged.
+
+**Verified in P6:** the services' text functions — including the two `std::regex` patterns, replaced
+by matchers that follow MSVC's backtracking order — equal the C++ ones on 4 100+ corpus inputs (all
+256 byte values in every position class); MSVC's ECMAScript classes were measured (`.` refuses only
+`\n`, `\r`; `\w`, `\s`, `\d`, `icase` are ASCII, `\s` includes `\v`), and one input on which MSVC
+throws `error_complexity` is the documented divergence. On 1 000 generated sessions (≈ 800 000
+events: the utilities as the runtime calls them, with time steps at every limit; the identity service
+with its real worker, quiescent and free-running, hostile responses) the Rust services reproduce
+every C++ result and every request, natively and through the ABI.
 
 ## 9. Risks
 
@@ -427,6 +466,15 @@ the host, pass with their expectations and frames unchanged.
 | **Everything runs the product's path** (`tests/engine_world.h`; VigilParity, VigilReplay, VigilFormats, the preview through the engine host) | A port of the host or the UI (P7–P10) is tested by the same C++ suites and tools on the same path the game uses; nothing tests an engine the product does not run |
 | **The engine model** (`src/detection`: state and declaration only) | The boundary P7 removes is explicit: what the UI reads (the model, the declaration) and what it edits (the marks store), nothing else |
 | **One engine, with restart and stop** | The host's failure handling no longer depends on C++; P9/P10 can port the host without carrying a second engine |
+
+### 10.7 Added by P6
+
+| Preparation | Why it matters for P7 and later |
+|---|---|
+| **`vigil-services`** (utilities, identity state machine and threaded service, settings declaration) | The services switch needs no new port: the threaded service with an injected transport is ready; a Rust UI can read the services directly |
+| **The services script** (events and results, one language for the shadow, the harness and the native runner) | Any later change to the services is checked against the C++ results on every build until the C++ services go; then the generated sessions' results become a frozen reference, as the engine's did |
+| **The identity tap** (every locked section with what it read) | The pattern for the remaining threaded C++ code: replay a component exactly by recording its inputs, not by re-running its threads |
+| **`checkRustLibrary`**, a second handle on the same ABI | Further Rust subsystems (UI, launcher pieces) can join the library behind their own handles without touching the engine's |
 
 ## 11. Working agreements for future passes (Claude)
 

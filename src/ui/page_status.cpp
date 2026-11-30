@@ -70,6 +70,21 @@ std::string hostCost(const EngineInfo& s) {
     return formatNumber(s.hostAvgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.hostPeakMicros / 1000.0, 2) + " ms peak per frame";
 }
 
+// The Rust services beside the C++ services (RUST_PLAN.md P6): one line for the "Services shadow" row.
+std::string servicesValue(const RuntimeStatus& rs) {
+    const ServicesShadowInfo& s = rs.services;
+    if (!rs.hosted) return "in game only";
+    switch (s.state) {
+        case ServicesShadowInfo::Off: return "off";
+        case ServicesShadowInfo::Running:
+            return s.events == 0 ? std::string("starting") : thousands(s.events) + " events \xC2\xB7 no differences";
+        case ServicesShadowInfo::Different: return "difference found";
+        case ServicesShadowInfo::Stopped: return "stopped";
+        case ServicesShadowInfo::Unavailable: return "unavailable";
+    }
+    return "off";
+}
+
 std::string localStamp(const char* format) {
     const std::time_t now = std::time(nullptr);
     std::tm tmv{};
@@ -147,6 +162,16 @@ std::string buildDiagnosticsReport(const PageContext& ctx) {
         if (rs.hosted && !s.buildInfo.empty()) line("library " + s.buildInfo + " \xC2\xB7 ABI " + std::to_string(s.abi));
     }
     line("");
+    line("[Rust services]");
+    {
+        const ServicesShadowInfo& s = rs.services;
+        line("shadow: " + servicesValue(rs) + (s.reason.empty() || s.state == ServicesShadowInfo::Running ? "" : " (" + s.reason + ")"));
+        if (rs.hosted && (s.events > 0 || s.state == ServicesShadowInfo::Running)) {
+            line("events " + std::to_string(s.events) + " \xC2\xB7 requests compared " + std::to_string(s.requests) + " \xC2\xB7 " +
+                 formatNumber(s.avgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.peakMicros / 1000.0, 2) + " ms peak per pump");
+        }
+    }
+    line("");
     line("[Records & data]");
     const auto& marks = e.marks();
     line(std::to_string(marks.confirmedCount()) + " confirmed \xC2\xB7 " + std::to_string(marks.watchedCount() - marks.confirmedCount()) +
@@ -183,7 +208,7 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
     RuntimeStatus rs;
     if (ctx.host) rs = ctx.host->runtimeStatus();
     const TraceInfo ti = ctx.host ? ctx.host->traceInfo() : TraceInfo{};
-    const Rect c{x, y, w, 204.f};
+    const Rect c{x, y, w, 230.f};
     card(ui, c);
     drawIcon(ui.r, Icon::Pulse, c.x + 20.f, c.y + 17.f, 16.f, t.textMuted);
     ui.fonts.draw(ui.r, type::Overline, c.x + 44.f, c.y + 19.f, "DIAGNOSTICS", t.textFaint);
@@ -249,6 +274,23 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
             tip += "\n" + thousands(s.viewChecks) + " checks, " + thousands(s.viewSlots) + " sweep slots \xC2\xB7 host " + hostCost(s);
         }
         ui.tooltip(hashId("diag-view"), {cx, ry - 4.f, cw, 24.f}, tip);
+        ry += 26.f;
+    }
+    {
+        // The Rust services beside the C++ services (RUST_PLAN.md P6, docs/LIVE_VALIDATION.md L23).
+        const ServicesShadowInfo& s = rs.services;
+        const State st = !rs.hosted || s.state == ServicesShadowInfo::Off ? State::Off
+                       : s.state == ServicesShadowInfo::Running         ? (s.events == 0 ? State::Info : State::Ok)
+                                                                        : State::Warn;
+        statusRow(ui, cx, ry, cw, st, "Services shadow", servicesValue(rs));
+        std::string tip = "The Rust utilities and identity tools run beside the ones Vigil uses and are compared on every event. "
+                          "They never send a request or change what you see.";
+        if (rs.hosted && s.state != ServicesShadowInfo::Running && !s.reason.empty()) tip += "\n" + s.reason;
+        if (rs.hosted && s.events > 0) {
+            tip += "\n" + thousands(s.events) + " events, " + thousands(s.requests) + " requests compared \xC2\xB7 " +
+                   formatNumber(s.avgMicros / 1000.0, 3) + " ms per pump";
+        }
+        ui.tooltip(hashId("diag-services"), {cx, ry - 4.f, cw, 24.f}, tip);
     }
 
     // Actions (right column).

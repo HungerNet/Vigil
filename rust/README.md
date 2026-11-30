@@ -10,7 +10,8 @@ reference (`../tests/fixtures/engine-reference`) that this engine is compared wi
 |---|---|---|
 | `crates/vigil-formats` | P2 | Every Vigil file format, byte-compatible with the C++ code: JSON layer (`json`), traces (`trace`), outcomes and their comparison (`outcome`), saved profiles (`profile`), marks (`marks`), engine schema and configuration (`config`), check catalog (`catalog`). Binary: `vigil-fmt` (canonical forms, twin of `VigilFormats`) |
 | `crates/vigil-detection` | P3A, P3B | All of `src/detection` except the registry binding: the engine, a behavior-preserving port whose **entire state** is byte-identical to the C++ engine's on the corpus under 416 configurations and on generated scenarios ([P3A_PLAN.md](../P3A_PLAN.md)); and the rest ([P3B_PLAN.md](../P3B_PLAN.md)) — the user's marks (`marks`, with the file), profile capture and the profile store (`snapshot`), the cross-session history and the session journal (`session`), the "detections" log channel (`sinks`), all writing the C++ bytes. Modules mirror the C++ files (`engine`, `check`, `checks/*`, `track`, `combat`, `matchtracker`, `roster`, `session`, `marks`, `snapshot`, `evidence`, `config`, `types`, `replay`) plus the C++ semantics they need (`cpp`, `printf`, `hashorder`, `msvcsort`), the injected wall clock and local time (`clock`), the parity dump (`parity`), (P4) the shadow-mode digests (`digest`, twin of `src/shadow/digest.cpp`) and (P5) the view writer (`view`: incremental updates of the engine's state for the C++ UI, read by `src/shadow/view.cpp`) with the counted lists it relies on (`lists`: `Fifo`, `Series`). Binaries: `replay-check` (reads a trace and an outcome; `--engine` replays the trace through the Rust engine) and `vigil-parity` (twin of `VigilParity`: corpus and generated plans with their sinks and shadow digests, marks scripts) |
-| `crates/vigil-ffi` | P4, P5 | The C ABI (version 2), built as `vigil_rs.lib` (`staticlib`) and linked into `Vigil.dll` ([P4_PLAN.md](../P4_PLAN.md) §3.2, [P5_PLAN.md](../P5_PLAN.md) §3.3; C declaration `src/shadow/vigil_rs.h`). `abi.rs` is the **only module of the workspace with `unsafe` code** (reading the boundary structs and UTF-16 paths, the exports); every entry point catches panics and poisons its handle; inputs are validated and bounded; outputs are digests and Rust-owned buffers (dump, view update, log queue). `handle.rs` is the engine behind a handle: as the driving engine (`set_paths`: the user's files; its log lines queued for the host) — what the host uses — or as the P4 shadow (no path, no sink; kept in ABI 2, unused since the C++ engine was removed) |
+| `crates/vigil-services` | P6 | `src/utilities` and `src/identity` in Rust ([P6_PLAN.md](../P6_PLAN.md)): text helpers in the `"C"` locale (`text`), Auto Who, the party detectors, Fast Buy's menu test and the activity log (`utilities`), nick detection, textures, the nick pool (the same `nick_skins.inc`) and the counter parsers — the two `std::regex` patterns as matchers in MSVC's backtracking order, linear (`identity`) —, the denicker's state machine and a threaded service with an injectable fetcher and clock (`service`), the settings declaration (`settings`), the services digests (`digest`, twin of `src/shadow/services_digest.cpp`) and the services script (`script`: events and results, shared with the shadow in `Vigil.dll`). Binary: `vigil-services` (`run`: a script natively; `settings`). Runs beside the C++ services in shadow mode |
+| `crates/vigil-ffi` | P4, P5, P6 | The C ABI (version 3; P6 added the services handle, `vigil_rs_services_*`), built as `vigil_rs.lib` (`staticlib`) and linked into `Vigil.dll` ([P4_PLAN.md](../P4_PLAN.md) §3.2, [P5_PLAN.md](../P5_PLAN.md) §3.3; C declaration `src/shadow/vigil_rs.h`). `abi.rs` is the **only module of the workspace with `unsafe` code** (reading the boundary structs and UTF-16 paths, the exports); every entry point catches panics and poisons its handle; inputs are validated and bounded; outputs are digests and Rust-owned buffers (dump, view update, log queue). `handle.rs` is the engine behind a handle: as the driving engine (`set_paths`: the user's files; its log lines queued for the host) — what the host uses — or as the P4 shadow (no path, no sink; kept in ABI 2, unused since the C++ engine was removed) |
 
 Tests of `vigil-detection`: `detection.rs`, `validation.rs`, `records.rs` mirror the C++ suites
 test for test (same names, same expectation counts, same frames — `tools/ci/test_parity.py`), on a
@@ -21,7 +22,9 @@ generators in `rng.rs`); `properties.rs` property-tests the invariants of docs/V
 a frame through the ABI drives the engine exactly as the frame itself (NaN, −0, non-UTF-8
 included), hostile inputs are refused and never panic, a panic is caught and poisons; ABI 2: the
 driving role writes the files and frames its view updates, hostile paths and marks are refused, the
-log queue is bounded.
+log queue is bounded; ABI 3: a services script through the ABI equals the native runner, hostile scripts are refused atomically, a services panic is caught and poisons.
+
+Tests of `vigil-services`: `features.rs` mirrors the C++ `features` suite test for test (in the test parity matrix), `fixtures.rs` checks every text function, the settings declaration and the nick pool against `../tests/fixtures/services` (written by the C++ `VigilServices`), `robustness.rs` feeds every parser and the script runner hostile input.
 
 ```powershell
 cargo fmt --check
@@ -32,12 +35,13 @@ target\release\vigil-fmt.exe canon profile some.vigil-profile.json out.json --sc
 # parity with the C++ engine's recorded outputs and its tests (needs a C++ build; docs/VALIDATION.md §9–§12)
 python ..\tools\ci\engine_parity.py --cpp ..\build\Release\VigilParity.exe --rust target\release\vigil-parity.exe --reference ..\tests\fixtures\engine-reference --work parity-work
 python ..\tools\ci\test_parity.py --cpp-dir ..\build\Release --rust-dir .
+python ..\tools\ci\services_parity.py --cpp ..\build\Release\VigilServices.exe --rust target\release\vigil-services.exe --work services-work
 # the staticlib on its own (CMake does this with -DVIGIL_RUST_ENGINE=ON)
 cargo build --release -p vigil-ffi --lib
 ```
 
 Rules (RUST_PLAN §5, §11): the toolchain is pinned (`rust-toolchain.toml`); `unsafe` is forbidden
-in `vigil-formats` and `vigil-detection`, and in `vigil-ffi` denied everywhere but `abi.rs`, where
+in `vigil-formats`, `vigil-detection` and `vigil-services`, and in `vigil-ffi` denied everywhere but `abi.rs`, where
 every block carries a `SAFETY:` comment (`clippy::undocumented_unsafe_blocks`); no third-party
 crates without a reason recorded in the plan; parsers return errors and never panic; release
 builds unwind (`panic = "unwind"`, checked by the DLL before it starts the engine) so the FFI

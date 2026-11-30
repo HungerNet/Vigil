@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.21'
+version: '1.0-dev.22'
 description: |
   Dev 1:
   - Initial release
@@ -71,3 +71,8 @@ description: |
   - Update every matching taskbar pin to the full version
   Dev 21:
   - Fully removed the C++ engine and all of its code, including the fallback and validation modes
+  Dev 22:
+  - Rust rewrite Phase 6:
+    - Ported utilities, identity, denicker logic, and service state machines to Rust.
+    - Added Rust service shadow mode and live parity validation infrastructure
+    - Mirrored all 7 feature tests (52 expectations) and achieved full parity

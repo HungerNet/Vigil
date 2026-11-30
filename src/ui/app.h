@@ -43,6 +43,15 @@ struct EngineInfo {
     double hostAvgMicros = 0.0, hostPeakMicros = 0.0;
 };
 
+struct ServicesShadowInfo {
+    // The Rust services beside the C++ services (shadow/services_shadow.h, RUST_PLAN P6).
+    enum State { Off, Running, Different, Stopped, Unavailable };
+    State state = Off;
+    std::string reason;
+    std::uint64_t events = 0, requests = 0;
+    double avgMicros = 0.0, peakMicros = 0.0;
+};
+
 // Health of the runtime as reported by the host (Status page, rail health card).
 struct RuntimeStatus {
     bool hosted = false;               // running inside the game (false in the preview)
@@ -70,6 +79,7 @@ struct RuntimeStatus {
     int bindingsTotal = 0, bindingsMissing = 0, bindingsObfuscated = 0;
     std::vector<std::string> bindingNotes;   // "missing: isBurning", "posX → s"
     EngineInfo engine;
+    ServicesShadowInfo services;
 };
 
 // Diagnostic trace recording (Status → Diagnostics). Hosts that can't record report !supported.

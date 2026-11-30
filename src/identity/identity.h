@@ -16,6 +16,7 @@
 // to the endpoints above, from a worker thread, with a generic user agent. Each lookup is shown in
 // the player's Identity tab. Everything can be switched off in Utilities → Identity tools.
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -29,6 +30,8 @@
 
 namespace vigil {
 struct Setting;
+// The shadow's digests and the offline harness read private state (src/shadow/services_access.h).
+struct ServicesAccess;
 }
 
 namespace vigil::identity {
@@ -46,6 +49,7 @@ struct Textures {
 bool decodeTextures(const std::string& base64Value, Textures& out);
 bool isNickPoolSkin(const std::string& skinHash);
 int nickPoolSize();
+std::vector<std::string> nickPoolList();   // sorted (the services fixture, RUST_PLAN P6)
 // Bed Wars lifetime counters.
 bool parseFinalKill(const std::string& cleanLine, std::string& killer, std::string& number);
 bool parseBedBreak(const std::string& cleanLine, std::string& breaker, std::string& number);
@@ -99,6 +103,45 @@ struct IdentitySettings {
 void registerSettings();
 const IdentitySettings& settings();
 
+// The identity settings, as one locked section of the service reads them (an unregistered setting
+// reads as off / empty, exactly as the null checks did). Each section reads them once, at its start.
+struct Config {
+    bool skinDenick = false;
+    bool autoLookup = false;
+    bool numberDenick = false;
+    bool announce = false;
+    std::string bordicKey;
+};
+Config currentConfig();
+
+class Service;
+
+// One section the service ran under its mutex, with what it read from outside (settings, the clock,
+// a fetch result) — recorded only while a tap is installed (the shadow of RUST_PLAN P6, the offline
+// harness), so that the Rust services can replay exactly this step (P6_PLAN.md §3.3).
+struct TapEvent {
+    enum Kind { Observe, Request, Chat, Reset, Take, Stop, Job, Begin, End, Done };
+    Kind kind = Observe;
+    std::string key, name, uuid, textures;   // Observe (key: also Request)
+    std::string line;                        // Chat
+    Config cfg;                              // Observe, Request, Chat, Done
+    bool clockRead = false;                  // whether the section read the clock, and the value
+    double now = 0.0;
+    bool hasJob = false;                     // Job, Done: the job (type 0 skin owner, 1 number)
+    int jobType = 0;
+    std::string jobKey, jobArg, jobKind;
+    std::string url, bordicKey;              // Begin: the request and the key the worker read
+    bool ok = false;                         // End, Done: the fetch result
+    int status = 0;
+    std::string body, error;
+    bool touched = false;                    // Chat: the profile it reached
+    std::string touchedKey;
+    std::string logLine;                     // Done: the "identity" log line written
+    std::vector<std::string> taken;          // Take: the announcements taken
+};
+// Called under the service's mutex, after the section: must not call the service back.
+using Tap = std::function<void(const TapEvent&, const Service&)>;
+
 class Service {
 public:
     // Performs one HTTPS GET. Returns false on transport failure.
@@ -108,6 +151,7 @@ public:
     ~Service();
 
     void setFetcher(Fetch f);   // default: WinHTTP (src/net)
+    void setTap(Tap tap);       // nullptr removes it
     void stop();
 
     // Game thread: a player was seen (call whenever the profile is refreshed).
@@ -127,6 +171,7 @@ public:
     std::vector<std::string> takeAnnouncements();
 
 private:
+    friend struct ::vigil::ServicesAccess;
     struct Job {
         enum Type { SkinOwner, Number } type = SkinOwner;
         std::string key;
@@ -136,10 +181,15 @@ private:
     Service() = default;
     void ensureWorker();
     void worker();
-    bool fetch(const std::string& url, int& status, std::string& body, std::string& error);
+    bool fetch(const std::string& url, const std::string& bordicKey, int& status, std::string& body, std::string& error);
     void runSkinJob(const Job& j);
     void runNumberJob(const Job& j);
-    void queueSkinLocked(Profile& p);
+    void queueSkinLocked(Profile& p, const Config& cfg);
+    void observeLocked(const std::string& key, const std::string& name, const std::string& uuid, const std::string& texturesBase64,
+                       const Config& cfg);
+    // Under mu_: the wall clock, remembered for the tap; and the tap call that ends a section.
+    double clockLocked();
+    void emitLocked(TapEvent& e);
 
     mutable std::mutex mu_;
     std::condition_variable cv_;
@@ -152,6 +202,11 @@ private:
     std::vector<std::string> announcements_;
     ServiceStats stats_;
     Fetch fetch_;
+    Tap tap_;
+    std::atomic<bool> tapping_{false};   // read without the lock by onChatLine's early return
+    bool clockRead_ = false;
+    double clockValue_ = 0.0;
+    int pauseMs_ = 150;                  // between jobs; the offline harness shortens it
 };
 
 }  // namespace vigil::identity

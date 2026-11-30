@@ -1,11 +1,12 @@
 {
   "kind": "vigil-test-parity",
   "format": 1,
-  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it.",
+  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it. Since RUST_PLAN.md P6 the services suite (features) is in the matrix too, mirrored in rust/crates/vigil-services (a suite's 'crate').",
   "suites": {
     "detection": {"cpp": "detection_tests", "rust": "detection"},
     "validation": {"cpp": "validation_tests", "rust": "validation"},
-    "records": {"cpp": "records_tests", "rust": "records"}
+    "records": {"cpp": "records_tests", "rust": "records"},
+    "features": {"cpp": "feature_tests", "rust": "features", "crate": "vigil-services"}
   },
   "tests": [
     {
@@ -49,6 +50,13 @@
       "class": "host",
       "host": 5,
       "why": "Tests only the C++ settings registry's file handling (core/settings). No Rust counterpart until the core layer is ported (RUST_PLAN.md section 4)."
+    },
+    {
+      "suite": "features",
+      "name": "identity service",
+      "class": "stand-in",
+      "host": 0,
+      "why": "The C++ test turns the number denicker on and sets a Bordic key through the C++ settings registry (host code, core/settings); the Rust twin gives its service the same values as its Config (RUST_PLAN.md P6: the services receive settings as values). Every expectation is about the service: the threaded Rust service with an injected fetcher, as the C++ test runs the C++ one."
     },
     {
       "suite": "detection",

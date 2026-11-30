@@ -118,25 +118,30 @@ bool RustEngine::check(int st, const char* what) {
     return false;
 }
 
+bool checkRustLibrary(std::string& failure, std::uint32_t& abi, std::string& buildInfo) {
+    abi = vigil_rs_abi_version();
+    const VigilRsStr info = vigil_rs_build_info();
+    buildInfo.assign(reinterpret_cast<const char*>(info.ptr), info.len);
+    if (abi != VIGIL_RS_ABI_VERSION) {
+        failure = "C ABI version " + std::to_string(abi) + ", this build expects " + std::to_string(VIGIL_RS_ABI_VERSION);
+        return false;
+    }
+    if (vigil_rs_layout_digest() != localLayoutDigest()) {
+        failure = "the C and Rust declarations of the boundary structs differ (layout digest)";
+        return false;
+    }
+    if (vigil_rs_panic_unwinds() != 1) {
+        failure = "the Rust library was built with panic = \"abort\"; a panic could not be caught";
+        return false;
+    }
+    return true;
+}
+
 bool RustEngine::create() {
     destroy();
     failure_.clear();
     panicked_ = false;
-    abi_ = vigil_rs_abi_version();
-    const VigilRsStr info = vigil_rs_build_info();
-    buildInfo_.assign(reinterpret_cast<const char*>(info.ptr), info.len);
-    if (abi_ != VIGIL_RS_ABI_VERSION) {
-        failure_ = "C ABI version " + std::to_string(abi_) + ", this build expects " + std::to_string(VIGIL_RS_ABI_VERSION);
-        return false;
-    }
-    if (vigil_rs_layout_digest() != localLayoutDigest()) {
-        failure_ = "the C and Rust declarations of the boundary structs differ (layout digest)";
-        return false;
-    }
-    if (vigil_rs_panic_unwinds() != 1) {
-        failure_ = "the Rust library was built with panic = \"abort\"; a panic could not be caught";
-        return false;
-    }
+    if (!checkRustLibrary(failure_, abi_, buildInfo_)) return false;
     if (!check(vigil_rs_engine_new(&impl_->engine), "engine creation") || !impl_->engine) {
         if (failure_.empty()) failure_ = "the Rust engine could not be created";
         return false;

@@ -3,13 +3,14 @@
 # P2: `vigil-formats` reads and writes every Vigil file format byte-for-byte like the C++ code, and
 # `replay-check` reads a trace and an outcome. P3: `vigil-detection`, the engine. P4: `vigil-ffi`,
 # the C ABI, built as vigil_rs.lib and linked into Vigil.dll, where the engine runs in shadow mode.
+# P6: `vigil-services`, the utilities and identity tools, run beside the C++ services in shadow mode.
 #
 #   cargo fmt --check · cargo clippy --all-targets -- -D warnings · cargo test
 #   (from this directory; docs/VALIDATION.md §8)
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-ffi"]
+members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi"]
 
 [workspace.package]
 version = "0.1.0"

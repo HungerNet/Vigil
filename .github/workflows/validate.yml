@@ -6,7 +6,8 @@
 #   Required:      lint · metadata · build (warnings as errors, every test suite, golden trace,
 #                  self-check, embedded-runtime hash, Rust gates, C++ <-> Rust format round
 #                  trips, engine parity against the C++ engine's frozen outputs and test parity,
-#                  the Rust engine in Vigil.dll and its engine host checked offline) · "Validation complete"
+#                  the Rust engine in Vigil.dll and its engine host checked offline, the Rust
+#                  services against the C++ services) · "Validation complete"
 #   Informational: UI smoke renders, Java shim reproducibility
 #
 # See docs/RELEASE_PROCESS.md and docs/VALIDATION.md.
@@ -100,7 +101,7 @@ jobs:
         run: |
           $dll = [System.IO.File]::ReadAllBytes("$PWD/build/Release/Vigil.dll")
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
-          if (-not $text.Contains('(Vigil Rust engine, C ABI 2)')) { throw "Vigil.dll does not contain the Rust engine (C ABI 2): it would have no detection engine." }
+          if (-not $text.Contains('(Vigil Rust engine, C ABI 3)')) { throw "Vigil.dll does not contain the Rust engine (C ABI 3): it would have no detection engine." }
 
       - name: Golden trace replays to its committed outcome
         shell: pwsh
@@ -146,11 +147,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The Rust engine no longer reproduces the C++ engine's outputs (docs/VALIDATION.md §9; the log names the first differing run and line)." }
           Remove-Item -Recurse -Force engine-parity
 
-      - name: Test parity — every C++ engine test mirrored in Rust by name (same expectations, same frames; retired tests against their record)
+      - name: Test parity — every C++ engine and services test mirrored in Rust by name (same expectations, same frames; retired tests against their record)
         shell: pwsh
         run: |
           python tools/ci/test_parity.py --cpp-dir ./build/Release --rust-dir rust
-          if ($LASTEXITCODE -ne 0) { throw "The Rust test suites no longer mirror the C++ engine tests (docs/VALIDATION.md §10, tests/test-parity.json)." }
+          if ($LASTEXITCODE -ne 0) { throw "The Rust test suites no longer mirror the C++ engine and services tests (docs/VALIDATION.md §10, tests/test-parity.json)." }
+
+      - name: Services parity — the C++ and Rust services on 1000 generated sessions (every event, every request)
+        shell: pwsh
+        run: |
+          python tools/ci/services_parity.py --cpp ./build/Release/VigilServices.exe --rust ./rust/target/release/vigil-services.exe --work services-parity --count 1000
+          if ($LASTEXITCODE -ne 0) { throw "The Rust services no longer equal the C++ services (docs/VALIDATION.md §13; the log names the first differing event)." }
+          Remove-Item -Recurse -Force services-parity
 
       - name: Self-check (exe, embedded runtime, versions, build IDs)
         shell: pwsh

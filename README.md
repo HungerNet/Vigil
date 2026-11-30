@@ -86,6 +86,7 @@ build\Release\VigilPreview.exe --shot out.png --page players --player Kestrel --
 build\Release\VigilReplay.exe tests\traces\golden-arena.vtrace --expect tests\traces\golden-arena.expect.json
 build\Release\Vigil.exe --self-check report.json   # verifies the exe and its embedded runtime; starts nothing
 build\Release\VigilParity.exe parity.txt           # full engine state over the scenario corpus (compare two builds)
+build\Release\VigilServices.exe --all --fixtures tests\fixtures\services   # the Rust services against the C++ services
 
 # Rust (rust/; toolchain pinned in rust/rust-toolchain.toml)
 cd rust; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test --release; cd ..
@@ -95,11 +96,12 @@ python tools\ci\cross_formats.py --cpp build\Release\VigilFormats.exe --rust rus
 `-DVIGIL_RUST_ENGINE=ON` (the default; needs cargo) builds the Rust engine, **Vigil's detection
 engine** (RUST_PLAN P5; Status → Diagnostics "Engine", "Engine view"), and everything that runs it:
 `Vigil.dll`, the preview, the engine-level suites, the tools and the engine host tests
-(`shadow_tests`, `VigilShadow`). It needs `rust/.cargo/config.toml` (the static CRT) and refuses to
+(`shadow_tests`, `VigilShadow`), and since P6 the Rust services beside the C++ services (Status →
+Diagnostics "Services shadow"; `services_shadow_tests`, `VigilServices`). It needs `rust/.cargo/config.toml` (the static CRT) and refuses to
 configure without it. Without it only the core, services and UI-logic tests build (the C++ engine
 was removed when P5 completed). `-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the Rust tools
 and adds the Rust tests, the format round trips, engine parity (against the C++ engine's frozen
-outputs, `tests/fixtures/engine-reference`) and test parity to CTest.
+outputs, `tests/fixtures/engine-reference`), test parity and services parity to CTest.
 
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
 `Vigil.dll`. The version comes from `version.yaml`. The Java shims (`src/game/bytecode/`) are
@@ -118,17 +120,18 @@ src/ui/          native OpenGL interface: renderer, fonts, icons, themes, widget
 src/game/        Minecraft adapter over JNI: sampler, context, chat, utilities, alerts, highlight
 src/platform/    DLL bootstrap, render/input hooks, runtime version guard, Vigil.exe launcher
 src/shadow/      the engine host (the Rust engine, restart and stop), the view of the Rust engine,
-                 its C ABI header and wrapper, digests, full-state dump
+                 its C ABI header and wrapper, digests, full-state dump; the services shadow
 tests/           five suites (+ the engine host's), shared framework, simulator, engine world,
                  scenario corpus and generator, golden trace, fixtures shared with Rust, the C++
                  engine's frozen outputs (tests/fixtures/engine-reference)
-tools/           preview harness, trace replay, parity probe, engine host offline, format
+tools/           preview harness, trace replay, parity probe, engine host offline, services harness, format
                  fixtures, CI checks, Java and brand asset builders
 rust/            Cargo workspace: vigil-formats (every file format, byte-compatible),
                  vigil-detection (the engine — ported from C++ and proven identical to it — with
                  marks, profiles, history, journal, log channel; every C++ engine test mirrored by
-                 name; replay-check, vigil-parity) and vigil-ffi (the C ABI: vigil_rs.lib, linked
-                 into Vigil.dll)
+                 name; replay-check, vigil-parity), vigil-services (utilities and identity tools,
+                 beside the C++ services in shadow mode) and vigil-ffi (the C ABI: vigil_rs.lib,
+                 linked into Vigil.dll)
 docs/            architecture, validation, release process, audits and reports
 ```
 
@@ -140,7 +143,8 @@ docs/            architecture, validation, release process, audits and reports
 [Rust plan](RUST_PLAN.md) ([P1](P1_PLAN.md), [P2](P2_PLAN.md), [report](docs/RUST_P1_P2_REPORT.md);
 [P3](P3_PLAN.md), [P3A](P3A_PLAN.md), [report](docs/RUST_P3A_REPORT.md);
 [P3B](P3B_PLAN.md), [report](docs/RUST_P3B_REPORT.md);
-[P4](P4_PLAN.md), [report](docs/RUST_P4_REPORT.md); [P5](P5_PLAN.md), [report](docs/RUST_P5_REPORT.md)) ·
+[P4](P4_PLAN.md), [report](docs/RUST_P4_REPORT.md); [P5](P5_PLAN.md), [report](docs/RUST_P5_REPORT.md);
+[P5 completion](P5_COMPLETION_PLAN.md), [report](docs/RUST_P5_COMPLETION_REPORT.md); [P6](P6_PLAN.md), [report](docs/RUST_P6_REPORT.md)) ·
 [Tech debt](docs/TECH_DEBT.md)
 
 **Design and earlier passes:** [Quality report](docs/QUALITY_REPORT.md) ·

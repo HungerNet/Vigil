@@ -16,6 +16,7 @@ item without guessing.
 | **Self-check** | `Vigil-<ver>.exe --self-check report.json` | Prove the downloaded file is intact (versions, build IDs, embedded runtime hash) without starting anything |
 | **Engine** (Rust P5) | Status → Diagnostics (row and tooltip) and the report's `[Rust engine]` section | See that the Rust engine runs: "Rust", or "Rust · restarted" (it failed once and a fresh one took over with a new session), "stopped" (it failed again: no detection until the game restarts), "unavailable" (it could not start) — with the reason |
 | **Engine view** (Rust P5) | Status → Diagnostics (row, tooltip and the report's `[Rust engine]` section) | What you see is a copy of the Rust engine's state, checked against the engine after every call: "N updates · verified", or "· M repaired" if a copy ever had to be replaced by a complete one |
+| **Services shadow** (Rust P6) | Status → Diagnostics (row, tooltip and the report's `[Rust services]` section) | The Rust utilities and identity tools run beside the ones Vigil uses and are compared on every event: "N events · no differences", or "difference found" (a report in `shadow\services-difference-*.txt`), "stopped" (the reason), "off" (`"diagnostics.servicesShadow": false` in `config.json`). They never send a request or change what you see |
 
 ## 2. Status of every live-only system
 
@@ -45,7 +46,8 @@ item without guessing.
 | L19 | Settings reach the engine on the next client tick (EngineConfig sync at the top of each pump) | Rust P1 | 🆕 | — |
 | L20 | The Rust engine in shadow mode: no live differences; no effect on the game (frame rate, stability) | Rust P4 | ✅ 1.0-dev.16/17: no differences in the checklist sessions (the user's report; per-session counts not recorded) | Switched off: `"diagnostics.engineShadow": false` in `config.json` (the C++ engine is unaffected either way) |
 | L21 | The Rust engine drives Vigil: everything behaves as on the C++ engine; the C++ standby agrees on every frame; no effect on the game | Rust P5 | ✅ 1.0-dev.18 (and dev.19/20, runtime unchanged): *Engine* "Rust" and *Engine parity* "no differences" in every session, nothing took over, no regression (the user's report; per-session counts not recorded; the one-time fallback-switch trial not reported — the switch was then removed) | — (the C++ engine and its switches were removed after this release) |
-| L22 | The Rust engine is Vigil's only engine (the C++ engine removed): everything behaves as before; the view is verified after every call; no restart; records persist | Rust P5 completion | 🆕 | A failure: a fresh Rust engine with a new session (*Engine* "Rust · restarted"); a second one: no detection until the game restarts, records kept (*Engine* "stopped") |
+| L22 | The Rust engine is Vigil's only engine (the C++ engine removed): everything behaves as before; the view is verified after every call; no restart; records persist | Rust P5 completion | 🆕 (1.0-dev.21; **not run yet** — run it with L23 in the next release) | A failure: a fresh Rust engine with a new session (*Engine* "Rust · restarted"); a second one: no detection until the game restarts, records kept (*Engine* "stopped") |
+| L23 | The Rust services run beside the C++ services: no differences on any event; no request of their own; no effect on the game | Rust P6 | 🆕 | Off: `"diagnostics.servicesShadow": false` (the C++ services are unaffected either way). The gate of the services switch (RUST_PLAN §7 P7) |
 
 ## 3. How to validate each item
 
@@ -74,6 +76,7 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L20 | Every session of this checklist counts. Start **Record a trace** at the beginning of each game (it stops itself after 15 min). During play also: confirm, exempt and watch a few players, add one by name, change a check's sensitivity, start a new session (`/vigil reset`), change worlds. At the end of each session open Status → Diagnostics | *Engine parity* reads "N frames · no differences" with N growing; *Tick cost* and fps as without the shadow (compare with `"diagnostics.engineShadow": false` once); no stutter, no crash. Write N down per session | If it reads "difference found": the report, `shadow\difference-*.txt` and the session's trace (both contain names — send privately). If "stopped": the report (reason) and `runtime.log` |
 
 | L21 | (1.0-dev.18–20, done) Every session of the checklist with *Engine* "Rust" and *Engine parity* — the C++ standby — "N frames · no differences"; the fallback switch once | Met on the user's report (§2) | — |
+| L23 | In the same sessions as L22: in Bed Wars, turn on Auto Who, the Party Detector, the Party Queue Detector and Fast Buy (join a few lobbies and queues, buy from Quick Buy); keep the skin denicker on and meet a nicked player (any lobby); with your Bordic key and the number denicker on, see a final kill and a bed break of a nicked player. At the start and end of each session open Status → Diagnostics | *Services shadow* "N events · no differences" with N growing in every session; utilities, announcements and lookups behave exactly as before; *Tick cost* and fps as on dev.21. Write N down per session | "difference found": the report, `shadow\services-difference-*.txt` (chat lines and names — send privately; the key is masked) and `runtime.log`. "stopped": the report (reason) |
 | L22 | Every session of this checklist counts (a trace per game; confirm, exempt and watch players, add one by name, change a check's sensitivity, `/vigil reset`, change worlds). At the start and the end of each session open Status → Diagnostics. Restart the game once in the middle of the release | *Engine* "Rust" throughout (never "restarted", "stopped" or "unavailable"); *Engine view* "N updates · verified" with N growing, never "repaired"; records, exemptions, notes and profiles persist across restarts as before (L18); alerts, highlights and the briefing as before; *Tick cost* and fps as on dev.18–20. Write N down per session | "restarted", "stopped", "unavailable" or "repaired": the report (reason), `runtime.log` and the session's trace (contains names — send privately) |
 
 ## 4. Per-release checklist
@@ -98,6 +101,8 @@ L10 over-head markers .......... [ ]     L18 records persist ............ [ ]
                                          L19 settings applied live ...... [ ]
 L22 Rust engine only ........... [ ]   sessions: __  view updates verified: ______  repairs: __
     Engine row "Rust" in every session, never restarted/stopped ......... [ ]
+L23 Rust services shadow ....... [ ]   sessions: __  events compared: ______  differences: __
+    Utilities used in Bed Wars; a nicked player met; counters seen (key) [ ]
 [ ] One full Bed Wars game: no false detection on legitimate players you know
 [ ] Two minutes of sprint-jumping with Analyze yourself on: no evidence on yourself
 Notes / failures (attach report, logs, traces):
@@ -178,3 +183,15 @@ regression fix the Rust side and add the trace as a test.
   the game restarts; Records work.
 * *Engine view* "… repaired": a copy of the engine's state differed from the engine and was replaced
   by a complete one. What you saw afterwards was exact; still a bug report.
+
+### 6.3 The services shadow (L23, RUST_PLAN P6)
+
+The procedure of §6 applies to the services: the C++ services drive, the Rust services run beside
+them, and *Services shadow* counts the events on which they agreed. A run stops comparing at its first
+difference and writes `shadow\services-difference-<time>.txt`: the event, the C++ and the Rust result,
+and the whole chunk of that pump (the Bordic key masked). Reproduce it offline by running the chunk's
+events with `vigil-services run` (the identity events carry everything the C++ service read, so no
+trace is needed), classify it (RUST_PLAN §6.3) and, for a regression, fix the Rust side and add the
+case to the generator or the fixtures. **Only regressions block the services switch**, which is the
+first step of P7. A shadow that stopped (a caught panic, a refused chunk, more than 4 096 identity
+events between two pumps, above its cost budget) is a bug report too, but never affects Vigil.

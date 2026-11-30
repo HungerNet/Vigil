@@ -1,0 +1,19 @@
+[package]
+name = "vigil-services"
+description = "Vigil's services in Rust (RUST_PLAN.md P6): utilities (Auto Who, party detectors, Fast Buy's menu test, activity log) and identity tools (nick detection, textures, counters, the denicker service), equal to the C++ code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Only the workspace's own crates (P6_PLAN.md §3.1): vigil-formats is the JSON layer that is already
+# byte-exact with src/core/json.
+[dependencies]
+vigil-formats = { path = "../vigil-formats" }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "vigil-services"
+path = "src/bin/vigil-services.rs"

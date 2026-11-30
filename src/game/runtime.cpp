@@ -78,6 +78,11 @@ void Runtime::registerSettings() {
     // RUST_PLAN P5 completion: "diagnostics.engineShadow" and "diagnostics.cppEngine" (the hidden
     // switches of the two-engine releases) are no longer registered. A config.json that holds them
     // keeps them (unknown keys are written back), and they do nothing.
+    // RUST_PLAN P6: the Rust services beside the C++ services. No group: not shown in Settings (as
+    // ui.onboarded); kept in config.json; documented by the live checklist (L23).
+    servicesShadowEnabled_ = &S.addBool("diagnostics.servicesShadow", "Services beside the C++ services", true,
+                                        "Run the Rust utilities and identity tools beside the C++ ones and compare them (Status, "
+                                        "Diagnostics). Read at start.");
 }
 
 void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
@@ -142,6 +147,11 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         engineGeneration_ = host_.engineGeneration();
     }
     if (host_.engine().marks().readOnly()) log::writef("vigil", "records: %s", host_.engine().marks().loadNote().c_str());
+    // RUST_PLAN P6: the Rust services beside the C++ services, which keep driving
+    // (shadow/services_shadow.h). Off, or unable to start, changes nothing else.
+    servicesShadow_.start(servicesShadowEnabled_ && servicesShadowEnabled_->b(), &identity::Service::instance(),
+                          (std::filesystem::path(dataDir_) / "shadow").string());
+    utilities_.setRecorder(&servicesShadow_);
     initialized_ = true;
 }
 
@@ -231,6 +241,19 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
     st.engine.viewRepairs = hs.viewRepairs;
     st.engine.hostAvgMicros = hs.avgMicros;
     st.engine.hostPeakMicros = hs.peakMicros;
+    const shadow::ServicesShadowStatus ss = servicesShadow_.status();
+    switch (ss.state) {
+        case shadow::ServicesShadowStatus::Off: st.services.state = ui::ServicesShadowInfo::Off; break;
+        case shadow::ServicesShadowStatus::Running: st.services.state = ui::ServicesShadowInfo::Running; break;
+        case shadow::ServicesShadowStatus::Different: st.services.state = ui::ServicesShadowInfo::Different; break;
+        case shadow::ServicesShadowStatus::Stopped: st.services.state = ui::ServicesShadowInfo::Stopped; break;
+        case shadow::ServicesShadowStatus::Unavailable: st.services.state = ui::ServicesShadowInfo::Unavailable; break;
+    }
+    st.services.reason = ss.reason;
+    st.services.events = ss.events;
+    st.services.requests = ss.requests;
+    st.services.avgMicros = ss.avgMicros;
+    st.services.peakMicros = ss.peakMicros;
     return st;
 }
 
@@ -407,6 +430,8 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
         printChat(env, mc, chatPrefix() + "\xC2\xA7" "f" + a.substr(0, bar) + " \xC2\xA7" "8\xE2\x86\x92 \xC2\xA7" "a" + a.substr(bar + 1) +
                                " \xC2\xA7" "7(likely; see /vigil " + a.substr(0, bar) + ")");
     }
+    // This pump's service events, through the Rust services, compared with the C++ results.
+    servicesShadow_.flush();
 
     {
         bool reset = false;
@@ -844,6 +869,8 @@ void Runtime::shutdown(JNIEnv* env) {
     settingsSync_.sync(host_.engine(), Settings::instance());   // "Player history" may have changed since the last pump
     host_.shutdown();   // the Rust engine flushes the history and stops
     Settings::instance().save();
+    servicesShadow_.stop();   // removes its tap before the service stops
+    utilities_.setRecorder(nullptr);
     identity::Service::instance().stop();
     if (env && menuScreen_) {
         env->DeleteGlobalRef(menuScreen_);

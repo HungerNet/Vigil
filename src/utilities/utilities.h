@@ -17,6 +17,8 @@
 
 namespace vigil {
 struct Setting;
+// The shadow's digests read private state (src/shadow/services_access.h, RUST_PLAN P6).
+struct ServicesAccess;
 }
 
 namespace vigil::utilities {
@@ -58,6 +60,7 @@ public:
     void clear();
 
 private:
+    friend struct ::vigil::ServicesAccess;
     mutable std::mutex mu_;
     std::deque<ActivityEntry> entries_;
     int counts_[4] = {};
@@ -104,6 +107,7 @@ public:
     bool pending() const { return scheduled_; }
 
 private:
+    friend struct ::vigil::ServicesAccess;
     bool enabled_ = false;
     bool scheduled_ = false;
     double lastTrigger_ = -1e18;
@@ -133,6 +137,7 @@ public:
     static bool parseQuit(const std::string& cleanLine, std::string& name);
 
 private:
+    friend struct ::vigil::ServicesAccess;
     struct Batch {
         std::vector<std::string> names;
         std::set<std::string> seen;
@@ -171,6 +176,7 @@ public:
     void reset();
 
 private:
+    friend struct ::vigil::ServicesAccess;
     void schedule(double nowMs);
     void prune(double nowMs);
     bool active_ = false;

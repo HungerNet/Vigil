@@ -1,6 +1,8 @@
 //! The C ABI from the Rust side (P4_PLAN.md V6): the boundary layout, that a frame crossing the ABI
 //! is the frame (every field, bit for bit, including NaN and −0), that hostile inputs are refused
-//! and never panic, and that a panic is caught and poisons the handle.
+//! and never panic, and that a panic is caught and poisons the handle. ABI 3 (P6): the services
+//! handle runs scripts exactly as the native runner does, refuses hostile scripts atomically and
+//! contains panics.
 
 #![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the C++ host does
 
@@ -127,12 +129,116 @@ fn boundary_layout_is_stable() {
         d.uint(v);
     }
     assert_eq!(vigil_rs_layout_digest(), d.value());
-    assert_eq!(vigil_rs_abi_version(), 2);
+    assert_eq!(vigil_rs_abi_version(), 3);
     assert_eq!(vigil_rs_panic_unwinds(), 1, "the workspace builds with panic = unwind");
     let info = vigil_rs_build_info();
     // SAFETY: a static string.
     let text = unsafe { std::slice::from_raw_parts(info.ptr, info.len) };
-    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 2)"));
+    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 3)"));
+}
+
+// ── ABI 3: the services (P6_PLAN.md §3.4, V8) ────────────────────────────────────────────────
+
+fn new_services() -> *mut VigilRsServices {
+    let mut h = std::ptr::null_mut();
+    // SAFETY: `h` is a valid out pointer.
+    assert_eq!(unsafe { vigil_rs_services_new(&mut h) }, STATUS_OK);
+    assert!(!h.is_null());
+    h
+}
+
+/// Runs a script through the ABI: the status and the results.
+fn services_run(h: *mut VigilRsServices, script: &[u8]) -> (i32, Vec<u8>) {
+    let mut out = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
+    // SAFETY: live (or null) handle, a valid range, a valid out pointer.
+    let st = unsafe { vigil_rs_services_run(h, VigilRsStr::of(script), &mut out) };
+    let bytes = if out.ptr.is_null() {
+        Vec::new()
+    } else {
+        // SAFETY: a buffer handed out by vigil_rs_services_run, read before it is freed.
+        unsafe { std::slice::from_raw_parts(out.ptr, out.len) }.to_vec()
+    };
+    // SAFETY: released exactly once (a null buffer is ignored).
+    unsafe { vigil_rs_buffer_free(out) };
+    (st, bytes)
+}
+
+fn services_message(h: *mut VigilRsServices) -> String {
+    let mut buf = [0u8; 512];
+    // SAFETY: live handle, a writable buffer of that size.
+    let n = unsafe { vigil_rs_services_message(h, buf.as_mut_ptr(), buf.len()) };
+    String::from_utf8_lossy(&buf[..n.min(buf.len())]).into_owned()
+}
+
+#[test]
+fn services_through_the_abi_equal_the_native_runner() {
+    let script = b"aw.enable 1\naw.chat 50726f7465637420796f757220626564 x408f400000000000 x4079000000000000\n\
+aw.due x4097700000000000\nqp.active 1 x0000000000000000\nqp.max 2 x0000000000000000\n\
+qp.spawn 4601 x4024000000000000\nqp.spawn 4602 x4024000000000000\nqp.poll x4086e00000000000\n\
+fn.mode 446f75626c6573\nid.reset\nid.final\n";
+    let h = new_services();
+    let (st, through) = services_run(h, script);
+    assert_eq!(st, STATUS_OK, "{}", services_message(h));
+    let native = vigil_services::script::Services::default().run(script).expect("native");
+    assert_eq!(through, native, "the ABI path is the native runner");
+    assert_eq!(through.split(|&c| c == b'\n').filter(|l| !l.is_empty()).count(), 11, "one result per event");
+    // State persists across calls on one handle: the same chunk again is a different session state.
+    let (st, again) = services_run(h, b"aw.due x4097700000000000\n");
+    assert_eq!(st, STATUS_OK);
+    assert!(again.starts_with(b"aw.due 1 d"), "{}", String::from_utf8_lossy(&again));
+    // SAFETY: freed once.
+    unsafe { vigil_rs_services_free(h) };
+}
+
+#[test]
+fn services_refuse_hostile_scripts_without_changing_anything() {
+    let h = new_services();
+    let (st, _) = services_run(h, b"aw.enable 1\n");
+    assert_eq!(st, STATUS_OK);
+    let before = services_run(h, b"aw.due x0000000000000000\n").1;
+    for bad in [
+        &b"aw.enable 2\n"[..],
+        b"nope\n",
+        b"aw.chat zz x0 x0\n",
+        b"aw.reset extra\n",
+        b"qp.spawn 99999999999 x0000000000000000\n",
+        b"act.count 7\n",
+        b"aw.reset\naw.enable\n", // the second line is refused, so the first is not applied either
+        b"id.observe - - - - 1 1 1 1 - x123\n",
+    ] {
+        let (st, out) = services_run(h, bad);
+        assert_eq!(st, STATUS_REFUSED, "{}", String::from_utf8_lossy(bad));
+        assert!(out.is_empty());
+        assert!(!services_message(h).is_empty());
+    }
+    assert_eq!(services_run(h, b"aw.due x0000000000000000\n").1, before, "refusals changed nothing");
+    // Null handle and null output are refused.
+    // A null handle is allowed by the contract (and refused).
+    assert_eq!(services_run(std::ptr::null_mut(), b"aw.reset\n").0, STATUS_REFUSED);
+    // SAFETY: a null out pointer is refused before anything is read.
+    let st = unsafe { vigil_rs_services_run(h, VigilRsStr::of(b"aw.reset\n"), std::ptr::null_mut()) };
+    assert_eq!(st, STATUS_REFUSED);
+    // A null pointer with a length is refused, not read.
+    let mut out = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
+    // SAFETY: the range is invalid on purpose; the function must refuse it without reading.
+    let st = unsafe { vigil_rs_services_run(h, VigilRsStr { ptr: std::ptr::null(), len: 5 }, &mut out) };
+    assert_eq!(st, STATUS_REFUSED);
+    // SAFETY: freed once.
+    unsafe { vigil_rs_services_free(h) };
+}
+
+#[test]
+fn a_services_panic_is_caught_and_poisons_the_handle() {
+    let h = new_services();
+    // SAFETY: live handle.
+    assert_eq!(unsafe { vigil_rs_services_selftest_panic(h) }, STATUS_PANICKED);
+    assert!(services_message(h).contains("self-test panic"));
+    assert_eq!(services_run(h, b"aw.reset\n").0, STATUS_POISONED);
+    // SAFETY: freed once; null is ignored.
+    unsafe {
+        vigil_rs_services_free(h);
+        vigil_rs_services_free(std::ptr::null_mut());
+    }
 }
 
 fn utf16(p: &Path) -> Vec<u16> {

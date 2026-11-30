@@ -10,6 +10,10 @@
 //! host opens), the user's marks after a UI edit, a history flush, the view update and the log
 //! queue. Every ABI 1 function is unchanged.
 //!
+//! ABI 3 (P6_PLAN.md §3.4) adds the services: a second opaque handle ([`VigilRsServices`]) that runs
+//! services scripts. No struct changes, so the layout digest is ABI 2's. Every ABI 2 function is
+//! unchanged.
+//!
 //! **Contract with the caller** (the C++ host, `src/shadow/shadow.cpp`):
 //!
 //! * a pointer argument is null or valid for the duration of the call; `{ptr, len}` ranges are
@@ -769,4 +773,147 @@ pub unsafe extern "C" fn vigil_rs_engine_message(handle: *mut VigilRsEngine, buf
 pub unsafe extern "C" fn vigil_rs_engine_selftest_panic(handle: *mut VigilRsEngine) -> i32 {
     // SAFETY: the caller's contract for `handle`.
     unsafe { call(handle, |_| panic!("vigil_rs self-test panic (expected)")) }
+}
+
+// ── ABI 3: the services (P6_PLAN.md §3.4) ────────────────────────────────────────────────────
+
+/// The services (`VigilRsServices`, opaque to C): utilities and identity tools, driven by services
+/// scripts (`vigil_services::script`).
+#[derive(Debug)]
+pub struct VigilRsServices {
+    services: vigil_services::script::Services,
+    poisoned: bool,
+    message: Vec<u8>,
+}
+
+/// Runs `f` on the services behind `handle`, inside `catch_unwind` (as [`call`] for an engine).
+///
+/// # Safety
+/// `handle` is null or a live handle from [`vigil_rs_services_new`], not used by another thread.
+unsafe fn call_services(
+    handle: *mut VigilRsServices,
+    f: impl FnOnce(&mut vigil_services::script::Services) -> Result<(), String>,
+) -> i32 {
+    // SAFETY: the caller guarantees `handle` is null or live and exclusively ours for this call.
+    let Some(h) = (unsafe { handle.as_mut() }) else { return STATUS_REFUSED };
+    if h.poisoned {
+        return STATUS_POISONED;
+    }
+    let services = &mut h.services;
+    match panic::catch_unwind(AssertUnwindSafe(|| f(services))) {
+        Ok(Ok(())) => {
+            h.message.clear();
+            STATUS_OK
+        }
+        Ok(Err(m)) => {
+            h.message = m.into_bytes();
+            STATUS_REFUSED
+        }
+        Err(_) => {
+            // The services may be half-way through an event: they are never used again.
+            h.poisoned = true;
+            h.message = panic_text();
+            STATUS_PANICKED
+        }
+    }
+}
+
+/// Creates the services; `*out` receives the handle (null on failure).
+///
+/// # Safety
+/// `out` is null or valid for one pointer write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_services_new(out: *mut *mut VigilRsServices) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    install_hook();
+    let made = panic::catch_unwind(|| {
+        Box::into_raw(Box::new(VigilRsServices {
+            services: vigil_services::script::Services::default(),
+            poisoned: false,
+            message: Vec::new(),
+        }))
+    });
+    let (handle, status) = match made {
+        Ok(h) => (h, STATUS_OK),
+        Err(_) => (std::ptr::null_mut(), STATUS_PANICKED),
+    };
+    // SAFETY: `out` is non-null and writable (the caller's contract).
+    unsafe { out.write(handle) };
+    status
+}
+
+/// Destroys the services (null is ignored).
+///
+/// # Safety
+/// `handle` is null or a live handle from [`vigil_rs_services_new`], freed exactly once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_services_free(handle: *mut VigilRsServices) {
+    if handle.is_null() {
+        return;
+    }
+    // SAFETY: the handle came from Box::into_raw in vigil_rs_services_new and is freed once.
+    let boxed = unsafe { Box::from_raw(handle) };
+    let _ = panic::catch_unwind(AssertUnwindSafe(move || drop(boxed)));
+}
+
+/// Runs a services script (events) and hands out the results, one line per event, in a buffer the
+/// caller releases with [`vigil_rs_buffer_free`]. The whole script is parsed before anything is
+/// applied: a refused script changes nothing.
+///
+/// # Safety
+/// `handle` is null or live; `script` satisfies the range contract; `out` is null or valid for one
+/// write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_services_run(
+    handle: *mut VigilRsServices,
+    script: VigilRsStr,
+    out: *mut VigilRsBuffer,
+) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    let mut results = Vec::new();
+    // SAFETY: the caller's contract for `handle` and `script`.
+    let status = unsafe {
+        call_services(handle, |s| {
+            let doc = bytes(&script, MAX_DOCUMENT, "services script")?;
+            results = s.run(doc)?;
+            Ok(())
+        })
+    };
+    let buffer =
+        if status == STATUS_OK { into_buffer(results) } else { VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 } };
+    // SAFETY: `out` is non-null and writable (the caller's contract).
+    unsafe { out.write(buffer) };
+    status
+}
+
+/// Copies the last refusal or panic message of the services (UTF-8, not NUL-terminated) into `buf`
+/// (at most `cap` bytes) and returns its full length. Works on poisoned services.
+///
+/// # Safety
+/// `handle` is null or live; a non-null `buf` is writable for `cap` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_services_message(handle: *mut VigilRsServices, buf: *mut u8, cap: usize) -> usize {
+    // SAFETY: the caller's contract for `handle` (read only).
+    let Some(h) = (unsafe { handle.as_ref() }) else { return 0 };
+    let n = h.message.len().min(cap);
+    if n > 0 && !buf.is_null() {
+        // SAFETY: `buf` is writable for `cap >= n` bytes and cannot overlap the handle's own vector.
+        unsafe { std::ptr::copy_nonoverlapping(h.message.as_ptr(), buf, n) };
+    }
+    h.message.len()
+}
+
+/// Test entry: panics inside the services' guard (`tests/services_shadow_tests.cpp`). Never called
+/// by the DLL.
+///
+/// # Safety
+/// `handle` is null or live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_services_selftest_panic(handle: *mut VigilRsServices) -> i32 {
+    // SAFETY: the caller's contract for `handle`.
+    unsafe { call_services(handle, |_| panic!("vigil_rs services self-test panic (expected)")) }
 }

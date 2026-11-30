@@ -15,6 +15,12 @@
  * engine the writer of the user's files; the host reads its state through vigil_rs_engine_view
  * (src/shadow/view.h), pushes the marks the user edits (vigil_rs_engine_set_user_marks) and writes
  * its queued log messages (vigil_rs_engine_take_log). Every ABI 1 function is unchanged.
+ *
+ * ABI 3 (RUST_PLAN.md P6, P6_PLAN.md 3.4): the services (utilities and identity tools) behind their
+ * own handle, run beside the C++ services in shadow mode. vigil_rs_services_run takes a services
+ * script (src/shadow/services_script.h) and returns one result line per event; the whole script is
+ * parsed first, so a refused script changes nothing. No struct changed: the layout digest is ABI 2's.
+ * Every ABI 2 function is unchanged.
  * Threading: one handle, one thread at a time. Every function that does work catches panics: a
  * panic returns VIGIL_RS_PANICKED and poisons the handle (later calls return VIGIL_RS_POISONED). */
 
@@ -25,7 +31,7 @@
 extern "C" {
 #endif
 
-#define VIGIL_RS_ABI_VERSION 2u
+#define VIGIL_RS_ABI_VERSION 3u
 
 #define VIGIL_RS_OK 0
 #define VIGIL_RS_REFUSED 1   /* null pointer, bad document or frame: nothing changed */
@@ -144,6 +150,15 @@ int32_t vigil_rs_engine_view(VigilRsEngine* engine, uint8_t full, VigilRsBuffer*
 int32_t vigil_rs_engine_take_log(VigilRsEngine* engine, VigilRsBuffer* out);
 /* Test entry (tests/shadow_tests.cpp, tools/shadow): panics inside the guard. Never called by the DLL. */
 int32_t vigil_rs_engine_selftest_panic(VigilRsEngine* engine);
+
+/* ABI 3: the services. */
+typedef struct VigilRsServices VigilRsServices; /* opaque */
+int32_t vigil_rs_services_new(VigilRsServices** out);
+void vigil_rs_services_free(VigilRsServices* services);
+int32_t vigil_rs_services_run(VigilRsServices* services, VigilRsStr script, VigilRsBuffer* out);
+size_t vigil_rs_services_message(VigilRsServices* services, uint8_t* buf, size_t cap);
+/* Test entry (tests/services_shadow_tests.cpp): panics inside the guard. Never called by the DLL. */
+int32_t vigil_rs_services_selftest_panic(VigilRsServices* services);
 
 #ifdef __cplusplus
 }

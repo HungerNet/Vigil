@@ -8,6 +8,7 @@
 #include "../detection/engine.h"
 #include "../detection/trace.h"
 #include "../shadow/host.h"
+#include "../shadow/services_shadow.h"
 #include "../ui/app.h"
 #include "chat.h"
 #include "context.h"
@@ -91,6 +92,8 @@ private:
     ContextDetector context_;
     ChatReader chat_;
     UtilitiesRuntime utilities_;
+    // RUST_PLAN.md P6: the Rust services beside the C++ services (shadow/services_shadow.h).
+    shadow::ServicesShadow servicesShadow_;
     std::uint64_t alertSeq_ = 0;
     std::vector<std::string> pendingChat_;   // chat lines for the next engine frame
     std::uint64_t briefedMatch_ = 0;         // last match announced in chat
@@ -144,6 +147,7 @@ private:
     // The RenderGlobal hook is installed the first time someone needs highlighting, not at startup.
     bool worldHookNeeded_ = false;
     Setting* anyServer_ = nullptr;
+    Setting* servicesShadowEnabled_ = nullptr;   // diagnostics.servicesShadow (hidden; read at start)
 };
 
 }  // namespace vigil::game

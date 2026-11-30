@@ -18,6 +18,7 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 | Rust engine parity | The Rust engine's entire state — natively and through the DLL's engine host — equals what the C++ engine produced (the frozen reference) on the corpus under 416 configurations and on 1 000 generated scenarios, and so do its persistence sinks (journal, history, log channel, marks file, profiles) and the marks state machine; it reproduces the golden outcome byte for byte | `engine_parity.py`, `replay-check --engine`, `cargo test` | CI (§9) |
 | Rust test parity | Every C++ engine test has a Rust counterpart of the same name that passes, counts the same expectations and feeds the engine the same frames (the C++ suites drive the Rust engine through the host; three retired tests keep their last C++ record); property tests of every §5 invariant | `test_parity.py`, `cargo test` | CI (§10) |
 | Engine host | The Rust engine as Vigil.dll runs it: the view equals it after every call; with live-like host events every session equals the C++ engine's reference after every frame, at the end and in the files written; a Rust failure restarts a fresh engine, a second one stops it without losing the user's marks; every injected fault is handled or seen; the ABI refuses hostile input and contains panics | `VigilShadow --all`, `shadow_tests`, `vigil-ffi` tests | CI (§12); in game: Status → Diagnostics "Engine", "Engine view" |
+| Rust services | The Rust utilities and identity tools equal the C++ services: every text function on a corpus (all 256 byte values in every position class), every event and every request of 1 000 generated sessions (natively and through the ABI), the settings declaration, the feature tests mirrored; the shadow in the DLL records, compares, reports and stops safely | `cargo test` (`vigil-services`), `VigilServices --all`, `services_parity.py`, `services_shadow_tests` | CI (§13); in game: Status → Diagnostics "Services shadow" |
 | Self-check | `Vigil.exe` embeds the runtime of the same version and build | `Vigil.exe --self-check` | CI (build + publish) |
 | UI smoke | Every page renders | `VigilPreview --shot` | CI (informational) |
 | Preview review | Layout, language, motion look right | `VigilPreview` screenshots | Each UI change, by hand |
@@ -32,6 +33,7 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 | `records` | 11 | 78 | Marks (confirm/watch/exempt rules, notes, reasons, search), add-by-name binding, engine exemption, marks/settings format guards, JSON round trip, saved profiles (round trip, check remapping, hostile files, store) |
 | `validation` | 10 | 199 | Match lifecycle, player-state table, envelopes, determinism, trace round trip, golden trace; engine configuration (declaration = committed fixture, registry changes only between frames, engines share nothing, exact config documents, hostile documents refused) |
 | `ui_logic` | 5 | 60 | Typed slider values, focus order, uncertain-finding wording, interface sounds, higher contrast |
+| `services_shadow` (P6) | 9 | 32 | The Rust services beside the C++ services: they agree over pumps of utility calls and the identity scenario (every request compared), a difference is found and reported (both results, the key masked), a Rust panic, a refused chunk and a tap overflow stop the shadow and nothing else, off means off, the C++ services behave the same with or without it, secrets are masked, the cost stays within budget |
 | `shadow` (the engine host) | 13 | 62 | The Rust engine runs (every frame, every view update checked, view = Rust's full state), the user's marks untouched at start and an edit saved = what the C++ store writes, one writer per file, a failed engine restarts (new session, own journal), a second failure stops it and later marks edits are still saved, an engine that cannot start leaves the Records working, a broken view repaired or (unrepairable) restarted then stopped, host events, configuration changes; ABI and start checks, the user-marks bytes, refusals, a caught panic poisons the handle |
 
 `detection`, `records` and `validation` drive the engine through `tests/engine_world.h`: the Rust
@@ -51,8 +53,9 @@ build\Release\validation_tests.exe --counts   # also expectations and frame dige
 ```
 
 The engine-level suites (`detection`, `validation`, `records`) have Rust twins of the same names in
-`rust/crates/vigil-detection/tests` (§10): adding or changing a test there means doing the same on
-the other side in the same pull request.
+`rust/crates/vigil-detection/tests` (§10), and since P6 the `features` suite has its twin in
+`rust/crates/vigil-services/tests/features.rs`: adding or changing a test there means doing the same
+on the other side in the same pull request.
 
 All suites share [`tests/test_framework.h`](../tests/test_framework.h) (`EXPECT`, filters,
 summary) and engine-level suites share the simulator in [`tests/sim.h`](../tests/sim.h): a vanilla
@@ -164,7 +167,7 @@ falsified once (docs/RUST_P3B_REPORT.md §5).
 |---|---|---|
 | Workflow lint | ✅ | `actionlint` (with shellcheck) on every workflow |
 | Version, changelog, docs, golden trace, engine globals | ✅ | `tools/ci/validate_repo.py metadata · links · golden · engine-globals` |
-| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the Rust engine is Vigil's only engine); all suites, the engine host tests and the engine host offline against the C++ reference (§12), the format fixtures; the DLL contains the Rust engine; golden replay; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; engine parity with sinks, shadow digests and marks scripts against the C++ engine's frozen outputs (§9); test parity (§10); `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
+| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the Rust engine is Vigil's only engine); all suites, the engine host tests and the engine host offline against the C++ reference (§12), the format fixtures; the DLL contains the Rust engine; golden replay; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; engine parity with sinks, shadow digests and marks scripts against the C++ engine's frozen outputs (§9); test parity (§10, with `features`); services parity (§13); `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
 | UI smoke renders | informational | Every page rendered on the runner; screenshots uploaded |
 | Java shims reproducible | informational | javac output differs across JDK patches |
 | Validation complete | ✅ | One status for branch protection |
@@ -368,3 +371,40 @@ build\Release\VigilShadow.exe --host-bench --count 100
 "stopped", "unavailable" with the reason) and "Engine view" counts the updates of what you see,
 each verified. A restart, stop or repair is a bug report: send the Diagnostics report,
 `runtime.log` and, where possible, a trace of the session (reproduce with `VigilShadow --trace`).
+
+## 13. The services (RUST_PLAN P6)
+
+`rust/crates/vigil-services` is `src/utilities` and `src/identity` in Rust. The C++ services drive
+Vigil; the Rust ones run beside them in the DLL (shadow mode, RUST_PLAN §6.3) and are proven equal
+offline. Everything is expressed in one language, the **services script**
+(`vigil-services/src/script.rs`, `src/shadow/services_script.*`): an *event* is a call the runtime
+makes on a utility object, or a section the identity service ran under its mutex with the settings
+and clock values it read and the fetch result; its *result* is the return values and a digest of the
+state it touched. The C++ side produces events and results; the Rust side runs the events and must
+return the same results.
+
+| Instrument | Where | Proves |
+|---|---|---|
+| Text functions | `tests/fixtures/services/parsers.txt` (written by `VigilServices --write-fixtures`, checked on every build by `VigilServices --fixtures`), `cargo test` (`tests/fixtures.rs`) | Every text function — `stripFormatting`, `trim`, the Auto Who triggers, join/quit, final kill, bed break, Quick Buy, modes, UUIDs, base64, textures, the nick pool — equals C++ on 4 100+ inputs: hand-written, all 256 byte values in every position class of every pattern, generated lines and mutations. One input on which MSVC's `std::regex` throws (`error_complexity`) is the documented divergence |
+| Settings | `settings.json`, `nick-pool.txt` | The Rust declaration and pool are the registry's and the C++ set |
+| Generated sessions | `VigilServices --all` (CTest `services_mode`), `tools/ci/services_parity.py` (CTest `services_parity`, CI) | 1 000 sessions (≈ 800 000 events): the utilities as `UtilitiesRuntime` calls them, with time steps at every limit and edge probes; the real identity service with its worker thread, quiescent and free-running, and a scripted fetcher (good, malformed, hostile, 204/401/403/404/429/500, transport failures). The Rust services — through the ABI as the DLL runs them, and natively — return every C++ result; **every request** (≈ 1 600 Mojang and Bordic URLs) is identical in order and bytes (`requests.txt` against the Rust `id.begin` results) |
+| Feature tests | `vigil-services/tests/features.rs`, `test_parity.py` | The 7 `features` tests mirrored by name, 52 = 52 expectations, green; the Rust `identity service` runs the threaded Rust service with an injected fetcher |
+| The shadow | `services_shadow_tests` (CTest `services_shadow`) | §2 |
+| ABI | `vigil-ffi/tests/abi.rs` | ABI 3; a script through the ABI = the native runner; hostile scripts refused atomically, never a panic; a panic caught and the handle poisoned |
+| Robustness | `vigil-services/tests/robustness.rs` | No panic on 30 000 random and mutated inputs to every parser and the script runner; the bed-break matcher linear on lines that make MSVC give up |
+| Cost | `VigilServices --bench`, `services_shadow_tests` | ≈ 13 µs per pump (budget 1 ms) |
+
+```powershell
+build\Release\VigilServices.exe --all --count 1000 --work services-work --fixtures tests\fixtures\services
+python tools\ci\services_parity.py --cpp build\Release\VigilServices.exe --rust rust\target\release\vigil-services.exe --work services-parity
+build\Release\VigilServices.exe --write-fixtures tests\fixtures\services   # only with an intended, reviewed change
+```
+
+**When it fails:** the first differing event is printed with both results. A Rust bug is fixed on the
+Rust side; a C++ change that is intended changes the fixtures in the same pull request (their
+README). Never regenerate a fixture to make a check pass.
+
+**Live** (LIVE_VALIDATION L23): Status → Diagnostics "Services shadow" reads "N events · no
+differences". A difference writes `shadow/services-difference-<time>.txt` (chat lines and names —
+private; the Bordic key masked) and stops the comparison; reproduce it from the report's chunk with
+`vigil-services run`.

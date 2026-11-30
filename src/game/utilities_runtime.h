@@ -2,6 +2,7 @@
 // Vigil game layer — runs the Utilities (src/utilities) against the live client: chat lines,
 // player spawns, the Bed Wars shop and keyboard shortcuts.
 
+#include "../shadow/services_script.h"
 #include "../utilities/utilities.h"
 #include "context.h"
 
@@ -29,6 +30,9 @@ public:
     bool onMouse(UINT msg);
     // Keyboard shortcut; returns the utility it toggled, or nullptr.
     Setting* onHotkey(int vk);
+    // RUST_PLAN P6: every call on the utility objects is also handed to the services shadow
+    // (shadow/services_shadow.h); nullptr: nothing is recorded.
+    void setRecorder(shadow::ServicesRecorder* r);
 
 private:
     void announce(JNIEnv* env, jobject mc, const std::string& text);
@@ -36,9 +40,11 @@ private:
     bool quickBuyVisible(JNIEnv* env, jobject screen);
     bool replayClick(JNIEnv* env, jobject mc, jobject screen, int& slotOut);
 
-    utilities::AutoWho autoWho_;
-    utilities::PartyChatDetector party_;
-    utilities::QueuePartyDetector queue_;
+    // The C++ objects, behind mirrors with the same methods (shadow/services_script.h).
+    shadow::AutoWhoMirror autoWho_;
+    shadow::PartyChatMirror party_;
+    shadow::QueueMirror queue_;
+    shadow::ServicesRecorder* recorder_ = nullptr;
     std::atomic<bool> quickBuyOpen_{false};
     std::atomic<int> pendingClicks_{0};
     std::atomic<bool> buttonHeld_{false};

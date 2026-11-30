@@ -15,8 +15,16 @@ version = "0.1.0"
 dependencies = [
  "vigil-detection",
  "vigil-formats",
+ "vigil-services",
 ]
 
 [[package]]
 name = "vigil-formats"
 version = "0.1.0"
+
+[[package]]
+name = "vigil-services"
+version = "0.1.0"
+dependencies = [
+ "vigil-formats",
+]

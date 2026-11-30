@@ -168,6 +168,7 @@ if(VIGIL_RUST_ENGINE)
     file(GLOB_RECURSE VIGIL_RS_SOURCES CONFIGURE_DEPENDS
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/src/*.rs")
     add_custom_command(OUTPUT "${VIGIL_RS_LIB}"
         COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release -p vigil-ffi --lib
@@ -177,6 +178,8 @@ if(VIGIL_RUST_ENGINE)
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/src/identity/nick_skins.inc"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/Cargo.toml"
         COMMENT "cargo build -p vigil-ffi (vigil_rs.lib, static CRT, panic = unwind)"
         VERBATIM)
@@ -189,6 +192,16 @@ if(VIGIL_RUST_ENGINE)
     add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp)
     target_link_libraries(vigil_shadow PUBLIC vigil_shadow_core vigil_rs)
     add_dependencies(vigil_shadow vigil_rs_build)
+    # RUST_PLAN.md P6 (P6_PLAN.md §3.4): the Rust services beside the C++ services. The digests and
+    # the script (the mirrors UtilitiesRuntime calls, the identity tap's lines), the services' C ABI
+    # wrapper and the shadow itself.
+    add_library(vigil_services_shadow STATIC
+        src/shadow/services_digest.cpp
+        src/shadow/services_script.cpp
+        src/shadow/rust_services.cpp
+        src/shadow/services_shadow.cpp
+    )
+    target_link_libraries(vigil_services_shadow PUBLIC vigil_services vigil_shadow)
 endif()
 
 # ── Vigil.dll (runtime injected into the game) and Vigil.exe (the only file users run) ───────
@@ -212,7 +225,7 @@ if(VIGIL_BUILD_DLL)
         assets/vigil.rc
     )
     target_include_directories(Vigil PRIVATE ${JNI_INCLUDE_DIRS})
-    target_link_libraries(Vigil PRIVATE vigil_ui vigil_shadow bcrypt version)
+    target_link_libraries(Vigil PRIVATE vigil_ui vigil_shadow vigil_services_shadow bcrypt version)
 
     # Vigil.exe embeds Vigil.dll as a plain (uncompressed, unencrypted) resource and writes it to
     # a fixed, versioned path at run time. The embedding script is generated so it can name the
@@ -291,6 +304,17 @@ if(VIGIL_BUILD_TESTS)
         add_test(NAME shadow_mode COMMAND VigilShadow --all --count 1000 --work "${CMAKE_BINARY_DIR}/shadow-mode"
                  --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
                  --expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/host-sessions.txt")
+
+        # RUST_PLAN.md P6: the services shadow as the DLL builds it, and the offline harness — the
+        # fixtures are what this build writes; generated sessions through the C++ services and the
+        # Rust services behind the ABI agree on every event (P6_PLAN.md V2-V4, V7).
+        add_executable(services_shadow_tests tests/services_shadow_tests.cpp)
+        target_link_libraries(services_shadow_tests PRIVATE vigil_services_shadow)
+        add_test(NAME services_shadow COMMAND services_shadow_tests)
+        add_executable(VigilServices tools/services/services.cpp)
+        target_link_libraries(VigilServices PRIVATE vigil_services_shadow)
+        add_test(NAME services_mode COMMAND VigilServices --all --count 1000 --work "${CMAKE_BINARY_DIR}/services-mode"
+                 --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services")
     endif()
 endif()
 
@@ -332,4 +356,10 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
              COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
                      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/test_parity.py"
                      --cpp-dir "$<TARGET_FILE_DIR:detection_tests>" --rust-dir "${CMAKE_CURRENT_SOURCE_DIR}/rust" --cargo "${CARGO}")
+    # P6: the C++ services and the native Rust services (vigil-services run) on the same generated
+    # sessions: every result line identical, every request identical (docs/VALIDATION.md §13).
+    add_test(NAME services_parity
+             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/services_parity.py"
+                     --cpp "$<TARGET_FILE:VigilServices>" --rust "${VIGIL_CARGO_TARGET}/release/vigil-services.exe"
+                     --work "${CMAKE_BINARY_DIR}/services-parity" --count 1000)
 endif()

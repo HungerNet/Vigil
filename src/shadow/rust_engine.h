@@ -19,6 +19,11 @@
 
 namespace vigil::shadow {
 
+// Checks the linked Rust library before any handle is made: its C ABI version, the layout of the
+// boundary structs, its panic policy. Fills `abi` and `buildInfo`; on failure, one line in `failure`.
+// Shared by the engine and the services (rust_services.h).
+bool checkRustLibrary(std::string& failure, std::uint32_t& abi, std::string& buildInfo);
+
 class RustEngine {
 public:
     RustEngine();

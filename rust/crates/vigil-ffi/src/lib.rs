@@ -21,6 +21,10 @@
 //! * the crate is built with `panic = "unwind"`, which the host checks
 //!   ([`abi::vigil_rs_panic_unwinds`]) before it creates an engine.
 //!
+//! Since P6 the library also carries the **services** (`vigil_services`: utilities and identity
+//! tools), behind their own handle ([`abi::vigil_rs_services_new`]): the DLL runs them beside the
+//! C++ services in shadow mode and compares every event's result (P6_PLAN.md §3.4).
+//!
 //! Unsafe code exists only in [`abi`].
 
 pub mod abi;
@@ -28,11 +32,13 @@ pub mod handle;
 
 /// The C ABI version (`VIGIL_RS_ABI_VERSION` in `vigil_rs.h`). Bumped whenever a function, a struct
 /// or a meaning changes (RUST_PLAN.md §11.5). 2: P5's primary role (paths, user marks, history
-/// flush, view, log queue; the `VigilRsWStr` struct).
-pub const ABI_VERSION: u32 = 2;
+/// flush, view, log queue; the `VigilRsWStr` struct). 3: P6's services (`vigil_rs_services_*`: the
+/// utilities and identity tools run beside the C++ services in shadow mode); every ABI 2 function,
+/// struct and meaning unchanged.
+pub const ABI_VERSION: u32 = 3;
 
 /// The library's build information, also the marker CI looks for in the shipped DLL.
-pub const BUILD_INFO: &str = concat!("vigil-rs ", env!("CARGO_PKG_VERSION"), " (Vigil Rust engine, C ABI 2)");
+pub const BUILD_INFO: &str = concat!("vigil-rs ", env!("CARGO_PKG_VERSION"), " (Vigil Rust engine, C ABI 3)");
 
 pub const STATUS_OK: i32 = 0;
 /// A null pointer, a bad document or a bad frame: refused, the engine is unchanged.

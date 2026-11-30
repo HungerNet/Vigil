@@ -1,6 +1,26 @@
 # Technical debt report
 
-Last reviewed in the Rust P5 completion pass (the C++ engine removed). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+Last reviewed in the Rust P6 pass (services in Rust, shadow mode). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+
+## Found in Rust P6, left as they are (behavior-preserving pass)
+
+| Item | Risk | Recommendation |
+|---|---|---|
+| **`identity::parseBedBreak` can throw.** MSVC's `std::regex` gives up with `regex_error` (`error_complexity`) on a chat line with about a thousand unmatched `bed #` candidates (≈ 19 KB; measured, P6_PLAN A10). Nothing catches it between `Service::onChatLine` and the JNI native (`Runtime::readChat` → `pump` → `nativeClientPump`): such a line would terminate the game | Hypixel never sends one; a hostile server could, with "Run outside Hypixel" on. The C++ services still drive, so the risk is live | Fix **right after P6** as its own reviewed change (a `try` around the two parsers in `onChatLine`, treating a throw as "not a counter line"), or by the services switch: the Rust matcher is linear and cannot throw. Recorded in `tests/fixtures/services/parsers.txt` as the one documented divergence |
+| **`QueuePartyDetector::poll` never ends on a run of ids ending at `INT_MAX`** (`for (int id = minId; id <= maxId; ++id)` overflows) | Unreachable live: entity ids are small | The Rust port's range terminates (expected implementation difference). The generator never produces `INT_MAX`. Gone with the C++ services |
+| `utilities::Activity` and `identity::Service` read the wall clock themselves | Only timestamps shown to the user; no decision depends on them | The Rust services take the clock as an input; the C++ ones go with the switch |
+
+## Introduced deliberately in Rust P6 (accepted)
+
+| Item | Why | When to revisit |
+|---|---|---|
+| **Two implementations of the services run in the game** (the Rust services beside the C++ services, shadow mode) | RUST_PLAN §6.3: one release of live comparison before a switch. Cost measured ≈ 13 µs per pump (V10), bounded by a 1 ms average budget, a caught-panic stop, a 4 096-event tap limit and a hidden switch (`diagnostics.servicesShadow`) | The services switch (first step of P7, gated by L23); the C++ services are removed one release later (§11.4) |
+| `identity::Service` reads its settings **once per locked section** (`Config`) and its clock through one function, and has a **tap** | So that every section can be replayed exactly; the values are the ones the section would have read (it holds the mutex for microseconds) | Gone with the C++ services |
+| `friend struct ServicesAccess` in four utility classes and the identity service; a test-only accessor creates private services with a shorter pause | The digests read private state, as `EngineAccess` does for the engine model; the harness needs fresh, fast services | Gone with the C++ services |
+| **The HTTPS transport stays C++** (`net/http.cpp`, WinHTTP) | A shadow can never send a request (lookups would be doubled; Bordic keys are rate-limited), so a Rust transport could only be validated live after a switch | Decide at the services switch: WinHTTP by hand in `vigil-ffi`'s unsafe module, or the C++ transport injected as the fetcher |
+| The C ABI is version 3 (services added); the engine's shadow-role functions are still there | Adding functions is a change of the ABI (§11.5); nothing of ABI 2 changed (layout digest identical) | Drop the shadow-role functions at the next ABI version, as planned |
+| Services digests exist twice (`src/shadow/services_digest.cpp`, `vigil-services/src/digest.rs`) | Comparing full state text per event would be slower and larger; both are proven twins on every build (every result line includes them) | Gone with the C++ services |
+| The tap's events of the shadow are kept until the next pump (at most 4 096) | The identity service runs on the worker and UI threads; the Rust handle is used on the Minecraft thread only | — |
 
 ## Introduced deliberately in the Rust P5 completion (accepted)
 
