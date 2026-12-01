@@ -2,13 +2,8 @@
 
 #include "services_script.h"
 
-#include "services_access.h"
-
-#include <cctype>
 #include <cstdio>
 #include <cstring>
-#include <mutex>
-#include <optional>
 
 namespace vigil::shadow {
 
@@ -44,8 +39,6 @@ std::string tokCfg(const identity::Config& c) {
     return tokBool(c.skinDenick) + " " + tokBool(c.autoLookup) + " " + tokBool(c.numberDenick) + " " + tokBool(c.announce) + " " +
            tokBytes(c.bordicKey);
 }
-
-// ── Reading result and event lines (the services switch) ─────────────────────────────────────
 
 namespace {
 
@@ -143,25 +136,6 @@ public:
         std::memcpy(&v, &bits, sizeof v);
         return v;
     }
-    // A clock value or "-" (the section read none).
-    bool optNum(double& v) {
-        if (i_ < t_.size() && t_[i_] == "-") {
-            ++i_;
-            v = 0.0;
-            return false;
-        }
-        v = num();
-        return true;
-    }
-    identity::Config cfg() {
-        identity::Config c;
-        c.skinDenick = boolean();
-        c.autoLookup = boolean();
-        c.numberDenick = boolean();
-        c.announce = boolean();
-        c.bordicKey = bytes();
-        return c;
-    }
 
 private:
     std::vector<std::string> t_;
@@ -177,6 +151,7 @@ bool readUnit(const std::string& line, const char* op) {
     return same && r.done();
 }
 
+// "<op> <bool> <digest>".
 bool readBool(const std::string& line, const char* op, bool& out) {
     Reader r(line);
     const bool same = r.word() == op;
@@ -185,127 +160,24 @@ bool readBool(const std::string& line, const char* op, bool& out) {
     return same && r.done();
 }
 
-// Runs one call with the Rust services driving (P7_PLAN.md §3.2): the C++ object first when it
-// stands by, then the Rust services; the value is read from the Rust result line unless the C++
-// object must answer (a take-over, or a result that cannot be read — reported).
-template <class T, class Call, class Line, class Parse>
-T driven(ServicesRecorder* rec, const std::string& event, Call call, Line line, Parse parse) {
-    std::optional<T> cpp;
-    std::string cppLine;
-    if (rec->standby()) {
-        cpp = call();
-        cppLine = line(*cpp);
-    }
-    const std::string got = rec->drive(event, cppLine);
-    if (!got.empty()) {
-        T value{};
-        if (parse(got, value)) return value;
-        rec->failed("an unreadable Rust result (" + event.substr(0, event.find(' ')) + ")");
-    }
-    if (!cpp) cpp = call();
-    return *cpp;
+// One call answered by the Rust services (P7A_COMPLETION_PLAN.md §3.2): the value read from the
+// result line, or `idle` when nothing answers or the line cannot be read (reported).
+template <class T, class Parse>
+T ask(ServicesCaller* c, const std::string& event, T idle, Parse parse) {
+    if (!c) return idle;
+    const std::string got = c->call(event);
+    if (got.empty()) return idle;
+    T value{};
+    if (parse(got, value)) return value;
+    c->unreadable(event, got);
+    return idle;
 }
 
-// The same for a call without a value.
-template <class Call, class Line>
-void drivenUnit(ServicesRecorder* rec, const std::string& event, const char* op, Call call, Line line) {
-    driven<bool>(
-        rec, event, [&] { call(); return true; }, [&](bool) { return line(); },
-        [&](const std::string& got, bool& v) { v = true; return readUnit(got, op); });
-}
-
-}  // namespace
-
-// ── Utilities ────────────────────────────────────────────────────────────────────────────────
-
-void AutoWhoMirror::put(std::string event, std::string result) {
-    rec_->record(std::move(event), std::move(result) + " " + tokDigest(ServicesAccess::autoWho(a_)));
-}
-
-void AutoWhoMirror::setEnabled(bool on) {
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, "aw.enable " + tokBool(on), "aw.enable", [&] { a_.setEnabled(on); },
-                   [&] { return "aw.enable " + tokDigest(ServicesAccess::autoWho(a_)); });
-        return;
-    }
-    a_.setEnabled(on);
-    if (rec_ && rec_->recording()) put("aw.enable " + tokBool(on), "aw.enable");
-}
-
-bool AutoWhoMirror::onChat(const std::string& cleanLine, double nowMs, double delayMs) {
-    if (rec_ && rec_->driving()) {
-        return driven<bool>(
-            rec_, "aw.chat " + tokBytes(cleanLine) + " " + tokNum(nowMs) + " " + tokNum(delayMs),
-            [&] { return a_.onChat(cleanLine, nowMs, delayMs); },
-            [&](bool r) { return "aw.chat " + tokBool(r) + " " + tokDigest(ServicesAccess::autoWho(a_)); },
-            [](const std::string& got, bool& v) { return readBool(got, "aw.chat", v); });
-    }
-    const bool r = a_.onChat(cleanLine, nowMs, delayMs);
-    if (rec_ && rec_->recording()) put("aw.chat " + tokBytes(cleanLine) + " " + tokNum(nowMs) + " " + tokNum(delayMs), "aw.chat " + tokBool(r));
-    return r;
-}
-
-bool AutoWhoMirror::due(double nowMs) {
-    if (rec_ && rec_->driving()) {
-        return driven<bool>(
-            rec_, "aw.due " + tokNum(nowMs), [&] { return a_.due(nowMs); },
-            [&](bool r) { return "aw.due " + tokBool(r) + " " + tokDigest(ServicesAccess::autoWho(a_)); },
-            [](const std::string& got, bool& v) { return readBool(got, "aw.due", v); });
-    }
-    const bool r = a_.due(nowMs);
-    if (rec_ && rec_->recording()) put("aw.due " + tokNum(nowMs), "aw.due " + tokBool(r));
-    return r;
-}
-
-void AutoWhoMirror::markSent() {
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, "aw.sent", "aw.sent", [&] { a_.markSent(); }, [&] { return "aw.sent " + tokDigest(ServicesAccess::autoWho(a_)); });
-        return;
-    }
-    a_.markSent();
-    if (rec_ && rec_->recording()) put("aw.sent", "aw.sent");
-}
-
-void AutoWhoMirror::markFailed(double nowMs) {
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, "aw.failed " + tokNum(nowMs), "aw.failed", [&] { a_.markFailed(nowMs); },
-                   [&] { return "aw.failed " + tokDigest(ServicesAccess::autoWho(a_)); });
-        return;
-    }
-    a_.markFailed(nowMs);
-    if (rec_ && rec_->recording()) put("aw.failed " + tokNum(nowMs), "aw.failed");
-}
-
-void AutoWhoMirror::reset() {
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, "aw.reset", "aw.reset", [&] { a_.reset(); }, [&] { return "aw.reset " + tokDigest(ServicesAccess::autoWho(a_)); });
-        return;
-    }
-    a_.reset();
-    if (rec_ && rec_->recording()) put("aw.reset", "aw.reset");
-}
-
-void PartyChatMirror::onChat(const std::string& cleanLine, double nowMs) {
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, "pc.chat " + tokBytes(cleanLine) + " " + tokNum(nowMs), "pc.chat", [&] { p_.onChat(cleanLine, nowMs); },
-                   [&] { return "pc.chat " + tokDigest(ServicesAccess::partyChat(p_)); });
-        return;
-    }
-    p_.onChat(cleanLine, nowMs);
-    if (rec_ && rec_->recording()) {
-        rec_->record("pc.chat " + tokBytes(cleanLine) + " " + tokNum(nowMs), "pc.chat " + tokDigest(ServicesAccess::partyChat(p_)));
-    }
-}
-
-namespace {
-
-std::string pollLine(const std::vector<utilities::PartyAnnouncement>& out) {
-    std::string r = "pc.poll " + std::to_string(out.size());
-    for (const auto& a : out) {
-        r += " " + tokBool(a.joined) + " " + std::to_string(a.size) + " " + std::to_string(a.names.size());
-        for (const auto& n : a.names) r += " " + tokBytes(n);
-    }
-    return r;
+void askUnit(ServicesCaller* c, const std::string& event, const char* op) {
+    ask<bool>(c, event, false, [op](const std::string& got, bool& v) {
+        v = true;
+        return readUnit(got, op);
+    });
 }
 
 bool readPoll(const std::string& line, std::vector<utilities::PartyAnnouncement>& out) {
@@ -326,13 +198,7 @@ bool readPoll(const std::string& line, std::vector<utilities::PartyAnnouncement>
     return r.done();
 }
 
-std::string queueLine(const utilities::QueuePartyDetector::Result& r) {
-    std::string s = "qp.poll " + tokBool(r.requeueSuggested) + " " + std::to_string(r.parties.size());
-    for (const auto& p : r.parties) s += " " + std::to_string(p.size) + " " + std::to_string(p.minId) + " " + std::to_string(p.maxId);
-    return s;
-}
-
-bool readQueue(const std::string& line, utilities::QueuePartyDetector::Result& out) {
+bool readQueue(const std::string& line, utilities::QueueResult& out) {
     Reader r(line);
     if (r.word() != "qp.poll") return false;
     out.requeueSuggested = r.boolean();
@@ -349,243 +215,104 @@ bool readQueue(const std::string& line, utilities::QueuePartyDetector::Result& o
     return r.done();
 }
 
-}  // namespace
+// "<op> <a> <b>" (aw.state: two booleans; qp.state: a boolean and an integer).
+struct Pair {
+    bool first = false;
+    long long second = 0;
+};
 
-std::vector<utilities::PartyAnnouncement> PartyChatMirror::poll(double nowMs) {
-    if (rec_ && rec_->driving()) {
-        return driven<std::vector<utilities::PartyAnnouncement>>(
-            rec_, "pc.poll " + tokNum(nowMs), [&] { return p_.poll(nowMs); },
-            [&](const std::vector<utilities::PartyAnnouncement>& out) { return pollLine(out) + " " + tokDigest(ServicesAccess::partyChat(p_)); },
-            [](const std::string& got, std::vector<utilities::PartyAnnouncement>& v) { return readPoll(got, v); });
-    }
-    auto out = p_.poll(nowMs);
-    if (rec_ && rec_->recording()) rec_->record("pc.poll " + tokNum(nowMs), pollLine(out) + " " + tokDigest(ServicesAccess::partyChat(p_)));
-    return out;
-}
-
-void PartyChatMirror::reset() {
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, "pc.reset", "pc.reset", [&] { p_.reset(); }, [&] { return "pc.reset " + tokDigest(ServicesAccess::partyChat(p_)); });
-        return;
-    }
-    p_.reset();
-    if (rec_ && rec_->recording()) rec_->record("pc.reset", "pc.reset " + tokDigest(ServicesAccess::partyChat(p_)));
-}
-
-void QueueMirror::setActive(bool active, double nowMs) {
-    const std::string ev = "qp.active " + tokBool(active) + " " + tokNum(nowMs);
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, ev, "qp.active", [&] { q_.setActive(active, nowMs); }, [&] { return "qp.active " + tokDigest(ServicesAccess::queue(q_)); });
-        return;
-    }
-    q_.setActive(active, nowMs);
-    if (rec_ && rec_->recording()) rec_->record(ev, "qp.active " + tokDigest(ServicesAccess::queue(q_)));
-}
-
-void QueueMirror::setMaxPartySize(int n, double nowMs) {
-    const std::string ev = "qp.max " + std::to_string(n) + " " + tokNum(nowMs);
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, ev, "qp.max", [&] { q_.setMaxPartySize(n, nowMs); }, [&] { return "qp.max " + tokDigest(ServicesAccess::queue(q_)); });
-        return;
-    }
-    q_.setMaxPartySize(n, nowMs);
-    if (rec_ && rec_->recording()) rec_->record(ev, "qp.max " + tokDigest(ServicesAccess::queue(q_)));
-}
-
-void QueueMirror::onSpawn(int entityId, double nowMs) {
-    const std::string ev = "qp.spawn " + std::to_string(entityId) + " " + tokNum(nowMs);
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, ev, "qp.spawn", [&] { q_.onSpawn(entityId, nowMs); }, [&] { return "qp.spawn " + tokDigest(ServicesAccess::queue(q_)); });
-        return;
-    }
-    q_.onSpawn(entityId, nowMs);
-    if (rec_ && rec_->recording()) rec_->record(ev, "qp.spawn " + tokDigest(ServicesAccess::queue(q_)));
-}
-
-utilities::QueuePartyDetector::Result QueueMirror::poll(double nowMs) {
-    if (rec_ && rec_->driving()) {
-        return driven<utilities::QueuePartyDetector::Result>(
-            rec_, "qp.poll " + tokNum(nowMs), [&] { return q_.poll(nowMs); },
-            [&](const utilities::QueuePartyDetector::Result& r) { return queueLine(r) + " " + tokDigest(ServicesAccess::queue(q_)); },
-            [](const std::string& got, utilities::QueuePartyDetector::Result& v) { return readQueue(got, v); });
-    }
-    auto r = q_.poll(nowMs);
-    if (rec_ && rec_->recording()) rec_->record("qp.poll " + tokNum(nowMs), queueLine(r) + " " + tokDigest(ServicesAccess::queue(q_)));
-    return r;
-}
-
-void QueueMirror::reset() {
-    if (rec_ && rec_->driving()) {
-        drivenUnit(rec_, "qp.reset", "qp.reset", [&] { q_.reset(); }, [&] { return "qp.reset " + tokDigest(ServicesAccess::queue(q_)); });
-        return;
-    }
-    q_.reset();
-    if (rec_ && rec_->recording()) rec_->record("qp.reset", "qp.reset " + tokDigest(ServicesAccess::queue(q_)));
-}
-
-int recordedMaxPartySize(ServicesRecorder* rec, const std::string& modeText) {
-    if (rec && rec->driving()) {
-        return driven<int>(
-            rec, "fn.mode " + tokBytes(modeText), [&] { return utilities::maxPartySizeFromMode(modeText); },
-            [](int r) { return "fn.mode " + std::to_string(r); },
-            [](const std::string& got, int& v) {
-                Reader r(got);
-                const bool same = r.word() == "fn.mode";
-                v = static_cast<int>(r.integer());
-                return same && r.done();
-            });
-    }
-    const int r = utilities::maxPartySizeFromMode(modeText);
-    if (rec && rec->recording()) rec->record("fn.mode " + tokBytes(modeText), "fn.mode " + std::to_string(r));
-    return r;
-}
-
-bool recordedQuickBuy(ServicesRecorder* rec, const std::string& firstSlotName) {
-    if (rec && rec->driving()) {
-        return driven<bool>(
-            rec, "fn.quickbuy " + tokBytes(firstSlotName), [&] { return utilities::isQuickBuyMenu(firstSlotName); },
-            [](bool r) { return "fn.quickbuy " + tokBool(r); },
-            [](const std::string& got, bool& v) {
-                Reader r(got);
-                const bool same = r.word() == "fn.quickbuy";
-                v = r.boolean();
-                return same && r.done();
-            });
-    }
-    const bool r = utilities::isQuickBuyMenu(firstSlotName);
-    if (rec && rec->recording()) rec->record("fn.quickbuy " + tokBytes(firstSlotName), "fn.quickbuy " + tokBool(r));
-    return r;
-}
-
-namespace {
-
-std::string entries(const char* op, const std::vector<utilities::ActivityEntry>& v) {
-    std::string s = std::string(op) + " " + std::to_string(v.size());
-    for (const auto& e : v) {
-        s += " " + std::to_string(static_cast<int>(e.kind)) + " " + tokBool(e.highlight) + " " + tokNum(e.timeMs) + " " + tokBytes(e.text);
-    }
-    return s;
+bool readState(const std::string& line, const char* op, bool secondIsBool, Pair& out) {
+    Reader r(line);
+    const bool same = r.word() == op;
+    out.first = r.boolean();
+    out.second = secondIsBool ? (r.boolean() ? 1 : 0) : r.integer();
+    return same && r.done();
 }
 
 }  // namespace
 
-void ActivityMirror::add(utilities::Kind kind, const std::string& text, bool highlight) {
-    a_.add(kind, text, highlight);
-    if (rec_ && rec_->recording()) {
-        const double t = ServicesAccess::newestActivityTime(a_);
-        rec_->record("act.add " + std::to_string(static_cast<int>(kind)) + " " + tokBool(highlight) + " " + tokNum(t) + " " + tokBytes(text),
-                     "act.add " + tokDigest(ServicesAccess::activity(a_)));
-    }
+// ── Utilities ────────────────────────────────────────────────────────────────────────────────
+
+void AutoWhoClient::setEnabled(bool on) { askUnit(caller_, "aw.enable " + tokBool(on), "aw.enable"); }
+
+bool AutoWhoClient::onChat(const std::string& cleanLine, double nowMs, double delayMs) {
+    return ask<bool>(caller_, "aw.chat " + tokBytes(cleanLine) + " " + tokNum(nowMs) + " " + tokNum(delayMs), false,
+                     [](const std::string& got, bool& v) { return readBool(got, "aw.chat", v); });
 }
 
-std::vector<utilities::ActivityEntry> ActivityMirror::recent(int max) {
-    auto v = a_.recent(max);
-    if (rec_ && rec_->recording()) rec_->record("act.recent " + std::to_string(max), entries("act.recent", v));
-    return v;
+bool AutoWhoClient::due(double nowMs) {
+    return ask<bool>(caller_, "aw.due " + tokNum(nowMs), false, [](const std::string& got, bool& v) { return readBool(got, "aw.due", v); });
 }
 
-std::vector<utilities::ActivityEntry> ActivityMirror::recent(utilities::Kind kind, int max) {
-    auto v = a_.recent(kind, max);
-    if (rec_ && rec_->recording()) {
-        rec_->record("act.recentkind " + std::to_string(static_cast<int>(kind)) + " " + std::to_string(max), entries("act.recentkind", v));
-    }
-    return v;
+void AutoWhoClient::markSent() { askUnit(caller_, "aw.sent", "aw.sent"); }
+
+void AutoWhoClient::markFailed(double nowMs) { askUnit(caller_, "aw.failed " + tokNum(nowMs), "aw.failed"); }
+
+void AutoWhoClient::reset() { askUnit(caller_, "aw.reset", "aw.reset"); }
+
+bool AutoWhoClient::enabled() {
+    return ask<Pair>(caller_, "aw.state", Pair{}, [](const std::string& got, Pair& v) { return readState(got, "aw.state", true, v); }).first;
 }
 
-int ActivityMirror::count(utilities::Kind kind) {
-    const int n = a_.count(kind);
-    if (rec_ && rec_->recording()) rec_->record("act.count " + std::to_string(static_cast<int>(kind)), "act.count " + std::to_string(n));
-    return n;
+bool AutoWhoClient::pending() {
+    return ask<Pair>(caller_, "aw.state", Pair{}, [](const std::string& got, Pair& v) { return readState(got, "aw.state", true, v); }).second != 0;
 }
 
-void ActivityMirror::clear() {
-    a_.clear();
-    if (rec_ && rec_->recording()) rec_->record("act.clear", "act.clear " + tokDigest(ServicesAccess::activity(a_)));
+void PartyChatClient::onChat(const std::string& cleanLine, double nowMs) {
+    askUnit(caller_, "pc.chat " + tokBytes(cleanLine) + " " + tokNum(nowMs), "pc.chat");
 }
 
-// ── Identity ─────────────────────────────────────────────────────────────────────────────────
-
-namespace {
-
-std::string lowerAscii(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
+std::vector<utilities::PartyAnnouncement> PartyChatClient::poll(double nowMs) {
+    return ask<std::vector<utilities::PartyAnnouncement>>(caller_, "pc.poll " + tokNum(nowMs), {},
+                                                          [](const std::string& got, std::vector<utilities::PartyAnnouncement>& v) {
+                                                              return readPoll(got, v);
+                                                          });
 }
 
-std::string reads(const identity::TapEvent& e) { return std::string("r") + (e.clockRead ? "1" : "0"); }
+void PartyChatClient::reset() { askUnit(caller_, "pc.reset", "pc.reset"); }
 
-std::string nowTok(const identity::TapEvent& e) { return e.clockRead ? tokNum(e.now) : std::string("-"); }
-
-}  // namespace
-
-void identityLines(const identity::TapEvent& e, const identity::Service& s, std::string& event, std::string& result) {
-    using K = identity::TapEvent;
-    const std::vector<std::string> none;
-    auto globals = [&] { return tokDigest(ServicesAccess::identityEvent(s, none, nullptr)); };
-    switch (e.kind) {
-        case K::Observe: {
-            event = "id.observe " + tokBytes(e.key) + " " + tokBytes(e.name) + " " + tokBytes(e.uuid) + " " + tokBytes(e.textures) + " " +
-                    tokCfg(e.cfg) + " " + nowTok(e);
-            const std::string entry = lowerAscii(e.name);
-            result = "id.observe " + reads(e) + " " +
-                     tokDigest(ServicesAccess::identityEvent(s, {e.key}, e.name.empty() ? nullptr : &entry));
-            break;
-        }
-        case K::Request:
-            event = "id.request " + tokBytes(e.key) + " " + tokCfg(e.cfg);
-            result = "id.request " + tokDigest(ServicesAccess::identityEvent(s, {e.key}, nullptr));
-            break;
-        case K::Chat: {
-            event = "id.chat " + tokBytes(e.line) + " " + tokCfg(e.cfg);
-            std::vector<std::string> touched;
-            if (e.touched) touched.push_back(e.touchedKey);
-            result = "id.chat " + tokDigest(ServicesAccess::identityEvent(s, touched, nullptr));
-            break;
-        }
-        case K::Reset:
-            event = "id.reset";
-            result = "id.reset " + tokDigest(ServicesAccess::identityFullLocked(s));
-            break;
-        case K::Take:
-            event = "id.take";
-            result = "id.take " + std::to_string(e.taken.size());
-            for (const auto& a : e.taken) result += " " + tokBytes(a);
-            result += " " + globals();
-            break;
-        case K::Stop:
-            event = "id.stop";
-            result = "id.stop " + globals();
-            break;
-        case K::Job:
-            event = "id.job";
-            result = "id.job ";
-            if (e.hasJob) {
-                result += "1 " + std::to_string(e.jobType) + " " + tokBytes(e.jobKey) + " " + tokBytes(e.jobArg) + " " + tokBytes(e.jobKind);
-            } else {
-                result += "0";
-            }
-            result += " " + globals();
-            break;
-        case K::Begin:
-            event = "id.begin " + tokBytes(e.bordicKey) + " " + tokNum(e.now);
-            result = "id.begin " + tokBytes(e.url) + " " + globals();
-            break;
-        case K::End:
-            event = "id.end " + tokBool(e.ok) + " " + std::to_string(e.status) + " " + tokBytes(e.error);
-            result = "id.end " + globals();
-            break;
-        case K::Done:
-            event = "id.done " + tokBool(e.ok) + " " + std::to_string(e.status) + " " + tokBytes(e.body) + " " + tokBytes(e.error) + " " +
-                    tokCfg(e.cfg) + " " + nowTok(e);
-            result = "id.done " + tokBytes(e.logLine) + " " + reads(e) + " " +
-                     tokDigest(ServicesAccess::identityEvent(s, {e.jobKey}, nullptr));
-            break;
-    }
+void QueueClient::setActive(bool active, double nowMs) {
+    askUnit(caller_, "qp.active " + tokBool(active) + " " + tokNum(nowMs), "qp.active");
 }
 
-void identityFinal(const identity::Service& s, std::string& event, std::string& result) {
-    event = "id.final";
-    result = "id.final " + tokDigest(ServicesAccess::identityFull(s));
+bool QueueClient::active() {
+    return ask<Pair>(caller_, "qp.state", Pair{}, [](const std::string& got, Pair& v) { return readState(got, "qp.state", false, v); }).first;
+}
+
+void QueueClient::setMaxPartySize(int n, double nowMs) { askUnit(caller_, "qp.max " + std::to_string(n) + " " + tokNum(nowMs), "qp.max"); }
+
+int QueueClient::maxPartySize() {
+    return static_cast<int>(
+        ask<Pair>(caller_, "qp.state", Pair{}, [](const std::string& got, Pair& v) { return readState(got, "qp.state", false, v); }).second);
+}
+
+void QueueClient::onSpawn(int entityId, double nowMs) {
+    askUnit(caller_, "qp.spawn " + std::to_string(entityId) + " " + tokNum(nowMs), "qp.spawn");
+}
+
+utilities::QueueResult QueueClient::poll(double nowMs) {
+    return ask<utilities::QueueResult>(caller_, "qp.poll " + tokNum(nowMs), {},
+                                       [](const std::string& got, utilities::QueueResult& v) { return readQueue(got, v); });
+}
+
+void QueueClient::reset() { askUnit(caller_, "qp.reset", "qp.reset"); }
+
+int maxPartySizeFromMode(ServicesCaller* caller, const std::string& modeText) {
+    return ask<int>(caller, "fn.mode " + tokBytes(modeText), 0, [](const std::string& got, int& v) {
+        Reader r(got);
+        const bool same = r.word() == "fn.mode";
+        v = static_cast<int>(r.integer());
+        return same && r.done();
+    });
+}
+
+bool isQuickBuyMenu(ServicesCaller* caller, const std::string& firstSlotName) {
+    return ask<bool>(caller, "fn.quickbuy " + tokBytes(firstSlotName), false, [](const std::string& got, bool& v) {
+        Reader r(got);
+        const bool same = r.word() == "fn.quickbuy";
+        v = r.boolean();
+        return same && r.done();
+    });
 }
 
 // ── Masking ──────────────────────────────────────────────────────────────────────────────────
@@ -644,60 +371,7 @@ std::string maskSecrets(const std::string& line) {
     return join(t);
 }
 
-// ── The services switch: identity events and views from the Rust service ────────────────────
-
-bool parseIdentityEvent(const std::string& line, identity::TapEvent& out) {
-    using K = identity::TapEvent;
-    out = identity::TapEvent{};
-    Reader r(line);
-    const std::string op = r.word();
-    if (op == "id.observe") {
-        out.kind = K::Observe;
-        out.key = r.bytes();
-        out.name = r.bytes();
-        out.uuid = r.bytes();
-        out.textures = r.bytes();
-        out.cfg = r.cfg();
-        out.clockRead = r.optNum(out.now);
-    } else if (op == "id.request") {
-        out.kind = K::Request;
-        out.key = r.bytes();
-        out.cfg = r.cfg();
-    } else if (op == "id.chat") {
-        out.kind = K::Chat;
-        out.line = r.bytes();
-        out.cfg = r.cfg();
-    } else if (op == "id.reset") {
-        out.kind = K::Reset;
-    } else if (op == "id.take") {
-        out.kind = K::Take;
-    } else if (op == "id.stop") {
-        out.kind = K::Stop;
-    } else if (op == "id.job") {
-        out.kind = K::Job;
-    } else if (op == "id.begin") {
-        out.kind = K::Begin;
-        out.bordicKey = r.bytes();
-        out.now = r.num();
-        out.clockRead = true;
-    } else if (op == "id.end") {
-        out.kind = K::End;
-        out.ok = r.boolean();
-        out.status = static_cast<int>(r.integer());
-        out.error = r.bytes();
-    } else if (op == "id.done") {
-        out.kind = K::Done;
-        out.ok = r.boolean();
-        out.status = static_cast<int>(r.integer());
-        out.body = r.bytes();
-        out.error = r.bytes();
-        out.cfg = r.cfg();
-        out.clockRead = r.optNum(out.now);
-    } else {
-        return false;
-    }
-    return r.done();
-}
+// ── The identity service's views ─────────────────────────────────────────────────────────────
 
 namespace {
 

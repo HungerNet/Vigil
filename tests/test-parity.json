@@ -1,12 +1,13 @@
 {
   "kind": "vigil-test-parity",
   "format": 1,
-  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it. Since RUST_PLAN.md P6 the services suite (features) is in the matrix too, mirrored in rust/crates/vigil-services (a suite's 'crate').",
+  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it. Since RUST_PLAN.md P6 the services suite (features) is in the matrix too, mirrored in rust/crates/vigil-services (a suite's 'crate'). Since the C++ services were removed (RUST_PLAN.md P7A completion) the features suite drives the Rust services through the DLL's driver and façade, with its names and expectation counts unchanged. Since RUST_PLAN.md P7B the UI toolkit's suite (ui_logic) is in the matrix, mirrored in rust/crates/vigil-ui.",
   "suites": {
     "detection": {"cpp": "detection_tests", "rust": "detection"},
     "validation": {"cpp": "validation_tests", "rust": "validation"},
     "records": {"cpp": "records_tests", "rust": "records"},
-    "features": {"cpp": "feature_tests", "rust": "features", "crate": "vigil-services"}
+    "features": {"cpp": "feature_tests", "rust": "features", "crate": "vigil-services"},
+    "ui_logic": {"cpp": "ui_logic_tests", "rust": "ui_logic", "crate": "vigil-ui"}
   },
   "tests": [
     {
@@ -56,7 +57,28 @@
       "name": "identity service",
       "class": "stand-in",
       "host": 0,
-      "why": "The C++ test turns the number denicker on and sets a Bordic key through the C++ settings registry (host code, core/settings); the Rust twin gives its service the same values as its Config (RUST_PLAN.md P6: the services receive settings as values). Every expectation is about the service: the threaded Rust service with an injected fetcher, as the C++ test runs the C++ one."
+      "why": "The C++ test turns the number denicker on and sets a Bordic key through the C++ settings registry (host code, core/settings) that the Rust service reads through its host callback, as in Vigil.dll; the Rust twin gives its service the same values as its Config (RUST_PLAN.md P6: the services receive settings as values). Every expectation is about the service: since the P7A completion both run the threaded Rust service with an injected fetcher (the C++ test through the DLL's driver and façade)."
+    },
+    {
+      "suite": "features",
+      "name": "who triggers",
+      "class": "stand-in",
+      "host": 0,
+      "why": "Since the C++ services were removed (P7A completion) the C++ test runs the product path: its five trigger expectations ask a fresh, enabled Auto Who (the Rust services through the DLL's client and driver) whether the line schedules /who — what the trigger match decides there; the Rust twin calls the matcher directly. The other four are the same calls on both sides."
+    },
+    {
+      "suite": "features",
+      "name": "party chat detector",
+      "class": "stand-in",
+      "host": 0,
+      "why": "Since the P7A completion the C++ test runs the product path: its three parse expectations feed two lines to a fresh party detector (the Rust services through the DLL's client) and read the announcement (the parsed name first, or no party); the Rust twin calls the parsers directly. The other four are the same calls on both sides."
+    },
+    {
+      "suite": "features",
+      "name": "identity helpers",
+      "class": "stand-in",
+      "host": 0,
+      "why": "Since the P7A completion the C++ test keeps the UI's helpers (uuidVersion, normalizeUuid: four expectations, the same as the twin's) and reads the rest through the identity façade driven by the Rust service: the textures a nicked player is seen with, every hash of the frozen nick-pool fixture recognised (the embedded pool), and the counter each chat line gives the player it names; the Rust twin calls the decoder, the pool and the parsers directly."
     },
     {
       "suite": "detection",
@@ -81,6 +103,13 @@
       "host": 0,
       "cpp": {"expectations": 9, "frames": ["14650fb0739d0383", 0]},
       "why": "Tested the C++ ConfidenceModel's invariants directly; removed with the C++ engine (P5 completion). The Rust twin, and the property tests (properties.rs), test the Rust model."
+    },
+    {
+      "suite": "ui_logic",
+      "name": "uncertain finding language",
+      "class": "host",
+      "host": 4,
+      "why": "Tests the words the pages use for uncertain findings (src/ui/suspicion.*: categoryConcern, concernLabel) over the engine model. suspicion.* is page code, not toolkit: it moves with the pages in P7C (P7B_PLAN.md D8), and its Rust twin comes with it."
     }
   ]
 }

@@ -16,7 +16,7 @@ item without guessing.
 | **Self-check** | `Vigil-<ver>.exe --self-check report.json` | Prove the downloaded file is intact (versions, build IDs, embedded runtime hash) without starting anything |
 | **Engine** (Rust P5) | Status → Diagnostics (row and tooltip) and the report's `[Rust engine]` section | See that the Rust engine runs: "Rust", or "Rust · restarted" (it failed once and a fresh one took over with a new session), "stopped" (it failed again: no detection until the game restarts), "unavailable" (it could not start) — with the reason |
 | **Engine view** (Rust P5) | Status → Diagnostics (row, tooltip and the report's `[Rust engine]` section) | What you see is a copy of the Rust engine's state, checked against the engine after every call: "N updates · verified", or "· M repaired" if a copy ever had to be replaced by a complete one |
-| **Services** (Rust P6, P7A) | Status → Diagnostics (row, tooltip and the report's `[Rust services]` section) | Since the services switch the Rust utilities and identity tools drive and the C++ ones run beside them as the standby, compared on every event: "Rust · N events · no differences", or "Rust · difference found" (a report in `shadow\services-difference-*.txt`; Rust keeps driving), "Rust · standby stopped" (the reason), "Rust · standby off" (`"diagnostics.servicesShadow": false`), "C++ · took over from Rust" (the Rust services failed; the reason), "C++ · Rust could not start". With `"diagnostics.cppServices": true` the C++ services drive and the Rust ones are the shadow (P6): "C++ · shadow N events · no differences" |
+| **Services** (Rust P7A) | Status → Diagnostics (row, tooltip and the report's `[Rust services]` section) | The utilities and identity tools are Rust (the C++ ones were removed at the P7A completion): "Rust · N events · verified" (utility calls and identity sections; what the identity tools show is checked after every change), or "Rust · restarted" (they failed once and fresh ones took over), "stopped" (they failed again: off until the game restarts), "unavailable" (they could not start) — with the reason |
 
 ## 2. Status of every live-only system
 
@@ -48,7 +48,8 @@ item without guessing.
 | L21 | The Rust engine drives Vigil: everything behaves as on the C++ engine; the C++ standby agrees on every frame; no effect on the game | Rust P5 | ✅ 1.0-dev.18 (and dev.19/20, runtime unchanged): *Engine* "Rust" and *Engine parity* "no differences" in every session, nothing took over, no regression (the user's report; per-session counts not recorded; the one-time fallback-switch trial not reported — the switch was then removed) | — (the C++ engine and its switches were removed after this release) |
 | L22 | The Rust engine is Vigil's only engine (the C++ engine removed): everything behaves as before; the view is verified after every call; no restart; records persist | Rust P5 completion | ✅ 1.0-dev.22 (run with L23): no regressions (the user's report; per-session counts not recorded) | A failure: a fresh Rust engine with a new session (*Engine* "Rust · restarted"); a second one: no detection until the game restarts, records kept (*Engine* "stopped") |
 | L23 | The Rust services run beside the C++ services: no differences on any event; no request of their own; no effect on the game | Rust P6 | ✅ 1.0-dev.22: no service differences, no regressions — "Rust services ready for promotion" (the user's report; per-session event counts not recorded; no difference report, so nothing to classify). The gate of the services switch, met | Off: `"diagnostics.servicesShadow": false` (the C++ services are unaffected either way) |
-| L24 | The Rust services drive (the services switch): utilities, lookups and announcements behave as before; the C++ standby agrees on every event; no take-over; no effect on the game | Rust P7A | 🆕 | A Rust failure: the C++ services take over from the Rust state (*Services* "C++ · took over from Rust"); the fallback: `"diagnostics.cppServices": true` (the C++ services drive, as in 1.0-dev.22) |
+| L24 | The Rust services drive (the services switch): utilities, lookups and announcements behave as before; the C++ standby agrees on every event; no take-over; no effect on the game | Rust P7A | **Not reported** (1.0-dev.23): the P7A completion proceeded on the user's decision without an L24 report (P7A_COMPLETION_PLAN §1.2). Superseded by **L25**, which carries its checks | — (the C++ services and their switches were removed after this release) |
+| L25 | The Rust services are Vigil's only services (the C++ services removed): utilities, lookups and announcements behave as before; what the identity tools show is verified after every change; no restart; no effect on the game | Rust P7A completion | 🆕 | A failure: fresh Rust services (*Services* "Rust · restarted"; players are looked up again as they are seen); a second one: the utilities and identity tools are off until the game restarts (*Services* "stopped") |
 
 ## 3. How to validate each item
 
@@ -78,7 +79,8 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 
 | L21 | (1.0-dev.18–20, done) Every session of the checklist with *Engine* "Rust" and *Engine parity* — the C++ standby — "N frames · no differences"; the fallback switch once | Met on the user's report (§2) | — |
 | L23 | (1.0-dev.22, done) In the same sessions as L22: Auto Who, the party detectors and Fast Buy in Bed Wars; a nicked player met; with a Bordic key, both counters | Met on the user's report (§2) | — |
-| L24 | Every session of this checklist counts. In Bed Wars, turn on Auto Who, the Party Detector, the Party Queue Detector and Fast Buy (join a few lobbies and queues, buy from Quick Buy); keep the skin denicker on and meet a nicked player (any lobby: the owner is looked up by the Rust service, through Vigil's usual HTTPS transport); with your Bordic key and the number denicker on, see a final kill and a bed break of a nicked player. At the start and end of each session open Status → Diagnostics. Once in the release, set `"diagnostics.cppServices": true` in `config.json`, restart the game, check the row, and set it back | *Services* "Rust · N events · no differences" with N growing in every session; `/who`, party and queue announcements, Quick Buy, the Identity tab (owner, candidates), the "nick → real" chat lines and Utilities → Identity tools (requests, nicked players) exactly as before; *Tick cost* and fps as on dev.22. The fallback once: "C++ · shadow N events · no differences". Write N down per session | "difference found": the report, `shadow\services-difference-*.txt` (chat lines and names — send privately; the key is masked) and `runtime.log`. "took over" or "standby stopped": the report (reason) and `runtime.log` |
+| L24 | (1.0-dev.23) Not reported; superseded by L25 (§2) | — | — |
+| L25 | Every session of this checklist counts. In Bed Wars, turn on Auto Who, the Party Detector, the Party Queue Detector and Fast Buy (join a few lobbies and queues, buy from Quick Buy); keep the skin denicker on and meet a nicked player (any lobby: the owner is looked up by the Rust service, through Vigil's usual HTTPS transport); with your Bordic key and the number denicker on, see a final kill and a bed break of a nicked player. At the start and end of each session open Status → Diagnostics. If your `config.json` holds `"diagnostics.servicesShadow"` or `"diagnostics.cppServices"`, leave them: they do nothing now | *Services* "Rust · N events · verified" with N growing in every session (never "restarted", "stopped" or "unavailable"); `/who`, party and queue announcements (the Party Queue Detector finds queue parties), Quick Buy, the Identity tab (owner, candidates), the "nick → real" chat lines and Utilities → Identity tools (requests, nicked players) exactly as before; *Tick cost* and fps as on dev.22/23. Write N down per session | "restarted", "stopped" or "unavailable": the report (reason) and `runtime.log`. A utility or lookup that behaves differently: the report, `runtime.log` and what you saw (chat lines and names — send privately) |
 | L22 | Every session of this checklist counts (a trace per game; confirm, exempt and watch players, add one by name, change a check's sensitivity, `/vigil reset`, change worlds). At the start and the end of each session open Status → Diagnostics. Restart the game once in the middle of the release | *Engine* "Rust" throughout (never "restarted", "stopped" or "unavailable"); *Engine view* "N updates · verified" with N growing, never "repaired"; records, exemptions, notes and profiles persist across restarts as before (L18); alerts, highlights and the briefing as before; *Tick cost* and fps as on dev.18–20. Write N down per session | "restarted", "stopped", "unavailable" or "repaired": the report (reason), `runtime.log` and the session's trace (contains names — send privately) |
 
 ## 4. Per-release checklist
@@ -103,9 +105,9 @@ L10 over-head markers .......... [ ]     L18 records persist ............ [ ]
                                          L19 settings applied live ...... [ ]
 L22 Rust engine only ........... [ ]   sessions: __  view updates verified: ______  repairs: __
     Engine row "Rust" in every session, never restarted/stopped ......... [ ]
-L24 Rust services drive ........ [ ]   sessions: __  events compared: ______  differences: __
+L25 Rust services only ......... [ ]   sessions: __  events verified: ______  restarts: __
     Utilities used in Bed Wars; a nicked player looked up; counters (key) [ ]
-    Fallback once ("diagnostics.cppServices"): "C++ · shadow …" ......... [ ]
+    Services row "Rust" in every session, never restarted/stopped ....... [ ]
 [ ] One full Bed Wars game: no false detection on legitimate players you know
 [ ] Two minutes of sprint-jumping with Analyze yourself on: no evidence on yourself
 Notes / failures (attach report, logs, traces):
@@ -225,3 +227,24 @@ section. The procedure of §6 applies with these differences:
 
 RUST_PLAN P7A's live criterion is **no regression for one release**; then the C++ services are removed
 (P7A completion).
+
+**Result (L24).** Not reported for 1.0-dev.23. The P7A completion proceeded on the user's decision
+(P7A_COMPLETION_PLAN §1.2); L25 carries L24's checks.
+
+### 6.5 Since P7A completed (L25): the Rust services only
+
+The C++ services, the standby, the fallback mode and the P6 shadow were removed; the two hidden
+settings do nothing (a `config.json` that holds them keeps them). *Services* reads "Rust · N events ·
+verified": N counts the utility calls the Rust services answered and the identity sections they ran,
+and every section's copy of the state was checked. There is nothing to compare live and nothing to
+fall back to; the procedure of §6 changes accordingly:
+
+* *Services* "Rust · restarted": the Rust services failed once (a caught panic, a refused call, a
+  panic on the Rust worker, a copy of the state that did not match) and fresh ones took over — a
+  scheduled `/who` or a party being collected is forgotten, and nicked players are looked up again as
+  they are seen. Always a bug report: the report and `runtime.log`.
+* *Services* "stopped" (a second failure) or "unavailable" (they could not start): the utilities and
+  identity tools are off until the game restarts. A bug report.
+* A utility or a lookup that behaves differently from 1.0-dev.22/23 is a regression: describe it, send
+  the report and `runtime.log`; it is reproduced offline (`VigilServices --reference`, the services
+  script) and fixed in Rust.

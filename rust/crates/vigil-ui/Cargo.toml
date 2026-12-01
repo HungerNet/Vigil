@@ -1,0 +1,36 @@
+[package]
+name = "vigil-ui"
+description = "Vigil's UI toolkit in Rust (RUST_PLAN.md P7B): the OpenGL 1.x renderer, GDI typography, themes, icons, motion, sounds and widgets, equal to the C++ toolkit pixel for pixel; the gallery scene language and the vigil-preview harness"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Only the workspace's own crates (P7B_PLAN.md D2): vigil-detection's byte-exact UCRT printf formats
+# numbers as the C++ toolkit's snprintf does.
+[dependencies]
+vigil-detection = { path = "../vigil-detection" }
+
+# The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one
+# module that binds Win32, WGL, OpenGL, GDI and winmm (src/sys.rs) can allow it (P7B_PLAN.md D1), as
+# vigil-ffi's abi.rs does for the C ABI.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+# The port is expression for expression (P7B_PLAN.md §3.1), so four lints that would rewrite it are
+# allowed: the C++ literals stay as written (`3.14159265f`, `6.2831853f` — not `PI`/`TAU`, whose
+# rounding may differ in a double context), the functions keep the C++ toolkit's parameter lists, and
+# index loops stay index loops where the C++ indexes.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+approx_constant = "allow"
+excessive_precision = "allow"
+too_many_arguments = "allow"
+needless_range_loop = "allow"
+
+[[bin]]
+name = "vigil-preview"
+path = "src/bin/vigil-preview.rs"

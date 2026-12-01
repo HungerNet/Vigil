@@ -1,0 +1,45 @@
+# Typography: every face and style of the type scale, alignments, ellipsis, wrapping with a line limit,
+# measured widths, tabular digits, kerning pairs, tracking (positive and negative), non-ASCII text.
+size 960 700
+frames 2
+vgrad 0 0 960 700 0 windowTop windowBottom
+text Overline 24 20 left 0 textFaint "OVERLINE \xc2\xb7 TRACKED CAPS"
+text Caption 24 40 left 0 textMuted "Caption \xe2\x80\x94 eleven point medium"
+text Small 24 60 left 0 text "Small: the quick brown fox jumps over the lazy dog"
+text SmallStrong 24 80 left 0 text "SmallStrong: Wavy AVATAR Type Toyota"
+text Body 24 102 left 0 text "Body: Investigate Kestrel \xe2\x80\x94 82% confidence, 14 players"
+text BodyStrong 24 124 left 0 accent "BodyStrong: Confirm \xc2\xb7 Watch \xc2\xb7 Exempt"
+text Label 24 148 left 0 text "Label: Party Queue Detector"
+text Title 24 174 left 0 text "Title: Match briefing"
+text Heading 24 202 left 0 text "Heading: Overview"
+text Hero 24 240 left 0 text "Hero: Vigil"
+text Metric 24 290 left 0 sevAlert "1,234 99%"
+text Mono 24 336 left 0 textMuted "Mono: 08:59:58 detections DETECTION 0x1f"
+text Wordmark 24 360 left 0 text "VIGIL"
+text Numeric 24 388 left 0 text "Numeric 1111 8888 0.07"
+text NumericLarge 24 410 left 0 text "NumericLarge 41 / 99 / 100"
+text NumericCaption 24 436 left 0 textFaint "NumericCaption 12:04:59"
+measure Body 24 460 accent "Measured width underline"
+measure Heading 24 490 chart1 "Kerning: AV To Ty Wa"
+text Body 700 20 right 0 text "Right aligned"
+text Body 700 44 center 0 text "Centered text"
+text Body 700 68 left 0 text "Left aligned"
+text Body 560 100 left 180 text "An ellipsized line that is far too long to fit"
+text Small 560 122 left 120 textMuted "Short enough"
+text Label 560 144 right 160 accent "Right aligned, ellipsized label text"
+wrapped Body 560 180 360 3 0 text "Wrapped text flows onto new lines when a word would cross the width. It keeps whole words together and starts a new line at every newline character.\nThis line follows a newline."
+wrapped Small 560 330 300 2 2 textMuted "With a two-line limit the second line ends with an ellipsis because the rest of this paragraph would not fit in the space it is given."
+wrapped Caption 560 380 120 1 0 textFaint "Narrow column with averyveryverylongunbreakableword inside"
+text Body 560 470 left 0 text "Non-ASCII: \xc3\x9cn\xc3\xaf \xc3\xa9t\xc3\xa9 \xe2\x80\x9cquoted\xe2\x80\x9d \xe2\x86\x92 \xe2\x97\x86 \xe2\x96\xb2 \xc2\xb5s"
+text Body 560 494 left 0 text "Empty below:"
+text Body 560 518 left 0 text ""
+text Title 24 560 left 0 text@0.5 "Half-transparent title"
+alpha 0.6
+text Heading 24 590 left 0 accent "Under a pushed alpha"
+unalpha
+offset 300 0
+text Body 24 640 left 0 sevNotice "Offset by 300 dp"
+unoffset
+clip 24 670 120 20
+text Body 24 670 left 0 text "Clipped to a small rectangle"
+unclip

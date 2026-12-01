@@ -10,8 +10,9 @@
 //!   clock, the same 150 ms pause between jobs, and the same stop semantics. Since the services switch
 //!   (RUST_PLAN.md P7A, P7_PLAN.md §3.3) it **drives** `Vigil.dll`'s identity tools through
 //!   `vigil-ffi` (the C++ transport injected as the fetcher); a [`Tap`] hands the host every section as
-//!   a services-script event with its result and the view of what it touched, so the C++ standby can
-//!   replay it and the C++ UI can show the state.
+//!   a services-script event with its result and the view of what it touched, so the C++ UI can show
+//!   the state (a checked view) and the offline harness can replay it. Since the P7A completion it is the
+//!   only identity service (the C++ one was removed).
 //!
 //! Privacy (as in C++): requests only for nicked players, only to Mojang's session server and (with
 //! the user's own key) Bordic, from the worker thread.
@@ -101,7 +102,7 @@ pub struct Job {
     pub kind: Vec<u8>,
 }
 
-/// What one fetch returned (`Service::Fetch`): `ok` false on a transport failure.
+/// What one fetch returned (`identity::Fetch`, the host's transport): `ok` false on a transport failure.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FetchResult {
     pub ok: bool,
@@ -506,7 +507,7 @@ pub fn url_encode(s: &[u8]) -> Vec<u8> {
 /// Where the service's log lines go (C++: the "identity" channel of `core/log`).
 type LogSink = Box<dyn Fn(&[u8]) + Send + Sync>;
 
-/// Performs one HTTPS GET (`Service::Fetch`).
+/// Performs one HTTPS GET (`identity::Fetch`, the host's transport).
 pub type Fetch = Arc<dyn Fn(&[u8]) -> FetchResult + Send + Sync>;
 
 /// One section of the threaded service, as its tap receives it (P7_PLAN.md §3.3): the section as a
@@ -533,7 +534,7 @@ struct Inner {
     /// state; a host taking over from this service queues it again.
     in_flight: Option<Job>,
     tap: Option<Tap>,
-    /// Why the worker stopped: a panic caught on its own thread (the host takes over).
+    /// Why the worker stopped: a panic caught on its own thread (the host restarts the services).
     failure: Option<String>,
     /// Tests: the worker panics when it takes its next job.
     panic_next_job: bool,
@@ -793,12 +794,12 @@ impl Service {
         crate::digest::identity_full(&self.shared.lock().state)
     }
 
-    /// Why the worker stopped, if a panic ended it (the host takes over).
+    /// Why the worker stopped, if a panic ended it (the host restarts the services).
     pub fn failure(&self) -> Option<String> {
         self.shared.lock().failure.clone()
     }
 
-    /// Tests: the worker panics when it takes its next job (a host proves it notices and takes over).
+    /// Tests: the worker panics when it takes its next job (a host proves it notices and restarts).
     pub fn inject_worker_panic(&self) {
         self.shared.lock().panic_next_job = true;
     }

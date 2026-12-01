@@ -1,0 +1,43 @@
+# Motion: a theme transition captured mid-blend and settled, springs (toggles, segment indicator)
+# captured mid-flight, the same again with reduced motion and with motion off.
+size 700 300
+frames 110
+vgrad 0 0 700 300 0 windowTop windowBottom
+card 16 16 668 268 0 -1
+header 40 36 "MOTION" "theme and springs"
+toggle t1 40 80 44 24 0
+toggle t2 100 80 44 24 1
+segmented g1 170 78 300 30 0 "One|Two|Three|Four"
+slider s1 500 82 160 20 0.2 0 1 0.01 0.5 1
+chip 40 130 90 22 accent 1 "Watching"
+confidence c1 200 180 32 64 4 1
+meter 260 170 300 8 0.7 accent
+text Title 260 200 left 0 text "Blended text and surfaces"
+round 40 230 620 36 10 surfaceRaised
+at 3 theme 4
+capture 6
+capture 12
+at 14 mouse 62 92
+at 15 press
+at 16 release
+at 16 mouse 395 93
+at 17 press
+at 18 release
+capture 20
+capture 26
+at 40 motion 0.5
+at 41 theme 7
+at 42 mouse 122 92
+at 43 press
+at 44 release
+at 44 mouse 207 93
+at 45 press
+at 46 release
+capture 50
+at 70 motion 0
+at 71 theme 1
+at 72 mouse 62 92
+at 73 press
+at 74 release
+capture 75
+capture 109

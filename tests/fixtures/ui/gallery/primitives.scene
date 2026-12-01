@@ -1,0 +1,55 @@
+# Primitives: every Renderer shape, gradients, strokes, shadows, arcs, lines, polygons, clips,
+# alpha and offset stacks, textures (P7B_PLAN.md §3.2). Static: one frame is enough.
+size 900 620
+frames 2
+vgrad 0 0 900 620 0 windowTop windowBottom
+rect 20 20 120 60 accent
+round 160 20 120 60 14 accent@0.8
+round 300 20 60 60 30 sevAlert
+vgrad 380 20 120 60 10 chart0 chart3
+hgrad 520 20 160 60 20 chart1 chart4
+stroke 700 20 160 60 12 1 text
+stroke 700 100 160 60 12 2.5 accent
+stroke 700 180 160 60 0 0.5 textMuted
+shadow 40 120 160 90 14 24 rgb:000000@0.45 8 0
+round 40 120 160 90 14 surfaceRaised
+shadow 240 120 160 90 6 0 rgb:00000080 0 4
+round 240 120 160 90 6 surface
+shadow 440 120 160 90 20 40 accent@0.3 0 6
+round 440 120 160 90 20 surfaceHover
+circle 60 270 20 sevClear
+circle 120 270 3.5 sevNotice
+circle 170 270 0.8 text
+ring 240 270 22 3 accent
+ring 300 270 18 0.6 textFaint
+arc 380 270 22 4 0 2.4 sevCritical 1
+arc 450 270 22 4 -1.2 1.8 chart2 0
+arc 520 270 22 8 3 0.5 verdict 1
+line 580 250 680 290 1 text 1
+line 580 290 680 250 3 accent 0
+line 700 250 860 260 0.4 textMuted 1
+line 700 275 700.002 275 2 text 1
+polyline 2 chart1 0 40 340 80 380 120 340 160 380 200 340
+polyline 1.5 chart4 1 240 340 300 340 280 400 220 400
+polygon sevAlert 340 340 420 340 440 400 380 380 330 400
+polygon chart0 470 340 530 350 510 370 560 380 480 410 500 375
+area 470 chart2@0.6 chart2@0 600 440 640 400 680 420 720 380 760 410 800 390 840 430
+diamond 880 360 14 verdict
+clip 40 440 200 120
+round 20 420 240 160 30 chart3
+circle 240 560 60 chart5@0.7
+unclip
+alpha 0.5
+offset 280 440
+round 0 0 180 120 16 accent
+alpha 0.5
+round 40 30 100 60 12 text
+unalpha
+unoffset
+unalpha
+image 500 440 80 80 0 0 1 1 rgb:ffffff
+image 600 440 80 80 0.25 0.25 0.75 0.75 rgb:ffffff@0.7
+disc 740 480 40 0 0 1 1 rgb:ffffff
+disc 830 480 30 0.2 0.2 0.8 0.8 accent
+backdrop 0.6 0.8 backdropTint
+round 40 580 820 30 15 surface@0.9

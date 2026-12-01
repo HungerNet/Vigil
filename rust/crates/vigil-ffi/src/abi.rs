@@ -919,7 +919,7 @@ pub unsafe extern "C" fn vigil_rs_services_message(handle: *mut VigilRsServices,
     h.message.len()
 }
 
-/// Test entry: panics inside the services' guard (`tests/services_shadow_tests.cpp`). Never called
+/// Test entry: panics inside the services' guard (`tests/services_tests.cpp`). Never called
 /// by the DLL.
 ///
 /// # Safety
@@ -1406,7 +1406,7 @@ pub unsafe extern "C" fn vigil_rs_identity_message(handle: *const VigilRsIdentit
     m.len()
 }
 
-/// Test entry (`tests/services_shadow_tests.cpp`): `0` panics inside the guard of this call (the
+/// Test entry (`tests/services_tests.cpp`): `0` panics inside the guard of this call (the
 /// handle is poisoned); `1` makes the worker panic when it takes its next job (reported by
 /// [`vigil_rs_identity_status`]). Never called by the DLL.
 ///

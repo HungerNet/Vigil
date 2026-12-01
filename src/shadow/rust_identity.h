@@ -22,7 +22,7 @@ namespace vigil::shadow {
 
 struct IdentityHooks {
     std::function<identity::Config()> config;        // the settings a section reads
-    identity::Service::Fetch fetch;                  // the transport (empty: every request fails)
+    identity::Fetch fetch;                           // the transport (empty: every request fails)
     std::function<void(const std::string&)> log;     // an "identity" log line
     std::function<double()> clock;                   // empty: Rust's system clock (the C++ wall clock's twin)
     std::function<void(const std::string& event, const std::string& result, const std::string& view)> tap;
@@ -54,8 +54,9 @@ public:
     int status();
     int selftestPanic(unsigned place);   // tests only
 
-    // A take-over: frees the handle without waiting for the worker (a request may be in flight for
-    // seconds). The hooks are kept (leaked) because the worker may still call `fetch`'s caller and `log`.
+    // A restart after a failure: frees the handle without waiting for the worker (a request may be in
+    // flight for seconds; once this returns the tap is never called again). The hooks are kept (leaked)
+    // because the worker may still call `fetch` and `log`.
     void abandon();
     // Process exit: forgets the handle without touching it (a thread ExitProcess ended may hold its lock).
     void leak();

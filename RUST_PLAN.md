@@ -29,11 +29,20 @@
 > (1.0-dev.22) showed no differences and no regressions (LIVE_VALIDATION L23, with L22; the user's
 > report). **P7 is in progress** ([P7_PLAN.md](P7_PLAN.md)). Its scope audit split it into **P7A** (the
 > services switch), **P7B** (UI toolkit and the Rust preview harness) and **P7C** (pages, HUD, shell
-> and the UI switch) — P7_PLAN §2.3. **P7A's switch is implemented**
-> ([docs/RUST_P7A_REPORT.md](docs/RUST_P7A_REPORT.md)): the Rust services drive Vigil (the identity
-> tools through the C++ HTTPS transport), the C++ services stand by, compared on every event; P7A
-> completes after one release without regression (L24) and the removal of the C++ services. P8 has
-> not begun.
+> and the UI switch) — P7_PLAN §2.3. **P7A is complete**: the switch
+> ([docs/RUST_P7A_REPORT.md](docs/RUST_P7A_REPORT.md)) shipped in 1.0-dev.23 — the Rust services drove
+> Vigil with the C++ services as the standby — and at the completion
+> ([P7A_COMPLETION_PLAN.md](P7A_COMPLETION_PLAN.md),
+> [docs/RUST_P7A_COMPLETION_REPORT.md](docs/RUST_P7A_COMPLETION_REPORT.md)) **the C++ services were
+> removed**, the standby, the fallback and the P6 shadow with them; what they produced on the generated
+> sessions is a frozen reference every build is compared with. The live item of the switch (L24) was
+> not reported: the completion proceeded on the user's decision, and the release that carries it runs
+> L25. **The Rust services are Vigil's only utilities and identity tools.** **P7B is complete**
+> ([P7B_PLAN.md](P7B_PLAN.md), [docs/RUST_P7B_REPORT.md](docs/RUST_P7B_REPORT.md)): the UI toolkit is a
+> Rust crate (`vigil-ui`) that draws the C++ toolkit's pixels exactly — every gallery scene × all 9
+> themes × 2 scales, zero differing bytes — with `ui_logic` mirrored, and the Rust preview harness
+> (`vigil-preview`) renders the gallery; nothing in `Vigil.dll` changed. **P7C** (pages, HUD, shell
+> and the UI switch) is next and has not begun; nor has P8.
 
 Contents: §1 Summary · §2 Current architecture · §3 Why Rust (and why not) · §4 Layer-by-layer
 feasibility · §5 JNI, injection, hooks and platform integration · §6 Migration strategy and
@@ -239,6 +248,15 @@ transport, log, tap, clock callbacks; in the layout digest). The transport is de
 `services_driver.cpp`; CTest `services_switch` (`VigilServices --switch`); CI checks "C ABI 4" and runs
 the switch harness. `vigil-services` gains `view` and the tap; still no dependency, no `unsafe`.
 
+**Status after P7B:** `crates/vigil-ui` (depends only on `vigil-detection`, for the UCRT `printf`) — the
+toolkit, the gallery's scene language and the `vigil-preview` binary. It is the first crate with
+platform bindings: `unsafe` is *denied* crate-wide and allowed in one module, `sys.rs` (Win32, WGL,
+OpenGL 1.x, GDI, winmm), every block with a `SAFETY:` note, as `abi.rs` is in `vigil-ffi`. It is not a
+dependency of `vigil-ffi`, so `vigil_rs.lib` and `Vigil.dll` are unchanged. CMake: `VigilPreview` gains
+`gallery.cpp` (`--gallery`, `--raw`); `VigilUiFixtures` writes and checks the UI fixtures (CTest
+`ui_fixtures`); CTest `toolkit_parity` (skipped, code 77, without OpenGL framebuffer objects); CI's UI
+smoke job runs the toolkit parity, and `test_parity.py` now includes the `ui_logic` suite.
+
 ### 6.3 Shadow mode before switching
 
 For the engine (and later utilities), the DLL runs **both** implementations on every frame for at
@@ -305,6 +323,12 @@ a **take-over**: the C++ services continue from the Rust state (P7_PLAN §3.6). 
 mode (C++ drives, the P6 shadow beside it); `diagnostics.servicesShadow` still switches the other
 implementation off.
 
+**At the completion of P7A** the C++ services were removed with both roles, the fallback mode and
+the P6 shadow (both hidden settings are no longer registered). Live, the façade's view is still
+checked on every section; a Rust failure restarts fresh Rust services once per game start, a second
+one stops them (P7A_COMPLETION_PLAN §3.4). Offline, the comparison with the C++ services continues
+against their recorded results (`tests/fixtures/services-reference`).
+
 ## 7. Roadmap
 
 Each phase ends with a release. No phase starts before the previous one's exit criteria hold.
@@ -321,8 +345,8 @@ Each phase ends with a release. No phase starts before the previous one's exit c
 | **P5 — Engine switch** ✅ | Rust engine drives; C++ engine kept one release as fallback (hidden setting), then deleted | No regression reports for one release; C++ engine removed. — met: implementation ([P5_PLAN.md](P5_PLAN.md) §7.1, [report](docs/RUST_P5_REPORT.md)); live: 1.0-dev.18–20, no regression reports, no differences (L21, the user's report; nothing to classify); C++ engine removed ([P5_COMPLETION_PLAN.md](P5_COMPLETION_PLAN.md), [report](docs/RUST_P5_COMPLETION_REPORT.md)): every instrument green against the C++ engine's frozen outputs, the C++ suites green through the engine host, falsification recorded |
 | **P6 — Services** ✅ | Utilities and identity (fetcher injectable, same tests) | Feature tests ported and green; network behavior identical (requests logged) — met: [P6_PLAN.md](P6_PLAN.md) §7, [report](docs/RUST_P6_REPORT.md): the 7 `features` tests mirrored (52 = 52 expectations) and in the test parity matrix; on 1 000 generated sessions every event and every one of 1 613 requests identical (C++, Rust natively, Rust through the ABI; the request logs compared); every text function equal on the fixture corpus; in `Vigil.dll` in shadow mode (live: L23, the gate of the switch) |
 | **P7 — Services switch + UI** ⏳ in progress | **First the services switch**: the Rust services are promoted to driving status; the C++ services remain as standby for one release and are then removed. After the switch, port widgets, pages, HUD, theme, fonts, and the preview harness to Rust. **Split into P7A, P7B, P7C** ([P7_PLAN.md](P7_PLAN.md) §2.3: the UI is 10.6 k lines, twice the engine port; one kind of proof per subphase — the services' live-gated switch, pixel parity of the toolkit, then pages and the UI switch; the services need a standby release a UI port cannot share; three is the fewest subphases that separate these) | Services: no differences in the shadow release (L23), then no regression for one release. UI: preview screenshot diffs within tolerance on every page × 3 themes × 2 scales; keyboard and a11y tests ported. Minor visual differences that do not change functionality, accessibility, workflow, or overall visual identity are acceptable. Met when **P7A, P7B and P7C** are met |
-| ↳ **P7A — Services switch** ⏳ switch done; live and removal pending | The Rust services drive (utilities per call; the threaded identity service with the C++ transport injected; the UI reads a checked view of its state); the C++ services stand by for one release (compared on every event; the take-over partner); then the C++ services are removed and their generated-session results frozen as a reference | L23 — **met** (1.0-dev.22, the user's report). The switch — **implemented**: [P7_PLAN.md](P7_PLAN.md) §8, [report](docs/RUST_P7A_REPORT.md) (Rust-driven sessions equal the C++-driven ones event for event and request for request; the standby agrees on 1 000 sessions; the view checked on every section; take-over proven; falsification recorded). Then no regression for one release (**L24**) and the C++ services removed (P7A completion) |
-| ↳ **P7B — UI toolkit and preview harness** | The render backend (OpenGL 1.x, the GDI glyph atlas), themes, icons, motion, sounds, widgets with focus and numeric entry; the Rust preview harness (toolkit gallery, fixed scenes); `ui_logic` tests ported | Gallery and primitive screenshots × 3 themes × 2 scales within tolerance of the C++ toolkit's; `ui_logic` mirrored by name in the test parity matrix; nothing in the DLL changes |
+| ↳ **P7A — Services switch** ✅ | The Rust services drive (utilities per call; the threaded identity service with the C++ transport injected; the UI reads a checked view of its state); the C++ services stand by for one release (compared on every event; the take-over partner); then the C++ services are removed and their generated-session results frozen as a reference | L23 — **met** (1.0-dev.22, the user's report). The switch — **met**: [P7_PLAN.md](P7_PLAN.md) §8, [report](docs/RUST_P7A_REPORT.md), shipped in 1.0-dev.23. No regression for one release (**L24**) — **not reported**; the completion proceeded on the user's decision (P7A_COMPLETION_PLAN §1.2), L25 carries its checks. The C++ services removed — **met**: [P7A_COMPLETION_PLAN.md](P7A_COMPLETION_PLAN.md), [report](docs/RUST_P7A_COMPLETION_REPORT.md) (1 000 utility and 500 quiescent identity sessions, regenerated as `Vigil.dll` runs the services, reproduce the C++ services' frozen results; the frozen full sessions replay natively and through the ABI; the features suite on the product path with its counts unchanged; restart and stop proven; falsification recorded) |
+| ↳ **P7B — UI toolkit and preview harness** ✅ | The render backend (OpenGL 1.x, the GDI glyph atlas), themes, icons, motion, sounds, widgets with focus and numeric entry; the Rust preview harness (toolkit gallery, fixed scenes); `ui_logic` tests ported ([P7B_PLAN.md](P7B_PLAN.md)) | Gallery and primitive screenshots × 3 themes × 2 scales within tolerance of the C++ toolkit's; `ui_logic` mirrored by name in the test parity matrix; nothing in the DLL changes — met: 10 scenes × **9** themes × 2 scales, 774 captures, **0 differing bytes** (tolerance 0); CRT math, themes, sounds and motion bit-identical; `ui_logic` mirrored (one test host-only until P7C); `Vigil.dll` unchanged but for the build ID; falsification recorded ([report](docs/RUST_P7B_REPORT.md)) |
 | ↳ **P7C — Pages, HUD, shell; the UI switch** | Every page, the HUD, onboarding, the app shell, records/search/suspicion; the data boundary (the Rust UI reads the Rust engine and services directly; settings registry, marks store and saved profiles as P7C's audit decides); the Rust UI drives with the C++ UI as a hidden fallback for one release, then the C++ UI, the engine model and the views are removed | The UI criteria above on every page × 3 themes × 2 scales; keyboard and a11y tests; live checklist (L14–L16 and a UI item); no regression for one release; removal |
 | **P8 — Launcher** | `Vigil.exe` in Rust (self-check, extraction, handshake, injection) | `--self-check` parity; live checklist L13; AV spot checks |
 | **P9 — Game adapter** | JNI layer in Rust, bindings table + fallbacks, binding report | Live checklist fully green on two Lunar versions; binding report identical |
@@ -413,6 +437,16 @@ a session produces; on 1 000 generated sessions the C++ standby agrees with ever
 every identity section, and the façade's copy of the Rust state is checked after every section. Two
 races in the harness's idea of "quiescent" were found and closed on the way (P7A report §6); neither was
 a services difference.
+
+**Verified at the completion of P7A:** before anything was removed, the C++ services' results were
+recorded from the last build that had them (1.0-dev.23) and checked against the Rust services in the
+same runs (797 635 events and 1 612 requests through the ABI; 500 quiescent identity sessions driven
+both ways: identical). After the removal, the Rust services as `Vigil.dll` runs them — the clients,
+the driver, the threaded identity service and the view — reproduce them on every one of 1 000 utility
+sessions (696 350 calls) and 500 quiescent identity sessions (31 367 lines), and the frozen full
+sessions (≈ 81 000 events, free-running interleavings included) replay to the C++ results natively
+and through the ABI, every request included. One defect of the switch release was found on the way
+(the Party Queue Detector never ran with the hidden standby switch off) and fixed.
 
 ## 9. Risks
 
@@ -520,6 +554,23 @@ a services difference.
 | **Host callbacks across the C ABI** (`VigilRsIdentityHost`: exception-free callbacks, a context that outlives an abandoned worker, lock order Rust → host) | The pattern for any later Rust subsystem that needs the host (the launcher's Win32, the UI's GL context, the game adapter's JNI) |
 | **The tap's stream is a script** (the same events and results in both directions) | When the C++ services go, the quiescent sessions' streams become the frozen reference, and the Rust service alone must reproduce them — as the engine's reference did |
 | **The C++-driven/Rust-driven pairing** (one counting clock) | A behavior-preservation proof that compares whole runs, not single steps; reusable for any switch with threads |
+
+### 10.9 Added by the completion of P7A
+
+| Preparation | Why it matters for P7B and later |
+|---|---|
+| **The frozen C++ services reference** (`tests/fixtures/services-reference`: a digest line per session, the first sessions in full) | Every later change to the services, the clients, the driver or the view is compared with what the C++ services did, on every build, without C++ services — at 1.5 MB instead of 65 MB |
+| **Clients over the services script** (each call an event, each getter a query) | The utilities need nothing from C++ but the call sites; a Rust UI or runtime can send the same events, or call `vigil-services` directly |
+| **One implementation with restart and stop** | The services' failure handling no longer depends on C++; the platform phases (P9/P10) can move the driver without carrying a second implementation |
+
+### 10.10 Added by P7B
+
+| Preparation | Why it matters for P7C and later |
+|---|---|
+| **`vigil-ui`**, the toolkit in Rust (renderer, typography, themes, icons, motion, sounds, widgets with focus and numeric entry) | The pages, the HUD and the shell can be ported onto a toolkit already proven to draw the C++ toolkit's pixels; nothing below them has to be re-proven |
+| **The gallery's scene language and its two interpreters** (`VigilPreview --gallery`, `vigil-preview --gallery`) | A page port can be checked the same way: one scene description, both implementations, raw RGBA byte for byte — and the scenes keep guarding the toolkit until the C++ toolkit goes |
+| **Bit-exact C++ semantics where they differ from Rust's** (`std::max`/`min`/`clamp` on ±0 and NaN, `static_cast<int>` truncation, UCRT `printf`, the CRT `float` functions measured) | The pattern for the remaining C++: which standard-library behaviors must be reproduced, and a fixture that proves the CRT agrees |
+| **One module of bindings** (`sys.rs`, `unsafe` denied elsewhere) | The template for the platform phases (P9/P10): Win32 and GL behind one audited module, the rest of the crate safe |
 
 ## 11. Working agreements for future passes (Claude)
 

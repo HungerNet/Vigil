@@ -1,0 +1,134 @@
+# Interaction: hover, press and click; a toggle mid-animation; a slider dragged (past its end) and
+# wheeled; a segment picked; typing, backspace and caret movement in a text field; a number typed into
+# a number box (0.5531, snapped to its 0.005 step), committed and reopened, then an invalid entry; a
+# dropdown opened and driven by keys; Tab focus, then Shift+Tab 30 times (focus must wrap past the first
+# control at least once) and once more; a key binding captured; a tooltip after its delay. Captures along
+# the way (P7B_PLAN.md §3.2).
+size 760 420
+frames 150
+vgrad 0 0 760 420 0 windowTop windowBottom
+card 16 16 728 388 0 -1
+button b1 40 40 140 34 Primary Save "Save profile"
+button b2 196 40 120 34 Secondary - "Cancel"
+toggle t1 340 46 40 22 0
+slider s1 410 47 240 20 0.3 0 1 0.05 0.5 1
+segmented g1 40 100 300 32 0 "Off|Low|Medium|High"
+tabs tb1 380 100 0 "Summary|Evidence|Behavior"
+textfield f1 290 160 220 32 Search 0 32 "Search players" ""
+numberbox n1 sl1 540 162 80 28 0.4 0.36 0.7 0.005 "0.40 b/tick" 1
+keybind k1 40 230 140 32 0
+info i1 210 238 "An info icon shows its tooltip on hover."
+iconbutton ib1 260 230 32 32 Settings 0 "Settings"
+header 40 300 "BELOW THE CONTROLS" "the dropdown opens over this"
+dropdown d1 40 160 220 32 0 "Midnight|Vesper|Obsidian|Glacier"
+at 2 mouse 110 57
+capture 8
+at 10 press
+capture 12
+at 14 release
+at 16 mouse 360 57
+at 18 press
+at 19 release
+capture 24
+at 26 mouse 470 57
+at 27 press
+at 29 mouse 560 57
+at 31 mouse 700 57
+capture 32
+at 33 release
+at 34 mouse 530 57
+at 35 wheel -1
+at 36 wheel -2
+at 38 mouse 227 116
+at 39 press
+at 40 release
+capture 44
+at 46 mouse 400 176
+at 47 press
+at 48 release
+at 49 char 75
+at 50 char 101
+at 51 char 115
+at 52 char 116
+at 53 key 8
+at 54 key 37
+at 55 char 120
+capture 58
+at 60 mouse 580 176
+at 61 press
+at 62 release
+at 63 key 8
+at 64 key 8
+at 65 key 8
+at 66 key 8
+at 67 key 8
+at 68 key 8
+at 69 char 48
+at 70 char 46
+at 71 char 53
+at 72 char 53
+at 73 char 51
+at 74 char 49
+capture 74
+at 75 key 13
+at 76 press
+at 77 release
+capture 77
+at 78 char 97
+at 79 char 98
+capture 79
+at 80 key 13
+capture 81
+at 82 mouse 150 176
+at 83 press
+at 84 release
+capture 90
+at 91 key 40
+at 92 key 40
+at 93 key 13
+capture 98
+at 100 mouse 700 380
+at 101 tab
+at 102 tab
+capture 104
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+at 105 backtab
+capture 105
+at 106 backtab
+capture 107
+at 108 mouse 110 246
+at 109 press
+at 110 release
+capture 112
+at 114 key 82
+capture 116
+at 118 mouse 276 246
+capture 149

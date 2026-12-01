@@ -291,6 +291,11 @@ cost* and fps as before. Once, the fallback (`"diagnostics.cppServices": true`) 
    shadow; the identity façade keeps only the view (until P7C).
 3. **P7B**, then **P7C** (§2.3), each with its own plan.
 
+*Since this plan:* the switch shipped in 1.0-dev.23; L24 was not reported and the P7A completion
+proceeded on the user's decision ([P7A_COMPLETION_PLAN.md](P7A_COMPLETION_PLAN.md),
+[docs/RUST_P7A_COMPLETION_REPORT.md](docs/RUST_P7A_COMPLETION_REPORT.md)); P7B is complete
+([P7B_PLAN.md](P7B_PLAN.md), [docs/RUST_P7B_REPORT.md](docs/RUST_P7B_REPORT.md)); P7C is next.
+
 ## 8. Exit criteria
 
 | Criterion | Made precise |

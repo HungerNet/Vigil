@@ -1,0 +1,26 @@
+# The backdrop: busy content (fine strokes, text, icons, saturated shapes) blurred and tinted behind a
+# modal, twice — a light pass, more content, then a full pass — so both blur levels and the tint are
+# exercised at every scale (an odd canvas size keeps the 1/4 and 1/10 targets off whole multiples).
+size 803 517
+frames 3
+vgrad 0 0 803 517 0 windowTop windowBottom
+icons 20 20 24 12 26 text 1.6
+round 20 120 200 120 16 accent
+round 240 120 200 120 16 sevAlert
+round 460 120 200 120 16 chart1
+circle 740 180 60 chart3
+stroke 20 260 760 80 12 1 borderStrong
+text Hero 40 300 left 0 text "Behind the glass"
+text Body 420 300 left 0 textMuted "Fine text that the blur must soften evenly"
+line 20 360 780 380 1 text 1
+line 20 380 780 360 1 accent 1
+backdrop 0.35 0.4 backdropTint
+round 20 400 360 90 14 chart4
+text Title 40 440 left 0 text "Drawn after the light pass"
+backdrop 1 1 backdropTint
+shadow 220 150 360 220 18 32 rgb:000000@0.5 12 0
+round 220 150 360 220 18 surfaceRaised
+text Title 244 182 left 0 text "A modal over the blur"
+wrapped Body 244 214 312 3 0 textMuted "Everything behind this card was drawn first, then blurred twice and tinted by the backdrop."
+button mb1 244 316 140 34 Primary - "Continue"
+button mb2 396 316 140 34 Secondary - "Cancel"

@@ -1,0 +1,49 @@
+# Scrolling: a list taller than its viewport scrolled by the wheel (eased, mid-flight and settled),
+# clamped at the end, dragged by its thumb, with hover inside the scrolled content.
+size 640 420
+frames 120
+vgrad 0 0 640 420 0 windowTop windowBottom
+card 16 16 608 388 0 -1
+scroll sc1 40 40 360 340
+round 48 48 340 44 10 surfaceRaised
+text Body 64 70 left 0 text "Row one: Kestrel"
+round 48 100 340 44 10 surfaceRaised
+text Body 64 122 left 0 text "Row two: Wavy_AV"
+round 48 152 340 44 10 surfaceRaised
+text Body 64 174 left 0 text "Row three: 82% confidence"
+round 48 204 340 44 10 surfaceRaised
+text Body 64 226 left 0 text "Row four"
+round 48 256 340 44 10 surfaceRaised
+text Body 64 278 left 0 text "Row five"
+round 48 308 340 44 10 surfaceRaised
+text Body 64 330 left 0 text "Row six"
+round 48 360 340 44 10 surfaceRaised
+text Body 64 382 left 0 text "Row seven"
+round 48 412 340 44 10 surfaceRaised
+text Body 64 434 left 0 text "Row eight"
+round 48 464 340 44 10 surfaceRaised
+text Body 64 486 left 0 text "Row nine"
+round 48 516 340 44 10 surfaceRaised
+text Body 64 538 left 0 text "Row ten"
+button sb1 60 572 160 34 Secondary - "A button inside"
+round 48 620 340 44 10 accentSoft
+text BodyStrong 64 642 left 0 text "The last row"
+endscroll sc1 40 40 360 340 640
+text Small 420 48 left 0 textMuted "Outside the scroll region"
+at 2 mouse 200 200
+at 4 wheel -1
+capture 8
+capture 30
+at 32 wheel -3
+at 33 wheel -3
+capture 40
+capture 70
+at 72 mouse 128 590
+capture 80
+at 82 mouse 396 300
+at 83 press
+at 85 mouse 396 120
+capture 88
+at 90 release
+at 92 wheel 2
+capture 119

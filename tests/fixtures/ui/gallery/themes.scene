@@ -1,0 +1,79 @@
+# The theme on screen and the drawing helpers: every role as a swatch, the severity ramp, cards,
+# chips, keycaps, status dots, meters, confidence rings, dividers, headers and an empty state.
+size 980 700
+frames 30
+vgrad 0 0 980 700 0 windowTop windowBottom
+round 20 20 40 40 8 backdropTint
+round 70 20 40 40 8 windowTop
+round 120 20 40 40 8 windowBottom
+round 170 20 40 40 8 rail
+round 220 20 40 40 8 surface
+round 270 20 40 40 8 surfaceRaised
+round 320 20 40 40 8 surfaceHover
+round 370 20 40 40 8 inset
+round 420 20 40 40 8 border
+round 470 20 40 40 8 borderStrong
+round 520 20 40 40 8 divider
+round 570 20 40 40 8 highlight
+round 620 20 40 40 8 text
+round 670 20 40 40 8 textMuted
+round 720 20 40 40 8 textFaint
+round 770 20 40 40 8 textOnAccent
+round 820 20 40 40 8 accent
+round 870 20 40 40 8 accentSoft
+round 20 70 40 40 8 sevClear
+round 70 70 40 40 8 sevNotice
+round 120 70 40 40 8 sevAlert
+round 170 70 40 40 8 sevCritical
+round 220 70 40 40 8 verdict
+round 270 70 40 40 8 chart0
+round 320 70 40 40 8 chart1
+round 370 70 40 40 8 chart2
+round 420 70 40 40 8 chart3
+round 470 70 40 40 8 chart4
+round 520 70 40 40 8 chart5
+rect 20 120 40 12 sev:0
+rect 60 120 40 12 sev:10
+rect 100 120 40 12 sev:15
+rect 140 120 40 12 sev:25
+rect 180 120 40 12 sev:39.9
+rect 220 120 40 12 sev:40
+rect 260 120 40 12 sev:52
+rect 300 120 40 12 sev:65
+rect 340 120 40 12 sev:75
+rect 380 120 40 12 sev:85
+rect 420 120 40 12 sev:92.5
+rect 460 120 40 12 sev:100
+card 20 150 300 180 0 -1
+header 40 166 "SESSION" "this game"
+divider 40 300 190
+chip 40 196 70 22 accent 0 "Watching"
+chip 120 196 80 22 sevAlert 1 "Critical"
+chip 210 196 90 22 verdict 0 "Confirmed"
+keycap 40 230 60 24 "Right Shift"
+keycap 108 230 24 24 "R"
+keycap 140 230 40 24 "Esc"
+statusdot 50 274 sevClear 0
+statusdot 80 274 accent 1
+statusdot 110 274 sevAlert 1
+meter 140 268 160 8 0.62 accent
+meter 140 284 160 8 0 sevAlert
+meter 140 300 60 8 1 sevClear
+card 340 150 300 180 1 -1
+confidence c1 400 220 28 12 4 1
+confidence c2 470 220 28 47 4 1
+confidence c3 540 220 28 76 4 1
+confidence c4 610 220 20 95.5 3 1
+confidence c5 400 290 16 0.2 3 0
+confidence c6 450 290 16 100 3 0
+card 660 150 300 180 0 6
+empty 660 150 300 180 Players "No players yet" "Players appear here as soon as the game shows them. Join a lobby or a match to begin."
+card 20 350 940 330 1 22
+header 40 370 "THEME" ""
+text Title 40 400 left 0 text "Surfaces, borders and text on a raised card"
+text Body 40 428 left 0 textMuted "Muted body text sits under the title; faint text is quieter still."
+text Small 40 450 left 0 textFaint "Faint small text for hints and timestamps."
+stroke 40 480 300 80 12 1 border
+stroke 360 480 300 80 12 1 borderStrong
+round 680 480 260 80 12 inset
+divider 40 920 580

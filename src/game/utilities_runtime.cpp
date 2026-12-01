@@ -17,11 +17,11 @@ long long tickMs() { return static_cast<long long>(GetTickCount64()); }
 
 }  // namespace
 
-void UtilitiesRuntime::setRecorder(shadow::ServicesRecorder* r) {
-    recorder_ = r;
-    autoWho_.setRecorder(r);
-    party_.setRecorder(r);
-    queue_.setRecorder(r);
+void UtilitiesRuntime::setCaller(shadow::ServicesCaller* c) {
+    caller_ = c;
+    autoWho_.setCaller(c);
+    party_.setCaller(c);
+    queue_.setCaller(c);
 }
 
 void UtilitiesRuntime::announce(JNIEnv* env, jobject mc, const std::string& text) {
@@ -139,7 +139,7 @@ bool UtilitiesRuntime::quickBuyVisible(JNIEnv* env, jobject screen) {
         jobject stack = env->CallObjectMethod(inv, mStackInSlot_, 0);
         if (stack && !jniFailed(env)) {
             jstring name = static_cast<jstring>(env->CallObjectMethod(stack, mDisplayName_));
-            if (name && !jniFailed(env)) found = shadow::recordedQuickBuy(recorder_, jstringToUtf8(env, name));
+            if (name && !jniFailed(env)) found = shadow::isQuickBuyMenu(caller_, jstringToUtf8(env, name));
             if (name) env->DeleteLocalRef(name);
             env->DeleteLocalRef(stack);
         }
@@ -204,7 +204,7 @@ void UtilitiesRuntime::update(JNIEnv* env, jobject mc, const ContextDetector& ct
     }
 
     // Party Queue Detector (entity ids).
-    const int maxParty = shadow::recordedMaxPartySize(recorder_, ctx.mode());
+    const int maxParty = shadow::maxPartySizeFromMode(caller_, ctx.mode());
     queue_.setActive(s.partyQueue && s.partyQueue->b() && pregame, nowMs);
     if (queue_.active()) {
         if (maxParty != queue_.maxPartySize() && !ctx.mode().empty()) queue_.setMaxPartySize(maxParty, nowMs);

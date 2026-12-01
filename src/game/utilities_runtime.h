@@ -1,6 +1,7 @@
 #pragma once
-// Vigil game layer — runs the Utilities (src/utilities) against the live client: chat lines,
-// player spawns, the Bed Wars shop and keyboard shortcuts.
+// Vigil game layer — runs the Utilities (the Rust services, through the clients of
+// src/shadow/services_script.h) against the live client: chat lines, player spawns, the Bed Wars
+// shop and keyboard shortcuts.
 
 #include "../shadow/services_script.h"
 #include "../utilities/utilities.h"
@@ -30,9 +31,9 @@ public:
     bool onMouse(UINT msg);
     // Keyboard shortcut; returns the utility it toggled, or nullptr.
     Setting* onHotkey(int vk);
-    // RUST_PLAN P6: every call on the utility objects is also handed to the services shadow
-    // (shadow/services_shadow.h); nullptr: nothing is recorded.
-    void setRecorder(shadow::ServicesRecorder* r);
+    // RUST_PLAN P7A: the utilities are the Rust services; every call goes through a client to this
+    // caller (shadow/services_driver.h). nullptr: every call answers idle.
+    void setCaller(shadow::ServicesCaller* c);
 
 private:
     void announce(JNIEnv* env, jobject mc, const std::string& text);
@@ -40,11 +41,11 @@ private:
     bool quickBuyVisible(JNIEnv* env, jobject screen);
     bool replayClick(JNIEnv* env, jobject mc, jobject screen, int& slotOut);
 
-    // The C++ objects, behind mirrors with the same methods (shadow/services_script.h).
-    shadow::AutoWhoMirror autoWho_;
-    shadow::PartyChatMirror party_;
-    shadow::QueueMirror queue_;
-    shadow::ServicesRecorder* recorder_ = nullptr;
+    // The utilities, as clients of the Rust services with the C++ objects' methods (shadow/services_script.h).
+    shadow::AutoWhoClient autoWho_;
+    shadow::PartyChatClient party_;
+    shadow::QueueClient queue_;
+    shadow::ServicesCaller* caller_ = nullptr;
     std::atomic<bool> quickBuyOpen_{false};
     std::atomic<int> pendingClicks_{0};
     std::atomic<bool> buttonHeld_{false};

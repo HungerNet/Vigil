@@ -1,16 +1,16 @@
 #pragma once
-// Vigil — generated services sessions and text corpora (RUST_PLAN.md P6, P6_PLAN.md V2-V4).
+// Vigil — generated services sessions and text corpora (RUST_PLAN.md P6, P7A).
 //
-// The C++ services are the reference: a session drives the real C++ objects — the utilities through
-// the mirrors UtilitiesRuntime uses, the identity service with its real worker thread, a scripted
-// fetcher (good, malformed, hostile, 204/401/403/404/429/500 and failed responses) and a tap — and
-// records every event with the C++ result (src/shadow/services_script.h). The Rust services must
-// produce the same results from the events alone (tools/services, tools/ci/services_parity.py).
+// A session drives the services the way Vigil.dll does: the utilities through the clients
+// UtilitiesRuntime uses (src/shadow/services_script.h), the identity tools through the façade and the
+// threaded Rust identity service with a scripted fetcher (good, malformed, hostile,
+// 204/401/403/404/429/500 and failed responses) — and records every event with its result. Until the
+// P7A completion the C++ services answered here; their results on these sessions are frozen in
+// tests/fixtures/services-reference, which the Rust services must reproduce (tools/services).
 //
-// Identity sessions run either quiescent (the worker finishes before the next action: deterministic)
-// or free-running (actions race the worker: whatever interleaving happens is recorded and replayed).
-// Since the services switch (RUST_PLAN.md P7A) a session can also run with the Rust identity service
-// driving through ABI 4 (SessionOptions::rust): the same actions, the Rust service's tap recorded.
+// Identity sessions run either quiescent (the worker finishes before the next action: deterministic;
+// with one counting clock, comparable line for line) or free-running (actions race the worker: the
+// interleaving that happens is recorded, and must replay to the same results).
 
 #include "../src/core/settings.h"
 #include "../src/identity/identity.h"
@@ -251,24 +251,71 @@ inline std::string texturesFor(Rng& r, const std::string& ownUuid) {
 
 // ── Utilities sessions ───────────────────────────────────────────────────────────────────────
 
-// Collects (event, C++ result) pairs.
-class Collector : public shadow::ServicesRecorder {
+using Lines = std::vector<std::pair<std::string, std::string>>;
+
+// Records every call the clients make and the answer (the Rust services', through the driver).
+class Recording : public shadow::ServicesCaller {
 public:
-    bool recording() const override { return true; }
-    void record(std::string event, std::string result) override { lines.emplace_back(std::move(event), std::move(result)); }
-    std::vector<std::pair<std::string, std::string>> lines;
+    explicit Recording(shadow::ServicesCaller& inner) : inner_(inner) {}
+    std::string call(const std::string& event) override {
+        std::string result = inner_.call(event);
+        lines.emplace_back(event, result);
+        return result;
+    }
+    void unreadable(const std::string& event, const std::string& result) override { inner_.unreadable(event, result); }
+    Lines lines;
+
+private:
+    shadow::ServicesCaller& inner_;
 };
 
-// One utilities session: `steps` calls the way UtilitiesRuntime makes them, plus the activity log.
-inline void utilitiesSession(Rng& r, shadow::ServicesRecorder& rec, int steps) {
-    shadow::AutoWhoMirror who;
-    shadow::PartyChatMirror party;
-    shadow::QueueMirror queue;
-    shadow::ActivityMirror act;
-    who.setRecorder(&rec);
-    party.setRecorder(&rec);
-    queue.setRecorder(&rec);
-    act.setRecorder(&rec);
+// The activity log (C++ until the UI is ported, P7C) and its events: each call with the time the C++
+// object read and the C++ result, for its Rust twin to reproduce (act.* in the services script).
+class ActivityProbe {
+public:
+    void add(utilities::Kind kind, const std::string& text, bool highlight) {
+        a_.add(kind, text, highlight);
+        const double t = ServicesAccess::newestActivityTime(a_);
+        lines.emplace_back("act.add " + std::to_string(static_cast<int>(kind)) + " " + shadow::tokBool(highlight) + " " + shadow::tokNum(t) + " " +
+                               shadow::tokBytes(text),
+                           "act.add " + shadow::tokDigest(ServicesAccess::activity(a_)));
+    }
+    void recent(int max) { lines.emplace_back("act.recent " + std::to_string(max), entries("act.recent", a_.recent(max))); }
+    void recent(utilities::Kind kind, int max) {
+        lines.emplace_back("act.recentkind " + std::to_string(static_cast<int>(kind)) + " " + std::to_string(max),
+                           entries("act.recentkind", a_.recent(kind, max)));
+    }
+    void count(utilities::Kind kind) {
+        lines.emplace_back("act.count " + std::to_string(static_cast<int>(kind)), "act.count " + std::to_string(a_.count(kind)));
+    }
+    void clear() {
+        a_.clear();
+        lines.emplace_back("act.clear", "act.clear " + shadow::tokDigest(ServicesAccess::activity(a_)));
+    }
+    Lines lines;
+
+private:
+    static std::string entries(const char* op, const std::vector<utilities::ActivityEntry>& v) {
+        std::string s = std::string(op) + " " + std::to_string(v.size());
+        for (const auto& e : v) {
+            s += " " + std::to_string(static_cast<int>(e.kind)) + " " + shadow::tokBool(e.highlight) + " " + shadow::tokNum(e.timeMs) + " " +
+                 shadow::tokBytes(e.text);
+        }
+        return s;
+    }
+    utilities::Activity a_;
+};
+
+// One utilities session: `steps` calls the way UtilitiesRuntime makes them through `caller`, and the
+// activity log's calls on `act`.
+inline void utilitiesSession(Rng& r, shadow::ServicesCaller& caller, int steps, ActivityProbe& act) {
+    shadow::AutoWhoClient who;
+    shadow::PartyChatClient party;
+    shadow::QueueClient queue;
+    who.setCaller(&caller);
+    party.setCaller(&caller);
+    queue.setCaller(&caller);
+    shadow::ServicesCaller* rec = &caller;
     double t = static_cast<double>(pick(r, 1000000)) + static_cast<double>(pick(r, 1000)) / 7.0;
     int idBase = chance(r, 0.2) ? static_cast<int>(1 + pick(r, 90)) : static_cast<int>(100 + pick(r, 2000000));
     // The services' time limits, and a quarter of a millisecond either side: Auto Who's retry (250)
@@ -334,8 +381,8 @@ inline void utilitiesSession(Rng& r, shadow::ServicesRecorder& rec, int steps) {
             }
             case 19: case 20: queue.poll(t); break;
             case 21: if (chance(r, 0.2)) queue.reset(); break;
-            case 22: shadow::recordedMaxPartySize(&rec, modeText(r)); break;
-            case 23: shadow::recordedQuickBuy(&rec, quickBuyName(r)); break;
+            case 22: shadow::maxPartySizeFromMode(rec, modeText(r)); break;
+            case 23: shadow::isQuickBuyMenu(rec, quickBuyName(r)); break;
             case 24: act.add(static_cast<utilities::Kind>(pick(r, 4)), chatLine(r), chance(r, 0.3)); break;
             case 25: { static const int maxes[] = {-1, 0, 1, 5, 40, 250}; act.recent(maxes[pick(r, 6)]); break; }
             case 26: { static const int maxes[] = {0, 1, 3, 40}; act.recent(static_cast<utilities::Kind>(pick(r, 4)), maxes[pick(r, 4)]); break; }
@@ -347,7 +394,7 @@ inline void utilitiesSession(Rng& r, shadow::ServicesRecorder& rec, int steps) {
                 who.due(t);
                 party.poll(t);
                 queue.setActive(true, t);
-                queue.setMaxPartySize(shadow::recordedMaxPartySize(&rec, modeText(r)), t);
+                queue.setMaxPartySize(shadow::maxPartySizeFromMode(rec, modeText(r)), t);
                 queue.poll(t);
                 break;
             }
@@ -370,7 +417,7 @@ inline std::uint64_t fnv(const std::string& s, std::uint64_t seed) {
 }
 
 // The scripted transport: a deterministic answer for (url, how many times it was asked, seed).
-inline identity::Service::Fetch scriptedFetcher(FetchLog& log, std::uint64_t seed) {
+inline identity::Fetch scriptedFetcher(FetchLog& log, std::uint64_t seed) {
     return [&log, seed](const std::string& url, int& status, std::string& body, std::string& error) {
         int n;
         {
@@ -424,24 +471,21 @@ struct Player {
     std::string key, name, uuid, textures;
 };
 
-// How an identity session runs (RUST_PLAN.md P7A, P7_PLAN.md V1-V4).
+// How an identity session runs (RUST_PLAN.md P7A).
 struct SessionOptions {
-    // false: the C++ service with a tap drives (P6, and 1.0-dev.22 in the game). true: the services
-    // switch — a façade driven by the Rust identity service through ABI 4 (the scripted fetcher as its
-    // transport), with the C++ standby beside it; what is recorded is the Rust service's tap.
-    bool rust = false;
-    // Both: one counting clock instead of the wall clock, so that a C++-driven and a Rust-driven run of
-    // the same quiescent session can be compared line for line.
+    // One counting clock instead of the wall clock: a quiescent session is then deterministic, and
+    // comparable line for line with the C++ services' frozen run of it.
     bool countingClock = false;
-    // Rust: the driver's status at the end, and whether the view equalled the Rust state at the end.
+    // The driver's status at the end, and whether the façade's view equalled the Rust state at the end.
     shadow::ServicesDriverStatus* status = nullptr;
     bool* viewExact = nullptr;
 };
 
-// One identity session on a fresh service: every section's (event, result) lands in `rec` in mutex
-// order, then "id.final" after the worker stopped. Returns false if the worker never went idle
-// (quiescent mode), or (Rust) if the driver stopped driving.
-inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log, std::uint64_t seed, int actions, bool quiescent,
+// One identity session on a fresh façade driven by a fresh Rust identity service (the scripted fetcher
+// as its transport): every section's (event, result) lands in `out` in the order the Rust service ran
+// them, then "id.final" after the worker stopped. Returns false if the worker never went idle
+// (quiescent mode), or if the Rust services failed.
+inline bool identitySession(Rng& r, Lines& out, FetchLog& log, std::uint64_t seed, int actions, bool quiescent,
                             std::string* why = nullptr, const SessionOptions& opt = {}) {
     identity::registerSettings();
     auto& S = Settings::instance();
@@ -453,39 +497,28 @@ inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log
     S.find("identity.bordicKey")->setText(chance(r, 0.15) ? std::string() : chance(r, 0.2) ? std::string("k e/y&=+%\xC3\xA9") : "test-key");
 
     const int pauseMs = static_cast<int>(pick(r, 3));
-    std::unique_ptr<identity::Service> svc = ServicesAccess::makeService(pauseMs);
+    std::unique_ptr<identity::Service> svc = ServicesAccess::makeFacade();
     auto ticks = std::make_shared<std::atomic<std::uint64_t>>(0);
     auto counting = [ticks] { return 1.7e12 + static_cast<double>(ticks->fetch_add(1)); };
     std::mutex tapMu;
     std::atomic<int> taken{0}, done{0};
-    std::vector<std::pair<std::string, std::string>> tapped;
+    Lines tapped;
     auto collect = [&](std::string ev, std::string res) {
         if (res.rfind("id.job 1 ", 0) == 0) ++taken;
         if (res.rfind("id.done ", 0) == 0) ++done;
         std::lock_guard<std::mutex> lk(tapMu);
         tapped.emplace_back(std::move(ev), std::move(res));
     };
-    std::unique_ptr<shadow::ServicesDriver> driver;
-    if (opt.rust) {
-        driver = std::make_unique<shadow::ServicesDriver>();
-        driver->setListenerForTests([&](const std::string& e, const std::string& res) { collect(e, res); });
-        shadow::IdentityHooks hooks;
-        hooks.config = [] { return identity::currentConfig(); };
-        hooks.fetch = scriptedFetcher(log, seed);
-        if (opt.countingClock) hooks.clock = counting;
-        hooks.pauseMs = static_cast<unsigned>(pauseMs);
-        if (!driver->start(true, svc.get(), std::string(), std::move(hooks))) {
-            if (why) *why = "the Rust services could not start: " + driver->status().reason;
-            return false;
-        }
-    } else {
-        if (opt.countingClock) ServicesAccess::setClock(*svc, counting);
-        svc->setTap([&](const identity::TapEvent& e, const identity::Service& s) {
-            std::string ev, res;
-            shadow::identityLines(e, s, ev, res);
-            collect(std::move(ev), std::move(res));
-        });
-        svc->setFetcher(scriptedFetcher(log, seed));
+    auto driver = std::make_unique<shadow::ServicesDriver>();
+    driver->setListenerForTests([&](const std::string& e, const std::string& res) { collect(e, res); });
+    shadow::IdentityHooks hooks;
+    hooks.config = [] { return identity::currentConfig(); };
+    hooks.fetch = scriptedFetcher(log, seed);
+    if (opt.countingClock) hooks.clock = counting;
+    hooks.pauseMs = static_cast<unsigned>(pauseMs);
+    if (!driver->start(svc.get(), std::move(hooks))) {
+        if (why) *why = "the Rust services could not start: " + driver->status().reason;
+        return false;
     }
     auto idle = [&] { return ServicesAccess::queuedJobs(*svc) == 0 && taken.load() == done.load(); };
     auto settle = [&]() -> bool {
@@ -519,7 +552,7 @@ inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log
                 const std::string finals = finalKillLine(r, caseVariant(r, p.name));
                 const std::string beds = bedLine(r, caseVariant(r, p.name));
                 svc->onChatLine(finals);
-                if (driver) driver->flush();
+                driver->flush();
                 if (quiescent && !settle()) { ok = false; if (why) *why = "the worker never went idle"; }
                 svc->onChatLine(beds);
                 break;
@@ -543,7 +576,7 @@ inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log
                 break;
             }
         }
-        if (driver) driver->flush();   // the pump: the standby replays and compares
+        driver->flush();   // the pump: the Rust services' health
         if (quiescent) {
             if (!settle()) { ok = false; if (why) *why = "the worker never went idle"; }
         } else if (chance(r, 0.2)) {
@@ -553,27 +586,19 @@ inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log
     if (ok && !settle()) { ok = false; if (why) *why = "the worker never went idle at the end"; }
     svc->takeAnnouncements();
     svc->stop();
-    std::string ev, res;
-    if (driver) {
-        driver->flush();
-        std::uint64_t all = 0;
-        driver->identityForTests().digest(all);
-        ev = "id.final";
-        res = "id.final " + shadow::tokDigest(all);
-        if (opt.viewExact) *opt.viewExact = ServicesAccess::identityFull(*svc) == all;
-        const shadow::ServicesDriverStatus st = driver->status();
-        if (opt.status) *opt.status = st;
-        if (st.driver != shadow::ServicesDriverStatus::Rust) {
-            ok = false;
-            if (why) *why = "the C++ services took over: " + st.reason;
-        }
-        driver->shutdown();
-    } else {
-        svc->setTap(nullptr);
-        shadow::identityFinal(*svc, ev, res);
+    driver->flush();
+    std::uint64_t all = 0;
+    driver->identityForTests().digest(all);
+    if (opt.viewExact) *opt.viewExact = ServicesAccess::identityFull(*svc) == all;
+    const shadow::ServicesDriverStatus st = driver->status();
+    if (opt.status) *opt.status = st;
+    if (st.state != shadow::ServicesDriverStatus::Running) {
+        ok = false;
+        if (why) *why = "the Rust services did not keep running: " + st.reason;
     }
-    for (auto& [e2, r2] : tapped) rec.record(std::move(e2), std::move(r2));
-    rec.record(ev, res);
+    driver->shutdown();
+    for (auto& line : tapped) out.push_back(std::move(line));
+    out.emplace_back("id.final", "id.final " + shadow::tokDigest(all));
     return ok;
 }
 

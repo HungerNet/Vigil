@@ -1,0 +1,756 @@
+//! The platform the toolkit draws on: OpenGL 1.x, WGL and its extension entry points, GDI (fonts and
+//! glyph outlines), user32 (the preview's window, key names) and winmm (interface sounds) — hand-written
+//! bindings (P7B_PLAN.md D2), the only module of `vigil-ui` with `unsafe` code.
+//!
+//! Functions that take only values are declared `safe` in their `unsafe extern` blocks: calling them
+//! cannot violate memory safety (without a current GL context a GL call is a no-op that sets an error).
+//! Functions that take pointers are declared unsafe and wrapped here with slices and owned buffers.
+#![allow(unsafe_code)]
+#![allow(non_snake_case, clippy::too_many_arguments, missing_debug_implementations)]
+
+use std::ffi::c_void;
+use std::sync::OnceLock;
+
+/// A Win32 handle (`HWND`, `HDC`, `HGLRC`, `HFONT`, `HANDLE`, `HMODULE`); 0 = none.
+pub type Handle = isize;
+
+// ── OpenGL 1.x ───────────────────────────────────────────────────────────────────────────────
+
+pub const POINTS_NONE: u32 = 0;
+pub const TRIANGLES: u32 = 0x0004;
+pub const TRIANGLE_STRIP: u32 = 0x0005;
+pub const TRIANGLE_FAN: u32 = 0x0006;
+pub const QUADS: u32 = 0x0007;
+pub const TEXTURE_2D: u32 = 0x0DE1;
+pub const BLEND: u32 = 0x0BE2;
+pub const SRC_ALPHA: u32 = 0x0302;
+pub const ONE_MINUS_SRC_ALPHA: u32 = 0x0303;
+pub const SCISSOR_TEST: u32 = 0x0C11;
+pub const DEPTH_TEST: u32 = 0x0B71;
+pub const CULL_FACE: u32 = 0x0B44;
+pub const LIGHTING: u32 = 0x0B50;
+pub const FOG: u32 = 0x0B60;
+pub const ALPHA_TEST: u32 = 0x0BC0;
+pub const STENCIL_TEST: u32 = 0x0B90;
+pub const COLOR_LOGIC_OP: u32 = 0x0BF2;
+pub const POLYGON_OFFSET_FILL: u32 = 0x8037;
+pub const TEXTURE_GEN_S: u32 = 0x0C60;
+pub const TEXTURE_GEN_T: u32 = 0x0C61;
+pub const LINE_SMOOTH: u32 = 0x0B20;
+pub const POLYGON_SMOOTH: u32 = 0x0B41;
+pub const COLOR_MATERIAL: u32 = 0x0B57;
+pub const SMOOTH: u32 = 0x1D01;
+pub const FRONT_AND_BACK: u32 = 0x0408;
+pub const FILL: u32 = 0x1B02;
+pub const UNPACK_ALIGNMENT: u32 = 0x0CF5;
+pub const UNPACK_ROW_LENGTH: u32 = 0x0CF2;
+pub const PACK_ALIGNMENT: u32 = 0x0D05;
+pub const TEXTURE_ENV: u32 = 0x2300;
+pub const TEXTURE_ENV_MODE: u32 = 0x2200;
+pub const MODULATE: u32 = 0x2100;
+pub const TEXTURE: u32 = 0x1702;
+pub const PROJECTION: u32 = 0x1701;
+pub const MODELVIEW: u32 = 0x1700;
+pub const ALL_ATTRIB_BITS: u32 = 0x000F_FFFF;
+pub const CLIENT_ALL_ATTRIB_BITS: u32 = 0xFFFF_FFFF;
+pub const NO_ERROR: u32 = 0;
+pub const TEXTURE_MIN_FILTER: u32 = 0x2801;
+pub const TEXTURE_MAG_FILTER: u32 = 0x2800;
+pub const TEXTURE_WRAP_S: u32 = 0x2802;
+pub const TEXTURE_WRAP_T: u32 = 0x2803;
+pub const NEAREST: i32 = 0x2600;
+pub const LINEAR: i32 = 0x2601;
+pub const CLAMP_TO_EDGE: i32 = 0x812F;
+pub const RGBA: u32 = 0x1908;
+pub const RGB: u32 = 0x1907;
+pub const ALPHA: u32 = 0x1906;
+pub const UNSIGNED_BYTE: u32 = 0x1401;
+pub const COLOR_BUFFER_BIT: u32 = 0x4000;
+pub const FALSE: u8 = 0;
+pub const TRUE: u8 = 1;
+
+pub const CURRENT_PROGRAM: u32 = 0x8B8D;
+pub const FRAMEBUFFER: u32 = 0x8D40;
+pub const READ_FRAMEBUFFER: u32 = 0x8CA8;
+pub const DRAW_FRAMEBUFFER: u32 = 0x8CA9;
+pub const DRAW_FRAMEBUFFER_BINDING: u32 = 0x8CA6;
+pub const READ_FRAMEBUFFER_BINDING: u32 = 0x8CAA;
+pub const ACTIVE_TEXTURE: u32 = 0x84E0;
+pub const TEXTURE0: u32 = 0x84C0;
+pub const PIXEL_UNPACK_BUFFER: u32 = 0x88EC;
+pub const PIXEL_UNPACK_BUFFER_BINDING: u32 = 0x88EF;
+pub const ARRAY_BUFFER: u32 = 0x8892;
+pub const ARRAY_BUFFER_BINDING: u32 = 0x8894;
+pub const COLOR_ATTACHMENT0: u32 = 0x8CE0;
+
+// SAFETY: these are the documented opengl32.dll exports with their C signatures; the `safe` ones
+// take only values.
+#[link(name = "opengl32")]
+unsafe extern "system" {
+    pub safe fn glBegin(mode: u32);
+    pub safe fn glEnd();
+    pub safe fn glVertex2f(x: f32, y: f32);
+    pub safe fn glColor4f(r: f32, g: f32, b: f32, a: f32);
+    pub safe fn glColor3f(r: f32, g: f32, b: f32);
+    pub safe fn glTexCoord2f(s: f32, t: f32);
+    pub safe fn glEnable(cap: u32);
+    pub safe fn glDisable(cap: u32);
+    pub safe fn glBlendFunc(s: u32, d: u32);
+    pub safe fn glPushAttrib(mask: u32);
+    pub safe fn glPopAttrib();
+    pub safe fn glPushClientAttrib(mask: u32);
+    pub safe fn glPopClientAttrib();
+    pub safe fn glGetError() -> u32;
+    pub safe fn glMatrixMode(mode: u32);
+    pub safe fn glPushMatrix();
+    pub safe fn glPopMatrix();
+    pub safe fn glLoadIdentity();
+    pub safe fn glOrtho(l: f64, r: f64, b: f64, t: f64, n: f64, f: f64);
+    pub safe fn glViewport(x: i32, y: i32, w: i32, h: i32);
+    pub safe fn glDepthMask(flag: u8);
+    pub safe fn glColorMask(r: u8, g: u8, b: u8, a: u8);
+    pub safe fn glShadeModel(mode: u32);
+    pub safe fn glPolygonMode(face: u32, mode: u32);
+    pub safe fn glPixelStorei(pname: u32, param: i32);
+    pub safe fn glTexEnvi(target: u32, pname: u32, param: i32);
+    pub safe fn glScissor(x: i32, y: i32, w: i32, h: i32);
+    pub safe fn glBindTexture(target: u32, tex: u32);
+    pub safe fn glTexParameteri(target: u32, pname: u32, param: i32);
+    pub safe fn glCopyTexSubImage2D(target: u32, level: i32, xo: i32, yo: i32, x: i32, y: i32, w: i32, h: i32);
+    pub safe fn glClearColor(r: f32, g: f32, b: f32, a: f32);
+    pub safe fn glClear(mask: u32);
+    pub safe fn glFinish();
+    fn glGetIntegerv(pname: u32, out: *mut i32);
+    fn glGenTextures(n: i32, out: *mut u32);
+    fn glDeleteTextures(n: i32, tex: *const u32);
+    fn glTexImage2D(t: u32, level: i32, ifmt: i32, w: i32, h: i32, border: i32, fmt: u32, ty: u32, data: *const c_void);
+    fn glTexSubImage2D(t: u32, level: i32, xo: i32, yo: i32, w: i32, h: i32, fmt: u32, ty: u32, data: *const c_void);
+    fn glReadPixels(x: i32, y: i32, w: i32, h: i32, fmt: u32, ty: u32, data: *mut c_void);
+    fn wglGetProcAddress(name: *const u8) -> *const c_void;
+    pub safe fn wglGetCurrentContext() -> Handle;
+    pub safe fn wglCreateContext(dc: Handle) -> Handle;
+    pub safe fn wglMakeCurrent(dc: Handle, rc: Handle) -> i32;
+    pub safe fn wglDeleteContext(rc: Handle) -> i32;
+}
+
+pub fn get_integer(pname: u32) -> i32 {
+    let mut v = 0i32;
+    // SAFETY: glGetIntegerv writes one integer for the pnames this crate asks for.
+    unsafe { glGetIntegerv(pname, &mut v) };
+    v
+}
+
+pub fn gen_texture() -> u32 {
+    let mut t = 0u32;
+    // SAFETY: one name written to `t`.
+    unsafe { glGenTextures(1, &mut t) };
+    t
+}
+
+pub fn gen_textures3() -> [u32; 3] {
+    let mut t = [0u32; 3];
+    // SAFETY: three names written to `t`.
+    unsafe { glGenTextures(3, t.as_mut_ptr()) };
+    t
+}
+
+pub fn delete_texture(t: u32) {
+    // SAFETY: one name read from `t`.
+    unsafe { glDeleteTextures(1, &t) };
+}
+
+/// `glTexImage2D`; `data` None allocates, otherwise it must hold the whole image.
+pub fn tex_image_2d(ifmt: u32, w: i32, h: i32, fmt: u32, data: Option<&[u8]>) {
+    let bpp = match fmt {
+        RGBA => 4,
+        RGB => 3,
+        _ => 1,
+    };
+    let p = match data {
+        Some(d) => {
+            assert!(d.len() >= (w.max(0) as usize) * (h.max(0) as usize) * bpp, "texture data too short");
+            d.as_ptr().cast::<c_void>()
+        }
+        None => std::ptr::null(),
+    };
+    // SAFETY: `p` is null or covers w*h pixels of `fmt` (asserted; unpack alignment 1, row length 0).
+    unsafe { glTexImage2D(TEXTURE_2D, 0, ifmt as i32, w, h, 0, fmt, UNSIGNED_BYTE, p) };
+}
+
+pub fn tex_sub_image_2d_alpha(w: i32, h: i32, data: &[u8]) {
+    assert!(data.len() >= (w.max(0) as usize) * (h.max(0) as usize));
+    // SAFETY: `data` covers w*h single-byte pixels.
+    unsafe { glTexSubImage2D(TEXTURE_2D, 0, 0, 0, w, h, ALPHA, UNSIGNED_BYTE, data.as_ptr().cast::<c_void>()) };
+}
+
+/// The RGBA pixels of the current read framebuffer (bottom-up rows).
+pub fn read_pixels_rgba(w: i32, h: i32) -> Vec<u8> {
+    let mut out = vec![0u8; (w.max(0) as usize) * (h.max(0) as usize) * 4];
+    glPixelStorei(PACK_ALIGNMENT, 4);
+    // SAFETY: `out` holds w*h RGBA pixels with 4-byte alignment (rows are multiples of 4 bytes).
+    unsafe { glReadPixels(0, 0, w, h, RGBA, UNSIGNED_BYTE, out.as_mut_ptr().cast::<c_void>()) };
+    out
+}
+
+// ── GL extension entry points (`glx` in gfx.cpp) ─────────────────────────────────────────────
+
+type FnU = extern "system" fn(u32);
+type FnUU = extern "system" fn(u32, u32);
+type FnGen = unsafe extern "system" fn(i32, *mut u32);
+type FnDel = unsafe extern "system" fn(i32, *const u32);
+type FnFbTex = extern "system" fn(u32, u32, u32, u32, i32);
+
+#[derive(Clone, Copy, Default)]
+struct Ext {
+    use_program: Option<FnU>,
+    bind_framebuffer: Option<FnUU>,
+    active_texture: Option<FnU>,
+    bind_buffer: Option<FnUU>,
+    gen_framebuffers: Option<FnGen>,
+    delete_framebuffers: Option<FnDel>,
+    framebuffer_texture_2d: Option<FnFbTex>,
+}
+
+static EXT: OnceLock<Ext> = OnceLock::new();
+
+fn proc(a: &str, b: &str) -> *const c_void {
+    let name = |s: &str| {
+        let mut v = s.as_bytes().to_vec();
+        v.push(0);
+        v
+    };
+    let first = name(a);
+    // SAFETY: a NUL-terminated name; wglGetProcAddress returns null when it is unknown.
+    let mut p = unsafe { wglGetProcAddress(first.as_ptr()) };
+    if p.is_null() {
+        let second = name(b);
+        // SAFETY: as above.
+        p = unsafe { wglGetProcAddress(second.as_ptr()) };
+    }
+    p
+}
+
+/// Resolves the extension entry points once a context is current (`glx::load`). False: no context.
+pub fn ext_load() -> bool {
+    if EXT.get().is_some() {
+        return true;
+    }
+    if wglGetCurrentContext() == 0 {
+        return false;
+    }
+    // SAFETY: each non-null pointer is the named GL entry point, whose C signature is the type it is
+    // cast to (OpenGL 2.0 / ARB_framebuffer_object / EXT_framebuffer_object).
+    let ext = unsafe {
+        let f = |a, b| proc(a, b);
+        let u = f("glUseProgram", "glUseProgramObjectARB");
+        let bf = f("glBindFramebuffer", "glBindFramebufferEXT");
+        let at = f("glActiveTexture", "glActiveTextureARB");
+        let bb = f("glBindBuffer", "glBindBufferARB");
+        let gf = f("glGenFramebuffers", "glGenFramebuffersEXT");
+        let df = f("glDeleteFramebuffers", "glDeleteFramebuffersEXT");
+        let ft = f("glFramebufferTexture2D", "glFramebufferTexture2DEXT");
+        Ext {
+            use_program: (!u.is_null()).then(|| std::mem::transmute::<*const c_void, FnU>(u)),
+            bind_framebuffer: (!bf.is_null()).then(|| std::mem::transmute::<*const c_void, FnUU>(bf)),
+            active_texture: (!at.is_null()).then(|| std::mem::transmute::<*const c_void, FnU>(at)),
+            bind_buffer: (!bb.is_null()).then(|| std::mem::transmute::<*const c_void, FnUU>(bb)),
+            gen_framebuffers: (!gf.is_null()).then(|| std::mem::transmute::<*const c_void, FnGen>(gf)),
+            delete_framebuffers: (!df.is_null()).then(|| std::mem::transmute::<*const c_void, FnDel>(df)),
+            framebuffer_texture_2d: (!ft.is_null()).then(|| std::mem::transmute::<*const c_void, FnFbTex>(ft)),
+        }
+    };
+    let _ = EXT.set(ext);
+    true
+}
+
+fn ext() -> Ext {
+    EXT.get().copied().unwrap_or_default()
+}
+
+pub fn use_program(p: i32) {
+    if let Some(f) = ext().use_program {
+        f(p as u32);
+    }
+}
+pub fn bind_framebuffer(target: u32, fbo: u32) {
+    if let Some(f) = ext().bind_framebuffer {
+        f(target, fbo);
+    }
+}
+pub fn active_texture(unit: u32) {
+    if let Some(f) = ext().active_texture {
+        f(unit);
+    }
+}
+pub fn bind_buffer(target: u32, buf: u32) {
+    if let Some(f) = ext().bind_buffer {
+        f(target, buf);
+    }
+}
+pub fn has_framebuffers() -> bool {
+    let e = ext();
+    e.bind_framebuffer.is_some() && e.gen_framebuffers.is_some() && e.framebuffer_texture_2d.is_some()
+}
+pub fn gen_framebuffer() -> u32 {
+    let mut f = 0u32;
+    if let Some(g) = ext().gen_framebuffers {
+        // SAFETY: one name written to `f`.
+        unsafe { g(1, &mut f) };
+    }
+    f
+}
+pub fn delete_framebuffer(fbo: u32) {
+    if let Some(d) = ext().delete_framebuffers {
+        // SAFETY: one name read from `fbo`.
+        unsafe { d(1, &fbo) };
+    }
+}
+pub fn framebuffer_texture_2d(target: u32, attachment: u32, textarget: u32, tex: u32, level: i32) {
+    if let Some(f) = ext().framebuffer_texture_2d {
+        f(target, attachment, textarget, tex, level);
+    }
+}
+
+// ── GDI ──────────────────────────────────────────────────────────────────────────────────────
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct TextMetricW {
+    pub tmHeight: i32,
+    pub tmAscent: i32,
+    pub tmDescent: i32,
+    pub tmInternalLeading: i32,
+    pub tmExternalLeading: i32,
+    pub tmAveCharWidth: i32,
+    pub tmMaxCharWidth: i32,
+    pub tmWeight: i32,
+    pub tmOverhang: i32,
+    pub tmDigitizedAspectX: i32,
+    pub tmDigitizedAspectY: i32,
+    pub tmFirstChar: u16,
+    pub tmLastChar: u16,
+    pub tmDefaultChar: u16,
+    pub tmBreakChar: u16,
+    pub tmItalic: u8,
+    pub tmUnderlined: u8,
+    pub tmStruckOut: u8,
+    pub tmPitchAndFamily: u8,
+    pub tmCharSet: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct KerningPair {
+    pub first: u16,
+    pub second: u16,
+    pub amount: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct GlyphMetrics {
+    pub black_box_x: u32,
+    pub black_box_y: u32,
+    pub origin_x: i32,
+    pub origin_y: i32,
+    pub cell_inc_x: i16,
+    pub cell_inc_y: i16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Fixed {
+    fract: u16,
+    value: i16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Mat2 {
+    m11: Fixed,
+    m12: Fixed,
+    m21: Fixed,
+    m22: Fixed,
+}
+
+pub const FW_DONTCARE: i32 = 0;
+pub const FW_NORMAL: i32 = 400;
+pub const FW_MEDIUM: i32 = 500;
+pub const FW_SEMIBOLD: i32 = 600;
+pub const DEFAULT_CHARSET: u32 = 1;
+pub const OUT_DEFAULT_PRECIS: u32 = 0;
+pub const OUT_TT_ONLY_PRECIS: u32 = 7;
+pub const CLIP_DEFAULT_PRECIS: u32 = 0;
+pub const ANTIALIASED_QUALITY: u32 = 4;
+pub const DEFAULT_PITCH: u32 = 0;
+const GGO_GRAY8_BITMAP: u32 = 6;
+const GDI_ERROR: u32 = 0xFFFF_FFFF;
+
+// SAFETY: the documented gdi32.dll exports with their C signatures.
+#[link(name = "gdi32")]
+unsafe extern "system" {
+    pub safe fn CreateCompatibleDC(dc: Handle) -> Handle;
+    pub safe fn DeleteDC(dc: Handle) -> i32;
+    fn CreateFontW(
+        h: i32,
+        w: i32,
+        esc: i32,
+        orient: i32,
+        weight: i32,
+        italic: u32,
+        underline: u32,
+        strike: u32,
+        charset: u32,
+        outprec: u32,
+        clipprec: u32,
+        quality: u32,
+        pitch: u32,
+        face: *const u16,
+    ) -> Handle;
+    pub safe fn SelectObject(dc: Handle, obj: Handle) -> Handle;
+    pub safe fn DeleteObject(obj: Handle) -> i32;
+    fn GetTextFaceW(dc: Handle, n: i32, out: *mut u16) -> i32;
+    fn GetTextMetricsW(dc: Handle, out: *mut TextMetricW) -> i32;
+    fn GetKerningPairsW(dc: Handle, n: u32, out: *mut KerningPair) -> u32;
+    fn GetGlyphOutlineW(
+        dc: Handle,
+        ch: u32,
+        fmt: u32,
+        gm: *mut GlyphMetrics,
+        cb: u32,
+        buf: *mut c_void,
+        mat: *const Mat2,
+    ) -> u32;
+    fn AddFontMemResourceEx(data: *const c_void, size: u32, reserved: *mut c_void, count: *mut u32) -> Handle;
+    pub safe fn RemoveFontMemResourceEx(h: Handle) -> i32;
+    fn ChoosePixelFormat(dc: Handle, pfd: *const PixelFormatDescriptor) -> i32;
+    fn SetPixelFormat(dc: Handle, fmt: i32, pfd: *const PixelFormatDescriptor) -> i32;
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+pub fn create_font(px: i32, weight: i32, out_precision: u32, face: &str) -> Handle {
+    let w = wide(face);
+    // SAFETY: `w` is a NUL-terminated UTF-16 face name that outlives the call.
+    unsafe {
+        CreateFontW(
+            -px,
+            0,
+            0,
+            0,
+            weight,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            out_precision,
+            CLIP_DEFAULT_PRECIS,
+            ANTIALIASED_QUALITY,
+            DEFAULT_PITCH,
+            w.as_ptr(),
+        )
+    }
+}
+
+/// The face name selected into `dc`.
+pub fn text_face(dc: Handle) -> Vec<u16> {
+    let mut buf = [0u16; 64];
+    // SAFETY: at most 64 UTF-16 units written to `buf`.
+    unsafe { GetTextFaceW(dc, 64, buf.as_mut_ptr()) };
+    let n = buf.iter().position(|&c| c == 0).unwrap_or(64);
+    buf[..n].to_vec()
+}
+
+pub fn text_metrics(dc: Handle) -> TextMetricW {
+    let mut tm = TextMetricW::default();
+    // SAFETY: one TEXTMETRICW written to `tm`.
+    unsafe { GetTextMetricsW(dc, &mut tm) };
+    tm
+}
+
+/// The font's kerning pairs, read as `Fonts::Impl::atlas` reads them (0 or ≥ 100 000: none).
+pub fn kerning_pairs(dc: Handle) -> Vec<KerningPair> {
+    // SAFETY: a null buffer with count 0 asks for the number of pairs.
+    let n = unsafe { GetKerningPairsW(dc, 0, std::ptr::null_mut()) };
+    if n == 0 || n >= 100_000 {
+        return Vec::new();
+    }
+    let mut v = vec![KerningPair::default(); n as usize];
+    // SAFETY: room for `n` pairs.
+    unsafe { GetKerningPairsW(dc, n, v.as_mut_ptr()) };
+    v
+}
+
+/// `GetGlyphOutlineW(GGO_GRAY8_BITMAP)` with the identity matrix: the metrics and, when the glyph has
+/// a bitmap, its bytes (rows padded to 4 bytes, values 0..64).
+pub fn glyph_gray8(dc: Handle, cp: u32) -> (GlyphMetrics, Option<Vec<u8>>) {
+    let one = Fixed { fract: 0, value: 1 };
+    let zero = Fixed { fract: 0, value: 0 };
+    let identity = Mat2 { m11: one, m12: zero, m21: zero, m22: one };
+    let mut gm = GlyphMetrics::default();
+    // SAFETY: a size query (no buffer); `gm` and `identity` are valid for the call.
+    let size = unsafe { GetGlyphOutlineW(dc, cp, GGO_GRAY8_BITMAP, &mut gm, 0, std::ptr::null_mut(), &identity) };
+    if size == GDI_ERROR || size == 0 {
+        return (gm, None);
+    }
+    let mut buf = vec![0u8; size as usize];
+    // SAFETY: `buf` holds the `size` bytes the query asked for.
+    unsafe { GetGlyphOutlineW(dc, cp, GGO_GRAY8_BITMAP, &mut gm, size, buf.as_mut_ptr().cast::<c_void>(), &identity) };
+    (gm, Some(buf))
+}
+
+/// Registers a font from memory for this process; 0 on failure.
+pub fn add_font_mem(data: &'static [u8]) -> Handle {
+    let mut count = 0u32;
+    // SAFETY: GDI copies the font data during the call; `count` receives the number of faces.
+    unsafe { AddFontMemResourceEx(data.as_ptr().cast::<c_void>(), data.len() as u32, std::ptr::null_mut(), &mut count) }
+}
+
+// ── user32, kernel32: the preview's window ───────────────────────────────────────────────────
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct PixelFormatDescriptor {
+    pub n_size: u16,
+    pub n_version: u16,
+    pub dw_flags: u32,
+    pub i_pixel_type: u8,
+    pub c_color_bits: u8,
+    pub rest: [u8; 18],
+    pub dw_layer_mask: u32,
+    pub dw_visible_mask: u32,
+    pub dw_damage_mask: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Rect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+type WndProc = extern "system" fn(Handle, u32, usize, isize) -> isize;
+
+#[repr(C)]
+struct WndClassA {
+    style: u32,
+    wnd_proc: WndProc,
+    cls_extra: i32,
+    wnd_extra: i32,
+    instance: Handle,
+    icon: Handle,
+    cursor: Handle,
+    background: Handle,
+    menu_name: *const u8,
+    class_name: *const u8,
+}
+
+const CS_OWNDC: u32 = 0x0020;
+const WS_OVERLAPPEDWINDOW: u32 = 0x00CF_0000;
+const CW_USEDEFAULT: i32 = 0x8000_0000_u32 as i32;
+const PFD_DRAW_TO_WINDOW: u32 = 0x4;
+const PFD_SUPPORT_OPENGL: u32 = 0x20;
+const PFD_DOUBLEBUFFER: u32 = 0x1;
+const MAPVK_VK_TO_VSC: u32 = 0;
+
+// SAFETY: the documented user32.dll / kernel32.dll exports with their C signatures.
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn RegisterClassA(wc: *const WndClassA) -> u16;
+    fn CreateWindowExA(
+        ex: u32,
+        class: *const u8,
+        title: *const u8,
+        style: u32,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        parent: Handle,
+        menu: Handle,
+        inst: Handle,
+        param: *mut c_void,
+    ) -> Handle;
+    pub safe fn DefWindowProcA(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isize;
+    pub safe fn GetDC(hwnd: Handle) -> Handle;
+    pub safe fn ReleaseDC(hwnd: Handle, dc: Handle) -> i32;
+    pub safe fn DestroyWindow(hwnd: Handle) -> i32;
+    fn AdjustWindowRect(r: *mut Rect, style: u32, menu: i32) -> i32;
+    pub safe fn MapVirtualKeyA(code: u32, map: u32) -> u32;
+    fn GetKeyNameTextA(lparam: i32, out: *mut u8, n: i32) -> i32;
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetModuleHandleA(name: *const u8) -> Handle;
+}
+
+extern "system" fn wnd_proc(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isize {
+    DefWindowProcA(hwnd, msg, wp, lp)
+}
+
+/// A hidden window with an OpenGL context current on this thread, made as `tools/preview` makes
+/// its own (the same pixel format request).
+pub struct GlWindow {
+    pub hwnd: Handle,
+    pub dc: Handle,
+    pub rc: Handle,
+}
+
+impl GlWindow {
+    pub fn create(w: i32, h: i32) -> Option<GlWindow> {
+        // SAFETY: null asks for the executable's module.
+        let inst = unsafe { GetModuleHandleA(std::ptr::null()) };
+        let class = b"VigilPreviewRust\0";
+        let wc = WndClassA {
+            style: CS_OWNDC,
+            wnd_proc,
+            cls_extra: 0,
+            wnd_extra: 0,
+            instance: inst,
+            icon: 0,
+            cursor: 0,
+            background: 0,
+            menu_name: std::ptr::null(),
+            class_name: class.as_ptr(),
+        };
+        // SAFETY: `wc` and its class name outlive the call (the name is static).
+        unsafe { RegisterClassA(&wc) };
+        let mut r = Rect { left: 0, top: 0, right: w, bottom: h };
+        // SAFETY: `r` is valid for the call.
+        unsafe { AdjustWindowRect(&mut r, WS_OVERLAPPEDWINDOW, 0) };
+        // SAFETY: registered class, NUL-terminated strings, no parent or menu.
+        let hwnd = unsafe {
+            CreateWindowExA(
+                0,
+                class.as_ptr(),
+                c"Vigil Preview (Rust)".as_ptr().cast(),
+                WS_OVERLAPPEDWINDOW,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                r.right - r.left,
+                r.bottom - r.top,
+                0,
+                0,
+                inst,
+                std::ptr::null_mut(),
+            )
+        };
+        if hwnd == 0 {
+            return None;
+        }
+        let dc = GetDC(hwnd);
+        let mut pfd = PixelFormatDescriptor {
+            n_size: std::mem::size_of::<PixelFormatDescriptor>() as u16,
+            n_version: 1,
+            dw_flags: PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER,
+            i_pixel_type: 0,
+            c_color_bits: 32,
+            ..PixelFormatDescriptor::default()
+        };
+        pfd.rest[13] = 24; // cDepthBits
+        // SAFETY: `pfd` is a valid descriptor for both calls.
+        unsafe {
+            let fmt = ChoosePixelFormat(dc, &pfd);
+            SetPixelFormat(dc, fmt, &pfd);
+        }
+        let rc = wglCreateContext(dc);
+        if rc == 0 || wglMakeCurrent(dc, rc) == 0 {
+            return None;
+        }
+        Some(GlWindow { hwnd, dc, rc })
+    }
+}
+
+impl Drop for GlWindow {
+    fn drop(&mut self) {
+        wglMakeCurrent(0, 0);
+        wglDeleteContext(self.rc);
+        ReleaseDC(self.hwnd, self.dc);
+        DestroyWindow(self.hwnd);
+    }
+}
+
+/// `MapVirtualKeyA` + `GetKeyNameTextA`, as `keyName` falls back to them.
+pub fn key_name_text(vk: i32) -> Option<String> {
+    let scan = MapVirtualKeyA(vk as u32, MAPVK_VK_TO_VSC);
+    if scan == 0 {
+        return None;
+    }
+    let mut buf = [0u8; 64];
+    // SAFETY: at most 64 bytes written to `buf`.
+    let n = unsafe { GetKeyNameTextA((scan << 16) as i32, buf.as_mut_ptr(), 64) };
+    if n <= 0 {
+        return None;
+    }
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(64);
+    Some(String::from_utf8_lossy(&buf[..len]).into_owned())
+}
+
+// ── The clipboard (the text field's Ctrl+V) ──────────────────────────────────────────────────
+
+const CF_TEXT: u32 = 1;
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    pub safe fn OpenClipboard(owner: Handle) -> i32;
+    pub safe fn CloseClipboard() -> i32;
+    pub safe fn GetClipboardData(format: u32) -> Handle;
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GlobalLock(h: Handle) -> *const u8;
+    fn GlobalUnlock(h: Handle) -> i32;
+}
+
+/// The clipboard's `CF_TEXT` bytes (up to the NUL), as `textField` reads them; None when it cannot be
+/// opened or holds no text.
+pub fn clipboard_text() -> Option<Vec<u8>> {
+    if OpenClipboard(0) == 0 {
+        return None;
+    }
+    let mut out = None;
+    let h = GetClipboardData(CF_TEXT);
+    if h != 0 {
+        // SAFETY: CF_TEXT data is a NUL-terminated byte string that stays valid while it is locked and
+        // the clipboard is open.
+        unsafe {
+            let p = GlobalLock(h);
+            if !p.is_null() {
+                out = Some(std::ffi::CStr::from_ptr(p.cast()).to_bytes().to_vec());
+                GlobalUnlock(h);
+            }
+        }
+    }
+    CloseClipboard();
+    out
+}
+
+// ── winmm: interface sounds ──────────────────────────────────────────────────────────────────
+
+const SND_ASYNC: u32 = 0x0001;
+const SND_NODEFAULT: u32 = 0x0002;
+const SND_MEMORY: u32 = 0x0004;
+
+#[link(name = "winmm")]
+unsafe extern "system" {
+    fn PlaySoundW(sound: *const u16, module: Handle, flags: u32) -> i32;
+}
+
+/// Stops any sound this process plays.
+pub fn stop_sound() {
+    // SAFETY: a null sound stops playback.
+    unsafe { PlaySoundW(std::ptr::null(), 0, 0) };
+}
+
+/// Plays a WAV image asynchronously. The buffer must stay alive and unchanged while it plays (the
+/// caller keeps it in a cache, as `playSound` does).
+pub fn play_wav(wav: &'static [u8]) {
+    // SAFETY: SND_MEMORY reads the WAV image at `wav`, which is 'static.
+    unsafe { PlaySoundW(wav.as_ptr().cast::<u16>(), 0, SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+}

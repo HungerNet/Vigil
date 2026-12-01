@@ -1,40 +1,63 @@
 # Technical debt report
 
-Last reviewed in the Rust P7A pass (the services switch: the Rust services drive, the C++ services stand by). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+Last reviewed in the Rust P7B pass (the UI toolkit ported to Rust and proven pixel-identical; nothing in `Vigil.dll` changed). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+
+## Introduced deliberately in Rust P7B (accepted)
+
+| Item | Why | When to revisit |
+|---|---|---|
+| **Two UI toolkits exist** — `src/ui` (C++, draws every page in `Vigil.dll`) and `vigil-ui` (Rust, drawn only by `vigil-preview`) | P7B proves the toolkit before anything depends on it (P7_PLAN §2.3); the pages move in P7C. Until then a toolkit change must be made on both sides — the gallery scenes fail otherwise | P7C (the UI switch), then the C++ toolkit is removed as the engine and services were |
+| **`unsafe` in `vigil-ui/src/sys.rs`**: hand-written `extern "system"` bindings to Win32, WGL, OpenGL 1.x, GDI and winmm | The first Rust code that draws needs the platform; no dependency (P7B_PLAN D2). `unsafe` is denied in the rest of the crate, every block carries a `SAFETY:` note (`clippy::undocumented_unsafe_blocks`), GL entry points are `safe fn` only where they take values, never pointers | With the platform phases (P9/P10), which may consolidate the bindings |
+| Four clippy lints allowed in `vigil-ui` (`approx_constant`, `excessive_precision`, `too_many_arguments`, `needless_range_loop`) | The port keeps the C++ literals (`3.14159265f`), parameter lists and index loops, as the engine port did with its expressions; rewriting them is what the proof forbids | When the C++ toolkit is gone (P7C), as cleanup with the pixel parity as the guard |
+| The registry-bound widgets (`settingRow`, `settingRowHeight`, `keyConflict`, `formatSettingValue`) and `copyToClipboard` stay C++ | They draw *registry* settings; the registry boundary is P7C's decision (P7B_PLAN D5) | P7C |
+| The gallery's numbers are bounded (±100 000) and polygons to 256 points, in both interpreters | A scene file must not be able to ask for unbounded work (ear clipping is cubic in the worst case) or casts out of `int` range, where C++ and Rust would differ | — |
+| "uncertain finding language" (`ui_logic`) is host-only | It tests `suspicion.*` over the engine model — page code, not toolkit | P7C, with its Rust twin |
+| `toolkit_parity` needs OpenGL with framebuffer objects; hosted CI runners have only GDI's software OpenGL 1.1, so CI reports it skipped | The pixel proof runs on every developer build (CTest) and in every pass's gate; the fixtures, parser and `ui_logic` run in CI | If a runner with a GPU driver becomes available, make the UI smoke job (and the parity) required |
+
+## Introduced deliberately in the Rust P7A completion (accepted)
+
+| Item | Why | When to revisit |
+|---|---|---|
+| **The removal shipped without an L24 report** (the "no regression for one release" of the switch) | The user's decision (P7A_COMPLETION_PLAN §1.2): the switch shipped in 1.0-dev.23, the removal in a later release (§11.4 holds), but no live run of the switch was reported. The release that carries the removal runs **L25**, which carries L24's checks; a regression found there is fixed in Rust — there is no C++ implementation to fall back to | L25 |
+| A Rust failure **restarts fresh services once per game start**, then stops them; a restart loses the identity state (resolved owners, counters) and the utilities' state (a scheduled `/who`, a party batch) | Without C++ services there is no take-over partner; a fresh service is what the engine does since the P5 completion. Players are observed again as the game sees them (at the latest after the next world change), so lookups are repeated | — |
+| The **frozen reference holds digests** for most sessions (`tests/fixtures/services-reference`: one line per session, 100 + 50 sessions in full) | The full streams are 65 MB (13 MB compressed); a digest names the differing session, and `services_reference.py diff` the line for a session held in full. A difference in another session is diagnosed by regenerating it (its stream is written) — but its C++ lines are gone | — |
+| `uuidVersion` and `normalizeUuid` stay C++ (the Players page shows the UUID version of a player the identity service has not seen) | Pure, 20 lines; checked against the frozen `parsers.txt` (`VigilServices --fixtures`) | With the UI (P7C) |
+| The C ABI keeps the engine's unused shadow-role functions (`set_marks`, `load_history`) | Dropping them is an ABI change (§11.5) for no behavioral gain (as decided at the P5 completion); the services needed no ABI change at all (ABI 4) | At the next ABI version that is needed for another reason |
 
 ## Introduced deliberately in Rust P7A (accepted)
 
 | Item | Why | When to revisit |
 |---|---|---|
-| **Two implementations of the services run in the game again**, roles exchanged: the Rust services drive, the C++ services are the standby (the utility objects receive every call; a C++ identity service in *replay mode* replays every section the Rust one ran) | RUST_PLAN §11.4: the C++ implementation stays one release after the switch, as the live oracle and the take-over partner. Cost measured (report V11); the standby is bounded by a 1 ms average budget, a 4 096-section queue and a hidden switch (`diagnostics.servicesShadow`) | **P7A completion**: removed with the C++ services after one release without regression (L24) |
-| `identity::Service::instance()` is a **façade** with a *driver*: its changing calls go to the Rust service, its reads read a **view** (a copy of the Rust state, applied in the Rust tap after every section and checked against the section's digest) | The C++ UI reads the identity service in 12 places (`find` per visible player per frame); a copy keeps those reads local and exact, as the engine view does since P5 | Stays at the P7A completion (only the view remains); gone with the C++ UI (P7C) |
+| ~~**Two implementations of the services run in the game again**, roles exchanged: the Rust services drive, the C++ services are the standby~~ | RUST_PLAN §11.4 | **Removed at the P7A completion** (with the fallback mode, the P6 shadow and `diagnostics.servicesShadow`/`cppServices`) |
+| `identity::Service::instance()` is a **façade** with a *driver*: its changing calls go to the Rust service, its reads read a **view** (a copy of the Rust state, applied in the Rust tap after every section and checked against the section's digest) | The C++ UI reads the identity service in 12 places (`find` per visible player per frame); a copy keeps those reads local and exact, as the engine view does since P5 | Kept at the P7A completion (only the view remains); gone with the C++ UI (P7C) |
+| **Found at the P7A completion — a defect of the switch release:** with the hidden standby switch off (`"diagnostics.servicesShadow": false`) the Party Queue Detector never ran (the mirrors answered `active()` from a C++ object nobody called) | The default (standby on) was never affected | **Fixed at the P7A completion**: the clients read the getters from the Rust state (`aw.state`, `qp.state`); regression test in `services_tests` |
 | **The HTTPS transport is C++** (`net::get`, WinHTTP), injected as the Rust service's fetcher through ABI 4 | Decided at the switch (P7_PLAN §3.5): the switch changes only which implementation decides; every byte on the wire is still produced by the code L5/L23 ran live; a Rust WinHTTP port would add unsafe Win32 FFI without an offline oracle | With the platform layer (P10), or earlier if `vigil-ffi` gains Windows bindings for the launcher (P8) |
 | The Rust identity service calls back into the host (settings, transport, log, tap, clock) from its worker thread — the first callbacks across the C ABI | The threaded service needs the host's registry and transport; every callback catches every exception; `config`, `clock` and `tap` run under the Rust lock and never call it back (lock order: Rust → façade → standby queue) | — |
-| A take-over **never waits** for the Rust worker: its handle is freed, the worker finishes a request in flight against the abandoned state (one more request and, for a skin owner, one more "identity" log line), and the hooks it may still call are kept (a few hundred bytes, until the process ends) | Joining could block the game thread for up to the 8 s transport timeout; the job is queued again on the C++ side, so the user's lookup completes | — |
-| After a difference the C++ utility objects are no longer fed (the standby stopped); a later take-over continues from where they stopped | The P5 rule: a difference stops the comparison, the driver keeps driving. A take-over after a difference is two independent faults in one session | Gone with the C++ services |
-| `ServicesAccess` grows: the façade's driver, view, take-over and state copy; the standby (replay mode); the harness's clock | The only door into the services' private state (as `EngineAccess` for the engine model) | Gone with the C++ services, except the view (P7C) |
-| `Activity` and `LiveState` stay C++ | UI data written by the runtime; nothing decides on them (P6 A9); their Rust twins stay proven offline (`act.*`) | With the UI (P7C) |
-| The C ABI is version 4 (the identity handle and `VigilRsIdentityHost`, which joins the layout digest) | Adding functions and a struct is an ABI change (§11.5); ABI 3 unchanged | Drop the engine's shadow-role functions and P6's services shadow at the next ABI version (P7A completion) |
+| A take-over (since the P7A completion: a restart) **never waits** for the Rust worker: its handle is freed, the worker finishes a request in flight against the abandoned state (one more request and, for a skin owner, one more "identity" log line), and the hooks it may still call are kept (a few hundred bytes, until the process ends) | Joining could block the game thread for up to the 8 s transport timeout | — |
+| ~~After a difference the C++ utility objects are no longer fed~~ | — | Gone with the C++ services |
+| `ServicesAccess`: the façade's driver and view (and, for the harness, private façades and the activity log's digest) | The only door into the façade's state (as `EngineAccess` for the engine model) | With the view (P7C) |
+| `Activity` and `LiveState` stay C++ | UI data written by the runtime; nothing decides on them (P6 A9); their Rust twins are compared with them on every generated session (`VigilServices --reference`) | With the UI (P7C) |
+| The C ABI is version 4 (the identity handle and `VigilRsIdentityHost`, which joins the layout digest) | Adding functions and a struct is an ABI change (§11.5); ABI 3 unchanged | The services shadow handle is the utilities' driving handle since the switch (not removable); see the P7A completion's ABI row above |
 
 ## Found in Rust P6
 
 | Item | Risk | Recommendation |
 |---|---|---|
 | ~~**`identity::parseBedBreak` can throw.**~~ MSVC's `std::regex` gives up with `regex_error` (`error_complexity`) on a chat line with about a thousand unmatched `bed #` candidates (≈ 19 KB; measured, P6_PLAN A10); nothing caught it before the JNI native | — | **Fixed in P7A** (P7_PLAN §3.8): `Service::onChatLine` (live and in replay) catches the parsers' `regex_error` and treats the line as no counter line — what the Rust matcher answers; tested and falsified. In Rust mode the Rust matcher (linear, cannot throw) decides anyway. `parseBedBreak` itself is unchanged: `tests/fixtures/services/parsers.txt` keeps the documented divergence |
-| **`QueuePartyDetector::poll` never ends on a run of ids ending at `INT_MAX`** (`for (int id = minId; id <= maxId; ++id)` overflows) | Unreachable live: entity ids are small | The Rust port's range terminates (expected implementation difference), and since P7A the Rust detector decides. The generator never produces `INT_MAX`. Gone with the C++ services |
-| `utilities::Activity` and `identity::Service` read the wall clock themselves | Only timestamps shown to the user; no decision depends on them | Since P7A the Rust identity service reads its own clock (the same `GetSystemTimePreciseAsFileTime`, truncated alike); `Activity` stays C++ until P7C |
+| ~~**`QueuePartyDetector::poll` never ends on a run of ids ending at `INT_MAX`**~~ | — | **Gone with the C++ services** (P7A completion); the Rust port's range terminates |
+| `utilities::Activity` reads the wall clock itself | Only timestamps shown to the user; no decision depends on them | The identity service is Rust (its own clock, the same `GetSystemTimePreciseAsFileTime`); `Activity` stays C++ until P7C |
 
 ## Introduced deliberately in Rust P6 (accepted)
 
 | Item | Why | When to revisit |
 |---|---|---|
-| **Two implementations of the services run in the game** (the Rust services beside the C++ services, shadow mode) | RUST_PLAN §6.3: one release of live comparison before a switch. Cost measured ≈ 13 µs per pump (V10), bounded by a 1 ms average budget, a caught-panic stop, a 4 096-event tap limit and a hidden switch (`diagnostics.servicesShadow`) | **Done** (L23): since P7A the roles are exchanged (above); this shadow remains as the fallback mode's (`diagnostics.cppServices`) |
-| `identity::Service` reads its settings **once per locked section** (`Config`) and its clock through one function, and has a **tap** | So that every section can be replayed exactly; the values are the ones the section would have read (it holds the mutex for microseconds) | Gone with the C++ services |
-| `friend struct ServicesAccess` in four utility classes and the identity service; a test-only accessor creates private services with a shorter pause | The digests read private state, as `EngineAccess` does for the engine model; the harness needs fresh, fast services | Gone with the C++ services |
+| ~~**Two implementations of the services run in the game**~~ (the P6 shadow) | — | **Removed at the P7A completion** |
+| ~~`identity::Service` reads its settings once per locked section and has a tap~~ | — | Gone with the C++ services (the Rust service keeps both: its tap feeds the view) |
+| ~~`friend struct ServicesAccess` in four utility classes~~ | — | Gone with the C++ services (the façade and `Activity` keep it) |
 | **The HTTPS transport stays C++** (`net/http.cpp`, WinHTTP) | A shadow can never send a request (lookups would be doubled; Bordic keys are rate-limited), so a Rust transport could only be validated live after a switch | **Decided in P7A**: the C++ transport injected as the Rust service's fetcher (above) |
 | The C ABI is version 3 (services added); the engine's shadow-role functions are still there | Adding functions is a change of the ABI (§11.5); nothing of ABI 2 changed (layout digest identical) | Drop the shadow-role functions at the next ABI version, as planned |
-| Services digests exist twice (`src/shadow/services_digest.cpp`, `vigil-services/src/digest.rs`) | Comparing full state text per event would be slower and larger; both are proven twins on every build (every result line includes them) | Gone with the C++ services |
-| The tap's events of the shadow are kept until the next pump (at most 4 096) | The identity service runs on the worker and UI threads; the Rust handle is used on the Minecraft thread only | — |
+| Services digests exist twice (`src/shadow/services_digest.cpp`, `vigil-services/src/digest.rs`) | Since the P7A completion only the identity digests over the façade remain (the view check) and the activity log's (the harness) | With the view (P7C) |
+| ~~The tap's events of the shadow are kept until the next pump~~ | — | Gone with the P6 shadow |
 
 ## Introduced deliberately in the Rust P5 completion (accepted)
 

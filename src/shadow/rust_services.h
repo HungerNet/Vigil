@@ -1,5 +1,6 @@
 #pragma once
-// Vigil — the Rust services behind the C ABI (vigil_rs.lib, ABI 3; RUST_PLAN.md P6, P6_PLAN.md §3.4).
+// Vigil — the Rust services behind the C ABI (vigil_rs.lib, since ABI 3; RUST_PLAN.md P6, P7A): the
+// utilities run here, one script event per call (services_driver.h).
 //
 // create() checks the library (ABI version, layout, panic policy) like RustEngine::create. run()
 // hands a services script to Rust and takes back one result line per event; a refused script changed

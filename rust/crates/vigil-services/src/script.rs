@@ -16,6 +16,8 @@
 //! | `pc.poll <now>` | `pc.poll <n> {<joined> <size> <k> <name>…}… <digest>` |
 //! | `qp.active <b> <now>`, `qp.max <n> <now>`, `qp.spawn <id> <now>`, `qp.reset` | `<op> <digest>` |
 //! | `qp.poll <now>` | `qp.poll <requeue> <n> {<size> <min> <max>}… <digest>` |
+//! | `aw.state` | `aw.state <enabled> <pending>` |
+//! | `qp.state` | `qp.state <active> <max party size>` |
 //! | `fn.mode <text>`, `fn.quickbuy <text>` | `<op> <int>` / `<op> <bool>` |
 //! | `act.add <kind> <highlight> <now> <text>`, `act.clear` | `<op> <digest>` |
 //! | `act.recent <max>`, `act.recentkind <kind> <max>` | `<op> <n> {<kind> <highlight> <time> <text>}…` |
@@ -27,6 +29,9 @@
 //! | `id.begin <key> <now>` | `id.begin <url> <digest>` |
 //! | `id.done <ok> <status> <body> <error> <cfg> <now>` | `id.done <log line> r<clock reads> <digest>` |
 //! | `id.final` | `id.final <digest of everything>` |
+//!
+//! `aw.state` and `qp.state` only read (P7A completion: with the C++ objects gone, the DLL's clients
+//! read the getters `UtilitiesRuntime` uses from the Rust state; P7A_COMPLETION_PLAN.md §3.2).
 //!
 //! `<cfg>` is five tokens: skin denicker, look up automatically, number denicker, announce (`0`/`1`)
 //! and the Bordic key (bytes). `<now>` in an identity event is the clock value the C++ section read,
@@ -62,6 +67,7 @@ pub enum Event {
     AwSent,
     AwFailed(f64),
     AwReset,
+    AwState,
     PcChat { line: Vec<u8>, now: f64 },
     PcPoll(f64),
     PcReset,
@@ -70,6 +76,7 @@ pub enum Event {
     QpSpawn { id: i32, now: f64 },
     QpPoll(f64),
     QpReset,
+    QpState,
     FnMode(Vec<u8>),
     FnQuickBuy(Vec<u8>),
     ActAdd { kind: Kind, highlight: bool, now: f64, text: Vec<u8> },
@@ -203,6 +210,7 @@ pub fn parse_event(line: &[u8]) -> Result<Event, String> {
         b"aw.sent" => Event::AwSent,
         b"aw.failed" => Event::AwFailed(t.num()?),
         b"aw.reset" => Event::AwReset,
+        b"aw.state" => Event::AwState,
         b"pc.chat" => Event::PcChat { line: t.bytes()?, now: t.num()? },
         b"pc.poll" => Event::PcPoll(t.num()?),
         b"pc.reset" => Event::PcReset,
@@ -211,6 +219,7 @@ pub fn parse_event(line: &[u8]) -> Result<Event, String> {
         b"qp.spawn" => Event::QpSpawn { id: t.i32()?, now: t.num()? },
         b"qp.poll" => Event::QpPoll(t.num()?),
         b"qp.reset" => Event::QpReset,
+        b"qp.state" => Event::QpState,
         b"fn.mode" => Event::FnMode(t.bytes()?),
         b"fn.quickbuy" => Event::FnQuickBuy(t.bytes()?),
         b"act.add" => Event::ActAdd { kind: t.kind()?, highlight: t.bool()?, now: t.num()?, text: t.bytes()? },
@@ -278,6 +287,7 @@ pub fn event_line(e: &Event) -> String {
         Event::AwSent => "aw.sent".into(),
         Event::AwFailed(now) => format!("aw.failed {}", tok_num(*now)),
         Event::AwReset => "aw.reset".into(),
+        Event::AwState => "aw.state".into(),
         Event::PcChat { line, now } => format!("pc.chat {} {}", tok_bytes(line), tok_num(*now)),
         Event::PcPoll(now) => format!("pc.poll {}", tok_num(*now)),
         Event::PcReset => "pc.reset".into(),
@@ -286,6 +296,7 @@ pub fn event_line(e: &Event) -> String {
         Event::QpSpawn { id, now } => format!("qp.spawn {id} {}", tok_num(*now)),
         Event::QpPoll(now) => format!("qp.poll {}", tok_num(*now)),
         Event::QpReset => "qp.reset".into(),
+        Event::QpState => "qp.state".into(),
         Event::FnMode(t) => format!("fn.mode {}", tok_bytes(t)),
         Event::FnQuickBuy(t) => format!("fn.quickbuy {}", tok_bytes(t)),
         Event::ActAdd { kind, highlight, now, text } => {
@@ -447,6 +458,9 @@ impl Services {
                 self.auto_who.reset();
                 format!("aw.reset {}", tok_digest(digest::auto_who(&self.auto_who)))
             }
+            Event::AwState => {
+                format!("aw.state {} {}", tok_bool(self.auto_who.enabled()), tok_bool(self.auto_who.pending()))
+            }
             Event::PcChat { line, now } => {
                 self.party.on_chat(line, *now);
                 format!("pc.chat {}", tok_digest(digest::party_chat(&self.party)))
@@ -491,6 +505,7 @@ impl Services {
                 self.queue.reset();
                 format!("qp.reset {}", tok_digest(digest::queue(&self.queue)))
             }
+            Event::QpState => format!("qp.state {} {}", tok_bool(self.queue.active()), self.queue.max_party_size()),
             Event::FnMode(t) => format!("fn.mode {}", max_party_size_from_mode(t)),
             Event::FnQuickBuy(t) => format!("fn.quickbuy {}", tok_bool(is_quick_buy_menu(t))),
             Event::ActAdd { kind, highlight, now, text } => {

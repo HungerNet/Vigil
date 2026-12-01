@@ -160,7 +160,7 @@ int32_t vigil_rs_services_new(VigilRsServices** out);
 void vigil_rs_services_free(VigilRsServices* services);
 int32_t vigil_rs_services_run(VigilRsServices* services, VigilRsStr script, VigilRsBuffer* out);
 size_t vigil_rs_services_message(VigilRsServices* services, uint8_t* buf, size_t cap);
-/* Test entry (tests/services_shadow_tests.cpp): panics inside the guard. Never called by the DLL. */
+/* Test entry (tests/services_tests.cpp): panics inside the guard. Never called by the DLL. */
 int32_t vigil_rs_services_selftest_panic(VigilRsServices* services);
 
 /* ABI 4: the Rust identity service drives (RUST_PLAN.md P7A, P7_PLAN.md 3.3). The threaded service

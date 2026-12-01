@@ -1,0 +1,35 @@
+# Motion at 25 frames per second (a 40 ms step): the springs take more sub-steps per frame than at
+# 60 fps (10 at 1/240 s), and the theme crossfade, approaches and tweens advance by larger steps.
+# Captured mid-flight; the 60 fps counterpart is motion.scene.
+size 700 260
+frames 40
+step 0.04
+vgrad 0 0 700 260 0 windowTop windowBottom
+card 16 16 668 228 0 -1
+toggle t1 40 50 44 24 0
+toggle t2 100 50 44 24 1
+segmented g1 170 48 300 30 0 "One|Two|Three|Four"
+slider s1 500 52 160 20 0.2 0 1 0.01 0.5 1
+tabs tb1 40 110 0 "Summary|Evidence|Behavior|Identity"
+confidence c1 560 170 32 64 4 1
+button b1 40 170 160 34 Primary - "Hover me"
+at 2 theme 6
+at 3 mouse 62 62
+at 4 press
+at 5 release
+at 5 mouse 395 63
+at 6 press
+at 7 release
+capture 7
+capture 9
+at 10 mouse 200 122
+at 11 press
+at 12 release
+at 13 mouse 120 187
+capture 14
+at 20 motion 0.5
+at 21 mouse 122 62
+at 22 press
+at 23 release
+capture 25
+capture 39

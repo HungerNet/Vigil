@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.23'
+version: '1.0-dev.24'
 description: |
   Dev 1:
   - Initial release
@@ -79,3 +79,9 @@ description: |
   Dev 23:
   - Rust rewrite Phase 7A:
     - Services switch to Rust driving
+  Dev 24:
+  - Rust rewrite Phase 7A (completion):
+    - Services fully driven by Rust
+    - C++ services removed
+  - Rust rewrite Phase 7B:
+    - Begin work toward UI migration

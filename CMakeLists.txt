@@ -62,7 +62,9 @@ include_directories("${VIGIL_GENERATED_DIR}")
 #   vigil_detection  the engine model and declaration the UI reads, the marks store, profiles,
 #                    traces and outcomes: pure C++, depends only on vigil_core. The detection
 #                    engine itself is Rust (rust/, linked below; RUST_PLAN.md P5)
-#   vigil_services   identity tools (network), utilities logic        (depends on vigil_core)
+#   vigil_services   the services' C++ side: the HTTPS transport, the identity façade (a view of the
+#                    Rust identity service), the utilities' settings and activity log (depends on
+#                    vigil_core). The services themselves are Rust (RUST_PLAN.md P7A, below)
 #   vigil_ui         OpenGL interface                                  (all of the above)
 # Nothing in vigil_detection may include JNI, OpenGL, WinHTTP or <windows.h>.
 add_library(vigil_core STATIC
@@ -140,7 +142,8 @@ target_link_libraries(vigil_ui PUBLIC vigil_detection vigil_services opengl32 gd
 #                      and stop) and the Rust engine's C ABI wrapper, over vigil_rs.lib
 # VIGIL_RUST_ENGINE (on by default, needs cargo) builds vigil_rs.lib (rust/crates/vigil-ffi). Since
 # the C++ engine was removed, everything that runs an engine needs it: Vigil.dll, the preview, the
-# engine-level suites and the tools. Without it only the core, services and UI-logic tests build.
+# engine-level suites and the tools; since the C++ services were removed (P7A) the services suites
+# too. Without it only the UI-logic tests build.
 option(VIGIL_RUST_ENGINE "Build the Rust engine (vigil_rs.lib) and everything that runs it (needs cargo)" ON)
 add_library(vigil_shadow_core STATIC
     src/shadow/digest.cpp
@@ -192,19 +195,17 @@ if(VIGIL_RUST_ENGINE)
     add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp)
     target_link_libraries(vigil_shadow PUBLIC vigil_shadow_core vigil_rs)
     add_dependencies(vigil_shadow vigil_rs_build)
-    # RUST_PLAN.md P6 (P6_PLAN.md §3.4): the Rust services beside the C++ services. The digests and
-    # the script (the mirrors UtilitiesRuntime calls, the identity tap's lines), the services' C ABI
-    # wrapper and the shadow itself. P7A (P7_PLAN.md §3): the services switch — the Rust identity
-    # service's ABI wrapper and the driver (the Rust services drive, the C++ standby beside them).
-    add_library(vigil_services_shadow STATIC
+    # RUST_PLAN.md P7A (P7A_COMPLETION_PLAN.md §3): the utilities and identity tools are the Rust
+    # services. The clients UtilitiesRuntime calls and the view's digests (services_script,
+    # services_digest), the services' C ABI wrappers and the driver.
+    add_library(vigil_services_driver STATIC
         src/shadow/services_digest.cpp
         src/shadow/services_script.cpp
         src/shadow/rust_services.cpp
         src/shadow/rust_identity.cpp
-        src/shadow/services_shadow.cpp
         src/shadow/services_driver.cpp
     )
-    target_link_libraries(vigil_services_shadow PUBLIC vigil_services vigil_shadow)
+    target_link_libraries(vigil_services_driver PUBLIC vigil_services vigil_shadow)
 endif()
 
 # ── Vigil.dll (runtime injected into the game) and Vigil.exe (the only file users run) ───────
@@ -228,7 +229,7 @@ if(VIGIL_BUILD_DLL)
         assets/vigil.rc
     )
     target_include_directories(Vigil PRIVATE ${JNI_INCLUDE_DIRS})
-    target_link_libraries(Vigil PRIVATE vigil_ui vigil_shadow vigil_services_shadow bcrypt version)
+    target_link_libraries(Vigil PRIVATE vigil_ui vigil_shadow vigil_services_driver bcrypt version)
 
     # Vigil.exe embeds Vigil.dll as a plain (uncompressed, unencrypted) resource and writes it to
     # a fixed, versioned path at run time. The embedding script is generated so it can name the
@@ -249,20 +250,22 @@ endif()
 
 # ── Preview harness ──────────────────────────────────────────────────────────────────────────
 if(VIGIL_BUILD_PREVIEW)
-    add_executable(VigilPreview tools/preview/preview.cpp assets/vigil.rc)
-    target_link_libraries(VigilPreview PRIVATE vigil_ui vigil_shadow)
+    add_executable(VigilPreview tools/preview/preview.cpp tools/preview/gallery.cpp assets/vigil.rc)
+    target_link_libraries(VigilPreview PRIVATE vigil_ui vigil_shadow vigil_services_driver)
 endif()
 
 # ── Tests and the trace replay tool ──────────────────────────────────────────────────────────
 if(VIGIL_BUILD_TESTS)
     enable_testing()
-    add_executable(feature_tests tests/feature_tests.cpp)
-    target_link_libraries(feature_tests PRIVATE vigil_services)
-    add_test(NAME features COMMAND feature_tests)
-
     add_executable(ui_logic_tests tests/ui_logic_tests.cpp)
     target_link_libraries(ui_logic_tests PRIVATE vigil_ui)
     add_test(NAME ui_logic COMMAND ui_logic_tests)
+
+    # P7B: the C++ toolkit's side of the UI fixtures the Rust toolkit is checked against (CRT math,
+    # themes, sounds, motion; P7B_PLAN.md V2, V4) — the committed files are what this build produces.
+    add_executable(VigilUiFixtures tools/ui_fixtures/ui_fixtures.cpp)
+    target_link_libraries(VigilUiFixtures PRIVATE vigil_ui)
+    add_test(NAME ui_fixtures COMMAND VigilUiFixtures check "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ui")
 
     # Everything that runs the engine runs the Rust engine as Vigil.dll does, through the engine
     # host (tests/engine_world.h, RUST_PLAN.md P5): the engine-level suites, the tools and the
@@ -308,20 +311,23 @@ if(VIGIL_BUILD_TESTS)
                  --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
                  --expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/host-sessions.txt")
 
-        # RUST_PLAN.md P6: the services shadow as the DLL builds it, and the offline harness — the
-        # fixtures are what this build writes; generated sessions through the C++ services and the
-        # Rust services behind the ABI agree on every event (P6_PLAN.md V2-V4, V7).
-        add_executable(services_shadow_tests tests/services_shadow_tests.cpp)
-        target_link_libraries(services_shadow_tests PRIVATE vigil_services_shadow)
-        add_test(NAME services_shadow COMMAND services_shadow_tests)
+        # RUST_PLAN.md P7A: the utilities and identity tools as the DLL runs them — the Rust services
+        # through the driver. The features suite (its C++ tests, on the product path since the C++
+        # services were removed), the driver's tests, and the offline harness: the fixtures, and
+        # 1 000 generated sessions through the clients, the driver and the threaded Rust service
+        # against the C++ services' frozen results (P7A_COMPLETION_PLAN.md V3-V6).
+        add_executable(feature_tests tests/feature_tests.cpp)
+        target_link_libraries(feature_tests PRIVATE vigil_services_driver)
+        target_compile_definitions(feature_tests PRIVATE VIGIL_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+        add_test(NAME features COMMAND feature_tests)
+        add_executable(services_tests tests/services_tests.cpp)
+        target_link_libraries(services_tests PRIVATE vigil_services_driver)
+        add_test(NAME services COMMAND services_tests)
         add_executable(VigilServices tools/services/services.cpp)
-        target_link_libraries(VigilServices PRIVATE vigil_services_shadow)
+        target_link_libraries(VigilServices PRIVATE vigil_services_driver)
         add_test(NAME services_mode COMMAND VigilServices --all --count 1000 --work "${CMAKE_BINARY_DIR}/services-mode"
-                 --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services")
-        # P7A: the services switch — the Rust services drive through ABI 4 as the DLL runs them; the
-        # C++ standby agrees on every event, the view on every section, and the Rust-driven sessions
-        # equal the C++-driven ones event for event and request for request (P7_PLAN.md V1-V4).
-        add_test(NAME services_switch COMMAND VigilServices --switch "${CMAKE_BINARY_DIR}/services-switch" --count 1000)
+                 --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services"
+                 --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services-reference")
     endif()
 endif()
 
@@ -363,10 +369,24 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
              COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
                      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/test_parity.py"
                      --cpp-dir "$<TARGET_FILE_DIR:detection_tests>" --rust-dir "${CMAKE_CURRENT_SOURCE_DIR}/rust" --cargo "${CARGO}")
-    # P6: the C++ services and the native Rust services (vigil-services run) on the same generated
-    # sessions: every result line identical, every request identical (docs/VALIDATION.md §13).
+    # P6, since the P7A completion against the C++ services' frozen results: the frozen sessions'
+    # events through the native Rust services (vigil-services run) and through the ABI (VigilServices
+    # --replay): every result line and every request identical (docs/VALIDATION.md §13).
     add_test(NAME services_parity
              COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/services_parity.py"
                      --cpp "$<TARGET_FILE:VigilServices>" --rust "${VIGIL_CARGO_TARGET}/release/vigil-services.exe"
-                     --work "${CMAKE_BINARY_DIR}/services-parity" --count 1000)
+                     --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services-reference"
+                     --work "${CMAKE_BINARY_DIR}/services-parity")
+    # P7B: the Rust UI toolkit (vigil-preview --gallery) against the C++ toolkit (VigilPreview
+    # --gallery): every gallery scene × the 9 built-in themes × scales 1 and 1.5, raw RGBA byte for
+    # byte (docs/VALIDATION.md §14). Needs OpenGL framebuffer objects; where the only OpenGL is GDI's
+    # software 1.1 (hosted runners) both harnesses exit 77 and CTest reports the test skipped.
+    if(VIGIL_BUILD_PREVIEW)
+        add_test(NAME toolkit_parity
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/toolkit_parity.py"
+                         --cpp "$<TARGET_FILE:VigilPreview>" --rust "${VIGIL_CARGO_TARGET}/release/vigil-preview.exe"
+                         --scenes "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ui/gallery"
+                         --work "${CMAKE_BINARY_DIR}/toolkit-parity")
+        set_tests_properties(toolkit_parity PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
 endif()

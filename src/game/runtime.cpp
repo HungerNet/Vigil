@@ -79,16 +79,9 @@ void Runtime::registerSettings() {
     // RUST_PLAN P5 completion: "diagnostics.engineShadow" and "diagnostics.cppEngine" (the hidden
     // switches of the two-engine releases) are no longer registered. A config.json that holds them
     // keeps them (unknown keys are written back), and they do nothing.
-    // RUST_PLAN P6/P7A: the services. No group: not shown in Settings (as ui.onboarded); kept in
-    // config.json; documented by the live checklist (L23, L24). Since the services switch (P7A) the
-    // Rust services drive and "servicesShadow" is the C++ standby beside them; "cppServices" is the
-    // fallback mode (the C++ services drive with the Rust services beside them, as in P6).
-    servicesShadowEnabled_ = &S.addBool("diagnostics.servicesShadow", "Services beside the driving ones", true,
-                                        "Run the other implementation of the utilities and identity tools beside the one that drives "
-                                        "and compare them (Status, Diagnostics). Read at start.");
-    cppServicesEnabled_ = &S.addBool("diagnostics.cppServices", "C++ services drive", false,
-                                     "Let the C++ utilities and identity tools drive instead of the Rust ones (the fallback of the "
-                                     "services switch). Read at start.");
+    // RUST_PLAN P7A completion: "diagnostics.servicesShadow" and "diagnostics.cppServices" (the hidden
+    // switches of the two-implementation services releases) are no longer registered. A config.json
+    // that holds them keeps them (unknown keys are written back), and they do nothing.
 }
 
 void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
@@ -153,18 +146,14 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         engineGeneration_ = host_.engineGeneration();
     }
     if (host_.engine().marks().readOnly()) log::writef("vigil", "records: %s", host_.engine().marks().loadNote().c_str());
-    // RUST_PLAN P7A, the services switch (shadow/services_driver.h): the Rust services drive — the
-    // utilities call by call, the identity tools as the Rust service with this process's transport —
-    // with the C++ services as the standby beside them. In the fallback mode, or if the Rust services
-    // cannot start, the C++ services drive with P6's shadow beside them (shadow/services_shadow.h).
+    // RUST_PLAN P7A (shadow/services_driver.h): the utilities and identity tools are the Rust services
+    // — the utilities call by call, the identity tools as the Rust service with this process's HTTPS
+    // transport. If they cannot start, the utilities answer idle and no lookup is made.
     {
-        const bool beside = servicesShadowEnabled_ && servicesShadowEnabled_->b();
-        const std::string reports = (std::filesystem::path(dataDir_) / "shadow").string();
-        cppServicesMode_ = cppServicesEnabled_ && cppServicesEnabled_->b();
         shadow::IdentityHooks hooks;
         hooks.config = [] { return identity::currentConfig(); };
         hooks.fetch = [](const std::string& url, int& status, std::string& body, std::string& error) {
-            // The C++ transport, exactly as the C++ service calls it (identity.cpp, Service::fetch).
+            // The C++ transport (net/http.h: WinHTTP, HTTPS only, no cookies, generic agent, 8 s, 1 MB).
             net::Response r;
             const bool ok = net::get(url, r);
             status = r.status;
@@ -173,12 +162,8 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
             return ok;
         };
         hooks.log = [](const std::string& line) { log::write("identity", line); };
-        if (!cppServicesMode_ && servicesDriver_.start(beside, &identity::Service::instance(), reports, std::move(hooks))) {
-            utilities_.setRecorder(&servicesDriver_);
-        } else {
-            servicesShadow_.start(beside, &identity::Service::instance(), reports);
-            utilities_.setRecorder(&servicesShadow_);
-        }
+        servicesDriver_.start(&identity::Service::instance(), std::move(hooks));
+        utilities_.setCaller(&servicesDriver_);
     }
     initialized_ = true;
 }
@@ -269,41 +254,24 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
     st.engine.viewRepairs = hs.viewRepairs;
     st.engine.hostAvgMicros = hs.avgMicros;
     st.engine.hostPeakMicros = hs.peakMicros;
-    // The services (RUST_PLAN P7A): who drives, and the implementation beside it.
+    // The services (RUST_PLAN P7A): the Rust services' state and the view the UI reads.
     const shadow::ServicesDriverStatus ds = servicesDriver_.status();
-    if (ds.driver != shadow::ServicesDriverStatus::Unavailable) {
-        st.services.driver = ds.driver == shadow::ServicesDriverStatus::Rust ? ui::ServicesInfo::Rust : ui::ServicesInfo::TookOver;
-        switch (ds.standby) {
-            case shadow::ServicesDriverStatus::Off: st.services.beside = ui::ServicesInfo::Off; break;
-            case shadow::ServicesDriverStatus::Comparing: st.services.beside = ui::ServicesInfo::Comparing; break;
-            case shadow::ServicesDriverStatus::Different: st.services.beside = ui::ServicesInfo::Different; break;
-            case shadow::ServicesDriverStatus::Stopped: st.services.beside = ui::ServicesInfo::Stopped; break;
-        }
-        st.services.reason = ds.reason;
-        st.services.besideReason = ds.standbyReason;
-        st.services.events = ds.events;
-        st.services.requests = ds.requests;
-        st.services.viewChecks = ds.viewChecks;
-        st.services.avgMicros = ds.avgMicros;
-        st.services.peakMicros = ds.peakMicros;
-    } else {
-        // The C++ services drive: the fallback mode, or the Rust services could not start.
-        const shadow::ServicesShadowStatus ss = servicesShadow_.status();
-        st.services.driver = cppServicesMode_ ? ui::ServicesInfo::Cpp : ui::ServicesInfo::RustUnavailable;
-        st.services.reason = cppServicesMode_ ? std::string() : ds.reason;
-        switch (ss.state) {
-            case shadow::ServicesShadowStatus::Off: st.services.beside = ui::ServicesInfo::Off; break;
-            case shadow::ServicesShadowStatus::Running: st.services.beside = ui::ServicesInfo::Comparing; break;
-            case shadow::ServicesShadowStatus::Different: st.services.beside = ui::ServicesInfo::Different; break;
-            case shadow::ServicesShadowStatus::Stopped: st.services.beside = ui::ServicesInfo::Stopped; break;
-            case shadow::ServicesShadowStatus::Unavailable: st.services.beside = ui::ServicesInfo::Unavailable; break;
-        }
-        st.services.besideReason = ss.reason;
-        st.services.events = ss.events;
-        st.services.requests = ss.requests;
-        st.services.avgMicros = ss.avgMicros;
-        st.services.peakMicros = ss.peakMicros;
+    switch (ds.state) {
+        case shadow::ServicesDriverStatus::Unavailable: st.services.state = ui::ServicesInfo::Unavailable; break;
+        case shadow::ServicesDriverStatus::Running: st.services.state = ui::ServicesInfo::Running; break;
+        case shadow::ServicesDriverStatus::Restarted: st.services.state = ui::ServicesInfo::Restarted; break;
+        case shadow::ServicesDriverStatus::Stopped: st.services.state = ui::ServicesInfo::Stopped; break;
     }
+    st.services.reason = ds.reason;
+    st.services.restarts = ds.restarts;
+    st.services.calls = ds.calls;
+    st.services.sections = ds.sections;
+    st.services.viewChecks = ds.viewChecks;
+    st.services.requests = ds.requests;
+    st.services.avgMicros = ds.avgMicros;
+    st.services.peakMicros = ds.peakMicros;
+    st.services.buildInfo = ds.buildInfo;
+    st.services.abi = ds.abi;
     return st;
 }
 
@@ -480,10 +448,8 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
         printChat(env, mc, chatPrefix() + "\xC2\xA7" "f" + a.substr(0, bar) + " \xC2\xA7" "8\xE2\x86\x92 \xC2\xA7" "a" + a.substr(bar + 1) +
                                " \xC2\xA7" "7(likely; see /vigil " + a.substr(0, bar) + ")");
     }
-    // The services: the Rust services' health and the C++ standby's comparison (P7A), or, when the
-    // C++ services drive, this pump's events through the Rust shadow (P6).
+    // The services: the Rust services' health (a worker panic, a view that does not match: restart or stop).
     servicesDriver_.flush();
-    servicesShadow_.flush();
 
     {
         bool reset = false;
@@ -921,10 +887,8 @@ void Runtime::shutdown(JNIEnv* env) {
     settingsSync_.sync(host_.engine(), Settings::instance());   // "Player history" may have changed since the last pump
     host_.shutdown();   // the Rust engine flushes the history and stops
     Settings::instance().save();
+    utilities_.setCaller(nullptr);
     servicesDriver_.shutdown();   // the façade forgets the Rust service, whose worker is joined
-    servicesShadow_.stop();       // removes its tap before the service stops
-    utilities_.setRecorder(nullptr);
-    identity::Service::instance().stop();
     if (env && menuScreen_) {
         env->DeleteGlobalRef(menuScreen_);
         menuScreen_ = nullptr;

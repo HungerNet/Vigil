@@ -1,0 +1,22 @@
+# Iconography: all 78 icons at three sizes and two stroke widths, a few in other colors, and the mark.
+size 980 640
+frames 2
+vgrad 0 0 980 640 0 windowTop windowBottom
+icons 20 20 16 10 26 text 1.6
+icons 20 110 20 14 26 textMuted 1.4
+icons 20 230 28 8 26 accent 1.6
+icon Warning 20 470 40 sevNotice 1.6
+icon ShieldCheck 70 470 40 verdict 1.6
+icon Reset 120 470 40 chart1 2
+icon History 170 470 40 chart2 1.2
+icon Globe 220 470 40 chart3 1.6
+icon Database 270 470 40 chart4 1.6
+icon Mask 320 470 12 text 1.6
+icon Keyboard 340 470 10 text 1.6
+logo 420 450 80 text accent
+logo 520 470 40 accent text
+logo 580 480 20 text sevClear
+logo 610 485 12 text accent
+alpha 0.5
+icons 640 450 18 6 12 sevAlert 1.6
+unalpha

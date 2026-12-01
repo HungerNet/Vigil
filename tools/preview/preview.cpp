@@ -20,6 +20,9 @@
 #include "../../src/detection/engine.h"
 #include "../../src/identity/identity.h"
 #include "../../src/shadow/host.h"
+#include "../../src/shadow/services_driver.h"
+#include "../../src/ui/sound.h"
+#include "gallery.h"
 #include "../../src/ui/app.h"
 #include "../../src/ui/gfx.h"
 #include "../../src/ui/records.h"
@@ -500,6 +503,8 @@ struct Options {
     std::vector<std::string> options;   // App::previewOption
     int transitionTo = -1;              // capture a theme transition in progress
     int transitionFrames = 8;
+    std::string gallery;                // P7B: render a gallery scene with the toolkit alone
+    std::string raw;                    // … and write its captures as raw RGBA
 };
 
 LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -529,16 +534,26 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
 
+// The identity tools as Vigil.dll runs them: the Rust services behind the façade (RUST_PLAN P7A),
+// here with a fake transport.
+shadow::ServicesDriver& demoServices() {
+    static shadow::ServicesDriver d;
+    return d;
+}
+
 // Demo data for the identity tools and utilities so their screens show real states.
 void seedDemoServices(const Arena&) {
     using namespace identity;
     Service& s = Service::instance();
-    s.setFetcher([](const std::string& url, int& status, std::string& body, std::string&) {
+    shadow::IdentityHooks hooks;
+    hooks.config = [] { return currentConfig(); };
+    hooks.fetch = [](const std::string& url, int& status, std::string& body, std::string&) {
         status = 200;
         if (url.find("sessionserver") != std::string::npos) body = R"({"id":"7d3c2e1f0a9b48c7b6d5e4f3a2b1c0d9","name":"Halcyon"})";
         else body = R"({"success":true,"data":[{"name":"Halcyon","distance":0}]})";
         return true;
-    });
+    };
+    if (!demoServices().start(&s, std::move(hooks))) std::printf("the Rust services could not start: %s\n", demoServices().status().reason.c_str());
     // {"profileId":"7d3c2e1f0a9b48c7b6d5e4f3a2b1c0d9","profileName":"Halcyon","textures":{"SKIN":{"url":"http://textures.minecraft.net/texture/9f2e"}}}
     const std::string textures =
         "eyJwcm9maWxlSWQiOiI3ZDNjMmUxZjBhOWI0OGM3YjZkNWU0ZjNhMmIxYzBkOSIsInByb2ZpbGVOYW1lIjoiSGFsY3lvbiIsInRleHR1cmVzIjp7"
@@ -589,6 +604,13 @@ int main(int argc, char** argv) {
         else if (a == "--option") o.options.push_back(next());
         else if (a == "--transition-to") o.transitionTo = std::atoi(next().c_str());
         else if (a == "--transition-frames") o.transitionFrames = std::atoi(next().c_str());
+        else if (a == "--gallery") o.gallery = next();
+        else if (a == "--raw") o.raw = next();
+    }
+    // RUST_PLAN.md P7B: the toolkit alone, interpreting a gallery scene (gallery.h); no engine, no app.
+    if (!o.gallery.empty()) {
+        ui::setSoundOutputEnabled(false);
+        return vigil::preview::runGallery(o.gallery, o.theme, o.scale, o.shot, o.raw, writePng);
     }
 
     // Engine + settings (in a temporary directory so the preview never touches real data).
@@ -737,7 +759,7 @@ int main(int argc, char** argv) {
         const bool ok = writePng(o.shot, o.w, o.h, px);
         std::printf("%s %s (%dx%d)\n", ok ? "wrote" : "FAILED", o.shot.c_str(), o.w, o.h);
         ui::glx::deleteFramebuffer(fbo, colorTex);
-        identity::Service::instance().stop();
+        demoServices().shutdown();
         return ok ? 0 : 1;
     }
 
@@ -747,7 +769,7 @@ int main(int argc, char** argv) {
     double nextTick = qpcMs();
     for (;;) {
         while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) { identity::Service::instance().stop(); return 0; }
+            if (msg.message == WM_QUIT) { demoServices().shutdown(); return 0; }
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
         }

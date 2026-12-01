@@ -44,17 +44,16 @@ struct EngineInfo {
 };
 
 struct ServicesInfo {
-    // The services (RUST_PLAN P6, P7A): which implementation drives, and the other one beside it
-    // (shadow/services_driver.h: Rust drives, the C++ standby beside it; shadow/services_shadow.h: the
-    // fallback mode, C++ drives with the Rust shadow beside it).
-    enum Driver { Rust, Cpp, TookOver, RustUnavailable };
-    enum Beside { Off, Comparing, Different, Stopped, Unavailable };
-    Driver driver = Cpp;
-    Beside beside = Off;
-    std::string reason;          // why the C++ services took over, or why Rust could not start
-    std::string besideReason;    // why the other implementation stopped; the difference (no names)
-    std::uint64_t events = 0, requests = 0, viewChecks = 0;
+    // The utilities and identity tools (RUST_PLAN P7A): the Rust services' state (shadow/services_driver.h)
+    // and the view of the identity service the UI reads, checked on every section.
+    enum State { Unavailable, Running, Restarted, Stopped };
+    State state = Unavailable;
+    std::string reason;          // why they restarted, stopped or are unavailable
+    unsigned restarts = 0;
+    std::uint64_t calls = 0, sections = 0, viewChecks = 0, requests = 0;
     double avgMicros = 0.0, peakMicros = 0.0;
+    std::string buildInfo;
+    unsigned abi = 0;
 };
 
 // Health of the runtime as reported by the host (Status page, rail health card).

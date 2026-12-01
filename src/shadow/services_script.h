@@ -1,14 +1,12 @@
 #pragma once
-// Vigil — the services script, C++ side (RUST_PLAN.md P6, P6_PLAN.md §3.3).
+// Vigil — the services script, C++ side (RUST_PLAN.md P6, P7A).
 //
-// Twin of rust/crates/vigil-services/src/script.rs, which documents the language. Every call the
-// runtime makes on a utility object goes through a mirror here, which runs the C++ object and hands a
-// recorder the event line and the C++ result line; every section the identity service runs under its
-// mutex reaches a tap, which formats the same two lines (identityLines). In P6's shadow the Rust
-// services run the events and must return the same results. Since the services switch (P7A) the
-// roles are exchanged: the mirrors take their values from the Rust results, and the C++ side reads
-// the identity events and views the Rust service writes (parseIdentityEvent, decodeView) to replay
-// them on the standby and to show them.
+// Twin of rust/crates/vigil-services/src/script.rs, which documents the language. Since the P7A
+// completion the C++ services are gone and the utilities are Rust: every call UtilitiesRuntime makes
+// goes through a *client* here, which writes it as its services-script event, has the Rust services
+// answer it (a ServicesCaller: the driver, services_driver.h) and returns the value read from the
+// result line. The identity side reads what the Rust identity service writes: its views (decodeView)
+// and the digest its results end with (resultDigest).
 
 #include "../identity/identity.h"
 #include "../utilities/utilities.h"
@@ -26,112 +24,74 @@ std::string tokBytes(const std::string& s);   // lower-case hex, "-" when empty
 std::string tokDigest(std::uint64_t v);       // "d" + 16 hex digits
 std::string tokCfg(const identity::Config& c);
 
-// Receives (event, C++ result) pairs. `recording()` false: the mirrors skip the formatting.
-//
-// RUST_PLAN P7A (the services switch, P7_PLAN.md §3.2): a recorder may also *drive*. While
-// `driving()`, a mirror writes each call as its event and hands it to `drive`, with the C++ object's
-// result line when the C++ object stands by (`standby()`; it then runs first) and an empty line
-// otherwise. `drive` returns the Rust services' result line, whose values the mirror returns — or an
-// empty line, when the C++ object must answer (the Rust services failed: the C++ ones took over). A
-// result the mirror cannot read is reported to `failed`, and the C++ object answers.
-class ServicesRecorder {
+// Answers utility calls. `call` takes one event line and returns the Rust services' result line, or
+// an empty line when they do not answer (stopped, unavailable): the client then answers as an idle
+// service would (nothing due, no party, size 0). A result line the client cannot read is reported
+// to `unreadable` (the driver treats it as a Rust failure) and answered idle too.
+class ServicesCaller {
 public:
-    virtual ~ServicesRecorder() = default;
-    virtual bool recording() const = 0;
-    virtual void record(std::string event, std::string result) = 0;
-    virtual bool driving() const { return false; }
-    virtual bool standby() const { return false; }
-    virtual std::string drive(const std::string& event, const std::string& cppResult) {
+    virtual ~ServicesCaller() = default;
+    virtual std::string call(const std::string& event) = 0;
+    virtual void unreadable(const std::string& event, const std::string& result) {
         (void)event;
-        (void)cppResult;
-        return {};
+        (void)result;
     }
-    virtual void failed(const std::string& why) { (void)why; }
 };
 
-// The utility objects UtilitiesRuntime owns, with the same methods; each call is recorded.
-class AutoWhoMirror {
+// The utility objects UtilitiesRuntime uses, with the C++ objects' methods (the same events as the
+// P6/P7A mirrors, byte for byte). Without a caller every call answers idle.
+class AutoWhoClient {
 public:
-    void setRecorder(ServicesRecorder* r) { rec_ = r; }
+    void setCaller(ServicesCaller* c) { caller_ = c; }
     void setEnabled(bool on);
-    bool enabled() const { return a_.enabled(); }
     bool onChat(const std::string& cleanLine, double nowMs, double delayMs);
     bool due(double nowMs);
     void markSent();
     void markFailed(double nowMs);
     void reset();
-    bool pending() const { return a_.pending(); }
-    const utilities::AutoWho& object() const { return a_; }
+    bool enabled();   // aw.state
+    bool pending();   // aw.state
 
 private:
-    void put(std::string event, std::string result);
-    utilities::AutoWho a_;
-    ServicesRecorder* rec_ = nullptr;
+    ServicesCaller* caller_ = nullptr;
 };
 
-class PartyChatMirror {
+class PartyChatClient {
 public:
-    void setRecorder(ServicesRecorder* r) { rec_ = r; }
+    void setCaller(ServicesCaller* c) { caller_ = c; }
     void onChat(const std::string& cleanLine, double nowMs);
     std::vector<utilities::PartyAnnouncement> poll(double nowMs);
     void reset();
-    const utilities::PartyChatDetector& object() const { return p_; }
 
 private:
-    utilities::PartyChatDetector p_;
-    ServicesRecorder* rec_ = nullptr;
+    ServicesCaller* caller_ = nullptr;
 };
 
-class QueueMirror {
+class QueueClient {
 public:
-    void setRecorder(ServicesRecorder* r) { rec_ = r; }
+    void setCaller(ServicesCaller* c) { caller_ = c; }
     void setActive(bool active, double nowMs);
-    bool active() const { return q_.active(); }
+    bool active();          // qp.state
     void setMaxPartySize(int n, double nowMs);
-    int maxPartySize() const { return q_.maxPartySize(); }
+    int maxPartySize();     // qp.state
     void onSpawn(int entityId, double nowMs);
-    utilities::QueuePartyDetector::Result poll(double nowMs);
+    utilities::QueueResult poll(double nowMs);
     void reset();
-    const utilities::QueuePartyDetector& object() const { return q_; }
 
 private:
-    utilities::QueuePartyDetector q_;
-    ServicesRecorder* rec_ = nullptr;
+    ServicesCaller* caller_ = nullptr;
 };
 
-// The two pure functions, recorded at their call sites.
-int recordedMaxPartySize(ServicesRecorder* rec, const std::string& modeText);
-bool recordedQuickBuy(ServicesRecorder* rec, const std::string& firstSlotName);
+// The two pure functions: a mode label's maximum party size (0 unknown, 1 solo), and whether a shop's
+// first slot names the Quick Buy menu.
+int maxPartySizeFromMode(ServicesCaller* caller, const std::string& modeText);
+bool isQuickBuyMenu(ServicesCaller* caller, const std::string& firstSlotName);
 
-// The activity log (offline only: P6_PLAN.md A9). `add` records the time the C++ object read.
-class ActivityMirror {
-public:
-    void setRecorder(ServicesRecorder* r) { rec_ = r; }
-    void add(utilities::Kind kind, const std::string& text, bool highlight);
-    std::vector<utilities::ActivityEntry> recent(int max);
-    std::vector<utilities::ActivityEntry> recent(utilities::Kind kind, int max);
-    int count(utilities::Kind kind);
-    void clear();
-    const utilities::Activity& object() const { return a_; }
-
-private:
-    utilities::Activity a_;
-    ServicesRecorder* rec_ = nullptr;
-};
-
-// The event and result lines of one identity section (called by a tap, under the service's mutex).
-void identityLines(const identity::TapEvent& e, const identity::Service& s, std::string& event, std::string& result);
-// "id.final" and its result (the whole state), taking the service's lock.
-void identityFinal(const identity::Service& s, std::string& event, std::string& result);
-
-// Masks the Bordic key in an event or result line (difference reports, request logs).
+// Masks the Bordic key in an event or result line (the harness's request logs and outputs).
 std::string maskSecrets(const std::string& line);
 
-// ── The services switch (RUST_PLAN P7A): reading what the Rust identity service writes ───────
+// ── The identity service: reading what the Rust identity service writes ───────────────────────
 
-// An identity event line (as the Rust service's tap writes it) as the section it describes, with the
-// values it read — what the C++ standby replays. False: not a readable identity event.
-bool parseIdentityEvent(const std::string& line, identity::TapEvent& out);
 // The view lines of one section (vigil-services/src/view.rs). False: unreadable.
 bool decodeView(const std::string& lines, identity::ViewUpdate& out);
 // The digest a result line ends with ("d" + 16 hex digits). False: none.
