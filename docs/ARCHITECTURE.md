@@ -28,7 +28,7 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 | `ui/` | `vigil_ui` | all of the above | OpenGL 1.x, GDI fonts, winmm | JNI |
 | `shadow/` (digests, dump, view) | `vigil_shadow_core` | `vigil_detection` | std only; `EngineAccess` (the view writes model internals) | Windows, JNI, OpenGL, the registry |
 | `shadow/` (engine host, Rust wrapper) | `vigil_shadow` | `vigil_shadow_core`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file (the Rust engine writes its own; the marks store only when no Rust engine is left) |
-| `shadow/` (services shadow: mirrors, identity tap lines, services digests, the services' ABI wrapper) | `vigil_services_shadow` | `vigil_services`, `vigil_shadow` | `ServicesAccess` (the digests read the services' private state); one report file | JNI, OpenGL, UI, the registry; any request |
+| `shadow/` (the services: the driver of the switch, the Rust identity service's ABI wrapper, the P6 shadow, mirrors, identity event lines and views, services digests, the services' ABI wrapper) | `vigil_services_shadow` | `vigil_services`, `vigil_shadow` | `ServicesAccess` (the digests, the façade's view, the standby read and write the services' private state); one report file; the transport, settings and log **the host injects** | JNI, OpenGL, UI, the registry; a transport of its own |
 | `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_ui`, `vigil_shadow`, `vigil_services_shadow` | JNI, Win32 hooks | — |
 | launcher | `VigilApp` → `Vigil.exe` | `vigil_ui` | Win32, BCrypt, version.lib | JNI |
 
@@ -57,16 +57,33 @@ frames (VALIDATION.md §10); the C++ suites now drive the Rust engine through th
 meaning is still defined by the C++ reader where one exists (the formats are shared and proven both
 ways).
 
-**The services in Rust (P6).** `vigil-services` holds the utilities and identity tools ported
+**The services in Rust (P6, P7A).** `vigil-services` holds the utilities and identity tools ported
 expression for expression (the two `std::regex` patterns as matchers that follow MSVC's backtracking
 order), the identity service's state machine and a threaded service with an injectable fetcher and
-clock, and the services' settings declaration. In `Vigil.dll` it runs **beside** the C++ services,
-which still drive: `UtilitiesRuntime`'s three utility objects are mirrors (`shadow/services_script.h`)
-that record each call with its C++ result, the identity service hands a *tap* every section it runs
-under its mutex (with the settings and clock values it read and the fetch result), and once per pump
-`shadow::ServicesShadow` runs the pump's events through the Rust services (`vigil_rs_services_run`,
-ABI 3) and compares the results line by line. The Rust services never send a request; the transport
-(`net/http.cpp`) stays C++ until the services switch (P7's first step).
+clock, and the services' settings declaration. In P6 it ran beside the C++ services in shadow mode.
+**Since the services switch (P7A) the Rust services drive** (`shadow::ServicesDriver`,
+`shadow/services_driver.h`):
+
+* **Utilities.** `UtilitiesRuntime`'s three utility objects stay behind their mirrors
+  (`shadow/services_script.h`); each call is written as its services-script event and answered by the
+  Rust services (`vigil_rs_services_run`, one ABI call); the mirror returns the values of the Rust
+  result line. The C++ object — the **standby** — runs the same call first, and its result line
+  (with its state digest) must equal Rust's.
+* **Identity.** The threaded Rust service runs behind its own handle (ABI 4, `shadow/rust_identity.h`)
+  with the host's callbacks: the settings (`identity::currentConfig()`), the **transport** (the C++
+  `net::get`, unchanged), the "identity" log, and a **tap** that receives every section it runs —
+  its services-script event with what it read, its result, and the **view** of what it touched.
+  `identity::Service::instance()` is a **façade**: its changing calls go to the Rust service; its
+  reads (`find`, `nicked`, `stats`, what the UI shows) read a copy of the Rust state, applied in the
+  tap and checked against the section's digest. The standby — a C++ identity service in *replay mode*
+  — replays the sections once per pump and compares every result.
+* **Failure.** A difference stops the standby (a report; Rust keeps driving). A Rust failure (a caught
+  panic or refusal, a panic on the Rust worker, a view that does not match) is a **take-over**: the C++
+  services drive from the Rust state (the façade from its view, the job the Rust worker had in flight
+  queued again; the utility objects from their standby state). `diagnostics.cppServices` is the
+  fallback mode: the C++ services drive with P6's shadow beside them.
+
+`Activity` and `LiveState` (UI data the runtime writes) stay C++ until the UI moves (P7C).
 
 **What remains in `src/detection` (until the UI is Rust, P7).** The engine *model*: the types and
 state the UI reads (`Engine`, `Session`, `PlayerRecord`, `MatchTracker`, `ConfidenceModel`'s
@@ -101,8 +118,10 @@ outcomes, the settings binding. None of it computes a detection.
                         digests against Rust (pulse, marks, one sweep slot); a full update repairs
         failure ─────── a fresh Rust engine with a new session (once per game start); a second
                         failure stops detection until the game restarts
-     utilities.update ─ Auto Who, party detectors, Fast Buy (C++ objects behind mirrors)
-     servicesShadow ── the pump's service events through the Rust services, compared (P6)
+     utilities.update ─ Auto Who, party detectors, Fast Buy: each call answered by the Rust services
+                        (the C++ objects behind the mirrors stand by and are compared; P7A)
+     services ──────── the Rust services' health; the C++ standby replays the identity sections
+                        and compares (P7A) — or, in the fallback mode, the P6 shadow's pump
      dispatchAlerts ── chat line, Minecraft sound
      handleMenu ────── opens/closes the host screen
  Render thread (SwapBuffers hook)
@@ -150,7 +169,7 @@ change in the middle of `Engine::onFrame`.
 | Minecraft client thread | `Runtime::pump`, the engine, sampler, utilities, chat, menu screen | Every JNI call happens here |
 | Render thread (Lunar: the same thread) | `App::render`, HUD, fonts, GL objects | Reads engine state; the UI mutates only marks, settings and records |
 | Window procedure | input routing into `App::onKey/onMouse…` | Queues; never touches GL or JNI |
-| Identity worker | HTTPS lookups (Mojang, Bordic) | Results read under a mutex; with the services shadow on, each locked section is also handed to its tap (queued, compared on the Minecraft thread at the next pump) |
+| Identity worker | HTTPS lookups (Mojang, Bordic) | **The Rust worker** since P7A (spawned by the Rust service, requests through the host's transport callback); each section it runs, under the Rust lock, hands the tap its view (applied to the façade under the façade's lock) and its event for the standby (queued, replayed on the Minecraft thread at the next pump). Lock order: Rust → façade → standby queue; nothing holding the façade's lock calls Rust. The C++ worker runs only after a take-over or in the fallback mode (then with P6's tap) |
 
 ## 4. Persistence (`%LOCALAPPDATA%\Vigil`)
 
@@ -165,7 +184,7 @@ change in the middle of `Engine::onFrame`.
 | `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped 15 min / 64 MB |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
 | `shadow/difference-*.txt` | No longer written (P4/P5 difference reports of the two-engine releases; old files are left alone) | plain text | Contain player names |
-| `shadow/services-difference-*.txt` | The services shadow (P6), on its first difference | plain text (events, C++ and Rust results) | Contain chat lines and names; the Bordic key is masked |
+| `shadow/services-difference-*.txt` | The services driver's standby (P7A) or, in the fallback mode, the services shadow (P6), on its first difference | plain text (events, C++ and Rust results) | Contain chat lines and names; the Bordic key is masked |
 | `logs/<channel>.log` | `log` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
 
@@ -187,11 +206,13 @@ change in the middle of `Engine::onFrame`.
 | `shadow/rust_engine.*` | One Rust engine behind the C ABI: start checks, frame marshalling, documents, digests, view, log queue |
 | `shadow/digest.*`, `dump.*` | Digests (twins of `vigil-detection/src/digest.rs`; the view check) and the `VigilParity` full-state dump |
 | `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start; ABI 3 adds the services) |
-| `shadow/services_shadow.*` | The Rust services beside the C++ services: recording, one Rust call per pump, comparison, stop and report |
-| `shadow/services_script.*` | The services script, C++ side: the utility mirrors, the identity tap's event and result lines, key masking (twin of `vigil-services/src/script.rs`) |
-| `shadow/services_digest.cpp`, `services_access.h` | The services digests (twin of `vigil-services/src/digest.rs`) and the only door into the services' private state |
+| `shadow/services_driver.*` | The services switch (P7A): the Rust services drive — utilities per call, the identity façade's changing calls; the view applied and checked in the Rust tap; the C++ standby's replay and comparison; differences, take-over, report, status |
+| `shadow/rust_identity.*` | The Rust identity service behind ABI 4: the host's callbacks (settings, transport, log, tap, clock), each catching every exception; free without waiting (take-over) |
+| `shadow/services_shadow.*` | P6's shadow (the fallback mode since P7A): the Rust services beside the C++ services, one Rust call per pump, comparison, stop and report |
+| `shadow/services_script.*` | The services script, C++ side: the utility mirrors (recording, and driving since P7A), the identity tap's event and result lines, reading the Rust service's events and views, key masking (twin of `vigil-services/src/script.rs`, `view.rs`) |
+| `shadow/services_digest.cpp`, `services_access.h` | The services digests (twin of `vigil-services/src/digest.rs`) and the only door into the services' private state (the façade's view and take-over, the standby) |
 | `shadow/rust_services.*` | The Rust services behind the C ABI (library checks shared with `RustEngine`) |
-| `identity/identity.*` | Nick detection, textures, counters, the denicker service (worker, injectable fetcher, settings snapshot per section, tap) |
+| `identity/identity.*` | Nick detection, textures, counters, the denicker service (worker, injectable fetcher, settings snapshot per section, tap; since P7A a façade with a driver and a view, and a replay mode for the standby) |
 | `utilities/utilities.*` | Auto Who, the party detectors, Fast Buy's menu test, the activity log |
 | `ui/app.cpp` | Shell: rail, top bar, keyboard routing, settings for appearance/accessibility, match cleanup |
 | `ui/widgets.*` | Immediate-mode controls, keyboard focus, numeric entry, scrolling |
@@ -259,4 +280,8 @@ VALIDATION.md §9). A deliberate change of any point below is a behavior change,
 9. Only `shadow/` touches the model's internals, and only through `detection::EngineAccess`; the
    services' internals only through `ServicesAccess`.
 10. A shadow never acts: the services shadow sends no request, sends no chat line and changes no C++
-    service; it only compares (RUST_PLAN §6.3).
+    service; it only compares (RUST_PLAN §6.3). Neither does the standby (P7A): it replays and
+    compares, and acts only after a take-over, when it has become the driver. One implementation sends
+    each request, through one transport.
+11. Rust calls into the host only through the `VigilRsIdentityHost` callbacks (P7A), which never throw
+    and never call the Rust service back.

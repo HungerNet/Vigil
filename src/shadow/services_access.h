@@ -14,6 +14,7 @@
 #include "../utilities/utilities.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -43,6 +44,23 @@ struct ServicesAccess {
     // in-flight state for quiescent stepping.
     static std::unique_ptr<identity::Service> makeService(int pauseMs);
     static std::size_t queuedJobs(const identity::Service& s);
+    // The harness's deterministic clock (an empty function: the wall clock again).
+    static void setClock(identity::Service& s, std::function<double()> clock);
+
+    // RUST_PLAN P7A, the services switch (shadow/services_driver.h).
+    // The façade: the driver its changing calls go to (nullptr: none).
+    static void setDriver(identity::Service& s, identity::Driver* d);
+    // Applies one view under the façade's lock and returns its digest over the view's scope (the
+    // touched profiles and name entry; a full view: everything) — what the Rust result line carries.
+    static std::uint64_t applyView(identity::Service& s, const identity::ViewUpdate& v);
+    // Take-over: the façade stops forwarding and continues as the C++ service from the state it holds
+    // (the job the driver had in flight queued first), its worker started if anything is queued.
+    static void takeOver(identity::Service& s);
+    // Replaces the façade's state with `from`'s (the standby's), or clears it (`from` null).
+    static void copyState(identity::Service& to, const identity::Service* from);
+    // The standby: a private service in replay mode, and one replayed section.
+    static std::unique_ptr<identity::Service> makeStandby();
+    static void replay(identity::Service& s, const identity::TapEvent& in);
 };
 
 }  // namespace vigil

@@ -43,12 +43,17 @@ struct EngineInfo {
     double hostAvgMicros = 0.0, hostPeakMicros = 0.0;
 };
 
-struct ServicesShadowInfo {
-    // The Rust services beside the C++ services (shadow/services_shadow.h, RUST_PLAN P6).
-    enum State { Off, Running, Different, Stopped, Unavailable };
-    State state = Off;
-    std::string reason;
-    std::uint64_t events = 0, requests = 0;
+struct ServicesInfo {
+    // The services (RUST_PLAN P6, P7A): which implementation drives, and the other one beside it
+    // (shadow/services_driver.h: Rust drives, the C++ standby beside it; shadow/services_shadow.h: the
+    // fallback mode, C++ drives with the Rust shadow beside it).
+    enum Driver { Rust, Cpp, TookOver, RustUnavailable };
+    enum Beside { Off, Comparing, Different, Stopped, Unavailable };
+    Driver driver = Cpp;
+    Beside beside = Off;
+    std::string reason;          // why the C++ services took over, or why Rust could not start
+    std::string besideReason;    // why the other implementation stopped; the difference (no names)
+    std::uint64_t events = 0, requests = 0, viewChecks = 0;
     double avgMicros = 0.0, peakMicros = 0.0;
 };
 
@@ -79,7 +84,7 @@ struct RuntimeStatus {
     int bindingsTotal = 0, bindingsMissing = 0, bindingsObfuscated = 0;
     std::vector<std::string> bindingNotes;   // "missing: isBurning", "posX → s"
     EngineInfo engine;
-    ServicesShadowInfo services;
+    ServicesInfo services;
 };
 
 // Diagnostic trace recording (Status → Diagnostics). Hosts that can't record report !supported.

@@ -55,6 +55,11 @@ std::uint64_t localLayoutDigest() {
     VR_AT(VigilRsBuffer, ptr); VR_AT(VigilRsBuffer, len);
     VR_SIZE(VigilRsWStr);
     VR_AT(VigilRsWStr, ptr); VR_AT(VigilRsWStr, len);
+    // ABI 4 (RUST_PLAN P7A).
+    VR_SIZE(VigilRsIdentityHost);
+    VR_AT(VigilRsIdentityHost, context); VR_AT(VigilRsIdentityHost, config); VR_AT(VigilRsIdentityHost, fetch);
+    VR_AT(VigilRsIdentityHost, log); VR_AT(VigilRsIdentityHost, tap); VR_AT(VigilRsIdentityHost, clock);
+    VR_AT(VigilRsIdentityHost, pause_ms);
     return foldAll(v);
 }
 

@@ -8,6 +8,7 @@
 #include "../detection/engine.h"
 #include "../detection/trace.h"
 #include "../shadow/host.h"
+#include "../shadow/services_driver.h"
 #include "../shadow/services_shadow.h"
 #include "../ui/app.h"
 #include "chat.h"
@@ -93,6 +94,10 @@ private:
     ChatReader chat_;
     UtilitiesRuntime utilities_;
     // RUST_PLAN.md P6: the Rust services beside the C++ services (shadow/services_shadow.h).
+    // RUST_PLAN P7A: the Rust services drive (the C++ standby beside them); in the fallback mode, or if
+    // they cannot start, the C++ services drive with P6's shadow beside them.
+    shadow::ServicesDriver servicesDriver_;
+    bool cppServicesMode_ = false;   // the fallback mode was chosen (diagnostics.cppServices)
     shadow::ServicesShadow servicesShadow_;
     std::uint64_t alertSeq_ = 0;
     std::vector<std::string> pendingChat_;   // chat lines for the next engine frame
@@ -148,6 +153,7 @@ private:
     bool worldHookNeeded_ = false;
     Setting* anyServer_ = nullptr;
     Setting* servicesShadowEnabled_ = nullptr;   // diagnostics.servicesShadow (hidden; read at start)
+    Setting* cppServicesEnabled_ = nullptr;      // diagnostics.cppServices (hidden; read at start; RUST_PLAN P7A)
 };
 
 }  // namespace vigil::game

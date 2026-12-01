@@ -140,7 +140,8 @@ void hostRunsTheRustEngine() {
            "every view update checked, none repaired (%llu updates)", static_cast<unsigned long long>(r.status.viewUpdates));
     EXPECT(!r.dump.empty() && r.dump == r.rustDump, "the view's full state = the Rust engine's");
     EXPECT(r.detections > 0, "the golden arena's hopper is detected (%d)", r.detections);
-    EXPECT(r.status.abi == VIGIL_RS_ABI_VERSION && r.status.rustBuild.find("C ABI 3") != std::string::npos, "status carries the build");
+    EXPECT(r.status.abi == VIGIL_RS_ABI_VERSION && r.status.rustBuild.find("C ABI " + std::to_string(VIGIL_RS_ABI_VERSION)) != std::string::npos,
+           "status carries the build");
 }
 
 void hostKeepsTheUsersFiles() {
@@ -298,7 +299,7 @@ void abiChecks() {
     EXPECT(vigil_rs_panic_unwinds() == 1, "built with panic = unwind");
     const VigilRsStr info = vigil_rs_build_info();
     const std::string s(reinterpret_cast<const char*>(info.ptr), info.len);
-    EXPECT(s.find("(Vigil Rust engine, C ABI 3)") != std::string::npos, "build info: %s", s.c_str());
+    EXPECT(s.find("(Vigil Rust engine, C ABI " + std::to_string(VIGIL_RS_ABI_VERSION) + ")") != std::string::npos, "build info: %s", s.c_str());
     // create() compares the layout digest with this side's sizeof/offsetof.
     RustEngine r;
     EXPECT(r.create() && r.exists(), "starts: %s", r.failure().c_str());

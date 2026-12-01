@@ -9,6 +9,15 @@
 //         services behind the ABI, as the DLL's shadow does: every result must be equal
 //   VigilServices --all [--count N] [--work <dir>] [--fixtures <dir>]     the fixtures and --generate
 //   VigilServices --bench [--count N]                 the shadow's cost per pump (budget: 0.1 ms avg)
+//   VigilServices --switch <dir> [--count N] [--seed S]
+//         RUST_PLAN P7A, the services switch (P7_PLAN.md V1-V4): N generated sessions with the Rust
+//         services driving through the ABI as the DLL runs them — the utilities answered call by
+//         call, the identity service through ABI 4 with the scripted fetcher as its transport — and
+//         the C++ standby beside them: every result compared, every view checked; each quiescent
+//         identity session also run C++-driven with the same counting clock: both runs identical
+//         line for line, request for request; the Rust tap's events reproduce its results through the
+//         script runner. Writes switch-script.txt, switch-expected.txt, switch-requests.txt (key masked)
+//   VigilServices --switch-bench [--count N]          the driver's cost per pump
 //
 // Exit 0: everything equal; 1: a difference (the first one is printed); 2: usage or I/O.
 
@@ -16,6 +25,7 @@
 #include "../../src/core/settings.h"
 #include "../../src/identity/identity.h"
 #include "../../src/shadow/rust_services.h"
+#include "../../src/shadow/services_driver.h"
 #include "../../src/shadow/services_shadow.h"
 #include "../../src/utilities/utilities.h"
 #include "../../tests/services_generator.h"
@@ -310,6 +320,210 @@ void printTotals(const Totals& t) {
     std::printf("events by kind:%s\n", ops.c_str());
 }
 
+// ── The services switch (RUST_PLAN.md P7A, P7_PLAN.md V1-V4) ─────────────────────────────────
+
+struct SwitchTotals {
+    std::uint64_t sessions = 0, rustCalls = 0, compared = 0, sections = 0, viewChecks = 0, requests = 0, mojang = 0, bordic = 0;
+    std::uint64_t pairs = 0, pairLines = 0, differences = 0, stuck = 0;
+};
+
+// The first line where two recorded streams differ (-1: none).
+long firstDifference(const std::vector<std::pair<std::string, std::string>>& a, const std::vector<std::pair<std::string, std::string>>& b) {
+    const std::size_t n = std::min(a.size(), b.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        if (a[i] != b[i]) return static_cast<long>(i);
+    }
+    return a.size() == b.size() ? -1 : static_cast<long>(n);
+}
+
+int switchRun(const std::filesystem::path& dir, int count, std::uint64_t seed, SwitchTotals& t) {
+    std::filesystem::create_directories(dir);
+    std::ofstream script(dir / "switch-script.txt", std::ios::binary | std::ios::trunc);
+    std::ofstream expected(dir / "switch-expected.txt", std::ios::binary | std::ios::trunc);
+    std::ofstream requests(dir / "switch-requests.txt", std::ios::binary | std::ios::trunc);
+    shadow::RustServices runner;
+    if (!runner.create()) {
+        std::printf("the Rust services could not start: %s\n", runner.failure().c_str());
+        return 2;
+    }
+    auto fail = [&](int i, const std::string& what) {
+        if (t.differences++ == 0) std::printf("DIFFERENCE in session %d: %s\n", i, what.c_str());
+    };
+    script << "# Vigil services switch: the Rust identity service's tap (VigilServices --switch, seed " << seed << ")\n";
+    for (int i = 0; i < count; ++i) {
+        // Utilities: the generated calls, answered by the Rust services through the ABI as the DLL's
+        // mirrors ask them; the C++ objects stand by and every result is compared.
+        {
+            test::Rng r(seed * 1000003ull + static_cast<std::uint64_t>(i));
+            auto facade = ServicesAccess::makeService(0);
+            shadow::ServicesDriver d;
+            if (!d.start(true, facade.get(), std::string(), shadow::IdentityHooks{})) {
+                std::printf("session %d: the Rust services could not start: %s\n", i, d.status().reason.c_str());
+                return 2;
+            }
+            test::utilitiesSession(r, d, 150 + static_cast<int>(test::pick(r, 300)));
+            d.flush();
+            const auto st = d.status();
+            t.rustCalls += st.rustCalls;
+            t.compared += st.events;
+            if (st.driver != shadow::ServicesDriverStatus::Rust || st.standby != shadow::ServicesDriverStatus::Comparing) {
+                fail(i, "utilities: " + (st.reason.empty() ? st.standbyReason : st.reason));
+            }
+            d.shutdown();
+        }
+        // Identity: the Rust service drives the façade (the scripted fetcher as its transport), the C++
+        // standby replays every section, the view is checked on every section.
+        const bool quiescent = i % 2 == 0;
+        const std::uint64_t idSeed = seed * 7919ull + static_cast<std::uint64_t>(i);
+        test::Collector rustLines;
+        test::FetchLog rustLog;
+        shadow::ServicesDriverStatus st;
+        bool viewExact = false;
+        std::string why;
+        {
+            test::Rng r(idSeed);
+            test::SessionOptions o;
+            o.rust = true;
+            o.countingClock = quiescent;
+            o.status = &st;
+            o.viewExact = &viewExact;
+            if (!test::identitySession(r, rustLines, rustLog, seed + static_cast<std::uint64_t>(i), 20 + static_cast<int>(test::pick(r, 60)),
+                                       quiescent, &why, o)) {
+                std::printf("session %d (Rust): %s\n", i, why.c_str());
+                ++t.stuck;
+            }
+        }
+        t.compared += st.events;
+        t.sections += st.sections;
+        t.viewChecks += st.viewChecks;
+        if (st.standby != shadow::ServicesDriverStatus::Comparing) fail(i, "identity standby: " + st.standbyReason);
+        if (!viewExact) fail(i, "the façade's view is not the Rust state at the end");
+        // The switch is invisible: a quiescent session driven by the C++ service gives the same stream
+        // and the same requests.
+        if (quiescent) {
+            test::Collector cppLines;
+            test::FetchLog cppLog;
+            test::Rng r(idSeed);
+            test::SessionOptions o;
+            o.countingClock = true;
+            if (!test::identitySession(r, cppLines, cppLog, seed + static_cast<std::uint64_t>(i), 20 + static_cast<int>(test::pick(r, 60)),
+                                       true, &why, o)) {
+                std::printf("session %d (C++): %s\n", i, why.c_str());
+                ++t.stuck;
+            }
+            const long at = firstDifference(cppLines.lines, rustLines.lines);
+            if (at >= 0) {
+                auto line = [](const test::Collector& c, long k) {
+                    return k < static_cast<long>(c.lines.size()) ? shadow::maskSecrets(c.lines[static_cast<std::size_t>(k)].first).substr(0, 300) +
+                                                                       "\n      -> " + c.lines[static_cast<std::size_t>(k)].second.substr(0, 300)
+                                                                 : std::string("(none)");
+                };
+                fail(i, "line " + std::to_string(at + 1) + " of the C++-driven and the Rust-driven runs differs:\n  C++   " +
+                            line(cppLines, at) + "\n  Rust  " + line(rustLines, at));
+            }
+            if (cppLog.urls != rustLog.urls) fail(i, "the requests of the C++-driven and the Rust-driven runs differ");
+            ++t.pairs;
+            t.pairLines += rustLines.lines.size();
+        }
+        // The tap is complete: its events, run by the script runner (through the ABI), give its results.
+        std::string chunk = "session " + std::to_string(i) + "\n", want = chunk;
+        std::vector<std::string> begins;
+        for (const auto& [e, res] : rustLines.lines) {
+            chunk += e + "\n";
+            want += res + "\n";
+            if (res.rfind("id.begin ", 0) == 0) {
+                std::istringstream ss(res);
+                std::string op, url;
+                ss >> op >> url;
+                std::string bytes;
+                for (std::size_t k = 0; k + 1 < url.size(); k += 2) bytes.push_back(static_cast<char>(std::stoi(url.substr(k, 2), nullptr, 16)));
+                begins.push_back(bytes);
+            }
+        }
+        script << chunk;
+        expected << want;
+        std::string got;
+        if (!runner.run(chunk, got)) {
+            std::printf("session %d: %s\n", i, runner.failure().c_str());
+            return 1;
+        }
+        if (got != want) fail(i, "the script runner does not reproduce the Rust service's results");
+        // Every request the transport received is a section's URL, in order.
+        if (begins != rustLog.urls) fail(i, "the transport's requests are not the sections' URLs");
+        requests << "session " << i << "\n";
+        for (const auto& u : rustLog.urls) {
+            requests << shadow::maskSecrets("id.begin " + tokBytes(u) + " d0000000000000000") << "\n";
+            if (u.find("sessionserver") != std::string::npos) ++t.mojang;
+            else ++t.bordic;
+        }
+        t.requests += rustLog.urls.size();
+        ++t.sessions;
+    }
+    return t.differences || t.stuck ? 1 : 0;
+}
+
+void printSwitchTotals(const SwitchTotals& t) {
+    std::printf("sessions %llu; utilities: %llu calls answered by Rust; identity: %llu sections, %llu views checked; "
+                "%llu results compared with the C++ standby; requests %llu (Mojang %llu, Bordic %llu); "
+                "%llu quiescent sessions also run C++-driven (%llu lines compared); differences %llu, stuck workers %llu\n",
+                static_cast<unsigned long long>(t.sessions), static_cast<unsigned long long>(t.rustCalls),
+                static_cast<unsigned long long>(t.sections), static_cast<unsigned long long>(t.viewChecks),
+                static_cast<unsigned long long>(t.compared), static_cast<unsigned long long>(t.requests),
+                static_cast<unsigned long long>(t.mojang), static_cast<unsigned long long>(t.bordic), static_cast<unsigned long long>(t.pairs),
+                static_cast<unsigned long long>(t.pairLines), static_cast<unsigned long long>(t.differences),
+                static_cast<unsigned long long>(t.stuck));
+}
+
+// The driver's cost per pump (the DLL's pump: the utility calls answered by Rust, the identity
+// sections, the standby's replay and comparisons).
+int benchSwitch(int count) {
+    auto facade = ServicesAccess::makeService(0);
+    shadow::ServicesDriver d;
+    shadow::IdentityHooks hooks;
+    hooks.pauseMs = 0;
+    hooks.config = [] { return identity::Config{}; };
+    if (!d.start(true, facade.get(), std::string(), std::move(hooks))) return 2;
+    std::vector<double> costs;
+    test::Rng r(99);
+    shadow::AutoWhoMirror who;
+    shadow::PartyChatMirror party;
+    shadow::QueueMirror queue;
+    who.setRecorder(&d);
+    party.setRecorder(&d);
+    queue.setRecorder(&d);
+    double t = 1000.0;
+    for (int i = 0; i < count; ++i) {
+        for (int p = 0; p < 200; ++p) {
+            t += 50.0;
+            const auto t0 = std::chrono::steady_clock::now();
+            if (test::chance(r, 0.1)) who.onChat(test::chatLine(r), t, 400.0);
+            if (test::chance(r, 0.1)) party.onChat(test::partyLine(r), t);
+            if (test::chance(r, 0.1)) queue.onSpawn(static_cast<int>(4000 + test::pick(r, 50)), t);
+            if (test::chance(r, 0.05)) facade->onChatLine(test::chatLine(r));
+            who.setEnabled(true);
+            who.due(t);
+            party.poll(t);
+            queue.setActive(true, t);
+            queue.setMaxPartySize(shadow::recordedMaxPartySize(&d, "Doubles"), t);
+            queue.poll(t);
+            facade->takeAnnouncements();
+            d.flush();
+            costs.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count());
+        }
+    }
+    const auto st = d.status();
+    d.shutdown();
+    std::sort(costs.begin(), costs.end());
+    double sum = 0.0;
+    for (double c : costs) sum += c;
+    std::printf("services driver: %zu pumps, %llu Rust calls, %llu results compared, standby %d; pump avg %.1f us, p50 %.1f us, "
+                "p99 %.1f us, max %.1f us\n",
+                costs.size(), static_cast<unsigned long long>(st.rustCalls), static_cast<unsigned long long>(st.events),
+                static_cast<int>(st.standby), sum / static_cast<double>(costs.size()), costs[costs.size() / 2],
+                costs[costs.size() * 99 / 100], costs.back());
+    return st.driver == shadow::ServicesDriverStatus::Rust && st.standby == shadow::ServicesDriverStatus::Comparing ? 0 : 1;
+}
+
 // ── Bench ────────────────────────────────────────────────────────────────────────────────────
 
 int bench(int count) {
@@ -377,6 +591,16 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (has("--bench")) return bench(count);
+    if (has("--switch-bench")) return benchSwitch(count);
+    if (has("--switch")) {
+        SwitchTotals t;
+        const int rc = switchRun(opt("--switch", "services-switch"), count, seed, t);
+        printSwitchTotals(t);
+        std::printf(rc == 0 ? "SWITCH: the Rust services drive; the C++ standby agrees on every event, the view on every section, and the "
+                              "Rust-driven sessions equal the C++-driven ones\n"
+                            : "SWITCH: DIFFERENT\n");
+        return rc;
+    }
     if (has("--generate")) {
         Totals t;
         const int rc = generate(opt("--generate", ""), count, seed, t);

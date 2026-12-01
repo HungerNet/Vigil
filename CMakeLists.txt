@@ -194,12 +194,15 @@ if(VIGIL_RUST_ENGINE)
     add_dependencies(vigil_shadow vigil_rs_build)
     # RUST_PLAN.md P6 (P6_PLAN.md §3.4): the Rust services beside the C++ services. The digests and
     # the script (the mirrors UtilitiesRuntime calls, the identity tap's lines), the services' C ABI
-    # wrapper and the shadow itself.
+    # wrapper and the shadow itself. P7A (P7_PLAN.md §3): the services switch — the Rust identity
+    # service's ABI wrapper and the driver (the Rust services drive, the C++ standby beside them).
     add_library(vigil_services_shadow STATIC
         src/shadow/services_digest.cpp
         src/shadow/services_script.cpp
         src/shadow/rust_services.cpp
+        src/shadow/rust_identity.cpp
         src/shadow/services_shadow.cpp
+        src/shadow/services_driver.cpp
     )
     target_link_libraries(vigil_services_shadow PUBLIC vigil_services vigil_shadow)
 endif()
@@ -315,6 +318,10 @@ if(VIGIL_BUILD_TESTS)
         target_link_libraries(VigilServices PRIVATE vigil_services_shadow)
         add_test(NAME services_mode COMMAND VigilServices --all --count 1000 --work "${CMAKE_BINARY_DIR}/services-mode"
                  --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services")
+        # P7A: the services switch — the Rust services drive through ABI 4 as the DLL runs them; the
+        # C++ standby agrees on every event, the view on every section, and the Rust-driven sessions
+        # equal the C++-driven ones event for event and request for request (P7_PLAN.md V1-V4).
+        add_test(NAME services_switch COMMAND VigilServices --switch "${CMAKE_BINARY_DIR}/services-switch" --count 1000)
     endif()
 endif()
 

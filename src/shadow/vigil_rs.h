@@ -21,7 +21,10 @@
  * script (src/shadow/services_script.h) and returns one result line per event; the whole script is
  * parsed first, so a refused script changes nothing. No struct changed: the layout digest is ABI 2's.
  * Every ABI 2 function is unchanged.
- * Threading: one handle, one thread at a time. Every function that does work catches panics: a
+ * ABI 4 (RUST_PLAN.md P7A, P7_PLAN.md 3.9): the services switch — the Rust identity service, threaded,
+ * behind its own handle with the host's callbacks (below). VigilRsIdentityHost joins the layout digest.
+ * Every ABI 3 function and struct is unchanged.
+ * Threading: one handle, one thread at a time (except the identity handle). Every function that does work catches panics: a
  * panic returns VIGIL_RS_PANICKED and poisons the handle (later calls return VIGIL_RS_POISONED). */
 
 #include <stddef.h>
@@ -31,7 +34,7 @@
 extern "C" {
 #endif
 
-#define VIGIL_RS_ABI_VERSION 3u
+#define VIGIL_RS_ABI_VERSION 4u
 
 #define VIGIL_RS_OK 0
 #define VIGIL_RS_REFUSED 1   /* null pointer, bad document or frame: nothing changed */
@@ -159,6 +162,45 @@ int32_t vigil_rs_services_run(VigilRsServices* services, VigilRsStr script, Vigi
 size_t vigil_rs_services_message(VigilRsServices* services, uint8_t* buf, size_t cap);
 /* Test entry (tests/services_shadow_tests.cpp): panics inside the guard. Never called by the DLL. */
 int32_t vigil_rs_services_selftest_panic(VigilRsServices* services);
+
+/* ABI 4: the Rust identity service drives (RUST_PLAN.md P7A, P7_PLAN.md 3.3). The threaded service
+ * calls the host back: `config` (the settings a section reads; answer with
+ * vigil_rs_identity_config_put), `fetch` (one HTTPS GET; answer with vigil_rs_fetch_put), `log` (an
+ * "identity" log line), `tap` (every section: its services-script event, result and view lines) and
+ * `clock` (epoch milliseconds; null: the system clock). Any callback may be null. They are called from
+ * any thread; `config`, `clock` and `tap` under the service's lock (they must not call the service);
+ * none may throw. Unlike the other handles, an identity handle is used by several threads at once.
+ * vigil_rs_identity_free never waits for the worker: a request in flight completes (calling `fetch`'s
+ * caller and `log` afterwards), so the callbacks' context must outlive it. */
+typedef struct VigilRsIdentity VigilRsIdentity;                    /* opaque */
+typedef struct VigilRsIdentityConfigOut VigilRsIdentityConfigOut;  /* opaque, valid during `config` */
+typedef struct VigilRsFetchOut VigilRsFetchOut;                    /* opaque, valid during `fetch` */
+typedef struct VigilRsIdentityHost {
+    void* context;
+    void (*config)(void* context, VigilRsIdentityConfigOut* out);
+    void (*fetch)(void* context, VigilRsStr url, VigilRsFetchOut* out);
+    void (*log)(void* context, VigilRsStr line);
+    void (*tap)(void* context, VigilRsStr event, VigilRsStr result, VigilRsStr view);
+    double (*clock)(void* context);
+    uint32_t pause_ms;
+} VigilRsIdentityHost;
+void vigil_rs_identity_config_put(VigilRsIdentityConfigOut* out, uint8_t skin_denick, uint8_t auto_lookup, uint8_t number_denick,
+                                  uint8_t announce, VigilRsStr bordic_key);
+void vigil_rs_fetch_put(VigilRsFetchOut* out, uint8_t ok, int32_t status, VigilRsStr body, VigilRsStr error);
+int32_t vigil_rs_identity_new(const VigilRsIdentityHost* host, VigilRsIdentity** out);
+void vigil_rs_identity_free(VigilRsIdentity* identity);
+int32_t vigil_rs_identity_observe(const VigilRsIdentity* identity, VigilRsStr key, VigilRsStr name, VigilRsStr uuid, VigilRsStr textures);
+int32_t vigil_rs_identity_request(const VigilRsIdentity* identity, VigilRsStr key);
+int32_t vigil_rs_identity_chat(const VigilRsIdentity* identity, VigilRsStr line);
+int32_t vigil_rs_identity_reset(const VigilRsIdentity* identity);
+int32_t vigil_rs_identity_stop(const VigilRsIdentity* identity); /* joins the worker */
+int32_t vigil_rs_identity_take(const VigilRsIdentity* identity, VigilRsBuffer* out);   /* u32 count, then u32 length + bytes each */
+int32_t vigil_rs_identity_view(const VigilRsIdentity* identity, VigilRsBuffer* out);   /* the full view */
+int32_t vigil_rs_identity_digest(const VigilRsIdentity* identity, uint64_t* out);      /* everything (id.final) */
+int32_t vigil_rs_identity_status(const VigilRsIdentity* identity); /* OK; POISONED; PANICKED: the worker panicked (then poisoned) */
+size_t vigil_rs_identity_message(const VigilRsIdentity* identity, uint8_t* buf, size_t cap);
+/* Test entry: 0 panics inside this call; 1 makes the worker panic on its next job. Never called by the DLL. */
+int32_t vigil_rs_identity_selftest_panic(const VigilRsIdentity* identity, uint32_t place);
 
 #ifdef __cplusplus
 }

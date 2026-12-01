@@ -187,6 +187,55 @@ const char* lookupName(Lookup l) {
 
 // ── Service ──────────────────────────────────────────────────────────────────────────────────
 
+namespace {
+
+// A counter line, or not. A line MSVC's std::regex gives up on (`error_complexity`, P6_PLAN.md A10)
+// is no counter line — what the Rust matcher answers on it. Before RUST_PLAN P7A the exception
+// reached the JNI native.
+void classifyCounter(const std::string& line, std::string& who, std::string& number, std::string& kind) {
+    kind.clear();
+    try {
+        if (parseFinalKill(line, who, number)) kind = "finals";
+        else if (parseBedBreak(line, who, number)) kind = "beds";
+    } catch (const std::regex_error&) {
+        kind.clear();
+    }
+}
+
+// What a Mojang profile response names (nothing unless it succeeded and parses).
+void parseSkinBody(bool ok, int status, const std::string& body, std::string& name, std::string& id) {
+    if (ok && status == 200) {
+        json::Value v;
+        if (json::parse(body, v)) {
+            name = v.get("name").asString();
+            id = normalizeUuid(v.get("id").asString());
+        }
+    }
+}
+
+// The candidates a Bordic response names: every object with a string `name` and a number `distance`
+// <= 0, in document order, depth first.
+void parseNumberBody(bool ok, int status, const std::string& body, std::vector<std::string>& names) {
+    if (ok && status == 200) {
+        json::Value v;
+        if (json::parse(body, v)) {
+            std::function<void(const json::Value&)> walk = [&](const json::Value& x) {
+                if (x.isObject()) {
+                    const json::Value* n = x.find("name");
+                    const json::Value* d = x.find("distance");
+                    if (n && n->isString() && d && d->isNumber() && d->asNumber() <= 0.0) names.push_back(n->asString());
+                    for (const auto& m : x.members()) walk(m.second);
+                } else if (x.isArray()) {
+                    for (const auto& i : x.items()) walk(i);
+                }
+            };
+            walk(v);
+        }
+    }
+}
+
+}  // namespace
+
 Service& Service::instance() {
     static Service s;
     return s;
@@ -194,7 +243,8 @@ Service& Service::instance() {
 
 Service::~Service() {
     // Runs during process teardown (possibly under the loader lock inside the game): never wait
-    // for the worker here. Explicit shutdown paths call stop(), which joins.
+    // for the worker here. Explicit shutdown paths call stop(), which joins. A driver is never
+    // called from here (P7A: it may hold a Rust lock a killed thread left behind).
     {
         std::lock_guard<std::mutex> lk(mu_);
         stop_ = true;
@@ -216,7 +266,7 @@ void Service::setTap(Tap tap) {
 }
 
 double Service::clockLocked() {
-    const double v = epochMs();
+    const double v = replay_ ? replayNow_ : clock_ ? clock_() : epochMs();
     clockRead_ = true;
     clockValue_ = v;
     return v;
@@ -231,6 +281,10 @@ void Service::emitLocked(TapEvent& e) {
 }
 
 void Service::stop() {
+    if (Driver* d = driver_.load()) {
+        d->stop();
+        return;
+    }
     {
         std::lock_guard<std::mutex> lk(mu_);
         stop_ = true;
@@ -250,7 +304,7 @@ void Service::stop() {
 }
 
 void Service::ensureWorker() {
-    if (running_) return;
+    if (running_ || replay_) return;
     running_ = true;
     stop_ = false;
     thread_ = std::thread([this] { worker(); });
@@ -318,12 +372,17 @@ void Service::queueSkinLocked(Profile& p, const Config& cfg) {
     p.skinLookup = Lookup::Pending;
     p.skinNote = "Looking up the skin's owner\xE2\x80\xA6";
     jobs_.push_back({Job::SkinOwner, p.key, stripDashes(p.textures.profileId), {}});
+    if (replay_) return;
     ensureWorker();
     cv_.notify_one();
 }
 
 void Service::observe(const std::string& key, const std::string& name, const std::string& uuid, const std::string& texturesBase64) {
     if (key.empty()) return;
+    if (Driver* d = driver_.load()) {
+        d->observe(key, name, uuid, texturesBase64);
+        return;
+    }
     std::lock_guard<std::mutex> lk(mu_);
     clockRead_ = false;
     const Config cfg = currentConfig();
@@ -378,6 +437,10 @@ void Service::observeLocked(const std::string& key, const std::string& name, con
 }
 
 void Service::requestSkinLookup(const std::string& key) {
+    if (Driver* d = driver_.load()) {
+        d->requestSkinLookup(key);
+        return;
+    }
     std::lock_guard<std::mutex> lk(mu_);
     clockRead_ = false;
     const Config cfg = currentConfig();
@@ -396,9 +459,12 @@ void Service::requestSkinLookup(const std::string& key) {
 }
 
 void Service::onChatLine(const std::string& cleanLine) {
+    if (Driver* d = driver_.load()) {
+        d->onChatLine(cleanLine);
+        return;
+    }
     std::string who, number, kind;
-    if (parseFinalKill(cleanLine, who, number)) kind = "finals";
-    else if (parseBedBreak(cleanLine, who, number)) kind = "beds";
+    classifyCounter(cleanLine, who, number, kind);
     if (kind.empty()) {
         // Not a counter line: nothing changes and, unless a tap records the line, no lock is taken.
         if (!tapping_) return;
@@ -417,24 +483,7 @@ void Service::onChatLine(const std::string& cleanLine) {
     clockRead_ = false;
     const Config cfg = currentConfig();
     TapEvent e;
-    [&] {
-        if (!cfg.numberDenick) return;
-        if (cfg.bordicKey.empty()) return;
-        auto n = byName_.find(lower(who));
-        if (n == byName_.end()) return;
-        Profile& p = profiles_[n->second];
-        e.touched = true;
-        e.touchedKey = n->second;
-        if (!p.nicked) return;
-        std::string& slot = kind == "finals" ? p.finalsNumber : p.bedsNumber;
-        if (!slot.empty()) return;   // one lookup per counter
-        slot = number;
-        p.numberLookup = Lookup::Pending;
-        p.numberNote = "Looking up " + std::string(kind == "finals" ? "final kill" : "bed") + " #" + number + "\xE2\x80\xA6";
-        jobs_.push_back({Job::Number, p.key, number, kind});
-        ensureWorker();
-        cv_.notify_one();
-    }();
+    chatLocked(who, number, kind, cfg, e);
     if (tap_) {
         e.kind = TapEvent::Chat;
         e.line = cleanLine;
@@ -443,9 +492,42 @@ void Service::onChatLine(const std::string& cleanLine) {
     }
 }
 
+void Service::chatLocked(const std::string& who, const std::string& number, const std::string& kind, const Config& cfg, TapEvent& e) {
+    if (!cfg.numberDenick) return;
+    if (cfg.bordicKey.empty()) return;
+    auto n = byName_.find(lower(who));
+    if (n == byName_.end()) return;
+    Profile& p = profiles_[n->second];
+    e.touched = true;
+    e.touchedKey = n->second;
+    if (!p.nicked) return;
+    std::string& slot = kind == "finals" ? p.finalsNumber : p.bedsNumber;
+    if (!slot.empty()) return;   // one lookup per counter
+    slot = number;
+    p.numberLookup = Lookup::Pending;
+    p.numberNote = "Looking up " + std::string(kind == "finals" ? "final kill" : "bed") + " #" + number + "\xE2\x80\xA6";
+    jobs_.push_back({Job::Number, p.key, number, kind});
+    if (replay_) return;
+    ensureWorker();
+    cv_.notify_one();
+}
+
 void Service::resetGame() {
+    if (Driver* d = driver_.load()) {
+        d->resetGame();
+        return;
+    }
     std::lock_guard<std::mutex> lk(mu_);
     clockRead_ = false;
+    resetLocked();
+    if (tap_) {
+        TapEvent e;
+        e.kind = TapEvent::Reset;
+        emitLocked(e);
+    }
+}
+
+void Service::resetLocked() {
     for (auto& [k, p] : profiles_) {
         (void)k;
         if (p.numberLookup != Lookup::Done) {
@@ -455,11 +537,6 @@ void Service::resetGame() {
             p.candidates.clear();
             p.numberLookup = Lookup::Idle;
         }
-    }
-    if (tap_) {
-        TapEvent e;
-        e.kind = TapEvent::Reset;
-        emitLocked(e);
     }
 }
 
@@ -499,6 +576,7 @@ ServiceStats Service::stats() const {
 }
 
 std::vector<std::string> Service::takeAnnouncements() {
+    if (Driver* d = driver_.load()) return d->takeAnnouncements();
     std::lock_guard<std::mutex> lk(mu_);
     std::vector<std::string> out;
     out.swap(announcements_);
@@ -540,50 +618,32 @@ void Service::worker() {
     }
 }
 
+std::string Service::requestUrl(const Job& j, const std::string& bordicKey) {
+    if (j.type == Job::SkinOwner) return "https://sessionserver.mojang.com/session/minecraft/profile/" + j.arg;
+    auto enc = [](const std::string& s) {
+        static const char* hex = "0123456789ABCDEF";
+        std::string out;
+        for (unsigned char c : s) {
+            if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out.push_back(static_cast<char>(c));
+            else { out.push_back('%'); out.push_back(hex[c >> 4]); out.push_back(hex[c & 15]); }
+        }
+        return out;
+    };
+    return "https://bordic.xyz/api/v2/resources/lookup/" + j.kind + "?key=" + enc(bordicKey) + "&value=" + enc(j.arg) +
+           "&range=200&max=5";
+}
+
 void Service::runSkinJob(const Job& j) {
     int status = 0;
     std::string body, error;
-    const bool ok = fetch("https://sessionserver.mojang.com/session/minecraft/profile/" + j.arg, std::string(), status, body, error);
+    const bool ok = fetch(requestUrl(j, std::string()), std::string(), status, body, error);
     std::string name, id;
-    if (ok && status == 200) {
-        json::Value v;
-        if (json::parse(body, v)) {
-            name = v.get("name").asString();
-            id = normalizeUuid(v.get("id").asString());
-        }
-    }
+    parseSkinBody(ok, status, body, name, id);
     std::lock_guard<std::mutex> lk(mu_);
     clockRead_ = false;
     const Config cfg = currentConfig();
     std::string logged;
-    [&] {
-        auto it = profiles_.find(j.key);
-        if (it == profiles_.end()) return;
-        Profile& p = it->second;
-        p.updatedMs = clockLocked();
-        if (!name.empty()) {
-            p.skinLookup = Lookup::Done;
-            p.realName = name;
-            p.realUuid = id;
-            if (lower(name) == lower(p.name)) {
-                p.skinNote = "The skin belongs to an account with the same name.";
-            } else {
-                p.skinNote = "Wears " + name + "'s skin. Nicking with your own skin keeps it, so this is most likely "
-                             "who they are; a borrowed skin would point elsewhere.";
-                if (cfg.announce) announcements_.push_back(p.name + "|" + name);
-            }
-            // log::writef's own formatting (a 2 048-byte buffer), kept so the tap sees the line.
-            char line[2048];
-            std::snprintf(line, sizeof(line), "skin owner resolved for a nicked player (%s)", p.name.c_str());
-            log::write("identity", line);
-            logged = line;
-        } else {
-            p.skinLookup = Lookup::Failed;
-            p.skinNote = status == 204 || status == 404 ? "The skin's owner no longer exists."
-                                                        : "The lookup failed (" + (error.empty() ? "HTTP " + std::to_string(status) : error) +
-                                                              "). Try again from the Identity tab.";
-        }
-    }();
+    completeSkinLocked(j, status, error, name, id, cfg, logged);
     if (tap_) {
         TapEvent e;
         e.kind = TapEvent::Done;
@@ -602,81 +662,52 @@ void Service::runSkinJob(const Job& j) {
     }
 }
 
+void Service::completeSkinLocked(const Job& j, int status, const std::string& error, const std::string& name, const std::string& id,
+                                 const Config& cfg, std::string& logged) {
+    auto it = profiles_.find(j.key);
+    if (it == profiles_.end()) return;
+    Profile& p = it->second;
+    p.updatedMs = clockLocked();
+    if (!name.empty()) {
+        p.skinLookup = Lookup::Done;
+        p.realName = name;
+        p.realUuid = id;
+        if (lower(name) == lower(p.name)) {
+            p.skinNote = "The skin belongs to an account with the same name.";
+        } else {
+            p.skinNote = "Wears " + name + "'s skin. Nicking with your own skin keeps it, so this is most likely "
+                         "who they are; a borrowed skin would point elsewhere.";
+            if (cfg.announce) announcements_.push_back(p.name + "|" + name);
+        }
+        // log::writef's own formatting (a 2 048-byte buffer), kept so the tap sees the line.
+        char line[2048];
+        std::snprintf(line, sizeof(line), "skin owner resolved for a nicked player (%s)", p.name.c_str());
+        if (!replay_) log::write("identity", line);
+        logged = line;
+    } else {
+        p.skinLookup = Lookup::Failed;
+        p.skinNote = status == 204 || status == 404 ? "The skin's owner no longer exists."
+                                                    : "The lookup failed (" + (error.empty() ? "HTTP " + std::to_string(status) : error) +
+                                                          "). Try again from the Identity tab.";
+    }
+}
+
 void Service::runNumberJob(const Job& j) {
     std::string key;
     {
         std::lock_guard<std::mutex> lk(mu_);
         key = currentConfig().bordicKey;
     }
-    auto enc = [](const std::string& s) {
-        static const char* hex = "0123456789ABCDEF";
-        std::string out;
-        for (unsigned char c : s) {
-            if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out.push_back(static_cast<char>(c));
-            else { out.push_back('%'); out.push_back(hex[c >> 4]); out.push_back(hex[c & 15]); }
-        }
-        return out;
-    };
-    const std::string url = "https://bordic.xyz/api/v2/resources/lookup/" + j.kind + "?key=" + enc(key) + "&value=" + enc(j.arg) +
-                            "&range=200&max=5";
+    const std::string url = requestUrl(j, key);
     int status = 0;
     std::string body, error;
     const bool ok = fetch(url, key, status, body, error);
     std::vector<std::string> names;
-    if (ok && status == 200) {
-        json::Value v;
-        if (json::parse(body, v)) {
-            std::function<void(const json::Value&)> walk = [&](const json::Value& x) {
-                if (x.isObject()) {
-                    const json::Value* n = x.find("name");
-                    const json::Value* d = x.find("distance");
-                    if (n && n->isString() && d && d->isNumber() && d->asNumber() <= 0.0) names.push_back(n->asString());
-                    for (const auto& m : x.members()) walk(m.second);
-                } else if (x.isArray()) {
-                    for (const auto& i : x.items()) walk(i);
-                }
-            };
-            walk(v);
-        }
-    }
+    parseNumberBody(ok, status, body, names);
     std::lock_guard<std::mutex> lk(mu_);
     clockRead_ = false;
     const Config cfg = currentConfig();
-    [&] {
-        auto it = profiles_.find(j.key);
-        if (it == profiles_.end()) return;
-        Profile& p = it->second;
-        p.updatedMs = clockLocked();
-        if (!ok || status != 200) {
-            p.numberLookup = Lookup::Failed;
-            p.numberNote = status == 401 || status == 403 ? "Bordic rejected the API key." : "The lookup failed.";
-            return;
-        }
-        const bool first = !p.finalsChecked && !p.bedsChecked;
-        (j.kind == "finals" ? p.finalsChecked : p.bedsChecked) = true;
-        if (first) {
-            p.candidates = names;
-        } else {
-            std::vector<std::string> keep;
-            for (const auto& c : p.candidates) {
-                for (const auto& n : names) if (lower(n) == lower(c)) { keep.push_back(c); break; }
-            }
-            p.candidates = keep;
-        }
-        const bool both = p.finalsChecked && p.bedsChecked;
-        if (p.candidates.empty()) {
-            p.numberLookup = Lookup::Done;
-            p.numberNote = "No account matches the announced counters.";
-        } else if (p.candidates.size() == 1 && both) {
-            p.numberLookup = Lookup::Done;
-            p.numberNote = "Final-kill and bed counters agree on one account.";
-            if (cfg.announce) announcements_.push_back(p.name + "|" + p.candidates.front());
-        } else {
-            p.numberLookup = both ? Lookup::Done : Lookup::Pending;
-            p.numberNote = std::to_string(p.candidates.size()) + " candidate account" + (p.candidates.size() == 1 ? "" : "s") +
-                           (both ? "." : "; the next announced counter will narrow this down.");
-        }
-    }();
+    completeNumberLocked(j, ok, status, names, cfg);
     if (tap_) {
         TapEvent e;
         e.kind = TapEvent::Done;
@@ -692,6 +723,142 @@ void Service::runNumberJob(const Job& j) {
         e.cfg = cfg;
         emitLocked(e);
     }
+}
+
+void Service::completeNumberLocked(const Job& j, bool ok, int status, const std::vector<std::string>& names, const Config& cfg) {
+    auto it = profiles_.find(j.key);
+    if (it == profiles_.end()) return;
+    Profile& p = it->second;
+    p.updatedMs = clockLocked();
+    if (!ok || status != 200) {
+        p.numberLookup = Lookup::Failed;
+        p.numberNote = status == 401 || status == 403 ? "Bordic rejected the API key." : "The lookup failed.";
+        return;
+    }
+    const bool first = !p.finalsChecked && !p.bedsChecked;
+    (j.kind == "finals" ? p.finalsChecked : p.bedsChecked) = true;
+    if (first) {
+        p.candidates = names;
+    } else {
+        std::vector<std::string> keep;
+        for (const auto& c : p.candidates) {
+            for (const auto& n : names) if (lower(n) == lower(c)) { keep.push_back(c); break; }
+        }
+        p.candidates = keep;
+    }
+    const bool both = p.finalsChecked && p.bedsChecked;
+    if (p.candidates.empty()) {
+        p.numberLookup = Lookup::Done;
+        p.numberNote = "No account matches the announced counters.";
+    } else if (p.candidates.size() == 1 && both) {
+        p.numberLookup = Lookup::Done;
+        p.numberNote = "Final-kill and bed counters agree on one account.";
+        if (cfg.announce) announcements_.push_back(p.name + "|" + p.candidates.front());
+    } else {
+        p.numberLookup = both ? Lookup::Done : Lookup::Pending;
+        p.numberNote = std::to_string(p.candidates.size()) + " candidate account" + (p.candidates.size() == 1 ? "" : "s") +
+                       (both ? "." : "; the next announced counter will narrow this down.");
+    }
+}
+
+// ── Replay mode (RUST_PLAN P7A: the C++ standby) ─────────────────────────────────────────────
+
+void Service::replayLocked(const TapEvent& in) {
+    clockRead_ = false;
+    replayNow_ = in.clockRead ? in.now : 0.0;
+    TapEvent e;
+    e.kind = in.kind;
+    switch (in.kind) {
+        case TapEvent::Observe:
+            if (in.key.empty()) return;   // C++ never runs such a section
+            observeLocked(in.key, in.name, in.uuid, in.textures, in.cfg);
+            e.key = in.key;
+            e.name = in.name;
+            e.uuid = in.uuid;
+            e.textures = in.textures;
+            e.cfg = in.cfg;
+            break;
+        case TapEvent::Request: {
+            auto it = profiles_.find(in.key);
+            if (it != profiles_.end()) {
+                if (it->second.skinLookup == Lookup::Failed) it->second.skinLookup = Lookup::Idle;
+                queueSkinLocked(it->second, in.cfg);
+            }
+            e.key = in.key;
+            e.cfg = in.cfg;
+            break;
+        }
+        case TapEvent::Chat: {
+            std::string who, number, kind;
+            classifyCounter(in.line, who, number, kind);
+            if (!kind.empty()) chatLocked(who, number, kind, in.cfg, e);
+            e.line = in.line;
+            e.cfg = in.cfg;
+            break;
+        }
+        case TapEvent::Reset:
+            resetLocked();
+            break;
+        case TapEvent::Take:
+            e.taken.swap(announcements_);
+            break;
+        case TapEvent::Stop:
+            jobs_.clear();
+            break;
+        case TapEvent::Job:
+            replayHasJob_ = !jobs_.empty();
+            if (replayHasJob_) {
+                replayJob_ = jobs_.front();
+                jobs_.pop_front();
+                e.hasJob = true;
+                e.jobType = replayJob_.type == Job::SkinOwner ? 0 : 1;
+                e.jobKey = replayJob_.key;
+                e.jobArg = replayJob_.arg;
+                e.jobKind = replayJob_.kind;
+            }
+            break;
+        case TapEvent::Begin:
+            ++stats_.requests;
+            stats_.lastRequestMs = clockLocked();
+            e.url = replayHasJob_ ? requestUrl(replayJob_, replayJob_.type == Job::Number ? in.bordicKey : std::string()) : std::string();
+            e.bordicKey = in.bordicKey;
+            break;
+        case TapEvent::End:
+            if (!in.ok || in.status != 200) {
+                ++stats_.failures;
+                stats_.lastError = !in.error.empty() ? in.error : ("HTTP " + std::to_string(in.status));
+            }
+            e.ok = in.ok;
+            e.status = in.status;
+            e.error = in.error;
+            break;
+        case TapEvent::Done:
+            e.ok = in.ok;
+            e.status = in.status;
+            e.body = in.body;
+            e.error = in.error;
+            e.cfg = in.cfg;
+            if (replayHasJob_) {
+                const Job j = replayJob_;
+                replayHasJob_ = false;
+                e.hasJob = true;
+                e.jobType = j.type == Job::SkinOwner ? 0 : 1;
+                e.jobKey = j.key;
+                e.jobArg = j.arg;
+                e.jobKind = j.kind;
+                if (j.type == Job::SkinOwner) {
+                    std::string name, id;
+                    parseSkinBody(in.ok, in.status, in.body, name, id);
+                    completeSkinLocked(j, in.status, in.error, name, id, in.cfg, e.logLine);
+                } else {
+                    std::vector<std::string> names;
+                    parseNumberBody(in.ok, in.status, in.body, names);
+                    completeNumberLocked(j, in.ok, in.status, names, in.cfg);
+                }
+            }
+            break;
+    }
+    emitLocked(e);
 }
 
 }  // namespace vigil::identity

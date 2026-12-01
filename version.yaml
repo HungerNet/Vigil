@@ -1,5 +1,5 @@
 run: false
-version: '1.0-dev.22'
+version: '1.0-dev.23'
 description: |
   Dev 1:
   - Initial release
@@ -76,3 +76,6 @@ description: |
     - Ported utilities, identity, denicker logic, and service state machines to Rust.
     - Added Rust service shadow mode and live parity validation infrastructure
     - Mirrored all 7 feature tests (52 expectations) and achieved full parity
+  Dev 23:
+  - Rust rewrite Phase 7A:
+    - Services switch to Rust driving

@@ -142,6 +142,54 @@ struct TapEvent {
 // Called under the service's mutex, after the section: must not call the service back.
 using Tap = std::function<void(const TapEvent&, const Service&)>;
 
+// RUST_PLAN P7A (the services switch, P7_PLAN.md §3.4): who decides. With a driver set, the calls
+// that change the service go to the driver (the Rust identity service, src/shadow/services_driver.h)
+// and this object holds a *view* of the driver's state — applied after every section the driver runs
+// and checked against it — which `find`, `findByName`, `nicked` and `stats` read. Without one, this
+// object is the C++ service, as before.
+class Driver {
+public:
+    virtual ~Driver() = default;
+    virtual void observe(const std::string& key, const std::string& name, const std::string& uuid, const std::string& texturesBase64) = 0;
+    virtual void requestSkinLookup(const std::string& key) = 0;
+    virtual void onChatLine(const std::string& cleanLine) = 0;
+    virtual void resetGame() = 0;
+    virtual std::vector<std::string> takeAnnouncements() = 0;
+    virtual void stop() = 0;
+};
+
+// A queued job, as a view carries it (type 0 skin owner, 1 number).
+struct JobInfo {
+    int type = 0;
+    std::string key, arg, kind;
+};
+
+// The view of one section of the driver (decoded by shadow/services_script.cpp from the Rust view
+// lines, vigil-services/src/view.rs): the globals, the profiles the section touched (a full view:
+// every profile and the whole name index) and the observed name's index entry.
+struct ViewUpdate {
+    bool full = false;
+    int requests = 0, failures = 0;
+    std::string lastError;
+    double lastRequestMs = 0.0;
+    std::vector<JobInfo> jobs;
+    std::vector<std::string> announcements;
+    bool inFlight = false;   // the job the driver's worker took and has not finished (not digested)
+    JobInfo inFlightJob;
+    struct Entry {
+        std::string key;
+        bool exists = false;
+        Profile profile;
+    };
+    std::vector<Entry> profiles;
+    struct Name {
+        std::string name;
+        bool exists = false;
+        std::string key;
+    };
+    std::vector<Name> names;
+};
+
 class Service {
 public:
     // Performs one HTTPS GET. Returns false on transport failure.
@@ -187,6 +235,18 @@ private:
     void queueSkinLocked(Profile& p, const Config& cfg);
     void observeLocked(const std::string& key, const std::string& name, const std::string& uuid, const std::string& texturesBase64,
                        const Config& cfg);
+    // The locked part of a counter line; `e` records the profile it reached.
+    void chatLocked(const std::string& who, const std::string& number, const std::string& kind, const Config& cfg, TapEvent& e);
+    void resetLocked();
+    // A request's URL (the Bordic key is used for number jobs only).
+    static std::string requestUrl(const Job& j, const std::string& bordicKey);
+    // The last section of a job: the result reaches the profile (the response already parsed).
+    void completeSkinLocked(const Job& j, int status, const std::string& error, const std::string& name, const std::string& id,
+                            const Config& cfg, std::string& logged);
+    void completeNumberLocked(const Job& j, bool ok, int status, const std::vector<std::string>& names, const Config& cfg);
+    // P7A: the C++ standby performs, in *replay mode*, the section `in` describes with the values it
+    // carries (settings, clock, fetch result) — no worker, no registry, no clock, no log — and emits it.
+    void replayLocked(const TapEvent& in);
     // Under mu_: the wall clock, remembered for the tap; and the tap call that ends a section.
     double clockLocked();
     void emitLocked(TapEvent& e);
@@ -207,6 +267,15 @@ private:
     bool clockRead_ = false;
     double clockValue_ = 0.0;
     int pauseMs_ = 150;                  // between jobs; the offline harness shortens it
+    std::function<double()> clock_;      // the offline harness's deterministic clock (empty: the wall clock)
+    // P7A: the driver (view mode) and its job in flight; the standby's replay mode and its job.
+    std::atomic<Driver*> driver_{nullptr};
+    bool hasInFlight_ = false;
+    Job inFlight_;
+    bool replay_ = false;
+    double replayNow_ = 0.0;
+    bool replayHasJob_ = false;
+    Job replayJob_;
 };
 
 }  // namespace vigil::identity

@@ -9,10 +9,13 @@
 //
 // Identity sessions run either quiescent (the worker finishes before the next action: deterministic)
 // or free-running (actions race the worker: whatever interleaving happens is recorded and replayed).
+// Since the services switch (RUST_PLAN.md P7A) a session can also run with the Rust identity service
+// driving through ABI 4 (SessionOptions::rust): the same actions, the Rust service's tap recorded.
 
 #include "../src/core/settings.h"
 #include "../src/identity/identity.h"
 #include "../src/shadow/services_access.h"
+#include "../src/shadow/services_driver.h"
 #include "../src/shadow/services_script.h"
 #include "../src/utilities/utilities.h"
 
@@ -20,6 +23,7 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <random>
 #include <string>
@@ -420,11 +424,25 @@ struct Player {
     std::string key, name, uuid, textures;
 };
 
-// One identity session on a fresh C++ service with a tap: every section's (event, result) lands
-// in `rec` in mutex order, then "id.final" after the worker stopped. Returns false if the worker
-// never went idle (quiescent mode).
+// How an identity session runs (RUST_PLAN.md P7A, P7_PLAN.md V1-V4).
+struct SessionOptions {
+    // false: the C++ service with a tap drives (P6, and 1.0-dev.22 in the game). true: the services
+    // switch — a façade driven by the Rust identity service through ABI 4 (the scripted fetcher as its
+    // transport), with the C++ standby beside it; what is recorded is the Rust service's tap.
+    bool rust = false;
+    // Both: one counting clock instead of the wall clock, so that a C++-driven and a Rust-driven run of
+    // the same quiescent session can be compared line for line.
+    bool countingClock = false;
+    // Rust: the driver's status at the end, and whether the view equalled the Rust state at the end.
+    shadow::ServicesDriverStatus* status = nullptr;
+    bool* viewExact = nullptr;
+};
+
+// One identity session on a fresh service: every section's (event, result) lands in `rec` in mutex
+// order, then "id.final" after the worker stopped. Returns false if the worker never went idle
+// (quiescent mode), or (Rust) if the driver stopped driving.
 inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log, std::uint64_t seed, int actions, bool quiescent,
-                            std::string* why = nullptr) {
+                            std::string* why = nullptr, const SessionOptions& opt = {}) {
     identity::registerSettings();
     auto& S = Settings::instance();
     auto setb = [&](const char* k, bool v) { S.find(k)->set(v ? 1.0 : 0.0); };
@@ -434,19 +452,41 @@ inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log
     setb("identity.announce", !chance(r, 0.2));
     S.find("identity.bordicKey")->setText(chance(r, 0.15) ? std::string() : chance(r, 0.2) ? std::string("k e/y&=+%\xC3\xA9") : "test-key");
 
-    std::unique_ptr<identity::Service> svc = ServicesAccess::makeService(static_cast<int>(pick(r, 3)));
+    const int pauseMs = static_cast<int>(pick(r, 3));
+    std::unique_ptr<identity::Service> svc = ServicesAccess::makeService(pauseMs);
+    auto ticks = std::make_shared<std::atomic<std::uint64_t>>(0);
+    auto counting = [ticks] { return 1.7e12 + static_cast<double>(ticks->fetch_add(1)); };
     std::mutex tapMu;
     std::atomic<int> taken{0}, done{0};
     std::vector<std::pair<std::string, std::string>> tapped;
-    svc->setTap([&](const identity::TapEvent& e, const identity::Service& s) {
-        std::string ev, res;
-        shadow::identityLines(e, s, ev, res);
-        if (e.kind == identity::TapEvent::Job) ++taken;
-        if (e.kind == identity::TapEvent::Done) ++done;
+    auto collect = [&](std::string ev, std::string res) {
+        if (res.rfind("id.job 1 ", 0) == 0) ++taken;
+        if (res.rfind("id.done ", 0) == 0) ++done;
         std::lock_guard<std::mutex> lk(tapMu);
         tapped.emplace_back(std::move(ev), std::move(res));
-    });
-    svc->setFetcher(scriptedFetcher(log, seed));
+    };
+    std::unique_ptr<shadow::ServicesDriver> driver;
+    if (opt.rust) {
+        driver = std::make_unique<shadow::ServicesDriver>();
+        driver->setListenerForTests([&](const std::string& e, const std::string& res) { collect(e, res); });
+        shadow::IdentityHooks hooks;
+        hooks.config = [] { return identity::currentConfig(); };
+        hooks.fetch = scriptedFetcher(log, seed);
+        if (opt.countingClock) hooks.clock = counting;
+        hooks.pauseMs = static_cast<unsigned>(pauseMs);
+        if (!driver->start(true, svc.get(), std::string(), std::move(hooks))) {
+            if (why) *why = "the Rust services could not start: " + driver->status().reason;
+            return false;
+        }
+    } else {
+        if (opt.countingClock) ServicesAccess::setClock(*svc, counting);
+        svc->setTap([&](const identity::TapEvent& e, const identity::Service& s) {
+            std::string ev, res;
+            shadow::identityLines(e, s, ev, res);
+            collect(std::move(ev), std::move(res));
+        });
+        svc->setFetcher(scriptedFetcher(log, seed));
+    }
     auto idle = [&] { return ServicesAccess::queuedJobs(*svc) == 0 && taken.load() == done.load(); };
     auto settle = [&]() -> bool {
         for (int i = 0; i < 4000; ++i) {
@@ -472,11 +512,18 @@ inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log
         Player& p = players[pick(r, players.size())];
         switch (pick(r, 14)) {
             case 0: case 1: case 2: svc->observe(p.key, p.name, p.uuid, p.textures); break;
-            case 12: case 13:
+            case 12: case 13: {
                 // Both counters of one player, one after the other (the number denicker's intersection).
-                svc->onChatLine(finalKillLine(r, caseVariant(r, p.name)));
-                svc->onChatLine(bedLine(r, caseVariant(r, p.name)));
+                // Quiescent: the worker finishes the first lookup before the second line (otherwise
+                // which comes first is a race; free-running sessions keep it).
+                const std::string finals = finalKillLine(r, caseVariant(r, p.name));
+                const std::string beds = bedLine(r, caseVariant(r, p.name));
+                svc->onChatLine(finals);
+                if (driver) driver->flush();
+                if (quiescent && !settle()) { ok = false; if (why) *why = "the worker never went idle"; }
+                svc->onChatLine(beds);
                 break;
+            }
             case 3: {
                 // Seen again: a new name, other textures, or the same.
                 if (chance(r, 0.3)) p.name = oneOf(r, kNames);
@@ -496,6 +543,7 @@ inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log
                 break;
             }
         }
+        if (driver) driver->flush();   // the pump: the standby replays and compares
         if (quiescent) {
             if (!settle()) { ok = false; if (why) *why = "the worker never went idle"; }
         } else if (chance(r, 0.2)) {
@@ -505,9 +553,25 @@ inline bool identitySession(Rng& r, shadow::ServicesRecorder& rec, FetchLog& log
     if (ok && !settle()) { ok = false; if (why) *why = "the worker never went idle at the end"; }
     svc->takeAnnouncements();
     svc->stop();
-    svc->setTap(nullptr);
     std::string ev, res;
-    shadow::identityFinal(*svc, ev, res);
+    if (driver) {
+        driver->flush();
+        std::uint64_t all = 0;
+        driver->identityForTests().digest(all);
+        ev = "id.final";
+        res = "id.final " + shadow::tokDigest(all);
+        if (opt.viewExact) *opt.viewExact = ServicesAccess::identityFull(*svc) == all;
+        const shadow::ServicesDriverStatus st = driver->status();
+        if (opt.status) *opt.status = st;
+        if (st.driver != shadow::ServicesDriverStatus::Rust) {
+            ok = false;
+            if (why) *why = "the C++ services took over: " + st.reason;
+        }
+        driver->shutdown();
+    } else {
+        svc->setTap(nullptr);
+        shadow::identityFinal(*svc, ev, res);
+    }
     for (auto& [e2, r2] : tapped) rec.record(std::move(e2), std::move(r2));
     rec.record(ev, res);
     return ok;

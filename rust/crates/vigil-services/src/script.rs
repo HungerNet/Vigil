@@ -261,6 +261,139 @@ pub fn parse_script(script: &[u8]) -> Result<Vec<Event>, String> {
     Ok(out)
 }
 
+fn opt_num(v: Option<f64>) -> String {
+    v.map_or_else(|| "-".to_string(), tok_num)
+}
+
+/// The script line of an event (the inverse of [`parse_event`]). The threaded identity service writes
+/// its sections with it (P7_PLAN.md §3.3), so a tapped stream is a script.
+pub fn event_line(e: &Event) -> String {
+    match e {
+        Event::Session(n) => format!("session {n}"),
+        Event::AwEnable(on) => format!("aw.enable {}", tok_bool(*on)),
+        Event::AwChat { line, now, delay } => {
+            format!("aw.chat {} {} {}", tok_bytes(line), tok_num(*now), tok_num(*delay))
+        }
+        Event::AwDue(now) => format!("aw.due {}", tok_num(*now)),
+        Event::AwSent => "aw.sent".into(),
+        Event::AwFailed(now) => format!("aw.failed {}", tok_num(*now)),
+        Event::AwReset => "aw.reset".into(),
+        Event::PcChat { line, now } => format!("pc.chat {} {}", tok_bytes(line), tok_num(*now)),
+        Event::PcPoll(now) => format!("pc.poll {}", tok_num(*now)),
+        Event::PcReset => "pc.reset".into(),
+        Event::QpActive { on, now } => format!("qp.active {} {}", tok_bool(*on), tok_num(*now)),
+        Event::QpMax { n, now } => format!("qp.max {n} {}", tok_num(*now)),
+        Event::QpSpawn { id, now } => format!("qp.spawn {id} {}", tok_num(*now)),
+        Event::QpPoll(now) => format!("qp.poll {}", tok_num(*now)),
+        Event::QpReset => "qp.reset".into(),
+        Event::FnMode(t) => format!("fn.mode {}", tok_bytes(t)),
+        Event::FnQuickBuy(t) => format!("fn.quickbuy {}", tok_bytes(t)),
+        Event::ActAdd { kind, highlight, now, text } => {
+            format!("act.add {} {} {} {}", *kind as i32, tok_bool(*highlight), tok_num(*now), tok_bytes(text))
+        }
+        Event::ActRecent(max) => format!("act.recent {max}"),
+        Event::ActRecentKind { kind, max } => format!("act.recentkind {} {max}", *kind as i32),
+        Event::ActCount(kind) => format!("act.count {}", *kind as i32),
+        Event::ActClear => "act.clear".into(),
+        Event::IdObserve { key, name, uuid, textures, cfg, now } => format!(
+            "id.observe {} {} {} {} {} {}",
+            tok_bytes(key),
+            tok_bytes(name),
+            tok_bytes(uuid),
+            tok_bytes(textures),
+            tok_cfg(cfg),
+            opt_num(*now)
+        ),
+        Event::IdRequest { key, cfg } => format!("id.request {} {}", tok_bytes(key), tok_cfg(cfg)),
+        Event::IdChat { line, cfg } => format!("id.chat {} {}", tok_bytes(line), tok_cfg(cfg)),
+        Event::IdReset => "id.reset".into(),
+        Event::IdTake => "id.take".into(),
+        Event::IdStop => "id.stop".into(),
+        Event::IdJob => "id.job".into(),
+        Event::IdBegin { key, now } => format!("id.begin {} {}", tok_bytes(key), tok_num(*now)),
+        Event::IdEnd { ok, status, error } => format!("id.end {} {status} {}", tok_bool(*ok), tok_bytes(error)),
+        Event::IdDone { r, cfg, now } => format!(
+            "id.done {} {} {} {} {} {}",
+            tok_bool(r.ok),
+            r.status,
+            tok_bytes(&r.body),
+            tok_bytes(&r.error),
+            tok_cfg(cfg),
+            opt_num(*now)
+        ),
+        Event::IdFinal => "id.final".into(),
+    }
+}
+
+// ── Identity results (shared by the runner and the threaded service's tap) ───────────────────
+
+fn globals_digest(s: &State) -> String {
+    tok_digest(digest::identity_event(s, &[], None))
+}
+
+/// `id.observe r<reads> <digest>`.
+pub fn result_observe(s: &State, key: &[u8], name: &[u8], reads: u32) -> String {
+    let entry = (!name.is_empty()).then(|| lower(name));
+    let d = digest::identity_event(s, std::slice::from_ref(&key.to_vec()), entry.as_deref());
+    format!("id.observe r{reads} {}", tok_digest(d))
+}
+
+/// `id.request <digest>`.
+pub fn result_request(s: &State, key: &[u8]) -> String {
+    format!("id.request {}", tok_digest(digest::identity_event(s, std::slice::from_ref(&key.to_vec()), None)))
+}
+
+/// `id.chat <digest>` over the profile the line reached, if any.
+pub fn result_chat(s: &State, touched: &[Vec<u8>]) -> String {
+    format!("id.chat {}", tok_digest(digest::identity_event(s, touched, None)))
+}
+
+/// `id.reset <digest of everything>`.
+pub fn result_reset(s: &State) -> String {
+    format!("id.reset {}", tok_digest(digest::identity_full(s)))
+}
+
+/// `id.take <n> <announcement>… <digest>`.
+pub fn result_take(s: &State, taken: &[Vec<u8>]) -> String {
+    let mut out = format!("id.take {}", taken.len());
+    for x in taken {
+        out.push(' ');
+        out.push_str(&tok_bytes(x));
+    }
+    out + " " + &globals_digest(s)
+}
+
+/// `id.stop <digest>`.
+pub fn result_stop(s: &State) -> String {
+    format!("id.stop {}", globals_digest(s))
+}
+
+/// `id.job <has> [<type> <key> <arg> <kind>] <digest>`.
+pub fn result_job(s: &State, job: Option<&Job>) -> String {
+    let mut out = String::from("id.job ");
+    match job {
+        Some(j) => out += &format!("1 {}", job_tokens(j)),
+        None => out += "0",
+    }
+    out + " " + &globals_digest(s)
+}
+
+/// `id.begin <url> <digest>`.
+pub fn result_begin(s: &State, url: &[u8]) -> String {
+    format!("id.begin {} {}", tok_bytes(url), globals_digest(s))
+}
+
+/// `id.end <digest>`.
+pub fn result_end(s: &State) -> String {
+    format!("id.end {}", globals_digest(s))
+}
+
+/// `id.done <log line> r<reads> <digest>` over the job's profile.
+pub fn result_done(s: &State, line: Option<&[u8]>, reads: u32, touched: &[Vec<u8>]) -> String {
+    let d = digest::identity_event(s, touched, None);
+    format!("id.done {} r{reads} {}", tok_bytes(line.unwrap_or_default()), tok_digest(d))
+}
+
 /// A clock that returns the recorded value and counts the reads.
 struct Replay {
     value: Option<f64>,
@@ -374,53 +507,32 @@ impl Services {
             Event::IdObserve { key, name, uuid, textures, cfg, now } => {
                 let mut clock = Replay { value: *now, reads: 0 };
                 self.identity.observe(key, name, uuid, textures, cfg, &mut || clock.read());
-                let entry = (!name.is_empty()).then(|| lower(name));
-                let d = digest::identity_event(&self.identity, std::slice::from_ref(key), entry.as_deref());
-                format!("id.observe r{} {}", clock.reads, tok_digest(d))
+                result_observe(&self.identity, key, name, clock.reads)
             }
             Event::IdRequest { key, cfg } => {
                 self.identity.request_skin_lookup(key, cfg);
-                let d = digest::identity_event(&self.identity, std::slice::from_ref(key), None);
-                format!("id.request {}", tok_digest(d))
+                result_request(&self.identity, key)
             }
             Event::IdChat { line, cfg } => {
                 let (touched, _) = self.identity.on_chat_line(line, cfg);
                 let touched: Vec<Vec<u8>> = touched.into_iter().collect();
-                format!("id.chat {}", tok_digest(digest::identity_event(&self.identity, &touched, None)))
+                result_chat(&self.identity, &touched)
             }
             Event::IdReset => {
                 self.identity.reset_game();
-                format!("id.reset {}", tok_digest(digest::identity_full(&self.identity)))
+                result_reset(&self.identity)
             }
             Event::IdTake => {
                 let a = self.identity.take_announcements();
-                let mut s = format!("id.take {}", a.len());
-                for x in &a {
-                    s += " ";
-                    s += &tok_bytes(x);
-                }
-                s + " " + &tok_digest(digest::identity_event(&self.identity, &[], None))
+                result_take(&self.identity, &a)
             }
             Event::IdStop => {
                 self.identity.stop();
-                format!("id.stop {}", tok_digest(digest::identity_event(&self.identity, &[], None)))
+                result_stop(&self.identity)
             }
             Event::IdJob => {
                 self.in_flight = self.identity.take_job();
-                let mut s = String::from("id.job ");
-                match &self.in_flight {
-                    Some(j) => {
-                        s += &format!(
-                            "1 {} {} {} {}",
-                            j.ty as i32,
-                            tok_bytes(&j.key),
-                            tok_bytes(&j.arg),
-                            tok_bytes(&j.kind)
-                        );
-                    }
-                    None => s += "0",
-                }
-                s + " " + &tok_digest(digest::identity_event(&self.identity, &[], None))
+                result_job(&self.identity, self.in_flight.as_ref())
             }
             Event::IdBegin { key, now } => {
                 let url = match &self.in_flight {
@@ -428,15 +540,11 @@ impl Services {
                     None => Vec::new(),
                 };
                 self.identity.request_begin(*now);
-                format!(
-                    "id.begin {} {}",
-                    tok_bytes(&url),
-                    tok_digest(digest::identity_event(&self.identity, &[], None))
-                )
+                result_begin(&self.identity, &url)
             }
             Event::IdEnd { ok, status, error } => {
                 self.identity.request_end(*ok, *status, error);
-                format!("id.end {}", tok_digest(digest::identity_event(&self.identity, &[], None)))
+                result_end(&self.identity)
             }
             Event::IdDone { r, cfg, now } => {
                 let mut clock = Replay { value: *now, reads: 0 };
@@ -445,8 +553,7 @@ impl Services {
                     Some(j) => (self.identity.complete(j, r, cfg, &mut || clock.read()), vec![j.key.clone()]),
                     None => (None, Vec::new()),
                 };
-                let d = digest::identity_event(&self.identity, &touched, None);
-                format!("id.done {} r{} {}", tok_bytes(&line.unwrap_or_default()), clock.reads, tok_digest(d))
+                result_done(&self.identity, line.as_deref(), clock.reads, &touched)
             }
             Event::IdFinal => format!("id.final {}", tok_digest(digest::identity_full(&self.identity))),
         }
@@ -464,7 +571,7 @@ impl Services {
     }
 }
 
-/// `Job` as the script writes it (tests).
+/// `Job` as the script writes it.
 pub fn job_tokens(j: &Job) -> String {
     format!("{} {} {} {}", j.ty as i32, tok_bytes(&j.key), tok_bytes(&j.arg), tok_bytes(&j.kind))
 }

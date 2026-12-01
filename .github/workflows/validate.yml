@@ -7,7 +7,8 @@
 #                  self-check, embedded-runtime hash, Rust gates, C++ <-> Rust format round
 #                  trips, engine parity against the C++ engine's frozen outputs and test parity,
 #                  the Rust engine in Vigil.dll and its engine host checked offline, the Rust
-#                  services against the C++ services) · "Validation complete"
+#                  services against the C++ services, and driving with the C++ standby) · "Validation
+#                  complete"
 #   Informational: UI smoke renders, Java shim reproducibility
 #
 # See docs/RELEASE_PROCESS.md and docs/VALIDATION.md.
@@ -101,7 +102,7 @@ jobs:
         run: |
           $dll = [System.IO.File]::ReadAllBytes("$PWD/build/Release/Vigil.dll")
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
-          if (-not $text.Contains('(Vigil Rust engine, C ABI 3)')) { throw "Vigil.dll does not contain the Rust engine (C ABI 3): it would have no detection engine." }
+          if (-not $text.Contains('(Vigil Rust engine, C ABI 4)')) { throw "Vigil.dll does not contain the Rust engine and services (C ABI 4): it would have no detection engine." }
 
       - name: Golden trace replays to its committed outcome
         shell: pwsh
@@ -159,6 +160,13 @@ jobs:
           python tools/ci/services_parity.py --cpp ./build/Release/VigilServices.exe --rust ./rust/target/release/vigil-services.exe --work services-parity --count 1000
           if ($LASTEXITCODE -ne 0) { throw "The Rust services no longer equal the C++ services (docs/VALIDATION.md §13; the log names the first differing event)." }
           Remove-Item -Recurse -Force services-parity
+
+      - name: Services switch — the Rust services drive on 1000 generated sessions (the C++ standby on every event, the view on every section, Rust-driven = C++-driven)
+        shell: pwsh
+        run: |
+          ./build/Release/VigilServices.exe --switch services-switch --count 1000
+          if ($LASTEXITCODE -ne 0) { throw "The Rust services no longer drive as the C++ services did (docs/VALIDATION.md §13; the log names the first difference)." }
+          Remove-Item -Recurse -Force services-switch
 
       - name: Self-check (exe, embedded runtime, versions, build IDs)
         shell: pwsh

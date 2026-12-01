@@ -9,11 +9,14 @@
 //! | [`service`] | `identity::Service`: [`service::State`] (every step it performs under its mutex) and [`service::Service`] (the same steps on a worker thread, with an injectable fetcher and clock) |
 //! | [`settings`] | `utilities::registerSettings`, `identity::registerSettings`, as data |
 //! | [`digest`] | state digests, twin of `src/shadow/services_digest.cpp` |
-//! | [`script`] | the services script: events, results and the runner shared by the shadow in `Vigil.dll`, the offline harness and `vigil-services` |
+//! | [`script`] | the services script: events, results and the runner shared by the shadow in `Vigil.dll`, the offline harness and `vigil-services`; the formatters the threaded service's tap uses |
+//! | [`view`] | the view of the identity service: what a host needs after each section to hold an exact copy of its state |
 //!
-//! The C++ services drive Vigil in P6; these run beside them in shadow mode and are proven equal
-//! offline (docs/VALIDATION.md §13). They make no network request in P6: the shadow replays the
-//! C++ service's requests and responses and checks that this state machine asks for the same URLs.
+//! In P6 the C++ services drove Vigil and these ran beside them in shadow mode. Since the services
+//! switch (RUST_PLAN.md P7A, P7_PLAN.md §3) **these drive**: `Vigil.dll` runs the utilities through
+//! the script runner, call by call, and the identity service as the threaded [`service::Service`]
+//! (the C++ transport injected as its fetcher); the C++ services stand by and are compared on every
+//! event (docs/VALIDATION.md §13).
 
 #![forbid(unsafe_code)]
 
@@ -24,3 +27,4 @@ pub mod service;
 pub mod settings;
 pub mod text;
 pub mod utilities;
+pub mod view;

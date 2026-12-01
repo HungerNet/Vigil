@@ -70,19 +70,36 @@ std::string hostCost(const EngineInfo& s) {
     return formatNumber(s.hostAvgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.hostPeakMicros / 1000.0, 2) + " ms peak per frame";
 }
 
-// The Rust services beside the C++ services (RUST_PLAN.md P6): one line for the "Services shadow" row.
+// The services (RUST_PLAN.md P6, P7A): one line for the "Services" row — who drives, and the other
+// implementation beside it.
 std::string servicesValue(const RuntimeStatus& rs) {
-    const ServicesShadowInfo& s = rs.services;
+    const ServicesInfo& s = rs.services;
     if (!rs.hosted) return "in game only";
-    switch (s.state) {
-        case ServicesShadowInfo::Off: return "off";
-        case ServicesShadowInfo::Running:
-            return s.events == 0 ? std::string("starting") : thousands(s.events) + " events \xC2\xB7 no differences";
-        case ServicesShadowInfo::Different: return "difference found";
-        case ServicesShadowInfo::Stopped: return "stopped";
-        case ServicesShadowInfo::Unavailable: return "unavailable";
+    switch (s.driver) {
+        case ServicesInfo::TookOver: return "C++ \xC2\xB7 took over from Rust";
+        case ServicesInfo::RustUnavailable: return "C++ \xC2\xB7 Rust could not start";
+        case ServicesInfo::Rust:
+            switch (s.beside) {
+                case ServicesInfo::Comparing:
+                    return s.events == 0 ? std::string("Rust \xC2\xB7 starting") : "Rust \xC2\xB7 " + thousands(s.events) + " events \xC2\xB7 no differences";
+                case ServicesInfo::Different: return "Rust \xC2\xB7 difference found";
+                case ServicesInfo::Stopped: return "Rust \xC2\xB7 standby stopped";
+                case ServicesInfo::Off:
+                case ServicesInfo::Unavailable: return "Rust \xC2\xB7 standby off";
+            }
+            return "Rust";
+        case ServicesInfo::Cpp:
+            switch (s.beside) {
+                case ServicesInfo::Comparing:
+                    return s.events == 0 ? std::string("C++ \xC2\xB7 shadow starting") : "C++ \xC2\xB7 shadow " + thousands(s.events) + " events \xC2\xB7 no differences";
+                case ServicesInfo::Different: return "C++ \xC2\xB7 shadow found a difference";
+                case ServicesInfo::Stopped: return "C++ \xC2\xB7 shadow stopped";
+                case ServicesInfo::Unavailable: return "C++ \xC2\xB7 shadow unavailable";
+                case ServicesInfo::Off: return "C++ \xC2\xB7 shadow off";
+            }
+            return "C++";
     }
-    return "off";
+    return "C++";
 }
 
 std::string localStamp(const char* format) {
@@ -164,10 +181,14 @@ std::string buildDiagnosticsReport(const PageContext& ctx) {
     line("");
     line("[Rust services]");
     {
-        const ServicesShadowInfo& s = rs.services;
-        line("shadow: " + servicesValue(rs) + (s.reason.empty() || s.state == ServicesShadowInfo::Running ? "" : " (" + s.reason + ")"));
-        if (rs.hosted && (s.events > 0 || s.state == ServicesShadowInfo::Running)) {
-            line("events " + std::to_string(s.events) + " \xC2\xB7 requests compared " + std::to_string(s.requests) + " \xC2\xB7 " +
+        const ServicesInfo& s = rs.services;
+        line("state: " + servicesValue(rs) + (s.reason.empty() ? "" : " (" + s.reason + ")"));
+        if (rs.hosted && s.beside != ServicesInfo::Comparing && !s.besideReason.empty()) {
+            line(std::string(s.driver == ServicesInfo::Rust ? "standby" : "beside") + ": " + s.besideReason);
+        }
+        if (rs.hosted && (s.events > 0 || s.beside == ServicesInfo::Comparing)) {
+            line("events compared " + std::to_string(s.events) + " \xC2\xB7 requests compared " + std::to_string(s.requests) +
+                 (s.driver == ServicesInfo::Rust ? " \xC2\xB7 views checked " + std::to_string(s.viewChecks) : std::string()) + " \xC2\xB7 " +
                  formatNumber(s.avgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.peakMicros / 1000.0, 2) + " ms peak per pump");
         }
     }
@@ -277,17 +298,28 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
         ry += 26.f;
     }
     {
-        // The Rust services beside the C++ services (RUST_PLAN.md P6, docs/LIVE_VALIDATION.md L23).
-        const ServicesShadowInfo& s = rs.services;
-        const State st = !rs.hosted || s.state == ServicesShadowInfo::Off ? State::Off
-                       : s.state == ServicesShadowInfo::Running         ? (s.events == 0 ? State::Info : State::Ok)
-                                                                        : State::Warn;
-        statusRow(ui, cx, ry, cw, st, "Services shadow", servicesValue(rs));
-        std::string tip = "The Rust utilities and identity tools run beside the ones Vigil uses and are compared on every event. "
-                          "They never send a request or change what you see.";
-        if (rs.hosted && s.state != ServicesShadowInfo::Running && !s.reason.empty()) tip += "\n" + s.reason;
+        // The services (RUST_PLAN.md P6, P7A; docs/LIVE_VALIDATION.md L24): who drives, and beside it.
+        const ServicesInfo& s = rs.services;
+        const bool rust = s.driver == ServicesInfo::Rust;
+        const State st = !rs.hosted                                                   ? State::Off
+                       : s.driver == ServicesInfo::TookOver || s.driver == ServicesInfo::RustUnavailable ? State::Warn
+                       : s.beside == ServicesInfo::Different || s.beside == ServicesInfo::Stopped       ? State::Warn
+                       : s.beside == ServicesInfo::Comparing && s.events == 0                           ? State::Info
+                       : rust                                                                          ? State::Ok
+                                                                                                       : State::Info;
+        statusRow(ui, cx, ry, cw, st, "Services", servicesValue(rs));
+        std::string tip =
+            rust ? "Vigil's utilities and identity tools run on their Rust implementation. The C++ one runs beside it as a standby and is "
+                   "compared on every event; it takes over if the Rust one ever fails."
+            : s.driver == ServicesInfo::Cpp
+                ? "The C++ utilities and identity tools drive (diagnostics.cppServices); the Rust ones run beside them and are compared."
+                : "The C++ utilities and identity tools took over from the Rust ones.";
+        if (!rs.hosted) tip = "Vigil's utilities and identity tools run on their Rust implementation (in game).";
+        if (rs.hosted && !s.reason.empty()) tip += "\n" + s.reason;
+        if (rs.hosted && s.beside != ServicesInfo::Comparing && !s.besideReason.empty()) tip += "\n" + s.besideReason;
         if (rs.hosted && s.events > 0) {
-            tip += "\n" + thousands(s.events) + " events, " + thousands(s.requests) + " requests compared \xC2\xB7 " +
+            tip += "\n" + thousands(s.events) + " events, " + thousands(s.requests) + " requests compared" +
+                   (rust ? ", " + thousands(s.viewChecks) + " views checked" : std::string()) + " \xC2\xB7 " +
                    formatNumber(s.avgMicros / 1000.0, 3) + " ms per pump";
         }
         ui.tooltip(hashId("diag-services"), {cx, ry - 4.f, cw, 24.f}, tip);

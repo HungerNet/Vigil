@@ -7,13 +7,18 @@
 //!   C++ reads it. The shadow and the offline harness replay the C++ service's steps with the values
 //!   it read (`crate::script`); the threaded [`Service`] performs them with live values.
 //! * [`Service`] — the same steps on a worker thread, with an injectable fetcher (the transport) and
-//!   clock, the same 150 ms pause between jobs, and the same stop semantics. In P6 it is not used by
-//!   `Vigil.dll` (the C++ service drives; P6_PLAN.md §3.6).
+//!   clock, the same 150 ms pause between jobs, and the same stop semantics. Since the services switch
+//!   (RUST_PLAN.md P7A, P7_PLAN.md §3.3) it **drives** `Vigil.dll`'s identity tools through
+//!   `vigil-ffi` (the C++ transport injected as the fetcher); a [`Tap`] hands the host every section as
+//!   a services-script event with its result and the view of what it touched, so the C++ standby can
+//!   replay it and the C++ UI can show the state.
 //!
 //! Privacy (as in C++): requests only for nicked players, only to Mojang's session server and (with
 //! the user's own key) Bordic, from the worker thread.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::panic::{self, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -24,7 +29,9 @@ use crate::identity::{
     Lookup, SkinKind, Textures, decode_textures, is_nick_pool_skin, normalize_uuid, parse_bed_break, parse_final_kill,
     uuid_version,
 };
+use crate::script::{self, Event};
 use crate::text::{is_alnum, lower};
+use crate::view;
 
 /// The identity settings one locked section of the C++ service reads (an unregistered setting reads
 /// as off / empty, exactly as the C++ null checks do).
@@ -502,13 +509,34 @@ type LogSink = Box<dyn Fn(&[u8]) + Send + Sync>;
 /// Performs one HTTPS GET (`Service::Fetch`).
 pub type Fetch = Arc<dyn Fn(&[u8]) -> FetchResult + Send + Sync>;
 
+/// One section of the threaded service, as its tap receives it (P7_PLAN.md §3.3): the section as a
+/// services-script event with what it read (settings, clock, fetch result), its result line with the
+/// state digest, and the view of what it touched (`crate::view`). The events of a run, in order, are a
+/// script whose results are these results.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Section {
+    pub event: String,
+    pub result: String,
+    pub view: String,
+}
+
+/// Called at the end of every section, **under the service's lock** (so sections arrive in the order
+/// they ran, from any thread); must not call the service.
+pub type Tap = Box<dyn Fn(&Section) + Send + Sync>;
+
 struct Inner {
     state: State,
     stop: bool,
     running: bool,
     fetch: Option<Fetch>,
-    /// A job was taken and its result has not reached the state yet (not part of C++'s state).
-    in_flight: bool,
+    /// The job the worker took and whose result has not reached the state yet. Not part of C++'s
+    /// state; a host taking over from this service queues it again.
+    in_flight: Option<Job>,
+    tap: Option<Tap>,
+    /// Why the worker stopped: a panic caught on its own thread (the host takes over).
+    failure: Option<String>,
+    /// Tests: the worker panics when it takes its next job.
+    panic_next_job: bool,
 }
 
 struct Shared {
@@ -518,11 +546,41 @@ struct Shared {
     clock: Box<dyn Fn() -> f64 + Send + Sync>,
     log: LogSink,
     pause: Duration,
+    /// Whether a tap is installed: read without the lock by `on_chat_line`'s early return, as C++'s
+    /// `tapping_`.
+    tapping: AtomicBool,
 }
 
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// The clock as one section reads it: the reads are counted and the value kept (C++'s tap records the
+/// value a section read; a section reads it at most once).
+struct Reads<'a> {
+    clock: &'a (dyn Fn() -> f64 + Send + Sync),
+    count: u32,
+    last: Option<f64>,
+}
+
+impl<'a> Reads<'a> {
+    fn new(clock: &'a (dyn Fn() -> f64 + Send + Sync)) -> Reads<'a> {
+        Reads { clock, count: 0, last: None }
+    }
+    fn read(&mut self) -> f64 {
+        let v = (self.clock)();
+        self.count += 1;
+        self.last = Some(v);
+        v
+    }
+}
+
+/// Hands a section to the tap (the caller holds the lock and checked that a tap is installed).
+fn emit(g: &Inner, event: &Event, result: String, view: String) {
+    if let Some(t) = &g.tap {
+        t(&Section { event: script::event_line(event), result, view });
     }
 }
 
@@ -557,13 +615,17 @@ impl Service {
                     stop: false,
                     running: false,
                     fetch: None,
-                    in_flight: false,
+                    in_flight: None,
+                    tap: None,
+                    failure: None,
+                    panic_next_job: false,
                 }),
                 cv: Condvar::new(),
                 config: Box::new(config),
                 clock: Box::new(clock),
                 log: Box::new(log),
                 pause,
+                tapping: AtomicBool::new(false),
             }),
             thread: Mutex::new(None),
         }
@@ -573,12 +635,24 @@ impl Service {
         self.shared.lock().fetch = Some(f);
     }
 
+    /// Installs (or with `None` removes) the tap.
+    pub fn set_tap(&self, tap: Option<Tap>) {
+        let mut g = self.shared.lock();
+        self.shared.tapping.store(tap.is_some(), Ordering::SeqCst);
+        g.tap = tap;
+    }
+
     /// `Service::stop`: drops the queue and joins the worker; the service can be used again.
     pub fn stop(&self) {
         {
             let mut g = self.shared.lock();
             g.stop = true;
             g.state.stop();
+            if g.tap.is_some() {
+                let result = script::result_stop(&g.state);
+                let v = view::lines(&g.state, &[], None, g.in_flight.as_ref());
+                emit(&g, &Event::IdStop, result, v);
+            }
         }
         self.shared.cv.notify_all();
         let handle = self.thread.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -615,8 +689,22 @@ impl Service {
         }
         let mut g = self.shared.lock();
         let cfg = (self.shared.config)();
-        let clock = &self.shared.clock;
-        let queued = g.state.observe(key, name, uuid, textures_base64, &cfg, &mut || clock());
+        let mut clock = Reads::new(&*self.shared.clock);
+        let queued = g.state.observe(key, name, uuid, textures_base64, &cfg, &mut || clock.read());
+        if g.tap.is_some() {
+            let entry = (!name.is_empty()).then(|| lower(name));
+            let result = script::result_observe(&g.state, key, name, clock.count);
+            let v = view::lines(&g.state, &[key.to_vec()], entry.as_deref(), g.in_flight.as_ref());
+            let e = Event::IdObserve {
+                key: key.to_vec(),
+                name: name.to_vec(),
+                uuid: uuid.to_vec(),
+                textures: textures_base64.to_vec(),
+                cfg,
+                now: clock.last,
+            };
+            emit(&g, &e, result, v);
+        }
         self.wake(g, queued);
     }
 
@@ -624,22 +712,41 @@ impl Service {
         let mut g = self.shared.lock();
         let cfg = (self.shared.config)();
         let queued = g.state.request_skin_lookup(key, &cfg);
+        if g.tap.is_some() {
+            let result = script::result_request(&g.state, key);
+            let v = view::lines(&g.state, &[key.to_vec()], None, g.in_flight.as_ref());
+            emit(&g, &Event::IdRequest { key: key.to_vec(), cfg }, result, v);
+        }
         self.wake(g, queued);
     }
 
     pub fn on_chat_line(&self, clean_line: &[u8]) {
-        // C++ parses before it takes the lock and returns early for other lines.
-        if parse_final_kill(clean_line).is_none() && parse_bed_break(clean_line).is_none() {
+        // C++ parses before it takes the lock and, for other lines, returns at once unless a tap
+        // records the line.
+        let counter = parse_final_kill(clean_line).is_some() || parse_bed_break(clean_line).is_some();
+        if !counter && !self.shared.tapping.load(Ordering::SeqCst) {
             return;
         }
         let mut g = self.shared.lock();
         let cfg = (self.shared.config)();
-        let (_, queued) = g.state.on_chat_line(clean_line, &cfg);
+        let (touched, queued) = if counter { g.state.on_chat_line(clean_line, &cfg) } else { (None, false) };
+        if g.tap.is_some() {
+            let touched: Vec<Vec<u8>> = touched.into_iter().collect();
+            let result = script::result_chat(&g.state, &touched);
+            let v = view::lines(&g.state, &touched, None, g.in_flight.as_ref());
+            emit(&g, &Event::IdChat { line: clean_line.to_vec(), cfg }, result, v);
+        }
         self.wake(g, queued);
     }
 
     pub fn reset_game(&self) {
-        self.shared.lock().state.reset_game();
+        let mut g = self.shared.lock();
+        g.state.reset_game();
+        if g.tap.is_some() {
+            let result = script::result_reset(&g.state);
+            let v = view::full(&g.state, g.in_flight.as_ref());
+            emit(&g, &Event::IdReset, result, v);
+        }
     }
 
     pub fn find(&self, key: &[u8]) -> Option<Profile> {
@@ -659,31 +766,81 @@ impl Service {
     }
 
     pub fn take_announcements(&self) -> Vec<Vec<u8>> {
-        self.shared.lock().state.take_announcements()
+        let mut g = self.shared.lock();
+        let taken = g.state.take_announcements();
+        if g.tap.is_some() {
+            let result = script::result_take(&g.state, &taken);
+            let v = view::lines(&g.state, &[], None, g.in_flight.as_ref());
+            emit(&g, &Event::IdTake, result, v);
+        }
+        taken
     }
 
     /// No job queued and none in flight (tests and the offline harness).
     pub fn idle(&self) -> bool {
         let g = self.shared.lock();
-        g.state.jobs.is_empty() && !g.in_flight
+        g.state.jobs.is_empty() && g.in_flight.is_none()
+    }
+
+    /// The whole state as a full view (`crate::view::full`): a host's first copy, and tests.
+    pub fn view_full(&self) -> String {
+        let g = self.shared.lock();
+        view::full(&g.state, g.in_flight.as_ref())
+    }
+
+    /// Everything's digest (`id.final`).
+    pub fn digest_full(&self) -> u64 {
+        crate::digest::identity_full(&self.shared.lock().state)
+    }
+
+    /// Why the worker stopped, if a panic ended it (the host takes over).
+    pub fn failure(&self) -> Option<String> {
+        self.shared.lock().failure.clone()
+    }
+
+    /// Tests: the worker panics when it takes its next job (a host proves it notices and takes over).
+    pub fn inject_worker_panic(&self) {
+        self.shared.lock().panic_next_job = true;
     }
 }
 
 impl Drop for Service {
-    /// C++ `~Service`: never waits for the worker (it may run during process teardown); the queue is
-    /// dropped and the thread detached.
+    /// C++ `~Service`: never waits for the worker (it may run during process teardown, or a request
+    /// may be in flight); the queue is dropped and the thread detached. The worker finishes its
+    /// request, finds the stop flag and exits; it hands nothing more to the tap.
     fn drop(&mut self) {
         {
             let mut g = self.shared.lock();
             g.stop = true;
             g.state.stop();
+            g.tap = None;
+            self.shared.tapping.store(false, Ordering::SeqCst);
         }
         self.shared.cv.notify_all();
     }
 }
 
-/// `Service::worker` and `runSkinJob` / `runNumberJob`: the same locked sections in the same order.
+fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
+    if let Some(s) = p.downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = p.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "panic (no message)".to_string()
+    }
+}
+
+/// The worker thread: [`worker_loop`] inside `catch_unwind`, so that a panic ends this thread with
+/// its reason recorded instead of unwinding out of it (RUST_PLAN.md §5).
 fn worker(shared: &Shared) {
+    if let Err(p) = panic::catch_unwind(AssertUnwindSafe(|| worker_loop(shared))) {
+        let mut g = shared.lock();
+        g.failure = Some(format!("the Rust identity worker panicked (caught): {}", panic_text(&*p)));
+    }
+}
+
+/// `Service::worker` and `runSkinJob` / `runNumberJob`: the same locked sections in the same order.
+fn worker_loop(shared: &Shared) {
     loop {
         let job = {
             let mut g = shared.lock();
@@ -693,13 +850,19 @@ fn worker(shared: &Shared) {
             if g.stop {
                 return;
             }
-            match g.state.take_job() {
-                Some(j) => {
-                    g.in_flight = true;
-                    j
-                }
-                None => continue,
+            let Some(j) = g.state.take_job() else { continue };
+            g.in_flight = Some(j.clone());
+            if g.panic_next_job {
+                g.panic_next_job = false;
+                drop(g);
+                panic!("vigil-services worker self-test panic (expected)");
             }
+            if g.tap.is_some() {
+                let result = script::result_job(&g.state, Some(&j));
+                let v = view::lines(&g.state, &[], None, g.in_flight.as_ref());
+                emit(&g, &Event::IdJob, result, v);
+            }
+            j
         };
         let key = match job.ty {
             JobType::Number => {
@@ -714,21 +877,39 @@ fn worker(shared: &Shared) {
             let f = g.fetch.clone();
             let now = (shared.clock)();
             g.state.request_begin(now);
+            if g.tap.is_some() {
+                let result = script::result_begin(&g.state, &url);
+                let v = view::lines(&g.state, &[], None, g.in_flight.as_ref());
+                emit(&g, &Event::IdBegin { key: key.clone(), now }, result, v);
+            }
             f
         };
         let r = match fetch {
             Some(f) => f(&url),
             None => FetchResult { ok: false, status: 0, body: Vec::new(), error: b"no transport".to_vec() },
         };
-        if !r.ok || r.status != 200 {
-            shared.lock().state.request_end(r.ok, r.status, &r.error);
+        // C++ takes the lock after the request when it failed, or (to record the step) when tapped.
+        if !r.ok || r.status != 200 || shared.tapping.load(Ordering::SeqCst) {
+            let mut g = shared.lock();
+            g.state.request_end(r.ok, r.status, &r.error);
+            if g.tap.is_some() {
+                let result = script::result_end(&g.state);
+                let v = view::lines(&g.state, &[], None, g.in_flight.as_ref());
+                emit(&g, &Event::IdEnd { ok: r.ok, status: r.status, error: r.error.clone() }, result, v);
+            }
         }
         let line = {
             let mut g = shared.lock();
             let cfg = (shared.config)();
-            let clock = &shared.clock;
-            let line = g.state.complete(&job, &r, &cfg, &mut || clock());
-            g.in_flight = false;
+            let mut clock = Reads::new(&*shared.clock);
+            let line = g.state.complete(&job, &r, &cfg, &mut || clock.read());
+            g.in_flight = None;
+            if g.tap.is_some() {
+                let touched = [job.key.clone()];
+                let result = script::result_done(&g.state, line.as_deref(), clock.count, &touched);
+                let v = view::lines(&g.state, &touched, None, None);
+                emit(&g, &Event::IdDone { r: r.clone(), cfg, now: clock.last }, result, v);
+            }
             line
         };
         if let Some(line) = line {

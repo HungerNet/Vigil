@@ -14,6 +14,12 @@
 //! services scripts. No struct changes, so the layout digest is ABI 2's. Every ABI 2 function is
 //! unchanged.
 //!
+//! ABI 4 (P7_PLAN.md §3.3, §3.9: the services switch) adds the Rust identity service that drives:
+//! a third handle ([`VigilRsIdentity`]) around the threaded service, with the host's callbacks
+//! ([`VigilRsIdentityHost`]: settings, transport, log, tap, clock) — the only place where Rust calls
+//! into the host. The new struct joins the layout digest. Every ABI 3 function and struct is
+//! unchanged.
+//!
 //! **Contract with the caller** (the C++ host, `src/shadow/shadow.cpp`):
 //!
 //! * a pointer argument is null or valid for the duration of the call; `{ptr, len}` ranges are
@@ -28,8 +34,12 @@
 
 #![allow(unsafe_code)]
 
+use std::ffi::c_void;
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::{Mutex, Once};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, Once};
+
+use vigil_services::service::{Config, FetchResult, Section, Service};
 
 use vigil_detection::digest::Digest;
 use vigil_formats::trace::{GameContext, PlayerFrame, Potions, WorldFrame};
@@ -159,7 +169,7 @@ pub struct VigilRsEngine {
 
 // ── Layout check ─────────────────────────────────────────────────────────────────────────────
 
-/// Size, alignment and every field offset of the five boundary structs, in declaration order —
+/// Size, alignment and every field offset of the six boundary structs, in declaration order —
 /// the C++ side computes the same list with `sizeof`/`alignof`/`offsetof` (`shadow.cpp`).
 pub fn layout() -> Vec<u64> {
     use std::mem::{align_of, offset_of, size_of};
@@ -180,6 +190,8 @@ pub fn layout() -> Vec<u64> {
         player_count, chat, chat_count));
     all.extend(of!(VigilRsBuffer; ptr, len));
     all.extend(of!(VigilRsWStr; ptr, len));
+    // ABI 4.
+    all.extend(of!(VigilRsIdentityHost; context, config, fetch, log, tap, clock, pause_ms));
     all
 }
 
@@ -916,4 +928,500 @@ pub unsafe extern "C" fn vigil_rs_services_message(handle: *mut VigilRsServices,
 pub unsafe extern "C" fn vigil_rs_services_selftest_panic(handle: *mut VigilRsServices) -> i32 {
     // SAFETY: the caller's contract for `handle`.
     unsafe { call_services(handle, |_| panic!("vigil_rs services self-test panic (expected)")) }
+}
+
+// ── ABI 4: the identity service drives (P7_PLAN.md §3.3, §3.9) ──────────────────────────────
+
+/// The settings a section reads, written by the host's `config` callback through
+/// [`vigil_rs_identity_config_put`] (opaque to C).
+#[derive(Debug, Default)]
+pub struct VigilRsIdentityConfigOut {
+    cfg: Config,
+}
+
+/// A request's result, written by the host's `fetch` callback through [`vigil_rs_fetch_put`]
+/// (opaque to C).
+#[derive(Debug, Default)]
+pub struct VigilRsFetchOut {
+    r: FetchResult,
+    set: bool,
+}
+
+/// The host side of the Rust identity service (`VigilRsIdentityHost`). A callback may be null (no
+/// settings: everything off; no transport: every request fails; no log; no tap; no clock: the system
+/// clock). Callbacks are called from any thread — the game's, the UI's, the Rust worker's — for as
+/// long as the handle lives and, after [`vigil_rs_identity_free`], until a request in flight has
+/// returned; `config`, `clock` and `tap` are called under the service's lock and must not call it.
+/// None may unwind.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VigilRsIdentityHost {
+    pub context: *mut c_void,
+    pub config: Option<unsafe extern "C" fn(*mut c_void, *mut VigilRsIdentityConfigOut)>,
+    pub fetch: Option<unsafe extern "C" fn(*mut c_void, VigilRsStr, *mut VigilRsFetchOut)>,
+    pub log: Option<unsafe extern "C" fn(*mut c_void, VigilRsStr)>,
+    pub tap: Option<unsafe extern "C" fn(*mut c_void, VigilRsStr, VigilRsStr, VigilRsStr)>,
+    pub clock: Option<unsafe extern "C" fn(*mut c_void) -> f64>,
+    pub pause_ms: u32,
+}
+
+/// The host, as the service's closures hold it (whole: its methods are the only way in).
+#[derive(Clone, Copy)]
+struct Host(VigilRsIdentityHost);
+
+// SAFETY: the host's contract (above): its callbacks and their context may be used from any thread
+// for as long as the service can call them.
+unsafe impl Send for Host {}
+// SAFETY: as for Send; the callbacks are only ever called, never mutated.
+unsafe impl Sync for Host {}
+
+/// `std::chrono::system_clock` in milliseconds, as C++'s `epochMs` (both read
+/// `GetSystemTimePreciseAsFileTime`; both truncate).
+fn system_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0)
+}
+
+impl Host {
+    fn config(&self) -> Config {
+        let mut out = VigilRsIdentityConfigOut::default();
+        if let Some(f) = self.0.config {
+            // SAFETY: the host's contract: a live callback, `out` valid for the call.
+            unsafe { f(self.0.context, &mut out) };
+        }
+        out.cfg
+    }
+    fn clock(&self) -> f64 {
+        match self.0.clock {
+            // SAFETY: the host's contract.
+            Some(f) => unsafe { f(self.0.context) },
+            None => system_ms(),
+        }
+    }
+    fn log(&self, line: &[u8]) {
+        if let Some(f) = self.0.log {
+            // SAFETY: the host's contract; `line` outlives the call.
+            unsafe { f(self.0.context, VigilRsStr::of(line)) };
+        }
+    }
+    fn fetch(&self, url: &[u8]) -> FetchResult {
+        let mut out = VigilRsFetchOut::default();
+        if let Some(f) = self.0.fetch {
+            // SAFETY: the host's contract; `url` and `out` outlive the call.
+            unsafe { f(self.0.context, VigilRsStr::of(url), &mut out) };
+        }
+        if out.set {
+            out.r
+        } else {
+            FetchResult { ok: false, status: 0, body: Vec::new(), error: b"no transport".to_vec() }
+        }
+    }
+    fn tap(&self, x: &Section) {
+        if let Some(f) = self.0.tap {
+            let (e, r, v) = (x.event.as_bytes(), x.result.as_bytes(), x.view.as_bytes());
+            // SAFETY: the host's contract; the three ranges outlive the call.
+            unsafe { f(self.0.context, VigilRsStr::of(e), VigilRsStr::of(r), VigilRsStr::of(v)) };
+        }
+    }
+}
+
+/// The Rust identity service (`VigilRsIdentity`, opaque to C): the threaded
+/// `vigil_services::service::Service` with the host's callbacks. Unlike an engine handle it is used
+/// from several threads at once (its service is internally synchronized).
+#[derive(Debug)]
+pub struct VigilRsIdentity {
+    service: Service,
+    poisoned: AtomicBool,
+    message: Mutex<Vec<u8>>,
+}
+
+impl VigilRsIdentity {
+    fn set_message(&self, m: Vec<u8>) {
+        *self.message.lock().unwrap_or_else(|e| e.into_inner()) = m;
+    }
+}
+
+/// Runs `f` on the identity service behind `handle`, inside `catch_unwind`.
+///
+/// # Safety
+/// `handle` is null or a live handle from [`vigil_rs_identity_new`].
+unsafe fn call_identity(handle: *const VigilRsIdentity, f: impl FnOnce(&Service) -> Result<(), String>) -> i32 {
+    // SAFETY: the caller guarantees `handle` is null or live (shared use is allowed).
+    let Some(h) = (unsafe { handle.as_ref() }) else { return STATUS_REFUSED };
+    if h.poisoned.load(Ordering::SeqCst) {
+        return STATUS_POISONED;
+    }
+    match panic::catch_unwind(AssertUnwindSafe(|| f(&h.service))) {
+        Ok(Ok(())) => STATUS_OK,
+        Ok(Err(m)) => {
+            h.set_message(m.into_bytes());
+            STATUS_REFUSED
+        }
+        Err(_) => {
+            // The service may be half-way through a section: it is never used again.
+            h.poisoned.store(true, Ordering::SeqCst);
+            h.set_message(panic_text());
+            STATUS_PANICKED
+        }
+    }
+}
+
+/// Writes the settings a section reads (from the host's `config` callback). Null is ignored.
+///
+/// # Safety
+/// `out` is null or the pointer the `config` callback received, during that call; `bordic_key`
+/// satisfies the range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_config_put(
+    out: *mut VigilRsIdentityConfigOut,
+    skin_denick: u8,
+    auto_lookup: u8,
+    number_denick: u8,
+    announce: u8,
+    bordic_key: VigilRsStr,
+) {
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: the caller's contract for `out`.
+        let Some(o) = (unsafe { out.as_mut() }) else { return };
+        o.cfg.skin_denick = skin_denick != 0;
+        o.cfg.auto_lookup = auto_lookup != 0;
+        o.cfg.number_denick = number_denick != 0;
+        o.cfg.announce = announce != 0;
+        // SAFETY: the caller's contract for the range. A key too long to be real is refused (empty).
+        o.cfg.bordic_key =
+            unsafe { bytes(&bordic_key, MAX_STRING, "Bordic key") }.map(<[u8]>::to_vec).unwrap_or_default();
+    }));
+}
+
+/// Writes a request's result (from the host's `fetch` callback). Null is ignored; a body or error
+/// that cannot be read is a failed request.
+///
+/// # Safety
+/// `out` is null or the pointer the `fetch` callback received, during that call; `body` and `error`
+/// satisfy the range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_fetch_put(
+    out: *mut VigilRsFetchOut,
+    ok: u8,
+    status: i32,
+    body: VigilRsStr,
+    error: VigilRsStr,
+) {
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: the caller's contract for `out`.
+        let Some(o) = (unsafe { out.as_mut() }) else { return };
+        // SAFETY: the caller's contract for the two ranges.
+        let (b, e) = unsafe { (bytes(&body, MAX_DOCUMENT, "body"), bytes(&error, MAX_STRING, "error")) };
+        o.r = match (b, e) {
+            (Ok(b), Ok(e)) => FetchResult { ok: ok != 0, status, body: b.to_vec(), error: e.to_vec() },
+            (Err(m), _) | (_, Err(m)) => FetchResult { ok: false, status: 0, body: Vec::new(), error: m.into_bytes() },
+        };
+        o.set = true;
+    }));
+}
+
+/// Creates the identity service with the host's callbacks; `*out` receives the handle (null on
+/// failure). Nothing runs until the first call: the worker starts with the first lookup.
+///
+/// # Safety
+/// `host` is null or valid for one read; its callbacks satisfy their contract (see
+/// [`VigilRsIdentityHost`]); `out` is null or valid for one pointer write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_new(
+    host: *const VigilRsIdentityHost,
+    out: *mut *mut VigilRsIdentity,
+) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    // SAFETY: the caller's contract for `host`.
+    let Some(host) = (unsafe { host.as_ref() }).copied() else {
+        // SAFETY: `out` is non-null and writable.
+        unsafe { out.write(std::ptr::null_mut()) };
+        return STATUS_REFUSED;
+    };
+    install_hook();
+    let made = panic::catch_unwind(|| {
+        let h = Host(host);
+        let service = Service::new(
+            move || h.config(),
+            move || h.clock(),
+            move |line: &[u8]| h.log(line),
+            std::time::Duration::from_millis(u64::from(host.pause_ms)),
+        );
+        if host.fetch.is_some() {
+            service.set_fetcher(Arc::new(move |url: &[u8]| h.fetch(url)));
+        }
+        if host.tap.is_some() {
+            service.set_tap(Some(Box::new(move |x: &Section| h.tap(x))));
+        }
+        Box::into_raw(Box::new(VigilRsIdentity {
+            service,
+            poisoned: AtomicBool::new(false),
+            message: Mutex::new(Vec::new()),
+        }))
+    });
+    let (handle, status) = match made {
+        Ok(h) => (h, STATUS_OK),
+        Err(_) => (std::ptr::null_mut(), STATUS_PANICKED),
+    };
+    // SAFETY: `out` is non-null and writable (the caller's contract).
+    unsafe { out.write(handle) };
+    status
+}
+
+/// Destroys the identity service (null is ignored). **Never waits** for the worker: a request in
+/// flight finishes, the worker finds the stop flag and exits, and calls nothing but `fetch`'s return
+/// and `log` on the way (the tap is removed first).
+///
+/// # Safety
+/// `handle` is null or a live handle from [`vigil_rs_identity_new`], freed exactly once, with no
+/// other call on it in progress or to come.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_free(handle: *mut VigilRsIdentity) {
+    if handle.is_null() {
+        return;
+    }
+    // SAFETY: the handle came from Box::into_raw in vigil_rs_identity_new and is freed once.
+    let boxed = unsafe { Box::from_raw(handle) };
+    let _ = panic::catch_unwind(AssertUnwindSafe(move || drop(boxed)));
+}
+
+/// `identity::Service::observe`.
+///
+/// # Safety
+/// `handle` is null or live; the four ranges satisfy the range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_observe(
+    handle: *const VigilRsIdentity,
+    key: VigilRsStr,
+    name: VigilRsStr,
+    uuid: VigilRsStr,
+    textures: VigilRsStr,
+) -> i32 {
+    // SAFETY: the caller's contract for `handle` and the ranges.
+    unsafe {
+        call_identity(handle, |s| {
+            let k = bytes(&key, MAX_STRING, "key")?;
+            let n = bytes(&name, MAX_STRING, "name")?;
+            let u = bytes(&uuid, MAX_STRING, "uuid")?;
+            let t = bytes(&textures, MAX_STRING, "textures")?;
+            s.observe(k, n, u, t);
+            Ok(())
+        })
+    }
+}
+
+/// `identity::Service::requestSkinLookup`.
+///
+/// # Safety
+/// `handle` is null or live; `key` satisfies the range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_request(handle: *const VigilRsIdentity, key: VigilRsStr) -> i32 {
+    // SAFETY: the caller's contract for `handle` and `key`.
+    unsafe {
+        call_identity(handle, |s| {
+            s.request_skin_lookup(bytes(&key, MAX_STRING, "key")?);
+            Ok(())
+        })
+    }
+}
+
+/// `identity::Service::onChatLine`.
+///
+/// # Safety
+/// `handle` is null or live; `line` satisfies the range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_chat(handle: *const VigilRsIdentity, line: VigilRsStr) -> i32 {
+    // SAFETY: the caller's contract for `handle` and `line`.
+    unsafe {
+        call_identity(handle, |s| {
+            s.on_chat_line(bytes(&line, MAX_STRING, "chat line")?);
+            Ok(())
+        })
+    }
+}
+
+/// `identity::Service::resetGame`.
+///
+/// # Safety
+/// `handle` is null or live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_reset(handle: *const VigilRsIdentity) -> i32 {
+    // SAFETY: the caller's contract for `handle`.
+    unsafe {
+        call_identity(handle, |s| {
+            s.reset_game();
+            Ok(())
+        })
+    }
+}
+
+/// `identity::Service::stop`: drops the queue and **joins** the worker (a request in flight is
+/// waited for). The service can be used again.
+///
+/// # Safety
+/// `handle` is null or live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_stop(handle: *const VigilRsIdentity) -> i32 {
+    // SAFETY: the caller's contract for `handle`.
+    unsafe {
+        call_identity(handle, |s| {
+            s.stop();
+            Ok(())
+        })
+    }
+}
+
+/// Encodes byte strings: `u32` count, then each as `u32` length and bytes (little endian).
+fn encode_list(v: &[Vec<u8>]) -> Vec<u8> {
+    let mut b = Vec::new();
+    b.extend_from_slice(&(v.len() as u32).to_le_bytes());
+    for x in v {
+        b.extend_from_slice(&(x.len() as u32).to_le_bytes());
+        b.extend_from_slice(x);
+    }
+    b
+}
+
+/// Runs `f` on the identity service and hands its bytes out through `out` (a null buffer when the
+/// call did not succeed).
+///
+/// # Safety
+/// `handle` is null or live; `out` is non-null and valid for one write.
+unsafe fn identity_buffer(
+    handle: *const VigilRsIdentity,
+    out: *mut VigilRsBuffer,
+    f: impl FnOnce(&Service) -> Vec<u8>,
+) -> i32 {
+    let mut bytes = Vec::new();
+    // SAFETY: the caller's contract for `handle`.
+    let status = unsafe {
+        call_identity(handle, |s| {
+            bytes = f(s);
+            Ok(())
+        })
+    };
+    let buffer =
+        if status == STATUS_OK { into_buffer(bytes) } else { VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 } };
+    // SAFETY: `out` is non-null and writable (the caller's contract).
+    unsafe { out.write(buffer) };
+    status
+}
+
+/// `identity::Service::takeAnnouncements`: the "nick|real" lines, encoded as `u32` count then each
+/// as `u32` length and bytes, in a buffer the caller releases with [`vigil_rs_buffer_free`].
+///
+/// # Safety
+/// `handle` is null or live; `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_take(handle: *const VigilRsIdentity, out: *mut VigilRsBuffer) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    // SAFETY: the caller's contract; `out` is non-null.
+    unsafe { identity_buffer(handle, out, |s| encode_list(&s.take_announcements())) }
+}
+
+/// The whole state as a full view (`vigil_services::view`), in a buffer the caller releases with
+/// [`vigil_rs_buffer_free`]: the host's first copy, and tests.
+///
+/// # Safety
+/// `handle` is null or live; `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_view(handle: *const VigilRsIdentity, out: *mut VigilRsBuffer) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    // SAFETY: the caller's contract; `out` is non-null.
+    unsafe { identity_buffer(handle, out, |s| s.view_full().into_bytes()) }
+}
+
+/// The digest of the whole state (`id.final`) into `*out`.
+///
+/// # Safety
+/// `handle` is null or live; `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_digest(handle: *const VigilRsIdentity, out: *mut u64) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    let mut value = 0u64;
+    // SAFETY: the caller's contract for `handle`.
+    let status = unsafe {
+        call_identity(handle, |s| {
+            value = s.digest_full();
+            Ok(())
+        })
+    };
+    if status == STATUS_OK {
+        // SAFETY: `out` is non-null and writable.
+        unsafe { out.write(value) };
+    }
+    status
+}
+
+/// Whether the service is still sound: [`STATUS_OK`]; [`STATUS_POISONED`] after a panic in a call;
+/// [`STATUS_PANICKED`] when a panic ended the worker thread (caught there; the message says why; the
+/// handle is poisoned from now on).
+///
+/// # Safety
+/// `handle` is null or live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_status(handle: *const VigilRsIdentity) -> i32 {
+    // SAFETY: the caller's contract for `handle`.
+    let Some(h) = (unsafe { handle.as_ref() }) else { return STATUS_REFUSED };
+    if h.poisoned.load(Ordering::SeqCst) {
+        return STATUS_POISONED;
+    }
+    match panic::catch_unwind(AssertUnwindSafe(|| h.service.failure())) {
+        Ok(None) => STATUS_OK,
+        Ok(Some(m)) => {
+            h.poisoned.store(true, Ordering::SeqCst);
+            h.set_message(m.into_bytes());
+            STATUS_PANICKED
+        }
+        Err(_) => {
+            h.poisoned.store(true, Ordering::SeqCst);
+            h.set_message(panic_text());
+            STATUS_PANICKED
+        }
+    }
+}
+
+/// Copies the last refusal or panic message (UTF-8, not NUL-terminated) into `buf` (at most `cap`
+/// bytes) and returns its full length.
+///
+/// # Safety
+/// `handle` is null or live; a non-null `buf` is writable for `cap` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_message(handle: *const VigilRsIdentity, buf: *mut u8, cap: usize) -> usize {
+    // SAFETY: the caller's contract for `handle` (read only).
+    let Some(h) = (unsafe { handle.as_ref() }) else { return 0 };
+    let m = h.message.lock().unwrap_or_else(|e| e.into_inner());
+    let n = m.len().min(cap);
+    if n > 0 && !buf.is_null() {
+        // SAFETY: `buf` is writable for `cap >= n` bytes and cannot overlap the handle's vector.
+        unsafe { std::ptr::copy_nonoverlapping(m.as_ptr(), buf, n) };
+    }
+    m.len()
+}
+
+/// Test entry (`tests/services_shadow_tests.cpp`): `0` panics inside the guard of this call (the
+/// handle is poisoned); `1` makes the worker panic when it takes its next job (reported by
+/// [`vigil_rs_identity_status`]). Never called by the DLL.
+///
+/// # Safety
+/// `handle` is null or live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_identity_selftest_panic(handle: *const VigilRsIdentity, place: u32) -> i32 {
+    // SAFETY: the caller's contract for `handle`.
+    unsafe {
+        call_identity(handle, |s| {
+            if place == 0 {
+                panic!("vigil_rs identity self-test panic (expected)");
+            }
+            s.inject_worker_panic();
+            Ok(())
+        })
+    }
 }

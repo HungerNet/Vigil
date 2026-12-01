@@ -200,4 +200,103 @@ std::size_t ServicesAccess::queuedJobs(const identity::Service& s) {
     return s.jobs_.size();
 }
 
+void ServicesAccess::setClock(identity::Service& s, std::function<double()> clock) {
+    std::lock_guard<std::mutex> lk(s.mu_);
+    s.clock_ = std::move(clock);
+}
+
+// ── The services switch (RUST_PLAN P7A) ──────────────────────────────────────────────────────
+
+void ServicesAccess::setDriver(identity::Service& s, identity::Driver* d) { s.driver_.store(d); }
+
+std::uint64_t ServicesAccess::applyView(identity::Service& s, const identity::ViewUpdate& v) {
+    using Job = identity::Service::Job;
+    auto toJob = [](const identity::JobInfo& j) {
+        Job out;
+        out.type = j.type == 0 ? Job::SkinOwner : Job::Number;
+        out.key = j.key;
+        out.arg = j.arg;
+        out.kind = j.kind;
+        return out;
+    };
+    std::lock_guard<std::mutex> lk(s.mu_);
+    if (v.full) {
+        s.profiles_.clear();
+        s.byName_.clear();
+    }
+    s.stats_.requests = v.requests;
+    s.stats_.failures = v.failures;
+    s.stats_.lastError = v.lastError;
+    s.stats_.lastRequestMs = v.lastRequestMs;
+    s.jobs_.clear();
+    for (const auto& j : v.jobs) s.jobs_.push_back(toJob(j));
+    s.announcements_ = v.announcements;
+    s.hasInFlight_ = v.inFlight;
+    s.inFlight_ = toJob(v.inFlightJob);
+    std::vector<std::string> touched;
+    touched.reserve(v.profiles.size());
+    for (const auto& e : v.profiles) {
+        if (e.exists) s.profiles_[e.key] = e.profile;
+        else s.profiles_.erase(e.key);
+        touched.push_back(e.key);
+    }
+    for (const auto& n : v.names) {
+        if (n.exists) s.byName_[n.name] = n.key;
+        else s.byName_.erase(n.name);
+    }
+    if (v.full) return identityFullLocked(s);
+    return identityEvent(s, touched, v.names.empty() ? nullptr : &v.names.front().name);
+}
+
+void ServicesAccess::takeOver(identity::Service& s) {
+    std::lock_guard<std::mutex> lk(s.mu_);
+    s.driver_.store(nullptr);
+    if (s.hasInFlight_) {
+        s.jobs_.push_front(s.inFlight_);
+        s.hasInFlight_ = false;
+    }
+    if (!s.jobs_.empty()) {
+        s.ensureWorker();
+        s.cv_.notify_one();
+    }
+}
+
+void ServicesAccess::copyState(identity::Service& to, const identity::Service* from) {
+    if (from == &to) return;
+    // The standby is never locked by anything that then locks the façade, so the order is free.
+    std::unique_lock<std::mutex> a(to.mu_, std::defer_lock);
+    std::unique_lock<std::mutex> b;
+    if (from) b = std::unique_lock<std::mutex>(from->mu_, std::defer_lock);
+    if (from) std::lock(a, b);
+    else a.lock();
+    if (from) {
+        to.profiles_ = from->profiles_;
+        to.byName_ = from->byName_;
+        to.jobs_ = from->jobs_;
+        to.announcements_ = from->announcements_;
+        to.stats_ = from->stats_;
+        to.hasInFlight_ = from->replayHasJob_;
+        to.inFlight_ = from->replayJob_;
+    } else {
+        to.profiles_.clear();
+        to.byName_.clear();
+        to.jobs_.clear();
+        to.announcements_.clear();
+        to.stats_ = identity::ServiceStats{};
+        to.hasInFlight_ = false;
+    }
+}
+
+std::unique_ptr<identity::Service> ServicesAccess::makeStandby() {
+    std::unique_ptr<identity::Service> s(new identity::Service());
+    s->replay_ = true;
+    s->pauseMs_ = 0;
+    return s;
+}
+
+void ServicesAccess::replay(identity::Service& s, const identity::TapEvent& in) {
+    std::lock_guard<std::mutex> lk(s.mu_);
+    s.replayLocked(in);
+}
+
 }  // namespace vigil

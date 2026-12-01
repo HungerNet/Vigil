@@ -2,7 +2,9 @@
 //! is the frame (every field, bit for bit, including NaN and −0), that hostile inputs are refused
 //! and never panic, and that a panic is caught and poisons the handle. ABI 3 (P6): the services
 //! handle runs scripts exactly as the native runner does, refuses hostile scripts atomically and
-//! contains panics.
+//! contains panics. ABI 4 (P7A): the identity service behind its handle calls the host's callbacks,
+//! hands the tap a complete, exact stream, refuses hostile input, contains a panic in a call and
+//! reports one on its worker, and is freed without waiting for a request in flight.
 
 #![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the C++ host does
 
@@ -124,17 +126,18 @@ fn boundary_layout_is_stable() {
     assert_eq!(size_of::<VigilRsFrame>(), 72);
     assert_eq!(size_of::<VigilRsBuffer>(), 16);
     assert_eq!(size_of::<VigilRsWStr>(), 16);
+    assert_eq!(size_of::<VigilRsIdentityHost>(), 56);
     let mut d = digest::Digest::default();
     for v in layout() {
         d.uint(v);
     }
     assert_eq!(vigil_rs_layout_digest(), d.value());
-    assert_eq!(vigil_rs_abi_version(), 3);
+    assert_eq!(vigil_rs_abi_version(), 4);
     assert_eq!(vigil_rs_panic_unwinds(), 1, "the workspace builds with panic = unwind");
     let info = vigil_rs_build_info();
     // SAFETY: a static string.
     let text = unsafe { std::slice::from_raw_parts(info.ptr, info.len) };
-    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 3)"));
+    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 4)"));
 }
 
 // ── ABI 3: the services (P6_PLAN.md §3.4, V8) ────────────────────────────────────────────────
@@ -540,5 +543,273 @@ fn a_panic_is_caught_and_poisons_the_engine() {
         let mut out = 0;
         assert_eq!(vigil_rs_engine_digest(h, 1, 0, &mut out), STATUS_POISONED);
         vigil_rs_engine_free(h);
+    }
+}
+
+// ── ABI 4: the identity service drives (P7_PLAN.md §3.3, §3.9, V8) ───────────────────────────
+
+mod identity_host {
+    use std::ffi::c_void;
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    use vigil_rs::abi::*;
+    use vigil_rs::{STATUS_OK, STATUS_PANICKED, STATUS_POISONED, STATUS_REFUSED};
+    use vigil_services::digest;
+    use vigil_services::service::{Job, State};
+    use vigil_services::view;
+
+    const NOTCH_TEXTURES: &[u8] =
+        b"eyJwcm9maWxlSWQiOiIwNjlhNzlmNDQ0ZTk0NzI2YTViZWZjYTkwZTM4YWFmNSIsInByb2ZpbGVOYW1lIjoiTm90Y2giLCJ0ZXh0dXJlcyI6\
+eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIzIn19fQ==";
+
+    /// What the host saw: the tap's sections, the requests, the log lines, the clock reads.
+    #[derive(Default)]
+    pub struct Seen {
+        pub sections: Mutex<Vec<(String, String, String)>>,
+        pub urls: Mutex<Vec<Vec<u8>>>,
+        pub logs: Mutex<Vec<Vec<u8>>>,
+        pub clock: Mutex<f64>,
+        pub fetch_delay: Mutex<Duration>,
+    }
+
+    fn text(s: VigilRsStr) -> Vec<u8> {
+        if s.len == 0 {
+            return Vec::new();
+        }
+        // SAFETY: the library passes valid ranges for the duration of the callback.
+        unsafe { std::slice::from_raw_parts(s.ptr, s.len) }.to_vec()
+    }
+
+    // Every callback: `ctx` is the `Seen` the test owns, alive until after the handle is freed.
+    unsafe extern "C" fn config(_ctx: *mut c_void, out: *mut VigilRsIdentityConfigOut) {
+        let key = b"test-key";
+        // SAFETY: `out` is the pointer this callback received.
+        unsafe { vigil_rs_identity_config_put(out, 1, 1, 1, 1, VigilRsStr::of(key)) };
+    }
+    unsafe extern "C" fn fetch(ctx: *mut c_void, url: VigilRsStr, out: *mut VigilRsFetchOut) {
+        // SAFETY: see above.
+        let seen = unsafe { &*(ctx as *const Seen) };
+        let delay = *seen.fetch_delay.lock().unwrap();
+        std::thread::sleep(delay);
+        let u = text(url);
+        seen.urls.lock().unwrap().push(u.clone());
+        let body: &[u8] = if String::from_utf8_lossy(&u).contains("sessionserver") {
+            br#"{"id":"069a79f444e94726a5befca90e38aaf5","name":"Notch"}"#
+        } else {
+            br#"{"success":true,"data":[{"name":"Alpha","distance":0}]}"#
+        };
+        // SAFETY: `out` is the pointer this callback received.
+        unsafe { vigil_rs_fetch_put(out, 1, 200, VigilRsStr::of(body), VigilRsStr::EMPTY) };
+    }
+    unsafe extern "C" fn log(ctx: *mut c_void, line: VigilRsStr) {
+        // SAFETY: see above.
+        unsafe { &*(ctx as *const Seen) }.logs.lock().unwrap().push(text(line));
+    }
+    unsafe extern "C" fn tap(ctx: *mut c_void, e: VigilRsStr, r: VigilRsStr, v: VigilRsStr) {
+        let s = |x| String::from_utf8(text(x)).unwrap();
+        // SAFETY: see above.
+        unsafe { &*(ctx as *const Seen) }.sections.lock().unwrap().push((s(e), s(r), s(v)));
+    }
+    unsafe extern "C" fn clock(ctx: *mut c_void) -> f64 {
+        // SAFETY: see above.
+        let mut c = unsafe { &*(ctx as *const Seen) }.clock.lock().unwrap();
+        *c += 1.0;
+        *c
+    }
+
+    pub fn host(seen: &Seen) -> VigilRsIdentityHost {
+        VigilRsIdentityHost {
+            context: seen as *const Seen as *mut c_void,
+            config: Some(config),
+            fetch: Some(fetch),
+            log: Some(log),
+            tap: Some(tap),
+            clock: Some(clock),
+            pause_ms: 1,
+        }
+    }
+
+    pub fn new_identity(seen: &Seen) -> *mut VigilRsIdentity {
+        let h = host(seen);
+        let mut out = std::ptr::null_mut();
+        // SAFETY: valid host and out pointer.
+        assert_eq!(unsafe { vigil_rs_identity_new(&h, &mut out) }, STATUS_OK);
+        assert!(!out.is_null());
+        out
+    }
+
+    fn wait_for(seen: &Seen, what: &str, n: usize) {
+        for _ in 0..4000 {
+            if seen.sections.lock().unwrap().iter().filter(|x| x.0.starts_with(what)).count() >= n {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("never saw {n} x {what}");
+    }
+
+    fn digest_of(result: &str) -> u64 {
+        u64::from_str_radix(result.rsplit(' ').next().unwrap().strip_prefix('d').unwrap(), 16).unwrap()
+    }
+
+    #[test]
+    fn identity_through_the_abi_calls_the_host_and_its_view_is_exact() {
+        let seen = Seen::default();
+        let h = new_identity(&seen);
+        let s = |b: &[u8]| VigilRsStr::of(b);
+        // SAFETY: every call below gets a live handle and valid ranges.
+        unsafe {
+            assert_eq!(
+                vigil_rs_identity_observe(
+                    h,
+                    s(b"nick"),
+                    s(b"Disguised"),
+                    s(b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b"),
+                    s(NOTCH_TEXTURES)
+                ),
+                STATUS_OK
+            );
+            assert_eq!(vigil_rs_identity_chat(h, s(b"Victim was Disguised's final #100. FINAL KILL!")), STATUS_OK);
+            assert_eq!(vigil_rs_identity_chat(h, s(b"[MVP+] Someone: gg")), STATUS_OK);
+        }
+        wait_for(&seen, "id.done", 2);
+        let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
+        // SAFETY: a live handle and a valid out pointer.
+        assert_eq!(unsafe { vigil_rs_identity_take(h, &mut buf) }, STATUS_OK);
+        // SAFETY: the buffer came from the library.
+        let taken = unsafe { std::slice::from_raw_parts(buf.ptr, buf.len) }.to_vec();
+        // SAFETY: released once.
+        unsafe { vigil_rs_buffer_free(buf) };
+        assert_eq!(&taken[..4], &1u32.to_le_bytes(), "one announcement (the skin owner)");
+        assert!(taken.ends_with(b"Disguised|Notch"));
+        // SAFETY: as above.
+        unsafe {
+            assert_eq!(vigil_rs_identity_reset(h), STATUS_OK);
+            assert_eq!(vigil_rs_identity_request(h, s(b"missing")), STATUS_OK);
+            assert_eq!(vigil_rs_identity_stop(h), STATUS_OK);
+        }
+        let sections = seen.sections.lock().unwrap().clone();
+        // Requests went through the host's transport, as the sections say.
+        let urls = seen.urls.lock().unwrap().clone();
+        assert_eq!(urls.len(), 2);
+        assert!(urls[0].starts_with(b"https://sessionserver.mojang.com/session/minecraft/profile/069a79f4"));
+        assert!(urls[1].starts_with(b"https://bordic.xyz/api/v2/resources/lookup/finals?key=test-key&value=100"));
+        let begins: Vec<_> = sections.iter().filter(|x| x.0.starts_with("id.begin")).collect();
+        assert_eq!(begins.len(), 2);
+        assert_eq!(seen.logs.lock().unwrap().len(), 1, "one identity log line (the skin owner)");
+        // Every section's view gives a copy whose digest is the result's.
+        let mut copy = State::default();
+        let mut in_flight: Option<Job> = None;
+        for (e, r, v) in &sections {
+            let (touched, entry, full) = view::apply(v.as_bytes(), &mut copy, &mut in_flight).unwrap();
+            let d = if full {
+                digest::identity_full(&copy)
+            } else {
+                digest::identity_event(&copy, &touched, entry.as_deref())
+            };
+            assert_eq!(d, digest_of(r), "{e}");
+        }
+        let mut all = 0u64;
+        // SAFETY: as above.
+        assert_eq!(unsafe { vigil_rs_identity_digest(h, &mut all) }, STATUS_OK);
+        assert_eq!(digest::identity_full(&copy), all);
+        // The clock the sections read is the host's.
+        assert!(sections.iter().any(|x| x.0.starts_with("id.observe") && x.1.starts_with("id.observe r1")));
+        // SAFETY: freed once.
+        unsafe { vigil_rs_identity_free(h) };
+    }
+
+    #[test]
+    fn identity_refuses_hostile_input_and_contains_panics() {
+        let seen = Seen::default();
+        let h = new_identity(&seen);
+        let big = vec![b'x'; (1 << 20) + 1];
+        let mut out = std::ptr::null_mut();
+        // SAFETY: null and oversized arguments are what is being tested; every range is valid.
+        unsafe {
+            assert_eq!(vigil_rs_identity_new(std::ptr::null(), &mut out), STATUS_REFUSED);
+            assert!(out.is_null());
+            assert_eq!(
+                vigil_rs_identity_observe(
+                    std::ptr::null(),
+                    VigilRsStr::EMPTY,
+                    VigilRsStr::EMPTY,
+                    VigilRsStr::EMPTY,
+                    VigilRsStr::EMPTY
+                ),
+                STATUS_REFUSED
+            );
+            assert_eq!(vigil_rs_identity_chat(h, VigilRsStr::of(&big)), STATUS_REFUSED);
+            assert_eq!(vigil_rs_identity_chat(h, VigilRsStr { ptr: std::ptr::null(), len: 3 }), STATUS_REFUSED);
+            assert_eq!(vigil_rs_identity_take(h, std::ptr::null_mut()), STATUS_REFUSED);
+            assert_eq!(vigil_rs_identity_status(h), STATUS_OK, "a refusal changes nothing");
+            // A panic in a call poisons the handle.
+            assert_eq!(vigil_rs_identity_selftest_panic(h, 0), STATUS_PANICKED);
+            assert_eq!(vigil_rs_identity_status(h), STATUS_POISONED);
+            assert_eq!(vigil_rs_identity_reset(h), STATUS_POISONED);
+            let mut m = [0u8; 200];
+            let n = vigil_rs_identity_message(h, m.as_mut_ptr(), m.len());
+            assert!(String::from_utf8_lossy(&m[..n.min(200)]).contains("self-test panic"));
+            vigil_rs_identity_free(h);
+        }
+        // A panic on the worker is reported by the status, which then poisons the handle.
+        let h = new_identity(&seen);
+        // SAFETY: as above.
+        unsafe {
+            assert_eq!(vigil_rs_identity_selftest_panic(h, 1), STATUS_OK);
+            assert_eq!(
+                vigil_rs_identity_observe(
+                    h,
+                    VigilRsStr::of(b"nick"),
+                    VigilRsStr::of(b"N"),
+                    VigilRsStr::of(b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b"),
+                    VigilRsStr::of(NOTCH_TEXTURES)
+                ),
+                STATUS_OK
+            );
+            let mut status = STATUS_OK;
+            for _ in 0..2000 {
+                status = vigil_rs_identity_status(h);
+                if status != STATUS_OK {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(status, STATUS_PANICKED);
+            assert_eq!(vigil_rs_identity_status(h), STATUS_POISONED);
+            // The view still holds the job the worker had taken (the host queues it again).
+            let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
+            assert_eq!(vigil_rs_identity_view(h, &mut buf), STATUS_POISONED);
+            vigil_rs_identity_free(h);
+        }
+    }
+
+    #[test]
+    fn free_never_waits_for_a_request_in_flight() {
+        let seen = Seen::default();
+        *seen.fetch_delay.lock().unwrap() = Duration::from_millis(400);
+        let h = new_identity(&seen);
+        // SAFETY: a live handle and valid ranges.
+        unsafe {
+            vigil_rs_identity_observe(
+                h,
+                VigilRsStr::of(b"nick"),
+                VigilRsStr::of(b"N"),
+                VigilRsStr::of(b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b"),
+                VigilRsStr::of(NOTCH_TEXTURES),
+            );
+        }
+        wait_for(&seen, "id.begin", 1);
+        let t0 = Instant::now();
+        // SAFETY: freed once; no other call in progress.
+        unsafe { vigil_rs_identity_free(h) };
+        assert!(t0.elapsed() < Duration::from_millis(200), "free returned at once ({:?})", t0.elapsed());
+        // The worker finishes its request and exits; it hands the tap nothing more.
+        std::thread::sleep(Duration::from_millis(600));
+        let n = seen.sections.lock().unwrap().len();
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(seen.sections.lock().unwrap().len(), n);
+        assert!(!seen.sections.lock().unwrap().iter().any(|x| x.0.starts_with("id.done")), "no section after the free");
     }
 }
