@@ -184,6 +184,9 @@ std::string buildDiagnosticsReport(const PageContext& ctx);
 
 // Overlays.
 void drawSearch(PageContext& ctx, const Rect& window);          // search.cpp
+// The palette's results for query as text lines (group, score, title, subtitle): the test harness
+// compares them with the Rust palette's (RUST_PLAN P7C).
+std::vector<std::string> searchResultLines(PageContext& ctx, const std::string& query);
 void drawOnboarding(PageContext& ctx, const Rect& window);      // onboarding.cpp
 // Reveals a setting: navigates to the page that owns it and flashes its row.
 void revealSetting(PageContext& ctx, const std::string& key);
@@ -208,6 +211,10 @@ Icon checkIcon(const std::string& checkId);
 Icon categoryIcon(detection::CheckCategory c);
 std::string agoLabel(double nowMs, double thenMs);
 std::string epochAgoLabel(double epochMs);
+// The wall clock the labels read (epoch ms). The preview harness sets the same value for both interfaces
+// once per frame (P7C); 0 (the default, and always in the game) reads the system clock.
+void setEpochOverride(double epochMs);
+double epochNowMs();
 // Draws the page title with its purpose on the same line; returns the y where content starts.
 float pageHeader(PageContext& ctx, const Rect& area, std::string_view title, std::string_view subtitle);
 // Players sorted for lists (suspicion desc, present first).

@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace vigil::ui {
 
@@ -64,6 +65,7 @@ struct App::Impl {
     double pageChangedAt = -10.0;
     ProfileTab shownTab = ProfileTab::Summary;
     std::uint64_t alertSeq = 0;
+    std::uint64_t alertsTaken = 0;   // alerts taken from the engine since start (the harness's probe)
     bool pendingActivation = false;
 
     Setting* theme = nullptr;
@@ -193,6 +195,7 @@ struct App::Impl {
         for (const auto& a : engine->alerts()) {
             if (a.seq <= alertSeq) continue;
             alertSeq = a.seq;
+            ++alertsTaken;
             const bool viewing = open && state.page == Page::Players && state.selectedPlayer == a.playerKey;
             if (!viewing) {
                 state.unseenPlayers.insert(a.playerKey);
@@ -500,7 +503,11 @@ void App::initialize(Host* host, detection::Engine* engine) {
 bool App::initialized() const { return d_->ready; }
 
 void App::setEngine(detection::Engine* engine) {
-    if (engine) d_->engine = engine;
+    if (!engine) return;
+    d_->engine = engine;
+    // A fresh engine's alerts start a new sequence (P7C_PLAN.md B1): none already shown is announced
+    // again, and none of the new engine's is missed.
+    d_->alertSeq = std::min(d_->alertSeq, engine->alertSeq());
 }
 
 void App::open() {
@@ -708,4 +715,70 @@ void App::releaseGraphics() {
     d_->ui.r.releaseResources();
 }
 
+void App::follow(double nowMs) {
+    Impl& d = *d_;
+    if (!d.ready || !d.engine) return;
+    d.applySettings(nowMs / 1000.0);
+    d.ui.time = nowMs / 1000.0;
+    d.alertSeq = d.engine->alertSeq();
+    d.lastScene = d.engine->scene();
+    d.briefedMatch = d.engine->match().matchCount();
+    d.briefingDueMs = -1.0;
+}
+
+std::string App::trace(std::uint32_t kind, const std::string& arg) {
+    Impl& d = *d_;
+    std::string out;
+    char buf[256];
+    if (kind == 1) {
+        const Rect r = d.ui.focusRect();
+        std::snprintf(buf, sizeof(buf), "focus %016llx visible %d rect %.1f %.1f %.1f %.1f\n", static_cast<unsigned long long>(d.ui.kbFocus),
+                      d.ui.focusVisible ? 1 : 0, r.x, r.y, r.w, r.h);
+        out += buf;
+        for (const auto& f : d.ui.focusOrder()) {
+            std::snprintf(buf, sizeof(buf), "%016llx %.1f %.1f %.1f %.1f\n", static_cast<unsigned long long>(f.first), f.second.x, f.second.y,
+                          f.second.w, f.second.h);
+            out += buf;
+        }
+    } else if (kind == 2) {
+        if (!d.engine) return out;
+        PageContext ctx = d.context();
+        for (const auto& l : searchResultLines(ctx, arg)) out += l + "\n";
+    } else if (kind == 4) {
+        // The words and judgements the pages show (P7C_PLAN.md V8): per player, the briefing, health.
+        if (!d.engine) return out;
+        PageContext ctx = d.context();
+        const detection::Engine& e = *d.engine;
+        for (const auto* p : sortedPlayers(e, 0, {}, true)) {
+            const PlayerMarks m = marksOf(e, p->key);
+            std::snprintf(buf, sizeof(buf), " sus %.3f concern ", p->suspicion);
+            out += "player " + p->name + " tier " + tierName(tierOf(p->suspicion)) + buf + concernLabel(e, *p) + " presence " +
+                   presenceLabel(ctx, *p);
+            std::snprintf(buf, sizeof(buf), " marks %d%d%d%d trend %.3f\n", m.watched ? 1 : 0, m.confirmed ? 1 : 0, m.exempt ? 1 : 0,
+                          m.nicked ? 1 : 0, confidenceTrend(p->suspicionHistory, p->suspicion, ctx.nowMs));
+            out += buf;
+        }
+        const Briefing b = buildBriefing(e);
+        out += "briefing players " + std::to_string(b.players) + "\n";
+        for (const auto& en : b.entries) {
+            std::snprintf(buf, sizeof(buf), "|%d|%.3f\n", en.priority, en.suspicion);
+            out += "entry " + en.name + "|" + en.reason + buf;
+        }
+        const Health hl = computeHealth(ctx);
+        out += "health " + std::to_string(static_cast<int>(hl.level)) + " " + hl.title + "|" + hl.detail + "|" + std::to_string(hl.issues) + "\n";
+    } else {
+        const AppState& st = d.state;
+        std::snprintf(buf, sizeof(buf), "open %d page %d tab %d player ", d.open ? 1 : 0, static_cast<int>(st.page), static_cast<int>(st.profileTab));
+        out += buf + st.selectedPlayer;
+        std::snprintf(buf, sizeof(buf), " records %d record ", st.recordsTab);
+        out += buf + st.selectedRecord;
+        std::snprintf(buf, sizeof(buf),
+                      " search %d index %d onboarding %d step %d scope %d sort %d check %d section %d history %d focus %016llx popup %016llx alerts %llu\n",
+                      st.searchOpen ? 1 : 0, st.searchIndex, st.onboardingOpen ? 1 : 0, st.onboardingStep, st.rosterScope, st.playersSort,
+                      st.selectedCheck, st.settingsSection, static_cast<int>(st.history.size()), static_cast<unsigned long long>(d.ui.focus),
+                      static_cast<unsigned long long>(d.ui.popup), static_cast<unsigned long long>(d.alertsTaken));
+        out += buf;
+    }
+    return out;
+}
 }  // namespace vigil::ui

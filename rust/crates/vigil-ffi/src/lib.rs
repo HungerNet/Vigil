@@ -38,11 +38,13 @@ pub mod handle;
 /// utilities and identity tools run beside the C++ services in shadow mode); every ABI 2 function,
 /// struct and meaning unchanged. 4: P7A's services switch (`vigil_rs_identity_*`: the threaded Rust
 /// identity service with the host's callbacks, `VigilRsIdentityHost`); every ABI 3 function, struct
-/// and meaning unchanged.
-pub const ABI_VERSION: u32 = 4;
+/// and meaning unchanged. 5: P7C's interface (`vigil_rs_ui_*`: the Rust UI with the host's callbacks,
+/// `VigilRsUiHost`, `VigilRsUiState`, `vigil_rs_out_put`); every ABI 4 function, struct and meaning
+/// unchanged.
+pub const ABI_VERSION: u32 = 5;
 
 /// The library's build information, also the marker CI looks for in the shipped DLL.
-pub const BUILD_INFO: &str = concat!("vigil-rs ", env!("CARGO_PKG_VERSION"), " (Vigil Rust engine, C ABI 4)");
+pub const BUILD_INFO: &str = concat!("vigil-rs ", env!("CARGO_PKG_VERSION"), " (Vigil Rust engine, C ABI 5)");
 
 pub const STATUS_OK: i32 = 0;
 /// A null pointer, a bad document or a bad frame: refused, the engine is unchanged.

@@ -1,12 +1,17 @@
 //! The C++ `ui_logic` suite (tests/ui_logic_tests.cpp) mirrored by name with the same expectations
-//! (P7B_PLAN.md V3, tests/test-parity.json): typed slider values, keyboard focus order, interface sounds
-//! and the higher-contrast option. "uncertain finding language" tests `suspicion.*` over the engine
-//! model, which moves with the pages (P7C): host-only until then.
+//! (P7B_PLAN.md V3, P7C_PLAN.md V8, tests/test-parity.json): typed slider values, keyboard focus order,
+//! the words used for uncertain findings, interface sounds and the higher-contrast option. The suite
+//! lives in `vigil-app` since P7C: "uncertain finding language" tests the pages' `suspicion` module
+//! over the engine, the others the toolkit (`vigil-ui`) beneath it.
 
 #[macro_use]
 mod common;
 
 use common::Expect;
+use vigil_app::suspicion::{category_concern, concern_label};
+use vigil_detection::check::CheckCategory;
+use vigil_detection::engine::Engine;
+use vigil_detection::session::Session;
 use vigil_ui::gfx::Color;
 use vigil_ui::sound::{Sound, synthesize_sound};
 use vigil_ui::theme::{themes, with_higher_contrast};
@@ -49,6 +54,38 @@ fn keyboard_focus_order() {
     x.finish();
 }
 
+#[test]
+fn uncertain_finding_language() {
+    let mut x = Expect::new("uncertain finding language");
+    let e = Engine::new();
+    let mut session = Session::default();
+    session.reset(1000.0, e.checks().len(), 0.0);
+    expect!(x, category_concern(CheckCategory::Movement) == "Unusual movement", "category phrase");
+    let i = session.record(b"k", b"k", b"Someone", 1000.0);
+    expect!(x, concern_label(&e, session.player(i)).is_empty(), "nothing observed, nothing said");
+    let Some(speed) = e.check_by_id("speed") else {
+        expect!(x, false, "speed check exists");
+        x.finish();
+        return;
+    };
+    let si = speed.base.index as usize;
+    {
+        let r = session.player_mut(i);
+        r.checks[si].evidence = 2;
+        r.checks[si].model.restore(25.0);
+        r.suspicion = 25.0;
+    }
+    let label = concern_label(&e, session.player(i));
+    expect!(x, label == "Unusual movement", "Low: the kind of behavior ({label})");
+    {
+        let r = session.player_mut(i);
+        r.checks[si].model.restore(55.0);
+        r.suspicion = 55.0;
+    }
+    let label = concern_label(&e, session.player(i));
+    expect!(x, label == "Speed", "Elevated: the check ({label})");
+    x.finish();
+}
 fn sample(wav: &[u8], at: usize) -> i32 {
     i32::from(i16::from_le_bytes([wav[at], wav[at + 1]]))
 }

@@ -1,0 +1,31 @@
+//! Vigil's interface in Rust (RUST_PLAN.md P7C, P7C_PLAN.md): the pages, the HUD, the shell,
+//! onboarding, search, records and the suspicion language, on the `vigil-ui` toolkit.
+//!
+//! Ported expression for expression from `src/ui` (P7C_PLAN.md §2.2), so that wherever the two
+//! interfaces see the same data they draw the same pixels (`VigilPreview --compare`). The data
+//! boundary (§2.6):
+//!
+//! * the **Rust engine** is read directly: [`app::App::render`] borrows it for the frame; the user's
+//!   marks edits are collected during the frame ([`state::MarkEdit`]) and applied after it;
+//! * the **settings registry** stays C++ and is reached through the host ([`settings`]);
+//! * **identity**, the utilities' activity log and live state, the runtime's status and actions come
+//!   from the host ([`host`]);
+//! * **saved profiles** live in `vigil_detection::snapshot::SnapshotStore` ([`records`]).
+//!
+//! No unsafe code: everything platform-specific is `vigil-ui`'s `sys` module.
+
+pub mod app;
+pub mod common;
+pub mod host;
+pub mod hud;
+pub mod onboarding;
+pub mod pages;
+pub mod records;
+pub mod rows;
+pub mod search;
+pub mod settings;
+pub mod state;
+pub mod suspicion;
+pub mod wire;
+
+pub use app::App;

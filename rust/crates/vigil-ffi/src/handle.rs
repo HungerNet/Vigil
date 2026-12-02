@@ -77,6 +77,11 @@ impl Handle {
         &self.engine
     }
 
+    /// The engine, for the user's marks edits the Rust interface made in a frame (ABI 5).
+    pub fn engine_mut(&mut self) -> &mut Engine {
+        &mut self.engine
+    }
+
     /// The C++ engine's schema document (`schemaToJson`, indent 2) must be this engine's, byte for
     /// byte: otherwise the two builds declare different engines and comparing them means nothing.
     pub fn check_schema(&self, document: &[u8]) -> Result<(), String> {

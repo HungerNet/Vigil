@@ -251,6 +251,14 @@ std::vector<Result> collect(PageContext& ctx, const std::string& query) {
 
 }  // namespace
 
+std::vector<std::string> searchResultLines(PageContext& ctx, const std::string& query) {
+    std::vector<std::string> out;
+    for (const Result& r : collect(ctx, query)) {
+        out.push_back(std::string(kGroupNames[r.group]) + "\t" + std::to_string(r.score) + "\t" + r.title + "\t" + r.subtitle);
+    }
+    return out;
+}
+
 void drawSearch(PageContext& ctx, const Rect& win) {
     Ui& ui = ctx.ui;
     const Theme& t = ui.th();

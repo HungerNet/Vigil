@@ -1,13 +1,13 @@
 {
   "kind": "vigil-test-parity",
   "format": 1,
-  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it. Since RUST_PLAN.md P6 the services suite (features) is in the matrix too, mirrored in rust/crates/vigil-services (a suite's 'crate'). Since the C++ services were removed (RUST_PLAN.md P7A completion) the features suite drives the Rust services through the DLL's driver and façade, with its names and expectation counts unchanged. Since RUST_PLAN.md P7B the UI toolkit's suite (ui_logic) is in the matrix, mirrored in rust/crates/vigil-ui.",
+  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it. Since RUST_PLAN.md P6 the services suite (features) is in the matrix too, mirrored in rust/crates/vigil-services (a suite's 'crate'). Since the C++ services were removed (RUST_PLAN.md P7A completion) the features suite drives the Rust services through the DLL's driver and façade, with its names and expectation counts unchanged. Since RUST_PLAN.md P7B the UI toolkit's suite (ui_logic) is in the matrix; since P7C it is mirrored in full in rust/crates/vigil-app (the pages' suspicion module over the engine, and the vigil-ui toolkit beneath it).",
   "suites": {
     "detection": {"cpp": "detection_tests", "rust": "detection"},
     "validation": {"cpp": "validation_tests", "rust": "validation"},
     "records": {"cpp": "records_tests", "rust": "records"},
     "features": {"cpp": "feature_tests", "rust": "features", "crate": "vigil-services"},
-    "ui_logic": {"cpp": "ui_logic_tests", "rust": "ui_logic", "crate": "vigil-ui"}
+    "ui_logic": {"cpp": "ui_logic_tests", "rust": "ui_logic", "crate": "vigil-app"}
   },
   "tests": [
     {
@@ -103,13 +103,6 @@
       "host": 0,
       "cpp": {"expectations": 9, "frames": ["14650fb0739d0383", 0]},
       "why": "Tested the C++ ConfidenceModel's invariants directly; removed with the C++ engine (P5 completion). The Rust twin, and the property tests (properties.rs), test the Rust model."
-    },
-    {
-      "suite": "ui_logic",
-      "name": "uncertain finding language",
-      "class": "host",
-      "host": 4,
-      "why": "Tests the words the pages use for uncertain findings (src/ui/suspicion.*: categoryConcern, concernLabel) over the engine model. suspicion.* is page code, not toolkit: it moves with the pages in P7C (P7B_PLAN.md D8), and its Rust twin comes with it."
     }
   ]
 }

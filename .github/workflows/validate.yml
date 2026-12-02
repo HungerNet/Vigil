@@ -94,7 +94,7 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test suites (detection, features, records, validation, ui_logic, UI fixtures, engine host, engine host offline, services, services offline)
+      - name: Test suites (detection, features, records, validation, ui_logic, UI fixtures, engine host, engine host offline, services, services offline; the UI parity instruments skip without framebuffer objects)
         run: ctest --test-dir build -C Release --output-on-failure
 
       - name: The shipped Vigil.dll contains the Rust engine
@@ -102,7 +102,7 @@ jobs:
         run: |
           $dll = [System.IO.File]::ReadAllBytes("$PWD/build/Release/Vigil.dll")
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
-          if (-not $text.Contains('(Vigil Rust engine, C ABI 4)')) { throw "Vigil.dll does not contain the Rust engine and services (C ABI 4): it would have no detection engine." }
+          if (-not $text.Contains('(Vigil Rust engine, C ABI 5)')) { throw "Vigil.dll does not contain the Rust engine, services and interface (C ABI 5): it would have no detection engine." }
 
       - name: Golden trace replays to its committed outcome
         shell: pwsh
@@ -208,13 +208,15 @@ jobs:
         with:
           name: vigil-preview
           path: harness
-      - name: Render every page
+      - name: Render every page (the Rust UI, as Vigil.dll draws it, and the C++ fallback)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
-          foreach ($page in 'overview','players','records','checks','utilities','settings','status') {
-            $p = Start-Process -FilePath ./harness/build/Release/VigilPreview.exe -ArgumentList '--shot', "shots/$page.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
-            if ($p.ExitCode -ne 0 -or -not (Test-Path "shots/$page.png")) { throw "Rendering $page failed (exit $($p.ExitCode))." }
+          foreach ($ui in 'rust','cpp') {
+            foreach ($page in 'overview','players','records','checks','utilities','settings','status') {
+              $p = Start-Process -FilePath ./harness/build/Release/VigilPreview.exe -ArgumentList '--ui', $ui, '--shot', "shots/$page-$ui.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
+              if ($p.ExitCode -ne 0 -or -not (Test-Path "shots/$page-$ui.png")) { throw "Rendering $page ($ui) failed (exit $($p.ExitCode))." }
+            }
           }
       - name: Toolkit parity — the Rust UI toolkit draws the C++ toolkit's pixels (every gallery scene x 9 themes x 2 scales; skipped without framebuffer objects)
         shell: pwsh
@@ -222,6 +224,14 @@ jobs:
           python tools/ci/toolkit_parity.py --cpp ./harness/build/Release/VigilPreview.exe --rust ./harness/rust/target/release/vigil-preview.exe --scenes tests/fixtures/ui/gallery --work toolkit-parity
           if ($LASTEXITCODE -eq 77) { Write-Output "::notice::Toolkit parity skipped: this runner's OpenGL has no framebuffer objects (docs/VALIDATION.md §14)."; exit 0 }
           if ($LASTEXITCODE -ne 0) { throw "The Rust UI toolkit no longer draws the C++ toolkit's pixels (docs/VALIDATION.md §14)." }
+      - name: UI parity — the Rust UI against the C++ UI (every view x 9 themes x 2 scales, probes, search corpus; workflows; the switch; skipped without framebuffer objects)
+        shell: pwsh
+        run: |
+          foreach ($tool in 'page_parity','ui_workflows','ui_switch') {
+            python "tools/ci/$tool.py" --preview ./harness/build/Release/VigilPreview.exe --work $tool
+            if ($LASTEXITCODE -eq 77) { Write-Output "::notice::$tool skipped: this runner's OpenGL has no framebuffer objects (docs/VALIDATION.md §15)."; continue }
+            if ($LASTEXITCODE -ne 0) { throw "$tool failed: the Rust UI no longer does what the C++ UI does (docs/VALIDATION.md §15)." }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

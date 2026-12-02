@@ -1,0 +1,581 @@
+//! `src/ui/hud.{h,cpp}`: the in-game HUD — detection notifications, the activation card shown after
+//! injection, short notices (utility hotkeys) and the match briefing. Drawn only while the menu is
+//! closed.
+
+use std::collections::VecDeque;
+
+use vigil_detection::engine::Engine;
+use vigil_detection::evidence::Text;
+use vigil_detection::session::Alert;
+use vigil_detection::types::game_context_name;
+use vigil_ui::anim::{Spring, ease, motion, motion_level};
+use vigil_ui::cpp::{clampf, minf};
+use vigil_ui::font::{Align, type_ as ty};
+use vigil_ui::gfx::{Color, Rect};
+use vigil_ui::icons::{Icon, draw_icon, draw_logo, logo_dot_center, logo_dot_radius};
+use vigil_ui::widgets::{Ui, chip, chip_width, divider, hash_bytes, hash_id, keycap, keycap_width, mix_id};
+
+use crate::common::{sparkline, trend_label};
+use crate::host::{self, Host};
+use crate::settings::{ConfigCache, Settings};
+use crate::state::{lh, s, tw, txt, txta};
+use crate::suspicion::{Briefing, HaloStyle, Tier, marks_of, player_halo, suspicion_label, tier_of};
+
+const ACTIVATION_LIFE: f32 = 7.5;
+const NOTICE_LIFE: f32 = 2.4;
+const BRIEFING_LIFE: f32 = 7.5;
+const BRIEFING_ROWS: i32 = 4;
+const MAX_TOASTS: i32 = 3;
+const TOAST_W: f32 = 364.0;
+const TOAST_H: f32 = 112.0;
+
+#[derive(Clone, Debug, Default)]
+struct Toast {
+    player_key: Text,
+    name: Text,
+    check: i32,
+    checks: Vec<i32>,
+    confidence: f32,
+    first_confidence: f32,
+    summary: Text,
+    count: i32,
+    born: f64,
+    updated: f64,
+    leaving: f64,
+    x: Spring,
+    y: Spring,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Notice {
+    title: String,
+    body: String,
+    born: f64,
+}
+
+/// What the HUD draws with (`Hud::Context`).
+pub struct HudCtx<'a> {
+    pub ui: &'a mut Ui,
+    pub e: &'a Engine,
+    pub host: &'a mut dyn Host,
+    pub settings: &'a Settings,
+    pub cache: &'a mut ConfigCache,
+    pub now: f64,
+    pub life_sec: f32,
+    pub position: i32,
+    pub menu_key: String,
+    pub show_toasts: bool,
+}
+
+#[derive(Debug)]
+pub struct Hud {
+    toasts: VecDeque<Toast>,
+    notices: VecDeque<Notice>,
+    briefing: Briefing,
+    briefing_at: f64,
+    activation_at: f64,
+    last_life: f32,
+}
+
+impl Default for Hud {
+    fn default() -> Self {
+        Hud {
+            toasts: VecDeque::new(),
+            notices: VecDeque::new(),
+            briefing: Briefing::default(),
+            briefing_at: -100.0,
+            activation_at: -100.0,
+            last_life: 6.0,
+        }
+    }
+}
+
+impl std::fmt::Debug for HudCtx<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("HudCtx")
+    }
+}
+
+impl Hud {
+    pub fn show_briefing(&mut self, b: &Briefing, now: f64) {
+        if b.entries.is_empty() {
+            return;
+        }
+        self.briefing = b.clone();
+        self.briefing_at = now;
+    }
+
+    pub fn on_alert(&mut self, a: &Alert, now: f64) {
+        for t in &mut self.toasts {
+            if t.player_key == a.player_key && t.leaving < 0.0 {
+                if !t.checks.contains(&a.check) {
+                    t.checks.push(a.check);
+                }
+                t.check = a.check;
+                t.confidence = a.confidence;
+                t.summary = a.summary.clone();
+                t.count += 1;
+                t.updated = now;
+                return;
+            }
+        }
+        self.toasts.push_front(Toast {
+            player_key: a.player_key.clone(),
+            name: a.name.clone(),
+            check: a.check,
+            checks: vec![a.check],
+            confidence: a.confidence,
+            first_confidence: a.confidence,
+            summary: a.summary.clone(),
+            count: 1,
+            born: now,
+            updated: now,
+            leaving: -1.0,
+            x: Spring::default(),
+            y: Spring::default(),
+        });
+        while self.toasts.len() > 8 {
+            self.toasts.pop_back();
+        }
+    }
+
+    pub fn show_activation(&mut self, now: f64) {
+        self.activation_at = now;
+    }
+
+    pub fn notify(&mut self, title: &str, body: &str, now: f64) {
+        self.notices.push_back(Notice { title: title.to_string(), body: body.to_string(), born: now });
+        while self.notices.len() > 3 {
+            self.notices.pop_front();
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.toasts.clear();
+        self.notices.clear();
+        self.briefing_at = -100.0;
+    }
+
+    pub fn on_scene_changed(&mut self) {
+        self.toasts.clear();
+        self.briefing_at = -100.0;
+        self.briefing = Briefing::default();
+    }
+
+    fn life_of(t: &Toast, base: f32) -> f32 {
+        let mut life = base + 1.5 * (3.min(t.checks.len() as i32 - 1)) as f32;
+        if t.confidence >= 90.0 {
+            life += 2.0;
+        }
+        life
+    }
+
+    pub fn idle(&self, now: f64) -> bool {
+        if now - self.activation_at < f64::from(ACTIVATION_LIFE) + 0.5 {
+            return false;
+        }
+        if now - self.briefing_at < f64::from(BRIEFING_LIFE) + 0.5 {
+            return false;
+        }
+        if !self.notices.is_empty() {
+            return false;
+        }
+        self.toasts.is_empty()
+    }
+
+    /// Player of the newest notification still on screen.
+    pub fn focus_candidate(&self, now: f64) -> Text {
+        for t in &self.toasts {
+            if t.leaving < 0.0 && now - t.updated < f64::from(Hud::life_of(t, self.last_life)) {
+                return t.player_key.clone();
+            }
+        }
+        Text::new()
+    }
+
+    pub fn draw(&mut self, c: &mut HudCtx<'_>) {
+        self.last_life = c.life_sec;
+        if c.show_toasts {
+            self.draw_toasts(c);
+        }
+        self.draw_activation(c);
+        self.draw_briefing(c);
+        self.draw_notices(c);
+    }
+
+    fn draw_toasts(&mut self, c: &mut HudCtx<'_>) {
+        let t = c.ui.th();
+        let checks = c.e.checks();
+        let right = c.position == 0 || c.position == 2;
+        let bottom = c.position >= 2;
+        let (margin, gap) = (18.0f32, 10.0f32);
+
+        for tt in &mut self.toasts {
+            if tt.leaving < 0.0 && c.now - tt.updated > f64::from(Hud::life_of(tt, c.life_sec)) {
+                tt.leaving = c.now;
+            }
+        }
+        self.toasts.retain(|tt| !(tt.leaving >= 0.0 && c.now - tt.leaving > f64::from(motion::TOAST_OUT)));
+
+        let mut slot = 0;
+        let mut hidden = 0;
+        for i in 0..self.toasts.len() {
+            if slot >= MAX_TOASTS {
+                if self.toasts[i].leaving < 0.0 {
+                    hidden += 1;
+                }
+                continue;
+            }
+            let ui = &mut *c.ui;
+            let stack_y = margin + slot as f32 * (TOAST_H + gap);
+            let target_y = if bottom { ui.r.height() - stack_y - TOAST_H } else { stack_y };
+            let dt = ui.dt;
+            let tt = &mut self.toasts[i];
+            if !tt.y.initialized {
+                tt.y.snap(target_y);
+            }
+            let yy = tt.y.step(target_y, dt, motion::REFLOW.stiffness, motion::REFLOW.damping);
+            if !tt.x.initialized {
+                tt.x.snap(1.0);
+            }
+            let mut slide = tt.x.step(0.0, dt, motion::TOAST.stiffness, motion::TOAST.damping);
+            let mut alpha = ease::out_cubic(motion::progress(c.now, tt.born, 0.16));
+            if tt.leaving >= 0.0 {
+                let k = motion::progress(c.now, tt.leaving, motion::TOAST_OUT);
+                alpha = 1.0 - k;
+                slide = k * k * 0.35;
+            }
+            let tt = tt.clone();
+            let travel_x = (TOAST_W + margin + 12.0) * slide * if motion_level() > 0.99 { 1.0 } else { 0.0 };
+            let x = if right { ui.r.width() - TOAST_W - margin + travel_x } else { margin - travel_x };
+            let bx = Rect::new(x, yy, TOAST_W, TOAST_H);
+            let sev = t.severity(tt.confidence);
+            let bump = motion::pulse(c.now, tt.updated) * if tt.updated > tt.born { 1.0 } else { 0.0 };
+
+            ui.r.push_alpha(alpha);
+            ui.r.shadow(bx, 16.0, 30.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.18 } else { 0.55 }), 12.0, 0.0);
+            ui.r.round_rect_gradient(
+                bx,
+                16.0,
+                t.surface_raised.lighter(if t.light { 0.0 } else { 0.035 }),
+                t.surface_raised,
+            );
+            ui.r.round_rect_stroke(bx, 16.0, 1.0, t.border_strong.mix(&sev, 0.25 + 0.5 * bump));
+
+            let marks = marks_of(c.e, c.host, &tt.player_key);
+            let hs = HaloStyle {
+                confidence: tt.confidence,
+                marks,
+                pulse_at: tt.updated,
+                cutout: t.surface_raised,
+                ..HaloStyle::default()
+            };
+            player_halo(
+                c.ui,
+                c.host,
+                mix_id(hash_id("toast-halo"), hash_bytes(&tt.player_key)),
+                &tt.player_key,
+                &tt.name,
+                Rect::new(bx.x + 14.0, bx.y + 16.0, 50.0, 50.0),
+                &hs,
+            );
+            let ui = &mut *c.ui;
+
+            let check_name = if tt.check >= 0 && (tt.check as usize) < checks.len() {
+                checks[tt.check as usize].base.name
+            } else {
+                "Detection"
+            };
+            let mut over = format!("DETECTION \u{b7} {check_name}");
+            if tt.checks.len() > 1 {
+                over += &format!(" +{}", tt.checks.len() - 1);
+            }
+            let tx = bx.x + 76.0;
+            txta(ui, ty::OVERLINE, tx, bx.y + 15.0, &over, sev, Align::Left, TOAST_W - 140.0);
+            if tt.count > 1 {
+                let cnt = format!("\u{d7}{}", tt.count);
+                let cw = chip_width(ui, &cnt);
+                chip(ui, Rect::new(bx.r() - cw - 14.0, bx.y + 11.0, cw, 19.0), &cnt, sev, false);
+            }
+            let nw = txta(ui, ty::TITLE, tx, bx.y + 31.0, &s(&tt.name), t.text, Align::Left, TOAST_W - 180.0);
+            let mut lx = tx + nw + 8.0;
+            if marks.confirmed && lx + 20.0 < bx.r() - 14.0 {
+                draw_icon(&mut ui.r, Icon::ShieldCheck, lx, bx.y + 33.0, 16.0, t.verdict, 1.7);
+                lx += 22.0;
+            }
+            trend_label(ui, lx, bx.y + 35.0, tt.confidence - tt.first_confidence, false);
+            txta(ui, ty::SMALL, tx, bx.y + 56.0, &s(&tt.summary), t.text_muted, Align::Left, TOAST_W - 90.0);
+
+            if let Some(ri) = c.e.session().find(&tt.player_key) {
+                let rec = c.e.session().player(ri);
+                if tt.check >= 0 && (tt.check as usize) < rec.checks.len() {
+                    let t1 = c.e.last_time_ms();
+                    sparkline(
+                        ui,
+                        Rect::new(bx.x + 16.0, bx.y + 78.0, 120.0, 18.0),
+                        &rec.checks[tt.check as usize].history,
+                        t1 - 60e3,
+                        t1,
+                        sev.alpha(0.9),
+                        true,
+                    );
+                }
+            }
+            let hint = "Investigate";
+            let hw = tw(ui, ty::CAPTION, hint);
+            let kw = keycap_width(ui, &c.menu_key);
+            let hx = bx.r() - 16.0 - hw - kw - 8.0;
+            keycap(ui, Rect::new(hx, bx.y + 80.0, kw, 20.0), &c.menu_key);
+            txt(ui, ty::CAPTION, hx + kw + 8.0, bx.y + 83.0, hint, t.text_muted);
+            let f = clampf(1.0 - (c.now - tt.updated) as f32 / Hud::life_of(&tt, c.life_sec), 0.0, 1.0);
+            if f > 0.01 {
+                ui.r.round_rect(Rect::new(bx.x + 18.0, bx.b() - 5.0, (bx.w - 36.0) * f, 2.0), 1.0, sev.alpha(0.45));
+            }
+            ui.r.pop_alpha();
+            slot += 1;
+        }
+        if hidden > 0 {
+            let ui = &mut *c.ui;
+            let more = format!("+{hidden} more \u{b7} open Vigil");
+            let w = tw(ui, ty::CAPTION, &more) + 22.0;
+            let stack_y = margin + slot as f32 * (TOAST_H + gap);
+            let y = if bottom { ui.r.height() - stack_y - 24.0 } else { stack_y };
+            let x = if right { ui.r.width() - margin - w } else { margin };
+            let pill = Rect::new(x, y, w, 24.0);
+            ui.r.round_rect(pill, 12.0, t.surface_raised);
+            ui.r.round_rect_stroke(pill, 12.0, 1.0, t.border_strong);
+            let l = lh(ui, ty::CAPTION);
+            txta(ui, ty::CAPTION, pill.cx(), pill.cy() - l * 0.5, &more, t.text_muted, Align::Center, 0.0);
+        }
+    }
+
+    fn draw_activation(&mut self, c: &mut HudCtx<'_>) {
+        let age = c.now - self.activation_at;
+        if age < 0.0 || age > f64::from(ACTIVATION_LIFE) + 0.4 {
+            return;
+        }
+        let t = c.ui.th();
+        let (w, h) = (452.0f32, 196.0f32);
+        let inn = ease::emphasized(motion::progress(c.now, self.activation_at, 0.42));
+        let out = if age > f64::from(ACTIVATION_LIFE) {
+            ease::in_out_cubic(((age - f64::from(ACTIVATION_LIFE)) / 0.4) as f32)
+        } else {
+            0.0
+        };
+        let alpha = inn * (1.0 - out);
+        let y = 26.0 - (1.0 - inn) * motion::travel(26.0) - out * motion::travel(18.0);
+        let ui = &mut *c.ui;
+        let bx = Rect::new((ui.r.width() - w) * 0.5, y, w, h);
+        ui.r.push_alpha(alpha);
+        ui.r.shadow(bx, 20.0, 42.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.2 } else { 0.6 }), 14.0, 0.0);
+        ui.r.round_rect_gradient(bx, 20.0, t.window_top, t.window_bottom);
+        ui.r.round_rect_stroke(bx, 20.0, 1.0, t.border_strong);
+        if t.glow > 0.0 {
+            ui.r.push_clip(bx);
+            ui.r.shadow(
+                Rect::new(bx.x + 20.0, bx.y - 80.0, 160.0, 120.0),
+                60.0,
+                110.0,
+                t.accent.with_alpha(0.10 * t.glow),
+                0.0,
+                0.0,
+            );
+            ui.r.pop_clip();
+        }
+
+        let (lx, ly) = (bx.x + 26.0, bx.y + 24.0);
+        let body = ease::out_cubic(motion::progress(c.now, self.activation_at + 0.1, 0.3));
+        let flame = ease::out_back(motion::progress(c.now, self.activation_at + 0.35, 0.35), 2.2);
+        ui.r.push_alpha(body);
+        draw_logo(&mut ui.r, lx, ly, 40.0, t.text, Color::new(0.0, 0.0, 0.0, 0.0));
+        ui.r.pop_alpha();
+        let d = logo_dot_center();
+        if flame > 0.01 {
+            if t.glow > 0.0 {
+                ui.r.circle(lx + d.x * 40.0, ly + d.y * 40.0, 9.0 * flame, t.accent.with_alpha(0.18 * t.glow));
+            }
+            ui.r.circle(lx + d.x * 40.0, ly + d.y * 40.0, logo_dot_radius() * 40.0 * flame, t.accent);
+        }
+        txt(ui, ty::OVERLINE, bx.x + 82.0, bx.y + 24.0, "VIGIL", t.accent);
+        txt(ui, ty::HEADING, bx.x + 82.0, bx.y + 38.0, "Vigil is active", t.text);
+
+        let rs = host::runtime_status(c.host);
+        let live = c.cache.get(c.settings, c.e).clone();
+        let enabled = c.e.checks().iter().filter(|ch| ch.base.enabled(&live)).count();
+        let detail = c.e.context_detail();
+        let where_ = if c.e.active() {
+            format!(
+                "Monitoring \u{b7} {}",
+                if detail.is_empty() { game_context_name(c.e.context()).to_string() } else { s(detail).into_owned() }
+            )
+        } else {
+            "Monitoring \u{b7} standing by until a game starts".to_string()
+        };
+        let items = [
+            (if rs.hosted { "Attached to Lunar Client" } else { "Attached to the game" }).to_string(),
+            format!("Detection engine \u{b7} {enabled} checks"),
+            where_,
+            "Interface ready".to_string(),
+        ];
+        let ui = &mut *c.ui;
+        for (i, item) in items.iter().enumerate() {
+            let i = i as i32;
+            let k = ease::out_cubic(motion::progress(c.now, self.activation_at + 0.45 + f64::from(i) * 0.13, 0.22));
+            let rx = bx.x + 26.0 + (i % 2) as f32 * (w * 0.5 - 6.0);
+            let ry = bx.y + 86.0 + (i / 2) as f32 * 26.0;
+            ui.r.push_alpha(k);
+            ui.r.circle(rx + 8.0, ry + 8.0, 8.0, t.sev_clear.with_alpha(0.16));
+            draw_icon(&mut ui.r, Icon::Check, rx + 2.0, ry + 2.0, 12.0, t.sev_clear, 2.0);
+            txta(ui, ty::SMALL, rx + 24.0, ry + 1.0, item, t.text_muted, Align::Left, w * 0.5 - 40.0);
+            ui.r.pop_alpha();
+        }
+        divider(ui, bx.x + 22.0, bx.r() - 22.0, bx.b() - 46.0);
+        let kw = keycap_width(ui, &c.menu_key);
+        let mut hx = bx.x + 26.0;
+        txt(ui, ty::SMALL, hx, bx.b() - 31.0, "Press", t.text_muted);
+        hx += tw(ui, ty::SMALL, "Press") + 8.0;
+        keycap(ui, Rect::new(hx, bx.b() - 33.0, kw, 21.0), &c.menu_key);
+        hx += kw + 8.0;
+        txt(ui, ty::SMALL, hx, bx.b() - 31.0, "to open Vigil, or type /vigil in chat.", t.text_muted);
+        let f = clampf(1.0 - age as f32 / ACTIVATION_LIFE, 0.0, 1.0);
+        if f > 0.01 {
+            ui.r.round_rect(Rect::new(bx.x + 22.0, bx.b() - 6.0, (bx.w - 44.0) * f, 2.0), 1.0, t.accent.alpha(0.45));
+        }
+        ui.r.pop_alpha();
+    }
+
+    fn draw_briefing(&mut self, c: &mut HudCtx<'_>) {
+        let age = c.now - self.briefing_at;
+        if age < 0.0 || age > f64::from(BRIEFING_LIFE) + 0.35 || self.briefing.entries.is_empty() {
+            return;
+        }
+        let t = c.ui.th();
+        let rows = BRIEFING_ROWS.min(self.briefing.entries.len() as i32);
+        let more = self.briefing.entries.len() as i32 - rows;
+        let w = 420.0f32;
+        let h = 50.0 + rows as f32 * 38.0 + if more > 0 { 24.0 } else { 0.0 } + 10.0;
+        let inn = ease::emphasized(motion::progress(c.now, self.briefing_at, 0.36));
+        let out = if age > f64::from(BRIEFING_LIFE) {
+            ease::in_out_cubic(((age - f64::from(BRIEFING_LIFE)) / 0.35) as f32)
+        } else {
+            0.0
+        };
+        let top = if c.now - self.activation_at < f64::from(ACTIVATION_LIFE) { 236.0 } else { 26.0 };
+        let ui = &mut *c.ui;
+        let bx = Rect::new(
+            (ui.r.width() - w) * 0.5,
+            top - (1.0 - inn) * motion::travel(16.0) - out * motion::travel(10.0),
+            w,
+            h,
+        );
+        ui.r.push_alpha(inn * (1.0 - out));
+        ui.r.shadow(bx, 18.0, 36.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.18 } else { 0.55 }), 12.0, 0.0);
+        ui.r.round_rect_gradient(bx, 18.0, t.window_top, t.window_bottom);
+        ui.r.round_rect_stroke(bx, 18.0, 1.0, t.border_strong);
+        draw_logo(&mut ui.r, bx.x + 18.0, bx.y + 15.0, 20.0, t.text, t.accent);
+        txt(ui, ty::OVERLINE, bx.x + 46.0, bx.y + 13.0, "MATCH BRIEFING", t.accent);
+        txta(
+            ui,
+            ty::BODY_STRONG,
+            bx.x + 46.0,
+            bx.y + 27.0,
+            &format!("{} players \u{b7} {} worth knowing about", self.briefing.players, self.briefing.entries.len()),
+            t.text,
+            Align::Left,
+            w - 64.0,
+        );
+        let mut y = bx.y + 52.0;
+        for i in 0..rows {
+            let e = self.briefing.entries[i as usize].clone();
+            let k = ease::out_cubic(motion::progress(c.now, self.briefing_at + 0.18 + f64::from(i) * 0.07, 0.24));
+            c.ui.r.push_alpha(k);
+            let hs =
+                HaloStyle { confidence: e.suspicion, marks: e.marks, cutout: t.window_bottom, ..HaloStyle::default() };
+            player_halo(
+                c.ui,
+                c.host,
+                mix_id(hash_id("brief-halo"), hash_bytes(&e.key)),
+                &e.key,
+                &e.name,
+                Rect::new(bx.x + 16.0, y, 30.0, 30.0),
+                &hs,
+            );
+            let ui = &mut *c.ui;
+            txta(ui, ty::BODY_STRONG, bx.x + 56.0, y, &s(&e.name), t.text, Align::Left, w * 0.4);
+            let rc = if e.marks.confirmed {
+                t.verdict
+            } else if e.marks.watched {
+                t.accent
+            } else {
+                t.text_muted
+            };
+            txta(
+                ui,
+                ty::CAPTION,
+                bx.x + 56.0,
+                y + 17.0,
+                &e.reason,
+                if t.light { rc.darker(0.1) } else { rc },
+                Align::Left,
+                w - 180.0,
+            );
+            if tier_of(e.suspicion) != Tier::Clear {
+                suspicion_label(ui, bx.r() - 18.0, y + 8.0, e.suspicion, Align::Right, true);
+            }
+            ui.r.pop_alpha();
+            y += 38.0;
+        }
+        let ui = &mut *c.ui;
+        if more > 0 {
+            txt(
+                ui,
+                ty::CAPTION,
+                bx.x + 56.0,
+                y + 2.0,
+                &format!("+{more} more \u{b7} {} to open Vigil", c.menu_key),
+                t.text_faint,
+            );
+        }
+        let f = clampf(1.0 - age as f32 / BRIEFING_LIFE, 0.0, 1.0);
+        if f > 0.01 {
+            ui.r.round_rect(Rect::new(bx.x + 22.0, bx.b() - 6.0, (bx.w - 44.0) * f, 2.0), 1.0, t.accent.alpha(0.45));
+        }
+        ui.r.pop_alpha();
+    }
+
+    fn draw_notices(&mut self, c: &mut HudCtx<'_>) {
+        let ui = &mut *c.ui;
+        let t = ui.th();
+        while self.notices.front().is_some_and(|n| c.now - n.born > f64::from(NOTICE_LIFE) + 0.3) {
+            self.notices.pop_front();
+        }
+        let mut y = if c.now - self.activation_at < f64::from(ACTIVATION_LIFE) { 236.0 } else { 26.0 };
+        if c.now - self.briefing_at < f64::from(BRIEFING_LIFE) && !self.briefing.entries.is_empty() {
+            y += 60.0 + BRIEFING_ROWS.min(self.briefing.entries.len() as i32) as f32 * 38.0 + 34.0;
+        }
+        for n in &self.notices {
+            let age = c.now - n.born;
+            let inn = ease::out_cubic(motion::progress(c.now, n.born, 0.18));
+            let out = if age > f64::from(NOTICE_LIFE) { ((age - f64::from(NOTICE_LIFE)) / 0.3) as f32 } else { 0.0 };
+            let alpha = clampf(inn * (1.0 - out), 0.0, 1.0);
+            let title_w = tw(ui, ty::BODY_STRONG, &n.title);
+            let bw = if n.body.is_empty() { 0.0 } else { tw(ui, ty::SMALL, &n.body) + 12.0 };
+            let w = title_w + bw + 58.0;
+            let pill = Rect::new((ui.r.width() - w) * 0.5, y - (1.0 - inn) * motion::travel(8.0), w, 38.0);
+            ui.r.push_alpha(alpha);
+            ui.r.shadow(pill, 19.0, 20.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.14 } else { 0.45 }), 6.0, 0.0);
+            ui.r.round_rect(pill, 19.0, t.surface_raised);
+            ui.r.round_rect_stroke(pill, 19.0, 1.0, t.border_strong);
+            draw_logo(&mut ui.r, pill.x + 14.0, pill.y + 10.0, 18.0, t.text, t.accent);
+            let l = lh(ui, ty::BODY_STRONG);
+            txt(ui, ty::BODY_STRONG, pill.x + 40.0, pill.cy() - l * 0.5, &n.title, t.text);
+            if !n.body.is_empty() {
+                let l = lh(ui, ty::SMALL);
+                txt(ui, ty::SMALL, pill.x + 52.0 + title_w, pill.cy() - l * 0.5, &n.body, t.text_muted);
+            }
+            ui.r.pop_alpha();
+            y += 46.0;
+        }
+        let _ = minf;
+    }
+}

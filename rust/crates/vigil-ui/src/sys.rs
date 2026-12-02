@@ -731,6 +731,186 @@ pub fn clipboard_text() -> Option<Vec<u8>> {
     out
 }
 
+// ── The clipboard (P7C: copy, and import of files copied in Explorer) ───────────────────────
+
+const CF_UNICODETEXT: u32 = 13;
+const CF_HDROP: u32 = 15;
+const GMEM_MOVEABLE: u32 = 0x0002;
+const CP_UTF8: u32 = 65001;
+const MAX_PATH: usize = 260;
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    pub safe fn EmptyClipboard() -> i32;
+    fn SetClipboardData(format: u32, mem: Handle) -> Handle;
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GlobalAlloc(flags: u32, bytes: usize) -> Handle;
+    fn GlobalFree(mem: Handle) -> Handle;
+    fn MultiByteToWideChar(cp: u32, flags: u32, s: *const u8, n: i32, w: *mut u16, wn: i32) -> i32;
+    fn WideCharToMultiByte(
+        cp: u32,
+        flags: u32,
+        w: *const u16,
+        wn: i32,
+        s: *mut u8,
+        n: i32,
+        default_char: *const u8,
+        used_default: *mut i32,
+    ) -> i32;
+}
+
+#[link(name = "shell32")]
+unsafe extern "system" {
+    fn DragQueryFileW(drop: Handle, index: u32, file: *mut u16, n: u32) -> u32;
+}
+
+/// `copyToClipboard`: `text` (UTF-8, cut at the first NUL as the C string is) as `CF_UNICODETEXT`.
+pub fn copy_to_clipboard(text: &[u8]) {
+    if OpenClipboard(0) == 0 {
+        return;
+    }
+    EmptyClipboard();
+    let mut c = text[..text.iter().position(|&b| b == 0).unwrap_or(text.len())].to_vec();
+    c.push(0);
+    // SAFETY: `c` is NUL-terminated (length -1 reads up to it); the second call writes at most `n` units
+    // into the locked block of `n` units; the block is handed to the clipboard or freed.
+    unsafe {
+        let n = MultiByteToWideChar(CP_UTF8, 0, c.as_ptr(), -1, std::ptr::null_mut(), 0);
+        if n > 0 {
+            let mem = GlobalAlloc(GMEM_MOVEABLE, n as usize * 2);
+            if mem != 0 {
+                let p = GlobalLock(mem) as *mut u16;
+                if !p.is_null() {
+                    MultiByteToWideChar(CP_UTF8, 0, c.as_ptr(), -1, p, n);
+                    GlobalUnlock(mem);
+                    if SetClipboardData(CF_UNICODETEXT, mem) == 0 {
+                        GlobalFree(mem);
+                    }
+                } else {
+                    GlobalFree(mem);
+                }
+            }
+        }
+    }
+    CloseClipboard();
+}
+
+/// What the clipboard holds for an import (`readClipboardForImport`): up to 32 files copied in Explorer
+/// (`CF_HDROP`), or else its text as UTF-8 (under 9 MB). The C++ UI converted the file names to the ANSI
+/// code page (a file whose name the code page lacks then failed to open); here they stay wide paths, so
+/// such a file opens — the same files for every name the code page can spell.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClipboardImport {
+    pub files: Vec<std::path::PathBuf>,
+    pub text: Vec<u8>,
+}
+
+pub fn read_clipboard_for_import() -> ClipboardImport {
+    let mut out = ClipboardImport::default();
+    if OpenClipboard(0) == 0 {
+        return out;
+    }
+    let h = GetClipboardData(CF_HDROP);
+    if h != 0 {
+        // SAFETY: CF_HDROP data is an HDROP while locked; every buffer passed is as large as declared.
+        unsafe {
+            let drop = GlobalLock(h);
+            if !drop.is_null() {
+                let d = drop as Handle;
+                let n = DragQueryFileW(d, 0xFFFF_FFFF, std::ptr::null_mut(), 0);
+                for i in 0..n.min(32) {
+                    let mut path = [0u16; MAX_PATH];
+                    if DragQueryFileW(d, i, path.as_mut_ptr(), MAX_PATH as u32) != 0 {
+                        use std::os::windows::ffi::OsStringExt;
+                        let len = path.iter().position(|&c| c == 0).unwrap_or(path.len());
+                        out.files.push(std::path::PathBuf::from(std::ffi::OsString::from_wide(&path[..len])));
+                    }
+                }
+                GlobalUnlock(h);
+            }
+        }
+    }
+    if out.files.is_empty() {
+        let h = GetClipboardData(CF_UNICODETEXT);
+        if h != 0 {
+            // SAFETY: CF_UNICODETEXT is NUL-terminated UTF-16 while locked; the second call writes `n`
+            // bytes into a buffer of `n` bytes.
+            unsafe {
+                let w = GlobalLock(h) as *const u16;
+                if !w.is_null() {
+                    let n = WideCharToMultiByte(
+                        CP_UTF8,
+                        0,
+                        w,
+                        -1,
+                        std::ptr::null_mut(),
+                        0,
+                        std::ptr::null(),
+                        std::ptr::null_mut(),
+                    );
+                    if n > 1 && n < 9 * 1024 * 1024 {
+                        let mut buf = vec![0u8; n as usize];
+                        WideCharToMultiByte(
+                            CP_UTF8,
+                            0,
+                            w,
+                            -1,
+                            buf.as_mut_ptr(),
+                            n,
+                            std::ptr::null(),
+                            std::ptr::null_mut(),
+                        );
+                        buf.truncate(n as usize - 1);
+                        out.text = buf;
+                    }
+                    GlobalUnlock(h);
+                }
+            }
+        }
+    }
+    CloseClipboard();
+    out
+}
+
+// ── Local time (the CRT's `localtime_s`, as the C++ UI reads it) ──────────────────────────────
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+struct Tm {
+    sec: i32,
+    min: i32,
+    hour: i32,
+    mday: i32,
+    mon: i32,
+    year: i32,
+    wday: i32,
+    yday: i32,
+    isdst: i32,
+}
+
+unsafe extern "C" {
+    fn _localtime64_s(tm: *mut Tm, t: *const i64) -> i32;
+}
+
+/// Broken-down local time of `t` (seconds since 1970) as `localtime_s` gives it: (year, month 1–12,
+/// day, hour, minute, second); None where the CRT refuses (outside `0 ..= 32 536 799 999`, checked
+/// first: with the default invalid-parameter handler the CRT would terminate the process).
+pub fn local_time(t: i64) -> Option<(i32, i32, i32, i32, i32, i32)> {
+    if !(0..=32_536_799_999).contains(&t) {
+        return None;
+    }
+    let mut tm = Tm::default();
+    // SAFETY: both pointers are valid for the call.
+    let r = unsafe { _localtime64_s(&mut tm, &t) };
+    if r != 0 {
+        return None;
+    }
+    Some((tm.year + 1900, tm.mon + 1, tm.mday, tm.hour, tm.min, tm.sec))
+}
+
 // ── winmm: interface sounds ──────────────────────────────────────────────────────────────────
 
 const SND_ASYNC: u32 = 0x0001;

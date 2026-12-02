@@ -172,7 +172,9 @@ if(VIGIL_RUST_ENGINE)
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/src/*.rs"
-         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/src/*.rs")
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/src/*.rs")
     add_custom_command(OUTPUT "${VIGIL_RS_LIB}"
         COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release -p vigil-ffi --lib
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
@@ -184,6 +186,8 @@ if(VIGIL_RUST_ENGINE)
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/src/identity/nick_skins.inc"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/Cargo.toml"
         COMMENT "cargo build -p vigil-ffi (vigil_rs.lib, static CRT, panic = unwind)"
         VERBATIM)
     add_custom_target(vigil_rs_build DEPENDS "${VIGIL_RS_LIB}")
@@ -191,7 +195,7 @@ if(VIGIL_RUST_ENGINE)
     # What Rust's std needs (`cargo rustc -p vigil-ffi --crate-type staticlib -- --print
     # native-static-libs`; the static CRT, libcmt, is already the C++ default with /MT).
     set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
-                          INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp")
+                          INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32")
     add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp)
     target_link_libraries(vigil_shadow PUBLIC vigil_shadow_core vigil_rs)
     add_dependencies(vigil_shadow vigil_rs_build)
@@ -206,6 +210,10 @@ if(VIGIL_RUST_ENGINE)
         src/shadow/services_driver.cpp
     )
     target_link_libraries(vigil_services_driver PUBLIC vigil_services vigil_shadow)
+    # RUST_PLAN.md P7C (P7C_PLAN.md §2.4): the Rust UI behind the C ABI with its host (rust_ui) and the
+    # driver that picks the interface that draws (the Rust UI; the C++ UI as the fallback and take-over).
+    add_library(vigil_ui_driver STATIC src/shadow/rust_ui.cpp src/shadow/ui_driver.cpp)
+    target_link_libraries(vigil_ui_driver PUBLIC vigil_ui vigil_shadow vigil_services_driver)
 endif()
 
 # ── Vigil.dll (runtime injected into the game) and Vigil.exe (the only file users run) ───────
@@ -229,7 +237,7 @@ if(VIGIL_BUILD_DLL)
         assets/vigil.rc
     )
     target_include_directories(Vigil PRIVATE ${JNI_INCLUDE_DIRS})
-    target_link_libraries(Vigil PRIVATE vigil_ui vigil_shadow vigil_services_driver bcrypt version)
+    target_link_libraries(Vigil PRIVATE vigil_ui vigil_ui_driver vigil_shadow vigil_services_driver bcrypt version)
 
     # Vigil.exe embeds Vigil.dll as a plain (uncompressed, unencrypted) resource and writes it to
     # a fixed, versioned path at run time. The embedding script is generated so it can name the
@@ -251,7 +259,7 @@ endif()
 # ── Preview harness ──────────────────────────────────────────────────────────────────────────
 if(VIGIL_BUILD_PREVIEW)
     add_executable(VigilPreview tools/preview/preview.cpp tools/preview/gallery.cpp assets/vigil.rc)
-    target_link_libraries(VigilPreview PRIVATE vigil_ui vigil_shadow vigil_services_driver)
+    target_link_libraries(VigilPreview PRIVATE vigil_ui vigil_ui_driver vigil_shadow vigil_services_driver)
 endif()
 
 # ── Tests and the trace replay tool ──────────────────────────────────────────────────────────
@@ -388,5 +396,21 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                          --scenes "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ui/gallery"
                          --work "${CMAKE_BINARY_DIR}/toolkit-parity")
         set_tests_properties(toolkit_parity PROPERTIES SKIP_RETURN_CODE 77)
+        # P7C: the Rust UI against the C++ UI (docs/VALIDATION.md §15). page_parity: both interfaces in
+        # one process (VigilPreview --ui compare), every page, tab, overlay and state × the 9 themes ×
+        # scales 0.8 and 1.4, tolerance 0, with their focus, navigation, label and search probes;
+        # ui_workflows: every mutating workflow on each interface, their marks, settings, records and
+        # host actions compared; ui_switch: the driver, the fallback, the take-over and B1. Skipped
+        # (77) without framebuffer objects, as toolkit_parity.
+        add_test(NAME page_parity
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/page_parity.py"
+                         --preview "$<TARGET_FILE:VigilPreview>" --work "${CMAKE_BINARY_DIR}/page-parity")
+        add_test(NAME ui_workflows
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/ui_workflows.py"
+                         --preview "$<TARGET_FILE:VigilPreview>" --work "${CMAKE_BINARY_DIR}/ui-workflows")
+        add_test(NAME ui_switch
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/ui_switch.py"
+                         --preview "$<TARGET_FILE:VigilPreview>" --work "${CMAKE_BINARY_DIR}/ui-switch")
+        set_tests_properties(page_parity ui_workflows ui_switch PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endif()

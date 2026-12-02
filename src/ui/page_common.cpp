@@ -98,11 +98,19 @@ std::string agoLabel(double nowMs, double thenMs) {
     return std::to_string(static_cast<int>(s / 3600)) + "h ago";
 }
 
-std::string epochAgoLabel(double epochMs) {
+namespace {
+double g_epochOverride = 0.0;
+}  // namespace
+
+void setEpochOverride(double epochMs) { g_epochOverride = epochMs; }
+
+double epochNowMs() {
+    if (g_epochOverride != 0.0) return g_epochOverride;
     using namespace std::chrono;
-    const double now = static_cast<double>(duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
-    return agoLabel(now, epochMs);
+    return static_cast<double>(duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
 }
+
+std::string epochAgoLabel(double epochMs) { return agoLabel(epochNowMs(), epochMs); }
 
 float pageHeader(PageContext& ctx, const Rect& area, std::string_view title, std::string_view subtitle) {
     const Theme& t = ctx.ui.th();

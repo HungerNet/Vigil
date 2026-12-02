@@ -56,6 +56,14 @@ struct ServicesInfo {
     unsigned abi = 0;
 };
 
+// The interface itself (RUST_PLAN P7C): which UI draws (Diagnostics "Interface", the report).
+struct InterfaceInfo {
+    std::string mode;            // "Rust", "C++ - fallback", "C++ - took over from Rust", ...
+    std::string reason;          // why the C++ UI draws (one line, no player names)
+    std::uint64_t frames = 0;    // frames the drawing interface rendered
+    double avgMicros = 0.0, peakMicros = 0.0;
+};
+
 // Health of the runtime as reported by the host (Status page, rail health card).
 struct RuntimeStatus {
     bool hosted = false;               // running inside the game (false in the preview)
@@ -84,6 +92,7 @@ struct RuntimeStatus {
     std::vector<std::string> bindingNotes;   // "missing: isBurning", "posX → s"
     EngineInfo engine;
     ServicesInfo services;
+    InterfaceInfo iface;   // not "interface": a macro of the Windows COM headers
 };
 
 // Diagnostic trace recording (Status → Diagnostics). Hosts that can't record report !supported.
@@ -165,6 +174,14 @@ public:
 
     // Release GL objects (context about to be destroyed).
     void releaseGraphics();
+
+    // RUST_PLAN P7C: while the Rust UI draws (shadow/ui_driver.h), this App follows without drawing:
+    // its theme (the nametag colors read it) and its alert, briefing and scene cursors, so a take-over
+    // starts where the Rust UI was. Same thread as render.
+    void follow(double nowMs);
+    // The test harness's probes, the twin of vigil_app::App::trace: 1 focus (the focused control and
+    // the focus order of the last frame), 2 the search results for rg, 3 the navigation state.
+    std::string trace(std::uint32_t kind, const std::string& arg);
 
 private:
     App();

@@ -1,0 +1,32 @@
+[package]
+name = "vigil-app"
+description = "Vigil's interface in Rust (RUST_PLAN.md P7C): the pages, the HUD, the shell, onboarding, search, records and the suspicion language on the vigil-ui toolkit, reading the Rust engine directly"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Only the workspace's own crates (P7C_PLAN.md §2.1). Vigil.dll registers the fonts from its own
+# resources, so vigil-ui's embedded copies are not linked (default-features = false).
+[dependencies]
+vigil-detection = { path = "../vigil-detection" }
+vigil-formats = { path = "../vigil-formats" }
+vigil-services = { path = "../vigil-services" }
+vigil-ui = { path = "../vigil-ui", default-features = false }
+
+[dev-dependencies]
+vigil-ui = { path = "../vigil-ui" }
+
+# The workspace lints (unsafe code forbidden: everything platform-specific is vigil-ui's sys module),
+# plus the four clippy allowances vigil-ui has for an expression-for-expression port (P7B_PLAN.md
+# §3.1): C++ literals, parameter lists and index loops stay as they are.
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+approx_constant = "allow"
+excessive_precision = "allow"
+too_many_arguments = "allow"
+needless_range_loop = "allow"

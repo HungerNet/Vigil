@@ -1,5 +1,5 @@
 run: false
-version: '1.0-dev.24'
+version: '1.0-dev.25'
 description: |
   Dev 1:
   - Initial release
@@ -85,3 +85,12 @@ description: |
     - C++ services removed
   - Rust rewrite Phase 7B:
     - Begin work toward UI migration
+  Dev 25:
+  - Rust rewrite Phase 7C:
+    - Rust UI now drives Vigil
+    - Ported pages, HUD, onboarding, records, search, settings, and shell to Rust
+    - Added UI driver, fallback, and takeover handling
+    - Added page parity, workflow parity, keyboard parity, and search validation
+    - Added Rust UI diagnostics and performance instrumentation
+    - Fixed alert handling after engine restarts
+    - Retained the C++ UI as a hidden fallback for final validation

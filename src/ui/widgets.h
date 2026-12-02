@@ -91,6 +91,14 @@ public:
     // nothing is focusable.
     bool moveFocus(int direction);
     std::size_t focusableCount() const { return focusables_.size(); }
+    // Keyboard traces (the test harness, RUST_PLAN P7C): the controls of the last frame in focus order
+    // with their screen rectangles, and the focused one's rectangle.
+    std::vector<std::pair<Id, Rect>> focusOrder() const {
+        std::vector<std::pair<Id, Rect>> v;
+        for (const Focusable& f : focusables_) v.push_back({f.id, f.rc});
+        return v;
+    }
+    Rect focusRect() const { return focusRect_; }
     // Scroll regions report themselves so a newly focused control can be scrolled into view.
     void pushScrollRegion(Id id) { scrollStack_.push_back(id); }
     void popScrollRegion() { if (!scrollStack_.empty()) scrollStack_.pop_back(); }

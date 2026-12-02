@@ -192,6 +192,9 @@ pub fn layout() -> Vec<u64> {
     all.extend(of!(VigilRsWStr; ptr, len));
     // ABI 4.
     all.extend(of!(VigilRsIdentityHost; context, config, fetch, log, tap, clock, pause_ms));
+    // ABI 5.
+    all.extend(of!(VigilRsUiHost; context, query, action, fonts));
+    all.extend(of!(VigilRsUiState; frames, open, close_finished, text_input_active, cursor));
     all
 }
 
@@ -1424,4 +1427,436 @@ pub unsafe extern "C" fn vigil_rs_identity_selftest_panic(handle: *const VigilRs
             Ok(())
         })
     }
+}
+
+// ── The interface (ABI 5, P7C_PLAN.md §2.5) ───────────────────────────────────────────────────
+
+/// A host's answer (opaque to C), written through [`vigil_rs_out_put`] during a `query` callback.
+#[derive(Debug, Default)]
+pub struct VigilRsOut {
+    data: Vec<u8>,
+}
+
+/// The host side of the Rust interface (`VigilRsUiHost`). `query` answers with a `wire` record
+/// (`vigil_app::wire`) through [`vigil_rs_out_put`]; `action` performs an action and returns its
+/// result. Both are called only from inside a `vigil_rs_ui_*` call, on its thread, and must not
+/// unwind or call back into the interface. `fonts` are the four faces (Regular, Medium, SemiBold,
+/// Display SemiBold) as the module's resources hold them: they must stay valid for the life of the
+/// process (an empty range: that face is not registered).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VigilRsUiHost {
+    pub context: *mut c_void,
+    pub query: Option<unsafe extern "C" fn(*mut c_void, u32, VigilRsStr, *mut VigilRsOut)>,
+    pub action: Option<unsafe extern "C" fn(*mut c_void, u32, VigilRsStr, f64) -> i32>,
+    pub fonts: [VigilRsStr; 4],
+}
+
+/// The interface's state as the host polls it (`VigilRsUiState`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct VigilRsUiState {
+    pub frames: u64,
+    pub open: u8,
+    pub close_finished: u8,
+    pub text_input_active: u8,
+    pub cursor: u8,
+}
+
+/// The host, as the interface calls it.
+struct UiHost(VigilRsUiHost);
+
+impl vigil_app::host::Host for UiHost {
+    fn query(&mut self, q: vigil_app::host::Query, arg: &[u8]) -> Vec<u8> {
+        let mut out = VigilRsOut::default();
+        if let Some(f) = self.0.query {
+            // SAFETY: the host's contract: a live callback; `arg` and `out` outlive the call.
+            unsafe { f(self.0.context, q as u32, VigilRsStr::of(arg), &mut out) };
+        }
+        out.data
+    }
+    fn action(&mut self, a: vigil_app::host::Action, arg: &[u8], number: f64) -> i32 {
+        match self.0.action {
+            // SAFETY: the host's contract; `arg` outlives the call.
+            Some(f) => unsafe { f(self.0.context, a as u32, VigilRsStr::of(arg), number) },
+            None => 0,
+        }
+    }
+}
+
+/// The Rust interface (`VigilRsUi`, opaque to C): `vigil_app::App` with the host. Used by one thread
+/// (the game's client thread, which also runs the engine and renders).
+pub struct VigilRsUi {
+    app: vigil_app::App,
+    host: UiHost,
+    poisoned: bool,
+    message: Vec<u8>,
+    frames: u64,
+    /// Fault injection: 2 the next input panics, 3 the next command panics, 4 the next marks
+    /// application panics.
+    panic_next: u32,
+}
+
+impl std::fmt::Debug for VigilRsUi {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("VigilRsUi")
+    }
+}
+
+/// Runs `f` on the interface behind `ui`, inside `catch_unwind`; a panic poisons the interface and
+/// restores the GL state a frame in progress saved.
+///
+/// # Safety
+/// `ui` is null or a live handle from [`vigil_rs_ui_new`], not used by another thread.
+unsafe fn call_ui(ui: *mut VigilRsUi, f: impl FnOnce(&mut VigilRsUi) -> Result<(), String>) -> i32 {
+    // SAFETY: the caller guarantees `ui` is null or live and exclusively ours for this call.
+    let Some(u) = (unsafe { ui.as_mut() }) else { return STATUS_REFUSED };
+    if u.poisoned {
+        return STATUS_POISONED;
+    }
+    match panic::catch_unwind(AssertUnwindSafe(|| f(u))) {
+        Ok(Ok(())) => STATUS_OK,
+        Ok(Err(m)) => {
+            u.message = m.into_bytes();
+            STATUS_REFUSED
+        }
+        Err(_) => {
+            u.poisoned = true;
+            u.message = panic_text();
+            // The game's GL state must be what it was before the frame (P7C_PLAN.md §2.9).
+            let _ = panic::catch_unwind(AssertUnwindSafe(|| u.app.abort_frame()));
+            STATUS_PANICKED
+        }
+    }
+}
+
+/// Writes a host's answer (from a `query` callback). Null is ignored; an answer beyond
+/// [`MAX_DOCUMENT`] is dropped (the interface then uses its default).
+///
+/// # Safety
+/// `out` is null or the pointer the `query` callback received, during that call; `data` satisfies
+/// the range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_out_put(out: *mut VigilRsOut, data: VigilRsStr) {
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: the caller's contract for `out`.
+        let Some(o) = (unsafe { out.as_mut() }) else { return };
+        // SAFETY: the caller's contract for the range.
+        o.data = unsafe { bytes(&data, MAX_DOCUMENT, "answer") }.map(<[u8]>::to_vec).unwrap_or_default();
+    }));
+}
+
+/// Creates the interface with the host's callbacks; `*out` receives the handle (null on failure).
+///
+/// # Safety
+/// `host` is null or valid for one read and satisfies [`VigilRsUiHost`]'s contract; `out` is null or
+/// valid for one pointer write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_new(host: *const VigilRsUiHost, out: *mut *mut VigilRsUi) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    install_hook();
+    // SAFETY: `host` is null or readable (the caller's contract).
+    let Some(h) = (unsafe { host.as_ref() }).copied() else {
+        // SAFETY: `out` is non-null and writable.
+        unsafe { out.write(std::ptr::null_mut()) };
+        return STATUS_REFUSED;
+    };
+    let made = panic::catch_unwind(AssertUnwindSafe(|| {
+        let mut faces: [&'static [u8]; 4] = [&[]; 4];
+        for (i, f) in h.fonts.iter().enumerate() {
+            // SAFETY: the host's contract: the fonts live as long as the process (module resources).
+            faces[i] = unsafe { bytes(f, MAX_DOCUMENT, "font") }.unwrap_or(&[]);
+        }
+        if faces.iter().all(|f| !f.is_empty()) {
+            vigil_ui::font::set_font_data(faces);
+        }
+        Box::into_raw(Box::new(VigilRsUi {
+            app: vigil_app::App::new(),
+            host: UiHost(h),
+            poisoned: false,
+            message: Vec::new(),
+            frames: 0,
+            panic_next: 0,
+        }))
+    }));
+    let (handle, status) = match made {
+        Ok(p) => (p, STATUS_OK),
+        Err(_) => (std::ptr::null_mut(), STATUS_PANICKED),
+    };
+    // SAFETY: `out` is non-null and writable.
+    unsafe { out.write(handle) };
+    status
+}
+
+/// Destroys the interface (null is ignored). The GL objects it made should be released first
+/// ([`vigil_rs_ui_command`] 11) while the context is current.
+///
+/// # Safety
+/// `ui` is null or a live handle from [`vigil_rs_ui_new`], freed exactly once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_free(ui: *mut VigilRsUi) {
+    if ui.is_null() {
+        return;
+    }
+    // SAFETY: the handle came from Box::into_raw in vigil_rs_ui_new and is freed once.
+    let boxed = unsafe { Box::from_raw(ui) };
+    let _ = panic::catch_unwind(AssertUnwindSafe(move || drop(boxed)));
+}
+
+/// One frame with the GL context current: the menu when open, the HUD otherwise. `engine` is the
+/// running Rust engine (null, or a poisoned one: the interface's own marks store); the frame reads it
+/// and the user's marks edits are applied to it afterwards — a panic while applying them poisons the
+/// engine (the host restarts it) and not the interface.
+///
+/// # Safety
+/// `ui` as for [`vigil_rs_ui_free`] (live); `engine` is null or a live engine handle not used by
+/// another thread during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_render(
+    ui: *mut VigilRsUi,
+    engine: *mut VigilRsEngine,
+    generation: u64,
+    width: i32,
+    height: i32,
+    now_ms: f64,
+    in_game_hud: u32,
+) -> i32 {
+    // SAFETY: the caller's contract for `engine`.
+    let eng = unsafe { engine.as_mut() }.filter(|e| !e.poisoned);
+    let mut edits = Vec::new();
+    // SAFETY: the caller's contract for `ui`.
+    let status = unsafe {
+        call_ui(ui, |u| {
+            let e = eng.as_deref().map(|e| e.handle.engine());
+            edits = u.app.render(&mut u.host, e, generation, width, height, now_ms, in_game_hud != 0);
+            u.frames += 1;
+            Ok(())
+        })
+    };
+    if status != STATUS_OK || edits.is_empty() {
+        return status;
+    }
+    // SAFETY: the caller's contract for `ui` (live, ours); read only for the injected fault.
+    // Each injected fault is consumed only by its own place (an input in between must not clear it).
+    let inject = unsafe { ui.as_mut() }.is_some_and(|u| {
+        u.panic_next == 4 && {
+            u.panic_next = 0;
+            true
+        }
+    });
+    if let Some(e) = eng {
+        let applied = panic::catch_unwind(AssertUnwindSafe(|| {
+            if inject {
+                panic!("vigil_rs UI self-test panic while applying marks edits (expected)");
+            }
+            vigil_app::state::apply_edits(e.handle.engine_mut(), edits)
+        }));
+        if applied.is_err() {
+            // The engine may be half-way through an edit: it is never used again (the host restarts it).
+            e.poisoned = true;
+            e.message = panic_text();
+        }
+    }
+    STATUS_OK
+}
+
+/// Window input, in client pixels: `kind` 1 mouse move (`a`, `b`), 2 button (`a` button, `b` down,
+/// `c`, `d` position), 3 wheel (`f` notches), 4 character (`a` code point), 5 key (`a` virtual key,
+/// `b` down, `c` ctrl, `d` shift).
+///
+/// # Safety
+/// `ui` as for [`vigil_rs_ui_free`] (live).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_input(
+    ui: *mut VigilRsUi,
+    kind: u32,
+    a: i32,
+    b: i32,
+    c: i32,
+    d: i32,
+    f: f64,
+) -> i32 {
+    // SAFETY: the caller's contract for `ui`.
+    unsafe {
+        call_ui(ui, |u| {
+            if u.panic_next == 2 {
+                u.panic_next = 0;
+                panic!("vigil_rs UI self-test panic in input (expected)");
+            }
+            match kind {
+                1 => u.app.on_mouse_move(a, b),
+                2 => u.app.on_mouse_button(a, b != 0, c, d),
+                3 => u.app.on_mouse_wheel(f as f32),
+                4 => u.app.on_char(a as u32),
+                5 => u.app.on_key(a, b != 0, c != 0, d != 0),
+                _ => return Err(format!("unknown input kind {kind}")),
+            }
+            Ok(())
+        })
+    }
+}
+
+/// A command (the C++ `App` interface): 1 open, 2 request close, 3 force close, 4 acknowledge
+/// closed, 5 focus player (`s1` key), 6 open to (`s1` page, `s2` player key, `s3` tab, `s4`
+/// section), 7 open search (`s1` query), 8 preview option (`s1`), 9 show activation, 10 notify (`s1`
+/// title, `s2` body), 11 release graphics, 12 preview framebuffer (`s1` "1" or "0"), 13 records
+/// folder (`s1`), 14 initialize (settings, records folder, version from the host), 15 the wall clock the
+/// labels read (`s1` epoch ms, "0": the system clock; the preview harness, never the game).
+///
+/// # Safety
+/// `ui` as for [`vigil_rs_ui_free`] (live); every range satisfies the range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_command(
+    ui: *mut VigilRsUi,
+    kind: u32,
+    s1: VigilRsStr,
+    s2: VigilRsStr,
+    s3: VigilRsStr,
+    s4: VigilRsStr,
+) -> i32 {
+    // SAFETY: the caller's contract for `ui` and the ranges.
+    unsafe {
+        call_ui(ui, |u| {
+            if u.panic_next == 3 {
+                u.panic_next = 0;
+                panic!("vigil_rs UI self-test panic in a command (expected)");
+            }
+            // The ranges are read under the enclosing unsafe block (the caller's contract).
+            let text = |s: &VigilRsStr| -> Result<String, String> {
+                Ok(String::from_utf8_lossy(bytes(s, MAX_STRING, "argument")?).into_owned())
+            };
+            let raw = |s: &VigilRsStr| -> Result<Vec<u8>, String> { Ok(bytes(s, MAX_STRING, "argument")?.to_vec()) };
+            match kind {
+                1 => u.app.open(),
+                2 => u.app.request_close(),
+                3 => u.app.force_close(),
+                4 => u.app.acknowledge_closed(),
+                5 => u.app.focus_player(&raw(&s1)?),
+                6 => u.app.open_to(&text(&s1)?, &raw(&s2)?, &text(&s3)?, &text(&s4)?),
+                7 => u.app.open_search_with(&text(&s1)?),
+                8 => u.app.preview_option(&text(&s1)?),
+                9 => u.app.show_activation(),
+                10 => u.app.notify(&text(&s1)?, &text(&s2)?),
+                11 => u.app.release_graphics(),
+                12 => u.app.set_preview_mode(text(&s1)? == "1"),
+                13 => u.app.records.configure(&text(&s1)?),
+                14 => u.app.initialize(&mut u.host),
+                15 => vigil_app::common::set_epoch_override(text(&s1)?.parse::<f64>().map_err(|e| e.to_string())?),
+                _ => return Err(format!("unknown command {kind}")),
+            }
+            Ok(())
+        })
+    }
+}
+
+/// The interface's state (open, close finished, text input active, cursor: 0 arrow, 1 hand, 2 text,
+/// 3 resize; frames rendered). A poisoned interface reports closed and returns
+/// [`STATUS_POISONED`].
+///
+/// # Safety
+/// `ui` as for [`vigil_rs_ui_free`] (live); `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_state(ui: *mut VigilRsUi, out: *mut VigilRsUiState) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    let mut st = VigilRsUiState::default();
+    // SAFETY: the caller's contract for `ui`.
+    let status = unsafe {
+        call_ui(ui, |u| {
+            st.frames = u.frames;
+            st.open = u8::from(u.app.is_open());
+            st.close_finished = u8::from(u.app.close_finished());
+            st.text_input_active = u8::from(u.app.text_input_active());
+            st.cursor = match u.app.cursor() {
+                vigil_ui::widgets::Cursor::Arrow => 0,
+                vigil_ui::widgets::Cursor::Hand => 1,
+                vigil_ui::widgets::Cursor::IBeam => 2,
+                vigil_ui::widgets::Cursor::Resize => 3,
+            };
+            Ok(())
+        })
+    };
+    // SAFETY: `out` is non-null and writable.
+    unsafe { out.write(st) };
+    status
+}
+
+/// The test harness's probes (`vigil_app::App::trace`): `kind` 1 focus, 2 search results for `arg`,
+/// 3 navigation state; the text goes out as a Rust-owned buffer ([`vigil_rs_buffer_free`]).
+///
+/// # Safety
+/// `ui` as for [`vigil_rs_ui_free`] (live); `engine` as for [`vigil_rs_ui_render`]; `arg` satisfies the
+/// range contract; `out` is non-null and valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_trace(
+    ui: *mut VigilRsUi,
+    engine: *mut VigilRsEngine,
+    kind: u32,
+    arg: VigilRsStr,
+    out: *mut VigilRsBuffer,
+) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    // SAFETY: the caller's contract for `engine`.
+    let eng = unsafe { engine.as_ref() }.filter(|e| !e.poisoned);
+    let mut text = String::new();
+    // SAFETY: the caller's contract for `ui` and `arg`.
+    let status = unsafe {
+        call_ui(ui, |u| {
+            let a = String::from_utf8_lossy(bytes(&arg, MAX_STRING, "argument")?).into_owned();
+            text = u.app.trace(&mut u.host, eng.map(|e| e.handle.engine()), kind, &a);
+            Ok(())
+        })
+    };
+    let buffer = if status == STATUS_OK {
+        into_buffer(text.into_bytes())
+    } else {
+        VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 }
+    };
+    // SAFETY: `out` is non-null and writable.
+    unsafe { out.write(buffer) };
+    status
+}
+
+/// Copies the last refusal or panic message (UTF-8, not NUL-terminated) into `buf` (at most `cap`
+/// bytes) and returns its full length.
+///
+/// # Safety
+/// `ui` is null or live; a non-null `buf` is writable for `cap` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_message(ui: *const VigilRsUi, buf: *mut u8, cap: usize) -> usize {
+    // SAFETY: the caller's contract for `ui` (read only).
+    let Some(u) = (unsafe { ui.as_ref() }) else { return 0 };
+    let n = u.message.len().min(cap);
+    if n > 0 && !buf.is_null() {
+        // SAFETY: `buf` is writable for `cap >= n` bytes and cannot overlap the handle's vector.
+        unsafe { std::ptr::copy_nonoverlapping(u.message.as_ptr(), buf, n) };
+    }
+    u.message.len()
+}
+
+/// Test entry (the take-over tests): `1` the next menu frame panics after GL `begin` (the GL state
+/// is restored); `2` the next input, `3` the next command panics (the interface is poisoned); `4`
+/// applying the next frame's marks edits panics (the engine is poisoned, not the interface). Never
+/// called by the DLL.
+///
+/// # Safety
+/// `ui` is null or live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_ui_selftest_panic(ui: *mut VigilRsUi, place: u32) -> i32 {
+    // SAFETY: the caller's contract for `ui`.
+    let Some(u) = (unsafe { ui.as_mut() }) else { return STATUS_REFUSED };
+    if u.poisoned {
+        return STATUS_POISONED;
+    }
+    match place {
+        1 => u.app.test_panic_in_frame = true,
+        2..=4 => u.panic_next = place,
+        _ => return STATUS_REFUSED,
+    }
+    STATUS_OK
 }

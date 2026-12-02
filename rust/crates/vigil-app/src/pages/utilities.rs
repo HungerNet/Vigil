@@ -1,0 +1,431 @@
+//! `src/ui/page_utilities.cpp`: the optional Bed Wars helpers (Auto Who, Fast Buy, Party Detector,
+//! Party Queue Detector) and the identity tools. Each card says what the tool does, whether it is doing
+//! anything right now, how to toggle it from the game, and what it did recently.
+
+use vigil_ui::anim::motion;
+use vigil_ui::cpp::maxf;
+use vigil_ui::font::{Align, type_ as ty};
+use vigil_ui::gfx::Rect;
+use vigil_ui::icons::{Icon, draw_icon};
+use vigil_ui::widgets::{
+    begin_scroll, card, divider, end_scroll, hash_id, hash_id_seed, key_name, keycap, keycap_width, mix_id,
+    scroll_to_flash, section_header, status_dot, toggle,
+};
+
+use crate::common::{epoch_ago_label, page_header, page_purpose};
+use crate::host::{self, ActivityKind, LiveState, kind_name};
+use crate::pages::settings::reveal_setting;
+use crate::rows::{setting_row, setting_row_height};
+use crate::state::{Ctx, Page, txt, txta};
+
+struct UtilityInfo {
+    kind: ActivityKind,
+    icon: Icon,
+    name: &'static str,
+    enabled: Option<usize>,
+    key: Option<usize>,
+    options: Vec<Option<usize>>,
+}
+
+fn context_status(k: ActivityKind, on: bool, live: &LiveState) -> String {
+    if !on {
+        return "Off".into();
+    }
+    if live.hosted && !live.hypixel {
+        return "Waiting for Hypixel".into();
+    }
+    match k {
+        ActivityKind::AutoWho => {
+            (if live.hosted && !live.chat_reader { "Chat unavailable" } else { "Ready for the next game" }).into()
+        }
+        ActivityKind::FastBuy => {
+            (if live.quick_buy_open { "Quick Buy open \u{b7} active" } else { "Active in the Quick Buy shop" }).into()
+        }
+        ActivityKind::PartyChat => {
+            if live.hosted && !live.chat_reader {
+                return "Chat unavailable".into();
+            }
+            (if live.bedwars_pregame { "Watching this lobby" } else { "Waiting for a Bed Wars lobby" }).into()
+        }
+        ActivityKind::PartyQueue => {
+            if !live.bedwars_pregame {
+                return "Waiting for a Bed Wars queue".into();
+            }
+            if live.queue_max_party == 1 {
+                return "Solo queue \u{b7} nothing to detect".into();
+            }
+            if live.queue_max_party > 1 {
+                format!("Watching \u{b7} parties up to {}", live.queue_max_party)
+            } else {
+                "Watching \u{b7} mode unknown".into()
+            }
+        }
+    }
+}
+
+fn kind_icon(k: ActivityKind) -> Icon {
+    match k {
+        ActivityKind::AutoWho => Icon::Chat,
+        ActivityKind::FastBuy => Icon::Shop,
+        ActivityKind::PartyChat => Icon::Party,
+        ActivityKind::PartyQueue => Icon::Queue,
+    }
+}
+
+fn utility_card(ctx: &mut Ctx<'_>, u: &UtilityInfo, rc: Rect, live: &LiveState) -> f32 {
+    let t = ctx.ui.th();
+    let on = u.enabled.is_some_and(|i| ctx.settings.get(i).b());
+    let id = hash_id_seed(u.name, 6060);
+    let ui = &mut *ctx.ui;
+    let onv = ui.anim(mix_id(id, 1), if on { 1.0 } else { 0.0 }, motion::SELECT);
+    card(ui, rc, false, -1.0);
+    if onv > 0.01 {
+        ui.r.round_rect_stroke(rc, t.radius_card, 1.0, t.accent.with_alpha(0.35 * onv));
+    }
+    let ic = Rect::new(rc.x + 20.0, rc.y + 20.0, 40.0, 40.0);
+    ui.r.round_rect(ic, 11.0, (if on { t.accent } else { t.text_faint }).with_alpha(if t.light { 0.10 } else { 0.13 }));
+    draw_icon(&mut ui.r, u.icon, ic.x + 10.0, ic.y + 10.0, 20.0, if on { t.accent } else { t.text_muted }, 1.6);
+    txt(ui, ty::TITLE, ic.r() + 14.0, rc.y + 20.0, u.name, t.text);
+    let status = context_status(u.kind, on, live);
+    let problem = status.contains("unavailable") || status.contains("Waiting for Hypixel");
+    let engaged = on && !problem && (status.starts_with("Watching") || status.contains("active"));
+    let sc = if !on {
+        t.text_faint
+    } else if problem {
+        t.sev_notice
+    } else {
+        t.sev_clear
+    };
+    status_dot(ui, ic.r() + 18.0, rc.y + 50.0, sc, engaged);
+    txta(
+        ui,
+        ty::SMALL,
+        ic.r() + 28.0,
+        rc.y + 43.0,
+        &status,
+        if on { t.text } else { t.text_faint },
+        Align::Left,
+        rc.w - 160.0,
+    );
+    if let Some(en) = u.enabled {
+        if toggle(ui, mix_id(id, 2), Rect::new(rc.r() - 60.0, rc.y + 26.0, 40.0, 22.0), on) {
+            ctx.settings.set(ctx.host, en, if on { 0.0 } else { 1.0 });
+            host::activity_add(
+                ctx.host,
+                u.kind,
+                &format!("{}{}", u.name, if on { " turned off" } else { " turned on" }),
+            );
+        }
+    }
+    let ui = &mut *ctx.ui;
+    let mut y = rc.y + 74.0;
+    if let Some(en) = u.enabled {
+        let tip = ctx.settings.get(en).tooltip.clone();
+        y += ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 20.0, y, rc.w - 40.0, &tip, t.text_muted, 3.0, 0)
+            + 12.0;
+    }
+    if let Some(k) = u.key {
+        let code = ctx.settings.get(k).i();
+        let kn = key_name(code);
+        txt(ui, ty::CAPTION, rc.x + 20.0, y + 3.0, "SHORTCUT", t.text_faint);
+        let kw = keycap_width(ui, &kn);
+        let kr = Rect::new(rc.x + 90.0, y, kw, 22.0);
+        let (clicked, kh, _) = ui.pressable(mix_id(id, 3), &kr.inset(-4.0));
+        keycap(ui, kr, &kn);
+        txt(
+            ui,
+            ty::CAPTION,
+            kr.r() + 10.0,
+            y + 3.0,
+            if code != 0 { "toggles in game" } else { "click to assign" },
+            if kh { t.text } else { t.text_faint },
+        );
+        if clicked {
+            let key = ctx.settings.get(k).key.clone();
+            reveal_setting(ctx, &key);
+        }
+        y += 32.0;
+    }
+    for &o in &u.options {
+        if let Some(i) = o {
+            y += setting_row(ctx.ui, ctx.settings, ctx.host, i, rc.x + 10.0, y, rc.w - 30.0).0;
+        }
+    }
+    let recent = host::activity(ctx.host, Some(u.kind), 1);
+    let ui = &mut *ctx.ui;
+    divider(ui, rc.x + 20.0, rc.r() - 20.0, rc.b() - 40.0);
+    let last = recent.first().map_or_else(|| "Nothing yet this session".to_string(), |r| r.text.clone());
+    draw_icon(&mut ui.r, Icon::Clock, rc.x + 20.0, rc.b() - 29.0, 13.0, t.text_faint, 1.4);
+    txta(
+        ui,
+        ty::CAPTION,
+        rc.x + 40.0,
+        rc.b() - 28.0,
+        &last,
+        if recent.is_empty() { t.text_faint } else { t.text_muted },
+        Align::Left,
+        rc.w - 140.0,
+    );
+    if let Some(r) = recent.first() {
+        txta(
+            ui,
+            ty::CAPTION,
+            rc.r() - 20.0,
+            rc.b() - 28.0,
+            &epoch_ago_label(r.time_ms),
+            t.text_faint,
+            Align::Right,
+            0.0,
+        );
+    }
+    y
+}
+
+fn identity_tools(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let t = ctx.ui.th();
+    let st = host::identity_stats(ctx.host);
+    let nicked = host::identity_nicked(ctx.host).len();
+    let mut y = y;
+    section_header(
+        ctx.ui,
+        x + 4.0,
+        y,
+        "IDENTITY TOOLS",
+        "denickers \u{b7} only for nicked players, only when you turn them on",
+    );
+    y += 24.0;
+    let gap = 14.0f32;
+    let cw = (w - gap) * 0.5;
+    let skin = ctx.settings.index_of("identity.skinDenick");
+    let auto = ctx.settings.index_of("identity.autoLookup");
+    let announce = ctx.settings.index_of("identity.announce");
+    let number = ctx.settings.index_of("identity.numberDenick");
+    let bordic = ctx.settings.index_of("identity.bordicKey");
+    let skin_on = skin.is_some_and(|i| ctx.settings.get(i).b());
+    let num_on = number.is_some_and(|i| ctx.settings.get(i).b());
+    let has_key = bordic.is_some_and(|i| !ctx.settings.get(i).text.is_empty());
+    struct Tool {
+        name: &'static str,
+        icon: Icon,
+        enabled: Option<usize>,
+        options: Vec<Option<usize>>,
+        status: String,
+        problem: bool,
+    }
+    let tools = [
+        Tool {
+            name: "Skin denicker",
+            icon: Icon::Mask,
+            enabled: skin,
+            options: vec![auto, announce],
+            status: if !skin_on {
+                "Off".into()
+            } else if nicked == 0 {
+                "Ready \u{b7} no nicked players yet".into()
+            } else {
+                format!("{nicked} nicked this session")
+            },
+            problem: false,
+        },
+        Tool {
+            name: "Number denicker",
+            icon: Icon::Identity,
+            enabled: number,
+            options: vec![bordic],
+            status: if !num_on {
+                "Off".into()
+            } else if !has_key {
+                "Needs your Bordic API key".into()
+            } else {
+                "Ready \u{b7} watches Bed Wars counters".into()
+            },
+            problem: num_on && !has_key,
+        },
+    ];
+    let mut tallest = 0f32;
+    for (i, tool) in tools.iter().enumerate() {
+        let opt_h: f32 = tool.options.iter().flatten().map(|&s| setting_row_height(ctx.settings, s)).sum();
+        let ch = 150.0 + opt_h;
+        tallest = maxf(tallest, ch);
+        let rc = Rect::new(x + (cw + gap) * i as f32, y, cw, ch);
+        let on = tool.enabled.is_some_and(|e| ctx.settings.get(e).b());
+        let id = hash_id_seed(tool.name, 6161);
+        let ui = &mut *ctx.ui;
+        card(ui, rc, false, -1.0);
+        if on {
+            ui.r.round_rect_stroke(rc, t.radius_card, 1.0, t.accent.with_alpha(0.35));
+        }
+        let ic = Rect::new(rc.x + 20.0, rc.y + 20.0, 40.0, 40.0);
+        ui.r.round_rect(
+            ic,
+            11.0,
+            (if on { t.accent } else { t.text_faint }).with_alpha(if t.light { 0.10 } else { 0.13 }),
+        );
+        draw_icon(&mut ui.r, tool.icon, ic.x + 10.0, ic.y + 10.0, 20.0, if on { t.accent } else { t.text_muted }, 1.6);
+        txt(ui, ty::TITLE, ic.r() + 14.0, rc.y + 20.0, tool.name, t.text);
+        status_dot(
+            ui,
+            ic.r() + 18.0,
+            rc.y + 50.0,
+            if !on {
+                t.text_faint
+            } else if tool.problem {
+                t.sev_notice
+            } else {
+                t.sev_clear
+            },
+            false,
+        );
+        txta(
+            ui,
+            ty::SMALL,
+            ic.r() + 28.0,
+            rc.y + 43.0,
+            &tool.status,
+            if on { t.text } else { t.text_faint },
+            Align::Left,
+            rc.w - 160.0,
+        );
+        if let Some(en) = tool.enabled {
+            if toggle(ui, mix_id(id, 2), Rect::new(rc.r() - 60.0, rc.y + 26.0, 40.0, 22.0), on) {
+                ctx.settings.set(ctx.host, en, if on { 0.0 } else { 1.0 });
+            }
+        }
+        let ui = &mut *ctx.ui;
+        let mut yy = rc.y + 74.0;
+        if let Some(en) = tool.enabled {
+            let tip = ctx.settings.get(en).tooltip.clone();
+            yy +=
+                ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 20.0, yy, rc.w - 40.0, &tip, t.text_muted, 3.0, 2)
+                    + 10.0;
+        }
+        for &s in tool.options.iter().flatten() {
+            yy += setting_row(ctx.ui, ctx.settings, ctx.host, s, rc.x + 10.0, yy, rc.w - 30.0).0;
+        }
+    }
+    y += tallest + 10.0;
+    let lookups = format!(
+        "{}{} this session{}{}",
+        st.requests,
+        if st.requests == 1 { " lookup" } else { " lookups" },
+        if st.failures != 0 { format!(" \u{b7} {} failed", st.failures) } else { String::new() },
+        if !st.last_error.is_empty() { format!(" ({})", st.last_error) } else { String::new() }
+    );
+    let ui = &mut *ctx.ui;
+    draw_icon(&mut ui.r, Icon::Globe, x + 6.0, y + 1.0, 13.0, t.text_faint, 1.4);
+    txta(
+        ui,
+        ty::CAPTION,
+        x + 26.0,
+        y + 2.0,
+        &format!(
+            "{lookups} \u{b7} Mojang's public profile service and (with your key) Bordic, nothing else. Results appear in each player's Identity tab."
+        ),
+        t.text_faint,
+        Align::Left,
+        w - 30.0,
+    );
+    y + 30.0
+}
+
+pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
+    let t = ctx.ui.th();
+    let top = page_header(ctx.ui, area, "Utilities", page_purpose(Page::Utilities));
+    let live = host::live_state(ctx.host);
+    let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
+    let list = [
+        UtilityInfo {
+            kind: ActivityKind::AutoWho,
+            icon: Icon::Chat,
+            name: "Auto Who",
+            enabled: k(ctx, "utilities.autoWho"),
+            key: k(ctx, "utilities.autoWho.key"),
+            options: vec![k(ctx, "utilities.autoWho.delay")],
+        },
+        UtilityInfo {
+            kind: ActivityKind::FastBuy,
+            icon: Icon::Shop,
+            name: "Fast Buy",
+            enabled: k(ctx, "utilities.fastBuy"),
+            key: k(ctx, "utilities.fastBuy.key"),
+            options: vec![],
+        },
+        UtilityInfo {
+            kind: ActivityKind::PartyChat,
+            icon: Icon::Party,
+            name: "Party Detector",
+            enabled: k(ctx, "utilities.partyChat"),
+            key: k(ctx, "utilities.partyChat.key"),
+            options: vec![],
+        },
+        UtilityInfo {
+            kind: ActivityKind::PartyQueue,
+            icon: Icon::Queue,
+            name: "Party Queue Detector",
+            enabled: k(ctx, "utilities.partyQueue"),
+            key: k(ctx, "utilities.partyQueue.key"),
+            options: vec![],
+        },
+    ];
+    let sid = hash_id("utilities-scroll");
+    let view = Rect::new(area.x, top, area.w, area.b() - top);
+    let off = begin_scroll(ctx.ui, sid, view);
+    let mut y = top + off;
+    let gap = 14.0f32;
+    let cw = (area.w - 8.0 - gap) * 0.5;
+    let ch = 262.0f32;
+    for (i, u) in list.iter().enumerate() {
+        let rc = Rect::new(area.x + (cw + gap) * (i % 2) as f32, y + (ch + gap) * (i / 2) as f32, cw, ch);
+        utility_card(ctx, u, rc, &live);
+    }
+    y += (ch + gap) * 2.0;
+
+    y = identity_tools(ctx, area.x, y + 6.0, area.w - 8.0) + gap;
+
+    if let Some(a) = k(ctx, "utilities.announce") {
+        let c = Rect::new(area.x, y, area.w - 8.0, 52.0 + setting_row_height(ctx.settings, a));
+        card(ctx.ui, c, false, -1.0);
+        section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "OUTPUT", "");
+        setting_row(ctx.ui, ctx.settings, ctx.host, a, c.x + 12.0, c.y + 44.0, c.w - 34.0);
+        y += c.h + gap;
+    }
+    // The card shows at most 12: `recent(12)` is the first 12 of the C++ page's `recent(40)` (the
+    // newest first), without carrying 28 more across the host bridge every frame.
+    let log = host::activity(ctx.host, None, 12);
+    let log_h = 52.0 + log.len().clamp(1, 12) as f32 * 34.0 + 8.0;
+    let lc = Rect::new(area.x, y, area.w - 8.0, log_h);
+    let ui = &mut *ctx.ui;
+    card(ui, lc, false, -1.0);
+    section_header(ui, lc.x + 22.0, lc.y + 18.0, "ACTIVITY", "this session");
+    let mut ly = lc.y + 46.0;
+    if log.is_empty() {
+        txt(
+            ui,
+            ty::SMALL,
+            lc.x + 22.0,
+            ly + 4.0,
+            "Utilities record what they do here: parties found, /who sent, purchases made.",
+            t.text_faint,
+        );
+    }
+    for e in log.iter().take(12) {
+        let c = if e.highlight { t.accent } else { t.text_muted };
+        draw_icon(&mut ui.r, kind_icon(e.kind), lc.x + 22.0, ly + 1.0, 15.0, c, 1.6);
+        txt(ui, ty::SMALL_STRONG, lc.x + 46.0, ly, kind_name(e.kind), t.text);
+        txta(
+            ui,
+            ty::SMALL,
+            lc.x + 200.0,
+            ly,
+            &e.text,
+            if e.highlight { t.text } else { t.text_muted },
+            Align::Left,
+            lc.w - 300.0,
+        );
+        txta(ui, ty::CAPTION, lc.r() - 22.0, ly + 1.0, &epoch_ago_label(e.time_ms), t.text_faint, Align::Right, 0.0);
+        ly += 34.0;
+    }
+    y += log_h + gap;
+    scroll_to_flash(ui, sid, view, top + off);
+    end_scroll(ui, sid, view, y - (top + off));
+}

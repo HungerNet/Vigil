@@ -9,6 +9,7 @@
 #include "../detection/trace.h"
 #include "../shadow/host.h"
 #include "../shadow/services_driver.h"
+#include "../shadow/ui_driver.h"
 #include "../ui/app.h"
 #include "chat.h"
 #include "context.h"
@@ -94,6 +95,10 @@ private:
     UtilitiesRuntime utilities_;
     // RUST_PLAN P7A: the utilities and identity tools are the Rust services (shadow/services_driver.h).
     shadow::ServicesDriver servicesDriver_;
+    // RUST_PLAN P7C: the Rust UI draws (shadow/ui_driver.h); the C++ UI is the fallback (diagnostics.cppUi)
+    // and takes over if the Rust UI fails.
+    shadow::UiDriver uiDriver_;
+    Setting* cppUi_ = nullptr;
     std::uint64_t alertSeq_ = 0;
     std::vector<std::string> pendingChat_;   // chat lines for the next engine frame
     std::uint64_t briefedMatch_ = 0;         // last match announced in chat
