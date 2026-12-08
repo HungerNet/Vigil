@@ -232,6 +232,7 @@ jobs:
             if ($LASTEXITCODE -eq 77) { Write-Output "::notice::$tool skipped: this runner's OpenGL has no framebuffer objects (docs/VALIDATION.md §15)."; continue }
             if ($LASTEXITCODE -ne 0) { throw "$tool failed: the Rust UI no longer does what the C++ UI does (docs/VALIDATION.md §15)." }
           }
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
