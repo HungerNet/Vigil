@@ -102,16 +102,17 @@ jobs:
           Get-Content SHA256SUMS
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.VERSION }}
-          target_commitish: ${{ github.sha }}
-          name: Vigil ${{ env.VERSION }}
-          body_path: release-body.md
-          fail_on_unmatched_files: true
-          files: |
-            ${{ env.ASSET }}
-            SHA256SUMS
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create `
+            "${env:VERSION}" `
+            "${env:ASSET}" `
+            "SHA256SUMS" `
+            --target "${{ github.sha }}" `
+            --title "Vigil ${env:VERSION}" `
+            --notes-file release-body.md
 
       - name: Verify the published release
         shell: pwsh
