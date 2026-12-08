@@ -198,7 +198,7 @@ jobs:
     name: UI smoke renders (informational)
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     # Hosted runners have only a software OpenGL 1.1 driver; renders are recorded but cannot block
     # a release until the job has proven stable (docs/VALIDATION.md §CI).
     continue-on-error: true
