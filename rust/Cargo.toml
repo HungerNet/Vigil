@@ -13,7 +13,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui"]
+members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app"]
 
 [workspace.package]
 version = "0.1.0"

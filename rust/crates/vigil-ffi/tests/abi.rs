@@ -127,17 +127,19 @@ fn boundary_layout_is_stable() {
     assert_eq!(size_of::<VigilRsBuffer>(), 16);
     assert_eq!(size_of::<VigilRsWStr>(), 16);
     assert_eq!(size_of::<VigilRsIdentityHost>(), 56);
+    assert_eq!(size_of::<VigilRsUiHost>(), 88);
+    assert_eq!(size_of::<VigilRsUiState>(), 16);
     let mut d = digest::Digest::default();
     for v in layout() {
         d.uint(v);
     }
     assert_eq!(vigil_rs_layout_digest(), d.value());
-    assert_eq!(vigil_rs_abi_version(), 4);
+    assert_eq!(vigil_rs_abi_version(), 5);
     assert_eq!(vigil_rs_panic_unwinds(), 1, "the workspace builds with panic = unwind");
     let info = vigil_rs_build_info();
     // SAFETY: a static string.
     let text = unsafe { std::slice::from_raw_parts(info.ptr, info.len) };
-    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 4)"));
+    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 5)"));
 }
 
 // ── ABI 3: the services (P6_PLAN.md §3.4, V8) ────────────────────────────────────────────────

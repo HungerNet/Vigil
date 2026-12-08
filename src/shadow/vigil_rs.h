@@ -24,6 +24,9 @@
  * ABI 4 (RUST_PLAN.md P7A, P7_PLAN.md 3.9): the services switch — the Rust identity service, threaded,
  * behind its own handle with the host's callbacks (below). VigilRsIdentityHost joins the layout digest.
  * Every ABI 3 function and struct is unchanged.
+ * ABI 5 (RUST_PLAN.md P7C, P7C_PLAN.md 2.5): the interface - the Rust UI (pages, HUD, shell) behind its own
+ * handle, with the host's callbacks (below). VigilRsUiHost and VigilRsUiState join the layout digest. Every
+ * ABI 4 function and struct is unchanged.
  * Threading: one handle, one thread at a time (except the identity handle). Every function that does work catches panics: a
  * panic returns VIGIL_RS_PANICKED and poisons the handle (later calls return VIGIL_RS_POISONED). */
 
@@ -34,7 +37,7 @@
 extern "C" {
 #endif
 
-#define VIGIL_RS_ABI_VERSION 4u
+#define VIGIL_RS_ABI_VERSION 5u
 
 #define VIGIL_RS_OK 0
 #define VIGIL_RS_REFUSED 1   /* null pointer, bad document or frame: nothing changed */
@@ -202,6 +205,50 @@ size_t vigil_rs_identity_message(const VigilRsIdentity* identity, uint8_t* buf, 
 /* Test entry: 0 panics inside this call; 1 makes the worker panic on its next job. Never called by the DLL. */
 int32_t vigil_rs_identity_selftest_panic(const VigilRsIdentity* identity, uint32_t place);
 
+/* ABI 5: the Rust interface (RUST_PLAN.md P7C, P7C_PLAN.md 2.5). The host answers `query` with a wire
+ * record (vigil-app/src/wire.rs; a u32 length and the bytes per field) through vigil_rs_out_put, and
+ * performs `action`s (settings writes, report, folders, new session, trace, log, identity request,
+ * activity). Both are called only from inside a vigil_rs_ui_* call, on its thread; they must not
+ * throw or call the interface. `fonts` are the four faces (Regular, Medium, SemiBold, Display
+ * SemiBold), valid for the life of the process (module resources). One thread uses the handle (the
+ * game's client thread, which also runs the engine and renders). A panic poisons the interface and
+ * restores the GL state a frame in progress saved. */
+typedef struct VigilRsUi VigilRsUi;   /* opaque */
+typedef struct VigilRsOut VigilRsOut; /* opaque, valid during `query` */
+typedef struct VigilRsUiHost {
+    void* context;
+    void (*query)(void* context, uint32_t kind, VigilRsStr arg, VigilRsOut* out);
+    int32_t (*action)(void* context, uint32_t kind, VigilRsStr arg, double number);
+    VigilRsStr fonts[4];
+} VigilRsUiHost;
+typedef struct VigilRsUiState {
+    uint64_t frames;
+    uint8_t open;
+    uint8_t close_finished;
+    uint8_t text_input_active;
+    uint8_t cursor; /* 0 arrow, 1 hand, 2 text, 3 resize */
+} VigilRsUiState;
+void vigil_rs_out_put(VigilRsOut* out, VigilRsStr data);
+int32_t vigil_rs_ui_new(const VigilRsUiHost* host, VigilRsUi** out);
+void vigil_rs_ui_free(VigilRsUi* ui);
+/* One frame. `engine`: the running engine (null: none); the marks edits of the frame are applied to it
+ * afterwards (a panic there poisons the engine, not the interface). */
+int32_t vigil_rs_ui_render(VigilRsUi* ui, VigilRsEngine* engine, uint64_t generation, int32_t width, int32_t height, double now_ms,
+                           uint32_t in_game_hud);
+/* 1 move (a, b), 2 button (a button, b down, c, d), 3 wheel (f), 4 char (a), 5 key (a vk, b down, c ctrl, d shift). */
+int32_t vigil_rs_ui_input(VigilRsUi* ui, uint32_t kind, int32_t a, int32_t b, int32_t c, int32_t d, double f);
+/* 1 open, 2 request close, 3 force close, 4 acknowledge closed, 5 focus player, 6 open to, 7 open search,
+ * 8 preview option, 9 activation, 10 notify, 11 release graphics, 12 preview framebuffer, 13 records folder,
+ * 14 initialize, 15 the labels' wall clock (s1 epoch ms; the preview harness only). Trace kinds: 1 focus,
+ * 2 search results (arg: the query), 3 navigation state, 4 labels. */
+int32_t vigil_rs_ui_command(VigilRsUi* ui, uint32_t kind, VigilRsStr s1, VigilRsStr s2, VigilRsStr s3, VigilRsStr s4);
+int32_t vigil_rs_ui_state(VigilRsUi* ui, VigilRsUiState* out);
+/* Test harness probes: 1 focus, 2 search results for `arg`, 3 navigation state (text, a Rust-owned buffer). */
+int32_t vigil_rs_ui_trace(VigilRsUi* ui, VigilRsEngine* engine, uint32_t kind, VigilRsStr arg, VigilRsBuffer* out);
+size_t vigil_rs_ui_message(const VigilRsUi* ui, uint8_t* buf, size_t cap);
+/* Test entry: 1 the next frame panics after GL begin; 2 next input; 3 next command; 4 the next marks
+ * application (poisons the engine). Never called by the DLL. */
+int32_t vigil_rs_ui_selftest_panic(VigilRsUi* ui, uint32_t place);
 #ifdef __cplusplus
 }
 #endif

@@ -90,6 +90,12 @@ std::string servicesCost(const ServicesInfo& s) {
     return formatNumber(s.avgMicros / 1000.0, 3) + " ms avg, " + formatNumber(s.peakMicros / 1000.0, 2) + " ms peak per pump";
 }
 
+// The interface (RUST_PLAN.md P7C): which UI draws, for the Diagnostics "Interface" row.
+std::string interfaceValue(const RuntimeStatus& rs) {
+    if (!rs.hosted) return "in game only";
+    return rs.iface.mode.empty() ? std::string("unknown") : rs.iface.mode;
+}
+
 std::string localStamp(const char* format) {
     const std::time_t now = std::time(nullptr);
     std::tm tmv{};
@@ -179,6 +185,16 @@ std::string buildDiagnosticsReport(const PageContext& ctx) {
         if (rs.hosted && !s.buildInfo.empty()) line("library " + s.buildInfo + " \xC2\xB7 ABI " + std::to_string(s.abi));
     }
     line("");
+    line("[Interface]");
+    {
+        const InterfaceInfo& s = rs.iface;
+        line("mode: " + interfaceValue(rs) + (s.reason.empty() ? "" : " (" + s.reason + ")"));
+        if (rs.hosted) {
+            line("frames " + std::to_string(s.frames) + " \xC2\xB7 " + formatNumber(s.avgMicros / 1000.0, 3) + " ms avg, " +
+                 formatNumber(s.peakMicros / 1000.0, 2) + " ms peak per frame");
+        }
+    }
+    line("");
     line("[Records & data]");
     const auto& marks = e.marks();
     line(std::to_string(marks.confirmedCount()) + " confirmed \xC2\xB7 " + std::to_string(marks.watchedCount() - marks.confirmedCount()) +
@@ -215,7 +231,8 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
     RuntimeStatus rs;
     if (ctx.host) rs = ctx.host->runtimeStatus();
     const TraceInfo ti = ctx.host ? ctx.host->traceInfo() : TraceInfo{};
-    const Rect c{x, y, w, 230.f};
+    // P7C: one row more ("Interface"), in both UIs.
+    const Rect c{x, y, w, 256.f};
     card(ui, c);
     drawIcon(ui.r, Icon::Pulse, c.x + 20.f, c.y + 17.f, 16.f, t.textMuted);
     ui.fonts.draw(ui.r, type::Overline, c.x + 44.f, c.y + 19.f, "DIAGNOSTICS", t.textFaint);
@@ -314,6 +331,20 @@ float diagnosticsCard(PageContext& ctx, float x, float y, float w) {
                    " views checked), " + thousands(s.requests) + " requests \xC2\xB7 " + formatNumber(s.avgMicros / 1000.0, 3) + " ms per pump";
         }
         ui.tooltip(hashId("diag-services"), {cx, ry - 4.f, cw, 24.f}, tip);
+        ry += 26.f;
+    }
+    {
+        // RUST_PLAN.md P7C (docs/LIVE_VALIDATION.md L26): which interface draws.
+        const InterfaceInfo& s = rs.iface;
+        const State st = !rs.hosted ? State::Off : s.mode.rfind("Rust", 0) == 0 ? State::Ok : State::Warn;
+        statusRow(ui, cx, ry, cw, st, "Interface", interfaceValue(rs));
+        std::string tip = !rs.hosted ? "Vigil's interface runs on its Rust implementation (in game)."
+                        : s.mode.rfind("Rust", 0) == 0
+                            ? "Vigil's interface runs on its Rust implementation. The previous interface stays available for one release."
+                            : "Vigil's previous interface is drawing (the fallback for one release).";
+        if (rs.hosted && !s.reason.empty()) tip += "\n" + s.reason;
+        if (rs.hosted) tip += "\n" + thousands(s.frames) + " frames \xC2\xB7 " + formatNumber(s.avgMicros / 1000.0, 3) + " ms per frame";
+        ui.tooltip(hashId("diag-interface"), {cx, ry - 4.f, cw, 24.f}, tip);
     }
 
     // Actions (right column).

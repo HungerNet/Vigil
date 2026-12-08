@@ -50,6 +50,7 @@ item without guessing.
 | L23 | The Rust services run beside the C++ services: no differences on any event; no request of their own; no effect on the game | Rust P6 | ✅ 1.0-dev.22: no service differences, no regressions — "Rust services ready for promotion" (the user's report; per-session event counts not recorded; no difference report, so nothing to classify). The gate of the services switch, met | Off: `"diagnostics.servicesShadow": false` (the C++ services are unaffected either way) |
 | L24 | The Rust services drive (the services switch): utilities, lookups and announcements behave as before; the C++ standby agrees on every event; no take-over; no effect on the game | Rust P7A | **Not reported** (1.0-dev.23): the P7A completion proceeded on the user's decision without an L24 report (P7A_COMPLETION_PLAN §1.2). Superseded by **L25**, which carries its checks | — (the C++ services and their switches were removed after this release) |
 | L25 | The Rust services are Vigil's only services (the C++ services removed): utilities, lookups and announcements behave as before; what the identity tools show is verified after every change; no restart; no effect on the game | Rust P7A completion | 🆕 | A failure: fresh Rust services (*Services* "Rust · restarted"; players are looked up again as they are seen); a second one: the utilities and identity tools are off until the game restarts (*Services* "stopped") |
+| L26 | The Rust interface draws (the UI switch): every page, the HUD, onboarding, search and records behave and look as before; keyboard, sounds, clipboard import and copy, nametag colors; no take-over; the C++ fallback (`diagnostics.cppUi`) draws when asked | Rust P7C | 🆕 | A failure: the C++ interface takes over for that game start (*Interface* "C++ · took over from Rust", the menu stays open); or turn on `diagnostics.cppUi`: the C++ interface draws from the next start (*Interface* "C++ · fallback") |
 
 ## 3. How to validate each item
 
@@ -81,6 +82,7 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L23 | (1.0-dev.22, done) In the same sessions as L22: Auto Who, the party detectors and Fast Buy in Bed Wars; a nicked player met; with a Bordic key, both counters | Met on the user's report (§2) | — |
 | L24 | (1.0-dev.23) Not reported; superseded by L25 (§2) | — | — |
 | L25 | Every session of this checklist counts. In Bed Wars, turn on Auto Who, the Party Detector, the Party Queue Detector and Fast Buy (join a few lobbies and queues, buy from Quick Buy); keep the skin denicker on and meet a nicked player (any lobby: the owner is looked up by the Rust service, through Vigil's usual HTTPS transport); with your Bordic key and the number denicker on, see a final kill and a bed break of a nicked player. At the start and end of each session open Status → Diagnostics. If your `config.json` holds `"diagnostics.servicesShadow"` or `"diagnostics.cppServices"`, leave them: they do nothing now | *Services* "Rust · N events · verified" with N growing in every session (never "restarted", "stopped" or "unavailable"); `/who`, party and queue announcements (the Party Queue Detector finds queue parties), Quick Buy, the Identity tab (owner, candidates), the "nick → real" chat lines and Utilities → Identity tools (requests, nicked players) exactly as before; *Tick cost* and fps as on dev.22/23. Write N down per session | "restarted", "stopped" or "unavailable": the report (reason) and `runtime.log`. A utility or lookup that behaves differently: the report, `runtime.log` and what you saw (chat lines and names — send privately) |
+| L26 | Every session of this checklist counts. Use Vigil as usual: every page and tab, a profile's Evidence inspector, Records (confirm with reasons, watch, exempt, a note, add by name, remove), search (a player, a setting, an action), Settings (a slider, a typed value, a key rebinding, a theme, the theme editor, Accessibility), onboarding (search "Replay the introduction"), the HUD (alerts, the briefing, a utility hotkey notice). Run L14–L16 on it (keyboard, sounds, clipboard import of a copied file, a path and JSON text; Copy name and Copy report). At the start and end of each session open Status → Diagnostics. Last session: set `"diagnostics.cppUi": true` in `config.json`, start the game, open Vigil and Status → Diagnostics, then set it back | *Interface* "Rust" in every session (never "took over"), with its frame time; everything behaves as on 1.0-dev.23/24 — presentation as before; nametag colors follow the theme; the last session's *Interface* reads "C++ · fallback" and Vigil works the same | "took over" or anything that behaves differently: the report (its `[Interface]` section), `runtime.log` and what you saw (a screenshot helps; names: send privately) |
 | L22 | Every session of this checklist counts (a trace per game; confirm, exempt and watch players, add one by name, change a check's sensitivity, `/vigil reset`, change worlds). At the start and the end of each session open Status → Diagnostics. Restart the game once in the middle of the release | *Engine* "Rust" throughout (never "restarted", "stopped" or "unavailable"); *Engine view* "N updates · verified" with N growing, never "repaired"; records, exemptions, notes and profiles persist across restarts as before (L18); alerts, highlights and the briefing as before; *Tick cost* and fps as on dev.18–20. Write N down per session | "restarted", "stopped", "unavailable" or "repaired": the report (reason), `runtime.log` and the session's trace (contains names — send privately) |
 
 ## 4. Per-release checklist
@@ -108,6 +110,9 @@ L22 Rust engine only ........... [ ]   sessions: __  view updates verified: ____
 L25 Rust services only ......... [ ]   sessions: __  events verified: ______  restarts: __
     Utilities used in Bed Wars; a nicked player looked up; counters (key) [ ]
     Services row "Rust" in every session, never restarted/stopped ....... [ ]
+L26 Rust interface ............ [ ]   sessions: __  take-overs: __
+    Every page, HUD, search, records, settings; L14-L16 on it ........... [ ]
+    Interface row "Rust"; one session with diagnostics.cppUi: "C++" ...... [ ]
 [ ] One full Bed Wars game: no false detection on legitimate players you know
 [ ] Two minutes of sprint-jumping with Analyze yourself on: no evidence on yourself
 Notes / failures (attach report, logs, traces):
@@ -248,3 +253,24 @@ fall back to; the procedure of §6 changes accordingly:
 * A utility or a lookup that behaves differently from 1.0-dev.22/23 is a regression: describe it, send
   the report and `runtime.log`; it is reproduced offline (`VigilServices --reference`, the services
   script) and fixed in Rust.
+
+### 6.6 The UI switch (L26, RUST_PLAN P7C)
+
+The Rust interface draws every page, the HUD, onboarding, search and records; the C++ interface is
+initialized beside it and follows it without drawing (its theme colors the nametags), ready to take
+over. Diagnostics → *Interface* says which one draws, how many frames and their average and peak time;
+the diagnostics report has an `[Interface]` section. Offline, both interfaces drew the same pixels and
+did the same things on every page, workflow and key sequence of the instruments (VALIDATION.md §15) —
+live checks what the harness cannot reach: the game's window procedure and GL context, real sounds,
+the real clipboard, the nametags, long sessions.
+
+* *Interface* "C++ · took over from Rust": the Rust interface failed (a caught panic or a refusal) and
+  the C++ interface draws for the rest of that game start. Always a bug report: the report and
+  `runtime.log` (the log line names the failure).
+* *Interface* "C++ · Rust could not start": the library refused to create the interface (the log says
+  why); the C++ interface draws. A bug report.
+* `diagnostics.cppUi` (hidden, in `config.json`) selects the C++ interface from the next start — the
+  fallback for this release. It is removed with the C++ interface at the P7C completion.
+* Anything that behaves differently from 1.0-dev.23/24 is a regression: describe it with a screenshot
+  if you can, send the report and `runtime.log`; it is reproduced in `VigilPreview` (`--ui compare`)
+  and fixed in Rust.

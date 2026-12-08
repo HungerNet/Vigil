@@ -1,0 +1,1216 @@
+//! `src/ui/page_status.cpp`: is Vigil healthy? Injection and hooks, the detection engine, signals from
+//! the game, services (utilities, chat, identity), data, diagnostics and a live runtime log.
+
+use vigil_detection::clock::{stamp_compact, stamp_log};
+use vigil_detection::matchtracker::game_phase_name;
+use vigil_ui::anim::{ease, motion_level};
+use vigil_ui::font::{Align, type_ as ty};
+use vigil_ui::gfx::Rect;
+use vigil_ui::icons::{Icon, draw_icon, draw_logo};
+use vigil_ui::widgets::{
+    ButtonKind, Ui, begin_scroll, button, button_width, card, chip, chip_width, end_scroll, format_duration,
+    format_number, hash_id, hash_id_seed, icon_button,
+};
+
+use crate::common::{HealthLevel, compute_health, health_color, page_header, page_purpose};
+use crate::host::{self, HostState, RuntimeStatus};
+use crate::records::crt_local_time;
+use crate::rows::format_setting_value;
+use crate::settings::SettingType;
+use crate::state::{Ctx, Page, txt, txta};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State {
+    Ok,
+    Warn,
+    Off,
+    Info,
+}
+
+fn status_row(ui: &mut Ui, x: f32, y: f32, w: f32, s: State, label: &str, value: &str) -> f32 {
+    let t = ui.th();
+    let c = match s {
+        State::Ok => t.sev_clear,
+        State::Warn => t.sev_notice,
+        State::Off => t.text_faint,
+        State::Info => t.accent,
+    };
+    ui.r.circle(x + 7.0, y + 8.0, 7.0, c.with_alpha(0.15));
+    match s {
+        State::Ok => draw_icon(&mut ui.r, Icon::Check, x + 1.0, y + 2.0, 12.0, c, 2.0),
+        State::Warn => draw_icon(&mut ui.r, Icon::Warning, x + 1.0, y + 1.0, 12.0, c, 1.8),
+        _ => ui.r.circle(x + 7.0, y + 8.0, 2.5, c),
+    }
+    txta(ui, ty::SMALL, x + 22.0, y, label, t.text, Align::Left, w * 0.58);
+    if !value.is_empty() {
+        txta(ui, ty::SMALL, x + w, y, value, t.text_muted, Align::Right, w * 0.42);
+    }
+    y + 26.0
+}
+
+fn system_card(ui: &mut Ui, rc: Rect, icon: Icon, title: &str) -> Rect {
+    let t = ui.th();
+    card(ui, rc, false, -1.0);
+    draw_icon(&mut ui.r, icon, rc.x + 20.0, rc.y + 17.0, 16.0, t.text_muted, 1.6);
+    txt(ui, ty::OVERLINE, rc.x + 44.0, rc.y + 19.0, title, t.text_faint);
+    Rect::new(rc.x + 20.0, rc.y + 48.0, rc.w - 40.0, rc.h - 56.0)
+}
+
+fn yes_no(b: bool) -> &'static str {
+    if b { "yes" } else { "no" }
+}
+
+fn thousands(n: u64) -> String {
+    let mut s = n.to_string();
+    let mut i = s.len() as i32 - 3;
+    while i > 0 {
+        s.insert(i as usize, ',');
+        i -= 3;
+    }
+    s
+}
+
+fn engine_value(rs: &RuntimeStatus) -> String {
+    if !rs.hosted {
+        return "in game only".into();
+    }
+    match rs.engine.state {
+        HostState::Running => "Rust".into(),
+        HostState::Restarted => "Rust \u{b7} restarted".into(),
+        HostState::Stopped => "stopped".into(),
+        HostState::Unavailable => "unavailable".into(),
+    }
+}
+
+fn view_value(rs: &RuntimeStatus) -> String {
+    let s = &rs.engine;
+    if !rs.hosted {
+        return "in game only".into();
+    }
+    if s.state == HostState::Unavailable {
+        return "off".into();
+    }
+    if s.view_updates == 0 {
+        return "starting".into();
+    }
+    format!(
+        "{} updates \u{b7} {}",
+        thousands(s.view_updates),
+        if s.view_repairs != 0 { format!("{} repaired", s.view_repairs) } else { "verified".into() }
+    )
+}
+
+fn host_cost(s: &host::EngineInfo) -> String {
+    format!(
+        "{} ms avg, {} ms peak per frame",
+        format_number(s.host_avg_micros / 1000.0, 3),
+        format_number(s.host_peak_micros / 1000.0, 2)
+    )
+}
+
+fn services_value(rs: &RuntimeStatus) -> String {
+    let s = &rs.services;
+    if !rs.hosted {
+        return "in game only".into();
+    }
+    let events = s.calls.wrapping_add(s.sections);
+    match s.state {
+        HostState::Running => {
+            if events == 0 {
+                "Rust \u{b7} starting".into()
+            } else {
+                format!("Rust \u{b7} {} events \u{b7} verified", thousands(events))
+            }
+        }
+        HostState::Restarted => "Rust \u{b7} restarted".into(),
+        HostState::Stopped => "stopped".into(),
+        HostState::Unavailable => "unavailable".into(),
+    }
+}
+
+fn services_cost(s: &host::ServicesInfo) -> String {
+    format!(
+        "{} ms avg, {} ms peak per pump",
+        format_number(s.avg_micros / 1000.0, 3),
+        format_number(s.peak_micros / 1000.0, 2)
+    )
+}
+
+/// P7C: which interface draws (Diagnostics *Interface*).
+fn interface_value(rs: &RuntimeStatus) -> String {
+    if !rs.hosted {
+        return "in game only".into();
+    }
+    if rs.interface.mode.is_empty() { "unknown".into() } else { rs.interface.mode.clone() }
+}
+
+fn local_now() -> vigil_detection::clock::Civil {
+    let t = (vigil_detection::clock::system_epoch_ms() / 1000.0) as i64;
+    crt_local_time().at(t).unwrap_or_default()
+}
+
+/// A plain-text report without player names (`buildDiagnosticsReport`).
+pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
+    let e = ctx.e;
+    let rs = host::runtime_status(ctx.host);
+    let hl = compute_health(ctx);
+    let (version, build) = host::version(ctx.host);
+    let mut r = String::new();
+    let mut line = |s: &str| {
+        r += s;
+        r += "\r\n";
+    };
+    line("Vigil diagnostics report");
+    line(&format!("Generated {}", stamp_log(&local_now())));
+    line(&format!(
+        "Version {version} (build {build}){}",
+        if rs.hosted {
+            format!(" \u{b7} runtime {} (build {})", rs.runtime_version, rs.runtime_build)
+        } else {
+            " \u{b7} preview harness".into()
+        }
+    ));
+    line(&format!("Health: {} \u{2014} {}", hl.title, hl.detail));
+    line("");
+    line("[Injection & hooks]");
+    if rs.hosted {
+        line(&format!(
+            "uptime {} \u{b7} JVM attached {} \u{b7} client pump {}",
+            format_duration(rs.uptime_sec),
+            yes_no(rs.jvm_attached),
+            if rs.client_pump { format!("{}/s", format_number(rs.pumps_per_second, 0)) } else { "no".into() }
+        ));
+        line(&format!(
+            "render hook {} \u{b7} input hook {} \u{b7} menu host {}",
+            if rs.present_hook {
+                format!("{} slot(s), {} fps", rs.present_slots, format_number(rs.frames_per_second, 0))
+            } else {
+                "no".into()
+            },
+            yes_no(rs.input_hook),
+            if rs.menu_host { "ready" } else { "created on open" }
+        ));
+        line(&format!(
+            "world hook {} \u{b7} server {}{}",
+            if !rs.world_hook_wanted {
+                "not needed yet"
+            } else if rs.world_hook {
+                "installed"
+            } else {
+                "retrying"
+            },
+            if rs.server.is_empty() { "none" } else { &rs.server },
+            if rs.hypixel { " (Hypixel)" } else { "" }
+        ));
+    } else {
+        line("preview (simulated)");
+    }
+    line("");
+    line("[Engine]");
+    let cfg = ctx.live();
+    let enabled = e.checks().iter().filter(|c| c.base.enabled(&cfg)).count();
+    let st = e.stats();
+    let detail = e.context_detail();
+    line(&format!(
+        "monitoring {} \u{b7} phase {}{} \u{b7} checks {}/{}",
+        if e.monitoring_enabled_in(&cfg) { "on" } else { "paused" },
+        game_phase_name(e.phase()),
+        if detail.is_empty() { String::new() } else { format!(" ({})", String::from_utf8_lossy(detail)) },
+        enabled,
+        e.checks().len()
+    ));
+    line(&format!(
+        "tick {} ms avg, {} ms peak \u{b7} players {} \u{b7} NPCs ignored {} \u{b7} stalls {} \u{b7} skipped ticks {} \u{b7} combat events {}",
+        format_number(st.avg_tick_micros / 1000.0, 2),
+        format_number(st.peak_tick_micros / 1000.0, 1),
+        st.tracked_players,
+        st.filtered_entities,
+        st.stalls,
+        st.skipped_ticks,
+        st.combat_events
+    ));
+    line(&format!(
+        "session: {} players, {} observations, {} detections, matches {}",
+        e.session().players().len(),
+        e.session().total_evidence(),
+        e.session().total_detections(),
+        e.match_tracker().match_count()
+    ));
+    line("");
+    line("[Signals]");
+    if rs.signals.is_empty() {
+        line(if rs.hosted { "not resolved yet (no world loaded)" } else { "simulated" });
+    }
+    for s in &rs.signals {
+        line(&format!("{}{}  (feeds {})", if s.available { "  ok       " } else { "  MISSING  " }, s.name, s.feeds));
+    }
+    if rs.bindings_total > 0 {
+        line(&format!(
+            "bindings: {} total, {} missing, {} via obfuscated fallback names",
+            rs.bindings_total, rs.bindings_missing, rs.bindings_obfuscated
+        ));
+        for n in &rs.binding_notes {
+            line(&format!("  {n}"));
+        }
+    }
+    line(&format!(
+        "chat reader {}",
+        if rs.hosted {
+            if rs.chat_reader { format!("yes, {} lines", rs.chat_lines) } else { "unavailable".into() }
+        } else {
+            "preview".into()
+        }
+    ));
+    line("");
+    line("[Rust engine]");
+    {
+        let s = &rs.engine;
+        line(&format!(
+            "state: {}{}",
+            engine_value(&rs),
+            if s.reason.is_empty() { String::new() } else { format!(" ({})", s.reason) }
+        ));
+        if rs.hosted && s.state != HostState::Unavailable {
+            line(&format!("frames {} \u{b7} restarts {}", s.frames, s.restarts));
+            line(&format!(
+                "view: {} updates, {} MB, {} checks, {} sweep slots, {} repairs \u{b7} host {}",
+                s.view_updates,
+                format_number(s.view_bytes as f64 / (1024.0 * 1024.0), 1),
+                s.view_checks,
+                s.view_slots,
+                s.view_repairs,
+                host_cost(s)
+            ));
+        }
+        if rs.hosted && !s.build_info.is_empty() {
+            line(&format!("library {} \u{b7} ABI {}", s.build_info, s.abi));
+        }
+    }
+    line("");
+    line("[Rust services]");
+    {
+        let s = &rs.services;
+        line(&format!(
+            "state: {}{}",
+            services_value(&rs),
+            if s.reason.is_empty() { String::new() } else { format!(" ({})", s.reason) }
+        ));
+        if rs.hosted && s.state != HostState::Unavailable {
+            line(&format!(
+                "restarts {} \u{b7} utility calls {} \u{b7} identity sections {} \u{b7} views checked {} \u{b7} requests {} \u{b7} {}",
+                s.restarts,
+                s.calls,
+                s.sections,
+                s.view_checks,
+                s.requests,
+                services_cost(s)
+            ));
+        }
+        if rs.hosted && !s.build_info.is_empty() {
+            line(&format!("library {} \u{b7} ABI {}", s.build_info, s.abi));
+        }
+    }
+    line("");
+    line("[Interface]");
+    {
+        let s = &rs.interface;
+        line(&format!(
+            "mode: {}{}",
+            interface_value(&rs),
+            if s.reason.is_empty() { String::new() } else { format!(" ({})", s.reason) }
+        ));
+        if rs.hosted {
+            line(&format!(
+                "frames {} \u{b7} {} ms avg, {} ms peak per frame",
+                s.frames,
+                format_number(s.avg_micros / 1000.0, 3),
+                format_number(s.peak_micros / 1000.0, 2)
+            ));
+        }
+    }
+    line("");
+    line("[Records & data]");
+    let marks = e.marks();
+    line(&format!(
+        "{} confirmed \u{b7} {} watching \u{b7} {} exempt{}",
+        marks.confirmed_count(),
+        marks.watched_count() - marks.confirmed_count(),
+        marks.exempt_count(),
+        if marks.read_only() {
+            format!(" \u{b7} {}", String::from_utf8_lossy(marks.load_note()))
+        } else {
+            String::new()
+        }
+    ));
+    line("");
+    line("[Settings changed from defaults]");
+    let mut changed = 0;
+    for s in ctx.settings.all() {
+        if s.is_default() || s.group.is_empty() {
+            continue;
+        }
+        if s.ty == SettingType::Text {
+            line(&format!("  {} = (text, not included)", s.key));
+            changed += 1;
+            continue;
+        }
+        let v = if s.ty == SettingType::Bool {
+            (if s.b() { "on" } else { "off" }).to_string()
+        } else if s.ty == SettingType::Choice && s.i() >= 0 && (s.i() as usize) < s.choices.len() {
+            s.choices[s.i() as usize].clone()
+        } else {
+            format_setting_value(s, s.value)
+        };
+        line(&format!("  {} = {v}", s.key));
+        changed += 1;
+    }
+    if changed == 0 {
+        line("  none");
+    }
+    line("");
+    line("[Recent runtime log] (detection lines omitted: they name players)");
+    for l in host::log_recent(ctx.host, 60) {
+        if l.contains("  detections  ") {
+            continue;
+        }
+        line(&format!("  {l}"));
+    }
+    r
+}
+
+fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let t = ctx.ui.th();
+    let rs = host::runtime_status(ctx.host);
+    let ti = host::trace_info(ctx.host);
+    let (version, build) = host::version(ctx.host);
+    // P7C: one row more than the C++ UI of the P7B release (*Interface*), in both UIs.
+    let c = Rect::new(x, y, w, 256.0);
+    let ui = &mut *ctx.ui;
+    card(ui, c, false, -1.0);
+    draw_icon(&mut ui.r, Icon::Pulse, c.x + 20.0, c.y + 17.0, 16.0, t.text_muted, 1.6);
+    txt(ui, ty::OVERLINE, c.x + 44.0, c.y + 19.0, "DIAGNOSTICS", t.text_faint);
+    txta(
+        ui,
+        ty::CAPTION,
+        c.r() - 22.0,
+        c.y + 18.0,
+        "for bug reports and live validation",
+        t.text_faint,
+        Align::Right,
+        0.0,
+    );
+    let mut ry = c.y + 48.0;
+    let (cx, cw) = (c.x + 20.0, c.w * 0.5 - 30.0);
+    ry = status_row(ui, cx, ry, cw, State::Info, "Version", &format!("{version} \u{b7} build {build}"));
+    if rs.hosted && rs.bindings_total > 0 {
+        let bs = if rs.bindings_missing > 0 { State::Warn } else { State::Ok };
+        let v = format!(
+            "{}/{}{}",
+            rs.bindings_total - rs.bindings_missing,
+            rs.bindings_total,
+            if rs.bindings_obfuscated != 0 {
+                format!(" \u{b7} {} via fallback", rs.bindings_obfuscated)
+            } else {
+                String::new()
+            }
+        );
+        status_row(ui, cx, ry, cw, bs, "Game bindings", &v);
+        let mut tip = "Members of Minecraft that Vigil reads.".to_string();
+        for n in rs.binding_notes.iter().take(12) {
+            tip += "\n";
+            tip += n;
+        }
+        ui.tooltip(hash_id("diag-bindings"), &Rect::new(cx, ry - 4.0, cw, 24.0), tip);
+        ry += 26.0;
+    } else {
+        ry = status_row(
+            ui,
+            cx,
+            ry,
+            cw,
+            State::Off,
+            "Game bindings",
+            if rs.hosted { "resolved when a world loads" } else { "preview" },
+        );
+    }
+    let trace_state = if !ti.supported {
+        "in game only".to_string()
+    } else if ti.active {
+        format!(
+            "recording \u{b7} {} frames \u{b7} {} MB",
+            ti.frames,
+            format_number(ti.bytes as f64 / (1024.0 * 1024.0), 1)
+        )
+    } else if ti.path.is_empty() {
+        "off".to_string()
+    } else {
+        let name =
+            std::path::Path::new(&ti.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        format!(
+            "last: {name}{}",
+            if ti.stop_reason.is_empty() { String::new() } else { format!(" ({})", ti.stop_reason) }
+        )
+    };
+    ry = status_row(ui, cx, ry, cw, if ti.active { State::Ok } else { State::Off }, "Trace recording", &trace_state);
+    {
+        let s = &rs.engine;
+        let est = if !rs.hosted {
+            State::Off
+        } else if s.state == HostState::Running {
+            State::Ok
+        } else {
+            State::Warn
+        };
+        status_row(ui, cx, ry, cw, est, "Engine", &engine_value(&rs));
+        let mut tip = match s.state {
+            HostState::Running => "Vigil runs on its Rust engine.".to_string(),
+            HostState::Restarted => {
+                "The Rust engine failed and a fresh one took over with a new session. Your records are kept.".to_string()
+            }
+            HostState::Stopped => {
+                "The Rust engine stopped after failing again: no detection until the game restarts. Your records are kept.".to_string()
+            }
+            HostState::Unavailable => {
+                "The Rust engine could not start: no detection until the game restarts. Your records are kept.".to_string()
+            }
+        };
+        if !rs.hosted {
+            tip = "Vigil runs on its Rust engine (in game).".into();
+        }
+        if rs.hosted && !s.reason.is_empty() {
+            tip += &format!("\n{}", s.reason);
+        }
+        if rs.hosted && s.state != HostState::Unavailable {
+            tip += &format!("\n{} frames", thousands(s.frames));
+        }
+        if !s.build_info.is_empty() && rs.hosted {
+            tip += &format!("\n{}", s.build_info);
+        }
+        ui.tooltip(hash_id("diag-engine"), &Rect::new(cx, ry - 4.0, cw, 24.0), tip);
+        ry += 26.0;
+    }
+    {
+        let s = &rs.engine;
+        let st = if !rs.hosted || s.state == HostState::Unavailable {
+            State::Off
+        } else if s.view_updates == 0 || s.view_repairs != 0 {
+            State::Info
+        } else {
+            State::Ok
+        };
+        status_row(ui, cx, ry, cw, st, "Engine view", &view_value(&rs));
+        let mut tip = "What you see is a copy of the Rust engine's state, updated after every engine call and checked against the engine each time. A copy that ever differs is replaced by a complete one.".to_string();
+        if rs.hosted && s.state != HostState::Unavailable {
+            tip += &format!(
+                "\n{} checks, {} sweep slots \u{b7} host {}",
+                thousands(s.view_checks),
+                thousands(s.view_slots),
+                host_cost(s)
+            );
+        }
+        ui.tooltip(hash_id("diag-view"), &Rect::new(cx, ry - 4.0, cw, 24.0), tip);
+        ry += 26.0;
+    }
+    {
+        let s = &rs.services;
+        let st = if !rs.hosted {
+            State::Off
+        } else if s.state == HostState::Running && s.calls.wrapping_add(s.sections) == 0 {
+            State::Info
+        } else if s.state == HostState::Running {
+            State::Ok
+        } else {
+            State::Warn
+        };
+        status_row(ui, cx, ry, cw, st, "Services", &services_value(&rs));
+        let mut tip = match s.state {
+            HostState::Running => "Vigil's utilities and identity tools run on their Rust implementation. What the identity tools show is a copy of its state, checked after every change.".to_string(),
+            HostState::Restarted => "The Rust utilities and identity tools failed and fresh ones took over. Players are looked up again as they are seen.".to_string(),
+            HostState::Stopped => "The Rust utilities and identity tools stopped after failing again: they are off until the game restarts.".to_string(),
+            HostState::Unavailable => "The Rust utilities and identity tools could not start: they are off until the game restarts.".to_string(),
+        };
+        if !rs.hosted {
+            tip = "Vigil's utilities and identity tools run on their Rust implementation (in game).".into();
+        }
+        if rs.hosted && !s.reason.is_empty() {
+            tip += &format!("\n{}", s.reason);
+        }
+        if rs.hosted && s.state != HostState::Unavailable {
+            tip += &format!(
+                "\n{} utility calls, {} identity sections ({} views checked), {} requests \u{b7} {} ms per pump",
+                thousands(s.calls),
+                thousands(s.sections),
+                thousands(s.view_checks),
+                thousands(s.requests),
+                format_number(s.avg_micros / 1000.0, 3)
+            );
+        }
+        ui.tooltip(hash_id("diag-services"), &Rect::new(cx, ry - 4.0, cw, 24.0), tip);
+        ry += 26.0;
+    }
+    {
+        // P7C (docs/LIVE_VALIDATION.md L26): which interface draws.
+        let s = &rs.interface;
+        let st = if !rs.hosted {
+            State::Off
+        } else if s.mode.starts_with("Rust") {
+            State::Ok
+        } else {
+            State::Warn
+        };
+        status_row(ui, cx, ry, cw, st, "Interface", &interface_value(&rs));
+        let mut tip = if !rs.hosted {
+            "Vigil's interface runs on its Rust implementation (in game).".to_string()
+        } else if s.mode.starts_with("Rust") {
+            "Vigil's interface runs on its Rust implementation. The previous interface stays available for one release."
+                .to_string()
+        } else {
+            "Vigil's previous interface is drawing (the fallback for one release).".to_string()
+        };
+        if rs.hosted && !s.reason.is_empty() {
+            tip += &format!("\n{}", s.reason);
+        }
+        if rs.hosted {
+            tip += &format!(
+                "\n{} frames \u{b7} {} ms per frame",
+                thousands(s.frames),
+                format_number(s.avg_micros / 1000.0, 3)
+            );
+        }
+        ui.tooltip(hash_id("diag-interface"), &Rect::new(cx, ry - 4.0, cw, 24.0), tip);
+    }
+
+    // Actions (right column).
+    let bx = c.x + c.w * 0.5 + 10.0;
+    let mut by = c.y + 46.0;
+    let b1 = button_width(ui, "Copy report", true);
+    if button(
+        ui,
+        hash_id("diag-copy"),
+        Rect::new(bx, by, b1, 32.0),
+        "Copy report",
+        ButtonKind::Secondary,
+        Some(Icon::Copy),
+    ) {
+        let report = build_diagnostics_report(ctx);
+        vigil_ui::sys::copy_to_clipboard(report.as_bytes());
+        ctx.state.diag_note = "Report copied. Paste it into your bug report.".into();
+        ctx.state.diag_note_at = ctx.ui.time;
+    }
+    let ui = &mut *ctx.ui;
+    let b2 = button_width(ui, "Save report", true);
+    if button(
+        ui,
+        hash_id("diag-save"),
+        Rect::new(bx + b1 + 8.0, by, b2, 32.0),
+        "Save report",
+        ButtonKind::Ghost,
+        Some(Icon::Save),
+    ) {
+        let dir = std::path::PathBuf::from(host::data_directory(ctx.host)).join("diagnostics");
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join(format!("report-{}.txt", stamp_compact(&local_now())));
+        let report = build_diagnostics_report(ctx);
+        let ok = std::fs::write(&file, report.as_bytes()).is_ok();
+        ctx.state.diag_note = if ok {
+            format!(
+                "Saved {} in the diagnostics folder.",
+                file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+            )
+        } else {
+            "The report could not be saved.".into()
+        };
+        ctx.state.diag_note_at = ctx.ui.time;
+    }
+    by += 42.0;
+    if ti.supported {
+        let ui = &mut *ctx.ui;
+        let lbl = if ti.active { "Stop recording" } else { "Record a trace" };
+        let b3 = button_width(ui, lbl, true);
+        if button(
+            ui,
+            hash_id("diag-trace"),
+            Rect::new(bx, by, b3, 32.0),
+            lbl,
+            if ti.active { ButtonKind::Danger } else { ButtonKind::Secondary },
+            Some(if ti.active { Icon::Close } else { Icon::Dot }),
+        ) {
+            host::set_trace_recording(ctx.host, !ti.active);
+        }
+        let ui = &mut *ctx.ui;
+        ui.tooltip(
+            hash_id("diag-trace-tip"),
+            &Rect::new(bx, by, b3, 32.0),
+            "Records exactly what Vigil sees (positions, states, chat) so a developer can replay it. Stops by itself after 15 minutes or 64 MB. Traces include player names and stay in your data folder.".to_string(),
+        );
+        if icon_button(
+            ui,
+            hash_id("diag-folder"),
+            Rect::new(bx + b3 + 8.0, by + 1.0, 30.0, 30.0),
+            Icon::Folder,
+            "Open the traces folder",
+            false,
+        ) {
+            let dir = std::path::PathBuf::from(host::data_directory(ctx.host)).join("traces");
+            let _ = std::fs::create_dir_all(&dir);
+            host::open_folder(ctx.host, &dir.to_string_lossy());
+        }
+    }
+    by += 42.0;
+    let ui = &mut *ctx.ui;
+    let fresh = ui.time - ctx.state.diag_note_at < 5.0;
+    let note = if fresh {
+        ctx.state.diag_note.clone()
+    } else {
+        "Reports never include player names, keys or your notes.".to_string()
+    };
+    ui.fonts.draw_wrapped(
+        &mut ui.r,
+        &ty::CAPTION,
+        bx,
+        by,
+        c.r() - 20.0 - bx,
+        &note,
+        if fresh { t.sev_clear } else { t.text_faint },
+        3.0,
+        2,
+    );
+    c.h
+}
+
+pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
+    let t = ctx.ui.th();
+    let e = ctx.e;
+    let rs = host::runtime_status(ctx.host);
+    let top = page_header(ctx.ui, area, "Status", page_purpose(Page::Status));
+    let hl = compute_health(ctx);
+    let (version, _) = host::version(ctx.host);
+
+    let sid = hash_id("status-scroll");
+    let view = Rect::new(area.x, top, area.w, area.b() - top);
+    let off = begin_scroll(ctx.ui, sid, view);
+    let mut y = top + off;
+    let w = area.w - 8.0;
+
+    // ── Hero ──
+    {
+        let ui = &mut *ctx.ui;
+        let hero = Rect::new(area.x, y, w, 104.0);
+        card(ui, hero, false, -1.0);
+        let hc = health_color(&t, hl.level);
+        let badge = Rect::new(hero.x + 22.0, hero.y + 22.0, 60.0, 60.0);
+        ui.r.round_rect(badge, 16.0, hc.with_alpha(0.13));
+        if motion_level() > 0.01 && hl.level == HealthLevel::Active {
+            let k = ((ui.time % 2.4) / 2.4) as f32;
+            ui.r.round_rect_stroke(
+                badge.inset(-8.0 * ease::out_cubic(k)),
+                16.0 + 8.0 * k,
+                1.5,
+                hc.with_alpha(0.3 * (1.0 - k)),
+            );
+        }
+        draw_logo(&mut ui.r, badge.x + 14.0, badge.y + 14.0, 32.0, hc, t.text);
+        let title = match hl.level {
+            HealthLevel::Active => "Vigil is running correctly",
+            HealthLevel::Standby => "Vigil is running and standing by",
+            HealthLevel::Degraded => "Vigil is running with issues",
+            HealthLevel::Paused => "Monitoring is paused",
+        };
+        txt(ui, ty::HEADING, badge.r() + 18.0, hero.y + 22.0, title, t.text);
+        let mut sub = format!("{} \u{b7} version {version}", hl.detail);
+        if rs.hosted {
+            sub += &format!(" \u{b7} up {}", format_duration(rs.uptime_sec));
+        } else {
+            sub += " \u{b7} preview";
+        }
+        txta(ui, ty::SMALL, badge.r() + 18.0, hero.y + 58.0, &sub, t.text_muted, Align::Left, hero.w - 340.0);
+        if hl.level == HealthLevel::Paused {
+            if let Some(mon) = ctx.settings.index_of("general.monitoring") {
+                if button(
+                    ui,
+                    hash_id("status-resume"),
+                    Rect::new(hero.r() - 190.0, hero.cy() - 17.0, 170.0, 34.0),
+                    "Resume monitoring",
+                    ButtonKind::Primary,
+                    Some(Icon::Play),
+                ) {
+                    ctx.settings.set(ctx.host, mon, 1.0);
+                }
+            }
+        } else {
+            let issues = if hl.issues == 0 {
+                "No issues".to_string()
+            } else {
+                format!("{}{}", hl.issues, if hl.issues == 1 { " issue" } else { " issues" })
+            };
+            let cwid = chip_width(ui, &issues);
+            chip(
+                ui,
+                Rect::new(hero.r() - 22.0 - cwid, hero.cy() - 11.0, cwid, 22.0),
+                &issues,
+                if hl.issues != 0 { t.sev_notice } else { t.sev_clear },
+                false,
+            );
+        }
+        y += hero.h + 14.0;
+    }
+
+    let gap = 14.0f32;
+    let cw = (w - gap * 2.0) / 3.0;
+    let ch = 246.0f32;
+    {
+        let ui = &mut *ctx.ui;
+        let inr = system_card(ui, Rect::new(area.x, y, cw, ch), Icon::Plug, "INJECTION & HOOKS");
+        let mut ry = inr.y;
+        if !rs.hosted {
+            ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Preview harness", "simulated");
+            ui.fonts.draw_wrapped(
+                &mut ui.r,
+                &ty::CAPTION,
+                inr.x,
+                ry + 4.0,
+                inr.w,
+                "In the game this card shows the JVM attachment, the client pump, the render and input hooks, and the menu host screen.",
+                t.text_faint,
+                3.0,
+                0,
+            );
+        } else {
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if rs.jvm_attached { State::Ok } else { State::Warn },
+                "Attached to the game",
+                if rs.jvm_attached { "JVM" } else { "no" },
+            );
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if rs.client_pump { State::Ok } else { State::Warn },
+                "Client pump",
+                &if rs.client_pump {
+                    format!("{} / s", format_number(rs.pumps_per_second, 0))
+                } else {
+                    "not running".into()
+                },
+            );
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if rs.present_hook { State::Ok } else { State::Warn },
+                "Render hook",
+                &if rs.present_hook {
+                    format!(
+                        "{} slot{} \u{b7} {} fps",
+                        rs.present_slots,
+                        if rs.present_slots == 1 { "" } else { "s" },
+                        format_number(rs.frames_per_second, 0)
+                    )
+                } else {
+                    "not installed".into()
+                },
+            );
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if rs.input_hook { State::Ok } else { State::Warn },
+                "Input hook",
+                if rs.input_hook { "window procedure" } else { "missing" },
+            );
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if rs.menu_host { State::Ok } else { State::Off },
+                "Menu host screen",
+                if rs.menu_host { "ready" } else { "created on open" },
+            );
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if !rs.world_hook_wanted {
+                    State::Off
+                } else if rs.world_hook {
+                    State::Ok
+                } else {
+                    State::Warn
+                },
+                "World render hook",
+                if !rs.world_hook_wanted {
+                    "installed when first needed"
+                } else if rs.world_hook {
+                    "Suspect Highlight"
+                } else {
+                    "retrying"
+                },
+            );
+            status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if rs.hypixel { State::Ok } else { State::Info },
+                "Server",
+                if rs.server.is_empty() { "not connected" } else { &rs.server },
+            );
+        }
+    }
+    {
+        let cfg = ctx.live();
+        let ui = &mut *ctx.ui;
+        let inr = system_card(ui, Rect::new(area.x + cw + gap, y, cw, ch), Icon::Chip, "DETECTION ENGINE");
+        let enabled = e.checks().iter().filter(|c| c.base.enabled(&cfg)).count();
+        let st = e.stats();
+        let mut ry = inr.y;
+        let mon = e.monitoring_enabled_in(&cfg);
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if mon { State::Ok } else { State::Off },
+            "Monitoring",
+            if mon { "on" } else { "paused" },
+        );
+        let detail = e.context_detail();
+        let phase = format!(
+            "{}{}",
+            game_phase_name(e.phase()),
+            if detail.is_empty() { String::new() } else { format!(" \u{b7} {}", String::from_utf8_lossy(detail)) }
+        );
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if e.active() { State::Ok } else { State::Info },
+            "Game phase",
+            &format!(
+                "{phase}{}",
+                if e.active() {
+                    ""
+                } else if e.recording() {
+                    " \u{b7} listing only"
+                } else {
+                    " \u{b7} idle"
+                }
+            ),
+        );
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if enabled > 0 { State::Ok } else { State::Warn },
+            "Checks enabled",
+            &format!("{enabled} of {}", e.checks().len()),
+        );
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if st.avg_tick_micros < 2000.0 { State::Ok } else { State::Warn },
+            "Tick cost (avg / peak)",
+            &format!(
+                "{} / {} ms",
+                format_number(st.avg_tick_micros / 1000.0, 2),
+                format_number(st.peak_tick_micros / 1000.0, 1)
+            ),
+        );
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            State::Info,
+            "Players \u{b7} NPCs ignored",
+            &format!("{} \u{b7} {}", st.tracked_players, st.filtered_entities),
+        );
+        ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Server stalls skipped", &st.stalls.to_string());
+        status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if st.skipped_ticks < 200 { State::Info } else { State::Warn },
+            "Skipped ticks",
+            &st.skipped_ticks.to_string(),
+        );
+    }
+    {
+        let ui = &mut *ctx.ui;
+        let inr =
+            system_card(ui, Rect::new(area.x + (cw + gap) * 2.0, y, cw, ch), Icon::Pulse, "SIGNALS FROM THE GAME");
+        let mut ry = inr.y;
+        if rs.signals.is_empty() {
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                State::Info,
+                if rs.hosted { "Waiting for the game world" } else { "Simulated signals" },
+                "",
+            );
+        }
+        for s in &rs.signals {
+            if s.available || ry > inr.b() - 10.0 {
+                continue;
+            }
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if rs.sampler_resolved { State::Warn } else { State::Off },
+                &s.name,
+                &format!("feeds {}", s.feeds),
+            );
+        }
+        let mut col = 0;
+        let col_w = (inr.w - 12.0) * 0.5;
+        for s in &rs.signals {
+            if !s.available {
+                continue;
+            }
+            if ry > inr.b() - 10.0 {
+                break;
+            }
+            status_row(ui, inr.x + col as f32 * (col_w + 12.0), ry, col_w, State::Ok, &s.name, "");
+            if !s.feeds.is_empty() {
+                ui.tooltip(
+                    hash_id_seed("sig", hash_id(&s.name)),
+                    &Rect::new(inr.x + col as f32 * (col_w + 12.0), ry - 4.0, col_w, 24.0),
+                    format!("Feeds {}", s.feeds),
+                );
+            }
+            col += 1;
+            if col == 2 {
+                col = 0;
+                ry += 26.0;
+            }
+        }
+    }
+    y += ch + gap;
+
+    {
+        let live = host::live_state(ctx.host);
+        let on = |k: &str| ctx.settings.find(k).is_some_and(|s| s.b());
+        let list = [
+            ("Auto Who", on("utilities.autoWho")),
+            ("Fast Buy", on("utilities.fastBuy")),
+            ("Party Detector", on("utilities.partyChat")),
+            ("Party Queue Detector", on("utilities.partyQueue")),
+        ];
+        let ui = &mut *ctx.ui;
+        let inr = system_card(ui, Rect::new(area.x, y, cw, ch), Icon::Utilities, "UTILITIES");
+        let mut ry = inr.y;
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if !rs.hosted {
+                State::Info
+            } else if rs.chat_reader {
+                State::Ok
+            } else {
+                State::Warn
+            },
+            "Chat reader",
+            &if !rs.hosted {
+                "preview".to_string()
+            } else if rs.chat_reader {
+                format!("{} lines read", rs.chat_lines)
+            } else {
+                "unavailable".into()
+            },
+        );
+        for (name, on) in list {
+            ry = status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                if on { State::Ok } else { State::Off },
+                name,
+                if on { "on" } else { "off" },
+            );
+        }
+        if live.bedwars_pregame {
+            status_row(
+                ui,
+                inr.x,
+                ry,
+                inr.w,
+                State::Info,
+                "Bed Wars lobby",
+                if live.mode.is_empty() { "mode unknown" } else { &live.mode },
+            );
+        }
+    }
+    {
+        let st = host::identity_stats(ctx.host);
+        let nicked = host::identity_nicked(ctx.host).len();
+        let b = |k: &str| ctx.settings.find(k).is_some_and(|s| s.b());
+        let skin = b("identity.skinDenick");
+        let auto = b("identity.autoLookup");
+        let nd = b("identity.numberDenick");
+        let key = ctx.settings.find("identity.bordicKey").is_some_and(|s| !s.text.is_empty());
+        let ui = &mut *ctx.ui;
+        let inr = system_card(ui, Rect::new(area.x + cw + gap, y, cw, ch), Icon::Globe, "IDENTITY & NETWORK");
+        let mut ry = inr.y;
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if skin { State::Ok } else { State::Off },
+            "Skin denicker",
+            if skin { if auto { "automatic" } else { "on request" } } else { "off" },
+        );
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if !nd {
+                State::Off
+            } else if key {
+                State::Ok
+            } else {
+                State::Warn
+            },
+            "Number denicker",
+            if !nd {
+                "off"
+            } else if key {
+                "on"
+            } else {
+                "needs a key"
+            },
+        );
+        ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Nicked players seen", &nicked.to_string());
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if st.failures != 0 { State::Warn } else { State::Info },
+            "Lookups",
+            &format!("{} sent \u{b7} {} failed", st.requests, st.failures),
+        );
+        if st.pending != 0 {
+            ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Queued", &st.pending.to_string());
+        }
+        if !st.last_error.is_empty() {
+            ry = status_row(ui, inr.x, ry, inr.w, State::Warn, "Last error", &st.last_error);
+        }
+        ui.fonts.draw_wrapped(
+            &mut ui.r,
+            &ty::CAPTION,
+            inr.x,
+            ry + 2.0,
+            inr.w,
+            "No analytics or telemetry. The network is used only by the denickers above.",
+            t.text_faint,
+            3.0,
+            0,
+        );
+    }
+    {
+        let dir = host::data_directory(ctx.host);
+        let history = ctx.settings.get_bool("data.history", false);
+        let journal = ctx.settings.get_bool("data.journal", false);
+        let ui = &mut *ctx.ui;
+        let inr = system_card(ui, Rect::new(area.x + (cw + gap) * 2.0, y, cw, ch), Icon::Database, "DATA");
+        let mut ry = inr.y;
+        ry = status_row(ui, inr.x, ry, inr.w, State::Ok, "Settings", "auto-saved");
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if history { State::Ok } else { State::Off },
+            "Player history",
+            if history { "on" } else { "off" },
+        );
+        ry = status_row(
+            ui,
+            inr.x,
+            ry,
+            inr.w,
+            if journal { State::Ok } else { State::Off },
+            "Session journal",
+            if journal { "on" } else { "off" },
+        );
+        txt(ui, ty::CAPTION, inr.x, ry + 4.0, "Location", t.text_faint);
+        ui.fonts.draw_wrapped(
+            &mut ui.r,
+            &ty::MONO,
+            inr.x,
+            ry + 22.0,
+            inr.w,
+            if dir.is_empty() { "\u{2014}" } else { &dir },
+            t.text_muted,
+            2.0,
+            2,
+        );
+        let bw = button_width(ui, "Open folder", true);
+        if button(
+            ui,
+            hash_id("status-open-data"),
+            Rect::new(inr.x, inr.b() - 34.0, bw, 32.0),
+            "Open folder",
+            ButtonKind::Secondary,
+            Some(Icon::Folder),
+        ) {
+            host::open_folder(ctx.host, &dir);
+        }
+    }
+    y += ch + gap;
+
+    y += diagnostics_card(ctx, area.x, y, w) + gap;
+
+    {
+        let lines = host::log_recent(ctx.host, 16);
+        let ui = &mut *ctx.ui;
+        let lh = 54.0 + lines.len().max(1) as f32 * 19.0 + 10.0;
+        let c = Rect::new(area.x, y, w, lh);
+        card(ui, c, false, -1.0);
+        draw_icon(&mut ui.r, Icon::Layers, c.x + 20.0, c.y + 17.0, 16.0, t.text_muted, 1.6);
+        txt(ui, ty::OVERLINE, c.x + 44.0, c.y + 19.0, "RUNTIME LOG", t.text_faint);
+        txta(
+            ui,
+            ty::CAPTION,
+            c.r() - 22.0,
+            c.y + 18.0,
+            "newest last \u{b7} full logs in the data folder",
+            t.text_faint,
+            Align::Right,
+            0.0,
+        );
+        let mut ly = c.y + 48.0;
+        if lines.is_empty() {
+            txt(ui, ty::SMALL, c.x + 22.0, ly, "Nothing logged yet.", t.text_faint);
+        }
+        for l in &lines {
+            txta(ui, ty::MONO, c.x + 22.0, ly, l, t.text_muted, Align::Left, c.w - 44.0);
+            ly += 19.0;
+        }
+        y += lh + gap;
+    }
+    end_scroll(ctx.ui, sid, view, y - (top + off));
+}

@@ -1,87 +1,11 @@
-run: false
-version: '1.0-dev.24'
-description: |
-  Dev 1:
-  - Initial release
-  Dev 2:
-  - Fixes
-  Dev 3:
-  - Overhauled UI
-  - Added checks for BHop and KillAura
-  Dev 4:
-  - Overhauled UI (again)
-  - Fixed and added checks
-  - Removed Frenchify-native overlay features
-  Dev 5-6:
-  - Fix GUI bug
-  Dev 7:
-  - Polish & maturity pass: single Vigil.exe, in-game activation, Status page,
-    merged player profiles, global search, redesigned detection notifications,
-    onboarding, keybinds, Utilities (Auto Who, Fast Buy, party detectors),
-    denickers, new themes and theme editor, refined logo, movement-check fixes
-  Dev 8:
-  - Quality, relevance & UX pass: current-game roster, match phases and briefing,
-    NPC/bot filtering, duplicate handling, confidence halos, Confirmed by you,
-    latency-aware Velocity and update-aware Speed/BHop/NoSlow, stable interface
-    scaling, theme transitions, typography and icon refinements, compatibility fixes
-  Dev 9:
-  - Finalization & validation pass: Records (confirm, watch and exempt anyone; saved,
-    exported and imported profiles), keyboard navigation and focus, typed slider values,
-    expected-vs-observed evidence, category language for low-confidence findings, match
-    cleanup, denickers in Utilities, diagnostics report and trace recording, runtime
-    version protection, versioned release files, validation-gated release workflow
-  Dev 10:
-  - Fix line-end workflow issue
-  Dev 11:
-  - Update app title
-  Dev 12:
-  - Rust rewrite Phases 1-2:
-    - Decouple config
-    - Build Rust toolchain and formats
-  Dev 13:
-  - Fixed app title metadata
-  Dev 14:
-  - Rust rewrite Phase 3A:
-    - Implement Rust engine byte-identical to C++ engine
-  Dev 15:
-  - Rust rewrite Phase 3B:
-    - Implement Rust simulator
-    - Property tests
-    - Test parity matrix
-  Dev 16:
-  - Rust rewrite Phase 4:
-    - Linked the Rust engine into the actual DLL
-    - Built a safe C ABI between C++ and Rust
-    - Runs Rust alongside C++ every frame in shadow mode
-    - Compares both engines live and reports any differences
-    - Added the Engine parity diagnostic and difference-report system
-    - Rust is now running in Vigil, but C++ still controls everything
-  Dev 17:
-  - Fixed app title
-  Dev 18:
-  - Rust rewrite Phase 5:
-    - Rust engine now drives Vigil
-    - Added automatic failover to the C++ engine
-    - Retained C++ standby and fallback modes for validation
-    - Added engine host, state view, and engine status diagnostics
-    - Rust now writes marks, history, journal, and detections data
-  Dev 19:
-  - Fix taskbar title to show the full version
-  Dev 20:
-  - Update every matching taskbar pin to the full version
-  Dev 21:
-  - Fully removed the C++ engine and all of its code, including the fallback and validation modes
-  Dev 22:
-  - Rust rewrite Phase 6:
-    - Ported utilities, identity, denicker logic, and service state machines to Rust.
-    - Added Rust service shadow mode and live parity validation infrastructure
-    - Mirrored all 7 feature tests (52 expectations) and achieved full parity
-  Dev 23:
-  - Rust rewrite Phase 7A:
-    - Services switch to Rust driving
-  Dev 24:
-  - Rust rewrite Phase 7A (completion):
-    - Services fully driven by Rust
-    - C++ services removed
-  - Rust rewrite Phase 7B:
-    - Begin work toward UI migration
+run: true
+version: '1.0-dev.25'
+description: | 
+  - Rust rewrite Phase 7C:
+    - Rust UI now drives Vigil
+    - Ported pages, HUD, onboarding, records, search, settings, and shell to Rust
+    - Added UI driver, fallback, and takeover handling
+    - Added page parity, workflow parity, keyboard parity, and search validation
+    - Added Rust UI diagnostics and performance instrumentation
+    - Fixed alert handling after engine restarts
+    - Retained the C++ UI as a hidden fallback for final validation

@@ -1,0 +1,405 @@
+//! `src/ui/page_common.cpp`: what the pages share — titles and icons, health, "ago" labels, the page
+//! header, sorted players, sparklines, trends, the player avatar and presence.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use vigil_detection::check::CheckCategory;
+use vigil_detection::engine::Engine;
+use vigil_detection::matchtracker::{GamePhase, game_phase_name};
+use vigil_detection::session::{ConfidencePoint, PlayerRecord};
+use vigil_ui::cpp::{clampf, maxd, maxf};
+use vigil_ui::font::{Align, type_ as ty};
+use vigil_ui::gfx::{Color, Point, Rect, pt};
+use vigil_ui::icons::{Icon, draw_icon};
+use vigil_ui::theme::Theme;
+use vigil_ui::widgets::{Ui, format_number, hash_bytes_seed, key_name, mix_id};
+
+use crate::host;
+use crate::settings::Settings;
+use crate::state::{Ctx, Page, txt, txta};
+use crate::suspicion::{HaloStyle, marks_of, player_halo};
+
+pub fn page_title(p: Page) -> &'static str {
+    match p {
+        Page::Overview => "Overview",
+        Page::Players => "Players",
+        Page::Records => "Records",
+        Page::Checks => "Checks",
+        Page::Utilities => "Utilities",
+        Page::Settings => "Settings",
+        Page::Status => "Status",
+    }
+}
+
+pub fn page_section(p: Page) -> &'static str {
+    match p {
+        Page::Overview => "Monitor",
+        Page::Players | Page::Records => "Investigate",
+        Page::Checks | Page::Utilities | Page::Settings => "Configure",
+        Page::Status => "System",
+    }
+}
+
+pub fn page_purpose(p: Page) -> &'static str {
+    match p {
+        Page::Overview => "What is happening right now.",
+        Page::Players => "Everyone Vigil has observed. Open a profile to investigate.",
+        Page::Records => "Players you confirmed, watch or exempted, and saved profiles. Kept across sessions.",
+        Page::Checks => "What Vigil looks for and how much evidence it needs before it speaks.",
+        Page::Utilities => "Optional helpers and identity tools. Each one is off until you turn it on.",
+        Page::Settings => "Alerts, scope, keybinds, appearance and data. Changes save automatically.",
+        Page::Status => "Whether Vigil is running correctly, and what each part is doing.",
+    }
+}
+
+pub fn page_icon(p: Page) -> Icon {
+    match p {
+        Page::Overview => Icon::Overview,
+        Page::Players => Icon::Players,
+        Page::Records => Icon::Records,
+        Page::Checks => Icon::Checks,
+        Page::Utilities => Icon::Utilities,
+        Page::Settings => Icon::Settings,
+        Page::Status => Icon::Status,
+    }
+}
+
+pub fn check_icon(id: &str) -> Icon {
+    match id {
+        "killaura" => Icon::KillAura,
+        "reach" => Icon::Reach,
+        "autoclicker" => Icon::AutoClicker,
+        "velocity" => Icon::Velocity,
+        "autoblock" => Icon::AutoBlock,
+        "speed" => Icon::Speed,
+        "bhop" => Icon::BHop,
+        "noslow" => Icon::NoSlow,
+        "keepy" => Icon::KeepY,
+        "flatscaff" => Icon::FlatScaffold,
+        "legitscaff" => Icon::LegitScaff,
+        _ => Icon::Checks,
+    }
+}
+
+pub fn category_icon(c: CheckCategory) -> Icon {
+    match c {
+        CheckCategory::Combat => Icon::Combat,
+        CheckCategory::Movement => Icon::Movement,
+        _ => Icon::World,
+    }
+}
+
+/// `static_cast<int>(double)` for the label numbers.
+fn trunc(v: f64) -> i64 {
+    v as i64
+}
+
+pub fn ago_label(now_ms: f64, then_ms: f64) -> String {
+    let s = maxd(0.0, (now_ms - then_ms) / 1000.0);
+    if s < 5.0 {
+        return "now".to_string();
+    }
+    if s < 60.0 {
+        return format!("{}s ago", trunc(s) as i32);
+    }
+    if s < 3600.0 {
+        return format!("{}m ago", trunc(s / 60.0) as i32);
+    }
+    format!("{}h ago", trunc(s / 3600.0) as i32)
+}
+
+/// The wall clock the labels read: the preview harness sets one value for both interfaces per frame
+/// (P7C, command 15); 0 (the default, and always in the game) reads the system clock.
+static EPOCH_OVERRIDE: AtomicU64 = AtomicU64::new(0);
+
+pub fn set_epoch_override(epoch_ms: f64) {
+    EPOCH_OVERRIDE.store(epoch_ms.to_bits(), Ordering::Relaxed);
+}
+
+pub fn epoch_now_ms() -> f64 {
+    let v = f64::from_bits(EPOCH_OVERRIDE.load(Ordering::Relaxed));
+    if v != 0.0 { v } else { vigil_detection::clock::system_epoch_ms() }
+}
+
+pub fn epoch_ago_label(epoch_ms: f64) -> String {
+    ago_label(epoch_now_ms(), epoch_ms)
+}
+
+/// Draws the page title with its purpose on the same line; returns the y where content starts.
+pub fn page_header(ui: &mut Ui, area: Rect, title: &str, subtitle: &str) -> f32 {
+    let t = ui.th();
+    let tw = txt(ui, ty::HEADING, area.x, area.y, title, t.text);
+    if !subtitle.is_empty() {
+        let y = area.y + ui.fonts.ascent(&ty::HEADING) - ui.fonts.ascent(&ty::BODY);
+        txta(ui, ty::BODY, area.x + tw + 16.0, y, subtitle, t.text_muted, Align::Left, area.w - tw - 30.0);
+    }
+    area.y + 46.0
+}
+
+/// Players sorted for lists: the user's marks, then suspicion, then who is here right now.
+pub fn sorted_players<'e>(e: &'e Engine, sort_mode: i32, filter: &str, include_local: bool) -> Vec<&'e PlayerRecord> {
+    let f = vigil_detection::cpp::lower(filter.as_bytes());
+    let mut out: Vec<&PlayerRecord> = Vec::new();
+    for r in e.session().players() {
+        if r.local && !include_local {
+            continue;
+        }
+        if !f.is_empty() {
+            let n = vigil_detection::cpp::lower(&r.name);
+            if !contains(&n, &f) {
+                continue;
+            }
+        }
+        out.push(r);
+    }
+    let rank = |r: &PlayerRecord| {
+        let mut s = maxf(r.suspicion, r.peak_suspicion * 0.35) + if r.evidence.is_empty() { 0.0 } else { 0.5 };
+        if e.marks().confirmed(&r.key) {
+            s += 1000.0;
+        } else if e.marks().watched(&r.key) {
+            s += 500.0;
+        }
+        s
+    };
+    let less = |a: &PlayerRecord, b: &PlayerRecord| -> bool {
+        if sort_mode == 1 {
+            return a.last_seen_ms > b.last_seen_ms;
+        }
+        if sort_mode == 2 {
+            return a.name < b.name;
+        }
+        let (sa, sb) = (rank(a), rank(b));
+        if (sa - sb).abs() > 0.01 {
+            return sa > sb;
+        }
+        if a.present != b.present {
+            return a.present;
+        }
+        a.name < b.name
+    };
+    stable_sort_by_less(&mut out, |a, b| less(a, b));
+    out
+}
+
+/// `std::stable_sort` with a "less" predicate (a stable sort's result is unique for a strict weak
+/// order; the C++ predicates here can be inconsistent only for NaN, which records never hold).
+pub fn stable_sort_by_less<T>(v: &mut [T], less: impl Fn(&T, &T) -> bool) {
+    v.sort_by(|a, b| {
+        if less(a, b) {
+            std::cmp::Ordering::Less
+        } else if less(b, a) {
+            std::cmp::Ordering::Greater
+        } else {
+            std::cmp::Ordering::Equal
+        }
+    });
+}
+
+pub fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    needle.is_empty() || hay.windows(needle.len()).any(|w| w == needle)
+}
+
+/// `std::string::find` (byte offset of the first occurrence).
+pub fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+pub fn sparkline(ui: &mut Ui, rc: Rect, pts: &[ConfidencePoint], t0: f64, t1: f64, c: Color, fill: bool) {
+    if pts.is_empty() || t1 <= t0 {
+        return;
+    }
+    let mut line: Vec<Point> = Vec::new();
+    let mut last_v = 0f32;
+    let mut started = false;
+    for p in pts {
+        if p.time_ms < t0 {
+            last_v = p.value;
+            started = true;
+            continue;
+        }
+        if p.time_ms > t1 {
+            break;
+        }
+        if line.is_empty() && started {
+            line.push(pt(rc.x, rc.b() - rc.h * last_v / 100.0));
+        }
+        let x = rc.x + ((p.time_ms - t0) / (t1 - t0)) as f32 * rc.w;
+        line.push(pt(x, rc.b() - rc.h * clampf(p.value, 0.0, 100.0) / 100.0));
+        last_v = p.value;
+    }
+    if line.is_empty() {
+        if !started {
+            return;
+        }
+        line.push(pt(rc.x, rc.b() - rc.h * last_v / 100.0));
+    }
+    let lasty = line.last().expect("point").y;
+    line.push(pt(rc.r(), lasty));
+    if fill {
+        ui.r.area_under(&line, rc.b(), c.with_alpha(0.22 * c.a), c.with_alpha(0.0));
+    }
+    ui.r.polyline(&line, 1.6, c, false);
+}
+
+/// Confidence change over the last `window_ms`.
+pub fn confidence_trend(history: &[ConfidencePoint], current: f32, now_ms: f64, window_ms: f64) -> f32 {
+    if history.is_empty() {
+        return 0.0;
+    }
+    let t0 = now_ms - window_ms;
+    let mut before = if history[0].time_ms <= t0 { history[0].value } else { 0.0 };
+    for p in history {
+        if p.time_ms > t0 {
+            break;
+        }
+        before = p.value;
+    }
+    current - before
+}
+
+/// Small "+12" / "−8" trend label; returns its width. Nothing for |delta| < 1.
+pub fn trend_label(ui: &mut Ui, x: f32, y: f32, delta: f32, align_right: bool) -> f32 {
+    if delta.abs() < 1.0 {
+        return 0.0;
+    }
+    let t = ui.th();
+    let up = delta > 0.0;
+    let c = if up { t.sev_alert } else { t.sev_clear };
+    let text = format!("{}{}", if up { "+" } else { "\u{2212}" }, format_number(f64::from(delta.abs()), 0));
+    let w = ui.fonts.width(&ty::CAPTION, &text) + 18.0;
+    let x0 = if align_right { x - w } else { x };
+    draw_icon(&mut ui.r, if up { Icon::TrendUp } else { Icon::TrendDown }, x0, y + 0.5, 13.0, c, 1.6);
+    txt(ui, ty::CAPTION, x0 + 16.0, y, &text, c);
+    w
+}
+
+/// The player's halo: circular face, confidence ring, marks badge; dimmed while out of view.
+pub fn player_avatar(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect, cutout: Color) {
+    let mut st = HaloStyle {
+        confidence: p.suspicion,
+        marks: marks_of(ctx.e, ctx.host, &p.key),
+        present: p.present,
+        cutout,
+        ..HaloStyle::default()
+    };
+    if let Some(d) = p.detections.last() {
+        let age = (ctx.now_ms - d.time_ms) / 1000.0;
+        if (0.0..1.0).contains(&age) {
+            st.pulse_at = ctx.ui.time - age;
+        }
+    }
+    let id = mix_id(hash_bytes_seed(&p.key, 4242), vigil_ui::cpp::trunc_u64(rc.w * 10.0));
+    player_halo(ctx.ui, ctx.host, id, &p.key, &p.name, rc, &st);
+}
+
+pub fn presence_label(e: &Engine, now_ms: f64, p: &PlayerRecord) -> String {
+    if p.local {
+        return "You".to_string();
+    }
+    if !e.in_this_game(p) {
+        return "Earlier game".to_string();
+    }
+    if p.present {
+        return if e.phase() == GamePhase::Queue { "In the queue" } else { "In this game" }.to_string();
+    }
+    format!("Left \u{b7} {}", ago_label(now_ms, p.last_seen_ms))
+}
+
+/// Name of the key bound to a Key setting.
+pub fn key_label(settings: &Settings, key: &str) -> String {
+    match settings.find(key) {
+        Some(s) => key_name(s.i()),
+        None => "None".to_string(),
+    }
+}
+
+// ── Health ───────────────────────────────────────────────────────────────────────────────────
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HealthLevel {
+    Active,
+    #[default]
+    Standby,
+    Degraded,
+    Paused,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Health {
+    pub level: HealthLevel,
+    pub title: String,
+    pub detail: String,
+    pub issues: i32,
+}
+
+pub fn compute_health(ctx: &mut Ctx<'_>) -> Health {
+    let mut h = Health::default();
+    let e = ctx.e;
+    let rs = host::runtime_status(ctx.host);
+    if rs.hosted {
+        if !rs.present_hook {
+            h.issues += 1;
+        }
+        if !rs.input_hook {
+            h.issues += 1;
+        }
+        if !rs.client_pump {
+            h.issues += 1;
+        }
+        if rs.sampler_resolved {
+            for s in &rs.signals {
+                if !s.available {
+                    h.issues += 1;
+                }
+            }
+        }
+    }
+    let live = ctx.live();
+    if !e.monitoring_enabled_in(&live) {
+        h.level = HealthLevel::Paused;
+        h.title = "Paused".into();
+        h.detail = "Monitoring is turned off".into();
+    } else if h.issues > 0 {
+        h.level = HealthLevel::Degraded;
+        h.title = "Needs attention".into();
+        h.detail = format!("{}{} \u{b7} open Status", h.issues, if h.issues == 1 { " issue" } else { " issues" });
+    } else if e.active() {
+        h.level = HealthLevel::Active;
+        h.title = "Monitoring".into();
+        let d = e.context_detail();
+        h.detail = format!(
+            "{}{}",
+            game_phase_name(e.phase()),
+            if d.is_empty() { String::new() } else { format!(" \u{b7} {}", String::from_utf8_lossy(d)) }
+        );
+    } else if e.phase() == GamePhase::Queue {
+        h.level = HealthLevel::Standby;
+        h.title = "In the queue".into();
+        h.detail = "Checks start with the match".into();
+    } else if e.phase() == GamePhase::PostGame {
+        h.level = HealthLevel::Standby;
+        h.title = "Game over".into();
+        h.detail = "Checks paused until the next game".into();
+    } else {
+        h.level = HealthLevel::Standby;
+        h.title = "Standing by".into();
+        h.detail = if !host::connected_to_hypixel(ctx.host) {
+            "Not on Hypixel".into()
+        } else {
+            format!("{} \u{b7} waiting for a game", game_phase_name(e.phase()))
+        };
+    }
+    h
+}
+
+pub fn health_color(t: &Theme, l: HealthLevel) -> Color {
+    match l {
+        HealthLevel::Active => t.sev_clear,
+        HealthLevel::Standby => t.accent,
+        HealthLevel::Degraded => t.sev_notice,
+        HealthLevel::Paused => t.text_faint,
+    }
+}

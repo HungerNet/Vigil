@@ -130,11 +130,38 @@ struct Atlas {
     pen_y: i32,
     row_h: i32,
     dirty: bool,
-    glyphs: HashMap<u32, Glyph>,
-    kerning: BTreeMap<(u32, u32), i32>,
+    glyphs: FastMap<u32, Glyph>,
+    kerning: FastMap<(u32, u32), i32>,
     digit_advance: f32,
     last_used: u64,
 }
+
+/// The glyph and kerning tables are read for every character measured or drawn (a long elided line,
+/// a wrapped tooltip: thousands of lookups a frame). Their keys are small integers from this process,
+/// not attacker-chosen, so the standard map's DoS-resistant SipHash buys nothing here: a multiplicative
+/// hash (as the C++ `std::hash<unsigned>` tables are, in effect) keeps the measurement as cheap as
+/// C++'s (P7C_PLAN.md V11). Only lookups: iteration order never matters.
+#[derive(Debug, Default)]
+struct FastHasher(u64);
+
+impl std::hash::Hasher for FastHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u64(u64::from(b));
+        }
+    }
+    fn write_u32(&mut self, v: u32) {
+        self.write_u64(u64::from(v));
+    }
+    fn write_u64(&mut self, v: u64) {
+        self.0 = (self.0.rotate_left(5) ^ v).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type FastMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FastHasher>>;
 
 fn is_digit(cp: u32) -> bool {
     (u32::from(b'0')..=u32::from(b'9')).contains(&cp)
@@ -225,10 +252,39 @@ impl Atlas {
     }
 }
 
+// The four faces. In `Vigil.dll` they come from the host (the DLL's own resources, the copies the C++
+// toolkit registers: P7C_PLAN.md D11), so the library does not carry them a second time; the preview
+// harness and the tests embed them (feature `embedded-fonts`, on by default).
+#[cfg(feature = "embedded-fonts")]
 static REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
+#[cfg(feature = "embedded-fonts")]
 static MEDIUM: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Medium.ttf");
+#[cfg(feature = "embedded-fonts")]
 static SEMIBOLD: &[u8] = include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf");
+#[cfg(feature = "embedded-fonts")]
 static DISPLAY: &[u8] = include_bytes!("../../../../assets/fonts/InterDisplay-SemiBold.ttf");
+
+static HOST_FONTS: std::sync::Mutex<Option<[&'static [u8]; 4]>> = std::sync::Mutex::new(None);
+
+/// The four faces (Regular, Medium, SemiBold, Display SemiBold) from the host, registered instead of
+/// the embedded ones by every `Fonts` that registers after this call.
+pub fn set_font_data(faces: [&'static [u8]; 4]) {
+    *HOST_FONTS.lock().unwrap_or_else(|e| e.into_inner()) = Some(faces);
+}
+
+fn font_data() -> Vec<&'static [u8]> {
+    if let Some(f) = *HOST_FONTS.lock().unwrap_or_else(|e| e.into_inner()) {
+        return f.to_vec();
+    }
+    #[cfg(feature = "embedded-fonts")]
+    {
+        vec![REGULAR, MEDIUM, SEMIBOLD, DISPLAY]
+    }
+    #[cfg(not(feature = "embedded-fonts"))]
+    {
+        Vec::new()
+    }
+}
 
 /// The fonts (`Fonts`).
 #[derive(Debug)]
@@ -282,7 +338,7 @@ impl Fonts {
             return;
         }
         self.registered = true;
-        for data in [REGULAR, MEDIUM, SEMIBOLD, DISPLAY] {
+        for data in font_data() {
             let h = sys::add_font_mem(data);
             if h != 0 {
                 self.mem_fonts.push(h);
@@ -345,7 +401,7 @@ impl Fonts {
         let font = self.create_font(s.face, px);
         let old = sys::SelectObject(self.dc, font);
         let tm = sys::text_metrics(self.dc);
-        let mut kerning = BTreeMap::new();
+        let mut kerning = FastMap::default();
         for p in sys::kerning_pairs(self.dc) {
             kerning.insert((u32::from(p.first), u32::from(p.second)), p.amount);
         }
@@ -362,7 +418,7 @@ impl Fonts {
                 pen_y: 1,
                 row_h: 0,
                 dirty: false,
-                glyphs: HashMap::new(),
+                glyphs: FastMap::default(),
                 kerning,
                 digit_advance: 0.0,
                 last_used: self.frame,
@@ -450,21 +506,31 @@ impl Fonts {
         }
         let dots = "\u{2026}";
         let dw = self.width(s, dots);
+        // C++ measures every prefix from scratch (quadratic). Each prefix's width is accumulated here
+        // from the same terms in the same order as `width` sums them, so every comparison — and the
+        // cut — is bit for bit the same, in linear time (P7C: long elided lines, the Status log).
+        let k = self.atlas(s);
+        let tracking = self.tracking_px(s);
+        let scale = self.scale;
+        let dc = self.dc;
+        let a = self.atlases.get_mut(&k).expect("atlas");
         let bytes = text.as_bytes();
-        let mut out: Vec<u8> = Vec::new();
+        let mut acc = 0f32;
+        let mut prev = 0u32;
         let mut i = 0usize;
+        let mut end = 0usize;
         while i < bytes.len() {
-            let start = i;
-            next_codepoint(bytes, &mut i);
-            let mut candidate = out.clone();
-            candidate.extend_from_slice(&bytes[start..i]);
-            let cs = String::from_utf8_lossy(&candidate).into_owned();
-            if self.width(s, &cs) + dw > max_width {
+            let cp = next_codepoint(bytes, &mut i);
+            acc += a.kern(s, prev, cp) as f32;
+            acc += a.advance(dc, s, cp) + tracking;
+            prev = cp;
+            // `width` of the prefix: the sum, less the last tracking, in dp.
+            if (acc - tracking) / scale + dw > max_width {
                 break;
             }
-            out = candidate;
+            end = i;
         }
-        String::from_utf8_lossy(&out).into_owned() + dots
+        String::from_utf8_lossy(&bytes[..end]).into_owned() + dots
     }
 
     /// Draws with the top of the line box at `y`. Returns the advance width (dp).

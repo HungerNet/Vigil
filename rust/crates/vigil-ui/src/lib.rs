@@ -4,8 +4,9 @@
 //! the C++ toolkit's GL calls with the same values and draw the same pixels — and the gallery's scene
 //! language (`gallery`) that `vigil-preview` and `VigilPreview --gallery` both interpret.
 //!
-//! Not linked into `Vigil.dll` (P7B changes nothing in the DLL); the pages, the HUD and the shell
-//! follow in P7C. All `unsafe` code is in `sys` (the Win32, WGL, OpenGL, GDI and winmm bindings).
+//! Since P7C it draws `Vigil.dll`'s interface under `vigil-app` (built there without the embedded
+//! fonts: the host passes the DLL's font resources). All `unsafe` code is in `sys` (the Win32, WGL,
+//! OpenGL, GDI, winmm, clipboard and CRT bindings).
 
 pub mod anim;
 pub mod cpp;

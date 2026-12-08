@@ -57,6 +57,18 @@ pub fn trunc_i(v: f32) -> i32 {
     v as i32
 }
 
+#[inline]
+pub fn mind(a: f64, b: f64) -> f64 {
+    if b < a { b } else { a }
+}
+
+/// `static_cast<std::uint64_t>(float)` for the values the UI casts (ids from positions): truncation
+/// toward zero; a negative value goes through `int64` as MSVC's conversion does for small magnitudes.
+#[inline]
+pub fn trunc_u64(v: f32) -> u64 {
+    if v >= 0.0 { v as u64 } else { (v as i64) as u64 }
+}
+
 /// `std::lround(float)`.
 #[inline]
 pub fn lround(v: f32) -> i64 {

@@ -60,6 +60,12 @@ std::uint64_t localLayoutDigest() {
     VR_AT(VigilRsIdentityHost, context); VR_AT(VigilRsIdentityHost, config); VR_AT(VigilRsIdentityHost, fetch);
     VR_AT(VigilRsIdentityHost, log); VR_AT(VigilRsIdentityHost, tap); VR_AT(VigilRsIdentityHost, clock);
     VR_AT(VigilRsIdentityHost, pause_ms);
+    // ABI 5 (RUST_PLAN P7C).
+    VR_SIZE(VigilRsUiHost);
+    VR_AT(VigilRsUiHost, context); VR_AT(VigilRsUiHost, query); VR_AT(VigilRsUiHost, action); VR_AT(VigilRsUiHost, fonts);
+    VR_SIZE(VigilRsUiState);
+    VR_AT(VigilRsUiState, frames); VR_AT(VigilRsUiState, open); VR_AT(VigilRsUiState, close_finished);
+    VR_AT(VigilRsUiState, text_input_active); VR_AT(VigilRsUiState, cursor);
     return foldAll(v);
 }
 
@@ -104,6 +110,8 @@ struct RustEngine::Impl {
 };
 
 RustEngine::RustEngine() : impl_(std::make_unique<Impl>()) {}
+
+VigilRsEngine* RustEngine::handle() const { return impl_->engine; }
 RustEngine::~RustEngine() = default;
 
 bool RustEngine::check(int st, const char* what) {

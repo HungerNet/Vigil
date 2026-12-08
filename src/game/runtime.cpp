@@ -82,6 +82,10 @@ void Runtime::registerSettings() {
     // RUST_PLAN P7A completion: "diagnostics.servicesShadow" and "diagnostics.cppServices" (the hidden
     // switches of the two-implementation services releases) are no longer registered. A config.json
     // that holds them keeps them (unknown keys are written back), and they do nothing.
+    // RUST_PLAN P7C: the C++ UI as the fallback for one release (hidden, read at start).
+    cppUi_ = &S.addBool("diagnostics.cppUi", "Previous interface", false,
+                        "Draws Vigil's previous (C++) interface instead of the current one. Read when the game starts.");
+    cppUi_->group = "";
 }
 
 void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
@@ -165,6 +169,9 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         servicesDriver_.start(&identity::Service::instance(), std::move(hooks));
         utilities_.setCaller(&servicesDriver_);
     }
+    // RUST_PLAN P7C (shadow/ui_driver.h): the Rust UI draws and reads the Rust engine directly; the C++ UI
+    // (initialized above, it registered the settings) is the fallback and the take-over partner.
+    uiDriver_.start(this, &host_, cppUi_ && cppUi_->b(), (std::filesystem::path(dataDir_) / "history" / "marks.json").string());
     initialized_ = true;
 }
 
@@ -272,6 +279,8 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
     st.services.peakMicros = ds.peakMicros;
     st.services.buildInfo = ds.buildInfo;
     st.services.abi = ds.abi;
+    // The interface (RUST_PLAN P7C).
+    st.iface = uiDriver_.status();
     return st;
 }
 
@@ -526,7 +535,7 @@ void Runtime::announceMatch(JNIEnv* env, jobject mc, double /*now*/) {
 }
 
 void Runtime::handleMenu(JNIEnv* env, jobject mc) {
-    ui::App& app = ui::App::instance();
+    shadow::UiDriver& app = uiDriver_;
     jobject screen = currentScreen(env, mc);
     const bool chat = screen && isChatScreen(env, screen);
     screenOpen_ = screen != nullptr;
@@ -729,12 +738,12 @@ void Runtime::onSwapBuffers(HDC hdc) {
         launcherSignaled_ = true;
         log::writef("runtime", "UI render path active (window=%p, size=%dx%d)", renderWindow, w, h);
         log::write("vigil", "Vigil ready");
-        ui::App::instance().showActivation();
+        uiDriver_.showActivation();
         activationChatPending_ = true;
         signalLauncher();
     }
-    ui::App::instance().render(w, h, nowMs(), alertToast_->b());
-    const bool visible = ui::App::instance().isOpen();
+    uiDriver_.render(w, h, nowMs(), alertToast_->b());
+    const bool visible = uiDriver_.isOpen();
     static bool lastRenderedMenuState = false;
     if (visible != lastRenderedMenuState) {
         log::writef("runtime", "menu render state changed: %s (%dx%d)", visible ? "visible" : "hidden", w, h);
@@ -756,7 +765,7 @@ static int resolveVirtualKey(WPARAM wParam, LPARAM lParam) {
 
 bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& result) {
     if (!initialized_) return false;
-    ui::App& app = ui::App::instance();
+    shadow::UiDriver& app = uiDriver_;
     const bool visible = menuVisible_.load();
     result = 0;
     switch (msg) {

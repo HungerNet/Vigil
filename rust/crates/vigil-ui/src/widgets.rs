@@ -19,8 +19,17 @@ pub fn hash_id(s: &str) -> Id {
 }
 
 pub fn hash_id_seed(s: &str, seed: Id) -> Id {
+    hash_bytes_seed(s.as_bytes(), seed)
+}
+
+/// `hashId` over bytes (player keys and names are bytes, as in C++).
+pub fn hash_bytes(s: &[u8]) -> Id {
+    hash_bytes_seed(s, 1_469_598_103_934_665_603)
+}
+
+pub fn hash_bytes_seed(s: &[u8], seed: Id) -> Id {
     let mut h = seed;
-    for &c in s.as_bytes() {
+    for &c in s {
         h ^= u64::from(c);
         h = h.wrapping_mul(1_099_511_628_211);
     }
@@ -303,6 +312,16 @@ impl Ui {
             self.focus = 0;
         }
         true
+    }
+
+    /// The controls of the last frame in focus order, with their screen rectangles (keyboard traces).
+    pub fn focus_order(&self) -> Vec<(Id, Rect)> {
+        self.focusables.iter().map(|f| (f.id, f.rc)).collect()
+    }
+
+    /// The focused control's screen rectangle in the last frame.
+    pub fn focus_rect(&self) -> Rect {
+        self.focus_rect
     }
 
     pub fn focusable_count(&self) -> usize {

@@ -11,6 +11,12 @@ publish.workspace = true
 [dependencies]
 vigil-detection = { path = "../vigil-detection" }
 
+# P7C: Vigil.dll registers the fonts from its own resources (font::set_font_data); only the preview
+# harness and the tests embed them.
+[features]
+default = ["embedded-fonts"]
+embedded-fonts = []
+
 # The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one
 # module that binds Win32, WGL, OpenGL, GDI and winmm (src/sys.rs) can allow it (P7B_PLAN.md D1), as
 # vigil-ffi's abi.rs does for the C ABI.

@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "vigil-app"
+version = "0.1.0"
+dependencies = [
+ "vigil-detection",
+ "vigil-formats",
+ "vigil-services",
+ "vigil-ui",
+]
+
+[[package]]
 name = "vigil-detection"
 version = "0.1.0"
 dependencies = [
@@ -13,9 +23,11 @@ dependencies = [
 name = "vigil-ffi"
 version = "0.1.0"
 dependencies = [
+ "vigil-app",
  "vigil-detection",
  "vigil-formats",
  "vigil-services",
+ "vigil-ui",
 ]
 
 [[package]]

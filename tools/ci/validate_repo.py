@@ -45,50 +45,49 @@ def asset_name(version):
 
 def check_metadata(github_output):
     problems = []
+
     text, version, run = read_version()
+
     if not version:
         problems.append("version.yaml has no version")
     elif not VERSION_RE.match(version):
-        problems.append(f"version '{version}' is not in the form 1.0-dev.N or 1.0[.N]")
+        problems.append(
+            f"version '{version}' is not in the form 1.0-dev.N or 1.0[.N]"
+        )
+
     if run not in ("true", "false"):
         problems.append("version.yaml 'run' must be true or false")
-    dev = re.search(r"-dev\.(\d+)$", version or "")
-    if dev and not re.search(rf"(?m)^\s*Dev {dev.group(1)}\b", text) and not re.search(
-            rf"(?m)^\s*Dev [\d-]*\b{dev.group(1)}:", text):
-        problems.append(f"version.yaml description has no 'Dev {dev.group(1)}:' entry")
+
+    m = re.search(r"(?ms)^description:\s*\|\s*\n(.*)$", text)
+    if not m or not m.group(1).strip():
+        problems.append("version.yaml description is empty")
+
     if github_output:
         with open(github_output, "a", encoding="utf-8") as out:
-            out.write(f"version={version}\nrun={run}\ntag={version}\nasset={asset_name(version)}\n")
+            out.write(
+                f"version={version}\n"
+                f"run={run}\n"
+                f"tag={version}\n"
+                f"asset={asset_name(version)}\n"
+            )
+
     print(f"version {version}, run={run}, asset {asset_name(version)}")
     return problems
 
-
 def make_release_body():
-    _, version, _ = read_version()
-    dev = re.search(r"-dev\.(\d+)$", version)
-    text = (ROOT / "version.yaml").read_text(encoding="utf-8")
-    headings = list(re.finditer(r"(?m)^  Dev ([\d-]+):\s*$", text))
-    selected = None
-    if dev:
-        number = dev.group(1)
-        selected = next((heading for heading in headings
-                         if heading.group(1) == number or heading.group(1).endswith(f"-{number}")), None)
-    elif headings:
-        selected = headings[-1]
-    if selected is None:
-        raise ValueError(f"version.yaml has no changelog entry for {version}")
+    text, version, _ = read_version()
 
-    end = next((heading.start() for heading in headings if heading.start() > selected.start()), len(text))
-    lines = []
-    for line in text[selected.end():end].splitlines():
-        if line.startswith("  "):
-            line = line[2:]
-        if line.strip():
-            lines.append(line)
-    if not lines:
-        raise ValueError(f"version.yaml changelog entry for {version} is empty")
-    return f"## Vigil {version}\n\n" + "\n".join(lines) + "\n"
+    m = re.search(
+        r"(?ms)^description:\s*\|\s*\n(.*)$",
+        text
+    )
 
+    if not m:
+        raise ValueError("version.yaml has no description")
+
+    body = m.group(1).rstrip()
+
+    return f"## Vigil {version}\n\n{body}\n"
 
 def check_links():
     problems = []

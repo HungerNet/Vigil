@@ -17,6 +17,8 @@
 #include <string>
 #include <vector>
 
+struct VigilRsEngine;   // vigil_rs.h
+
 namespace vigil::shadow {
 
 // Checks the linked Rust library before any handle is made: its C ABI version, the layout of the
@@ -59,6 +61,9 @@ public:
     bool takeLog(std::vector<LogLine>& out, std::uint64_t& dropped);
     std::string dump();     // the VigilParity full state; empty on failure
     bool selftestPanic();   // tests only: a panic inside the guard
+    // The engine handle (null when none). The Rust interface reads the engine directly through it
+    // (RUST_PLAN P7C; ui_driver.h), on this thread, between the host's calls.
+    VigilRsEngine* handle() const;
 
 private:
     struct Impl;

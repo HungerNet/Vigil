@@ -93,6 +93,29 @@ impl Rect {
     pub fn offset(&self, dx: f32, dy: f32) -> Rect {
         Rect::new(self.x + dx, self.y + dy, self.w, self.h)
     }
+    /// `takeTop`: the top `hh` of this rectangle, which loses it.
+    pub fn take_top(&mut self, hh: f32) -> Rect {
+        let t = Rect::new(self.x, self.y, self.w, hh);
+        self.y += hh;
+        self.h -= hh;
+        t
+    }
+    pub fn take_bottom(&mut self, hh: f32) -> Rect {
+        let t = Rect::new(self.x, self.y + self.h - hh, self.w, hh);
+        self.h -= hh;
+        t
+    }
+    pub fn take_left(&mut self, ww: f32) -> Rect {
+        let t = Rect::new(self.x, self.y, ww, self.h);
+        self.x += ww;
+        self.w -= ww;
+        t
+    }
+    pub fn take_right(&mut self, ww: f32) -> Rect {
+        let t = Rect::new(self.x + self.w - ww, self.y, ww, self.h);
+        self.w -= ww;
+        t
+    }
     pub fn intersect(&self, o: &Rect) -> Rect {
         let nx = maxf(self.x, o.x);
         let ny = maxf(self.y, o.y);
@@ -272,6 +295,26 @@ impl Renderer {
         glPopAttrib();
         while glGetError() != NO_ERROR {}
         self.active = false;
+    }
+
+    /// Whether a frame is open (`begin` ran, `end` has not).
+    pub fn in_frame(&self) -> bool {
+        self.active
+    }
+
+    /// The frame was abandoned part-way (P7C: a panic caught at the C ABI): ends a primitive that may
+    /// be open, then restores everything `begin` saved — the host's GL state is what it was before the
+    /// frame. Outside a frame it does nothing.
+    pub fn abort_frame(&mut self) {
+        if !self.active {
+            return;
+        }
+        // Outside glBegin/glEnd this sets GL_INVALID_OPERATION, which `end` clears.
+        glEnd();
+        self.clips.clear();
+        self.alphas.clear();
+        self.offsets.clear();
+        self.end();
     }
 
     pub fn release_resources(&mut self) {

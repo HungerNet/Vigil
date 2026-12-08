@@ -13,8 +13,9 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
             │ self-check · extract     │  LoadLibrary│ Vigil-<ver>.dll                        │
             │ runtime · find game ·    │────────────▶│  platform/  dllmain · hooks · guard   │
             │ version handshake        │  events +  │  game/      JNI adapter               │
-            └──────────────────────────┘  shared mem│  ui/        OpenGL interface + HUD    │
-                                                     │  shadow/    engine host + Rust engine │
+            └──────────────────────────┘  shared mem│  shadow/    engine host; the Rust     │
+                                                     │             engine, services and UI   │
+                                                     │  ui/        C++ UI (hidden fallback)  │
                                                      │  detection/ engine model (the view)   │
                                                      │  identity/ utilities/ net/ core/      │
                                                      └────────────────────────────────────────┘
@@ -29,7 +30,8 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 | `shadow/` (digests, dump, view) | `vigil_shadow_core` | `vigil_detection` | std only; `EngineAccess` (the view writes model internals) | Windows, JNI, OpenGL, the registry |
 | `shadow/` (engine host, Rust wrapper) | `vigil_shadow` | `vigil_shadow_core`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file (the Rust engine writes its own; the marks store only when no Rust engine is left) |
 | `shadow/` (the services: the driver, the utility clients, the identity views and their digests, the services' ABI wrappers) | `vigil_services_driver` | `vigil_services`, `vigil_shadow` | `ServicesAccess` (the façade's view; the activity log's digest for the harness); the transport, settings and log **the host injects** | JNI, OpenGL, UI, the registry; files; a transport of its own |
-| `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_ui`, `vigil_shadow`, `vigil_services_driver` | JNI, Win32 hooks | — |
+| `shadow/` (the interface: the driver and the Rust UI's host bridge) | `vigil_ui_driver` | `vigil_ui`, `vigil_shadow`, `vigil_services_driver` | the C++ App (initialized beside the Rust UI; the fallback and take-over partner), the settings registry, the identity façade, the activity log **through the host bridge's queries and actions** | JNI; GL state of its own (the Rust UI owns its GL objects) |
+| `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_ui`, `vigil_shadow`, `vigil_services_driver`, `vigil_ui_driver` | JNI, Win32 hooks | — |
 | launcher | `VigilApp` → `Vigil.exe` | `vigil_ui` | Win32, BCrypt, version.lib | JNI |
 
 The library split is enforced by the linker: `vigil_detection` (the engine model) links only
@@ -85,21 +87,46 @@ services are Vigil's only utilities and identity tools (`shadow::ServicesDriver`
   second failure stops them for that game start (idle answers, no requests). Unavailable at start:
   the same idle answers.
 
-`Activity` and `LiveState` (UI data the runtime writes) stay C++ until the UI moves (P7C); the
-offline harness compares `Activity` with its Rust twin on every generated session.
+`Activity` and `LiveState` (UI data the runtime writes) stay C++; since P7C the Rust interface reads
+them through the host bridge (below). The offline harness compares `Activity` with its Rust twin on
+every generated session.
 
 **The UI toolkit in Rust (P7B).** `vigil-ui` is the toolkit of `src/ui` — the OpenGL 1.x renderer
 (`gfx`), GDI typography with the embedded Inter faces (`font`), themes, the 78 icons and the mark,
 motion, the synthesized sounds, and the widgets with keyboard focus and numeric entry — ported
 expression for expression, so it issues the C++ toolkit's GL calls with the same values and draws the
-same pixels (VALIDATION.md §14). Its Win32, WGL, OpenGL, GDI and winmm bindings are one module
-(`sys.rs`), the only place `unsafe` is allowed. It is **not linked into `Vigil.dll`**: the pages, the
-HUD and the shell, and the registry-bound setting rows, still draw with the C++ toolkit until P7C. Its
-harness is `vigil-preview` (Rust) beside `VigilPreview` (C++): both interpret the gallery's scene
-language (`vigil-ui/src/gallery.rs`, `tools/preview/gallery.cpp`), so one scene drives both toolkits.
+same pixels (VALIDATION.md §14). Its Win32, WGL, OpenGL, GDI, winmm, clipboard and CRT bindings are one
+module (`sys.rs`), the only place `unsafe` is allowed. Its harness is `vigil-preview` (Rust) beside
+`VigilPreview` (C++): both interpret the gallery's scene language (`vigil-ui/src/gallery.rs`,
+`tools/preview/gallery.cpp`), so one scene drives both toolkits. In `Vigil.dll` it is built without
+its embedded fonts (feature `embedded-fonts` off): the host hands it the module's font resources.
 
-**What remains in `src/detection` (until the UI is Rust, P7).** The engine *model*: the types and
-state the UI reads (`Engine`, `Session`, `PlayerRecord`, `MatchTracker`, `ConfidenceModel`'s
+**The interface in Rust (P7C).** `vigil-app` is the interface of `src/ui` — every page, the HUD,
+onboarding, the shell, records, search and the suspicion language — ported expression for expression
+onto `vigil-ui`, so wherever both interfaces see the same state they draw the same pixels and do the
+same thing (VALIDATION.md §15). **It drives in `Vigil.dll`** behind ABI 5 (`vigil_rs_ui_*`,
+`shadow/rust_ui.h`); the C++ interface is the **hidden fallback for one release**
+(`diagnostics.cppUi`) and the **take-over partner** (`shadow::UiDriver`, `shadow/ui_driver.h`):
+
+* **Data.** The Rust interface reads the **Rust engine directly**: the frame is given the engine's
+  handle (`vigil_rs_ui_render`), never the view. Its marks edits are queued and applied to the engine
+  after the frame (so the frame reads one consistent state; a panic there poisons the engine, which
+  the host restarts). Without a running engine it keeps its own marks store. Saved profiles are its
+  own `SnapshotStore` (`vigil-formats`/`vigil-detection`). What stays C++ it reads through the **host
+  bridge** — queries and actions with `wire` records (`vigil-app/src/host.rs`, `shadow/rust_ui.cpp`):
+  the settings registry (declarations, values, revisions; writes go through `Setting::set`, so
+  clamping and snapping are C++'s), the identity façade, the activity log and live state, the
+  runtime status, faces, the version, the log tail, report/open-folder/new-session/trace actions. A
+  frame asks each question once (`FrameCache`; an action clears it).
+* **The C++ App** is initialized beside it (it registers the settings) and **follows** without
+  drawing — its theme for the nametag colors, its alert cursor — so it can take over at any frame.
+* **Failure.** A caught panic or refusal in any Rust interface call (frame, input, command): the C++
+  interface draws from that call on for the rest of the game start, an open menu stays open, the GL
+  state is restored by the frame's guard (`Renderer::abort_frame`), Diagnostics *Interface* and the
+  log say why. Diagnostics shows which interface draws, its frames and its frame time.
+
+**What remains in `src/detection` (until the C++ interface goes, the P7C completion).** The engine
+*model*: the types and state the C++ interface (now the fallback) reads (`Engine`, `Session`, `PlayerRecord`, `MatchTracker`, `ConfidenceModel`'s
 displayed value…), which the view fills; the engine's *declaration* (every check's identity,
 indicators, parameters, presets and warnings, and the global parameters), which the settings
 registry shows; and UI-side code that is not the engine — the marks store, saved profiles, traces,
@@ -169,9 +196,10 @@ C++ (`detection/config.h`, the checks' `registerSettings`) for the registry, and
 snapshot. The settings
 registry never reaches the engine directly: `detection/config_binding.*` registers the parameters
 in the registry (labels, ranges, warnings, presets — what the UI shows) and, at the top of every
-pump, hands the engine a new snapshot if anything changed. The UI reads the registry itself
-(`ui::liveConfig`), so a toggle shows its new state on the frame it is clicked; the engine applies
-it from the next pump. Since the UI and the pump run on the same client thread, no setting can
+pump, hands the engine a new snapshot if anything changed. The interface reads the registry itself
+(`ui::liveConfig`; the Rust interface builds the same configuration from the bridge's values,
+rebuilt when the registry's revision changes), so a toggle shows its new state on the frame it is
+clicked; the engine applies it from the next pump. Since the UI and the pump run on the same client thread, no setting can
 change in the middle of `Engine::onFrame`.
 
 ## 3. Threads
@@ -180,7 +208,7 @@ change in the middle of `Engine::onFrame`.
 |---|---|---|
 | Bootstrap (DLL main thread) | JVM attach, class lookup, hook installation, pump scheduling every 50 ms | Exits only with the process |
 | Minecraft client thread | `Runtime::pump`, the engine, sampler, utilities, chat, menu screen | Every JNI call happens here |
-| Render thread (Lunar: the same thread) | `App::render`, HUD, fonts, GL objects | Reads engine state; the UI mutates only marks, settings and records |
+| Render thread (Lunar: the same thread) | `UiDriver::render` → the Rust interface (`vigil_rs_ui_render`) or the C++ `App::render`; HUD, fonts, GL objects | The Rust interface reads the Rust engine between pumps (same thread) and mutates only marks (applied after its frame), settings (through the registry) and records |
 | Window procedure | input routing into `App::onKey/onMouse…` | Queues; never touches GL or JNI |
 | Identity worker | HTTPS lookups (Mojang, Bordic) | **The Rust worker** (spawned by the Rust service, requests through the host's transport callback); each section it runs, under the Rust lock, hands the tap its view (applied to the façade under the façade's lock). Lock order: Rust → façade; nothing holding the façade's lock calls Rust; a restart holds the driver's lock while freeing the old handle (which waits for a section in progress, then calls no tap) but never the façade's. Since the P7A completion there is no C++ worker |
 
@@ -190,9 +218,9 @@ change in the middle of `Engine::onFrame`.
 |---|---|---|---|
 | `config.json` | `Settings` | `{format:1, writtenBy, settings{}}` | Unknown keys are kept and written back |
 | `history/players.json` | The Rust engine's session | cross-session player history | — |
-| `history/marks.json` | The Rust engine's marks (the UI edits the view's store, the host pushes the edits); the UI-side store only when no Rust engine runs (Stopped, Unavailable) | format 2 (watch, confirmed, exempt, notes) | Format 1 loads; newer formats open read-only |
-| `profiles/*.json` | `SnapshotStore` | `vigil-profile` format 1 | Checks referenced by id; newer formats refused with a message |
-| `exports/`, `imports/` | `RecordsService` | profile files in/out | Imports are re-serialized, never copied verbatim |
+| `history/marks.json` | The Rust engine's marks (the Rust interface edits the engine after its frame; the C++ fallback edits the view's store and the host pushes the edits); without a running engine, the interface's own store | format 2 (watch, confirmed, exempt, notes) | Format 1 loads; newer formats open read-only |
+| `profiles/*.json` | `SnapshotStore` (Rust: the Rust interface's records service; C++: the fallback's) | `vigil-profile` format 1 | Checks referenced by id; newer formats refused with a message |
+| `exports/`, `imports/` | `RecordsService` (Rust, or the C++ fallback's) | profile files in/out | Imports are re-serialized, never copied verbatim |
 | `sessions/*.jsonl` | The Rust engine's session journal | evidence/detection lines | Optional (Settings → Data) |
 | `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped 15 min / 64 MB |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
@@ -218,7 +246,9 @@ change in the middle of `Engine::onFrame`.
 | `shadow/view.*` | The view of the Rust engine (reader of `view.rs` updates) and `EngineAccess`, the only door into model internals |
 | `shadow/rust_engine.*` | One Rust engine behind the C ABI: start checks, frame marshalling, documents, digests, view, log queue |
 | `shadow/digest.*`, `dump.*` | Digests (twins of `vigil-detection/src/digest.rs`; the view check) and the `VigilParity` full-state dump |
-| `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start; ABI 3 adds the services, ABI 4 the identity service's handle) |
+| `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start; ABI 3 adds the services, ABI 4 the identity service's handle, ABI 5 the interface) |
+| `shadow/ui_driver.*` | Which interface draws (P7C): the Rust interface, the C++ fallback (`diagnostics.cppUi`) or the C++ take-over after a Rust failure; the App's interface for the runtime and the preview; Diagnostics *Interface* |
+| `shadow/rust_ui.*` | The Rust interface behind ABI 5: the host bridge's answers (settings, identity, activity, status, faces, log) and actions, each catching every exception; the font resources; the probes the harness compares |
 | `shadow/services_driver.*` | The Rust services (P7A): utilities per call, the identity façade's changing calls; the view applied and checked in the Rust tap; restart once, then stop; status |
 | `shadow/rust_identity.*` | The Rust identity service behind ABI 4: the host's callbacks (settings, transport, log, tap, clock), each catching every exception; free without waiting (a restart) |
 | `shadow/services_script.*` | The services script, C++ side: the utility clients (each call an event answered by Rust), reading the Rust service's views, key masking (twin of `vigil-services/src/script.rs`, `view.rs`) |
@@ -226,13 +256,15 @@ change in the middle of `Engine::onFrame`.
 | `shadow/rust_services.*` | The Rust services behind the C ABI (library checks shared with `RustEngine`) |
 | `identity/identity.*` | The identity façade (a view of the Rust service, whose changing calls go to the driver), its settings, and two UI helpers (`uuidVersion`, `normalizeUuid`) |
 | `utilities/utilities.*` | The utilities' settings, the activity log and the live state (UI data), the result types the clients return |
-| `ui/app.cpp` | Shell: rail, top bar, keyboard routing, settings for appearance/accessibility, match cleanup |
+| `ui/app.cpp` | The C++ interface (the fallback): shell, rail, top bar, keyboard routing, settings for appearance/accessibility, match cleanup; `follow()` while the Rust interface draws; `trace()`, the probes the harness compares |
 | `ui/widgets.*` | Immediate-mode controls, keyboard focus, numeric entry, scrolling (with `gfx`, `font`, `theme`, `icons`, `anim`/`motion`, `sound`: the toolkit, mirrored by `rust/crates/vigil-ui`, P7B) |
 | `ui/page_*.cpp` | One file per page; `page_records.cpp` hosts the add-player picker |
 | `ui/records.*` | Save/export/import actions, clipboard import, result messages |
 | `ui/suspicion.*` | The suspicion language: tiers, halos, marks, category wording, briefing |
 | `ui/sound.*` | Synthesized interface sounds (optional) |
 | `tools/preview/gallery.*` | `VigilPreview --gallery`: the scene interpreter over the C++ toolkit (twin of `vigil-ui/src/gallery.rs`) |
+| `tools/preview/preview.cpp` | `VigilPreview`: the simulated arena under the engine host and the interfaces through the driver (`--ui rust|cpp`) or both side by side (`--ui compare`); scripts, probes, dumps, fault injection (VALIDATION.md §15) |
+| `rust/crates/vigil-app` | The Rust interface (P7C): pages, HUD, onboarding, shell, records, search, suspicion; the host bridge (`host.rs`, `wire.rs`), the settings cache, the marks edits |
 | `tools/ui_fixtures/` | `VigilUiFixtures`: the UI fixtures the Rust toolkit is checked against (CRT math, themes, sounds, motion) |
 | `game/sampler.*` | JNI reads into `PlayerFrame`, binding report |
 | `game/runtime.*` | Orchestration, commands, alerts, highlight, trace recording, `Host` for the UI |
