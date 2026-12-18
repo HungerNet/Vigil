@@ -58,13 +58,19 @@ const EngineConfig& ConfigCache::get(const Settings& registry, const std::shared
     return config_;
 }
 
-bool SettingsSync::sync(Engine& engine, const Settings& registry) {
-    const std::shared_ptr<const ConfigSchema> schema = engine.schemaPtr();
+bool SettingsSync::sync(const std::shared_ptr<const ConfigSchema>& schema, const Settings& registry, EngineConfig& out) {
     if (!schema) return false;
     if (registry.revision() == revision_ && schema.get() == schema_) return false;
-    engine.setConfig(configFromSettings(registry, schema));
+    out = configFromSettings(registry, schema);
     revision_ = registry.revision();
     schema_ = schema.get();
+    return true;
+}
+
+bool SettingsSync::sync(Engine& engine, const Settings& registry) {
+    EngineConfig config;
+    if (!sync(engine.schemaPtr(), registry, config)) return false;
+    engine.setConfig(config);
     return true;
 }
 

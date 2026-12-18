@@ -380,11 +380,13 @@ static void testSettingsReachEngineBetweenFrames() {
 static void testEnginesShareNothing() {
     const auto frames = goldenArena();
     // Four engines as Vigil.dll runs them (tests/engine_world.h); a configuration reaches each
-    // through its view, as the settings sync hands it over.
+    // through its host, as the settings sync hands it over (P7D: the host owns the configuration).
     const double start = frames.front().timeMs;
     EngineRun a(start), b(start), soloA(start), soloB(start);
     const EngineConfig strict = strictConfig(b.engine);
-    EXPECT(b.engine.setConfig(strict) && soloB.engine.setConfig(strict), "strict configuration accepted");
+    b.host.setConfig(strict);
+    soloB.host.setConfig(strict);
+    EXPECT(b.host.config() == strict && soloB.host.config() == strict && b.engine.config() == strict, "strict configuration accepted");
     const std::uint64_t revision = Settings::instance().revision();
     for (const WorldFrame& f : frames) {
         a.frame(f);

@@ -2,11 +2,15 @@
 //
 // A small simulated arena (legitimate players and players running specific cheats) feeds the
 // engine with WorldFrames, exactly like the game adapter, so every screen shows real evidence. The
-// engine is the Rust engine behind the engine host, as in Vigil.dll (RUST_PLAN.md P5).
+// engine is the Rust engine behind the engine host, as in Vigil.dll (RUST_PLAN.md P5), and the
+// interface is the Rust interface behind the UI driver, as in Vigil.dll (P7C-1: the C++ interface,
+// its --ui cpp / --ui compare modes and the C++ gallery were removed; their frozen references are in
+// tests/fixtures/ui-reference).
 //
 //   VigilPreview.exe                       interactive window
-//   VigilPreview.exe --shot out.png [--page evidence] [--theme 0..4] [--size 1600x1000]
-//                    [--mouse x,y] [--hud] [--check bhop] [--accent N] [--frames N]
+//   VigilPreview.exe --shot out.png [--page evidence] [--theme 0..8] [--size 1600x1000]
+//                    [--mouse x,y] [--hud] [--accent N] [--frames N] [--reference]
+//   VigilPreview.exe --declarations out.txt every registered setting's declaration, then exit
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -17,22 +21,21 @@
 #include "../../src/core/log.h"
 #include "../../src/core/settings.h"
 #include "../../src/detection/config_binding.h"
-#include "../../src/detection/engine.h"
+#include "../../src/detection/marks.h"   // epochNowMs, setEpochOverrideMs (--fixed-clock)
+#include "../../src/detection/types.h"
 #include "../../src/identity/identity.h"
 #include "../../src/shadow/host.h"
 #include "../../src/shadow/services_driver.h"
 #include "../../src/shadow/ui_driver.h"
+#include "../../src/shadow/ui_host.h"
+#include "../../src/shadow/ui_settings.h"
 #include "../../src/shadow/vigil_rs.h"
-#include "../../src/ui/sound.h"
-#include "gallery.h"
-#include "../../src/ui/app.h"
 #include "../../src/ui/gfx.h"
-#include "../../src/ui/pages.h"
-#include "../../src/ui/records.h"
-#include "../../src/ui/sound.h"
 #include "../../src/utilities/utilities.h"
+#include "core/version.h"
 
 #include <algorithm>
+#include <ctime>
 #include <cmath>
 #include <unordered_map>
 #include <cstdio>
@@ -43,10 +46,6 @@
 #include <sstream>
 #include <string>
 #include <vector>
-
-namespace vigil::ui {
-void setPreviewMode(bool preview);
-}
 
 using namespace vigil;
 using namespace vigil::detection;
@@ -334,7 +333,7 @@ unsigned int makeFaceTexture(const std::string& name) {
 
 class PreviewHost final : public ui::Host {
 public:
-    detection::Engine* engine = nullptr;
+    shadow::EngineHost* engineHost = nullptr;   // players through the queries (P7D), as the runtime reads them
     void reportPlayer(const std::string& name) override {
         std::printf("[preview] report %s\n", name.c_str());
         g_actions.push_back("report " + name);
@@ -365,8 +364,11 @@ public:
         return s;
     }
     bool playerFace(const std::string& key, ui::FaceTexture& out) override {
-        if (!engine) return false;
-        const auto* r = engine->session().find(key);
+        if (!engineHost) return false;
+        const shadow::RuntimePlayer* r = nullptr;
+        for (const auto& p : engineHost->queryPlayers()) {
+            if (p.key == key) { r = &p; break; }
+        }
         if (!r) return false;
         auto it = faces_.find(key);
         if (it == faces_.end()) it = faces_.emplace(key, makeFaceTexture(r->name)).first;
@@ -387,8 +389,9 @@ double qpcMs() {
 
 // Procedural "game world" behind the UI so the backdrop blur has something to work with.
 // The world leaves a band between the sky and the terrain unpainted, which keeps the previous frame.
-// When two interfaces draw one frame in turn (--ui compare), the band is cleared, so that neither sees
-// the other's frame through its backdrop.
+// --reference clears it every frame (the frozen references were recorded with it cleared, when two
+// interfaces drew each frame in turn), so that a capture never shows an earlier frame through the
+// backdrop.
 bool g_clearWorld = false;
 std::string g_recordsDir;   // the scratch records folder (script action "place")
 
@@ -527,75 +530,79 @@ struct Options {
     float wheel = 0.f;                  // wheel notches at the --mouse position on frame 3
     int dragX0 = -1, dragY0 = -1, dragX1 = -1, dragY1 = -1;   // press, move, keep holding
     bool release = false;               // release the drag 20 frames before the capture
-    std::vector<std::string> options;   // App::previewOption
+    std::vector<std::string> options;   // the interface's preview options (command 8)
     int transitionTo = -1;              // capture a theme transition in progress
     int transitionFrames = 8;
-    std::string gallery;                // P7B: render a gallery scene with the toolkit alone
-    std::string raw;                    // … and write its captures as raw RGBA
     // P7C.
-    std::string ui = "rust";            // rust (the driver, as Vigil.dll), cpp (diagnostics.cppUi), compare
     std::string script;                 // timed input (workflows, keyboard): "F action args" per line
     std::string dump;                   // after the capture: marks, settings, records and host actions
     std::vector<std::string> traces;    // focus, state, search:<query>, after the capture
-    int failAt = -1;                    // frame at which the Rust UI is told to panic (take-over tests)
+    std::vector<int> failAt;            // frames at which the Rust UI is told to panic (the failure tests)
     int failPlace = 1;                  // 1 frame, 2 input, 3 command, 4 marks application
+    bool unavailable = false;           // the interface's start is refused (the Unavailable state)
     bool fixedClock = false;            // the simulation's start at a fixed time (workflow comparisons)
     std::string data;                   // the scratch data folder (default %TEMP%\vigil-preview)
     int restartAt = -1;                 // frame at which the Rust engine panics once (the host restarts it; B1)
     bool requireFbo = false;            // exit 77 without framebuffer objects (the instruments: CTest skips)
+    // P7C completion (P7C_COMPLETION_PLAN.md §4.1): every registered setting's declaration, then exit.
+    std::string declarations;
+    // The frozen interface references (tests/fixtures/ui-reference): implies --fixed-clock; the world
+    // band is cleared every frame and the interface is told a fixed version and build.
+    bool reference = false;
 };
 
-// ── The interfaces under test (RUST_PLAN.md P7C) ─────────────────────────────────────────────
-// --ui rust (default) and --ui cpp go through the UI driver exactly as Vigil.dll does; --ui compare
-// drives the C++ App and the Rust interface side by side, from the same frames and the same input,
-// each into its own capture (P7C_PLAN.md §3.1).
-struct Uis {
-    std::string mode = "rust";
-    shadow::UiDriver driver;
-    shadow::RustUi rust;            // compare mode only
-    shadow::EngineHost* host = nullptr;
-    bool compare() const { return mode == "compare"; }
-    ui::App& cpp() { return ui::App::instance(); }
-    VigilRsEngine* engine() const { return host && host->running() ? host->rust().handle() : nullptr; }
+// 64-bit FNV-1a of a capture's RGBA bytes: the frozen page references compare frames by digest.
+std::uint64_t frameDigest(const std::vector<unsigned char>& px) {
+    std::uint64_t h = 1469598103934665603ull;
+    for (unsigned char c : px) {
+        h ^= c;
+        h *= 1099511628211ull;
+    }
+    return h;
+}
 
-    void open() { if (compare()) { cpp().open(); rust.command(1); } else driver.open(); }
-    void requestClose() { if (compare()) { cpp().requestClose(); rust.command(2); } else driver.requestClose(); }
-    bool isOpen() { return compare() ? cpp().isOpen() : driver.isOpen(); }
-    bool textInputActive() { return compare() ? cpp().textInputActive() : driver.textInputActive(); }
-    ui::Cursor cursor() { return compare() ? cpp().cursor() : driver.cursor(); }
-    void openTo(const std::string& p, const std::string& k, const std::string& t, const std::string& s) {
-        if (compare()) { cpp().openTo(p, k, t, s); rust.command(6, p, k, t, s); } else driver.openTo(p, k, t, s);
+// Every registered setting's declaration, in registry order (the frozen reference
+// tests/fixtures/ui-reference/settings-declarations.txt; P7C_COMPLETION_PLAN.md V4).
+bool writeDeclarations(const std::string& path) {
+    std::ofstream o(path, std::ios::binary);
+    if (!o) return false;
+    auto num = [](double v) {
+        char b[64];
+        std::snprintf(b, sizeof(b), "%.17g", v);
+        return std::string(b);
+    };
+    for (const auto& sp : Settings::instance().all()) {
+        const Setting& s = *sp;
+        std::string choices;
+        for (const auto& c : s.choices) choices += (choices.empty() ? "" : "|") + c;
+        o << s.key << "\ttype=" << static_cast<int>(s.type) << "\tlabel=" << s.label << "\tgroup=" << s.group
+          << "\tadvanced=" << (s.advanced ? 1 : 0) << "\tdeferred=" << (s.deferred ? 1 : 0) << "\tdef=" << num(s.def)
+          << "\ttextDef=" << s.textDef << "\trange=" << num(s.range.min) << "," << num(s.range.max) << "," << num(s.range.step) << ","
+          << s.range.decimals << "," << (s.range.unit ? s.range.unit : "") << "\tchoices=" << choices
+          << "\twarnWhen=" << (s.warnWhen ? 1 : 0) << "\twarningAtDefault=" << (s.warningActive() ? 1 : 0) << "\n"
+          << "\ttooltip=" << s.tooltip << "\n"
+          << "\twarning=" << s.warning << "\n";
     }
-    void openSearch(const std::string& q) { if (compare()) { cpp().openSearch(q); rust.command(7, q); } else driver.openSearch(q); }
-    void previewOption(const std::string& o) { if (compare()) { cpp().previewOption(o); rust.command(8, o); } else driver.previewOption(o); }
-    void showActivation() { if (compare()) { cpp().showActivation(); rust.command(9); } else driver.showActivation(); }
-    void notify(const std::string& t, const std::string& b) { if (compare()) { cpp().notify(t, b); rust.command(10, t, b); } else driver.notify(t, b); }
-    void onMouseMove(int x, int y) { if (compare()) { cpp().onMouseMove(x, y); rust.input(1, x, y, 0, 0, 0.0); } else driver.onMouseMove(x, y); }
-    void onMouseButton(int b, bool d, int x, int y) {
-        if (compare()) { cpp().onMouseButton(b, d, x, y); rust.input(2, b, d ? 1 : 0, x, y, 0.0); } else driver.onMouseButton(b, d, x, y);
-    }
-    void onMouseWheel(float n) { if (compare()) { cpp().onMouseWheel(n); rust.input(3, 0, 0, 0, 0, n); } else driver.onMouseWheel(n); }
-    void onChar(unsigned int c) { if (compare()) { cpp().onChar(c); rust.input(4, static_cast<int>(c), 0, 0, 0, 0.0); } else driver.onChar(c); }
-    void onKey(int vk, bool d, bool c, bool s) {
-        if (compare()) { cpp().onKey(vk, d, c, s); rust.input(5, vk, d ? 1 : 0, c ? 1 : 0, s ? 1 : 0, 0.0); } else driver.onKey(vk, d, c, s);
-    }
-    void setEpoch(double epochMs) {
-        ui::setEpochOverride(epochMs);
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "%.17g", epochMs);
-        if (compare()) rust.command(15, buf);
-        else if (driver.rust().exists()) driver.rust().command(15, buf);
-    }
-    std::string trace(std::uint32_t kind, const std::string& arg, bool rustSide) {
-        if (!compare()) return driver.trace(kind, arg);
-        return rustSide ? rust.trace(engine(), kind, arg) : cpp().trace(kind, arg);
-    }
-};
-Uis* g_uis = nullptr;
+    return static_cast<bool>(o);
+}
+
+// ── The interface under test ─────────────────────────────────────────────────────────────────
+// The UI driver exactly as Vigil.dll runs it (shadow/ui_driver.h), with its failure handling: one
+// restart, then stopped (P7C_COMPLETION_PLAN.md §3.3).
+shadow::UiDriver* g_ui = nullptr;
+
+// One wall-clock value per frame for the interface's "ago" labels (command 15). After a restart the
+// fresh interface receives it with the next frame.
+void setEpoch(shadow::UiDriver& ui, double epochMs) {
+    if (!ui.available() || !ui.rust().exists()) return;
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.17g", epochMs);
+    ui.rust().command(15, buf);
+}
 
 LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (!g_uis) return DefWindowProcA(hwnd, msg, wp, lp);
-    Uis& app = *g_uis;
+    if (!g_ui) return DefWindowProcA(hwnd, msg, wp, lp);
+    shadow::UiDriver& app = *g_ui;
     switch (msg) {
         case WM_CLOSE: PostQuitMessage(0); return 0;
         case WM_MOUSEMOVE: app.onMouseMove(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))); return 0;
@@ -720,7 +727,51 @@ std::vector<ScriptLine> readScript(const std::string& path) {
 
 int arg(const ScriptLine& s, std::size_t i, int def = 0) { return i < s.args.size() ? std::atoi(s.args[i].c_str()) : def; }
 
-void runScriptLine(Uis& uis, const ScriptLine& s, Engine& engine) {
+// ── The seed files (tests/fixtures/preview, RUST_PLAN P7D) ───────────────────────────────────
+
+bool readSeed(const char* name, std::string& out) {
+    std::ifstream in(std::filesystem::path(VIGIL_PREVIEW_FIXTURE_DIR) / name, std::ios::binary);
+    if (!in) return false;
+    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return true;
+}
+
+bool writeBytes(const std::string& path, const std::string& bytes) {
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    return static_cast<bool>(out);
+}
+
+// The profile's "vigil" (the version that saved it): this build's, as a capture by this build writes it.
+bool setProfileVersion(std::string& profile, const std::string& version) {
+    const std::string tag = "\"vigil\": \"";
+    const std::size_t at = profile.find(tag);
+    if (at == std::string::npos) return false;
+    const std::size_t from = at + tag.size();
+    const std::size_t to = profile.find('"', from);
+    if (to == std::string::npos) return false;
+    profile.replace(from, to - from, version);
+    return true;
+}
+
+// The records store's stamp of a saved profile's file name: the local time of `epochMs` (snapshot.cpp stampOf).
+std::string localStamp(double epochMs) {
+    const std::time_t t = static_cast<std::time_t>(epochMs / 1000.0);
+    std::tm tmv{};
+    localtime_s(&tmv, &t);
+    char buf[32];
+    std::strftime(buf, sizeof(buf), "%Y%m%d-%H%M%S", &tmv);
+    return buf;
+}
+
+// The key of the session player named `name` (the last one, as before), through the queries.
+std::string playerKeyOf(shadow::EngineHost& host, const std::string& name) {
+    std::string key;
+    for (const auto& pr : host.queryPlayers()) if (pr.name == name) key = pr.key;
+    return key;
+}
+
+void runScriptLine(shadow::UiDriver& uis, const ScriptLine& s, shadow::EngineHost& engineHost) {
     if (s.action == "move") uis.onMouseMove(arg(s, 0), arg(s, 1));
     else if (s.action == "down") uis.onMouseButton(0, true, arg(s, 0), arg(s, 1));
     else if (s.action == "up") uis.onMouseButton(0, false, arg(s, 0), arg(s, 1));
@@ -734,10 +785,7 @@ void runScriptLine(Uis& uis, const ScriptLine& s, Engine& engine) {
         const std::string text = s.args.empty() ? std::string() : s.args[0];
         for (unsigned char ch : text) uis.onChar(ch);
     } else if (s.action == "open") {
-        std::string key;
-        if (s.args.size() > 1) {
-            for (const auto& pr : engine.session().players()) if (pr.name == s.args[1]) key = pr.key;
-        }
+        const std::string key = s.args.size() > 1 ? playerKeyOf(engineHost, s.args[1]) : std::string();
         uis.openTo(s.args.empty() ? "overview" : s.args[0], key, s.args.size() > 2 ? s.args[2] : "", s.args.size() > 3 ? s.args[3] : "");
     } else if (s.action == "option") uis.previewOption(s.args.empty() ? "" : s.args[0]);
     else if (s.action == "search") uis.openSearch(s.args.empty() ? "" : s.args[0]);
@@ -758,21 +806,13 @@ void runScriptLine(Uis& uis, const ScriptLine& s, Engine& engine) {
     }
 }
 
-// A probe of each interface (focus, state, search:<query>), printed between "trace <side> <probe>" and
-// "end trace" (V3, V4).
-void emitTraces(Uis& uis, const std::string& mode, const std::string& probe) {
+// A probe of the interface (focus, state, search:<query>, labels), printed between
+// "trace rust <probe>" and "end trace" (compared with the frozen references' probes).
+void emitTraces(shadow::UiDriver& uis, const std::string& probe) {
     const std::uint32_t kind = probe == "focus" ? 1u : probe.rfind("search:", 0) == 0 ? 2u : probe == "labels" ? 4u : 3u;
     const std::string arg = kind == 2 ? probe.substr(7) : std::string();
-    auto emit = [&](const char* side, const std::string& text) {
-        std::printf("trace %s %s\n%s", side, probe.c_str(), text.c_str());
-        std::printf("end trace\n");
-    };
-    if (uis.compare()) {
-        emit("cpp", uis.trace(kind, arg, false));
-        emit("rust", uis.trace(kind, arg, true));
-    } else {
-        emit(mode.c_str(), uis.trace(kind, arg, false));
-    }
+    std::printf("trace rust %s\n%s", probe.c_str(), uis.trace(kind, arg).c_str());
+    std::printf("end trace\n");
 }
 // What a workflow left behind: the marks file, every setting, the records folders, the host's actions.
 void dumpState(const std::string& dir, const std::string& marksPath, const std::string& recordsDir) {
@@ -837,26 +877,33 @@ int main(int argc, char** argv) {
         else if (a == "--option") o.options.push_back(next());
         else if (a == "--transition-to") o.transitionTo = std::atoi(next().c_str());
         else if (a == "--transition-frames") o.transitionFrames = std::atoi(next().c_str());
-        else if (a == "--gallery") o.gallery = next();
-        else if (a == "--raw") o.raw = next();
-        else if (a == "--ui") o.ui = next();
+        else if (a == "--ui") {
+            // Only the Rust interface remains (P7C-1); the C++ interface's modes were removed.
+            const std::string ui = next();
+            if (ui != "rust") {
+                std::printf("--ui %s: the C++ interface was removed in P7C-1; only --ui rust remains\n", ui.c_str());
+                return 2;
+            }
+        }
         else if (a == "--script") o.script = next();
         else if (a == "--dump") o.dump = next();
         else if (a == "--trace") o.traces.push_back(next());
-        else if (a == "--fail-at") std::sscanf(next().c_str(), "%d:%d", &o.failAt, &o.failPlace);
+        else if (a == "--fail-at") {
+            // F[,F…]:P — the interface panics at each frame F, in place P (the second failure stops it).
+            const std::string v = next();
+            const std::size_t colon = v.find(':');
+            std::istringstream frames(v.substr(0, colon));
+            std::string f;
+            while (std::getline(frames, f, ',')) if (!f.empty()) o.failAt.push_back(std::atoi(f.c_str()));
+            if (colon != std::string::npos) o.failPlace = std::atoi(v.c_str() + colon + 1);
+        }
+        else if (a == "--unavailable") o.unavailable = true;
         else if (a == "--fixed-clock") o.fixedClock = true;
         else if (a == "--data") o.data = next();
         else if (a == "--restart-at") o.restartAt = std::atoi(next().c_str());
         else if (a == "--require-fbo") o.requireFbo = true;
-    }
-    // RUST_PLAN.md P7B: the toolkit alone, interpreting a gallery scene (gallery.h); no engine, no app.
-    if (!o.gallery.empty()) {
-        ui::setSoundOutputEnabled(false);
-        return vigil::preview::runGallery(o.gallery, o.theme, o.scale, o.shot, o.raw, writePng);
-    }
-    if (o.ui != "rust" && o.ui != "cpp" && o.ui != "compare") {
-        std::printf("--ui must be rust, cpp or compare\n");
-        return 2;
+        else if (a == "--declarations") o.declarations = next();
+        else if (a == "--reference") o.reference = o.fixedClock = true;
     }
 
     // Engine + settings (in a temporary directory so the preview never touches real data).
@@ -869,59 +916,60 @@ int main(int argc, char** argv) {
     log::write("runtime", "present hook: 1 import slots patched");
     log::write("runtime", "window procedure hooked");
     // The engine as Vigil.dll runs it: the Rust engine behind the engine host (RUST_PLAN.md P5); the
-    // C++ UI reads its view, the Rust UI the engine itself (P7C).
+    // Rust interface reads the engine itself (P7C), following a restarted engine through the
+    // generation it is given each frame (B1).
     shadow::EngineHost engineHost;
     engineHost.initialize();
-    Engine& engine = engineHost.engine();
-    registerEngineSettings(Settings::instance(), engine.schema());
+    // The registry in Vigil.dll's order: the engine's settings (the Rust engine's declaration, P7D), then
+    // the interface's (the runtime's own diagnostics settings are not the interface's and are not
+    // declared here).
+    registerEngineSettings(Settings::instance(), engineHost.schema());
+    shadow::registerInterfaceSettings();
+    if (!o.declarations.empty()) return writeDeclarations(o.declarations) ? 0 : 1;
     // Like the runtime: the engine receives the registry's values between frames.
     SettingsSync settingsSync;
-    // Like Runtime::followEngine: after the host restarted a failed engine, the C++ UI follows the
-    // fresh one (B1; the Rust UI follows it through the generation it is given each frame).
-    std::uint64_t followedGeneration = 0;
+    auto syncSettings = [&] {
+        EngineConfig config;
+        if (settingsSync.sync(engineHost.schemaPtr(), Settings::instance(), config)) engineHost.setConfig(config);
+    };
     auto engineFrame = [&](const WorldFrame& frame) {
-        settingsSync.sync(engine, Settings::instance());
+        syncSettings();
         engineHost.frame(frame);
-        if (engineHost.engineGeneration() != followedGeneration) {
-            followedGeneration = engineHost.engineGeneration();
-            ui::App::instance().setEngine(&engineHost.engine());
-        }
     };
     PreviewHost host;
-    host.engine = &engine;
-    static Uis uis;
-    uis.mode = o.ui;
-    uis.host = &engineHost;
-    g_uis = &uis;
-    g_clearWorld = uis.compare();
-    ui::App::instance().initialize(&host, &engine);
+    host.engineHost = &engineHost;
+    static shadow::UiDriver uis;
+    g_ui = &uis;
+    g_clearWorld = o.reference;
+    if (o.reference) shadow::RustUi::setReferenceMode(true);
     Settings::instance().find("ui.theme")->set(o.theme);
     Settings::instance().find("ui.accent")->set(o.accent);
     Settings::instance().find("ui.onboarded")->set(o.onboarding ? 0.0 : 1.0);
     Settings::instance().find("ui.scale")->set(o.scale);
-    // Marks: one confirmed player and one watched player, in a scratch file the Rust engine loads
-    // when it starts (below), as it loads the user's file in the game.
+    // Marks: confirmed, watched and exempt players, in a scratch file the Rust engine loads when it starts
+    // (below), as it loads the user's file in the game. The file is the frozen seed (P7D: the preview has no
+    // C++ marks store), byte for byte what the P7C-1 preview wrote with --fixed-clock: Kestrel confirmed
+    // (KillAura, 82, with a note), Morrow and Halloway (not seen this session) watched, Fennick exempt (a
+    // friend in the arena, added without a name), Vexley confirmed by name and never seen.
     shadow::HostFiles files;
     files.marksPath = (std::filesystem::path(tmp) / "marks.json").string();
+    // --fixed-clock: the labels read a clock that starts 90 s after the seed's stamps, so neither the ages
+    // ("1m ago") nor the dates depend on when or how fast the run went (P7C_COMPLETION_PLAN.md §4.1). The
+    // seed files are stamped at 1 700 000 000 000 ms (2023-11-14 22:13 UTC) in every mode.
+    const double seedEpoch = 1.7e12;
+    if (o.fixedClock) detection::setEpochOverrideMs(seedEpoch);
     {
-        std::remove(files.marksPath.c_str());
-        detection::Marks marks;
-        marks.setPath(files.marksPath);
-        marks.confirm(Arena::uuidOf(4), "Kestrel", {"KillAura"}, 82.f);
-        marks.setNote(Arena::uuidOf(4), "Snaps onto targets every fight; reported after game 2.");
-        marks.setWatch(Arena::uuidOf(7), "Morrow", true);
-        marks.setWatch("5f1c0063-7a2b-4c3d-9e8f-000000999999", "Halloway", true);   // not seen this session
-        marks.setExempt(Arena::uuidOf(8), "", true);                                  // a friend in the arena
-        marks.addByName("Vexley", detection::MarkKind::Confirm);                       // added by name, never seen
+        std::string marks;
+        if (!readSeed("seed-marks.json", marks) || !writeBytes(files.marksPath, marks)) {
+            std::printf("[preview] the seed marks could not be written to %s\n", files.marksPath.c_str());
+        }
     }
-    // Interface sounds are never played by the harness; records live in a scratch folder.
-    ui::setSoundOutputEnabled(false);
+    // Records live in a scratch folder (the interface's preview mode plays no sounds).
     const std::string rec = (std::filesystem::path(tmp) / "records").string();
     g_recordsDir = rec;
     {
         std::error_code ec;
         std::filesystem::remove_all(rec, ec);
-        ui::RecordsService::instance().configure(rec);
     }
 
     // Window + GL context.
@@ -948,6 +996,11 @@ int main(int argc, char** argv) {
     HGLRC rc = wglCreateContext(dc);
     wglMakeCurrent(dc, rc);
     ui::glx::load();
+    {
+        // Pixel digests are comparable only on the renderer they were frozen on (P7C_COMPLETION_PLAN.md §4.2).
+        auto s = [](GLenum e) { const auto* p = reinterpret_cast<const char*>(glGetString(e)); return p ? p : "?"; };
+        std::printf("renderer %s | %s | %s\n", s(GL_VENDOR), s(GL_RENDERER), s(GL_VERSION));
+    }
 
     // Fast-forward the arena so the session has history.
     Arena arena;
@@ -956,7 +1009,8 @@ int main(int argc, char** argv) {
     // A fixed start (--fixed-clock) makes two runs' engine clocks equal (the workflow comparisons).
     const double start = (o.fixedClock ? 1.0e6 : qpcMs()) - warmTicks * 50.0;
     // Its "detections" lines go to the preview's temporary log, as the C++ engine's did.
-    engineHost.start(files, shadow::HostOptions{}, [&](Engine& e) { settingsSync.sync(e, Settings::instance()); }, start);
+    syncSettings();
+    engineHost.start(files, shadow::HostOptions{}, start);
     if (!engineHost.running()) std::printf("[preview] %s\n", engineHost.status().reason.c_str());
     Tick tick = 0;
     arena.previousGame = true;   // the first minute is an earlier game in another world
@@ -965,42 +1019,36 @@ int main(int argc, char** argv) {
         arena.step(tick);
         engineFrame(arena.frame(tick, start + tick * 50.0));
     }
-    // A saved profile for Records → Saved, written as an earlier game start would have: by a store of
-    // its own, so that neither interface's store knows it before it rescans the folder (P7C: both
-    // interfaces start from the same state).
-    for (const auto& pr : engine.session().players()) {
-        if (pr.name != "Kestrel") continue;
-        const std::filesystem::path d(rec);
-        detection::SnapshotStore earlier;
-        earlier.setDirectories((d / "profiles").string(), (d / "exports").string(), (d / "imports").string());
-        std::string id, err;
-        if (!earlier.save(detection::captureSnapshot(engine, pr), detection::CheckCatalog::of(engine), id, err)) {
-            std::printf("[preview] the saved profile could not be written: %s\n", err.c_str());
+    // A saved profile for Records → Saved, written as an earlier game start would have, so that the
+    // interface's store does not know it before it rescans the folder (as when the frozen references were
+    // recorded). The frozen seed (P7D): Kestrel's profile exactly as the P7C-1 preview captured it after
+    // this warm-up with --fixed-clock, saved at the seed's stamp by this build's version, under the name
+    // the records store gives it (name-<local time of the stamp>.json).
+    {
+        std::string profile;
+        const std::filesystem::path dir = std::filesystem::path(rec) / "profiles";
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        if (!readSeed("seed-profile-kestrel.json", profile) || !setProfileVersion(profile, VIGIL_VERSION_STRING) ||
+            !writeBytes((dir / ("Kestrel-" + localStamp(seedEpoch) + ".json")).string(), profile)) {
+            std::printf("[preview] the saved profile could not be written\n");
         }
     }
 
-    // The interfaces (RUST_PLAN.md P7C): the driver as Vigil.dll runs it, or both side by side.
-    if (uis.compare()) {
-        if (!uis.rust.create(&host, files.marksPath)) {
-            std::printf("[preview] the Rust UI could not start: %s\n", uis.rust.failure().c_str());
-            return 1;
-        }
-        uis.rust.command(13, rec);
-    } else {
-        uis.driver.start(&host, &engineHost, o.ui == "cpp", files.marksPath);
-        uis.driver.configureRecords(rec);
-        if (o.ui == "rust" && uis.driver.mode() != shadow::UiDriver::Mode::Rust) {
-            std::printf("[preview] %s\n", uis.driver.status().reason.c_str());
-        }
-    }
+    // The interface: the driver as Vigil.dll runs it.
+    if (o.unavailable) uis.failNextStart();
+    uis.start(&host, &engineHost, files.marksPath);
+    uis.configureRecords(rec);
+    if (!uis.available()) std::printf("[preview] %s\n", uis.status().reason.c_str());
+    // Measured tick cost differs from run to run: the references show it as 0 (command 16; the
+    // setting is the library's, so a restarted interface keeps it).
+    if (o.reference && uis.available()) uis.rust().command(16, "1");
     const auto script = o.script.empty() ? std::vector<ScriptLine>{} : readScript(o.script);
     if (!o.hud && !o.activation) uis.open();
     auto key = [&](int vk, bool ctrl) { uis.onKey(vk, true, ctrl, false); };
 
     if (!o.shot.empty()) {
-        ui::setPreviewMode(true);
-        if (uis.compare()) uis.rust.command(12, "1");
-        else uis.driver.setPreviewMode(true);
+        uis.setPreviewMode(true);
         unsigned int colorTex = 0;
         const unsigned int fbo = ui::glx::createFramebuffer(o.w, o.h, colorTex);
         if (!fbo && o.requireFbo) {
@@ -1012,15 +1060,14 @@ int main(int argc, char** argv) {
         }
         double now = o.fixedClock ? 2.0e6 : qpcMs();
         const double nowStart = now;
-        const double epochStart = ui::epochNowMs();
+        const double epochStart = o.fixedClock ? seedEpoch + 90000.0 : detection::epochNowMs();
         if (o.activation) uis.showActivation();
         // --restart-at: the engine panics once inside its guard; the host restarts it (P7C_PLAN.md V9).
         bool restartNow = false;
-        ULONG64 cycles = 0, cyclesPeak = 0, cycleFrames = 0, cyclesCpp = 0, cyclesRust = 0;
+        ULONG64 cycles = 0, cyclesPeak = 0, cycleFrames = 0;
         engineHost.afterRustCall = [&restartNow](shadow::RustEngine& r) {
             if (restartNow) { restartNow = false; r.selftestPanic(); }
         };
-        std::vector<unsigned char> pxCpp, pxRust;
         std::string glBefore, glAfter;
         for (int f = 0; f < o.frames; ++f) {
             // Keep the simulation running in real time during the capture.
@@ -1028,21 +1075,18 @@ int main(int argc, char** argv) {
             engineFrame(arena.frame(tick, start + tick * 50.0));
             ++tick;
             now += 1000.0 / 60.0;
-            // One wall-clock value per frame for both interfaces (their "ago" labels; P7C).
-            uis.setEpoch(epochStart + (now - nowStart));
+            // One wall-clock value per frame for the interface's "ago" labels.
+            setEpoch(uis, epochStart + (now - nowStart));
             if (f == 1 && !o.hud && !o.activation) {
-                std::string playerKey;
-                if (!o.player.empty()) {
-                    for (const auto& pr : engine.session().players()) if (pr.name == o.player) playerKey = pr.key;
-                }
+                const std::string playerKey = o.player.empty() ? std::string() : playerKeyOf(engineHost, o.player);
                 uis.openTo(o.page, playerKey, o.tab, o.section);
                 if (!o.search.empty()) uis.openSearch(o.search == "-" ? "" : o.search);
                 for (const auto& opt : o.options) uis.previewOption(opt);
             }
             for (const ScriptLine& s : script) {
                 if (s.frame != f) continue;
-                if (s.action == "trace") emitTraces(uis, o.ui, s.args.empty() ? "state" : s.args[0]);
-                else runScriptLine(uis, s, engine);
+                if (s.action == "trace") emitTraces(uis, s.args.empty() ? "state" : s.args[0]);
+                else runScriptLine(uis, s, engineHost);
             }
             if (o.transitionTo >= 0 && f == o.frames - 1 - o.transitionFrames) Settings::instance().find("ui.theme")->set(o.transitionTo);
             if (o.mx >= 0 && (o.dragX0 < 0 || f < o.frames / 3)) uis.onMouseMove(o.mx, o.my);
@@ -1060,16 +1104,17 @@ int main(int argc, char** argv) {
                 if (o.release && f == fr) uis.onMouseButton(0, false, o.dragX1, o.dragY1);
             }
             if (o.onboarding && o.onboardingStep > 0 && f > 2 && f <= 2 + o.onboardingStep) key(VK_RIGHT, false);
-            // Take-over tests: the Rust UI is told to panic at this frame (in its frame, input, command or
-            // marks application); the GL state around that frame must not change.
+            // Failure tests: the Rust UI is told to panic at this frame (in its frame, input, command or
+            // marks application); the GL state around that frame must not change. The first failure
+            // restarts it, the second stops it (P7C_COMPLETION_PLAN.md §3.3).
             if (f == o.restartAt) restartNow = true;
-            if (f == 60 && !uis.compare()) uis.driver.resetTiming();   // the cost of steady frames (V11)
-            const bool failing = !uis.compare() && o.failAt == f;
-            if (!uis.compare() && o.failPlace == 4 && f == o.failAt - 1) uis.onMouseButton(0, true, 1181, 234);
-            if (failing) {
-                uis.driver.rust().selftestPanic(static_cast<std::uint32_t>(o.failPlace));
-                // The failing input is Ctrl+3 (Records): the interface that takes over must receive the
-                // very event the Rust interface failed on (and the key's release after it).
+            if (f == 60) uis.resetTiming();   // the cost of steady frames (V11)
+            const bool failing = std::find(o.failAt.begin(), o.failAt.end(), f) != o.failAt.end();
+            if (o.failPlace == 4 && std::find(o.failAt.begin(), o.failAt.end(), f + 1) != o.failAt.end()) uis.onMouseButton(0, true, 1181, 234);
+            if (failing && uis.available()) {
+                uis.rust().selftestPanic(static_cast<std::uint32_t>(o.failPlace));
+                // The failing input is Ctrl+3 (Records): it is not replayed to the fresh interface, which
+                // reopens on Overview (the key's release after it reaches the fresh one).
                 if (o.failPlace == 2) {
                     uis.onKey('3', true, true, false);
                     uis.onKey('3', false, false, false);
@@ -1078,48 +1123,13 @@ int main(int argc, char** argv) {
                 // A marks edit in this frame (the watch button of the open profile, pressed the frame before).
                 if (o.failPlace == 4) uis.onMouseButton(0, false, 1181, 234);
             }
-            const bool last = f == o.frames - 1;
             drawWorld(o.w, o.h, now / 1000.0);
             if (failing) glBefore = glState();
-            if (uis.compare()) {
-                // V11: each interface's CPU cycles in the same frame, from the same state, the order
-                // alternating from frame to frame (the last frame draws C++ first, for the captures).
-                const std::uint64_t gen = engineHost.engineGeneration();
-                const bool measured = f >= 60 && !last;
-                auto timed = [&](ULONG64& acc, auto&& draw) {
-                    ULONG64 c0 = 0, c1 = 0;
-                    QueryThreadCycleTime(GetCurrentThread(), &c0);
-                    const bool ok = draw();
-                    QueryThreadCycleTime(GetCurrentThread(), &c1);
-                    if (measured) acc += c1 - c0;
-                    return ok;
-                };
-                auto drawCpp = [&]() { uis.cpp().render(o.w, o.h, now, true); return true; };
-                auto drawRust = [&]() { return uis.rust.render(uis.engine(), gen, o.w, o.h, now, true); };
-                bool rustOk = true;
-                if (!last && f % 2 == 1) {
-                    rustOk = timed(cyclesRust, drawRust);
-                    drawWorld(o.w, o.h, now / 1000.0);
-                    timed(cyclesCpp, drawCpp);
-                } else {
-                    timed(cyclesCpp, drawCpp);
-                    if (last) {
-                        pxCpp.resize(static_cast<std::size_t>(o.w) * o.h * 4);
-                        glReadPixels(0, 0, o.w, o.h, GL_RGBA, GL_UNSIGNED_BYTE, pxCpp.data());
-                    }
-                    drawWorld(o.w, o.h, now / 1000.0);
-                    rustOk = timed(cyclesRust, drawRust);
-                }
-                if (measured) ++cycleFrames;
-                if (!rustOk) {
-                    std::printf("[preview] the Rust UI failed: %s\n", uis.rust.failure().c_str());
-                    return 1;
-                }
-            } else {
+            {
                 // The interface's CPU cycles on this thread (V11: not disturbed by other processes).
                 ULONG64 c0 = 0, c1 = 0;
                 QueryThreadCycleTime(GetCurrentThread(), &c0);
-                uis.driver.render(o.w, o.h, now, true);
+                uis.render(o.w, o.h, now, true);
                 QueryThreadCycleTime(GetCurrentThread(), &c1);
                 if (f >= 60) {
                     cycles += c1 - c0;
@@ -1135,37 +1145,19 @@ int main(int argc, char** argv) {
         }
         std::vector<unsigned char> px(static_cast<std::size_t>(o.w) * o.h * 4);
         glReadPixels(0, 0, o.w, o.h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-        bool ok = true;
-        if (uis.compare()) {
-            pxRust = px;
-            std::uint64_t differing = 0;
-            std::vector<unsigned char> diff(px.size(), 0);
-            for (std::size_t i = 0; i + 3 < px.size(); i += 4) {
-                const bool d = pxCpp[i] != pxRust[i] || pxCpp[i + 1] != pxRust[i + 1] || pxCpp[i + 2] != pxRust[i + 2] || pxCpp[i + 3] != pxRust[i + 3];
-                if (d) { ++differing; diff[i] = 255; diff[i + 3] = 255; }
-                else { diff[i] = diff[i + 1] = diff[i + 2] = static_cast<unsigned char>(pxCpp[i + 1] / 4); diff[i + 3] = 255; }
-            }
-            const std::string base = o.shot.size() > 4 && o.shot.substr(o.shot.size() - 4) == ".png" ? o.shot.substr(0, o.shot.size() - 4) : o.shot;
-            ok = writePng(base + "-cpp.png", o.w, o.h, pxCpp) && writePng(base + "-rust.png", o.w, o.h, pxRust);
-            if (differing) ok = ok && writePng(base + "-diff.png", o.w, o.h, diff);
-            if (cycleFrames) {
-                std::printf("compare cycles: cpp avg %.0f, rust avg %.0f over %llu frames\n", static_cast<double>(cyclesCpp) / cycleFrames,
-                            static_cast<double>(cyclesRust) / cycleFrames, static_cast<unsigned long long>(cycleFrames));
-            }
-            std::printf("compare: %llu differing pixels of %llu\n", static_cast<unsigned long long>(differing),
-                        static_cast<unsigned long long>(px.size() / 4));
-        } else {
-            ok = writePng(o.shot, o.w, o.h, px);
-            std::printf("%s %s (%dx%d)\n", ok ? "wrote" : "FAILED", o.shot.c_str(), o.w, o.h);
-            std::printf("interface: %s\n", uis.driver.status().mode.c_str());
-            const ui::InterfaceInfo ii = uis.driver.status();
-            std::printf("interface cost: avg %.2f us, peak %.2f us over %llu frames\n", ii.avgMicros, ii.peakMicros,
-                        static_cast<unsigned long long>(ii.frames));
-            std::printf("interface cycles: avg %.0f, peak %llu over %llu frames\n", cycleFrames ? static_cast<double>(cycles) / cycleFrames : 0.0,
-                        static_cast<unsigned long long>(cyclesPeak), static_cast<unsigned long long>(cycleFrames));
-        }
-        // Traces (V3, V4): after the capture, from each interface.
-        for (const std::string& t : o.traces) emitTraces(uis, o.ui, t);
+        std::printf("digest ui %016llx\n", static_cast<unsigned long long>(frameDigest(px)));
+        const bool ok = writePng(o.shot, o.w, o.h, px);
+        std::printf("%s %s (%dx%d)\n", ok ? "wrote" : "FAILED", o.shot.c_str(), o.w, o.h);
+        const ui::InterfaceInfo ii = uis.status();
+        std::printf("interface: %s\n", ii.mode.c_str());
+        if (!ii.reason.empty()) std::printf("interface reason: %s\n", ii.reason.c_str());
+        std::printf("interface cost: avg %.2f us, peak %.2f us over %llu frames\n", ii.avgMicros, ii.peakMicros,
+                    static_cast<unsigned long long>(ii.frames));
+        std::printf("interface cycles: avg %.0f, peak %llu over %llu frames\n", cycleFrames ? static_cast<double>(cycles) / cycleFrames : 0.0,
+                    static_cast<unsigned long long>(cyclesPeak), static_cast<unsigned long long>(cycleFrames));
+        std::printf("interface open: %s\n", uis.isOpen() ? "yes" : "no");
+        // Traces: after the capture.
+        for (const std::string& t : o.traces) emitTraces(uis, t);
         {
             // P7C_PLAN.md V6: the marks edits of the Rust UI reach the view by ordinary updates (0 repairs).
             const shadow::HostStatus hs = engineHost.status();
@@ -1199,11 +1191,7 @@ int main(int argc, char** argv) {
         RECT cr;
         GetClientRect(hwnd, &cr);
         drawWorld(cr.right, cr.bottom, now / 1000.0);
-        if (uis.compare()) {
-            uis.rust.render(uis.engine(), engineHost.engineGeneration(), cr.right, cr.bottom, now, true);
-        } else {
-            uis.driver.render(cr.right, cr.bottom, now, true);
-        }
+        uis.render(cr.right, cr.bottom, now, true);
         SwapBuffers(dc);
         Settings::instance().tick(now);
     }

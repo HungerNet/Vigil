@@ -20,6 +20,13 @@
 //! into the host. The new struct joins the layout digest. Every ABI 3 function and struct is
 //! unchanged.
 //!
+//! ABI 5 and 6 (P7C, P7C-1) add the Rust interface (`vigil_rs_ui_*`) and the world highlight's colors.
+//!
+//! ABI 7 (P7D_PLAN.md §3.1: the runtime reads the Rust engine) adds the runtime's queries
+//! ([`vigil_rs_engine_query`]: the state, the alerts after a sequence, the players), the engine's
+//! declaration without a handle ([`vigil_rs_schema_document`], [`vigil_rs_schema_warns`]) and the
+//! `extras` digest kind. No struct changes. Every ABI 6 function is unchanged.
+//!
 //! **Contract with the caller** (the C++ host, `src/shadow/shadow.cpp`):
 //!
 //! * a pointer argument is null or valid for the duration of the call; `{ptr, len}` ranges are
@@ -618,7 +625,7 @@ pub unsafe extern "C" fn vigil_rs_engine_frame(handle: *mut VigilRsEngine, frame
 }
 
 /// One digest of the engine's state (`vigil_detection::digest`: 1 pulse, 2 sweep slot count,
-/// 3 sweep slot `slot`, 4 marks, 5 configuration) into `*out`.
+/// 3 sweep slot `slot`, 4 marks, 5 configuration, and since ABI 7: 6 extras) into `*out`.
 ///
 /// # Safety
 /// `handle` is null or live; `out` is null or valid for one write.
@@ -1744,6 +1751,8 @@ pub unsafe extern "C" fn vigil_rs_ui_command(
                 13 => u.app.records.configure(&text(&s1)?),
                 14 => u.app.initialize(&mut u.host),
                 15 => vigil_app::common::set_epoch_override(text(&s1)?.parse::<f64>().map_err(|e| e.to_string())?),
+                16 => vigil_app::common::set_fixed_tick_cost(text(&s1)? == "1"),
+                17 => u.app.resume(),
                 _ => return Err(format!("unknown command {kind}")),
             }
             Ok(())
@@ -1859,4 +1868,133 @@ pub unsafe extern "C" fn vigil_rs_ui_selftest_panic(ui: *mut VigilRsUi, place: u
         _ => return STATUS_REFUSED,
     }
     STATUS_OK
+}
+
+// ── ABI 6: the world highlight's colors (RUST_PLAN.md P7C-1) ────────────────────────────────────
+
+/// 0xRRGGBB of a color's channels, each rounded from 0..1 (the C++ runtime's `rgbOf` until ABI 5).
+pub fn rgb_of(c: &vigil_ui::gfx::Color) -> u32 {
+    let ch = |v: f32| ((v * 255.0 + 0.5) as i32) as u32 & 0xFF;
+    (ch(c.r) << 16) | (ch(c.g) << 8) | ch(c.b)
+}
+
+/// The severity color of `confidence` and the verdict color of the interface's theme (the library's
+/// theme state, kept current by the interface's frames), each 0xRRGGBB. No handle; any thread.
+///
+/// # Safety
+/// `severity_rgb` and `verdict_rgb` are null or valid for one `u32` write each.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_theme_highlight(
+    confidence: f32,
+    severity_rgb: *mut u32,
+    verdict_rgb: *mut u32,
+) -> i32 {
+    if severity_rgb.is_null() || verdict_rgb.is_null() || !confidence.is_finite() {
+        return STATUS_REFUSED;
+    }
+    let Ok((s, v)) = panic::catch_unwind(|| {
+        let t = vigil_ui::theme::theme();
+        (rgb_of(&t.severity(confidence)), rgb_of(&t.verdict))
+    }) else {
+        return STATUS_PANICKED;
+    };
+    // SAFETY: both pointers are non-null (checked above) and valid for one write (the caller's contract).
+    unsafe {
+        severity_rgb.write(s);
+        verdict_rgb.write(v);
+    }
+    STATUS_OK
+}
+
+// ── ABI 7: the runtime's queries of the engine (RUST_PLAN.md P7D, P7D_PLAN.md §3.1) ──────────────
+
+/// One of the runtime's queries (`QUERY_STATE`, `QUERY_ALERTS` after sequence `arg`, `QUERY_PLAYERS`;
+/// [`crate::handle`] documents the records) in a buffer the caller releases with
+/// [`vigil_rs_buffer_free`]. An unknown kind is refused. Inside the handle's guard: a panic poisons the
+/// engine, as in any other call.
+///
+/// # Safety
+/// `handle` is null or live; `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_engine_query(
+    handle: *mut VigilRsEngine,
+    kind: u32,
+    arg: u64,
+    out: *mut VigilRsBuffer,
+) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    let mut bytes = Vec::new();
+    // SAFETY: the caller's contract for `handle`.
+    let status = unsafe {
+        call(handle, |h| {
+            bytes = h.query(kind, arg).ok_or_else(|| format!("unknown query kind {kind}"))?;
+            Ok(())
+        })
+    };
+    let buffer =
+        if status == STATUS_OK { into_buffer(bytes) } else { VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 } };
+    // SAFETY: `out` is non-null and writable (the caller's contract).
+    unsafe { out.write(buffer) };
+    status
+}
+
+/// The engine's declaration as this build makes it: the `vigil-engine-schema` document (the bytes of
+/// the C++ `schemaToJson(…, 2)`) and the warning predicate of each parameter. A fixed fact of the build,
+/// made once.
+fn declaration() -> &'static (Vec<u8>, Vec<Option<vigil_detection::config::WarnFn>>) {
+    static DECLARATION: std::sync::OnceLock<(Vec<u8>, Vec<Option<vigil_detection::config::WarnFn>>)> =
+        std::sync::OnceLock::new();
+    DECLARATION.get_or_init(|| {
+        let e = vigil_detection::engine::Engine::new();
+        (e.schema().to_json(), e.warn_predicates().to_vec())
+    })
+}
+
+/// The engine's declaration (the `vigil-engine-schema` document) in a buffer the caller releases with
+/// [`vigil_rs_buffer_free`]. No handle; any thread.
+///
+/// # Safety
+/// `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_schema_document(out: *mut VigilRsBuffer) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    install_hook();
+    let (status, buffer) = match panic::catch_unwind(|| declaration().0.clone()) {
+        Ok(doc) => (STATUS_OK, into_buffer(doc)),
+        Err(_) => (STATUS_PANICKED, VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 }),
+    };
+    // SAFETY: `out` is non-null and writable (the caller's contract).
+    unsafe { out.write(buffer) };
+    status
+}
+
+/// Whether parameter `index`'s warning shows at `value` (`*shows` 1 or 0): its predicate, as the
+/// settings registry calls it. Refused (nothing written) for an index without a predicate or a null
+/// `shows`. No handle; any thread.
+///
+/// # Safety
+/// `shows` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_schema_warns(index: u32, value: f64, shows: *mut u8) -> i32 {
+    if shows.is_null() {
+        return STATUS_REFUSED;
+    }
+    install_hook();
+    let answer = panic::catch_unwind(|| {
+        let preds = &declaration().1;
+        preds.get(index as usize).copied().flatten().map(|f| f(vigil_detection::config::ParamView { value }))
+    });
+    match answer {
+        Ok(Some(v)) => {
+            // SAFETY: `shows` is non-null (checked above) and valid for one write (the caller's contract).
+            unsafe { shows.write(u8::from(v)) };
+            STATUS_OK
+        }
+        Ok(None) => STATUS_REFUSED,
+        Err(_) => STATUS_PANICKED,
+    }
 }

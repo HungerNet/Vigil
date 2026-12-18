@@ -94,7 +94,7 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test suites (detection, features, records, validation, ui_logic, UI fixtures, engine host, engine host offline, services, services offline; the UI parity instruments skip without framebuffer objects)
+      - name: Test suites (detection, features, records, validation, UI fixtures, settings declarations, engine host, engine host offline, the runtime's data path offline, services, services offline; the interface's reference instruments skip without framebuffer objects)
         run: ctest --test-dir build -C Release --output-on-failure
 
       - name: The shipped Vigil.dll contains the Rust engine
@@ -102,7 +102,7 @@ jobs:
         run: |
           $dll = [System.IO.File]::ReadAllBytes("$PWD/build/Release/Vigil.dll")
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
-          if (-not $text.Contains('(Vigil Rust engine, C ABI 5)')) { throw "Vigil.dll does not contain the Rust engine, services and interface (C ABI 5): it would have no detection engine." }
+          if (-not $text.Contains('(Vigil Rust engine, C ABI 7)')) { throw "Vigil.dll does not contain the Rust engine, services and interface (C ABI 7): it would have no detection engine." }
 
       - name: Golden trace replays to its committed outcome
         shell: pwsh
@@ -148,7 +148,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The Rust engine no longer reproduces the C++ engine's outputs (docs/VALIDATION.md §9; the log names the first differing run and line)." }
           Remove-Item -Recurse -Force engine-parity
 
-      - name: Test parity — every C++ engine, services and ui_logic test mirrored in Rust by name (same expectations, same frames; retired tests against their record)
+      - name: Test parity — every C++ engine, services and ui_logic test mirrored in Rust by name (same expectations, same frames; retired tests and the retired ui_logic suite against their record)
         shell: pwsh
         run: |
           python tools/ci/test_parity.py --cpp-dir ./build/Release --rust-dir rust
@@ -208,29 +208,29 @@ jobs:
         with:
           name: vigil-preview
           path: harness
-      - name: Render every page (the Rust UI, as Vigil.dll draws it, and the C++ fallback)
+      - name: Render every page (the Rust UI, as Vigil.dll draws it; the only interface since P7C-1)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
-          foreach ($ui in 'rust','cpp') {
+          foreach ($ui in @('rust')) {
             foreach ($page in 'overview','players','records','checks','utilities','settings','status') {
               $p = Start-Process -FilePath ./harness/build/Release/VigilPreview.exe -ArgumentList '--ui', $ui, '--shot', "shots/$page-$ui.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
               if ($p.ExitCode -ne 0 -or -not (Test-Path "shots/$page-$ui.png")) { throw "Rendering $page ($ui) failed (exit $($p.ExitCode))." }
             }
           }
-      - name: Toolkit parity — the Rust UI toolkit draws the C++ toolkit's pixels (every gallery scene x 9 themes x 2 scales; skipped without framebuffer objects)
+      - name: Toolkit reference — the Rust UI toolkit against the C++ toolkit's frozen gallery (every scene x 9 themes x 2 scales; digests on the recording renderer; skipped without framebuffer objects)
         shell: pwsh
         run: |
-          python tools/ci/toolkit_parity.py --cpp ./harness/build/Release/VigilPreview.exe --rust ./harness/rust/target/release/vigil-preview.exe --scenes tests/fixtures/ui/gallery --work toolkit-parity
+          python tools/ci/toolkit_parity.py --rust ./harness/rust/target/release/vigil-preview.exe --scenes tests/fixtures/ui/gallery --work toolkit-parity
           if ($LASTEXITCODE -eq 77) { Write-Output "::notice::Toolkit parity skipped: this runner's OpenGL has no framebuffer objects (docs/VALIDATION.md §14)."; $LASTEXITCODE = 0 }
-          if ($LASTEXITCODE -ne 0) { throw "The Rust UI toolkit no longer draws the C++ toolkit's pixels (docs/VALIDATION.md §14)." }
-      - name: UI parity — the Rust UI against the C++ UI (every view x 9 themes x 2 scales, probes, search corpus; workflows; the switch; skipped without framebuffer objects)
+          if ($LASTEXITCODE -ne 0) { throw "The Rust UI toolkit no longer matches the frozen C++ gallery (docs/VALIDATION.md §14)." }
+      - name: UI references — the Rust UI against the frozen C++ UI references (every view x 9 themes x 3 scales, probes, search corpus; workflows; failure handling; skipped without framebuffer objects)
         shell: pwsh
         run: |
           foreach ($tool in 'page_parity','ui_workflows','ui_switch') {
             python "tools/ci/$tool.py" --preview ./harness/build/Release/VigilPreview.exe --work $tool
             if ($LASTEXITCODE -eq 77) { Write-Output "::notice::$tool skipped: this runner's OpenGL has no framebuffer objects (docs/VALIDATION.md §15)."; $LASTEXITCODE = 0; continue }
-            if ($LASTEXITCODE -ne 0) { throw "$tool failed: the Rust UI no longer does what the C++ UI does (docs/VALIDATION.md §15)." }
+            if ($LASTEXITCODE -ne 0) { throw "$tool failed: the Rust UI no longer matches its frozen references or its failure handling (docs/VALIDATION.md §15)." }
           }
       - uses: actions/upload-artifact@v4
         if: always()

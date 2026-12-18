@@ -306,6 +306,37 @@ bool RustEngine::takeLog(std::vector<LogLine>& out, std::uint64_t& dropped) {
     return true;
 }
 
+bool RustEngine::query(std::uint32_t kind, std::uint64_t arg, std::string& out) {
+    VigilRsBuffer buf{};
+    const int st = vigil_rs_engine_query(impl_->engine, kind, arg, &buf);
+    if (!check(st, "a runtime query")) {
+        vigil_rs_buffer_free(buf);
+        return false;
+    }
+    out = take(buf);
+    return true;
+}
+
+bool rustDeclaration(std::string& document, std::string& failure) {
+    std::uint32_t abi = 0;
+    std::string info;
+    if (!checkRustLibrary(failure, abi, info)) return false;
+    VigilRsBuffer buf{};
+    if (vigil_rs_schema_document(&buf) != VIGIL_RS_OK) {
+        vigil_rs_buffer_free(buf);
+        failure = "the Rust library did not give its declaration";
+        return false;
+    }
+    document = take(buf);
+    return true;
+}
+
+bool rustWarns(std::size_t index, double value) {
+    std::uint8_t shows = 0;
+    if (index > 0xffffffffu) return false;
+    return vigil_rs_schema_warns(static_cast<std::uint32_t>(index), value, &shows) == VIGIL_RS_OK && shows == 1;
+}
+
 std::string RustEngine::dump() {
     VigilRsBuffer buf{};
     if (vigil_rs_engine_dump(impl_->engine, &buf) != VIGIL_RS_OK) {

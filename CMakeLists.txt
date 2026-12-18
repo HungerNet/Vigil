@@ -65,16 +65,19 @@ include_directories("${VIGIL_GENERATED_DIR}")
 #   vigil_services   the services' C++ side: the HTTPS transport, the identity façade (a view of the
 #                    Rust identity service), the utilities' settings and activity log (depends on
 #                    vigil_core). The services themselves are Rust (RUST_PLAN.md P7A, below)
-#   vigil_ui         OpenGL interface                                  (all of the above)
+#   vigil_toolkit    the C++ drawing toolkit the launcher (Vigil.exe) draws with: OpenGL renderer,
+#                    GDI typography, icons, themes, motion (std + OpenGL/GDI/user32). Not linked into
+#                    Vigil.dll: the interface is Rust (RUST_PLAN.md P7C-1; the toolkit goes in P8)
 # Nothing in vigil_detection may include JNI, OpenGL, WinHTTP or <windows.h>.
 add_library(vigil_core STATIC
     src/core/json.cpp
+    src/core/key_names.cpp
     src/core/log.cpp
     src/core/paths.cpp
     src/core/settings.cpp
 )
 target_include_directories(vigil_core PUBLIC src "${VIGIL_GENERATED_DIR}")
-target_link_libraries(vigil_core PUBLIC shell32 ole32)
+target_link_libraries(vigil_core PUBLIC shell32 ole32 user32)
 
 add_library(vigil_detection STATIC
     src/detection/check.cpp
@@ -109,31 +112,19 @@ add_library(vigil_services STATIC
 )
 target_link_libraries(vigil_services PUBLIC vigil_core winhttp)
 
-# ── User interface (OpenGL fixed function + GDI typography) ──────────────────────────────────
-add_library(vigil_ui STATIC
-    src/ui/app.cpp
+# ── The launcher's drawing toolkit (OpenGL fixed function + GDI typography) ──────────────────
+# RUST_PLAN.md P7C-1 (P7C_COMPLETION_PLAN.md §3.1): the C++ interface (app, pages, HUD, widgets,
+# records, search, suspicion, sounds) was removed; the interface is Rust (vigil-app over vigil-ui,
+# in vigil_rs.lib). What remains is what Vigil.exe's window draws with, until P8 moves the launcher.
+add_library(vigil_toolkit STATIC
+    src/ui/anim.cpp
     src/ui/font.cpp
     src/ui/gfx.cpp
-    src/ui/hud.cpp
     src/ui/icons.cpp
-    src/ui/onboarding.cpp
-    src/ui/page_checks.cpp
-    src/ui/page_common.cpp
-    src/ui/page_evidence.cpp
-    src/ui/page_overview.cpp
-    src/ui/page_players.cpp
-    src/ui/page_records.cpp
-    src/ui/page_settings.cpp
-    src/ui/page_status.cpp
-    src/ui/page_utilities.cpp
-    src/ui/records.cpp
-    src/ui/search.cpp
-    src/ui/sound.cpp
-    src/ui/suspicion.cpp
     src/ui/theme.cpp
-    src/ui/widgets.cpp
 )
-target_link_libraries(vigil_ui PUBLIC vigil_detection vigil_services opengl32 gdi32 user32 winmm)
+target_include_directories(vigil_toolkit PUBLIC src)
+target_link_libraries(vigil_toolkit PUBLIC opengl32 gdi32 user32)
 
 # ── The engine: Rust, behind the engine host (RUST_PLAN.md P4, P5; P5_COMPLETION_PLAN.md) ─────
 #   vigil_shadow_core  the shadow digests, the full-state dump and the view of the Rust engine
@@ -143,14 +134,22 @@ target_link_libraries(vigil_ui PUBLIC vigil_detection vigil_services opengl32 gd
 # VIGIL_RUST_ENGINE (on by default, needs cargo) builds vigil_rs.lib (rust/crates/vigil-ffi). Since
 # the C++ engine was removed, everything that runs an engine needs it: Vigil.dll, the preview, the
 # engine-level suites and the tools; since the C++ services were removed (P7A) the services suites
-# too. Without it only the UI-logic tests build.
+# too; since the C++ interface was removed (P7C-1) the interface's harnesses too. Without it only
+# the toolkit fixtures build.
 option(VIGIL_RUST_ENGINE "Build the Rust engine (vigil_rs.lib) and everything that runs it (needs cargo)" ON)
 add_library(vigil_shadow_core STATIC
     src/shadow/digest.cpp
     src/shadow/dump.cpp
     src/shadow/view.cpp
+    src/shadow/view_reference.cpp   # P7D: the runtime's queries answered by the view (the checked reference)
+    src/shadow/engine_queries.cpp   # P7D: the query records (kept at the completion)
 )
 target_link_libraries(vigil_shadow_core PUBLIC vigil_detection)
+# RUST_PLAN.md P7D (P7D_PLAN.md §3.4): the runtime's decisions on the engine's query answers — the chat
+# alert lines, the match briefing, the highlight style, the world-hook trigger, the /vigil <player>
+# lookup — without JNI, so the offline harness runs the runtime's real code (VigilShadow --runtime).
+add_library(vigil_runtime STATIC src/game/alerts.cpp src/game/chat_language.cpp)
+target_link_libraries(vigil_runtime PUBLIC vigil_core)
 set(VIGIL_CARGO_TARGET "${CMAKE_BINARY_DIR}/cargo")
 if(VIGIL_BUILD_DLL AND NOT VIGIL_RUST_ENGINE)
     message(FATAL_ERROR "Vigil.dll runs the Rust engine: VIGIL_BUILD_DLL needs VIGIL_RUST_ENGINE (RUST_PLAN.md P5).")
@@ -210,10 +209,11 @@ if(VIGIL_RUST_ENGINE)
         src/shadow/services_driver.cpp
     )
     target_link_libraries(vigil_services_driver PUBLIC vigil_services vigil_shadow)
-    # RUST_PLAN.md P7C (P7C_PLAN.md §2.4): the Rust UI behind the C ABI with its host (rust_ui) and the
-    # driver that picks the interface that draws (the Rust UI; the C++ UI as the fallback and take-over).
-    add_library(vigil_ui_driver STATIC src/shadow/rust_ui.cpp src/shadow/ui_driver.cpp)
-    target_link_libraries(vigil_ui_driver PUBLIC vigil_ui vigil_shadow vigil_services_driver)
+    # RUST_PLAN.md P7C (P7C_PLAN.md §2.4), P7C-1: the Rust interface behind the C ABI with its host
+    # (rust_ui), its settings' declarations (ui_settings) and the driver that restarts it once if it
+    # fails, then stops it (ui_driver). The only interface: no C++ fallback since P7C-1.
+    add_library(vigil_ui_driver STATIC src/shadow/rust_ui.cpp src/shadow/ui_driver.cpp src/shadow/ui_settings.cpp)
+    target_link_libraries(vigil_ui_driver PUBLIC vigil_shadow vigil_services_driver)
 endif()
 
 # ── Vigil.dll (runtime injected into the game) and Vigil.exe (the only file users run) ───────
@@ -223,7 +223,6 @@ if(VIGIL_BUILD_DLL)
         src/platform/dllmain.cpp
         src/platform/hooks.cpp
         src/platform/runtime_guard.cpp
-        src/game/alerts.cpp
         src/game/chat.cpp
         src/game/class_finder.cpp
         src/game/context.cpp
@@ -237,7 +236,7 @@ if(VIGIL_BUILD_DLL)
         assets/vigil.rc
     )
     target_include_directories(Vigil PRIVATE ${JNI_INCLUDE_DIRS})
-    target_link_libraries(Vigil PRIVATE vigil_ui vigil_ui_driver vigil_shadow vigil_services_driver bcrypt version)
+    target_link_libraries(Vigil PRIVATE vigil_runtime vigil_ui_driver vigil_shadow vigil_services_driver bcrypt version)
 
     # Vigil.exe embeds Vigil.dll as a plain (uncompressed, unencrypted) resource and writes it to
     # a fixed, versioned path at run time. The embedding script is generated so it can name the
@@ -247,7 +246,7 @@ if(VIGIL_BUILD_DLL)
          CONTENT "// Generated: Vigil.dll as resource 301 (VIGIL_RES_EMBEDDED_DLL in src/ui/resources.h).\n301 RCDATA \"$<TARGET_FILE:Vigil>\"\n")
     add_executable(VigilApp WIN32 src/platform/launcher.cpp src/platform/runtime_guard.cpp assets/launcher.rc "${VIGIL_EMBED_RC}")
     set_target_properties(VigilApp PROPERTIES OUTPUT_NAME Vigil)
-    target_link_libraries(VigilApp PRIVATE vigil_ui dwmapi bcrypt version)
+    target_link_libraries(VigilApp PRIVATE vigil_toolkit vigil_core dwmapi bcrypt version)
     target_include_directories(VigilApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     add_dependencies(VigilApp Vigil)
     set_source_files_properties("${VIGIL_EMBED_RC}" PROPERTIES GENERATED TRUE OBJECT_DEPENDS "$<TARGET_FILE:Vigil>")
@@ -258,21 +257,23 @@ endif()
 
 # ── Preview harness ──────────────────────────────────────────────────────────────────────────
 if(VIGIL_BUILD_PREVIEW)
-    add_executable(VigilPreview tools/preview/preview.cpp tools/preview/gallery.cpp assets/vigil.rc)
-    target_link_libraries(VigilPreview PRIVATE vigil_ui vigil_ui_driver vigil_shadow vigil_services_driver)
+    add_executable(VigilPreview tools/preview/preview.cpp assets/vigil.rc)
+    target_link_libraries(VigilPreview PRIVATE vigil_toolkit vigil_ui_driver vigil_shadow vigil_services_driver)
+    # P7D: the seed marks and saved profile it starts from (frozen; the preview has no C++ engine model).
+    target_compile_definitions(VigilPreview PRIVATE VIGIL_PREVIEW_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/preview")
 endif()
 
 # ── Tests and the trace replay tool ──────────────────────────────────────────────────────────
 if(VIGIL_BUILD_TESTS)
     enable_testing()
-    add_executable(ui_logic_tests tests/ui_logic_tests.cpp)
-    target_link_libraries(ui_logic_tests PRIVATE vigil_ui)
-    add_test(NAME ui_logic COMMAND ui_logic_tests)
+    # P7C-1: the C++ interface's suite (ui_logic) was removed with it; its tests are retired in the
+    # test parity matrix (tests/test-parity.json) and their Rust twins run in vigil-app.
 
     # P7B: the C++ toolkit's side of the UI fixtures the Rust toolkit is checked against (CRT math,
-    # themes, sounds, motion; P7B_PLAN.md V2, V4) — the committed files are what this build produces.
+    # themes, highlight colors, motion; P7B_PLAN.md V2, V4) — the committed files are what this build
+    # produces (sounds.txt is frozen since P7C-1 removed the C++ sounds).
     add_executable(VigilUiFixtures tools/ui_fixtures/ui_fixtures.cpp)
-    target_link_libraries(VigilUiFixtures PRIVATE vigil_ui)
+    target_link_libraries(VigilUiFixtures PRIVATE vigil_toolkit)
     add_test(NAME ui_fixtures COMMAND VigilUiFixtures check "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ui")
 
     # Everything that runs the engine runs the Rust engine as Vigil.dll does, through the engine
@@ -313,11 +314,17 @@ if(VIGIL_BUILD_TESTS)
         target_link_libraries(shadow_tests PRIVATE vigil_shadow)
         target_compile_definitions(shadow_tests PRIVATE VIGIL_TRACE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/traces")
         add_test(NAME shadow COMMAND shadow_tests)
-        add_executable(VigilShadow tools/shadow/shadow.cpp)
-        target_link_libraries(VigilShadow PRIVATE vigil_shadow)
+        add_executable(VigilShadow tools/shadow/shadow.cpp tools/shadow/runtime_reference.cpp)
+        target_link_libraries(VigilShadow PRIVATE vigil_shadow vigil_runtime)
         add_test(NAME shadow_mode COMMAND VigilShadow --all --count 1000 --work "${CMAKE_BINARY_DIR}/shadow-mode"
                  --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
                  --expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/host-sessions.txt")
+        # RUST_PLAN.md P7D: the runtime's data path — its real decision code (vigil_runtime) on the Rust
+        # engine's queries, against the pre-switch code on the view and the frozen outputs
+        # (P7D_PLAN.md §4 V2).
+        add_test(NAME shadow_runtime COMMAND VigilShadow --runtime --count 1000 --work "${CMAKE_BINARY_DIR}/shadow-runtime"
+                 --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
+                 --runtime-expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/runtime-outputs.txt")
 
         # RUST_PLAN.md P7A: the utilities and identity tools as the DLL runs them — the Rust services
         # through the driver. The features suite (its C++ tests, on the product path since the C++
@@ -385,23 +392,25 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                      --cpp "$<TARGET_FILE:VigilServices>" --rust "${VIGIL_CARGO_TARGET}/release/vigil-services.exe"
                      --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services-reference"
                      --work "${CMAKE_BINARY_DIR}/services-parity")
-    # P7B: the Rust UI toolkit (vigil-preview --gallery) against the C++ toolkit (VigilPreview
-    # --gallery): every gallery scene × the 9 built-in themes × scales 1 and 1.5, raw RGBA byte for
-    # byte (docs/VALIDATION.md §14). Needs OpenGL framebuffer objects; where the only OpenGL is GDI's
-    # software 1.1 (hosted runners) both harnesses exit 77 and CTest reports the test skipped.
+    # The interface against its frozen references (P7C-1, P7C_COMPLETION_PLAN.md §4; the C++
+    # interface and toolkit gallery they were frozen from were removed; docs/VALIDATION.md §14, §15).
+    # toolkit_parity: every gallery scene × the 9 built-in themes × scales 1 and 1.5 through the Rust
+    # toolkit (vigil-preview --gallery), raw RGBA digests against tests/fixtures/ui-reference/
+    # gallery.json; page_parity: every page, tab, overlay and state × the 9 themes × scales 0.8, 1 and
+    # 1.4 (VigilPreview --reference), frame digests and focus, navigation, label and search probes
+    # against pages.json; ui_workflows: every mutating workflow's marks, settings, records and host
+    # actions against workflows.json; ui_switch: the driver's failure handling (restart, stop,
+    # unavailable) and B1; ui_declarations: every setting's declaration against
+    # settings-declarations.txt. Frame digests are compared on the renderer they were recorded on
+    # (others: probes and files only, and a note); they need OpenGL framebuffer objects: where the
+    # only OpenGL is GDI's software 1.1 (hosted runners) the harnesses exit 77 and CTest reports the
+    # tests skipped.
     if(VIGIL_BUILD_PREVIEW)
         add_test(NAME toolkit_parity
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/toolkit_parity.py"
-                         --cpp "$<TARGET_FILE:VigilPreview>" --rust "${VIGIL_CARGO_TARGET}/release/vigil-preview.exe"
+                         --rust "${VIGIL_CARGO_TARGET}/release/vigil-preview.exe"
                          --scenes "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ui/gallery"
                          --work "${CMAKE_BINARY_DIR}/toolkit-parity")
-        set_tests_properties(toolkit_parity PROPERTIES SKIP_RETURN_CODE 77)
-        # P7C: the Rust UI against the C++ UI (docs/VALIDATION.md §15). page_parity: both interfaces in
-        # one process (VigilPreview --ui compare), every page, tab, overlay and state × the 9 themes ×
-        # scales 0.8 and 1.4, tolerance 0, with their focus, navigation, label and search probes;
-        # ui_workflows: every mutating workflow on each interface, their marks, settings, records and
-        # host actions compared; ui_switch: the driver, the fallback, the take-over and B1. Skipped
-        # (77) without framebuffer objects, as toolkit_parity.
         add_test(NAME page_parity
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/page_parity.py"
                          --preview "$<TARGET_FILE:VigilPreview>" --work "${CMAKE_BINARY_DIR}/page-parity")
@@ -411,6 +420,9 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
         add_test(NAME ui_switch
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/ui_switch.py"
                          --preview "$<TARGET_FILE:VigilPreview>" --work "${CMAKE_BINARY_DIR}/ui-switch")
-        set_tests_properties(page_parity ui_workflows ui_switch PROPERTIES SKIP_RETURN_CODE 77)
+        add_test(NAME ui_declarations
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/ui_declarations.py"
+                         --preview "$<TARGET_FILE:VigilPreview>" --work "${CMAKE_BINARY_DIR}/ui-declarations")
+        set_tests_properties(toolkit_parity page_parity ui_workflows ui_switch PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endif()

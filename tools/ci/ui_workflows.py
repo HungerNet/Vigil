@@ -1,42 +1,55 @@
 #!/usr/bin/env python3
-"""UI workflows (RUST_PLAN P7C, P7C_PLAN.md V2, V7): the Rust UI does what the C++ UI does.
+"""UI workflows (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md V2, §4.2): the Rust interface does what
+the C++ interface did when it was removed.
 
-Mutating workflows cannot run with both interfaces in one process (both would perform each action),
-so every workflow runs twice — `VigilPreview --ui cpp` (the C++ UI, as diagnostics.cppUi) and
-`--ui rust` (the driver, as Vigil.dll) — from the same seeded state, with the same scripted input at
-the same frames, and their results are compared:
+Until 1.0-dev.28 every workflow ran on both interfaces (`--ui cpp` and `--ui rust`) from the same seeded
+state with the same scripted input, and their results were compared. P7C-1 removed the C++ interface;
+before it did, the results of both (required equal) were frozen into
+tests/fixtures/ui-reference/workflows.json. The check now runs each workflow on the Rust interface and
+compares its results with the frozen ones:
 
   marks.json   the marks store (watch, confirm with reasons, unconfirm, exempt, remove, add by name,
                notes); mark times masked
   settings     every setting's value after the workflow (rows, sliders, typed values, choices,
-               key capture, presets, resets)
+               key capture, presets, resets); the settings P7C-1 retired are left out
   records      the profiles/, exports/ and imports/ folders, file by file (save, export, note,
-               delete, import); save times and ids masked
+               delete, import); save times, ids and the writing version masked; each file is kept as
+               its name and the SHA-1 of its masked text (the run's dump in --work holds the text)
   actions      the host's action log (report, open folder, new session, trace start/stop)
   probes       the navigation state after the workflow
 
 Each workflow must also change something (a workflow whose result equals the untouched state proves
-nothing): its expected changes are checked on both sides.
+nothing): its expected changes are checked, and the untouched run itself is checked against its frozen
+result.
 
   python tools/ci/ui_workflows.py --preview build/VigilPreview.exe --work ui-workflows
 
-Exit 0 equal, 1 a difference, 2 a run failed, 77 no OpenGL framebuffer objects (CTest skips).
+--freeze made the references with a preview that still had the C++ interface (1.0-dev.28 with the
+harness changes of P7C_COMPLETION_PLAN.md §4.1). Exit 0 equal, 1 a difference, 2 a run failed, 77 no
+OpenGL framebuffer objects (CTest skips).
 """
 
 import argparse
 import concurrent.futures
+import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_REFERENCE = os.path.join(HERE, "..", "..", "tests", "fixtures", "ui-reference", "workflows.json")
+# Settings P7C-1 removed with the C++ interface (P7C_COMPLETION_PLAN.md §3.1): not part of the comparison.
+RETIRED_SETTINGS = ("diagnostics.cppUi",)
+
 
 def click(f, x, y):
     return [f"{f} move {x} {y}", f"{f + 1} down {x} {y}", f"{f + 2} up {x} {y}"]
 
 
-FIXTURES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tests", "fixtures", "formats",
+FIXTURES = os.path.normpath(os.path.join(HERE, "..", "..", "tests", "fixtures", "formats",
                                          "inputs", "profile")).replace("\\", "/")
 
 # name: (preview arguments, script lines, expectations: (dump file, substring that must appear))
@@ -119,14 +132,16 @@ WORKFLOWS = {
         + click(30, 727, 595)            # AutoBlock off
         + click(38, 1358, 237),          # KillAura off
         [],
-    ),    "import": (
+    ),
+    "import": (
         ["--page", "records", "--option", "records=3"],
         [f"3 place {FIXTURES}/session-aura.json|", f"3 place {FIXTURES}/foreign.json|",
          f"3 place {FIXTURES}/refused-broken.json|"]
         + click(8, 505, 318)             # Import (the clipboard, then the imports folder)
         + ["20 key 40", "22 key 13", "30 trace state"],
         [("records.txt", "== imports/"), ("records.txt", "== profiles/")],
-    ),    "actions": (
+    ),
+    "actions": (
         ["--page", "overview"],
         ["3 search new session|", "8 key 13", "14 search data folder|", "18 key 13", "24 open players|Morrow"]
         + click(28, 1348, 234)           # Report (arms)
@@ -147,6 +162,8 @@ WORKFLOWS = {
     ),
 }
 
+FILES = ("marks.json", "settings.txt", "records.txt", "actions.txt")
+
 
 def run(cmd):
     r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -157,13 +174,25 @@ EPOCH = re.compile(r"\b1[6-9]\d{11}(\.\d+)?\b")                 # epoch millisec
 STAMP = re.compile(r"\b20\d{6}-\d{6}(-\d+)?\b")                 # profile ids: name-YYYYMMDD-HHMMSS[-n]
 ISO = re.compile(r"\b20\d\d-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?\b")  # written times
 AGO = re.compile(r"\b(\d+[smhd] ago|now)\b")
+WRITER = re.compile(r'"vigil": "[^"]*"')                         # the version that wrote a profile
 
 
 def mask(text):
     text = EPOCH.sub("<epoch>", text)
     text = STAMP.sub("<stamp>", text)
     text = ISO.sub("<time>", text)
+    text = WRITER.sub('"vigil": "<version>"', text)
     return AGO.sub("<ago>", text)
+
+
+def stored(f, text):
+    """What the reference keeps of a result file. The records folders hold whole profiles and exports
+    (megabytes per workflow): each file is kept as its masked name and the SHA-1 of its masked text;
+    a difference names the file (the run's own dump, in --work, holds the text)."""
+    if f != "records.txt":
+        return text
+    entries = ["== " + e for e in text.split("== ") if e]
+    return "".join(e.split("\n", 1)[0] + "  " + hashlib.sha1(e.encode("utf-8")).hexdigest() + "\n" for e in entries)
 
 
 def records_masked(text):
@@ -174,9 +203,22 @@ def records_masked(text):
     return "".join(sorted(mask(e) for e in entries))
 
 
+def settings_kept(text):
+    return "".join(line for line in text.splitlines(True)
+                   if not any(line.startswith(k + " ") or line.startswith(k + "=") for k in RETIRED_SETTINGS))
+
+
 def state_probe(text):
     m = re.search(r"^trace \w+ state\n(.*?)\nend trace", text.replace("\r", ""), re.S | re.M)
     return m.group(1) if m else ""
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return None
 
 
 def one(preview, work, name, side, args, script):
@@ -191,23 +233,24 @@ def one(preview, work, name, side, args, script):
     rc, text = run(cmd)
     with open(os.path.join(d, "out.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    return name, side, rc, text, os.path.join(d, "dump")
+    result = None
+    if rc == 0:
+        dump = os.path.join(d, "dump")
+        result = {f: mask(read(os.path.join(dump, f)) or "") for f in FILES}
+        result["records.txt"] = records_masked(read(os.path.join(dump, "records.txt")) or "")
+        result["settings.txt"] = settings_kept(result["settings.txt"])
+        result["state"] = mask(state_probe(text))
+    rep = re.search(r"engine host: \d+ view updates, \d+ checks, (\d+) repairs", text)
+    repairs = rep.group(1) if rep else None
+    return name, side, rc, text, result, repairs
 
 
-def read(path):
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read()
-    except OSError:
-        return None
-
-
-def first_difference(a, b):
+def first_difference(a, b, left="reference", right="now"):
     a, b = (a or "").split("\n"), (b or "").split("\n")
     for i in range(max(len(a), len(b))):
         x, y = a[i] if i < len(a) else "<none>", b[i] if i < len(b) else "<none>"
         if x != y:
-            return f"line {i + 1}: cpp {x[:160]!r} / rust {y[:160]!r}"
+            return f"line {i + 1}: {left} {x[:160]!r} / {right} {y[:160]!r}"
     return "equal"
 
 
@@ -215,6 +258,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--preview", required=True)
     ap.add_argument("--work", required=True)
+    ap.add_argument("--reference", default=DEFAULT_REFERENCE)
+    ap.add_argument("--freeze", action="store_true", help="make the references (a preview of 1.0-dev.28)")
     ap.add_argument("--only", default="")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = ap.parse_args()
@@ -222,55 +267,80 @@ def main():
     os.makedirs(args.work)
     only = [s for s in args.only.split(",") if s]
     names = [n for n in WORKFLOWS if not only or any(s in n for s in only)]
+    sides = ("cpp", "rust") if args.freeze else ("rust",)
     # The untouched state: a run with no input (what a workflow must change).
-    jobs = [("untouched", side, ["--page", "overview"], ["2 trace state"]) for side in ("cpp", "rust")]
-    jobs += [(n, side, WORKFLOWS[n][0], WORKFLOWS[n][1]) for n in names for side in ("cpp", "rust")]
+    jobs = [("untouched", side, ["--page", "overview"], ["2 trace state"]) for side in sides]
+    jobs += [(n, side, WORKFLOWS[n][0], WORKFLOWS[n][1]) for n in names for side in sides]
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        for name, side, rc, text, dump in ex.map(lambda j: one(args.preview, args.work, *j), jobs):
+        for name, side, rc, text, result, repairs in ex.map(lambda j: one(args.preview, args.work, *j), jobs):
             if rc == 77:
                 print("ui workflows: skipped - no framebuffer objects")
                 return 77
-            results[(name, side)] = (rc, text, dump)
+            results[(name, side)] = (rc, text, result, repairs)
 
-    files = ("marks.json", "settings.txt", "records.txt", "actions.txt")
+    ref = None
+    if not args.freeze:
+        with open(args.reference, encoding="utf-8") as f:
+            ref = json.load(f)["workflows"]
     failures = differences = 0
+    frozen = {}
     for name in ["untouched"] + names:
-        dumps = {}
-        for side in ("cpp", "rust"):
-            rc, text, dump = results[(name, side)]
+        got = {}
+        for side in sides:
+            rc, text, result, repairs = results[(name, side)]
             if rc != 0:
                 print(f"ui workflows: {name} {side}: the preview failed (exit {rc}):\n{text[-1500:]}")
                 failures += 1
                 continue
-            dumps[side] = {f: mask(read(os.path.join(dump, f)) or "") for f in files}
-            dumps[side]["records.txt"] = records_masked(read(os.path.join(dump, "records.txt")) or "")
-            dumps[side]["state"] = mask(state_probe(text))
-            rep = re.search(r"engine host: \d+ view updates, \d+ checks, (\d+) repairs", text)
-            if not rep or rep.group(1) != "0":
-                print(f"ui workflows: {name} {side}: view repairs (V6): {rep.group(1) if rep else '<none>'}")
+            if repairs not in (None, "0"):
+                print(f"ui workflows: {name} {side}: view repairs (V6): {repairs}")
                 differences += 1
-        if len(dumps) != 2:
+            got[side] = result
+        if len(got) != len(sides):
             continue
-        changed = []
-        for f in files + ("state",):
-            if dumps["cpp"][f] != dumps["rust"][f]:
-                print(f"ui workflows: {name}: {f} differs: {first_difference(dumps['cpp'][f], dumps['rust'][f])}")
+        if args.freeze:
+            for f in FILES + ("state",):
+                if got["cpp"][f] != got["rust"][f]:
+                    print(f"ui workflows: {name}: {f} differs: {first_difference(got['cpp'][f], got['rust'][f], 'cpp', 'rust')}")
+                    differences += 1
+            frozen[name] = {f: stored(f, got["cpp"][f]) for f in FILES + ("state",)}
+            continue
+        want = ref.get(name)
+        if want is None:
+            print(f"ui workflows: {name}: not in the references")
+            differences += 1
+            continue
+        now = got["rust"]
+        for f in FILES + ("state",):
+            if want[f] != stored(f, now[f]):
+                print(f"ui workflows: {name}: {f} differs: {first_difference(want[f], stored(f, now[f]))}")
                 differences += 1
-            if name != "untouched" and ("untouched", "cpp") in results:
-                raw = read(os.path.join(results[("untouched", "cpp")][2], f)) or ""
-                base = None if f == "state" else records_masked(raw) if f == "records.txt" else mask(raw)
-                if base is not None and dumps["cpp"][f] != base:
-                    changed.append(f)
         if name == "untouched":
             continue
+        changed = [f for f in FILES if stored(f, now[f]) != ref["untouched"][f]]
         for f, needle in WORKFLOWS[name][2]:
-            for side in ("cpp", "rust"):
-                if needle not in dumps[side][f]:
-                    print(f"ui workflows: {name}: {side}: {f} lacks {needle!r} (the workflow did not do its work)")
-                    differences += 1
-        print(f"ui workflows: {name}: equal on both interfaces; changed: {', '.join(changed) or 'nothing'}")
-    print(f"ui workflows: {len(names)} workflows on both interfaces; {differences} differences, {failures} failed runs")
+            if needle not in now[f]:
+                print(f"ui workflows: {name}: {f} lacks {needle!r} (the workflow did not do its work)")
+                differences += 1
+        print(f"ui workflows: {name}: as frozen; changed: {', '.join(changed) or 'nothing'}")
+
+    if args.freeze:
+        if differences or failures:
+            print(f"ui workflows: not frozen: {differences} differences, {failures} failed runs")
+            return 1 if differences else 2
+        out = {
+            "comment": "Frozen by tools/ci/ui_workflows.py --freeze from 1.0-dev.28 (P7C_COMPLETION_PLAN.md §4.2): each "
+                       "workflow's masked results; the C++ and Rust interfaces produced the same results in every one.",
+            "retired_settings": list(RETIRED_SETTINGS),
+            "workflows": frozen,
+        }
+        with open(args.reference, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(out, f, indent=1, ensure_ascii=False)
+            f.write("\n")
+        print(f"ui workflows: froze {len(frozen)} results ({len(names)} workflows and the untouched state)")
+        return 0
+    print(f"ui workflows: {len(names)} workflows on the Rust interface; {differences} differences, {failures} failed runs")
     if failures:
         return 2
     return 1 if differences else 0

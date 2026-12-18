@@ -112,6 +112,9 @@ pub struct App {
     standby: Option<Engine>,
     /// Fault injection (`vigil_rs_ui_selftest_panic`): the next menu frame panics after GL `begin`.
     pub test_panic_in_frame: bool,
+    /// A fresh interface that replaced a failed one (command 17, P7C-1): its first frame adopts the
+    /// engine's alert sequence and match, so nothing already announced is announced again.
+    resume_pending: bool,
 }
 
 impl std::fmt::Debug for App {
@@ -162,7 +165,14 @@ impl App {
             pending_edit: false,
             standby: None,
             test_panic_in_frame: false,
+            resume_pending: false,
         }
+    }
+
+    /// This interface replaced one that failed (the UI driver's restart, P7C_COMPLETION_PLAN.md §3.3):
+    /// on its first frame it takes the engine's alerts and match briefing as already announced.
+    pub fn resume(&mut self) {
+        self.resume_pending = true;
     }
 
     /// `initialize`: the settings the C++ side registered, the records folder, the version.
@@ -319,6 +329,14 @@ impl App {
             self.generation = generation;
             self.alert_seq = self.alert_seq.min(e.alert_seq());
         }
+        if self.resume_pending {
+            self.resume_pending = false;
+            self.alert_seq = e.alert_seq();
+            let m = e.match_tracker();
+            self.briefed_match = m.match_count();
+            self.briefing_due_ms = -1.0;
+            self.last_scene = e.scene();
+        }
         self.frame(h, e, width, height, now_ms, in_game_hud);
         let edits = std::mem::take(&mut self.edits);
         if let Some(mut sb) = standby {
@@ -340,6 +358,10 @@ impl App {
             self.ui.time = now_sec;
             self.pull_alerts(e, h, in_game_hud);
             if self.hud.idle(now_sec) {
+                // The world highlight reads the theme (vigil_rs_theme_highlight, ABI 6; until P7C-1 the
+                // C++ App followed for it): the settings' theme from the first frame, and a crossfade
+                // started in the menu completes while it is closed. No GL state is touched.
+                self.apply_settings(now_sec);
                 return;
             }
         }

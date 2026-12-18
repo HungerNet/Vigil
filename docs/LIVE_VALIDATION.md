@@ -50,7 +50,9 @@ item without guessing.
 | L23 | The Rust services run beside the C++ services: no differences on any event; no request of their own; no effect on the game | Rust P6 | ✅ 1.0-dev.22: no service differences, no regressions — "Rust services ready for promotion" (the user's report; per-session event counts not recorded; no difference report, so nothing to classify). The gate of the services switch, met | Off: `"diagnostics.servicesShadow": false` (the C++ services are unaffected either way) |
 | L24 | The Rust services drive (the services switch): utilities, lookups and announcements behave as before; the C++ standby agrees on every event; no take-over; no effect on the game | Rust P7A | **Not reported** (1.0-dev.23): the P7A completion proceeded on the user's decision without an L24 report (P7A_COMPLETION_PLAN §1.2). Superseded by **L25**, which carries its checks | — (the C++ services and their switches were removed after this release) |
 | L25 | The Rust services are Vigil's only services (the C++ services removed): utilities, lookups and announcements behave as before; what the identity tools show is verified after every change; no restart; no effect on the game | Rust P7A completion | 🆕 | A failure: fresh Rust services (*Services* "Rust · restarted"; players are looked up again as they are seen); a second one: the utilities and identity tools are off until the game restarts (*Services* "stopped") |
-| L26 | The Rust interface draws (the UI switch): every page, the HUD, onboarding, search and records behave and look as before; keyboard, sounds, clipboard import and copy, nametag colors; no take-over; the C++ fallback (`diagnostics.cppUi`) draws when asked | Rust P7C | 🆕 | A failure: the C++ interface takes over for that game start (*Interface* "C++ · took over from Rust", the menu stays open); or turn on `diagnostics.cppUi`: the C++ interface draws from the next start (*Interface* "C++ · fallback") |
+| L26 | The Rust interface draws (the UI switch): every page, the HUD, onboarding, search and records behave and look as before; keyboard, sounds, clipboard import and copy, nametag colors; no take-over; the C++ fallback (`diagnostics.cppUi`) draws when asked | Rust P7C | ✅ 1.0-dev.25 (released again as 1.0-dev.28): completed successfully — the switch phase accepted (the user's report; per-session counts not recorded). The gate of the P7C completion, met | — (the C++ interface and `diagnostics.cppUi` were removed after this release, P7C-1) |
+| L27 | The Rust interface is Vigil's only interface (the C++ interface removed): everything behaves and looks as on 1.0-dev.25–28; nametag and marker colors follow the theme (now from the Rust theme), also after a theme change with the menu closed; never "restarted"; `diagnostics.cppUi` in `config.json` does nothing | Rust P7C-1 | ✅ the P7C-1 release: passed with no regressions (the user's report; per-session counts not recorded). The gate of the P7D switch, met | A failure: a fresh interface at once (*Interface* "Rust · restarted"; an open menu reopens on Overview); a second one: no menu or HUD until the game restarts — the menu key and `/vigil` answer in chat; detection, chat alerts, the briefing and the highlight continue |
+| L28 | The runtime reads the Rust engine (the P7D switch): chat alerts (hover, click to report or to open), the match briefing in chat, the world highlight and markers (threshold, confirmed players, exempt players never), `/vigil <player>`, the "records:" line, settings — all as on the P7C-1 release; `runtime.log` at game close: "runtime queries: N checks, no differences"; the fallback (`diagnostics.viewQueries`) reads the same | Rust P7D | 🆕 | A query difference: logged once, `shadow\queries-difference-*.txt` written, the runtime keeps reading the Rust engine (nothing visible). The fallback `"diagnostics.viewQueries": true` reads the checked C++ view instead — the data path of the P7C-1 release |
 
 ## 3. How to validate each item
 
@@ -82,7 +84,9 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L23 | (1.0-dev.22, done) In the same sessions as L22: Auto Who, the party detectors and Fast Buy in Bed Wars; a nicked player met; with a Bordic key, both counters | Met on the user's report (§2) | — |
 | L24 | (1.0-dev.23) Not reported; superseded by L25 (§2) | — | — |
 | L25 | Every session of this checklist counts. In Bed Wars, turn on Auto Who, the Party Detector, the Party Queue Detector and Fast Buy (join a few lobbies and queues, buy from Quick Buy); keep the skin denicker on and meet a nicked player (any lobby: the owner is looked up by the Rust service, through Vigil's usual HTTPS transport); with your Bordic key and the number denicker on, see a final kill and a bed break of a nicked player. At the start and end of each session open Status → Diagnostics. If your `config.json` holds `"diagnostics.servicesShadow"` or `"diagnostics.cppServices"`, leave them: they do nothing now | *Services* "Rust · N events · verified" with N growing in every session (never "restarted", "stopped" or "unavailable"); `/who`, party and queue announcements (the Party Queue Detector finds queue parties), Quick Buy, the Identity tab (owner, candidates), the "nick → real" chat lines and Utilities → Identity tools (requests, nicked players) exactly as before; *Tick cost* and fps as on dev.22/23. Write N down per session | "restarted", "stopped" or "unavailable": the report (reason) and `runtime.log`. A utility or lookup that behaves differently: the report, `runtime.log` and what you saw (chat lines and names — send privately) |
-| L26 | Every session of this checklist counts. Use Vigil as usual: every page and tab, a profile's Evidence inspector, Records (confirm with reasons, watch, exempt, a note, add by name, remove), search (a player, a setting, an action), Settings (a slider, a typed value, a key rebinding, a theme, the theme editor, Accessibility), onboarding (search "Replay the introduction"), the HUD (alerts, the briefing, a utility hotkey notice). Run L14–L16 on it (keyboard, sounds, clipboard import of a copied file, a path and JSON text; Copy name and Copy report). At the start and end of each session open Status → Diagnostics. Last session: set `"diagnostics.cppUi": true` in `config.json`, start the game, open Vigil and Status → Diagnostics, then set it back | *Interface* "Rust" in every session (never "took over"), with its frame time; everything behaves as on 1.0-dev.23/24 — presentation as before; nametag colors follow the theme; the last session's *Interface* reads "C++ · fallback" and Vigil works the same | "took over" or anything that behaves differently: the report (its `[Interface]` section), `runtime.log` and what you saw (a screenshot helps; names: send privately) |
+| L28 | Every session of this checklist counts. Everything of L27 (use Vigil as usual: pages, Records, search, Settings, the HUD; L14–L16), and in particular what the runtime does itself: (1) **chat alerts** — Settings → Alerts → chat alerts on; get an alert (a real one in a match, or Analyze yourself on and sprint-jump low under a slab): hover it (the check, the confidence, the reasons), click it (with "click to report" on: `/wdr <name>`; off: `/vigil <name>` opens Vigil on them); confirm and watch a player, then see their next alert carry ✖ / ◎; (2) **the chat briefing** — Settings → Alerts → Match briefing "Screen and chat"; start a match with a confirmed, a watched or an earlier-detected player in it: three seconds in, one chat line "Match briefing · N players: …" naming them as the on-screen card does; (3) **the highlight** — a confirmed player is outlined with "Highlight confirmed players" on, not with it off unless above the threshold; change the threshold; exempt a highlighted player: the outline goes at once; the markers follow "Over-head markers"; (4) **`/vigil <name>`** for a player in the game (opens their profile) and for a name not in the game (search); (5) `/vigil reset`, a world change, then an alert: announced once. At game close open `runtime.log`. **Once** (last session): set `"diagnostics.viewQueries": true` in `config.json`, play a few minutes (alerts, the highlight), close the game, set it back | Everything as on the P7C-1 release (L27): chat alert lines (text, hover, click), the briefing line, outlines and markers identical; never an alert announced twice. `runtime.log` at game close: "engine host: runtime queries: N checks, no differences" (N in the thousands); in the fallback session "… (read from the view)". No `shadow\queries-difference-*.txt` in Vigil's data folder. Write N down per session | A `queries-difference` line or file: the file (contains names — send privately), `runtime.log` and the session's trace. Anything that behaves differently: the report, `runtime.log` and what you saw (chat lines and names — send privately) |
+| L27 | (the P7C-1 release, done) Every session of this checklist counts. Use Vigil as usual, as for L26: every page and tab, Records (confirm with reasons, watch, exempt, a note, add by name, remove), search, Settings (a slider, a typed value, a key rebinding, a theme, the theme editor, Accessibility), onboarding, the HUD (alerts, the briefing, a utility hotkey notice); L14–L16 on it. Change the theme from Settings (a light one makes it obvious), close Vigil and look at a highlighted player (nametag outline, marker ring); then restart the game and, **without opening Vigil**, look at a highlighted player again. At the start and end of each session open Status → Diagnostics. If your `config.json` holds `"diagnostics.cppUi"`, leave it: it does nothing now | *Interface* "Rust" in every session (never "Rust · restarted"), with its frame time; everything behaves and looks as on 1.0-dev.25–28; the highlight's colors follow the theme in both cases; no chat line saying the menu is unavailable | "restarted", a chat line "Vigil's menu is unavailable…", or anything that behaves differently: the report (its `[Interface]` section), `runtime.log` (the `interface:` lines name the failure) and what you saw (a screenshot helps; names: send privately) |
+| L26 | (1.0-dev.25–28, done) Every session of this checklist counts. Use Vigil as usual: every page and tab, a profile's Evidence inspector, Records (confirm with reasons, watch, exempt, a note, add by name, remove), search (a player, a setting, an action), Settings (a slider, a typed value, a key rebinding, a theme, the theme editor, Accessibility), onboarding (search "Replay the introduction"), the HUD (alerts, the briefing, a utility hotkey notice). Run L14–L16 on it (keyboard, sounds, clipboard import of a copied file, a path and JSON text; Copy name and Copy report). At the start and end of each session open Status → Diagnostics. Last session: set `"diagnostics.cppUi": true` in `config.json`, start the game, open Vigil and Status → Diagnostics, then set it back | *Interface* "Rust" in every session (never "took over"), with its frame time; everything behaves as on 1.0-dev.23/24 — presentation as before; nametag colors follow the theme; the last session's *Interface* reads "C++ · fallback" and Vigil works the same | "took over" or anything that behaves differently: the report (its `[Interface]` section), `runtime.log` and what you saw (a screenshot helps; names: send privately) |
 | L22 | Every session of this checklist counts (a trace per game; confirm, exempt and watch players, add one by name, change a check's sensitivity, `/vigil reset`, change worlds). At the start and the end of each session open Status → Diagnostics. Restart the game once in the middle of the release | *Engine* "Rust" throughout (never "restarted", "stopped" or "unavailable"); *Engine view* "N updates · verified" with N growing, never "repaired"; records, exemptions, notes and profiles persist across restarts as before (L18); alerts, highlights and the briefing as before; *Tick cost* and fps as on dev.18–20. Write N down per session | "restarted", "stopped", "unavailable" or "repaired": the report (reason), `runtime.log` and the session's trace (contains names — send privately) |
 
 ## 4. Per-release checklist
@@ -110,9 +114,17 @@ L22 Rust engine only ........... [ ]   sessions: __  view updates verified: ____
 L25 Rust services only ......... [ ]   sessions: __  events verified: ______  restarts: __
     Utilities used in Bed Wars; a nicked player looked up; counters (key) [ ]
     Services row "Rust" in every session, never restarted/stopped ....... [ ]
-L26 Rust interface ............ [ ]   sessions: __  take-overs: __
+L27 Rust interface only ........ [ ]   sessions: __  restarts: __
     Every page, HUD, search, records, settings; L14-L16 on it ........... [ ]
-    Interface row "Rust"; one session with diagnostics.cppUi: "C++" ...... [ ]
+    Interface row "Rust" in every session, never restarted .............. [ ]
+    Highlight colors follow the theme (menu closed; after a restart, unopened) [ ]
+L28 Runtime reads Rust ......... [ ]   sessions: __  query checks (runtime.log): ______  differences: __
+    Chat alerts: text, hover, click (report / open), marks shapes ✖ ◎ ...... [ ]
+    Chat briefing ("Screen and chat") names the right players ........... [ ]
+    Highlight: threshold, confirmed on/off, exempt never, markers ....... [ ]
+    /vigil <name in game> opens the profile; <name not in game> searches  [ ]
+    /vigil reset and a world change: no alert announced twice ........... [ ]
+    Fallback once ("diagnostics.viewQueries": true): the same ............ [ ]
 [ ] One full Bed Wars game: no false detection on legitimate players you know
 [ ] Two minutes of sprint-jumping with Analyze yourself on: no evidence on yourself
 Notes / failures (attach report, logs, traces):
@@ -274,3 +286,53 @@ the real clipboard, the nametags, long sessions.
 * Anything that behaves differently from 1.0-dev.23/24 is a regression: describe it with a screenshot
   if you can, send the report and `runtime.log`; it is reproduced in `VigilPreview` (`--ui compare`)
   and fixed in Rust.
+
+### 6.7 Since P7C-1 (L27): the Rust interface only
+
+L26 completed successfully on 1.0-dev.25 (released again as 1.0-dev.28): the switch phase was
+accepted. At P7C-1 the C++ interface, its fallback mode and the take-over were removed; the hidden
+`diagnostics.cppUi` does nothing (a `config.json` that holds it keeps it). Diagnostics → *Interface*
+reads "Rust" with its frames and frame time; offline, every page, workflow, key sequence, search query
+and settings declaration is compared with the C++ interface's frozen references (VALIDATION.md §15).
+There is nothing to fall back to, so the procedure of §6 changes:
+
+* *Interface* "Rust · restarted": the interface failed once (a caught panic or a refusal) and a fresh
+  one replaced it at once; an open menu reopened on Overview (where you were in the menu is lost; your
+  records and settings are not). Always a bug report: the report and `runtime.log` (the `interface:`
+  line names the failure).
+* No menu, and the chat says "Vigil's menu is unavailable until the game restarts": the interface
+  stopped after a second failure (or could not start). Detection, chat alerts, the match briefing,
+  alert sounds and the world highlight continue. A bug report: `runtime.log` and the diagnostics report
+  of the next start.
+* The world highlight's colors now come from the Rust theme. A wrong color (or a light grey ring and
+  verdict: the library refused the colors, logged once) is a regression.
+* Anything that behaves differently from 1.0-dev.25–28 is a regression: describe it with a screenshot
+  if you can, send the report and `runtime.log`; it is reproduced in `VigilPreview` (`--reference`) and
+  fixed in Rust.
+
+### 6.8 The runtime reads the Rust engine (L28, RUST_PLAN P7D)
+
+L27 passed with no regressions on the P7C-1 release. In the P7D switch the runtime's own work — chat
+alerts, the chat briefing, the world highlight and its hook, `/vigil <player>`, the "records:" log
+line, and the engine settings' declaration and configuration — reads the **Rust engine** through ABI 7
+queries instead of the C++ view. The view stays for this release as the **checked reference**: after
+every engine call the host builds the same answers from the view and compares them field by field
+(floats by bits). Offline, the queries equaled the view after every call of the instruments, and the
+runtime's decisions on them equaled the pre-switch runtime's on the view, output for output
+(VALIDATION.md §12). Nothing in the interface changed; Diagnostics has no new row.
+
+* At game close `runtime.log` reads `engine host: runtime queries: N checks, no differences`. N counts
+  host calls compared (one per frame and per settings, marks or session change).
+* `engine host: the runtime's queries differ from the view in …` (once) and a file
+  `shadow\queries-difference-<time>.txt` in Vigil's data folder: the comparison found a difference and
+  stopped; the runtime kept reading the Rust engine. Always a bug report: the file (both answers;
+  contains names — send privately), `runtime.log` and the session's trace.
+* `diagnostics.viewQueries` (hidden; `true` in `config.json`, read every pump) makes the runtime read
+  the view's answers — the data path of the P7C-1 release and earlier. The close line then ends "(read
+  from the view)". Removed with the view at the P7D completion.
+* An engine that **stopped** (two failures in one game start) now gives the runtime no players: no
+  highlight, and `/vigil <name>` searches instead of opening a profile. Before, the stopped engine's
+  last state stayed highlighted (P7D_PLAN §6, D1). Never seen in normal play.
+* Anything the runtime does differently from the P7C-1 release (a chat alert's text, hover or click, the
+  briefing line, an outline, a marker, a lookup) is a regression: send the report, `runtime.log` and
+  what you saw; it is reproduced with `VigilShadow --runtime` on the session's trace.

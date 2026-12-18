@@ -12,7 +12,7 @@ use vigil_ui::widgets::{
     format_number, hash_id, hash_id_seed, icon_button,
 };
 
-use crate::common::{HealthLevel, compute_health, health_color, page_header, page_purpose};
+use crate::common::{HealthLevel, compute_health, health_color, page_header, page_purpose, tick_cost_micros};
 use crate::host::{self, HostState, RuntimeStatus};
 use crate::records::crt_local_time;
 use crate::rows::format_setting_value;
@@ -210,6 +210,7 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
     let cfg = ctx.live();
     let enabled = e.checks().iter().filter(|c| c.base.enabled(&cfg)).count();
     let st = e.stats();
+    let (tick_avg, tick_peak) = tick_cost_micros(st.avg_tick_micros, st.peak_tick_micros);
     let detail = e.context_detail();
     line(&format!(
         "monitoring {} \u{b7} phase {}{} \u{b7} checks {}/{}",
@@ -221,8 +222,8 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
     ));
     line(&format!(
         "tick {} ms avg, {} ms peak \u{b7} players {} \u{b7} NPCs ignored {} \u{b7} stalls {} \u{b7} skipped ticks {} \u{b7} combat events {}",
-        format_number(st.avg_tick_micros / 1000.0, 2),
-        format_number(st.peak_tick_micros / 1000.0, 1),
+        format_number(tick_avg / 1000.0, 2),
+        format_number(tick_peak / 1000.0, 1),
         st.tracked_players,
         st.filtered_entities,
         st.stalls,
@@ -549,23 +550,27 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         ry += 26.0;
     }
     {
-        // P7C (docs/LIVE_VALIDATION.md L26): which interface draws.
+        // P7C-1 (P7C_COMPLETION_PLAN.md §3.3): the interface's state. Stopped and Unavailable never
+        // show here (there is no interface to draw this page); they are in the log and in chat.
         let s = &rs.interface;
         let st = if !rs.hosted {
             State::Off
-        } else if s.mode.starts_with("Rust") {
+        } else if s.mode == "Rust" {
             State::Ok
         } else {
             State::Warn
         };
         status_row(ui, cx, ry, cw, st, "Interface", &interface_value(&rs));
         let mut tip = if !rs.hosted {
-            "Vigil's interface runs on its Rust implementation (in game).".to_string()
+            "Vigil's interface (in game).".to_string()
+        } else if s.mode == "Rust" {
+            "Vigil's interface is running.".to_string()
         } else if s.mode.starts_with("Rust") {
-            "Vigil's interface runs on its Rust implementation. The previous interface stays available for one release."
+            "Vigil's interface failed once and was restarted. If it fails again it stops for the rest of this game \
+             start; detection, chat alerts and the highlight continue."
                 .to_string()
         } else {
-            "Vigil's previous interface is drawing (the fallback for one release).".to_string()
+            "Vigil's interface is not running.".to_string()
         };
         if rs.hosted && !s.reason.is_empty() {
             tip += &format!("\n{}", s.reason);
@@ -872,6 +877,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         let inr = system_card(ui, Rect::new(area.x + cw + gap, y, cw, ch), Icon::Chip, "DETECTION ENGINE");
         let enabled = e.checks().iter().filter(|c| c.base.enabled(&cfg)).count();
         let st = e.stats();
+        let (tick_avg, tick_peak) = tick_cost_micros(st.avg_tick_micros, st.peak_tick_micros);
         let mut ry = inr.y;
         let mon = e.monitoring_enabled_in(&cfg);
         ry = status_row(
@@ -921,13 +927,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.x,
             ry,
             inr.w,
-            if st.avg_tick_micros < 2000.0 { State::Ok } else { State::Warn },
+            if tick_avg < 2000.0 { State::Ok } else { State::Warn },
             "Tick cost (avg / peak)",
-            &format!(
-                "{} / {} ms",
-                format_number(st.avg_tick_micros / 1000.0, 2),
-                format_number(st.peak_tick_micros / 1000.0, 1)
-            ),
+            &format!("{} / {} ms", format_number(tick_avg / 1000.0, 2), format_number(tick_peak / 1000.0, 1)),
         );
         ry = status_row(
             ui,

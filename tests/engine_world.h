@@ -40,7 +40,8 @@ struct EngineRun {
         o.verifyEverySlot = everySlot;
         o.restarts = 0;   // a failure must be seen, not repaired by a fresh engine
         o.log = [](const std::string&, const std::string&) {};
-        host.start(files, o, [config](detection::Engine& e) { if (config) e.setConfig(*config); }, startMs);
+        if (config) host.setConfig(*config);
+        host.start(files, o, startMs);
         check();
     }
     EngineRun(const EngineRun&) = delete;

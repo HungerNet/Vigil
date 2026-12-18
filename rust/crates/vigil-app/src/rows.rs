@@ -1,4 +1,4 @@
-//! The registry-bound parts of `src/ui/widgets.cpp` that P7B left for the pages (P7B_PLAN.md D5):
+//! The registry-bound parts of `src/ui/widgets.cpp` (removed in P7C-1) that P7B left for the pages (P7B_PLAN.md D5):
 //! `formatSettingValue`, `keyConflict`, `settingRowHeight`, `settingRow`.
 
 use vigil_ui::anim::motion;

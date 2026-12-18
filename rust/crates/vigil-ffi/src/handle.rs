@@ -61,6 +61,50 @@ impl LogQueue {
     }
 }
 
+/// ABI 7 query kinds (`VIGIL_RS_QUERY_*` in `vigil_rs.h`; P7D_PLAN.md §3.1).
+///
+/// `QUERY_STATE` (the argument is ignored): `u64` alert sequence, `u64` match count, `f64` match start,
+/// `f64` last frame time, `u8` in match, `u8` marks read-only, text marks load note.
+pub const QUERY_STATE: u32 = 1;
+/// `QUERY_ALERTS` (argument: a sequence): the alerts after it, oldest first — `u32` count, then each:
+/// `u64` seq, text player key, text name, `i32` check, text check name ("Check" out of range), `f32`
+/// confidence, `u32` n + n texts reasons, `u8` confirmed, `u8` watched (the player's marks now).
+pub const QUERY_ALERTS: u32 = 2;
+/// `QUERY_PLAYERS` (the argument is ignored): every session record in session order — `u32` count, then
+/// each: text key, text name, `i32` entity id, `u8` present, `u8` local, `u8` participant, `u8` in this
+/// game, `f32` suspicion, `f32` peak suspicion, `i32` scenes seen, `i32` prior detections, `u8` watched,
+/// `u8` confirmed, `u8` exempt, text the mark's first reason.
+pub const QUERY_PLAYERS: u32 = 3;
+
+/// A little-endian record being written (the query encoding).
+#[derive(Debug, Default)]
+pub struct Record(pub Vec<u8>);
+
+impl Record {
+    pub fn u32(&mut self, v: u32) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    pub fn u64(&mut self, v: u64) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    pub fn i32(&mut self, v: i32) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    pub fn f32(&mut self, v: f32) {
+        self.0.extend_from_slice(&v.to_bits().to_le_bytes());
+    }
+    pub fn f64(&mut self, v: f64) {
+        self.0.extend_from_slice(&v.to_bits().to_le_bytes());
+    }
+    pub fn flag(&mut self, v: bool) {
+        self.0.push(u8::from(v));
+    }
+    pub fn text(&mut self, s: &[u8]) {
+        self.u32(s.len() as u32);
+        self.0.extend_from_slice(s);
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Handle {
     engine: Engine,
@@ -185,6 +229,73 @@ impl Handle {
 
     pub fn view_stats(&self) -> ViewStats {
         self.view.stats()
+    }
+
+    /// ABI 7 (P7D_PLAN.md §3.1): what the runtime reads of the engine, as a record (little-endian; text
+    /// as `u32` length + bytes); `None` for an unknown kind. See [`QUERY_STATE`], [`QUERY_ALERTS`],
+    /// [`QUERY_PLAYERS`] for the fields.
+    pub fn query(&self, kind: u32, arg: u64) -> Option<Vec<u8>> {
+        let e = &self.engine;
+        let mut b = Record::default();
+        match kind {
+            QUERY_STATE => {
+                let m = e.match_tracker();
+                b.u64(e.alert_seq());
+                b.u64(m.match_count());
+                b.f64(m.match_started_ms());
+                b.f64(e.last_time_ms());
+                b.flag(m.in_match());
+                b.flag(e.marks().read_only());
+                b.text(e.marks().load_note());
+            }
+            QUERY_ALERTS => {
+                let alerts: Vec<_> = e.alerts().iter().filter(|a| a.seq > arg).collect();
+                b.u32(alerts.len() as u32);
+                for a in alerts {
+                    b.u64(a.seq);
+                    b.text(&a.player_key);
+                    b.text(&a.name);
+                    b.i32(a.check);
+                    // `checks[a.check]->name()`, or "Check" out of range (Runtime::dispatchAlerts).
+                    let name =
+                        usize::try_from(a.check).ok().and_then(|i| e.checks().get(i)).map_or("Check", |c| c.base.name);
+                    b.text(name.as_bytes());
+                    b.f32(a.confidence);
+                    b.u32(a.reasons.len() as u32);
+                    for r in &a.reasons {
+                        b.text(r);
+                    }
+                    b.flag(e.marks().confirmed(&a.player_key));
+                    b.flag(e.marks().watched(&a.player_key));
+                }
+            }
+            QUERY_PLAYERS => {
+                let players = e.session().players();
+                b.u32(players.len() as u32);
+                for r in players {
+                    b.text(&r.key);
+                    b.text(&r.name);
+                    b.i32(r.entity_id);
+                    b.flag(r.present);
+                    b.flag(r.local);
+                    b.flag(r.participant);
+                    b.flag(e.in_this_game(r));
+                    b.f32(r.suspicion);
+                    b.f32(r.peak_suspicion);
+                    b.i32(r.scenes_seen);
+                    b.i32(r.prior_detections);
+                    let marks = e.marks();
+                    b.flag(marks.watched(&r.key));
+                    b.flag(marks.confirmed(&r.key));
+                    b.flag(marks.exempt(&r.key));
+                    // The mark's first reason ("" without a mark or reasons): the briefing's
+                    // "Confirmed by you · <reason>".
+                    b.text(marks.find(&r.key).and_then(|m| m.reasons.first()).map_or(&[][..], |s| s.as_slice()));
+                }
+            }
+            _ => return None,
+        }
+        Some(b.0)
     }
 
     /// The queued log messages: `u64` dropped count, `u32` count, then each as channel and message

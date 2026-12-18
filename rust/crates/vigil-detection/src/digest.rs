@@ -30,6 +30,8 @@ pub const KIND_SWEEP_SLOTS: u32 = 2;
 pub const KIND_SWEEP: u32 = 3;
 pub const KIND_MARKS: u32 = 4;
 pub const KIND_CONFIG: u32 = 5;
+/// ABI 7 (P7D).
+pub const KIND_EXTRAS: u32 = 6;
 
 const OFFSET: u64 = 1_469_598_103_934_665_603;
 const PRIME: u64 = 1_099_511_628_211;
@@ -381,6 +383,36 @@ pub fn config(c: &EngineConfig) -> u64 {
     d.value()
 }
 
+/// The extras: what the other digests do not cover — the match tracker's whole state, the session's
+/// start, the marks' load state and the stall — the twin of the C++ view's
+/// `EngineAccess::extrasDigest` (P7D: the offline host harness folds its session line from the Rust
+/// engine, P7D_PLAN.md §1.2). The load note is folded FNV-1a first, as the C++ side does.
+pub fn extras(e: &Engine) -> u64 {
+    let mut d = Digest::default();
+    let m = e.match_tracker().state();
+    d.uint(m.phase as u64);
+    d.uint(m.last_solid as u64);
+    d.flag(m.post_game);
+    d.flag(m.end_reported);
+    d.flag(m.pending_scene_change);
+    d.int(i64::from(m.scene));
+    d.int(i64::from(m.match_scene));
+    d.int(i64::from(m.queue_scene));
+    d.num(m.match_started_ms);
+    d.num(m.match_ended_ms);
+    d.uint(m.matches);
+    d.num(e.session().start_ms());
+    d.flag(e.marks().read_only());
+    let mut note = OFFSET;
+    for &c in e.marks().load_note() {
+        note ^= u64::from(c);
+        note = note.wrapping_mul(PRIME);
+    }
+    d.uint(note);
+    d.int(e.stall_until());
+    d.value()
+}
+
 /// One digest by kind (the ABI's `vigil_rs_engine_digest`); `None` for an unknown kind.
 pub fn of(e: &Engine, kind: u32, slot: u64) -> Option<u64> {
     match kind {
@@ -389,6 +421,7 @@ pub fn of(e: &Engine, kind: u32, slot: u64) -> Option<u64> {
         KIND_SWEEP => Some(sweep(e, slot)),
         KIND_MARKS => Some(marks(e.marks())),
         KIND_CONFIG => Some(config(e.config())),
+        KIND_EXTRAS => Some(extras(e)),
         _ => None,
     }
 }

@@ -1,4 +1,4 @@
-//! `src/ui/records.{h,cpp}`: the user's records outside the live session — saved profiles and the
+//! `src/ui/records.{h,cpp}` (removed in P7C-1): the user's records outside the live session — saved profiles and the
 //! actions that create, share and bring them back — over `vigil_detection::snapshot::SnapshotStore`
 //! (P7C_PLAN.md D8), whose files are the C++ store's byte for byte (P3B).
 //!

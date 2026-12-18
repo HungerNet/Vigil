@@ -18,7 +18,7 @@ use vigil_ui::widgets::{
 
 use crate::common::{
     HealthLevel, ago_label, check_icon, compute_health, confidence_trend, health_color, page_header, page_purpose,
-    player_avatar, presence_label, sorted_players, sparkline, trend_label,
+    player_avatar, presence_label, sorted_players, sparkline, tick_cost_micros, trend_label,
 };
 use crate::state::{Ctx, Page, ProfileTab, lh, s, tw, txt, txta};
 use crate::suspicion::{suspicion_label, tier_name, tier_of};
@@ -420,7 +420,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let st = e.stats();
     let diag = format!(
         "{} ms per tick \u{b7} {} hits attributed",
-        format_number(st.avg_tick_micros / 1000.0, 2),
+        format_number(tick_cost_micros(st.avg_tick_micros, st.peak_tick_micros).0 / 1000.0, 2),
         st.combat_events
     );
     divider(ui, watch_card.x + 18.0, watch_card.r() - 18.0, watch_card.b() - 36.0);

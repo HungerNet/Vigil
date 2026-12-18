@@ -1,4 +1,4 @@
-//! `src/ui/suspicion.{h,cpp}`: the suspicion language — one representation of "how suspicious is this
+//! `src/ui/suspicion.{h,cpp}` (removed in P7C-1; the chat shapes moved to src/game/chat_language.*): the suspicion language — one representation of "how suspicious is this
 //! player" (Vigil's confidence: the halo) and "what have I concluded about them" (the user's verdict:
 //! a badge in the theme's verdict color), shared by every surface.
 

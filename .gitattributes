@@ -1,0 +1,8 @@
+# Golden traces and their expected outcomes are compared byte-for-byte by validation_tests and
+# by a future Rust engine (RUST_PLAN.md): never convert their line endings.
+tests/traces/** -text
+# The frozen interface references (P7C_COMPLETION_PLAN.md section 4): digests, probes and declarations are
+# compared exactly.
+tests/fixtures/ui-reference/** -text
+# The preview's seed files (RUST_PLAN P7D): written verbatim into its scratch data folder.
+tests/fixtures/preview/** -text

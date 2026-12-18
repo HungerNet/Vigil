@@ -22,6 +22,8 @@ namespace vigil::shadow {
 
 namespace {
 
+bool g_referenceMode = false;
+
 // The answers' format (vigil-app/src/wire.rs): every field a little-endian u32 length and its bytes;
 // numbers are fields of fixed size.
 struct Wire {
@@ -217,12 +219,19 @@ struct RustUi::Impl {
                 break;
             }
             case 16: w.str(toUtf8Path(marksPath)); break;
-            case 17: w.str(VIGIL_VERSION_STRING).str(VIGIL_BUILD_ID); break;
+            case 17:
+                if (g_referenceMode) w.str("1.0-reference").str("reference");
+                else w.str(VIGIL_VERSION_STRING).str(VIGIL_BUILD_ID);
+                break;
             case 18: {
                 const std::int32_t n = r.i32();
                 const auto lines = log::recent(static_cast<std::size_t>(n > 0 ? n : 0));
                 w.count(lines.size());
-                for (const auto& l : lines) w.str(l);
+                for (const auto& l : lines) {
+                    // Each line starts "HH:MM:SS  " (core/log).
+                    if (g_referenceMode && l.size() >= 8 && l[2] == ':' && l[5] == ':') w.str("00:00:00" + l.substr(8));
+                    else w.str(l);
+                }
                 break;
             }
             case 20: {
@@ -409,5 +418,7 @@ bool RustUi::selftestPanic(std::uint32_t place) {
     if (!impl_->ui) return false;
     return vigil_rs_ui_selftest_panic(impl_->ui, place) == VIGIL_RS_OK;
 }
+
+void RustUi::setReferenceMode(bool on) { g_referenceMode = on; }
 
 }  // namespace vigil::shadow

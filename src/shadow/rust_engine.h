@@ -26,6 +26,12 @@ namespace vigil::shadow {
 // Shared by the engine and the services (rust_services.h).
 bool checkRustLibrary(std::string& failure, std::uint32_t& abi, std::string& buildInfo);
 
+// ABI 7 (RUST_PLAN P7D): the engine's declaration as the Rust library makes it (the vigil-engine-schema
+// document; no handle), after checkRustLibrary. False with one line in `failure` when it cannot be read.
+bool rustDeclaration(std::string& document, std::string& failure);
+// Parameter `index`'s warning predicate at `value` (vigil_rs_schema_warns); false when refused.
+bool rustWarns(std::size_t index, double value);
+
 class RustEngine {
 public:
     RustEngine();
@@ -59,6 +65,8 @@ public:
         std::string channel, message;
     };
     bool takeLog(std::vector<LogLine>& out, std::uint64_t& dropped);
+    // ABI 7: one of the runtime's queries (VIGIL_RS_QUERY_*), the record's bytes (engine_queries.h decodes).
+    bool query(std::uint32_t kind, std::uint64_t arg, std::string& out);
     std::string dump();     // the VigilParity full state; empty on failure
     bool selftestPanic();   // tests only: a panic inside the guard
     // The engine handle (null when none). The Rust interface reads the engine directly through it

@@ -134,12 +134,12 @@ fn boundary_layout_is_stable() {
         d.uint(v);
     }
     assert_eq!(vigil_rs_layout_digest(), d.value());
-    assert_eq!(vigil_rs_abi_version(), 5);
+    assert_eq!(vigil_rs_abi_version(), 7);
     assert_eq!(vigil_rs_panic_unwinds(), 1, "the workspace builds with panic = unwind");
     let info = vigil_rs_build_info();
     // SAFETY: a static string.
     let text = unsafe { std::slice::from_raw_parts(info.ptr, info.len) };
-    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 5)"));
+    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 7)"));
 }
 
 // ── ABI 3: the services (P6_PLAN.md §3.4, V8) ────────────────────────────────────────────────
@@ -546,6 +546,248 @@ fn a_panic_is_caught_and_poisons_the_engine() {
         assert_eq!(vigil_rs_engine_digest(h, 1, 0, &mut out), STATUS_POISONED);
         vigil_rs_engine_free(h);
     }
+}
+
+// ── ABI 7: the runtime's queries (P7D_PLAN.md §3.1, V1) ──────────────────────────────────────
+
+/// Reads a query record (little-endian; text as `u32` length + bytes), as `engine_queries.cpp` does.
+struct Reader<'a>(&'a [u8]);
+impl Reader<'_> {
+    fn bytes(&mut self, n: usize) -> &[u8] {
+        let (a, b) = self.0.split_at(n);
+        self.0 = b;
+        a
+    }
+    fn u32(&mut self) -> u32 {
+        u32::from_le_bytes(self.bytes(4).try_into().unwrap())
+    }
+    fn u64(&mut self) -> u64 {
+        u64::from_le_bytes(self.bytes(8).try_into().unwrap())
+    }
+    fn i32(&mut self) -> i32 {
+        self.u32() as i32
+    }
+    fn f32(&mut self) -> u32 {
+        self.u32() // compared bit for bit
+    }
+    fn f64(&mut self) -> u64 {
+        self.u64()
+    }
+    fn flag(&mut self) -> bool {
+        let v = self.bytes(1)[0];
+        assert!(v <= 1, "a flag is 0 or 1");
+        v == 1
+    }
+    fn text(&mut self) -> Vec<u8> {
+        let n = self.u32() as usize;
+        self.bytes(n).to_vec()
+    }
+}
+
+fn query(h: *mut VigilRsEngine, kind: u32, arg: u64) -> Vec<u8> {
+    let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
+    // SAFETY: live handle, valid out pointer; the buffer is copied and released once.
+    unsafe {
+        assert_eq!(vigil_rs_engine_query(h, kind, arg, &mut buf), STATUS_OK);
+        let v = if buf.ptr.is_null() { Vec::new() } else { std::slice::from_raw_parts(buf.ptr, buf.len).to_vec() };
+        vigil_rs_buffer_free(buf);
+        v
+    }
+}
+
+/// Every query, decoded, equals the engine it reads — field by field, bit for bit.
+fn check_queries(h: *mut VigilRsEngine, e: &Engine) {
+    use vigil_rs::handle::{QUERY_ALERTS, QUERY_PLAYERS, QUERY_STATE};
+    let state = query(h, QUERY_STATE, 0);
+    let mut r = Reader(&state);
+    let m = e.match_tracker();
+    assert_eq!(r.u64(), e.alert_seq());
+    assert_eq!(r.u64(), m.match_count());
+    assert_eq!(r.f64(), m.match_started_ms().to_bits());
+    assert_eq!(r.f64(), e.last_time_ms().to_bits());
+    assert_eq!(r.flag(), m.in_match());
+    assert_eq!(r.flag(), e.marks().read_only());
+    assert_eq!(r.text(), e.marks().load_note());
+    assert!(r.0.is_empty(), "nothing after the state");
+
+    for after in [0, 1, e.alert_seq().saturating_sub(1), e.alert_seq(), u64::MAX] {
+        let alerts = query(h, QUERY_ALERTS, after);
+        let mut r = Reader(&alerts);
+        let want: Vec<_> = e.alerts().iter().filter(|a| a.seq > after).collect();
+        assert_eq!(r.u32() as usize, want.len(), "alerts after {after}");
+        for a in want {
+            assert_eq!(r.u64(), a.seq);
+            assert_eq!(r.text(), a.player_key);
+            assert_eq!(r.text(), a.name);
+            assert_eq!(r.i32(), a.check);
+            let name = e.checks().get(a.check as usize).map_or("Check", |c| c.base.name);
+            assert_eq!(r.text(), name.as_bytes());
+            assert_eq!(r.f32(), a.confidence.to_bits());
+            let n = r.u32() as usize;
+            assert_eq!(n, a.reasons.len());
+            for reason in &a.reasons {
+                assert_eq!(&r.text(), reason);
+            }
+            assert_eq!(r.flag(), e.marks().confirmed(&a.player_key));
+            assert_eq!(r.flag(), e.marks().watched(&a.player_key));
+        }
+        assert!(r.0.is_empty(), "nothing after the alerts");
+    }
+
+    let players = query(h, QUERY_PLAYERS, 0);
+    let mut r = Reader(&players);
+    assert_eq!(r.u32() as usize, e.session().players().len());
+    for p in e.session().players() {
+        assert_eq!(r.text(), p.key);
+        assert_eq!(r.text(), p.name);
+        assert_eq!(r.i32(), p.entity_id);
+        assert_eq!(r.flag(), p.present);
+        assert_eq!(r.flag(), p.local);
+        assert_eq!(r.flag(), p.participant);
+        assert_eq!(r.flag(), e.in_this_game(p));
+        assert_eq!(r.f32(), p.suspicion.to_bits());
+        assert_eq!(r.f32(), p.peak_suspicion.to_bits());
+        assert_eq!(r.i32(), p.scenes_seen);
+        assert_eq!(r.i32(), p.prior_detections);
+        assert_eq!(r.flag(), e.marks().watched(&p.key));
+        assert_eq!(r.flag(), e.marks().confirmed(&p.key));
+        assert_eq!(r.flag(), e.marks().exempt(&p.key));
+        let reason = e.marks().find(&p.key).and_then(|m| m.reasons.first()).cloned().unwrap_or_default();
+        assert_eq!(r.text(), reason);
+    }
+    assert!(r.0.is_empty(), "nothing after the players");
+}
+
+/// The queries through the ABI read exactly the engine over the golden trace, before and after the
+/// user's marks change; the extras digest folds what it names.
+#[test]
+fn queries_through_the_abi_read_the_engine() {
+    let frames = golden();
+    let h = new_engine();
+    let mut direct = Engine::new();
+    check_queries(h, &direct); // a fresh engine: no players, no alerts
+    // SAFETY: live handle.
+    assert_eq!(unsafe { vigil_rs_engine_reset_session(h, frames[0].time_ms) }, STATUS_OK);
+    direct.reset_session(frames[0].time_ms);
+    let mut marked = false;
+    for (i, f) in frames.iter().enumerate() {
+        let m = marshal(f);
+        // SAFETY: live handle; `m` keeps every range alive for the call.
+        assert_eq!(unsafe { vigil_rs_engine_frame(h, &m.frame) }, STATUS_OK);
+        direct.on_frame(f);
+        if i % 37 == 0 || i + 1 == frames.len() {
+            check_queries(h, &direct);
+            assert_eq!(digest_of(h, digest::KIND_EXTRAS, 0), digest::extras(&direct), "extras at tick {}", f.tick);
+        }
+        // Halfway: the user confirms, watches and exempts three players (the view's marks encoding).
+        if !marked && i == frames.len() / 2 {
+            let keys: Vec<_> = direct.session().players().iter().filter(|p| !p.local).map(|p| p.key.clone()).collect();
+            assert!(keys.len() >= 3, "the golden arena has players");
+            let mut user = std::collections::BTreeMap::new();
+            for (k, key) in keys.iter().take(3).enumerate() {
+                let mark = vigil_formats::marks::Mark {
+                    key: key.clone(),
+                    name: b"Someone".to_vec(),
+                    confirmed: k == 0,
+                    watch: k == 1,
+                    exempt: k == 2,
+                    reasons: if k == 0 { vec![b"KillAura".to_vec(), b"Reach".to_vec()] } else { Vec::new() },
+                    ..Default::default()
+                };
+                user.insert(key.clone(), mark);
+            }
+            let bytes = vigil_detection::view::encode_marks(&user);
+            // SAFETY: live handle; `bytes` outlives the call.
+            assert_eq!(unsafe { vigil_rs_engine_set_user_marks(h, VigilRsStr::of(&bytes)) }, STATUS_OK);
+            direct.marks_mut().replace_from_user(vigil_detection::view::decode_marks(&bytes).unwrap());
+            check_queries(h, &direct);
+            marked = true;
+        }
+    }
+    assert!(direct.alert_seq() > 0, "the golden arena raises alerts");
+    assert!(direct.session().players().iter().any(|p| direct.marks().confirmed(&p.key)));
+    // The extras digest changes with what it folds.
+    let before = digest::extras(&direct);
+    direct.reset_session(frames[0].time_ms + 1.0);
+    assert_ne!(digest::extras(&direct), before, "a new session start changes the extras digest");
+    // SAFETY: freed once.
+    unsafe { vigil_rs_engine_free(h) };
+}
+
+/// Queries refuse an unknown kind and a null output, and a poisoned engine answers none.
+#[test]
+fn queries_refuse_what_they_must() {
+    let h = new_engine();
+    // SAFETY: live (or null) handle; null outputs are what the function must refuse.
+    unsafe {
+        let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 3 };
+        for kind in [0, 4, 99, u32::MAX] {
+            assert_eq!(vigil_rs_engine_query(h, kind, 0, &mut buf), STATUS_REFUSED, "kind {kind}");
+            assert!(buf.ptr.is_null() && buf.len == 0);
+        }
+        assert_eq!(vigil_rs_engine_query(h, 1, 0, std::ptr::null_mut()), STATUS_REFUSED);
+        assert_eq!(vigil_rs_engine_query(std::ptr::null_mut(), 1, 0, &mut buf), STATUS_REFUSED);
+        let mut out = 0;
+        assert_eq!(vigil_rs_engine_digest(h, 7, 0, &mut out), STATUS_REFUSED, "no digest kind 7");
+        // An unknown kind does not poison the engine.
+        assert_eq!(query(h, 1, 0).len(), 8 + 8 + 8 + 8 + 1 + 1 + 4);
+        assert_eq!(vigil_rs_engine_selftest_panic(h), STATUS_PANICKED);
+        for kind in 1..=3 {
+            buf.len = 5;
+            assert_eq!(vigil_rs_engine_query(h, kind, 0, &mut buf), STATUS_POISONED);
+            assert!(buf.ptr.is_null() && buf.len == 0, "no record from a poisoned engine");
+        }
+        vigil_rs_engine_free(h);
+    }
+}
+
+/// The declaration without a handle: the schema document is the engine's, byte for byte, and every
+/// warning predicate answers through the ABI exactly as the engine's own.
+#[test]
+fn the_declaration_crosses_the_abi_exactly() {
+    let e = Engine::new();
+    let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
+    // SAFETY: valid out pointers; the buffer is copied and released once.
+    let doc = unsafe {
+        assert_eq!(vigil_rs_schema_document(&mut buf), STATUS_OK);
+        let v = std::slice::from_raw_parts(buf.ptr, buf.len).to_vec();
+        vigil_rs_buffer_free(buf);
+        assert_eq!(vigil_rs_schema_document(std::ptr::null_mut()), STATUS_REFUSED);
+        v
+    };
+    assert_eq!(doc, e.schema().to_json());
+    let preds = e.warn_predicates();
+    assert!(preds.iter().any(Option::is_some), "some parameters warn");
+    let mut grid = vec![f64::NAN, -0.0, 0.0, f64::INFINITY, f64::NEG_INFINITY, -1e9, 1e9];
+    for i in -400..=400 {
+        grid.push(f64::from(i) * 0.25);
+    }
+    let mut answered = 0;
+    for index in 0..preds.len() as u32 + 3 {
+        for &v in &grid {
+            let mut shows = 7u8;
+            // SAFETY: a valid out pointer.
+            let st = unsafe { vigil_rs_schema_warns(index, v, &mut shows) };
+            match preds.get(index as usize).copied().flatten() {
+                Some(f) => {
+                    assert_eq!(st, STATUS_OK);
+                    assert_eq!(
+                        shows,
+                        u8::from(f(vigil_detection::config::ParamView { value: v })),
+                        "param {index} at {v}"
+                    );
+                    answered += 1;
+                }
+                None => {
+                    assert_eq!(st, STATUS_REFUSED, "param {index} has no predicate");
+                    assert_eq!(shows, 7, "nothing written");
+                }
+            }
+        }
+    }
+    assert!(answered > 0);
+    // SAFETY: a null out pointer is refused.
+    assert_eq!(unsafe { vigil_rs_schema_warns(0, 1.0, std::ptr::null_mut()) }, STATUS_REFUSED);
 }
 
 // ── ABI 4: the identity service drives (P7_PLAN.md §3.3, §3.9, V8) ───────────────────────────

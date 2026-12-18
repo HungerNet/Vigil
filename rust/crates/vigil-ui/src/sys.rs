@@ -121,6 +121,7 @@ unsafe extern "system" {
     pub safe fn glClear(mask: u32);
     pub safe fn glFinish();
     fn glGetIntegerv(pname: u32, out: *mut i32);
+    fn glGetString(name: u32) -> *const u8;
     fn glGenTextures(n: i32, out: *mut u32);
     fn glDeleteTextures(n: i32, tex: *const u32);
     fn glTexImage2D(t: u32, level: i32, ifmt: i32, w: i32, h: i32, border: i32, fmt: u32, ty: u32, data: *const c_void);
@@ -138,6 +139,21 @@ pub fn get_integer(pname: u32) -> i32 {
     // SAFETY: glGetIntegerv writes one integer for the pnames this crate asks for.
     unsafe { glGetIntegerv(pname, &mut v) };
     v
+}
+
+pub const VENDOR: u32 = 0x1F00;
+pub const RENDERER: u32 = 0x1F01;
+pub const VERSION: u32 = 0x1F02;
+
+/// `glGetString` (VENDOR, RENDERER, VERSION) of the current context; "?" without one.
+pub fn get_string(name: u32) -> String {
+    // SAFETY: glGetString returns null or a static NUL-terminated string owned by the driver.
+    let p = unsafe { glGetString(name) };
+    if p.is_null() {
+        return "?".to_string();
+    }
+    // SAFETY: `p` is non-null and NUL-terminated (above); it is read once, before any other GL call.
+    unsafe { std::ffi::CStr::from_ptr(p.cast()) }.to_string_lossy().into_owned()
 }
 
 pub fn gen_texture() -> u32 {

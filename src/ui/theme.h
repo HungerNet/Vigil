@@ -44,7 +44,7 @@ struct Theme {
 
     Color accentSoft() const { return accent.withAlpha(light ? 0.12f : 0.14f); }
     // Continuous severity color for a confidence (0..100). Stops sit on the suspicion tiers
-    // (src/ui/suspicion.h): 15 clear · 40 notice · 65 between notice and alert · 85 alert · 100 critical.
+    // (src/game/chat_language.h; rust/crates/vigil-app/src/suspicion.rs): 15 clear · 40 notice · 65 between notice and alert · 85 alert · 100 critical.
     Color severity(float confidence) const;
 };
 

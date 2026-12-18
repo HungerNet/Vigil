@@ -6,9 +6,10 @@
 #include "../identity/identity.h"
 #include "../net/http.h"
 #include "../platform/hooks.h"
-#include "../ui/suspicion.h"
-#include "../ui/widgets.h"
+#include "../shadow/ui_settings.h"
 #include "alerts.h"
+#include "../core/key_names.h"
+#include "chat_language.h"
 #include "core/version.h"
 #include "jvm.h"
 #include "mc.h"
@@ -27,6 +28,20 @@
 #include <iterator>
 
 namespace vigil::game {
+
+namespace {
+
+// What the identity tools know of a player (the briefing's "nicked" entries).
+bool identityNicks(const std::string& key, NickInfo& out) {
+    identity::Profile ip;
+    if (!identity::Service::instance().find(key, ip)) return false;
+    out.nicked = ip.nicked;
+    out.realName = ip.realName;
+    out.candidates = ip.candidates;
+    return true;
+}
+
+}  // namespace
 
 double nowMs() {
     static LARGE_INTEGER freq = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
@@ -82,10 +97,21 @@ void Runtime::registerSettings() {
     // RUST_PLAN P7A completion: "diagnostics.servicesShadow" and "diagnostics.cppServices" (the hidden
     // switches of the two-implementation services releases) are no longer registered. A config.json
     // that holds them keeps them (unknown keys are written back), and they do nothing.
-    // RUST_PLAN P7C: the C++ UI as the fallback for one release (hidden, read at start).
-    cppUi_ = &S.addBool("diagnostics.cppUi", "Previous interface", false,
-                        "Draws Vigil's previous (C++) interface instead of the current one. Read when the game starts.");
-    cppUi_->group = "";
+    // RUST_PLAN P7C-1: "diagnostics.cppUi" (the hidden switch to the C++ interface of the P7C switch
+    // release) is no longer registered: the C++ interface was removed. A config.json that holds it
+    // keeps it (unknown keys are written back), and it does nothing.
+    // RUST_PLAN P7D switch: the hidden fallback of this release (no group: never shown). On, the runtime
+    // reads the view's answers instead of the Rust engine's queries: the read path of the P7C-1 release.
+    // Removed at the P7D completion with the view.
+    viewQueries_ = &S.addBool("diagnostics.viewQueries", "Runtime reads the view", false,
+                              "Diagnostics: the runtime reads the checked C++ view instead of the Rust engine's queries.");
+    viewQueries_->group = "";
+}
+
+void Runtime::syncSettings() {
+    detection::EngineConfig config;
+    if (settingsSync_.sync(host_.schemaPtr(), Settings::instance(), config)) host_.setConfig(config);
+    if (viewQueries_) host_.setViewQueries(viewQueries_->b());
 }
 
 void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
@@ -105,11 +131,12 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
 
     host_.initialize();
     // Engine parameters first, so the registry (and config.json) keep their order.
-    detection::registerEngineSettings(Settings::instance(), host_.engine().schema());
+    // The declaration is the Rust engine's (P7D: vigil_rs_schema_document through the host).
+    detection::registerEngineSettings(Settings::instance(), host_.schema());
     registerSettings();
-    // UI, utility and identity settings are registered by the UI; do it before loading. The UI reads
-    // the view of the Rust engine (shadow/host.h), which starts once the settings are loaded.
-    ui::App::instance().initialize(this, &host_.engine());
+    // The interface's, utilities' and identity tools' settings (shadow/ui_settings.h; until P7C-1 the
+    // C++ interface registered them), before loading.
+    shadow::registerInterfaceSettings();
     menuKey_ = Settings::instance().find("ui.menuKey");
 
     auto& S = Settings::instance();
@@ -145,11 +172,13 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         files.historyPath = (data / "history" / "players.json").string();
         files.marksPath = (data / "history" / "marks.json").string();
         files.journalDirectory = (data / "sessions").string();
-        host_.start(files, shadow::HostOptions{}, [&](detection::Engine& e) { settingsSync_.sync(e, S); }, nowMs());
-        ui::App::instance().setEngine(&host_.engine());
+        shadow::HostOptions options;
+        options.reportDirectory = (data / "shadow").string();
+        syncSettings();
+        host_.start(files, options, nowMs());
         engineGeneration_ = host_.engineGeneration();
     }
-    if (host_.engine().marks().readOnly()) log::writef("vigil", "records: %s", host_.engine().marks().loadNote().c_str());
+    if (const shadow::RuntimeState& st = host_.queryState(); st.marksReadOnly) log::writef("vigil", "records: %s", st.marksLoadNote.c_str());
     // RUST_PLAN P7A (shadow/services_driver.h): the utilities and identity tools are the Rust services
     // — the utilities call by call, the identity tools as the Rust service with this process's HTTPS
     // transport. If they cannot start, the utilities answer idle and no lookup is made.
@@ -169,9 +198,9 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         servicesDriver_.start(&identity::Service::instance(), std::move(hooks));
         utilities_.setCaller(&servicesDriver_);
     }
-    // RUST_PLAN P7C (shadow/ui_driver.h): the Rust UI draws and reads the Rust engine directly; the C++ UI
-    // (initialized above, it registered the settings) is the fallback and the take-over partner.
-    uiDriver_.start(this, &host_, cppUi_ && cppUi_->b(), (std::filesystem::path(dataDir_) / "history" / "marks.json").string());
+    // RUST_PLAN P7C-1 (shadow/ui_driver.h): the Rust interface draws and reads the Rust engine directly. It
+    // is restarted once if it fails, then stopped; detection, chat alerts and the highlight never depend on it.
+    uiDriver_.start(this, &host_, (std::filesystem::path(dataDir_) / "history" / "marks.json").string());
     initialized_ = true;
 }
 
@@ -352,16 +381,10 @@ void Runtime::ensureHooks(JNIEnv* env, jobject mc) {
     // Compatibility: the RenderGlobal swap is installed only once a player actually needs an
     // outline (most sessions never do), never at startup.
     if (!worldHookNeeded_) {
-        const float threshold = highlightAt_->f();
-        for (const auto& r : host_.engine().session().players()) {
-            if (!r.present || r.local) continue;
-            if (r.suspicion >= threshold || (highlightConfirmed_->b() && host_.engine().marks().confirmed(r.key))) {
-                worldHookNeeded_ = true;
-                log::writef("runtime", "world highlight needed (%s); installing the RenderGlobal hook", r.name.c_str());
-                break;
-            }
-        }
-        if (!worldHookNeeded_) return;
+        const RuntimePlayer* r = highlightTrigger(host_.queryPlayers(), highlightAt_->f(), highlightConfirmed_->b());
+        if (!r) return;
+        worldHookNeeded_ = true;
+        log::writef("runtime", "world highlight needed (%s); installing the RenderGlobal hook", r->name.c_str());
     }
     if (now - lastHookTryMs_ < 2000.0) return;
     lastHookTryMs_ = now;
@@ -403,7 +426,7 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
     updateRates(now);
     // Settings changed since the last pump (the menu, a preset, a reset) reach the engine here,
     // before anything in this pump runs it.
-    settingsSync_.sync(host_.engine(), Settings::instance());
+    syncSettings();
 
     jclass mcClass = env->GetObjectClass(mc);
     VigilUpdateHypixelServerWhitelist(env, mc, mcClass);
@@ -469,12 +492,12 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
         if (reset) {
             host_.resetSession(now);
             followEngine();
-            alertSeq_ = host_.engine().alertSeq();
+            alertSeq_ = host_.queryState().alertSeq;
             printChat(env, mc, chatPrefix() + "\xC2\xA7" "7Started a new session.");
         }
     }
     if (activationChatPending_.exchange(false)) {
-        const std::string key = menuKey_ ? ui::keyName(menuKey_->i()) : std::string("Right Shift");
+        const std::string key = menuKey_ ? keyName(menuKey_->i()) : std::string("Right Shift");
         printChat(env, mc, chatPrefix() + "\xC2\xA7" "aActive. \xC2\xA7" "7Press \xC2\xA7" "f" + key +
                                "\xC2\xA7" "7 or type \xC2\xA7" "f/vigil\xC2\xA7" "7 to open Vigil.");
     }
@@ -488,18 +511,15 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
 }
 
 void Runtime::dispatchAlerts(JNIEnv* env, jobject mc) {
-    for (const detection::Alert& a : host_.engine().alerts()) {
+    // Only when there is something new: the state answer is cached until the next host call.
+    if (host_.queryState().alertSeq <= alertSeq_) return;
+    for (const RuntimeAlert& a : host_.queryAlerts(alertSeq_)) {
         if (a.seq <= alertSeq_) continue;
         alertSeq_ = a.seq;
-        const auto& checks = host_.engine().checks();
-        const std::string checkName = (a.check >= 0 && a.check < static_cast<int>(checks.size())) ? checks[a.check]->name() : "Check";
         if (alertChat_->b()) {
-            ChatMarks cm;
-            cm.glyph = ui::tierGlyph(ui::tierOf(a.confidence));
-            cm.confirmed = host_.engine().marks().confirmed(a.playerKey);
-            cm.watched = host_.engine().marks().watched(a.playerKey);
-            if (!printJsonChat(env, mc, buildAlertJson(a, checkName, alertClick_->b(), cm))) {
-                printChat(env, mc, buildAlertLegacy(a, checkName, cm));
+            const ChatMarks cm = alertMarks(a);
+            if (!printJsonChat(env, mc, buildAlertJson(a, alertClick_->b(), cm))) {
+                printChat(env, mc, buildAlertLegacy(a, cm));
             }
         }
         if (alertSound_->b()) playSound(env, mc, "note.pling", 1.6f);
@@ -507,31 +527,14 @@ void Runtime::dispatchAlerts(JNIEnv* env, jobject mc) {
 }
 
 // Match briefing in chat (Settings → Alerts → Match briefing: "Screen and chat"). The on-screen
-// card is drawn by the UI; both use ui::buildBriefing, three seconds into the match.
+// card is drawn by the interface (vigil-app's build_briefing); this one by buildBriefing
+// (chat_language.h), three seconds into the match.
 void Runtime::announceMatch(JNIEnv* env, jobject mc, double /*now*/) {
-    const auto& m = host_.engine().match();
-    if (m.matchCount() != briefedMatch_) {
-        briefedMatch_ = m.matchCount();
-        briefingChatDueMs_ = m.matchStartedMs() + 3000.0;
-    }
-    if (briefingChatDueMs_ <= 0.0 || host_.engine().lastTimeMs() < briefingChatDueMs_) return;
-    briefingChatDueMs_ = -1.0;
+    if (!briefingClock_.due(host_.queryState())) return;
     const Setting* mode = Settings::instance().find("alerts.briefing");
-    if (!mode || mode->i() != 2 || !m.inMatch()) return;
-    const ui::Briefing b = ui::buildBriefing(host_.engine());
-    if (b.entries.empty()) return;
-    std::string line = chatPrefix() + "\xC2\xA7" "7Match briefing \xC2\xB7 " + std::to_string(b.players) + " players:";
-    const std::size_t shown = std::min<std::size_t>(4, b.entries.size());
-    for (std::size_t i = 0; i < shown; ++i) {
-        const ui::BriefingEntry& e = b.entries[i];
-        const std::string shape = e.marks.confirmed ? "\xC2\xA7" "d" + std::string(ui::kGlyphConfirmed)
-                                : e.marks.watched ? "\xC2\xA7" "b" + std::string(ui::kGlyphWatching)
-                                : e.marks.nicked && e.priority == 4 ? "\xC2\xA7" "5" + std::string(ui::kGlyphNicked)
-                                                                    : "\xC2\xA7" "e" + std::string(ui::tierGlyph(ui::Tier::High));
-        line += (i ? " \xC2\xA7" "8\xC2\xB7 " : " ") + shape + " \xC2\xA7" "f" + e.name + " \xC2\xA7" "8(" + e.reason + ")";
-    }
-    if (b.entries.size() > shown) line += " \xC2\xA7" "7+" + std::to_string(b.entries.size() - shown);
-    printChat(env, mc, line);
+    if (!mode || mode->i() != 2) return;
+    const std::string line = briefingLine(buildBriefing(host_.queryPlayers(), identityNicks));
+    if (!line.empty()) printChat(env, mc, line);
 }
 
 void Runtime::handleMenu(JNIEnv* env, jobject mc) {
@@ -565,7 +568,18 @@ void Runtime::handleMenu(JNIEnv* env, jobject mc) {
     }
 
     const unsigned openReason = openRequest_.exchange(0);
-    if (openReason != 0 && !menuOnScreen_) {
+    if (openReason != 0 && !menuOnScreen_ && !app.available()) {
+        // The interface stopped after failing twice, or never started (shadow/ui_driver.h): no menu this
+        // game start. Detection, chat alerts and the highlight continue.
+        log::writef("runtime", "menu open request refused: the interface is %s", app.status().mode.c_str());
+        printChat(env, mc, chatPrefix() + "\xC2\xA7" "cVigil's menu is unavailable until the game restarts " "\xC2\xA7" "7(its interface " +
+                               std::string(app.state() == shadow::UiDriver::State::Stopped ? "stopped after an error" : "could not start") +
+                               "). Detection, chat alerts and the highlight continue.");
+        focusRequest_.clear();
+        openPage_.clear();
+        searchRequested_ = false;
+        searchRequest_.clear();
+    } else if (openReason != 0 && !menuOnScreen_) {
         log::write("runtime", openReason == 1 ? "menu open request: key binding" : "menu open request: chat command");
         jobject blank = newBlankScreen(env);
         if (!blank) {
@@ -652,10 +666,7 @@ void Runtime::runCommand(JNIEnv* env, jobject mc, const std::string& raw) {
         openRequest_ = 2;
         return;
     }
-    focusRequest_.clear();
-    for (const auto& r : host_.engine().session().players()) {
-        if (LowerAscii(r.name) == lower) { focusRequest_ = r.key; break; }
-    }
+    focusRequest_ = resolvePlayer(host_.queryPlayers(), lower);
     if (focusRequest_.empty()) {
         // Not observed this session: search for it (it may be a nick's real name or an old player).
         searchRequest_ = args;
@@ -668,48 +679,32 @@ void Runtime::onRenderEntities(JNIEnv* env, jobject mc, jclass /*mcClass*/) {
     // Draw only: pumping here could open or close screens in the middle of the world pass. The
     // scheduled task and the present hook already pump every frame.
     if (!initialized_ || !highlight_ || !highlight_->b()) return;
-    const float threshold = highlightAt_->f();
-    const bool fill = highlightFill_->b();
-    const bool confirmedToo = highlightConfirmed_->b();
-    const bool markers = highlightMarkers_->b();
-    // The same language as the halo: the active theme's severity color for Vigil's confidence, the
-    // verdict color for players the user confirmed. NPCs have no records, so they are never drawn.
-    const ui::Theme& th = ui::theme();
-    auto rgbOf = [](const ui::Color& c) {
-        return (static_cast<int>(c.r * 255.f + 0.5f) << 16) | (static_cast<int>(c.g * 255.f + 0.5f) << 8) | static_cast<int>(c.b * 255.f + 0.5f);
+    HighlightSettings hs;
+    hs.threshold = highlightAt_->f();
+    hs.fill = highlightFill_->b();
+    hs.confirmedToo = highlightConfirmed_->b();
+    hs.markers = highlightMarkers_->b();
+    // The same language as the halo: the interface theme's severity color for Vigil's confidence, the
+    // verdict color for players the user confirmed (vigil_rs_theme_highlight through the driver, ABI 6;
+    // neutral colors if the library refuses). NPCs have no records, so they are never drawn.
+    const HighlightColors colors = [&](float confidence, int& severity, int& verdict) {
+        std::uint32_t sev = 0, ver = 0;
+        uiDriver_.highlightColors(confidence, sev, ver);
+        severity = static_cast<int>(sev);
+        verdict = static_cast<int>(ver);
     };
-    RenderSuspectHighlights(env, mc, [&](int entityId, HighlightStyle& s) {
-        for (const auto& r : host_.engine().session().players()) {
-            if (r.entityId != entityId || !r.present || r.local) continue;
-            if (host_.engine().marks().exempt(r.key)) return false;   // exempt players are never highlighted
-            const bool confirmed = confirmedToo && host_.engine().marks().confirmed(r.key);
-            if (r.suspicion < threshold && !confirmed) return false;
-            const ui::Tier tier = ui::tierOf(r.suspicion);
-            // Outline: the verdict color for a confirmed player, otherwise Vigil's severity color.
-            // Marker ring: always Vigil's confidence (as on the halo); the glyph shows the verdict.
-            s.rgb = confirmed ? rgbOf(th.verdict) : rgbOf(th.severity(r.suspicion));
-            s.ringRgb = rgbOf(th.severity(r.suspicion));
-            const float k = std::clamp((r.suspicion - threshold) / std::max(1.f, 100.f - threshold), 0.f, 1.f);
-            s.fillAlpha = fill ? 0.06f + 0.08f * k : 0.f;
-            s.marker = markers;
-            s.tier = tier == ui::Tier::Critical ? 3 : tier == ui::Tier::High ? 2 : tier == ui::Tier::Elevated ? 1 : 0;
-            s.confidence = r.suspicion;
-            s.confirmed = confirmed;
-            s.verdictRgb = rgbOf(th.verdict);
-            return true;
-        }
-        return false;
-    });
+    // One players answer for the whole pass (the Rust engine's, cached until the next host call or frame).
+    const std::vector<RuntimePlayer>& players = host_.queryPlayers();
+    RenderSuspectHighlights(env, mc, [&](int entityId, HighlightStyle& s) { return highlightStyle(players, entityId, hs, colors, s); });
 }
 
 void Runtime::followEngine() {
     if (host_.engineGeneration() == engineGeneration_) return;
-    // A fresh Rust engine replaced one that failed (shadow/host.h, Restarted): the view holds its new
-    // session, whose alerts start a new sequence; none that was already dispatched is announced again.
+    // A fresh Rust engine replaced one that failed (shadow/host.h, Restarted): it runs a new session,
+    // whose alerts start a new sequence; none that was already dispatched is announced again.
     engineGeneration_ = host_.engineGeneration();
-    ui::App::instance().setEngine(&host_.engine());
-    alertSeq_ = std::min(alertSeq_, host_.engine().alertSeq());
-    log::writef("runtime", "the UI follows the restarted Rust engine (%s)", host_.status().reason.c_str());
+    alertSeq_ = std::min(alertSeq_, host_.queryState().alertSeq);
+    log::writef("runtime", "the runtime follows the restarted Rust engine (%s)", host_.status().reason.c_str());
 }
 
 void Runtime::signalLauncher() {
@@ -807,7 +802,7 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                     const utilities::Kind kind = toggled == us.autoWho ? utilities::Kind::AutoWho
                                                : toggled == us.fastBuy ? utilities::Kind::FastBuy
                                                : toggled == us.partyChat ? utilities::Kind::PartyChat : utilities::Kind::PartyQueue;
-                    app.notify(toggled->label + (toggled->b() ? " on" : " off"), ui::keyName(vk));
+                    app.notify(toggled->label + (toggled->b() ? " on" : " off"), keyName(vk));
                     utilities::Activity::instance().add(kind, toggled->label + (toggled->b() ? " turned on" : " turned off") +
                                                                   " with its shortcut");
                     return true;
@@ -893,7 +888,7 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
 void Runtime::shutdown(JNIEnv* env) {
     if (!initialized_) return;
     trace_.stop("game closed");
-    settingsSync_.sync(host_.engine(), Settings::instance());   // "Player history" may have changed since the last pump
+    syncSettings();   // "Player history" may have changed since the last pump
     host_.shutdown();   // the Rust engine flushes the history and stops
     Settings::instance().save();
     utilities_.setCaller(nullptr);

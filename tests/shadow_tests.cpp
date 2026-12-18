@@ -13,12 +13,16 @@
 #include "../src/shadow/dump.h"
 #include "../src/shadow/host.h"
 #include "../src/shadow/view.h"
+#include "../src/shadow/view_reference.h"
 #include "../src/shadow/vigil_rs.h"
 #include "test_framework.h"
 
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
+#include <limits>
 
 using namespace vigil;
 using namespace vigil::detection;
@@ -86,7 +90,8 @@ HostResult runHost(const fs::path& dir, const std::function<void(EngineHost&, st
     HostOptions o;
     o.verifyEverySlot = true;
     o.restarts = restarts;
-    host.start(filesIn(dir), o, [](Engine&) {}, frames.front().timeMs);
+    o.reportDirectory = (dir / "shadow").string();
+    host.start(filesIn(dir), o, frames.front().timeMs);
     for (std::size_t i = 0; i < frames.size(); ++i) {
         if (before) before(host, i);
         host.frame(frames[i]);
@@ -277,21 +282,191 @@ void configChangesReachRust() {
     const fs::path dir = tempDir("vigil-host-config");
     const HostResult r = runHost(dir, [](EngineHost& host, std::size_t i) {
         if (i == 100 || i == 400) {
-            Engine& e = host.engine();
-            EngineConfig c = e.config();
-            const ParamId mon = e.schema().find("general.monitoring");
+            EngineConfig c = host.config();
+            const ParamId mon = host.schema().find("general.monitoring");
             c.set(mon, c.b(mon) ? 0.0 : 1.0);
-            const ParamId w = e.schema().find("checks.bhop.weight");
+            const ParamId w = host.schema().find("checks.bhop.weight");
             if (w != kNoParam) c.set(w, c.value(w) * 1.5);
-            e.setConfig(c);   // what SettingsSync does at the top of a pump
+            host.setConfig(c);   // what the runtime's settings sync does at the top of a pump (P7D: the host owns it)
         }
         if (i == 101) {
             std::uint64_t theirs = 0;
             host.rust().digest(kDigestConfig, 0, theirs);
-            EXPECT(theirs == configDigest(host.engine().config()), "the Rust engine runs the view's configuration");
+            EXPECT(theirs == configDigest(host.config()) && theirs == configDigest(host.engine().config()),
+                   "the Rust engine runs the host's configuration (and the view shows it)");
         }
     });
     EXPECT(r.status.state == EngineState::Running && r.status.viewRepairs == 0, "configuration changes mid-session: %s", r.status.reason.c_str());
+}
+
+// ── P7D: the runtime's queries (P7D_PLAN.md V1, V3, V5, V6) ──────────────────────────────────
+
+// Every call's answers equal the view's (the host's checked reference); the runtime's reads, explicitly
+// compared here too, are the Rust engine's.
+void queriesEqualTheView() {
+    const fs::path dir = tempDir("vigil-host-queries");
+    writeUsersMarks(dir);
+    std::size_t compared = 0, withAlerts = 0;
+    std::string firstBad;
+    const HostResult r = runHost(dir, [&](EngineHost& host, std::size_t i) {
+        if (i == 0) return;
+        const RuntimeState& s = host.queryState();
+        const std::vector<RuntimePlayer>& p = host.queryPlayers();
+        const std::vector<RuntimeAlert> a = host.queryAlerts(0);
+        std::string d = firstDifference(s, viewState(host.engine()));
+        if (d.empty()) d = firstDifference(p, viewPlayers(host.engine()));
+        if (d.empty()) d = firstDifference(a, viewAlerts(host.engine(), 0));
+        if (!d.empty() && firstBad.empty()) firstBad = "frame " + std::to_string(i) + ": " + d;
+        ++compared;
+        if (!a.empty()) ++withAlerts;
+        if (i == 300) host.engine().marks().setWatch("name:Edited", "Edited", true);   // an edit in the UI
+    });
+    EXPECT(firstBad.empty(), "the runtime's reads equal the view's (%s)", firstBad.c_str());
+    EXPECT(compared == 599 && withAlerts > 0, "read after every frame (%zu), alerts among them (%zu)", compared, withAlerts);
+    EXPECT(r.status.queryChecks >= 601 && r.status.queryDifferences == 0 && r.status.declaration == "rust",
+           "the host checked every call (%llu checks, %u differences, declaration %s)", static_cast<unsigned long long>(r.status.queryChecks),
+           r.status.queryDifferences, r.status.declaration.c_str());
+    const std::string log = readAll(dir / "logs" / "runtime.log");
+    EXPECT(log.find("runtime queries: " + std::to_string(r.status.queryChecks) + " checks, no differences") != std::string::npos,
+           "the game-close line reports them");
+}
+
+// A difference between the Rust answers and the view's is reported once (log and file) and stops the
+// comparison; the runtime keeps reading the Rust engine.
+void queryDifferenceIsReported() {
+    const fs::path dir = tempDir("vigil-host-query-difference");
+    float rustSuspicion = -1.f, readSuspicion = -2.f;
+    const HostResult r = runHost(dir, [&](EngineHost& host, std::size_t i) {
+        if (i == 250) {
+            host.tamperReference = [](std::vector<RuntimePlayer>& p) {
+                for (RuntimePlayer& x : p) if (!x.local) { x.suspicion += 1.f; break; }
+            };
+        }
+        if (i == 400) {
+            for (const RuntimePlayer& x : viewPlayers(host.engine())) if (!x.local) { rustSuspicion = x.suspicion; break; }
+            for (const RuntimePlayer& x : host.queryPlayers()) if (!x.local) { readSuspicion = x.suspicion; break; }
+        }
+    });
+    EXPECT(r.status.queryDifferences == 1 && r.status.firstQueryDifference.find("suspicion") != std::string::npos,
+           "one difference, named (%u: %s)", r.status.queryDifferences, r.status.firstQueryDifference.c_str());
+    EXPECT(r.status.queryChecks == 251 && r.status.state == EngineState::Running, "the comparison stopped there, the engine runs (%llu checks)",
+           static_cast<unsigned long long>(r.status.queryChecks));
+    EXPECT(rustSuspicion == readSuspicion, "the runtime still reads the Rust engine's answers");
+    std::size_t reports = 0;
+    std::string report;
+    if (fs::exists(dir / "shadow")) {
+        for (const auto& e : fs::directory_iterator(dir / "shadow")) { ++reports; report = readAll(e.path()); }
+    }
+    EXPECT(reports == 1 && report.find("first difference: player") != std::string::npos && report.find("--- the view ---") != std::string::npos,
+           "one report with both answers");
+    const std::string log = readAll(dir / "logs" / "runtime.log");
+    EXPECT(countOf(log, "the runtime's queries differ from the view") == 1 && log.find("1 difference") != std::string::npos, "logged once, and at close");
+}
+
+// The fallback (diagnostics.viewQueries) answers from the view; without it, a stopped engine answers none
+// (P7D_PLAN.md §6, D1), and a query on a poisoned engine answers none until the next call restarts it.
+void queryFallbackAndFailures() {
+    const fs::path dir = tempDir("vigil-host-query-fallback");
+    std::size_t viewPlayersAfterStop = 0, rustPlayersAfterStop = 7, fallbackPlayersAfterStop = 0;
+    int armed = 0;
+    const auto panics = panicAt({200, 400}, armed);
+    const HostResult r = runHost(dir, [&](EngineHost& host, std::size_t i) {
+        panics(host, i);
+        if (i == 150) {
+            host.setViewQueries(true);
+            const std::string d = firstDifference(host.queryPlayers(), viewPlayers(host.engine()));
+            EXPECT(d.empty() && !host.queryPlayers().empty() && host.status().viewQueries, "the fallback answers the view's players");
+            host.setViewQueries(false);
+        }
+        if (i == 450) {
+            viewPlayersAfterStop = host.engine().session().players().size();
+            rustPlayersAfterStop = host.queryPlayers().size();
+            host.setViewQueries(true);
+            fallbackPlayersAfterStop = host.queryPlayers().size();
+            host.setViewQueries(false);
+        }
+    });
+    EXPECT(r.status.state == EngineState::Stopped, "stopped: %s", r.status.reason.c_str());
+    EXPECT(rustPlayersAfterStop == 0 && viewPlayersAfterStop > 0 && fallbackPlayersAfterStop == viewPlayersAfterStop,
+           "stopped: no players from the queries (%zu), the fallback reads the view's last state (%zu of %zu)", rustPlayersAfterStop,
+           fallbackPlayersAfterStop, viewPlayersAfterStop);
+    // A query on a poisoned engine: nothing; the next call restarts it.
+    const fs::path pdir = tempDir("vigil-host-query-poisoned");
+    std::size_t poisonedPlayers = 7;
+    std::uint64_t seqAfter = 1;
+    const HostResult p = runHost(pdir, [&](EngineHost& host, std::size_t i) {
+        if (i == 300) {
+            host.rust().selftestPanic();
+            host.noteExternalChange();
+            poisonedPlayers = host.queryPlayers().size();
+        }
+        if (i == 301) seqAfter = host.queryState().alertSeq;
+    });
+    EXPECT(poisonedPlayers == 0 && p.status.state == EngineState::Restarted && p.generation == 1 && p.status.queryDifferences == 0,
+           "a poisoned engine answers none, then a fresh engine takes over (%s)", p.status.reason.c_str());
+    EXPECT(seqAfter == 0, "its alerts start over");
+}
+
+// The declaration from Rust equals the C++ model's: the document byte for byte, every warning predicate on
+// a value grid (P7D_PLAN.md V3); and the parser refuses what it must and reads back exactly.
+void declarationFromRust() {
+    EngineHost host;
+    host.initialize();
+    const ConfigSchema& rust = host.schema();
+    const ConfigSchema& model = host.engine().schema();
+    EXPECT(host.status().declaration == "rust" && &rust != &model, "the host declares the Rust engine's parameters");
+    EXPECT(schemaToJson(rust, 2) == schemaToJson(model, 2) && rust.compatible(model), "the same document (%zu parameters)", rust.size());
+    std::size_t predicates = 0, points = 0;
+    std::string bad;
+    for (std::size_t k = 0; k < model.size(); ++k) {
+        const ParamSpec& a = rust.params()[k];
+        const ParamSpec& b = model.params()[k];
+        if (static_cast<bool>(a.warnWhen) != static_cast<bool>(b.warnWhen)) { bad = b.key + " (presence)"; break; }
+        if (!b.warnWhen) continue;
+        ++predicates;
+        for (int i = -400; i <= 400 && bad.empty(); ++i) {
+            const double v = i * 0.25;
+            ++points;
+            if (a.warnWhen(ParamView{v}) != b.warnWhen(ParamView{v})) bad = b.key + " at " + std::to_string(v);
+        }
+        const double odd[] = {-0.0, 1e9, -1e9, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()};
+        for (double v : odd) {
+            if (bad.empty() && a.warnWhen(ParamView{v}) != b.warnWhen(ParamView{v})) bad = b.key + " at an extreme value";
+        }
+    }
+    EXPECT(bad.empty() && predicates > 0, "every warning predicate answers as the C++ model's (%zu predicates, %zu points%s%s)", predicates, points,
+           bad.empty() ? "" : "; differs: ", bad.c_str());
+    // The parser.
+    const std::string doc = schemaToJson(model, 2);
+    ConfigSchema back;
+    std::string error;
+    EXPECT(schemaFromJson(doc, {}, back, error) && schemaToJson(back, 2) == doc, "the round trip is exact: %s", error.c_str());
+    const std::string refused[] = {
+        "", "[]", "{\"kind\":\"vigil-engine-config\",\"format\":1,\"parameters\":[]}", "{\"kind\":\"vigil-engine-schema\",\"format\":2,\"parameters\":[]}",
+        "{\"kind\":\"vigil-engine-schema\",\"format\":1,\"parameters\":[{\"key\":\"a\",\"type\":\"bool\",\"default\":1}]}",
+        "{\"kind\":\"vigil-engine-schema\",\"format\":1,\"parameters\":[{\"key\":\"a\",\"type\":\"text\",\"default\":true}]}",
+        "{\"kind\":\"vigil-engine-schema\",\"format\":1,\"parameters\":[{\"key\":\"a\",\"type\":\"bool\",\"default\":true,\"label\":\"\",\"group\":\"\","
+        "\"advanced\":false,\"tooltip\":\"\"},{\"key\":\"a\",\"type\":\"bool\",\"default\":true,\"label\":\"\",\"group\":\"\",\"advanced\":false,\"tooltip\":\"\"}]}",
+        "{\"kind\":\"vigil-engine-schema\",\"format\":1,\"parameters\":[{\"key\":\"a\",\"type\":\"int\",\"default\":1,\"min\":0,\"max\":1,\"step\":1,"
+        "\"decimals\":0.5,\"unit\":\"\",\"label\":\"\",\"group\":\"\",\"advanced\":false,\"tooltip\":\"\"}]}",
+        "{\"kind\":\"vigil-engine-schema\",\"format\":1,\"parameters\":[{\"key\":\"a\",\"type\":\"choice\",\"default\":0,\"choices\":[1],"
+        "\"label\":\"\",\"group\":\"\",\"advanced\":false,\"tooltip\":\"\"}]}",
+        // A unit the declaration does not know (ParamRange::unit must stay valid for the process).
+        "{\"kind\":\"vigil-engine-schema\",\"format\":1,\"parameters\":[{\"key\":\"a\",\"type\":\"int\",\"default\":1,\"min\":0,\"max\":1,\"step\":1,"
+        "\"decimals\":0,\"unit\":\"furlongs\",\"label\":\"\",\"group\":\"\",\"advanced\":false,\"tooltip\":\"\"}]}",
+    };
+    std::size_t n = 0;
+    for (const std::string& t : refused) {
+        ConfigSchema s;
+        if (!schemaFromJson(t, {}, s, error) && !error.empty()) ++n;
+    }
+    EXPECT(n == std::size(refused), "malformed declarations refused (%zu of %zu)", n, std::size(refused));
+    ConfigSchema known;
+    EXPECT(schemaFromJson("{\"kind\":\"vigil-engine-schema\",\"format\":1,\"parameters\":[{\"key\":\"a\",\"type\":\"int\",\"default\":1,\"min\":0,"
+                          "\"max\":1,\"step\":1,\"decimals\":0,\"unit\":\"ticks\",\"label\":\"\",\"group\":\"\",\"advanced\":false,\"tooltip\":\"\"}]}",
+                          {}, known, error) &&
+               std::strcmp(known.spec(0).range.unit, "ticks") == 0,
+           "the same parameter with a known unit is read: %s", error.c_str());
 }
 
 void abiChecks() {
@@ -391,6 +566,10 @@ int main(int argc, char** argv) {
         {"a broken view is repaired", brokenViewIsRepaired},
         {"golden trace with host events", goldenWithHostEvents},
         {"configuration changes reach the Rust engine", configChangesReachRust},
+        {"the runtime's queries equal the view", queriesEqualTheView},
+        {"a query difference is reported", queryDifferenceIsReported},
+        {"query fallback and failures", queryFallbackAndFailures},
+        {"the declaration comes from Rust", declarationFromRust},
         {"abi and start checks", abiChecks},
         {"user marks round trip", userMarksRoundTrip},
         {"refusals leave the engine usable", refusalsLeaveTheEngineUsable},

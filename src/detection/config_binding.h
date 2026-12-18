@@ -53,6 +53,11 @@ private:
 // when a new snapshot was handed to the engine.
 class SettingsSync {
 public:
+    // The runtime and the preview (RUST_PLAN P7D): a fresh snapshot of `schema` (the host's, the Rust
+    // engine's declaration) in `out` when the registry or the schema changed; the caller hands it to the
+    // host (EngineHost::setConfig).
+    bool sync(const std::shared_ptr<const ConfigSchema>& schema, const Settings& registry, EngineConfig& out);
+    // The C++ model's engines (VigilParity and the model suites, until the P7D completion).
     bool sync(Engine& engine, const Settings& registry);
 
 private:

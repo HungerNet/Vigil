@@ -1,30 +1,39 @@
 #!/usr/bin/env python3
-"""Page parity (RUST_PLAN P7C, P7C_PLAN.md V1, V3, V4): the Rust UI shows and does what the C++ UI does.
+"""Page references (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md §4.2, V1): the Rust interface shows
+and does what the C++ interface did when it was removed.
 
-`VigilPreview --ui compare` runs both interfaces in one process from the same engine state, the same
-frames, clock and input, each drawing into the framebuffer in turn; it counts the pixels in which the
-two final frames differ and prints each interface's probes (focus order and focused control, the
-navigation state, search results). Nothing differs from run to run, so the tolerance is 0.
+Until 1.0-dev.28 this instrument compared the two interfaces in one process (`VigilPreview --ui compare`).
+P7C-1 removed the C++ interface; before it did, every capture was frozen from that comparison into
+tests/fixtures/ui-reference/pages.json: the frame's digest (FNV-1a 64 of its RGBA bytes) and every probe
+(focus order and focused control, navigation state, labels, search results). The check now runs the Rust
+interface alone (`VigilPreview --reference`: fixed clock, fixed version, the world band cleared) and
+compares both. Nothing differs from run to run, so the tolerance is 0.
 
-  views     every page, tab, overlay and state (V1) under every theme and at each scale; the state and
-            focus probes of both interfaces after the capture must be equal too
+  views     every page, tab, overlay and state (V1) under every theme at 0.8 and 1.4, and at 1.0 under
+            theme 0; the state, focus and labels probes after the capture
   keyboard  scripted key sequences (Tab, Shift+Tab, Ctrl+1..7, Ctrl+K, /, arrows, Enter, Backspace,
             Escape layering) with a probe after every key (V3)
-  search    a corpus of queries; both interfaces' result lists (group, score, title, subtitle) (V4)
+  search    a corpus of queries; the result lists (group, score, title, subtitle) (V4)
 
-Input given to both interfaces in one process must not mutate shared state (both would perform it):
-mutating workflows run on each interface separately (ui_workflows.py, V2).
+Frame digests are exact only on the renderer they were recorded on (the references name it). On another
+renderer the probes are still compared and the pixels are reported as not compared; --anchor records
+that renderer's digests once every probe matches (P7C_COMPLETION_PLAN.md §4.3).
 
   python tools/ci/page_parity.py --preview build/VigilPreview.exe --work page-parity
+  python tools/ci/page_parity.py --preview build/VigilPreview.exe --work page-parity --anchor
 
---themes (default 0-8), --scales (default 0.8,1.4), --phases (default views,keyboard,search), --only
-(view name substrings), --jobs (default: half the processors), --keep (keep every PNG; by default only
-the captures that differ and a review set are kept). Exit 0 equal, 1 a difference, 2 a run failed,
-77 no OpenGL framebuffer objects (CTest skips).
+--freeze made the references, from a preview that still had the C++ interface (1.0-dev.28 with the
+harness changes of P7C_COMPLETION_PLAN.md §4.1): each capture ran in comparison (0 differing pixels and
+equal probes required) and alone with --reference (its probes equal the comparison's, the real version
+and build replaced by the fixed ones); the captures whose two digests differ are the ones that show the
+version, and are listed in the references. --themes, --scales, --phases, --only, --jobs, --keep as
+before. Exit 0 equal, 1 a difference, 2 a run failed, 77 no OpenGL framebuffer objects (CTest skips).
 """
 
 import argparse
 import concurrent.futures
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -33,6 +42,10 @@ import sys
 
 VK_TAB, VK_RETURN, VK_ESCAPE, VK_BACK, VK_SPACE = 9, 13, 27, 8, 32
 VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN = 37, 38, 39, 40
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_REFERENCE = os.path.join(HERE, "..", "..", "tests", "fixtures", "ui-reference", "pages.json")
+REFERENCE_VERSION, REFERENCE_BUILD = "1.0-reference", "reference"
 
 # Each view: name, preview arguments, script lines ("frame action args"; the page opens at frame 1).
 VIEWS = [
@@ -158,7 +171,7 @@ def traces(text):
     cur, body = None, []
     for line in text.replace("\r", "").split("\n"):
         if cur is None:
-            m = re.match(r"^trace (cpp|rust) (.*)$", line)
+            m = re.match(r"^trace (cpp|rust|ui) (.*)$", line)
             if m:
                 cur, body = (m.group(1), m.group(2)), []
         elif line == "end trace":
@@ -171,69 +184,100 @@ def traces(text):
     return out
 
 
-def compare_traces(text):
-    """The probes whose two sides differ, as (probe, cpp, rust); and the number compared."""
-    t = traces(text)
-    bad, n = [], 0
-    for (side, probe, k), body in sorted(t.items()):
-        if side != "cpp":
-            continue
-        n += 1
-        other = t.get(("rust", probe, k))
-        if other != body:
-            bad.append((f"{probe} #{k}", body, other))
-    if any(side == "rust" and ("cpp", p, k) not in t for side, p, k in t):
-        bad.append(("unpaired", "", ""))
-    return bad, n
+def side_probes(text, side):
+    """[(probe, n, body)] of one side, in a stable order."""
+    return sorted((p, n, b) for (s, p, n), b in traces(text).items() if s == side)
 
 
-def first_difference(a, b):
+def first_difference(a, b, left="reference", right="now"):
     a, b = (a or "").split("\n"), (b or "").split("\n")
     for i in range(max(len(a), len(b))):
         x, y = a[i] if i < len(a) else "<none>", b[i] if i < len(b) else "<none>"
         if x != y:
-            return f"line {i + 1}: cpp {x!r} / rust {y!r}"
+            return f"line {i + 1}: {left} {x!r} / {right} {y!r}"
     return "equal"
 
 
-def capture(preview, work, name, args, script, theme, scale, probes, keep):
+def digest_of(text, side):
+    m = re.search(rf"^digest {side} ([0-9a-f]{{16}})\s*$", text, re.M)
+    return m.group(1) if m else None
+
+
+def renderer_of(text):
+    m = re.search(r"^renderer (.*?)\s*$", text, re.M)
+    return m.group(1) if m else "?"
+
+
+def repairs_bad(text):
+    """V6 while the C++ view remains (until P7C-3): the engine host made no repairs."""
+    m = re.search(r"engine host: \d+ view updates, \d+ checks, (\d+) repairs", text)
+    return [] if m is None or m.group(1) == "0" else [("view repairs (V6)", "0", m.group(1))]
+
+
+def body_hash(body):
+    return hashlib.sha1(body.encode("utf-8")).hexdigest()[:16]
+
+
+def capture(preview, work, name, args, script, theme, scale, probes, keep, mode, version):
+    """One capture. mode 'reference' runs the Rust interface alone (--reference); mode 'freeze' also runs
+    the comparison of the two interfaces (a preview of 1.0-dev.28)."""
     d = os.path.join(work, name)
     os.makedirs(d, exist_ok=True)
     tag = f"t{theme}-s{scale}"
-    data = os.path.join(d, f"{tag}-data")  # a data folder of its own: the jobs run in parallel
-    cmd = [preview, "--ui", "compare", "--fixed-clock", "--require-fbo", "--data", data, "--shot", os.path.join(d, f"{tag}.png"),
-           "--theme", str(theme), "--scale", scale] + args
+    extra = []
     for p in probes:
-        cmd += ["--trace", p]
+        extra += ["--trace", p]
     if script:
         sp = os.path.join(d, f"{tag}.script")
         with open(sp, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(script) + "\n")
-        cmd += ["--script", sp]
+        extra += ["--script", sp]
         if "--frames" not in args:
             last = max(int(s.split()[0]) for s in script)
-            cmd += ["--frames", str(max(90, last + 12))]
-    rc, text = run(cmd)
-    shutil.rmtree(data, ignore_errors=True)
-    with open(os.path.join(d, f"{tag}.txt"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    m = re.search(r"compare: (\d+) differing pixels of (\d+)", text)
-    pixels = int(m.group(1)) if m else -1
-    total = int(m.group(2)) if m else 0
-    bad, n = compare_traces(text)
-    m2 = re.search(r"engine host: \d+ view updates, \d+ checks, (\d+) repairs", text)
-    if not m2 or m2.group(1) != "0":
-        bad.append(("view repairs (V6)", "0", m2.group(1) if m2 else "<none>"))
-    if pixels == 0 and not keep:
-        for side in ("cpp", "rust"):
-            p = os.path.join(d, f"{tag}-{side}.png")
-            # A review set stays: theme 0 and 4 at each scale (the Rust side only).
-            if side == "cpp" or theme not in (0, 4):
-                try:
-                    os.remove(p)
-                except OSError:
-                    pass
-    return dict(name=name, tag=tag, rc=rc, text=text, pixels=pixels, total=total, bad=bad, probes=n)
+            extra += ["--frames", str(max(90, last + 12))]
+
+    def one(ui, flag, suffix):
+        data = os.path.join(d, f"{tag}{suffix}-data")  # a data folder of its own: the jobs run in parallel
+        png = os.path.join(d, f"{tag}{suffix}.png")
+        cmd = [preview, "--ui", ui, flag, "--require-fbo", "--data", data, "--shot", png,
+               "--theme", str(theme), "--scale", scale] + args + extra
+        rc, text = run(cmd)
+        shutil.rmtree(data, ignore_errors=True)
+        with open(os.path.join(d, f"{tag}{suffix}.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        return rc, text, png
+
+    rc, text, png = one("rust", "--reference", "")
+    r = dict(name=name, tag=tag, key=f"{name} {tag}", rc=rc, text=text, digest=digest_of(text, "ui"),
+             renderer=renderer_of(text), probes=side_probes(text, "rust"), bad=repairs_bad(text))
+    if mode == "freeze" and rc == 0:
+        crc, ctext, _ = one("compare", "--fixed-clock", "-compare")
+        r["compare_rc"] = crc
+        m = re.search(r"compare: (\d+) differing pixels of (\d+)", ctext)
+        r["compare_pixels"] = int(m.group(1)) if m else -1
+        r["compare_digest"] = digest_of(ctext, "rust")
+        cpp, rust = side_probes(ctext, "cpp"), side_probes(ctext, "rust")
+        if cpp != rust:
+            r["bad"].append(("comparison probes", repr(cpp)[:400], repr(rust)[:400]))
+        # The reference run's probes are the comparison's, with the fixed version and build.
+        real_version, real_build = version
+        fixed = [(p, n, b.replace(real_version, REFERENCE_VERSION).replace(real_build, REFERENCE_BUILD)) for p, n, b in cpp]
+        if fixed != r["probes"]:
+            for (p, n, a), (_, _, b) in zip(fixed, r["probes"]):
+                if a != b:
+                    r["bad"].append((f"{p} #{n} (reference run against the comparison)", a, b))
+                    break
+            else:
+                r["bad"].append(("probe count", str(len(fixed)), str(len(r["probes"]))))
+        r["bad"] += repairs_bad(ctext)
+    if not keep and rc == 0 and theme not in (0, 4):
+        for p in (png, png.replace(".png", "-compare.png"), png.replace(".png", "-compare-cpp.png"),
+                  png.replace(".png", "-compare-rust.png")):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    return r
 
 
 def theme_list(spec):
@@ -247,12 +291,52 @@ def theme_list(spec):
     return out
 
 
+def jobs_for(args):
+    phases = set(args.phases.split(","))
+    only = [s for s in args.only.split(",") if s]
+    pick = lambda n: not only or any(s in n for s in only)  # noqa: E731
+    scales = [s.strip() for s in args.scales.split(",")]
+    jobs = []
+    if "views" in phases:
+        for name, a, script in VIEWS:
+            if not pick(name):
+                continue
+            for theme in theme_list(args.themes):
+                for scale in scales:
+                    jobs.append((name, a, script, theme, scale, ["state", "focus", "labels"]))
+            if args.unit_scale:
+                jobs.append((name, a, script, 0, "1", ["state", "focus", "labels"]))
+    if "keyboard" in phases:
+        for name, a, script in KEYBOARD:
+            if pick(name):
+                for scale in scales:
+                    jobs.append((name, a, script, 0, scale, ["state", "focus"]))
+    if "search" in phases and pick("search-corpus"):
+        # Before and after the Records page has scanned the saved profiles.
+        for name, page in (("search-corpus", "overview"), ("search-corpus-records", "records")):
+            jobs.append((name, ["--page", page, "--option", "records=1"], [], 0, "1",
+                         [f"search:{q}" for q in SEARCH_QUERIES]))
+    return jobs
+
+
+def read_version(path):
+    text = open(path, encoding="utf-8").read()
+    v = re.search(r'#define VIGIL_VERSION_STRING "([^"]+)"', text).group(1)
+    b = re.search(r'#define VIGIL_BUILD_ID "([^"]+)"', text).group(1)
+    return v, b
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--preview", required=True, help="VigilPreview.exe")
     ap.add_argument("--work", required=True, help="output directory (recreated)")
+    ap.add_argument("--reference", default=DEFAULT_REFERENCE, help="pages.json")
+    ap.add_argument("--freeze", action="store_true", help="make the references (a preview of 1.0-dev.28)")
+    ap.add_argument("--version-header", help="with --freeze: that build's generated core/version.h")
+    ap.add_argument("--anchor", action="store_true", help="record this renderer's digests (every probe must match)")
     ap.add_argument("--themes", default="0-8")
     ap.add_argument("--scales", default="0.8,1.4")
+    ap.add_argument("--no-unit-scale", dest="unit_scale", action="store_false", help="skip the 1.0 captures")
     ap.add_argument("--phases", default="views,keyboard,search")
     ap.add_argument("--only", default="", help="comma-separated substrings of view names")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
@@ -261,57 +345,125 @@ def main():
 
     shutil.rmtree(args.work, ignore_errors=True)
     os.makedirs(args.work)
-    phases = set(args.phases.split(","))
-    only = [s for s in args.only.split(",") if s]
-    pick = lambda n: not only or any(s in n for s in only)  # noqa: E731
-    scales = [s.strip() for s in args.scales.split(",")]
-    jobs = []
-    if "views" in phases:
-        for name, a, script in VIEWS:
-            if pick(name):
-                for theme in theme_list(args.themes):
-                    for scale in scales:
-                        jobs.append((name, a, script, theme, scale, ["state", "focus", "labels"]))
-    if "keyboard" in phases:
-        for name, a, script in KEYBOARD:
-            if pick(name):
-                for scale in scales:
-                    jobs.append((name, a, script, 0, scale, ["state", "focus"]))
-    if "search" in phases and pick("search-corpus"):
-        # Before and after the Records page has scanned the saved profiles (both stores learn them then).
-        for name, page in (("search-corpus", "overview"), ("search-corpus-records", "records")):
-            jobs.append((name, ["--page", page, "--option", "records=1"], [], 0, "1",
-                         [f"search:{q}" for q in SEARCH_QUERIES]))
+    jobs = jobs_for(args)
+    mode = "freeze" if args.freeze else "reference"
+    version = read_version(args.version_header) if args.freeze else ("", "")
+    ref = None
+    if not args.freeze:
+        with open(args.reference, encoding="utf-8") as f:
+            ref = json.load(f)
 
-    failures = differences = 0
-    captures = pixels_total = probes = 0
+    results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        futs = [ex.submit(capture, args.preview, args.work, n, a, s, t, sc, p, args.keep) for n, a, s, t, sc, p in jobs]
+        futs = [ex.submit(capture, args.preview, args.work, n, a, s, t, sc, p, args.keep, mode, version)
+                for n, a, s, t, sc, p in jobs]
         for fut in concurrent.futures.as_completed(futs):
             r = fut.result()
-            case = f"{r['name']} {r['tag']}"
-            if r["rc"] == 77:
-                print(f"page parity: skipped - {r['text'].strip() or 'no framebuffer objects'}")
+            if r["rc"] == 77 or r.get("compare_rc") == 77:
+                print(f"page parity: skipped - {r['text'].strip()[-200:] or 'no framebuffer objects'}")
                 return 77
-            if r["rc"] != 0 or r["pixels"] < 0:
-                print(f"page parity: {case}: the preview failed (exit {r['rc']}):\n{r['text'][-2000:]}")
-                failures += 1
-                continue
-            captures += 1
-            pixels_total += r["total"]
-            probes += r["probes"]
-            if r["pixels"]:
-                print(f"page parity: {case}: {r['pixels']} of {r['total']} pixels differ")
+            results.append(r)
+    results.sort(key=lambda r: r["key"])
+
+    failures = [r for r in results if r["rc"] != 0 or r["digest"] is None or r.get("compare_rc", 0) != 0
+                or r.get("compare_pixels", 0) < 0]
+    for r in failures:
+        print(f"page parity: {r['key']}: the preview failed (exit {r['rc']}):\n{r['text'][-1500:]}")
+    ok = [r for r in results if r not in failures]
+    renderers = sorted({r["renderer"] for r in ok})
+    if len(renderers) > 1:
+        print(f"page parity: the captures ran on more than one renderer: {renderers}")
+        return 2
+    renderer = renderers[0] if renderers else "?"
+
+    if args.freeze:
+        differences = 0
+        version_views = []
+        for r in ok:
+            if r["compare_pixels"] != 0:
+                print(f"page parity: {r['key']}: the two interfaces differ in {r['compare_pixels']} pixels")
                 differences += 1
             for probe, a, b in r["bad"]:
-                print(f"page parity: {case}: probe {probe} differs: {first_difference(a, b)}")
+                print(f"page parity: {r['key']}: {probe}: {first_difference(a, b, 'cpp', 'rust')}")
                 differences += 1
-    print(f"page parity: {captures} captures ({len(VIEWS)} views, {len(KEYBOARD)} key sequences, "
-          f"{len(SEARCH_QUERIES)} queries), {pixels_total} pixels and {probes} probes compared; "
-          f"{differences} differences, {failures} failed runs")
+            if r["compare_digest"] != r["digest"]:
+                version_views.append(r["key"])
+        if differences or failures:
+            print(f"page parity: not frozen: {differences} differences, {len(failures)} failed runs")
+            return 1 if differences else 2
+        bodies, captures = {}, {}
+        for r in ok:
+            entry = []
+            for p, n, b in r["probes"]:
+                h = body_hash(b)
+                bodies[h] = b
+                entry.append([p, n, h])
+            captures[r["key"]] = entry
+        out = {
+            "comment": "Frozen by tools/ci/page_parity.py --freeze from 1.0-dev.28 (P7C_COMPLETION_PLAN.md §4.2): "
+                       "every capture's probes and, per renderer, its frame digest; the C++ and Rust interfaces "
+                       "agreed in every capture (0 differing pixels, equal probes).",
+            "frozen_from": f"{version[0]} build {version[1]}",
+            "version_views": sorted(version_views),
+            "renderers": {renderer: {r["key"]: r["digest"] for r in ok}},
+            "captures": captures,
+            "probes": dict(sorted(bodies.items())),
+        }
+        os.makedirs(os.path.dirname(os.path.abspath(args.reference)), exist_ok=True)
+        with open(args.reference, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(out, f, indent=1, ensure_ascii=False, sort_keys=False)
+            f.write("\n")
+        print(f"page parity: froze {len(ok)} captures on {renderer} ({len(bodies)} distinct probe bodies; "
+              f"{len(version_views)} captures show the version: {', '.join(version_views) or 'none'})")
+        return 0
+
+    # Check (and --anchor).
+    digests = ref["renderers"].get(renderer)
+    differences, compared_pixels, compared_probes, missing = 0, 0, 0, 0
+    for r in ok:
+        want = ref["captures"].get(r["key"])
+        if want is None:
+            print(f"page parity: {r['key']}: not in the references")
+            missing += 1
+            continue
+        got = [(p, n, b) for p, n, b in r["probes"]]
+        if [(p, n) for p, n, _ in want] != [(p, n) for p, n, _ in got]:
+            print(f"page parity: {r['key']}: probes {[(p, n) for p, n, _ in got]} instead of {[(p, n) for p, n, _ in want]}")
+            differences += 1
+        for (p, n, h), (_, _, b) in zip(want, got):
+            compared_probes += 1
+            if body_hash(b) != h:
+                print(f"page parity: {r['key']}: probe {p} #{n} differs: {first_difference(ref['probes'][h], b)}")
+                differences += 1
+        for probe, a, b in r["bad"]:
+            print(f"page parity: {r['key']}: {probe}: {first_difference(a, b)}")
+            differences += 1
+        if digests is not None:
+            compared_pixels += 1
+            if digests.get(r["key"]) != r["digest"]:
+                print(f"page parity: {r['key']}: frame {r['digest']} instead of {digests.get(r['key'])}")
+                differences += 1
+    unrun = 0 if (args.only or args.phases != "views,keyboard,search" or args.themes != "0-8" or args.scales != "0.8,1.4"
+                  or not args.unit_scale) else len(set(ref["captures"]) - {r["key"] for r in results})
+    if unrun:
+        print(f"page parity: {unrun} referenced captures were not run")
+    print(f"page parity: {len(ok)} captures ({len(VIEWS)} views, {len(KEYBOARD)} key sequences, {len(SEARCH_QUERIES)} queries) "
+          f"on {renderer}; {compared_probes} probes and {compared_pixels} frames compared"
+          + ("" if digests is not None else " (no frozen digests for this renderer: pixels not compared)")
+          + f"; {differences} differences, {missing + unrun} missing, {len(failures)} failed runs")
+    if args.anchor:
+        if differences or missing or failures:
+            print("page parity: not anchored: every probe must match first")
+            return 1
+        ref["renderers"][renderer] = {r["key"]: r["digest"] for r in ok}
+        with open(args.reference, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(ref, f, indent=1, ensure_ascii=False, sort_keys=False)
+            f.write("\n")
+        print(f"page parity: anchored {len(ok)} frame digests for {renderer}")
+        return 0
     if failures:
         return 2
-    return 1 if differences else 0
+    return 1 if differences or missing or unrun else 0
 
 
 if __name__ == "__main__":

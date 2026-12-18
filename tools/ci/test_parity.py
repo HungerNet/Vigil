@@ -16,7 +16,8 @@ with --nocapture, and requires for every C++ test:
 Since the C++ engine was removed (RUST_PLAN P5) the C++ suites drive the Rust engine through the
 DLL's engine host (tests/engine_world.h). The C++ tests of removed units are listed with class
 "retired" and the counts of their last C++ run: their Rust twin must still match that record, and
-the C++ suite must no longer contain them.
+the C++ suite must no longer contain them. A suite whose C++ executable was removed with its units
+(ui_logic, with the C++ interface: P7C-1) is marked "retired" itself: all its tests are records.
 
   python tools/ci/test_parity.py --cpp-dir build/Release --rust-dir rust [--markdown matrix.md]
 
@@ -74,13 +75,19 @@ def main():
 
     for suite, names in config["suites"].items():
         exe = os.path.join(args.cpp_dir, names["cpp"] + (".exe" if os.name == "nt" else ""))
-        code, out = run([exe, "--counts"])
-        if code not in (0, 1):
-            print(f"{exe} failed to run (exit {code})")
-            return 2
-        cpp = parse(out)
-        if code != 0:
-            problems.append(f"{suite}: the C++ suite itself fails")
+        if names.get("retired"):
+            # A whole suite retired (ui_logic, P7C-1): its executable must be gone; every test is a record.
+            cpp = {}
+            if os.path.exists(exe):
+                problems.append(f"{suite}: the suite is retired but {os.path.basename(exe)} still exists")
+        else:
+            code, out = run([exe, "--counts"])
+            if code not in (0, 1):
+                print(f"{exe} failed to run (exit {code})")
+                return 2
+            cpp = parse(out)
+            if code != 0:
+                problems.append(f"{suite}: the C++ suite itself fails")
         # Retired tests: the C++ side is their recorded last run.
         for (s_suite, s_name), s in special.items():
             if s_suite != suite or s["class"] != "retired":

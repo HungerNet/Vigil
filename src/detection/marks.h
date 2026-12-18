@@ -113,6 +113,8 @@ private:
 };
 
 double epochNowMs();
+// Tools only (VigilPreview --fixed-clock): epochNowMs() returns this value; 0 restores the real clock.
+void setEpochOverrideMs(double epochMs);
 std::string lowerName(const std::string& s);
 
 }  // namespace vigil::detection

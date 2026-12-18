@@ -1,7 +1,7 @@
-//! `src/ui/page_common.cpp`: what the pages share — titles and icons, health, "ago" labels, the page
+//! `src/ui/page_common.cpp` (removed in P7C-1; this is the implementation): what the pages share — titles and icons, health, "ago" labels, the page
 //! header, sorted players, sparklines, trends, the player avatar and presence.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use vigil_detection::check::CheckCategory;
 use vigil_detection::engine::Engine;
@@ -119,6 +119,19 @@ pub fn set_epoch_override(epoch_ms: f64) {
 pub fn epoch_now_ms() -> f64 {
     let v = f64::from_bits(EPOCH_OVERRIDE.load(Ordering::Relaxed));
     if v != 0.0 { v } else { vigil_detection::clock::system_epoch_ms() }
+}
+
+/// The tick cost the pages show (average, peak): the engine's measured cost, or 0 while the preview
+/// harness makes or checks the frozen interface references (P7C completion, command 16), because
+/// measured time differs from run to run. Never set in the game.
+static FIXED_TICK_COST: AtomicBool = AtomicBool::new(false);
+
+pub fn set_fixed_tick_cost(fixed: bool) {
+    FIXED_TICK_COST.store(fixed, Ordering::Relaxed);
+}
+
+pub fn tick_cost_micros(avg: f64, peak: f64) -> (f64, f64) {
+    if FIXED_TICK_COST.load(Ordering::Relaxed) { (0.0, 0.0) } else { (avg, peak) }
 }
 
 pub fn epoch_ago_label(epoch_ms: f64) -> String {

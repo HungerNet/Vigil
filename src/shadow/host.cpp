@@ -3,9 +3,14 @@
 #include "../core/log.h"
 #include "digest.h"
 #include "view.h"
+#include "view_reference.h"
+#include "vigil_rs.h"
 
 #include <algorithm>
 #include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
 
 namespace vigil::shadow {
 
@@ -26,17 +31,58 @@ void coreLog(const std::string& channel, const std::string& message) { log::writ
 EngineHost::EngineHost() = default;
 EngineHost::~EngineHost() = default;
 
-void EngineHost::initialize() { view_.initialize(); }
+void EngineHost::initialize() {
+    view_.initialize();
+    // P7D: the declaration is the Rust engine's. Its warning predicates are the Rust engine's too.
+    std::string document, why;
+    auto schema = std::make_shared<ConfigSchema>();
+    if (rustDeclaration(document, why)) {
+        const WarnFactory warns = [](std::size_t index) {
+            return [index](const ParamView& v) { return rustWarns(index, v.value); };
+        };
+        if (!schemaFromJson(document, warns, *schema, why)) {
+            why = "the Rust declaration could not be read: " + why;
+        } else if (schemaToJson(*schema, 2) != document) {
+            why = "the Rust declaration did not read back exactly";
+        } else {
+            why.clear();
+        }
+    }
+    if (why.empty()) {
+        schema_ = std::move(schema);
+        declaration_ = "rust";
+    } else {
+        // No Rust engine can start with this library either (the host reports why at start()).
+        schema_ = view_.schemaPtr();
+        declaration_ = why;
+        log::writef("runtime", "engine host: %s; the parameters are declared by the C++ model", why.c_str());
+    }
+    config_ = EngineConfig(schema_);
+    view_.setConfig(config_);
+}
 
-bool EngineHost::start(const HostFiles& files, const HostOptions& options, const std::function<void(Engine&)>& configure,
-                       double nowMs) {
+void EngineHost::setConfig(const EngineConfig& config) {
+    if (config.schema() == schema_.get()) {
+        config_ = config;
+    } else {
+        // Another schema object of the same declaration (a tool's): the same values, on the host's schema.
+        EngineConfig rebased(schema_);
+        if (config.schema() && config.schema()->compatible(*schema_)) {
+            for (std::size_t i = 0; i < config.size(); ++i) rebased.set(static_cast<ParamId>(i), config.value(static_cast<ParamId>(i)));
+        }
+        config_ = std::move(rebased);
+    }
+    // The checked reference runs the same configuration (it is never computed with, but its dump shows it).
+    view_.setConfig(config_);
+}
+
+bool EngineHost::start(const HostFiles& files, const HostOptions& options, double nowMs) {
     files_ = files;
     options_ = options;
     if (!options_.log) options_.log = coreLog;
     // The view starts empty: its marks must never be mistaken for a user's edit and pushed over the
     // file the Rust engine is about to load (P5 report, finding P5-3).
     viewMarksRevision_ = view_.marks().revision();
-    configure(view_);
     if (!startRust()) {
         state_ = EngineState::Unavailable;
         reason_ = "the Rust engine could not start: " + failure_;
@@ -80,6 +126,7 @@ void EngineHost::resetSession(double nowMs) { call(Op::Reset, nullptr, nowMs); }
 
 void EngineHost::call(Op op, const WorldFrame* f, double nowMs) {
     if (!running()) return;
+    ++revision_;   // whatever happens, the queries read afresh
     const auto t0 = Clock::now();
     // 1. What the UI changed since the last call: the configuration and the marks.
     if (!pushConfig() || !pushMarks()) { failed(failure_, op, f, nowMs); return; }
@@ -93,6 +140,8 @@ void EngineHost::call(Op op, const WorldFrame* f, double nowMs) {
     if (!writeLog()) { failed(failure_, op, f, nowMs); return; }
     // 4. The view, proven equal to the Rust engine.
     if (!syncView(op == Op::Frame)) { failed(failure_, op, f, nowMs); return; }
+    // 5. The runtime's queries, checked against the view (P7D).
+    if (!checkQueries()) { failed(failure_, op, f, nowMs); return; }
     if (op == Op::Frame) {
         ++frames_;
         const double hostUs = std::max(0.0, micros(t0, Clock::now()) - rustUs);
@@ -103,9 +152,9 @@ void EngineHost::call(Op op, const WorldFrame* f, double nowMs) {
 }
 
 bool EngineHost::pushConfig() {
-    const std::uint64_t cfg = configDigest(view_.config());
+    const std::uint64_t cfg = configDigest(config_);
     if (configPushed_ && cfg == pushedConfig_) return true;
-    if (!rust_.setConfig(view_.config())) { failure_ = rust_.failure(); return false; }
+    if (!rust_.setConfig(config_)) { failure_ = rust_.failure(); return false; }
     std::uint64_t theirs = 0;
     if (!rust_.digest(kDigestConfig, 0, theirs)) { failure_ = rust_.failure(); return false; }
     if (theirs != cfg) { failure_ = "the Rust engine runs another configuration than the one it was given"; return false; }
@@ -253,6 +302,7 @@ void EngineHost::failed(const std::string& reason, Op op, const WorldFrame* f, d
 
 void EngineHost::stop(const std::string& reason) {
     rust_.destroy();
+    ++revision_;   // no engine: the queries answer none
     state_ = EngineState::Stopped;
     reason_ = reason;
     // No Rust engine is left to save the user's marks: the UI-side store becomes the file's writer,
@@ -279,8 +329,149 @@ void EngineHost::shutdown() {
     writeLog();
     log::writef("runtime", "engine host: the Rust engine stopped with the game (%llu frames, %llu view updates, %u repairs, %u restarts)",
                 static_cast<unsigned long long>(frames_), static_cast<unsigned long long>(viewUpdates_), viewRepairs_, restarts_);
+    if (queryDifferences_ == 0) {
+        log::writef("runtime", "engine host: runtime queries: %llu checks, no differences%s", static_cast<unsigned long long>(queryChecks_),
+                    viewQueries_ ? " (read from the view)" : "");
+    } else {
+        log::writef("runtime", "engine host: runtime queries: %llu checks, %u difference (%s); the comparison stopped there",
+                    static_cast<unsigned long long>(queryChecks_), queryDifferences_, firstQueryDifference_.c_str());
+    }
     rust_.destroy();
     closed_ = true;
+    ++revision_;
+}
+
+// ── The runtime's queries (P7D) ──────────────────────────────────────────────────────────────
+
+void EngineHost::setViewQueries(bool on) {
+    if (on == viewQueries_) return;
+    viewQueries_ = on;
+    ++revision_;
+    log::writef("runtime", "engine host: the runtime reads %s", on ? "the view (diagnostics.viewQueries)" : "the Rust engine");
+}
+
+bool EngineHost::rustQuery(std::uint32_t kind, std::uint64_t arg, std::string& out) {
+    if (!rust_.query(kind, arg, out)) {
+        failure_ = rust_.failure();
+        return false;
+    }
+    return true;
+}
+
+const RuntimeState& EngineHost::queryState() {
+    if (stateRev_ == revision_) return stateCache_;
+    stateRev_ = revision_;
+    stateCache_ = RuntimeState{};
+    if (viewQueries_) {
+        stateCache_ = viewState(view_);
+    } else if (running()) {
+        std::string bytes;
+        // A failed query (a caught panic poisons the engine) answers none; the next call restarts the engine.
+        if (rustQuery(VIGIL_RS_QUERY_STATE, 0, bytes) && !decodeState(bytes, stateCache_)) {
+            stateCache_ = RuntimeState{};
+            log::write("runtime", "engine host: a malformed state record from the Rust engine");
+        }
+    }
+    return stateCache_;
+}
+
+std::vector<RuntimeAlert> EngineHost::queryAlerts(std::uint64_t after) {
+    if (viewQueries_) return viewAlerts(view_, after);
+    std::vector<RuntimeAlert> out;
+    if (!running()) return out;
+    std::string bytes;
+    if (rustQuery(VIGIL_RS_QUERY_ALERTS, after, bytes) && !decodeAlerts(bytes, out)) {
+        out.clear();
+        log::write("runtime", "engine host: a malformed alerts record from the Rust engine");
+    }
+    return out;
+}
+
+const std::vector<RuntimePlayer>& EngineHost::queryPlayers() {
+    if (playersRev_ == revision_) return playersCache_;
+    playersRev_ = revision_;
+    playersCache_.clear();
+    if (viewQueries_) {
+        playersCache_ = viewPlayers(view_);
+    } else if (running()) {
+        std::string bytes;
+        if (rustQuery(VIGIL_RS_QUERY_PLAYERS, 0, bytes) && !decodePlayers(bytes, playersCache_)) {
+            playersCache_.clear();
+            log::write("runtime", "engine host: a malformed players record from the Rust engine");
+        }
+    }
+    return playersCache_;
+}
+
+// After every successful call: the Rust engine's answers against the view's (which the digests proved equal
+// to the Rust engine), every field, floats by bits. Returns false only when a query failed (the engine's
+// failure); a difference is reported and stops the comparison.
+bool EngineHost::checkQueries() {
+    if (!comparing_) return true;
+    std::string stateBytes, playersBytes, alertsBytes;
+    RuntimeState rs;
+    std::vector<RuntimePlayer> rp;
+    std::vector<RuntimeAlert> ra;
+    if (!rustQuery(VIGIL_RS_QUERY_STATE, 0, stateBytes) || !rustQuery(VIGIL_RS_QUERY_PLAYERS, 0, playersBytes)) return false;
+    if (!decodeState(stateBytes, rs) || !decodePlayers(playersBytes, rp)) {
+        queryDifference("a malformed record", "", "");
+        return true;
+    }
+    // Alerts: each compared once, when it appears (a fresh engine's sequence starts over).
+    if (rs.alertSeq < comparedSeq_) comparedSeq_ = 0;
+    if (rs.alertSeq > comparedSeq_) {
+        if (!rustQuery(VIGIL_RS_QUERY_ALERTS, comparedSeq_, alertsBytes)) return false;
+        if (!decodeAlerts(alertsBytes, ra)) {
+            queryDifference("a malformed alerts record", "", "");
+            return true;
+        }
+    }
+    const RuntimeState vs = viewState(view_);
+    std::string what = firstDifference(rs, vs);
+    if (!what.empty()) { queryDifference(what, describe(rs), describe(vs)); return true; }
+    std::vector<RuntimePlayer> vp = viewPlayers(view_);
+    if (tamperReference) tamperReference(vp);
+    what = firstDifference(rp, vp);
+    if (!what.empty()) { queryDifference(what, describe(rp), describe(vp)); return true; }
+    if (rs.alertSeq > comparedSeq_) {
+        const std::vector<RuntimeAlert> va = viewAlerts(view_, comparedSeq_);
+        what = firstDifference(ra, va);
+        if (!what.empty()) { queryDifference(what, describe(ra), describe(va)); return true; }
+        comparedSeq_ = rs.alertSeq;
+    }
+    ++queryChecks_;
+    // The answers just read are the current ones: the runtime's next reads use them.
+    if (!viewQueries_) {
+        stateCache_ = std::move(rs);
+        stateRev_ = revision_;
+        playersCache_ = std::move(rp);
+        playersRev_ = revision_;
+    }
+    return true;
+}
+
+void EngineHost::queryDifference(const std::string& what, const std::string& rustAnswer, const std::string& viewAnswer) {
+    ++queryDifferences_;
+    comparing_ = false;
+    firstQueryDifference_ = what;
+    std::string file;
+    if (!options_.reportDirectory.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(options_.reportDirectory, ec);
+        char stamp[32];
+        const std::time_t now = std::time(nullptr);
+        std::tm tmv{};
+        localtime_s(&tmv, &now);
+        std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tmv);
+        file = (std::filesystem::path(options_.reportDirectory) / (std::string("queries-difference-") + stamp + ".txt")).string();
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << "Vigil - the runtime's queries differ from the view (RUST_PLAN P7D)\n"
+            << "first difference: " << what << "\nframes: " << frames_ << ", checks before: " << queryChecks_
+            << "\n\n--- the Rust engine ---\n" << rustAnswer << "\n--- the view ---\n" << viewAnswer;
+        if (!out) file.clear();
+    }
+    log::writef("runtime", "engine host: the runtime's queries differ from the view in %s%s%s; the comparison stops (the runtime keeps reading the Rust engine)",
+                what.c_str(), file.empty() ? "" : "; see ", file.c_str());
 }
 
 HostStatus EngineHost::status() const {
@@ -299,6 +490,11 @@ HostStatus EngineHost::status() const {
     s.lastRepair = lastRepair_;
     s.avgMicros = timedFrames_ ? hostMicros_ / static_cast<double>(timedFrames_) : 0.0;
     s.peakMicros = hostPeak_;
+    s.queryChecks = queryChecks_;
+    s.queryDifferences = queryDifferences_;
+    s.firstQueryDifference = firstQueryDifference_;
+    s.viewQueries = viewQueries_;
+    s.declaration = declaration_;
     return s;
 }
 

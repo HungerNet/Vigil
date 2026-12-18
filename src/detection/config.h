@@ -80,9 +80,10 @@ public:
     ParamId find(const std::string& key) const;   // kNoParam when unknown
     // Same keys and types in the same order (two engines of the same build).
     bool compatible(const ConfigSchema& other) const;
+    // A parameter as given (schemaFromJson): no normalization. A repeated key returns the first.
+    ParamId add(ParamSpec spec);
 
 private:
-    ParamId add(ParamSpec spec);
 
     std::deque<ParamSpec> params_;   // a deque keeps spec references stable while checks declare
     std::unordered_map<std::string, ParamId> index_;
@@ -146,5 +147,18 @@ bool configFromJson(const std::string& text, const std::shared_ptr<const ConfigS
 // types, defaults, ranges, choices and presentation metadata (warning predicates are code and are
 // reported only as "warns": true).
 std::string schemaToJson(const ConfigSchema& schema, int indent = 2);
+
+// Reads a declaration document (what schemaToJson writes; since RUST_PLAN P7D the Rust engine's, through
+// vigil_rs_schema_document) into `out`, in document order. A parameter marked "warns": true gets
+// `warnFor(index)` as its predicate (none given: a predicate that never shows). Refuses (false + `error`)
+// a document that is not a declaration, has a newer format, repeats a key, or holds a field of the wrong
+// type. Bounded: at most kEngineSchemaMaxBytes and kEngineSchemaMaxParams. The parse is exact:
+// schemaToJson(out, 2) reproduces a document schemaToJson wrote. ParamRange::unit is a C string the
+// registry keeps for the process, so a unit must be one of the declaration's known units (config.cpp,
+// kUnits); another is refused.
+constexpr std::size_t kEngineSchemaMaxBytes = 4u << 20;
+constexpr std::size_t kEngineSchemaMaxParams = 10000;
+using WarnFactory = std::function<std::function<bool(const ParamView&)>(std::size_t index)>;
+bool schemaFromJson(const std::string& text, const WarnFactory& warnFor, ConfigSchema& out, std::string& error);
 
 }  // namespace vigil::detection

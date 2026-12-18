@@ -5,13 +5,13 @@
 //   wndproc: input routing, shortcuts, Fast Buy
 
 #include "../detection/config_binding.h"
-#include "../detection/engine.h"
 #include "../detection/trace.h"
 #include "../shadow/host.h"
 #include "../shadow/services_driver.h"
 #include "../shadow/ui_driver.h"
-#include "../ui/app.h"
+#include "../shadow/ui_host.h"
 #include "chat.h"
+#include "chat_language.h"
 #include "context.h"
 #include "sampler.h"
 #include "utilities_runtime.h"
@@ -45,8 +45,6 @@ public:
     bool onWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& result);
     void shutdown(JNIEnv* env);
 
-    // The engine the UI and the runtime read: the view of the Rust engine (RUST_PLAN P5, shadow/host.h).
-    detection::Engine& engine() { return host_.engine(); }
     const std::string& dataDir() const { return dataDir_; }
 
     // ui::Host
@@ -79,13 +77,15 @@ private:
     std::string dataDir_;
     HWND hwnd_ = nullptr;
 
-    // RUST_PLAN.md P5: the Rust engine, behind the engine host; host_.engine() (its view) is what
-    // everything here reads.
+    // RUST_PLAN.md P5: the Rust engine, behind the engine host. Since the P7D switch the runtime reads it
+    // through the host's queries (state, alerts, players: shadow/engine_queries.h), never the view.
     shadow::EngineHost host_;
     std::uint64_t engineGeneration_ = 0;   // host_.engineGeneration() the UI was last given
     // Hands the engine a snapshot of its parameters whenever the settings registry changed; run at
     // the top of every pump, so a whole pump sees one consistent configuration (RUST_PLAN.md P1).
     detection::SettingsSync settingsSync_;
+    void syncSettings();                 // the registry -> host_.setConfig when it changed; the fallback switch
+    Setting* viewQueries_ = nullptr;     // P7D: the hidden fallback (the runtime reads the view's answers)
     detection::TraceWriter trace_;   // diagnostic recording (Status → Diagnostics), off by default
     std::string lastTracePath_;
     bool pendingWorldChange_ = false;
@@ -95,14 +95,11 @@ private:
     UtilitiesRuntime utilities_;
     // RUST_PLAN P7A: the utilities and identity tools are the Rust services (shadow/services_driver.h).
     shadow::ServicesDriver servicesDriver_;
-    // RUST_PLAN P7C: the Rust UI draws (shadow/ui_driver.h); the C++ UI is the fallback (diagnostics.cppUi)
-    // and takes over if the Rust UI fails.
+    // RUST_PLAN P7C-1: the Rust interface (shadow/ui_driver.h): restarted once if it fails, then stopped.
     shadow::UiDriver uiDriver_;
-    Setting* cppUi_ = nullptr;
     std::uint64_t alertSeq_ = 0;
     std::vector<std::string> pendingChat_;   // chat lines for the next engine frame
-    std::uint64_t briefedMatch_ = 0;         // last match announced in chat
-    double briefingChatDueMs_ = -1.0;
+    BriefingClock briefingClock_;            // when the chat briefing is due (chat_language.h)
     double lastPumpMs_ = 0.0;
     double lastHookTryMs_ = 0.0;
     double lastChatMs_ = 0.0;

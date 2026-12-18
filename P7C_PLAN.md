@@ -297,6 +297,12 @@ the same sessions.
    still takes from `src/ui` (briefing and tier language, nametag colors) to the Rust side or to the
    runtime; the gallery and page-parity instruments become frozen references, as the engine's and the
    services' did.
+   **Corrected by the completion's audit** ([P7C_COMPLETION_PLAN.md](P7C_COMPLETION_PLAN.md) §1–§2,
+   §7): this is not one step. The C++ toolkit's drawing core stays for the launcher until P8; the
+   engine model and the views stay until the runtime reads the Rust engine (a switch of its own). The
+   completion is **P7C-1** (the C++ interface removed — done:
+   [report](docs/RUST_P7C_COMPLETION_REPORT.md)), **P7C-2** (the runtime data boundary, live L27) and
+   **P7C-3** (the model and the views removed).
 3. P8 (launcher) only after P7 is complete.
 
 ## 8. Exit criteria
@@ -305,7 +311,7 @@ the same sessions.
 |---|---|
 | P7C switch (this pass) | V1–V15 hold: every inventoried page, workflow, setting, export/import path, search path and shell action available in the Rust UI and proven by an instrument; V1 0 unexplained differences on every view × 9 themes × 2 scales (≥ the criterion's 3 × 2) with every difference classified; keyboard and accessibility traces identical; the Rust UI drives in the DLL with the C++ fallback and take-over; falsification recorded; docs updated |
 | P7C live (next release) | L26 (with L14–L16 on the Rust UI): no regression for one release |
-| P7C complete | Live met and the C++ UI, the engine model and the views removed (§7.2) |
+| P7C complete | Live met and the C++ UI, the engine model and the views removed (§7.2) — L26 met; as corrected, P7C-1 (done), P7C-2 and P7C-3 (P7C_COMPLETION_PLAN §2) |
 | P7 complete | P7A, P7B and P7C complete |
 
 **This pass can complete only the switch step.** P7C stays open until L26 and the removal; P7 with it.

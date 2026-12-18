@@ -1,4 +1,4 @@
-//! `src/ui/widgets.*`: the immediate-mode widget toolkit with retained animation state — input, hot and
+//! `src/ui/widgets.*` (removed in P7C-1): the immediate-mode widget toolkit with retained animation state — input, hot and
 //! active controls, springs and values, tooltips, overlays, keyboard focus (order, ring, activation),
 //! numeric entry, drawing helpers, controls and scrolling. The registry-bound rows (`settingRow`,
 //! `settingRowHeight`, `keyConflict`, `formatSettingValue`) and `copyToClipboard` stay C++ until the

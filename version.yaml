@@ -1,11 +1,10 @@
 run: true
-version: '1.0-dev.28'
-description: | 
-  - Rust rewrite Phase 7C:
-    - Rust UI now drives Vigil
-    - Ported pages, HUD, onboarding, records, search, settings, and shell to Rust
-    - Added UI driver, fallback, and takeover handling
-    - Added page parity, workflow parity, keyboard parity, and search validation
-    - Added Rust UI diagnostics and performance instrumentation
-    - Fixed alert handling after engine restarts
-    - Retained the C++ UI as a hidden fallback for final validation
+version: '1.0-dev.29'
+description: |
+  - Rust rewrite Phase 7D:
+    - Runtime now reads engine data directly from Rust
+    - Moved chat alerts, match briefings, player highlights, and player lookup logic to the new runtime query system
+    - Engine settings and configuration now use the Rust engine's declarations
+    - Added runtime query validation and performance checks
+    - Updated the Rust interface integration
+    - Retained the C++ engine view as a hidden fallback for final validation

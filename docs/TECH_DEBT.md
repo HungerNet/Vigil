@@ -1,33 +1,84 @@
 # Technical debt report
 
-Last reviewed in the Rust P7C pass (the UI switch: the Rust interface drives `Vigil.dll`, the C++ interface is the hidden fallback). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+Last reviewed in the Rust P7D switch pass (the runtime reads the Rust engine through ABI 7 queries; the C++ view is its checked reference for one release). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+
+## Introduced deliberately in the Rust P7D switch (accepted)
+
+| Item | Why | When to revisit |
+|---|---|---|
+| **The view and the engine model stay one more release**, now as the runtime's **checked reference** and the hidden fallback (`diagnostics.viewQueries`): after every engine call the host compares the three query answers with the view's (`shadow/view_reference.*`) | RUST_PLAN §11.4: the C++ side of a subsystem is never removed in the release that switches it. The runtime's chat alerts, briefing and highlight changed their data source; L28 checks them live | **The P7D completion** (after L28 passes): the deletions of [docs/RUST_P7D_REPORT.md](RUST_P7D_REPORT.md) §7 — no new design |
+| The comparison costs one Rust query round and one view build per engine call (state and players; alerts only when new) | It is the reference; the runtime reads the cached Rust answers, so no read is paid twice. Measured within the frame budget (report §5) | With the view (the P7D completion) |
+| The engine declaration exists twice in the build: the Rust engine's (`vigil_rs_schema_document`, what the registry now registers) and the C++ model's (`Engine::initialize`, what the view declares) | The view is a C++ `Engine` and declares itself; the host proves the two equal at every start (`check_schema`) and the parse exact (`schemaToJson(schemaFromJson(doc)) == doc`) | With the model (the P7D completion) |
+| `detection::schemaFromJson` accepts only the declaration's 12 known units (`config.cpp` `kUnits`): `ParamRange::unit` is a `const char*` the settings registry keeps for the process, and `src/detection` may hold no mutable global state (`validate_repo engine-globals`, which caught a first, interning version) | A unit the Rust declaration adds needs one line there; until then the host refuses the declaration at start (logged) | If `ParamRange` ever owns its unit string |
+| `SettingsSync::sync(Engine&, registry)` (the old overload) stays | `validation_tests` (the registry binding against the model) still uses it | With the model (the P7D completion) |
+| The runtime's chat, briefing and highlight logic is C++ (`vigil_runtime`: `chat_language.*`, `alerts.*`) over the query answers; the interface draws the same language in Rust (`vigil-app/src/suspicion.rs`) | The runtime writes chat and draws the highlight itself through JNI; it is now pure, offline-tested code (`VigilShadow --runtime`) | **P9** (the runtime in Rust) |
+| `tools/shadow/runtime_reference.*` keeps the pre-switch runtime code verbatim (reading the view) | V2's reference for this release; its outputs are frozen in `runtime-outputs.txt` | Deleted at the P7D completion; the frozen outputs stand alone |
+| The preview's seed marks file and seed profile are frozen fixtures (`tests/fixtures/preview`), no longer written by the C++ model; outside `--fixed-clock` their dates read November 2023 instead of the run's day | The model wrote them; the preview must not need it. In reference mode (what every instrument uses) the bytes are identical to the baseline's | — (preview only) |
+| The C ABI is version 7 (`vigil_rs_engine_query`, `vigil_rs_schema_document`, `vigil_rs_schema_warns`, digest kind 6) | Adding functions is an ABI change (§11.5); every ABI 6 function and struct unchanged | — |
+
+## Resolved in the Rust P7D switch
+
+| Item | Resolution |
+|---|---|
+| ~~The runtime reads the view in 37 places~~ (P7C-1, below) | It reads the Rust engine: three queries and the declaration (ABI 7); `runtime.h` no longer includes the engine model |
+| ~~The configuration reaches the Rust engine through the view~~ | The host owns it (`EngineHost::setConfig`), built against the Rust declaration |
+| ~~The runtime's chat language reads the view~~ (P7C-1, below) | It reads the query answers, in a library without JNI that the offline harness runs |
+| ~~The runtime's own logic (alert lines, briefing, highlight, hook trigger, `/vigil` lookup) was never tested offline~~ | `VigilShadow --runtime` (CTest `shadow_runtime`): 1 008 sessions, 28.5 million outputs against the pre-switch code and the frozen outputs |
+
+## Introduced deliberately in Rust P7C-1 — the interface removal (accepted)
+
+| Item | Why | When to revisit |
+|---|---|---|
+| **The engine model and the views stay** (`src/detection`'s state and declaration types, `src/shadow/view.*`, the view digests and checks, the full-state dump) | The runtime still reads the view in 37 places (chat alerts, marks flags, the highlight's players, `/vigil <player>`, the briefing, check names, the declaration, the configuration push); four tools and five C++ suites read the model. Moving the runtime's reads is a change of data source for live-only features — a switch of its own (P7C_COMPLETION_PLAN §1.3, finding A1; RUST_PLAN §11.4) | ~~P7C-2~~ **done in the P7D switch** (the runtime reads the Rust engine through queries, the view as the checked reference for one release; L28), then **the P7D completion** (the model and the views removed) |
+| **The launcher's C++ toolkit stays** (`src/ui`: `gfx`, `font`, `icons`, `theme`, `anim`, `motion`, `resources.h` — `vigil_toolkit`, 12 files) and `VigilUiFixtures` regenerates `crt`, `themes`, `highlight`, `motion` from it | `Vigil.exe` draws its window with it; porting the launcher is P8 (finding A2). It is linked by `Vigil.exe`, the preview's GL helpers and the fixtures tool — **not by `Vigil.dll`** | **P8**: the launcher on `vigil-ui`; `src/ui` removed; the remaining C++ fixtures frozen |
+| The runtime's chat language (`game/chat_language.*`: tiers, glyphs, marks, the match briefing) is the C++ interface's code, moved; the interface draws the same language in Rust (`vigil-app/src/suspicion.rs`) | The runtime writes chat itself, from the view; the two halves are guarded by the labels probe (V1) and by review | ~~P7C-2~~ done in the P7D switch (the briefing and marks read from the Rust engine), P9 (the runtime's logic onto Rust data) |
+| `keyName` (`core/key_names.*`) and the Rust `key_name` are twins | The launcher and the runtime name keys in C++; the interface in Rust | P8 (launcher), P9 (runtime) |
+| Frame digests in `tests/fixtures/ui-reference` are **renderer-bound** (recorded on one GPU and driver) | Rasterization differs across drivers; the probes, workflows and declarations are renderer-independent and always compared. Another renderer is anchored with `--anchor` from a build that matches on a known one (VALIDATION §14) | When a second development machine or a GPU runner is used: anchor it |
+| **CI cannot run the interface's GL instruments**: hosted runners have only GDI's software OpenGL 1.1 (no framebuffer objects), so `toolkit_parity`, `page_parity`, `ui_workflows` and `ui_switch` report skipped; CI checks the interface through `ui_declarations`, the Rust tests and the retired-suite record | Every pass's local gate runs them on a GPU; nothing in a release is unchecked by that gate, but a pull request is not checked by CI | A no-FBO capture path in the Rust renderer (blur and captures into the back buffer), or a GPU runner — then make the UI job required |
+| The references were frozen in **reference mode** (fixed clock and record dates, world band cleared, fixed version, masked log times and tick cost); the captures that show the version or the tick cost (`version_views`) are reference-mode frames, proven equal to the C++ interface's by their probes | Without it nothing in a capture is reproducible (P7C_COMPLETION_PLAN §10) | — (harness only: `--reference` and commands 16, the epoch override and `setReferenceMode` are never used in the game) |
+| `workflows.json` keeps each records file (profiles, exports, imports) as its masked name and a SHA-1, not its text | The whole files made the reference 13 MB; a digest names the differing file, and the run's own dump (`--work`) holds the new text — but the C++ interface's text of that file is gone | — (a difference is diagnosed from the dump and the workflow's script) |
+| **An unexplained stall of `engine_parity`** in the P7C-1 gate run: `VigilParity --export` of the corpus wrote 7 traces, then made no progress until the CTest timeout (80 min). Another instrument was running in parallel | Not reproduced: the same step run directly on the baseline and the P7C-1 build completed with identical output, and the test run alone passed (645 s). `VigilParity` was not changed by P7C-1 | If it recurs: capture a dump of the stalled process (threads, open files) before killing it; suspect file locking by a scanner or a parallel job before the tool |
+| `tests/fixtures/ui/sounds.txt` is frozen (no generator) | Its C++ generator (`sound.cpp`) was removed; the Rust sounds are still checked against it | — |
+| A stopped interface leaves the game without menu or HUD until the next game start | The rule of the engine and the services: restart once, then stop; a third interface instance would risk a failure loop on every frame. Detection, chat alerts, the briefing and the highlight continue; open requests are answered in chat | If L27 ever reports a restart |
+| `UiDriver` logs and counts calls from another thread instead of refusing them | Refusing could leave the menu stuck on a host with an unexpected threading model; the count shows in the driver's status | P9 (the runtime's threading in Rust) |
+| The C ABI is version 6 (`vigil_rs_theme_highlight`; interface commands 16 fixed tick cost — harness only — and 17 resume) | Adding a function is an ABI change (§11.5); every ABI 5 function and struct unchanged | — (version 7 since the P7D switch, above) |
+
+## Resolved in Rust P7C-1
+
+| Item (from the P7C switch) | Resolution |
+|---|---|
+| ~~**Two interfaces exist in `Vigil.dll`**~~ | **Removed**: the C++ interface (21 files), its widgets and sounds, the C++ gallery, `ui_logic_tests`, `ui_cost.py` (28 files, 9 215 lines); `diagnostics.cppUi` no longer registered (a `config.json` that holds it keeps it; it does nothing) |
+| ~~The C++ App follows the Rust interface every frame~~ | Removed with it; the highlight's colors come from the Rust theme (ABI 6), kept current by the interface's idle frames |
+| ~~After a take-over the C++ interface opens on Overview~~ | No take-over: a fresh Rust interface reopens on Overview (P7C_COMPLETION_PLAN §3.3) |
+| ~~The preview gives both interfaces one wall clock per frame and clears the world in compare mode~~ | One interface; reference mode replaces compare mode (above) |
+| ~~Two UI toolkits exist~~ (P7B) | The C++ toolkit's widgets and sounds are gone; its drawing core is the launcher's until P8 (above) |
 
 ## Introduced deliberately in Rust P7C — the switch (accepted)
 
 | Item | Why | When to revisit |
 |---|---|---|
-| **Two interfaces exist in `Vigil.dll`** — the Rust interface (`vigil-app`, drives) and the C++ interface (`src/ui`, the hidden fallback `diagnostics.cppUi` and the take-over partner) | RUST_PLAN §11.4: one release with a fallback before anything is removed. Until then an interface change must be made on both sides — page parity fails otherwise | **The P7C completion**, after L26: the C++ interface, `diagnostics.cppUi`, the take-over, the engine model and the views go |
-| **The settings registry stays C++** behind the host bridge (declarations, values, revisions; writes through `Setting::set`) | ≈ 230 declarations owned by C++ code (engine binding, runtime, utilities, identity, UI) and the `config.json` file; moving it is not a UI change (P7C_PLAN D7) | With the runtime (P9), or earlier as its own step |
-| Identity, the activity log, the live state, the runtime status and faces reach the Rust interface **through the host bridge** (`wire` records over C callbacks), not from their Rust owners | The identity façade is the services driver's checked copy (B2: reading the Rust handle from the UI would race a restart); the rest is C++ runtime data | The P7C completion (identity directly from the services driver's Rust side), P9 (the runtime data) |
-| The C++ App is initialized beside the Rust interface and **follows** it every frame (settings, theme for the nametag colors, alert cursor) without drawing | The take-over partner must be ready at any frame; `runtime.cpp` reads the C++ theme for the nametags (B3) | The P7C completion |
-| The preview harness gives both interfaces one wall clock per frame (`setEpochOverride`, command 15), clears the world in compare mode, and keeps a data folder per job | Without them the instruments compare the harness, not the interfaces (P7C report §3.2) | — (harness only; never set in the game) |
-| The Rust interface's `ellipsize` is linear and its glyph tables use a multiplicative hash; the C++ toolkit's stay quadratic / `std::hash` | The cost criterion (≤ C++); the results are bit-identical (page parity) | With the C++ toolkit's removal |
-| The interface instruments need OpenGL framebuffer objects (CI reports them skipped) | As `toolkit_parity` | As `toolkit_parity` |
+| ~~**Two interfaces exist in `Vigil.dll`**~~ | — | **Resolved in P7C-1** |
+| **The settings registry stays C++** behind the host bridge (declarations, values, revisions; writes through `Setting::set`) | ≈ 230 declarations owned by C++ code (engine binding, runtime, utilities, identity, the interface's — since P7C-1 in `shadow/ui_settings.cpp`) and the `config.json` file; moving it is not a UI change (P7C_PLAN D7) | With the runtime (P9), or earlier as its own step |
+| Identity, the activity log, the live state, the runtime status and faces reach the Rust interface **through the host bridge** (`wire` records over C callbacks), not from their Rust owners | The identity façade is the services driver's checked copy (B2: reading the Rust handle from the UI would race a restart); the rest is C++ runtime data | P9 (identity directly from the services driver's Rust side; the runtime data) — not part of the P7D switch, which moved the *runtime's* engine reads only |
+| ~~The C++ App follows the Rust interface~~ | — | **Resolved in P7C-1** |
+| ~~The preview harness gives both interfaces one wall clock per frame~~ | — | **Resolved in P7C-1** (reference mode) |
+| The Rust interface's `ellipsize` is linear and its glyph tables use a multiplicative hash; the C++ toolkit's stay quadratic / `std::hash` | The cost criterion (≤ C++); the results are bit-identical (page parity) | With the C++ toolkit's removal (P8) |
+| The interface instruments need OpenGL framebuffer objects (CI reports them skipped) | As `toolkit_parity` | See P7C-1 above |
 | The clipboard paths (import of a copied file, a path, JSON text; Copy actions) are proven by review and L26, not by an instrument | The harness must not read or replace the user's clipboard | A clipboard seam in `vigil-ui::sys` if they ever change |
-| After a take-over the C++ interface opens on Overview (its own navigation state) | A failure path; the menu stays open | The P7C completion (no take-over) |
-| The C ABI is version 5 (`vigil_rs_ui_*`, `VigilRsUiHost`, `VigilRsUiState`, which join the layout digest) | Adding functions and structs is an ABI change (§11.5); ABI 4 unchanged | — |
+| ~~After a take-over the C++ interface opens on Overview~~ | — | **Resolved in P7C-1** |
+| The C ABI is version 5 (`vigil_rs_ui_*`, `VigilRsUiHost`, `VigilRsUiState`, which join the layout digest) | Adding functions and structs is an ABI change (§11.5); ABI 4 unchanged | Version 6 since P7C-1 (above) |
 
 ## Introduced deliberately in Rust P7B (accepted)
 
 | Item | Why | When to revisit |
 |---|---|---|
-| **Two UI toolkits exist** — `src/ui` (C++) and `vigil-ui` (Rust; since P7C it draws the interface in `Vigil.dll`) | P7B proves the toolkit before anything depends on it (P7_PLAN §2.3). A toolkit change must be made on both sides — the gallery scenes fail otherwise | The P7C completion: the C++ toolkit is removed as the engine and services were |
+| **Two UI toolkits exist** — `src/ui` (C++) and `vigil-ui` (Rust; since P7C it draws the interface in `Vigil.dll`) | P7B proves the toolkit before anything depends on it (P7_PLAN §2.3). Since P7C-1 only the C++ drawing core remains, for the launcher; the gallery is a frozen reference | **P8** (the launcher), no longer the P7C completion (P7C_COMPLETION_PLAN §7) |
 | **`unsafe` in `vigil-ui/src/sys.rs`**: hand-written `extern "system"` bindings to Win32, WGL, OpenGL 1.x, GDI and winmm | The first Rust code that draws needs the platform; no dependency (P7B_PLAN D2). `unsafe` is denied in the rest of the crate, every block carries a `SAFETY:` note (`clippy::undocumented_unsafe_blocks`), GL entry points are `safe fn` only where they take values, never pointers | With the platform phases (P9/P10), which may consolidate the bindings |
-| Four clippy lints allowed in `vigil-ui` (`approx_constant`, `excessive_precision`, `too_many_arguments`, `needless_range_loop`) | The port keeps the C++ literals (`3.14159265f`), parameter lists and index loops, as the engine port did with its expressions; rewriting them is what the proof forbids | When the C++ toolkit is gone (P7C), as cleanup with the pixel parity as the guard |
+| Four clippy lints allowed in `vigil-ui` (`approx_constant`, `excessive_precision`, `too_many_arguments`, `needless_range_loop`) | The port keeps the C++ literals (`3.14159265f`), parameter lists and index loops, as the engine port did with its expressions; rewriting them is what the proof forbids | Cleanup with the frozen references as the guard (any time; a re-anchor is never needed if the pixels hold) |
 | ~~The registry-bound widgets (`settingRow`, `settingRowHeight`, `keyConflict`, `formatSettingValue`) and `copyToClipboard` stay C++~~ | — | **Ported in P7C** (`vigil-app/src/rows.rs`, `vigil-ui::sys`) |
-| The gallery's numbers are bounded (±100 000) and polygons to 256 points, in both interpreters | A scene file must not be able to ask for unbounded work (ear clipping is cubic in the worst case) or casts out of `int` range, where C++ and Rust would differ | — |
-| ~~"uncertain finding language" (`ui_logic`) is host-only~~ | — | **Mirrored in P7C** (`vigil-app/tests/ui_logic.rs`) |
-| `toolkit_parity` needs OpenGL with framebuffer objects; hosted CI runners have only GDI's software OpenGL 1.1, so CI reports it skipped | The pixel proof runs on every developer build (CTest) and in every pass's gate; the fixtures, parser and `ui_logic` run in CI | If a runner with a GPU driver becomes available, make the UI smoke job (and the parity) required |
+| The gallery's numbers are bounded (±100 000) and polygons to 256 points | A scene file must not be able to ask for unbounded work (ear clipping is cubic in the worst case) or casts out of `int` range | — |
+| ~~"uncertain finding language" (`ui_logic`) is host-only~~ | — | **Mirrored in P7C** (`vigil-app/tests/ui_logic.rs`); the C++ suite retired in P7C-1 |
+| `toolkit_parity` needs OpenGL with framebuffer objects; hosted CI runners have only GDI's software OpenGL 1.1, so CI reports it skipped | The pixel proof runs on every developer build (CTest) and in every pass's gate; the fixtures, parser and `ui_logic` twins run in CI | If a runner with a GPU driver becomes available, make the UI smoke job (and the references) required |
 
 ## Introduced deliberately in the Rust P7A completion (accepted)
 

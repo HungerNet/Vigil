@@ -203,7 +203,7 @@ pub struct ServicesInfo {
 /// The interface itself (P7C: the Diagnostics row *Interface*).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InterfaceInfo {
-    /// "Rust", "C++ · fallback", "C++ · took over from Rust", …
+    /// "Rust", "Rust · restarted", "Stopped", "Unavailable" (P7C-1).
     pub mode: String,
     pub reason: String,
     pub frames: u64,

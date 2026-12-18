@@ -1,0 +1,66 @@
+{
+ "format": 2,
+ "players": {
+  "5f1c0004-7a2b-4c3d-9e8f-000000031676": {
+   "name": "Kestrel",
+   "uuid": "5f1c0004-7a2b-4c3d-9e8f-000000031676",
+   "watch": true,
+   "confirmed": true,
+   "exempt": false,
+   "added": 1700000000000,
+   "confirmedAt": 1700000000000,
+   "confidenceAtConfirm": 82,
+   "updated": 1700000000000,
+   "note": "Snaps onto targets every fight; reported after game 2.",
+   "origin": "profile",
+   "reasons": [
+    "KillAura"
+   ]
+  },
+  "5f1c0007-7a2b-4c3d-9e8f-000000055433": {
+   "name": "Morrow",
+   "uuid": "5f1c0007-7a2b-4c3d-9e8f-000000055433",
+   "watch": true,
+   "confirmed": false,
+   "exempt": false,
+   "added": 1700000000000,
+   "updated": 1700000000000,
+   "origin": "profile",
+   "reasons": []
+  },
+  "5f1c0008-7a2b-4c3d-9e8f-000000063352": {
+   "name": "",
+   "uuid": "5f1c0008-7a2b-4c3d-9e8f-000000063352",
+   "watch": false,
+   "confirmed": false,
+   "exempt": true,
+   "added": 1700000000000,
+   "exemptAt": 1700000000000,
+   "updated": 1700000000000,
+   "origin": "profile",
+   "reasons": []
+  },
+  "5f1c0063-7a2b-4c3d-9e8f-000000999999": {
+   "name": "Halloway",
+   "uuid": "5f1c0063-7a2b-4c3d-9e8f-000000999999",
+   "watch": true,
+   "confirmed": false,
+   "exempt": false,
+   "added": 1700000000000,
+   "updated": 1700000000000,
+   "origin": "profile",
+   "reasons": []
+  },
+  "user:vexley": {
+   "name": "Vexley",
+   "watch": true,
+   "confirmed": true,
+   "exempt": false,
+   "added": 1700000000000,
+   "confirmedAt": 1700000000000,
+   "updated": 1700000000000,
+   "origin": "name",
+   "reasons": []
+  }
+ }
+}

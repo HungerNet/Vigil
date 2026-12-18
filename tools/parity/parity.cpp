@@ -159,11 +159,11 @@ json::Value configDiff(const EngineConfig& c) {
 struct Capture {
     bool on = false;
     json::Value configs = json::Value::array();
-    void record(const Engine& e, long long frame) {
+    void record(const EngineConfig& config, long long frame) {
         if (!on) return;
         json::Value c = json::Value::object();
         c["frame"] = json::Value(static_cast<double>(frame));
-        c["values"] = configDiff(e.config());
+        c["values"] = configDiff(config);
         configs.push(std::move(c));
     }
 };
@@ -175,8 +175,12 @@ void registerEngine(const Engine& e) {
     g_sync = SettingsSync{};
 }
 
-void syncEngine(Engine& e, long long frame = -1) {
-    if (g_sync.sync(e, Settings::instance())) g_capture.record(e, frame);
+// The registry's values to the host (P7D: the host owns the configuration), as the runtime's sync does.
+void syncHost(shadow::EngineHost& host, long long frame = -1) {
+    EngineConfig c;
+    if (!g_sync.sync(host.schemaPtr(), Settings::instance(), c)) return;
+    host.setConfig(c);
+    g_capture.record(host.config(), frame);
 }
 
 bool writeText(const std::filesystem::path& p, const std::string& text) {
@@ -913,14 +917,14 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
         Fold pulses, marksRun, configRun, sweepRun;
         int configsApplied = 0;
         auto apply = [&](const EngineConfig& c) {
-            e.setConfig(c);
-            configRun.add(shadow::configDigest(e.config()));
+            host.setConfig(c);
+            configRun.add(shadow::configDigest(host.config()));
             ++configsApplied;
         };
         std::size_t next = 0;
         // The configurations before the session, then the files and the session reset (start).
-        host.start(files, hostOptions(true), [&](Engine&) { while (next < sc.configs.size() && sc.configs[next].first < 0) apply(sc.configs[next++].second); },
-                   sc.frames.empty() ? 0.0 : sc.frames.front().timeMs);
+        while (next < sc.configs.size() && sc.configs[next].first < 0) apply(sc.configs[next++].second);
+        host.start(files, hostOptions(true), sc.frames.empty() ? 0.0 : sc.frames.front().timeMs);
         flushes.push_back(readText(historyWork));   // resetSession flushed (when data.history is on)
         double lastFlush = 0.0;                      // the engine's last history flush, mirrored
         for (std::size_t f = 0; f < sc.frames.size(); ++f) {
@@ -994,7 +998,7 @@ int bench(int reps) {
         for (int r = 0; r < reps; ++r) {
             shadow::EngineHost host;
             host.initialize();
-            host.start(shadow::HostFiles{}, hostOptions(false), [](Engine&) {}, sc.frames.front().timeMs);
+            host.start(shadow::HostFiles{}, hostOptions(false), sc.frames.front().timeMs);
             const auto t0 = std::chrono::steady_clock::now();
             for (const auto& f : sc.frames) host.frame(f);
             micros += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
@@ -1079,11 +1083,11 @@ int main(int argc, char** argv) {
             Engine& e = host.engine();
             registerEngine(e);
             if (var.before) var.before(e);
-            host.start(shadow::HostFiles{}, hostOptions(false), [](Engine& v) { syncEngine(v, -1); },
-                       sc.frames.empty() ? 0.0 : sc.frames.front().timeMs);
+            syncHost(host, -1);
+            host.start(shadow::HostFiles{}, hostOptions(false), sc.frames.empty() ? 0.0 : sc.frames.front().timeMs);
             for (std::size_t i = 0; i < sc.frames.size(); ++i) {
                 if (var.during) var.during(e, i, sc.frames.size());
-                syncEngine(e, static_cast<long long>(i));
+                syncHost(host, static_cast<long long>(i));
                 host.frame(sc.frames[i]);
             }
             checkHost(host, var.name + " / " + sc.name);

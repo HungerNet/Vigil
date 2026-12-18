@@ -1,6 +1,7 @@
 #include "alerts.h"
 
 #include "../core/json.h"
+#include "chat_language.h"
 
 #include <cstdio>
 
@@ -17,8 +18,17 @@ const char* severityColor(float confidence) {
 
 std::string chatPrefix() { return "\xC2\xA7" "8[\xC2\xA7" "9Vigil\xC2\xA7" "8] \xC2\xA7" "r"; }
 
-std::string buildAlertJson(const detection::Alert& alert, const std::string& checkName, bool clickToReport, const ChatMarks& marks) {
+ChatMarks alertMarks(const shadow::RuntimeAlert& alert) {
+    ChatMarks cm;
+    cm.glyph = tierGlyph(tierOf(alert.confidence));
+    cm.confirmed = alert.confirmed;
+    cm.watched = alert.watched;
+    return cm;
+}
+
+std::string buildAlertJson(const shadow::RuntimeAlert& alert, bool clickToReport, const ChatMarks& marks) {
     using json::Value;
+    const std::string& checkName = alert.checkName;
     char pct[16];
     std::snprintf(pct, sizeof(pct), "%.0f%%", alert.confidence);
 
@@ -75,7 +85,8 @@ std::string buildAlertJson(const detection::Alert& alert, const std::string& che
     return json::write(root, -1);
 }
 
-std::string buildAlertLegacy(const detection::Alert& alert, const std::string& checkName, const ChatMarks& marks) {
+std::string buildAlertLegacy(const shadow::RuntimeAlert& alert, const ChatMarks& marks) {
+    const std::string& checkName = alert.checkName;
     char pct[16];
     std::snprintf(pct, sizeof(pct), "%.0f%%", alert.confidence);
     std::string shapes;

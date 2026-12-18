@@ -1,0 +1,849 @@
+general.monitoring	type=0	label=Monitoring	group=Monitoring	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Master switch. When off, Vigil observes nothing and all checks are idle.
+	warning=
+general.runIn.game	type=0	label=In games	group=Where checks run	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Analyze players during matches (Bed Wars, Duels, SkyWars and similar).
+	warning=
+general.runIn.replay	type=0	label=Replays & Atlas	group=Where checks run	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Analyze players while watching Hypixel replays or reviewing Atlas reports.
+	warning=
+general.runIn.pregame	type=0	label=Pre-game queues	group=Where checks run	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Analyze players while waiting for a match to start. They are always listed under This game; this decides whether checks judge them before the match.
+	warning=
+general.runIn.lobby	type=0	label=Main lobbies	group=Where checks run	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze players in main lobbies. Lobbies contain parkour, launch pads and other mechanics that resemble cheats.
+	warning=Lobby mechanics (launch pads, parkour, double jump) produce movement that resembles cheats.
+general.analyzeSelf	type=0	label=Analyze yourself	group=Calibration	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Runs every check on your own player. Use it to calibrate thresholds: anything Vigil reports about you while playing legitimately is a false positive.
+	warning=
+exempt.teammates	type=0	label=Ignore teammates	group=Exemptions	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Skip players on your team (resolved from scoreboard team colors).
+	warning=
+exempt.knockbackTicks	type=1	label=Knockback grace	group=Exemptions	advanced=0	deferred=0	def=30	textDef=	range=0,100,1,0,ticks	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=After a player takes damage, movement checks ignore them for this long. Fireballs and TNT can launch players far beyond normal speed.
+	warning=A short grace lets fireball/TNT knockback count as speed.
+exempt.teleportTicks	type=1	label=Teleport grace	group=Exemptions	advanced=1	deferred=0	def=20	textDef=	range=0,100,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Movement checks ignore a player for this long after a teleport (respawn, pearl, server correction).
+	warning=
+exempt.iceTicks	type=1	label=Ice grace	group=Exemptions	advanced=1	deferred=0	def=40	textDef=	range=0,200,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Speed-related checks ignore a player for this long after touching ice or packed ice.
+	warning=
+exempt.freshTicks	type=1	label=Warm-up	group=Exemptions	advanced=1	deferred=0	def=20	textDef=	range=0,100,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Players are observed for this long before any check judges them.
+	warning=
+combat.swingWindow	type=1	label=Swing → hurt window	group=Hit attribution	advanced=1	deferred=0	def=2	textDef=	range=0,6,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many ticks may separate an attacker's swing from the victim's hurt animation for the hit to be attributed.
+	warning=
+combat.settleTicks	type=1	label=Settle delay	group=Hit attribution	advanced=1	deferred=0	def=3	textDef=	range=0,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Hits are evaluated after this delay so late position and rotation packets are included.
+	warning=
+combat.compensationTicks	type=1	label=Latency compensation	group=Hit attribution	advanced=1	deferred=0	def=5	textDef=	range=0,12,1,0,ticks	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=How far back the victim's positions are considered when measuring reach and aim. Covers the attacker's ping and entity interpolation.
+	warning=Low compensation measures against positions the attacker may never have seen; laggy players will look like they reach.
+combat.range	type=2	label=Candidate range	group=Hit attribution	advanced=1	deferred=0	def=6	textDef=	range=3.5,10,0.5,1,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Swinging players farther than this from the victim are not considered as the attacker.
+	warning=
+data.journal	type=0	label=Session journal	group=Data	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Write every detection and its evidence to sessions/ as JSON lines.
+	warning=
+data.history	type=0	label=Player history	group=Data	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Remember players with evidence across sessions (name, sessions, detections, peak suspicion) in history/players.json.
+	warning=
+checks.killaura.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Automated aiming and target selection
+	warning=
+checks.killaura.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.killaura.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=70	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.killaura.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.killaura.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.killaura.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=45	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.killaura.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.killaura.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.killaura.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.killaura.ind.outside_view.enabled	type=0	label=Hit outside view	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=The attacker's aim was far from the victim's hitbox when the hit landed.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.killaura.ind.outside_view.weight	type=2	label=Hit outside view weight	group=Indicators	advanced=1	deferred=0	def=2	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.killaura.ind.multi_target.enabled	type=0	label=Multi-target	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Two different players were hit within a few ticks at widely separated angles.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.killaura.ind.multi_target.weight	type=2	label=Multi-target weight	group=Indicators	advanced=1	deferred=0	def=2	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.killaura.ind.snap.enabled	type=0	label=Snap to target	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=A large rotation in the ticks before a hit that ends exactly on the target and stops.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.killaura.ind.snap.weight	type=2	label=Snap to target weight	group=Indicators	advanced=1	deferred=0	def=0.80000001192092896	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.killaura.ind.tracking.enabled	type=0	label=Robotic tracking	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Aim stays locked onto a moving target with near-zero error for a sustained period.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.killaura.ind.tracking.weight	type=2	label=Robotic tracking weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.killaura.unambiguous	type=0	label=Unambiguous hits only	group=Detection	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Only judge hits where exactly one swinging player could have caused the damage.
+	warning=Ambiguous hits can be attributed to the wrong player in crowded fights.
+checks.killaura.outsideAngle	type=2	label=View angle limit	group=Detection	advanced=0	deferred=0	def=40	textDef=	range=15,90,1,0,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far outside the victim's hitbox the attacker's aim may be at the moment of a hit before it counts as evidence.
+	warning=
+checks.killaura.multiWindow	type=1	label=Multi-target window	group=Detection	advanced=0	deferred=0	def=3	textDef=	range=0,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Two hits on different players within this many ticks are compared for multi-targeting.
+	warning=
+checks.killaura.multiSeparation	type=2	label=Target separation	group=Detection	advanced=0	deferred=0	def=60	textDef=	range=20,180,5,0,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum angle between two victims (as seen by the attacker) for near-simultaneous hits to count.
+	warning=
+checks.killaura.snapAngle	type=2	label=Snap rotation	group=Detection	advanced=1	deferred=0	def=45	textDef=	range=15,180,5,0,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Rotation within two ticks before a hit that qualifies as a snap.
+	warning=
+checks.killaura.snapError	type=2	label=Snap landing error	group=Detection	advanced=1	deferred=0	def=3	textDef=	range=0.5,10,0.5,1,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=A snap must end within this angle of the victim's center.
+	warning=
+checks.killaura.trackError	type=2	label=Tracking error limit	group=Detection	advanced=1	deferred=0	def=1.6000000000000001	textDef=	range=0.5,5,0.10000000000000001,1,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Average aim error to the victim's center below which tracking is considered robotic. Rotation packets are 1.4° coarse, so perfect tracking reads as roughly 0.7°.
+	warning=
+checks.killaura.trackMotion	type=2	label=Target motion	group=Detection	advanced=1	deferred=0	def=4	textDef=	range=1,20,0.5,1,°/tick	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=The victim must move across the attacker's view at least this fast for tracking to be judged.
+	warning=
+checks.killaura.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.killaura.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.killaura.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.killaura.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.reach.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Melee hits from beyond vanilla range
+	warning=
+checks.reach.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.reach.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=70	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.reach.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.reach.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.reach.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=40	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.reach.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.reach.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.reach.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.reach.ind.distance.enabled	type=0	label=Extended hit	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=A hit landed beyond the reach threshold.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.reach.ind.distance.weight	type=2	label=Extended hit weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.reach.ind.consistency.enabled	type=0	label=Consistent extension	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Most recent hits sit slightly beyond vanilla range, a signature of small reach boosts.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.reach.ind.consistency.weight	type=2	label=Consistent extension weight	group=Indicators	advanced=1	deferred=0	def=0.80000001192092896	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.reach.threshold	type=2	label=Reach threshold	group=Detection	advanced=0	deferred=0	def=3.2999999999999998	textDef=	range=3,4.5,0.050000000000000003,2,blocks	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Latency-compensated distance beyond which a single hit counts as evidence.
+	warning=Thresholds this close to 3.00 blocks leave almost no room for measurement error.
+checks.reach.consistentLimit	type=2	label=Consistency limit	group=Detection	advanced=1	deferred=0	def=3.1200000000000001	textDef=	range=3,3.6000000000000001,0.01,2,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Distance used by the consistency indicator to decide whether a hit is extended.
+	warning=
+checks.reach.consistentShare	type=2	label=Consistency share	group=Detection	advanced=1	deferred=0	def=0.69999999999999996	textDef=	range=0.29999999999999999,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the last 10 hits that must exceed the consistency limit.
+	warning=
+checks.reach.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.reach.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.reach.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.reach.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.autoclicker.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Machine-regular click timing
+	warning=
+checks.autoclicker.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.autoclicker.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=75	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.autoclicker.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.autoclicker.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.autoclicker.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=60	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.autoclicker.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.autoclicker.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.autoclicker.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.autoclicker.ind.consistency.enabled	type=0	label=Timing consistency	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Nearly every swing interval in a long sample is the same number of ticks.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.autoclicker.ind.consistency.weight	type=2	label=Timing consistency weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.autoclicker.ind.streak.enabled	type=0	label=Identical intervals	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=A long unbroken run of identical swing intervals.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.autoclicker.ind.streak.weight	type=2	label=Identical intervals weight	group=Indicators	advanced=1	deferred=0	def=1.3999999761581421	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.autoclicker.ind.rate.enabled	type=0	label=Rate ceiling	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Sustained swing rate above what human clicking sustains.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.autoclicker.ind.rate.weight	type=2	label=Rate ceiling weight	group=Indicators	advanced=1	deferred=0	def=0.80000001192092896	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.autoclicker.sample	type=1	label=Sample size	group=Detection	advanced=0	deferred=0	def=30	textDef=	range=10,80,1,0,intervals	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Number of swing intervals analyzed together for timing consistency.
+	warning=
+checks.autoclicker.modeShare	type=2	label=Consistency limit	group=Detection	advanced=0	deferred=0	def=0.92000000000000004	textDef=	range=0.59999999999999998,1,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of intervals sharing the same tick length above which timing is considered robotic.
+	warning=
+checks.autoclicker.streak	type=1	label=Identical run	group=Detection	advanced=0	deferred=0	def=20	textDef=	range=6,60,1,0,intervals	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Length of an unbroken run of identical intervals that counts as evidence.
+	warning=
+checks.autoclicker.maxCps	type=2	label=Rate ceiling	group=Detection	advanced=1	deferred=0	def=18	textDef=	range=8,25,0.5,1,swings/s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Swings per second, sustained over 40 swings, considered beyond human clicking. Only reachable when the server relays every swing.
+	warning=
+checks.autoclicker.maxInterval	type=1	label=Clicking regime	group=Detection	advanced=0	deferred=0	def=6	textDef=	range=3,12,1,0,ticks	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Only swing intervals up to this length count as clicking. Slower, rhythmic hits (one per hurt cycle) are combat timing, not clicking, and are ignored.
+	warning=Long intervals include hit timing; steady combo rhythm can then look machine-regular.
+checks.autoclicker.combatOnly	type=0	label=Combat clicks only	group=Detection	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Only analyze swings while another player is within 6 blocks.
+	warning=Swings while mining or idling will be analyzed and can mix unrelated rhythms.
+checks.autoclicker.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.autoclicker.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.autoclicker.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.autoclicker.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.velocity.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Reduced or cancelled knockback
+	warning=
+checks.velocity.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.velocity.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=70	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.velocity.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.velocity.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.velocity.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=45	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.velocity.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.velocity.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.velocity.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.velocity.ind.vertical.enabled	type=0	label=Vertical knockback	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=The victim barely rose after a hit that lifts any grounded player.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.velocity.ind.vertical.weight	type=2	label=Vertical knockback weight	group=Indicators	advanced=1	deferred=0	def=1.5	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.velocity.ind.horizontal.enabled	type=0	label=Horizontal knockback	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=The victim was not pushed away from the attacker.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.velocity.ind.horizontal.weight	type=2	label=Horizontal knockback weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.velocity.evalTicks	type=1	label=Observation window	group=Detection	advanced=0	deferred=0	def=5	textDef=	range=3,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many ticks of the victim's response are observed, after their latency.
+	warning=
+checks.velocity.minRise	type=2	label=Minimum rise	group=Detection	advanced=0	deferred=0	def=0.12	textDef=	range=0.02,0.40000000000000002,0.01,2,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=A grounded victim rising less than this after a hit counts as evidence. Vanilla knockback rises over 0.6 blocks.
+	warning=
+checks.velocity.minPush	type=2	label=Minimum push	group=Detection	advanced=0	deferred=0	def=0.14999999999999999	textDef=	range=0.02,0.59999999999999998,0.01,2,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Displacement away from the attacker below which the push counts as cancelled.
+	warning=
+checks.velocity.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.velocity.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.velocity.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.velocity.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.autoblock.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Attacking while holding a sword block
+	warning=
+checks.autoblock.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.autoblock.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=70	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.autoblock.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=4	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.autoblock.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.autoblock.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=40	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.autoblock.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.autoblock.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.autoblock.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.autoblock.ind.swing_block.enabled	type=0	label=Swing while blocking	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=A swing began during a continuous block.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.autoblock.ind.swing_block.weight	type=2	label=Swing while blocking weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.autoblock.minBlockTicks	type=1	label=Block duration	group=Detection	advanced=0	deferred=0	def=3	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How long the block must have been held before a swing counts. Fast legitimate block-hitting releases and re-raises the sword between swings.
+	warning=
+checks.autoblock.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.autoblock.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.autoblock.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.autoblock.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.speed.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Movement faster than vanilla allows
+	warning=
+checks.speed.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.speed.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=72	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.speed.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.speed.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.speed.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=25	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.speed.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.speed.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.speed.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.speed.ind.sustained.enabled	type=0	label=Sustained speed	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Average speed over one second exceeds the sprint-jump envelope.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.speed.ind.sustained.weight	type=2	label=Sustained speed weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.speed.ind.ground.enabled	type=0	label=Ground speed	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Speed while staying on the ground exceeds sprinting.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.speed.ind.ground.weight	type=2	label=Ground speed weight	group=Indicators	advanced=1	deferred=0	def=1.2000000476837158	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.speed.ind.burst.enabled	type=0	label=Burst	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=A short movement far beyond any vanilla speed without a teleport.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.speed.ind.burst.weight	type=2	label=Burst weight	group=Indicators	advanced=1	deferred=0	def=0.60000002384185791	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.speed.limit	type=2	label=Sprint-jump limit	group=Detection	advanced=0	deferred=0	def=0.40000000000000002	textDef=	range=0.35999999999999999,0.69999999999999996,0.0050000000000000001,3,b/tick	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=One-second average speed above which movement counts as evidence. Vanilla sprint-jumping averages 0.356 b/tick. Movement modifiers raise this limit automatically.
+	warning=
+checks.speed.groundLimit	type=2	label=Ground limit	group=Detection	advanced=0	deferred=0	def=0.31	textDef=	range=0.28000000000000003,0.59999999999999998,0.0050000000000000001,3,b/tick	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Average speed while on the ground above which movement counts as evidence. Vanilla sprinting is 0.281 b/tick.
+	warning=
+checks.speed.burst	type=2	label=Burst limit	group=Detection	advanced=1	deferred=0	def=1	textDef=	range=0.59999999999999998,3,0.050000000000000003,2,b/tick	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Four-tick average speed treated as a burst. Movement above 4 b/tick is treated as a teleport and ignored.
+	warning=
+checks.speed.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.speed.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.speed.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.speed.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.bhop.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Jump physics that vanilla cannot produce
+	warning=
+checks.bhop.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.bhop.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=70	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.bhop.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.bhop.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.bhop.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=30	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.bhop.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.bhop.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.bhop.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.bhop.ind.short_air.enabled	type=0	label=Short air time	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=A jump on flat ground landed several ticks earlier than the vanilla arc allows.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.bhop.ind.short_air.weight	type=2	label=Short air time weight	group=Indicators	advanced=1	deferred=0	def=1.2000000476837158	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.bhop.ind.hop_speed.enabled	type=0	label=Hop speed	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=A chain of hops faster than vanilla sprint-jumping.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.bhop.ind.hop_speed.weight	type=2	label=Hop speed weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.bhop.ind.air_strafe.enabled	type=0	label=Air strafe	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Mid-air change of direction beyond vanilla air control while keeping speed.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.bhop.ind.air_strafe.weight	type=2	label=Air strafe weight	group=Indicators	advanced=1	deferred=0	def=1.2999999523162842	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.bhop.ind.air_accel.enabled	type=0	label=Air acceleration	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Speed gained in the air beyond vanilla air control.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.bhop.ind.air_accel.weight	type=2	label=Air acceleration weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.bhop.maxAirTicks	type=1	label=Short hop limit	group=Detection	advanced=0	deferred=0	def=8	textDef=	range=5,11,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Flat-ground jumps that land within this many ticks count as low hops. Vanilla is 12 ticks; packet timing can shorten an observed jump by up to two.
+	warning=
+checks.bhop.hopLimit	type=2	label=Hop speed limit	group=Detection	advanced=0	deferred=0	def=0.40000000000000002	textDef=	range=0.35999999999999999,0.69999999999999996,0.0050000000000000001,3,b/tick	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Average speed across three or more consecutive hops above which the chain counts as evidence. Scaled by Speed potions.
+	warning=
+checks.bhop.airTolerance	type=2	label=Air control tolerance	group=Detection	advanced=1	deferred=0	def=0.059999999999999998	textDef=	range=0.02,0.20000000000000001,0.0050000000000000001,3,b/tick	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Extra velocity change allowed in the air on top of vanilla air control, covering the 1/32-block precision of position packets.
+	warning=Low tolerance lets position-packet rounding look like air control.
+checks.bhop.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.bhop.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.bhop.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.bhop.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.noslow.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=No slowdown while eating, drinking, blocking or drawing a bow
+	warning=
+checks.noslow.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.noslow.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=70	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.noslow.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.noslow.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.noslow.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=30	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.noslow.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.noslow.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.noslow.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.noslow.ind.sprint.enabled	type=0	label=Sprinting while using	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=The sprint flag stayed on during item use.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.noslow.ind.sprint.weight	type=2	label=Sprinting while using weight	group=Indicators	advanced=1	deferred=0	def=0.80000001192092896	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.noslow.ind.speed.enabled	type=0	label=Speed while using	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Ground speed during item use exceeds the vanilla limit.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.noslow.ind.speed.weight	type=2	label=Speed while using weight	group=Indicators	advanced=1	deferred=0	def=1.2000000476837158	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.noslow.sprintTicks	type=1	label=Sprint overlap	group=Detection	advanced=0	deferred=0	def=8	textDef=	range=3,30,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Consecutive ticks of sprinting during item use before it counts as evidence. A legitimate player's sprint flag can lag item use by a tick or two.
+	warning=
+checks.noslow.speedLimit	type=2	label=Speed limit	group=Detection	advanced=0	deferred=0	def=0.17000000000000001	textDef=	range=0.080000000000000002,0.29999999999999999,0.0050000000000000001,3,b/tick	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Ground speed during item use above which it counts as evidence. Vanilla item-use walking is about 0.06 b/tick.
+	warning=
+checks.noslow.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.noslow.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.noslow.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.noslow.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.keepy.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Bridging while jumping without gaining height
+	warning=
+checks.keepy.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.keepy.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=72	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.keepy.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=4	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.keepy.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.keepy.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=30	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.keepy.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.keepy.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.keepy.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.keepy.ind.flat_jump.enabled	type=0	label=Flat jump bridge	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Several placements in one jump that landed at the takeoff height.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.keepy.ind.flat_jump.weight	type=2	label=Flat jump bridge weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.keepy.pitch	type=2	label=Look-down angle	group=Detection	advanced=0	deferred=0	def=55	textDef=	range=30,90,1,0,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum pitch (looking down) for a jump to be considered a bridging jump.
+	warning=
+checks.keepy.placements	type=1	label=Placements per jump	group=Detection	advanced=0	deferred=0	def=3	textDef=	range=2,8,1,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Blocks that must be placed during one jump.
+	warning=
+checks.keepy.minSpeed	type=2	label=Minimum speed	group=Detection	advanced=0	deferred=0	def=0.23999999999999999	textDef=	range=0.10000000000000001,0.5,0.01,2,b/tick	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Average horizontal speed during the jump. Separates scaffolds from legitimate jump-bridging.
+	warning=
+checks.keepy.maxGain	type=2	label=Height tolerance	group=Detection	advanced=1	deferred=0	def=0.29999999999999999	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Maximum height difference between takeoff and landing.
+	warning=
+checks.keepy.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.keepy.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.keepy.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.keepy.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.flatscaff.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fast bridging without sneaking or jumping
+	warning=
+checks.flatscaff.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.flatscaff.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=72	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.flatscaff.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.flatscaff.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.flatscaff.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=30	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.flatscaff.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.flatscaff.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.flatscaff.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.flatscaff.ind.fast_bridge.enabled	type=0	label=Fast flat bridge	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Placing blocks underfoot faster than backward walking allows.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.flatscaff.ind.fast_bridge.weight	type=2	label=Fast flat bridge weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.flatscaff.pitch	type=2	label=Look-down angle	group=Detection	advanced=0	deferred=0	def=65	textDef=	range=40,90,1,0,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum pitch while bridging.
+	warning=
+checks.flatscaff.minSpeed	type=2	label=Speed limit	group=Detection	advanced=0	deferred=0	def=0.25	textDef=	range=0.14999999999999999,0.5,0.0050000000000000001,3,b/tick	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Average speed above which flat bridging counts. Walking backwards tops out at 0.216 b/tick.
+	warning=
+checks.flatscaff.placements	type=1	label=Placements	group=Detection	advanced=0	deferred=0	def=3	textDef=	range=2,10,1,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Blocks placed within one second.
+	warning=
+checks.flatscaff.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.flatscaff.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.flatscaff.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.flatscaff.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+checks.legitscaff.enabled	type=0	label=Enabled	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Automated edge sneaking while bridging (eagle)
+	warning=
+checks.legitscaff.preset	type=3	label=Sensitivity	group=General	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Relaxed|Balanced|Strict|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Adjusts thresholds and evidence requirements together. Relaxed favors certainty; Strict flags earlier at a higher false-positive risk. Editing any controlled value switches to Custom.
+	warning=
+checks.legitscaff.alert	type=2	label=Alert threshold	group=Confidence	advanced=0	deferred=0	def=75	textDef=	range=20,100,1,0,%	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Confidence a player must reach before Vigil reports a detection.
+	warning=
+checks.legitscaff.minEvidence	type=1	label=Evidence required	group=Confidence	advanced=0	deferred=0	def=3	textDef=	range=1,12,1,0,items	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Number of separate observations needed inside the evidence window before a detection may fire. Prevents single outliers from flagging anyone.
+	warning=With a single observation allowed, one anomalous measurement can produce a detection.
+checks.legitscaff.minIndicators	type=1	label=Distinct indicators	group=Confidence	advanced=0	deferred=0	def=1	textDef=	range=1,4,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many different kinds of evidence must agree before a detection may fire.
+	warning=
+checks.legitscaff.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=40	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
+	warning=
+checks.legitscaff.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How far back observations count toward the evidence requirement.
+	warning=
+checks.legitscaff.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum time between two detections of this check for the same player.
+	warning=
+checks.legitscaff.gain	type=2	label=Evidence gain	group=Confidence	advanced=1	deferred=0	def=0.25	textDef=	range=0.050000000000000003,0.59999999999999998,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Fraction of the remaining confidence headroom that one full-strength, weight-1 observation adds.
+	warning=
+checks.legitscaff.ind.edge_taps.enabled	type=0	label=Edge-perfect taps	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Minimal, perfectly regular sneak taps at each placement.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.legitscaff.ind.edge_taps.weight	type=2	label=Edge-perfect taps weight	group=Indicators	advanced=1	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
+checks.legitscaff.taps	type=1	label=Taps analyzed	group=Detection	advanced=0	deferred=0	def=6	textDef=	range=4,20,1,0,taps	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Consecutive taps analyzed together.
+	warning=
+checks.legitscaff.maxTapTicks	type=1	label=Tap duration	group=Detection	advanced=0	deferred=0	def=2	textDef=	range=1,5,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Sneak taps no longer than this are considered minimal.
+	warning=
+checks.legitscaff.maxCv	type=2	label=Regularity limit	group=Detection	advanced=1	deferred=0	def=0.10000000000000001	textDef=	range=0.02,0.40000000000000002,0.01,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Coefficient of variation of the interval between taps below which tapping is considered machine-regular.
+	warning=
+checks.legitscaff.pitch	type=2	label=Look-down angle	group=Detection	advanced=1	deferred=0	def=70	textDef=	range=40,90,1,0,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Minimum pitch while bridging.
+	warning=
+checks.legitscaff.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.
+	warning=Sampling skips ticks: short behaviors (single bursts, brief hops) can be missed and detections arrive later.
+checks.legitscaff.sampling.interval	type=1	label=Analyze every	group=Sampling	advanced=0	deferred=0	def=2	textDef=	range=1,10,1,0,ticks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, each player is analyzed once every N ticks.
+	warning=
+checks.legitscaff.sampling.radius	type=2	label=Radius	group=Sampling	advanced=0	deferred=0	def=48	textDef=	range=8,128,4,0,blocks	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When sampling is on, players farther than this from you are not analyzed.
+	warning=
+checks.legitscaff.debug	type=0	label=Debug output	group=Debug	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Records the raw inputs of every evaluation into the Evidence Explorer debug log and detections.log.
+	warning=
+ui.theme	type=3	label=Theme	group=Appearance	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Midnight|Vesper|Obsidian|Glacier|Aurora|Verdant|Dusk|Paper|Signal|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=The overall look of Vigil.
+	warning=
+ui.accent	type=3	label=Accent	group=Appearance	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Theme|Iris|Gold|Mint|Coral|Violet|Sky	warnWhen=0	warningAtDefault=0
+	tooltip=Accent color used for focus, selection and charts. "Theme" keeps each theme's own signature color.
+	warning=
+ui.scale	type=2	label=Interface scale	group=Appearance	advanced=0	deferred=1	def=1	textDef=	range=0.80000000000000004,1.3999999999999999,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Size of the Vigil interface relative to the game window.
+	warning=
+ui.motion	type=3	label=Motion	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Full|Reduced|Off	warnWhen=0	warningAtDefault=0
+	tooltip=Reduced keeps state changes but removes travel and overshoot. Off disables animation.
+	warning=
+ui.contrast	type=3	label=Text contrast	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Standard|Higher	warnWhen=0	warningAtDefault=0
+	tooltip=Higher lifts secondary text, captions and borders in every theme, for readability on bright screens or at a distance.
+	warning=
+ui.focusRing	type=3	label=Keyboard focus ring	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=When using the keyboard|Always	warnWhen=0	warningAtDefault=0
+	tooltip=Tab and Shift+Tab move through every control; Enter or Space activates it; arrows adjust sliders, choices and lists. The ring shows where you are.
+	warning=
+ui.sounds	type=3	label=Interface sounds	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Off|On	warnWhen=0	warningAtDefault=0
+	tooltip=Short, quiet sounds when something happens out of view: a detection notification, the match briefing, a confirmation or exemption you made, a saved or imported profile, or an error. Never for clicks or navigation.
+	warning=
+ui.soundVolume	type=2	label=Sound volume	group=Accessibility	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=1	warningAtDefault=1
+	tooltip=Loudness of interface sounds, relative to your system volume.
+	warning=Interface sounds are off; this volume applies when they are on.
+ui.blur	type=2	label=Backdrop blur	group=Appearance	advanced=0	deferred=0	def=1	textDef=	range=0,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly the game behind Vigil is blurred while the menu is open.
+	warning=
+ui.toastSeconds	type=2	label=Notification duration	group=Alerts	advanced=0	deferred=0	def=6	textDef=	range=2,20,0.5,1,s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How long on-screen detection notifications stay visible. Critical detections and notifications that combine several checks stay a little longer.
+	warning=
+ui.toastPosition	type=3	label=Notification position	group=Alerts	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Top right|Top left|Bottom right|Bottom left	warnWhen=0	warningAtDefault=0
+	tooltip=Where detection notifications appear on screen.
+	warning=
+alerts.briefing	type=3	label=Match briefing	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Off|On screen|Screen and chat	warnWhen=0	warningAtDefault=0
+	tooltip=A few seconds into each match, lists the players worth knowing about: those you confirmed or watch, players detected before, and nicked players. Nothing is shown when nobody stands out.
+	warning=
+ui.menuKey	type=4	label=Open Vigil	group=Keybinds	advanced=0	deferred=0	def=161	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Opens Vigil while no other screen is open. Pressing it while a detection notification is visible opens that player. You can also type /vigil in chat.
+	warning=
+ui.onboarded	type=0	label=Introduction seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Whether the first-run introduction was shown.
+	warning=
+ui.custom.base	type=3	label=Start from	group=Theme editor	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Midnight|Vesper|Obsidian|Glacier|Aurora|Verdant|Dusk|Paper|Signal	warnWhen=0	warningAtDefault=0
+	tooltip=The built-in theme your custom theme is based on.
+	warning=
+ui.custom.hue	type=2	label=Accent hue	group=Theme editor	advanced=0	deferred=0	def=228	textDef=	range=0,360,1,0,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Hue of the accent color, used for focus, selection and charts.
+	warning=
+ui.custom.tint	type=2	label=Surface tint	group=Theme editor	advanced=0	deferred=0	def=0.29999999999999999	textDef=	range=0,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How much the surfaces lean toward the accent hue.
+	warning=
+ui.custom.contrast	type=2	label=Contrast	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0.80000000000000004,1.3999999999999999,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Strength of borders and secondary text.
+	warning=
+ui.custom.radius	type=2	label=Corner radius	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0.5,1.5,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Roundness of windows, cards and controls.
+	warning=
+ui.custom.glow	type=2	label=Glow	group=Theme editor	advanced=0	deferred=0	def=0.5	textDef=	range=0,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Soft light around accented elements.
+	warning=
+utilities.autoWho	type=0	label=Auto Who	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Sends /who as soon as a game starts so you see everyone in the lobby.
+	warning=
+utilities.autoWho.delay	type=1	label=Delay	group=Utilities	advanced=1	deferred=0	def=400	textDef=	range=0,3000,50,0,ms	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Wait this long after the game-start message before sending /who.
+	warning=
+utilities.autoWho.key	type=4	label=Toggle Auto Who	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Keyboard shortcut that turns Auto Who on or off.
+	warning=
+utilities.fastBuy	type=0	label=Fast Buy	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=In the Bed Wars Quick Buy menu, a left click buys instantly (it is sent as the shop's middle-click purchase).
+	warning=
+utilities.fastBuy.key	type=4	label=Toggle Fast Buy	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Keyboard shortcut that turns Fast Buy on or off.
+	warning=
+utilities.partyChat	type=0	label=Party Detector	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=In Bed Wars pre-game lobbies, groups the "has joined" and "has quit" lines that arrive together and reports the party size.
+	warning=
+utilities.partyChat.key	type=4	label=Toggle Party Detector	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Keyboard shortcut that turns the Party Detector on or off.
+	warning=
+utilities.partyQueue	type=0	label=Party Queue Detector	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=When you join a Bed Wars queue on a busy server, finds parties from players that were spawned with consecutive entity ids.
+	warning=
+utilities.partyQueue.key	type=4	label=Toggle Party Queue Detector	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Keyboard shortcut that turns the Party Queue Detector on or off.
+	warning=
+utilities.announce	type=0	label=Announce in chat	group=Utilities	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Print utility results (parties found, /who sent) as a Vigil chat line. Results always appear on the Utilities page.
+	warning=
+identity.skinDenick	type=0	label=Skin denicker	group=Identity	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts Mojang's public profile service.
+	warning=
+identity.autoLookup	type=0	label=Look up automatically	group=Identity	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Look up skin owners as soon as a nicked player is seen. When off, lookups happen only when you ask for one in a player's Identity tab.
+	warning=
+identity.numberDenick	type=0	label=Number denicker	group=Identity	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Uses the lifetime counters Bed Wars announces ("final #23,835", "bed #21,362") to find candidate accounts for nicked players. Requires your own Bordic API key.
+	warning=
+identity.bordicKey	type=5	label=Bordic API key	group=Identity	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Your personal key for the number denicker. Stored only in Vigil's configuration file and sent only to Bordic.
+	warning=
+identity.announce	type=0	label=Announce in chat	group=Identity	advanced=1	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Print a Vigil chat line when a nicked player is identified.
+	warning=

@@ -1,6 +1,8 @@
 //! ABI 5 (P7C_PLAN.md V10): the Rust interface behind its handle refuses null and hostile arguments
 //! without panicking or poisoning itself, and a panic inside a call is caught and poisons the handle
 //! (every later call answers "poisoned"). No OpenGL context exists here: nothing below draws.
+//! ABI 6 (P7C_COMPLETION_PLAN.md §3.2, V5): the world highlight's colors equal the ones the runtime
+//! packed from the C++ theme (tests/fixtures/ui/highlight.txt), and commands 16 and 17.
 
 #![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the C++ host does
 
@@ -122,6 +124,104 @@ fn hostile_arguments_are_refused_without_poisoning() {
     let (code, text) = trace(ui, 3);
     assert_eq!(code, STATUS_OK);
     assert!(text.starts_with("open 1 "), "{text}");
+    // SAFETY: freed once.
+    unsafe { vigil_rs_ui_free(ui) };
+}
+
+fn highlight(c: f32) -> (i32, u32, u32) {
+    let (mut sev, mut ver) = (0u32, 0u32);
+    // SAFETY: two writable u32s.
+    let st = unsafe { vigil_rs_theme_highlight(c, &mut sev, &mut ver) };
+    (st, sev, ver)
+}
+
+/// Every row of tests/fixtures/ui/highlight.txt (VigilUiFixtures, from the C++ theme): the theme set as
+/// the interface sets it, the colors read through the ABI.
+#[test]
+fn highlight_colors_match_the_cpp_theme() {
+    use vigil_ui::theme::{CustomTheme, set_theme, themes, tick_theme};
+    let _turn = serial();
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui/highlight.txt");
+    let text = std::fs::read_to_string(path).expect("tests/fixtures/ui/highlight.txt");
+    let mut rows = 0usize;
+    let mut current = String::new();
+    for line in text.lines().filter(|l| l.starts_with("highlight ")) {
+        let f: Vec<&str> = line.split(' ').collect();
+        assert_eq!(f.len(), 5, "{line}");
+        let label = f[1];
+        if label != current {
+            current = label.to_string();
+            let p: Vec<&str> = label.split(':').collect();
+            if p[0] == "builtin" {
+                set_theme(p[1].parse().unwrap(), 0, &CustomTheme::default(), false);
+            } else {
+                let c = CustomTheme {
+                    base: p[1].parse().unwrap(),
+                    hue: f32::from_bits(u32::from_str_radix(p[2], 16).unwrap()),
+                    tint: f32::from_bits(u32::from_str_radix(p[3], 16).unwrap()),
+                    ..CustomTheme::default()
+                };
+                set_theme(themes().len() as i32, 0, &c, false);
+            }
+            tick_theme(1000.0 + rows as f64, 0.0); // motion off: the change is immediate
+        }
+        let c = f32::from_bits(u32::from_str_radix(f[2], 16).unwrap());
+        let (st, sev, ver) = highlight(c);
+        assert_eq!(st, STATUS_OK);
+        assert_eq!(format!("{sev:06x}"), f[3], "{line}: severity");
+        assert_eq!(format!("{ver:06x}"), f[4], "{line}: verdict");
+        rows += 1;
+    }
+    assert!(rows > 2000, "{rows} rows");
+}
+
+/// The fixture covers the themes; the accent choice and higher contrast change the accent, the first
+/// chart color, the secondary text and the borders only (as `setTheme` and `withHigherContrast` did in
+/// C++), never the severity or the verdict color: the highlight is the same under every combination.
+#[test]
+fn highlight_colors_do_not_depend_on_accent_or_contrast() {
+    use vigil_ui::theme::{CustomTheme, accent_choices, set_theme, themes, tick_theme};
+    let _turn = serial();
+    let mut now = 5000.0;
+    for index in 0..themes().len() as i32 {
+        set_theme(index, 0, &CustomTheme::default(), false);
+        now += 1.0;
+        tick_theme(now, 0.0);
+        let base: Vec<_> = (0..=40).map(|i| highlight(i as f32 * 2.5)).collect();
+        for accent in 0..accent_choices().len() as i32 {
+            for contrast in [false, true] {
+                set_theme(index, accent, &CustomTheme::default(), contrast);
+                now += 1.0;
+                tick_theme(now, 0.0);
+                let got: Vec<_> = (0..=40).map(|i| highlight(i as f32 * 2.5)).collect();
+                assert_eq!(got, base, "theme {index} accent {accent} contrast {contrast}");
+            }
+        }
+    }
+}
+
+#[test]
+fn highlight_refuses_null_outputs_and_non_finite_confidence() {
+    let _turn = serial();
+    let mut v = 0u32;
+    // SAFETY: the null outputs are refused before anything is written.
+    unsafe {
+        assert_eq!(vigil_rs_theme_highlight(50.0, null_mut(), &mut v), STATUS_REFUSED);
+        assert_eq!(vigil_rs_theme_highlight(50.0, &mut v, null_mut()), STATUS_REFUSED);
+    }
+    assert_eq!(highlight(f32::NAN).0, STATUS_REFUSED);
+    assert_eq!(highlight(f32::INFINITY).0, STATUS_REFUSED);
+    assert_eq!(highlight(-1e30).0, STATUS_OK, "finite values clamp");
+}
+
+#[test]
+fn commands_16_and_17_are_accepted() {
+    let _turn = serial();
+    let ui = new_ui();
+    assert_eq!(command(ui, 16, s(b"1")), STATUS_OK);
+    assert_eq!(command(ui, 16, s(b"0")), STATUS_OK);
+    assert_eq!(command(ui, 17, s(b"")), STATUS_OK);
+    assert_eq!(command(ui, 18, s(b"")), STATUS_REFUSED, "18 is not a command");
     // SAFETY: freed once.
     unsafe { vigil_rs_ui_free(ui) };
 }

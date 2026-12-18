@@ -12,7 +12,14 @@
 
 namespace vigil::detection {
 
+namespace {
+double g_epochOverrideMs = 0.0;
+}  // namespace
+
+void setEpochOverrideMs(double epochMs) { g_epochOverrideMs = epochMs; }
+
 double epochNowMs() {
+    if (g_epochOverrideMs != 0.0) return g_epochOverrideMs;
     using namespace std::chrono;
     return static_cast<double>(duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
 }

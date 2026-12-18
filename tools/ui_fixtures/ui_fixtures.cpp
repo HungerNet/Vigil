@@ -7,16 +7,20 @@
 // crt.txt     the CRT math functions the toolkit calls (float and double), inputs and results as bits:
 //             the Rust toolkit calls the same functions (vigil-ui tests/fixtures.rs recomputes every row)
 // themes.txt  every built-in theme field by field, higher contrast, blends, Custom themes, hsv, accents
-// sounds.txt  the synthesized WAVs: length, FNV-1a 64 of the bytes, the header and first samples
+// highlight.txt  the world highlight's packed colors per theme and confidence (P7C-1, ABI 6)
 // motion.txt  easing curves, the exponential approach, springs and tweens at every motion level
+// sounds.txt  (frozen) the synthesized WAVs: length, FNV-1a 64 of the bytes, the header and first
+//             samples. Generated here until P7C-1 removed the C++ interface sounds (src/ui/sound.cpp);
+//             since then the committed file is the C++ reference and only the Rust side checks it.
 //
 // The Rust side (rust/crates/vigil-ui/tests/fixtures.rs) regenerates themes, sounds and motion as the
-// same text and compares it with the committed files, and recomputes every crt.txt row. This tool links
-// the C++ toolkit (vigil_ui); VigilFormats links only the engine, so the UI's fixtures live here.
+// same text and compares it with the committed files, and recomputes every crt.txt row; vigil-ffi's
+// tests compare vigil_rs_theme_highlight with highlight.txt. This tool links the C++ toolkit that the
+// launcher keeps until P8 (vigil_toolkit); VigilFormats links only the engine, so the UI's fixtures live
+// here.
 
 #include "../../src/ui/anim.h"
 #include "../../src/ui/motion.h"
-#include "../../src/ui/sound.h"
 #include "../../src/ui/theme.h"
 
 #include <algorithm>
@@ -187,25 +191,32 @@ std::string themesTable() {
     return out;
 }
 
-// ── sounds.txt ────────────────────────────────────────────────────────────────────────────────
-std::string soundsTable() {
-    std::string out = "# sound volume(bits) length fnv1a64 first-96-bytes-hex (VigilUiFixtures generate)\n";
-    const char* names[] = {"Notify", "Briefing", "Confirm", "Saved", "Error"};
-    for (int s = 0; s < 5; ++s) {
-        for (float vol : {-0.2f, 0.f, 0.35f, 0.7f, 1.f, 1.5f}) {
-            const auto wav = synthesizeSound(static_cast<Sound>(s), vol);
-            std::uint64_t h = 0xcbf29ce484222325ull;  // FNV-1a 64
-            for (std::uint8_t c : wav) { h ^= c; h *= 0x100000001b3ull; }
-            char head[24];
-            std::snprintf(head, sizeof head, "%016" PRIx64, h);
-            std::string hex;
-            for (std::size_t i = 0; i < wav.size() && i < 96; ++i) {
-                char b[4];
-                std::snprintf(b, sizeof b, "%02x", wav[i]);
-                hex += b;
-            }
-            out += std::string(names[s]) + " " + bits(vol) + " " + std::to_string(wav.size()) + " " + head + " " + hex + "\n";
+// ── highlight.txt ─────────────────────────────────────────────────────────────────────────────
+// The world highlight's colors as the runtime packed them from the C++ theme until P7C-1 (runtime.cpp
+// rgbOf: each channel (int)(c * 255 + 0.5)); since ABI 6 vigil_rs_theme_highlight packs them from the
+// Rust theme (rust/crates/vigil-ffi/tests/ffi.rs compares every row).
+std::string highlightTable() {
+    auto rgbOf = [](const Color& c) {
+        char b[8];
+        std::snprintf(b, sizeof b, "%06x", (static_cast<int>(c.r * 255.f + 0.5f) << 16) | (static_cast<int>(c.g * 255.f + 0.5f) << 8) |
+                                               static_cast<int>(c.b * 255.f + 0.5f));
+        return std::string(b);
+    };
+    std::string out = "# theme confidence(bits) severity-rgb verdict-rgb (VigilUiFixtures generate)\n";
+    auto rows = [&](const std::string& label, const Theme& t) {
+        for (int i = -4; i <= 204; ++i) {
+            const float c = static_cast<float>(i) * 0.5f + (i % 3 == 0 ? 0.013f : 0.f);
+            out += "highlight " + label + " " + bits(c) + " " + rgbOf(t.severity(c)) + " " + rgbOf(t.verdict) + "\n";
         }
+    };
+    const auto& all = themes();
+    for (std::size_t i = 0; i < all.size(); ++i) rows("builtin:" + std::to_string(i), all[i]);
+    for (int k = 0; k < 4; ++k) {
+        CustomTheme c;
+        c.base = k * 2;
+        c.hue = 40.f + 90.f * static_cast<float>(k);
+        c.tint = 0.25f * static_cast<float>(k);
+        rows("custom:" + std::to_string(c.base) + ":" + bits(c.hue) + ":" + bits(c.tint), deriveCustomTheme(c));
     }
     return out;
 }
@@ -260,7 +271,7 @@ std::string motionTable() {
 }
 
 std::map<std::string, std::string> generated() {
-    return {{"crt.txt", crtTable()}, {"themes.txt", themesTable()}, {"sounds.txt", soundsTable()}, {"motion.txt", motionTable()}};
+    return {{"crt.txt", crtTable()}, {"themes.txt", themesTable()}, {"highlight.txt", highlightTable()}, {"motion.txt", motionTable()}};
 }
 
 bool readFile(const fs::path& p, std::string& out) {
@@ -276,12 +287,6 @@ bool readFile(const fs::path& p, std::string& out) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc == 5 && std::string(argv[1]) == "wav") {  // wav <0..4> <volume> <out.wav>: one sound, for review
-        const auto wav = synthesizeSound(static_cast<Sound>(std::atoi(argv[2]) % 5), static_cast<float>(std::atof(argv[3])));
-        std::ofstream out(argv[4], std::ios::binary | std::ios::trunc);
-        out.write(reinterpret_cast<const char*>(wav.data()), static_cast<std::streamsize>(wav.size()));
-        return out ? 0 : 2;
-    }
     if (argc != 3) {
         std::printf("usage: VigilUiFixtures generate|check <dir>\n");
         return 2;

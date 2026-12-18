@@ -9,6 +9,7 @@
 // The window uses the same renderer, typography and theme as the in-game interface.
 
 #include "../core/json.h"
+#include "../core/key_names.h"
 #include "../core/log.h"
 #include "../core/paths.h"
 #include "../ui/font.h"
@@ -17,7 +18,6 @@
 #include "../ui/motion.h"
 #include "../ui/resources.h"
 #include "../ui/theme.h"
-#include "../ui/widgets.h"
 #include "core/version.h"
 #include "runtime_guard.h"
 

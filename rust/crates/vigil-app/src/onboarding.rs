@@ -1,4 +1,4 @@
-//! `src/ui/onboarding.cpp`: the first-run introduction — five short cards over the menu, skippable at
+//! `src/ui/onboarding.cpp` (removed in P7C-1): the first-run introduction — five short cards over the menu, skippable at
 //! every step and replayable from Settings → About or search.
 
 use vigil_ui::anim::{ease, motion, motion_level};

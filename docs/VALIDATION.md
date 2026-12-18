@@ -8,7 +8,7 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 
 | Layer | Proves | Where | Runs |
 |---|---|---|---|
-| Unit & scenario suites | Detection, utilities, records, lifecycle and UI logic behave as specified | `tests/*.cpp` (5 executables) | Every build (CTest), CI |
+| Unit & scenario suites | Detection, utilities, records, lifecycle, the services and the engine host behave as specified (UI logic: the Rust twins, §14) | `tests/*.cpp` | Every build (CTest), CI |
 | Golden trace | The engine still reaches the committed outcome on a recorded session | `tests/traces/` + `VigilReplay` | CI, `validation_tests` |
 | Determinism | Same frames → same outcome (one engine or two; through the trace format; the whole corpus under 416 configurations, run twice) | `validation_tests`, `VigilParity` | CI |
 | Full-state parity | Two builds of the engine produce identical state — every evidence value, contribution, timeline entry, alert — on a scenario corpus covering all 24 indicators, under every parameter | `VigilParity` (tools/parity) | Every engine refactor or port, by hand against a baseline build (§4.1) |
@@ -19,7 +19,8 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 | Rust test parity | Every C++ engine test has a Rust counterpart of the same name that passes, counts the same expectations and feeds the engine the same frames (the C++ suites drive the Rust engine through the host; three retired tests keep their last C++ record); property tests of every §5 invariant | `test_parity.py`, `cargo test` | CI (§10) |
 | Engine host | The Rust engine as Vigil.dll runs it: the view equals it after every call; with live-like host events every session equals the C++ engine's reference after every frame, at the end and in the files written; a Rust failure restarts a fresh engine, a second one stops it without losing the user's marks; every injected fault is handled or seen; the ABI refuses hostile input and contains panics | `VigilShadow --all`, `shadow_tests`, `vigil-ffi` tests | CI (§12); in game: Status → Diagnostics "Engine", "Engine view" |
 | Rust services | The Rust utilities and identity tools — Vigil's only ones since the P7A completion — reproduce what the C++ services produced (the frozen reference): 1 000 utility sessions and 500 quiescent identity sessions regenerated as `Vigil.dll` runs them (clients, driver, threaded service, view), the frozen full sessions natively and through the ABI with every request, every text function on the frozen corpus, the settings declaration; the features suite on the product path, mirrored in Rust; the view checked on every section; restart and stop tested | `cargo test` (`vigil-services`, `vigil-ffi`), `VigilServices --all`, `services_parity.py`, `services_tests`, `feature_tests` | CI (§13); in game: Status → Diagnostics "Services" |
-| Rust UI toolkit | The Rust toolkit (`vigil-ui`, not yet in Vigil.dll) draws the C++ toolkit's pixels exactly: every gallery scene (primitives, text, icons, themes, controls, interaction, scroll, motion, lowfps, backdrop) under all 9 themes at scales 1 and 1.5, raw RGBA byte for byte; the CRT math it calls, every theme, sound and motion curve bit-identical to C++; hostile scenes refused by both interpreters; `ui_logic` mirrored | `toolkit_parity.py`, `VigilUiFixtures check`, `cargo test` (`vigil-ui`), `test_parity.py` | Every build with OpenGL framebuffer objects (CTest `toolkit_parity`); CI UI smoke (skipped on software GL); the rest every build, CI (§14) |
+| Rust UI toolkit | The Rust toolkit (`vigil-ui`, in Vigil.dll under the interface) draws the C++ toolkit's pixels exactly: every gallery scene (primitives, text, icons, themes, controls, interaction, scroll, motion, lowfps, backdrop) under all 9 themes at scales 1 and 1.5 against the C++ gallery's frozen digests (since P7C-1); the CRT math it calls, every theme, sound and motion curve and the highlight colors bit-identical to C++; hostile scenes refused | `toolkit_parity.py`, `VigilUiFixtures check`, `cargo test` (`vigil-ui`, `vigil-ffi`) | Every build with OpenGL framebuffer objects (CTest `toolkit_parity`); CI UI smoke (skipped on software GL); the rest every build, CI (§14) |
+| Rust interface | Vigil's only interface (since P7C-1) draws and does what the C++ interface did — the frozen references of every view × 9 themes × 3 scales, key sequence, search query, workflow and settings declaration — and handles its own failure (restart once, then stop; detection never depends on it) | `page_parity.py`, `ui_workflows.py`, `ui_declarations.py`, `ui_switch.py`, `cargo test` (`vigil-app`, `vigil-ffi`) | Every build (CTest; the GL instruments skipped without framebuffer objects), CI (§15); in game: Status → Diagnostics "Interface" |
 | Self-check | `Vigil.exe` embeds the runtime of the same version and build | `Vigil.exe --self-check` | CI (build + publish) |
 | UI smoke | Every page renders | `VigilPreview --shot` | CI (informational) |
 | Preview review | Layout, language, motion look right | `VigilPreview` screenshots | Each UI change, by hand |
@@ -33,9 +34,9 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 | `features` | 7 | 52 | Auto Who (incl. "disabled means disabled"), party detectors, Fast Buy, identity helpers, denicker service — since the P7A completion on the product path: the Rust services through the DLL's clients, driver and façade |
 | `records` | 11 | 78 | Marks (confirm/watch/exempt rules, notes, reasons, search), add-by-name binding, engine exemption, marks/settings format guards, JSON round trip, saved profiles (round trip, check remapping, hostile files, store) |
 | `validation` | 10 | 199 | Match lifecycle, player-state table, envelopes, determinism, trace round trip, golden trace; engine configuration (declaration = committed fixture, registry changes only between frames, engines share nothing, exact config documents, hostile documents refused) |
-| `ui_logic` | 5 | 60 | Typed slider values, focus order, uncertain-finding wording, interface sounds, higher contrast |
+| `ui_logic` (retired, P7C-1) | 5 | 60 | Typed slider values, focus order, uncertain-finding wording, interface sounds, higher contrast — the C++ suite was removed with the C++ interface it tested; its last run is recorded in `tests/test-parity.json` and its Rust twins (`vigil-app/tests/ui_logic.rs`) must still match it |
 | `services` (P7A completion) | 14 | 67 | The Rust services as Vigil.dll runs them: every utility call answered by Rust; the clients read the Rust state (the queue detector with no C++ object: the switch release's standby-off defect); the identity façade shows the Rust state (every view checked; full digest = Rust's); idle answers without the services or when they could not start; a panic in a utility call, a worker panic, a broken view and an unreadable result each restart fresh services; a second failure stops them; a restart during a request changes nothing; the hostile chat line (A10) is no counter line; secrets masked; shutdown; the cost within 1 ms per pump |
-| `shadow` (the engine host) | 13 | 62 | The Rust engine runs (every frame, every view update checked, view = Rust's full state), the user's marks untouched at start and an edit saved = what the C++ store writes, one writer per file, a failed engine restarts (new session, own journal), a second failure stops it and later marks edits are still saved, an engine that cannot start leaves the Records working, a broken view repaired or (unrepairable) restarted then stopped, host events, configuration changes; ABI and start checks, the user-marks bytes, refusals, a caught panic poisons the handle |
+| `shadow` (the engine host) | 17 | 82 | The Rust engine runs (every frame, every view update checked, view = Rust's full state), the user's marks untouched at start and an edit saved = what the C++ store writes, one writer per file, a failed engine restarts (new session, own journal), a second failure stops it and later marks edits are still saved, an engine that cannot start leaves the Records working, a broken view repaired or (unrepairable) restarted then stopped, host events, configuration changes; since P7D the runtime's queries = the view's answers after every call, a planted difference reported once (log line and file) while the runtime keeps reading Rust, the fallback, a stopped or poisoned engine answering none, the declaration from Rust (documents equal, every warning predicate on a value grid, the parser exact, malformed documents refused, an unknown unit among them); ABI and start checks, the user-marks bytes, refusals, a caught panic poisons the handle |
 
 `detection`, `records` and `validation` drive the engine through `tests/engine_world.h`: the Rust
 engine as Vigil.dll runs it, behind the engine host, with the view checked in every sweep slot after
@@ -55,10 +56,11 @@ build\Release\validation_tests.exe --counts   # also expectations and frame dige
 
 The engine-level suites (`detection`, `validation`, `records`) have Rust twins of the same names in
 `rust/crates/vigil-detection/tests` (§10), and since P6 the `features` suite has its twin in
-`rust/crates/vigil-services/tests/features.rs`, and since P7B the `ui_logic` suite its twin — complete
-since P7C, in `rust/crates/vigil-app/tests/ui_logic.rs` (the toolkit tests and the pages' "uncertain
-finding language"): adding or changing a test there means doing the same on the other side in the
-same pull request.
+`rust/crates/vigil-services/tests/features.rs`: adding or changing a test there means doing the same on
+the other side in the same pull request. The `ui_logic` suite's twin is
+`rust/crates/vigil-app/tests/ui_logic.rs`; since P7C-1 the C++ side is retired (its record stays in
+`tests/test-parity.json`), so a change to those five tests changes the record in the same pull request,
+reviewed.
 
 All suites share [`tests/test_framework.h`](../tests/test_framework.h) (`EXPECT`, filters,
 summary) and engine-level suites share the simulator in [`tests/sim.h`](../tests/sim.h): a vanilla
@@ -170,14 +172,18 @@ falsified once (docs/RUST_P3B_REPORT.md §5).
 |---|---|---|
 | Workflow lint | ✅ | `actionlint` (with shellcheck) on every workflow |
 | Version, changelog, docs, golden trace, engine globals | ✅ | `tools/ci/validate_repo.py metadata · links · golden · engine-globals` |
-| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the Rust engine is Vigil's only engine); all suites, the engine host tests and the engine host offline against the C++ reference (§12), the format fixtures; the DLL contains the Rust engine; golden replay; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; engine parity with sinks, shadow digests and marks scripts against the C++ engine's frozen outputs (§9); test parity (§10, with `features` and `ui_logic`); the services against the C++ services' frozen results (§13: `services_mode` in CTest, `services_parity.py`); the UI fixtures (§14: `ui_fixtures` in CTest, `vigil-ui` in `cargo test`); the interface's instruments in CTest (§15, skipped without framebuffer objects); the DLL contains "C ABI 5"; `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
-| UI smoke renders | informational | Every page rendered on the runner by the Rust interface and by the C++ fallback; screenshots uploaded; the toolkit parity (§14) and the interface's parity, workflows and switch (§15), reported skipped where the runner's OpenGL has no framebuffer objects |
+| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the Rust engine is Vigil's only engine); all suites, the engine host tests and the engine host offline against the C++ reference (§12), the format fixtures; the DLL contains the Rust engine; golden replay; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; engine parity with sinks, shadow digests and marks scripts against the C++ engine's frozen outputs (§9); test parity (§10, with `features` and the retired `ui_logic`); the services against the C++ services' frozen results (§13: `services_mode` in CTest, `services_parity.py`); the UI fixtures (§14: `ui_fixtures` in CTest, `vigil-ui` and the highlight colors in `cargo test`); the interface's settings declarations against their frozen reference (§15, `ui_declarations` in CTest: no OpenGL needed); the interface's GL instruments in CTest (§14, §15, skipped without framebuffer objects); the DLL contains "C ABI 6"; `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
+| UI smoke renders | informational | Every page rendered on the runner by the Rust interface (the only one since P7C-1); screenshots uploaded; the gallery reference (§14) and the interface's page and workflow references and failure handling (§15), reported skipped where the runner's OpenGL has no framebuffer objects |
 | Java shims reproducible | informational | javac output differs across JDK patches |
 | Validation complete | ✅ | One status for branch protection |
 
 The UI smoke job is informational because hosted runners provide only a software OpenGL 1.1
 driver. Promote it to required once it has passed reliably for several runs (move it into the
-`complete` job's `needs`).
+`complete` job's `needs`). **Known gap:** on hosted runners every GL instrument of §14 and §15 is
+skipped (no framebuffer objects), so CI proves the interface's references only through
+`ui_declarations`, the Rust tests and the retired-suite record; the page, workflow, gallery and
+failure-handling references run on every machine with a GPU (each pass's local gate). Closing it needs a
+no-FBO path in the Rust renderer or a GPU runner (docs/TECH_DEBT.md).
 
 ## 7. Local equivalent of CI
 
@@ -324,6 +330,11 @@ directly (`confidence model`, `match tracker phases`, `confidence invariants`) a
 in `tests/test-parity.json`, with the expectations and frames of their last C++ run: their Rust
 twin must still match that record, and the C++ suite must not run them any more.
 
+**Since P7C-1** a whole suite can be retired: `ui_logic` (`"retired": true` in its suite entry) has no
+C++ executable any more (`test_parity.py` reports a problem if one is still built); its five tests are
+`retired` records with the expectations and frames of the last C++ run (1.0-dev.28), and the Rust twins
+in `vigil-app` must match them.
+
 ## 11. Shadow mode and the engine switch (RUST_PLAN P4, P5) — history
 
 From 1.0-dev.16 the Rust engine ran in `Vigil.dll` **beside** the C++ engine (shadow mode, P4): the
@@ -362,17 +373,22 @@ for that game start, with the Records working.
 | Host behavior | `shadow_tests` | §2 |
 | ABI | `cargo test` (`vigil-ffi/tests/abi.rs`) | Layout; a frame through the ABI drives the engine exactly as the frame itself (golden trace, NaN, −0, infinities, NaN payloads, non-UTF-8 names); paths, user marks, history flush, view and log queue; hostile frames, documents, paths and marks refused, never a panic; a panic is caught and poisons the handle; the log queue is bounded |
 | Cost | `VigilShadow --host-bench` (by hand) | Per frame, compute only and with the data folder: ≤ 0.25 ms average, ≤ 1 ms p99 |
-| The release contains it | CI: the DLL holds "(Vigil Rust engine, C ABI 2)" | `VIGIL_RUST_ENGINE` was on |
+| The release contains it | CI: the DLL holds "(Vigil Rust engine, C ABI 7)" | `VIGIL_RUST_ENGINE` was on |
+| The runtime's queries (P7D) | The host's checked reference inside every `VigilShadow` run (`--primary`, `--restart`, `--host-sensitivity`; CTest `shadow_mode`) and `shadow_tests` | After every call the Rust engine's state, players and new alerts equal the answers built from the view, field by field (floats by bits); every session line is folded from the Rust engine's digests (pulse, extras — ABI 7 digest kind 6 —, marks, sweep) and dump, each equal to the view's twin |
+| The runtime's outputs (P7D) | `VigilShadow --runtime --runtime-expect tests/fixtures/engine-reference/runtime-outputs.txt` (CTest `shadow_runtime`): the golden trace, the corpus and 1 000 generated sessions with live-like host events | After every frame the runtime's real decision code (`vigil_runtime`) on the queries equals the pre-switch runtime code on the view (`tools/shadow/runtime_reference.*`), output for output: the chat alerts in dispatch order (JSON with and without the report click, legacy), the briefing clock and line, the highlight style of every entity under five settings, the hook trigger, `/vigil` lookups, the records note — 28.5 million outputs; and each session's fold equals the frozen outputs (which stand alone after the P7D completion) |
+| The declaration (P7D) | `shadow_tests`, `vigil-ffi/tests/abi.rs`, `ui_declarations` | The registry declares the Rust engine's declaration (`vigil_rs_schema_document`): equal to the view's, parsed exactly (`schemaToJson(schemaFromJson(doc)) == doc`), every warning predicate through `vigil_rs_schema_warns` equal to the declaration's on a value grid (NaN and infinities included); the 283 settings declarations byte for byte |
 
 ```powershell
 build\Release\VigilShadow.exe --all --count 1000 --trace tests\traces\golden-arena.vtrace --expect tests\fixtures\engine-reference\host-sessions.txt
+build\Release\VigilShadow.exe --runtime --count 1000 --trace tests\traces\golden-arena.vtrace --runtime-expect tests\fixtures\engine-reference\runtime-outputs.txt
 build\Release\VigilShadow.exe --trace session.vtrace [--marks marks.json --config cfg.json --history players.json]
 build\Release\VigilShadow.exe --host-bench --count 100
 ```
 
 **Live** (LIVE_VALIDATION L22): Status → Diagnostics "Engine" says "Rust" (or "restarted",
 "stopped", "unavailable" with the reason) and "Engine view" counts the updates of what you see,
-each verified. A restart, stop or repair is a bug report: send the Diagnostics report,
+each verified. Since P7D (L28) `runtime.log` closes with "engine host: runtime queries: N checks, no
+differences"; a difference writes `shadow/queries-difference-*.txt`. A restart, stop or repair is a bug report: send the Diagnostics report,
 `runtime.log` and, where possible, a trace of the session (reproduce with `VigilShadow --trace`).
 
 ## 13. The services (RUST_PLAN P6, P7A)
@@ -425,63 +441,88 @@ pull request (its README). Never regenerate it to make a check pass.
 `sound`, `widgets`) ported expression for expression ([P7B_PLAN.md](../P7B_PLAN.md)). It issues the same
 OpenGL 1.x calls with the same values in the same order, so on the same driver it draws the same
 pixels — and that is what is checked, with **no tolerance**. Since P7C it is linked into `Vigil.dll`
-under the Rust interface (§15), without its embedded fonts.
+under the Rust interface (§15), without its embedded fonts. **Since P7C-1** the C++ `widgets` and
+`sound` and the C++ gallery interpreter are removed: the gallery's last C++ captures are a frozen
+reference (`tests/fixtures/ui-reference/gallery.json`), and what stays of the C++ toolkit (`gfx`,
+`font`, `theme`, `icons`, `anim`, `motion`, `resources.h` — library `vigil_toolkit`) draws only the
+launcher, `Vigil.exe`, until P8.
 
 | Instrument | Where | Proves |
 |---|---|---|
-| Pixel parity | `tools/ci/toolkit_parity.py` (CTest `toolkit_parity` with `-DVIGIL_BUILD_RUST=ON`; CI UI smoke) | Every scene of `tests/fixtures/ui/gallery` — one scene language, interpreted by `VigilPreview --gallery` (C++ toolkit) and `vigil-preview --gallery` (Rust toolkit) — under all 9 built-in themes at scales 1 and 1.5, every capture's raw RGBA **identical** (774 captures, 397 596 879 pixels). The scenes cover every primitive, face and style, all 78 icons, every theme role, every control at rest and in use (hover, press, drag, wheel, Tab focus and its wrap, typing, a number snapped to its step and an invalid one, an open dropdown, a tooltip, key capture), scrolling, springs and a theme crossfade mid-flight at 60 and 25 fps, reduced and no motion, and the backdrop blur |
-| Hostile scenes | `tests/fixtures/ui/hostile-scenes.txt`; `toolkit_parity.py` (both interpreters exit 1 with a message, nothing written), `vigil-ui/tests/gallery.rs` | 49 malformed scenes refused, never a crash; numbers are bounded (±100 000) and polygons ≤ 256 points, so no scene can ask for unbounded work |
+| Gallery reference | `tools/ci/toolkit_parity.py` (CTest `toolkit_parity`; CI UI smoke) | Every scene of `tests/fixtures/ui/gallery`, interpreted by `vigil-preview --gallery` (Rust toolkit), under all 9 built-in themes at scales 1 and 1.5: every capture's raw RGBA digest **equal** to the C++ toolkit's frozen one (774 captures; frozen from 1.0-dev.28's `VigilPreview --gallery`, where both toolkits were proven identical at freeze time). The scenes cover every primitive, face and style, all 78 icons, every theme role, every control at rest and in use (hover, press, drag, wheel, Tab focus and its wrap, typing, a number snapped to its step and an invalid one, an open dropdown, a tooltip, key capture), scrolling, springs and a theme crossfade mid-flight at 60 and 25 fps, reduced and no motion, and the backdrop blur. Digests are compared on the renderer they were recorded on (below); the capture sizes everywhere |
+| Hostile scenes | `tests/fixtures/ui/hostile-scenes.txt`; `toolkit_parity.py` (the interpreter exits 1 with a message, nothing written), `vigil-ui/tests/gallery.rs` | 49 malformed scenes refused, never a crash; numbers are bounded (±100 000) and polygons ≤ 256 points, so no scene can ask for unbounded work |
 | CRT math | `tests/fixtures/ui/crt.txt` (written by `VigilUiFixtures`, MSVC CRT), `vigil-ui/tests/fixtures.rs` | Every `float` and `double` function the toolkit calls (`sinf`, `cosf`, `tanf`, `acosf`, `atan2f`, `powf`, `expf`, `sqrtf`, `fmodf`, `floorf`, `ceilf`, `roundf`, `lroundf` and their `double` forms) gives the same bits in Rust on 6 011 inputs, including the glyph gamma on every coverage level and the arc subdivisions |
-| Themes, sounds, motion | `themes.txt`, `sounds.txt`, `motion.txt` (same tool), `vigil-ui/tests/fixtures.rs` | The 9 built-in themes field by field, higher contrast, blends, 24 Custom themes, `hsv`, accents; every sound at six volumes (length, FNV-1a, header); easing curves, the approach, all seven springs at four frame rates and three motion levels, tweens — regenerated in Rust as the same text |
-| C++ side of the fixtures | `VigilUiFixtures check tests/fixtures/ui` (CTest `ui_fixtures`) | The committed fixtures are what the C++ toolkit produces |
-| `ui_logic` | `ui_logic_tests`, `vigil-app/tests/ui_logic.rs` (since P7C), `test_parity.py` | 5 tests by name, 60 = 60 expectations (P7B: 4 and 56, "uncertain finding language" host-only until P7C) |
+| Themes, sounds, motion, highlight | `themes.txt`, `motion.txt`, `highlight.txt` (same tool), `sounds.txt` (frozen since P7C-1: its C++ generator was removed), `vigil-ui/tests/fixtures.rs`, `vigil-ffi/tests/ui_abi.rs` | The 9 built-in themes field by field, higher contrast, blends, 24 Custom themes, `hsv`, accents; every sound at six volumes (length, FNV-1a, header); easing curves, the approach, all seven springs at four frame rates and three motion levels, tweens — regenerated in Rust as the same text; the world highlight's severity and verdict colors (ABI 6 `vigil_rs_theme_highlight`) equal to what the runtime computed from the C++ theme, bit for bit, on 13 themes × 209 confidences, and independent of the accent and of higher contrast |
+| C++ side of the fixtures | `VigilUiFixtures check tests/fixtures/ui` (CTest `ui_fixtures`) | The committed `crt`, `themes`, `highlight` and `motion` fixtures are what the C++ toolkit that stays (the launcher's, until P8) produces |
+| `ui_logic` | `vigil-app/tests/ui_logic.rs`, `test_parity.py` | The C++ suite is **retired** (P7C-1, with the C++ interface it tested): its last run (5 tests, 60 expectations, 1.0-dev.28) is recorded in `tests/test-parity.json`, and the 5 Rust twins must still count exactly those expectations |
 | Scene parser, PNG | `vigil-ui/tests/gallery.rs` | Every committed scene parses; the PNG writer's output decodes to the input |
 
 ```powershell
-python tools\ci\toolkit_parity.py --cpp build\Release\VigilPreview.exe --rust rust\target\release\vigil-preview.exe --scenes tests\fixtures\ui\gallery --work toolkit-parity --png
+python tools\ci\toolkit_parity.py --rust rust\target\release\vigil-preview.exe --scenes tests\fixtures\ui\gallery --work toolkit-parity --png
 build\Release\VigilUiFixtures.exe check tests\fixtures\ui
 build\Release\VigilUiFixtures.exe generate tests\fixtures\ui   # only with an intended, reviewed change to the C++ toolkit
 ```
 
-**When it fails:** `toolkit_parity.py` names the scene, theme, scale and capture with the number of
-differing pixels; `--png` also writes both renderings as PNGs (`<work>/<case>/cpp`, `/rust`) for review. A
-scene renders the same in both harnesses or the port has a bug — fix the Rust side. A new toolkit
-feature gets a scene line in both interpreters (`tools/preview/gallery.cpp`,
-`vigil-ui/src/gallery.rs`, the same signature table). Without OpenGL framebuffer objects (GDI's
-software OpenGL 1.1) both harnesses exit 77 and CTest reports the test skipped; the fixtures, the
-parser and `ui_logic` run everywhere.
+**When it fails:** `toolkit_parity.py` names the scene, theme, scale and capture whose digest differs;
+`--png` also writes the Rust rendering for review. A toolkit change that alters a frozen capture is a
+regression unless it is an intended, reviewed visual change — then the reference is re-recorded with
+`--anchor` in the same pull request and the change is named in its description. A new toolkit feature
+gets a scene line (`vigil-ui/src/gallery.rs`) and a re-anchored reference. Without OpenGL framebuffer
+objects (GDI's software OpenGL 1.1) the harness exits 77 and CTest reports the test skipped; the
+fixtures, the parser and the `ui_logic` twins run everywhere.
+
+**Renderer-bound digests.** A frame digest is only comparable on the renderer it was recorded on: two
+GPUs or drivers rasterize the same calls differently. `gallery.json` and `pages.json` keep digests per
+renderer (`renderer <vendor> | <renderer> | <version>`, printed by both harnesses). On a renderer the
+reference does not know, the instruments compare what is renderer-independent (sizes, probes, files)
+and report the pixels as not comparable. To anchor a new renderer, run the instrument with `--anchor`
+using a build that matches the frozen digests on a known renderer (that build was proven equal to the
+C++ interface; the anchor stays transitive): every probe must still match, and the new renderer's
+digests are recorded.
 
 ## 15. The interface (RUST_PLAN P7C)
 
 `rust/crates/vigil-app` is the C++ interface (`src/ui`: the pages, the HUD, onboarding, the shell,
 search, records, the suspicion language) ported expression for expression onto `vigil-ui`
-([P7C_PLAN.md](../P7C_PLAN.md), [report](RUST_P7C_REPORT.md)). It drives `Vigil.dll` (ABI 5); the C++
-interface is the hidden fallback (`diagnostics.cppUi`) and the take-over partner until the P7C
-completion. The instruments run `VigilPreview` — the simulated arena under the engine host, the
-interfaces through the driver as the DLL runs them, or both side by side.
+([P7C_PLAN.md](../P7C_PLAN.md), [report](RUST_P7C_REPORT.md)). It drives `Vigil.dll` (ABI 6). **Since
+P7C-1 it is Vigil's only interface** ([P7C_COMPLETION_PLAN.md](../P7C_COMPLETION_PLAN.md),
+[report](RUST_P7C_COMPLETION_REPORT.md)): the C++ interface, its fallback (`diagnostics.cppUi`) and
+the take-over were removed, and every instrument that compared the two interfaces now compares the
+Rust interface with the C++ interface's **frozen references** (`tests/fixtures/ui-reference/`),
+recorded from 1.0-dev.28 before anything was removed, each freeze checked (C++ = Rust at freeze time;
+reference mode reproducible: every view captured twice, 80 of 80 sweeps identical). The instruments run `VigilPreview` — the simulated arena under the engine
+host, the interface through the driver as the DLL runs it — in **reference mode** (`--reference`: a
+fixed clock and record dates, the world band cleared every frame, a fixed version and build, the log
+tail's times and the measured tick cost masked: nothing in a capture depends on when or how fast it
+ran).
 
 | Instrument | Where | Proves |
 |---|---|---|
-| Page parity | `tools/ci/page_parity.py` (CTest `page_parity`) | `VigilPreview --ui compare`: both interfaces in **one process**, from the same engine state, frames, clock and input, each drawing the frame in turn; tolerance **0**. 62 views (every page, profile tab, records tab and overlay, onboarding steps, the HUD's toasts, notices and activation, menus opening and closing mid-flight, scrolled cards, an open dropdown, a typed value, hover and focus, higher contrast, reduced motion, the theme editor) × the 9 themes × scales 0.8 and 1.4; after each capture the **state**, **focus** (focused control and the focus order with rectangles) and **labels** (tier, suspicion, concern, presence, marks, trend per player; the briefing; health) probes of both must be equal, and the engine host must have needed **0 view repairs**. 17 keyboard sequences (Tab and Shift+Tab on every page, Ctrl+1…7, Ctrl+K, `/`, Backspace, Escape layering with a popup open, arrows and Enter in lists, search and the picker, onboarding) with the probes after every key. A 58-query search corpus, before and after the saved profiles are scanned |
-| Workflows | `tools/ci/ui_workflows.py` (CTest `ui_workflows`) | What cannot run twice in one process: 13 scripted workflows run on each interface (`--ui cpp`, `--ui rust`), then `marks.json`, every setting, the records folders (file by file) and the host's actions compared, wall-clock times and ids masked; each workflow must also change what it is for (watch, confirm with two reasons, unconfirm, exempt, remove, add by name, notes; slider, keyboard and typed values, choices, key capture with a conflict, presets, indicators; save, export, a nicked player's profile, import of valid and refused files; new session, open folder, report; onboarding) |
-| The switch | `tools/ci/ui_switch.py` (CTest `ui_switch`) | The Rust interface draws by default; `--ui cpp` draws the C++ fallback; a panic injected in the Rust interface's frame, input or command hands over to the C++ interface from that call (menu still open, the log names the panic, the GL state after the failed frame equal to before it: stack depths, bindings, viewport, blend, scissor, depth); a panic while its marks edits are applied restarts the engine and nothing else; after an engine restart both interfaces take the fresh engine's alerts (B1) |
-| Cost | `tools/ci/ui_cost.py` (not in CTest: a measurement) | Per view, both interfaces' CPU cycles in the same frames of one process, alternating order; the median Rust/C++ ratio of three runs ≤ 1.03 |
-| `ui_logic` | `ui_logic_tests`, `vigil-app/tests/ui_logic.rs`, `test_parity.py` | 5 tests by name, 60 = 60 expectations: no host-only UI test |
-| Hostile records, ABI 5 | `vigil-app/tests/hostile_host.rs`, `vigil-ffi/tests/ui_abi.rs` | 210 hostile host records in every decoder and the settings cache: defaults, never a panic; null handles and outputs, null and oversized ranges, unknown kinds, invalid UTF-8, extreme input: refused or accepted without poisoning; a panic in a call poisons the handle; the frame cache keeps answers until an action |
+| Page reference | `tools/ci/page_parity.py` (CTest `page_parity`) against `pages.json` | 62 views (every page, profile tab, records tab and overlay, onboarding steps, the HUD's toasts, notices and activation, menus opening and closing mid-flight, scrolled cards, an open dropdown, a typed value, hover and focus, higher contrast, reduced motion, the theme editor) × the 9 themes × scales 0.8 and 1.4, **and every view at scale 1 in theme 0**: each frame's digest equal to the frozen one (on the recorded renderer; tolerance **0**), and after each capture the **state**, **focus** (focused control and the focus order with rectangles) and **labels** (tier, suspicion, concern, presence, marks, trend per player; the briefing; health) probes equal to the frozen ones; the engine host needed **0 view repairs**. 17 keyboard sequences (Tab and Shift+Tab on every page, Ctrl+1…7, Ctrl+K, `/`, Backspace, Escape layering with a popup open, arrows and Enter in lists, search and the picker, onboarding) with the probes after every key. A 58-query search corpus, before and after the saved profiles are scanned. The captures that show the version or the tick cost (`version_views`) were frozen in reference mode and proven equal to the C++ interface's by their probes (the version substituted) |
+| Workflow reference | `tools/ci/ui_workflows.py` (CTest `ui_workflows`) against `workflows.json` | 13 scripted workflows and the untouched state: `marks.json`, every setting, the records folders (file by file, each kept as its masked name and the SHA-1 of its masked text), the host's actions and the navigation state equal to what the C++ interface left (frozen where both interfaces left the same), wall-clock times, ids and the version that wrote a profile masked; each workflow must also change what it is for (watch, confirm with two reasons, unconfirm, exempt, remove, add by name, notes; slider, keyboard and typed values, choices, key capture with a conflict, presets, indicators; save, export, a nicked player's profile, import of valid and refused files; new session, open folder, report; onboarding). `diagnostics.cppUi`, no longer registered, is filtered from the frozen settings |
+| Settings declarations | `tools/ci/ui_declarations.py` (CTest `ui_declarations`; needs no OpenGL, so it also runs on hosted runners) | `VigilPreview --declarations`: every registered setting's declaration (key, type, label, group, advanced, deferred, default, range, choices, warning predicate, tooltip, warning text) in registry order, byte for byte equal to `settings-declarations.txt` (283 settings), frozen from the C++ interface's registration before it moved to `src/shadow/ui_settings.cpp` |
+| Failure handling | `tools/ci/ui_switch.py` (CTest `ui_switch`) | The Rust interface draws by default; `--ui cpp` and `--ui compare` are refused; a panic injected in its frame, input or command → a fresh interface draws that very frame ("Rust · restarted"), the menu open again on Overview, the failing input (Ctrl+3) not replayed, the log naming the panic, the GL state after the failed frame equal to before it (stack depths, bindings, viewport, blend, scissor, depth); the fresh interface does not take the alerts the failed one took; a second panic → "Stopped" (nothing drawn, the menu closed, GL unchanged both times, the engine still running); a refused start → "Unavailable"; a panic while its marks edits are applied restarts the engine and nothing else; after an engine restart the interface takes the fresh engine's alerts (B1) |
+| `ui_logic` | `vigil-app/tests/ui_logic.rs`, `test_parity.py` | Retired C++ suite (§14): 5 tests by name, 60 = 60 expectations against the record |
+| Hostile records, ABI 6 | `vigil-app/tests/hostile_host.rs`, `vigil-ffi/tests/ui_abi.rs` | 210 hostile host records in every decoder and the settings cache: defaults, never a panic; null handles and outputs, null and oversized ranges, unknown kinds and commands, invalid UTF-8, extreme input: refused or accepted without poisoning; a panic in a call poisons the handle; the frame cache keeps answers until an action; `vigil_rs_theme_highlight` refuses null outputs and non-finite confidences |
 
 ```powershell
 python tools\ci\page_parity.py --preview build\Release\VigilPreview.exe --work page-parity            # --themes 0 --scales 1 --only players for a quick run
 python tools\ci\ui_workflows.py --preview build\Release\VigilPreview.exe --work ui-workflows
 python tools\ci\ui_switch.py --preview build\Release\VigilPreview.exe --work ui-switch
-python tools\ci\ui_cost.py --preview build\Release\VigilPreview.exe --work ui-cost
-build\Release\VigilPreview.exe --ui compare --page players --player Kestrel --shot shot.png --trace labels   # -cpp/-rust/-diff PNGs
+python tools\ci\ui_declarations.py --preview build\Release\VigilPreview.exe --work ui-declarations
+build\Release\VigilPreview.exe --reference --page players --player Kestrel --shot shot.png --trace labels
 ```
 
-**When it fails:** `page_parity.py` names the view, theme and scale with the number of differing pixels
-(the run's folder keeps `-cpp.png`, `-rust.png` and a `-diff.png` with the differing pixels in red) or
-the probe and its first differing line; `ui_workflows.py` names the workflow, the file and the first
-differing line. A difference is a port defect unless it is explained — the harness must give both
-interfaces the same state (one wall clock per frame, `--fixed-clock`, a data folder per job), and a
-mutating action belongs in a workflow, not in compare mode (both interfaces would perform it). A new
-page element gets a view or a workflow step; a new key, a keyboard sequence. Without OpenGL framebuffer
-objects the instruments exit 77 and CTest reports them skipped.
+**When it fails:** `page_parity.py` names the view, theme and scale whose digest differs (the run's
+folder keeps the PNG) or the probe and its first differing line; `ui_workflows.py` names the workflow,
+the file and the first differing line; `ui_declarations.py` prints the differing declarations. A
+difference is a regression unless it is an intended, reviewed change — then the affected references
+are re-recorded (`--anchor` for digests on this renderer; a reviewed edit of `workflows.json` or
+`settings-declarations.txt`) in the same pull request, with the change named in its description. A new
+page element gets a view or a workflow step and an anchored reference; a new key, a keyboard sequence.
+Without OpenGL framebuffer objects the GL instruments exit 77 and CTest reports them skipped.
+
+**UI cost.** `ui_cost.py` compared both interfaces' CPU cycles in one process; with one interface there
+is nothing to compare (its last table, Rust/C++ median ≤ 1.03, is in docs/RUST_P7C_REPORT.md). The
+Diagnostics row *Interface* keeps the live frame time, and `VigilPreview` prints the interface's cost
+and cycles per capture.

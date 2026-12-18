@@ -1,6 +1,6 @@
 //! The gallery's scene language (P7B_PLAN.md §3.2): one text description of frames, input and toolkit
 //! calls that both harnesses interpret — `VigilPreview --gallery` with the C++ toolkit
-//! (`tools/preview/gallery.cpp`, the twin of this file) and `vigil-preview --gallery` with this crate —
+//! (`tools/preview/gallery.cpp`, the twin of this file until P7C-1 removed it; its captures are frozen in tests/fixtures/ui-reference/gallery.json) and `vigil-preview --gallery` with this crate —
 //! so a scene drives both toolkits identically and their pixels can be compared byte for byte.
 //!
 //! A scene is lines of whitespace-separated tokens; `#` starts a comment; strings are quoted (`\"`,

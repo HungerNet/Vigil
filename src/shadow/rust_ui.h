@@ -1,6 +1,6 @@
 #pragma once
-// Vigil — the Rust interface behind the C ABI (vigil_rs.h, ABI 5; RUST_PLAN.md P7C, P7C_PLAN.md
-// §2.5, §2.6).
+// Vigil — the Rust interface behind the C ABI (vigil_rs.h, ABI 6; RUST_PLAN.md P7C, P7C_PLAN.md
+// §2.5, §2.6; since P7C-1 the only interface).
 //
 // RustUi owns one VigilRsUi handle and is its host: it answers the interface's queries (the settings
 // registry, the runtime's status, faces, identity through the façade, the utilities' activity log and
@@ -9,10 +9,10 @@
 // reads the Rust engine directly: render() takes the engine handle of the frame.
 //
 // Every call says whether it succeeded; a failure keeps its reason in one line (failure()) and, when
-// it was a caught panic, the handle is poisoned (the UI driver then takes over with the C++ UI:
-// ui_driver.h).
+// it was a caught panic, the handle is poisoned (the UI driver then replaces it once with a fresh
+// interface, or stops it: ui_driver.h).
 
-#include "../ui/app.h"
+#include "ui_host.h"
 
 #include <cstdint>
 #include <memory>
@@ -49,6 +49,11 @@ public:
     bool state(State& out);
     std::string trace(VigilRsEngine* engine, std::uint32_t kind, const std::string& arg);
     bool selftestPanic(std::uint32_t place);
+
+    // Tools only (VigilPreview --reference, P7C_COMPLETION_PLAN.md §4.1): the interface is told the
+    // version "1.0-reference", build "reference", and the log tail with every time shown as 00:00:00,
+    // so that the frozen interface references change neither with the build nor with the time of day.
+    static void setReferenceMode(bool on);
 
 private:
     struct Impl;

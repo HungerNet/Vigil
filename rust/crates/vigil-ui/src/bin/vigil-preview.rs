@@ -55,6 +55,13 @@ fn main() -> ExitCode {
         return ExitCode::from(77);
     };
     sys::ext_load();
+    // The frozen gallery digests are exact only on the renderer they were recorded on (P7C completion).
+    println!(
+        "renderer {} | {} | {}",
+        sys::get_string(sys::VENDOR),
+        sys::get_string(sys::RENDERER),
+        sys::get_string(sys::VERSION)
+    );
     vigil_ui::sound::set_sound_output_enabled(false);
     let (fbo, color_tex) = gfx::create_framebuffer(pw, ph);
     if fbo == 0 {

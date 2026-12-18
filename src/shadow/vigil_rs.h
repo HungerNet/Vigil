@@ -27,6 +27,14 @@
  * ABI 5 (RUST_PLAN.md P7C, P7C_PLAN.md 2.5): the interface - the Rust UI (pages, HUD, shell) behind its own
  * handle, with the host's callbacks (below). VigilRsUiHost and VigilRsUiState join the layout digest. Every
  * ABI 4 function and struct is unchanged.
+ * ABI 6 (RUST_PLAN.md P7C-1, P7C_COMPLETION_PLAN.md 3.2): the C++ interface removed - the world highlight's
+ * colors come from the Rust theme (vigil_rs_theme_highlight), and two interface commands (16 fixed tick cost,
+ * 17 resume). No struct changed: the layout digest is ABI 5's. Every ABI 5 function is unchanged.
+ * ABI 7 (RUST_PLAN.md P7D, P7D_PLAN.md 3.1): the runtime reads the Rust engine - its queries
+ * (vigil_rs_engine_query: the state, the alerts after a sequence, the players), the engine's declaration
+ * without a handle (vigil_rs_schema_document, vigil_rs_schema_warns) and a sixth digest kind (extras: the
+ * match tracker, the session start, the marks load state, the stall). No struct changed: the layout
+ * digest is ABI 6's. Every ABI 6 function is unchanged.
  * Threading: one handle, one thread at a time (except the identity handle). Every function that does work catches panics: a
  * panic returns VIGIL_RS_PANICKED and poisons the handle (later calls return VIGIL_RS_POISONED). */
 
@@ -37,7 +45,7 @@
 extern "C" {
 #endif
 
-#define VIGIL_RS_ABI_VERSION 5u
+#define VIGIL_RS_ABI_VERSION 7u
 
 #define VIGIL_RS_OK 0
 #define VIGIL_RS_REFUSED 1   /* null pointer, bad document or frame: nothing changed */
@@ -50,6 +58,12 @@ extern "C" {
 #define VIGIL_RS_DIGEST_SWEEP 3u
 #define VIGIL_RS_DIGEST_MARKS 4u
 #define VIGIL_RS_DIGEST_CONFIG 5u
+#define VIGIL_RS_DIGEST_EXTRAS 6u /* ABI 7 */
+
+/* ABI 7 query kinds (vigil_rs_engine_query; the records are decoded by src/shadow/engine_queries.cpp). */
+#define VIGIL_RS_QUERY_STATE 1u
+#define VIGIL_RS_QUERY_ALERTS 2u
+#define VIGIL_RS_QUERY_PLAYERS 3u
 
 typedef struct VigilRsEngine VigilRsEngine; /* opaque */
 
@@ -239,8 +253,11 @@ int32_t vigil_rs_ui_render(VigilRsUi* ui, VigilRsEngine* engine, uint64_t genera
 int32_t vigil_rs_ui_input(VigilRsUi* ui, uint32_t kind, int32_t a, int32_t b, int32_t c, int32_t d, double f);
 /* 1 open, 2 request close, 3 force close, 4 acknowledge closed, 5 focus player, 6 open to, 7 open search,
  * 8 preview option, 9 activation, 10 notify, 11 release graphics, 12 preview framebuffer, 13 records folder,
- * 14 initialize, 15 the labels' wall clock (s1 epoch ms; the preview harness only). Trace kinds: 1 focus,
- * 2 search results (arg: the query), 3 navigation state, 4 labels. */
+ * 14 initialize, 15 the labels' wall clock (s1 epoch ms; the preview harness only), and since ABI 6:
+ * 16 fixed tick cost (s1 "1": the pages show it as 0; the preview harness's references only), 17 resume (a
+ * fresh interface that replaced a failed one: the alerts and the match briefing the engine already has
+ * are not announced again). Trace kinds: 1 focus, 2 search results (arg: the query), 3 navigation state,
+ * 4 labels. */
 int32_t vigil_rs_ui_command(VigilRsUi* ui, uint32_t kind, VigilRsStr s1, VigilRsStr s2, VigilRsStr s3, VigilRsStr s4);
 int32_t vigil_rs_ui_state(VigilRsUi* ui, VigilRsUiState* out);
 /* Test harness probes: 1 focus, 2 search results for `arg`, 3 navigation state (text, a Rust-owned buffer). */
@@ -249,6 +266,31 @@ size_t vigil_rs_ui_message(const VigilRsUi* ui, uint8_t* buf, size_t cap);
 /* Test entry: 1 the next frame panics after GL begin; 2 next input; 3 next command; 4 the next marks
  * application (poisons the engine). Never called by the DLL. */
 int32_t vigil_rs_ui_selftest_panic(VigilRsUi* ui, uint32_t place);
+
+/* ABI 6 (RUST_PLAN.md P7C-1, P7C_COMPLETION_PLAN.md 3.2): the world highlight's colors, from the interface's
+ * theme (the library's, kept current by the interface's frames): the severity color for `confidence`
+ * (0..100) and the verdict color, each 0xRRGGBB (channels rounded from 0..1). No handle: it works while no
+ * interface exists (the default theme until one applied the settings). Refused (null out) or panicked:
+ * nothing written. Any thread; it reads the theme under its lock. */
+int32_t vigil_rs_theme_highlight(float confidence, uint32_t* severity_rgb, uint32_t* verdict_rgb);
+
+/* ABI 7 (RUST_PLAN.md P7D, P7D_PLAN.md 3.1): what the runtime reads of the engine, as a little-endian
+ * record in a Rust-owned buffer (text: u32 length + bytes). VIGIL_RS_QUERY_STATE (arg ignored): u64 alert
+ * sequence, u64 match count, f64 match start, f64 last frame time, u8 in match, u8 marks read-only, text
+ * marks load note. VIGIL_RS_QUERY_ALERTS: the alerts with a sequence after `arg`, oldest first - u32 count,
+ * then each: u64 seq, text player key, text name, i32 check, text check name, f32 confidence, u32 n + n
+ * texts reasons, u8 confirmed, u8 watched. VIGIL_RS_QUERY_PLAYERS (arg ignored): every session record in
+ * session order - u32 count, then each: text key, text name, i32 entity id, u8 present, u8 local, u8
+ * participant, u8 in this game, f32 suspicion, f32 peak suspicion, i32 scenes seen, i32 prior detections,
+ * u8 watched, u8 confirmed, u8 exempt, text the mark's first reason. An unknown kind or a null out is
+ * refused (an empty buffer); a panic poisons the engine. */
+int32_t vigil_rs_engine_query(VigilRsEngine* engine, uint32_t kind, uint64_t arg, VigilRsBuffer* out);
+/* The engine's declaration (the vigil-engine-schema document, byte for byte what schemaToJson(schema, 2)
+ * writes for it) in a Rust-owned buffer. No handle; any thread. */
+int32_t vigil_rs_schema_document(VigilRsBuffer* out);
+/* Whether parameter `index`'s warning shows at `value` (*shows 1 or 0). Refused for a parameter without a
+ * warning or a null `shows` (nothing written). No handle; any thread. */
+int32_t vigil_rs_schema_warns(uint32_t index, double value, uint8_t* shows);
 #ifdef __cplusplus
 }
 #endif

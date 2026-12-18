@@ -1,4 +1,4 @@
-//! `src/ui/pages.h`: the information architecture, the state the shell and the pages share, and the
+//! `src/ui/pages.h` (removed in P7C-1): the information architecture, the state the shell and the pages share, and the
 //! context every page draws with.
 //!
 //! ```text

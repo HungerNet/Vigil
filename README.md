@@ -91,8 +91,8 @@ build\Release\VigilServices.exe --all --fixtures tests\fixtures\services --refer
 # Rust (rust/; toolchain pinned in rust/rust-toolchain.toml)
 cd rust; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test --release; cd ..
 python tools\ci\cross_formats.py --cpp build\Release\VigilFormats.exe --rust rust\target\release\vigil-fmt.exe --fixtures tests\fixtures --work build\round-trips
-python tools\ci\toolkit_parity.py --cpp build\Release\VigilPreview.exe --rust rust\target\release\vigil-preview.exe --scenes tests\fixtures\ui\gallery --work build\toolkit-parity
-python tools\ci\page_parity.py --preview build\Release\VigilPreview.exe --work build\page-parity   # the Rust interface against the C++ one (also ui_workflows.py, ui_switch.py, ui_cost.py)
+python tools\ci\toolkit_parity.py --rust rust\target\release\vigil-preview.exe --scenes tests\fixtures\ui\gallery --work build\toolkit-parity
+python tools\ci\page_parity.py --preview build\Release\VigilPreview.exe --work build\page-parity   # the interface against the C++ interface's frozen references (also ui_workflows.py, ui_switch.py, ui_declarations.py)
 ```
 
 `-DVIGIL_RUST_ENGINE=ON` (the default; needs cargo) builds the Rust engine, **Vigil's detection
@@ -100,17 +100,21 @@ engine** (RUST_PLAN P5; Status → Diagnostics "Engine", "Engine view"), and eve
 `Vigil.dll`, the preview, the engine-level suites, the tools and the engine host tests
 (`shadow_tests`, `VigilShadow`), and the Rust services, **Vigil's utilities and identity tools**
 (RUST_PLAN P7A; Status → Diagnostics "Services"; `feature_tests`, `services_tests`, `VigilServices`),
-and the Rust interface, **which draws Vigil** (RUST_PLAN P7C; Status → Diagnostics "Interface"; the
-C++ interface is the hidden fallback `diagnostics.cppUi` for one release).
+and the Rust interface, **Vigil's only interface** (RUST_PLAN P7C; Status → Diagnostics "Interface";
+the C++ interface was removed in P7C-1 — a failure restarts the interface once, a second one stops it
+while detection continues). Since the P7D switch the runtime's chat alerts, briefing, highlight and
+`/vigil <player>` read the Rust engine through queries (ABI 7), with the C++ view as their checked
+reference until the P7D completion (`VigilShadow --runtime`, CTest `shadow_runtime`).
 It needs `rust/.cargo/config.toml` (the static CRT) and refuses to configure without it. Without it
-only the UI-logic tests build (the C++ engine was removed when P5 completed, the C++ services when
-P7A completed). `-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the Rust tools and adds the Rust
-tests, the format round trips, engine parity (against the C++ engine's frozen outputs,
-`tests/fixtures/engine-reference`), test parity and services parity (against the C++ services' frozen
-results, `tests/fixtures/services-reference`) to CTest, and the toolkit parity: the Rust UI toolkit
-(`vigil-ui`, RUST_PLAN P7B) against the C++ toolkit, every gallery scene × 9 themes × 2 scales, raw
-pixels byte for byte; and the interface's instruments (RUST_PLAN P7C): page parity (both interfaces
-in one process, every view × 9 themes × 2 scales, tolerance 0), the workflows and the switch (all
+only the toolkit fixtures build (the C++ engine was removed when P5 completed, the C++ services when
+P7A completed, the C++ interface at P7C-1). `-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the
+Rust tools and adds the Rust tests, the format round trips, engine parity (against the C++ engine's
+frozen outputs, `tests/fixtures/engine-reference`), test parity and services parity (against the C++
+services' frozen results, `tests/fixtures/services-reference`) to CTest, and the interface's
+references (`tests/fixtures/ui-reference`, frozen from the C++ interface and toolkit before their
+removal): the gallery (every scene × 9 themes × 2 scales through the Rust toolkit), the pages (every
+view × 9 themes × 3 scales, key sequences, search queries, tolerance 0, with their probes), the
+workflows, the settings declarations, and the interface's failure handling (the GL instruments
 skipped without OpenGL framebuffer objects).
 
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
@@ -126,16 +130,17 @@ src/detection/   engine model and declaration (checks, configuration), marks sto
                  profiles, traces, outcomes — the engine itself is Rust          (vigil_detection)
 src/utilities/   the utilities' settings and activity log (the utilities are Rust) (vigil_services)
 src/identity/    the identity façade (a view of the Rust service); src/net/ HTTPS (vigil_services)
-src/ui/          the C++ interface (the hidden fallback since P7C): renderer, fonts, widgets, pages
+src/ui/          the launcher's drawing toolkit (renderer, fonts, icons, themes, motion; until P8) (vigil_toolkit)
 src/game/        Minecraft adapter over JNI: sampler, context, chat, utilities, alerts, highlight
 src/platform/    DLL bootstrap, render/input hooks, runtime version guard, Vigil.exe launcher
 src/shadow/      the engine host (the Rust engine, restart and stop), the view of the Rust engine,
                  its C ABI header and wrapper, digests, full-state dump; the services driver
                  (the Rust services, their clients and the identity view); the interface
-                 driver (the Rust interface or the C++ fallback) and its host bridge
-tests/           five suites (+ the engine host's and the services'), shared framework, simulator,
+                 driver (the Rust interface, its restart and stop), its host bridge and settings
+tests/           four suites (+ the engine host's and the services'), shared framework, simulator,
                  engine world, scenario corpus and generators, golden trace, fixtures shared with
-                 Rust, the C++ engine's and services' frozen outputs (tests/fixtures/*-reference)
+                 Rust, the C++ engine's, services' and interface's frozen outputs
+                 (tests/fixtures/*-reference)
 tools/           preview harness, trace replay, parity probe, engine host offline, services harness, format
                  fixtures, CI checks, Java and brand asset builders
 rust/            Cargo workspace: vigil-formats (every file format, byte-compatible),
@@ -143,8 +148,8 @@ rust/            Cargo workspace: vigil-formats (every file format, byte-compati
                  marks, profiles, history, journal, log channel; every C++ engine test mirrored by
                  name; replay-check, vigil-parity), vigil-services (utilities and identity tools,
                  driving Vigil since P7A), vigil-ui (the UI toolkit, pixel-identical to
-                 src/ui's, and the vigil-preview harness), vigil-app (the interface:
-                 pages, HUD, shell, search, records; drawing Vigil since P7C) and vigil-ffi
+                 the C++ toolkit, and the vigil-preview harness), vigil-app (the interface:
+                 pages, HUD, shell, search, records; Vigil's only interface since P7C-1) and vigil-ffi
                  (the C ABI: vigil_rs.lib, linked into Vigil.dll)
 docs/            architecture, validation, release process, audits and reports
 ```
@@ -162,7 +167,8 @@ docs/            architecture, validation, release process, audits and reports
 [P7](P7_PLAN.md), [P7A report](docs/RUST_P7A_REPORT.md);
 [P7A completion](P7A_COMPLETION_PLAN.md), [report](docs/RUST_P7A_COMPLETION_REPORT.md);
 [P7B](P7B_PLAN.md), [report](docs/RUST_P7B_REPORT.md);
-[P7C](P7C_PLAN.md), [report](docs/RUST_P7C_REPORT.md)) ·
+[P7C](P7C_PLAN.md), [report](docs/RUST_P7C_REPORT.md);
+[P7C completion](P7C_COMPLETION_PLAN.md), [report](docs/RUST_P7C_COMPLETION_REPORT.md)) ·
 [Tech debt](docs/TECH_DEBT.md)
 
 **Design and earlier passes:** [Quality report](docs/QUALITY_REPORT.md) ·
