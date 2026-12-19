@@ -1,4 +1,4 @@
-//! `src/ui/gfx.*`: the immediate-mode 2D renderer on fixed-function OpenGL, ported expression for
+//! `src/ui/gfx.*` (removed at the P8 completion): the immediate-mode 2D renderer on fixed-function OpenGL, ported expression for
 //! expression so that it issues the C++ renderer's GL calls with the same values (P7B_PLAN.md §2.2).
 //!
 //! Coordinates are in density-independent units ("dp"); the renderer converts to device pixels with a

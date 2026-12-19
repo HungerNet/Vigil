@@ -1,4 +1,4 @@
-//! `src/ui/font.*`: typography. Embedded Inter (SIL OFL, the same files the C++ build embeds as RCDATA)
+//! `src/ui/font.*` (removed at the P8 completion): typography. Embedded Inter (SIL OFL, the same files the C++ build embeds as RCDATA)
 //! registered from memory and rasterized through GDI glyph outlines into grayscale atlases at exact
 //! device-pixel sizes, so text stays crisp at every UI scale.
 

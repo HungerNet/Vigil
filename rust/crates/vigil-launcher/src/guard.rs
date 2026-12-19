@@ -1,5 +1,5 @@
-//! The launcher's half of the version handshake (src/platform/runtime_guard.cpp, whose other half runs in
-//! Vigil.dll): the runtime a game already holds, the failure channel, version resources. The kernel
+//! The launcher's half of the version handshake (ported from src/platform/runtime_guard.cpp, which keeps
+//! only the runtime's half since the P8 completion; the C++ names below are of the removed launcher half): the runtime a game already holds, the failure channel, version resources. The kernel
 //! object names and the shared blocks are the runtime's: `Local\Vigil.<kind>.<pid>`, "version\nbuild\n"
 //! in 256 bytes, a reason of at most 511 bytes in 512.
 

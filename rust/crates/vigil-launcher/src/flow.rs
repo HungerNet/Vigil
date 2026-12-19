@@ -1,4 +1,4 @@
-//! The launcher's work (the C++ `launcher_core.cpp`), on a worker thread while the window draws:
+//! The launcher's work (the C++ `launcher_core.cpp`, removed at the P8 completion), on a worker thread while the window draws:
 //!
 //!   1. Prepares Vigil: writes the embedded Vigil.dll to `%LOCALAPPDATA%\Vigil\runtime\` (once per
 //!      version, verified by content hash; never to Temp, never under a random name).
@@ -455,21 +455,86 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
 /// `work` behind the panic boundary (P8_PLAN.md §3.4): a panic in the worker ends the start with an
 /// error the window shows, instead of a window that waits forever.
 pub fn work_guarded(env: &Env, g: &Shared, quit: &AtomicBool) {
-    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(env, g, quit)));
-    if let Err(e) = r {
-        let what = e
-            .downcast_ref::<&str>()
-            .map(|s| s.to_string())
-            .or_else(|| e.downcast_ref::<String>().cloned())
-            .unwrap_or_else(|| "unknown".to_string());
-        logfile::launcher(&format!("internal error: {what}"));
+    run_guarded(g, || work(env, g, quit));
+}
+
+/// The worker's panic boundary (P8_PLAN.md §3.5): a panic in `f` is logged ("internal error: …") and ends
+/// the start with "Vigil could not start" / "Vigil hit an internal error. The log explains why." — the
+/// window then shows the failure and its buttons instead of the process ending. (The C++ launcher had no
+/// boundary: an exception on its worker thread terminated the process.)
+pub fn run_guarded(g: &Shared, f: impl FnOnce()) {
+    if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        logfile::launcher(&format!("internal error: {}", panic_text(e.as_ref())));
         g.finish(false, "Vigil could not start", "Vigil hit an internal error. The log explains why.");
     }
+}
+
+/// The window's panic boundary: `f` (the window and its frame loop) runs to the end → 0; a panic is logged
+/// ("internal error in the window: …") → 1, the process's exit code, instead of unwinding out of `main`.
+pub fn run_window_guarded(f: impl FnOnce()) -> i32 {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(()) => 0,
+        Err(e) => {
+            logfile::launcher(&format!("internal error in the window: {}", panic_text(e.as_ref())));
+            1
+        }
+    }
+}
+
+/// A panic's message (`&str` or `String` payloads), else "unknown".
+pub fn panic_text(e: &(dyn std::any::Any + Send)) -> String {
+    e.downcast_ref::<&str>()
+        .map(|s| s.to_string())
+        .or_else(|| e.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "unknown".to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Both panic boundaries (P8_COMPLETION_PLAN.md C6), in one test: they share the log folder.
+    #[test]
+    fn panic_boundaries_contain_and_report() {
+        let dir = std::env::temp_dir().join(format!("vigil-launcher-panic-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        logfile::init(dir.clone());
+        let quiet = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+
+        // The worker: steps as they were, the failure shown, the reason logged.
+        let g = Shared::default();
+        g.set_step(0, StepState::Done, "Version x");
+        g.set_step(1, StepState::Active, "Start Minecraft 1.8.9 in Lunar Client");
+        run_guarded(&g, || panic!("planted {}", 7));
+        let p = g.snapshot();
+        assert!(p.finished && !p.success && !p.already_running);
+        assert_eq!(p.headline, "Vigil could not start");
+        assert_eq!(p.message, "Vigil hit an internal error. The log explains why.");
+        assert_eq!((p.steps[0].state, p.steps[1].state), (StepState::Done, StepState::Active));
+        // Without a panic nothing changes.
+        let ok = Shared::default();
+        run_guarded(&ok, || {});
+        assert!(!ok.snapshot().finished);
+
+        // The window: 0 when it ends, 1 on a panic of either payload.
+        assert_eq!(run_window_guarded(|| {}), 0);
+        assert_eq!(run_window_guarded(|| panic!("window {}", "down")), 1);
+        assert_eq!(run_window_guarded(|| std::panic::panic_any(42u8)), 1);
+
+        std::panic::set_hook(quiet);
+        let log = std::fs::read_to_string(dir.join("launcher.log")).unwrap();
+        let lines: Vec<&str> = log.lines().map(|l| l.get(21..).unwrap_or("")).collect();
+        assert_eq!(
+            lines,
+            [
+                "internal error: planted 7",
+                "internal error in the window: window down",
+                "internal error in the window: unknown"
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn window_scores() {

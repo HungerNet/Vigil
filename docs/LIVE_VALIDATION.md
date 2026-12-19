@@ -37,7 +37,7 @@ item without guessing.
 | L10 | Over-head markers (`RenderManager` view angles) | dev.8 | ⚠️ | Markers skipped |
 | L11 | Post-game from chat announcements | dev.8 | ⚠️ | Next world change ends the match |
 | L12 | WndProc probe re-hook, overlay-aware IAT patching | dev.8 | ⚠️ | — |
-| L13 | The launcher: since Rust P8 `Vigil.exe` is the Rust launcher — fresh start and injection, the version handshake (launcher ↔ running runtime, per-process claim), every failure the game can cause, the window (DPI, drag, Escape, Open logs), the taskbar pin label, antivirus (§6.10) | dev.9; Rust P8 | 🆕 (the P8 gate) | The C++ launcher of the same build (`VigilLauncherCpp.exe`, CI artifact `vigil-launcher-cpp`; not published) |
+| L13 | The launcher: since Rust P8 `Vigil.exe` is the Rust launcher — fresh start and injection, the version handshake (launcher ↔ running runtime, per-process claim), every failure the game can cause, the window (DPI, drag, Escape, Open logs), the taskbar pin label, antivirus (§6.10) | dev.9; Rust P8 | ✅ 1.0-dev.31 (the Rust launcher): injection into Lunar Client works, every launcher function behaves normally, no regressions, no antivirus warning or block (the user's report). The P8 completion then removed the C++ launcher | The previous release's `Vigil.exe` (the C++ launcher kept for 1.0-dev.31 was removed at the P8 completion) |
 | L14 | Keyboard navigation through the game's window procedure (Tab, Enter, arrows) | dev.9 | 🆕 | Mouse |
 | L15 | Interface sounds (`PlaySound` inside the game process) | dev.9 | 🆕 | Silent (off by default) |
 | L16 | Clipboard import of a file copied in Explorer (`CF_HDROP`) | dev.9 | 🆕 | Imports folder |
@@ -388,10 +388,11 @@ monitors, the taskbar and antivirus products. That is **L13**, and P8 is not com
 `Vigil.dll` is unchanged but for how it signals the launcher (the same events, now through one
 function in `runtime_guard.cpp`).
 
-**Have ready:** this release's `Vigil-<version>.exe`; the previous release's `Vigil-1.0-dev.30.exe` (for
-item 4); Lunar Client 1.8.9. The C++ launcher of the same build is the CI artifact `vigil-launcher-cpp`
-(`VigilLauncherCpp.exe`): if an item fails, run it the same way and note whether it behaves differently —
-that tells a launcher regression from anything else.
+**Have ready:** this release's `Vigil-<version>.exe`; an earlier release's `Vigil-<earlier>.exe` (for
+item 4; 1.0-dev.30 when L13 was first run); Lunar Client 1.8.9. If an item fails, run the previous
+release's `Vigil.exe` the same way and note whether it behaves differently — that tells a launcher
+regression from anything else. (For 1.0-dev.31 the C++ launcher of the same build was the CI artifact
+`vigil-launcher-cpp`; it was removed at the P8 completion.)
 
 | # | Do | Expect |
 |---|---|---|
@@ -411,7 +412,14 @@ that tells a launcher regression from anything else.
 game" ("Windows denied access to the game process. …"). Not reproducible offline.
 
 **Pass:** items 1–5 and 7–11 as expected (6 when the timing can be hit; 8 on a second scale when one is
-available). **Then** the P8 completion removes the C++ launcher, its toolkit (`src/ui`) and the C++ side
-of the launcher instruments (P8_PLAN.md §2.3); the instruments keep checking the Rust launcher against
-the frozen references. Any difference from the expectations above is a regression: send `launcher.log`,
-a screenshot of the window and whether `VigilLauncherCpp.exe` behaves the same.
+available). Any difference from the expectations above is a regression: send `launcher.log`, a screenshot
+of the window and whether the previous release's `Vigil.exe` behaves the same.
+
+**Result (L13).** Passed on **1.0-dev.31** (the user's report): injection into Lunar Client works, every
+launcher function behaves normally, no regressions, no antivirus warning or block. The P8 completion
+([P8_COMPLETION_PLAN.md](../P8_COMPLETION_PLAN.md), [RUST_P8_COMPLETION_REPORT.md](RUST_P8_COMPLETION_REPORT.md))
+then removed the C++ launcher, its toolkit (`src/ui`) and the C++ side of the launcher instruments; the
+instruments check the Rust launcher against the frozen references. The completion adds **no live item**:
+`Vigil.exe` and `Vigil.dll` behave exactly as on 1.0-dev.31 (the DLL's imports and size unchanged; the
+launcher's only code change is where its panic boundaries live, now unit-tested). This checklist stays
+the launcher's per-release regression check (L13 in §5).

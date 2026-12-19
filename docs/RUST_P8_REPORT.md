@@ -56,8 +56,10 @@ the faces from the built `Vigil.exe` through the same function (`--fonts-exe`), 
 with the fonts the product ships.
 
 **Panics.** The worker runs behind `catch_unwind`: a panic becomes "Vigil could not start" / "Vigil hit an
-internal error. The log explains why." (the C++ `catch (...)`). The window loop runs behind its own
-boundary: a panic is logged (`launcher.log`) and the process exits with code 1.
+internal error. The log explains why." The window loop runs behind its own boundary: a panic is logged
+(`launcher.log`) and the process exits with code 1. (Corrected at the P8 completion: this report first
+called the worker boundary "the C++ `catch (...)`"; the C++ launcher had no exception handling at all,
+so both boundaries are new. The completion made them unit-tested, docs/RUST_P8_COMPLETION_REPORT.md.)
 
 **Intended differences (none visible in the instruments).** Paths are UTF-16 and text UTF-8 where the C++
 launcher used the ANSI code page (A4: a profile path outside it showed `?` or threw); every instrument

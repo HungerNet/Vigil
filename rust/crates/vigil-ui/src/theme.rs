@@ -1,4 +1,4 @@
-//! `src/ui/theme.*`: a theme is a complete design specification (surfaces, elevation strategy, radii,
+//! `src/ui/theme.*` (removed at the P8 completion): a theme is a complete design specification (surfaces, elevation strategy, radii,
 //! backdrop, accent, severity and chart palettes), not a color swap. The nine built-in themes, accent
 //! choices, the Custom theme, higher contrast, and crossfade transitions (the active theme is global,
 //! as in C++).

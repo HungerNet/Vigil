@@ -9,6 +9,11 @@ Plan written before any implementation code, as RUST_PLAN §11.2 requires. Read 
 `Vigil.exe` is the C++ launcher (`src/platform/launcher.cpp`) drawing with the C++ toolkit that stayed
 after P7C-1 (`src/ui`, library `vigil_toolkit`). Nothing of P9 or P10 is in scope.
 
+> **Outcome.** The switch shipped in 1.0-dev.31 ([docs/RUST_P8_REPORT.md](docs/RUST_P8_REPORT.md)); L13
+> passed on it; the completion removed the C++ launcher and toolkit ([P8_COMPLETION_PLAN.md](P8_COMPLETION_PLAN.md),
+> [docs/RUST_P8_COMPLETION_REPORT.md](docs/RUST_P8_COMPLETION_REPORT.md)). §2.3's inventory was audited
+> there: `migrateLegacyData` stays (`Vigil.dll` calls it).
+
 ---
 
 ## 1. Audit

@@ -1,7 +1,8 @@
 //! vigil-launcher-harness — the Rust launcher's harness (P8_PLAN.md §2.1), twin of the C++
-//! `VigilLauncherHarness` (tools/launcher/launcher_harness.cpp): the same command line, the same outputs,
-//! byte for byte. tools/ci/launcher_parity.py runs both and compares them with each other and with the
-//! frozen references (tests/fixtures/launcher-reference).
+//! `VigilLauncherHarness` (tools/launcher/launcher_harness.cpp, removed with the C++ launcher at the P8
+//! completion; last built in 1.0-dev.31): the same command line, the same outputs, byte for byte.
+//! tools/ci/launcher_parity.py compares its outputs with the frozen references
+//! (tests/fixtures/launcher-reference), and with a 1.0-dev.31 build's C++ harness given `--cpp-dir`.
 //!
 //!   --about                                  "<version> <build>"
 //!   --render <scenes.json> --out <dir> (--fonts <dir> | --fonts-exe <Vigil.exe>) [--scales 1,1.5] [--time N]

@@ -1,6 +1,6 @@
 [package]
 name = "vigil-launcher"
-description = "Vigil.exe in Rust (RUST_PLAN.md P8): self-check, extraction, detection of the game, injection, the version handshake and the launcher window on vigil-ui, equal to the C++ launcher it replaces"
+description = "Vigil.exe in Rust (RUST_PLAN.md P8): self-check, extraction, detection of the game, injection, the version handshake and the launcher window on vigil-ui, proven equal to the C++ launcher it replaced (removed at the P8 completion)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

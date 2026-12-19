@@ -8,9 +8,9 @@
 #                  trips, engine parity against the C++ engine's frozen outputs and test parity,
 #                  the Rust engine in Vigil.dll and its engine host checked offline, the Rust
 #                  services as Vigil.dll runs them against the C++ services' frozen results, the
-#                  Rust launcher (Vigil.exe, P8) against the C++ launcher and its frozen
-#                  references: self-check, flows, window score, strings; frames where the
-#                  runner has framebuffer objects) ·
+#                  Rust launcher (Vigil.exe, P8) against the frozen references recorded from
+#                  the C++ launcher: self-check, flows, window score, strings; frames where
+#                  the runner has framebuffer objects) ·
 #                  "Validation complete"
 #   Informational: UI smoke renders, Java shim reproducibility
 #
@@ -97,7 +97,7 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test suites (host code, features, UI fixtures, settings declarations, engine host, engine host offline, the runtime's data path offline, services, services offline, the launcher instruments; the interface's reference instruments and the launcher's frames skip without framebuffer objects)
+      - name: Test suites (host code, features, settings declarations, engine host, engine host offline, the runtime's data path offline, services, services offline, the launcher instruments; the interface's reference instruments and the launcher's frames skip without framebuffer objects)
         run: ctest --test-dir build -C Release --output-on-failure
 
       - name: The shipped Vigil.dll contains the Rust engine
@@ -158,16 +158,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The Rust services no longer reproduce the C++ services' frozen results (docs/VALIDATION.md §13; the log names the first differing event)." }
           Remove-Item -Recurse -Force services-parity
 
-      - name: Self-check (exe, embedded runtime, versions, build IDs; Vigil.exe is the Rust launcher and agrees with the C++ one)
+      - name: Self-check (exe, embedded runtime, versions, build IDs; Vigil.exe is the Rust launcher)
         shell: pwsh
         run: |
-          # P8: the shipped Vigil.exe is the Rust launcher cargo built (rust/crates/vigil-launcher), and the
-          # C++ launcher kept for the switch release (VigilLauncherCpp.exe) reports the same.
+          # P8: the shipped Vigil.exe is the Rust launcher cargo built (rust/crates/vigil-launcher). Its report
+          # against the C++ launcher's is part of the launcher instruments' frozen self-check matrix (§16).
           $rust = (Get-FileHash ./build/cargo/launcher/vigil-launcher.exe -Algorithm SHA256).Hash
           if ((Get-FileHash ./build/Release/Vigil.exe -Algorithm SHA256).Hash -ne $rust) { throw "build/Release/Vigil.exe is not the Rust launcher cargo built." }
-          $cppReport = Join-Path $PWD 'selfcheck-cpp.json'
-          $c = Start-Process -FilePath ./build/Release/VigilLauncherCpp.exe -ArgumentList '--self-check', "`"$cppReport`"" -Wait -PassThru
-          if ($c.ExitCode -ne 0) { throw "VigilLauncherCpp.exe --self-check failed (exit $($c.ExitCode))." }
           $report = Join-Path $PWD 'selfcheck.json'
           $p = Start-Process -FilePath ./build/Release/Vigil.exe -ArgumentList '--self-check', "`"$report`"" -Wait -PassThru
           Get-Content $report
@@ -177,7 +174,6 @@ jobs:
           if ($r.runtimeSha256 -ne $dll) { throw "Vigil.exe embeds a different Vigil.dll than this build produced." }
           if ($r.exeVersion -ne '${{ needs.metadata.outputs.version }}') { throw "Vigil.exe reports $($r.exeVersion), version.yaml says ${{ needs.metadata.outputs.version }}." }
           if (-not $r.exeBuild.StartsWith($env:GITHUB_SHA.Substring(0, 10))) { throw "Build ID $($r.exeBuild) is not from commit $env:GITHUB_SHA." }
-          if ((Get-FileHash $report).Hash -ne (Get-FileHash $cppReport).Hash) { throw "The Rust and C++ launchers' self-check reports differ (docs/VALIDATION.md §16)." }
 
       - name: Upload validated build
         uses: actions/upload-artifact@v4
@@ -186,18 +182,6 @@ jobs:
           path: |
             build/Release/Vigil.exe
             selfcheck.json
-          if-no-files-found: error
-          retention-days: 14
-
-      # P8 switch release: the C++ launcher, built from the same commit with the same embedded runtime, kept
-      # as the fallback until the live checklist L13 passes (RUST_PLAN.md §11.4). Never published.
-      - name: Upload the C++ launcher (fallback of the P8 switch release)
-        uses: actions/upload-artifact@v4
-        with:
-          name: vigil-launcher-cpp
-          path: |
-            build/Release/VigilLauncherCpp.exe
-            selfcheck-cpp.json
           if-no-files-found: error
           retention-days: 14
 

@@ -1,6 +1,6 @@
-//! One frame of the launcher's window (the C++ `launcher_view.cpp`), drawn with `vigil-ui`, which is
-//! pixel-identical to the C++ toolkit (P7B). The launcher instruments compare these frames with the C++
-//! launcher's at tolerance 0 (P8_PLAN.md §4, V3).
+//! One frame of the launcher's window (the C++ `launcher_view.cpp`, removed at the P8 completion), drawn
+//! with `vigil-ui`, which is pixel-identical to the C++ toolkit (P7B). The launcher instruments compare
+//! these frames with the C++ launcher's frozen ones at tolerance 0 (P8_PLAN.md §4, V3).
 
 use crate::flow::{Progress, Step, StepState};
 use vigil_ui::anim::{ease, motion};

@@ -1,9 +1,9 @@
 run: true
-version: '1.0-dev.31'
+version: '1.0-dev.32'
 description: |
-  - Rust rewrite Phase 8 (launcher switch):
-    - Vigil.exe is now the Rust launcher, drawn with the Rust UI toolkit
-    - Same window, steps, messages, files, log lines and self-check report as the C++ launcher
-    - The C++ launcher is kept as a CI artifact (VigilLauncherCpp.exe) as the fallback for this release
-    - Added launcher validation: self-check, window, flow, score and string parity against frozen references
-    - The preview no longer uses the C++ UI toolkit
+  - Rust rewrite Phase 8 completion:
+    - Vigil.exe is now only the Rust launcher; the C++ launcher and its fallback are removed
+    - Removed the last C++ UI toolkit; every window Vigil draws is Rust
+    - No visible changes: same window, messages, files, log lines and self-check report as 1.0-dev.31
+    - Launcher crash handling is now unit-tested
+    - Launcher validation now checks the frozen references alone, including frame cost

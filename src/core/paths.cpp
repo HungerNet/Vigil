@@ -29,8 +29,6 @@ std::string dataDirectory(const std::string& fallbackDir) {
     return (fs::path(fallbackDir.empty() ? fs::current_path() : fs::path(fallbackDir)) / "vigil").string();
 }
 
-std::string runtimeDirectory() { return (fs::path(dataDirectory()) / "runtime").string(); }
-
 bool migrateLegacyData(const std::string& legacyDataDir, const std::string& dataDir) {
     std::error_code ec;
     if (legacyDataDir.empty() || dataDir.empty()) return false;

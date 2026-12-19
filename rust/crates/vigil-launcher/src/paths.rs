@@ -15,7 +15,7 @@ pub fn data_directory() -> PathBuf {
     }
 }
 
-/// `paths::runtimeDirectory()`.
+/// `paths::runtimeDirectory()` (C++, removed at the P8 completion: only the launcher wrote this folder).
 pub fn runtime_directory() -> PathBuf {
     data_directory().join("runtime")
 }
