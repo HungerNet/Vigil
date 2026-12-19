@@ -1,29 +1,34 @@
 // VigilFormats — the C++ side of the format fixtures shared with Rust (P2_PLAN.md, VALIDATION.md §8).
 //
 //   VigilFormats canon <kind> <in> <out>     canonical form (parse + write) of <in> read as <kind>
-//                                            (json, trace, outcome, marks, profile, config);
+//                                            (json, trace, config: the formats C++ code still reads);
 //                                            exit 0 written · 3 refused (reason on stderr) · 2 usage
 //   VigilFormats generate <fixtures-dir>     regenerates every generated fixture (deterministic)
 //   VigilFormats canon-all <fixtures-dir>    writes canon/<kind>/<name> (or <name>.refused) for every
-//                                            file in inputs/<kind>/
+//                                            file in inputs/<kind>/ of those kinds
 //   VigilFormats check <fixtures-dir>        regenerates both into memory and compares with the
 //                                            committed files (exit 1 on any drift); also checks that
 //                                            every canonical file is a fixed point
 //   VigilFormats corpus <dir>                writes the scenario corpus as traces (cross-language
 //                                            round trips over ~5 000 realistic frames)
+//   VigilFormats golden <out.vtrace>         writes the golden scenario (tests/scenarios.h goldenArena)
+//   VigilFormats declaration <dir>           writes engine-schema.json and engine-config.default.json:
+//                                            the Rust engine's declaration and default configuration
+//                                            as the engine host reads them (the last two were
+//                                            VigilReplay's until the P7D completion)
 //
 // The Rust twin is `vigil-fmt canon` (rust/crates/vigil-formats). Both produce the same bytes for
-// every input, or both refuse.
+// every input, or both refuse. Since the P7D completion (RUST_PLAN.md) the outcome, marks and profile
+// formats have no C++ reader or writer left — the C++ engine model that had them is gone — so their
+// canonical files, checks.json, check-catalog.json and the session profiles are frozen fixtures that
+// the Rust side checks (rust/crates/vigil-formats/tests/fixtures.rs, vigil-detection/tests/declaration.rs).
 
 #include "../../src/core/json.h"
+#include "core/version.h"
 #include "../../src/detection/config.h"
-#include "../../src/detection/engine.h"
-#include "../../src/detection/marks.h"
-#include "../../src/detection/replay.h"
-#include "../../src/detection/snapshot.h"
 #include "../../src/detection/trace.h"
+#include "../../src/shadow/host.h"
 #include "../../tests/corpus.h"
-#include "../../tests/engine_world.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -68,15 +73,15 @@ std::string withoutCr(std::string s) {
     return s;
 }
 
-// One engine for the catalog and the schema (both are what this build declares).
-Engine& engine() {
-    static Engine e;
+// The declaration this build runs: the Rust engine's, as the engine host reads it.
+shadow::EngineHost& host() {
+    static shadow::EngineHost h;
     static bool ready = false;
     if (!ready) {
-        e.initialize();
+        h.initialize();
         ready = true;
     }
-    return e;
+    return h;
 }
 
 // ── Canonical forms ─────────────────────────────────────────────────────────────────────────
@@ -103,39 +108,9 @@ bool canon(const std::string& kind, const std::string& input, std::string& out, 
         for (const auto& f : frames) out += traceFrameLine(f) + "\n";
         return true;
     }
-    if (kind == "outcome") {
-        ReplayOutcome o;
-        if (!outcomeFromJson(input, o, reason)) return false;
-        out = outcomeToJson(o);
-        return true;
-    }
-    if (kind == "marks") {
-        // Marks loads from and saves to a path.
-        const fs::path tmp = fs::temp_directory_path() / "vigil-formats-marks.tmp.json";
-        writeFile(tmp, input);
-        Marks m;
-        m.setPath(tmp.string());
-        bool ok = false;
-        if (m.readOnly()) {
-            reason = "read-only: " + m.loadNote();
-        } else {
-            ok = m.save() && readFile(tmp, out);
-            if (!ok) reason = "could not save";
-        }
-        std::error_code ec;
-        fs::remove(tmp, ec);
-        return ok;
-    }
-    if (kind == "profile") {
-        const CheckCatalog cat = CheckCatalog::of(engine());
-        ProfileSnapshot s;
-        if (!snapshotFromJson(input, cat, s, reason)) return false;
-        out = snapshotToJson(s, cat);
-        return true;
-    }
     if (kind == "config") {
         EngineConfig c;
-        if (!configFromJson(input, engine().schemaPtr(), c, reason)) return false;
+        if (!configFromJson(input, host().schemaPtr(), c, reason)) return false;
         out = configToJson(c);
         return true;
     }
@@ -143,7 +118,9 @@ bool canon(const std::string& kind, const std::string& input, std::string& out, 
     return false;
 }
 
-const char* const kKinds[] = {"json", "trace", "outcome", "marks", "profile", "config"};
+// The kinds C++ code still reads and writes (outcome, marks and profile are Rust-only since the P7D
+// completion; their committed canonical files are left as they are).
+const char* const kKinds[] = {"json", "trace", "config"};
 
 // ── Generated fixtures ──────────────────────────────────────────────────────────────────────
 
@@ -462,42 +439,6 @@ std::string randomTable() {
     return out;
 }
 
-// P3A: what every check declares beyond its parameters — identity, the texts the UI shows, the
-// signals it needs, whether it supports tick sampling, and its Sensitivity presets (parameter key,
-// Relaxed, Balanced, Strict).
-std::string checksJson() {
-    json::Value root = json::Value::object();
-    root["kind"] = json::Value("vigil-checks");
-    json::Value checks = json::Value::array();
-    const Engine& e = engine();
-    for (const auto& c : e.checks()) {
-        json::Value cj = json::Value::object();
-        cj["id"] = json::Value(c->id());
-        cj["name"] = json::Value(c->name());
-        cj["category"] = json::Value(categoryName(c->category()));
-        cj["summary"] = json::Value(c->summary());
-        cj["about"] = json::Value(c->about());
-        json::Value req = json::Value::array();
-        for (const auto& r : c->requirements()) req.push(json::Value(r));
-        cj["requirements"] = req;
-        cj["tickSampling"] = json::Value(c->supportsTickSampling());
-        cj["preset"] = json::Value(e.schema().spec(c->presetParam()).key);
-        json::Value entries = json::Value::array();
-        for (const PresetEntry& p : c->presets()) {
-            json::Value pj = json::Value::object();
-            pj["key"] = json::Value(e.schema().spec(p.param).key);
-            pj["relaxed"] = json::Value(p.relaxed);
-            pj["balanced"] = json::Value(p.balanced);
-            pj["strict"] = json::Value(p.strict);
-            entries.push(pj);
-        }
-        cj["entries"] = entries;
-        checks.push(cj);
-    }
-    root["checks"] = checks;
-    return json::write(root, 2) + "\n";
-}
-
 // A trace that sets every field, default and not, with hostile strings.
 std::string edgeTrace() {
     TraceHeader h;
@@ -550,54 +491,25 @@ std::string edgeTrace() {
     return out;
 }
 
-// Real saved profiles: players from corpus sessions, captured as the Records page saves them — from
-// the view of the Rust engine as Vigil.dll runs it (tests/engine_world.h; RUST_PLAN.md P5).
-std::string sessionProfile(const std::vector<WorldFrame>& frames, const std::string& player) {
-    const auto run = vigil::test::replayThroughHost(frames);
-    const Engine& e = run->engine;
-    for (const PlayerRecord& r : e.session().players()) {
-        if (r.name != player) continue;
-        ProfileSnapshot s = captureSnapshot(e, r);
-        s.vigilVersion = "fixture";
-        s.savedAtEpochMs = 1764201600000.0;
-        s.note = "Saved for the format fixtures \xE2\x80\x94 \"quotes\", a tab\t and a newline\n.";
-        s.nicked = true;
-        s.likelyAccount = "Likely_Main";
-        s.candidates = {"Likely_Main", "Other"};
-        s.reasons = {"KillAura", "Reach"};
-        s.watched = s.confirmed = true;
-        return snapshotToJson(s, CheckCatalog::of(e));
-    }
-    return {};
-}
-
-std::string catalogJson() {
-    const CheckCatalog cat = CheckCatalog::of(engine());
-    json::Value root = json::Value::object();
-    root["kind"] = json::Value("vigil-check-catalog");
-    json::Value checks = json::Value::array();
-    for (std::size_t i = 0; i < cat.checks.size(); ++i) {
-        json::Value c = json::Value::object();
-        c["id"] = json::Value(cat.checks[i]);
-        json::Value inds = json::Value::array();
-        for (const auto& ind : cat.indicators[i]) inds.push(json::Value(ind));
-        c["indicators"] = inds;
-        checks.push(c);
-    }
-    root["checks"] = checks;
-    return json::write(root, 2) + "\n";
-}
-
-std::string configStrict() {
-    EngineConfig c(engine().schemaPtr());
-    for (const auto& chk : engine().checks()) {
-        for (const PresetEntry& p : chk->presets()) c.set(p.param, p.strict);
+// Every check's Strict preset (the presets as checks.json records them; vigil-detection checks that
+// file against the Rust engine's checks).
+std::string configStrict(const fs::path& dir) {
+    EngineConfig c(host().schemaPtr());
+    std::string text;
+    json::Value root;
+    if (!readFile(dir / "checks.json", text) || !json::parse(text, root)) return "cannot read checks.json\n";
+    for (const json::Value& chk : root.get("checks").items()) {
+        for (const json::Value& e : chk.get("entries").items()) {
+            const ParamId id = host().schema().find(e.get("key").asString());
+            if (id == kNoParam) return "checks.json names an undeclared parameter " + e.get("key").asString() + "\n";
+            c.set(id, e.get("strict").asNumber());
+        }
     }
     return configToJson(c) + "\n";
 }
 
 std::string configOdd() {
-    const auto schema = engine().schemaPtr();
+    const auto schema = host().schemaPtr();
     EngineConfig c(schema);
     for (std::size_t i = 0; i < schema->size(); ++i) {
         const ParamSpec& p = schema->params()[i];
@@ -622,22 +534,17 @@ std::string stringsJson() {
 }
 
 // name → contents of every generated input (relative to the fixtures directory).
-std::map<std::string, std::string> generated() {
+std::map<std::string, std::string> generated(const fs::path& dir) {
     std::map<std::string, std::string> g;
     g["numbers.txt"] = numberTable();
     g["math.txt"] = mathTable();
     g["hash-order.txt"] = hashOrderTable();
     g["printf.txt"] = printfTable();
-    g["checks.json"] = checksJson();
     g["sort-order.txt"] = sortOrderTable();
     g["random.txt"] = randomTable();
-    g["check-catalog.json"] = catalogJson();
     g["inputs/json/strings.json"] = stringsJson();
     g["inputs/trace/edge.vtrace"] = edgeTrace();
-    const auto duels = vigil::test::corpus::duels();
-    g["inputs/profile/session-aura.json"] = sessionProfile(duels, "Aura");
-    g["inputs/profile/session-hopper.json"] = sessionProfile(vigil::test::goldenArena(), "LowHopper");
-    g["inputs/config/strict.json"] = configStrict();
+    g["inputs/config/strict.json"] = configStrict(dir);
     g["inputs/config/odd.json"] = configOdd();
     return g;
 }
@@ -684,13 +591,14 @@ int check(const fs::path& dir) {
             }
         }
     };
-    const auto gen = generated();
+    const auto gen = generated(dir);
     compare(gen);
     const auto can = canonAll(dir);
     compare(can);
     // Nothing committed that the code no longer produces.
-    if (fs::exists(dir / "canon")) {
-        for (const auto& e : fs::recursive_directory_iterator(dir / "canon")) {
+    for (const char* kind : kKinds) {
+        if (!fs::exists(dir / "canon" / kind)) continue;
+        for (const auto& e : fs::recursive_directory_iterator(dir / "canon" / kind)) {
             if (!e.is_regular_file()) continue;
             const std::string rel = fs::relative(e.path(), dir).generic_string();
             if (!can.count(rel)) { std::printf("  STALE   %s\n", rel.c_str()); ++problems; }
@@ -715,7 +623,8 @@ int check(const fs::path& dir) {
 }
 
 int usage() {
-    std::printf("usage: VigilFormats canon <kind> <in> <out> | generate <dir> | canon-all <dir> | check <dir> | corpus <dir>\n");
+    std::printf("usage: VigilFormats canon <kind> <in> <out> | generate <dir> | canon-all <dir> | check <dir> | corpus <dir>\n"
+                "       VigilFormats golden <out.vtrace> | declaration <fixtures-dir>\n");
     return 2;
 }
 
@@ -734,7 +643,29 @@ int main(int argc, char** argv) {
         }
         return writeFile(argv[4], out) ? 0 : 2;
     }
-    if (cmd == "generate") return writeAll(argv[2], generated());
+    if (cmd == "generate") return writeAll(argv[2], generated(argv[2]));
+    if (cmd == "golden") {
+        const auto frames = vigil::test::goldenArena();
+        TraceHeader h;
+        h.vigil = VIGIL_VERSION_STRING;
+        h.build = "synthetic";
+        h.note = "goldenArena (tests/scenarios.h)";
+        std::string text = traceHeaderLine(h) + "\n";
+        for (const auto& f : frames) text += traceFrameLine(f) + "\n";
+        if (!writeFile(argv[2], text)) { std::printf("cannot write %s\n", argv[2]); return 2; }
+        std::printf("wrote %zu frames to %s\n", frames.size(), argv[2]);
+        return 0;
+    }
+    if (cmd == "declaration") {
+        if (host().status().declaration != "rust") {
+            std::printf("the Rust engine's declaration is unavailable: %s\n", host().status().declaration.c_str());
+            return 2;
+        }
+        std::map<std::string, std::string> files;
+        files["engine-schema.json"] = schemaToJson(host().schema()) + "\n";
+        files["engine-config.default.json"] = configToJson(host().config()) + "\n";
+        return writeAll(argv[2], files);
+    }
     if (cmd == "canon-all") return writeAll(argv[2], canonAll(argv[2]));
     if (cmd == "check") return check(argv[2]);
     if (cmd == "corpus") {

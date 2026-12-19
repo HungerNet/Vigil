@@ -35,9 +35,8 @@ struct EngineInfo {
     std::string buildInfo;
     unsigned abi = 0;
     std::uint64_t frames = 0;      // frames the Rust engine ran
-    // The view of the Rust engine the runtime reads: updates, bytes, checks, sweep slots, repairs.
-    std::uint64_t viewUpdates = 0, viewBytes = 0, viewChecks = 0, viewSlots = 0;
-    unsigned viewRepairs = 0;
+    // The runtime's reads the Rust engine answered (its queries; the interface reads it directly).
+    std::uint64_t queries = 0;
     double hostAvgMicros = 0.0, hostPeakMicros = 0.0;
 };
 

@@ -13,13 +13,18 @@
 //   mid-session changes (monitoring paused, preset switched, debug on, checks disabled, sampling,
 //   weights, roles) applied between frames, the way the UI changes settings.
 //
-// Parameters reach the engine through the registry exactly as in the DLL (SettingsSync).
+// Parameters reach the engine through the registry exactly as in the DLL (SettingsSync), declared by
+// the Rust engine (EngineHost::schema); the Sensitivity presets are applied as the interface applies
+// them, from the checks catalog (tests/fixtures/formats/checks.json, which vigil-detection checks
+// against its own checks).
 //
 // The engine (RUST_PLAN.md P5): the Rust engine as Vigil.dll runs it — behind the engine host
-// (src/shadow/host.h), its state read from the view, which the host checks after every call. Until
-// the C++ engine was removed this tool ran the C++ engine; its outputs then are the frozen reference
-// (tests/fixtures/engine-reference), and tools/ci/engine_parity.py requires this tool's output, the
-// reference and the Rust tool's (vigil-parity, the engine without the host) to be identical.
+// (src/shadow/host.h). Since the P7D completion its state is read from the Rust engine itself through
+// the C ABI (the full dump, the shadow digests and the parity readouts of ABI 8); the C++ view that
+// held a checked copy was removed with the C++ engine model. Until the C++ engine was removed this
+// tool ran the C++ engine; its outputs then are the frozen reference (tests/fixtures/engine-reference),
+// and tools/ci/engine_parity.py requires this tool's output, the reference and the Rust tool's
+// (vigil-parity, the engine without the host) to be identical.
 //
 // P3A (P3A_PLAN.md §2) — the C++ half of the differential harness:
 //
@@ -34,25 +39,26 @@
 //       line: journal, history flushes, log channel, marks file, profiles, history fields; P4 one
 //       "shadow" line: the shadow digests after every frame).
 //   VigilParity --marks <dir> [--count N] [--seed S]
-//       P3B: N random action scripts over the full marks state machine (see marksScripts); the
-//       state after every action, dir/plan.jsonl + dir/expected.txt (one digest line per script).
+//       P3B: N random action scripts over the full marks state machine (see marksScripts):
+//       dir/plan.jsonl and the initial files. Since the P7D completion (the C++ marks store removed)
+//       the state after every action is the Rust engine's alone (vigil-parity), compared with the
+//       C++ store's frozen results (tests/fixtures/engine-reference/marks-300-20261128.txt.gz).
 //   VigilParity --full <variant> <scenario> <dump.txt>    (with either mode's other arguments)
-//       also writes the full state of that one run (generated runs: also <dump.txt>.sinks.txt;
-//       marks scripts: --full marks <script> <dump.txt>), to locate a difference.
+//       also writes the full state of that one run (generated runs: also <dump.txt>.sinks.txt), to
+//       locate a difference.
 //   VigilParity --bench <reps>
 //       cost per frame on the corpus under the defaults, through the engine host (the engine alone:
 //       vigil-parity --bench).
 
+#include "../../src/core/clock.h"
 #include "../../src/core/json.h"
 #include "../../src/core/log.h"
 #include "../../src/core/settings.h"
-#include "../../src/detection/engine.h"
-#include "../../src/detection/snapshot.h"
-#include "../../src/detection/trace.h"
+#include "../../src/detection/config.h"
 #include "../../src/detection/config_binding.h"
-#include "../../src/shadow/digest.h"
-#include "../../src/shadow/dump.h"
+#include "../../src/detection/trace.h"
 #include "../../src/shadow/host.h"
+#include "../../src/shadow/vigil_rs.h"
 #include "../../tests/corpus.h"
 #include "../../tests/generator.h"
 
@@ -91,7 +97,7 @@ struct Out {
     }
 };
 
-// Folds a sequence of shadow digests (P4) with the digests' own step (src/shadow/digest.cpp).
+// Folds a sequence of shadow digests (P4) with the digests' own step (vigil-detection digest.rs).
 struct Fold {
     std::uint64_t h = 1469598103934665603ull;
     void add(std::uint64_t v) {
@@ -130,15 +136,78 @@ shadow::HostOptions hostOptions(bool log) {
     return o;
 }
 
-// A run whose host repaired the view, restarted or stopped is not a valid result: the tool fails.
+// A run whose host restarted or stopped the Rust engine, or whose engine could not be read, is not a
+// valid result: the tool fails.
 int g_hostProblems = 0;
+void hostProblem(const std::string& run, const std::string& what) {
+    if (++g_hostProblems <= 5) std::printf("%s: %s\n", run.c_str(), what.c_str());
+}
 void checkHost(const shadow::EngineHost& host, const std::string& run) {
     const shadow::HostStatus st = host.status();
-    if (st.state == shadow::EngineState::Running && st.viewRepairs == 0) return;
-    if (++g_hostProblems <= 5) {
-        std::printf("%s: the engine host %s (%s)\n", run.c_str(), st.viewRepairs ? "repaired the view" : "did not run the Rust engine",
-                    st.viewRepairs ? st.lastRepair.c_str() : st.reason.c_str());
+    if (st.state == shadow::EngineState::Running) return;
+    hostProblem(run, "the engine host did not run the Rust engine (" + st.reason + ")");
+}
+
+// ── The Rust engine's state (through the C ABI, as the host holds it) ────────────────────────
+
+// The full state (vigil-parity's dump).
+std::string rustDump(shadow::EngineHost& host, const std::string& run) {
+    std::string d = host.rust().exists() ? host.rust().dump() : std::string();
+    if (d.empty()) hostProblem(run, "the Rust engine's state could not be read");
+    return d;
+}
+
+// A parity readout (VIGIL_RS_PARITY_*).
+std::string rustParity(shadow::EngineHost& host, std::uint32_t kind, const std::string& arg, const std::string& run) {
+    std::string out;
+    if (!host.rust().exists() || !host.rust().parity(kind, arg, out)) hostProblem(run, "a parity readout failed: " + host.rust().failure());
+    return out;
+}
+
+// A shadow digest (VIGIL_RS_DIGEST_*).
+std::uint64_t rustDigest(shadow::EngineHost& host, std::uint32_t kind, std::uint64_t slot, const std::string& run) {
+    std::uint64_t v = 0;
+    if (!host.rust().exists() || !host.rust().digest(kind, slot, v)) hostProblem(run, "a digest could not be read: " + host.rust().failure());
+    return v;
+}
+
+// The counts a "variant" line shows, read from the run's summary line (the same engine state).
+struct RunCounts {
+    int evidence = 0, detections = 0;
+    unsigned long long alerts = 0;
+};
+RunCounts countsOf(const std::string& summary) {
+    RunCounts c;
+    if (const char* p = std::strstr(summary.c_str(), " evidence=")) {
+        std::sscanf(p, " evidence=%d detections=%d alerts=%llu", &c.evidence, &c.detections, &c.alerts);
     }
+    return c;
+}
+
+// The records' part of the sinks (VIGIL_RS_PARITY_RECORDS).
+struct RecordsReadout {
+    int captured = 0, roundTripFailures = 0, withHistory = 0;
+    std::string profiles, prior;
+};
+bool decodeRecords(const std::string& b, RecordsReadout& r) {
+    std::size_t at = 0;
+    auto i32 = [&](int& v) {
+        if (b.size() - at < 4) return false;
+        std::memcpy(&v, b.data() + at, 4);
+        at += 4;
+        return true;
+    };
+    auto text = [&](std::string& t) {
+        std::uint32_t n = 0;
+        if (b.size() - at < 4) return false;
+        std::memcpy(&n, b.data() + at, 4);
+        at += 4;
+        if (b.size() - at < n) return false;
+        t.assign(b.data() + at, n);
+        at += n;
+        return true;
+    };
+    return i32(r.captured) && i32(r.roundTripFailures) && text(r.profiles) && i32(r.withHistory) && text(r.prior) && at == b.size();
 }
 
 // ── Plan capture (--export, P3A) ────────────────────────────────────────────────────────────
@@ -169,9 +238,9 @@ struct Capture {
 };
 Capture g_capture;
 
-// The registry declares this engine's parameters (an initialized model: the view, or a probe).
-void registerEngine(const Engine& e) {
-    registerEngineSettings(Settings::instance(), e.schema());
+// The registry declares the engine's parameters (the Rust engine's declaration, as the runtime does).
+void registerEngine(const shadow::EngineHost& host) {
+    registerEngineSettings(Settings::instance(), host.schema());
     g_sync = SettingsSync{};
 }
 
@@ -200,8 +269,51 @@ std::string traceText(const std::string& note, const std::vector<WorldFrame>& fr
     return text;
 }
 
-void presetAll(Engine& e, int preset) {
-    for (const auto& c : e.checks()) applyPreset(Settings::instance(), *c, preset);
+// ── The checks catalog: the Sensitivity presets and the checks' order ───────────────────────
+//
+// tests/fixtures/formats/checks.json (vigil-detection tests/declaration.rs checks it against the Rust
+// engine's checks): each check's id, its preset choice and the parameters the presets control.
+
+struct PresetEntry {
+    std::string key;
+    double relaxed = 0, balanced = 0, strict = 0;
+};
+struct CatalogCheck {
+    std::string id, presetKey;
+    std::vector<PresetEntry> entries;
+};
+std::vector<CatalogCheck> g_checks;
+
+bool loadChecks() {
+    std::ifstream in(std::filesystem::path(VIGIL_FIXTURE_DIR) / "formats" / "checks.json", std::ios::binary);
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    json::Value root;
+    std::string error;
+    if (!in.is_open() || !json::parse(ss.str(), root, &error) || !root["checks"].isArray()) {
+        std::printf("the checks catalog (tests/fixtures/formats/checks.json) could not be read: %s\n", error.c_str());
+        return false;
+    }
+    g_checks.clear();
+    for (const json::Value& c : root["checks"].items()) {
+        CatalogCheck k;
+        k.id = c.get("id").asString();
+        k.presetKey = c.get("preset").asString();
+        for (const json::Value& e : c.get("entries").items()) k.entries.push_back({e.get("key").asString(), e.get("relaxed").asNumber(), e.get("balanced").asNumber(), e.get("strict").asNumber()});
+        g_checks.push_back(std::move(k));
+    }
+    return !g_checks.empty();
+}
+
+// Applies preset 0 (Relaxed), 1 (Balanced) or 2 (Strict) of every check: each controlled parameter, then
+// the choice itself, exactly as the UI always has.
+void presetAll(int preset) {
+    for (const CatalogCheck& c : g_checks) {
+        for (const PresetEntry& e : c.entries) {
+            if (Setting* s = Settings::instance().find(e.key)) s->set(preset == 0 ? e.relaxed : preset == 1 ? e.balanced : e.strict);
+        }
+        if (Setting* p = Settings::instance().find(c.presetKey)) p->set(preset);
+    }
 }
 
 // ── Registry dump ───────────────────────────────────────────────────────────────────────────
@@ -234,20 +346,14 @@ void dumpRegistry(Out& o) {
     }
 }
 
-// ── Engine state dump ───────────────────────────────────────────────────────────────────────
-
-// The dump moved to src/shadow/dump.cpp in P4 (unchanged), so the DLL can write it when shadow mode
-// finds a difference; the default output of this tool stays byte-identical.
-void dumpEngine(const Engine& e, Out& o) { o.s += shadow::engineDump(e); }
-
 // ── Configurations ──────────────────────────────────────────────────────────────────────────
 
-using Hook = std::function<void(Engine&, std::size_t frame, std::size_t total)>;
+using Hook = std::function<void(std::size_t frame, std::size_t total)>;
 
 struct Variant {
     std::string name;
-    std::function<void(Engine&)> before;   // applied to the registry before the replay
-    Hook during;                            // applied between frames (may be empty)
+    std::function<void()> before;   // applied to the registry before the replay
+    Hook during;                     // applied between frames (may be empty)
 };
 
 Setting* find(const std::string& key) { return Settings::instance().find(key); }
@@ -274,32 +380,32 @@ void resetEngineSettings() {
     Settings::instance().touch();
 }
 
-std::vector<Variant> variants(Engine& probe, bool quick) {
+std::vector<Variant> variants(bool quick) {
     std::vector<Variant> v;
     v.push_back({"defaults", nullptr, nullptr});
-    v.push_back({"preset-relaxed", [](Engine& e) { presetAll(e, 0); }, nullptr});
-    v.push_back({"preset-strict", [](Engine& e) { presetAll(e, 2); }, nullptr});
+    v.push_back({"preset-relaxed", [] { presetAll(0); }, nullptr});
+    v.push_back({"preset-strict", [] { presetAll(2); }, nullptr});
     // Mid-session changes, as the UI makes them (between frames).
-    v.push_back({"mid-monitoring-paused", nullptr, [](Engine&, std::size_t i, std::size_t n) {
+    v.push_back({"mid-monitoring-paused", nullptr, [](std::size_t i, std::size_t n) {
                      if (i == n / 4) find("general.monitoring")->set(0.0);
                      if (i == n / 2) find("general.monitoring")->set(1.0);
                  }});
-    v.push_back({"mid-preset-strict", nullptr, [](Engine& e, std::size_t i, std::size_t n) { if (i == n * 3 / 10) presetAll(e, 2); }});
-    v.push_back({"mid-debug-on", nullptr, [](Engine&, std::size_t i, std::size_t n) { if (i == n / 5) setAll(".debug", 1.0); }});
-    v.push_back({"mid-checks-toggled", nullptr, [](Engine& e, std::size_t i, std::size_t n) {
+    v.push_back({"mid-preset-strict", nullptr, [](std::size_t i, std::size_t n) { if (i == n * 3 / 10) presetAll(2); }});
+    v.push_back({"mid-debug-on", nullptr, [](std::size_t i, std::size_t n) { if (i == n / 5) setAll(".debug", 1.0); }});
+    v.push_back({"mid-checks-toggled", nullptr, [](std::size_t i, std::size_t n) {
                      if (i == n * 2 / 5 || i == n * 7 / 10) {
                          const double on = i == n * 2 / 5 ? 0.0 : 1.0;
-                         for (std::size_t k = 0; k < e.checks().size(); k += 2) find("checks." + e.checks()[k]->id() + ".enabled")->set(on);
+                         for (std::size_t k = 0; k < g_checks.size(); k += 2) find("checks." + g_checks[k].id + ".enabled")->set(on);
                      }
                  }});
-    v.push_back({"mid-sampling", nullptr, [](Engine&, std::size_t i, std::size_t n) {
+    v.push_back({"mid-sampling", nullptr, [](std::size_t i, std::size_t n) {
                      if (i == n * 3 / 20) {
                          setAll(".sampling.enabled", 1.0);
                          setAll(".sampling.interval", 3.0);
                          setAll(".sampling.radius", 24.0);
                      }
                  }});
-    v.push_back({"mid-weights-and-indicators", nullptr, [](Engine&, std::size_t i, std::size_t n) {
+    v.push_back({"mid-weights-and-indicators", nullptr, [](std::size_t i, std::size_t n) {
                      if (i == n * 7 / 20) setAll(".weight", 2.5);
                      if (i == n * 3 / 5) {
                          for (const auto& sp : Settings::instance().all()) {
@@ -310,7 +416,7 @@ std::vector<Variant> variants(Engine& probe, bool quick) {
                          }
                      }
                  }});
-    v.push_back({"mid-roles", nullptr, [](Engine&, std::size_t i, std::size_t n) {
+    v.push_back({"mid-roles", nullptr, [](std::size_t i, std::size_t n) {
                      if (i == n / 10) { find("general.analyzeSelf")->set(1.0); find("exempt.teammates")->set(0.0); }
                      if (i == n / 3) { find("general.runIn.lobby")->set(1.0); find("general.runIn.pregame")->set(1.0); }
                      if (i == n * 4 / 5) find("general.runIn.replay")->set(0.0);
@@ -318,7 +424,6 @@ std::vector<Variant> variants(Engine& probe, bool quick) {
     // Every engine parameter on its own, up and down.
     std::vector<std::string> keys;
     for (const auto& sp : Settings::instance().all()) keys.push_back(sp->key);
-    (void)probe;
     if (quick) keys.resize(std::min<std::size_t>(keys.size(), 12));
     for (const std::string& key : keys) {
         for (int dir : {+1, -1}) {
@@ -330,7 +435,7 @@ std::vector<Variant> variants(Engine& probe, bool quick) {
                 if (dir < 0 && !(s->def > s->range.min)) continue;
             }
             v.push_back({std::string(dir > 0 ? "up:" : "down:") + key,
-                         [key, dir](Engine&) {
+                         [key, dir] {
                              Setting* p = find(key);
                              if (p->type == SettingType::Bool) { p->set(p->b() ? 0.0 : 1.0); return; }
                              if (p->type == SettingType::Choice) { p->set(static_cast<double>((p->i() + 1) % static_cast<int>(p->choices.size()))); return; }
@@ -345,34 +450,6 @@ std::vector<Variant> variants(Engine& probe, bool quick) {
 }
 
 }  // namespace
-
-// One line per generated scenario that the Rust side reproduces too: counts that show what the
-// generated set exercised (records, evidence per indicator, filtered entities, stalls, pruning…).
-std::string summaryLine(const Engine& e, const std::string& name) {
-    int suffixed = 0, exempt = 0;
-    std::string ind;
-    for (std::size_t c = 0; c < e.checks().size(); ++c) {
-        std::vector<int> sum(e.checks()[c]->indicators().size(), 0);
-        for (const PlayerRecord& r : e.session().players()) {
-            const auto& counts = r.checks[c].indicatorCounts;
-            for (std::size_t i = 0; i < counts.size() && i < sum.size(); ++i) sum[i] += counts[i];
-        }
-        for (std::size_t i = 0; i < sum.size(); ++i) ind += std::to_string(sum[i]) + (i + 1 < sum.size() ? "," : "");
-        ind += c + 1 < e.checks().size() ? ";" : "";
-    }
-    for (const PlayerRecord& r : e.session().players()) {
-        if (!r.displaySuffix.empty()) ++suffixed;
-        if (e.playerState(r).exempt) ++exempt;
-    }
-    Out o;
-    o.line("summary %s records=%zu evidence=%d detections=%d alerts=%llu combat=%d stalls=%d filtered=%d pruned=%d ticks=%llu "
-           "suffixed=%d exempt=%d scene=%d matches=%d ind=%s",
-           name.c_str(), e.session().players().size(), e.session().totalEvidence(), e.session().totalDetections(),
-           static_cast<unsigned long long>(e.alertSeq()), e.stats().combatEvents, e.stats().stalls, e.stats().filteredEntities,
-           e.stats().prunedRecords, static_cast<unsigned long long>(e.stats().ticksProcessed), suffixed, exempt, e.scene(),
-           static_cast<int>(e.match().matchCount()), ind.c_str());
-    return o.s;
-}
 
 // ── Persistence sinks of generated runs (P3B_PLAN.md §3.6) ──────────────────────────────────
 //
@@ -503,7 +580,7 @@ struct SinkCapture {
     int flushes = 0;
 };
 
-std::string sinksText(const Engine& e, const std::filesystem::path& journalDir, const std::filesystem::path& logDir,
+std::string sinksText(const RecordsReadout& records, const std::filesystem::path& journalDir, const std::filesystem::path& logDir,
                       const std::filesystem::path& marksPath, const SinkCapture& cap, double lo, double hi, std::string& line,
                       const std::string& name) {
     std::string journal;
@@ -524,31 +601,11 @@ std::string sinksText(const Engine& e, const std::filesystem::path& journalDir, 
     int logLines = 0;
     const std::string log = stripLogStamps(readText(logDir / "detections.log.old") + readText(logDir / "detections.log"), logLines);
     const std::string marks = maskTimes(readText(marksPath), {"added", "confirmedAt", "exemptAt", "updated"}, lo, hi);
-    std::string profiles;
-    int captured = 0, roundTripFailures = 0;
-    const CheckCatalog cat = CheckCatalog::of(e);
-    const auto& players = e.session().players();
-    for (std::size_t i = 0; i < players.size(); ++i) {
-        const PlayerRecord& r = players[i];
-        if (i >= 12 && r.detections.empty()) continue;
-        ProfileSnapshot s = captureSnapshot(e, r);
-        s.vigilVersion = "parity";
-        s.savedAtEpochMs = 1764201600000.0;
-        const std::string text = snapshotToJson(s, cat);
-        ProfileSnapshot back;
-        std::string err;
-        if (!snapshotFromJson(text, cat, back, err) || snapshotToJson(back, cat) != text) ++roundTripFailures;
-        profiles += text + "\n";
-        ++captured;
-    }
-    std::string prior;
-    int withHistory = 0;
-    char buf[256];
-    for (const PlayerRecord& r : players) {
-        std::snprintf(buf, sizeof buf, "%d %d %.9g %.17g ", r.priorSessions, r.priorDetections, r.priorPeak, r.lastSeenEpochMs);
-        prior += buf + r.key + "\n";
-        if (r.priorSessions != 0 || r.priorDetections != 0 || r.priorPeak != 0.f || r.lastSeenEpochMs != 0.0) ++withHistory;
-    }
+    // The profiles captured from the records (each round-tripped through the profile format) and the
+    // records' history fields: the Rust engine's (vigil-parity's records part, VIGIL_RS_PARITY_RECORDS).
+    const std::string& profiles = records.profiles;
+    const std::string& prior = records.prior;
+    const int captured = records.captured, roundTripFailures = records.roundTripFailures, withHistory = records.withHistory;
     Out o;
     o.line("sinks %s journal=%016llx:%d history=%016llx:%d log=%016llx:%d marks=%016llx profiles=%016llx:%d:%d prior=%016llx:%d", name.c_str(),
            static_cast<unsigned long long>(fnv(journal)), journalLines, static_cast<unsigned long long>(fnv(cap.history)), cap.flushes,
@@ -564,11 +621,9 @@ std::string sinksText(const Engine& e, const std::filesystem::path& journalDir, 
 // Random action scripts over every operation of the user's marks — watch, confirm, unconfirm,
 // exempt, notes, reasons, remove, remember name, add by name, bind, reload — starting from no file,
 // format 1 and 2 files (with equal times and more than 32 marks, so std::sort's order of ties
-// matters), a newer format, an unreadable file and the wrong shape. After every action the whole
-// state is dumped: every mark in all() order, counts, revision, read-only state, searches,
-// find-by-name and the file itself. Mark times come from the wall clock: this tool waits for a new
-// millisecond before each action, so every action's time is unique and is written as "@<action>";
-// the Rust tool injects one time per action and writes the same.
+// matters), a newer format, an unreadable file and the wrong shape. The Rust tool (vigil-parity)
+// runs them and dumps the whole state after every action; the C++ store that ran them here until the
+// P7D completion is gone, and its results are the frozen reference. This tool writes the plan.
 
 struct MarksAction {
     std::string op, key, name, note, uuid, knownKey;
@@ -637,79 +692,10 @@ std::vector<MarksAction> marksScript(std::mt19937_64& r, const std::vector<std::
     return out;
 }
 
-// Mark times as "@<action>" when they lie in an action's window, else literally.
-struct TimeMap {
-    double start = 0.0;
-    std::vector<std::pair<double, double>> windows;
-    std::string of(double t) const {
-        char buf[64];
-        if (t >= start) {
-            for (std::size_t k = 0; k < windows.size(); ++k) {
-                if (t >= windows[k].first && t <= windows[k].second) { std::snprintf(buf, sizeof buf, "@%zu", k); return buf; }
-            }
-            return "@?";
-        }
-        std::snprintf(buf, sizeof buf, "%.17g", t);
-        return buf;
-    }
-    std::string file(const std::string& text) const {
-        // The numbers after the time keys, mapped like of().
-        std::string out;
-        std::size_t i = 0;
-        static const char* keys[] = {"\"added\":", "\"confirmedAt\":", "\"exemptAt\":", "\"updated\":"};
-        while (i < text.size()) {
-            bool matched = false;
-            for (const char* k : keys) {
-                const std::size_t kl = std::strlen(k);
-                if (text.compare(i, kl, k) != 0) continue;
-                std::size_t j = i + kl;
-                while (j < text.size() && text[j] == ' ') ++j;
-                std::size_t e = j;
-                while (e < text.size() && (std::isdigit(static_cast<unsigned char>(text[e])) || text[e] == '-' || text[e] == '+' || text[e] == '.' ||
-                                           text[e] == 'e' || text[e] == 'E')) {
-                    ++e;
-                }
-                out.append(text, i, j - i);
-                out += of(std::strtod(text.substr(j, e - j).c_str(), nullptr));
-                i = e;
-                matched = true;
-                break;
-            }
-            if (!matched) out += text[i++];
-        }
-        return out;
-    }
-};
-
-std::string marksState(const Marks& m, const TimeMap& tm, const std::string& path, const std::vector<std::string>& names) {
-    Out o;
-    for (const Mark& k : m.all()) {
-        std::string rs;
-        for (const auto& x : k.reasons) rs += x + ";";
-        o.line("m %s|%s|%s|%d%d%d|%s|%s|%s|%s|%.9g|%s|%s|%s", k.key.c_str(), k.name.c_str(), k.uuid.c_str(), k.watch, k.confirmed, k.exempt,
-               tm.of(k.addedEpochMs).c_str(), tm.of(k.confirmedAtEpochMs).c_str(), tm.of(k.exemptAtEpochMs).c_str(), tm.of(k.updatedEpochMs).c_str(),
-               k.confidenceAtConfirm, k.origin.c_str(), k.note.c_str(), rs.c_str());
-    }
-    o.line("counts c=%d w=%d e=%d ro=%d rev=%llu note=%s", m.confirmedCount(), m.watchedCount(), m.exemptCount(), m.readOnly() ? 1 : 0,
-           static_cast<unsigned long long>(m.revision()), m.loadNote().c_str());
-    for (const char* q : {"", "kes", "e", "duo", "reach"}) {
-        for (int kind = -1; kind <= 2; ++kind) {
-            std::string keys;
-            for (const Mark& k : m.search(q, kind)) keys += k.key + ",";
-            o.line("search %s %d %s", q, kind, keys.c_str());
-        }
-    }
-    for (const std::string& n : names) {
-        const Mark* f = m.findByName(n);
-        o.line("byname %s %s", n.c_str(), f ? f->key.c_str() : "-");
-    }
-    const std::string file = tm.file(readText(path));
-    o.line("file %zu %016llx", file.size(), static_cast<unsigned long long>(fnv(file)));
-    return o.s;
-}
-
 int marksScripts(const std::filesystem::path& dir, int count, std::uint64_t seed, const std::string& fullScript, const std::string& fullPath) {
-    std::string plan, expected = "# VigilParity marks format 1\n";
+    (void)fullScript;
+    (void)fullPath;
+    std::string plan;
     {
         json::Value h = json::Value::object();
         h["kind"] = json::Value("vigil-parity-marks");
@@ -754,54 +740,18 @@ int marksScripts(const std::filesystem::path& dir, int count, std::uint64_t seed
         }
         run["actions"] = acts;
         plan += json::write(run, -1) + "\n";
-
-        const std::filesystem::path path = dir / "marks-work" / (name + ".json");
-        std::error_code ec;
-        std::filesystem::create_directories(path.parent_path(), ec);
-        std::filesystem::remove(path, ec);
-        if (!initial.empty()) writeText(path, initial);
-        TimeMap tm;
-        double last = epochNowMs();
-        tm.start = last;
-        Marks m;
-        m.setPath(path.string());
-        std::string dump = "== initial\n" + marksState(m, tm, path.string(), names);
-        for (std::size_t i = 0; i < script.size(); ++i) {
-            const MarksAction& a = script[i];
-            while (epochNowMs() <= last) {}   // a new millisecond: this action's time is its own
-            const double t0 = epochNowMs();
-            std::string ret = "-";
-            if (a.op == "watch") m.setWatch(a.key, a.name, a.on);
-            else if (a.op == "confirm") m.confirm(a.key, a.name, a.reasons, static_cast<float>(a.confidence));
-            else if (a.op == "unconfirm") m.unconfirm(a.key);
-            else if (a.op == "exempt") m.setExempt(a.key, a.name, a.on);
-            else if (a.op == "note") m.setNote(a.key, a.note);
-            else if (a.op == "reasons") m.setReasons(a.key, a.reasons);
-            else if (a.op == "remove") m.remove(a.key);
-            else if (a.op == "remember") m.rememberName(a.key, a.name);
-            else if (a.op == "add") ret = m.addByName(a.name, static_cast<MarkKind>(a.kind), a.knownKey);
-            else if (a.op == "bind") ret = m.bindName(a.key, a.name, a.uuid) ? "bound" : "no";
-            else if (a.op == "reload") m.setPath(path.string());
-            last = epochNowMs();
-            tm.windows.push_back({t0, last});
-            dump += "== " + std::to_string(i) + " " + a.op + " -> " + ret + "\n" + marksState(m, tm, path.string(), names);
-        }
         actions += static_cast<long long>(script.size());
-        Out o;
-        o.line("marks %s digest=%016llx actions=%zu marks=%zu ro=%d", name.c_str(), static_cast<unsigned long long>(fnv(dump)), script.size(),
-               m.all().size(), m.readOnly() ? 1 : 0);
-        expected += o.s;
-        if (name == fullScript) writeText(fullPath, dump);
     }
-    if (!writeText(dir / "plan.jsonl", plan) || !writeText(dir / "expected.txt", expected)) return 1;
-    std::printf("%d marks scripts (%lld actions, seed %llu) -> %s\n", count, actions, static_cast<unsigned long long>(seed), dir.string().c_str());
+    if (!writeText(dir / "plan.jsonl", plan)) return 1;
+    std::printf("%d marks scripts (%lld actions, seed %llu) -> %s (the plan; the Rust engine runs them: vigil-parity)\n", count, actions,
+                static_cast<unsigned long long>(seed), dir.string().c_str());
     return 0;
 }
 
 int usage() {
     std::printf("usage: VigilParity <out.txt> [--quick] [--export <dir>] [--full <variant> <scenario> <dump.txt>]\n"
                 "       VigilParity --generate <dir> [--count N] [--seed S] [--full generated <scenario> <dump.txt>]\n"
-                "       VigilParity --marks <dir> [--count N] [--seed S] [--full marks <script> <dump.txt>]\n"
+                "       VigilParity --marks <dir> [--count N] [--seed S]\n"
                 "       VigilParity --bench <reps>\n");
     return 2;
 }
@@ -809,7 +759,7 @@ int usage() {
 // --generate: N scenarios from tests/generator.h, replayed here; plan + expected result for Rust.
 int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, const std::string& fullScenario,
              const std::string& fullPath) {
-    Engine probe;
+    shadow::EngineHost probe;   // the declaration the generator's configurations are made on
     probe.initialize();
     std::string plan, expected = "# VigilParity generated format 1\n";
     {
@@ -869,10 +819,9 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
         run["scenario"] = json::Value(sc.name);
         run["trace"] = json::Value(trace);
         run["full"] = json::Value(false);
-        const double wallStart = epochNowMs();
+        const double wallStart = clock::epochNowMs();
         shadow::EngineHost host;
         host.initialize();
-        Engine& e = host.engine();
         shadow::HostFiles files;
         const std::filesystem::path work = dir / "work";
         const std::filesystem::path marksWork = work / (sc.name + ".marks.json");
@@ -913,7 +862,8 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
         }
         run["configs"] = configs;
         plan += json::write(run, -1) + "\n";
-        // P4: the shadow-mode digests (src/shadow/digest.h) after every frame, folded per scenario.
+        // P4: the shadow-mode digests (vigil-detection digest.rs, through the C ABI) after every frame,
+        // folded per scenario.
         Fold pulses, marksRun, configRun, sweepRun;
         int configsApplied = 0;
         auto apply = [&](const EngineConfig& c) {
@@ -930,33 +880,39 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
         for (std::size_t f = 0; f < sc.frames.size(); ++f) {
             while (next < sc.configs.size() && sc.configs[next].first == static_cast<long long>(f)) apply(sc.configs[next++].second);
             host.frame(sc.frames[f]);
-            pulses.add(shadow::pulseDigest(e));
-            marksRun.add(shadow::marksDigest(e.marks()));
-            if (e.recording() && sc.frames[f].timeMs - lastFlush > 60000.0) {
+            pulses.add(rustDigest(host, VIGIL_RS_DIGEST_PULSE, 0, sc.name));
+            marksRun.add(rustDigest(host, VIGIL_RS_DIGEST_MARKS, 0, sc.name));
+            // The engine flushes its history every minute of recorded play (the dump's "recording=").
+            const std::string flags = rustParity(host, VIGIL_RS_PARITY_ENGINE, "", sc.name);
+            if (flags.find(" recording=1 ") != std::string::npos && sc.frames[f].timeMs - lastFlush > 60000.0) {
                 lastFlush = sc.frames[f].timeMs;
                 flushes.push_back(readText(historyWork));
             }
         }
         checkHost(host, sc.name);
+        // The state after the last frame, read before the engine stops with the game.
+        const std::uint64_t slots = rustDigest(host, VIGIL_RS_DIGEST_SWEEP_SLOTS, 0, sc.name);
+        for (std::uint64_t s = 0; s < slots; ++s) sweepRun.add(rustDigest(host, VIGIL_RS_DIGEST_SWEEP, s, sc.name));
+        Out d;
+        d.s = rustDump(host, sc.name);
+        const std::string summary = rustParity(host, VIGIL_RS_PARITY_SUMMARY, sc.name, sc.name);
+        RecordsReadout records;
+        if (!decodeRecords(rustParity(host, VIGIL_RS_PARITY_RECORDS, "", sc.name), records)) hostProblem(sc.name, "a malformed records readout");
         host.shutdown();   // the history flushed, as when the game closes
         flushes.push_back(readText(historyWork));
-        const std::uint64_t slots = shadow::sweepSlots(e);
-        for (std::uint64_t s = 0; s < slots; ++s) sweepRun.add(shadow::sweepDigest(e, s));
-        const double wallEnd = epochNowMs();
-        Out d;
-        dumpEngine(e, d);
+        const double wallEnd = clock::epochNowMs();
+        const RunCounts counts = countsOf(summary);
         Out o;
         o.line("variant generated %s digest=%016llx evidence=%d detections=%d alerts=%llu", sc.name.c_str(),
-               static_cast<unsigned long long>(fnv(d.s)), e.session().totalEvidence(), e.session().totalDetections(),
-               static_cast<unsigned long long>(e.alertSeq()));
-        expected += o.s + summaryLine(e, sc.name);
+               static_cast<unsigned long long>(fnv(d.s)), counts.evidence, counts.detections, counts.alerts);
+        expected += o.s + summary;
         SinkCapture cap;
         for (const std::string& h : flushes) {
             cap.history += "== flush\n" + maskTimes(h, {"lastSeen"}, wallStart, wallEnd) + "\n";
             ++cap.flushes;
         }
         std::string sinks;
-        const std::string sinksFull = sinksText(e, journalDir, logDir, marksWork, cap, wallStart, wallEnd, sinks, sc.name);
+        const std::string sinksFull = sinksText(records, journalDir, logDir, marksWork, cap, wallStart, wallEnd, sinks, sc.name);
         expected += sinks;
         {
             Out sh;
@@ -987,7 +943,7 @@ int generate(const std::filesystem::path& dir, int count, std::uint64_t seed, co
 }
 
 // --bench: cost per frame (RUST_PLAN §8 performance): each corpus scenario under the defaults,
-// `reps` times, timing only the host's frame calls — the Rust engine, the view and its checks
+// `reps` times, timing only the host's frame calls — the Rust engine and the host's own work
 // (construction and frame building excluded).
 int bench(int reps) {
     const auto corpus = vigil::test::scenarioCorpus();
@@ -1035,11 +991,12 @@ int main(int argc, char** argv) {
     if (!marksDir.empty()) return marksScripts(marksDir, count, seed, fullScenario, fullPath);
     if (!generateDir.empty()) return generate(generateDir, count, seed, fullScenario, fullPath);
     if (outPath.empty()) return usage();
+    if (!loadChecks()) return 1;
     const bool exporting = !exportDir.empty();
     std::string plan;
     Out o;
     o.line("# VigilParity format 1");
-    Engine probe;
+    shadow::EngineHost probe;
     probe.initialize();
     registerEngine(probe);
     rememberFreshValues();
@@ -1070,7 +1027,7 @@ int main(int argc, char** argv) {
         h["scenarios"] = scs;
         plan += json::write(h, -1) + "\n";
     }
-    const auto vs = variants(probe, quick);
+    const auto vs = variants(quick);
     std::string fullDefaults;
     int done = 0;
     for (const Variant& var : vs) {
@@ -1080,22 +1037,22 @@ int main(int argc, char** argv) {
             g_capture.on = exporting;
             shadow::EngineHost host;
             host.initialize();
-            Engine& e = host.engine();
-            registerEngine(e);
-            if (var.before) var.before(e);
+            registerEngine(host);
+            if (var.before) var.before();
             syncHost(host, -1);
             host.start(shadow::HostFiles{}, hostOptions(false), sc.frames.empty() ? 0.0 : sc.frames.front().timeMs);
             for (std::size_t i = 0; i < sc.frames.size(); ++i) {
-                if (var.during) var.during(e, i, sc.frames.size());
+                if (var.during) var.during(i, sc.frames.size());
                 syncHost(host, static_cast<long long>(i));
                 host.frame(sc.frames[i]);
             }
-            checkHost(host, var.name + " / " + sc.name);
+            const std::string label = var.name + " / " + sc.name;
+            checkHost(host, label);
             Out d;
-            dumpEngine(e, d);
+            d.s = rustDump(host, label);
+            const RunCounts counts = countsOf(rustParity(host, VIGIL_RS_PARITY_SUMMARY, sc.name, label));
             o.line("variant %s %s digest=%016llx evidence=%d detections=%d alerts=%llu", var.name.c_str(), sc.name.c_str(),
-                   static_cast<unsigned long long>(fnv(d.s)), e.session().totalEvidence(), e.session().totalDetections(),
-                   static_cast<unsigned long long>(e.alertSeq()));
+                   static_cast<unsigned long long>(fnv(d.s)), counts.evidence, counts.detections, counts.alerts);
             if (var.name == "defaults") fullDefaults += "== " + sc.name + "\n" + d.s;
             if (var.name == fullVariant && sc.name == fullScenario) writeText(fullPath, d.s);
             if (exporting) {

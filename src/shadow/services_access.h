@@ -1,7 +1,7 @@
 #pragma once
 // Vigil — the only door into the services' private state on the C++ side (RUST_PLAN.md P6, P7A).
 //
-// Like detection::EngineAccess for the engine model: the driver applies the Rust identity service's
+// (Its engine counterpart, detection::EngineAccess, went with the engine model at the P7D completion.) The driver applies the Rust identity service's
 // view to the façade and checks it; the offline harness creates private façades and compares the
 // activity log (C++ until P7C) with its Rust twin. Nothing else may use it.
 //

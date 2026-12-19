@@ -8,13 +8,13 @@
  *     which the host recomputes with sizeof/alignof/offsetof (rust_engine.cpp) before using anything.
  *
  * Ownership: inputs are borrowed for the duration of a call; nothing is freed across the boundary.
- * An engine handle is released with vigil_rs_engine_free; every buffer (a dump, a view update,
- * queued log messages) with vigil_rs_buffer_free.
+ * An engine handle is released with vigil_rs_engine_free; every buffer (a dump, a query or parity
+ * record, queued log messages, a document) with vigil_rs_buffer_free.
  *
  * ABI 2 (RUST_PLAN.md P5, P5_PLAN.md 3.3): the primary role. vigil_rs_engine_set_paths makes the
- * engine the writer of the user's files; the host reads its state through vigil_rs_engine_view
- * (src/shadow/view.h), pushes the marks the user edits (vigil_rs_engine_set_user_marks) and writes
- * its queued log messages (vigil_rs_engine_take_log). Every ABI 1 function is unchanged.
+ * engine the writer of the user's files; the host read its state through a view and pushed the marks
+ * the user edited (both removed in ABI 8), and writes its queued log messages
+ * (vigil_rs_engine_take_log). Every ABI 1 function is unchanged.
  *
  * ABI 3 (RUST_PLAN.md P6, P6_PLAN.md 3.4): the services (utilities and identity tools) behind their
  * own handle, run beside the C++ services in shadow mode. vigil_rs_services_run takes a services
@@ -35,6 +35,11 @@
  * without a handle (vigil_rs_schema_document, vigil_rs_schema_warns) and a sixth digest kind (extras: the
  * match tracker, the session start, the marks load state, the stall). No struct changed: the layout
  * digest is ABI 6's. Every ABI 6 function is unchanged.
+ * ABI 8 (RUST_PLAN.md P7D completion, P7D_COMPLETION_PLAN.md 3.1): the C++ engine model and its view are
+ * gone. Removed: vigil_rs_engine_view, vigil_rs_engine_set_user_marks (the C++ host's copy of the marks)
+ * and the shadow role's vigil_rs_engine_set_marks / vigil_rs_engine_load_history. Added:
+ * vigil_rs_engine_edit_marks (one marks edit, the interface's own) and vigil_rs_engine_parity (the
+ * validation tools' readouts of the engine). No struct changed: the layout digest is ABI 7's.
  * Threading: one handle, one thread at a time (except the identity handle). Every function that does work catches panics: a
  * panic returns VIGIL_RS_PANICKED and poisons the handle (later calls return VIGIL_RS_POISONED). */
 
@@ -45,14 +50,15 @@
 extern "C" {
 #endif
 
-#define VIGIL_RS_ABI_VERSION 7u
+#define VIGIL_RS_ABI_VERSION 8u
 
 #define VIGIL_RS_OK 0
 #define VIGIL_RS_REFUSED 1   /* null pointer, bad document or frame: nothing changed */
 #define VIGIL_RS_PANICKED 2  /* a panic was caught; the engine is poisoned */
 #define VIGIL_RS_POISONED 3  /* an earlier call panicked; nothing was done */
 
-/* Digest kinds (src/shadow/digest.h, vigil-detection/src/digest.rs). */
+/* Digest kinds (vigil-detection/src/digest.rs; the C++ twins, src/shadow/digest.*, went with the view at the
+ * P7D completion). */
 #define VIGIL_RS_DIGEST_PULSE 1u
 #define VIGIL_RS_DIGEST_SWEEP_SLOTS 2u
 #define VIGIL_RS_DIGEST_SWEEP 3u
@@ -64,6 +70,24 @@ extern "C" {
 #define VIGIL_RS_QUERY_STATE 1u
 #define VIGIL_RS_QUERY_ALERTS 2u
 #define VIGIL_RS_QUERY_PLAYERS 3u
+
+/* ABI 8 marks edits (vigil_rs_engine_edit_marks) and the kinds of a mark added by name. */
+#define VIGIL_RS_EDIT_WATCH 1u
+#define VIGIL_RS_EDIT_CONFIRM 2u
+#define VIGIL_RS_EDIT_UNCONFIRM 3u
+#define VIGIL_RS_EDIT_EXEMPT 4u
+#define VIGIL_RS_EDIT_NOTE 5u
+#define VIGIL_RS_EDIT_REASONS 6u
+#define VIGIL_RS_EDIT_REMOVE 7u
+#define VIGIL_RS_EDIT_ADD_BY_NAME 8u
+#define VIGIL_RS_MARK_WATCH 0u
+#define VIGIL_RS_MARK_CONFIRM 1u
+#define VIGIL_RS_MARK_EXEMPT 2u
+
+/* ABI 8 parity readouts (vigil_rs_engine_parity). */
+#define VIGIL_RS_PARITY_SUMMARY 1u
+#define VIGIL_RS_PARITY_RECORDS 2u
+#define VIGIL_RS_PARITY_ENGINE 3u
 
 typedef struct VigilRsEngine VigilRsEngine; /* opaque */
 
@@ -153,8 +177,6 @@ int32_t vigil_rs_engine_new(VigilRsEngine** out);
 void vigil_rs_engine_free(VigilRsEngine* engine);
 int32_t vigil_rs_engine_check_schema(VigilRsEngine* engine, VigilRsStr schema_document);
 int32_t vigil_rs_engine_set_config(VigilRsEngine* engine, VigilRsStr config_document);
-int32_t vigil_rs_engine_set_marks(VigilRsEngine* engine, VigilRsStr marks_document);
-int32_t vigil_rs_engine_load_history(VigilRsEngine* engine, VigilRsStr history_bytes, uint8_t present);
 int32_t vigil_rs_engine_reset_session(VigilRsEngine* engine, double now_ms);
 int32_t vigil_rs_engine_world_changed(VigilRsEngine* engine);
 int32_t vigil_rs_engine_frame(VigilRsEngine* engine, const VigilRsFrame* frame);
@@ -164,9 +186,7 @@ void vigil_rs_buffer_free(VigilRsBuffer buffer);
 size_t vigil_rs_engine_message(VigilRsEngine* engine, uint8_t* buf, size_t cap);
 /* ABI 2: the primary role. */
 int32_t vigil_rs_engine_set_paths(VigilRsEngine* engine, VigilRsWStr history_path, VigilRsWStr marks_path, VigilRsWStr journal_directory);
-int32_t vigil_rs_engine_set_user_marks(VigilRsEngine* engine, VigilRsStr marks);
 int32_t vigil_rs_engine_flush_history(VigilRsEngine* engine);
-int32_t vigil_rs_engine_view(VigilRsEngine* engine, uint8_t full, VigilRsBuffer* out);
 int32_t vigil_rs_engine_take_log(VigilRsEngine* engine, VigilRsBuffer* out);
 /* Test entry (tests/shadow_tests.cpp, tools/shadow): panics inside the guard. Never called by the DLL. */
 int32_t vigil_rs_engine_selftest_panic(VigilRsEngine* engine);
@@ -291,6 +311,22 @@ int32_t vigil_rs_schema_document(VigilRsBuffer* out);
 /* Whether parameter `index`'s warning shows at `value` (*shows 1 or 0). Refused for a parameter without a
  * warning or a null `shows` (nothing written). No handle; any thread. */
 int32_t vigil_rs_schema_warns(uint32_t index, double value, uint8_t* shows);
+
+/* ABI 8 (RUST_PLAN.md P7D completion, P7D_COMPLETION_PLAN.md 3.1): one marks edit, exactly the interface's
+ * (vigil-app state::apply_edits; the engine saves the marks file when it has paths). The record, little-
+ * endian (text: u32 length + bytes): u32 op (VIGIL_RS_EDIT_*), text key, text name, u8 on, u32 n + n texts
+ * reasons, f32 confidence, text note, u32 kind (VIGIL_RS_MARK_*, for ADD_BY_NAME), text known key. Every
+ * field is present for every op; an unknown op or kind, a short record or trailing bytes is refused and
+ * changes nothing. A panic poisons the engine. */
+int32_t vigil_rs_engine_edit_marks(VigilRsEngine* engine, VigilRsStr edit);
+/* The validation tools' readouts (VigilParity, VigilShadow), in a Rust-owned buffer.
+ * VIGIL_RS_PARITY_SUMMARY: vigil-parity's summary line for the label `arg` (text with its newline).
+ * VIGIL_RS_PARITY_RECORDS (arg ignored): i32 profiles captured, i32 round-trip failures, text profile lines,
+ * i32 players with history, text prior lines - the records part of vigil-parity's sinks.
+ * VIGIL_RS_PARITY_ENGINE (arg ignored): the full dump's first line (the engine's flags: tick, time,
+ * context, phase, scene, active, recording, stalled, monitoring), with its newline. An unknown kind or a
+ * null out is refused (an empty buffer); a panic poisons the engine. */
+int32_t vigil_rs_engine_parity(VigilRsEngine* engine, uint32_t kind, VigilRsStr arg, VigilRsBuffer* out);
 #ifdef __cplusplus
 }
 #endif

@@ -426,7 +426,7 @@ pub fn read(bytes: &[u8]) -> Result<Trace, String> {
     Ok(Trace { header, frames })
 }
 
-/// The file `TraceWriter` (or `VigilReplay --synthesize`) writes for these frames.
+/// The file `TraceWriter` (or `VigilFormats golden`) writes for these frames.
 pub fn write(t: &Trace) -> Vec<u8> {
     let mut out = header_line(&t.header);
     out.push(b'\n');

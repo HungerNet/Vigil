@@ -7,6 +7,12 @@
 //! by every C++ engine test mirrored by name, and by the persistence sinks writing the C++ bytes
 //! (P3B): marks, saved profiles, the cross-session history, the session journal and the
 //! "detections" log channel.
+//!
+//! Since the P7D completion (RUST_PLAN.md) this is the only detection engine: the C++ engine model
+//! (`src/detection/{engine,check,checks,evidence,marks,match,roster,session,snapshot,replay}.*`) was
+//! removed. The C++ files the module documents name are the originals each module was ported from;
+//! they remain in git history (commit 30bde92 and earlier), and their outputs are frozen in
+//! tests/fixtures/engine-reference.
 
 #![forbid(unsafe_code)]
 // Comparisons are written exactly as in C++: `x < a || x > b` and `(a..=b).contains(&x)` differ
@@ -38,4 +44,3 @@ pub mod sinks;
 pub mod snapshot;
 pub mod track;
 pub mod types;
-pub mod view;

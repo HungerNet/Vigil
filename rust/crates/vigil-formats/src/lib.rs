@@ -15,6 +15,11 @@
 //! ids dropped), and every writer produces the C++ bytes. "Canonical form" = parse + write; the
 //! canonical forms of the two implementations are identical (tests/fixtures/formats).
 //!
+//! Since the P7D completion (RUST_PLAN.md) only the json, trace and config formats still have a C++
+//! counterpart in the tree; `replay.*`, `marks.*` and `snapshot.*` were removed with the C++ engine
+//! model (in git history up to commit 30bde92), and the committed canonical files of their formats
+//! are frozen (tests/fixtures/formats, checked by tests/fixtures.rs).
+//!
 //! Casts from JSON numbers mirror C++ `static_cast` for every in-range value; out of range C++ is
 //! undefined and Rust saturates.
 

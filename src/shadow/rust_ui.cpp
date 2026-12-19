@@ -195,8 +195,8 @@ struct RustUi::Impl {
                 w.count(st.bindingNotes.size());
                 for (const auto& n : st.bindingNotes) w.str(n);
                 const ui::EngineInfo& e = st.engine;
-                w.i32(stateOf(e.state)).str(e.reason).u64(e.restarts).str(e.buildInfo).u64(e.abi).u64(e.frames).u64(e.viewUpdates);
-                w.u64(e.viewBytes).u64(e.viewChecks).u64(e.viewSlots).u64(e.viewRepairs).f64(e.hostAvgMicros).f64(e.hostPeakMicros);
+                w.i32(stateOf(e.state)).str(e.reason).u64(e.restarts).str(e.buildInfo).u64(e.abi).u64(e.frames).u64(e.queries);
+                w.f64(e.hostAvgMicros).f64(e.hostPeakMicros);
                 const ui::ServicesInfo& v = st.services;
                 w.i32(stateOf(v.state)).str(v.reason).u64(v.restarts).u64(v.calls).u64(v.sections).u64(v.viewChecks).u64(v.requests);
                 w.f64(v.avgMicros).f64(v.peakMicros).str(v.buildInfo).u64(v.abi);

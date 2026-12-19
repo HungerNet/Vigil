@@ -17,7 +17,10 @@ import shutil
 import subprocess
 import sys
 
-KINDS = ["json", "trace", "outcome", "marks", "profile", "config"]
+# The formats C++ code still reads and writes. Outcome, marks and profile documents have no C++ side
+# since the P7D completion (RUST_PLAN.md): their committed canonical files are checked by the Rust
+# fixture tests (rust/crates/vigil-formats/tests/fixtures.rs).
+KINDS = ["json", "trace", "config"]
 
 
 def canon(tool, kind, src, dst, schema=None):
@@ -54,7 +57,6 @@ def main():
                 cases.append((kind, f))
     cases += [("trace", f) for f in sorted((work / "corpus").glob("*.vtrace"))]
     cases.append(("trace", fixtures.parent / "traces" / "golden-arena.vtrace"))
-    cases.append(("outcome", fixtures.parent / "traces" / "golden-arena.expect.json"))
 
     problems, agreed, refused = [], 0, 0
     for n, (kind, f) in enumerate(cases):

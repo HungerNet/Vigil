@@ -80,16 +80,17 @@ Requirements: Visual Studio 2022 Build Tools (x64), CMake ≥ 3.20, and a JDK fo
 ```powershell
 cmake -S . -B build -A x64
 cmake --build build --config Release
-ctest --test-dir build -C Release           # five suites + format fixtures
+ctest --test-dir build -C Release           # the suites, format fixtures and offline instruments
 build\Release\VigilPreview.exe              # UI + engine with a simulated arena
 build\Release\VigilPreview.exe --shot out.png --page players --player Kestrel --tab evidence --theme 7
-build\Release\VigilReplay.exe tests\traces\golden-arena.vtrace --expect tests\traces\golden-arena.expect.json
+build\Release\VigilShadow.exe --trace tests\traces\golden-arena.vtrace   # a trace through the engine host, as Vigil.dll runs it
 build\Release\Vigil.exe --self-check report.json   # verifies the exe and its embedded runtime; starts nothing
 build\Release\VigilParity.exe parity.txt           # full engine state over the scenario corpus (compare two builds)
 build\Release\VigilServices.exe --all --fixtures tests\fixtures\services --reference tests\fixtures\services-reference   # the Rust services as Vigil.dll runs them, against the C++ services' frozen results
 
 # Rust (rust/; toolchain pinned in rust/rust-toolchain.toml)
 cd rust; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test --release; cd ..
+rust\target\release\replay-check.exe tests\traces\golden-arena.vtrace tests\traces\golden-arena.expect.json --strict --engine
 python tools\ci\cross_formats.py --cpp build\Release\VigilFormats.exe --rust rust\target\release\vigil-fmt.exe --fixtures tests\fixtures --work build\round-trips
 python tools\ci\toolkit_parity.py --rust rust\target\release\vigil-preview.exe --scenes tests\fixtures\ui\gallery --work build\toolkit-parity
 python tools\ci\page_parity.py --preview build\Release\VigilPreview.exe --work build\page-parity   # the interface against the C++ interface's frozen references (also ui_workflows.py, ui_switch.py, ui_declarations.py)
@@ -97,14 +98,15 @@ python tools\ci\page_parity.py --preview build\Release\VigilPreview.exe --work b
 
 `-DVIGIL_RUST_ENGINE=ON` (the default; needs cargo) builds the Rust engine, **Vigil's detection
 engine** (RUST_PLAN P5; Status → Diagnostics "Engine", "Engine view"), and everything that runs it:
-`Vigil.dll`, the preview, the engine-level suites, the tools and the engine host tests
-(`shadow_tests`, `VigilShadow`), and the Rust services, **Vigil's utilities and identity tools**
+`Vigil.dll`, the preview, the tools and the engine host tests (`shadow_tests`, `host_tests`,
+`VigilShadow`), and the Rust services, **Vigil's utilities and identity tools**
 (RUST_PLAN P7A; Status → Diagnostics "Services"; `feature_tests`, `services_tests`, `VigilServices`),
 and the Rust interface, **Vigil's only interface** (RUST_PLAN P7C; Status → Diagnostics "Interface";
 the C++ interface was removed in P7C-1 — a failure restarts the interface once, a second one stops it
 while detection continues). Since the P7D switch the runtime's chat alerts, briefing, highlight and
-`/vigil <player>` read the Rust engine through queries (ABI 7), with the C++ view as their checked
-reference until the P7D completion (`VigilShadow --runtime`, CTest `shadow_runtime`).
+`/vigil <player>` read the Rust engine through queries (`VigilShadow --runtime`, CTest
+`shadow_runtime`); since the P7D completion (RUST_PLAN P7, complete) there is no C++ copy of the
+engine's state left — the C++ view and the C++ engine model were removed (C ABI 8).
 It needs `rust/.cargo/config.toml` (the static CRT) and refuses to configure without it. Without it
 only the toolkit fixtures build (the C++ engine was removed when P5 completed, the C++ services when
 P7A completed, the C++ interface at P7C-1). `-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the
@@ -126,22 +128,22 @@ generated from `java/src` with `python tools/build_java.py`; brand assets with
 
 ```
 src/core/        logging, JSON, paths, typed settings registry                  (vigil_core)
-src/detection/   engine model and declaration (checks, configuration), marks store,
-                 profiles, traces, outcomes — the engine itself is Rust          (vigil_detection)
+src/detection/   the engine's configuration and its documents, the registry binding,
+                 frame types, traces — the engine itself is Rust                 (vigil_detection)
 src/utilities/   the utilities' settings and activity log (the utilities are Rust) (vigil_services)
 src/identity/    the identity façade (a view of the Rust service); src/net/ HTTPS (vigil_services)
 src/ui/          the launcher's drawing toolkit (renderer, fonts, icons, themes, motion; until P8) (vigil_toolkit)
 src/game/        Minecraft adapter over JNI: sampler, context, chat, utilities, alerts, highlight
 src/platform/    DLL bootstrap, render/input hooks, runtime version guard, Vigil.exe launcher
-src/shadow/      the engine host (the Rust engine, restart and stop), the view of the Rust engine,
-                 its C ABI header and wrapper, digests, full-state dump; the services driver
+src/shadow/      the engine host (the Rust engine, its configuration, the runtime's queries,
+                 restart and stop), its C ABI header and wrapper; the services driver
                  (the Rust services, their clients and the identity view); the interface
                  driver (the Rust interface, its restart and stop), its host bridge and settings
-tests/           four suites (+ the engine host's and the services'), shared framework, simulator,
-                 engine world, scenario corpus and generators, golden trace, fixtures shared with
+tests/           the host code's, the engine host's and the services' suites (the engine's are
+                 Rust), shared framework, simulator, scenario corpus and generators, golden trace, fixtures shared with
                  Rust, the C++ engine's, services' and interface's frozen outputs
                  (tests/fixtures/*-reference)
-tools/           preview harness, trace replay, parity probe, engine host offline, services harness, format
+tools/           preview harness, parity probe, engine host offline, services harness, format
                  fixtures, CI checks, Java and brand asset builders
 rust/            Cargo workspace: vigil-formats (every file format, byte-compatible),
                  vigil-detection (the engine — ported from C++ and proven identical to it — with

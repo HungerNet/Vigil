@@ -240,8 +240,9 @@ def one(preview, work, name, side, args, script):
         result["records.txt"] = records_masked(read(os.path.join(dump, "records.txt")) or "")
         result["settings.txt"] = settings_kept(result["settings.txt"])
         result["state"] = mask(state_probe(text))
-    rep = re.search(r"engine host: \d+ view updates, \d+ checks, (\d+) repairs", text)
-    repairs = rep.group(1) if rep else None
+    # V6 since the P7D completion: the Rust engine ran throughout (no view is left to repair).
+    rep = re.search(r"engine host: (\w+), \d+ frames, \d+ runtime queries, (\d+) restarts", text)
+    repairs = None if rep is None else ("0" if rep.group(1) == "running" and rep.group(2) == "0" else f"{rep.group(1)}, {rep.group(2)} restarts")
     return name, side, rc, text, result, repairs
 
 
@@ -294,7 +295,7 @@ def main():
                 failures += 1
                 continue
             if repairs not in (None, "0"):
-                print(f"ui workflows: {name} {side}: view repairs (V6): {repairs}")
+                print(f"ui workflows: {name} {side}: the engine host did not run throughout (V6): {repairs}")
                 differences += 1
             got[side] = result
         if len(got) != len(sides):

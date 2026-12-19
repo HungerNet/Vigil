@@ -14,10 +14,13 @@ with --nocapture, and requires for every C++ test:
     exactly the input the C++ test did.
 
 Since the C++ engine was removed (RUST_PLAN P5) the C++ suites drive the Rust engine through the
-DLL's engine host (tests/engine_world.h). The C++ tests of removed units are listed with class
+DLL's engine host (src/shadow/host.h). The C++ tests of removed units are listed with class
 "retired" and the counts of their last C++ run: their Rust twin must still match that record, and
 the C++ suite must no longer contain them. A suite whose C++ executable was removed with its units
-(ui_logic, with the C++ interface: P7C-1) is marked "retired" itself: all its tests are records.
+(ui_logic, with the C++ interface: P7C-1; detection, validation and records, with the C++ engine model:
+the P7D completion) is marked "retired" itself: all its tests are records. A record keeps its test's
+class: a partial test's host-only expectations, a host-only test with no Rust twin (their C++ side runs
+in the C++ host suite, tests/host_tests.cpp, outside this matrix).
 
   python tools/ci/test_parity.py --cpp-dir build/Release --rust-dir rust [--markdown matrix.md]
 
@@ -60,7 +63,7 @@ def run(cmd, cwd=None, env=None):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--cpp-dir", required=True, help="directory with detection_tests.exe, validation_tests.exe, records_tests.exe, feature_tests.exe")
+    p.add_argument("--cpp-dir", required=True, help="directory with the C++ suites that still run (feature_tests.exe)")
     p.add_argument("--rust-dir", required=True, help="the Cargo workspace (rust/)")
     p.add_argument("--config", default=os.path.join(os.path.dirname(__file__), "..", "..", "tests", "test-parity.json"))
     p.add_argument("--cargo", default="cargo")
@@ -88,9 +91,12 @@ def main():
             cpp = parse(out)
             if code != 0:
                 problems.append(f"{suite}: the C++ suite itself fails")
-        # Retired tests: the C++ side is their recorded last run.
+        # Retired tests (and every test of a retired suite): the C++ side is their recorded last run.
         for (s_suite, s_name), s in special.items():
-            if s_suite != suite or s["class"] != "retired":
+            if s_suite != suite or (s["class"] != "retired" and not names.get("retired")):
+                continue
+            if "cpp" not in s:
+                problems.append(f"{suite} / {s_name}: the suite is retired but the test has no recorded C++ run")
                 continue
             if s_name in cpp:
                 problems.append(f"{suite} / {s_name}: listed as retired but the C++ suite still runs it")
@@ -160,9 +166,9 @@ def main():
         for pr in problems:
             print("  " + pr)
         return 1
-    retired = sum(1 for t in config["tests"] if t["class"] == "retired")
+    recorded = sum(1 for t in config["tests"] if "cpp" in t)
     print(f"TEST PARITY: complete (every C++ engine and services test mirrored by name, same expectations, same frames; "
-          f"{retired} retired with the C++ engine, matched against their last C++ run)")
+          f"{recorded} retired with the C++ engine, model and interface, matched against their last C++ run)")
     return 0
 
 

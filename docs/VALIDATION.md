@@ -8,16 +8,16 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 
 | Layer | Proves | Where | Runs |
 |---|---|---|---|
-| Unit & scenario suites | Detection, utilities, records, lifecycle, the services and the engine host behave as specified (UI logic: the Rust twins, §14) | `tests/*.cpp` | Every build (CTest), CI |
-| Golden trace | The engine still reaches the committed outcome on a recorded session | `tests/traces/` + `VigilReplay` | CI, `validation_tests` |
-| Determinism | Same frames → same outcome (one engine or two; through the trace format; the whole corpus under 416 configurations, run twice) | `validation_tests`, `VigilParity` | CI |
+| Unit & scenario suites | The engine host, the C++ host code (settings registry, configuration documents, traces), the services and their clients behave as specified (detection, records, lifecycle and UI logic: the Rust twins, §10, §14) | `tests/*.cpp`, `cargo test` | Every build (CTest), CI |
+| Golden trace | The engine still reaches the committed outcome on a recorded session | `tests/traces/` + `replay-check --engine` (CTest `golden_outcome`) | Every build with `-DVIGIL_BUILD_RUST=ON`, CI |
+| Determinism | Same frames → same outcome (one engine or two; through the trace format; the whole corpus under 416 configurations, run twice) | `cargo test` (`vigil-detection`), `host` suite, `VigilParity` | CI |
 | Full-state parity | Two builds of the engine produce identical state — every evidence value, contribution, timeline entry, alert — on a scenario corpus covering all 24 indicators, under every parameter | `VigilParity` (tools/parity) | Every engine refactor or port, by hand against a baseline build (§4.1) |
-| Engine owns no globals | Nothing in `src/detection` reads the settings registry or keeps mutable static state | `validate_repo.py engine-globals` | CI |
-| Format fixtures | The committed format fixtures are exactly what the C++ code writes, and every canonical form is a fixed point | `VigilFormats check` (CTest `format_fixtures`) | Every build, CI |
+| Engine owns no globals | Nothing in `src/detection` (since the P7D completion: the configuration, its registry binding, the frame types and traces) reads the settings registry outside `config_binding.*` or keeps mutable static state | `validate_repo.py engine-globals` | CI |
+| Format fixtures | The committed format fixtures are exactly what the C++ code writes (JSON, traces, configuration documents; the outcome, marks and profile fixtures are frozen since the P7D completion and checked by the Rust suites), and every canonical form is a fixed point | `VigilFormats check` (CTest `format_fixtures`) | Every build, CI |
 | Rust formats | The Rust readers/writers produce the C++ bytes for every fixture, number and refusal; the engine's math functions match the CRT | `cargo test` (rust/), `cross_formats.py` | CI (§8) |
 | Rust engine parity | The Rust engine's entire state — natively and through the DLL's engine host — equals what the C++ engine produced (the frozen reference) on the corpus under 416 configurations and on 1 000 generated scenarios, and so do its persistence sinks (journal, history, log channel, marks file, profiles) and the marks state machine; it reproduces the golden outcome byte for byte | `engine_parity.py`, `replay-check --engine`, `cargo test` | CI (§9) |
-| Rust test parity | Every C++ engine test has a Rust counterpart of the same name that passes, counts the same expectations and feeds the engine the same frames (the C++ suites drive the Rust engine through the host; three retired tests keep their last C++ record); property tests of every §5 invariant | `test_parity.py`, `cargo test` | CI (§10) |
-| Engine host | The Rust engine as Vigil.dll runs it: the view equals it after every call; with live-like host events every session equals the C++ engine's reference after every frame, at the end and in the files written; a Rust failure restarts a fresh engine, a second one stops it without losing the user's marks; every injected fault is handled or seen; the ABI refuses hostile input and contains panics | `VigilShadow --all`, `shadow_tests`, `vigil-ffi` tests | CI (§12); in game: Status → Diagnostics "Engine", "Engine view" |
+| Rust test parity | Every C++ engine test has a Rust counterpart of the same name that passes, counts the same expectations and feeds the engine the same frames (since the P7D completion every engine-level C++ suite is retired: each test's last C++ run is its record); property tests of every §5 invariant | `test_parity.py`, `cargo test` | CI (§10) |
+| Engine host | The Rust engine as Vigil.dll runs it: with live-like host events every session equals the C++ engine's reference after every frame, at the end and in the files written; the runtime's outputs on its queries equal the frozen ones; a Rust failure restarts a fresh engine, a second one stops it without losing the user's marks; every injected fault is handled or seen; the ABI refuses hostile input and contains panics | `VigilShadow --all`, `VigilShadow --runtime`, `shadow_tests`, `vigil-ffi` tests | CI (§12); in game: Status → Diagnostics "Engine", "Engine view" |
 | Rust services | The Rust utilities and identity tools — Vigil's only ones since the P7A completion — reproduce what the C++ services produced (the frozen reference): 1 000 utility sessions and 500 quiescent identity sessions regenerated as `Vigil.dll` runs them (clients, driver, threaded service, view), the frozen full sessions natively and through the ABI with every request, every text function on the frozen corpus, the settings declaration; the features suite on the product path, mirrored in Rust; the view checked on every section; restart and stop tested | `cargo test` (`vigil-services`, `vigil-ffi`), `VigilServices --all`, `services_parity.py`, `services_tests`, `feature_tests` | CI (§13); in game: Status → Diagnostics "Services" |
 | Rust UI toolkit | The Rust toolkit (`vigil-ui`, in Vigil.dll under the interface) draws the C++ toolkit's pixels exactly: every gallery scene (primitives, text, icons, themes, controls, interaction, scroll, motion, lowfps, backdrop) under all 9 themes at scales 1 and 1.5 against the C++ gallery's frozen digests (since P7C-1); the CRT math it calls, every theme, sound and motion curve and the highlight colors bit-identical to C++; hostile scenes refused | `toolkit_parity.py`, `VigilUiFixtures check`, `cargo test` (`vigil-ui`, `vigil-ffi`) | Every build with OpenGL framebuffer objects (CTest `toolkit_parity`); CI UI smoke (skipped on software GL); the rest every build, CI (§14) |
 | Rust interface | Vigil's only interface (since P7C-1) draws and does what the C++ interface did — the frozen references of every view × 9 themes × 3 scales, key sequence, search query, workflow and settings declaration — and handles its own failure (restart once, then stop; detection never depends on it) | `page_parity.py`, `ui_workflows.py`, `ui_declarations.py`, `ui_switch.py`, `cargo test` (`vigil-app`, `vigil-ffi`) | Every build (CTest; the GL instruments skipped without framebuffer objects), CI (§15); in game: Status → Diagnostics "Interface" |
@@ -30,48 +30,51 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 
 | Suite | Tests | Expectations | Covers |
 |---|---|---|---|
-| `detection` | 30 | 137 | Every check against vanilla physics: legitimate play stays quiet, cheating traces are detected; latency, lag catch-ups, stalls, potions, ceilings, walls; NPCs and duplicates; post-game, carry-over, queues |
+| `detection` (retired, P7D completion) | 30 | 137 | Every check against vanilla physics: legitimate play stays quiet, cheating traces are detected; latency, lag catch-ups, stalls, potions, ceilings, walls; NPCs and duplicates; post-game, carry-over, queues — the C++ suite was removed with the C++ engine model; its last run (30bde92) is recorded in `tests/test-parity.json` and its Rust twins (`vigil-detection/tests/detection.rs`) must still match it |
 | `features` | 7 | 52 | Auto Who (incl. "disabled means disabled"), party detectors, Fast Buy, identity helpers, denicker service — since the P7A completion on the product path: the Rust services through the DLL's clients, driver and façade |
-| `records` | 11 | 78 | Marks (confirm/watch/exempt rules, notes, reasons, search), add-by-name binding, engine exemption, marks/settings format guards, JSON round trip, saved profiles (round trip, check remapping, hostile files, store) |
-| `validation` | 10 | 199 | Match lifecycle, player-state table, envelopes, determinism, trace round trip, golden trace; engine configuration (declaration = committed fixture, registry changes only between frames, engines share nothing, exact config documents, hostile documents refused) |
+| `records` (retired, P7D completion) | 11 | 78 | Marks (confirm/watch/exempt rules, notes, reasons, search), add-by-name binding, engine exemption, marks/settings format guards, JSON round trip, saved profiles (round trip, check remapping, hostile files, store) — retired as `detection`; twins in `vigil-detection/tests/records.rs` |
+| `validation` (retired, P7D completion) | 10 | 199 | Match lifecycle, player-state table, envelopes, determinism, trace round trip, golden trace; engine configuration (declaration = committed fixture, registry changes only between frames, engines share nothing, exact config documents, hostile documents refused) — retired as `detection`; twins in `vigil-detection/tests/validation.rs` |
+| `host` (P7D completion) | 10 | 245 | The C++ code that stays (P9 moves it): the settings registry (snapping, clamping, save and load, unknown keys kept), JSON numbers, the Rust engine's declaration as the host reads it (= `engine-schema.json` and `engine-config.default.json`; registry defaults = the engine's; every warning predicate asked of Rust), the Sensitivity presets through the registry (Balanced = defaults, every value in range), registry changes reaching the Rust engine only between frames and bit for bit, two engine hosts sharing nothing and never touching the registry, configuration documents (exact round trips, 14 hostile documents refused, tolerant reads), the trace format (frames exact, a replayed trace reproduces the session in the Rust engine, refusals, the committed trace = `goldenArena()`) and the trace recorder |
 | `ui_logic` (retired, P7C-1) | 5 | 60 | Typed slider values, focus order, uncertain-finding wording, interface sounds, higher contrast — the C++ suite was removed with the C++ interface it tested; its last run is recorded in `tests/test-parity.json` and its Rust twins (`vigil-app/tests/ui_logic.rs`) must still match it |
 | `services` (P7A completion) | 14 | 67 | The Rust services as Vigil.dll runs them: every utility call answered by Rust; the clients read the Rust state (the queue detector with no C++ object: the switch release's standby-off defect); the identity façade shows the Rust state (every view checked; full digest = Rust's); idle answers without the services or when they could not start; a panic in a utility call, a worker panic, a broken view and an unreadable result each restart fresh services; a second failure stops them; a restart during a request changes nothing; the hostile chat line (A10) is no counter line; secrets masked; shutdown; the cost within 1 ms per pump |
-| `shadow` (the engine host) | 17 | 82 | The Rust engine runs (every frame, every view update checked, view = Rust's full state), the user's marks untouched at start and an edit saved = what the C++ store writes, one writer per file, a failed engine restarts (new session, own journal), a second failure stops it and later marks edits are still saved, an engine that cannot start leaves the Records working, a broken view repaired or (unrepairable) restarted then stopped, host events, configuration changes; since P7D the runtime's queries = the view's answers after every call, a planted difference reported once (log line and file) while the runtime keeps reading Rust, the fallback, a stopped or poisoned engine answering none, the declaration from Rust (documents equal, every warning predicate on a value grid, the parser exact, malformed documents refused, an unknown unit among them); ABI and start checks, the user-marks bytes, refusals, a caught panic poisons the handle |
+| `shadow` (the engine host) | 18 | 110 | Since the P7D completion, without the view: the Rust engine runs every frame and its state reads through the ABI, the game-close log line; the user's marks untouched at start and an edit through `edit_marks` saved = what the interface's standby store writes for the same edit; one writer per file; a failed engine restarts (new session, own journal), a second failure stops it (no frame after, the runtime reads nothing) and a later edit is saved by the standby store; an engine that cannot start leaves the Records working; a Rust engine running another configuration than it was given is replaced (once) or stopped (always); host events forwarded exactly (= a twin engine given the same calls); configuration changes reach Rust; the runtime's queries = a twin engine's answers after every frame, field by field; queries cached per call; a poisoned engine answers none, then restarts; the declaration from Rust (documents equal, every warning predicate on a value grid, the parser exact, malformed documents refused, an unknown unit among them); ABI and start checks; ABI 8's marks edits (every operation, saved and reread, what each means checked in the saved file; malformed records refused, changing nothing) and parity readouts; refusals; a caught panic poisons the handle (edits and readouts too) |
 
-`detection`, `records` and `validation` drive the engine through `tests/engine_world.h`: the Rust
-engine as Vigil.dll runs it, behind the engine host, with the view checked in every sweep slot after
-every call (a repair, restart or stop fails the test). Their tests, expectations and frames are the
-C++ era's; three tests of removed C++ units (`confidence model`, `match tracker phases`,
-`confidence invariants`) were retired with the C++ engine and live on as their Rust twins (§10).
+Until the P7D completion `detection`, `records` and `validation` drove the Rust engine through the
+engine host and the view (`tests/engine_world.h`). With the view and the C++ engine model gone they
+were retired whole: each test's last C++ run (expectations and frame digest, 30bde92 = 1.0-dev.29) is
+its record in `tests/test-parity.json`, and its Rust twin must match it (§10). Their expectations on
+C++ code that stays — the settings registry, the configuration documents and binding, traces — run
+in the `host` suite, on the Rust engine's declaration.
 
 Run them:
 
 ```powershell
 ctest --test-dir build -C Release --output-on-failure
-build\Release\validation_tests.exe            # one suite
-build\Release\validation_tests.exe golden     # tests whose name contains "golden"
-build\Release\validation_tests.exe --list
-build\Release\validation_tests.exe --counts   # also expectations and frame digest per test (§10)
+build\Release\host_tests.exe                  # one suite
+build\Release\shadow_tests.exe marks          # tests whose name contains "marks"
+build\Release\shadow_tests.exe --list
+build\Release\feature_tests.exe --counts      # also expectations and frame digest per test (§10)
 ```
 
-The engine-level suites (`detection`, `validation`, `records`) have Rust twins of the same names in
-`rust/crates/vigil-detection/tests` (§10), and since P6 the `features` suite has its twin in
-`rust/crates/vigil-services/tests/features.rs`: adding or changing a test there means doing the same on
-the other side in the same pull request. The `ui_logic` suite's twin is
-`rust/crates/vigil-app/tests/ui_logic.rs`; since P7C-1 the C++ side is retired (its record stays in
-`tests/test-parity.json`), so a change to those five tests changes the record in the same pull request,
-reviewed.
+The engine-level suites (`detection`, `validation`, `records`) live on as their Rust twins in
+`rust/crates/vigil-detection/tests` (§10); since the P7D completion the C++ side is retired, as
+`ui_logic`'s is since P7C-1 (twin: `rust/crates/vigil-app/tests/ui_logic.rs`), so a change to one of
+those tests changes its record in `tests/test-parity.json` in the same pull request, reviewed. Since P6
+the `features` suite has its twin in `rust/crates/vigil-services/tests/features.rs`: adding or changing
+a test there means doing the same on the other side in the same pull request.
 
 All suites share [`tests/test_framework.h`](../tests/test_framework.h) (`EXPECT`, filters,
-summary) and engine-level suites share the simulator in [`tests/sim.h`](../tests/sim.h): a vanilla
-1.8.9 movement model plus a `FrameWorld` that builds frames exactly as the game adapter does (server
-relay delay, cadence and freezes included); [`tests/engine_world.h`](../tests/engine_world.h)'s
-`World` feeds them to the engine as Vigil.dll runs it.
+summary), and the tools share the simulator in [`tests/sim.h`](../tests/sim.h): a vanilla 1.8.9
+movement model plus a `FrameWorld` that builds frames exactly as the game adapter does (server relay
+delay, cadence and freezes included). Its Rust port (`vigil-detection/tests/common/sim.rs`) drives
+the engine tests.
 
 ## 3. Writing a test
 
-1. Pick the suite by subject (above). Engine behavior → build a `World`, add `Sim`s, step them,
-   call `w.frame()`; assert on `w.rec(sim)`, `w.detections(sim, "check")`, `w.engine.alerts()`.
+1. Pick the suite by subject (above). Engine behavior → a Rust test in
+   `rust/crates/vigil-detection/tests` (build a `World`, add `Sim`s, step them, call `w.frame()`;
+   assert on the records, detections and alerts); host behavior → `shadow_tests`; C++ host code →
+   `host_tests`.
 2. Assert **both sides**: the legitimate variant stays quiet *and* the cheating variant is caught.
    A false-positive fix without a cheat-still-detected assertion is not accepted.
 3. State the behavior in the test name; explain the scenario in a comment.
@@ -79,20 +82,21 @@ relay delay, cadence and freezes included); [`tests/engine_world.h`](../tests/en
    Record the falsification in the change's report. An example (1.0-dev.9, the C++ engine then):
    removing the exemption rule in `Engine::shouldAnalyze` failed 2 expectations in `records` and 2
    in `validation`. Engine behavior now lives in `rust/crates/vigil-detection`; a change there is
-   falsified the same way, on the C++ suites (through the host) and their Rust twins alike.
+   falsified the same way, on its Rust tests and the instruments of §9 and §12.
 
 ## 4. Traces and the golden test
 
 A trace (`*.vtrace`, [`src/detection/trace.h`](../src/detection/trace.h)) is the exact sequence of
 `WorldFrame`s the engine received, as JSON lines. Numbers round-trip exactly, so replaying a trace
-reproduces the session bit-for-bit. `VigilReplay` replays it through the Rust engine as Vigil.dll
-runs it (the engine host); `replay-check --engine` (rust/) through the engine alone.
+reproduces the session bit-for-bit. `replay-check --engine` (rust/) replays it through the Rust
+engine and compares the outcome; `VigilShadow --trace` replays it through the engine host as
+Vigil.dll runs it. (`VigilReplay`, the C++ tool, went with the C++ engine model at the P7D completion.)
 
 ```powershell
-VigilReplay trace.vtrace                              # what the engine concludes
-VigilReplay trace.vtrace --expect expected.json       # compare (exit 1 on a difference)
-VigilReplay trace.vtrace --write-expect expected.json # record the current outcome
-VigilReplay --synthesize tests\traces\golden-arena.vtrace   # regenerate the golden scenario
+rust\target\release\replay-check.exe trace.vtrace expected.json --strict --engine   # compare (exit 1 on a difference)
+rust\target\release\replay-check.exe trace.vtrace out.json --engine --write out.json # record the current outcome
+build\Release\VigilShadow.exe --trace trace.vtrace                                  # through the engine host
+build\Release\VigilFormats.exe golden tests\traces\golden-arena.vtrace             # regenerate the golden scenario
 ```
 
 `tests/traces/golden-arena.vtrace` is generated from `goldenArena()` in
@@ -101,27 +105,29 @@ low-hopping cheater, a player who leaves view and returns, and a game-end announ
 committed outcome is `golden-arena.expect.json`.
 
 **When the golden test fails:** decide whether the change in outcome is intended. If it is,
-regenerate the expectation (`--write-expect`), review the JSON diff in the pull request, and say why
+regenerate the expectation (`replay-check --write`), review the JSON diff in the pull request, and say why
 it changed. If the simulator changed, regenerate the trace too. The files are marked `-text` in
 `.gitattributes` so line endings never change.
 
 **Real sessions as regression tests:** a trace recorded in game (Status → Diagnostics → Record a
-trace) can be added the same way: commit `name.vtrace` + `name.expect.json` and list it in
-`validation_tests`. Traces contain player names; only commit traces from sessions where that is
+trace) can be added the same way: commit `name.vtrace` + `name.expect.json` and add a
+`replay-check` test for it (`CMakeLists.txt`, CTest `golden_outcome`). Traces contain player names; only commit traces from sessions where that is
 acceptable, or synthetic ones.
 
 **Other settings than the defaults:** a trace replays under any engine configuration document
-(`VigilReplay trace.vtrace --config cfg.json`). `VigilReplay --engine-config out.json` writes the
-defaults to start from; `--engine-schema out.json` writes the declaration of every parameter. The
-committed `tests/fixtures/engine-schema.json` and `engine-config.default.json` are checked by
-`validation_tests`: adding or changing a parameter means regenerating them and reviewing the diff.
+(`replay-check trace.vtrace out.json --engine --config cfg.json`). `VigilFormats declaration
+tests\fixtures` writes the defaults to start from (`engine-config.default.json`) and the declaration of
+every parameter (`engine-schema.json`), as the engine host reads them from the Rust engine. The committed
+files are checked by the `host` suite and the Rust declaration tests: adding or changing a parameter
+means regenerating them and reviewing the diff.
 
 ### 4.1 Full-state parity (`VigilParity`)
 
 `VigilParity out.txt` replays the scenario corpus ([`tests/corpus.h`](../tests/corpus.h): the
 golden arena plus six scenarios that make all 11 checks and all 24 indicators fire, through every
 game phase, teammates, the local player, ice, knockback, lag and teleports) through fresh engines
-(since P5: the Rust engine behind the engine host, read through the view)
+(since P5: the Rust engine behind the engine host; since the P7D completion read through the C ABI:
+its dump, digests and the `vigil_rs_engine_parity` readouts)
 under 416 configurations: defaults, Relaxed and Strict presets, **each of the 248 parameters moved
 up and down on its own**, and settings changed mid-session the way the UI changes them. For each it
 writes a digest of the engine's entire state, and it dumps the settings registry the engine
@@ -172,7 +178,7 @@ falsified once (docs/RUST_P3B_REPORT.md §5).
 |---|---|---|
 | Workflow lint | ✅ | `actionlint` (with shellcheck) on every workflow |
 | Version, changelog, docs, golden trace, engine globals | ✅ | `tools/ci/validate_repo.py metadata · links · golden · engine-globals` |
-| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the Rust engine is Vigil's only engine); all suites, the engine host tests and the engine host offline against the C++ reference (§12), the format fixtures; the DLL contains the Rust engine; golden replay; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; engine parity with sinks, shadow digests and marks scripts against the C++ engine's frozen outputs (§9); test parity (§10, with `features` and the retired `ui_logic`); the services against the C++ services' frozen results (§13: `services_mode` in CTest, `services_parity.py`); the UI fixtures (§14: `ui_fixtures` in CTest, `vigil-ui` and the highlight colors in `cargo test`); the interface's settings declarations against their frozen reference (§15, `ui_declarations` in CTest: no OpenGL needed); the interface's GL instruments in CTest (§14, §15, skipped without framebuffer objects); the DLL contains "C ABI 6"; `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
+| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the Rust engine is Vigil's only engine); all suites, the engine host tests and the engine host offline against the C++ reference (§12), the format fixtures; the DLL contains the Rust engine; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; engine parity with sinks, shadow digests and marks scripts against the C++ engine's frozen outputs (§9); test parity (§10, with `features` and the retired `ui_logic`); the services against the C++ services' frozen results (§13: `services_mode` in CTest, `services_parity.py`); the UI fixtures (§14: `ui_fixtures` in CTest, `vigil-ui` and the highlight colors in `cargo test`); the interface's settings declarations against their frozen reference (§15, `ui_declarations` in CTest: no OpenGL needed); the interface's GL instruments in CTest (§14, §15, skipped without framebuffer objects); the DLL contains "C ABI 8"; `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
 | UI smoke renders | informational | Every page rendered on the runner by the Rust interface (the only one since P7C-1); screenshots uploaded; the gallery reference (§14) and the interface's page and workflow references and failure handling (§15), reported skipped where the runner's OpenGL has no framebuffer objects |
 | Java shims reproducible | informational | javac output differs across JDK patches |
 | Validation complete | ✅ | One status for branch protection |
@@ -191,7 +197,7 @@ no-FBO path in the Rust renderer or a GPU runner (docs/TECH_DEBT.md).
 cmake -S . -B build-ci -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON -DVIGIL_RUST_ENGINE=ON   # needs cargo (rustup); ON is the default
 cmake --build build-ci --config Release
 ctest --test-dir build-ci -C Release --output-on-failure
-build-ci\Release\VigilReplay.exe tests\traces\golden-arena.vtrace --expect tests\traces\golden-arena.expect.json
+rust\target\release\replay-check.exe tests\traces\golden-arena.vtrace tests\traces\golden-arena.expect.json --strict --engine   # cargo build --release in rust\
 Start-Process build-ci\Release\Vigil.exe -ArgumentList '--self-check','selfcheck.json' -Wait
 python tools\ci\validate_repo.py metadata; python tools\ci\validate_repo.py links; python tools\ci\validate_repo.py engine-globals
 ```
@@ -268,8 +274,8 @@ on it describes the Rust engine.
 | Corpus × configurations | 7 scenarios × 416 configurations (defaults, presets, every parameter up and down, mid-session changes) = 2 912 runs | The whole `VigilParity` output: registry declaration (incl. every warning predicate probed across its range), corpus shapes, every digest, full default dumps |
 | Generated scenarios | ≥ 1 000 scenarios from `tests/generator.h` (random behaviors, identities, phases, lag, marks, configurations changed mid-session; ≈ 0.5 M frames per 1 000) | One full-state digest and one summary line per scenario; the summary lines also report what was exercised (all 24 indicators fire) |
 | Generated sinks (P3B) | The same scenarios, each with a history file (absent, unreadable, wrong shape, or hostile entries for its players), a journal directory, a log directory and its marks file; `data.journal` / `data.history` switched mid-session in some | One `sinks` line per scenario: the journal (all files, in name order), the history file after every flush, the "detections" log without timestamps, the final marks file, the profiles captured from the records (and their own round trip), the records' history fields |
-| Shadow digests (P4) | The same scenarios | One `shadow` line per scenario: the pulse and marks digests after every frame, the configuration digest after every change and every sweep slot at the end (`src/shadow/digest.cpp` vs `digest.rs`, §11), folded — so the digests the DLL compares live are proven to be twins |
-| Marks scripts (P3B) | `VigilParity --marks`: 300 random action scripts over every marks operation, from no file, format 1 and 2 files (ties, > 32 marks), newer and unreadable files | The whole state after every action: every mark in `all()` order, counts, revision, read-only state, searches, find-by-name, the file |
+| Shadow digests (P4) | The same scenarios | One `shadow` line per scenario: the pulse and marks digests after every frame, the configuration digest after every change and every sweep slot at the end, folded — the Rust engine's (`digest.rs`, through the ABI) against the C++ digests' frozen lines (`src/shadow/digest.cpp` until the P7D completion, §11) |
+| Marks scripts (P3B) | `VigilParity --marks`: 300 random action scripts over every marks operation, from no file, format 1 and 2 files (ties, > 32 marks), newer and unreadable files | The whole state after every action: every mark in `all()` order, counts, revision, read-only state, searches, find-by-name, the file — `vigil-parity`'s, run twice (deterministic), against the C++ marks store's frozen record (`marks-300-20261128.txt.gz`; the C++ store went with the engine model at the P7D completion) |
 | Golden trace | `replay-check --strict --engine` | Rust outcome file = committed `golden-arena.expect.json`, byte for byte |
 | Declaration | `cargo test` (`tests/declaration.rs`) | Rust schema = `engine-schema.json`, defaults = `engine-config.default.json`, catalog, check metadata and presets = `checks.json` |
 | C++ semantics | `cargo test` (`tests/foundations.rs`), fixtures from `VigilFormats generate` | `std::unordered_map` iteration order (`hash-order.txt`), `snprintf` (`printf.txt`), `powf` and `pow(double, int)` (`math.txt`), `std::sort` on ties incl. the heap fallback (`sort-order.txt`), the test suites' random number generators (`random.txt`) |
@@ -280,11 +286,11 @@ on it describes the Rust engine.
 change user-facing behavior; the port does not need that allowance — every result is bit-exact —
 so any difference is a bug until classified otherwise (RUST_PLAN §6.3).
 
-**When the parity check fails:** a difference is either a Rust engine (or host, or view) bug — fix
+**When the parity check fails:** a difference is either a Rust engine (or host, or ABI) bug — fix
 it — or a change to the tooling or the generator, or an intended behavior change, which replaces the
 reference in the same pull request with the reason (tests/fixtures/engine-reference/README.md).
-Never regenerate the reference to make a check pass. The marks scripts still compare two live
-implementations: the UI-side C++ marks store and the Rust engine's.
+Never regenerate the reference to make a check pass. Since the P7D completion every part of the
+reference is frozen, the marks scripts' included (the C++ marks store is gone).
 
 **Wall-clock values** (a history flush's `lastSeen`, a binding's `updated`, the journal's file
 name, a profile's save time, log timestamps) are the only things not compared byte for byte: the C++
@@ -323,9 +329,9 @@ reproduce `random.txt`.
 **Adding a C++ engine test** means adding its Rust twin in the same pull request (the matrix fails
 otherwise); a test that changes its expectations or frames on one side only fails it too.
 
-**Since P5 completed** the C++ suites drive the Rust engine through the DLL's engine host
-(`tests/engine_world.h`), so the matrix compares the same engine reached two ways: through the
-host, the C ABI and the view, and directly. The three tests that exercised removed C++ units
+**From the P5 completion to the P7D completion** the C++ suites drove the Rust engine through the
+DLL's engine host (`tests/engine_world.h`), so the matrix compared the same engine reached two ways:
+through the host, the C ABI and the view, and directly. The three tests that exercised removed C++ units
 directly (`confidence model`, `match tracker phases`, `confidence invariants`) are class `retired`
 in `tests/test-parity.json`, with the expectations and frames of their last C++ run: their Rust
 twin must still match that record, and the C++ suite must not run them any more.
@@ -335,6 +341,13 @@ C++ executable any more (`test_parity.py` reports a problem if one is still buil
 `retired` records with the expectations and frames of the last C++ run (1.0-dev.28), and the Rust twins
 in `vigil-app` must match them.
 
+**Since the P7D completion** `detection`, `validation` and `records` are retired the same way: their
+C++ executables went with the view and the engine model, and every one of their 51 tests is a record of
+its last C++ run (30bde92 = 1.0-dev.29) — whatever its class: a mirrored test's twin must match its
+expectations and frames, a partial test's its Rust share. The registry expectations of the partial and
+host-only tests (the `host` counts) run in the `host` suite (§2), which tests C++ host code and has no
+Rust twin. `--cpp-dir` still runs `features` (mirrored) and checks that no retired suite is built.
+
 ## 11. Shadow mode and the engine switch (RUST_PLAN P4, P5) — history
 
 From 1.0-dev.16 the Rust engine ran in `Vigil.dll` **beside** the C++ engine (shadow mode, P4): the
@@ -343,40 +356,40 @@ with three binary digests (pulse, sweep, marks), any difference written to
 `shadow/difference-*.txt`. From 1.0-dev.18 the roles were exchanged (P5): the Rust engine drove,
 the C++ engine ran beside it as the standby and was the hidden fallback (`diagnostics.cppEngine`).
 Both releases ran their live checklists without a difference (LIVE_VALIDATION L20, L21), and the
-C++ engine was removed (P5 completion). The digests remain: they check the view against the Rust
-engine after every call (§12), and `engine_parity.py` still proves the C++ and Rust digests twins
-(the `shadow` lines). Plans and results: P4_PLAN.md, P5_PLAN.md, docs/RUST_P4_REPORT.md,
+C++ engine was removed (P5 completion). The digests then checked the view against the Rust engine
+after every call (§12) until the P7D completion removed the view; the C++ digests went with it, and
+`engine_parity.py` compares the Rust digests with their frozen `shadow` lines. Plans and results: P4_PLAN.md, P5_PLAN.md, docs/RUST_P4_REPORT.md,
 docs/RUST_P5_REPORT.md, docs/RUST_P5_COMPLETION_REPORT.md.
 
-## 12. The engine host (RUST_PLAN P5)
+## 12. The engine host (RUST_PLAN P5, P7D)
 
 The Rust engine is Vigil's engine, behind the engine host (`src/shadow/host.*`, ARCHITECTURE §2).
-The UI reads the **view**: a C++ `Engine` model, updated after every Rust call from
-`vigil_rs_engine_view` (`vigil-detection/src/view.rs` writes it, `src/shadow/view.cpp` reads it).
-Only what changed crosses; every delta is exact by construction (ids where the items have them; the
-push counts of `Fifo`/`Series`, which allow no other mutation, where they do not), and the host
-checks anyway.
+Since the P7D switch the runtime reads it through three queries (ABI 7: the state, the players, the
+alerts after a sequence; cached per call), and since the **P7D completion** nothing on the C++ side
+holds a copy of its state: the view (a C++ `Engine` model updated after every call), its digests,
+checks and repairs, the checked reference and the hidden fallback are gone, with the C++ engine model.
+The interface edits the user's marks on the Rust engine (and on its own standby store when no engine
+runs); the tools read the engine through its dump, its digests and the ABI 8 parity readouts.
 
-**What the host checks, after every call, in the game.** The view against the Rust engine with
-the digests (pulse, marks, one sweep slot per frame — every slot within 100 frames): a mismatch
-triggers a full update, checked in every slot; a second mismatch is a failure. A failure (a caught
-panic, a refusal, a view that cannot be repaired) starts a fresh Rust engine with a new session,
-once per game start; a second failure stops detection until the game restarts, and the UI-side
-marks store saves the user's edits. A Rust engine that cannot start leaves Vigil without detection
-for that game start, with the Records working.
+**What the host checks, after every call, in the game.** The configuration the Rust engine runs equals
+the one it was given (its digest, after every push and every call). A failure (a caught panic, a
+refusal, another configuration) starts a fresh Rust engine with a new session, once per game start; a
+second failure stops detection until the game restarts, and the interface's standby store saves the
+user's edits. A Rust engine that cannot start leaves Vigil without detection for that game start, with
+the Records working.
 
 | Instrument | Where | Proves |
 |---|---|---|
-| The host against the C++ engine | `VigilShadow --primary --expect tests/fixtures/engine-reference/host-sessions.txt` (part of `--all`, CTest `shadow_mode`, CI): the golden trace, the corpus, 1 000 generated sessions with live-like host events (UI marks edits between frames, configuration changes, world changes reported directly and in the next frame, session resets, a history file), every sweep slot after every call for the first 200 | The view = the Rust engine on every call and in the full state at the end; every session's line — the pulse, the extras (match timing, session start, marks state, stall window) and the marks after every frame, every sweep slot and the full state at the end, the files written (marks, history, journal, detections log; wall clock masked as §9 masks it) — equals the line the C++ engine produced on the same session |
-| Restart and stop | `VigilShadow --restart` (100 sessions), `shadow_tests` | A Rust panic at a different frame of each session: a fresh engine takes over in the same frame and runs every later one, the view exact, the marks file = what the user sees; a second panic stops it and a later marks edit is saved by the UI-side store |
-| Faults | `VigilShadow --host-sensitivity` | A corrupted, a value-altered and a truncated view update are repaired (one full update each); permanently corrupted updates restart, then stop; a Rust engine running another configuration than the UI's is replaced by a fresh one; a Rust-only world change, session reset or marks change — which the view shows faithfully — is caught by the reference |
+| The host against the C++ engine | `VigilShadow --primary --expect tests/fixtures/engine-reference/host-sessions.txt` (part of `--all`, CTest `shadow_mode`, CI): the golden trace, the corpus, 1 000 generated sessions with live-like host events (the user's marks edits between frames, through `vigil_rs_engine_edit_marks`, as the interface applies them; configuration changes, world changes reported directly and in the next frame, session resets, a history file), every sweep slot after every call for the first 200 | Every session's line — the pulse, the extras (match timing, session start, marks state, stall window) and the marks after every frame, every sweep slot and the full state at the end, the files written (marks, history, journal, detections log; wall clock masked as §9 masks it), read from the Rust engine — equals the line the C++ engine produced on the same session (frozen) |
+| Restart and stop | `VigilShadow --restart` (100 sessions), `shadow_tests` | A Rust panic at a different frame of each session: a fresh engine takes over in the same frame and runs every later one, the marks file = what the user sees; a second panic stops it and a later marks edit is saved by the standby store |
+| Faults | `VigilShadow --host-sensitivity` | One panic restarts, a panic in every engine stops; a Rust engine running another configuration than it was given is replaced by a fresh one; a Rust-only world change, session reset or marks change inside a call is caught by the frozen reference |
 | Host behavior | `shadow_tests` | §2 |
-| ABI | `cargo test` (`vigil-ffi/tests/abi.rs`) | Layout; a frame through the ABI drives the engine exactly as the frame itself (golden trace, NaN, −0, infinities, NaN payloads, non-UTF-8 names); paths, user marks, history flush, view and log queue; hostile frames, documents, paths and marks refused, never a panic; a panic is caught and poisons the handle; the log queue is bounded |
+| ABI | `cargo test` (`vigil-ffi/tests/abi.rs`) | Layout; a frame through the ABI drives the engine exactly as the frame itself (golden trace, NaN, −0, infinities, NaN payloads, non-UTF-8 names); paths, history flush, the queries, the marks edits (each the interface's own edit) and the parity readouts (each `vigil-parity`'s) and log queue; hostile frames, documents, paths, edit records and readout kinds refused, never a panic; a panic is caught and poisons the handle; the log queue is bounded |
 | Cost | `VigilShadow --host-bench` (by hand) | Per frame, compute only and with the data folder: ≤ 0.25 ms average, ≤ 1 ms p99 |
-| The release contains it | CI: the DLL holds "(Vigil Rust engine, C ABI 7)" | `VIGIL_RUST_ENGINE` was on |
-| The runtime's queries (P7D) | The host's checked reference inside every `VigilShadow` run (`--primary`, `--restart`, `--host-sensitivity`; CTest `shadow_mode`) and `shadow_tests` | After every call the Rust engine's state, players and new alerts equal the answers built from the view, field by field (floats by bits); every session line is folded from the Rust engine's digests (pulse, extras — ABI 7 digest kind 6 —, marks, sweep) and dump, each equal to the view's twin |
-| The runtime's outputs (P7D) | `VigilShadow --runtime --runtime-expect tests/fixtures/engine-reference/runtime-outputs.txt` (CTest `shadow_runtime`): the golden trace, the corpus and 1 000 generated sessions with live-like host events | After every frame the runtime's real decision code (`vigil_runtime`) on the queries equals the pre-switch runtime code on the view (`tools/shadow/runtime_reference.*`), output for output: the chat alerts in dispatch order (JSON with and without the report click, legacy), the briefing clock and line, the highlight style of every entity under five settings, the hook trigger, `/vigil` lookups, the records note — 28.5 million outputs; and each session's fold equals the frozen outputs (which stand alone after the P7D completion) |
-| The declaration (P7D) | `shadow_tests`, `vigil-ffi/tests/abi.rs`, `ui_declarations` | The registry declares the Rust engine's declaration (`vigil_rs_schema_document`): equal to the view's, parsed exactly (`schemaToJson(schemaFromJson(doc)) == doc`), every warning predicate through `vigil_rs_schema_warns` equal to the declaration's on a value grid (NaN and infinities included); the 283 settings declarations byte for byte |
+| The release contains it | CI: the DLL holds "(Vigil Rust engine, C ABI 8)" | `VIGIL_RUST_ENGINE` was on |
+| The runtime's queries (P7D) | `shadow_tests` (a twin engine), and every `VigilShadow` session line, folded from the Rust engine's digests (pulse, extras — digest kind 6 —, marks, sweep) and dump | After every frame the Rust engine's state, players and alerts as the runtime reads them equal a twin engine's given the same calls, field by field (floats by bits) |
+| The runtime's outputs (P7D) | `VigilShadow --runtime --runtime-expect tests/fixtures/engine-reference/runtime-outputs.txt` (CTest `shadow_runtime`): the golden trace, the corpus and 1 000 generated sessions with live-like host events | After every frame the runtime's real decision code (`vigil_runtime`) on the queries — the chat alerts in dispatch order (JSON with and without the report click, legacy), the briefing clock and line, the highlight style of every entity under five settings, the hook trigger, `/vigil` lookups, the records note — folded per session, equals the frozen outputs (recorded at the P7D switch, where they equalled the pre-switch runtime code on the view output for output: 28.5 million outputs) |
+| The declaration (P7D) | `shadow_tests`, `host`, `vigil-ffi/tests/abi.rs`, `ui_declarations` | The registry declares the Rust engine's declaration (`vigil_rs_schema_document`): equal to the committed `engine-schema.json`, parsed exactly (`schemaToJson(schemaFromJson(doc)) == doc`), every warning predicate through `vigil_rs_schema_warns` equal to the declaration's on a value grid (NaN and infinities included); the 283 settings declarations byte for byte |
 
 ```powershell
 build\Release\VigilShadow.exe --all --count 1000 --trace tests\traces\golden-arena.vtrace --expect tests\fixtures\engine-reference\host-sessions.txt
@@ -385,11 +398,12 @@ build\Release\VigilShadow.exe --trace session.vtrace [--marks marks.json --confi
 build\Release\VigilShadow.exe --host-bench --count 100
 ```
 
-**Live** (LIVE_VALIDATION L22): Status → Diagnostics "Engine" says "Rust" (or "restarted",
-"stopped", "unavailable" with the reason) and "Engine view" counts the updates of what you see,
-each verified. Since P7D (L28) `runtime.log` closes with "engine host: runtime queries: N checks, no
-differences"; a difference writes `shadow/queries-difference-*.txt`. A restart, stop or repair is a bug report: send the Diagnostics report,
-`runtime.log` and, where possible, a trace of the session (reproduce with `VigilShadow --trace`).
+**Live** (LIVE_VALIDATION L22, L29): Status → Diagnostics "Engine" says "Rust" (or "restarted",
+"stopped", "unavailable" with the reason) and "Engine view" says "direct" — the interface and the
+runtime read the Rust engine directly — with the count of the runtime's reads. `runtime.log` closes
+with "the Rust engine stopped with the game (N frames, M runtime queries, R restarts)". A restart or
+stop is a bug report: send the Diagnostics report, `runtime.log` and, where possible, a trace of the
+session (reproduce with `VigilShadow --trace`).
 
 ## 13. The services (RUST_PLAN P6, P7A)
 
@@ -498,7 +512,7 @@ ran).
 
 | Instrument | Where | Proves |
 |---|---|---|
-| Page reference | `tools/ci/page_parity.py` (CTest `page_parity`) against `pages.json` | 62 views (every page, profile tab, records tab and overlay, onboarding steps, the HUD's toasts, notices and activation, menus opening and closing mid-flight, scrolled cards, an open dropdown, a typed value, hover and focus, higher contrast, reduced motion, the theme editor) × the 9 themes × scales 0.8 and 1.4, **and every view at scale 1 in theme 0**: each frame's digest equal to the frozen one (on the recorded renderer; tolerance **0**), and after each capture the **state**, **focus** (focused control and the focus order with rectangles) and **labels** (tier, suspicion, concern, presence, marks, trend per player; the briefing; health) probes equal to the frozen ones; the engine host needed **0 view repairs**. 17 keyboard sequences (Tab and Shift+Tab on every page, Ctrl+1…7, Ctrl+K, `/`, Backspace, Escape layering with a popup open, arrows and Enter in lists, search and the picker, onboarding) with the probes after every key. A 58-query search corpus, before and after the saved profiles are scanned. The captures that show the version or the tick cost (`version_views`) were frozen in reference mode and proven equal to the C++ interface's by their probes (the version substituted) |
+| Page reference | `tools/ci/page_parity.py` (CTest `page_parity`) against `pages.json` | 62 views (every page, profile tab, records tab and overlay, onboarding steps, the HUD's toasts, notices and activation, menus opening and closing mid-flight, scrolled cards, an open dropdown, a typed value, hover and focus, higher contrast, reduced motion, the theme editor) × the 9 themes × scales 0.8 and 1.4, **and every view at scale 1 in theme 0**: each frame's digest equal to the frozen one (on the recorded renderer; tolerance **0**), and after each capture the **state**, **focus** (focused control and the focus order with rectangles) and **labels** (tier, suspicion, concern, presence, marks, trend per player; the briefing; health) probes equal to the frozen ones; the engine host ran throughout without a restart (until the P7D completion: **0 view repairs**). 17 keyboard sequences (Tab and Shift+Tab on every page, Ctrl+1…7, Ctrl+K, `/`, Backspace, Escape layering with a popup open, arrows and Enter in lists, search and the picker, onboarding) with the probes after every key. A 58-query search corpus, before and after the saved profiles are scanned. The captures that show the version or the tick cost (`version_views`) were frozen in reference mode and proven equal to the C++ interface's by their probes (the version substituted) |
 | Workflow reference | `tools/ci/ui_workflows.py` (CTest `ui_workflows`) against `workflows.json` | 13 scripted workflows and the untouched state: `marks.json`, every setting, the records folders (file by file, each kept as its masked name and the SHA-1 of its masked text), the host's actions and the navigation state equal to what the C++ interface left (frozen where both interfaces left the same), wall-clock times, ids and the version that wrote a profile masked; each workflow must also change what it is for (watch, confirm with two reasons, unconfirm, exempt, remove, add by name, notes; slider, keyboard and typed values, choices, key capture with a conflict, presets, indicators; save, export, a nicked player's profile, import of valid and refused files; new session, open folder, report; onboarding). `diagnostics.cppUi`, no longer registered, is filtered from the frozen settings |
 | Settings declarations | `tools/ci/ui_declarations.py` (CTest `ui_declarations`; needs no OpenGL, so it also runs on hosted runners) | `VigilPreview --declarations`: every registered setting's declaration (key, type, label, group, advanced, deferred, default, range, choices, warning predicate, tooltip, warning text) in registry order, byte for byte equal to `settings-declarations.txt` (283 settings), frozen from the C++ interface's registration before it moved to `src/shadow/ui_settings.cpp` |
 | Failure handling | `tools/ci/ui_switch.py` (CTest `ui_switch`) | The Rust interface draws by default; `--ui cpp` and `--ui compare` are refused; a panic injected in its frame, input or command → a fresh interface draws that very frame ("Rust · restarted"), the menu open again on Overview, the failing input (Ctrl+3) not replayed, the log naming the panic, the GL state after the failed frame equal to before it (stack depths, bindings, viewport, blend, scissor, depth); the fresh interface does not take the alerts the failed one took; a second panic → "Stopped" (nothing drawn, the menu closed, GL unchanged both times, the engine still running); a refused start → "Unavailable"; a panic while its marks edits are applied restarts the engine and nothing else; after an engine restart the interface takes the fresh engine's alerts (B1) |

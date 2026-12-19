@@ -138,8 +138,7 @@ impl MatchTracker {
     pub fn match_count(&self) -> u64 {
         self.matches
     }
-    /// Every field, for a view of the engine (P5, `view.rs`): the C++ view holds the tracker's
-    /// whole state, including what only `onFrame` reads.
+    /// Every field, including what only `onFrame` reads (the extras digest folds them all).
     pub fn state(&self) -> MatchState {
         MatchState {
             phase: self.phase,

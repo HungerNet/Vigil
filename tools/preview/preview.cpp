@@ -21,7 +21,7 @@
 #include "../../src/core/log.h"
 #include "../../src/core/settings.h"
 #include "../../src/detection/config_binding.h"
-#include "../../src/detection/marks.h"   // epochNowMs, setEpochOverrideMs (--fixed-clock)
+#include "../../src/core/clock.h"
 #include "../../src/detection/types.h"
 #include "../../src/identity/identity.h"
 #include "../../src/shadow/host.h"
@@ -957,7 +957,6 @@ int main(int argc, char** argv) {
     // ("1m ago") nor the dates depend on when or how fast the run went (P7C_COMPLETION_PLAN.md §4.1). The
     // seed files are stamped at 1 700 000 000 000 ms (2023-11-14 22:13 UTC) in every mode.
     const double seedEpoch = 1.7e12;
-    if (o.fixedClock) detection::setEpochOverrideMs(seedEpoch);
     {
         std::string marks;
         if (!readSeed("seed-marks.json", marks) || !writeBytes(files.marksPath, marks)) {
@@ -1060,7 +1059,7 @@ int main(int argc, char** argv) {
         }
         double now = o.fixedClock ? 2.0e6 : qpcMs();
         const double nowStart = now;
-        const double epochStart = o.fixedClock ? seedEpoch + 90000.0 : detection::epochNowMs();
+        const double epochStart = o.fixedClock ? seedEpoch + 90000.0 : clock::epochNowMs();
         if (o.activation) uis.showActivation();
         // --restart-at: the engine panics once inside its guard; the host restarts it (P7C_PLAN.md V9).
         bool restartNow = false;
@@ -1159,11 +1158,13 @@ int main(int argc, char** argv) {
         // Traces: after the capture.
         for (const std::string& t : o.traces) emitTraces(uis, t);
         {
-            // P7C_PLAN.md V6: the marks edits of the Rust UI reach the view by ordinary updates (0 repairs).
+            // P7C_PLAN.md V6, since the P7D completion: the Rust UI edits the engine itself; the engine ran
+            // throughout (restarted only where --restart-at asked).
             const shadow::HostStatus hs = engineHost.status();
-            std::printf("engine host: %llu view updates, %llu checks, %u repairs, %u restarts%s%s\n", static_cast<unsigned long long>(hs.viewUpdates),
-                        static_cast<unsigned long long>(hs.viewChecks), hs.viewRepairs, hs.restarts, hs.lastRepair.empty() ? "" : "; last repair: ",
-                        hs.lastRepair.c_str());
+            static const char* const kStates[] = {"unavailable", "running", "restarted", "stopped"};
+            std::printf("engine host: %s, %llu frames, %llu runtime queries, %u restarts%s%s\n", kStates[static_cast<int>(hs.state)],
+                        static_cast<unsigned long long>(hs.frames), static_cast<unsigned long long>(hs.queries), hs.restarts,
+                        hs.reason.empty() ? "" : "; ", hs.reason.c_str());
         }
         if (!o.dump.empty()) dumpState(o.dump, files.marksPath, rec);
         ui::glx::deleteFramebuffer(fbo, colorTex);

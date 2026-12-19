@@ -1,7 +1,5 @@
 #include "config_binding.h"
 
-#include "check.h"
-#include "engine.h"
 
 namespace vigil::detection {
 
@@ -65,34 +63,6 @@ bool SettingsSync::sync(const std::shared_ptr<const ConfigSchema>& schema, const
     revision_ = registry.revision();
     schema_ = schema.get();
     return true;
-}
-
-bool SettingsSync::sync(Engine& engine, const Settings& registry) {
-    EngineConfig config;
-    if (!sync(engine.schemaPtr(), registry, config)) return false;
-    engine.setConfig(config);
-    return true;
-}
-
-Setting* settingFor(Settings& registry, const Check& check, ParamId param) {
-    if (!check.schema() || param == kNoParam) return nullptr;
-    return registry.find(check.schema()->spec(param).key);
-}
-
-Setting* presetSetting(Settings& registry, const Check& check) { return settingFor(registry, check, check.presetParam()); }
-
-void applyPreset(Settings& registry, const Check& check, int preset) {
-    if (preset < 0 || preset > 2) return;
-    for (const PresetEntry& e : check.presets()) {
-        if (Setting* s = settingFor(registry, check, e.param)) s->set(preset == 0 ? e.relaxed : preset == 1 ? e.balanced : e.strict);
-    }
-    if (Setting* p = presetSetting(registry, check)) p->set(preset);
-}
-
-bool isPresetControlled(const Check& check, const Setting& setting) {
-    if (!check.schema()) return false;
-    const ParamId id = check.schema()->find(setting.key);
-    return id != kNoParam && check.isPresetControlled(id);
 }
 
 }  // namespace vigil::detection

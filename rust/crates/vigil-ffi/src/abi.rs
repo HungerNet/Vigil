@@ -3,12 +3,12 @@
 //! The only module of the workspace with unsafe code (P4_PLAN.md §3.2). Unsafe operations here are
 //! exactly: reading the boundary structs and the byte ranges they point to, writing an `out`
 //! argument, taking back ownership of what [`vigil_rs_engine_new`] and the buffer functions
-//! ([`vigil_rs_engine_dump`], [`vigil_rs_engine_view`], [`vigil_rs_engine_take_log`]) handed out, and
-//! the `no_mangle` exports. Everything else is the safe [`Handle`].
+//! ([`vigil_rs_engine_dump`], [`vigil_rs_engine_take_log`], [`vigil_rs_engine_query`],
+//! [`vigil_rs_engine_parity`]) handed out, and the `no_mangle` exports. Everything else is the safe
+//! [`Handle`].
 //!
 //! ABI 2 (P5_PLAN.md §3.3) adds the primary role: file paths (UTF-16, exactly the paths the C++
-//! host opens), the user's marks after a UI edit, a history flush, the view update and the log
-//! queue. Every ABI 1 function is unchanged.
+//! host opens), a history flush and the log queue. Every ABI 1 function is unchanged.
 //!
 //! ABI 3 (P6_PLAN.md §3.4) adds the services: a second opaque handle ([`VigilRsServices`]) that runs
 //! services scripts. No struct changes, so the layout digest is ABI 2's. Every ABI 2 function is
@@ -26,6 +26,14 @@
 //! ([`vigil_rs_engine_query`]: the state, the alerts after a sequence, the players), the engine's
 //! declaration without a handle ([`vigil_rs_schema_document`], [`vigil_rs_schema_warns`]) and the
 //! `extras` digest kind. No struct changes. Every ABI 6 function is unchanged.
+//!
+//! ABI 8 (P7D_COMPLETION_PLAN.md §3.1: the C++ view and the engine model removed) removes what only fed
+//! the C++ view or stood in for the C++ engine — `vigil_rs_engine_view`, `vigil_rs_engine_set_user_marks`
+//! (the view's marks pushed whole), and the P4 shadow role's `vigil_rs_engine_set_marks` and
+//! `vigil_rs_engine_load_history` — and adds two functions for the offline host harness:
+//! [`vigil_rs_engine_edit_marks`] (one marks edit, applied by the interface's own code) and
+//! [`vigil_rs_engine_parity`] (the parity readouts the harness took from the C++ model). No struct
+//! changes; every other function is unchanged.
 //!
 //! **Contract with the caller** (the C++ host, `src/shadow/shadow.cpp`):
 //!
@@ -542,41 +550,6 @@ pub unsafe extern "C" fn vigil_rs_engine_set_config(handle: *mut VigilRsEngine, 
     }
 }
 
-/// Replaces the user's marks (a format-2 marks document); they are never saved.
-///
-/// # Safety
-/// As [`vigil_rs_engine_check_schema`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vigil_rs_engine_set_marks(handle: *mut VigilRsEngine, document: VigilRsStr) -> i32 {
-    // SAFETY: the caller's contract for `handle` and `document`.
-    unsafe {
-        call(handle, |s| {
-            let doc = bytes(&document, MAX_DOCUMENT, "marks document")?;
-            s.set_marks(doc)
-        })
-    }
-}
-
-/// Loads the cross-session history from the bytes of its file (`present` 0: there was no file).
-///
-/// # Safety
-/// As [`vigil_rs_engine_check_schema`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vigil_rs_engine_load_history(
-    handle: *mut VigilRsEngine,
-    document: VigilRsStr,
-    present: u8,
-) -> i32 {
-    // SAFETY: the caller's contract for `handle` and `document`.
-    unsafe {
-        call(handle, |s| {
-            let doc = bytes(&document, MAX_DOCUMENT, "history document")?;
-            s.load_history(if present != 0 { Some(doc) } else { None });
-            Ok(())
-        })
-    }
-}
-
 /// `Engine::resetSession(nowMs)`.
 ///
 /// # Safety
@@ -694,22 +667,6 @@ pub unsafe extern "C" fn vigil_rs_engine_set_paths(
     }
 }
 
-/// The user's marks after an edit in the C++ UI (the view's marks encoding); replaces the engine's
-/// marks and saves them as any change does. Malformed bytes are refused (nothing changes).
-///
-/// # Safety
-/// As [`vigil_rs_engine_check_schema`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vigil_rs_engine_set_user_marks(handle: *mut VigilRsEngine, marks: VigilRsStr) -> i32 {
-    // SAFETY: the caller's contract for `handle` and `marks`.
-    unsafe {
-        call(handle, |h| {
-            let b = bytes(&marks, MAX_DOCUMENT, "user marks")?;
-            h.set_user_marks(b)
-        })
-    }
-}
-
 /// `Engine::flushHistory()` (the host's shutdown).
 ///
 /// # Safety
@@ -723,20 +680,6 @@ pub unsafe extern "C" fn vigil_rs_engine_flush_history(handle: *mut VigilRsEngin
             Ok(())
         })
     }
-}
-
-/// The view update since the last call (`full` non-zero: everything; the receiver starts over), in
-/// a buffer the caller releases with [`vigil_rs_buffer_free`].
-///
-/// # Safety
-/// `handle` is null or live; `out` is null or valid for one write.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vigil_rs_engine_view(handle: *mut VigilRsEngine, full: u8, out: *mut VigilRsBuffer) -> i32 {
-    if out.is_null() {
-        return STATUS_REFUSED;
-    }
-    // SAFETY: the caller's contract for `handle`; `out` is non-null.
-    unsafe { buffer_call(handle, out, |h| h.view(full != 0)) }
 }
 
 /// The log messages queued since the last call, in a buffer the caller releases with
@@ -753,8 +696,9 @@ pub unsafe extern "C" fn vigil_rs_engine_take_log(handle: *mut VigilRsEngine, ou
     unsafe { buffer_call(handle, out, |h| h.take_log()) }
 }
 
-/// Releases a buffer from [`vigil_rs_engine_dump`], [`vigil_rs_engine_view`] or
-/// [`vigil_rs_engine_take_log`] (a null buffer is ignored).
+/// Releases a buffer from [`vigil_rs_engine_dump`], [`vigil_rs_engine_take_log`],
+/// [`vigil_rs_engine_query`], [`vigil_rs_engine_parity`] or [`vigil_rs_schema_document`] (a null buffer
+/// is ignored).
 ///
 /// # Safety
 /// `buffer` came from one of those functions and is released exactly once.
@@ -1997,4 +1941,56 @@ pub unsafe extern "C" fn vigil_rs_schema_warns(index: u32, value: f64, shows: *m
         Ok(None) => STATUS_REFUSED,
         Err(_) => STATUS_PANICKED,
     }
+}
+
+// ── ABI 8: the offline host harness without the C++ engine model (P7D_COMPLETION_PLAN.md §3.1) ───
+
+/// One of the user's marks edits (the record of `crate::handle::decode_edit`), applied by the
+/// interface's own code (`vigil_app::state::apply_edits`) and saved as any change is. A malformed record
+/// is refused (the marks are unchanged).
+///
+/// # Safety
+/// `handle` is null or live; `edit` satisfies the range contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_engine_edit_marks(handle: *mut VigilRsEngine, edit: VigilRsStr) -> i32 {
+    // SAFETY: the caller's contract for `handle` and `edit`.
+    unsafe {
+        call(handle, |h| {
+            let record = bytes(&edit, MAX_STRING, "marks edit")?;
+            h.edit_marks(record)
+        })
+    }
+}
+
+/// A parity readout of the engine (`crate::handle::PARITY_SUMMARY`: the summary line of a run named
+/// `arg`; `PARITY_RECORDS`: the records' profiles and history fields; `PARITY_ENGINE`: the dump's first
+/// line, the engine's flags) in a buffer the caller releases
+/// with [`vigil_rs_buffer_free`]. An unknown kind is refused. Never called by the DLL (VigilParity).
+///
+/// # Safety
+/// `handle` is null or live; `arg` satisfies the range contract; `out` is null or valid for one write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_engine_parity(
+    handle: *mut VigilRsEngine,
+    kind: u32,
+    arg: VigilRsStr,
+    out: *mut VigilRsBuffer,
+) -> i32 {
+    if out.is_null() {
+        return STATUS_REFUSED;
+    }
+    let mut out_bytes = Vec::new();
+    // SAFETY: the caller's contract for `handle` and `arg`.
+    let status = unsafe {
+        call(handle, |h| {
+            let a = bytes(&arg, MAX_STRING, "parity argument")?;
+            out_bytes = h.parity(kind, a).ok_or_else(|| format!("unknown parity kind {kind}"))?;
+            Ok(())
+        })
+    };
+    let buffer =
+        if status == STATUS_OK { into_buffer(out_bytes) } else { VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 } };
+    // SAFETY: `out` is non-null and writable (the caller's contract).
+    unsafe { out.write(buffer) };
+    status
 }

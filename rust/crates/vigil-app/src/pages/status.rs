@@ -82,22 +82,18 @@ fn engine_value(rs: &RuntimeStatus) -> String {
     }
 }
 
+/// Diagnostics *Engine view*: how the interface and the runtime see the engine. Since the P7D completion
+/// both read the Rust engine directly (no copy of it exists to update or check).
 fn view_value(rs: &RuntimeStatus) -> String {
     let s = &rs.engine;
     if !rs.hosted {
         return "in game only".into();
     }
-    if s.state == HostState::Unavailable {
-        return "off".into();
+    match s.state {
+        HostState::Unavailable | HostState::Stopped => "off".into(),
+        _ if s.queries == 0 => "direct".into(),
+        _ => format!("direct \u{b7} {} reads", thousands(s.queries)),
     }
-    if s.view_updates == 0 {
-        return "starting".into();
-    }
-    format!(
-        "{} updates \u{b7} {}",
-        thousands(s.view_updates),
-        if s.view_repairs != 0 { format!("{} repaired", s.view_repairs) } else { "verified".into() }
-    )
 }
 
 fn host_cost(s: &host::EngineInfo) -> String {
@@ -273,15 +269,7 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
         ));
         if rs.hosted && s.state != HostState::Unavailable {
             line(&format!("frames {} \u{b7} restarts {}", s.frames, s.restarts));
-            line(&format!(
-                "view: {} updates, {} MB, {} checks, {} sweep slots, {} repairs \u{b7} host {}",
-                s.view_updates,
-                format_number(s.view_bytes as f64 / (1024.0 * 1024.0), 1),
-                s.view_checks,
-                s.view_slots,
-                s.view_repairs,
-                host_cost(s)
-            ));
+            line(&format!("runtime queries: {} \u{b7} host {}", s.queries, host_cost(s)));
         }
         if rs.hosted && !s.build_info.is_empty() {
             line(&format!("library {} \u{b7} ABI {}", s.build_info, s.abi));
@@ -492,22 +480,15 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     }
     {
         let s = &rs.engine;
-        let st = if !rs.hosted || s.state == HostState::Unavailable {
+        let st = if !rs.hosted || matches!(s.state, HostState::Unavailable | HostState::Stopped) {
             State::Off
-        } else if s.view_updates == 0 || s.view_repairs != 0 {
-            State::Info
         } else {
             State::Ok
         };
         status_row(ui, cx, ry, cw, st, "Engine view", &view_value(&rs));
-        let mut tip = "What you see is a copy of the Rust engine's state, updated after every engine call and checked against the engine each time. A copy that ever differs is replaced by a complete one.".to_string();
-        if rs.hosted && s.state != HostState::Unavailable {
-            tip += &format!(
-                "\n{} checks, {} sweep slots \u{b7} host {}",
-                thousands(s.view_checks),
-                thousands(s.view_slots),
-                host_cost(s)
-            );
+        let mut tip = "What you see is read directly from the Rust engine, between its calls. The game's chat alerts, match briefing and highlight read it through the runtime's queries.".to_string();
+        if rs.hosted && !matches!(s.state, HostState::Unavailable | HostState::Stopped) {
+            tip += &format!("\n{} runtime queries \u{b7} host {}", thousands(s.queries), host_cost(s));
         }
         ui.tooltip(hash_id("diag-view"), &Rect::new(cx, ry - 4.0, cw, 24.0), tip);
         ry += 26.0;
@@ -1215,4 +1196,35 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         y += lh + gap;
     }
     end_scroll(ctx.ui, sid, view, y - (top + off));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::host::EngineInfo;
+
+    fn hosted(state: HostState, queries: u64) -> RuntimeStatus {
+        RuntimeStatus {
+            hosted: true,
+            engine: EngineInfo { state, queries, ..Default::default() },
+            ..Default::default()
+        }
+    }
+
+    /// The P7D completion (P7D_COMPLETION_PLAN.md A6): the *Engine view* row reports the direct read path
+    /// (no copy of the engine is left to update or check); the preview, which is not hosted, still reads
+    /// "in game only", so the frozen page references are unchanged.
+    #[test]
+    fn the_engine_view_row_reports_the_direct_read_path() {
+        assert_eq!(view_value(&RuntimeStatus::default()), "in game only");
+        assert_eq!(view_value(&hosted(HostState::Running, 0)), "direct");
+        assert_eq!(view_value(&hosted(HostState::Running, 12_345)), "direct \u{b7} 12,345 reads");
+        assert_eq!(view_value(&hosted(HostState::Restarted, 7)), "direct \u{b7} 7 reads");
+        assert_eq!(view_value(&hosted(HostState::Stopped, 7)), "off");
+        assert_eq!(view_value(&hosted(HostState::Unavailable, 0)), "off");
+        for state in [HostState::Running, HostState::Restarted, HostState::Stopped, HostState::Unavailable] {
+            let v = view_value(&hosted(state, 3));
+            assert!(!v.contains("update") && !v.contains("verified") && !v.contains("repaired"), "{v}");
+        }
+    }
 }
