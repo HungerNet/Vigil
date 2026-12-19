@@ -208,5 +208,5 @@ No genuine blocker remains for P7. Limits, recorded and accepted (TECH_DEBT "Int
 in the Rust P7D completion"): the frozen fixtures that lost their C++ generator; the marks scripts
 against a frozen record instead of a second live store; VigilParity's presets from `checks.json`; the
 tool-only ABI functions in `Vigil.dll`; the *Engine view* label kept for the frozen page references;
-the C++ `host` suite without a Rust twin until P9; the UI pixel comparison against the frozen references, not run in this pass because no available renderer matches the one they were recorded on (§4.1). The version (`version.yaml`, 1.0-dev.29) was not
-changed and nothing was released: the release step, with its version, is the user's.
+the C++ `host` suite without a Rust twin until P9; the UI pixel comparison against the frozen references, not run in this pass because no available renderer matches the one they were recorded on (§4.1). The version was bumped to 1.0-dev.30
+(`version.yaml`) after the Validate workflow passed on the `dev` branch; the release is the user's.

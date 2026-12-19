@@ -1,10 +1,10 @@
 run: true
-version: '1.0-dev.29'
+version: '1.0-dev.30'
 description: |
-  - Rust rewrite Phase 7D:
-    - Runtime now reads engine data directly from Rust
-    - Moved chat alerts, match briefings, player highlights, and player lookup logic to the new runtime query system
-    - Engine settings and configuration now use the Rust engine's declarations
-    - Added runtime query validation and performance checks
-    - Updated the Rust interface integration
-    - Retained the C++ engine view as a hidden fallback for final validation
+  - Rust rewrite Phase 7D completion:
+    - Runtime and interface now read the Rust engine only
+    - Removed the C++ engine model, engine view, and hidden fallback
+    - Marks edits (watch, confirm, exempt, notes, reasons) now go through the Rust engine
+    - Updated the Rust engine interface (C ABI 8)
+    - Validation tools now test the Rust product path against the frozen references
+    - Smaller Vigil.dll
