@@ -38,6 +38,10 @@ std::string sha256Hex(const void* data, std::size_t size);
 bool claimRuntime(const char* version, const char* build, RuntimeInfo& holder);
 // Writes a short reason into the launcher's failure channel (if the launcher created one).
 void publishFailureReason(DWORD pid, const std::string& reason);
+// Sets the launcher's event `Local\Vigil.<kind>.<this process>` ("Ready" once Vigil runs, "Failed" when
+// it gives up). False when no launcher created it (a manual injection). Shared by dllmain.cpp, the
+// runtime and the launcher instruments' probe (tests/launcher), so they signal with the same code.
+bool signalLauncher(const wchar_t* kind);
 
 // ── In the launcher (Vigil.exe) ──────────────────────────────────────────────────────────────
 // The Vigil runtime loaded in `pid`, if any: the shared info block first, then the module list

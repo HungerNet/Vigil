@@ -1,0 +1,32 @@
+121	LWJGL	Lunar Client 1.8.9 (v2.16.0-2430)
+61	LWJGL	Minecraft 1.8.9
+101	LWJGL	Lunar Client
+1	LWJGL	
+121	LWJGL	lunar client 1.8.9
+161	LWJGL	LUNAR CLIENT MINECRAFT 1.8.9
+61	LWJGL	Minecraft* 1.8.9 - Multiplayer (3rd-party Server)
+1	LWJGL	Badlion Client
+41	LWJGL	Minecraft 1.7.10
+101	LWJGL	Lunar Client 1.20.4
+21	LWJGL	1.8.9
+121	LWJGL	Lunar Client 1.8.9 1.8.9 lunar lunar
+1	LWJGL	Lunaar Client
+41	LWJGL	Minecraft
+121	GLFW30	Lunar Client 1.8.9
+41	GLFW30	Minecraft 1.20.4
+101	GLFW	Lunar
+101	GLFW30x	Lunar Client 1.21
+-1	GLF	Lunar Client 1.8.9
+-1	glfw30	Lunar Client 1.8.9
+-1	lwjgl	Lunar Client 1.8.9
+-1	LWJGL2	Lunar Client 1.8.9
+-1	LWJG	Lunar Client 1.8.9
+-1	Chrome_WidgetWin_1	Lunar Client
+-1	SunAwtFrame	Minecraft Launcher
+-1	VigilLauncher	Vigil 1.0-dev.30
+-1	ConsoleWindowClass	Lunar Client 1.8.9
+-1		Lunar Client 1.8.9
+121	LWJGL	Lunar Client 1.8.9 — Hypixel ✓
+21	LWJGL	Lünar Client 1.8.9
+101	LWJGL	LUNAR	CLIENT
+161	LWJGL	Minecraft 1.8.9 - Lunar Client 1.8.9 - Minecraft

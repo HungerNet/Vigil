@@ -67,9 +67,11 @@ include_directories("${VIGIL_GENERATED_DIR}")
 #   vigil_services   the services' C++ side: the HTTPS transport, the identity façade (a view of the
 #                    Rust identity service), the utilities' settings and activity log (depends on
 #                    vigil_core). The services themselves are Rust (RUST_PLAN.md P7A, below)
-#   vigil_toolkit    the C++ drawing toolkit the launcher (Vigil.exe) draws with: OpenGL renderer,
-#                    GDI typography, icons, themes, motion (std + OpenGL/GDI/user32). Not linked into
-#                    Vigil.dll: the interface is Rust (RUST_PLAN.md P7C-1; the toolkit goes in P8)
+#   vigil_toolkit    the C++ drawing toolkit the C++ launcher draws with: OpenGL renderer, GDI
+#                    typography, icons, themes, motion (std + OpenGL/GDI/user32). Not linked into
+#                    Vigil.dll (the interface is Rust, RUST_PLAN.md P7C-1) nor into Vigil.exe (the
+#                    launcher is Rust since P8); it stays one release for the C++ launcher kept as the
+#                    reference and fallback (VigilLauncherCpp.exe), and leaves at the P8 completion
 # Nothing in vigil_detection may include JNI, OpenGL, WinHTTP or <windows.h>.
 add_library(vigil_core STATIC
     src/core/json.cpp
@@ -79,7 +81,8 @@ add_library(vigil_core STATIC
     src/core/paths.cpp
     src/core/settings.cpp
 )
-target_include_directories(vigil_core PUBLIC src "${VIGIL_GENERATED_DIR}")
+# assets/: resources.h, the resource ids the .rc scripts and their readers share (moved from src/ui, P8).
+target_include_directories(vigil_core PUBLIC src assets "${VIGIL_GENERATED_DIR}")
 target_link_libraries(vigil_core PUBLIC shell32 ole32 user32)
 
 add_library(vigil_detection STATIC
@@ -96,10 +99,12 @@ add_library(vigil_services STATIC
 )
 target_link_libraries(vigil_services PUBLIC vigil_core winhttp)
 
-# ── The launcher's drawing toolkit (OpenGL fixed function + GDI typography) ──────────────────
+# ── The C++ launcher's drawing toolkit (OpenGL fixed function + GDI typography) ──────────────
 # RUST_PLAN.md P7C-1 (P7C_COMPLETION_PLAN.md §3.1): the C++ interface (app, pages, HUD, widgets,
 # records, search, suspicion, sounds) was removed; the interface is Rust (vigil-app over vigil-ui,
-# in vigil_rs.lib). What remains is what Vigil.exe's window draws with, until P8 moves the launcher.
+# in vigil_rs.lib). What remains is what the C++ launcher's window draws with. Since P8 Vigil.exe is the
+# Rust launcher (rust/crates/vigil-launcher, drawing with vigil-ui); the C++ launcher, this toolkit and
+# their harness stay for the P8 switch release only, as the reference and the fallback (P8_PLAN.md §2.3).
 add_library(vigil_toolkit STATIC
     src/ui/anim.cpp
     src/ui/font.cpp
@@ -107,8 +112,16 @@ add_library(vigil_toolkit STATIC
     src/ui/icons.cpp
     src/ui/theme.cpp
 )
-target_include_directories(vigil_toolkit PUBLIC src)
+target_include_directories(vigil_toolkit PUBLIC src assets)
 target_link_libraries(vigil_toolkit PUBLIC opengl32 gdi32 user32)
+# The C++ launcher's work and frame (P8_PLAN.md §1.4 A2: split out of launcher.cpp unchanged so its
+# behavior and frames could be frozen): linked by VigilLauncherCpp.exe and VigilLauncherHarness.
+add_library(vigil_launcher_cpp STATIC
+    src/platform/launcher_core.cpp
+    src/platform/launcher_view.cpp
+    src/platform/runtime_guard.cpp
+)
+target_link_libraries(vigil_launcher_cpp PUBLIC vigil_toolkit vigil_core bcrypt version ole32 shell32)
 
 # ── The engine: Rust, behind the engine host (RUST_PLAN.md P4, P5; P5_COMPLETION_PLAN.md) ─────
 #   vigil_shadow       the engine host (host.*: the Rust engine, its configuration, log, restart
@@ -219,22 +232,59 @@ if(VIGIL_BUILD_DLL)
     # DLL's build location for any generator/configuration.
     set(VIGIL_EMBED_RC "${VIGIL_GENERATED_DIR}/launcher_embed_$<CONFIG>.rc")
     file(GENERATE OUTPUT "${VIGIL_EMBED_RC}"
-         CONTENT "// Generated: Vigil.dll as resource 301 (VIGIL_RES_EMBEDDED_DLL in src/ui/resources.h).\n301 RCDATA \"$<TARGET_FILE:Vigil>\"\n")
-    add_executable(VigilApp WIN32 src/platform/launcher.cpp src/platform/runtime_guard.cpp assets/launcher.rc "${VIGIL_EMBED_RC}")
-    set_target_properties(VigilApp PROPERTIES OUTPUT_NAME Vigil)
-    target_link_libraries(VigilApp PRIVATE vigil_toolkit vigil_core dwmapi bcrypt version)
-    target_include_directories(VigilApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    add_dependencies(VigilApp Vigil)
+         CONTENT "// Generated: Vigil.dll as resource 301 (VIGIL_RES_EMBEDDED_DLL in assets/resources.h).\n301 RCDATA \"$<TARGET_FILE:Vigil>\"\n")
     set_source_files_properties("${VIGIL_EMBED_RC}" PROPERTIES GENERATED TRUE OBJECT_DEPENDS "$<TARGET_FILE:Vigil>")
+
+    # Vigil.exe is the Rust launcher (RUST_PLAN.md P8, P8_PLAN.md §3.2): rust/crates/vigil-launcher on
+    # vigil-ui. CMake compiles its resources — assets/launcher.rc (icon, fonts, manifest, version
+    # information) and the generated 301 RCDATA line — as an object library; cargo links the .res files
+    # into the binary (build.rs, VIGIL_LAUNCHER_RES) with this build's version and build ID, under the
+    # `launcher` profile (release settings, its own output folder: the workspace's --bins build never
+    # overwrites it). The binary is copied next to Vigil.dll as Vigil.exe; every script that names
+    # build/<config>/Vigil.exe is unchanged. The Rust harness (vigil-launcher-harness) is built by the
+    # same command, with the same version and build, for the launcher instruments.
+    add_library(vigil_launcher_res OBJECT assets/launcher.rc "${VIGIL_EMBED_RC}")
+    target_include_directories(vigil_launcher_res PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${VIGIL_GENERATED_DIR}")
+    add_dependencies(vigil_launcher_res Vigil)
+    file(GLOB_RECURSE VIGIL_LAUNCHER_SOURCES CONFIGURE_DEPENDS
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-launcher/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/src/*.rs")
+    set(VIGIL_LAUNCHER_STAMP "${CMAKE_BINARY_DIR}/launcher/$<CONFIG>/vigil-launcher.stamp")
+    add_custom_command(OUTPUT "${VIGIL_LAUNCHER_STAMP}"
+        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
+                "VIGIL_VERSION=${VIGIL_VERSION_STRING}" "VIGIL_BUILD_ID=${VIGIL_BUILD_ID}"
+                "VIGIL_LAUNCHER_RES=$<JOIN:$<TARGET_OBJECTS:vigil_launcher_res>,|>"
+                "${CARGO}" build --profile launcher -p vigil-launcher --bins
+        COMMAND "${CMAKE_COMMAND}" -E copy "${VIGIL_CARGO_TARGET}/launcher/vigil-launcher.exe" "$<TARGET_FILE_DIR:Vigil>/Vigil.exe"
+        COMMAND "${CMAKE_COMMAND}" -E touch "${VIGIL_LAUNCHER_STAMP}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
+        DEPENDS vigil_launcher_res $<TARGET_OBJECTS:vigil_launcher_res> ${VIGIL_LAUNCHER_SOURCES}
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.lock"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-launcher/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/Cargo.toml"
+        COMMENT "cargo build -p vigil-launcher (Vigil.exe, the Rust launcher; static CRT, panic = unwind)"
+        VERBATIM)
+    add_custom_target(VigilApp ALL DEPENDS "${VIGIL_LAUNCHER_STAMP}")
+    add_dependencies(VigilApp vigil_launcher_res Vigil)
+
+    # The C++ launcher, kept for the P8 switch release as the reference and the fallback
+    # (VigilLauncherCpp.exe, not published; P8_PLAN.md §1.4 A1). Removed at the P8 completion.
+    add_executable(VigilLauncherCpp WIN32 src/platform/launcher.cpp assets/launcher.rc "${VIGIL_EMBED_RC}")
+    target_link_libraries(VigilLauncherCpp PRIVATE vigil_launcher_cpp dwmapi)
+    add_dependencies(VigilLauncherCpp Vigil)
     if(MSVC)
-        target_link_options(VigilApp PRIVATE /MANIFEST:NO)
+        target_link_options(VigilLauncherCpp PRIVATE /MANIFEST:NO)
     endif()
 endif()
 
 # ── Preview harness ──────────────────────────────────────────────────────────────────────────
 if(VIGIL_BUILD_PREVIEW)
-    add_executable(VigilPreview tools/preview/preview.cpp assets/vigil.rc)
-    target_link_libraries(VigilPreview PRIVATE vigil_toolkit vigil_ui_driver vigil_shadow vigil_services_driver)
+    # P8: its GL helpers are its own (preview_gl.*); it no longer links the C++ toolkit.
+    add_executable(VigilPreview tools/preview/preview.cpp tools/preview/preview_gl.cpp assets/vigil.rc)
+    target_link_libraries(VigilPreview PRIVATE vigil_ui_driver vigil_shadow vigil_services_driver opengl32)
     # P7D: the seed marks and saved profile it starts from (frozen; the preview has no C++ engine model).
     target_compile_definitions(VigilPreview PRIVATE VIGIL_PREVIEW_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/preview")
 endif()
@@ -251,6 +301,23 @@ if(VIGIL_BUILD_TESTS)
     add_executable(VigilUiFixtures tools/ui_fixtures/ui_fixtures.cpp)
     target_link_libraries(VigilUiFixtures PRIVATE vigil_toolkit)
     add_test(NAME ui_fixtures COMMAND VigilUiFixtures check "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ui")
+
+    # RUST_PLAN.md P8: the launcher instruments' C++ side (P8_PLAN.md §2.1). VigilLauncherHarness runs the
+    # C++ launcher's real work in temporary folders and draws its frames offscreen (removed with the C++
+    # launcher at the P8 completion); VigilLauncherProbe is the game as the launcher sees it, signalling
+    # with Vigil.dll's own handshake code (runtime_guard.cpp), and the test runtimes are what the
+    # instruments inject instead of Vigil.dll (both stay until the DLL side moves to Rust, P10).
+    add_executable(VigilLauncherHarness tools/launcher/launcher_harness.cpp assets/vigil.rc)
+    target_link_libraries(VigilLauncherHarness PRIVATE vigil_launcher_cpp opengl32)
+    add_executable(VigilLauncherProbe tests/launcher/launcher_probe.cpp src/platform/runtime_guard.cpp)
+    target_link_libraries(VigilLauncherProbe PRIVATE vigil_core bcrypt version)
+    add_library(VigilTestRuntime SHARED tests/launcher/test_runtime.cpp tests/launcher/test_runtime.rc)
+    add_library(VigilTestRuntimeBare SHARED tests/launcher/test_runtime.cpp)
+    add_library(VigilTestRuntimeOld SHARED tests/launcher/test_runtime.cpp tests/launcher/test_runtime_old.rc)
+    add_library(VigilTestRuntimeOtherBuild SHARED tests/launcher/test_runtime.cpp tests/launcher/test_runtime_other_build.rc)
+    foreach(t VigilTestRuntime VigilTestRuntimeBare VigilTestRuntimeOld VigilTestRuntimeOtherBuild)
+        target_include_directories(${t} PRIVATE "${VIGIL_GENERATED_DIR}")
+    endforeach()
 
     # Everything that runs the engine runs the Rust engine as Vigil.dll does, through the engine
     # host (src/shadow/host.h, RUST_PLAN.md P5): the host suites, the tools and the offline host
@@ -313,6 +380,22 @@ if(VIGIL_BUILD_TESTS)
         add_test(NAME services_mode COMMAND VigilServices --all --count 1000 --work "${CMAKE_BINARY_DIR}/services-mode"
                  --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services"
                  --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services-reference")
+
+        # RUST_PLAN.md P8: the launcher instruments (tools/ci/launcher_parity.py, P8_PLAN.md §4). Vigil.exe
+        # (the Rust launcher, which every build with the DLL makes) against VigilLauncherCpp.exe and the
+        # frozen references (tests/fixtures/launcher-reference): --version, the self-check on intact and
+        # damaged copies, the window's frames at five scales (pixels at tolerance 0; against the references
+        # on every renderer they hold), 44 flow scenarios against the probe game (steps, outcome, files,
+        # log, shortcuts), the window score and the string catalog. Without framebuffer objects the frames
+        # are skipped and the rest still runs. Not under VIGIL_BUILD_RUST: it needs only this build.
+        if(VIGIL_BUILD_DLL)
+            find_package(Python3 COMPONENTS Interpreter REQUIRED)
+            add_test(NAME launcher_parity
+                     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/launcher_parity.py"
+                             --build "$<TARGET_FILE_DIR:Vigil>" --rust-dir "${VIGIL_CARGO_TARGET}/launcher"
+                             --scratch "${CMAKE_BINARY_DIR}/launcher-parity")
+            set_tests_properties(launcher_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600)
+        endif()
     endif()
 endif()
 

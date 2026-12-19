@@ -37,7 +37,7 @@ item without guessing.
 | L10 | Over-head markers (`RenderManager` view angles) | dev.8 | ⚠️ | Markers skipped |
 | L11 | Post-game from chat announcements | dev.8 | ⚠️ | Next world change ends the match |
 | L12 | WndProc probe re-hook, overlay-aware IAT patching | dev.8 | ⚠️ | — |
-| L13 | Runtime version handshake (launcher ↔ running runtime, per-process claim) | dev.9 | 🆕 | — |
+| L13 | The launcher: since Rust P8 `Vigil.exe` is the Rust launcher — fresh start and injection, the version handshake (launcher ↔ running runtime, per-process claim), every failure the game can cause, the window (DPI, drag, Escape, Open logs), the taskbar pin label, antivirus (§6.10) | dev.9; Rust P8 | 🆕 (the P8 gate) | The C++ launcher of the same build (`VigilLauncherCpp.exe`, CI artifact `vigil-launcher-cpp`; not published) |
 | L14 | Keyboard navigation through the game's window procedure (Tab, Enter, arrows) | dev.9 | 🆕 | Mouse |
 | L15 | Interface sounds (`PlaySound` inside the game process) | dev.9 | 🆕 | Silent (off by default) |
 | L16 | Clipboard import of a file copied in Explorer (`CF_HDROP`) | dev.9 | 🆕 | Imports folder |
@@ -53,7 +53,7 @@ item without guessing.
 | L26 | The Rust interface draws (the UI switch): every page, the HUD, onboarding, search and records behave and look as before; keyboard, sounds, clipboard import and copy, nametag colors; no take-over; the C++ fallback (`diagnostics.cppUi`) draws when asked | Rust P7C | ✅ 1.0-dev.25 (released again as 1.0-dev.28): completed successfully — the switch phase accepted (the user's report; per-session counts not recorded). The gate of the P7C completion, met | — (the C++ interface and `diagnostics.cppUi` were removed after this release, P7C-1) |
 | L27 | The Rust interface is Vigil's only interface (the C++ interface removed): everything behaves and looks as on 1.0-dev.25–28; nametag and marker colors follow the theme (now from the Rust theme), also after a theme change with the menu closed; never "restarted"; `diagnostics.cppUi` in `config.json` does nothing | Rust P7C-1 | ✅ the P7C-1 release: passed with no regressions (the user's report; per-session counts not recorded). The gate of the P7D switch, met | A failure: a fresh interface at once (*Interface* "Rust · restarted"; an open menu reopens on Overview); a second one: no menu or HUD until the game restarts — the menu key and `/vigil` answer in chat; detection, chat alerts, the briefing and the highlight continue |
 | L28 | The runtime reads the Rust engine (the P7D switch): chat alerts (hover, click to report or to open), the match briefing in chat, the world highlight and markers (threshold, confirmed players, exempt players never), `/vigil <player>`, the "records:" line, settings — all as on the P7C-1 release; `runtime.log` at game close: "runtime queries: N checks, no differences"; the fallback (`diagnostics.viewQueries`) reads the same | Rust P7D | ✅ 1.0-dev.29: no regressions, no runtime query differences reported, the hidden view fallback tested (the user's report; per-session counts not recorded). The gate of the P7D completion, met | A query difference: logged once, `shadow\queries-difference-*.txt` written, the runtime keeps reading the Rust engine (nothing visible). The fallback `"diagnostics.viewQueries": true` reads the checked C++ view instead — the data path of the P7C-1 release |
-| L29 | The view and the C++ engine model removed (the P7D completion): everything as on 1.0-dev.29 — detection, chat alerts (hover, click), the chat briefing, the highlight and markers, `/vigil <player>`, Records (confirm, watch, exempt, a note, add by name, remove) and settings; *Engine view* "direct · N reads"; `runtime.log` at game close: "the Rust engine stopped with the game (N frames, M runtime queries, R restarts)"; `diagnostics.viewQueries` in `config.json` does nothing | Rust P7D completion | 🆕 | A failure: a fresh Rust engine with a new session (*Engine* "Rust · restarted"); a second one: no detection until the game restarts, the Records (marks, notes, profiles) keep working and saving |
+| L29 | The view and the C++ engine model removed (the P7D completion): everything as on 1.0-dev.29 — detection, chat alerts (hover, click), the chat briefing, the highlight and markers, `/vigil <player>`, Records (confirm, watch, exempt, a note, add by name, remove) and settings; *Engine view* "direct · N reads"; `runtime.log` at game close: "the Rust engine stopped with the game (N frames, M runtime queries, R restarts)"; `diagnostics.viewQueries` in `config.json` does nothing | Rust P7D completion | ✅ 1.0-dev.30: no regressions (the user's report; per-session counts not recorded). P7 complete | A failure: a fresh Rust engine with a new session (*Engine* "Rust · restarted"); a second one: no detection until the game restarts, the Records (marks, notes, profiles) keep working and saving |
 
 ## 3. How to validate each item
 
@@ -72,7 +72,7 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L10 | Confirm a player (or reach High), look at them in first person | Small ring marker above their head | Report |
 | L11 | Finish a game (win or lose) | Status: phase *Post-game* until the world changes; no evidence after the announcement | `runtime.log`, trace around the end |
 | L12 | Run with OBS/Discord overlay; open and close Vigil 10 times | No freeze or crash; Status: input hook ok | Report, logs |
-| L13 | (a) Run Vigil.exe twice with the game open. (b) With an older Vigil running in the game, run this one | (a) "Vigil is already running". (b) "Restart Lunar Client to update — Vigil 1.0-dev.8 is running in this game" and nothing injected | `launcher.log` |
+| L13 | The checklist of §6.10 (since Rust P8: the Rust launcher). In short: (a) run Vigil.exe twice with the game open; (b) with an older Vigil running in the game, run this one; (c) the window, the failures, the pin and the antivirus | (a) "Vigil is already running". (b) "Restart Lunar Client to update" — "Vigil 1.0-dev.8 is running in this game. …" and nothing injected. (c) As §6.10 | `launcher.log` |
 | L14 | Open Vigil; press Tab repeatedly, Enter on a page, arrows on a slider and in Players | Focus ring moves in reading order; Enter activates; arrows adjust/select; Esc closes popups then Vigil; the game never receives these keys | Video or description |
 | L15 | Settings → Accessibility → Interface sounds On; save a profile; confirm a player | A short quiet tick / two-note sound; nothing on clicks or navigation | — |
 | L16 | Export a profile; in Explorer copy the file (Ctrl+C); Records → Saved → Import | "Imported 1 profile"; it opens | The file |
@@ -104,7 +104,7 @@ Vigil <version> — live validation            tester: ____   date: ____   Lunar
 [ ] Game bindings: 0 missing   (if not: list them)
 L3  movement attribute ......... [ ]     L11 post-game from chat ........ [ ]
 L4  skins ...................... [ ]     L12 overlays / re-hook ......... [ ]
-L5  chat reader ................ [ ]     L13 version handshake .......... [ ]
+L5  chat reader ................ [ ]     L13 launcher (§6.10) ........... [ ]
 L6  Fast Buy ................... [ ]     L14 keyboard navigation ........ [ ]
 L7  tab list / NPCs ............ [ ]     L15 interface sounds ........... [ ]
 L8  ping / Velocity window ..... [ ]     L16 clipboard import ........... [ ]
@@ -120,6 +120,16 @@ L27 Rust interface only ........ [ ]   sessions: __  restarts: __
     Every page, HUD, search, records, settings; L14-L16 on it ........... [ ]
     Interface row "Rust" in every session, never restarted .............. [ ]
     Highlight colors follow the theme (menu closed; after a restart, unopened) [ ]
+L13 Rust launcher (P8) ....... [ ]   Windows build: ____  display scale(s): ____  antivirus: ____
+    Fresh start → "Vigil is active", closes by itself; activation card ... [ ]
+    Again with the game open → "Vigil is already running" ............... [ ]
+    Older Vigil in the game → "Restart Lunar Client to update", nothing loaded [ ]
+    Game closed while "Coming online" → "The game closed" ............... [ ]
+    Window: sharp at every scale, drag, Escape, ×, Open logs, hover ...... [ ]
+    Waiting for the game: started Vigil first, then Lunar → found ........ [ ]
+    Taskbar pin: label "Vigil <version>" after one start ................ [ ]
+    Antivirus: no warning, no quarantine (name the product) ............. [ ]
+    launcher.log has the start line and nothing unexpected .............. [ ]
 L29 Engine model removed ...... [ ]   sessions: __  frames / runtime queries (runtime.log): ______ / ______  restarts: __
     Alerts, briefing, highlight, /vigil as on 1.0-dev.29 ................ [ ]
     Records: confirm, watch, exempt, note, add by name, remove; kept after a restart [ ]
@@ -364,3 +374,44 @@ every page, workflow and setting declaration (docs/RUST_P7D_COMPLETION_REPORT.md
   does nothing.
 * Anything that behaves differently from 1.0-dev.29 is a regression: send the report, `runtime.log`
   and what you saw; it is reproduced with `VigilShadow --trace` / `--runtime` on the session's trace.
+
+### 6.10 The Rust launcher (L13, RUST_PLAN P8)
+
+Since the P8 switch `Vigil.exe` is the Rust launcher (`rust/crates/vigil-launcher`), drawing its window
+with the Rust toolkit (`vigil-ui`). It does what the C++ launcher did, with the same messages, files, log
+lines and kernel objects, and draws the same pixels: offline, the launcher instruments compared the two
+on 44 flow scenarios against a probe game with `Vigil.dll`'s own handshake code, the self-check on 10
+intact and damaged executables, 49 window states at five display scales (245 captures, 0 differing
+bytes), the window score and every user-visible string (docs/RUST_P8_REPORT.md). What cannot be proven
+offline is the real game: injection into Lunar Client, the real runtime's handshake, the window on real
+monitors, the taskbar and antivirus products. That is **L13**, and P8 is not complete until it passes.
+`Vigil.dll` is unchanged but for how it signals the launcher (the same events, now through one
+function in `runtime_guard.cpp`).
+
+**Have ready:** this release's `Vigil-<version>.exe`; the previous release's `Vigil-1.0-dev.30.exe` (for
+item 4); Lunar Client 1.8.9. The C++ launcher of the same build is the CI artifact `vigil-launcher-cpp`
+(`VigilLauncherCpp.exe`): if an item fails, run it the same way and note whether it behaves differently —
+that tells a launcher regression from anything else.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | `Vigil-<version>.exe --self-check report.json` | Exit code 0; `"ok": true`; six checks pass |
+| 2 | Close Lunar Client. Start Vigil first, then Lunar Client 1.8.9 | The window opens centred and fades in: "Starting Vigil"; *Preparing Vigil* done ("Version <version>"); *Finding Lunar Client* spins with "Start Minecraft 1.8.9 in Lunar Client"; footer "Keep this window open until Vigil is active." When the game window appears: "Found the game", "Loaded", "Waiting for the game to finish loading", then **"Vigil is active"** with "Press <your menu key> in game, or type /vigil in chat." and a shrinking bar; the window closes by itself about 3 s later. In game: the activation card |
+| 3 | With the game still open, run the same `Vigil-<version>.exe` again | **"Vigil is already running"**, *Starting inside the game* "Already running", the same "Press …" line; closes by itself. Nothing new in game; `launcher.log`: `a Vigil runtime is already loaded: <version> (build <id>)` |
+| 4 | Restart Lunar Client; load Vigil with **`Vigil-1.0-dev.30.exe`** (the previous release, the C++ launcher); then run this `Vigil-<version>.exe` | **"Restart Lunar Client to update"** in red; *Starting inside the game* failed, "Vigil 1.0-dev.30 is running"; message "Vigil 1.0-dev.30 is running in this game. Close Lunar Client, start it again, then run Vigil <version>."; buttons *Open logs* and *Close*. Nothing is loaded: in game the 1.0-dev.30 interface stays (Status shows 1.0-dev.30) |
+| 5 | On the failure window of item 4: hover the buttons and ×; click *Open logs*; drag the window by its background; press Escape. Open it again and click *Close* | Hand cursor and highlight on the buttons and ×; Explorer opens `%LOCALAPPDATA%\Vigil\logs`; the window follows the drag; Escape and *Close* close it |
+| 6 | Restart Lunar Client. Run Vigil and **close the game** while the window shows "Waiting for the game to finish loading" (if the timing cannot be hit, note it and skip) | **"The game closed"**, "Lunar Client exited before Vigil finished starting." |
+| 7 | Start Vigil with the game closed and click × while it waits | The window and the process end at once (no `Vigil.exe` left in Task Manager) |
+| 8 | At a second display scale (Settings → Display → Scale, e.g. 125 % or 150 %; sign out if Windows asks), item 2 again | Text and icons sharp, the layout as at 100 % (the window is 480 × 340 at 100 %) |
+| 9 | Pin `Vigil-<version>.exe` to the taskbar (or keep a pin of an earlier version of the same file path), start Vigil from it once | The pin's tooltip and name read "Vigil <version>"; `launcher.log`: `updated a pinned taskbar label to Vigil <version>` |
+| 10 | Antivirus: the download, the first start and the injection with Microsoft Defender (and the antivirus you normally use, if another) | No warning, block or quarantine. Name the product and its version |
+| 11 | `launcher.log` after the items above | Each start begins with `Vigil.exe <version> (build <id>) starting`; no line you cannot explain (`could not inspect pinned taskbar shortcuts (error 2)` only means there is no pinned-taskbar folder; it is harmless and the C++ launcher wrote it too) |
+
+**Optional:** Lunar Client run as administrator with Vigil not elevated → "Vigil could not reach the
+game" ("Windows denied access to the game process. …"). Not reproducible offline.
+
+**Pass:** items 1–5 and 7–11 as expected (6 when the timing can be hit; 8 on a second scale when one is
+available). **Then** the P8 completion removes the C++ launcher, its toolkit (`src/ui`) and the C++ side
+of the launcher instruments (P8_PLAN.md §2.3); the instruments keep checking the Rust launcher against
+the frozen references. Any difference from the expectations above is a regression: send `launcher.log`,
+a screenshot of the window and whether `VigilLauncherCpp.exe` behaves the same.

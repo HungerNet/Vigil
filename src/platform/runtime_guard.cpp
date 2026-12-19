@@ -114,6 +114,14 @@ void publishFailureReason(DWORD pid, const std::string& reason) {
     CloseHandle(ch);
 }
 
+bool signalLauncher(const wchar_t* kind) {
+    HANDLE e = OpenEventW(EVENT_MODIFY_STATE, FALSE, objectName(kind, GetCurrentProcessId()).c_str());
+    if (!e) return false;
+    SetEvent(e);
+    CloseHandle(e);
+    return true;
+}
+
 bool findRunningRuntime(DWORD pid, RuntimeInfo& out) {
     if (HANDLE info = OpenFileMappingW(FILE_MAP_READ, FALSE, objectName(L"RuntimeInfo", pid).c_str())) {
         bool ok = false;

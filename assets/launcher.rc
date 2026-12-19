@@ -1,6 +1,6 @@
 // Vigil.exe - icon, typography, manifest and version information.
 // The runtime (Vigil.dll) is embedded by the build-generated launcher_embed.rc.
-#include "../src/ui/resources.h"
+#include "resources.h"
 #include "core/version.h"
 
 VIGIL_RES_APP_ICON ICON "brand/vigil.ico"
