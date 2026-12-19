@@ -6,7 +6,7 @@
 #include "../core/log.h"
 #include "../core/settings.h"
 #include "../identity/identity.h"
-#include "../ui/resources.h"
+#include "resources.h"
 #include "../utilities/utilities.h"
 #include "core/version.h"
 

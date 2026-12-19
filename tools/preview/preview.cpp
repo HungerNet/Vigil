@@ -30,7 +30,7 @@
 #include "../../src/shadow/ui_host.h"
 #include "../../src/shadow/ui_settings.h"
 #include "../../src/shadow/vigil_rs.h"
-#include "../../src/ui/gfx.h"
+#include "preview_gl.h"
 #include "../../src/utilities/utilities.h"
 #include "core/version.h"
 
@@ -328,7 +328,7 @@ unsigned int makeFaceTexture(const std::string& name) {
     put(9, 12, white); put(10, 12, ey); put(13, 12, ey); put(14, 12, white);
     const unsigned char mouth[3] = {static_cast<unsigned char>(sk[0] * 0.6), static_cast<unsigned char>(sk[1] * 0.45), static_cast<unsigned char>(sk[2] * 0.45)};
     put(11, 14, mouth); put(12, 14, mouth);
-    return ui::glx::createTextureRGBA(64, 64, px.data());
+    return preview_gl::createTextureRGBA(64, 64, px.data());
 }
 
 class PreviewHost final : public ui::Host {
@@ -994,7 +994,7 @@ int main(int argc, char** argv) {
     SetPixelFormat(dc, ChoosePixelFormat(dc, &pfd), &pfd);
     HGLRC rc = wglCreateContext(dc);
     wglMakeCurrent(dc, rc);
-    ui::glx::load();
+    preview_gl::load();
     {
         // Pixel digests are comparable only on the renderer they were frozen on (P7C_COMPLETION_PLAN.md §4.2).
         auto s = [](GLenum e) { const auto* p = reinterpret_cast<const char*>(glGetString(e)); return p ? p : "?"; };
@@ -1049,7 +1049,7 @@ int main(int argc, char** argv) {
     if (!o.shot.empty()) {
         uis.setPreviewMode(true);
         unsigned int colorTex = 0;
-        const unsigned int fbo = ui::glx::createFramebuffer(o.w, o.h, colorTex);
+        const unsigned int fbo = preview_gl::createFramebuffer(o.w, o.h, colorTex);
         if (!fbo && o.requireFbo) {
             // GDI's software OpenGL 1.1 (hosted runners): the instruments report the test skipped (a
             // plain capture still renders into the window, as before).
@@ -1167,7 +1167,7 @@ int main(int argc, char** argv) {
                         hs.reason.empty() ? "" : "; ", hs.reason.c_str());
         }
         if (!o.dump.empty()) dumpState(o.dump, files.marksPath, rec);
-        ui::glx::deleteFramebuffer(fbo, colorTex);
+        preview_gl::deleteFramebuffer(fbo, colorTex);
         demoServices().shutdown();
         return ok ? 0 : 1;
     }

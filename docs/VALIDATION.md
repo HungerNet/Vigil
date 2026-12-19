@@ -21,6 +21,7 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 | Rust services | The Rust utilities and identity tools — Vigil's only ones since the P7A completion — reproduce what the C++ services produced (the frozen reference): 1 000 utility sessions and 500 quiescent identity sessions regenerated as `Vigil.dll` runs them (clients, driver, threaded service, view), the frozen full sessions natively and through the ABI with every request, every text function on the frozen corpus, the settings declaration; the features suite on the product path, mirrored in Rust; the view checked on every section; restart and stop tested | `cargo test` (`vigil-services`, `vigil-ffi`), `VigilServices --all`, `services_parity.py`, `services_tests`, `feature_tests` | CI (§13); in game: Status → Diagnostics "Services" |
 | Rust UI toolkit | The Rust toolkit (`vigil-ui`, in Vigil.dll under the interface) draws the C++ toolkit's pixels exactly: every gallery scene (primitives, text, icons, themes, controls, interaction, scroll, motion, lowfps, backdrop) under all 9 themes at scales 1 and 1.5 against the C++ gallery's frozen digests (since P7C-1); the CRT math it calls, every theme, sound and motion curve and the highlight colors bit-identical to C++; hostile scenes refused | `toolkit_parity.py`, `VigilUiFixtures check`, `cargo test` (`vigil-ui`, `vigil-ffi`) | Every build with OpenGL framebuffer objects (CTest `toolkit_parity`); CI UI smoke (skipped on software GL); the rest every build, CI (§14) |
 | Rust interface | Vigil's only interface (since P7C-1) draws and does what the C++ interface did — the frozen references of every view × 9 themes × 3 scales, key sequence, search query, workflow and settings declaration — and handles its own failure (restart once, then stop; detection never depends on it) | `page_parity.py`, `ui_workflows.py`, `ui_declarations.py`, `ui_switch.py`, `cargo test` (`vigil-app`, `vigil-ffi`) | Every build (CTest; the GL instruments skipped without framebuffer objects), CI (§15); in game: Status → Diagnostics "Interface" |
+| Rust launcher | `Vigil.exe` (the Rust launcher since P8) does and draws what the C++ launcher did: the self-check on intact and damaged executables, 44 flow scenarios against a probe game using `Vigil.dll`'s handshake code (steps, outcome, files, log lines, taskbar shortcuts), 49 window states × 5 scales pixel for pixel, the game-window score, every user-visible string — against the C++ launcher of the same build and the frozen references | `tools/ci/launcher_parity.py` (CTest `launcher_parity`), `cargo test -p vigil-launcher` | CI (frames skipped without framebuffer objects); §16 |
 | Self-check | `Vigil.exe` embeds the runtime of the same version and build | `Vigil.exe --self-check` | CI (build + publish) |
 | UI smoke | Every page renders | `VigilPreview --shot` | CI (informational) |
 | Preview review | Layout, language, motion look right | `VigilPreview` screenshots | Each UI change, by hand |
@@ -178,7 +179,7 @@ falsified once (docs/RUST_P3B_REPORT.md §5).
 |---|---|---|
 | Workflow lint | ✅ | `actionlint` (with shellcheck) on every workflow |
 | Version, changelog, docs, golden trace, engine globals | ✅ | `tools/ci/validate_repo.py metadata · links · golden · engine-globals` |
-| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the Rust engine is Vigil's only engine); all suites, the engine host tests and the engine host offline against the C++ reference (§12), the format fixtures; the DLL contains the Rust engine; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; engine parity with sinks, shadow digests and marks scripts against the C++ engine's frozen outputs (§9); test parity (§10, with `features` and the retired `ui_logic`); the services against the C++ services' frozen results (§13: `services_mode` in CTest, `services_parity.py`); the UI fixtures (§14: `ui_fixtures` in CTest, `vigil-ui` and the highlight colors in `cargo test`); the interface's settings declarations against their frozen reference (§15, `ui_declarations` in CTest: no OpenGL needed); the interface's GL instruments in CTest (§14, §15, skipped without framebuffer objects); the DLL contains "C ABI 8"; `--self-check`; embedded runtime hash = built DLL hash; build ID = commit |
+| Build, test and self-check | ✅ | MSVC `/W4 /WX` with `-DVIGIL_RUST_ENGINE=ON` (the Rust engine is Vigil's only engine); all suites, the engine host tests and the engine host offline against the C++ reference (§12), the format fixtures; the DLL contains the Rust engine; corpus determinism (`VigilParity` twice); Rust `fmt --check`, `clippy -D warnings`, `cargo test`; C++ ↔ Rust round trips; `replay-check --strict --engine` on the golden pair; engine parity with sinks, shadow digests and marks scripts against the C++ engine's frozen outputs (§9); test parity (§10, with `features` and the retired `ui_logic`); the services against the C++ services' frozen results (§13: `services_mode` in CTest, `services_parity.py`); the UI fixtures (§14: `ui_fixtures` in CTest, `vigil-ui` and the highlight colors in `cargo test`); the interface's settings declarations against their frozen reference (§15, `ui_declarations` in CTest: no OpenGL needed); the interface's GL instruments in CTest (§14, §15, skipped without framebuffer objects); the launcher instruments (§16, `launcher_parity` in CTest: everything but the frames runs on hosted runners); the DLL contains "C ABI 8"; `--self-check`; `Vigil.exe` is the Rust launcher cargo built and its report equals the C++ launcher's; embedded runtime hash = built DLL hash; build ID = commit; the C++ launcher uploaded as the switch release's fallback (artifact `vigil-launcher-cpp`) |
 | UI smoke renders | informational | Every page rendered on the runner by the Rust interface (the only one since P7C-1); screenshots uploaded; the gallery reference (§14) and the interface's page and workflow references and failure handling (§15), reported skipped where the runner's OpenGL has no framebuffer objects |
 | Java shims reproducible | informational | javac output differs across JDK patches |
 | Validation complete | ✅ | One status for branch protection |
@@ -458,8 +459,9 @@ pixels — and that is what is checked, with **no tolerance**. Since P7C it is l
 under the Rust interface (§15), without its embedded fonts. **Since P7C-1** the C++ `widgets` and
 `sound` and the C++ gallery interpreter are removed: the gallery's last C++ captures are a frozen
 reference (`tests/fixtures/ui-reference/gallery.json`), and what stays of the C++ toolkit (`gfx`,
-`font`, `theme`, `icons`, `anim`, `motion`, `resources.h` — library `vigil_toolkit`) draws only the
-launcher, `Vigil.exe`, until P8.
+`font`, `theme`, `icons`, `anim`, `motion` — library `vigil_toolkit`) draws only the C++ launcher. Since
+the P8 switch `Vigil.exe` is the Rust launcher on `vigil-ui` (§16); the C++ launcher stays one release as
+`VigilLauncherCpp.exe`, the reference and fallback, and leaves with this toolkit at the P8 completion.
 
 | Instrument | Where | Proves |
 |---|---|---|
@@ -467,7 +469,7 @@ launcher, `Vigil.exe`, until P8.
 | Hostile scenes | `tests/fixtures/ui/hostile-scenes.txt`; `toolkit_parity.py` (the interpreter exits 1 with a message, nothing written), `vigil-ui/tests/gallery.rs` | 49 malformed scenes refused, never a crash; numbers are bounded (±100 000) and polygons ≤ 256 points, so no scene can ask for unbounded work |
 | CRT math | `tests/fixtures/ui/crt.txt` (written by `VigilUiFixtures`, MSVC CRT), `vigil-ui/tests/fixtures.rs` | Every `float` and `double` function the toolkit calls (`sinf`, `cosf`, `tanf`, `acosf`, `atan2f`, `powf`, `expf`, `sqrtf`, `fmodf`, `floorf`, `ceilf`, `roundf`, `lroundf` and their `double` forms) gives the same bits in Rust on 6 011 inputs, including the glyph gamma on every coverage level and the arc subdivisions |
 | Themes, sounds, motion, highlight | `themes.txt`, `motion.txt`, `highlight.txt` (same tool), `sounds.txt` (frozen since P7C-1: its C++ generator was removed), `vigil-ui/tests/fixtures.rs`, `vigil-ffi/tests/ui_abi.rs` | The 9 built-in themes field by field, higher contrast, blends, 24 Custom themes, `hsv`, accents; every sound at six volumes (length, FNV-1a, header); easing curves, the approach, all seven springs at four frame rates and three motion levels, tweens — regenerated in Rust as the same text; the world highlight's severity and verdict colors (ABI 6 `vigil_rs_theme_highlight`) equal to what the runtime computed from the C++ theme, bit for bit, on 13 themes × 209 confidences, and independent of the accent and of higher contrast |
-| C++ side of the fixtures | `VigilUiFixtures check tests/fixtures/ui` (CTest `ui_fixtures`) | The committed `crt`, `themes`, `highlight` and `motion` fixtures are what the C++ toolkit that stays (the launcher's, until P8) produces |
+| C++ side of the fixtures | `VigilUiFixtures check tests/fixtures/ui` (CTest `ui_fixtures`) | The committed `crt`, `themes`, `highlight` and `motion` fixtures are what the C++ toolkit that stays (the C++ launcher's, until the P8 completion, which freezes them) produces |
 | `ui_logic` | `vigil-app/tests/ui_logic.rs`, `test_parity.py` | The C++ suite is **retired** (P7C-1, with the C++ interface it tested): its last run (5 tests, 60 expectations, 1.0-dev.28) is recorded in `tests/test-parity.json`, and the 5 Rust twins must still count exactly those expectations |
 | Scene parser, PNG | `vigil-ui/tests/gallery.rs` | Every committed scene parses; the PNG writer's output decodes to the input |
 
@@ -540,3 +542,54 @@ Without OpenGL framebuffer objects the GL instruments exit 77 and CTest reports 
 is nothing to compare (its last table, Rust/C++ median ≤ 1.03, is in docs/RUST_P7C_REPORT.md). The
 Diagnostics row *Interface* keeps the live frame time, and `VigilPreview` prints the interface's cost
 and cycles per capture.
+
+## 16. The launcher (RUST_PLAN P8)
+
+`rust/crates/vigil-launcher` is `Vigil.exe`: the C++ launcher (`src/platform/launcher*.cpp` and the
+launcher's half of `runtime_guard.cpp`) ported expression for expression, its window drawn by `vigil-ui`
+([P8_PLAN.md](../P8_PLAN.md)). CMake compiles its resources (`assets/launcher.rc`: icon, fonts, manifest,
+version information; the generated `301 RCDATA` line: `Vigil.dll`) and cargo links them in
+(`build.rs`, profile `launcher`); the result is copied to `build/<config>/Vigil.exe`, so every script that
+names that path is unchanged. For the switch release the C++ launcher is still built, as
+`VigilLauncherCpp.exe` (the reference and the fallback; never published).
+
+Both launchers' work is a function of an environment (data, runtime, executable and pinned-taskbar
+folders; the embedded runtime; version and build; whose windows count; the two timeouts), so their
+**harnesses** (`VigilLauncherHarness.exe`, C++; `vigil-launcher-harness.exe`, Rust; the same command
+line) run the real work in temporary folders and draw the real frame offscreen. The **probe game**
+(`VigilLauncherProbe.exe`) is a process with a game window that plays the runtime's part of the
+handshake with `Vigil.dll`'s own code (`runtime_guard.cpp`): it claims a runtime, signals Ready or
+Failed, publishes a failure reason, exits, or preloads modules — once it sees the launcher's runtime
+loaded. The **test runtimes** are what is injected instead of `Vigil.dll`: this build's version and build
+(`VigilTestRuntime.dll`), none (`…Bare`), an older version (`…Old`, 1.0-dev.8) and this version under
+another build (`…OtherBuild`); their `DllMain` refuses or delays loading on request.
+
+| Instrument | `launcher_parity.py` | Proves |
+|---|---|---|
+| About | `about` | Both harnesses and both executables (`--version`) report this build's version and build |
+| Self-check | `selfcheck` | `--self-check` on copies of both executables, intact and with their resources rewritten (`UpdateResourceW`): no runtime, this build's test runtime, a runtime without version, an older version, another build, a truncated file, a header only, an executable, no version resource of their own — exit codes and reports **byte-identical** C++ ↔ Rust and equal to `selfcheck.txt` (hashes, sizes, version and build masked) |
+| Frames | `render` | The 49 window states of `tests/launcher/scenes.json` (opening, every step state, spinner phases, the done animation, the success countdown, already running, every failure message, long, unbroken and non-Latin messages, hovers) × scales 1, 1.25, 1.5, 1.75, 2, the Rust harness drawing with the fonts `Vigil.exe` carries (its RCDATA through the product's reader, `--fonts-exe`): raw RGBA **identical** C++ ↔ Rust (tolerance 0) and equal to `render.json` on every renderer it holds (per renderer; `--anchor` adds one); the probes (buttons, wrapped lines; renderer-independent) equal to `probes.txt` everywhere. Exit 77 inside: skipped without framebuffer objects, the rest still runs |
+| Flows | `flows` | The 44 scenarios of `tests/launcher/flows.json` with the probe game: a fresh start, menu keys from `config.json` (and broken ones), already running (same, unknown build), another version or build running (published or only loaded), failures with and without a reason, the game closing, the online and load timeouts, a refused load, no / damaged embedded runtimes, a blocked folder, reuse and replacement of runtime files (a copy of this version with other bytes is replaced) and the cleanup's name rules, runtime files in use, the 2.0 migration, pinned-taskbar labels (rename, collisions, already named, case, `./` in the target), waiting for the game, GLFW windows, other classes, hidden windows. Each transcript (steps and details, outcome, headline, message, every file with its hash, every log line without its time, every shortcut with its target and description) **identical** C++ ↔ Rust and equal to `flows.txt`; scenarios that end by a timeout also within their time bounds |
+| Score | `score` | The game-window score of every line of `tests/launcher/score_corpus.txt` |
+| Catalog | `catalog` | Every user-visible string of the C++ launcher (`catalog.txt`, 62) appears in the Rust launcher's sources |
+| Cost | `perf` (`--time N`) | The Rust frame costs at most 10 % more than the C++ frame over every scene (best of three runs) |
+| Unit tests | `cargo test -p vigil-launcher` | SHA-256 vectors; `lexically_normal` against 27 pairs recorded from MSVC's `std::filesystem`; the MSVC `double`→`int` conversion; the window score; the shared block's parsing; module names; `compareRuntime`; the PE test |
+
+```powershell
+python tools\ci\launcher_parity.py --build build\Release --rust-dir build\cargo\launcher --scratch launcher-parity
+python tools\ci\launcher_parity.py ... --only flows --flow fresh-ready,game-closed     # chosen scenarios, C++ vs Rust only
+python tools\ci\launcher_parity.py ... --time 100                                     # also the frame cost
+python tools\ci\launcher_parity.py ... --no-cpp                                       # the Rust launcher against the references only
+```
+
+**When it fails:** the instrument names the case, scenario or capture and the first differing line (C++
+vs Rust, or the reference vs now). A difference is a regression unless it is an intended, reviewed
+change of the launcher — then the references are re-recorded with `--freeze` (from the C++ launcher,
+while it exists) or by a reviewed edit, in the same pull request. On a renderer `render.json` does not
+know, `--anchor` records its digests, provided every probe matches. After the P8 completion the C++
+launcher and its harness are gone and the instruments run `--no-cpp`: the Rust launcher against the
+frozen references.
+
+**What only the game proves** (L13, [LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.10): injection into
+Lunar Client and the real runtime's handshake, the window on real monitors, the taskbar, antivirus
+products, a game run as administrator (`OpenProcess` denied: not reproducible offline).

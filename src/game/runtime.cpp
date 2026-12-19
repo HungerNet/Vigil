@@ -7,6 +7,7 @@
 #include "../identity/identity.h"
 #include "../net/http.h"
 #include "../platform/hooks.h"
+#include "../platform/runtime_guard.h"
 #include "../shadow/ui_settings.h"
 #include "alerts.h"
 #include "../core/key_names.h"
@@ -701,12 +702,7 @@ void Runtime::followEngine() {
 
 void Runtime::signalLauncher() {
     // Vigil.exe waits on this event so it can report success only once Vigil is really running.
-    wchar_t name[64];
-    swprintf_s(name, L"Local\\Vigil.Ready.%lu", GetCurrentProcessId());
-    if (HANDLE e = OpenEventW(EVENT_MODIFY_STATE, FALSE, name)) {
-        SetEvent(e);
-        CloseHandle(e);
-    }
+    platform::signalLauncher(L"Ready");
 }
 
 void Runtime::onSwapBuffers(HDC hdc) {

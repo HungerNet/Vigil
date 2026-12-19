@@ -1,0 +1,34 @@
+# The game-window score corpus (tools/ci/launcher_parity.py score): <class>TAB<title> per line.
+# Lines starting with # and empty lines are skipped. A negative score: not a game window.
+LWJGL	Lunar Client 1.8.9 (v2.16.0-2430)
+LWJGL	Minecraft 1.8.9
+LWJGL	Lunar Client
+LWJGL	
+LWJGL	lunar client 1.8.9
+LWJGL	LUNAR CLIENT MINECRAFT 1.8.9
+LWJGL	Minecraft* 1.8.9 - Multiplayer (3rd-party Server)
+LWJGL	Badlion Client
+LWJGL	Minecraft 1.7.10
+LWJGL	Lunar Client 1.20.4
+LWJGL	1.8.9
+LWJGL	Lunar Client 1.8.9 1.8.9 lunar lunar
+LWJGL	Lunaar Client
+LWJGL	Minecraft
+GLFW30	Lunar Client 1.8.9
+GLFW30	Minecraft 1.20.4
+GLFW	Lunar
+GLFW30x	Lunar Client 1.21
+GLF	Lunar Client 1.8.9
+glfw30	Lunar Client 1.8.9
+lwjgl	Lunar Client 1.8.9
+LWJGL2	Lunar Client 1.8.9
+LWJG	Lunar Client 1.8.9
+Chrome_WidgetWin_1	Lunar Client
+SunAwtFrame	Minecraft Launcher
+VigilLauncher	Vigil 1.0-dev.30
+ConsoleWindowClass	Lunar Client 1.8.9
+	Lunar Client 1.8.9
+LWJGL	Lunar Client 1.8.9 — Hypixel ✓
+LWJGL	Lünar Client 1.8.9
+LWJGL	LUNAR	CLIENT
+LWJGL	Minecraft 1.8.9 - Lunar Client 1.8.9 - Minecraft

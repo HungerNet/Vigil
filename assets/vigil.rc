@@ -1,5 +1,5 @@
 // Vigil - embedded resources for Vigil.dll and the UI preview.
-#include "../src/ui/resources.h"
+#include "resources.h"
 #include "core/version.h"
 
 VIGIL_RES_FONT_REGULAR  RCDATA "fonts/Inter-Regular.ttf"

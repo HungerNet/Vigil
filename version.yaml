@@ -1,10 +1,9 @@
 run: true
-version: '1.0-dev.30'
+version: '1.0-dev.31'
 description: |
-  - Rust rewrite Phase 7D completion:
-    - Runtime and interface now read the Rust engine only
-    - Removed the C++ engine model, engine view, and hidden fallback
-    - Marks edits (watch, confirm, exempt, notes, reasons) now go through the Rust engine
-    - Updated the Rust engine interface (C ABI 8)
-    - Validation tools now test the Rust product path against the frozen references
-    - Smaller Vigil.dll
+  - Rust rewrite Phase 8 (launcher switch):
+    - Vigil.exe is now the Rust launcher, drawn with the Rust UI toolkit
+    - Same window, steps, messages, files, log lines and self-check report as the C++ launcher
+    - The C++ launcher is kept as a CI artifact (VigilLauncherCpp.exe) as the fallback for this release
+    - Added launcher validation: self-check, window, flow, score and string parity against frozen references
+    - The preview no longer uses the C++ UI toolkit

@@ -1,0 +1,31 @@
+// VigilTestRuntime.dll: the version resource of this build, as Vigil.dll carries it (assets/vigil.rc).
+#include "core/version.h"
+
+1 VERSIONINFO
+FILEVERSION VIGIL_VERSION_MAJOR,VIGIL_VERSION_MINOR,VIGIL_VERSION_PATCH,0
+PRODUCTVERSION VIGIL_VERSION_MAJOR,VIGIL_VERSION_MINOR,VIGIL_VERSION_PATCH,0
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x2L
+FILESUBTYPE 0x0L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "Vigil"
+      VALUE "FileDescription", "Vigil launcher test runtime"
+      VALUE "FileVersion", VIGIL_VERSION_RC_STRING
+      VALUE "InternalName", "VigilTestRuntime"
+      VALUE "OriginalFilename", "VigilTestRuntime.dll"
+      VALUE "ProductName", "Vigil"
+      VALUE "ProductVersion", VIGIL_VERSION_RC_STRING
+      VALUE "VigilBuild", VIGIL_BUILD_ID_RC_STRING
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

@@ -33,13 +33,7 @@ std::string g_dllDir;
 // otherwise (manual injection) a message box is the only way to tell the user.
 void reportFailure(const char* logLine, const char* userMessage) {
     vigil::log::write("vigil", logLine);
-    wchar_t name[64];
-    swprintf_s(name, L"Local\\Vigil.Failed.%lu", GetCurrentProcessId());
-    if (HANDLE e = OpenEventW(EVENT_MODIFY_STATE, FALSE, name)) {
-        SetEvent(e);
-        CloseHandle(e);
-        return;
-    }
+    if (vigil::platform::signalLauncher(L"Failed")) return;
     MessageBoxA(nullptr, userMessage, "Vigil", MB_ICONERROR | MB_TOPMOST);
 }
 

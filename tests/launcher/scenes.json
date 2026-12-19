@@ -1,0 +1,1769 @@
+{
+ "version": "1.0-dev.30",
+ "scenes": [
+  {
+   "name": "open-0",
+   "now": 0.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "open-mid",
+   "now": 0.12,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "open-late",
+   "now": 0.3,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "open-done",
+   "now": 0.5,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "prepare-active",
+   "now": 1.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "active",
+     "",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "prepare-active-turn",
+   "now": 1.37,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "active",
+     "",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "prepare-done-pop",
+   "now": 1.08,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "prepare-done-settle",
+   "now": 1.22,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "prepare-done",
+   "now": 2.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "done-before-change",
+   "now": 2.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     5.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "finding",
+   "now": 2.6,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "active",
+     "Start Minecraft 1.8.9 in Lunar Client",
+     2.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "finding-long-wait",
+   "now": 61.3,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "active",
+     "Start Minecraft 1.8.9 in Lunar Client",
+     2.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "finding-very-long-wait",
+   "now": 86400.25,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "active",
+     "Start Minecraft 1.8.9 in Lunar Client",
+     2.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "found",
+   "now": 3.1,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "active",
+     "",
+     3.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "loaded",
+   "now": 3.5,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "active",
+     "Waiting for the game to finish loading",
+     3.4
+    ]
+   ]
+  },
+  {
+   "name": "detail-elided",
+   "now": 2.4,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "active",
+     "A very long detail that does not fit beside the step title and is cut with an ellipsis",
+     2.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "detail-unicode",
+   "now": 2.4,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "active",
+     "Démarrez Minecraft 1.8.9 — Lunar ✓",
+     2.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "hover-close-running",
+   "now": 2.6,
+   "openedAt": 0.0,
+   "mouse": [
+    447,
+    31
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "active",
+     "Start Minecraft 1.8.9 in Lunar Client",
+     2.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "hover-edge-running",
+   "now": 2.6,
+   "openedAt": 0.0,
+   "mouse": [
+    434,
+    18
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "active",
+     "Start Minecraft 1.8.9 in Lunar Client",
+     2.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "hover-outside-running",
+   "now": 2.6,
+   "openedAt": 0.0,
+   "mouse": [
+    433.9,
+    17.9
+   ],
+   "finished": false,
+   "success": false,
+   "headline": "Starting Vigil",
+   "message": "",
+   "finishedAt": 0.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "active",
+     "Start Minecraft 1.8.9 in Lunar Client",
+     2.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "success-start",
+   "now": 4.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": true,
+   "headline": "Vigil is active",
+   "message": "Press Right Shift in game, or type /vigil in chat.",
+   "finishedAt": 4.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "done",
+     "",
+     4.0
+    ]
+   ]
+  },
+  {
+   "name": "success-mid",
+   "now": 5.6,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": true,
+   "headline": "Vigil is active",
+   "message": "Press Right Shift in game, or type /vigil in chat.",
+   "finishedAt": 4.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "done",
+     "",
+     4.0
+    ]
+   ]
+  },
+  {
+   "name": "success-end",
+   "now": 7.2,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": true,
+   "headline": "Vigil is active",
+   "message": "Press Right Shift in game, or type /vigil in chat.",
+   "finishedAt": 4.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "done",
+     "",
+     4.0
+    ]
+   ]
+  },
+  {
+   "name": "success-hover-close",
+   "now": 5.0,
+   "openedAt": 0.0,
+   "mouse": [
+    447,
+    31
+   ],
+   "finished": true,
+   "success": true,
+   "headline": "Vigil is active",
+   "message": "Press Right Shift in game, or type /vigil in chat.",
+   "finishedAt": 4.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "done",
+     "",
+     4.0
+    ]
+   ]
+  },
+  {
+   "name": "success-f6",
+   "now": 5.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": true,
+   "headline": "Vigil is active",
+   "message": "Press F6 in game, or type /vigil in chat.",
+   "finishedAt": 4.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "done",
+     "",
+     4.0
+    ]
+   ]
+  },
+  {
+   "name": "already-running",
+   "now": 3.3,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": true,
+   "headline": "Vigil is already running",
+   "message": "Press Right Shift in game, or type /vigil in chat.",
+   "finishedAt": 3.2,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Already running",
+     3.2
+    ],
+    [
+     "done",
+     "",
+     3.2
+    ]
+   ]
+  },
+  {
+   "name": "fail-incomplete",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not start",
+   "message": "This copy of Vigil.exe is incomplete. Download it again.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "failed",
+     "",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-damaged",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not start",
+   "message": "This copy of Vigil.exe is damaged: the runtime inside it belongs to another build. Download it again.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "failed",
+     "",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-write",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not start",
+   "message": "Vigil could not write to C:\\Users\\Someone With A Long Name\\AppData\\Local\\Vigil\\runtime.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "failed",
+     "",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-in-use",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not start",
+   "message": "Vigil could not update its runtime file because a game is using an older copy. Close Lunar Client and start Vigil again.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "failed",
+     "",
+     1.0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-denied",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not reach the game",
+   "message": "Windows denied access to the game process. If Lunar Client runs as administrator, run Vigil.exe as administrator too.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "failed",
+     "",
+     3.1
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-prepare",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not start",
+   "message": "The game process could not be prepared.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "failed",
+     "",
+     3.1
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-accept",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not start",
+   "message": "The game did not accept Vigil. Your antivirus may have blocked it; see the help page for how to allow Vigil.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "failed",
+     "",
+     3.1
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-slow",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not start",
+   "message": "The game took too long to load Vigil.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "failed",
+     "",
+     3.1
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-load",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil could not start",
+   "message": "The game could not load Vigil. Make sure you use the 64-bit Lunar Client and that your antivirus allows Vigil.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "failed",
+     "",
+     3.1
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "restart-version",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Restart Lunar Client to update",
+   "message": "Vigil 1.0-dev.8 is running in this game. Close Lunar Client, start it again, then run Vigil 1.0-dev.30.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "failed",
+     "Vigil 1.0-dev.8 is running",
+     3.1
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "restart-build",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Restart Lunar Client to update",
+   "message": "A different build of Vigil 1.0-dev.30 is running in this game. Close Lunar Client, start it again, then run Vigil 1.0-dev.30.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "failed",
+     "Vigil 1.0-dev.30 is running",
+     3.1
+    ],
+    [
+     "pending",
+     "",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "fail-closed",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "The game closed",
+   "message": "Lunar Client exited before Vigil finished starting.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-offline",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "Vigil started but could not finish setting up. The log explains why.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-reason",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "Java was not found in the game process. Start Minecraft 1.8.9 from Lunar Client.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-reason-long",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "The runtime reported a very long reason that goes on and on, far longer than the three lines the footer has room for, so the last line it shows is cut with an ellipsis and the rest is only in the log file next to the launcher.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-reason-unbroken",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-reason-unicode",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "Vigil konnte nicht starten — Java wurde nicht gefunden (äöü ✓ 日本).",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-reason-newline",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "First line.\nSecond line after a newline.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-empty",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "",
+   "message": "",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-hover-logs",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    330,
+    300
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "Vigil started but could not finish setting up. The log explains why.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-hover-close",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    420,
+    300
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "Vigil started but could not finish setting up. The log explains why.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-hover-header",
+   "now": 9.0,
+   "openedAt": 0.0,
+   "mouse": [
+    447,
+    31
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "Vigil started but could not finish setting up. The log explains why.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  },
+  {
+   "name": "fail-fading-in",
+   "now": 0.2,
+   "openedAt": 0.0,
+   "mouse": [
+    -1,
+    -1
+   ],
+   "finished": true,
+   "success": false,
+   "headline": "Vigil did not come online",
+   "message": "Vigil started but could not finish setting up. The log explains why.",
+   "finishedAt": 8.0,
+   "steps": [
+    [
+     "done",
+     "Version 1.0-dev.30",
+     1.0
+    ],
+    [
+     "done",
+     "Found the game",
+     3.0
+    ],
+    [
+     "done",
+     "Loaded",
+     3.4
+    ],
+    [
+     "failed",
+     "",
+     7.0
+    ]
+   ]
+  }
+ ]
+}

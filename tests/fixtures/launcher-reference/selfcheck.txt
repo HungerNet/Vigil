@@ -1,0 +1,396 @@
+== intact exit 0
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:vigil-dll>",
+  "runtimeSize": "<size:vigil-dll>",
+  "runtimeVersion": "<version>",
+  "runtimeBuild": "<build>",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:vigil-dll> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": true,
+      "detail": "x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": true,
+      "detail": "<version>"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": true,
+      "detail": "<build>"
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:vigil-dll>"
+    }
+  ],
+  "ok": true
+}
+== no-runtime exit 1
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": false,
+      "detail": "resource 301 missing"
+    }
+  ],
+  "ok": false
+}
+== runtime-test-runtime exit 0
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:test-runtime>",
+  "runtimeSize": "<size:other-build>",
+  "runtimeVersion": "<version>",
+  "runtimeBuild": "<build>",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:other-build> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": true,
+      "detail": "x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": true,
+      "detail": "<version>"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": true,
+      "detail": "<build>"
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:test-runtime>"
+    }
+  ],
+  "ok": true
+}
+== runtime-bare exit 1
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:bare>",
+  "runtimeSize": "<size:bare>",
+  "runtimeVersion": "",
+  "runtimeBuild": "",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:bare> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": true,
+      "detail": "x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:bare>"
+    }
+  ],
+  "ok": false
+}
+== runtime-old exit 1
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:old>",
+  "runtimeSize": "<size:other-build>",
+  "runtimeVersion": "1.0-dev.8",
+  "runtimeBuild": "",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:other-build> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": true,
+      "detail": "x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": false,
+      "detail": "1.0-dev.8"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": false,
+      "detail": ""
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:old>"
+    }
+  ],
+  "ok": false
+}
+== runtime-other-build exit 1
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:other-build>",
+  "runtimeSize": "<size:other-build>",
+  "runtimeVersion": "<version>",
+  "runtimeBuild": "another.build",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:other-build> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": true,
+      "detail": "x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": true,
+      "detail": "<version>"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": false,
+      "detail": "another.build"
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:other-build>"
+    }
+  ],
+  "ok": false
+}
+== runtime-truncated exit 1
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:truncated>",
+  "runtimeSize": "<size:truncated>",
+  "runtimeVersion": "",
+  "runtimeBuild": "",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:truncated> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": false,
+      "detail": "not an x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:truncated>"
+    }
+  ],
+  "ok": false
+}
+== runtime-header-only exit 1
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:header-only>",
+  "runtimeSize": "<size:header-only>",
+  "runtimeVersion": "",
+  "runtimeBuild": "",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:header-only> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": true,
+      "detail": "x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:header-only>"
+    }
+  ],
+  "ok": false
+}
+== runtime-an-exe exit 1
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:an-exe>",
+  "runtimeSize": "<size:an-exe>",
+  "runtimeVersion": "",
+  "runtimeBuild": "",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": true,
+      "detail": "<version> / <build>"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:an-exe> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": false,
+      "detail": "not an x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:an-exe>"
+    }
+  ],
+  "ok": false
+}
+== no-version-resource exit 1
+{
+  "exeVersion": "<version>",
+  "exeBuild": "<build>",
+  "runtimeSha256": "<sha:vigil-dll>",
+  "runtimeSize": "<size:vigil-dll>",
+  "runtimeVersion": "<version>",
+  "runtimeBuild": "<build>",
+  "checks": [
+    {
+      "check": "exe version resource",
+      "pass": false,
+      "detail": "unreadable"
+    },
+    {
+      "check": "runtime embedded",
+      "pass": true,
+      "detail": "<size:vigil-dll> bytes"
+    },
+    {
+      "check": "runtime is a 64-bit DLL",
+      "pass": true,
+      "detail": "x64 DLL"
+    },
+    {
+      "check": "runtime version matches exe",
+      "pass": true,
+      "detail": "<version>"
+    },
+    {
+      "check": "runtime build matches exe",
+      "pass": true,
+      "detail": "<build>"
+    },
+    {
+      "check": "runtime hash computed",
+      "pass": true,
+      "detail": "<sha:vigil-dll>"
+    }
+  ],
+  "ok": false
+}

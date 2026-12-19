@@ -35,6 +35,14 @@ name = "vigil-formats"
 version = "0.1.0"
 
 [[package]]
+name = "vigil-launcher"
+version = "0.1.0"
+dependencies = [
+ "vigil-formats",
+ "vigil-ui",
+]
+
+[[package]]
 name = "vigil-services"
 version = "0.1.0"
 dependencies = [

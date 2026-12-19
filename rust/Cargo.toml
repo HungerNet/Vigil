@@ -6,14 +6,15 @@
 # P6: `vigil-services`, the utilities and identity tools, run beside the C++ services in shadow mode
 # (since P7A they drive Vigil.dll, and since the P7A completion they are the only implementation).
 # P7B: `vigil-ui`, the UI toolkit and the `vigil-preview` harness, pixel-identical to the C++ toolkit;
-# not a dependency of `vigil-ffi`, so nothing in Vigil.dll changes until P7C.
+# not a dependency of `vigil-ffi`, so nothing in Vigil.dll changes until P7C. P8: `vigil-launcher`,
+# Vigil.exe (CMake builds it under the `launcher` profile with the resources and the build's version).
 #
 #   cargo fmt --check · cargo clippy --all-targets -- -D warnings · cargo test
 #   (from this directory; docs/VALIDATION.md §8)
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app"]
+members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher"]
 
 [workspace.package]
 version = "0.1.0"
@@ -41,3 +42,9 @@ overflow-checks = false
 
 [profile.test]
 overflow-checks = false
+
+# P8 (P8_PLAN.md §3.2): Vigil.exe and the launcher harness as CMake builds them — the release settings in
+# an output folder of their own (target/launcher), so the workspace's `cargo build --release --bins`
+# (built without the launcher's resources and version) can never overwrite them.
+[profile.launcher]
+inherits = "release"

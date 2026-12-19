@@ -1,0 +1,35 @@
+[package]
+name = "vigil-launcher"
+description = "Vigil.exe in Rust (RUST_PLAN.md P8): self-check, extraction, detection of the game, injection, the version handshake and the launcher window on vigil-ui, equal to the C++ launcher it replaces"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Only the workspace's own crates. vigil-ui without its embedded fonts: Vigil.exe reads the four faces
+# from its own resources (RCDATA 201-204), as Vigil.dll does, so they are not carried twice; the harness
+# reads them from assets/fonts (P8_PLAN.md §3.3). vigil-formats: config.json and the self-check report
+# (its JSON writer is byte-identical to core/json's).
+[dependencies]
+vigil-ui = { path = "../vigil-ui", default-features = false }
+vigil-formats = { path = "../vigil-formats" }
+
+# The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one
+# module that binds Win32, COM, the version and resource APIs (src/sys.rs) can allow it, as vigil-ui's
+# sys.rs and vigil-ffi's abi.rs do. Every unsafe block there carries a SAFETY note.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+
+[[bin]]
+name = "vigil-launcher"
+path = "src/bin/vigil-launcher.rs"
+
+[[bin]]
+name = "vigil-launcher-harness"
+path = "src/bin/vigil-launcher-harness.rs"
