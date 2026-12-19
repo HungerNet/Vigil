@@ -15,7 +15,7 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
             │ version handshake        │  events +  │  game/      JNI adapter               │
             └──────────────────────────┘  shared mem│  shadow/    engine host; the Rust     │
                                                      │             engine, services and UI   │
-                                                     │  detection/ engine model (reference)  │
+                                                     │  detection/ configuration, traces     │
                                                      │  identity/ utilities/ net/ core/      │
                                                      └────────────────────────────────────────┘
 ```
@@ -23,24 +23,25 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 | Layer | Library (CMake) | Depends on | May use | Must never use |
 |---|---|---|---|---|
 | `core/` | `vigil_core` | std, shell32 (paths) | JSON, logging, settings registry | JNI, OpenGL, game types |
-| `detection/` (engine model, declaration, marks store, profiles, traces, outcomes) | `vigil_detection` | `vigil_core` | std only | Windows, JNI, OpenGL, WinHTTP, UI |
+| `detection/` (since the P7D completion: the configuration and its documents, the registry binding, the frame types, traces) | `vigil_detection` | `vigil_core` | std only | Windows, JNI, OpenGL, WinHTTP, UI |
 | `identity/`, `utilities/`, `net/` (the services' C++ side: the identity façade and its view, settings, the activity log, the HTTPS transport) | `vigil_services` | `vigil_core`, WinHTTP | — | JNI, OpenGL, threads of its own |
 | `ui/` (the launcher's toolkit: `gfx`, `font`, `icons`, `theme`, `anim`, `motion`, `resources.h`; until P8) | `vigil_toolkit` | — | OpenGL 1.x, GDI fonts | JNI; being linked into `Vigil.dll` |
-| `shadow/` (digests, dump, view, the view's query answers, the query records) | `vigil_shadow_core` | `vigil_detection` | std only; `EngineAccess` (the view writes model internals) | Windows, JNI, OpenGL, the registry |
-| `shadow/` (engine host, Rust wrapper) | `vigil_shadow` | `vigil_shadow_core`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file (the Rust engine writes its own; the marks store only when no Rust engine is left) |
+| `shadow/` (engine host, Rust wrapper, the query records) | `vigil_shadow` | `vigil_detection`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file (the Rust engine writes its own) |
 | `shadow/` (the services: the driver, the utility clients, the identity views and their digests, the services' ABI wrappers) | `vigil_services_driver` | `vigil_services`, `vigil_shadow` | `ServicesAccess` (the façade's view; the activity log's digest for the harness); the transport, settings and log **the host injects** | JNI, OpenGL, UI, the registry; files; a transport of its own |
 | `shadow/` (the interface: the driver, the Rust UI's host bridge and its `ui::Host` contract, the interface's settings declarations) | `vigil_ui_driver` | `vigil_shadow`, `vigil_services_driver` | the settings registry, the identity façade, the activity log **through the host bridge's queries and actions** | JNI; GL state of its own (the Rust UI owns its GL objects); C++ drawing |
-| `game/` (the runtime's decisions on the query answers: `alerts`, `chat_language`, `highlight.h`) | `vigil_runtime` | `vigil_core` (and the query records' header) | std only | JNI, Windows, OpenGL, the engine model |
+| `game/` (the runtime's decisions on the query answers: `alerts`, `chat_language`, `highlight.h`) | `vigil_runtime` | `vigil_core` (and the query records' header) | std only | JNI, Windows, OpenGL, the engine host |
 | `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_runtime`, `vigil_shadow`, `vigil_services_driver`, `vigil_ui_driver` | JNI, Win32 hooks | — |
 | launcher | `VigilApp` → `Vigil.exe` | `vigil_toolkit`, `vigil_core` | Win32, BCrypt, version.lib | JNI |
 
-The library split is enforced by the linker: `vigil_detection` (the engine model) links only
-`vigil_core`, and `vigil_shadow_core` only `vigil_detection`, so any accidental dependency on
-Windows, the UI or the network fails the build. Since P7C-1 `Vigil.dll` links no C++ drawing code at
+The library split is enforced by the linker: `vigil_detection` links only `vigil_core`, so any
+accidental dependency on Windows, the UI or the network fails the build. Since P7C-1 `Vigil.dll` links no C++ drawing code at
 all: the C++ interface was removed and what stays of the C++ toolkit (`vigil_toolkit`) is linked only
 by the launcher, the preview's GL helpers and the UI fixtures tool. Everything that runs the engine — the DLL, the
-preview, the engine-level suites, `VigilReplay`, `VigilParity`, `VigilFormats`, `VigilShadow` —
-links `vigil_shadow` and runs the Rust engine through the engine host, as the product does.
+preview, the host suites, `VigilParity`, `VigilFormats`, `VigilShadow` — links `vigil_shadow` and runs
+the Rust engine through the engine host, as the product does. Since the **P7D completion** there is no
+C++ engine model, view or C++ declaration left: the Rust engine's state crosses the C ABI only as the
+runtime's query records, the interface's reads (inside Rust) and the tools' readouts (dump, digests,
+`vigil_rs_engine_parity`).
 
 **Rust (`rust/`, RUST_PLAN P2–P5).** A Cargo workspace beside the C++ tree. Its engine is linked into
 `Vigil.dll` (`vigil-ffi` → `vigil_rs.lib`, C ABI `src/shadow/vigil_rs.h`) and is **Vigil's detection
@@ -115,7 +116,7 @@ P7C-1** (P7C_COMPLETION_PLAN.md); what it drew and did is the frozen reference
 (`tests/fixtures/ui-reference`):
 
 * **Data.** The Rust interface reads the **Rust engine directly**: the frame is given the engine's
-  handle (`vigil_rs_ui_render`), never the view. Its marks edits are queued and applied to the engine
+  handle (`vigil_rs_ui_render`), never a C++ copy of it (the view, removed at the P7D completion). Its marks edits are queued and applied to the engine
   after the frame (so the frame reads one consistent state; a panic there poisons the engine, which
   the host restarts). Without a running engine it keeps its own marks store. Saved profiles are its
   own `SnapshotStore` (`vigil-formats`/`vigil-detection`). What stays C++ it reads through the **host
@@ -159,14 +160,14 @@ are `core/key_names.*` (shared with the launcher). The engine settings are decla
 declaration** (`vigil_rs_schema_document`, parsed by `detection::schemaFromJson`; each warning
 predicate is `vigil_rs_schema_warns`), and the host owns the configuration (`EngineHost::setConfig`).
 
-**What remains in `src/detection` (until the P7D completion).** The engine *model*: the C++ `Engine`
-the view is made of (`Engine`, `Session`, `PlayerRecord`, `MatchTracker`, alerts, marks…), now read only
-by the host's checked reference, the fallback and the offline tools and suites; the C++ *declaration*
-(every check's identity, indicators, parameters, presets and warnings, and the global parameters),
-which the view declares and the host proves equal to the Rust one at every start; and code that is not
-the engine — the marks store, saved profiles, traces, outcomes, the configuration document and the
-settings binding. None of it computes a detection. The completion's deletions are listed in
-docs/RUST_P7D_REPORT.md §7.
+**What remains in `src/detection` (since the P7D completion).** `config.*` (the `ConfigSchema` the
+Rust declaration is parsed into, the `EngineConfig` snapshot, their JSON documents), `config_binding.*`
+(the declaration's registration in the settings registry, `configFromSettings`, `ConfigCache`,
+`SettingsSync`), `types.h` (the `WorldFrame` the sampler fills) and `trace.*` (the trace recorder and
+reader). None of it computes a detection; it moves to Rust with the runtime and the registry (P9).
+The C++ engine model — `Engine`, `Session`, `PlayerRecord`, `MatchTracker`, the checks' C++
+declaration, the marks store, saved profiles, outcomes — was removed with the view
+(docs/RUST_P7D_COMPLETION_REPORT.md).
 
 ## 2. Data flow (one client tick)
 
@@ -180,7 +181,7 @@ docs/RUST_P7D_REPORT.md §7.
         │                          (+ optional TraceWriter: the same frame to traces/*.vtrace)
         ▼
      host.frame(WorldFrame) ───── shadow/host.cpp
-        inputs ──────── the UI's configuration and marks edits, if they changed → the Rust engine
+        inputs ──────── the configuration, if it changed → the Rust engine (its digest checked)
         Rust engine ─── vigil_rs_engine_frame (C ABI), the pipeline:
         match tracker ─ phase & scene (Lobby · Queue · Match · Post-game · Replay)
         tracks ──────── per entity history (positions, swings, air segments, data quality)
@@ -190,11 +191,8 @@ docs/RUST_P7D_REPORT.md §7.
         checks ──────── evidence (with behavioral envelope) → ConfidenceModel → Detection/Alert
         combat ──────── attributed hits → onCombat / onHitTaken
         log ─────────── the Rust engine's queued "detections" lines → core/log
-        view ────────── vigil_rs_engine_view → the view (the checked reference, until the P7D
-                        completion); checked with the digests against Rust (pulse, marks, one sweep
-                        slot); a full update repairs
-        queries ─────── vigil_rs_engine_query: state, players, new alerts — compared with the view's
-                        answers (the first difference logged and written; the runtime keeps Rust's)
+        check ───────── the configuration the Rust engine runs = the one it was given
+        queries ─────── vigil_rs_engine_query: state, players, new alerts (cached per call)
         failure ─────── a fresh Rust engine with a new session (once per game start); a second
                         failure stops detection until the game restarts
      utilities.update ─ Auto Who, party detectors, Fast Buy: each call answered by the Rust services
@@ -211,21 +209,24 @@ docs/RUST_P7D_REPORT.md §7.
                        from the Rust theme (vigil_rs_theme_highlight)
 ```
 
-**The engine host (RUST_PLAN P5).** `shadow::EngineHost` (src/shadow/host.*) owns the Rust engine
-and the view. Since the P7D switch the runtime reads the Rust engine through the host's queries; the
-view is the checked reference (and, with the hidden `diagnostics.viewQueries`, the fallback read path),
-read directly only by the offline tools and suites (`host.engine()`); an engine that is not running
-answers no players and no alerts. The Rust interface reads the Rust engine itself (§1). Edits reach the engine only as inputs: the settings through the registry snapshot (as since P1), the
-marks by revision before the next call — the Rust engine saves them. The Rust engine is the only
+**The engine host (RUST_PLAN P5, P7D).** `shadow::EngineHost` (src/shadow/host.*) owns the Rust
+engine. The runtime reads it through the host's queries (since the P7D switch); an engine that is not
+running answers no players and no alerts. The Rust interface reads the Rust engine itself (§1). Edits
+reach the engine only as inputs: the settings through the registry snapshot (as since P1), the marks
+as the interface's edits, applied by the interface's own code on the engine after its frame
+(`vigil_app::state::apply_edits`; the offline tools through `vigil_rs_engine_edit_marks`, ABI 8) — the
+Rust engine saves them. Until the P7D completion the host also kept a C++ copy of the engine's state
+(the view), checked after every call, as the runtime's reference and hidden fallback; it was removed
+with the C++ engine model after L28. The Rust engine is the only
 writer of the marks, history and journal; its "detections" lines go through the host to
 `core/log`. The host is in one of four states (P5_COMPLETION_PLAN.md §3.2):
 
 | State | When | Detection | The user's marks |
 |---|---|---|---|
 | Running | The Rust engine started | Rust | Saved by the Rust engine |
-| Restarted | It failed (a caught panic, a refusal, a view it cannot be shown through) and a fresh one took over with a new session — at most once per game start; the interface and the alert sequence follow it (`engineGeneration`, given to every interface frame) | Rust | Saved by the fresh Rust engine (an edit the failed one never received is pushed) |
-| Stopped | A second failure, or the restart failed | None until the game restarts | Saved by the UI-side marks store, which becomes the file's writer without reloading |
-| Unavailable | The Rust engine could not start | None until the game restarts | The marks store loads and saves the file |
+| Restarted | It failed (a caught panic, a refusal, another configuration than it was given) and a fresh one took over with a new session — at most once per game start; the interface and the alert sequence follow it (`engineGeneration`, given to every interface frame) | Rust | Saved by the fresh Rust engine, which loads the file |
+| Stopped | A second failure, or the restart failed | None until the game restarts | Saved by the interface's standby store (`vigil-app`, a Rust marks store on the file), which loads the file |
+| Unavailable | The Rust engine could not start | None until the game restarts | The interface's standby store loads and saves the file |
 
 Before P5 completed, the host also ran the C++ engine — beside the Rust engine as the standby
 (compared after every frame, the failover partner), or as the driver in the hidden fallback mode
@@ -277,23 +278,16 @@ change in the middle of `Engine::onFrame`.
 
 | Module | Responsibility |
 |---|---|
-| `detection/engine.*` | The engine model: the state the view fills (records, alerts, statistics, match, marks) — the runtime's checked reference until the P7D completion — `playerState`, and the global parameters' declaration |
-| `detection/config.*` | `ConfigSchema` (the engine's parameter declaration), `EngineConfig` (the snapshot it runs on), their JSON documents |
-| `detection/config_binding.*` | The only detection code that knows the settings registry: registration, snapshots, sync, presets |
-| `detection/check.*`, `checks/*` | One file per check: its declaration (identity, explanation, indicators, parameters, presets, warnings, required signals); the evaluation is Rust (`vigil-detection/src/checks`) |
-| `detection/evidence.*` | Evidence and the behavioral envelope (`deriveEnvelope`, used by profile import), the confidence model's displayed value |
-| `detection/match.*`, `roster.*` | Game phases and scenes (state); entity kinds and name/UUID rules |
-| `detection/marks.*` | The user's decisions (watch, confirmed, exempt), name binding |
-| `detection/snapshot.*` | Saved profiles: format, capture, store, export/import |
-| `detection/trace.*`, `replay.*` | Diagnostic traces and outcome comparison |
-| `shadow/host.*` | The engine host: the Rust engine, its inputs (the configuration it owns, the marks), files and log lines, the Rust declaration, the runtime's queries and their checked reference, the view and its checks, restart and stop |
+| `detection/config.*` | `ConfigSchema` (the engine's parameter declaration, parsed from the Rust engine's), `EngineConfig` (the snapshot it runs on), their JSON documents |
+| `detection/config_binding.*` | The only detection code that knows the settings registry: registration, snapshots, sync |
+| `detection/types.h` | `WorldFrame`, `PlayerFrame`: what the sampler fills and the C ABI marshals |
+| `detection/trace.*` | Diagnostic traces (the recorder and the reader) |
+| `core/clock.*` | The epoch clock the trace header reads |
+| `shadow/host.*` | The engine host: the Rust engine, its configuration (owned, pushed and checked after every call), files and log lines, the Rust declaration, the runtime's queries, restart and stop |
 | `shadow/engine_queries.*` | The runtime's query answers (ABI 7 records): `RuntimeState`, `RuntimeAlert`, `RuntimePlayer`, bounded decoders, comparison |
-| `shadow/view_reference.*` | The same answers built from the view (the checked reference and the fallback; until the P7D completion) |
 | `game/chat_language.*`, `game/alerts.*`, `game/highlight.h` | `vigil_runtime`: the chat alert lines, the briefing and its clock, the highlight style and hook trigger, `/vigil` lookups — pure functions of the query answers |
-| `shadow/view.*` | The view of the Rust engine (reader of `view.rs` updates) and `EngineAccess`, the only door into model internals |
-| `shadow/rust_engine.*` | One Rust engine behind the C ABI: start checks, frame marshalling, documents, digests, view, log queue |
-| `shadow/digest.*`, `dump.*` | Digests (twins of `vigil-detection/src/digest.rs`; the view check) and the `VigilParity` full-state dump |
-| `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start; ABI 3 adds the services, ABI 4 the identity service's handle, ABI 5 the interface, ABI 6 the highlight colors, ABI 7 the runtime's queries and the declaration) |
+| `shadow/rust_engine.*` | One Rust engine behind the C ABI: start checks, frame marshalling, documents, digests, queries, marks edits, parity readouts, dump, log queue |
+| `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start; ABI 3 adds the services, ABI 4 the identity service's handle, ABI 5 the interface, ABI 6 the highlight colors, ABI 7 the runtime's queries and the declaration, ABI 8 removes the view and adds the marks edits and the parity readouts) |
 | `shadow/ui_driver.*` | The interface (P7C-1): the Rust interface and its failure handling (running, restarted, stopped, unavailable), the thread rule, the highlight colors; the App-shaped calls the runtime and the preview make; Diagnostics *Interface* |
 | `shadow/rust_ui.*` | The Rust interface behind ABI 5/6: the host bridge's answers (settings, identity, activity, status, faces, log) and actions, each catching every exception; the font resources; the probes the harness compares; reference mode (fixed version and log times) for the instruments |
 | `shadow/ui_host.h` | `ui::Host` and its status structs: what the runtime (and the preview) give the interface |
@@ -329,14 +323,15 @@ VALIDATION.md §9). A deliberate change of any point below is a behavior change,
 * **Configuration document:** `{"kind":"vigil-engine-config","format":1,"values":{key: value}}`,
   in schema order, switches as JSON booleans, numbers exact. Unknown keys are ignored and missing
   ones keep their default; wrong types and newer formats are refused. The declaration itself is
-  `tests/fixtures/engine-schema.json` (`VigilReplay --engine-schema`).
+  `tests/fixtures/engine-schema.json` (`VigilFormats declaration`).
 * **Output:** `Session` records (per player: evidence with values and envelopes, per-check
   confidence history, detections, timeline, behavior stats), alerts, engine stats; plus write-only
   diagnostic lines to `core/log` ("detections" channel), which never influence a decision.
 * **Determinism:** the same frames and configuration produce the same outcome. Wall-clock time is
   used only for statistics (tick cost) and epoch stamps on marks/history, never for decisions.
-* **Comparison:** `detection/replay.h` reduces an engine's state to an outcome (per player and
-  check: observations, detections, confidence) that two implementations must agree on;
+* **Comparison:** an outcome (`vigil-detection/src/replay.rs`, `replay-check`; `detection/replay.h`
+  until the P7D completion) reduces an engine's state to what two implementations must agree on (per
+  player and check: observations, detections, confidence);
   `VigilParity` compares the *full* state (every evidence value, contribution, timeline entry and
   alert) across a scenario corpus and every parameter (VALIDATION.md §4).
 * **Order is part of the contract:** the engine visits entities in `std::unordered_map<int, …>`
@@ -348,7 +343,7 @@ VALIDATION.md §9). A deliberate change of any point below is a behavior change,
   output (512-byte buffer); a port reproduces the UCRT's formatting, including ties, signed zeros
   and non-finite values (`printf`, proven against `printf.txt`). The "detections" log lines are
   `log::writef` messages (2 048-byte buffer).
-* **Sort order of ties is part of the contract:** `Marks::all()` and the saved-profile list are
+* **Sort order of ties is part of the contract:** the marks' `all()` and the saved-profile list are
   sorted with `std::sort`, which is not stable above 32 elements; a port reproduces MSVC's
   introsort (`msvcsort`, proven against `sort-order.txt`).
 * **Wall clock and local time are host inputs:** the journal file name, history `lastSeen`, mark
@@ -369,10 +364,10 @@ VALIDATION.md §9). A deliberate change of any point below is a behavior change,
 6. Persisted formats carry a format number; readers never destroy what they don't understand.
 7. Every Rust entry point catches panics (RUST_PLAN §5); a failure restarts or stops the engine, it
    never reaches the game. Nothing crosses the C ABI but data; nothing is freed on the other side.
-8. One writer per file: the Rust engine while it runs; the UI-side marks store only when no Rust
-   engine is left. The view never computes; the engine model has no code that could.
-9. Only `shadow/` touches the model's internals, and only through `detection::EngineAccess`; the
-   services' internals only through `ServicesAccess`.
+8. One writer per file: the Rust engine while it runs; the interface's standby store only when no
+   Rust engine is left.
+9. No C++ copy of the engine's state (since the P7D completion): the runtime reads the engine's
+   answers, the tools its readouts; the services' internals only through `ServicesAccess`.
 10. One implementation of each service, and one transport: the Rust services decide, the C++ side
     only carries their calls and shows their state (the façade's view never computes). Each request
     is sent once, through the host's transport.

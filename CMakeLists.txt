@@ -35,7 +35,7 @@ project(Vigil VERSION ${VIGIL_VERSION_MAJOR}.${VIGIL_VERSION_MINOR}.${VIGIL_VERS
 
 option(VIGIL_BUILD_DLL "Build Vigil.dll and Vigil.exe (requires JNI headers from a JDK)" ON)
 option(VIGIL_BUILD_PREVIEW "Build the standalone UI preview harness" ON)
-option(VIGIL_BUILD_TESTS "Build the test suites and the trace replay tool" ON)
+option(VIGIL_BUILD_TESTS "Build the test suites and the validation tools" ON)
 option(VIGIL_WARNINGS_AS_ERRORS "Treat compiler warnings as errors (CI)" OFF)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -59,9 +59,11 @@ include_directories("${VIGIL_GENERATED_DIR}")
 # ── Libraries ────────────────────────────────────────────────────────────────────────────────
 # The split is a dependency rule, enforced by the linker (docs/ARCHITECTURE.md):
 #   vigil_core       json, logging, paths, settings registry          (std + shell32 for paths)
-#   vigil_detection  the engine model and declaration the UI reads, the marks store, profiles,
-#                    traces and outcomes: pure C++, depends only on vigil_core. The detection
-#                    engine itself is Rust (rust/, linked below; RUST_PLAN.md P5)
+#   vigil_detection  what the C++ host keeps of detection (RUST_PLAN.md P7D completion): the
+#                    configuration types and documents (the Rust engine's declaration read back), the
+#                    settings binding, the frame types the game adapter fills and the trace
+#                    recorder: pure C++, depends only on vigil_core. The detection engine, the marks,
+#                    profiles and history are Rust (rust/, linked below; RUST_PLAN.md P5, P7D)
 #   vigil_services   the services' C++ side: the HTTPS transport, the identity façade (a view of the
 #                    Rust identity service), the utilities' settings and activity log (depends on
 #                    vigil_core). The services themselves are Rust (RUST_PLAN.md P7A, below)
@@ -71,6 +73,7 @@ include_directories("${VIGIL_GENERATED_DIR}")
 # Nothing in vigil_detection may include JNI, OpenGL, WinHTTP or <windows.h>.
 add_library(vigil_core STATIC
     src/core/json.cpp
+    src/core/clock.cpp
     src/core/key_names.cpp
     src/core/log.cpp
     src/core/paths.cpp
@@ -80,28 +83,9 @@ target_include_directories(vigil_core PUBLIC src "${VIGIL_GENERATED_DIR}")
 target_link_libraries(vigil_core PUBLIC shell32 ole32 user32)
 
 add_library(vigil_detection STATIC
-    src/detection/check.cpp
     src/detection/config.cpp
     src/detection/config_binding.cpp
-    src/detection/engine.cpp
-    src/detection/evidence.cpp
-    src/detection/marks.cpp
-    src/detection/match.cpp
-    src/detection/roster.cpp
-    src/detection/replay.cpp
-    src/detection/session.cpp
-    src/detection/snapshot.cpp
     src/detection/trace.cpp
-    src/detection/checks/autoblock.cpp
-    src/detection/checks/autoclicker.cpp
-    src/detection/checks/bhop.cpp
-    src/detection/checks/killaura.cpp
-    src/detection/checks/noslow.cpp
-    src/detection/checks/reach.cpp
-    src/detection/checks/registry.cpp
-    src/detection/checks/scaffold.cpp
-    src/detection/checks/speed.cpp
-    src/detection/checks/velocity.cpp
 )
 target_link_libraries(vigil_detection PUBLIC vigil_core)
 
@@ -127,24 +111,16 @@ target_include_directories(vigil_toolkit PUBLIC src)
 target_link_libraries(vigil_toolkit PUBLIC opengl32 gdi32 user32)
 
 # ── The engine: Rust, behind the engine host (RUST_PLAN.md P4, P5; P5_COMPLETION_PLAN.md) ─────
-#   vigil_shadow_core  the shadow digests, the full-state dump and the view of the Rust engine
-#                      (pure C++ over the engine model)
-#   vigil_shadow       the engine host (host.*: the Rust engine, the view and its checks, restart
-#                      and stop) and the Rust engine's C ABI wrapper, over vigil_rs.lib
+#   vigil_shadow       the engine host (host.*: the Rust engine, its configuration, log, restart
+#                      and stop, the runtime's queries) and the Rust engine's C ABI wrapper, over
+#                      vigil_rs.lib. Since the P7D completion no C++ copy of the engine's state exists
+#                      (the view, its digests and dump were removed with the C++ engine model)
 # VIGIL_RUST_ENGINE (on by default, needs cargo) builds vigil_rs.lib (rust/crates/vigil-ffi). Since
 # the C++ engine was removed, everything that runs an engine needs it: Vigil.dll, the preview, the
 # engine-level suites and the tools; since the C++ services were removed (P7A) the services suites
 # too; since the C++ interface was removed (P7C-1) the interface's harnesses too. Without it only
 # the toolkit fixtures build.
 option(VIGIL_RUST_ENGINE "Build the Rust engine (vigil_rs.lib) and everything that runs it (needs cargo)" ON)
-add_library(vigil_shadow_core STATIC
-    src/shadow/digest.cpp
-    src/shadow/dump.cpp
-    src/shadow/view.cpp
-    src/shadow/view_reference.cpp   # P7D: the runtime's queries answered by the view (the checked reference)
-    src/shadow/engine_queries.cpp   # P7D: the query records (kept at the completion)
-)
-target_link_libraries(vigil_shadow_core PUBLIC vigil_detection)
 # RUST_PLAN.md P7D (P7D_PLAN.md §3.4): the runtime's decisions on the engine's query answers — the chat
 # alert lines, the match briefing, the highlight style, the world-hook trigger, the /vigil <player>
 # lookup — without JNI, so the offline harness runs the runtime's real code (VigilShadow --runtime).
@@ -195,8 +171,8 @@ if(VIGIL_RUST_ENGINE)
     # native-static-libs`; the static CRT, libcmt, is already the C++ default with /MT).
     set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
                           INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32")
-    add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp)
-    target_link_libraries(vigil_shadow PUBLIC vigil_shadow_core vigil_rs)
+    add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp src/shadow/engine_queries.cpp)
+    target_link_libraries(vigil_shadow PUBLIC vigil_detection vigil_rs)
     add_dependencies(vigil_shadow vigil_rs_build)
     # RUST_PLAN.md P7A (P7A_COMPLETION_PLAN.md §3): the utilities and identity tools are the Rust
     # services. The clients UtilitiesRuntime calls and the view's digests (services_script,
@@ -263,7 +239,7 @@ if(VIGIL_BUILD_PREVIEW)
     target_compile_definitions(VigilPreview PRIVATE VIGIL_PREVIEW_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/preview")
 endif()
 
-# ── Tests and the trace replay tool ──────────────────────────────────────────────────────────
+# ── Tests and the validation tools ───────────────────────────────────────────────────────────
 if(VIGIL_BUILD_TESTS)
     enable_testing()
     # P7C-1: the C++ interface's suite (ui_logic) was removed with it; its tests are retired in the
@@ -277,34 +253,28 @@ if(VIGIL_BUILD_TESTS)
     add_test(NAME ui_fixtures COMMAND VigilUiFixtures check "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ui")
 
     # Everything that runs the engine runs the Rust engine as Vigil.dll does, through the engine
-    # host (tests/engine_world.h, RUST_PLAN.md P5): the engine-level suites, the tools and the
-    # offline host harness.
+    # host (src/shadow/host.h, RUST_PLAN.md P5): the host suites, the tools and the offline host
+    # harness. Since the P7D completion the C++ model suites (detection, records, validation) are
+    # retired (tests/test-parity.json): their Rust twins run in rust/crates/vigil-detection.
     if(VIGIL_RUST_ENGINE)
-        add_executable(detection_tests tests/detection_tests.cpp)
-        target_link_libraries(detection_tests PRIVATE vigil_shadow)
-        add_test(NAME detection COMMAND detection_tests)
-
-        add_executable(records_tests tests/records_tests.cpp)
-        target_link_libraries(records_tests PRIVATE vigil_shadow)
-        add_test(NAME records COMMAND records_tests)
-
-        add_executable(validation_tests tests/validation_tests.cpp)
-        target_link_libraries(validation_tests PRIVATE vigil_shadow)
-        add_test(NAME validation COMMAND validation_tests)
-        # Golden traces and format fixtures are read from the source tree (tests/traces, tests/fixtures).
-        target_compile_definitions(validation_tests PRIVATE VIGIL_TRACE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/traces"
-                                                            VIGIL_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
-
-        add_executable(VigilReplay tools/replay/replay.cpp)
-        target_link_libraries(VigilReplay PRIVATE vigil_shadow)
+        # The C++ host code the model suites also tested (RUST_PLAN.md P7D completion): the settings
+        # registry, the configuration documents and binding against the Rust declaration, traces.
+        add_executable(host_tests tests/host_tests.cpp)
+        target_link_libraries(host_tests PRIVATE vigil_shadow)
+        target_compile_definitions(host_tests PRIVATE VIGIL_TRACE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/traces"
+                                                      VIGIL_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+        add_test(NAME host COMMAND host_tests)
 
         # Full-state parity probe over the scenario corpus and generated scenarios (tests/corpus.h,
-        # tests/generator.h), compared with the C++ engine's frozen outputs (tests/fixtures/engine-reference).
+        # tests/generator.h): the Rust engine through the engine host, compared with the C++ engine's
+        # frozen outputs (tests/fixtures/engine-reference).
         add_executable(VigilParity tools/parity/parity.cpp)
         target_link_libraries(VigilParity PRIVATE vigil_shadow)
+        target_compile_definitions(VigilParity PRIVATE VIGIL_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 
         # Format fixtures shared with the Rust side (P2_PLAN.md): canonical forms, generators, and a
-        # check that the committed fixtures are exactly what this build produces.
+        # check that the committed fixtures are exactly what this build produces (the model's
+        # fixtures are frozen since the P7D completion: vigil-formats checks them).
         add_executable(VigilFormats tools/formats/formats.cpp)
         target_link_libraries(VigilFormats PRIVATE vigil_shadow)
         add_test(NAME format_fixtures COMMAND VigilFormats check "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/formats")
@@ -314,14 +284,14 @@ if(VIGIL_BUILD_TESTS)
         target_link_libraries(shadow_tests PRIVATE vigil_shadow)
         target_compile_definitions(shadow_tests PRIVATE VIGIL_TRACE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/traces")
         add_test(NAME shadow COMMAND shadow_tests)
-        add_executable(VigilShadow tools/shadow/shadow.cpp tools/shadow/runtime_reference.cpp)
+        add_executable(VigilShadow tools/shadow/shadow.cpp)
         target_link_libraries(VigilShadow PRIVATE vigil_shadow vigil_runtime)
         add_test(NAME shadow_mode COMMAND VigilShadow --all --count 1000 --work "${CMAKE_BINARY_DIR}/shadow-mode"
                  --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
                  --expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/host-sessions.txt")
         # RUST_PLAN.md P7D: the runtime's data path — its real decision code (vigil_runtime) on the Rust
-        # engine's queries, against the pre-switch code on the view and the frozen outputs
-        # (P7D_PLAN.md §4 V2).
+        # engine's queries, against the frozen outputs (P7D_PLAN.md §4 V2; since the P7D completion
+        # the pre-switch code on the view is gone, and the frozen outputs are the reference).
         add_test(NAME shadow_runtime COMMAND VigilShadow --runtime --count 1000 --work "${CMAKE_BINARY_DIR}/shadow-runtime"
                  --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
                  --runtime-expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/runtime-outputs.txt")
@@ -369,6 +339,11 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
              COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/cross_formats.py"
                      --cpp "$<TARGET_FILE:VigilFormats>" --rust "${VIGIL_CARGO_TARGET}/release/vigil-fmt.exe"
                      --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" --work "${CMAKE_BINARY_DIR}/format-round-trips")
+    # The golden trace replays to its committed outcome through the Rust engine (VigilReplay's check
+    # until the P7D completion removed it with the C++ engine model).
+    add_test(NAME golden_outcome
+             COMMAND "${VIGIL_CARGO_TARGET}/release/replay-check.exe" "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.expect.json" --strict --engine)
     # P3A/P3B (since P5: against the C++ engine's frozen outputs): the Rust engine, natively and
     # through the engine host, against what the C++ engine produced — full state, persistence sinks
     # and marks scripts, byte for byte (docs/VALIDATION.md §9).
@@ -378,12 +353,12 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                      --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference"
                      --work "${CMAKE_BINARY_DIR}/engine-parity" --count 1000)
     # P3B: every C++ engine test has a Rust counterpart of the same name, with the same expectations
-    # and the same frames (tests/test-parity.json, docs/VALIDATION.md §10); the C++ suites now drive
-    # the Rust engine through the engine host, and the three retired tests keep their record.
+    # and the same frames (tests/test-parity.json, docs/VALIDATION.md §10); the retired C++ tests
+    # (since the P7D completion every engine-level suite) keep the record of their last run.
     add_test(NAME test_parity
              COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
                      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/test_parity.py"
-                     --cpp-dir "$<TARGET_FILE_DIR:detection_tests>" --rust-dir "${CMAKE_CURRENT_SOURCE_DIR}/rust" --cargo "${CARGO}")
+                     --cpp-dir "$<TARGET_FILE_DIR:feature_tests>" --rust-dir "${CMAKE_CURRENT_SOURCE_DIR}/rust" --cargo "${CARGO}")
     # P6, since the P7A completion against the C++ services' frozen results: the frozen sessions'
     # events through the native Rust services (vigil-services run) and through the ABI (VigilServices
     # --replay): every result line and every request identical (docs/VALIDATION.md §13).

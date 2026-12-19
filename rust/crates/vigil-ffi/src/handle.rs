@@ -1,30 +1,28 @@
 //! The engine behind one ABI handle (safe code only; `abi.rs` turns C arguments into these calls).
 //!
-//! A handle plays one of two roles (P5_PLAN.md §3.1), decided by the host:
+//! The host ([`Handle::set_paths`]) makes the engine the only writer of the marks file, the
+//! cross-session history and the session journal, and takes its "detections" log messages from a
+//! queue ([`Handle::take_log`]) to write them with its own `core/log`. The runtime reads the engine
+//! through the queries ([`Handle::query`], ABI 7) and the Rust interface reads it directly (ABI 5).
 //!
-//! * **shadow** (P4, and the C++ fallback mode of P5; unused by the host since the C++ engine was
-//!   removed, kept in ABI 2): the engine has no file of its own — its marks come from documents and
-//!   are never saved, its history comes from bytes and is never flushed, it has no journal
-//!   directory and no log sink. It cannot write any of the user's files.
-//! * **primary** (P5; what the host uses): [`Handle::set_paths`] makes it the only writer of the marks
-//!   file, the cross-session history and the session journal, and queues its "detections" log
-//!   messages for the host, which writes them with its own `core/log` ([`Handle::take_log`]). The
-//!   host reads its state through the view ([`Handle::view`], `vigil_detection::view`) and pushes the
-//!   marks the user edits in the C++ UI ([`Handle::set_user_marks`]).
+//! ABI 8 (RUST_PLAN.md P7D completion, P7D_COMPLETION_PLAN.md §3.1): the C++ view and its feed
+//! (`vigil_detection::view`), the marks the C++ UI used to push whole, and the P4 shadow role (marks and
+//! history given as documents) were removed. Two functions for the offline host harness were added: one
+//! marks edit applied by the interface's own code ([`Handle::edit_marks`]) and the parity readouts the
+//! harness used to take from the C++ engine model ([`Handle::parity`]).
 
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use vigil_app::state::{MarkEdit, apply_edits};
 use vigil_detection::digest;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::Text;
-use vigil_detection::marks::Marks;
-use vigil_detection::parity::{Out, dump_engine};
+use vigil_detection::marks::MarkKind;
+use vigil_detection::parity::{Out, RecordsText, dump_engine, engine_line, records_text, summary_line};
 use vigil_detection::sinks::LogSink;
-use vigil_detection::view::{ViewSender, ViewStats, decode_marks};
 use vigil_formats::config::EngineConfig;
-use vigil_formats::marks::MarksFile;
 use vigil_formats::trace::WorldFrame;
 
 /// At most this many log messages wait for the host; older ones are dropped (and counted) — a host
@@ -105,16 +103,107 @@ impl Record {
     }
 }
 
+/// ABI 8 marks edit operations (`vigil_rs_engine_edit_marks`; P7D_COMPLETION_PLAN.md §3.1): the
+/// interface's [`MarkEdit`]s, one per record.
+pub const EDIT_WATCH: u32 = 1;
+pub const EDIT_CONFIRM: u32 = 2;
+pub const EDIT_UNCONFIRM: u32 = 3;
+pub const EDIT_EXEMPT: u32 = 4;
+pub const EDIT_NOTE: u32 = 5;
+pub const EDIT_REASONS: u32 = 6;
+pub const EDIT_REMOVE: u32 = 7;
+pub const EDIT_ADD_BY_NAME: u32 = 8;
+
+/// ABI 8 parity readouts (`vigil_rs_engine_parity`): `PARITY_SUMMARY` — `summary_line(engine, arg)`, the
+/// generated runs' summary line; `PARITY_RECORDS` — `i32` captured, `i32` round-trip failures, text
+/// profiles, `i32` with history, text prior (`parity::records_text`); `PARITY_ENGINE` — the dump's first
+/// line (`parity::engine_line`: the engine's flags, `recording` among them), cheap enough for every frame.
+pub const PARITY_SUMMARY: u32 = 1;
+pub const PARITY_RECORDS: u32 = 2;
+pub const PARITY_ENGINE: u32 = 3;
+
+/// Reads a little-endian record (the encoding of [`Record`]); every read refuses a short record.
+#[derive(Debug)]
+struct Reader<'a> {
+    b: &'a [u8],
+    at: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        let end = self.at.checked_add(n).filter(|&e| e <= self.b.len()).ok_or("marks edit: the record is too short")?;
+        let s = &self.b[self.at..end];
+        self.at = end;
+        Ok(s)
+    }
+    fn u8(&mut self) -> Result<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+    fn u32(&mut self) -> Result<u32, String> {
+        let mut a = [0u8; 4];
+        a.copy_from_slice(self.take(4)?);
+        Ok(u32::from_le_bytes(a))
+    }
+    fn f32(&mut self) -> Result<f32, String> {
+        Ok(f32::from_bits(self.u32()?))
+    }
+    fn text(&mut self) -> Result<Text, String> {
+        let n = self.u32()? as usize;
+        Ok(self.take(n)?.to_vec())
+    }
+}
+
+/// A marks edit record: `u32` op, text key, text name, `u8` on, `u32` n + n texts reasons, `f32`
+/// confidence, text note, `u32` kind (0 watch, 1 confirm, 2 exempt), text known key. Every field is
+/// present whatever the op; trailing bytes are refused.
+pub fn decode_edit(record: &[u8]) -> Result<MarkEdit, String> {
+    let mut r = Reader { b: record, at: 0 };
+    let op = r.u32()?;
+    let key = r.text()?;
+    let name = r.text()?;
+    let on = r.u8()? != 0;
+    let n = r.u32()? as usize;
+    if n > 1024 {
+        return Err(format!("marks edit: {n} reasons"));
+    }
+    let mut reasons = Vec::with_capacity(n);
+    for _ in 0..n {
+        reasons.push(r.text()?);
+    }
+    let confidence = r.f32()?;
+    let note = r.text()?;
+    let kind = match r.u32()? {
+        0 => MarkKind::Watch,
+        1 => MarkKind::Confirm,
+        2 => MarkKind::Exempt,
+        k => return Err(format!("marks edit: unknown kind {k}")),
+    };
+    let known_key = r.text()?;
+    if r.at != record.len() {
+        return Err("marks edit: trailing bytes".into());
+    }
+    Ok(match op {
+        EDIT_WATCH => MarkEdit::Watch { key, name, on },
+        EDIT_CONFIRM => MarkEdit::Confirm { key, name, reasons, confidence },
+        EDIT_UNCONFIRM => MarkEdit::Unconfirm { key },
+        EDIT_EXEMPT => MarkEdit::Exempt { key, name, on },
+        EDIT_NOTE => MarkEdit::Note { key, note },
+        EDIT_REASONS => MarkEdit::Reasons { key, reasons },
+        EDIT_REMOVE => MarkEdit::Remove { key },
+        EDIT_ADD_BY_NAME => MarkEdit::AddByName { name, kind, known_key },
+        _ => return Err(format!("marks edit: unknown op {op}")),
+    })
+}
+
 #[derive(Debug, Default)]
 pub struct Handle {
     engine: Engine,
-    view: ViewSender,
     log: Option<LogQueue>,
 }
 
 impl Handle {
     pub fn new() -> Handle {
-        Handle { engine: Engine::new(), view: ViewSender::new(), log: None }
+        Handle { engine: Engine::new(), log: None }
     }
 
     pub fn engine(&self) -> &Engine {
@@ -159,23 +248,7 @@ impl Handle {
         Ok(())
     }
 
-    /// Shadow role: the user's marks as a format-2 marks document (what `Marks::save` writes). They
-    /// are loaded without a path, so nothing is ever written back.
-    pub fn set_marks(&mut self, document: &[u8]) -> Result<(), String> {
-        let file = MarksFile::parse(document);
-        if file.read_only {
-            return Err(format!("marks document refused: {}", file.load_note.unwrap_or("read-only")));
-        }
-        self.engine.set_marks(Marks::load(&file));
-        Ok(())
-    }
-
-    /// Shadow role: the history file's bytes as the C++ engine read them (`None`: there was no file).
-    pub fn load_history(&mut self, bytes: Option<&[u8]>) {
-        self.engine.load_history(bytes);
-    }
-
-    /// Primary role: this engine becomes the writer of the user's files. Loads the history and the
+    /// This engine becomes the writer of the user's files. Loads the history and the
     /// marks from their files (as the C++ engine's `setHistoryPath` / `setMarksPath` do), takes the
     /// journal directory, and queues its log messages for the host from now on.
     pub fn set_paths(&mut self, history: &Path, marks: &Path, journal: &Path) {
@@ -187,11 +260,11 @@ impl Handle {
         self.log = Some(queue);
     }
 
-    /// Primary role: the marks after an edit in the C++ UI (`view::decode_marks`); saved as any
-    /// change is.
-    pub fn set_user_marks(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let marks = decode_marks(bytes)?;
-        self.engine.marks_mut().replace_from_user(marks);
+    /// ABI 8: one of the user's marks edits ([`decode_edit`]), applied exactly as the Rust interface
+    /// applies the edits of a frame (`vigil_app::state::apply_edits`) and saved as any change is.
+    pub fn edit_marks(&mut self, record: &[u8]) -> Result<(), String> {
+        let edit = decode_edit(record)?;
+        apply_edits(&mut self.engine, vec![edit]);
         Ok(())
     }
 
@@ -222,13 +295,28 @@ impl Handle {
         o.s
     }
 
-    /// The view update since the last one (`full`: everything).
-    pub fn view(&mut self, full: bool) -> Vec<u8> {
-        self.view.update(&self.engine, full)
-    }
-
-    pub fn view_stats(&self) -> ViewStats {
-        self.view.stats()
+    /// ABI 8: a parity readout ([`PARITY_SUMMARY`], [`PARITY_RECORDS`]); `None` for an unknown kind.
+    pub fn parity(&self, kind: u32, arg: &[u8]) -> Option<Vec<u8>> {
+        match kind {
+            PARITY_SUMMARY => Some(summary_line(&self.engine, arg)),
+            PARITY_RECORDS => {
+                let RecordsText { profiles, captured, round_trip_failures, prior, with_history } =
+                    records_text(&self.engine);
+                let mut b = Record::default();
+                b.i32(captured);
+                b.i32(round_trip_failures);
+                b.text(&profiles);
+                b.i32(with_history);
+                b.text(&prior);
+                Some(b.0)
+            }
+            PARITY_ENGINE => {
+                let mut o = Out::default();
+                engine_line(&self.engine, &mut o);
+                Some(o.s)
+            }
+            _ => None,
+        }
     }
 
     /// ABI 7 (P7D_PLAN.md §3.1): what the runtime reads of the engine, as a record (little-endian; text
@@ -299,7 +387,7 @@ impl Handle {
     }
 
     /// The queued log messages: `u64` dropped count, `u32` count, then each as channel and message
-    /// (`u32` length + bytes). Empty (dropped 0, count 0) for a shadow engine.
+    /// (`u32` length + bytes). Empty (dropped 0, count 0) before [`Handle::set_paths`].
     pub fn take_log(&mut self) -> Vec<u8> {
         let (lines, dropped) = self.log.as_ref().map(LogQueue::take).unwrap_or_default();
         let mut b = Vec::new();

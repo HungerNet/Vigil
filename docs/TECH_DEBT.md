@@ -1,20 +1,48 @@
 # Technical debt report
 
-Last reviewed in the Rust P7D switch pass (the runtime reads the Rust engine through ABI 7 queries; the C++ view is its checked reference for one release). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+Last reviewed in the Rust P7D completion pass (the C++ view, its checked reference and fallback, and the C++ engine model removed; ABI 8; P7 complete). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
+
+## Introduced deliberately in the Rust P7D completion (accepted)
+
+| Item | Why | When to revisit |
+|---|---|---|
+| Format fixtures without a C++ generator any more are **frozen**: `tests/fixtures/formats/checks.json`, `check-catalog.json`, `inputs/profile/session-*.json` and the canonical files of the outcome, marks and profile formats (`canon/{outcome,marks,profile}`); `VigilFormats` regenerates only what C++ still writes (JSON, traces, configuration documents, the CRT and container tables) | Their C++ writers were the engine model (P7D_COMPLETION_PLAN C2). The Rust suites still check every one of them (`vigil-formats/tests/fixtures.rs`, `vigil-detection/tests/declaration.rs`, `sinks.rs`) | — (a deliberate format change replaces the fixture in its pull request, reviewed) |
+| The marks scripts compare `vigil-parity` with the C++ marks store's **frozen** record (`marks-300-20261128.txt.gz`), no longer with a live second implementation | The C++ store was the engine model's; the Rust store is the product's (C3). Run twice: deterministic | — |
+| `VigilParity` takes the checks' ids and Sensitivity presets from the committed `checks.json` instead of the engine | No C++ declaration remains; the Rust suites prove `checks.json` = the Rust engine's checks, and a wrong preset changes every preset variant's line (falsification F11) | P9, if the registry's presets move into the Rust declaration document |
+| `vigil_rs_engine_edit_marks` and `vigil_rs_engine_parity` are in `Vigil.dll` although only the tools call them (as `dump` and `digest` already were) | The offline harnesses must drive the product's code (the interface's `apply_edits`, `vigil-parity`'s readouts) through the DLL's ABI; both are panic-contained and refuse malformed input | P9 (the host in Rust: the tools then call the crates) |
+| Diagnostics keeps the row label *Engine view* (now "direct · N reads" / "off"); the preview still shows "in game only" | Every frozen page reference stays valid (the label is in the captures); the value no longer describes a copy | The next deliberate refresh of the page references (P8 or later) |
+| The host reads the configuration's digest from the Rust engine after **every** call (one more ABI call per frame) | The view used to catch a Rust engine running another configuration; without it the host checks directly (falsification F15). Cost within the host's budget (docs/RUST_P7D_COMPLETION_REPORT.md §5) | — |
+| `"diagnostics.viewQueries"` may stay in users' `config.json` | Unknown keys are kept and written back (format rule); it does nothing | — |
+| The C++ host code the retired suites also tested — the settings registry, the configuration documents and binding, traces — is tested by a C++ suite (`host`) with no Rust twin | It is host code that P9 moves; its expectations would otherwise have been dropped with the model's suites (P7D_COMPLETION_PLAN A5) | **P9** (the registry and the runtime in Rust: the suite moves with them) |
+| The C ABI is version 8 (`vigil_rs_engine_edit_marks`, `vigil_rs_engine_parity`; `vigil_rs_engine_view`, `_set_user_marks`, `_set_marks`, `_load_history` removed) | Removing functions is an ABI change (§11.5); every other function and struct unchanged, the layout digest unchanged | — |
+
+## Resolved in the Rust P7D completion
+
+| Item | Resolution |
+|---|---|
+| ~~The view and the engine model stay one more release~~ (P7D switch, below) | **Removed**: the C++ engine model (`src/detection` `engine`, `session`, `match`, `roster`, `evidence`, `combat`, `check`, `checks/*`, `marks`, `snapshot`, `replay`), the view (`src/shadow/view.*`, `vigil-detection/src/view.rs`), its digests and dump (`src/shadow/digest.*`, `dump.*`), the checked reference (`view_reference.*`) and the fallback (`diagnostics.viewQueries`), `VigilReplay`, `runtime_reference.*`, `engine_world.h` and the three model suites (retired against their records) — 45 files, 7 336 lines |
+| ~~The comparison costs one Rust query round and one view build per engine call~~ | Gone with the view |
+| ~~The engine declaration exists twice in the build~~ | Only the Rust engine's remains (`vigil_rs_schema_document`) |
+| ~~`SettingsSync::sync(Engine&, registry)` stays~~ | Removed with the model, with `settingFor`, `applyPreset` and `isPresetControlled` |
+| ~~`tools/shadow/runtime_reference.*` keeps the pre-switch runtime code~~ | Deleted; the frozen `runtime-outputs.txt` stands alone (`shadow_runtime`) |
+| ~~`detection::EngineAccess` is a friend of the model~~ (P5) | Gone with the model |
+| ~~The ABI's shadow-role functions (`set_marks`, `load_history`) remain unused~~ (P5 completion) | Removed in ABI 8 |
+| ~~The marks the user edits are edited on the view's C++ marks store, then pushed~~ (P5) | The interface edits the Rust engine's marks itself (since P7C); the host's push and the stopped host's C++ store are gone (the interface's standby store saves edits when no engine runs) |
+| ~~`Fifo`/`Series` count pushes and replacements for the view~~ | The counters are gone with the view; the wrappers still allow only the C++ engine's mutations |
 
 ## Introduced deliberately in the Rust P7D switch (accepted)
 
 | Item | Why | When to revisit |
 |---|---|---|
 | **The view and the engine model stay one more release**, now as the runtime's **checked reference** and the hidden fallback (`diagnostics.viewQueries`): after every engine call the host compares the three query answers with the view's (`shadow/view_reference.*`) | RUST_PLAN §11.4: the C++ side of a subsystem is never removed in the release that switches it. The runtime's chat alerts, briefing and highlight changed their data source; L28 checks them live | **The P7D completion** (after L28 passes): the deletions of [docs/RUST_P7D_REPORT.md](RUST_P7D_REPORT.md) §7 — no new design |
-| The comparison costs one Rust query round and one view build per engine call (state and players; alerts only when new) | It is the reference; the runtime reads the cached Rust answers, so no read is paid twice. Measured within the frame budget (report §5) | With the view (the P7D completion) |
+| The comparison costs one Rust query round and one view build per engine call (state and players; alerts only when new) | It is the reference; the runtime reads the cached Rust answers, so no read is paid twice. Measured within the frame budget (report §5) | **Resolved** (the P7D completion) |
 | The engine declaration exists twice in the build: the Rust engine's (`vigil_rs_schema_document`, what the registry now registers) and the C++ model's (`Engine::initialize`, what the view declares) | The view is a C++ `Engine` and declares itself; the host proves the two equal at every start (`check_schema`) and the parse exact (`schemaToJson(schemaFromJson(doc)) == doc`) | With the model (the P7D completion) |
 | `detection::schemaFromJson` accepts only the declaration's 12 known units (`config.cpp` `kUnits`): `ParamRange::unit` is a `const char*` the settings registry keeps for the process, and `src/detection` may hold no mutable global state (`validate_repo engine-globals`, which caught a first, interning version) | A unit the Rust declaration adds needs one line there; until then the host refuses the declaration at start (logged) | If `ParamRange` ever owns its unit string |
-| `SettingsSync::sync(Engine&, registry)` (the old overload) stays | `validation_tests` (the registry binding against the model) still uses it | With the model (the P7D completion) |
+| `SettingsSync::sync(Engine&, registry)` (the old overload) stays | `validation_tests` (the registry binding against the model) still uses it | **Resolved** (the P7D completion) |
 | The runtime's chat, briefing and highlight logic is C++ (`vigil_runtime`: `chat_language.*`, `alerts.*`) over the query answers; the interface draws the same language in Rust (`vigil-app/src/suspicion.rs`) | The runtime writes chat and draws the highlight itself through JNI; it is now pure, offline-tested code (`VigilShadow --runtime`) | **P9** (the runtime in Rust) |
-| `tools/shadow/runtime_reference.*` keeps the pre-switch runtime code verbatim (reading the view) | V2's reference for this release; its outputs are frozen in `runtime-outputs.txt` | Deleted at the P7D completion; the frozen outputs stand alone |
+| `tools/shadow/runtime_reference.*` keeps the pre-switch runtime code verbatim (reading the view) | V2's reference for this release; its outputs are frozen in `runtime-outputs.txt` | **Resolved**: deleted at the P7D completion; the frozen outputs stand alone |
 | The preview's seed marks file and seed profile are frozen fixtures (`tests/fixtures/preview`), no longer written by the C++ model; outside `--fixed-clock` their dates read November 2023 instead of the run's day | The model wrote them; the preview must not need it. In reference mode (what every instrument uses) the bytes are identical to the baseline's | — (preview only) |
-| The C ABI is version 7 (`vigil_rs_engine_query`, `vigil_rs_schema_document`, `vigil_rs_schema_warns`, digest kind 6) | Adding functions is an ABI change (§11.5); every ABI 6 function and struct unchanged | — |
+| The C ABI is version 7 (`vigil_rs_engine_query`, `vigil_rs_schema_document`, `vigil_rs_schema_warns`, digest kind 6) | Adding functions is an ABI change (§11.5); every ABI 6 function and struct unchanged | — (version 8 since the P7D completion, above) |
 
 ## Resolved in the Rust P7D switch
 

@@ -1,9 +1,10 @@
 #pragma once
 // Vigil test simulator — a minimal vanilla 1.8.9 movement model and the frames of a simulated
 // world (FrameWorld), built exactly as the game adapter builds them. Shared by every engine-level
-// suite, the scenario corpus and the generator; tests/engine_world.h feeds them to the engine.
+// suite, the scenario corpus and the generator; the engine host (src/shadow/host.h) feeds them to the Rust engine.
 
-#include "../src/detection/engine.h"
+#include "../src/detection/config.h"
+#include "../src/detection/types.h"
 #include "../src/detection/trace.h"
 #include "test_framework.h"
 
@@ -140,7 +141,7 @@ struct Sim {
 
 // The frames of a simulated world, built exactly as the game adapter builds them (server relay
 // delay, cadence and freezes included). The corpus, the golden scenario and the generator use it
-// as it is; tests/engine_world.h adds the engine (World).
+// as it is; the engine host (src/shadow/host.h) runs them through the Rust engine.
 struct FrameWorld {
     std::vector<Sim*> sims;
     Tick tick = 1000;

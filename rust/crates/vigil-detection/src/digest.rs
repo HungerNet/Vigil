@@ -384,9 +384,10 @@ pub fn config(c: &EngineConfig) -> u64 {
 }
 
 /// The extras: what the other digests do not cover — the match tracker's whole state, the session's
-/// start, the marks' load state and the stall — the twin of the C++ view's
-/// `EngineAccess::extrasDigest` (P7D: the offline host harness folds its session line from the Rust
-/// engine, P7D_PLAN.md §1.2). The load note is folded FNV-1a first, as the C++ side does.
+/// start, the marks' load state and the stall; the offline host harness folds its session line from
+/// it (P7D_PLAN.md §1.2). It was the twin of the C++ view's `EngineAccess::extrasDigest` until the
+/// P7D completion removed the view; the fold is unchanged (the load note is folded FNV-1a first), so
+/// the frozen host-sessions reference still applies.
 pub fn extras(e: &Engine) -> u64 {
     let mut d = Digest::default();
     let m = e.match_tracker().state();

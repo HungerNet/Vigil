@@ -176,11 +176,9 @@ pub struct EngineInfo {
     pub build_info: String,
     pub abi: u32,
     pub frames: u64,
-    pub view_updates: u64,
-    pub view_bytes: u64,
-    pub view_checks: u64,
-    pub view_slots: u64,
-    pub view_repairs: u32,
+    /// The runtime's reads of the engine (chat alerts, the briefing, the highlight, `/vigil`), answered by
+    /// the Rust engine (the P7D completion: there is no view of it any more).
+    pub queries: u64,
     pub host_avg_micros: f64,
     pub host_peak_micros: f64,
 }
@@ -386,11 +384,7 @@ fn read_engine(r: &mut Reader<'_>) -> Result<EngineInfo, Bad> {
         build_info: r.string()?,
         abi: r.u64()? as u32,
         frames: r.u64()?,
-        view_updates: r.u64()?,
-        view_bytes: r.u64()?,
-        view_checks: r.u64()?,
-        view_slots: r.u64()?,
-        view_repairs: r.u64()? as u32,
+        queries: r.u64()?,
         host_avg_micros: r.f64()?,
         host_peak_micros: r.f64()?,
     })

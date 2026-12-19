@@ -94,7 +94,7 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test suites (detection, features, records, validation, UI fixtures, settings declarations, engine host, engine host offline, the runtime's data path offline, services, services offline; the interface's reference instruments skip without framebuffer objects)
+      - name: Test suites (host code, features, UI fixtures, settings declarations, engine host, engine host offline, the runtime's data path offline, services, services offline; the interface's reference instruments skip without framebuffer objects)
         run: ctest --test-dir build -C Release --output-on-failure
 
       - name: The shipped Vigil.dll contains the Rust engine
@@ -102,13 +102,7 @@ jobs:
         run: |
           $dll = [System.IO.File]::ReadAllBytes("$PWD/build/Release/Vigil.dll")
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
-          if (-not $text.Contains('(Vigil Rust engine, C ABI 7)')) { throw "Vigil.dll does not contain the Rust engine, services and interface (C ABI 7): it would have no detection engine." }
-
-      - name: Golden trace replays to its committed outcome
-        shell: pwsh
-        run: |
-          ./build/Release/VigilReplay.exe tests/traces/golden-arena.vtrace --expect tests/traces/golden-arena.expect.json
-          if ($LASTEXITCODE -ne 0) { throw "The golden trace no longer replays to its expected outcome (docs/VALIDATION.md)." }
+          if (-not $text.Contains('(Vigil Rust engine, C ABI 8)')) { throw "Vigil.dll does not contain the Rust engine, services and interface (C ABI 8): it would have no detection engine." }
 
       - name: Engine determinism under every parameter (scenario corpus through the engine host, run twice)
         shell: pwsh

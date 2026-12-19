@@ -126,7 +126,7 @@ fn canonical_forms_match_cpp() {
 
 #[test]
 fn committed_fixtures_parse_and_are_canonical() {
-    // The golden trace and its outcome (written by the C++ engine and VigilReplay).
+    // The golden trace and its outcome (written by the C++ engine and VigilReplay; frozen since the P7D completion).
     let golden = read(&fixtures().join("traces/golden-arena.vtrace"));
     let t = trace::read(&golden).expect("golden trace");
     assert_eq!(t.frames.len(), 600);

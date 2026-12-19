@@ -178,6 +178,10 @@ There are no other differences: every instrument of §4 compares exactly (tolera
 Do it after **L28 passes with no regression**. Every line is a deletion or a mechanical change. Line
 counts are from this pass's tree.
 
+> **Done** (L28 passed on 1.0-dev.29): [P7D_COMPLETION_PLAN.md](../P7D_COMPLETION_PLAN.md) audited this
+> inventory (six additions, its §1) and [RUST_P7D_COMPLETION_REPORT.md](RUST_P7D_COMPLETION_REPORT.md)
+> records the removal and its proof.
+
 ### 7.1 Deleted
 
 | Item | Lines | Notes |

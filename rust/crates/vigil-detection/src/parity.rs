@@ -183,8 +183,9 @@ fn list<T>(items: impl IntoIterator<Item = T>, mut each: impl FnMut(T) -> Vec<u8
     s
 }
 
-/// `dumpEngine`: the engine's entire state.
-pub fn dump_engine(e: &Engine, o: &mut Out) {
+/// The first line of [`dump_engine`]: the engine's flags (tick, time, context, phase, scene, active,
+/// recording, stalled, monitoring).
+pub fn engine_line(e: &Engine, o: &mut Out) {
     o.line(
         "engine tick=%lld time=%.17g ctx=%d phase=%d scene=%d active=%d recording=%d stalled=%d monitoring=%d",
         &[
@@ -199,6 +200,11 @@ pub fn dump_engine(e: &Engine, o: &mut Out) {
             Arg::from(e.monitoring_enabled()),
         ],
     );
+}
+
+/// `dumpEngine`: the engine's entire state.
+pub fn dump_engine(e: &Engine, o: &mut Out) {
+    engine_line(e, o);
     let st = e.stats();
     o.line(
         "stats tracked=%d filtered=%d ticks=%llu skipped=%d combat=%d stalls=%d pruned=%d",
@@ -507,35 +513,21 @@ fn read_or_empty(p: &std::path::Path) -> Vec<u8> {
     std::fs::read(p).unwrap_or_default()
 }
 
-/// `sinksText`: the `sinks` line of a generated run and the full text behind it. `flushes` are the
-/// history file's contents after each flush, already masked.
-#[allow(clippy::too_many_arguments)]
-pub fn sinks_text(
-    e: &Engine,
-    journal_dir: &std::path::Path,
-    log_dir: &std::path::Path,
-    marks_path: &std::path::Path,
-    history: &[u8],
-    flushes: i32,
-    lo: f64,
-    hi: f64,
-    name: &[u8],
-) -> (Vec<u8>, Vec<u8>) {
-    let mut journal = Vec::new();
-    let mut journal_lines = 0i32;
-    let mut files: Vec<std::path::PathBuf> =
-        std::fs::read_dir(journal_dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
-    files.sort();
-    for f in files {
-        let t = read_or_empty(&f);
-        journal.extend_from_slice(b"== journal file\n");
-        journal_lines += t.iter().filter(|&&b| b == b'\n').count() as i32;
-        journal.extend(t);
-    }
-    let mut log_bytes = read_or_empty(&log_dir.join("detections.log.old"));
-    log_bytes.extend(read_or_empty(&log_dir.join("detections.log")));
-    let (log, log_lines) = strip_log_stamps(&log_bytes);
-    let marks = mask_times(&read_or_empty(marks_path), &["added", "confirmedAt", "exemptAt", "updated"], lo, hi);
+/// What a generated run's records hold beyond the engine state the digests cover (P3B_PLAN.md §3.6): the
+/// profiles captured from them as the Records page saves them (each through its own round trip) and
+/// their cross-session history fields. Part of [`sinks_text`]; since ABI 8 also what the engine host's
+/// harness reads through `vigil_rs_engine_parity` (the C++ engine model it used to read was removed).
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct RecordsText {
+    pub profiles: Vec<u8>,
+    pub captured: i32,
+    pub round_trip_failures: i32,
+    pub prior: Vec<u8>,
+    pub with_history: i32,
+}
+
+/// [`RecordsText`] of `e`'s session.
+pub fn records_text(e: &Engine) -> RecordsText {
     let cat = crate::snapshot::catalog_of(e);
     let (mut profiles, mut captured, mut round_trip_failures) = (Vec::new(), 0i32, 0i32);
     for (i, r) in e.session().players().iter().enumerate() {
@@ -572,6 +564,39 @@ pub fn sinks_text(
             with_history += 1;
         }
     }
+    RecordsText { profiles, captured, round_trip_failures, prior, with_history }
+}
+
+/// `sinksText`: the `sinks` line of a generated run and the full text behind it. `flushes` are the
+/// history file's contents after each flush, already masked.
+#[allow(clippy::too_many_arguments)]
+pub fn sinks_text(
+    e: &Engine,
+    journal_dir: &std::path::Path,
+    log_dir: &std::path::Path,
+    marks_path: &std::path::Path,
+    history: &[u8],
+    flushes: i32,
+    lo: f64,
+    hi: f64,
+    name: &[u8],
+) -> (Vec<u8>, Vec<u8>) {
+    let mut journal = Vec::new();
+    let mut journal_lines = 0i32;
+    let mut files: Vec<std::path::PathBuf> =
+        std::fs::read_dir(journal_dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+    files.sort();
+    for f in files {
+        let t = read_or_empty(&f);
+        journal.extend_from_slice(b"== journal file\n");
+        journal_lines += t.iter().filter(|&&b| b == b'\n').count() as i32;
+        journal.extend(t);
+    }
+    let mut log_bytes = read_or_empty(&log_dir.join("detections.log.old"));
+    log_bytes.extend(read_or_empty(&log_dir.join("detections.log")));
+    let (log, log_lines) = strip_log_stamps(&log_bytes);
+    let marks = mask_times(&read_or_empty(marks_path), &["added", "confirmedAt", "exemptAt", "updated"], lo, hi);
+    let RecordsText { profiles, captured, round_trip_failures, prior, with_history } = records_text(e);
     let mut o = Out::default();
     o.line(
         "sinks %s journal=%016llx:%d history=%016llx:%d log=%016llx:%d marks=%016llx profiles=%016llx:%d:%d prior=%016llx:%d",

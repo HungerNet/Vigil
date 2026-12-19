@@ -1,7 +1,8 @@
 #pragma once
 // Vigil test scenarios — deterministic sessions recorded as frame sequences. The golden trace in
-// tests/traces is generated from goldenArena() (VigilReplay --synthesize) and its expected outcome
-// is committed next to it; validation_tests replays the committed file and compares.
+// tests/traces is generated from goldenArena() (VigilFormats golden) and its expected outcome
+// is committed next to it; replay-check (rust/) replays the committed file and compares, and
+// tests/host_tests.cpp checks that the committed trace is still this scenario.
 
 #include "sim.h"
 

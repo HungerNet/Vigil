@@ -1,5 +1,6 @@
 #include "runtime.h"
 
+#include "../core/clock.h"
 #include "../core/log.h"
 #include "../core/paths.h"
 #include "../core/settings.h"
@@ -100,18 +101,14 @@ void Runtime::registerSettings() {
     // RUST_PLAN P7C-1: "diagnostics.cppUi" (the hidden switch to the C++ interface of the P7C switch
     // release) is no longer registered: the C++ interface was removed. A config.json that holds it
     // keeps it (unknown keys are written back), and it does nothing.
-    // RUST_PLAN P7D switch: the hidden fallback of this release (no group: never shown). On, the runtime
-    // reads the view's answers instead of the Rust engine's queries: the read path of the P7C-1 release.
-    // Removed at the P7D completion with the view.
-    viewQueries_ = &S.addBool("diagnostics.viewQueries", "Runtime reads the view", false,
-                              "Diagnostics: the runtime reads the checked C++ view instead of the Rust engine's queries.");
-    viewQueries_->group = "";
+    // RUST_PLAN P7D completion: "diagnostics.viewQueries" (the hidden fallback of the P7D switch release:
+    // the runtime read the view's answers) is no longer registered: the view was removed. A config.json
+    // that holds it keeps it (unknown keys are written back), and it does nothing.
 }
 
 void Runtime::syncSettings() {
     detection::EngineConfig config;
     if (settingsSync_.sync(host_.schemaPtr(), Settings::instance(), config)) host_.setConfig(config);
-    if (viewQueries_) host_.setViewQueries(viewQueries_->b());
 }
 
 void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
@@ -173,7 +170,6 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         files.marksPath = (data / "history" / "marks.json").string();
         files.journalDirectory = (data / "sessions").string();
         shadow::HostOptions options;
-        options.reportDirectory = (data / "shadow").string();
         syncSettings();
         host_.start(files, options, nowMs());
         engineGeneration_ = host_.engineGeneration();
@@ -283,11 +279,7 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
     st.engine.buildInfo = hs.rustBuild;
     st.engine.abi = hs.abi;
     st.engine.frames = hs.frames;
-    st.engine.viewUpdates = hs.viewUpdates;
-    st.engine.viewBytes = hs.viewBytes;
-    st.engine.viewChecks = hs.viewChecks;
-    st.engine.viewSlots = hs.viewSlots;
-    st.engine.viewRepairs = hs.viewRepairs;
+    st.engine.queries = hs.queries;
     st.engine.hostAvgMicros = hs.avgMicros;
     st.engine.hostPeakMicros = hs.peakMicros;
     // The services (RUST_PLAN P7A): the Rust services' state and the view the UI reads.
@@ -343,7 +335,7 @@ bool Runtime::setTraceRecording(bool on) {
     detection::TraceHeader h;
     h.vigil = VIGIL_VERSION_STRING;
     h.build = VIGIL_BUILD_ID;
-    h.startedEpochMs = detection::epochNowMs();
+    h.startedEpochMs = clock::epochNowMs();
     h.note = serverHost_;
     if (!trace_.start(path, h)) {
         log::writef("runtime", "trace recording could not start: %s", path.c_str());

@@ -209,9 +209,12 @@ def renderer_of(text):
 
 
 def repairs_bad(text):
-    """V6 while the C++ view remains (until P7C-3): the engine host made no repairs."""
-    m = re.search(r"engine host: \d+ view updates, \d+ checks, (\d+) repairs", text)
-    return [] if m is None or m.group(1) == "0" else [("view repairs (V6)", "0", m.group(1))]
+    """V6 since the P7D completion (no view is left to repair): the Rust engine ran throughout - the engine
+    host is running, or restarted where the case asked for it (--restart-at), never stopped or unavailable."""
+    m = re.search(r"engine host: (\w+), \d+ frames, \d+ runtime queries, (\d+) restarts", text)
+    if m is None:   # a run that ends before the capture (the refused interface) prints none, as before
+        return []
+    return [] if m.group(1) in ("running", "restarted") else [("engine host (V6)", "running", m.group(1))]
 
 
 def body_hash(body):

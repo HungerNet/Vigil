@@ -1,7 +1,5 @@
 #include "rust_engine.h"
 
-#include "view.h"
-#include "../detection/config.h"
 #include "vigil_rs.h"
 
 #include <algorithm>
@@ -184,9 +182,36 @@ bool RustEngine::setPaths(const std::string& historyPath, const std::string& mar
     return check(vigil_rs_engine_set_paths(impl_->engine, wstr(h), wstr(m), wstr(j)), "the file paths");
 }
 
-bool RustEngine::setUserMarks(const Marks& marks) {
-    const std::string bytes = EngineAccess::encodeMarks(marks);
-    return check(vigil_rs_engine_set_user_marks(impl_->engine, str(bytes)), "the marks edited in the UI");
+bool RustEngine::editMarks(const MarkEdit& e) {
+    // The record of vigil_rs.h (vigil-ffi handle.rs decode_edit).
+    std::string rec;
+    auto u32 = [&rec](std::uint32_t v) { rec.append(reinterpret_cast<const char*>(&v), 4); };
+    auto text = [&](const std::string& t) {
+        u32(static_cast<std::uint32_t>(t.size()));
+        rec += t;
+    };
+    u32(e.op);
+    text(e.key);
+    text(e.name);
+    rec.push_back(e.on ? 1 : 0);
+    u32(static_cast<std::uint32_t>(e.reasons.size()));
+    for (const std::string& r : e.reasons) text(r);
+    rec.append(reinterpret_cast<const char*>(&e.confidence), 4);
+    text(e.note);
+    u32(e.kind);
+    text(e.knownKey);
+    return check(vigil_rs_engine_edit_marks(impl_->engine, str(rec)), "a marks edit");
+}
+
+bool RustEngine::parity(std::uint32_t kind, const std::string& arg, std::string& out) {
+    VigilRsBuffer buf{};
+    const int st = vigil_rs_engine_parity(impl_->engine, kind, str(arg), &buf);
+    if (!check(st, "a parity readout")) {
+        vigil_rs_buffer_free(buf);
+        return false;
+    }
+    out = take(buf);
+    return true;
 }
 
 bool RustEngine::flushHistory() { return check(vigil_rs_engine_flush_history(impl_->engine), "a history flush"); }
@@ -266,13 +291,6 @@ bool RustEngine::frame(const WorldFrame& f) {
 
 bool RustEngine::digest(std::uint32_t kind, std::uint64_t slot, std::uint64_t& out) {
     return check(vigil_rs_engine_digest(impl_->engine, kind, slot, &out), "a digest");
-}
-
-bool RustEngine::view(bool full, std::string& out) {
-    VigilRsBuffer buf{};
-    if (!check(vigil_rs_engine_view(impl_->engine, b(full), &buf), "a view update")) return false;
-    out = take(buf);
-    return true;
 }
 
 bool RustEngine::takeLog(std::vector<LogLine>& out, std::uint64_t& dropped) {

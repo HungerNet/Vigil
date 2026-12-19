@@ -8,7 +8,7 @@ an audit of the repository, [RUST_PLAN.md](RUST_PLAN.md), [P7C_COMPLETION_PLAN.m
 
 | | |
 |---|---|
-| **Status** | **The switch is done** and validated offline ([docs/RUST_P7D_REPORT.md](docs/RUST_P7D_REPORT.md): fresh-copy gate with CTest 21/21, falsification 15/15). Live item **L28** is pending; the completion follows it (report §7) |
+| **Status** | **The switch is done** and validated offline ([docs/RUST_P7D_REPORT.md](docs/RUST_P7D_REPORT.md): fresh-copy gate with CTest 21/21, falsification 15/15). Live item **L28 passed** on 1.0-dev.29 (no regressions, no runtime query differences, the hidden fallback tested; the user's report). **The completion is done** ([P7D_COMPLETION_PLAN.md](P7D_COMPLETION_PLAN.md), [docs/RUST_P7D_COMPLETION_REPORT.md](docs/RUST_P7D_COMPLETION_REPORT.md)): the view and the engine model removed; **P7D and P7 are complete** |
 | **Gate** | Met: P7C-1 shipped and its live item **L27 passed with no regressions** (the user's report, this pass's instruction) |
 | **What P7D is** | The two remaining steps of P7, renamed and made one subphase: **the P7D switch** (was P7C-2: the runtime, the preview and the tools read the Rust engine through a narrow, versioned ABI; the C++ view stays one release as the live, checked reference and the hidden fallback read path) and **the P7D completion** (was P7C-3: the view and the engine model removed). P7 is complete when the P7D completion meets its exit. There is no P7E |
 | **This pass** | The P7D switch, implemented and validated; the P7D completion prepared to the file (§7), so it is deletions and no new design |

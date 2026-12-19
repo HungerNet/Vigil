@@ -2,20 +2,19 @@
 //! P5_PLAN.md §3.3).
 //!
 //! Built as a static library (`vigil_rs.lib`) and linked into `Vigil.dll`. Since P5 this engine
-//! **drives** Vigil: the C++ host gives it the user's files ([`abi::vigil_rs_engine_set_paths`]),
-//! runs every frame through it, and shows the user its state through a C++ view
-//! ([`abi::vigil_rs_engine_view`]), checked against it after every call with the digests of
-//! `vigil_detection::digest`. Since the completion of P5 it is Vigil's only engine: the C++ engine
-//! (the P5 standby and fallback, and the P4 driver this engine shadowed) was removed. The shadow
-//! role's entry points stay in ABI 2, unused by the host, so that no function changes meaning.
+//! **drives** Vigil: the C++ host gives it the user's files ([`abi::vigil_rs_engine_set_paths`]) and
+//! runs every frame through it. Since the completion of P5 it is Vigil's only engine. Since the P7D
+//! completion (ABI 8) nothing of the C++ engine model remains on either side: the runtime reads the
+//! engine through the queries ([`abi::vigil_rs_engine_query`]), the interface reads it directly, and the
+//! C++ view, its feed and the P4 shadow role's entry points were removed.
 //!
 //! The boundary (`src/shadow/vigil_rs.h` is its C declaration, kept in step by hand and checked at
 //! run time with [`abi::vigil_rs_layout_digest`]):
 //!
 //! * inputs are flat `#[repr(C)]` mirrors of `WorldFrame`/`PlayerFrame`, byte documents
 //!   (configuration, marks, history) and UTF-16 paths — data, never pointers into Rust;
-//! * outputs are `u64` digests and Rust-owned buffers (a full-state dump, a view update, queued log
-//!   messages) that Rust frees;
+//! * outputs are `u64` digests and Rust-owned buffers (a full-state dump, queued log messages, query
+//!   records) that Rust frees;
 //! * every entry point runs inside `catch_unwind`: a panic poisons the handle (every later call
 //!   returns [`STATUS_POISONED`] without touching it) and never crosses into the game;
 //! * the crate is built with `panic = "unwind"`, which the host checks
@@ -44,11 +43,14 @@ pub mod handle;
 /// colors from the Rust theme; interface commands 16 and 17); every ABI 5 function, struct and meaning
 /// unchanged. 7: P7D, the runtime reads the Rust engine (`vigil_rs_engine_query`,
 /// `vigil_rs_schema_document`, `vigil_rs_schema_warns`, the `extras` digest kind); every ABI 6
-/// function, struct and meaning unchanged.
-pub const ABI_VERSION: u32 = 7;
+/// function, struct and meaning unchanged. 8: the P7D completion, the C++ view and engine model removed
+/// (`vigil_rs_engine_view`, `_set_user_marks`, `_set_marks` and `_load_history` removed;
+/// `vigil_rs_engine_edit_marks` and `vigil_rs_engine_parity` added for the offline host harness); every
+/// other function, every struct and every meaning unchanged.
+pub const ABI_VERSION: u32 = 8;
 
 /// The library's build information, also the marker CI looks for in the shipped DLL.
-pub const BUILD_INFO: &str = concat!("vigil-rs ", env!("CARGO_PKG_VERSION"), " (Vigil Rust engine, C ABI 7)");
+pub const BUILD_INFO: &str = concat!("vigil-rs ", env!("CARGO_PKG_VERSION"), " (Vigil Rust engine, C ABI 8)");
 
 pub const STATUS_OK: i32 = 0;
 /// A null pointer, a bad document or a bad frame: refused, the engine is unchanged.

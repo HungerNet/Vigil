@@ -4,7 +4,9 @@
 //! handle runs scripts exactly as the native runner does, refuses hostile scripts atomically and
 //! contains panics. ABI 4 (P7A): the identity service behind its handle calls the host's callbacks,
 //! hands the tap a complete, exact stream, refuses hostile input, contains a panic in a call and
-//! reports one on its worker, and is freed without waiting for a request in flight.
+//! reports one on its worker, and is freed without waiting for a request in flight. ABI 8 (the P7D
+//! completion): a marks edit through the ABI is the interface's own edit, and the parity readouts are
+//! `vigil-parity`'s.
 
 #![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the C++ host does
 
@@ -134,12 +136,12 @@ fn boundary_layout_is_stable() {
         d.uint(v);
     }
     assert_eq!(vigil_rs_layout_digest(), d.value());
-    assert_eq!(vigil_rs_abi_version(), 7);
+    assert_eq!(vigil_rs_abi_version(), 8);
     assert_eq!(vigil_rs_panic_unwinds(), 1, "the workspace builds with panic = unwind");
     let info = vigil_rs_build_info();
     // SAFETY: a static string.
     let text = unsafe { std::slice::from_raw_parts(info.ptr, info.len) };
-    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 7)"));
+    assert!(String::from_utf8_lossy(text).ends_with("(Vigil Rust engine, C ABI 8)"));
 }
 
 // ── ABI 3: the services (P6_PLAN.md §3.4, V8) ────────────────────────────────────────────────
@@ -261,20 +263,48 @@ fn take(h: *mut VigilRsEngine, f: unsafe extern "C" fn(*mut VigilRsEngine, *mut 
     }
 }
 
-unsafe extern "C" fn view_delta(h: *mut VigilRsEngine, out: *mut VigilRsBuffer) -> i32 {
-    // SAFETY: forwarded unchanged.
-    unsafe { vigil_rs_engine_view(h, 0, out) }
+/// An ABI 8 marks edit record (`vigil_rs::handle::decode_edit`).
+#[allow(clippy::too_many_arguments)]
+fn edit_record(
+    op: u32,
+    key: &[u8],
+    name: &[u8],
+    on: bool,
+    reasons: &[&[u8]],
+    confidence: f32,
+    note: &[u8],
+    kind: u32,
+    known_key: &[u8],
+) -> Vec<u8> {
+    let mut b = Vec::new();
+    let text = |b: &mut Vec<u8>, s: &[u8]| {
+        b.extend_from_slice(&(s.len() as u32).to_le_bytes());
+        b.extend_from_slice(s);
+    };
+    b.extend_from_slice(&op.to_le_bytes());
+    text(&mut b, key);
+    text(&mut b, name);
+    b.push(u8::from(on));
+    b.extend_from_slice(&(reasons.len() as u32).to_le_bytes());
+    for r in reasons {
+        text(&mut b, r);
+    }
+    b.extend_from_slice(&confidence.to_bits().to_le_bytes());
+    text(&mut b, note);
+    b.extend_from_slice(&kind.to_le_bytes());
+    text(&mut b, known_key);
+    b
 }
 
-unsafe extern "C" fn view_full(h: *mut VigilRsEngine, out: *mut VigilRsBuffer) -> i32 {
-    // SAFETY: forwarded unchanged.
-    unsafe { vigil_rs_engine_view(h, 1, out) }
+fn edit(h: *mut VigilRsEngine, record: &[u8]) -> i32 {
+    // SAFETY: live (or null) handle; `record` outlives the call.
+    unsafe { vigil_rs_engine_edit_marks(h, VigilRsStr::of(record)) }
 }
 
-/// ABI 2, the primary role (P5_PLAN.md §3.3): with paths the engine writes the user's files, queues
-/// its log messages, and its view updates are framed, incremental and complete on request.
+/// ABI 2, the primary role (P5_PLAN.md §3.3): with paths the engine writes the user's files and queues
+/// its log messages; since ABI 8 a marks edit through the ABI is saved to the marks file.
 #[test]
-fn primary_role_owns_the_files_and_sends_views() {
+fn primary_role_owns_the_files() {
     let dir = std::env::temp_dir().join(format!("vigil-ffi-primary-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("history")).unwrap();
@@ -291,21 +321,11 @@ fn primary_role_owns_the_files_and_sends_views() {
         );
         assert_eq!(vigil_rs_engine_reset_session(h, frames[0].time_ms), STATUS_OK);
     }
-    let first = take(h, view_delta);
-    assert!(first.starts_with(b"VGVW") && first.ends_with(b"VEND"), "framed");
-    assert_eq!(first[8], 1, "the first update is a full one");
     for f in &frames {
         let m = marshal(f);
         // SAFETY: live handle; `m` keeps every range alive for the call.
         assert_eq!(unsafe { vigil_rs_engine_frame(h, &m.frame) }, STATUS_OK);
-        let v = take(h, view_delta);
-        assert_eq!(v[8], 0, "later updates are deltas");
     }
-    let quiet = take(h, view_delta);
-    let full = take(h, view_full);
-    assert!(quiet.len() < 600, "nothing changed: a small update ({} bytes)", quiet.len());
-    assert!(full.len() > 10 * quiet.len(), "a full update carries every record ({} bytes)", full.len());
-    assert_eq!(full[8], 1);
     // The golden arena's hopper is detected: its evidence went to the journal, its detection to the
     // log queue.
     let log = take(h, vigil_rs_engine_take_log);
@@ -314,21 +334,10 @@ fn primary_role_owns_the_files_and_sends_views() {
     assert!(log.windows(9).any(|w| w == b"DETECTION"), "a detection line");
     assert_eq!(take(h, vigil_rs_engine_take_log)[8..12], [0, 0, 0, 0], "taken once");
     assert!(std::fs::read_dir(&journal).map(|d| d.count()).unwrap_or(0) == 1, "one journal file");
-    // A UI edit (the view's marks encoding) is saved to the marks file.
-    let mut user = std::collections::BTreeMap::new();
-    user.insert(
-        b"name:Friend".to_vec(),
-        vigil_formats::marks::Mark {
-            key: b"name:Friend".to_vec(),
-            name: b"Friend".to_vec(),
-            exempt: true,
-            ..Default::default()
-        },
-    );
-    let bytes = vigil_detection::view::encode_marks(&user);
-    // SAFETY: live handle; `bytes` outlives the calls.
+    // A marks edit (ABI 8) is saved to the marks file.
+    assert_eq!(edit(h, &edit_record(4, b"name:Friend", b"Friend", true, &[], -1.0, b"", 0, b"")), STATUS_OK);
+    // SAFETY: live handle, then freed once.
     unsafe {
-        assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr::of(&bytes)), STATUS_OK);
         assert_eq!(vigil_rs_engine_flush_history(h), STATUS_OK);
         vigil_rs_engine_free(h);
     }
@@ -356,29 +365,20 @@ fn abi2_hostile_inputs_are_refused() {
             vigil_rs_engine_set_paths(h, VigilRsWStr::EMPTY, VigilRsWStr::of(&long), VigilRsWStr::EMPTY),
             STATUS_REFUSED
         );
-        for bad in [&b"x"[..], &[1, 0, 0, 0], &[0xff, 0xff, 0xff, 0x7f], &[0, 0, 0, 0, 9]] {
-            assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr::of(bad)), STATUS_REFUSED);
-        }
-        assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr { ptr: std::ptr::null(), len: 1 }), STATUS_REFUSED);
-        assert_eq!(vigil_rs_engine_view(h, 0, std::ptr::null_mut()), STATUS_REFUSED);
         assert_eq!(vigil_rs_engine_take_log(h, std::ptr::null_mut()), STATUS_REFUSED);
         assert_eq!(vigil_rs_engine_flush_history(std::ptr::null_mut()), STATUS_REFUSED);
-        // Without paths: the shadow role writes nothing and queues nothing.
+        // Without paths: nothing is written and nothing queued.
         assert_eq!(take(h, vigil_rs_engine_take_log), [0u8; 12]);
         assert_eq!(vigil_rs_engine_flush_history(h), STATUS_OK);
-        // Empty marks are valid; the engine still works.
-        assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr::of(&[0, 0, 0, 0])), STATUS_OK);
         assert_eq!(vigil_rs_engine_selftest_panic(h), STATUS_PANICKED);
         assert_eq!(
             vigil_rs_engine_set_paths(h, VigilRsWStr::EMPTY, VigilRsWStr::EMPTY, VigilRsWStr::EMPTY),
             STATUS_POISONED
         );
-        assert_eq!(vigil_rs_engine_set_user_marks(h, VigilRsStr::of(&[0, 0, 0, 0])), STATUS_POISONED);
         assert_eq!(vigil_rs_engine_flush_history(h), STATUS_POISONED);
         let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 7 };
-        assert_eq!(vigil_rs_engine_view(h, 1, &mut buf), STATUS_POISONED);
-        assert!(buf.ptr.is_null() && buf.len == 0, "no buffer from a poisoned engine");
         assert_eq!(vigil_rs_engine_take_log(h, &mut buf), STATUS_POISONED);
+        assert!(buf.ptr.is_null() && buf.len == 0, "no buffer from a poisoned engine");
         vigil_rs_engine_free(h);
     }
 }
@@ -509,9 +509,7 @@ fn hostile_inputs_are_refused_never_panic() {
         // SAFETY: live handle; `doc` outlives the calls.
         unsafe {
             assert_eq!(vigil_rs_engine_set_config(h, VigilRsStr::of(doc)), STATUS_REFUSED);
-            let st = vigil_rs_engine_set_marks(h, VigilRsStr::of(doc));
-            assert!(st == STATUS_OK || st == STATUS_REFUSED);
-            assert_eq!(vigil_rs_engine_load_history(h, VigilRsStr::of(doc), 1), STATUS_OK);
+            assert_eq!(vigil_rs_engine_edit_marks(h, VigilRsStr::of(doc)), STATUS_REFUSED);
             assert_eq!(vigil_rs_engine_check_schema(h, VigilRsStr::of(doc)), STATUS_REFUSED);
         }
     }
@@ -679,27 +677,20 @@ fn queries_through_the_abi_read_the_engine() {
             check_queries(h, &direct);
             assert_eq!(digest_of(h, digest::KIND_EXTRAS, 0), digest::extras(&direct), "extras at tick {}", f.tick);
         }
-        // Halfway: the user confirms, watches and exempts three players (the view's marks encoding).
+        // Halfway: the user confirms, watches and exempts three players (ABI 8 marks edits, applied to
+        // the direct engine by the interface's own code).
         if !marked && i == frames.len() / 2 {
             let keys: Vec<_> = direct.session().players().iter().filter(|p| !p.local).map(|p| p.key.clone()).collect();
             assert!(keys.len() >= 3, "the golden arena has players");
-            let mut user = std::collections::BTreeMap::new();
-            for (k, key) in keys.iter().take(3).enumerate() {
-                let mark = vigil_formats::marks::Mark {
-                    key: key.clone(),
-                    name: b"Someone".to_vec(),
-                    confirmed: k == 0,
-                    watch: k == 1,
-                    exempt: k == 2,
-                    reasons: if k == 0 { vec![b"KillAura".to_vec(), b"Reach".to_vec()] } else { Vec::new() },
-                    ..Default::default()
-                };
-                user.insert(key.clone(), mark);
+            let records = [
+                edit_record(2, &keys[0], b"Someone", true, &[b"KillAura", b"Reach"], 72.5, b"", 0, b""),
+                edit_record(1, &keys[1], b"Someone", true, &[], -1.0, b"", 0, b""),
+                edit_record(4, &keys[2], b"Someone", true, &[], -1.0, b"", 0, b""),
+            ];
+            for r in &records {
+                assert_eq!(edit(h, r), STATUS_OK);
+                vigil_app::state::apply_edits(&mut direct, vec![vigil_rs::handle::decode_edit(r).unwrap()]);
             }
-            let bytes = vigil_detection::view::encode_marks(&user);
-            // SAFETY: live handle; `bytes` outlives the call.
-            assert_eq!(unsafe { vigil_rs_engine_set_user_marks(h, VigilRsStr::of(&bytes)) }, STATUS_OK);
-            direct.marks_mut().replace_from_user(vigil_detection::view::decode_marks(&bytes).unwrap());
             check_queries(h, &direct);
             marked = true;
         }
@@ -737,6 +728,139 @@ fn queries_refuse_what_they_must() {
             assert_eq!(vigil_rs_engine_query(h, kind, 0, &mut buf), STATUS_POISONED);
             assert!(buf.ptr.is_null() && buf.len == 0, "no record from a poisoned engine");
         }
+        vigil_rs_engine_free(h);
+    }
+}
+
+/// ABI 8: every marks edit through the ABI is the interface's own edit — applied to a direct engine with
+/// `vigil_app::state::apply_edits`, the marks (digest, read-only state, every query) are the same after
+/// each; malformed records are refused and change nothing; a poisoned engine refuses edits.
+#[test]
+fn abi8_marks_edits_are_the_interfaces_edits() {
+    let frames = golden();
+    let h = new_engine();
+    let mut direct = Engine::new();
+    // SAFETY: live handle.
+    assert_eq!(unsafe { vigil_rs_engine_reset_session(h, frames[0].time_ms) }, STATUS_OK);
+    direct.reset_session(frames[0].time_ms);
+    for f in frames.iter().take(200) {
+        let m = marshal(f);
+        // SAFETY: live handle; `m` keeps every range alive for the call.
+        assert_eq!(unsafe { vigil_rs_engine_frame(h, &m.frame) }, STATUS_OK);
+        direct.on_frame(f);
+    }
+    let keys: Vec<_> = direct.session().players().iter().map(|p| p.key.clone()).collect();
+    assert!(keys.len() >= 3);
+    let mut records = Vec::new();
+    for (i, k) in keys.iter().enumerate() {
+        let k = k.as_slice();
+        records.push(edit_record(1, k, b"Watched", true, &[], -1.0, b"", 0, b""));
+        records.push(edit_record(2, k, b"Confirmed", false, &[b"Reach", b"KillAura"], 55.5, b"", 0, b""));
+        records.push(edit_record(5, k, b"", false, &[], -1.0, b"seen in a party", 0, b""));
+        records.push(edit_record(6, k, b"", false, &[b"Speed"], -1.0, b"", 0, b""));
+        records.push(edit_record(4, k, b"Exempted", i % 2 == 0, &[], -1.0, b"", 0, b""));
+        records.push(edit_record(3, k, b"", false, &[], -1.0, b"", 0, b""));
+        if i % 3 == 0 {
+            records.push(edit_record(7, k, b"", false, &[], -1.0, b"", 0, b""));
+        }
+    }
+    for (kind, name) in [(0u32, &b"Kestrel"[..]), (1, b"Vale"), (2, b"Quill_9"), (0, b"not a name!")] {
+        records.push(edit_record(8, b"", name, false, &[], -1.0, b"", kind, b""));
+    }
+    records.push(edit_record(8, b"", b"Known", false, &[], -1.0, b"", 0, &keys[0]));
+    for r in &records {
+        assert_eq!(edit(h, r), STATUS_OK);
+        vigil_app::state::apply_edits(&mut direct, vec![vigil_rs::handle::decode_edit(r).unwrap()]);
+        assert_eq!(digest_of(h, digest::KIND_MARKS, 0), digest::marks(direct.marks()), "after an edit");
+    }
+    check_queries(h, &direct);
+    // Malformed records: refused, nothing changes.
+    let marks_before = digest_of(h, digest::KIND_MARKS, 0);
+    let good = edit_record(1, b"k", b"n", true, &[], -1.0, b"", 0, b"");
+    let mut trailing = good.clone();
+    trailing.push(0);
+    let mut bad_op = good.clone();
+    bad_op[0] = 9;
+    let bad_kind = edit_record(8, b"", b"n", false, &[], -1.0, b"", 3, b"");
+    for bad in [&b""[..], &good[..good.len() - 1], &trailing, &bad_op, &bad_kind, &[0xff; 64]] {
+        assert_eq!(edit(h, bad), STATUS_REFUSED, "{bad:?}");
+    }
+    // SAFETY: null ranges with a length are what the function must refuse.
+    unsafe {
+        assert_eq!(vigil_rs_engine_edit_marks(h, VigilRsStr { ptr: std::ptr::null(), len: 4 }), STATUS_REFUSED);
+        assert_eq!(vigil_rs_engine_edit_marks(std::ptr::null_mut(), VigilRsStr::of(&good)), STATUS_REFUSED);
+    }
+    assert_eq!(digest_of(h, digest::KIND_MARKS, 0), marks_before, "a refusal changes nothing");
+    // SAFETY: live handle, then freed once.
+    unsafe {
+        assert_eq!(vigil_rs_engine_selftest_panic(h), STATUS_PANICKED);
+        assert_eq!(vigil_rs_engine_edit_marks(h, VigilRsStr::of(&good)), STATUS_POISONED);
+        vigil_rs_engine_free(h);
+    }
+}
+
+fn parity(h: *mut VigilRsEngine, kind: u32, arg: &[u8]) -> (i32, Vec<u8>) {
+    let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 9 };
+    // SAFETY: live (or null) handle; the buffer is copied and released once.
+    unsafe {
+        let st = vigil_rs_engine_parity(h, kind, VigilRsStr::of(arg), &mut buf);
+        let v = if buf.ptr.is_null() { Vec::new() } else { std::slice::from_raw_parts(buf.ptr, buf.len).to_vec() };
+        vigil_rs_buffer_free(buf);
+        (st, v)
+    }
+}
+
+/// ABI 8: the parity readouts through the ABI are `vigil-parity`'s (the summary line and the records'
+/// profiles and history fields of the same engine state, byte for byte); unknown kinds and null outputs
+/// are refused; a poisoned engine answers none.
+#[test]
+fn abi8_parity_readouts_are_vigil_paritys() {
+    use vigil_detection::parity::{records_text, summary_line};
+    let frames = golden();
+    let h = new_engine();
+    let mut direct = Engine::new();
+    // SAFETY: live handle.
+    assert_eq!(unsafe { vigil_rs_engine_reset_session(h, frames[0].time_ms) }, STATUS_OK);
+    direct.reset_session(frames[0].time_ms);
+    for (i, f) in frames.iter().enumerate() {
+        let m = marshal(f);
+        // SAFETY: live handle; `m` keeps every range alive for the call.
+        assert_eq!(unsafe { vigil_rs_engine_frame(h, &m.frame) }, STATUS_OK);
+        direct.on_frame(f);
+        if i % 150 != 0 && i + 1 != frames.len() {
+            continue;
+        }
+        let (st, summary) = parity(h, 1, b"golden");
+        assert_eq!(st, STATUS_OK);
+        assert_eq!(summary, summary_line(&direct, b"golden"), "summary at frame {i}");
+        let (st, rec) = parity(h, 2, b"");
+        assert_eq!(st, STATUS_OK);
+        let t = records_text(&direct);
+        let mut want = Vec::new();
+        want.extend_from_slice(&t.captured.to_le_bytes());
+        want.extend_from_slice(&t.round_trip_failures.to_le_bytes());
+        want.extend_from_slice(&(t.profiles.len() as u32).to_le_bytes());
+        want.extend_from_slice(&t.profiles);
+        want.extend_from_slice(&t.with_history.to_le_bytes());
+        want.extend_from_slice(&(t.prior.len() as u32).to_le_bytes());
+        want.extend_from_slice(&t.prior);
+        assert_eq!(rec, want, "records at frame {i}");
+        let (st, line) = parity(h, 3, b"");
+        assert_eq!(st, STATUS_OK);
+        let mut o = vigil_detection::parity::Out::default();
+        vigil_detection::parity::dump_engine(&direct, &mut o);
+        assert!(!line.is_empty() && o.s.starts_with(&line) && line.ends_with(b"\n"), "the engine line at frame {i}");
+    }
+    assert!(records_text(&direct).captured > 0, "the golden arena's records are captured");
+    for kind in [0, 4, 99, u32::MAX] {
+        assert_eq!(parity(h, kind, b"x"), (STATUS_REFUSED, Vec::new()), "kind {kind}");
+    }
+    // SAFETY: null outputs and handles are what the function must refuse; then poisoned and freed.
+    unsafe {
+        assert_eq!(vigil_rs_engine_parity(h, 1, VigilRsStr::EMPTY, std::ptr::null_mut()), STATUS_REFUSED);
+        assert_eq!(parity(std::ptr::null_mut(), 1, b"x").0, STATUS_REFUSED);
+        assert_eq!(vigil_rs_engine_selftest_panic(h), STATUS_PANICKED);
+        assert_eq!(parity(h, 1, b"x"), (STATUS_POISONED, Vec::new()));
         vigil_rs_engine_free(h);
     }
 }

@@ -11,11 +11,11 @@ item without guessing.
 |---|---|---|
 | **Diagnostics report** | Status → Diagnostics → Copy report / Save report | Capture versions, hooks, every signal and the binding behind it, the engine, services and changed settings. No player names, keys or notes. Paste it into the bug report. |
 | **Game bindings** | Status → Diagnostics (row and tooltip), and the report | See which Minecraft members are missing and which resolved only through an obfuscated fallback name |
-| **Trace recording** | Status → Diagnostics → Record a trace | Record exactly what Vigil saw; a developer replays it with `VigilReplay` and can turn it into a regression test. Stops itself after 15 min or 64 MB. Contains player names. |
+| **Trace recording** | Status → Diagnostics → Record a trace | Record exactly what Vigil saw; a developer replays it with `replay-check --engine` or `VigilShadow --trace` and can turn it into a regression test. Stops itself after 15 min or 64 MB. Contains player names. |
 | **Logs** | `%LOCALAPPDATA%\Vigil\logs` | `launcher.log` (new: versions, runtime handshake, failure reasons), `vigil.log`, `runtime.log` (sampler signals, hooks, traces), `detections.log` |
 | **Self-check** | `Vigil-<ver>.exe --self-check report.json` | Prove the downloaded file is intact (versions, build IDs, embedded runtime hash) without starting anything |
 | **Engine** (Rust P5) | Status → Diagnostics (row and tooltip) and the report's `[Rust engine]` section | See that the Rust engine runs: "Rust", or "Rust · restarted" (it failed once and a fresh one took over with a new session), "stopped" (it failed again: no detection until the game restarts), "unavailable" (it could not start) — with the reason |
-| **Engine view** (Rust P5) | Status → Diagnostics (row, tooltip and the report's `[Rust engine]` section) | What you see is a copy of the Rust engine's state, checked against the engine after every call: "N updates · verified", or "· M repaired" if a copy ever had to be replaced by a complete one |
+| **Engine view** (Rust P5; since the P7D completion) | Status → Diagnostics (row, tooltip and the report's `[Rust engine]` section) | How the interface and the runtime see the engine: "direct · N reads" — both read the Rust engine itself, N counts the runtime's reads — or "off" when no engine runs. (From P5 to the P7D switch release it counted the updates of a checked copy, "N updates · verified".) |
 | **Services** (Rust P7A) | Status → Diagnostics (row, tooltip and the report's `[Rust services]` section) | The utilities and identity tools are Rust (the C++ ones were removed at the P7A completion): "Rust · N events · verified" (utility calls and identity sections; what the identity tools show is checked after every change), or "Rust · restarted" (they failed once and fresh ones took over), "stopped" (they failed again: off until the game restarts), "unavailable" (they could not start) — with the reason |
 
 ## 2. Status of every live-only system
@@ -52,7 +52,8 @@ item without guessing.
 | L25 | The Rust services are Vigil's only services (the C++ services removed): utilities, lookups and announcements behave as before; what the identity tools show is verified after every change; no restart; no effect on the game | Rust P7A completion | 🆕 | A failure: fresh Rust services (*Services* "Rust · restarted"; players are looked up again as they are seen); a second one: the utilities and identity tools are off until the game restarts (*Services* "stopped") |
 | L26 | The Rust interface draws (the UI switch): every page, the HUD, onboarding, search and records behave and look as before; keyboard, sounds, clipboard import and copy, nametag colors; no take-over; the C++ fallback (`diagnostics.cppUi`) draws when asked | Rust P7C | ✅ 1.0-dev.25 (released again as 1.0-dev.28): completed successfully — the switch phase accepted (the user's report; per-session counts not recorded). The gate of the P7C completion, met | — (the C++ interface and `diagnostics.cppUi` were removed after this release, P7C-1) |
 | L27 | The Rust interface is Vigil's only interface (the C++ interface removed): everything behaves and looks as on 1.0-dev.25–28; nametag and marker colors follow the theme (now from the Rust theme), also after a theme change with the menu closed; never "restarted"; `diagnostics.cppUi` in `config.json` does nothing | Rust P7C-1 | ✅ the P7C-1 release: passed with no regressions (the user's report; per-session counts not recorded). The gate of the P7D switch, met | A failure: a fresh interface at once (*Interface* "Rust · restarted"; an open menu reopens on Overview); a second one: no menu or HUD until the game restarts — the menu key and `/vigil` answer in chat; detection, chat alerts, the briefing and the highlight continue |
-| L28 | The runtime reads the Rust engine (the P7D switch): chat alerts (hover, click to report or to open), the match briefing in chat, the world highlight and markers (threshold, confirmed players, exempt players never), `/vigil <player>`, the "records:" line, settings — all as on the P7C-1 release; `runtime.log` at game close: "runtime queries: N checks, no differences"; the fallback (`diagnostics.viewQueries`) reads the same | Rust P7D | 🆕 | A query difference: logged once, `shadow\queries-difference-*.txt` written, the runtime keeps reading the Rust engine (nothing visible). The fallback `"diagnostics.viewQueries": true` reads the checked C++ view instead — the data path of the P7C-1 release |
+| L28 | The runtime reads the Rust engine (the P7D switch): chat alerts (hover, click to report or to open), the match briefing in chat, the world highlight and markers (threshold, confirmed players, exempt players never), `/vigil <player>`, the "records:" line, settings — all as on the P7C-1 release; `runtime.log` at game close: "runtime queries: N checks, no differences"; the fallback (`diagnostics.viewQueries`) reads the same | Rust P7D | ✅ 1.0-dev.29: no regressions, no runtime query differences reported, the hidden view fallback tested (the user's report; per-session counts not recorded). The gate of the P7D completion, met | A query difference: logged once, `shadow\queries-difference-*.txt` written, the runtime keeps reading the Rust engine (nothing visible). The fallback `"diagnostics.viewQueries": true` reads the checked C++ view instead — the data path of the P7C-1 release |
+| L29 | The view and the C++ engine model removed (the P7D completion): everything as on 1.0-dev.29 — detection, chat alerts (hover, click), the chat briefing, the highlight and markers, `/vigil <player>`, Records (confirm, watch, exempt, a note, add by name, remove) and settings; *Engine view* "direct · N reads"; `runtime.log` at game close: "the Rust engine stopped with the game (N frames, M runtime queries, R restarts)"; `diagnostics.viewQueries` in `config.json` does nothing | Rust P7D completion | 🆕 | A failure: a fresh Rust engine with a new session (*Engine* "Rust · restarted"); a second one: no detection until the game restarts, the Records (marks, notes, profiles) keep working and saving |
 
 ## 3. How to validate each item
 
@@ -75,7 +76,7 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L14 | Open Vigil; press Tab repeatedly, Enter on a page, arrows on a slider and in Players | Focus ring moves in reading order; Enter activates; arrows adjust/select; Esc closes popups then Vigil; the game never receives these keys | Video or description |
 | L15 | Settings → Accessibility → Interface sounds On; save a profile; confirm a player | A short quiet tick / two-note sound; nothing on clicks or navigation | — |
 | L16 | Export a profile; in Explorer copy the file (Ctrl+C); Records → Saved → Import | "Imported 1 profile"; it opens | The file |
-| L17 | Record a 2-minute trace in a match; stop | File in `traces/`; `VigilReplay` on it reproduces the session's detections | The trace (contains names) |
+| L17 | Record a 2-minute trace in a match; stop | File in `traces/`; `replay-check --engine` (or `VigilShadow --trace`) on it reproduces the session's detections | The trace (contains names) |
 | L18 | Exempt a friend, confirm someone by name, save a profile; restart the game | All three are still in Records; the friend is listed but never judged | `history/marks.json`, report |
 | L19 | Settings → General → Analyze yourself on, sprint-jump low under a slab (or any self-evidence); then switch Checks → Speed off, then Monitoring off; finally restart the game | Evidence on yourself starts as soon as Analyze yourself is on; stops at once when Speed is off; Status says *paused* immediately with Monitoring off; after the restart every setting is as you left it and is applied | Report (changed settings), trace |
 | L20 | Every session of this checklist counts. Start **Record a trace** at the beginning of each game (it stops itself after 15 min). During play also: confirm, exempt and watch a few players, add one by name, change a check's sensitivity, start a new session (`/vigil reset`), change worlds. At the end of each session open Status → Diagnostics | *Engine parity* reads "N frames · no differences" with N growing; *Tick cost* and fps as without the shadow (compare with `"diagnostics.engineShadow": false` once); no stutter, no crash. Write N down per session | If it reads "difference found": the report, `shadow\difference-*.txt` and the session's trace (both contain names — send privately). If "stopped": the report (reason) and `runtime.log` |
@@ -84,6 +85,7 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L23 | (1.0-dev.22, done) In the same sessions as L22: Auto Who, the party detectors and Fast Buy in Bed Wars; a nicked player met; with a Bordic key, both counters | Met on the user's report (§2) | — |
 | L24 | (1.0-dev.23) Not reported; superseded by L25 (§2) | — | — |
 | L25 | Every session of this checklist counts. In Bed Wars, turn on Auto Who, the Party Detector, the Party Queue Detector and Fast Buy (join a few lobbies and queues, buy from Quick Buy); keep the skin denicker on and meet a nicked player (any lobby: the owner is looked up by the Rust service, through Vigil's usual HTTPS transport); with your Bordic key and the number denicker on, see a final kill and a bed break of a nicked player. At the start and end of each session open Status → Diagnostics. If your `config.json` holds `"diagnostics.servicesShadow"` or `"diagnostics.cppServices"`, leave them: they do nothing now | *Services* "Rust · N events · verified" with N growing in every session (never "restarted", "stopped" or "unavailable"); `/who`, party and queue announcements (the Party Queue Detector finds queue parties), Quick Buy, the Identity tab (owner, candidates), the "nick → real" chat lines and Utilities → Identity tools (requests, nicked players) exactly as before; *Tick cost* and fps as on dev.22/23. Write N down per session | "restarted", "stopped" or "unavailable": the report (reason) and `runtime.log`. A utility or lookup that behaves differently: the report, `runtime.log` and what you saw (chat lines and names — send privately) |
+| L29 | Every session of this checklist counts. Use Vigil as on 1.0-dev.29 (L28): a match with chat alerts (hover, click), the chat briefing, the highlight and markers, `/vigil <name>`; in Records confirm (with reasons), watch, exempt, add a note, add a player by name and remove one; change a check's sensitivity; `/vigil reset` and a world change. Open Status → Diagnostics at the start and the end of each session. Restart the game once in the middle of the release; check that every mark and note is still there. At game close open `runtime.log` | Everything as on 1.0-dev.29: chat alert lines, the briefing, outlines and markers, lookups; marks, notes and profiles persist across restarts. *Engine* "Rust" throughout (never "restarted", "stopped" or "unavailable"); *Engine view* "direct · N reads" with N growing. `runtime.log` at game close: "the Rust engine stopped with the game (N frames, M runtime queries, 0 restarts)". Write N and M down per session | "restarted", "stopped" or "unavailable": the report (reason), `runtime.log` and the session's trace (contains names — send privately). A mark or note lost, or anything that behaves differently from 1.0-dev.29: the report, `runtime.log`, `history\marks.json` (contains names — send privately) and what you saw |
 | L28 | Every session of this checklist counts. Everything of L27 (use Vigil as usual: pages, Records, search, Settings, the HUD; L14–L16), and in particular what the runtime does itself: (1) **chat alerts** — Settings → Alerts → chat alerts on; get an alert (a real one in a match, or Analyze yourself on and sprint-jump low under a slab): hover it (the check, the confidence, the reasons), click it (with "click to report" on: `/wdr <name>`; off: `/vigil <name>` opens Vigil on them); confirm and watch a player, then see their next alert carry ✖ / ◎; (2) **the chat briefing** — Settings → Alerts → Match briefing "Screen and chat"; start a match with a confirmed, a watched or an earlier-detected player in it: three seconds in, one chat line "Match briefing · N players: …" naming them as the on-screen card does; (3) **the highlight** — a confirmed player is outlined with "Highlight confirmed players" on, not with it off unless above the threshold; change the threshold; exempt a highlighted player: the outline goes at once; the markers follow "Over-head markers"; (4) **`/vigil <name>`** for a player in the game (opens their profile) and for a name not in the game (search); (5) `/vigil reset`, a world change, then an alert: announced once. At game close open `runtime.log`. **Once** (last session): set `"diagnostics.viewQueries": true` in `config.json`, play a few minutes (alerts, the highlight), close the game, set it back | Everything as on the P7C-1 release (L27): chat alert lines (text, hover, click), the briefing line, outlines and markers identical; never an alert announced twice. `runtime.log` at game close: "engine host: runtime queries: N checks, no differences" (N in the thousands); in the fallback session "… (read from the view)". No `shadow\queries-difference-*.txt` in Vigil's data folder. Write N down per session | A `queries-difference` line or file: the file (contains names — send privately), `runtime.log` and the session's trace. Anything that behaves differently: the report, `runtime.log` and what you saw (chat lines and names — send privately) |
 | L27 | (the P7C-1 release, done) Every session of this checklist counts. Use Vigil as usual, as for L26: every page and tab, Records (confirm with reasons, watch, exempt, a note, add by name, remove), search, Settings (a slider, a typed value, a key rebinding, a theme, the theme editor, Accessibility), onboarding, the HUD (alerts, the briefing, a utility hotkey notice); L14–L16 on it. Change the theme from Settings (a light one makes it obvious), close Vigil and look at a highlighted player (nametag outline, marker ring); then restart the game and, **without opening Vigil**, look at a highlighted player again. At the start and end of each session open Status → Diagnostics. If your `config.json` holds `"diagnostics.cppUi"`, leave it: it does nothing now | *Interface* "Rust" in every session (never "Rust · restarted"), with its frame time; everything behaves and looks as on 1.0-dev.25–28; the highlight's colors follow the theme in both cases; no chat line saying the menu is unavailable | "restarted", a chat line "Vigil's menu is unavailable…", or anything that behaves differently: the report (its `[Interface]` section), `runtime.log` (the `interface:` lines name the failure) and what you saw (a screenshot helps; names: send privately) |
 | L26 | (1.0-dev.25–28, done) Every session of this checklist counts. Use Vigil as usual: every page and tab, a profile's Evidence inspector, Records (confirm with reasons, watch, exempt, a note, add by name, remove), search (a player, a setting, an action), Settings (a slider, a typed value, a key rebinding, a theme, the theme editor, Accessibility), onboarding (search "Replay the introduction"), the HUD (alerts, the briefing, a utility hotkey notice). Run L14–L16 on it (keyboard, sounds, clipboard import of a copied file, a path and JSON text; Copy name and Copy report). At the start and end of each session open Status → Diagnostics. Last session: set `"diagnostics.cppUi": true` in `config.json`, start the game, open Vigil and Status → Diagnostics, then set it back | *Interface* "Rust" in every session (never "took over"), with its frame time; everything behaves as on 1.0-dev.23/24 — presentation as before; nametag colors follow the theme; the last session's *Interface* reads "C++ · fallback" and Vigil works the same | "took over" or anything that behaves differently: the report (its `[Interface]` section), `runtime.log` and what you saw (a screenshot helps; names: send privately) |
@@ -118,6 +120,10 @@ L27 Rust interface only ........ [ ]   sessions: __  restarts: __
     Every page, HUD, search, records, settings; L14-L16 on it ........... [ ]
     Interface row "Rust" in every session, never restarted .............. [ ]
     Highlight colors follow the theme (menu closed; after a restart, unopened) [ ]
+L29 Engine model removed ...... [ ]   sessions: __  frames / runtime queries (runtime.log): ______ / ______  restarts: __
+    Alerts, briefing, highlight, /vigil as on 1.0-dev.29 ................ [ ]
+    Records: confirm, watch, exempt, note, add by name, remove; kept after a restart [ ]
+    Engine row "Rust", Engine view "direct · N reads" in every session ... [ ]
 L28 Runtime reads Rust ......... [ ]   sessions: __  query checks (runtime.log): ______  differences: __
     Chat alerts: text, hover, click (report / open), marks shapes ✖ ◎ ...... [ ]
     Chat briefing ("Screen and chat") names the right players ........... [ ]
@@ -148,8 +154,8 @@ How a difference is handled:
    makes it reproducible from the session's start.
 2. **Reproduce offline.** Replay the trace through both engines: `VigilShadow --trace <file>
    --config <cfg.json> --marks <marks.json> [--history <players.json>]` (the configuration and marks
-   sections of the report saved as files; the history file from the data folder), or `VigilReplay`
-   and `replay-check --engine`. A trace holds the frames only — settings or marks changed during the
+   sections of the report saved as files; the history file from the data folder), or `replay-check
+   --engine`. A trace holds the frames only — settings or marks changed during the
    session are not in it — so a difference that does not reproduce points at those, at the host (the
    order of host calls, marks or configuration mirroring), or at an input the trace did not capture.
 3. **Classify** (RUST_PLAN §6.3) and record it in the release's tracking issue:
@@ -188,23 +194,23 @@ nothing.
 
 ### 6.2 Since P5 completed (L22): the Rust engine only
 
-There is no second engine to compare with live any more; what remains live is the check of the
-view against the Rust engine after every call (*Engine view*), and the engine's own failure handling
-(*Engine*). Offline, every build still compares the Rust engine with the C++ engine's recorded
+There is no second engine to compare with live any more; what remained live was the check of the
+view against the Rust engine after every call (*Engine view*, until the P7D completion removed the
+view: §6.9), and what remains is the engine's own failure handling (*Engine*). Offline, every build still compares the Rust engine with the C++ engine's recorded
 outputs (VALIDATION.md §9, §12). A live problem is handled as in §6 steps 1–3: collect (the
 Diagnostics report, `runtime.log`, the session's trace), reproduce offline (`VigilShadow --trace
 <file> [--config …] [--marks …] [--history …]`, `replay-check --engine`), classify, and for a
 regression fix the Rust side and add the trace as a test.
 
-* *Engine* "Rust · restarted": the Rust engine failed (a caught panic, a refused input, a view it
-  could not be shown through) and a fresh one took over with a new session — as after `/vigil
+* *Engine* "Rust · restarted": the Rust engine failed (a caught panic, a refused input, another
+  configuration than it was given; until the P7D completion also a view it could not be shown through) and a fresh one took over with a new session — as after `/vigil
   reset`. Always a bug report.
 * *Engine* "stopped": it failed a second time in this game start; no detection until the game
   restarts. Records, exemptions and notes keep working and are saved.
 * *Engine* "unavailable": the Rust engine could not start (the reason says why); no detection until
   the game restarts; Records work.
-* *Engine view* "… repaired": a copy of the engine's state differed from the engine and was replaced
-  by a complete one. What you saw afterwards was exact; still a bug report.
+* *Engine view* "… repaired" (until the P7D completion): a copy of the engine's state differed from
+  the engine and was replaced by a complete one. What you saw afterwards was exact; still a bug report.
 
 ### 6.3 The services shadow (L23, RUST_PLAN P6)
 
@@ -336,3 +342,25 @@ runtime's decisions on them equaled the pre-switch runtime's on the view, output
 * Anything the runtime does differently from the P7C-1 release (a chat alert's text, hover or click, the
   briefing line, an outline, a marker, a lookup) is a regression: send the report, `runtime.log` and
   what you saw; it is reproduced with `VigilShadow --runtime` on the session's trace.
+
+### 6.9 The view and the engine model removed (L29, RUST_PLAN P7D completion)
+
+L28 passed on 1.0-dev.29: no regressions, no runtime query differences, the hidden fallback tested.
+The P7D completion removed what that release kept as the checked reference: the C++ view of the
+engine, its digests and checks, the hidden fallback (`diagnostics.viewQueries`) and the C++ engine
+model under it (the C++ `Engine`, its declaration, the C++ marks store, saved profiles and outcomes).
+The interface and the runtime read the Rust engine directly, as they did on 1.0-dev.29; the user's
+marks are edited on the Rust engine as before, and when no engine runs (stopped or unavailable) the
+interface's own marks store saves them. Offline, every instrument ran against its frozen reference:
+the engine through the host on 1 008 sessions (`host-sessions.txt`), the runtime's outputs
+(`runtime-outputs.txt`), the full engine state under 416 configurations and 1 000 generated sessions,
+every page, workflow and setting declaration (docs/RUST_P7D_COMPLETION_REPORT.md).
+
+* *Engine view* now reads "direct · N reads" (N: the runtime's reads, answered by the Rust engine);
+  "off" when no engine runs. It never says "verified" or "repaired" any more.
+* At game close `runtime.log` reads `the Rust engine stopped with the game (N frames, M runtime
+  queries, R restarts)`. There is no `queries-difference` file any more.
+* `"diagnostics.viewQueries"` in an older `config.json` stays there (unknown keys are written back) and
+  does nothing.
+* Anything that behaves differently from 1.0-dev.29 is a regression: send the report, `runtime.log`
+  and what you saw; it is reproduced with `VigilShadow --trace` / `--runtime` on the session's trace.

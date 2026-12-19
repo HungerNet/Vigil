@@ -78,14 +78,14 @@ private:
     HWND hwnd_ = nullptr;
 
     // RUST_PLAN.md P5: the Rust engine, behind the engine host. Since the P7D switch the runtime reads it
-    // through the host's queries (state, alerts, players: shadow/engine_queries.h), never the view.
+    // through the host's queries (state, alerts, players: shadow/engine_queries.h); since the P7D completion
+    // nothing else of the engine exists on the C++ side.
     shadow::EngineHost host_;
     std::uint64_t engineGeneration_ = 0;   // host_.engineGeneration() the UI was last given
     // Hands the engine a snapshot of its parameters whenever the settings registry changed; run at
     // the top of every pump, so a whole pump sees one consistent configuration (RUST_PLAN.md P1).
     detection::SettingsSync settingsSync_;
-    void syncSettings();                 // the registry -> host_.setConfig when it changed; the fallback switch
-    Setting* viewQueries_ = nullptr;     // P7D: the hidden fallback (the runtime reads the view's answers)
+    void syncSettings();                 // the registry -> host_.setConfig when it changed
     detection::TraceWriter trace_;   // diagnostic recording (Status → Diagnostics), off by default
     std::string lastTracePath_;
     bool pendingWorldChange_ = false;

@@ -29,8 +29,9 @@ tooling) no longer reproduces what the C++ engine did: find out why first (VALID
 Only an **intended behavior change** of the engine — reviewed like a change of the golden
 expectation — may replace a file, in the same pull request as the change, with the reason. From
 then on that file describes the Rust engine, not the C++ engine; say so in this table. Regenerate
-with the tools of the new build — `VigilParity` (the three `.gz` files: gzip the outputs named
-above with a zero timestamp) and `VigilShadow --reference host-sessions.txt --count 1000 --trace
+with the tools of the new build — `VigilParity` (the corpus and generated `.gz` files: gzip the
+outputs named above with a zero timestamp; since the P7D completion the marks scripts' `expected.txt`
+is written by `vigil-parity --marks`, the C++ marks store having gone with the engine model) and `VigilShadow --reference host-sessions.txt --count 1000 --trace
 tests/traces/golden-arena.vtrace` — and review the lines that changed. An intended change of the
 runtime's chat, briefing, highlight or lookup behavior replaces `runtime-outputs.txt` the same way
 (`VigilShadow --runtime-reference runtime-outputs.txt --count 1000 --trace

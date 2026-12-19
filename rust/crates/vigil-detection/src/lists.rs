@@ -1,33 +1,27 @@
-//! Counted lists (P5_PLAN.md §3.2): the engine's lists that have no ids of their own, wrapped so
-//! that a view of the engine can be kept up to date incrementally and *exactly*.
+//! Append-only lists (P5_PLAN.md §3.2): the engine's lists that have no ids of their own —
+//! timelines, debug lines, recent speeds and reaches, confidence histories — wrapped so that the
+//! only mutations are the ones the C++ engine performed on them.
 //!
-//! The view of P5 (`view.rs`) sends only what changed. For a list whose items carry an increasing
-//! id (evidence, detections, alerts) the id says which items are new. For the others — timelines,
-//! debug lines, recent speeds and reaches, confidence histories — these wrappers count:
-//!
-//! * [`Fifo`] offers only `push_back`, `pop_front` and `clear` and counts pushes. For any sequence of
-//!   those operations, the last `pushed − sent` items followed by trimming the front to the current
-//!   length reproduces the list from what was sent before.
-//! * [`Series`] offers `push` (counted) and `replace` (the in-place compaction of a confidence
-//!   history), which bumps a generation: after a replacement the whole series is sent again.
+//! * [`Fifo`] offers only `push_back`, `pop_front` and `clear`.
+//! * [`Series`] offers `push` and `replace` (the in-place compaction of a confidence history).
 //!
 //! Neither gives mutable access to its items (no `DerefMut`), so any other mutation is a compile
-//! error, not a silent hole in the view. Equality compares the items only: two lists with the same
-//! items are equal whatever their counters say. Nothing the engine computes reads a counter.
+//! error. Until the P7D completion (RUST_PLAN.md) they also counted pushes and replacements so that
+//! the engine view of P5 could be kept up to date incrementally; the view was removed with the C++
+//! engine model and the counters with it.
 
 use std::collections::VecDeque;
 use std::ops::Deref;
 
-/// A deque with a push counter (see the module documentation).
-#[derive(Clone, Debug)]
+/// A deque that only grows at the back and shrinks at the front (see the module documentation).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Fifo<T> {
     items: VecDeque<T>,
-    pushed: u64,
 }
 
 impl<T> Default for Fifo<T> {
     fn default() -> Self {
-        Fifo { items: VecDeque::new(), pushed: 0 }
+        Fifo { items: VecDeque::new() }
     }
 }
 
@@ -37,7 +31,6 @@ impl<T> Fifo<T> {
     }
     pub fn push_back(&mut self, v: T) {
         self.items.push_back(v);
-        self.pushed = self.pushed.wrapping_add(1);
     }
     pub fn pop_front(&mut self) -> Option<T> {
         self.items.pop_front()
@@ -45,22 +38,12 @@ impl<T> Fifo<T> {
     pub fn clear(&mut self) {
         self.items.clear();
     }
-    /// How many items were ever pushed.
-    pub fn pushed(&self) -> u64 {
-        self.pushed
-    }
 }
 
 impl<T> Deref for Fifo<T> {
     type Target = VecDeque<T>;
     fn deref(&self) -> &VecDeque<T> {
         &self.items
-    }
-}
-
-impl<T: PartialEq> PartialEq for Fifo<T> {
-    fn eq(&self, other: &Self) -> bool {
-        self.items == other.items
     }
 }
 
@@ -82,17 +65,15 @@ impl<T> FromIterator<T> for Fifo<T> {
     }
 }
 
-/// A vector with a push counter and a replacement generation (see the module documentation).
-#[derive(Clone, Debug)]
+/// A vector that is pushed to or replaced whole (see the module documentation).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Series<T> {
     items: Vec<T>,
-    pushed: u64,
-    generation: u64,
 }
 
 impl<T> Default for Series<T> {
     fn default() -> Self {
-        Series { items: Vec::new(), pushed: 0, generation: 0 }
+        Series { items: Vec::new() }
     }
 }
 
@@ -102,18 +83,10 @@ impl<T> Series<T> {
     }
     pub fn push(&mut self, v: T) {
         self.items.push(v);
-        self.pushed = self.pushed.wrapping_add(1);
     }
-    /// Replaces every item (a new generation: a view sends the whole series again).
+    /// Replaces every item.
     pub fn replace(&mut self, items: Vec<T>) {
         self.items = items;
-        self.generation = self.generation.wrapping_add(1);
-    }
-    pub fn pushed(&self) -> u64 {
-        self.pushed
-    }
-    pub fn generation(&self) -> u64 {
-        self.generation
     }
 }
 
@@ -121,12 +94,6 @@ impl<T> Deref for Series<T> {
     type Target = Vec<T>;
     fn deref(&self) -> &Vec<T> {
         &self.items
-    }
-}
-
-impl<T: PartialEq> PartialEq for Series<T> {
-    fn eq(&self, other: &Self) -> bool {
-        self.items == other.items
     }
 }
 
@@ -152,74 +119,23 @@ impl<T> FromIterator<T> for Series<T> {
 mod tests {
     use super::*;
 
-    /// The replay a view performs: append the last `pushed − sent` items, then trim the front.
-    fn replay(view: &mut VecDeque<u32>, list: &Fifo<u32>, sent: u64) {
-        let n = (list.pushed() - sent) as usize;
-        if n > list.len() {
-            *view = list.iter().copied().collect();
-            return;
-        }
-        view.extend(list.iter().skip(list.len() - n).copied());
-        while view.len() > list.len() {
-            view.pop_front();
-        }
-    }
-
     #[test]
-    fn fifo_deltas_reproduce_any_push_pop_clear_sequence() {
-        // A deterministic random walk over the three operations, synchronized at random points.
-        let mut s = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = || {
-            s ^= s << 13;
-            s ^= s >> 7;
-            s ^= s << 17;
-            s
-        };
-        for _ in 0..200 {
-            let mut list = Fifo::new();
-            let mut view = VecDeque::new();
-            let mut sent = 0u64;
-            let mut value = 0u32;
-            for _ in 0..400 {
-                match next() % 10 {
-                    0..=5 => {
-                        list.push_back(value);
-                        value += 1;
-                    }
-                    6..=8 => {
-                        list.pop_front();
-                    }
-                    _ => list.clear(),
-                }
-                // A bounded list, as the engine keeps them.
-                while list.len() > 7 {
-                    list.pop_front();
-                }
-                if next() % 3 == 0 {
-                    replay(&mut view, &list, sent);
-                    sent = list.pushed();
-                    assert_eq!(view.iter().collect::<Vec<_>>(), list.iter().collect::<Vec<_>>());
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn equality_ignores_counters() {
-        let a: Fifo<u8> = [1, 2, 3].into_iter().collect();
+    fn the_wrappers_are_their_items() {
+        let mut a: Fifo<u8> = [1, 2, 3].into_iter().collect();
+        a.push_back(4);
+        assert_eq!(a.pop_front(), Some(1));
+        assert_eq!(a.iter().copied().collect::<Vec<_>>(), vec![2, 3, 4]);
         let mut b = Fifo::new();
-        b.push_back(0);
-        b.pop_front();
-        for v in [1, 2, 3] {
+        for v in [2, 3, 4] {
             b.push_back(v);
         }
         assert_eq!(a, b);
-        assert_ne!(a.pushed(), b.pushed());
+        a.clear();
+        assert!(a.is_empty());
         let mut s: Series<u8> = [1, 2].into_iter().collect();
-        let t: Series<u8> = [1, 2].into_iter().collect();
-        assert_eq!(s, t);
-        s.replace(vec![1, 2]);
-        assert_eq!(s, t);
-        assert_eq!(s.generation(), 1);
+        s.push(3);
+        assert_eq!(&s[..], &[1, 2, 3]);
+        s.replace(vec![9]);
+        assert_eq!(s, [9].into_iter().collect());
     }
 }

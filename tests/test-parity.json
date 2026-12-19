@@ -1,11 +1,11 @@
 {
   "kind": "vigil-test-parity",
   "format": 1,
-  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it. Since RUST_PLAN.md P6 the services suite (features) is in the matrix too, mirrored in rust/crates/vigil-services (a suite's 'crate'). Since the C++ services were removed (RUST_PLAN.md P7A completion) the features suite drives the Rust services through the DLL's driver and façade, with its names and expectation counts unchanged. Since RUST_PLAN.md P7B the UI toolkit's suite (ui_logic) is in the matrix; since P7C it is mirrored in full in rust/crates/vigil-app (the pages' suspicion module over the engine, and the vigil-ui toolkit beneath it). Since P7C-1 (the C++ interface removed) the whole ui_logic suite is retired: its C++ executable no longer exists ('retired': true on the suite), and each of its tests is matched against its last C++ run (1.0-dev.28).",
+  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it. Since RUST_PLAN.md P6 the services suite (features) is in the matrix too, mirrored in rust/crates/vigil-services (a suite's 'crate'). Since the C++ services were removed (RUST_PLAN.md P7A completion) the features suite drives the Rust services through the DLL's driver and façade, with its names and expectation counts unchanged. Since RUST_PLAN.md P7B the UI toolkit's suite (ui_logic) is in the matrix; since P7C it is mirrored in full in rust/crates/vigil-app (the pages' suspicion module over the engine, and the vigil-ui toolkit beneath it). Since P7C-1 (the C++ interface removed) the whole ui_logic suite is retired: its C++ executable no longer exists ('retired': true on the suite), and each of its tests is matched against its last C++ run (1.0-dev.28). Since the P7D completion (the C++ engine model removed) the detection, validation and records suites are retired too ('retired': true; their last C++ run, 30bde92 = 1.0-dev.29, --counts, is each test's record, whatever its class). Their settings-registry expectations (the 'host' counts) run in the C++ host suite (tests/host_tests.cpp), which tests host code only and has no Rust twin.",
   "suites": {
-    "detection": {"cpp": "detection_tests", "rust": "detection"},
-    "validation": {"cpp": "validation_tests", "rust": "validation"},
-    "records": {"cpp": "records_tests", "rust": "records"},
+    "detection": {"cpp": "detection_tests", "rust": "detection", "retired": true},
+    "validation": {"cpp": "validation_tests", "rust": "validation", "retired": true},
+    "records": {"cpp": "records_tests", "rust": "records", "retired": true},
     "features": {"cpp": "feature_tests", "rust": "features", "crate": "vigil-services"},
     "ui_logic": {"cpp": "ui_logic_tests", "retired": true, "rust": "ui_logic", "crate": "vigil-app"}
   },
@@ -15,13 +15,15 @@
       "name": "json & settings",
       "class": "partial",
       "host": 5,
-      "why": "The JSON half is mirrored on vigil-formats. The other five expectations test the C++ settings registry (Setting::set step snapping and clamping, Settings::save/load), which is host code (core/settings) and stays in C++."
+      "cpp": {"expectations": 10, "frames": ["14650fb0739d0383", 0]},
+      "why": "The JSON half is mirrored on vigil-formats. The other five expectations tested the C++ settings registry (Setting::set step snapping and clamping, Settings::save/load), host code (core/settings) that stays in C++: since the P7D completion they run in the C++ host suite (tests/host_tests.cpp, 'settings registry'). The C++ suite was retired at the P7D completion; matched against its last run (30bde92)."
     },
     {
       "suite": "detection",
       "name": "presets keep defaults",
       "class": "stand-in",
       "host": 0,
+      "cpp": {"expectations": 50, "frames": ["14650fb0739d0383", 0]},
       "why": "Applies the Balanced preset through a stand-in of the C++ registry (registerEngineSettings, Setting::set snapping, isDefault) so the claim - Balanced equals the declared defaults after the registry's snapping - is checked against the Rust declaration."
     },
     {
@@ -29,6 +31,7 @@
       "name": "config schema",
       "class": "stand-in",
       "host": 0,
+      "cpp": {"expectations": 17, "frames": ["14650fb0739d0383", 0]},
       "why": "The expectation 'engine defaults equal the registry's defaults' goes through a stand-in of registerEngineSettings + configFromSettings; the declaration and default-configuration fixtures are compared byte for byte as in C++."
     },
     {
@@ -36,6 +39,7 @@
       "name": "config sync between frames",
       "class": "stand-in",
       "host": 0,
+      "cpp": {"expectations": 11, "frames": ["14650fb0739d0383", 0]},
       "why": "The C++ registry and SettingsSync are replaced by a stand-in with the same rules (Setting::set, revision, sync only on change); every expectation about the engine's side (setConfig, monitoringEnabled, presets, refused and adopted snapshots) is checked against the Rust engine."
     },
     {
@@ -43,14 +47,16 @@
       "name": "config engines share nothing",
       "class": "partial",
       "host": 1,
-      "why": "Mirrored except 'running engines never touches the settings registry': the C++ expectation guards the global registry; the Rust crate has no registry an engine could touch."
+      "cpp": {"expectations": 5, "frames": ["91888448a6aa8ffd", 600]},
+      "why": "Mirrored except 'running engines never touches the settings registry': the C++ expectation guarded the global registry; the Rust crate has no registry an engine could touch. The C++ suite was retired at the P7D completion (30bde92 record); the host suite (tests/host_tests.cpp, 'engine host leaves the registry alone') keeps the guard on the product path."
     },
     {
       "suite": "records",
       "name": "settings keep unknown keys",
       "class": "host",
       "host": 5,
-      "why": "Tests only the C++ settings registry's file handling (core/settings). No Rust counterpart until the core layer is ported (RUST_PLAN.md section 4)."
+      "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
+      "why": "Tests only the C++ settings registry's file handling (core/settings), which stays in C++: since the P7D completion it runs in the C++ host suite (tests/host_tests.cpp, 'settings keep unknown keys'), with the same five expectations. No Rust counterpart until the core layer is ported (RUST_PLAN.md P9). The records suite was retired at the P7D completion; its record is the last run (30bde92)."
     },
     {
       "suite": "features",
@@ -143,6 +149,366 @@
       "host": 0,
       "cpp": {"expectations": 18, "frames": ["14650fb0739d0383", 0]},
       "why": "Tested the C++ toolkit's higher-contrast theme adjustment; removed with the C++ interface (P7C-1). The Rust twin tests the vigil-ui theme with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "physics baseline",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "legit movement is quiet",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 4, "frames": ["bbe81ca3a7e89ce6", 2400]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "speed potion legit",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["e1400abfc0a55a87", 1200]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "stale potion uses movement attribute",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 3, "frames": ["3a047fc2833f8451", 3600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "head-hitter jumping is quiet",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 3, "frames": ["8706f04b4855abe5", 2400]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "cheat bhop / lowhop",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["31de49e1d2f17ab3", 800]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "air strafe",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["57c9dd3fbf50bea4", 208]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "old KillAura bug regression",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 1, "frames": ["f76aea20ddd61741", 400]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "legit duel is quiet",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 3, "frames": ["107cbb5160d6edf2", 330]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "killaura outside view",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["b10789a2b75eb73f", 126]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "killaura multi-target",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["ab1af5f4c9a8720b", 126]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "reach",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["5a80104bea69110f", 150]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "velocity",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["6a4060536c602505", 126]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "autoclicker",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 4, "frames": ["c4d407cbdfae85b3", 600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "noslow",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["fbd2ac7fdb5cd360", 800]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "velocity waits for the victim's latency",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 3, "frames": ["2fd1ef8b176bcc30", 1170]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "speed ignores lag catch-ups",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 3, "frames": ["5d0cd8dc9a7663fa", 1800]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "speed effect that just ended",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["09e70cc71cf536eb", 1800]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "wall collision is not air strafe",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["03bf2cdc0e41e39e", 1200]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "server stall",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["5181a8c023f564dd", 1200]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "noslow ignores lag catch-ups",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 1, "frames": ["49bf3c4aac562f08", 1200]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "post-game is not judged",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 3, "frames": ["69bd6e45831ab905", 800]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "confidence holds while away",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["c05b1b3b9741d5d7", 2761]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "carry-over to the next game",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 3, "frames": ["ec2b1aba6d1e7f62", 301]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "queue records without judging",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["59c82e56ba5e7769", 400]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "NPC and bot classification",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 9, "frames": ["05a5c66a261a1e52", 120]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "duplicates and name collisions",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["1a7aed25d523e0fd", 200]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "detection",
+      "name": "marks",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "validation",
+      "name": "match lifecycle",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 13, "frames": ["98e507a91869bf59", 963]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "validation",
+      "name": "player state table",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 14, "frames": ["ccbfb36be1ba20a2", 300]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "validation",
+      "name": "envelopes",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 121, "frames": ["efc5da11500d7a09", 600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "validation",
+      "name": "determinism",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 3, "frames": ["91888448a6aa8ffd", 600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "validation",
+      "name": "trace round trip",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 5, "frames": ["91888448a6aa8ffd", 600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "validation",
+      "name": "golden trace",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 4, "frames": ["91888448a6aa8ffd", 600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "validation",
+      "name": "config documents",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "mark semantics",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "search marks",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "add by name and binding",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "engine: exempt and binding",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 6, "frames": ["febd1c707980f077", 1000]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "marks format guards",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "json number round trip",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "snapshot round trip",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 10, "frames": ["26209cb3c796e54e", 600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "snapshot check remapping",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 4, "frames": ["26209cb3c796e54e", 600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "snapshot rejects bad files",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "records",
+      "name": "snapshot store",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 12, "frames": ["26209cb3c796e54e", 600]},
+      "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
     }
   ]
 }

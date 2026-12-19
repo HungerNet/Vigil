@@ -2,10 +2,10 @@
 """Engine parity (RUST_PLAN P3A/P3B/P5, P3A_PLAN.md §2, P3B_PLAN.md §3.6, docs/VALIDATION.md §9).
 
 Runs the engine twice on the same inputs — VigilParity (the Rust engine as Vigil.dll runs it,
-behind the engine host, its state read from the C++ view) and vigil-parity (the Rust engine on its
-own) — and requires both results to be byte-identical to each other and to what the C++ engine
-produced on the same inputs before it was removed (the frozen reference,
-tests/fixtures/engine-reference):
+behind the engine host, its state read through the C ABI: since the P7D completion no C++ copy of it
+exists) and vigil-parity (the Rust engine on its own) — and requires both results to be byte-identical
+to each other and to what the C++ engine produced on the same inputs before it was removed (the
+frozen reference, tests/fixtures/engine-reference):
 
   corpus     the scenario corpus under every configuration VigilParity knows (416 x 7 runs):
              the whole VigilParity output, registry declaration and full default dumps included
@@ -13,14 +13,17 @@ tests/fixtures/engine-reference):
              one "sinks" line per scenario — the session journal, the history file after every
              flush, the "detections" log, the marks file, captured profiles and the records'
              history fields, with wall-clock values masked on both sides — and one "shadow" line:
-             the shadow digests (src/shadow/digest.h, digest.rs) after every frame, of every
-             configuration and of every sweep slot at the end
-  marks      M random action scripts over the whole marks state machine (the UI-side C++ store
-             and the Rust engine's): the state after every action, the marks file included
+             the shadow digests (vigil-detection digest.rs, read through the C ABI) after every
+             frame, of every configuration and of every sweep slot at the end
+  marks      M random action scripts over the whole marks state machine: VigilParity writes the
+             plan, the Rust engine runs it (vigil-parity), and the state after every action, the
+             marks file included, must equal the C++ store's frozen results (the store was removed
+             at the P7D completion); a second run of the same plan must be identical
 
 The reference covers the default inputs (the corpus, 1000 generated scenarios of seed 20261127,
 300 marks scripts of seed 20261128); other counts up to those, with the same seeds, compare with
-the reference's first scenarios; other seeds compare the two runs with each other only.
+the reference's first scenarios; other seeds compare the two runs with each other only (the marks
+scripts: two runs of the Rust engine).
 
 On a difference it names the first differing line and run, and writes the full state of that run
 from both tools, so the first differing line is visible. It also reports what the generated set
@@ -272,15 +275,29 @@ def main():
         run(base)
         rust_out = os.path.join(args.work, "marks-rust.txt")
         run([args.rust, plan, rust_out])
-        expected = os.path.join(plan, "expected.txt")
+        # The C++ store was removed at the P7D completion: the Rust engine's results against the store's
+        # frozen ones, and against a second run of the same plan (the state after every action is a
+        # function of the plan; times are injected per action).
+        again = os.path.join(args.work, "marks-rust-again.txt")
+        run([args.rust, plan, again])
         name, ref_count, ref_seed = REF_MARKS
         ref = prefix(reference(args, name), args.marks_count, 1) if args.marks_seed == ref_seed and args.marks_count <= ref_count else None
-        n = compare3(args, "marks", plan, expected, rust_out, ref, base)
+        n = 0
+        rust = read(rust_out)
+        if ref is not None and rust != ref:
+            n += 1
+            explain(args, "marks", plan, ref, rust, "the Rust engine", base)
+        if rust != read(again):
+            n += 1
+            print("marks: NOT DETERMINISTIC - two runs of the same plan differ")
         problems += n
         if not n:
-            scripts = [l for l in read(expected).splitlines() if l.startswith(b"marks ")]
+            scripts = [l for l in rust.splitlines() if l.startswith(b"marks ")]
             ro = sum(1 for l in scripts if b" ro=1" in l)
-            print(f"marks: IDENTICAL{' to the reference' if ref is not None else ''}, the C++ store and the Rust engine "
+            if len(scripts) != args.marks_count:
+                problems += 1
+                print(f"marks: {len(scripts)} script results for {args.marks_count} scripts")
+            print(f"marks: IDENTICAL{' to the C++ store' + chr(39) + 's frozen results' if ref is not None else ' (two runs)'}, the Rust engine "
                   f"({len(scripts)} scripts, seed {args.marks_seed}; the state after every action, {ro} read-only)")
     return 1 if problems else 0
 

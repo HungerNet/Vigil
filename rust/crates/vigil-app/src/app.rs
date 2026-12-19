@@ -1227,3 +1227,58 @@ fn handle_keys(ctx: &mut Ctx<'_>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::host::Query;
+    use crate::wire::Writer;
+    use vigil_detection::marks::MarkKind;
+
+    /// A host that only knows where the user's marks file is.
+    struct MarksHost(String);
+
+    impl Host for MarksHost {
+        fn query(&mut self, q: Query, _arg: &[u8]) -> Vec<u8> {
+            if q == Query::MarksPath { Writer::new().bytes(self.0.as_bytes()).finish() } else { Vec::new() }
+        }
+        fn action(&mut self, _a: crate::host::Action, _arg: &[u8], _number: f64) -> i32 {
+            0
+        }
+    }
+
+    /// P7C D5, and since the P7D completion the only store without an engine (P7D_COMPLETION_PLAN.md C6):
+    /// when no engine runs (the engine host stopped or never started), the interface's standby store loads
+    /// the user's marks file and saves every edit — the C++ host's marks store of the view era is gone.
+    #[test]
+    fn without_an_engine_the_standby_store_saves_the_users_edits() {
+        let dir = std::env::temp_dir().join(format!("vigil-app-standby-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("marks.json");
+        std::fs::write(
+            &path,
+            br#"{"format":2,"players":{"name:Before":{"name":"Before","watch":true,"updated":1700000000000}}}"#,
+        )
+        .unwrap();
+        let mut app = App::new();
+        let mut h = MarksHost(path.to_string_lossy().into_owned());
+        let mut sb = app.standby(&mut h);
+        assert!(sb.marks().watched(b"name:Before"), "the standby store loads the user's file");
+        crate::state::apply_edits(
+            &mut sb,
+            vec![
+                MarkEdit::Watch { key: b"name:AfterStop".to_vec(), name: b"AfterStop".to_vec(), on: true },
+                MarkEdit::AddByName { name: b"Later".to_vec(), kind: MarkKind::Exempt, known_key: Vec::new() },
+            ],
+        );
+        app.standby = Some(sb);
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("\"name:AfterStop\"") && saved.contains("\"name:Before\""), "{saved}");
+        assert!(saved.contains("\"Later\""), "{saved}");
+        // The next frame without an engine reuses the same store (nothing is reloaded or lost).
+        let again = app.standby(&mut h);
+        assert!(again.marks().watched(b"name:AfterStop"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

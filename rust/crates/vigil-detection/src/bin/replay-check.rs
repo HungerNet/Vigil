@@ -8,7 +8,7 @@
 //! writers produce), byte for byte. `--engine`: the Rust engine replays the trace (under the
 //! default configuration, or `--config`) and its outcome must agree with the given one
 //! (`compareOutcomes`); with `--strict` its outcome file must also be byte-identical to the given
-//! one. `--write` saves the Rust engine's outcome (as `VigilReplay --json` does).
+//! one. `--write` saves the Rust engine's outcome (as `VigilReplay --json` did until the P7D completion).
 //! Exit 0 consistent · 1 inconsistent · 2 usage or unreadable.
 
 use std::collections::BTreeSet;
@@ -106,7 +106,7 @@ fn main() -> ExitCode {
             detections.join("  ")
         );
     }
-    // VigilReplay writes outcomes without a final newline; an editor may have added one.
+    // VigilReplay wrote outcomes without a final newline; an editor may have added one.
     let mut committed = without_cr(&outcome_bytes);
     if committed.last() == Some(&b'\n') {
         committed.pop();
