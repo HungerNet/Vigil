@@ -101,19 +101,7 @@ fn main() {
     }
     // The window's panic boundary (P8_PLAN.md §3.5): a panic is logged and ends the process with exit
     // code 1 instead of unwinding out of main; the worker has its own (`flow::work_guarded`).
-    let code = match std::panic::catch_unwind(run_window) {
-        Ok(()) => 0,
-        Err(e) => {
-            let what = e
-                .downcast_ref::<&str>()
-                .map(|s| s.to_string())
-                .or_else(|| e.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "unknown".to_string());
-            vigil_launcher::logfile::launcher(&format!("internal error in the window: {what}"));
-            1
-        }
-    };
-    std::process::exit(code);
+    std::process::exit(flow::run_window_guarded(run_window));
 }
 
 fn run_window() {

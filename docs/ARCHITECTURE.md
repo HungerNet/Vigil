@@ -25,20 +25,18 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 | `core/` | `vigil_core` | std, shell32 (paths) | JSON, logging, settings registry | JNI, OpenGL, game types |
 | `detection/` (since the P7D completion: the configuration and its documents, the registry binding, the frame types, traces) | `vigil_detection` | `vigil_core` | std only | Windows, JNI, OpenGL, WinHTTP, UI |
 | `identity/`, `utilities/`, `net/` (the services' C++ side: the identity façade and its view, settings, the activity log, the HTTPS transport) | `vigil_services` | `vigil_core`, WinHTTP | — | JNI, OpenGL, threads of its own |
-| `ui/` (the C++ launcher's toolkit: `gfx`, `font`, `icons`, `theme`, `anim`, `motion`; until the P8 completion) | `vigil_toolkit` | — | OpenGL 1.x, GDI fonts | JNI; being linked into `Vigil.dll` or `Vigil.exe` |
 | `shadow/` (engine host, Rust wrapper, the query records) | `vigil_shadow` | `vigil_detection`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file (the Rust engine writes its own) |
 | `shadow/` (the services: the driver, the utility clients, the identity views and their digests, the services' ABI wrappers) | `vigil_services_driver` | `vigil_services`, `vigil_shadow` | `ServicesAccess` (the façade's view; the activity log's digest for the harness); the transport, settings and log **the host injects** | JNI, OpenGL, UI, the registry; files; a transport of its own |
 | `shadow/` (the interface: the driver, the Rust UI's host bridge and its `ui::Host` contract, the interface's settings declarations) | `vigil_ui_driver` | `vigil_shadow`, `vigil_services_driver` | the settings registry, the identity façade, the activity log **through the host bridge's queries and actions** | JNI; GL state of its own (the Rust UI owns its GL objects); C++ drawing |
 | `game/` (the runtime's decisions on the query answers: `alerts`, `chat_language`, `highlight.h`) | `vigil_runtime` | `vigil_core` (and the query records' header) | std only | JNI, Windows, OpenGL, the engine host |
 | `game/`, `platform/` (DLL) | `Vigil` (shared) | `vigil_runtime`, `vigil_shadow`, `vigil_services_driver`, `vigil_ui_driver` | JNI, Win32 hooks | — |
 | launcher (Rust, since P8: `rust/crates/vigil-launcher`) | `VigilApp` → `Vigil.exe` (cargo, profile `launcher`, with `vigil_launcher_res`: `launcher.rc` + the embedded `Vigil.dll`) | `vigil-ui` (no embedded fonts), `vigil-formats` | Win32, COM, version.dll | JNI; anything of the game process; `unsafe` outside `src/sys.rs` |
-| the C++ launcher (the P8 switch release only: reference and fallback) | `VigilLauncherCpp` → `VigilLauncherCpp.exe`, over `vigil_launcher_cpp` (`launcher_core`, `launcher_view`, `runtime_guard`) | `vigil_toolkit`, `vigil_core` | Win32, BCrypt, version.lib | JNI; being published |
 
 The library split is enforced by the linker: `vigil_detection` links only `vigil_core`, so any
-accidental dependency on Windows, the UI or the network fails the build. Since P7C-1 `Vigil.dll` links no C++ drawing code at
-all: the C++ interface was removed and what stays of the C++ toolkit (`vigil_toolkit`) is linked only
-by the C++ launcher (kept for the P8 switch release), its harness and the UI fixtures tool — since P8
-`Vigil.exe` is the Rust launcher and the preview has its own GL helpers (`tools/preview/preview_gl.*`). Everything that runs the engine — the DLL, the
+accidental dependency on Windows, the UI or the network fails the build. There is no C++ drawing code
+left: the C++ interface was removed in P7C-1, and the rest of the C++ toolkit (`src/ui`, `vigil_toolkit`)
+with the C++ launcher at the **P8 completion** — `Vigil.exe` is the Rust launcher and the preview has its
+own GL helpers (`tools/preview/preview_gl.*`). Everything that runs the engine — the DLL, the
 preview, the host suites, `VigilParity`, `VigilFormats`, `VigilShadow` — links `vigil_shadow` and runs
 the Rust engine through the engine host, as the product does. Since the **P7D completion** there is no
 C++ engine model, view or C++ declaration left: the Rust engine's state crosses the C ABI only as the
@@ -105,8 +103,8 @@ module (`sys.rs`), the only place `unsafe` is allowed. Its harness is `vigil-pre
 the gallery's scene language (`vigil-ui/src/gallery.rs`); the C++ interpreter was removed in P7C-1 and
 its captures are the frozen reference (`tests/fixtures/ui-reference/gallery.json`). In `Vigil.dll` it
 is built without its embedded fonts (feature `embedded-fonts` off): the host hands it the module's font
-resources. The C++ toolkit's `widgets` and `sound` went with the C++ interface; its drawing core stays
-for the C++ launcher until the P8 completion.
+resources. The C++ toolkit's `widgets` and `sound` went with the C++ interface (P7C-1), its drawing
+core with the C++ launcher (the P8 completion); its UI fixtures are frozen (`tests/fixtures/ui`).
 
 **The launcher in Rust (P8).** `vigil-launcher` is `Vigil.exe`: the C++ launcher's work (`flow.rs`: the
 four steps — prepare, find the game, start inside it, come online — over an `Env`; extraction with its
@@ -117,10 +115,14 @@ module-list fallback, the failure channel, `compareRuntime`), the pinned-taskbar
 (`selfcheck.rs`) and the frame (`view.rs`, on `vigil-ui`), ported expression for expression; its Win32,
 COM and version bindings are one module (`sys.rs`). Kernel object names, shared blocks, file names,
 messages and log lines are the C++ launcher's, so a Rust launcher and a C++ runtime (or the reverse)
-understand each other. The worker runs behind `catch_unwind`: a panic ends the start with "Vigil could
-not start" — "Vigil hit an internal error. The log explains why." instead of a window that waits
-forever. Its fonts are the module's RCDATA 201–204, as in `Vigil.dll`. Paths stay UTF-16 end to end (the
-C++ launcher narrowed some to the ANSI code page). VALIDATION.md §16 is how it is proven.
+understand each other. The worker runs behind `catch_unwind` (`flow::run_guarded`): a panic ends the
+start with "Vigil could not start" — "Vigil hit an internal error. The log explains why." instead of a
+window that waits forever (the C++ launcher had no such boundary: an exception on its worker ended the
+process); the window loop runs behind its own (`flow::run_window_guarded`: logged, exit code 1). Its
+fonts are the module's RCDATA 201–204, as in `Vigil.dll`. Paths stay UTF-16 end to end (the C++
+launcher narrowed some to the ANSI code page). The C++ launcher was removed at the **P8 completion**
+(after L13 passed on 1.0-dev.31); its behaviour and frames are the frozen references the Rust launcher
+is checked against (VALIDATION.md §16).
 
 **The interface in Rust (P7C).** `vigil-app` is the interface the C++ `src/ui` was — every page, the
 HUD, onboarding, the shell, records, search and the suspicion language — ported expression for
@@ -315,20 +317,18 @@ change in the middle of `Engine::onFrame`.
 | `shadow/rust_services.*` | The Rust services behind the C ABI (library checks shared with `RustEngine`) |
 | `identity/identity.*` | The identity façade (a view of the Rust service, whose changing calls go to the driver), its settings, and two UI helpers (`uuidVersion`, `normalizeUuid`) |
 | `utilities/utilities.*` | The utilities' settings, the activity log and the live state (UI data), the result types the clients return |
-| `ui/gfx.*`, `font.*`, `icons.*`, `theme.*`, `anim.*`, `motion.h` | The C++ launcher's toolkit (`vigil_toolkit`, until the P8 completion): renderer, GDI typography, icons and the mark, themes, motion |
-| `assets/resources.h` | Resource ids shared by the `.rc` scripts and their readers: the fonts (`Vigil.dll`, both launchers), the icon, the embedded runtime (twin: `vigil-launcher/src/lib.rs` `res`) |
+| `assets/resources.h` | Resource ids shared by the `.rc` scripts and their readers: the fonts (`Vigil.dll`, `Vigil.exe`), the icon, the embedded runtime (twin: `vigil-launcher/src/lib.rs` `res`) |
 | `game/chat_language.*` | The suspicion language of the runtime's chat lines (tiers, glyphs, marks, the match briefing), moved from the C++ interface |
 | `core/key_names.*` | Virtual-key names for the chat notices and the launcher |
 | `tools/preview/preview.cpp` | `VigilPreview`: the simulated arena under the engine host and the Rust interface through the driver; reference mode, scripts, probes, dumps, fault injection (restart, stop, unavailable), the settings declarations (VALIDATION.md §15) |
 | `rust/crates/vigil-app` | The Rust interface (P7C): pages, HUD, onboarding, shell, records, search, suspicion; the host bridge (`host.rs`, `wire.rs`), the settings cache, the marks edits |
-| `tools/ui_fixtures/` | `VigilUiFixtures`: the UI fixtures the Rust toolkit is checked against (CRT math, themes, motion, highlight colors; sounds frozen) |
+| `tests/fixtures/ui/` | The UI fixtures the Rust toolkit is checked against (CRT math, themes, motion, highlight colors, sounds), frozen from the C++ toolkit (its generator, `VigilUiFixtures`, left at the P8 completion) |
 | `tests/fixtures/ui-reference/` | The C++ interface's frozen references (pages, workflows, gallery, settings declarations), recorded from 1.0-dev.28 |
 | `game/sampler.*` | JNI reads into `PlayerFrame`, binding report |
 | `game/runtime.*` | Orchestration, commands, alerts, highlight, trace recording, `Host` for the UI |
-| `platform/runtime_guard.*` | Version/build checks between exe, embedded, extracted and running runtimes |
+| `platform/runtime_guard.*` | The runtime's half of the version handshake (inside the game): the per-process claim, the info block it publishes, the failure reason, the launcher's events; the launcher's half is `vigil-launcher/src/guard.rs` |
 | `rust/crates/vigil-launcher` | `Vigil.exe` (since P8): self-check, extraction, the game search, injection, the handshake, the window; `vigil-launcher-harness` |
-| `platform/launcher.cpp`, `launcher_core.*`, `launcher_view.*` | The C++ launcher (`VigilLauncherCpp.exe`, the P8 switch release only): the window loop; the work; the frame |
-| `tools/launcher/`, `tests/launcher/`, `tests/fixtures/launcher-reference/` | The launcher instruments: the C++ harness, the probe game, the test runtimes, scenes, flows and score corpus; the C++ launcher's frozen behaviour and frames (VALIDATION.md §16) |
+| `tests/launcher/`, `tests/fixtures/launcher-reference/` | The launcher instruments: the probe game, the test runtimes, scenes, flows and score corpus; the C++ launcher's frozen behaviour, frames and frame cost (VALIDATION.md §16) |
 
 ## 6. The engine contract (what a port must preserve)
 
@@ -392,8 +392,8 @@ VALIDATION.md §9). A deliberate change of any point below is a behavior change,
     is sent once, through the host's transport.
 11. Rust calls into the host only through the `VigilRsIdentityHost` callbacks (P7A) and the
     `VigilRsUiHost` queries and actions (P7C), which never throw and never call the Rust side back.
-12. One interface (P7C-1): no C++ drawing code in `Vigil.dll`, and since P8 none in `Vigil.exe`; the
-    C++ toolkit that stays is the C++ launcher's (the P8 completion removes both).
+12. One interface (P7C-1): no C++ drawing code in `Vigil.dll` or `Vigil.exe`, and since the P8
+    completion none in the tree.
 13. The launcher and the runtime meet only through named kernel objects (`Local\Vigil.<kind>.<pid>`:
     Ready, Failed, FailReason, RuntimeInfo, Runtime) and the runtime file; either side can be C++ or
     Rust, and the names and block layouts never change meaning.

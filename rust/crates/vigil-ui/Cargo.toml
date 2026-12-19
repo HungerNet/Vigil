@@ -1,6 +1,6 @@
 [package]
 name = "vigil-ui"
-description = "Vigil's UI toolkit in Rust (RUST_PLAN.md P7B): the OpenGL 1.x renderer, GDI typography, themes, icons, motion, sounds and widgets, equal to the C++ toolkit pixel for pixel; the gallery scene language and the vigil-preview harness"
+description = "Vigil's UI toolkit in Rust (RUST_PLAN.md P7B): the OpenGL 1.x renderer, GDI typography, themes, icons, motion, sounds and widgets, proven equal to the C++ toolkit pixel for pixel (removed at the P8 completion); the gallery scene language and the vigil-preview harness"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

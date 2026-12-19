@@ -85,7 +85,7 @@ build\Release\VigilPreview.exe              # UI + engine with a simulated arena
 build\Release\VigilPreview.exe --shot out.png --page players --player Kestrel --tab evidence --theme 7
 build\Release\VigilShadow.exe --trace tests\traces\golden-arena.vtrace   # a trace through the engine host, as Vigil.dll runs it
 build\Release\Vigil.exe --self-check report.json   # verifies the exe and its embedded runtime; starts nothing
-python tools\ci\launcher_parity.py --build build\Release --rust-dir build\cargo\launcher --scratch build\launcher-parity   # the Rust launcher against the C++ launcher and its frozen references
+python tools\ci\launcher_parity.py --build build\Release --rust-dir build\cargo\launcher --scratch build\launcher-parity   # the Rust launcher against the C++ launcher's frozen references
 build\Release\VigilParity.exe parity.txt           # full engine state over the scenario corpus (compare two builds)
 build\Release\VigilServices.exe --all --fixtures tests\fixtures\services --reference tests\fixtures\services-reference   # the Rust services as Vigil.dll runs them, against the C++ services' frozen results
 
@@ -122,10 +122,10 @@ skipped without OpenGL framebuffer objects).
 
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
 `Vigil.dll`. Since RUST_PLAN P8 it is **the Rust launcher** (`rust/crates/vigil-launcher`, built by
-CMake through cargo with the launcher's resources; CTest `launcher_parity` compares it with the C++
-launcher and its frozen references, `tests/fixtures/launcher-reference`). The C++ launcher is still built
-for this one release as `build\Release\VigilLauncherCpp.exe` — the reference and the fallback, not
-published. The version comes from `version.yaml`. The Java shims (`src/game/bytecode/`) are
+CMake through cargo with the launcher's resources; CTest `launcher_parity` compares it with the
+behaviour, frames and frame cost frozen from the C++ launcher, `tests/fixtures/launcher-reference`). The
+C++ launcher and the C++ UI toolkit were removed at the P8 completion. The version comes from
+`version.yaml`. The Java shims (`src/game/bytecode/`) are
 generated from `java/src` with `python tools/build_java.py`; brand assets with
 `python tools/make_brand_assets.py`. CI and releases: [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
@@ -137,27 +137,24 @@ src/detection/   the engine's configuration and its documents, the registry bind
                  frame types, traces — the engine itself is Rust                 (vigil_detection)
 src/utilities/   the utilities' settings and activity log (the utilities are Rust) (vigil_services)
 src/identity/    the identity façade (a view of the Rust service); src/net/ HTTPS (vigil_services)
-src/ui/          the C++ launcher's drawing toolkit (renderer, fonts, icons, themes, motion;
-                 until the P8 completion)                                        (vigil_toolkit)
 src/game/        Minecraft adapter over JNI: sampler, context, chat, utilities, alerts, highlight
-src/platform/    DLL bootstrap, render/input hooks, runtime version guard; the C++ launcher
-                 (VigilLauncherCpp.exe, kept for the P8 switch release)
+src/platform/    DLL bootstrap, render/input hooks, the runtime's half of the version guard
 src/shadow/      the engine host (the Rust engine, its configuration, the runtime's queries,
                  restart and stop), its C ABI header and wrapper; the services driver
                  (the Rust services, their clients and the identity view); the interface
                  driver (the Rust interface, its restart and stop), its host bridge and settings
 tests/           the host code's, the engine host's and the services' suites (the engine's are
                  Rust), shared framework, simulator, scenario corpus and generators, golden trace, fixtures shared with
-                 Rust, the C++ engine's, services' and interface's frozen outputs
-                 (tests/fixtures/*-reference)
-tools/           preview harness, parity probe, engine host offline, services harness, the C++
-                 launcher's harness, format fixtures, CI checks, Java and brand asset builders
+                 Rust, the C++ engine's, services', interface's and launcher's frozen outputs
+                 (tests/fixtures/*-reference); the launcher instruments' probe game and test runtimes
+tools/           preview harness, parity probe, engine host offline, services harness, format
+                 fixtures, CI checks, Java and brand asset builders
 rust/            Cargo workspace: vigil-formats (every file format, byte-compatible),
                  vigil-detection (the engine — ported from C++ and proven identical to it — with
                  marks, profiles, history, journal, log channel; every C++ engine test mirrored by
                  name; replay-check, vigil-parity), vigil-services (utilities and identity tools,
                  driving Vigil since P7A), vigil-ui (the UI toolkit, pixel-identical to
-                 the C++ toolkit, and the vigil-preview harness), vigil-app (the interface:
+                 the C++ toolkit it replaced, and the vigil-preview harness), vigil-app (the interface:
                  pages, HUD, shell, search, records; Vigil's only interface since P7C-1), vigil-ffi
                  (the C ABI: vigil_rs.lib, linked into Vigil.dll) and vigil-launcher (Vigil.exe
                  since P8, and its harness)
@@ -181,7 +178,8 @@ docs/            architecture, validation, release process, audits and reports
 [P7C completion](P7C_COMPLETION_PLAN.md), [report](docs/RUST_P7C_COMPLETION_REPORT.md);
 [P7D](P7D_PLAN.md), [report](docs/RUST_P7D_REPORT.md);
 [P7D completion](P7D_COMPLETION_PLAN.md), [report](docs/RUST_P7D_COMPLETION_REPORT.md);
-[P8](P8_PLAN.md), [report](docs/RUST_P8_REPORT.md)) ·
+[P8](P8_PLAN.md), [report](docs/RUST_P8_REPORT.md);
+[P8 completion](P8_COMPLETION_PLAN.md), [report](docs/RUST_P8_COMPLETION_REPORT.md)) ·
 [Tech debt](docs/TECH_DEBT.md)
 
 **Design and earlier passes:** [Quality report](docs/QUALITY_REPORT.md) ·

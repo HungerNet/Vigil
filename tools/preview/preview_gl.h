@@ -1,8 +1,8 @@
 #pragma once
 // VigilPreview's OpenGL helpers: the extension entry points it needs to capture frames offscreen, a
 // texture for generated faces and the framebuffer it renders into. Moved here from the C++ toolkit's
-// `glx` (src/ui/gfx.cpp) in RUST_PLAN P8, so the preview no longer links the C++ toolkit (which leaves
-// with the C++ launcher, P8_PLAN.md §2.3); the Rust interface draws with vigil-ui, which loads its own.
+// `glx` (src/ui/gfx.cpp) in RUST_PLAN P8, so the preview no longer linked the C++ toolkit (removed with the
+// C++ launcher at the P8 completion); the Rust interface draws with vigil-ui, which loads its own.
 
 namespace vigil::preview_gl {
 

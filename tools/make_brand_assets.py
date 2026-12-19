@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate Vigil brand assets from the single source of truth for the mark's geometry.
 
-The construction mirrors src/ui/icons.cpp (logoOutline / logoDotCenter / logoDotRadius), so the
+The construction mirrors rust/crates/vigil-ui/src/icons.rs (logo_outline / logo_dot_center / logo_dot_radius), so the
 in-app mark, the SVGs and the application icon are identical.
 
 Outputs (assets/brand/):
@@ -50,7 +50,7 @@ def _norm(a):
 
 
 def construction():
-    """Mirrors logoOutline() in src/ui/icons.cpp."""
+    """Mirrors logo_outline() in rust/crates/vigil-ui/src/icons.rs (the C++ src/ui/icons.cpp until P8)."""
     dl = _norm(_sub(APEX, A))
     inward = (dl[1], -dl[0])
     o = _add(A, _mul(inward, ARM))

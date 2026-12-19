@@ -11,27 +11,25 @@
 //   extracted ↔ running  the launcher reads the runtime already in the game (shared info block,
 //                        or the loaded module's version resource for runtimes before 1.0-dev.9)
 //   running ↔ running    a per-process mutex: a second Vigil runtime never starts in one game
+//
+// This file is the runtime's half (inside the game, Vigil.dll). The launcher's half — reading a running
+// runtime, the failure channel, the comparison, the version resource, the hash — is Rust since P8
+// (rust/crates/vigil-launcher/src/guard.rs; the C++ half was removed at the P8 completion). The kernel
+// objects both halves share are `Local\Vigil.<kind>.<pid>` (docs/ARCHITECTURE.md, invariant 13).
 
 #include <windows.h>
 
-#include <cstddef>
 #include <string>
 
 namespace vigil::platform {
 
+// What a running runtime published.
 struct RuntimeInfo {
     std::string version;   // "1.0-dev.9"
     std::string build;     // "<commit>.<time>", empty for runtimes older than 1.0-dev.9
-    std::string path;      // module path when known
     bool known() const { return !version.empty(); }
 };
 
-// Reads ProductVersion and VigilBuild from a PE file's version resource.
-bool readModuleVersion(const std::wstring& path, RuntimeInfo& out);
-// Lower-case hex SHA-256 (BCrypt). Empty on failure.
-std::string sha256Hex(const void* data, std::size_t size);
-
-// ── Inside the game (Vigil.dll) ──────────────────────────────────────────────────────────────
 // Claims "the Vigil runtime of this process" and publishes this runtime's version and build so a
 // later launcher can read them. Returns false when another Vigil runtime already holds the claim;
 // `holder` then receives what that runtime published (if anything).
@@ -42,17 +40,5 @@ void publishFailureReason(DWORD pid, const std::string& reason);
 // it gives up). False when no launcher created it (a manual injection). Shared by dllmain.cpp, the
 // runtime and the launcher instruments' probe (tests/launcher), so they signal with the same code.
 bool signalLauncher(const wchar_t* kind);
-
-// ── In the launcher (Vigil.exe) ──────────────────────────────────────────────────────────────
-// The Vigil runtime loaded in `pid`, if any: the shared info block first, then the module list
-// (runtimes before 1.0-dev.9 only show up there).
-bool findRunningRuntime(DWORD pid, RuntimeInfo& out);
-// Creates the failure channel for `pid` (kept open by the returned handle) and reads it back.
-HANDLE createFailureChannel(DWORD pid);
-std::string readFailureReason(HANDLE channel);
-
-enum class RuntimeMatch { Same, OtherVersion, OtherBuild, Unknown };
-// How a running runtime relates to this launcher's version and build.
-RuntimeMatch compareRuntime(const RuntimeInfo& running, const char* version, const char* build);
 
 }  // namespace vigil::platform

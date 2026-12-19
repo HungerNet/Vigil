@@ -1,5 +1,9 @@
 # UI / UX
 
+> **Note (P8 completion):** this design record names the C++ files of its time. The interface and the
+> toolkit are Rust now — `rust/crates/vigil-app` and `rust/crates/vigil-ui`; `src/ui` was removed (its
+> interface in RUST_PLAN P7C-1, its drawing core with the C++ launcher at the P8 completion).
+
 > **Update (1.0-dev.7):** the navigation was regrouped (Monitor · Investigate · Configure + Status), Evidence and Players merged into one profile, and the motion system was centralised in `src/ui/motion.h`. See [`PLAN.md`](../PLAN.md) §3–5 and [`POLISH_REPORT.md`](POLISH_REPORT.md) §4–5.
 
 ![Overview](images/overview.png)

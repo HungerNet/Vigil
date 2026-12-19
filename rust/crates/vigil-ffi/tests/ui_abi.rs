@@ -135,7 +135,7 @@ fn highlight(c: f32) -> (i32, u32, u32) {
     (st, sev, ver)
 }
 
-/// Every row of tests/fixtures/ui/highlight.txt (VigilUiFixtures, from the C++ theme): the theme set as
+/// Every row of tests/fixtures/ui/highlight.txt (VigilUiFixtures, from the C++ theme; frozen since the P8 completion): the theme set as
 /// the interface sets it, the colors read through the ABI.
 #[test]
 fn highlight_colors_match_the_cpp_theme() {

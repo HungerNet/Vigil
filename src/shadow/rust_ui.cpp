@@ -103,7 +103,7 @@ HMODULE thisModule() {
     return m;
 }
 
-// A font resource of this module (the copies the C++ toolkit registers); valid for the process.
+// A font resource of this module (RCDATA 201–204, assets/resources.h); valid for the process.
 VigilRsStr fontResource(int id) {
     HMODULE mod = thisModule();
     HRSRC res = FindResourceA(mod, MAKEINTRESOURCEA(id), MAKEINTRESOURCEA(10) /*RT_RCDATA*/);

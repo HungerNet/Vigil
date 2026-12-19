@@ -67,11 +67,9 @@ include_directories("${VIGIL_GENERATED_DIR}")
 #   vigil_services   the services' C++ side: the HTTPS transport, the identity façade (a view of the
 #                    Rust identity service), the utilities' settings and activity log (depends on
 #                    vigil_core). The services themselves are Rust (RUST_PLAN.md P7A, below)
-#   vigil_toolkit    the C++ drawing toolkit the C++ launcher draws with: OpenGL renderer, GDI
-#                    typography, icons, themes, motion (std + OpenGL/GDI/user32). Not linked into
-#                    Vigil.dll (the interface is Rust, RUST_PLAN.md P7C-1) nor into Vigil.exe (the
-#                    launcher is Rust since P8); it stays one release for the C++ launcher kept as the
-#                    reference and fallback (VigilLauncherCpp.exe), and leaves at the P8 completion
+# The interface and its toolkit are Rust (vigil-app, vigil-ui; RUST_PLAN.md P7C), and so is the launcher
+# (rust/crates/vigil-launcher, Vigil.exe; P8). The C++ toolkit (src/ui, vigil_toolkit) and the C++
+# launcher were removed at the P8 completion (P8_COMPLETION_PLAN.md).
 # Nothing in vigil_detection may include JNI, OpenGL, WinHTTP or <windows.h>.
 add_library(vigil_core STATIC
     src/core/json.cpp
@@ -81,7 +79,7 @@ add_library(vigil_core STATIC
     src/core/paths.cpp
     src/core/settings.cpp
 )
-# assets/: resources.h, the resource ids the .rc scripts and their readers share (moved from src/ui, P8).
+# assets/: resources.h, the resource ids the .rc scripts and their readers share.
 target_include_directories(vigil_core PUBLIC src assets "${VIGIL_GENERATED_DIR}")
 target_link_libraries(vigil_core PUBLIC shell32 ole32 user32)
 
@@ -99,30 +97,6 @@ add_library(vigil_services STATIC
 )
 target_link_libraries(vigil_services PUBLIC vigil_core winhttp)
 
-# ── The C++ launcher's drawing toolkit (OpenGL fixed function + GDI typography) ──────────────
-# RUST_PLAN.md P7C-1 (P7C_COMPLETION_PLAN.md §3.1): the C++ interface (app, pages, HUD, widgets,
-# records, search, suspicion, sounds) was removed; the interface is Rust (vigil-app over vigil-ui,
-# in vigil_rs.lib). What remains is what the C++ launcher's window draws with. Since P8 Vigil.exe is the
-# Rust launcher (rust/crates/vigil-launcher, drawing with vigil-ui); the C++ launcher, this toolkit and
-# their harness stay for the P8 switch release only, as the reference and the fallback (P8_PLAN.md §2.3).
-add_library(vigil_toolkit STATIC
-    src/ui/anim.cpp
-    src/ui/font.cpp
-    src/ui/gfx.cpp
-    src/ui/icons.cpp
-    src/ui/theme.cpp
-)
-target_include_directories(vigil_toolkit PUBLIC src assets)
-target_link_libraries(vigil_toolkit PUBLIC opengl32 gdi32 user32)
-# The C++ launcher's work and frame (P8_PLAN.md §1.4 A2: split out of launcher.cpp unchanged so its
-# behavior and frames could be frozen): linked by VigilLauncherCpp.exe and VigilLauncherHarness.
-add_library(vigil_launcher_cpp STATIC
-    src/platform/launcher_core.cpp
-    src/platform/launcher_view.cpp
-    src/platform/runtime_guard.cpp
-)
-target_link_libraries(vigil_launcher_cpp PUBLIC vigil_toolkit vigil_core bcrypt version ole32 shell32)
-
 # ── The engine: Rust, behind the engine host (RUST_PLAN.md P4, P5; P5_COMPLETION_PLAN.md) ─────
 #   vigil_shadow       the engine host (host.*: the Rust engine, its configuration, log, restart
 #                      and stop, the runtime's queries) and the Rust engine's C ABI wrapper, over
@@ -132,7 +106,7 @@ target_link_libraries(vigil_launcher_cpp PUBLIC vigil_toolkit vigil_core bcrypt 
 # the C++ engine was removed, everything that runs an engine needs it: Vigil.dll, the preview, the
 # engine-level suites and the tools; since the C++ services were removed (P7A) the services suites
 # too; since the C++ interface was removed (P7C-1) the interface's harnesses too. Without it only
-# the toolkit fixtures build.
+# the launcher instruments' probe and test runtimes build (the toolkit fixtures' C++ side left at P8).
 option(VIGIL_RUST_ENGINE "Build the Rust engine (vigil_rs.lib) and everything that runs it (needs cargo)" ON)
 # RUST_PLAN.md P7D (P7D_PLAN.md §3.4): the runtime's decisions on the engine's query answers — the chat
 # alert lines, the match briefing, the highlight style, the world-hook trigger, the /vigil <player>
@@ -225,7 +199,7 @@ if(VIGIL_BUILD_DLL)
         assets/vigil.rc
     )
     target_include_directories(Vigil PRIVATE ${JNI_INCLUDE_DIRS})
-    target_link_libraries(Vigil PRIVATE vigil_runtime vigil_ui_driver vigil_shadow vigil_services_driver bcrypt version)
+    target_link_libraries(Vigil PRIVATE vigil_runtime vigil_ui_driver vigil_shadow vigil_services_driver)
 
     # Vigil.exe embeds Vigil.dll as a plain (uncompressed, unencrypted) resource and writes it to
     # a fixed, versioned path at run time. The embedding script is generated so it can name the
@@ -269,20 +243,11 @@ if(VIGIL_BUILD_DLL)
         VERBATIM)
     add_custom_target(VigilApp ALL DEPENDS "${VIGIL_LAUNCHER_STAMP}")
     add_dependencies(VigilApp vigil_launcher_res Vigil)
-
-    # The C++ launcher, kept for the P8 switch release as the reference and the fallback
-    # (VigilLauncherCpp.exe, not published; P8_PLAN.md §1.4 A1). Removed at the P8 completion.
-    add_executable(VigilLauncherCpp WIN32 src/platform/launcher.cpp assets/launcher.rc "${VIGIL_EMBED_RC}")
-    target_link_libraries(VigilLauncherCpp PRIVATE vigil_launcher_cpp dwmapi)
-    add_dependencies(VigilLauncherCpp Vigil)
-    if(MSVC)
-        target_link_options(VigilLauncherCpp PRIVATE /MANIFEST:NO)
-    endif()
 endif()
 
 # ── Preview harness ──────────────────────────────────────────────────────────────────────────
 if(VIGIL_BUILD_PREVIEW)
-    # P8: its GL helpers are its own (preview_gl.*); it no longer links the C++ toolkit.
+    # Its GL helpers are its own (preview_gl.*, since P8; the C++ toolkit is gone).
     add_executable(VigilPreview tools/preview/preview.cpp tools/preview/preview_gl.cpp assets/vigil.rc)
     target_link_libraries(VigilPreview PRIVATE vigil_ui_driver vigil_shadow vigil_services_driver opengl32)
     # P7D: the seed marks and saved profile it starts from (frozen; the preview has no C++ engine model).
@@ -295,22 +260,17 @@ if(VIGIL_BUILD_TESTS)
     # P7C-1: the C++ interface's suite (ui_logic) was removed with it; its tests are retired in the
     # test parity matrix (tests/test-parity.json) and their Rust twins run in vigil-app.
 
-    # P7B: the C++ toolkit's side of the UI fixtures the Rust toolkit is checked against (CRT math,
-    # themes, highlight colors, motion; P7B_PLAN.md V2, V4) — the committed files are what this build
-    # produces (sounds.txt is frozen since P7C-1 removed the C++ sounds).
-    add_executable(VigilUiFixtures tools/ui_fixtures/ui_fixtures.cpp)
-    target_link_libraries(VigilUiFixtures PRIVATE vigil_toolkit)
-    add_test(NAME ui_fixtures COMMAND VigilUiFixtures check "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ui")
+    # The UI fixtures (tests/fixtures/ui: CRT math, themes, highlight colors, motion, sounds) are frozen:
+    # the C++ toolkit that wrote them (VigilUiFixtures) was removed at the P8 completion, after proving on
+    # its last build (1.0-dev.31) that the committed files are exactly what it generated. The Rust side
+    # checks them (vigil-ui tests/fixtures.rs, vigil-ffi tests/ui_abi.rs; CTest rust_tests, CI's cargo test).
 
-    # RUST_PLAN.md P8: the launcher instruments' C++ side (P8_PLAN.md §2.1). VigilLauncherHarness runs the
-    # C++ launcher's real work in temporary folders and draws its frames offscreen (removed with the C++
-    # launcher at the P8 completion); VigilLauncherProbe is the game as the launcher sees it, signalling
-    # with Vigil.dll's own handshake code (runtime_guard.cpp), and the test runtimes are what the
-    # instruments inject instead of Vigil.dll (both stay until the DLL side moves to Rust, P10).
-    add_executable(VigilLauncherHarness tools/launcher/launcher_harness.cpp assets/vigil.rc)
-    target_link_libraries(VigilLauncherHarness PRIVATE vigil_launcher_cpp opengl32)
+    # RUST_PLAN.md P8: the launcher instruments' C++ side (P8_PLAN.md §2.1). VigilLauncherProbe is the game
+    # as the launcher sees it, signalling with Vigil.dll's own handshake code (runtime_guard.cpp), and the
+    # test runtimes are what the instruments inject instead of Vigil.dll (both stay until the DLL side
+    # moves to Rust, P10). The C++ launcher's harness left with the C++ launcher at the P8 completion.
     add_executable(VigilLauncherProbe tests/launcher/launcher_probe.cpp src/platform/runtime_guard.cpp)
-    target_link_libraries(VigilLauncherProbe PRIVATE vigil_core bcrypt version)
+    target_link_libraries(VigilLauncherProbe PRIVATE vigil_core)
     add_library(VigilTestRuntime SHARED tests/launcher/test_runtime.cpp tests/launcher/test_runtime.rc)
     add_library(VigilTestRuntimeBare SHARED tests/launcher/test_runtime.cpp)
     add_library(VigilTestRuntimeOld SHARED tests/launcher/test_runtime.cpp tests/launcher/test_runtime_old.rc)
@@ -382,12 +342,12 @@ if(VIGIL_BUILD_TESTS)
                  --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services-reference")
 
         # RUST_PLAN.md P8: the launcher instruments (tools/ci/launcher_parity.py, P8_PLAN.md §4). Vigil.exe
-        # (the Rust launcher, which every build with the DLL makes) against VigilLauncherCpp.exe and the
-        # frozen references (tests/fixtures/launcher-reference): --version, the self-check on intact and
-        # damaged copies, the window's frames at five scales (pixels at tolerance 0; against the references
-        # on every renderer they hold), 44 flow scenarios against the probe game (steps, outcome, files,
-        # log, shortcuts), the window score and the string catalog. Without framebuffer objects the frames
-        # are skipped and the rest still runs. Not under VIGIL_BUILD_RUST: it needs only this build.
+        # (the Rust launcher, which every build with the DLL makes) against the frozen references recorded
+        # from the C++ launcher (tests/fixtures/launcher-reference): --version, the self-check on intact and
+        # damaged copies, the window's frames at five scales (pixels at tolerance 0, on every renderer the
+        # references hold), 44 flow scenarios against the probe game (steps, outcome, files, log,
+        # shortcuts), the window score and the string catalog. Without framebuffer objects the frames are
+        # skipped and the rest still runs. Not under VIGIL_BUILD_RUST: it needs only this build.
         if(VIGIL_BUILD_DLL)
             find_package(Python3 COMPONENTS Interpreter REQUIRED)
             add_test(NAME launcher_parity
