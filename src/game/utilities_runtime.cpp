@@ -2,6 +2,7 @@
 
 #include "../core/log.h"
 #include "../core/settings.h"
+#include "../shadow/clock_taps.h"
 #include "alerts.h"
 #include "class_finder.h"
 #include "jvm.h"
@@ -13,7 +14,7 @@
 namespace vigil::game {
 namespace {
 
-long long tickMs() { return static_cast<long long>(GetTickCount64()); }
+long long tickMs() { return static_cast<long long>(taps::tickCount64()); }
 
 }  // namespace
 

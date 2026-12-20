@@ -1,5 +1,6 @@
 #include "services_driver.h"
 
+#include "clock_taps.h"
 #include "services_access.h"
 #include "vigil_rs.h"
 
@@ -14,7 +15,7 @@ namespace {
 using S = ServicesDriverStatus;
 
 double microsSince(std::chrono::steady_clock::time_point t0) {
-    return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+    return std::chrono::duration<double, std::micro>(taps::steadyNow() - t0).count();
 }
 
 std::string opOf(const std::string& line) { return line.substr(0, line.find(' ')); }
@@ -153,7 +154,7 @@ void ServicesDriver::fail(std::uint64_t gen, const std::string& reason) {
 // ── Utilities ────────────────────────────────────────────────────────────────────────────────
 
 std::string ServicesDriver::call(const std::string& event) {
-    const auto t0 = std::chrono::steady_clock::now();
+    const auto t0 = taps::steadyNow();
     std::string got, why;
     std::uint64_t gen = 0;
     bool ok = false;
@@ -279,7 +280,7 @@ void ServicesDriver::onSection(const std::string& event, const std::string& resu
 
 void ServicesDriver::flush() {
     if (!isLive(state_.load())) return;
-    const auto t0 = std::chrono::steady_clock::now();
+    const auto t0 = taps::steadyNow();
     std::uint64_t gen = 0;
     std::string why;
     {

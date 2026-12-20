@@ -73,8 +73,19 @@ enum : uint16_t {
     kSwapBuffers = 6,
 };
 }
+namespace clock {
+enum : uint16_t { kTickCount = 1, kPerfCounter = 2, kPerfFrequency = 3, kTime = 4, kLocalTime = 5, kEpochMs = 6, kSteady = 7 };
+}
+namespace win {
+enum : uint16_t {
+    kWindowFromDC = 1, kClientRect = 2, kMapVirtualKey = 3, kKeyState = 4, kKeyName = 5, kSetCursor = 6, kShellOpen = 7,
+};
+}
+namespace file {
+enum : uint16_t { kReplace = 1, kAppend = 2 };
+}
 namespace platform {
-enum : uint16_t { kPumpInflight = 1 };
+enum : uint16_t { kPumpInflight = 1, kSignalLauncher = 2, kPresentHookSlots = 3, kWindowHookActive = 4 };
 }
 
 inline bool Active() { return vigil_rs_tape_active() != 0; }

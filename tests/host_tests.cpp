@@ -9,6 +9,7 @@
 // Links vigil_shadow and vigil_runtime.lib.
 
 #include "../src/core/diagnostics.h"
+#include "../src/core/file_events.h"
 #include "../src/core/json.h"
 #include "../src/core/log.h"
 #include "../src/core/settings.h"
@@ -542,6 +543,58 @@ void testTraceWriter() {
     fs::remove_all(dir, ec);
 }
 
+// P9 (P9_PLAN.md §4.2, the tape's file channel): every file the runtime writes is reported once, with the
+// bytes it now holds (replace) or gained (append), so the recorded size and digest are the file's.
+struct FileEvent {
+    vigil::files::Write kind;
+    std::string path;
+    std::string data;
+};
+std::vector<FileEvent> g_fileEvents;
+
+void testFileEvents() {
+    g_fileEvents.clear();
+    vigil::files::setObserver([](vigil::files::Write kind, const std::string& path, const char* data, std::size_t len) {
+        g_fileEvents.push_back({kind, path, std::string(data, len)});
+    });
+    const fs::path dir = tempPath("vigil-host-file-events");
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+
+    Settings& S = Settings::instance();
+    const std::string cfg = (dir / "config.json").string();
+    S.setPath(cfg);
+    EXPECT(S.save(), "settings save");
+    EXPECT(g_fileEvents.size() == 1 && g_fileEvents[0].kind == vigil::files::Write::Replace && g_fileEvents[0].path == cfg &&
+               g_fileEvents[0].data == readAll(cfg),
+           "config.json: one replace with the file's bytes");
+    S.setPath("");
+
+    const auto frames = goldenFrames();
+    TraceWriter w;
+    const std::string trace = (dir / "t.vtrace").string();
+    TraceHeader h;
+    h.build = "host_tests";
+    g_fileEvents.clear();
+    EXPECT(w.start(trace, h), "the recorder starts");
+    for (std::size_t i = 0; i < 5 && i < frames.size(); ++i) w.write(frames[i]);
+    w.stop();
+    std::string rebuilt;
+    bool kinds = !g_fileEvents.empty() && g_fileEvents[0].kind == vigil::files::Write::Replace;
+    for (std::size_t i = 0; i < g_fileEvents.size(); ++i) {
+        rebuilt += g_fileEvents[i].data;
+        if (i > 0) kinds = kinds && g_fileEvents[i].kind == vigil::files::Write::Append && g_fileEvents[i].path == trace;
+    }
+    EXPECT(g_fileEvents.size() == 6 && kinds, "a trace: its header replaced, then one append per frame (%zu events)",
+           g_fileEvents.size());
+    EXPECT(rebuilt == readAll(trace), "the reported bytes are the file's");
+    EXPECT(vigil::files::digest("a", 1) == 0xaf63dc4c8601ec8cull && vigil::files::digest("", 0) == 0xcbf29ce484222325ull,
+           "FNV-1a 64");
+
+    vigil::files::setObserver(nullptr);
+    fs::remove_all(dir, ec);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -558,6 +611,7 @@ int main(int argc, char** argv) {
         {"config documents", testConfigDocuments},
         {"traces", testTraces},
         {"trace recorder", testTraceWriter},
+        {"files written are reported", testFileEvents},
     };
     return vigil::test::runSuite(argc, argv, tests, "host");
 }

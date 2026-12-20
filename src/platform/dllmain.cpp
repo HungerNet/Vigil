@@ -14,6 +14,7 @@
 #include "../game/class_finder.h"
 #include "../game/jvm.h"
 #include "../game/runtime.h"
+#include "../shadow/file_taps.h"
 #include "../shadow/rust_log.h"
 #include "../shadow/vigil_tape.h"
 #include "core/version.h"
@@ -218,6 +219,8 @@ DWORD WINAPI mainThread(LPVOID module) {
     g_dllDir = g_dllDir.substr(0, g_dllDir.find_last_of("\\/"));
     // One log writer in the process (P9_PLAN.md D10): the Rust one, with the same lines and rotation.
     vigil::shadow::installRustLog();
+    // The files the runtime writes, on the tape while one records (P9_PLAN.md §4.2).
+    vigil::shadow::installFileTaps();
     vigil::log::init(vigil::paths::dataDirectory(g_dllDir) + "\\logs");
     vigil::log::writef("vigil", "runtime %s (build %s) loaded from %s", VIGIL_VERSION_STRING, VIGIL_BUILD_ID, path);
 

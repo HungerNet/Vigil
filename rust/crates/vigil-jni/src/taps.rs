@@ -93,10 +93,61 @@ pub mod entry {
     pub const SWAP_BUFFERS: u16 = 6;
 }
 
-/// `platform`: state the runtime reads from its platform layer.
+/// `clock`: the runtime's clock reads (inputs; END carries the value). `src/shadow/clock_taps.h`.
+pub mod clock {
+    /// `GetTickCount64` → u64.
+    pub const TICK_COUNT: u16 = 1;
+    /// `QueryPerformanceCounter` → i64.
+    pub const PERF_COUNTER: u16 = 2;
+    /// `QueryPerformanceFrequency` → i64.
+    pub const PERF_FREQUENCY: u16 = 3;
+    /// `time(nullptr)` → i64.
+    pub const TIME: u16 = 4;
+    /// `localtime_s(t)`: t → year, month, day, hour, minute, second, weekday, day of year, DST.
+    pub const LOCAL_TIME: u16 = 5;
+    /// The wall clock in milliseconds since the epoch → f64.
+    pub const EPOCH_MS: u16 = 6;
+    /// `steady_clock::now()` (the drivers' cost measurements) → i64 ticks.
+    pub const STEADY: u16 = 7;
+}
+
+/// `win`: the runtime's Win32 window calls (`src/game/win_taps.h`). BEGIN: what it passes (compared);
+/// END: what it gets back (replayed).
+pub mod win {
+    /// `WindowFromDC` → the window (u64).
+    pub const WINDOW_FROM_DC: u16 = 1;
+    /// `GetClientRect(window)` → ok, left, top, right, bottom.
+    pub const CLIENT_RECT: u16 = 2;
+    /// `MapVirtualKeyA(code, type)` → u32.
+    pub const MAP_VIRTUAL_KEY: u16 = 3;
+    /// `GetKeyState(vk)` → i16 (as i32).
+    pub const KEY_STATE: u16 = 4;
+    /// A key's name in the keyboard layout (`core/key_names` `keyName`) → bytes.
+    pub const KEY_NAME: u16 = 5;
+    /// `SetCursor(LoadCursorA(nullptr, id))`: the system cursor id.
+    pub const SET_CURSOR: u16 = 6;
+    /// `ShellExecuteA(open, path)` → its result.
+    pub const SHELL_OPEN: u16 = 7;
+}
+
+/// `file`: a file the runtime wrote (`src/core/file_events.h`): path, size and FNV-1a 64 digest (outputs).
+pub mod file {
+    /// The file now holds exactly these bytes (`config.json`, a trace's header).
+    pub const REPLACE: u16 = 1;
+    /// These bytes were appended (a trace's frame).
+    pub const APPEND: u16 = 2;
+}
+
+/// `platform`: the runtime and its platform layer (P10's code).
 pub mod platform {
     /// The bootstrap reads whether a scheduled pump is still in flight (set by the client thread) → bool.
     pub const PUMP_INFLIGHT: u16 = 1;
+    /// The launcher signal (`Ready`; UTF-16 bytes) → whether the launcher waited.
+    pub const SIGNAL_LAUNCHER: u16 = 2;
+    /// Hook health for Status: the present hook's patched slots → i32.
+    pub const PRESENT_HOOK_SLOTS: u16 = 3;
+    /// Hook health for Status: whether the window procedure hook receives messages → bool.
+    pub const WINDOW_HOOK_ACTIVE: u16 = 4;
 }
 
 /// `log`: a line given to the runtime's one log writer (`vigil-runtime` `log.rs`, P9_PLAN.md D10): the
@@ -171,7 +222,26 @@ pub const OPS: &[(u8, u16, &str)] = &[
     (tag::ENTRY, entry::INSTALL_RENDER_GLOBAL, "nativeInstallRenderGlobal"),
     (tag::ENTRY, entry::WINDOW_MESSAGE, "windowMessage"),
     (tag::ENTRY, entry::SWAP_BUFFERS, "swapBuffers"),
+    (tag::CLOCK, clock::TICK_COUNT, "GetTickCount64"),
+    (tag::CLOCK, clock::PERF_COUNTER, "QueryPerformanceCounter"),
+    (tag::CLOCK, clock::PERF_FREQUENCY, "QueryPerformanceFrequency"),
+    (tag::CLOCK, clock::TIME, "time"),
+    (tag::CLOCK, clock::LOCAL_TIME, "localtime"),
+    (tag::CLOCK, clock::EPOCH_MS, "epochNowMs"),
+    (tag::CLOCK, clock::STEADY, "steady_clock"),
+    (tag::WIN, win::WINDOW_FROM_DC, "WindowFromDC"),
+    (tag::WIN, win::CLIENT_RECT, "GetClientRect"),
+    (tag::WIN, win::MAP_VIRTUAL_KEY, "MapVirtualKey"),
+    (tag::WIN, win::KEY_STATE, "GetKeyState"),
+    (tag::WIN, win::KEY_NAME, "keyName"),
+    (tag::WIN, win::SET_CURSOR, "SetCursor"),
+    (tag::WIN, win::SHELL_OPEN, "ShellExecute"),
+    (tag::FILE, file::REPLACE, "file.replace"),
+    (tag::FILE, file::APPEND, "file.append"),
     (tag::PLATFORM, platform::PUMP_INFLIGHT, "pumpInflight"),
+    (tag::PLATFORM, platform::SIGNAL_LAUNCHER, "signalLauncher"),
+    (tag::PLATFORM, platform::PRESENT_HOOK_SLOTS, "presentHookSlots"),
+    (tag::PLATFORM, platform::WINDOW_HOOK_ACTIVE, "windowHookActive"),
     (tag::LOG, log::WRITE, "log.write"),
 ];
 

@@ -75,6 +75,7 @@ add_library(vigil_core STATIC
     src/core/json.cpp
     src/core/clock.cpp
     src/core/diagnostics.cpp
+    src/core/file_events.cpp
     src/core/key_names.cpp
     src/core/log.cpp
     src/core/paths.cpp
@@ -167,7 +168,7 @@ if(VIGIL_RUST_ENGINE)
     set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
                           INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32")
     add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp src/shadow/engine_queries.cpp
-                src/shadow/rust_log.cpp)
+                src/shadow/rust_log.cpp src/shadow/file_taps.cpp)
     target_link_libraries(vigil_shadow PUBLIC vigil_detection vigil_rs)
     add_dependencies(vigil_shadow vigil_rs_build)
     # RUST_PLAN.md P7A (P7A_COMPLETION_PLAN.md §3): the utilities and identity tools are the Rust

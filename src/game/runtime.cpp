@@ -9,6 +9,7 @@
 #include "../net/http.h"
 #include "../platform/hooks.h"
 #include "../platform/runtime_guard.h"
+#include "../shadow/clock_taps.h"
 #include "../shadow/ui_settings.h"
 #include "alerts.h"
 #include "../core/key_names.h"
@@ -17,6 +18,7 @@
 #include "jvm.h"
 #include "mc.h"
 #include "minecraft_util.h"
+#include "win_taps.h"
 #include "world_render.h"
 
 #include <shellapi.h>
@@ -47,10 +49,9 @@ bool identityNicks(const std::string& key, NickInfo& out) {
 }  // namespace
 
 double nowMs() {
-    static LARGE_INTEGER freq = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return static_cast<double>(t.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+    static const LONGLONG freq = taps::perfFrequency();
+    const LONGLONG t = taps::perfCounter();
+    return static_cast<double>(t) * 1000.0 / static_cast<double>(freq);
 }
 
 Runtime& Runtime::instance() {
@@ -234,10 +235,10 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
     st.jvmAttached = g_jvm != nullptr;
     st.clientPump = scheduledRate_ > 0.5;
     st.pumpsPerSecond = pumpRate_;
-    st.presentSlots = platform::presentHookSlots();
+    st.presentSlots = taps::presentHookSlots();
     st.presentHook = st.presentSlots > 0;
     st.framesPerSecond = frameRate_;
-    st.inputHook = platform::windowHookActive();
+    st.inputHook = taps::windowHookActive();
     st.menuHost = menuHostReady();
     st.worldHookWanted = highlight_ && highlight_->b() && worldHookNeeded_;
     st.worldHook = IsRenderGlobalHookInstalled();
@@ -332,15 +333,14 @@ bool Runtime::setTraceRecording(bool on) {
     }
     if (trace_.active()) return true;
     char stamp[32];
-    const std::time_t now = std::time(nullptr);
-    std::tm tmv{};
-    localtime_s(&tmv, &now);
+    const std::time_t now = taps::timeNow();
+    const std::tm tmv = taps::localTime(now);
     std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tmv);
     const std::string path = (std::filesystem::path(dataDir_) / "traces" / (std::string("trace-") + stamp + ".vtrace")).string();
     detection::TraceHeader h;
     h.vigil = VIGIL_VERSION_STRING;
     h.build = VIGIL_BUILD_ID;
-    h.startedEpochMs = clock::epochNowMs();
+    h.startedEpochMs = taps::epochMs(clock::epochNowMs);
     h.note = serverHost_;
     if (!trace_.start(path, h)) {
         log::writef("runtime", "trace recording could not start: %s", path.c_str());
@@ -364,7 +364,7 @@ void Runtime::reportPlayer(const std::string& name) {
 }
 
 void Runtime::openFolder(const std::string& path) {
-    ShellExecuteA(nullptr, "open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    taps::shellOpen(path);
 }
 
 void Runtime::newSession() {
@@ -494,7 +494,7 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
         }
     }
     if (activationChatPending_.exchange(false)) {
-        const std::string key = menuKey_ ? keyName(menuKey_->i()) : std::string("Right Shift");
+        const std::string key = menuKey_ ? taps::keyName(menuKey_->i()) : std::string("Right Shift");
         printChat(env, mc, chatPrefix() + "\xC2\xA7" "aActive. \xC2\xA7" "7Press \xC2\xA7" "f" + key +
                                "\xC2\xA7" "7 or type \xC2\xA7" "f/vigil\xC2\xA7" "7 to open Vigil.");
     }
@@ -706,17 +706,17 @@ void Runtime::followEngine() {
 
 void Runtime::signalLauncher() {
     // Vigil.exe waits on this event so it can report success only once Vigil is really running.
-    platform::signalLauncher(L"Ready");
+    taps::signalLauncher(L"Ready");
 }
 
 void Runtime::onSwapBuffers(HDC hdc) {
     if (!initialized_ || !hdc) return;
-    HWND wnd = WindowFromDC(hdc);
+    HWND wnd = taps::windowFromDC(hdc);
     HWND renderWindow = wnd ? wnd : hwnd_;
     if (!renderWindow) return;
     if (!hwnd_) hwnd_ = renderWindow;
     RECT rc{};
-    if (!GetClientRect(renderWindow, &rc)) return;
+    if (!taps::clientRect(renderWindow, rc)) return;
     const int w = rc.right - rc.left, h = rc.bottom - rc.top;
     if (w <= 0 || h <= 0) return;
     ++framesInWindow_;
@@ -743,7 +743,7 @@ static int resolveVirtualKey(WPARAM wParam, LPARAM lParam) {
     const UINT scan = (lParam >> 16) & 0xFF;
     const bool extended = (lParam >> 24) & 1;
     switch (wParam) {
-        case VK_SHIFT: return static_cast<int>(MapVirtualKeyA(scan, MAPVK_VSC_TO_VK_EX));
+        case VK_SHIFT: return static_cast<int>(taps::mapVirtualKey(scan, MAPVK_VSC_TO_VK_EX));
         case VK_CONTROL: return extended ? VK_RCONTROL : VK_LCONTROL;
         case VK_MENU: return extended ? VK_RMENU : VK_LMENU;
         default: return static_cast<int>(wParam);
@@ -762,7 +762,7 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
             if (visible) {
                 if (vk == VK_F11 || vk == VK_F2) return false;  // fullscreen / screenshot keep working
                 if (vk == VK_ESCAPE && !app.textInputActive()) { app.requestClose(); return true; }
-                app.onKey(vk, true, (GetKeyState(VK_CONTROL) & 0x8000) != 0, (GetKeyState(VK_SHIFT) & 0x8000) != 0);
+                app.onKey(vk, true, (taps::keyState(VK_CONTROL) & 0x8000) != 0, (taps::keyState(VK_SHIFT) & 0x8000) != 0);
                 return true;
             }
             bool screenOpen = screenOpen_.load();
@@ -794,7 +794,7 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                     const utilities::Kind kind = toggled == us.autoWho ? utilities::Kind::AutoWho
                                                : toggled == us.fastBuy ? utilities::Kind::FastBuy
                                                : toggled == us.partyChat ? utilities::Kind::PartyChat : utilities::Kind::PartyQueue;
-                    app.notify(toggled->label + (toggled->b() ? " on" : " off"), keyName(vk));
+                    app.notify(toggled->label + (toggled->b() ? " on" : " off"), taps::keyName(vk));
                     utilities::Activity::instance().add(kind, toggled->label + (toggled->b() ? " turned on" : " turned off") +
                                                                   " with its shortcut");
                     return true;
@@ -867,7 +867,7 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                     case ui::Cursor::Resize: id = IDC_SIZEWE; break;
                     default: break;
                 }
-                SetCursor(LoadCursorA(nullptr, id));
+                taps::setSystemCursor(id);
                 result = TRUE;
                 return true;
             }

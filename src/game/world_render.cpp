@@ -13,6 +13,7 @@
 #include "mc.h"
 #include "minecraft_util.h"
 #include "runtime.h"
+#include "../shadow/clock_taps.h"
 #include "../shadow/vigil_tape.h"
 
 #include <algorithm>
@@ -514,7 +515,7 @@ bool TryResolveHitboxJni(JNIEnv* env, jobject mcObj) {
     if (g_hitbox.ok) return true;
 
     static ULONGLONG s_lastTryAt = 0;
-    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG now = vigil::taps::tickCount64();
     if (s_lastTryAt && now - s_lastTryAt < 2000) return false;
     s_lastTryAt = now;
 
@@ -882,7 +883,7 @@ bool TryResolveHitboxJni(JNIEnv* env, jobject mcObj) {
     g_hitbox.resolved = g_hitbox.ok;
     if (!g_hitbox.ok) {
         static ULONGLONG s_lastLog = 0;
-        const ULONGLONG nowLog = GetTickCount64();
+        const ULONGLONG nowLog = vigil::taps::tickCount64();
         if (nowLog - s_lastLog >= 10000) {
             s_lastLog = nowLog;
             vigil::log::write("runtime", "[WARN] Hitbox JNI incomplete (world/renderGlobal/list?)");

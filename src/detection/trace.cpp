@@ -1,5 +1,6 @@
 #include "trace.h"
 
+#include "../core/file_events.h"
 #include "../core/json.h"
 
 #include <filesystem>
@@ -212,6 +213,7 @@ bool TraceWriter::start(const std::string& path, const TraceHeader& header, std:
     stopReason_.clear();
     const std::string h = traceHeaderLine(header) + "\n";
     out_ << h;
+    files::replaced(path, h);
     bytes_ += h.size();
     active_ = true;
     return true;
@@ -221,6 +223,7 @@ void TraceWriter::write(const WorldFrame& f) {
     if (!active_) return;
     const std::string line = traceFrameLine(f) + "\n";
     out_ << line;
+    files::appended(path_, line);
     bytes_ += line.size();
     ++frames_;
     if (bytes_ >= maxBytes_) stop("size limit reached");

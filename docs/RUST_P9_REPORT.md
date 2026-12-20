@@ -72,6 +72,17 @@ released, and live item L30 is not ready.** Version is unchanged (1.0-dev.32).
     stopped recording ends with a `stopped` mark; a tape without a closing mark ended with the process and
     is read as truncated.
   * With no recording running, each tap is one call that reads an atomic flag, and the proxy is not used.
+  * Every clock read of the runtime goes through `src/shadow/clock_taps.h` and is recorded as an input:
+    the performance counter and its frequency (`nowMs`), `GetTickCount64` (five sites), the wall clock and
+    local time of a trace's name and start, and the drivers' `steady_clock` cost measurements. The
+    platform layer's own timers (hook retries, the chain probe) are P10's and stay untapped.
+  * The runtime's window and platform calls go through `src/game/win_taps.h`: `WindowFromDC`,
+    `GetClientRect`, `MapVirtualKey`, `GetKeyState`, key names, `SetCursor`, `ShellExecute` (opening a
+    folder), the launcher signal, and the hook health shown in Status.
+  * Files the runtime writes (`config.json`, detection traces) are reported to `core/file_events.h`, whose
+    observer in `Vigil.dll` (`src/shadow/file_taps.cpp`) records each write's path, size and FNV-1a 64
+    digest. The log, the engine's files and the interface's are already recorded through the log and
+    the component ABI.
 
 ## 2. Validation so far
 
@@ -83,6 +94,7 @@ released, and live item L30 is not ready.** Version is unchanged (1.0-dev.32).
 | ABI recording | `vigil-ffi` test `tape`: a session of exports with and without a recording | Same results; 10 calls recorded with their exact values; tape structure valid; `buffer_free` not recorded |
 | D10, G8 | `tests/runtime/runtime_log.cpp` (CTest `runtime_log`): the same lines (bytes outside UTF-8, an empty message, a null channel, 205 more lines) through the C++ writer and then through the Rust sink; the data folder with, with an empty, and without `VIGIL_DATA_DIR`. `vigil-runtime` unit tests for stamps, rotation, the in-memory cap and every data-folder branch | Files identical apart from time stamps; both rotate above 4 MB; the same 200 newest lines; the same folder in every case |
 | D12 | `host_tests` "diagnostics switches at load": ten `config.json` texts (missing keys, numbers to round and clamp, booleans, strings, nulls, a bad document, no file) read by the early reader and loaded by the registry | The same switches in every case |
+| File channel | `host_tests` "files written are reported": a settings save and a five-frame trace with a test observer | One replace for `config.json` and its exact bytes; the trace's header and one append per frame, which rebuild the file |
 | Taps off | Every CTest and Rust test, with the taps and proxy wrapping compiled in and no recording running | Unchanged results. The taps with a recording running need a JVM: the probe game (step 4) |
 | V16 (partial) | Full CMake build `/W4 /WX`; CTest (all but `launcher_parity`, which this change does not touch); `cargo fmt`, `clippy -D warnings`, `cargo test -p vigil-jni`; `validate_repo` (metadata, links, golden, engine-globals) | All pass |
 
@@ -95,6 +107,7 @@ Each fault was planted, run, and reverted. Afterwards the instruments were re-ru
 | A JNI slot shifted | `DefineClass` and `FindClass` swapped in `SLOT_NAMES` | V1 | 2 failures: `DefineClass: jni.h 5, include 5, vigil-jni 6`, `FindClass: jni.h 6, include 6, vigil-jni 5`. V2 also fails (the test process crashes when calls reach the wrong functions) |
 | A `va_list` float read as a 32-bit value | `decode_arg` reads `F` from a `va_list` as `Float(raw as u32)` | V2 | 3 failures: the tape lacks the exact `CallObjectMethod`, `CallFloatMethod` and `CallDoubleMethod` arguments |
 | The Rust log's file line format | One space instead of two after the time stamp (`log.rs`) | `runtime_log` | 4 failures: every channel's file differs from the C++ writer's |
+| A trace frame not reported | `files::appended` skipped for the third frame (`trace.cpp`) | `host_tests` | 2 failures: 5 events instead of 6; the reported bytes no longer rebuild the file |
 | The early reader rounds differently from the registry | `std::trunc` instead of `std::round` for `diagnostics.runtime` | `host_tests` | 1 failure: `runtime 1 vs 2` for the value 1.6 |
 
 ## 4. Remaining for Stage 1
@@ -102,8 +115,6 @@ Each fault was planted, run, and reverted. Afterwards the instruments were re-ru
 These steps follow P9_PLAN.md §5.
 
 * **Step 1, the C++ seams:**
-  * the remaining taps: clock, window and platform reads, files written, the engine, services and
-    interface channels (the component ABI is already recorded);
   * the shadow's step calls;
   * the `diagnostics.runtime` dispatch to the Rust entries (they come with step 3);
   * the rest of ABI 9.
