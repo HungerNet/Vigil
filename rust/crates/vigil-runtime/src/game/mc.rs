@@ -1,0 +1,623 @@
+//! `src/game/mc.{h,cpp}`: member resolution by MCP and obfuscated names, chat output, sounds and screens.
+
+use super::bytecode::VIGIL_MENU_SCREEN;
+use super::class_finder::find_class;
+use super::jvm::{globals, jstring_to_utf8};
+use crate::log;
+use std::ffi::CStr;
+use std::sync::Mutex;
+use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
+
+fn rlog(m: &str) {
+    log::write(b"runtime", m.as_bytes());
+}
+
+/// `%p` as MSVC prints it.
+pub fn pointer_text(o: Obj) -> String {
+    format!("{:016X}", o.0)
+}
+
+/// `JniResolveInstanceMethod`: the MCP name, then the obfuscated one (`None` or empty: skipped).
+pub fn resolve_instance_method(env: &dyn Jni, cls: Obj, sig: &CStr, mcp: Option<&CStr>, obf: Option<&CStr>) -> Mid {
+    if cls.is_null() {
+        return Mid::default();
+    }
+    for n in [mcp, obf].into_iter().flatten().filter(|n| !n.is_empty()) {
+        let mid = env.get_method_id(cls, n, sig);
+        if !mid.is_null() && !env.exception_check() {
+            return mid;
+        }
+        env.exception_clear();
+    }
+    Mid::default()
+}
+
+/// `JniResolveStaticMethod`.
+pub fn resolve_static_method(env: &dyn Jni, cls: Obj, sig: &CStr, mcp: Option<&CStr>, obf: Option<&CStr>) -> Mid {
+    if cls.is_null() {
+        return Mid::default();
+    }
+    for n in [mcp, obf].into_iter().flatten().filter(|n| !n.is_empty()) {
+        let mid = env.get_static_method_id(cls, n, sig);
+        if !mid.is_null() && !env.exception_check() {
+            return mid;
+        }
+        env.exception_clear();
+    }
+    Mid::default()
+}
+
+/// `JniResolveFieldID`.
+pub fn resolve_field(env: &dyn Jni, cls: Obj, sig: &CStr, mcp: Option<&CStr>, obf: Option<&CStr>) -> Fid {
+    if cls.is_null() {
+        return Fid::default();
+    }
+    for n in [mcp, obf].into_iter().flatten().filter(|n| !n.is_empty()) {
+        let fid = env.get_field_id(cls, n, sig);
+        if !fid.is_null() && !env.exception_check() {
+            return fid;
+        }
+        env.exception_clear();
+    }
+    Fid::default()
+}
+
+/// `JniResolveFieldIDFlex`: each signature with both names.
+pub fn resolve_field_flex(env: &dyn Jni, cls: Obj, mcp: Option<&CStr>, obf: Option<&CStr>, sigs: &[&CStr]) -> Fid {
+    if cls.is_null() {
+        return Fid::default();
+    }
+    for sig in sigs {
+        let f = resolve_field(env, cls, sig, mcp, obf);
+        if !f.is_null() {
+            return f;
+        }
+    }
+    Fid::default()
+}
+
+/// `JniResolveInstanceMethodAny`: (name, signature) candidates in order.
+pub fn resolve_instance_method_any(env: &dyn Jni, cls: Obj, candidates: &[(&CStr, &CStr)]) -> Mid {
+    if cls.is_null() {
+        return Mid::default();
+    }
+    for (name, sig) in candidates {
+        let mid = env.get_method_id(cls, name, sig);
+        if !mid.is_null() && !env.exception_check() {
+            return mid;
+        }
+        env.exception_clear();
+    }
+    Mid::default()
+}
+
+/// The `VigilMenuScreen` class (a global reference) once defined.
+static MENU_SCREEN_CLASS: Mutex<Obj> = Mutex::new(Obj(0));
+
+fn menu_class() -> Obj {
+    *MENU_SCREEN_CLASS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// `logJavaException`: the pending exception's `toString()` logged with the stage, and cleared.
+pub fn log_java_exception(env: &dyn Jni, stage: &str) {
+    let exception = env.exception_occurred();
+    env.exception_clear();
+    let mut detail = Vec::new();
+    if !exception.is_null() {
+        let exception_class = env.get_object_class(exception);
+        let to_string = if exception_class.is_null() {
+            Mid::default()
+        } else {
+            env.get_method_id(exception_class, c"toString", c"()Ljava/lang/String;")
+        };
+        if !to_string.is_null() && !env.exception_check() {
+            let text = env.call_object_method(exception, to_string, &[]);
+            if !text.is_null() && !env.exception_check() {
+                detail = jstring_to_utf8(env, text);
+            }
+            if !text.is_null() {
+                env.delete_local_ref(text);
+            }
+        }
+        if env.exception_check() {
+            env.exception_clear();
+        }
+        if !exception_class.is_null() {
+            env.delete_local_ref(exception_class);
+        }
+        env.delete_local_ref(exception);
+    }
+    let mut m = format!("{stage} failed").into_bytes();
+    if !detail.is_empty() {
+        m.extend_from_slice(b": ");
+        m.extend_from_slice(detail.split(|&b| b == 0).next().unwrap_or_default());
+    }
+    log::write(b"runtime", &m);
+}
+
+fn load_vigil_menu_screen_class(env: &dyn Jni) -> Obj {
+    let loader = globals().inject_class_loader;
+    if loader.is_null() {
+        rlog("menu screen load failed: Minecraft class loader is unavailable");
+        return Obj::NULL;
+    }
+    rlog(&format!("defining VigilMenuScreen with loader={}", pointer_text(loader)));
+    let mut cls = env.define_class(c"VigilMenuScreen", loader, VIGIL_MENU_SCREEN);
+    if env.exception_check() || cls.is_null() {
+        if env.exception_check() {
+            log_java_exception(env, "DefineClass(VigilMenuScreen)");
+        }
+        rlog("trying ClassLoader.loadClass(VigilMenuScreen) fallback");
+        let loader_class = env.get_object_class(loader);
+        let mut load_class = if loader_class.is_null() {
+            Mid::default()
+        } else {
+            env.get_method_id(loader_class, c"loadClass", c"(Ljava/lang/String;)Ljava/lang/Class;")
+        };
+        if env.exception_check() {
+            log_java_exception(env, "ClassLoader.loadClass lookup");
+            load_class = Mid::default();
+        }
+        let name = env.new_string_utf(b"VigilMenuScreen");
+        if !load_class.is_null() && !name.is_null() {
+            cls = env.call_object_method(loader, load_class, &[Arg::L(name)]);
+            if env.exception_check() {
+                log_java_exception(env, "ClassLoader.loadClass(VigilMenuScreen)");
+                cls = Obj::NULL;
+            }
+        }
+        if !name.is_null() {
+            env.delete_local_ref(name);
+        }
+        if !loader_class.is_null() {
+            env.delete_local_ref(loader_class);
+        }
+    }
+    if cls.is_null() {
+        rlog("menu screen load failed: VigilMenuScreen was not defined or found");
+        return Obj::NULL;
+    }
+    let g = env.new_global_ref(cls);
+    *MENU_SCREEN_CLASS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = g;
+    env.delete_local_ref(cls);
+    if g.is_null() || env.exception_check() {
+        if env.exception_check() {
+            log_java_exception(env, "NewGlobalRef(VigilMenuScreen)");
+        } else {
+            rlog("menu screen load failed: NewGlobalRef returned null");
+        }
+        return Obj::NULL;
+    }
+    rlog("VigilMenuScreen class loaded and retained");
+    g
+}
+
+fn chat_gui(env: &dyn Jni, mc: Obj) -> Obj {
+    if mc.is_null() {
+        return Obj::NULL;
+    }
+    let mc_class = env.get_object_class(mc);
+    let fid_ingame = resolve_field_flex(
+        env,
+        mc_class,
+        Some(c"ingameGUI"),
+        Some(c"q"),
+        &[c"Lnet/minecraft/client/gui/GuiIngame;", c"Lavo;"],
+    );
+    env.delete_local_ref(mc_class);
+    if fid_ingame.is_null() {
+        return Obj::NULL;
+    }
+    let ingame = env.get_object_field(mc, fid_ingame);
+    if ingame.is_null() || jni_failed(env) {
+        return Obj::NULL;
+    }
+    let ingame_class = env.get_object_class(ingame);
+    let mid = resolve_instance_method_any(
+        env,
+        ingame_class,
+        &[(c"getChatGUI", c"()Lnet/minecraft/client/gui/GuiNewChat;"), (c"d", c"()Lavt;")],
+    );
+    let mut chat = if mid.is_null() { Obj::NULL } else { env.call_object_method(ingame, mid, &[]) };
+    if jni_failed(env) {
+        chat = Obj::NULL;
+    }
+    env.delete_local_ref(ingame_class);
+    env.delete_local_ref(ingame);
+    chat
+}
+
+fn print_component(env: &dyn Jni, mc: Obj, component: Obj) -> bool {
+    let chat = chat_gui(env, mc);
+    if chat.is_null() {
+        return false;
+    }
+    let chat_class = env.get_object_class(chat);
+    let mid = resolve_instance_method_any(
+        env,
+        chat_class,
+        &[(c"printChatMessage", c"(Lnet/minecraft/util/IChatComponent;)V"), (c"a", c"(Leu;)V")],
+    );
+    let mut ok = false;
+    if !mid.is_null() {
+        env.call_void_method(chat, mid, &[Arg::L(component)]);
+        ok = !jni_failed(env);
+    }
+    env.delete_local_ref(chat_class);
+    env.delete_local_ref(chat);
+    ok
+}
+
+/// `chatGuiObject`.
+pub fn chat_gui_object(env: &dyn Jni, mc: Obj) -> Obj {
+    chat_gui(env, mc)
+}
+
+/// `menuHostReady`.
+pub fn menu_host_ready() -> bool {
+    !menu_class().is_null()
+}
+
+/// `printChat`: a legacy-formatted line in the chat.
+pub fn print_chat(env: &dyn Jni, mc: Obj, legacy: &[u8]) -> bool {
+    if mc.is_null() || legacy.is_empty() {
+        return false;
+    }
+    let cct = find_class(env, c"net/minecraft/util/ChatComponentText");
+    if cct.is_null() {
+        return false;
+    }
+    let ctor = env.get_method_id(cct, c"<init>", c"(Ljava/lang/String;)V");
+    let mut ok = false;
+    if !ctor.is_null() && !jni_failed(env) {
+        let js = env.new_string_utf(legacy);
+        let comp = if js.is_null() { Obj::NULL } else { env.new_object(cct, ctor, &[Arg::L(js)]) };
+        if !comp.is_null() && !jni_failed(env) {
+            ok = print_component(env, mc, comp);
+        }
+        if !comp.is_null() {
+            env.delete_local_ref(comp);
+        }
+        if !js.is_null() {
+            env.delete_local_ref(js);
+        }
+    }
+    env.delete_local_ref(cct);
+    ok
+}
+
+/// `printJsonChat`: a JSON chat component in the chat.
+pub fn print_json_chat(env: &dyn Jni, mc: Obj, json: &[u8]) -> bool {
+    if mc.is_null() || json.is_empty() {
+        return false;
+    }
+    let ser = find_class(env, c"net/minecraft/util/IChatComponent$Serializer");
+    if ser.is_null() {
+        return false;
+    }
+    let from_json = resolve_static_method(
+        env,
+        ser,
+        c"(Ljava/lang/String;)Lnet/minecraft/util/IChatComponent;",
+        Some(c"jsonToComponent"),
+        None,
+    );
+    let mut ok = false;
+    if !from_json.is_null() {
+        let js = env.new_string_utf(json);
+        let comp = if js.is_null() { Obj::NULL } else { env.call_static_object_method(ser, from_json, &[Arg::L(js)]) };
+        if !comp.is_null() && !jni_failed(env) {
+            ok = print_component(env, mc, comp);
+        } else {
+            jni_failed(env);
+        }
+        if !comp.is_null() {
+            env.delete_local_ref(comp);
+        }
+        if !js.is_null() {
+            env.delete_local_ref(js);
+        }
+    }
+    env.delete_local_ref(ser);
+    ok
+}
+
+/// `sendChatMessage`: the player sends `text` (a chat line or a command).
+pub fn send_chat_message(env: &dyn Jni, mc: Obj, text: &[u8]) -> bool {
+    if mc.is_null() || text.is_empty() {
+        return false;
+    }
+    let mc_class = env.get_object_class(mc);
+    let fid_self = resolve_field_flex(
+        env,
+        mc_class,
+        Some(c"thePlayer"),
+        Some(c"h"),
+        &[c"Lnet/minecraft/client/entity/EntityPlayerSP;"],
+    );
+    env.delete_local_ref(mc_class);
+    if fid_self.is_null() {
+        return false;
+    }
+    let me = env.get_object_field(mc, fid_self);
+    if me.is_null() || jni_failed(env) {
+        return false;
+    }
+    let self_class = env.get_object_class(me);
+    let mid = resolve_instance_method(env, self_class, c"(Ljava/lang/String;)V", Some(c"sendChatMessage"), Some(c"e"));
+    let mut ok = false;
+    if !mid.is_null() {
+        let js = env.new_string_utf(text);
+        env.call_void_method(me, mid, &[Arg::L(js)]);
+        ok = !jni_failed(env);
+        env.delete_local_ref(js);
+    }
+    env.delete_local_ref(self_class);
+    env.delete_local_ref(me);
+    ok
+}
+
+/// `addToSentHistory`.
+pub fn add_to_sent_history(env: &dyn Jni, mc: Obj, text: &[u8]) {
+    let chat = chat_gui(env, mc);
+    if chat.is_null() {
+        return;
+    }
+    let chat_class = env.get_object_class(chat);
+    let mid = env.get_method_id(chat_class, c"addToSentMessages", c"(Ljava/lang/String;)V");
+    if !mid.is_null() && !jni_failed(env) {
+        let js = env.new_string_utf(text);
+        env.call_void_method(chat, mid, &[Arg::L(js)]);
+        jni_failed(env);
+        env.delete_local_ref(js);
+    } else {
+        jni_failed(env);
+    }
+    env.delete_local_ref(chat_class);
+    env.delete_local_ref(chat);
+}
+
+/// `playSound`.
+pub fn play_sound(env: &dyn Jni, mc: Obj, sound_name: &CStr, pitch: f32) {
+    if mc.is_null() {
+        return;
+    }
+    let mc_class = env.get_object_class(mc);
+    let mid_sh = resolve_instance_method(
+        env,
+        mc_class,
+        c"()Lnet/minecraft/client/audio/SoundHandler;",
+        Some(c"getSoundHandler"),
+        Some(c"W"),
+    );
+    env.delete_local_ref(mc_class);
+    if mid_sh.is_null() {
+        return;
+    }
+    let sh = env.call_object_method(mc, mid_sh, &[]);
+    if sh.is_null() || jni_failed(env) {
+        return;
+    }
+    let rl_class = find_class(env, c"net/minecraft/util/ResourceLocation");
+    let psr_class = find_class(env, c"net/minecraft/client/audio/PositionedSoundRecord");
+    if !rl_class.is_null() && !psr_class.is_null() {
+        let rl_ctor = env.get_method_id(rl_class, c"<init>", c"(Ljava/lang/String;)V");
+        let jname = env.new_string_utf(sound_name.to_bytes());
+        let rl = if !rl_ctor.is_null() && !jni_failed(env) {
+            env.new_object(rl_class, rl_ctor, &[Arg::L(jname)])
+        } else {
+            Obj::NULL
+        };
+        jni_failed(env);
+        let mut sound = Obj::NULL;
+        if !rl.is_null() {
+            let create = resolve_static_method(
+                env,
+                psr_class,
+                c"(Lnet/minecraft/util/ResourceLocation;F)Lnet/minecraft/client/audio/PositionedSoundRecord;",
+                Some(c"create"),
+                None,
+            );
+            if !create.is_null() {
+                sound = env.call_static_object_method(psr_class, create, &[Arg::L(rl), Arg::F(pitch)]);
+            }
+            if jni_failed(env) {
+                sound = Obj::NULL;
+            }
+            if sound.is_null() {
+                let create1 = resolve_static_method(
+                    env,
+                    psr_class,
+                    c"(Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/audio/PositionedSoundRecord;",
+                    Some(c"create"),
+                    None,
+                );
+                if !create1.is_null() {
+                    sound = env.call_static_object_method(psr_class, create1, &[Arg::L(rl)]);
+                }
+                if jni_failed(env) {
+                    sound = Obj::NULL;
+                }
+            }
+        }
+        if !sound.is_null() {
+            let sh_class = env.get_object_class(sh);
+            let play = resolve_instance_method(
+                env,
+                sh_class,
+                c"(Lnet/minecraft/client/audio/ISound;)V",
+                Some(c"playSound"),
+                Some(c"a"),
+            );
+            if !play.is_null() {
+                env.call_void_method(sh, play, &[Arg::L(sound)]);
+                jni_failed(env);
+            }
+            env.delete_local_ref(sh_class);
+            env.delete_local_ref(sound);
+        }
+        if !rl.is_null() {
+            env.delete_local_ref(rl);
+        }
+        if !jname.is_null() {
+            env.delete_local_ref(jname);
+        }
+    }
+    if !rl_class.is_null() {
+        env.delete_local_ref(rl_class);
+    }
+    if !psr_class.is_null() {
+        env.delete_local_ref(psr_class);
+    }
+    env.delete_local_ref(sh);
+}
+
+static CURRENT_SCREEN_FID: Mutex<Fid> = Mutex::new(Fid(0));
+static DISPLAY_SCREEN_MID: Mutex<Mid> = Mutex::new(Mid(0));
+
+/// `currentScreen`: Minecraft's open screen (a local reference), or null.
+pub fn current_screen(env: &dyn Jni, mc: Obj) -> Obj {
+    if mc.is_null() {
+        return Obj::NULL;
+    }
+    let mut fid = *CURRENT_SCREEN_FID.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if fid.is_null() {
+        let mc_class = env.get_object_class(mc);
+        fid = resolve_field_flex(
+            env,
+            mc_class,
+            Some(c"currentScreen"),
+            Some(c"m"),
+            &[c"Lnet/minecraft/client/gui/GuiScreen;"],
+        );
+        env.delete_local_ref(mc_class);
+        if fid.is_null() {
+            return Obj::NULL;
+        }
+        *CURRENT_SCREEN_FID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = fid;
+    }
+    let s = env.get_object_field(mc, fid);
+    if jni_failed(env) {
+        return Obj::NULL;
+    }
+    s
+}
+
+/// `displayScreen`: Minecraft shows `screen` (null closes the open one).
+pub fn display_screen(env: &dyn Jni, mc: Obj, screen: Obj) -> bool {
+    if mc.is_null() {
+        rlog("displayGuiScreen failed: JNIEnv or Minecraft instance is null");
+        return false;
+    }
+    let mut mid = *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if mid.is_null() {
+        let mc_class = env.get_object_class(mc);
+        mid = resolve_instance_method(
+            env,
+            mc_class,
+            c"(Lnet/minecraft/client/gui/GuiScreen;)V",
+            Some(c"displayGuiScreen"),
+            Some(c"a"),
+        );
+        env.delete_local_ref(mc_class);
+        if mid.is_null() {
+            rlog("displayGuiScreen failed: method was not found");
+            return false;
+        }
+        *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = mid;
+    }
+    env.call_void_method(mc, mid, &[Arg::L(screen)]);
+    if env.exception_check() {
+        log_java_exception(env, if screen.is_null() { "displayGuiScreen(close)" } else { "displayGuiScreen(open)" });
+        return false;
+    }
+    rlog(&format!("displayGuiScreen({}) completed", if screen.is_null() { "null" } else { "host screen" }));
+    true
+}
+
+/// `newBlankScreen`: a `VigilMenuScreen` (a local reference), defining its class the first time.
+pub fn new_blank_screen(env: &dyn Jni) -> Obj {
+    let mut cls = menu_class();
+    if cls.is_null() {
+        cls = load_vigil_menu_screen_class(env);
+    }
+    if cls.is_null() {
+        return Obj::NULL;
+    }
+    let ctor = env.get_method_id(cls, c"<init>", c"()V");
+    if ctor.is_null() || env.exception_check() {
+        if env.exception_check() {
+            log_java_exception(env, "VigilMenuScreen constructor lookup");
+        } else {
+            rlog("VigilMenuScreen constructor lookup returned null");
+        }
+        return Obj::NULL;
+    }
+    rlog("VigilMenuScreen constructor resolved");
+    let screen = env.new_object(cls, ctor, &[]);
+    if env.exception_check() {
+        log_java_exception(env, "VigilMenuScreen construction");
+        return Obj::NULL;
+    }
+    if screen.is_null() {
+        rlog("VigilMenuScreen construction returned null");
+    }
+    screen
+}
+
+/// `isChatScreen`.
+pub fn is_chat_screen(env: &dyn Jni, screen: Obj) -> bool {
+    if screen.is_null() {
+        return false;
+    }
+    let chat = find_class(env, c"net/minecraft/client/gui/GuiChat");
+    if chat.is_null() {
+        return false;
+    }
+    let is = env.is_instance_of(screen, chat);
+    env.delete_local_ref(chat);
+    is
+}
+
+/// `chatInputText`: what the chat screen's input field holds.
+pub fn chat_input_text(env: &dyn Jni, chat_screen: Obj) -> Vec<u8> {
+    if chat_screen.is_null() {
+        return Vec::new();
+    }
+    let chat = find_class(env, c"net/minecraft/client/gui/GuiChat");
+    if chat.is_null() {
+        return Vec::new();
+    }
+    let fid = resolve_field_flex(
+        env,
+        chat,
+        Some(c"inputField"),
+        Some(c"a"),
+        &[c"Lnet/minecraft/client/gui/GuiTextField;", c"Lavw;"],
+    );
+    let mut out = Vec::new();
+    if !fid.is_null() && !jni_failed(env) {
+        let field = env.get_object_field(chat_screen, fid);
+        if !field.is_null() && !jni_failed(env) {
+            let tf = env.get_object_class(field);
+            let get_text = resolve_instance_method_any(
+                env,
+                tf,
+                &[(c"getText", c"()Ljava/lang/String;"), (c"b", c"()Ljava/lang/String;")],
+            );
+            if !get_text.is_null() && !jni_failed(env) {
+                let js = env.call_object_method(field, get_text, &[]);
+                if !js.is_null() && !jni_failed(env) {
+                    out = jstring_to_utf8(env, js);
+                }
+                if !js.is_null() {
+                    env.delete_local_ref(js);
+                }
+            }
+            env.delete_local_ref(tf);
+            env.delete_local_ref(field);
+        }
+    }
+    env.delete_local_ref(chat);
+    out
+}

@@ -10,6 +10,7 @@ pub use vigil_rs;
 
 pub mod clock;
 pub mod declarations;
+pub mod game;
 pub mod host;
 pub mod log;
 pub mod paths;

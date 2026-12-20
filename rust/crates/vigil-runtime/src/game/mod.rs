@@ -1,0 +1,7 @@
+//! The game layer (`src/game/`): Minecraft through JNI, ported expression for expression over
+//! `vigil_jni::jni::Jni` so its calls match the C++ runtime's on the tape.
+
+pub mod bytecode;
+pub mod class_finder;
+pub mod jvm;
+pub mod mc;
