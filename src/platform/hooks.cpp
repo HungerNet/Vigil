@@ -7,6 +7,7 @@
 #include "../core/log.h"
 #include "../game/jvm.h"
 #include "../game/runtime.h"
+#include "../shadow/vigil_tape.h"
 
 #include <tlhelp32.h>
 
@@ -42,7 +43,13 @@ LRESULT CALLBACK hookedWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         return 0;   // ours; never forwarded
     }
     LRESULT result = 0;
-    if (game::Runtime::instance().onWindowMessage(hwnd, msg, wParam, lParam, result)) return result;
+    {
+        tape::Entry entry(tape::kClient, tape::entry::kWindowMessage,
+                          {tape::U64(msg), tape::U64(static_cast<uint64_t>(wParam)), tape::I64(static_cast<int64_t>(lParam))});
+        const bool handled = game::Runtime::instance().onWindowMessage(hwnd, msg, wParam, lParam, result);
+        entry.end({tape::Bool(handled), tape::I64(static_cast<int64_t>(result))});
+        if (handled) return result;
+    }
     return g_origWndProc ? CallWindowProcA(g_origWndProc, hwnd, msg, wParam, lParam) : DefWindowProcA(hwnd, msg, wParam, lParam);
 }
 
@@ -61,6 +68,7 @@ bool isForeignOverlay(const char* moduleName) {
 BOOL WINAPI hookedSwapBuffers(HDC hdc) {
     if (!g_inSwap && wglGetCurrentContext()) {
         g_inSwap = true;
+        tape::Entry entry(tape::kClient, tape::entry::kSwapBuffers);
         game::Runtime& rt = game::Runtime::instance();
         // The swap happens on Minecraft's thread: pump there too, so sampling never waits for a
         // scheduled task when the frame rate is high.

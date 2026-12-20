@@ -73,6 +73,10 @@ pub mod thread {
 pub mod mark {
     /// The recording reached its cap (time or size); nothing follows.
     pub const TRUNCATED: u16 = 1;
+    /// The recording was stopped (`record::stop`); nothing follows. A tape that ends with neither mark ended
+    /// with the process: Vigil has no exit handling (P9_PLAN.md G4), so a game's tape normally ends so, and
+    /// is read as truncated there.
+    pub const STOPPED: u16 = 2;
 }
 
 /// One typed value. Floating point values are kept as bits, so comparisons are exact (tolerance 0).
@@ -442,6 +446,7 @@ impl Tape {
             .map_err(|_| "header is not UTF-8".to_string())?;
         let mut offsets = Vec::new();
         let mut truncated = false;
+        let mut last_is_mark = false;
         {
             let mut r = Reader::new(&data);
             r.pos = hend;
@@ -452,6 +457,7 @@ impl Tape {
                         if rec.begin && rec.tag == tag::MARK && rec.op == mark::TRUNCATED {
                             truncated = true;
                         }
+                        last_is_mark = rec.tag == tag::MARK;
                         offsets.push(at);
                     }
                     None => {
@@ -461,6 +467,10 @@ impl Tape {
                     }
                 }
             }
+        }
+        // No closing mark: the process ended while recording.
+        if !last_is_mark {
+            truncated = true;
         }
         Ok(Tape { header, data, offsets, truncated })
     }
@@ -630,8 +640,12 @@ mod tests {
             Record { begin: i % 2 == 0, thread: *t, tag: tag::LOG, op: 0, values: vec![Value::Int(i as i32)] }
                 .encode(&mut data);
         }
+        // Without a closing mark the process ended while recording (G4): read as truncated.
+        assert!(Tape::parse(data.clone()).unwrap().truncated);
+        Record { begin: true, thread: thread::OTHER, tag: tag::MARK, op: mark::STOPPED, values: vec![] }
+            .encode(&mut data);
         let tape = Tape::parse(data).unwrap();
-        assert_eq!(tape.len(), 4);
+        assert_eq!(tape.len(), 5);
         assert_eq!(tape.thread_indices(thread::CLIENT), vec![1, 2]);
         assert_eq!(tape.header_field("runtime").as_deref(), Some("cpp"));
         assert!(!tape.truncated);

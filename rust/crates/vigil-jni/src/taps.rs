@@ -77,6 +77,28 @@ pub mod callback {
     pub const IDENTITY_TAP: u16 = 7;
 }
 
+/// `entry`: the game or Windows entering the runtime (inward). BEGIN carries the inputs, END the outputs.
+pub mod entry {
+    /// The bootstrap thread, from DLL load (thread 0). It never returns while the game runs (G4).
+    pub const BOOTSTRAP: u16 = 1;
+    /// `VigilClientPump.nativeClientPump` (the scheduled pump).
+    pub const CLIENT_PUMP: u16 = 2;
+    /// `VigilRenderGlobal.nativeAfterRenderEntities` (the world pass).
+    pub const AFTER_RENDER_ENTITIES: u16 = 3;
+    /// `VigilHitboxInstaller.nativeInstallRenderGlobal`.
+    pub const INSTALL_RENDER_GLOBAL: u16 = 4;
+    /// The window procedure: message, wParam, lParam → handled, result.
+    pub const WINDOW_MESSAGE: u16 = 5;
+    /// The `SwapBuffers` hook (the frame pump and the interface frame).
+    pub const SWAP_BUFFERS: u16 = 6;
+}
+
+/// `platform`: state the runtime reads from its platform layer.
+pub mod platform {
+    /// The bootstrap reads whether a scheduled pump is still in flight (set by the client thread) → bool.
+    pub const PUMP_INFLIGHT: u16 = 1;
+}
+
 /// `log`: a line given to the runtime's one log writer (`vigil-runtime` `log.rs`, P9_PLAN.md D10): the
 /// channel and the message, as bytes. The C++ runtime's lines reach it through `core/log`'s forwarding.
 pub mod log {
@@ -143,6 +165,13 @@ pub const OPS: &[(u8, u16, &str)] = &[
     (tag::CALLBACK, callback::IDENTITY_LOG, "identity.log"),
     (tag::CALLBACK, callback::IDENTITY_FETCH, "identity.fetch"),
     (tag::CALLBACK, callback::IDENTITY_TAP, "identity.tap"),
+    (tag::ENTRY, entry::BOOTSTRAP, "bootstrap"),
+    (tag::ENTRY, entry::CLIENT_PUMP, "nativeClientPump"),
+    (tag::ENTRY, entry::AFTER_RENDER_ENTITIES, "nativeAfterRenderEntities"),
+    (tag::ENTRY, entry::INSTALL_RENDER_GLOBAL, "nativeInstallRenderGlobal"),
+    (tag::ENTRY, entry::WINDOW_MESSAGE, "windowMessage"),
+    (tag::ENTRY, entry::SWAP_BUFFERS, "swapBuffers"),
+    (tag::PLATFORM, platform::PUMP_INFLIGHT, "pumpInflight"),
     (tag::LOG, log::WRITE, "log.write"),
 ];
 

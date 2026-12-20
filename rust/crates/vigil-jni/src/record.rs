@@ -121,6 +121,7 @@ struct State {
     handles: Handles,
     buf: Vec<u8>,
     stop_reason: String,
+    last_flush: Instant,
 }
 
 /// Starts a recording at `path` (the header is JSON text). Fails if one runs or the file cannot be made.
@@ -145,6 +146,7 @@ pub fn start(path: &Path, header_json: &str, max_bytes: u64, max_ms: u64) -> std
         handles: Handles::default(),
         buf: Vec::with_capacity(256),
         stop_reason: String::new(),
+        last_flush: Instant::now(),
     });
     RECORDS.store(0, Ordering::Relaxed);
     ACTIVE.store(true, Ordering::Release);
@@ -156,6 +158,19 @@ pub fn stop(reason: &str) -> Option<(PathBuf, String)> {
     ACTIVE.store(false, Ordering::Release);
     let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
     let mut st = guard.take()?;
+    if st.stop_reason.is_empty() {
+        // The closing mark (tape::mark::STOPPED): the tape is complete.
+        st.buf.clear();
+        Record {
+            begin: true,
+            thread: current_thread(),
+            tag: tape::tag::MARK,
+            op: tape::mark::STOPPED,
+            values: vec![Value::str(reason)],
+        }
+        .encode(&mut st.buf);
+        let _ = st.out.write_all(&st.buf);
+    }
     let _ = st.out.flush();
     if st.stop_reason.is_empty() {
         st.stop_reason = reason.to_string();
@@ -179,6 +194,11 @@ fn write(st: &mut State, rec: &Record) {
     }
     st.bytes += st.buf.len() as u64;
     RECORDS.fetch_add(1, Ordering::Relaxed);
+    // At most a second of records is lost when the game ends (it ends without stopping the recording: G4).
+    if st.last_flush.elapsed().as_millis() >= 1000 {
+        let _ = st.out.flush();
+        st.last_flush = Instant::now();
+    }
     let over_size = st.bytes >= st.max_bytes;
     let over_time = st.started.elapsed().as_millis() as u64 >= st.max_ms;
     if over_size || over_time {

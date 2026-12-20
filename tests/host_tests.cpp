@@ -8,6 +8,7 @@
 //
 // Links vigil_shadow and vigil_runtime.lib.
 
+#include "../src/core/diagnostics.h"
 #include "../src/core/json.h"
 #include "../src/core/log.h"
 #include "../src/core/settings.h"
@@ -187,6 +188,48 @@ void testSettingsKeepUnknownKeys() {
     EXPECT(root.get("settings").find("future.feature") && root.get("settings").find("future.flag"),
            "keys this version doesn't know are written back");
     EXPECT(!root.get("writtenBy").asString().empty(), "the writing version is recorded");
+    S.setPath("");
+    std::error_code ec;
+    fs::remove(path, ec);
+}
+
+// P9 (P9_PLAN.md D12): the switches read at DLL load are what the registry loads from the same file.
+void testDiagnosticsSwitches() {
+    Settings& S = Settings::instance();
+    vigil::diagnostics::registerSettings(S);
+    Setting* runtime = S.find(vigil::diagnostics::kRuntimeKey);
+    Setting* shadow = S.find(vigil::diagnostics::kJniShadowKey);
+    Setting* tape = S.find(vigil::diagnostics::kRecordTapeKey);
+    EXPECT(runtime && shadow && tape, "registered");
+    if (!runtime || !shadow || !tape) return;
+    EXPECT(runtime->group.empty() && shadow->group.empty() && tape->group.empty(), "not shown in Settings");
+    const char* const cases[] = {
+        R"({"format":1,"settings":{}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":2,"diagnostics.jniShadow":false,"diagnostics.recordTape":true}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":1.4,"diagnostics.jniShadow":0,"diagnostics.recordTape":3}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":1.6,"diagnostics.jniShadow":"no","diagnostics.recordTape":null}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":-7,"diagnostics.recordTape":false}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":9}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":true}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":"2"}})",
+        R"({"settings":[1,2]})",
+        "not json",
+    };
+    const fs::path path = tempPath("vigil_host_test_diagnostics.json");
+    S.setPath(path.string());
+    for (const char* text : cases) {
+        runtime->value = runtime->def;
+        shadow->value = shadow->def;
+        tape->value = tape->def;
+        writeAll(path, text);
+        S.load();
+        const vigil::diagnostics::Switches sw = vigil::diagnostics::read(path.string());
+        EXPECT(static_cast<int>(sw.runtime) == runtime->i(), "runtime %d vs %d in %s", static_cast<int>(sw.runtime),
+               runtime->i(), text);
+        EXPECT(sw.jniShadow == shadow->b() && sw.recordTape == tape->b(), "switches in %s", text);
+    }
+    const vigil::diagnostics::Switches none = vigil::diagnostics::read(tempPath("vigil_no_such_config.json").string());
+    EXPECT(none.runtime == vigil::diagnostics::Runtime::Default && none.jniShadow && !none.recordTape, "defaults");
     S.setPath("");
     std::error_code ec;
     fs::remove(path, ec);
@@ -506,6 +549,7 @@ int main(int argc, char** argv) {
     static const vigil::test::Test tests[] = {
         {"settings registry", testJsonAndSettings},
         {"settings keep unknown keys", testSettingsKeepUnknownKeys},
+        {"diagnostics switches at load", testDiagnosticsSwitches},
         {"json number round trip", testJsonRoundTrip},
         {"the declaration is the Rust engine's", testDeclaration},
         {"presets keep defaults", testPresetsKeepDefaults},

@@ -1,6 +1,7 @@
 #include "runtime.h"
 
 #include "../core/clock.h"
+#include "../core/diagnostics.h"
 #include "../core/log.h"
 #include "../core/paths.h"
 #include "../core/settings.h"
@@ -105,6 +106,9 @@ void Runtime::registerSettings() {
     // RUST_PLAN P7D completion: "diagnostics.viewQueries" (the hidden fallback of the P7D switch release:
     // the runtime read the view's answers) is no longer registered: the view was removed. A config.json
     // that holds it keeps it (unknown keys are written back), and it does nothing.
+    // RUST_PLAN P9 (P9_PLAN.md D12, §4.2, §4.3): the runtime switch, the JNI shadow and the tape recorder.
+    // No group: not shown in Settings; kept in config.json. Read at DLL load (core/diagnostics.h).
+    diagnostics::registerSettings(S);
 }
 
 void Runtime::syncSettings() {

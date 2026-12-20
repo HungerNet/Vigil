@@ -53,6 +53,25 @@ released, and live item L30 is not ready.** Version is unchanged (1.0-dev.32).
     Rust `paths::data_directory`.
   * ABI 9 so far: `vigil_rs_log_init`, `_write`, `_recent` and `vigil_rs_data_directory`
     (`src/shadow/vigil_runtime_abi.h`).
+* **The hidden switches (D12)**: `diagnostics.runtime` (0 default, 1 C++, 2 Rust), `diagnostics.jniShadow`
+  (on) and `diagnostics.recordTape` (off), in `src/core/diagnostics.cpp`.
+  * They are read from `config.json` when the DLL loads, before the registry exists, with the registry's
+    rules. They are also registered with no group, so Settings does not show them and `config.json`
+    keeps them. The preview does not register them, so its frozen references are unchanged.
+  * Until the Rust runtime is complete, `diagnostics.runtime: 2` logs that the C++ runtime drives.
+* **The recorder in the C++ runtime (§4.2):**
+  * With `diagnostics.recordTape` on, the DLL records from load, before its first JNI call (G11), to
+    `<data>\tapes\<time>-cpp.vtape`, capped at 10 minutes or 256 MB. The header has the version, build,
+    runtime, OS build and the command line with the user's folder and name replaced.
+  * Entries (`src/shadow/vigil_tape.h` `tape::Entry`): the bootstrap thread (thread 0), the three natives,
+    the window procedure and the `SwapBuffers` hook (thread 1). Each wraps its `JNIEnv` with the proxy,
+    and `currentEnv()` does too, so every JNI call of the C++ runtime is recorded.
+  * The VM calls (`JNI_GetCreatedJavaVMs`, `AttachCurrentThread`, `GetEnv`, `DetachCurrentThread`) and the
+    pump-in-flight flag the bootstrap reads are recorded as inputs.
+  * The recorder now flushes at least once a second, since the game ends without stopping it (G4). A
+    stopped recording ends with a `stopped` mark; a tape without a closing mark ended with the process and
+    is read as truncated.
+  * With no recording running, each tap is one call that reads an atomic flag, and the proxy is not used.
 
 ## 2. Validation so far
 
@@ -63,6 +82,8 @@ released, and live item L30 is not ready.** Version is unchanged (1.0-dev.32).
 | Replay (unit) | `vigil-jni` session tests: a matching runtime; a wrong argument; a missing call; a re-entry with environment work skipped; a wrong answer to a re-entry; a truncated tape; a runtime panic | All behave as specified |
 | ABI recording | `vigil-ffi` test `tape`: a session of exports with and without a recording | Same results; 10 calls recorded with their exact values; tape structure valid; `buffer_free` not recorded |
 | D10, G8 | `tests/runtime/runtime_log.cpp` (CTest `runtime_log`): the same lines (bytes outside UTF-8, an empty message, a null channel, 205 more lines) through the C++ writer and then through the Rust sink; the data folder with, with an empty, and without `VIGIL_DATA_DIR`. `vigil-runtime` unit tests for stamps, rotation, the in-memory cap and every data-folder branch | Files identical apart from time stamps; both rotate above 4 MB; the same 200 newest lines; the same folder in every case |
+| D12 | `host_tests` "diagnostics switches at load": ten `config.json` texts (missing keys, numbers to round and clamp, booleans, strings, nulls, a bad document, no file) read by the early reader and loaded by the registry | The same switches in every case |
+| Taps off | Every CTest and Rust test, with the taps and proxy wrapping compiled in and no recording running | Unchanged results. The taps with a recording running need a JVM: the probe game (step 4) |
 | V16 (partial) | Full CMake build `/W4 /WX`; CTest (all but `launcher_parity`, which this change does not touch); `cargo fmt`, `clippy -D warnings`, `cargo test -p vigil-jni`; `validate_repo` (metadata, links, golden, engine-globals) | All pass |
 
 ## 3. Falsification runs (§7)
@@ -74,15 +95,17 @@ Each fault was planted, run, and reverted. Afterwards the instruments were re-ru
 | A JNI slot shifted | `DefineClass` and `FindClass` swapped in `SLOT_NAMES` | V1 | 2 failures: `DefineClass: jni.h 5, include 5, vigil-jni 6`, `FindClass: jni.h 6, include 6, vigil-jni 5`. V2 also fails (the test process crashes when calls reach the wrong functions) |
 | A `va_list` float read as a 32-bit value | `decode_arg` reads `F` from a `va_list` as `Float(raw as u32)` | V2 | 3 failures: the tape lacks the exact `CallObjectMethod`, `CallFloatMethod` and `CallDoubleMethod` arguments |
 | The Rust log's file line format | One space instead of two after the time stamp (`log.rs`) | `runtime_log` | 4 failures: every channel's file differs from the C++ writer's |
+| The early reader rounds differently from the registry | `std::trunc` instead of `std::round` for `diagnostics.runtime` | `host_tests` | 1 failure: `runtime 1 vs 2` for the value 1.6 |
 
 ## 4. Remaining for Stage 1
 
 These steps follow P9_PLAN.md §5.
 
 * **Step 1, the C++ seams:**
-  * the recorder's taps;
+  * the remaining taps: clock, window and platform reads, files written, the engine, services and
+    interface channels (the component ABI is already recorded);
   * the shadow's step calls;
-  * the `diagnostics.runtime` dispatch;
+  * the `diagnostics.runtime` dispatch to the Rust entries (they come with step 3);
   * the rest of ABI 9.
 * **Step 2, the rest:** `vigil-runtime-harness replay`, which needs the runtime (step 3).
 * **Step 3:** the whole Rust runtime (`vigil-runtime`).

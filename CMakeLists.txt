@@ -74,6 +74,7 @@ include_directories("${VIGIL_GENERATED_DIR}")
 add_library(vigil_core STATIC
     src/core/json.cpp
     src/core/clock.cpp
+    src/core/diagnostics.cpp
     src/core/key_names.cpp
     src/core/log.cpp
     src/core/paths.cpp
