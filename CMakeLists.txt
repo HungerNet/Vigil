@@ -165,7 +165,8 @@ if(VIGIL_RUST_ENGINE)
     # native-static-libs`; the static CRT, libcmt, is already the C++ default with /MT).
     set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
                           INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32")
-    add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp src/shadow/engine_queries.cpp)
+    add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp src/shadow/engine_queries.cpp
+                src/shadow/rust_log.cpp)
     target_link_libraries(vigil_shadow PUBLIC vigil_detection vigil_rs)
     add_dependencies(vigil_shadow vigil_rs_build)
     # RUST_PLAN.md P7A (P7A_COMPLETION_PLAN.md §3): the utilities and identity tools are the Rust
@@ -329,6 +330,12 @@ if(VIGIL_BUILD_TESTS)
         add_test(NAME shadow_runtime COMMAND VigilShadow --runtime --count 1000 --work "${CMAKE_BINARY_DIR}/shadow-runtime"
                  --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
                  --runtime-expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/runtime-outputs.txt")
+
+        # RUST_PLAN.md P9 (P9_PLAN.md D10, G8): the Rust log writer core/log forwards to in Vigil.dll writes
+        # what the C++ writer wrote, and both honour VIGIL_DATA_DIR.
+        add_executable(runtime_log tests/runtime/runtime_log.cpp)
+        target_link_libraries(runtime_log PRIVATE vigil_shadow)
+        add_test(NAME runtime_log COMMAND runtime_log "${CMAKE_BINARY_DIR}/runtime-log")
 
         # RUST_PLAN.md P9 (P9_PLAN.md §4.1): the JNI function table's layout against the JDK's jni.h (V1),
         # and the recording proxy's forwarding of every function Vigil uses into a checking fake (V2).

@@ -12,6 +12,7 @@
 #include "../game/class_finder.h"
 #include "../game/jvm.h"
 #include "../game/runtime.h"
+#include "../shadow/rust_log.h"
 #include "core/version.h"
 #include "hooks.h"
 #include "runtime_guard.h"
@@ -124,6 +125,8 @@ DWORD WINAPI mainThread(LPVOID module) {
     GetModuleFileNameA(static_cast<HMODULE>(module), path, MAX_PATH);
     g_dllDir = path;
     g_dllDir = g_dllDir.substr(0, g_dllDir.find_last_of("\\/"));
+    // One log writer in the process (P9_PLAN.md D10): the Rust one, with the same lines and rotation.
+    vigil::shadow::installRustLog();
     vigil::log::init(vigil::paths::dataDirectory(g_dllDir) + "\\logs");
     vigil::log::writef("vigil", "runtime %s (build %s) loaded from %s", VIGIL_VERSION_STRING, VIGIL_BUILD_ID, path);
 

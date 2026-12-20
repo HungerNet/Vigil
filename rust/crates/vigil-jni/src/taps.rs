@@ -77,6 +77,12 @@ pub mod callback {
     pub const IDENTITY_TAP: u16 = 7;
 }
 
+/// `log`: a line given to the runtime's one log writer (`vigil-runtime` `log.rs`, P9_PLAN.md D10): the
+/// channel and the message, as bytes. The C++ runtime's lines reach it through `core/log`'s forwarding.
+pub mod log {
+    pub const WRITE: u16 = 1;
+}
+
 /// `(tag, op, name)` for every operation.
 pub const OPS: &[(u8, u16, &str)] = &[
     (tag::ABI, abi::ABI_VERSION, "vigil_rs_abi_version"),
@@ -137,6 +143,7 @@ pub const OPS: &[(u8, u16, &str)] = &[
     (tag::CALLBACK, callback::IDENTITY_LOG, "identity.log"),
     (tag::CALLBACK, callback::IDENTITY_FETCH, "identity.fetch"),
     (tag::CALLBACK, callback::IDENTITY_TAP, "identity.tap"),
+    (tag::LOG, log::WRITE, "log.write"),
 ];
 
 pub fn name(tag: u8, op: u16) -> Option<&'static str> {

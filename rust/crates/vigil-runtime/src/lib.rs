@@ -7,3 +7,7 @@
 // The component ABI and the JNI/tape ABI are linked through these crates' exports.
 pub use vigil_jni;
 pub use vigil_rs;
+
+pub mod log;
+pub mod paths;
+pub mod sys;

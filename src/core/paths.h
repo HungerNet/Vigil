@@ -11,7 +11,8 @@
 
 namespace vigil::paths {
 
-// Data root. Falls back to `fallbackDir`\vigil when the known folder is unavailable.
+// Data root: VIGIL_DATA_DIR when set and not empty (P9_PLAN.md G8: the instruments that load the
+// product DLL), else the known folder. Falls back to `fallbackDir`\vigil when it is unavailable.
 std::string dataDirectory(const std::string& fallbackDir = {});
 
 // Copies a legacy data folder (2.0 kept data in <dll dir>\vigil) into the data root once, when

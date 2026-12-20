@@ -44,6 +44,15 @@ released, and live item L30 is not ready.** Version is unchanged (1.0-dev.32).
   * `vigil-ffi` is now an rlib.
   * The CMake target keeps the name `vigil_rs`.
   * The runtime's port lands in this crate (step 3).
+* **One log writer (D10) and the data-folder override (G8)**, the first of the C++ seams (step 1):
+  * `vigil-runtime/src/log.rs` is the Rust log, with `core/log`'s file and in-memory line formats and its
+    4 MB rotation. Each line is also recorded on the tape (`log.write`).
+  * `Vigil.dll` installs it as `core/log`'s sink at load (`src/shadow/rust_log.cpp`), so every C++ log line
+    goes through it. Binaries without the sink (`VigilLauncherProbe`, the instruments) keep the C++ writer.
+  * `VIGIL_DATA_DIR`, when set and not empty, is the data folder for both `paths::dataDirectory` and the
+    Rust `paths::data_directory`.
+  * ABI 9 so far: `vigil_rs_log_init`, `_write`, `_recent` and `vigil_rs_data_directory`
+    (`src/shadow/vigil_runtime_abi.h`).
 
 ## 2. Validation so far
 
@@ -53,6 +62,7 @@ released, and live item L30 is not ready.** Version is unchanged (1.0-dev.32).
 | V2 | `tests/jni/jni_forwarding.cpp` (CTest `jni_forwarding`): one script of calls on a checking fake JNI, run directly and then through the proxy while a tape records. It uses the C++ wrappers (`va_list`) and the `…A` functions, with every argument type from `jboolean` to `jdouble`, objects, nulls and the exception state. The tape is then read back | 72 calls and 44 results identical; decoded values exact |
 | Replay (unit) | `vigil-jni` session tests: a matching runtime; a wrong argument; a missing call; a re-entry with environment work skipped; a wrong answer to a re-entry; a truncated tape; a runtime panic | All behave as specified |
 | ABI recording | `vigil-ffi` test `tape`: a session of exports with and without a recording | Same results; 10 calls recorded with their exact values; tape structure valid; `buffer_free` not recorded |
+| D10, G8 | `tests/runtime/runtime_log.cpp` (CTest `runtime_log`): the same lines (bytes outside UTF-8, an empty message, a null channel, 205 more lines) through the C++ writer and then through the Rust sink; the data folder with, with an empty, and without `VIGIL_DATA_DIR`. `vigil-runtime` unit tests for stamps, rotation, the in-memory cap and every data-folder branch | Files identical apart from time stamps; both rotate above 4 MB; the same 200 newest lines; the same folder in every case |
 | V16 (partial) | Full CMake build `/W4 /WX`; CTest (all but `launcher_parity`, which this change does not touch); `cargo fmt`, `clippy -D warnings`, `cargo test -p vigil-jni`; `validate_repo` (metadata, links, golden, engine-globals) | All pass |
 
 ## 3. Falsification runs (§7)
@@ -63,6 +73,7 @@ Each fault was planted, run, and reverted. Afterwards the instruments were re-ru
 |---|---|---|---|
 | A JNI slot shifted | `DefineClass` and `FindClass` swapped in `SLOT_NAMES` | V1 | 2 failures: `DefineClass: jni.h 5, include 5, vigil-jni 6`, `FindClass: jni.h 6, include 6, vigil-jni 5`. V2 also fails (the test process crashes when calls reach the wrong functions) |
 | A `va_list` float read as a 32-bit value | `decode_arg` reads `F` from a `va_list` as `Float(raw as u32)` | V2 | 3 failures: the tape lacks the exact `CallObjectMethod`, `CallFloatMethod` and `CallDoubleMethod` arguments |
+| The Rust log's file line format | One space instead of two after the time stamp (`log.rs`) | `runtime_log` | 4 failures: every channel's file differs from the C++ writer's |
 
 ## 4. Remaining for Stage 1
 
@@ -71,10 +82,8 @@ These steps follow P9_PLAN.md §5.
 * **Step 1, the C++ seams:**
   * the recorder's taps;
   * the shadow's step calls;
-  * `VIGIL_DATA_DIR`;
   * the `diagnostics.runtime` dispatch;
-  * `core/log` forwarding;
-  * ABI 9.
+  * the rest of ABI 9.
 * **Step 2, the rest:** `vigil-runtime-harness replay`, which needs the runtime (step 3).
 * **Step 3:** the whole Rust runtime (`vigil-runtime`).
 * **Step 4:**
