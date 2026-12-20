@@ -21,11 +21,11 @@ fn fold_all(v: &[u64]) -> u64 {
     h
 }
 
-fn s(b: &[u8]) -> VigilRsStr {
+pub(super) fn s(b: &[u8]) -> VigilRsStr {
     VigilRsStr::of(b)
 }
 
-fn take(buf: &mut VigilRsBuffer) -> Vec<u8> {
+pub(super) fn take(buf: &mut VigilRsBuffer) -> Vec<u8> {
     let out = if buf.ptr.is_null() {
         Vec::new()
     } else {
@@ -43,7 +43,7 @@ fn free(buf: VigilRsBuffer) {
     unsafe { ffi::vigil_rs_buffer_free(buf) };
 }
 
-fn empty() -> VigilRsBuffer {
+pub(super) fn empty() -> VigilRsBuffer {
     VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 }
 }
 

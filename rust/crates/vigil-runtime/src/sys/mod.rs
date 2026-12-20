@@ -6,6 +6,7 @@
 pub mod engine;
 pub mod exports;
 pub mod http;
+pub mod services;
 
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStringExt;

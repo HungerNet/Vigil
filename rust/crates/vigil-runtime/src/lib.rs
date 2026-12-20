@@ -14,4 +14,5 @@ pub mod host;
 pub mod log;
 pub mod paths;
 pub mod registry;
+pub mod services;
 pub mod sys;
