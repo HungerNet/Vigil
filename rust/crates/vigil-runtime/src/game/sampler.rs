@@ -43,7 +43,7 @@ pub struct BindingReport {
 }
 
 /// An identity seen in the game: `identity::Service::observe` (key, name, uuid, textures).
-pub type Observe = dyn Fn(&[u8], &[u8], &[u8], &[u8]);
+pub type Observe<'a> = dyn Fn(&[u8], &[u8], &[u8], &[u8]) + 'a;
 
 #[derive(Debug)]
 struct Identity {
@@ -675,7 +675,7 @@ impl Sampler {
         profile: Obj,
         id: &mut Identity,
         is_local: bool,
-        observe: &Observe,
+        observe: &Observe<'_>,
     ) {
         let d = &self.ids;
         let key = if !id.uuid.is_empty() { id.uuid.clone() } else { [b"name:".as_slice(), &id.name].concat() };
@@ -796,7 +796,7 @@ impl Sampler {
         entity: Obj,
         id: &mut Identity,
         is_local: bool,
-        observe: &Observe,
+        observe: &Observe<'_>,
     ) {
         let d = &self.ids;
         let (m_profile, m_profile_id, m_profile_name, m_uuid_to_string) =
@@ -864,7 +864,7 @@ impl Sampler {
         e: Obj,
         is_local: bool,
         f: &mut PlayerFrame,
-        observe: &Observe,
+        observe: &Observe<'_>,
     ) {
         f.entity_id = env.get_int_field(e, self.ids.f_entity_id);
         f.is_local = is_local;
@@ -1069,7 +1069,7 @@ impl Sampler {
         mc: Obj,
         out: &mut WorldFrame,
         world_changed: &mut bool,
-        observe: &Observe,
+        observe: &Observe<'_>,
     ) -> bool {
         *world_changed = false;
         if mc.is_null() || !self.resolve(env, mc) {

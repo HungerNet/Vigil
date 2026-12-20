@@ -77,14 +77,14 @@ pub struct Briefing {
 }
 
 /// `NickLookup`: a player's nick state by key (None: unknown).
-pub type NickLookup = dyn Fn(&[u8]) -> Option<NickInfo>;
+pub type NickLookup<'a> = dyn Fn(&[u8]) -> Option<NickInfo> + 'a;
 
 fn cat(parts: &[&[u8]]) -> Vec<u8> {
     parts.concat()
 }
 
 /// `buildBriefing`: who in this game deserves a mention. `nicks` answers a player's nick state (None: unknown).
-pub fn build_briefing(players: &[RuntimePlayer], nicks: Option<&NickLookup>) -> Briefing {
+pub fn build_briefing(players: &[RuntimePlayer], nicks: Option<&NickLookup<'_>>) -> Briefing {
     let mut b = Briefing::default();
     for r in players {
         if r.local || !r.in_this_game || !r.participant {

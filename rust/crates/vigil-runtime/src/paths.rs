@@ -25,6 +25,43 @@ fn data_directory_with(env: Option<OsString>, local: Option<PathBuf>, fallback: 
     }
 }
 
+fn copy_skip_existing(from: &Path, to: &Path) {
+    if from.is_dir() {
+        let _ = std::fs::create_dir_all(to);
+        if let Ok(entries) = std::fs::read_dir(from) {
+            for e in entries.flatten() {
+                copy_skip_existing(&e.path(), &to.join(e.file_name()));
+            }
+        }
+    } else if !to.exists() {
+        let _ = std::fs::copy(from, to);
+    }
+}
+
+/// `paths::migrateLegacyData`: copies `config.json`, `history` and `sessions` from the old data folder
+/// when the new one has no settings yet; whether the new one has them afterwards.
+pub fn migrate_legacy_data(from: &Path, to: &Path) -> bool {
+    if from.as_os_str().is_empty() || to.as_os_str().is_empty() {
+        return false;
+    }
+    if let (Ok(a), Ok(b)) = (std::fs::canonicalize(from), std::fs::canonicalize(to))
+        && a == b
+    {
+        return false;
+    }
+    if !from.join("config.json").exists() || to.join("config.json").exists() {
+        return false;
+    }
+    let _ = std::fs::create_dir_all(to);
+    for item in ["config.json", "history", "sessions"] {
+        let src = from.join(item);
+        if src.exists() {
+            copy_skip_existing(&src, &to.join(item));
+        }
+    }
+    to.join("config.json").exists()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -8,6 +8,7 @@ pub mod exports;
 pub mod http;
 pub mod services;
 pub mod ui;
+pub mod win;
 
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStringExt;

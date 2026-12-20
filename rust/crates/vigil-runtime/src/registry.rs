@@ -427,9 +427,18 @@ pub fn digest(data: &[u8]) -> u64 {
 
 /// `files::replaced`: the tape's `file` channel.
 pub fn file_replaced(path: &[u8], data: &[u8]) {
+    file_event(file_ops::REPLACE, path, data);
+}
+
+/// `files::appended`.
+pub fn file_appended(path: &[u8], data: &[u8]) {
+    file_event(file_ops::APPEND, path, data);
+}
+
+fn file_event(op: u16, path: &[u8], data: &[u8]) {
     record::begin(
         tag::FILE,
-        file_ops::REPLACE,
+        op,
         vec![TapeValue::Bytes(path.to_vec()), TapeValue::U64(data.len() as u64), TapeValue::U64(digest(data))],
     );
     record::end(tag::FILE, vec![]);

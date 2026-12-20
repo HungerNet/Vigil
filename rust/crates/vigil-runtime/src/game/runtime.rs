@@ -1,0 +1,1288 @@
+//! `src/game/runtime.cpp`: the runtime: initialization, the client pump, chat commands, the menu's
+//! lifecycle, alerts, the match briefing, window input, the interface frame and Status.
+//!
+//! The C++ runtime is one object on the client thread (with a bootstrap thread that initializes it).
+//! Here it is a [`Runtime`] behind one lock: initialization holds it, and every entry from the game
+//! takes it without waiting (an entry that finds it held behaves as the C++ does before
+//! initialization). The interface's callbacks are answered by [`Core`], everything but the driver.
+
+use super::alerts::{alert_marks, build_alert_json, build_alert_legacy, chat_prefix};
+use super::chat::ChatReader;
+use super::chat_language::{
+    BriefingClock, HighlightSettings, HighlightStyle, NickInfo, briefing_line, build_briefing, highlight_style,
+    highlight_trigger, resolve_player,
+};
+use super::context::ContextDetector;
+use super::jvm::{globals, minecraft};
+use super::mc::{
+    add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, menu_host_ready,
+    new_blank_screen, play_sound, print_chat, print_json_chat, send_chat_message,
+};
+use super::minecraft_util::{
+    is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
+    update_hypixel_server_whitelist,
+};
+use super::sampler::Sampler;
+use super::utilities_runtime::UtilitiesRuntime;
+use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
+use crate::declarations::{register_engine_settings, register_interface_settings, register_runtime_settings};
+use crate::env::{Env, Platform};
+use crate::host::{EngineHost, EngineState, HostFiles, HostOptions};
+use crate::registry::Settings;
+use crate::services::{DriverState, ServicesCaller, ServicesDriver};
+use crate::support::{SettingsSync, TraceWriter};
+use crate::sys::services::IdentityHooks;
+use crate::sys::ui::EngineHandle;
+use crate::ui_driver::{Cursor, EngineRef, UiDriver, UiState};
+use crate::ui_host::{BUILD_ID, Host, VERSION};
+use crate::utilities::{self, ActivityKind};
+use crate::{clock, log, paths};
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
+use vigil_app::host::{
+    EngineInfo, FaceTexture, HostState, InterfaceInfo, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
+};
+use vigil_formats::trace::{GameContext, TraceHeader, WorldFrame};
+use vigil_jni::jni::{Jni, Obj, jni_failed};
+use vigil_services::service::{Config, FetchResult};
+
+/// `nowMs()`: the high-resolution monotonic clock (the frequency is read once, on first use).
+pub fn now_ms() -> f64 {
+    static FREQ: OnceLock<i64> = OnceLock::new();
+    let freq = *FREQ.get_or_init(clock::perf_frequency);
+    let t = clock::perf_counter();
+    t as f64 * 1000.0 / freq as f64
+}
+
+fn logf(channel: &[u8], line: String) {
+    log::write(channel, line.as_bytes());
+}
+
+fn cat(parts: &[&[u8]]) -> Vec<u8> {
+    parts.concat()
+}
+
+/// `scheduledPumps_` (counted outside the lock, as the C++ atomic is).
+static SCHEDULED_PUMPS: AtomicI32 = AtomicI32::new(0);
+
+/// `notePumpSource`.
+pub fn note_pump_source(scheduled_task: bool) {
+    if scheduled_task {
+        SCHEDULED_PUMPS.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// Everything of the runtime but the interface driver: it answers the interface's queries.
+#[derive(Debug)]
+pub struct Core {
+    env: Env,
+    dll_dir: PathBuf,
+    data_dir: PathBuf,
+    hwnd: usize,
+    host: EngineHost,
+    engine_generation: u64,
+    settings: Settings,
+    settings_sync: SettingsSync,
+    trace: TraceWriter,
+    last_trace_path: String,
+    pending_world_change: bool,
+    sampler: Sampler,
+    context: ContextDetector,
+    chat: ChatReader,
+    utilities: UtilitiesRuntime,
+    caller_set: bool,
+    services: ServicesDriver,
+    identity_config: Arc<Mutex<Config>>,
+    alert_seq: u64,
+    pending_chat: Vec<Vec<u8>>,
+    briefing_clock: BriefingClock,
+    last_pump_ms: f64,
+    last_hook_try_ms: f64,
+    last_chat_ms: f64,
+    last_host_read: f64,
+    started_ms: f64,
+    in_pump: bool,
+    server_host: Vec<u8>,
+    hypixel: bool,
+    pumps_in_window: i32,
+    frames_in_window: i32,
+    rate_window_start: f64,
+    pump_rate: f64,
+    frame_rate: f64,
+    scheduled_rate: f64,
+    scheduled_at_window_start: i32,
+    launcher_signaled: bool,
+    activation_chat_pending: bool,
+    menu_screen: Obj,
+    menu_on_screen: bool,
+    open_request: u32,
+    menu_visible: bool,
+    screen_open: bool,
+    chat_open: bool,
+    chat_input: Vec<u8>,
+    pending_command: Vec<u8>,
+    pending_reports: VecDeque<Vec<u8>>,
+    focus_request: Vec<u8>,
+    open_page: Vec<u8>,
+    search_request: Vec<u8>,
+    search_requested: bool,
+    new_session_requested: bool,
+    world_hook_needed: bool,
+    last_rendered_menu_state: bool,
+    /// The driver's status as of the interface call in progress (`uiDriver_.status()`).
+    ui_status: InterfaceInfo,
+}
+
+/// `Runtime`.
+#[derive(Debug)]
+pub struct Runtime {
+    initialized: bool,
+    ui: UiDriver,
+    core: Core,
+}
+
+static RUNTIME: Mutex<Option<Runtime>> = Mutex::new(None);
+
+/// The runtime, waiting for it (initialization and shutdown).
+pub fn lock() -> MutexGuard<'static, Option<Runtime>> {
+    RUNTIME.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Runs `f` on the initialized runtime if it is free now (a game entry); None otherwise.
+pub fn with_runtime<R>(f: impl FnOnce(&mut Runtime) -> R) -> Option<R> {
+    let mut guard = match RUNTIME.try_lock() {
+        Ok(g) => g,
+        Err(TryLockError::Poisoned(p)) => p.into_inner(),
+        Err(TryLockError::WouldBlock) => return None,
+    };
+    guard.as_mut().filter(|r| r.initialized).map(f)
+}
+
+/// Calls the interface driver with the core answering its callbacks.
+macro_rules! app {
+    ($rt:expr, $method:ident($($arg:expr),*)) => {{
+        $rt.core.ui_status = $rt.ui.status();
+        $rt.ui.$method(&mut $rt.core $(, $arg)*)
+    }};
+}
+
+impl Core {
+    fn new(platform: Box<dyn Platform>) -> Core {
+        Core {
+            env: Env(platform),
+            dll_dir: PathBuf::new(),
+            data_dir: PathBuf::new(),
+            hwnd: 0,
+            host: EngineHost::new(),
+            engine_generation: 0,
+            settings: Settings::new(VERSION.as_bytes()),
+            settings_sync: SettingsSync::default(),
+            trace: TraceWriter::default(),
+            last_trace_path: String::new(),
+            pending_world_change: false,
+            sampler: Sampler::new(),
+            context: ContextDetector::default(),
+            chat: ChatReader::default(),
+            utilities: UtilitiesRuntime::default(),
+            caller_set: false,
+            services: ServicesDriver::new(),
+            identity_config: Arc::default(),
+            alert_seq: 0,
+            pending_chat: Vec::new(),
+            briefing_clock: BriefingClock::default(),
+            last_pump_ms: 0.0,
+            last_hook_try_ms: 0.0,
+            last_chat_ms: 0.0,
+            last_host_read: 0.0,
+            started_ms: 0.0,
+            in_pump: false,
+            server_host: Vec::new(),
+            hypixel: false,
+            pumps_in_window: 0,
+            frames_in_window: 0,
+            rate_window_start: 0.0,
+            pump_rate: 0.0,
+            frame_rate: 0.0,
+            scheduled_rate: 0.0,
+            scheduled_at_window_start: 0,
+            launcher_signaled: false,
+            activation_chat_pending: false,
+            menu_screen: Obj::NULL,
+            menu_on_screen: false,
+            open_request: 0,
+            menu_visible: false,
+            screen_open: false,
+            chat_open: false,
+            chat_input: Vec::new(),
+            pending_command: Vec::new(),
+            pending_reports: VecDeque::new(),
+            focus_request: Vec::new(),
+            open_page: Vec::new(),
+            search_request: Vec::new(),
+            search_requested: false,
+            new_session_requested: false,
+            world_hook_needed: false,
+            last_rendered_menu_state: false,
+            ui_status: InterfaceInfo::default(),
+        }
+    }
+
+    fn on(&self, key: &str) -> bool {
+        self.settings.get_bool(key, false)
+    }
+
+    /// `identity::currentConfig()`, as of the last settings change (the worker reads this snapshot).
+    fn identity_config(&self) -> Config {
+        let s = &self.settings;
+        Config {
+            skin_denick: s.get_bool("identity.skinDenick", false),
+            auto_lookup: s.get_bool("identity.autoLookup", false),
+            number_denick: s.get_bool("identity.numberDenick", false),
+            bordic_key: s.find("identity.bordicKey").map(|x| x.text.clone()).unwrap_or_default(),
+            announce: s.get_bool("identity.announce", false),
+        }
+    }
+
+    /// `syncSettings`: the registry to the engine host when it changed.
+    fn sync_settings(&mut self) {
+        if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
+            self.host.set_config(&config);
+            *self.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = self.identity_config();
+        }
+    }
+
+    fn follow_engine(&mut self) {
+        if self.host.engine_generation() == self.engine_generation {
+            return;
+        }
+        self.engine_generation = self.host.engine_generation();
+        self.alert_seq = self.alert_seq.min(self.host.query_state().alert_seq);
+        let reason = self.host.status().reason;
+        logf(b"runtime", format!("the runtime follows the restarted Rust engine ({reason})"));
+    }
+
+    fn update_rates(&mut self, now: f64) {
+        if self.rate_window_start <= 0.0 {
+            self.rate_window_start = now;
+        }
+        let span = now - self.rate_window_start;
+        if span >= 1000.0 {
+            self.pump_rate = f64::from(self.pumps_in_window) * 1000.0 / span;
+            self.frame_rate = f64::from(self.frames_in_window) * 1000.0 / span;
+            let scheduled = SCHEDULED_PUMPS.load(Ordering::SeqCst);
+            self.scheduled_rate = f64::from(scheduled - self.scheduled_at_window_start) * 1000.0 / span;
+            self.scheduled_at_window_start = scheduled;
+            self.pumps_in_window = 0;
+            self.frames_in_window = 0;
+            self.rate_window_start = now;
+        }
+    }
+
+    fn read_chat(&mut self, env: &dyn Jni, mc: Obj, now: f64) {
+        if now - self.last_chat_ms < 50.0 {
+            return;
+        }
+        self.last_chat_ms = now;
+        for line in self.chat.poll(env, mc) {
+            let c = self.caller_set.then_some(&self.services as &dyn ServicesCaller);
+            let pregame = self.context.bedwars_pregame();
+            self.utilities.on_chat(c, &self.settings, &line, pregame, self.hypixel, now);
+            self.services.on_chat_line(&line);
+            if self.pending_chat.len() < 64 {
+                self.pending_chat.push(line);
+            }
+        }
+    }
+
+    fn dispatch_alerts(&mut self, env: &dyn Jni, mc: Obj) {
+        if self.host.query_state().alert_seq <= self.alert_seq {
+            return;
+        }
+        for a in self.host.query_alerts(self.alert_seq) {
+            if a.seq <= self.alert_seq {
+                continue;
+            }
+            self.alert_seq = a.seq;
+            if self.on("alerts.chat") {
+                let cm = alert_marks(&a);
+                if !print_json_chat(env, mc, &build_alert_json(&a, self.on("alerts.clickReport"), &cm)) {
+                    print_chat(env, mc, &build_alert_legacy(&a, &cm));
+                }
+            }
+            if self.on("alerts.sound") {
+                play_sound(env, mc, c"note.pling", 1.6);
+            }
+        }
+    }
+
+    fn announce_match(&mut self, env: &dyn Jni, mc: Obj) {
+        if !self.briefing_clock.due(self.host.query_state()) {
+            return;
+        }
+        if self.settings.find("alerts.briefing").is_none_or(|m| m.i() != 2) {
+            return;
+        }
+        let services = &self.services;
+        let nicks = |key: &[u8]| {
+            services.facade().find(key).map(|p| NickInfo {
+                nicked: p.nicked,
+                real_name: p.real_name.clone(),
+                candidates: p.candidates.clone(),
+            })
+        };
+        let line = briefing_line(&build_briefing(self.host.query_players(), Some(&nicks)));
+        if !line.is_empty() {
+            print_chat(env, mc, &line);
+        }
+    }
+
+    fn ensure_hooks(&mut self, env: &dyn Jni, mc: Obj) {
+        let now = now_ms();
+        if !self.on("highlight.enabled") || is_render_global_hook_installed() {
+            return;
+        }
+        if !self.world_hook_needed {
+            let threshold = self.settings.find("highlight.threshold").map_or(0.0, |s| s.f());
+            let confirmed = self.on("highlight.confirmed");
+            let Some(r) = highlight_trigger(self.host.query_players(), threshold, confirmed) else { return };
+            let name = String::from_utf8_lossy(&r.name).into_owned();
+            self.world_hook_needed = true;
+            logf(b"runtime", format!("world highlight needed ({name}); installing the RenderGlobal hook"));
+        }
+        if now - self.last_hook_try_ms < 2000.0 {
+            return;
+        }
+        self.last_hook_try_ms = now;
+        let loader = globals().inject_class_loader;
+        try_install_render_global_hook(env, mc, loader);
+    }
+
+    /// `runCommand`: `/vigil …` typed in chat.
+    fn run_command(&mut self, env: &dyn Jni, mc: Obj, raw: &[u8]) {
+        let args = trim(if raw.len() > 6 { &raw[6..] } else { b"" }).to_vec();
+        let lower = lower_ascii(&args);
+        const PAGES: [&[u8]; 7] =
+            [b"overview", b"players", b"records", b"checks", b"utilities", b"settings", b"status"];
+        if lower.is_empty() {
+            self.open_request = 2;
+            return;
+        }
+        if lower == b"help" {
+            let line = cat(&[
+                &chat_prefix(),
+                "\u{a7}f/vigil \u{a7}7open  \u{a7}f/vigil <player> \u{a7}7investigate  \u{a7}f/vigil search <text>  "
+                    .as_bytes(),
+                "\u{a7}f/vigil status  \u{a7}f/vigil reset \u{a7}7new session".as_bytes(),
+            ]);
+            print_chat(env, mc, &line);
+            return;
+        }
+        if lower == b"reset" {
+            self.new_session_requested = true;
+            return;
+        }
+        if let Some(p) = PAGES.iter().find(|p| **p == lower.as_slice()) {
+            self.open_page = p.to_vec();
+            self.open_request = 2;
+            return;
+        }
+        if lower.starts_with(b"search") {
+            self.search_request = trim(&args[6..]).to_vec();
+            self.search_requested = true;
+            self.open_request = 2;
+            return;
+        }
+        self.focus_request = resolve_player(self.host.query_players(), &lower);
+        if self.focus_request.is_empty() {
+            self.search_request = args;
+            self.search_requested = true;
+        }
+        self.open_request = 2;
+    }
+
+    fn signal_summary_text(&self) -> String {
+        if !self.sampler.resolved() {
+            return "Waiting for the game world".into();
+        }
+        let s = self.sampler.signals();
+        let missing: Vec<&str> = [
+            (s.server_positions, "server positions"),
+            (s.head_rotation, "head rotation"),
+            (s.move_attribute, "movement attribute"),
+            (s.potions, "potion effects"),
+            (s.blocks, "block probes"),
+            (s.held_item, "held items"),
+            (s.swing, "arm swings"),
+            (s.hurt, "hurt animations"),
+        ]
+        .into_iter()
+        .filter(|(ok, _)| !ok)
+        .map(|(_, what)| what)
+        .collect();
+        if missing.is_empty() { "All signals available".into() } else { format!("Unavailable: {}", missing.join(", ")) }
+    }
+}
+
+fn host_state_of(e: EngineState) -> HostState {
+    match e {
+        EngineState::Unavailable => HostState::Unavailable,
+        EngineState::Running => HostState::Running,
+        EngineState::Restarted => HostState::Restarted,
+        EngineState::Stopped => HostState::Stopped,
+    }
+}
+
+fn driver_state_of(d: DriverState) -> HostState {
+    match d {
+        DriverState::Unavailable => HostState::Unavailable,
+        DriverState::Running => HostState::Running,
+        DriverState::Restarted => HostState::Restarted,
+        DriverState::Stopped => HostState::Stopped,
+    }
+}
+
+fn text(b: &[u8]) -> String {
+    String::from_utf8_lossy(b).into_owned()
+}
+
+impl Host for Core {
+    fn settings(&mut self) -> &mut Settings {
+        &mut self.settings
+    }
+    fn services(&self) -> &ServicesDriver {
+        &self.services
+    }
+    fn marks_path(&self) -> PathBuf {
+        self.data_dir.join("history").join("marks.json")
+    }
+    fn report_player(&mut self, name: &[u8]) {
+        if is_valid_ign(name) {
+            self.pending_reports.push_back(name.to_vec());
+        }
+    }
+    fn open_folder(&mut self, path: &[u8]) {
+        self.env.shell_open(path);
+    }
+    fn data_directory(&self) -> PathBuf {
+        self.data_dir.clone()
+    }
+    fn connected_to_hypixel(&self) -> bool {
+        is_hypixel_server_active()
+    }
+    fn signal_summary(&self) -> String {
+        self.signal_summary_text()
+    }
+    fn new_session(&mut self) {
+        self.new_session_requested = true;
+    }
+
+    fn runtime_status(&self) -> RuntimeStatus {
+        let mut st = RuntimeStatus {
+            hosted: true,
+            uptime_sec: (now_ms() - self.started_ms) / 1000.0,
+            jvm_attached: self.env.jvm_attached(),
+            client_pump: self.scheduled_rate > 0.5,
+            pumps_per_second: self.pump_rate,
+            ..RuntimeStatus::default()
+        };
+        st.present_slots = self.env.present_hook_slots();
+        st.present_hook = st.present_slots > 0;
+        st.frames_per_second = self.frame_rate;
+        st.input_hook = self.env.window_hook_active();
+        st.menu_host = menu_host_ready();
+        st.world_hook_wanted = self.on("highlight.enabled") && self.world_hook_needed;
+        st.world_hook = is_render_global_hook_installed();
+        st.sampler_resolved = self.sampler.resolved();
+        if self.sampler.resolved() {
+            let s = self.sampler.signals();
+            let sig = |name: &str, available: bool, feeds: &str| SignalStatus {
+                name: name.into(),
+                available,
+                feeds: feeds.into(),
+            };
+            st.signals = vec![
+                sig("Server positions", s.server_positions, "Speed, BHop, Reach, KillAura"),
+                sig("Head rotation", s.head_rotation, "KillAura"),
+                sig("Movement attribute", s.move_attribute, "Speed, BHop, NoSlow"),
+                sig("Potion effects", s.potions, "Speed, BHop"),
+                sig("Block probes", s.blocks, "Speed, BHop, Velocity, Scaffold"),
+                sig("Held items", s.held_item, "AutoBlock, NoSlow, Scaffold"),
+                sig("Arm swings", s.swing, "AutoClicker, KillAura, Reach"),
+                sig("Hurt animations", s.hurt, "Velocity, hit attribution"),
+                sig("Player list", s.tab_list, "NPC and bot filtering"),
+                sig("Player latency", s.latency, "Velocity response window"),
+                sig("Player skins", s.skins, "player faces"),
+            ];
+        }
+        st.hypixel = self.hypixel;
+        st.server = text(&self.server_host);
+        st.chat_reader = self.chat.available();
+        st.chat_lines = self.chat.lines_read();
+        st.data_dir = self.data_dir.to_string_lossy().into_owned();
+        st.runtime_version = VERSION.into();
+        st.runtime_build = BUILD_ID.into();
+        if self.sampler.resolved() {
+            let b = self.sampler.bindings();
+            st.bindings_total = b.total;
+            st.bindings_missing = b.missing;
+            st.bindings_obfuscated = b.obfuscated;
+            st.binding_notes = b.notes.clone();
+        }
+        let hs = self.host.status();
+        st.engine = EngineInfo {
+            state: host_state_of(hs.state),
+            reason: hs.reason,
+            restarts: hs.restarts,
+            build_info: text(&hs.rust_build),
+            abi: hs.abi,
+            frames: hs.frames,
+            queries: hs.queries,
+            host_avg_micros: hs.avg_micros,
+            host_peak_micros: hs.peak_micros,
+        };
+        let ds = self.services.status();
+        st.services = ServicesInfo {
+            state: driver_state_of(ds.state),
+            reason: ds.reason,
+            restarts: ds.restarts,
+            calls: ds.calls,
+            sections: ds.sections,
+            view_checks: ds.view_checks,
+            requests: ds.requests,
+            avg_micros: ds.avg_micros,
+            peak_micros: ds.peak_micros,
+            build_info: text(&ds.build_info),
+            abi: ds.abi,
+        };
+        st.interface = self.ui_status.clone();
+        st
+    }
+
+    fn player_face(&mut self, key: &[u8]) -> Option<FaceTexture> {
+        let texture = self.sampler.face_texture(key)?;
+        Some(FaceTexture { texture, ..FaceTexture::default() })
+    }
+
+    fn trace_info(&self) -> TraceInfo {
+        let active = self.trace.active();
+        TraceInfo {
+            supported: true,
+            active,
+            path: if active { self.trace.path().to_owned() } else { self.last_trace_path.clone() },
+            frames: self.trace.frames(),
+            bytes: self.trace.bytes(),
+            stop_reason: self.trace.stop_reason().to_owned(),
+        }
+    }
+
+    fn set_trace_recording(&mut self, on: bool) -> bool {
+        if !on {
+            if self.trace.active() {
+                self.trace.stop("stopped by you");
+                let (f, b) = (self.trace.frames(), self.trace.bytes());
+                logf(b"runtime", format!("trace recording stopped: {f} frames, {b} bytes"));
+            }
+            return true;
+        }
+        if self.trace.active() {
+            return true;
+        }
+        let t = clock::local_time(clock::time_now());
+        let stamp = format!("{:04}{:02}{:02}-{:02}{:02}{:02}", t.year + 1900, t.mon + 1, t.mday, t.hour, t.min, t.sec);
+        let path = self.data_dir.join("traces").join(format!("trace-{stamp}.vtrace"));
+        let path = path.to_string_lossy().into_owned();
+        let header = TraceHeader {
+            vigil: VERSION.as_bytes().to_vec(),
+            build: BUILD_ID.as_bytes().to_vec(),
+            started_epoch_ms: clock::epoch_ms(),
+            note: self.server_host.clone(),
+            ..TraceHeader::default()
+        };
+        if !self.trace.start(&path, &header) {
+            logf(b"runtime", format!("trace recording could not start: {path}"));
+            return false;
+        }
+        logf(b"runtime", format!("trace recording started: {path}"));
+        self.last_trace_path = path;
+        true
+    }
+}
+
+// Window messages and keys (winuser.h).
+const WM_SETCURSOR: u32 = 0x0020;
+const WM_KEYDOWN: u32 = 0x0100;
+const WM_KEYUP: u32 = 0x0101;
+const WM_CHAR: u32 = 0x0102;
+const WM_SYSKEYDOWN: u32 = 0x0104;
+const WM_SYSKEYUP: u32 = 0x0105;
+const WM_MOUSEMOVE: u32 = 0x0200;
+const WM_LBUTTONDOWN: u32 = 0x0201;
+const WM_LBUTTONUP: u32 = 0x0202;
+const WM_LBUTTONDBLCLK: u32 = 0x0203;
+const WM_RBUTTONDOWN: u32 = 0x0204;
+const WM_RBUTTONUP: u32 = 0x0205;
+const WM_RBUTTONDBLCLK: u32 = 0x0206;
+const WM_MBUTTONDOWN: u32 = 0x0207;
+const WM_MBUTTONUP: u32 = 0x0208;
+const WM_MOUSEWHEEL: u32 = 0x020A;
+const VK_RETURN: i32 = 0x0D;
+const VK_SHIFT: i32 = 0x10;
+const VK_CONTROL: i32 = 0x11;
+const VK_MENU: i32 = 0x12;
+const VK_ESCAPE: i32 = 0x1B;
+const VK_F2: i32 = 0x71;
+const VK_F11: i32 = 0x7A;
+const VK_LCONTROL: i32 = 0xA2;
+const VK_RCONTROL: i32 = 0xA3;
+const VK_LMENU: i32 = 0xA4;
+const VK_RMENU: i32 = 0xA5;
+const MAPVK_VSC_TO_VK_EX: u32 = 3;
+const HTCLIENT: usize = 1;
+const IDC_ARROW: usize = 32512;
+const IDC_IBEAM: usize = 32513;
+const IDC_SIZEWE: usize = 32644;
+const IDC_HAND: usize = 32649;
+
+fn x_of(lparam: isize) -> i32 {
+    i32::from(lparam as u16 as i16)
+}
+
+fn y_of(lparam: isize) -> i32 {
+    i32::from((lparam >> 16) as u16 as i16)
+}
+
+impl Runtime {
+    /// A runtime that is not initialized yet, over the platform.
+    pub fn new(platform: Box<dyn Platform>) -> Runtime {
+        Runtime { initialized: false, ui: UiDriver::default(), core: Core::new(platform) }
+    }
+
+    pub fn initialized(&self) -> bool {
+        self.initialized
+    }
+
+    /// `initialize`: on the bootstrap thread, holding the runtime's lock.
+    pub fn initialize(&mut self, dll_directory: &Path, game_window: usize) {
+        if self.initialized {
+            return;
+        }
+        let c = &mut self.core;
+        c.dll_dir = dll_directory.to_path_buf();
+        c.hwnd = game_window;
+        c.started_ms = now_ms();
+        c.data_dir = paths::data_directory(&c.dll_dir);
+        let logs = c.data_dir.join("logs");
+        let _ = std::fs::create_dir_all(&logs);
+        log::init(&logs);
+        log::write(b"vigil", b"Vigil starting");
+        if paths::migrate_legacy_data(&c.dll_dir.join("vigil"), &c.data_dir) {
+            log::write(b"vigil", b"migrated settings and history from the previous data folder");
+        }
+        c.host.initialize();
+        let schema = c.host.schema().clone();
+        register_engine_settings(&mut c.settings, &schema);
+        register_runtime_settings(&mut c.settings);
+        register_interface_settings(&mut c.settings);
+        let s = &mut c.settings;
+        s.set_path(&c.data_dir.join("config.json"));
+        if !s.load() {
+            let legacy = c.dll_dir.join("vigil_toggles.json");
+            let n = s.import_legacy(
+                &legacy,
+                &[
+                    ("anticheat", "general.monitoring"),
+                    ("ac_flagsound", "alerts.sound"),
+                    ("ignoreTeammates", "exempt.teammates"),
+                    ("ac_killaura", "checks.killaura.enabled"),
+                    ("ac_bhop", "checks.bhop.enabled"),
+                    ("ac_autoblock", "checks.autoblock.enabled"),
+                    ("ac_noslow", "checks.noslow.enabled"),
+                    ("ac_scaffold", "checks.keepy.enabled"),
+                    ("ac_scaffoldb", "checks.flatscaff.enabled"),
+                    ("ac_legitscaff", "checks.legitscaff.enabled"),
+                    ("autoWho", "utilities.autoWho"),
+                    ("fastBuy", "utilities.fastBuy"),
+                    ("partyDetector", "utilities.partyChat"),
+                ],
+            );
+            if n > 0 {
+                logf(b"vigil", format!("migrated {n} legacy settings"));
+            }
+            s.save();
+        }
+        {
+            let history = c.data_dir.join("history");
+            let files = HostFiles {
+                history: history.join("players.json"),
+                marks: history.join("marks.json"),
+                journal: c.data_dir.join("sessions"),
+            };
+            c.sync_settings();
+            let now = now_ms();
+            c.host.start(files, HostOptions::default(), now);
+            c.engine_generation = c.host.engine_generation();
+        }
+        let st = c.host.query_state();
+        if st.marks_read_only {
+            let note = text(&st.marks_load_note);
+            logf(b"vigil", format!("records: {note}"));
+        }
+        {
+            *c.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = c.identity_config();
+            let config = Arc::clone(&c.identity_config);
+            let hooks = IdentityHooks {
+                config: Some(Arc::new(move || config.lock().unwrap_or_else(PoisonError::into_inner).clone())),
+                fetch: Some(Arc::new(|url: &[u8]| match crate::sys::http::get(url, VERSION.as_bytes(), 8000) {
+                    Ok(r) => FetchResult { ok: true, status: r.status, body: r.body, error: r.error.into_bytes() },
+                    Err(r) => FetchResult { ok: false, status: r.status, body: r.body, error: r.error.into_bytes() },
+                })),
+                log: Some(Arc::new(|line: &[u8]| log::write(b"identity", line))),
+                ..IdentityHooks::default()
+            };
+            c.services.start(hooks);
+            c.caller_set = true;
+        }
+        app!(self, start());
+        self.initialized = true;
+    }
+
+    /// `pump`: the client pump (about every 15 ms on the client thread).
+    pub fn pump(&mut self, env: &dyn Jni, mc: Obj) {
+        if !self.initialized || mc.is_null() || self.core.in_pump {
+            return;
+        }
+        let now = now_ms();
+        let c = &mut self.core;
+        if now - c.last_pump_ms < 15.0 {
+            return;
+        }
+        c.last_pump_ms = now;
+        c.in_pump = true;
+        c.pumps_in_window += 1;
+        c.update_rates(now);
+        c.sync_settings();
+        let mc_class = env.get_object_class(mc);
+        update_hypixel_server_whitelist(env, mc, mc_class);
+        if now - c.last_host_read > 2000.0 {
+            c.last_host_read = now;
+            c.server_host = read_minecraft_server_host(env, mc, mc_class).unwrap_or_default();
+        }
+        env.delete_local_ref(mc_class);
+        jni_failed(env);
+        c.hypixel = is_hypixel_server_active();
+        let allowed = c.hypixel || c.on("general.anyServer");
+        if allowed {
+            c.context.poll(env, mc, now);
+        }
+        c.read_chat(env, mc, now);
+        let mut frame = WorldFrame::default();
+        let mut world_changed = false;
+        let sampled = {
+            let services = &c.services;
+            let observe = |k: &[u8], n: &[u8], u: &[u8], t: &[u8]| services.observe(k, n, u, t);
+            c.sampler.sample(env, mc, &mut frame, &mut world_changed, &observe)
+        };
+        if world_changed {
+            c.host.world_changed();
+            c.follow_engine();
+            let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
+            c.utilities.on_world_changed(caller);
+            c.services.reset_game();
+            c.pending_world_change = true;
+        }
+        if sampled {
+            frame.time_ms = now;
+            frame.context = if allowed { c.context.context() } else { GameContext::Unknown };
+            frame.context_detail = if allowed { c.context.detail().to_vec() } else { Vec::new() };
+            frame.chat = std::mem::take(&mut c.pending_chat);
+            frame.world_changed = c.pending_world_change;
+            c.pending_world_change = false;
+            if c.trace.active() {
+                c.trace.write(&frame);
+                if !c.trace.active() {
+                    logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
+                }
+            }
+            c.host.frame(&frame);
+            c.follow_engine();
+            let spawns = c.sampler.take_spawns();
+            let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
+            c.utilities.on_spawns(caller, &spawns, now);
+            c.announce_match(env, mc);
+        }
+        {
+            let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
+            let available = c.chat.available();
+            c.utilities.update(caller, &c.settings, env, mc, &c.context, c.hypixel, available, now);
+        }
+        for a in c.services.take_announcements() {
+            let Some(bar) = a.iter().position(|&b| b == b'|') else { continue };
+            let (name, real) = (&a[..bar], &a[bar + 1..]);
+            let line = cat(&[
+                &chat_prefix(),
+                "\u{a7}f".as_bytes(),
+                name,
+                " \u{a7}8\u{2192} \u{a7}a".as_bytes(),
+                real,
+                " \u{a7}7(likely; see /vigil ".as_bytes(),
+                name,
+                b")",
+            ]);
+            print_chat(env, mc, &line);
+        }
+        c.services.flush();
+        if std::mem::take(&mut c.new_session_requested) {
+            c.host.reset_session(now);
+            c.follow_engine();
+            c.alert_seq = c.host.query_state().alert_seq;
+            print_chat(env, mc, &cat(&[&chat_prefix(), "\u{a7}7Started a new session.".as_bytes()]));
+        }
+        if std::mem::take(&mut c.activation_chat_pending) {
+            let key = match c.settings.find("ui.menuKey").map(|k| k.i()) {
+                Some(vk) => c.env.key_name(vk),
+                None => b"Right Shift".to_vec(),
+            };
+            let line = cat(&[
+                &chat_prefix(),
+                "\u{a7}aActive. \u{a7}7Press \u{a7}f".as_bytes(),
+                &key,
+                "\u{a7}7 or type \u{a7}f/vigil\u{a7}7 to open Vigil.".as_bytes(),
+            ]);
+            print_chat(env, mc, &line);
+        }
+        c.dispatch_alerts(env, mc);
+        self.handle_menu(env, mc);
+        let c = &mut self.core;
+        c.ensure_hooks(env, mc);
+        c.settings.tick(now);
+        jni_failed(env);
+        c.in_pump = false;
+    }
+
+    fn clear_open_requests(&mut self) {
+        let c = &mut self.core;
+        c.focus_request.clear();
+        c.open_page.clear();
+        c.search_requested = false;
+        c.search_request.clear();
+    }
+
+    /// `handleMenu`: the menu's host screen, chat commands and reports.
+    fn handle_menu(&mut self, env: &dyn Jni, mc: Obj) {
+        let screen = current_screen(env, mc);
+        let chat = !screen.is_null() && is_chat_screen(env, screen);
+        let c = &mut self.core;
+        c.screen_open = !screen.is_null();
+        c.chat_open = chat;
+        if chat {
+            c.chat_input = chat_input_text(env, screen);
+        }
+        c.menu_on_screen = !screen.is_null() && !c.menu_screen.is_null() && env.is_same_object(screen, c.menu_screen);
+        let command = std::mem::take(&mut c.pending_command);
+        let reports = std::mem::take(&mut c.pending_reports);
+        if !command.is_empty() {
+            if chat {
+                display_screen(env, mc, Obj::NULL);
+            }
+            add_to_sent_history(env, mc, &command);
+            c.run_command(env, mc, &command);
+        }
+        for name in reports {
+            send_chat_message(env, mc, &cat(&[b"/wdr ", &name]));
+        }
+        let open_reason = std::mem::take(&mut self.core.open_request);
+        let refused = open_reason != 0 && !self.core.menu_on_screen && !self.ui.available();
+        if refused {
+            logf(b"runtime", format!("menu open request refused: the interface is {}", self.ui.status().mode));
+            let why = if self.ui.state() == UiState::Stopped { "stopped after an error" } else { "could not start" };
+            let line = cat(&[
+                &chat_prefix(),
+                "\u{a7}cVigil's menu is unavailable until the game restarts \u{a7}7(its interface ".as_bytes(),
+                why.as_bytes(),
+                b"). Detection, chat alerts and the highlight continue.",
+            ]);
+            print_chat(env, mc, &line);
+            self.clear_open_requests();
+        } else if open_reason != 0 && !self.core.menu_on_screen {
+            let what = if open_reason == 1 { "key binding" } else { "chat command" };
+            logf(b"runtime", format!("menu open request: {what}"));
+            let blank = new_blank_screen(env);
+            if blank.is_null() {
+                log::write(b"runtime", b"menu open failed: could not create the host screen");
+                let line = cat(&[
+                    &chat_prefix(),
+                    "\u{a7}cVigil could not open its menu. Open Status with /vigil status after reopening.".as_bytes(),
+                ]);
+                print_chat(env, mc, &line);
+            } else if display_screen(env, mc, blank) {
+                let retained = env.new_global_ref(blank);
+                if retained.is_null() || env.exception_check() {
+                    if env.exception_check() {
+                        jni_failed(env);
+                    }
+                    log::write(b"runtime", b"menu open failed: NewGlobalRef(host screen) returned null");
+                    display_screen(env, mc, Obj::NULL);
+                    let line = cat(&[
+                        &chat_prefix(),
+                        "\u{a7}cVigil could not retain its menu screen. See the runtime log.".as_bytes(),
+                    ]);
+                    print_chat(env, mc, &line);
+                } else {
+                    let c = &mut self.core;
+                    if !c.menu_screen.is_null() {
+                        env.delete_global_ref(c.menu_screen);
+                    }
+                    c.menu_screen = retained;
+                    c.menu_on_screen = true;
+                    app!(self, open());
+                    log::write(b"runtime", b"menu opened successfully");
+                    if !self.core.focus_request.is_empty() {
+                        let key = std::mem::take(&mut self.core.focus_request);
+                        app!(self, focus_player(&key));
+                    }
+                    if !self.core.open_page.is_empty() {
+                        let page = std::mem::take(&mut self.core.open_page);
+                        app!(self, open_to(&page, b"", b"", b""));
+                    }
+                    if self.core.search_requested {
+                        let query = std::mem::take(&mut self.core.search_request);
+                        app!(self, open_search(&query));
+                        self.core.search_requested = false;
+                    }
+                }
+            } else {
+                log::write(b"runtime", b"menu open failed: host rejected the screen");
+                let line =
+                    cat(&[&chat_prefix(), "\u{a7}cVigil could not open its menu. See the runtime log.".as_bytes()]);
+                print_chat(env, mc, &line);
+            }
+            if !blank.is_null() {
+                env.delete_local_ref(blank);
+            }
+        }
+        if app!(self, is_open()) && !self.core.menu_on_screen && !self.core.menu_screen.is_null() {
+            log::write(b"runtime", b"menu host screen is no longer current; closing Vigil UI");
+            app!(self, force_close());
+        }
+        if app!(self, close_finished()) {
+            if self.core.menu_on_screen && !display_screen(env, mc, Obj::NULL) {
+                log::write(b"runtime", b"menu close failed: Minecraft did not accept a null screen");
+            }
+            app!(self, acknowledge_closed());
+            let c = &mut self.core;
+            if !c.menu_screen.is_null() {
+                env.delete_global_ref(c.menu_screen);
+                c.menu_screen = Obj::NULL;
+            }
+            c.menu_on_screen = false;
+        }
+        self.core.menu_visible = app!(self, is_open());
+        if !screen.is_null() {
+            env.delete_local_ref(screen);
+        }
+    }
+
+    /// `onRenderEntities`: the suspect highlight in the world pass.
+    pub fn on_render_entities(&mut self, env: &dyn Jni, mc: Obj, _mc_class: Obj) {
+        let c = &mut self.core;
+        if !self.initialized || !c.on("highlight.enabled") {
+            return;
+        }
+        let hs = HighlightSettings {
+            threshold: c.settings.find("highlight.threshold").map_or(0.0, |s| s.f()),
+            fill: c.on("highlight.fill"),
+            confirmed_too: c.on("highlight.confirmed"),
+            markers: c.on("highlight.markers"),
+        };
+        let thickness = c.settings.get_number("highlight.thickness", 2.0);
+        let ui = RefCell::new(&mut self.ui);
+        let colors = |confidence: f32| {
+            let (sev, ver) = ui.borrow_mut().highlight_colors(confidence);
+            (sev as i32, ver as i32)
+        };
+        let players = c.host.query_players();
+        render_suspect_highlights(env, mc, thickness, &mut |id: i32, s: &mut HighlightStyle| match highlight_style(
+            players, id, &hs, &colors,
+        ) {
+            Some(style) => {
+                *s = style;
+                true
+            }
+            None => false,
+        });
+    }
+
+    /// `onSwapBuffers`: the interface frame.
+    pub fn on_swap_buffers(&mut self, hdc: usize) {
+        if !self.initialized || hdc == 0 {
+            return;
+        }
+        let c = &mut self.core;
+        let wnd = c.env.window_from_dc(hdc);
+        let render_window = if wnd != 0 { wnd } else { c.hwnd };
+        if render_window == 0 {
+            return;
+        }
+        if c.hwnd == 0 {
+            c.hwnd = render_window;
+        }
+        let Some([l, t, r, b]) = c.env.client_rect(render_window) else { return };
+        let (w, h) = (r - l, b - t);
+        if w <= 0 || h <= 0 {
+            return;
+        }
+        c.frames_in_window += 1;
+        if !c.launcher_signaled {
+            c.launcher_signaled = true;
+            logf(b"runtime", format!("UI render path active (window={render_window:016X}, size={w}x{h})"));
+            log::write(b"vigil", b"Vigil ready");
+            app!(self, show_activation());
+            self.core.activation_chat_pending = true;
+            self.core.env.signal_launcher();
+        }
+        let hud = self.core.on("alerts.toast");
+        let now = now_ms();
+        let c = &mut self.core;
+        let running = c.host.running();
+        let engine = EngineRef {
+            handle: EngineHandle(if running { c.host.rust().handle() } else { std::ptr::null_mut() }),
+            generation: c.host.engine_generation(),
+        };
+        let available = self.ui.available();
+        app!(self, render(engine, w, h, now, hud));
+        if available {
+            self.core.host.note_external_change();
+        }
+        let visible = app!(self, is_open());
+        if visible != self.core.last_rendered_menu_state {
+            let state = if visible { "visible" } else { "hidden" };
+            logf(b"runtime", format!("menu render state changed: {state} ({w}x{h})"));
+            self.core.last_rendered_menu_state = visible;
+        }
+        self.core.menu_visible = visible;
+    }
+
+    fn resolve_virtual_key(&self, wparam: usize, lparam: isize) -> i32 {
+        let scan = ((lparam >> 16) & 0xFF) as u32;
+        let extended = (lparam >> 24) & 1 != 0;
+        match wparam as i32 {
+            VK_SHIFT => self.core.env.map_virtual_key(scan, MAPVK_VSC_TO_VK_EX) as i32,
+            VK_CONTROL => {
+                if extended {
+                    VK_RCONTROL
+                } else {
+                    VK_LCONTROL
+                }
+            }
+            VK_MENU => {
+                if extended {
+                    VK_RMENU
+                } else {
+                    VK_LMENU
+                }
+            }
+            other => other,
+        }
+    }
+
+    /// `onWindowMessage`: whether the runtime handled the message, and its result.
+    pub fn on_window_message(&mut self, msg: u32, wparam: usize, lparam: isize) -> (bool, isize) {
+        if !self.initialized {
+            return (false, 0);
+        }
+        let visible = self.core.menu_visible;
+        match msg {
+            WM_KEYDOWN | WM_SYSKEYDOWN => (self.on_key_down(visible, wparam, lparam), 0),
+            WM_KEYUP | WM_SYSKEYUP => {
+                if visible {
+                    let vk = self.resolve_virtual_key(wparam, lparam);
+                    app!(self, on_key(vk, false, false, false));
+                    return (true, 0);
+                }
+                (false, 0)
+            }
+            WM_CHAR => {
+                if visible {
+                    app!(self, on_char(wparam as u32));
+                    return (true, 0);
+                }
+                (false, 0)
+            }
+            WM_MOUSEMOVE => {
+                if visible {
+                    app!(self, on_mouse_move(x_of(lparam), y_of(lparam)));
+                    return (true, 0);
+                }
+                (false, 0)
+            }
+            WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONUP | WM_MBUTTONDOWN | WM_MBUTTONUP
+            | WM_LBUTTONDBLCLK | WM_RBUTTONDBLCLK => {
+                if visible {
+                    let button = match msg {
+                        WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK => 0,
+                        WM_RBUTTONDOWN | WM_RBUTTONUP | WM_RBUTTONDBLCLK => 1,
+                        _ => 2,
+                    };
+                    let down = matches!(
+                        msg,
+                        WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDBLCLK
+                    );
+                    app!(self, on_mouse_button(button, down, x_of(lparam), y_of(lparam)));
+                    return (true, 0);
+                }
+                let fast_buy = self.core.on("utilities.fastBuy");
+                (self.core.utilities.input.on_mouse(fast_buy, msg), 0)
+            }
+            WM_MOUSEWHEEL => {
+                if visible {
+                    let delta = f32::from((wparam >> 16) as u16 as i16);
+                    app!(self, on_mouse_wheel(delta / 120.0));
+                    return (true, 0);
+                }
+                (false, 0)
+            }
+            WM_SETCURSOR => {
+                if visible && (lparam as usize & 0xFFFF) == HTCLIENT {
+                    let id = match app!(self, cursor()) {
+                        Cursor::Hand => IDC_HAND,
+                        Cursor::IBeam => IDC_IBEAM,
+                        Cursor::Resize => IDC_SIZEWE,
+                        Cursor::Arrow => IDC_ARROW,
+                    };
+                    self.core.env.set_cursor(id);
+                    return (true, 1);
+                }
+                (false, 0)
+            }
+            _ => (false, 0),
+        }
+    }
+
+    fn on_key_down(&mut self, visible: bool, wparam: usize, lparam: isize) -> bool {
+        let vk = self.resolve_virtual_key(wparam, lparam);
+        if visible {
+            if vk == VK_F11 || vk == VK_F2 {
+                // Fullscreen and screenshot keep working.
+                return false;
+            }
+            if vk == VK_ESCAPE && !app!(self, text_input_active()) {
+                app!(self, request_close());
+                return true;
+            }
+            // MSVC evaluates onKey's arguments right to left: Shift is read before Ctrl.
+            let shift = self.core.env.key_state(VK_SHIFT) as u16 & 0x8000 != 0;
+            let ctrl = self.core.env.key_state(VK_CONTROL) as u16 & 0x8000 != 0;
+            app!(self, on_key(vk, true, ctrl, shift));
+            return true;
+        }
+        let mut screen_open = self.core.screen_open;
+        let repeat = lparam & (1 << 30) != 0;
+        let menu_key = self.core.settings.find("ui.menuKey").map(|k| k.i());
+        if menu_key == Some(vk) {
+            self.core.env.with_current_env(&mut |env: &dyn Jni| {
+                let mc = minecraft(env);
+                if !mc.is_null() {
+                    let screen = current_screen(env, mc);
+                    screen_open = !screen.is_null();
+                    if !screen.is_null() {
+                        env.delete_local_ref(screen);
+                    }
+                    env.delete_local_ref(mc);
+                }
+                jni_failed(env);
+            });
+        }
+        if menu_key == Some(vk) && !screen_open {
+            self.core.open_request = 1;
+            log::write(b"runtime", b"menu key received");
+            return true;
+        }
+        if !screen_open && !repeat {
+            let c = &mut self.core;
+            if let Some(i) = c.utilities.on_hotkey(&mut c.settings, vk) {
+                let key = c.settings.get(i).key.clone();
+                let kind = match key.as_str() {
+                    "utilities.autoWho" => ActivityKind::AutoWho,
+                    "utilities.fastBuy" => ActivityKind::FastBuy,
+                    "utilities.partyChat" => ActivityKind::PartyChat,
+                    _ => ActivityKind::PartyQueue,
+                };
+                let label = c.settings.get(i).label.clone();
+                let on = c.settings.get(i).b();
+                let name = c.env.key_name(vk);
+                let title = format!("{label}{}", if on { " on" } else { " off" });
+                app!(self, notify(title.as_bytes(), &name));
+                let turned = if on { " turned on" } else { " turned off" };
+                utilities::add(kind, format!("{label}{turned} with its shortcut"), false);
+                return true;
+            }
+        }
+        if vk == VK_RETURN {
+            let mut typed = Vec::new();
+            let mut chat = self.core.chat_open;
+            self.core.env.with_current_env(&mut |env: &dyn Jni| {
+                let mc = minecraft(env);
+                if !mc.is_null() {
+                    let screen = current_screen(env, mc);
+                    chat = !screen.is_null() && is_chat_screen(env, screen);
+                    if chat {
+                        typed = chat_input_text(env, screen);
+                    }
+                    if !screen.is_null() {
+                        env.delete_local_ref(screen);
+                    }
+                    env.delete_local_ref(mc);
+                }
+                jni_failed(env);
+            });
+            if !chat {
+                return false;
+            }
+            if typed.is_empty() {
+                typed = self.core.chat_input.clone();
+            }
+            let lower = lower_ascii(trim(&typed));
+            if lower == b"/vigil" || lower.starts_with(b"/vigil ") {
+                self.core.pending_command = trim(&typed).to_vec();
+                log::write(b"runtime", b"received /vigil command from chat");
+                return true;
+            }
+        }
+        false
+    }
+
+    /// `shutdown`: the engine flushes, the settings are saved, the services stop.
+    pub fn shutdown(&mut self, env: Option<&dyn Jni>) {
+        if !self.initialized {
+            return;
+        }
+        let c = &mut self.core;
+        c.trace.stop("game closed");
+        // "Player history" may have changed since the last pump.
+        c.sync_settings();
+        c.host.shutdown();
+        c.settings.save();
+        c.caller_set = false;
+        c.services.shutdown();
+        if let Some(env) = env {
+            if !c.menu_screen.is_null() {
+                env.delete_global_ref(c.menu_screen);
+                c.menu_screen = Obj::NULL;
+            }
+            c.sampler.reset(env);
+            c.chat.reset(env);
+        }
+        log::write(b"vigil", b"Vigil stopped");
+    }
+}
+
+/// Installs a runtime over `platform` (the entries' first step; it is initialized afterwards).
+pub fn install(platform: Box<dyn Platform>) {
+    let mut guard = lock();
+    if guard.is_none() {
+        *guard = Some(Runtime::new(platform));
+    }
+}

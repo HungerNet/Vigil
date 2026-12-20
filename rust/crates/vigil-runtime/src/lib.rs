@@ -10,12 +10,14 @@ pub use vigil_rs;
 
 pub mod clock;
 pub mod declarations;
+pub mod env;
 pub mod game;
 pub mod host;
 pub mod log;
 pub mod paths;
 pub mod registry;
 pub mod services;
+pub mod support;
 pub mod sys;
 pub mod ui_driver;
 pub mod ui_host;

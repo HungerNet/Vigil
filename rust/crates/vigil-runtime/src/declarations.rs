@@ -371,7 +371,8 @@ pub fn register_interface_settings(s: &mut Settings) {
     register_identity_settings(s);
 }
 
-/// `Runtime::registerSettings` (with `diagnostics::registerSettings`), after the engine's and the interface's.
+/// `Runtime::registerSettings` (with `diagnostics::registerSettings`): `Runtime::initialize` declares it after
+/// the engine's and before the interface's.
 pub fn register_runtime_settings(s: &mut Settings) {
     let i = s.add_bool(
         "alerts.chat",

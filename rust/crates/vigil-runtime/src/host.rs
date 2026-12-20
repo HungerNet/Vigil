@@ -31,10 +31,10 @@ pub struct HostFiles {
 }
 
 /// Where the engine's own log lines go (`HostOptions::log`); `None` writes them to the Vigil log.
-pub type LogSink = Box<dyn FnMut(&[u8], &[u8])>;
+pub type LogSink = Box<dyn FnMut(&[u8], &[u8]) + Send>;
 
 /// `afterRustCall`: runs after each successful engine step (the shadow's comparisons).
-pub type AfterRustCall = Box<dyn FnMut(&mut RustEngine)>;
+pub type AfterRustCall = Box<dyn FnMut(&mut RustEngine) + Send>;
 
 pub struct HostOptions {
     pub restarts: i32,
