@@ -10,8 +10,6 @@
 //! reference `tests/fixtures/ui-reference/settings-declarations.txt`.
 
 use crate::registry::{SettingRange, SettingType, Settings, Warn};
-use std::sync::OnceLock;
-use vigil_detection::config::{ParamView, WarnFn};
 use vigil_formats::config::{ParamType, Schema};
 use vigil_formats::json::format_g;
 
@@ -32,21 +30,36 @@ fn text(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
 
-/// The Rust engine's declaration and warning predicates (built once, as `vigil_rs_schema_document`).
-pub fn engine_schema() -> &'static (Schema, Vec<Option<WarnFn>>) {
-    static SCHEMA: OnceLock<(Schema, Vec<Option<WarnFn>>)> = OnceLock::new();
-    SCHEMA.get_or_init(|| {
-        let e = vigil_detection::engine::Engine::new();
-        (e.schema().clone(), e.warn_predicates().to_vec())
-    })
+/// A setting's unit, kept for the process: one allocation per distinct unit the declaration uses.
+fn intern(unit: &str) -> &'static str {
+    static UNITS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+    let mut units = UNITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(u) = units.iter().find(|u| **u == unit) {
+        return u;
+    }
+    let u: &'static str = Box::leak(unit.into());
+    units.push(u);
+    u
 }
 
-/// `registerEngineSettings(registry, schema)`.
-pub fn register_engine_settings(s: &mut Settings) {
-    let (schema, warns) = engine_schema();
+/// `EngineHost::initialize`'s declaration: the Rust library's schema document (`rustDeclaration`), read and
+/// required to write back byte for byte. `Err` is the host's reason, after which no engine parameter is declared.
+pub fn engine_declaration() -> Result<Schema, String> {
+    let document = crate::sys::engine::rust_declaration()?;
+    let schema =
+        Schema::from_json(&document).map_err(|why| format!("the Rust declaration could not be read: {why}"))?;
+    if schema.to_json() != document {
+        return Err("the Rust declaration did not read back exactly".into());
+    }
+    Ok(schema)
+}
+
+/// `registerEngineSettings(registry, schema)`. A parameter the document marks `warns` asks the Rust library
+/// (`rustWarns`), as the C++ host's predicates do.
+pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
     for (n, p) in schema.params.iter().enumerate() {
         let (key, label, tooltip) = (text(&p.key), text(&p.label), text(&p.tooltip));
-        let unit: &'static str = std::str::from_utf8(&p.unit).unwrap_or("");
+        let unit = intern(std::str::from_utf8(&p.unit).unwrap_or(""));
         let r = range(p.min, p.max, p.step, p.decimals, unit);
         let i = match p.ty {
             ParamType::Bool => s.add_bool(&key, &label, p.default != 0.0, &tooltip),
@@ -62,8 +75,8 @@ pub fn register_engine_settings(s: &mut Settings) {
         if !p.warning.is_empty() {
             m.warning = text(&p.warning);
         }
-        if let Some(w) = warns.get(n).copied().flatten() {
-            m.warn_when = Some(Warn::new(move |reg, i| w(ParamView { value: reg.get(i).value })));
+        if p.warns {
+            m.warn_when = Some(Warn::new(move |reg, i| crate::sys::engine::rust_warns(n, reg.get(i).value)));
         }
     }
 }
@@ -504,7 +517,7 @@ mod tests {
     #[test]
     fn engine_and_interface_declarations_are_the_frozen_reference() {
         let mut s = Settings::new(b"test");
-        register_engine_settings(&mut s);
+        register_engine_settings(&mut s, &engine_declaration().unwrap());
         register_interface_settings(&mut s);
         let path =
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui-reference/settings-declarations.txt");

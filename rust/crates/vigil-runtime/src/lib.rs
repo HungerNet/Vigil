@@ -8,7 +8,9 @@
 pub use vigil_jni;
 pub use vigil_rs;
 
+pub mod clock;
 pub mod declarations;
+pub mod host;
 pub mod log;
 pub mod paths;
 pub mod registry;

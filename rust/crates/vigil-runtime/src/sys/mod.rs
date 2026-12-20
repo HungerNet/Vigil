@@ -3,6 +3,7 @@
 
 #![allow(unsafe_code)]
 
+pub mod engine;
 pub mod exports;
 pub mod http;
 
@@ -108,6 +109,36 @@ pub struct LocalTime {
     pub hour: u16,
     pub minute: u16,
     pub second: u16,
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn QueryPerformanceCounter(count: *mut i64) -> i32;
+    fn QueryPerformanceFrequency(freq: *mut i64) -> i32;
+}
+
+/// `std::chrono::steady_clock::now().time_since_epoch().count()` as MSVC's STL computes it: nanoseconds
+/// from the performance counter, with the same integer arithmetic.
+pub fn steady_ns() -> i64 {
+    let (mut freq, mut ctr) = (0i64, 0i64);
+    // SAFETY: both are valid i64s to write; the calls cannot fail on Windows XP and later.
+    unsafe {
+        QueryPerformanceFrequency(&mut freq);
+        QueryPerformanceCounter(&mut ctr);
+    }
+    const TEN_MHZ: i64 = 10_000_000;
+    const TWENTY_FOUR_MHZ: i64 = 24_000_000;
+    if freq == TEN_MHZ {
+        ctr * 100
+    } else if freq == TWENTY_FOUR_MHZ {
+        let whole = (ctr / TWENTY_FOUR_MHZ) * 1_000_000_000;
+        let part = (ctr % TWENTY_FOUR_MHZ) * 125 / 3;
+        whole + part
+    } else {
+        let whole = (ctr / freq) * 1_000_000_000;
+        let part = (ctr % freq) * 1_000_000_000 / freq;
+        whole + part
+    }
 }
 
 /// `GetLocalTime`.

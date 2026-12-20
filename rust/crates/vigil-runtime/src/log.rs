@@ -150,8 +150,8 @@ mod tests {
         let text = std::fs::read(dir.join("vigil.log")).unwrap();
         assert_eq!(text.len(), 19 + 2 + 12 + 1);
         assert!(text.ends_with(b"  first \xff line\n"));
-        let lines = recent(5);
-        assert_eq!(lines.len(), 2);
+        let lines = recent(2); // other tests' lines may precede these (the buffer is the process's)
+        assert!(lines[0].ends_with(b"  vigil  first \xff line"));
         assert!(lines[1].ends_with(b"  runtime  second"));
         assert_eq!(recent(1).len(), 1);
 
