@@ -4,6 +4,7 @@
 #![allow(unsafe_code)]
 
 pub mod exports;
+pub mod http;
 
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStringExt;
@@ -43,6 +44,39 @@ unsafe extern "system" {
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetLocalTime(out: *mut SystemTime);
+    fn WideCharToMultiByte(
+        page: u32,
+        flags: u32,
+        wide: *const u16,
+        wide_len: i32,
+        out: *mut u8,
+        out_len: i32,
+        default: *const u8,
+        used_default: *mut i32,
+    ) -> i32;
+}
+
+/// A path as the C++ runtime's `std::string` holds it (`path::string()`: the ANSI code page), for log
+/// lines and tape records that must match its bytes.
+pub fn ansi(path: &std::path::Path) -> Vec<u8> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if wide.is_empty() {
+        return Vec::new();
+    }
+    let len = i32::try_from(wide.len()).unwrap_or(i32::MAX);
+    // SAFETY: a size query: `wide` is valid for `len` units and no output buffer is given.
+    let n = unsafe {
+        WideCharToMultiByte(0, 0, wide.as_ptr(), len, std::ptr::null_mut(), 0, std::ptr::null(), std::ptr::null_mut())
+    };
+    let mut out = vec![0u8; usize::try_from(n).unwrap_or(0)];
+    if n > 0 {
+        // SAFETY: `out` has room for the `n` bytes the query reported.
+        unsafe {
+            WideCharToMultiByte(0, 0, wide.as_ptr(), len, out.as_mut_ptr(), n, std::ptr::null(), std::ptr::null_mut())
+        };
+    }
+    out
 }
 
 /// `SHGetKnownFolderPath(FOLDERID_LocalAppData)`; None on failure.

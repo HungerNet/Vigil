@@ -1,0 +1,527 @@
+//! The settings the runtime registers, in the C++ order, field for field (P9_PLAN.md D6):
+//!
+//! * the engine's (`detection/config_binding.cpp` `registerEngineSettings`, from the Rust engine's own
+//!   declaration, which C++ read through `vigil_rs_schema_document`);
+//! * the interface's, the utilities' and the identity tools' (`shadow/ui_settings.cpp`,
+//!   `utilities/utilities.cpp`, `identity/identity.cpp`);
+//! * the runtime's own (`game/runtime.cpp` `Runtime::registerSettings`, with `core/diagnostics`).
+//!
+//! [`dump`] writes the preview's `--declarations` text, so the first two are checked against the frozen
+//! reference `tests/fixtures/ui-reference/settings-declarations.txt`.
+
+use crate::registry::{SettingRange, SettingType, Settings, Warn};
+use std::sync::OnceLock;
+use vigil_detection::config::{ParamView, WarnFn};
+use vigil_formats::config::{ParamType, Schema};
+use vigil_formats::json::format_g;
+
+const VK_RSHIFT: i32 = 0xA1;
+
+fn range(min: f64, max: f64, step: f64, decimals: i32, unit: &'static str) -> SettingRange {
+    SettingRange { min, max, step, decimals, unit }
+}
+
+fn grp(s: &mut Settings, i: usize, group: &str, advanced: bool) -> usize {
+    let m = s.meta(i);
+    m.group = group.into();
+    m.advanced = advanced;
+    i
+}
+
+fn text(b: &[u8]) -> String {
+    String::from_utf8_lossy(b).into_owned()
+}
+
+/// The Rust engine's declaration and warning predicates (built once, as `vigil_rs_schema_document`).
+pub fn engine_schema() -> &'static (Schema, Vec<Option<WarnFn>>) {
+    static SCHEMA: OnceLock<(Schema, Vec<Option<WarnFn>>)> = OnceLock::new();
+    SCHEMA.get_or_init(|| {
+        let e = vigil_detection::engine::Engine::new();
+        (e.schema().clone(), e.warn_predicates().to_vec())
+    })
+}
+
+/// `registerEngineSettings(registry, schema)`.
+pub fn register_engine_settings(s: &mut Settings) {
+    let (schema, warns) = engine_schema();
+    for (n, p) in schema.params.iter().enumerate() {
+        let (key, label, tooltip) = (text(&p.key), text(&p.label), text(&p.tooltip));
+        let unit: &'static str = std::str::from_utf8(&p.unit).unwrap_or("");
+        let r = range(p.min, p.max, p.step, p.decimals, unit);
+        let i = match p.ty {
+            ParamType::Bool => s.add_bool(&key, &label, p.default != 0.0, &tooltip),
+            ParamType::Int => s.add_int(&key, &label, p.default as i32, r, &tooltip),
+            ParamType::Float => s.add_float(&key, &label, p.default, r, &tooltip),
+            ParamType::Choice => {
+                s.add_choice(&key, &label, p.default as i32, p.choices.iter().map(|c| text(c)).collect(), &tooltip)
+            }
+        };
+        let m = s.meta(i);
+        m.group = text(&p.group);
+        m.advanced = p.advanced;
+        if !p.warning.is_empty() {
+            m.warning = text(&p.warning);
+        }
+        if let Some(w) = warns.get(n).copied().flatten() {
+            m.warn_when = Some(Warn::new(move |reg, i| w(ParamView { value: reg.get(i).value })));
+        }
+    }
+}
+
+const THEMES: [&str; 9] = ["Midnight", "Vesper", "Obsidian", "Glacier", "Aurora", "Verdant", "Dusk", "Paper", "Signal"];
+
+fn names(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| (*s).to_string()).collect()
+}
+
+/// `registerSoundSettings` (src/ui/sound.cpp, then ui_settings.cpp).
+fn register_sound_settings(s: &mut Settings) {
+    let mode = s.add_choice(
+        "ui.sounds",
+        "Interface sounds",
+        0,
+        names(&["Off", "On"]),
+        "Short, quiet sounds when something happens out of view: a detection notification, the match briefing, a \
+         confirmation or exemption you made, a saved or imported profile, or an error. Never for clicks or navigation.",
+    );
+    s.meta(mode).group = "Accessibility".into();
+    let volume = s.add_float(
+        "ui.soundVolume",
+        "Sound volume",
+        0.5,
+        range(0.05, 1.0, 0.05, 2, ""),
+        "Loudness of interface sounds, relative to your system volume.",
+    );
+    let m = s.meta(volume);
+    m.group = "Accessibility".into();
+    m.warning = "Interface sounds are off; this volume applies when they are on.".into();
+    m.warn_when = Some(Warn::new(move |reg, _| reg.get(mode).i() == 0));
+}
+
+/// `utilities::registerSettings`.
+fn register_utility_settings(s: &mut Settings) {
+    let u = "Utilities";
+    let i = s.add_bool(
+        "utilities.autoWho",
+        "Auto Who",
+        false,
+        "Sends /who as soon as a game starts so you see everyone in the lobby.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_int(
+        "utilities.autoWho.delay",
+        "Delay",
+        400,
+        range(0.0, 3000.0, 50.0, 0, "ms"),
+        "Wait this long after the game-start message before sending /who.",
+    );
+    grp(s, i, u, true);
+    let i =
+        s.add_key("utilities.autoWho.key", "Toggle Auto Who", 0, "Keyboard shortcut that turns Auto Who on or off.");
+    grp(s, i, u, true);
+    let i = s.add_bool(
+        "utilities.fastBuy",
+        "Fast Buy",
+        false,
+        "In the Bed Wars Quick Buy menu, a left click buys instantly (it is sent as the shop's middle-click purchase).",
+    );
+    grp(s, i, u, false);
+    let i =
+        s.add_key("utilities.fastBuy.key", "Toggle Fast Buy", 0, "Keyboard shortcut that turns Fast Buy on or off.");
+    grp(s, i, u, true);
+    let i = s.add_bool(
+        "utilities.partyChat",
+        "Party Detector",
+        false,
+        "In Bed Wars pre-game lobbies, groups the \"has joined\" and \"has quit\" lines that arrive together and reports \
+         the party size.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_key(
+        "utilities.partyChat.key",
+        "Toggle Party Detector",
+        0,
+        "Keyboard shortcut that turns the Party Detector on or off.",
+    );
+    grp(s, i, u, true);
+    let i = s.add_bool(
+        "utilities.partyQueue",
+        "Party Queue Detector",
+        false,
+        "When you join a Bed Wars queue on a busy server, finds parties from players that were spawned with \
+         consecutive entity ids.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_key(
+        "utilities.partyQueue.key",
+        "Toggle Party Queue Detector",
+        0,
+        "Keyboard shortcut that turns the Party Queue Detector on or off.",
+    );
+    grp(s, i, u, true);
+    let i = s.add_bool(
+        "utilities.announce",
+        "Announce in chat",
+        true,
+        "Print utility results (parties found, /who sent) as a Vigil chat line. Results always appear on the \
+         Utilities page.",
+    );
+    grp(s, i, u, false);
+}
+
+/// `identity::registerSettings`.
+fn register_identity_settings(s: &mut Settings) {
+    let g = "Identity";
+    let i = s.add_bool(
+        "identity.skinDenick",
+        "Skin denicker",
+        true,
+        "Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts \
+         Mojang's public profile service.",
+    );
+    grp(s, i, g, false);
+    let i = s.add_bool(
+        "identity.autoLookup",
+        "Look up automatically",
+        true,
+        "Look up skin owners as soon as a nicked player is seen. When off, lookups happen only when you ask for one \
+         in a player's Identity tab.",
+    );
+    grp(s, i, g, false);
+    let i = s.add_bool(
+        "identity.numberDenick",
+        "Number denicker",
+        false,
+        "Uses the lifetime counters Bed Wars announces (\"final #23,835\", \"bed #21,362\") to find candidate accounts \
+         for nicked players. Requires your own Bordic API key.",
+    );
+    grp(s, i, g, false);
+    let i = s.add_text(
+        "identity.bordicKey",
+        "Bordic API key",
+        b"",
+        "Your personal key for the number denicker. Stored only in Vigil's configuration file and sent only to Bordic.",
+    );
+    grp(s, i, g, false);
+    let i = s.add_bool(
+        "identity.announce",
+        "Announce in chat",
+        true,
+        "Print a Vigil chat line when a nicked player is identified.",
+    );
+    grp(s, i, g, true);
+}
+
+/// `shadow::registerInterfaceSettings`.
+pub fn register_interface_settings(s: &mut Settings) {
+    let mut themes = names(&THEMES);
+    themes.push("Custom".into());
+    let i = s.add_choice("ui.theme", "Theme", 0, themes, "The overall look of Vigil.");
+    grp(s, i, "Appearance", false);
+    let i = s.add_choice(
+        "ui.accent",
+        "Accent",
+        0,
+        names(&["Theme", "Iris", "Gold", "Mint", "Coral", "Violet", "Sky"]),
+        "Accent color used for focus, selection and charts. \"Theme\" keeps each theme's own signature color.",
+    );
+    grp(s, i, "Appearance", false);
+    let i = s.add_float(
+        "ui.scale",
+        "Interface scale",
+        1.0,
+        range(0.8, 1.4, 0.05, 2, "x"),
+        "Size of the Vigil interface relative to the game window.",
+    );
+    grp(s, i, "Appearance", false);
+    s.meta(i).deferred = true;
+    let i = s.add_choice(
+        "ui.motion",
+        "Motion",
+        0,
+        names(&["Full", "Reduced", "Off"]),
+        "Reduced keeps state changes but removes travel and overshoot. Off disables animation.",
+    );
+    grp(s, i, "Accessibility", false);
+    let i = s.add_choice(
+        "ui.contrast",
+        "Text contrast",
+        0,
+        names(&["Standard", "Higher"]),
+        "Higher lifts secondary text, captions and borders in every theme, for readability on bright screens or at a \
+         distance.",
+    );
+    grp(s, i, "Accessibility", false);
+    let i = s.add_choice(
+        "ui.focusRing",
+        "Keyboard focus ring",
+        0,
+        names(&["When using the keyboard", "Always"]),
+        "Tab and Shift+Tab move through every control; Enter or Space activates it; arrows adjust sliders, choices \
+         and lists. The ring shows where you are.",
+    );
+    grp(s, i, "Accessibility", false);
+    register_sound_settings(s);
+    let i = s.add_float(
+        "ui.blur",
+        "Backdrop blur",
+        1.0,
+        range(0.0, 1.0, 0.05, 2, ""),
+        "How strongly the game behind Vigil is blurred while the menu is open.",
+    );
+    grp(s, i, "Appearance", false);
+    let i = s.add_float(
+        "ui.toastSeconds",
+        "Notification duration",
+        6.0,
+        range(2.0, 20.0, 0.5, 1, "s"),
+        "How long on-screen detection notifications stay visible. Critical detections and notifications that \
+         combine several checks stay a little longer.",
+    );
+    grp(s, i, "Alerts", false);
+    let i = s.add_choice(
+        "ui.toastPosition",
+        "Notification position",
+        0,
+        names(&["Top right", "Top left", "Bottom right", "Bottom left"]),
+        "Where detection notifications appear on screen.",
+    );
+    grp(s, i, "Alerts", false);
+    let i = s.add_choice(
+        "alerts.briefing",
+        "Match briefing",
+        1,
+        names(&["Off", "On screen", "Screen and chat"]),
+        "A few seconds into each match, lists the players worth knowing about: those you confirmed or watch, players \
+         detected before, and nicked players. Nothing is shown when nobody stands out.",
+    );
+    grp(s, i, "Alerts", false);
+    let i = s.add_key(
+        "ui.menuKey",
+        "Open Vigil",
+        VK_RSHIFT,
+        "Opens Vigil while no other screen is open. Pressing it while a detection notification is visible opens that \
+         player. You can also type /vigil in chat.",
+    );
+    grp(s, i, "Keybinds", false);
+    let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");
+    s.meta(i).group = String::new();
+    let i = s.add_choice(
+        "ui.custom.base",
+        "Start from",
+        0,
+        names(&THEMES),
+        "The built-in theme your custom theme is based on.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.hue",
+        "Accent hue",
+        228.0,
+        range(0.0, 360.0, 1.0, 0, "\u{B0}"),
+        "Hue of the accent color, used for focus, selection and charts.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.tint",
+        "Surface tint",
+        0.3,
+        range(0.0, 1.0, 0.05, 2, ""),
+        "How much the surfaces lean toward the accent hue.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.contrast",
+        "Contrast",
+        1.0,
+        range(0.8, 1.4, 0.05, 2, "x"),
+        "Strength of borders and secondary text.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.radius",
+        "Corner radius",
+        1.0,
+        range(0.5, 1.5, 0.05, 2, "x"),
+        "Roundness of windows, cards and controls.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.glow",
+        "Glow",
+        0.5,
+        range(0.0, 1.0, 0.05, 2, ""),
+        "Soft light around accented elements.",
+    );
+    grp(s, i, "Theme editor", false);
+    register_utility_settings(s);
+    register_identity_settings(s);
+}
+
+/// `Runtime::registerSettings` (with `diagnostics::registerSettings`), after the engine's and the interface's.
+pub fn register_runtime_settings(s: &mut Settings) {
+    let i = s.add_bool(
+        "alerts.chat",
+        "Chat alerts",
+        true,
+        "Print a line in chat when a detection fires. Hover it to read the evidence.",
+    );
+    grp(s, i, "Alerts", false);
+    let i = s.add_bool(
+        "alerts.clickReport",
+        "Click to report",
+        true,
+        "Clicking a chat alert runs /wdr for that player. When off, clicking opens the player in Vigil.",
+    );
+    grp(s, i, "Alerts", false);
+    let i = s.add_bool("alerts.sound", "Alert sound", true, "Play a soft chime when a detection fires.");
+    grp(s, i, "Alerts", false);
+    let i = s.add_bool(
+        "alerts.toast",
+        "On-screen notifications",
+        true,
+        "Show a notification card when a detection fires. Pressing the menu key while it is visible opens that player.",
+    );
+    grp(s, i, "Alerts", false);
+    let h = "Suspect Highlight";
+    let i = s.add_bool(
+        "highlight.enabled",
+        "Suspect Highlight",
+        true,
+        "Outline players whose suspicion is above the threshold, in the same colors as their halo. Drawn by Vigil; \
+         nametags, teams and the player list are never changed.",
+    );
+    grp(s, i, h, false);
+    let i = s.add_float(
+        "highlight.threshold",
+        "Highlight threshold",
+        50.0,
+        range(10.0, 100.0, 1.0, 0, "%"),
+        "Overall suspicion at which a player is outlined.",
+    );
+    grp(s, i, h, false);
+    let i = s.add_bool(
+        "highlight.confirmed",
+        "Highlight confirmed players",
+        true,
+        "Outline players you confirmed, in your verdict color, whatever Vigil's confidence.",
+    );
+    grp(s, i, h, false);
+    let i = s.add_bool(
+        "highlight.markers",
+        "Over-head markers",
+        true,
+        "A small marker above highlighted players: the confidence ring and a shape for the tier (\u{25C7} elevated, \
+         \u{25C6} high, \u{25B2} critical) or your verdict.",
+    );
+    grp(s, i, h, false);
+    let i = s.add_int(
+        "highlight.thickness",
+        "Outline width",
+        2,
+        range(1.0, 6.0, 1.0, 0, "px"),
+        "Line width of the outline.",
+    );
+    grp(s, i, h, true);
+    let i = s.add_bool("highlight.fill", "Tinted volume", true, "Fill the outlined box with a faint tint.");
+    grp(s, i, h, true);
+    let i = s.add_bool(
+        "general.anyServer",
+        "Run outside Hypixel",
+        false,
+        "Allow Vigil to observe on servers other than hypixel.net. Game-context detection is tuned for Hypixel's \
+         scoreboards.",
+    );
+    grp(s, i, "Where checks run", true);
+    let m = s.meta(i);
+    m.warning = "Other servers use different scoreboards and mechanics; contexts may be misread.".into();
+    m.warn_when = Some(Warn::new(|reg, i| reg.get(i).b()));
+    // core/diagnostics.cpp registerSettings (P9_PLAN.md D12).
+    s.add_int(
+        "diagnostics.runtime",
+        "Runtime",
+        0,
+        range(0.0, 2.0, 1.0, 0, ""),
+        "Which runtime drives the game integration: 0 = this release's default, 1 = C++, 2 = Rust. Read at start.",
+    );
+    s.add_bool(
+        "diagnostics.jniShadow",
+        "JNI shadow",
+        true,
+        "Let the Rust adapter read the game beside the C++ one and compare (Status, Diagnostics). Read at start.",
+    );
+    s.add_bool(
+        "diagnostics.recordTape",
+        "Record the runtime tape",
+        false,
+        "Record the runtime's boundary to the tapes folder (at most 10 minutes or 256 MB; contains names and chat). \
+         Read at start.",
+    );
+}
+
+/// The preview's `--declarations` text: every setting's declaration, in registry order.
+pub fn dump(s: &Settings) -> Vec<u8> {
+    let num = |v: f64| format_g(v, 17);
+    let mut o = String::new();
+    for (i, st) in s.all().iter().enumerate() {
+        let kind = match st.kind {
+            SettingType::Bool => 0,
+            SettingType::Int => 1,
+            SettingType::Float => 2,
+            SettingType::Choice => 3,
+            SettingType::Key => 4,
+            SettingType::Text => 5,
+        };
+        o += &format!(
+            "{}\ttype={kind}\tlabel={}\tgroup={}\tadvanced={}\tdeferred={}\tdef={}\ttextDef={}\trange={},{},{},{},{}\t\
+             choices={}\twarnWhen={}\twarningAtDefault={}\n\ttooltip={}\n\twarning={}\n",
+            st.key,
+            st.label,
+            st.group,
+            u8::from(st.advanced),
+            u8::from(st.deferred),
+            num(st.def),
+            String::from_utf8_lossy(&st.text_def),
+            num(st.range.min),
+            num(st.range.max),
+            num(st.range.step),
+            st.range.decimals,
+            st.range.unit,
+            st.choices.join("|"),
+            u8::from(st.warn_when.is_some()),
+            u8::from(s.warning_active(i)),
+            st.tooltip,
+            st.warning,
+        );
+    }
+    o.into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn engine_and_interface_declarations_are_the_frozen_reference() {
+        let mut s = Settings::new(b"test");
+        register_engine_settings(&mut s);
+        register_interface_settings(&mut s);
+        let path =
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui-reference/settings-declarations.txt");
+        let expect = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        let got = String::from_utf8(dump(&s)).unwrap();
+        for (n, (a, b)) in expect.lines().zip(got.lines()).enumerate() {
+            assert_eq!(a, b, "line {}", n + 1);
+        }
+        assert_eq!(expect.lines().count(), got.lines().count());
+
+        // The runtime's own come after (Runtime::initialize's order) and are idempotent.
+        let before = s.all().len();
+        register_runtime_settings(&mut s);
+        assert_eq!(s.all().len(), before + 14);
+        let any = s.index("general.anyServer").unwrap();
+        assert!(!s.warning_active(any));
+        s.set(any, 1.0);
+        assert!(s.warning_active(any));
+    }
+}

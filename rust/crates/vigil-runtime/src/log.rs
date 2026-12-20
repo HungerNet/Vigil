@@ -25,6 +25,10 @@ struct State {
     recent: VecDeque<Vec<u8>>,
 }
 
+/// Serializes the tests that touch the process-wide log (they run in parallel otherwise).
+#[cfg(test)]
+pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
+
 static STATE: Mutex<State> = Mutex::new(State { dir: None, recent: VecDeque::new() });
 
 fn state() -> std::sync::MutexGuard<'static, State> {
@@ -136,6 +140,7 @@ mod tests {
     // The one test that touches the process-wide state (tests run in parallel).
     #[test]
     fn writes_rotates_and_keeps_recent_lines() {
+        let _serial = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("vigil-runtime-log-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         init(&dir);
