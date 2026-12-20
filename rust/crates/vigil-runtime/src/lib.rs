@@ -17,3 +17,4 @@ pub mod paths;
 pub mod registry;
 pub mod services;
 pub mod sys;
+pub mod utilities;
