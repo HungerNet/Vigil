@@ -1,7 +1,7 @@
 // The engine host and the C ABI as Vigil.dll builds them (RUST_PLAN.md P4, P5;
 // P5_COMPLETION_PLAN.md V8; since the P7D completion, P7D_COMPLETION_PLAN.md V3).
 //
-// Links vigil_shadow and vigil_rs.lib. The offline runs over the corpus and generated sessions are
+// Links vigil_shadow and vigil_runtime.lib. The offline runs over the corpus and generated sessions are
 // tools/shadow/shadow.cpp; these tests cover the host's own behavior: the start checks, the user's
 // files, one writer per file, restart, stop, an engine that cannot start, a configuration changed
 // behind the host, the runtime's queries, the marks edits and parity readouts of ABI 8, ABI refusals

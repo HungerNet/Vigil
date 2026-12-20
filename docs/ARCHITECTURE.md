@@ -25,7 +25,7 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 | `core/` | `vigil_core` | std, shell32 (paths) | JSON, logging, settings registry | JNI, OpenGL, game types |
 | `detection/` (since the P7D completion: the configuration and its documents, the registry binding, the frame types, traces) | `vigil_detection` | `vigil_core` | std only | Windows, JNI, OpenGL, WinHTTP, UI |
 | `identity/`, `utilities/`, `net/` (the services' C++ side: the identity façade and its view, settings, the activity log, the HTTPS transport) | `vigil_services` | `vigil_core`, WinHTTP | — | JNI, OpenGL, threads of its own |
-| `shadow/` (engine host, Rust wrapper, the query records) | `vigil_shadow` | `vigil_detection`, `vigil_rs.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file (the Rust engine writes its own) |
+| `shadow/` (engine host, Rust wrapper, the query records) | `vigil_shadow` | `vigil_detection`, `vigil_runtime.lib` (Rust, C ABI) | the C ABI in `vigil_rs.h`; `core/log` for the Rust engine's "detections" lines | JNI, OpenGL, UI, the registry; any file (the Rust engine writes its own) |
 | `shadow/` (the services: the driver, the utility clients, the identity views and their digests, the services' ABI wrappers) | `vigil_services_driver` | `vigil_services`, `vigil_shadow` | `ServicesAccess` (the façade's view; the activity log's digest for the harness); the transport, settings and log **the host injects** | JNI, OpenGL, UI, the registry; files; a transport of its own |
 | `shadow/` (the interface: the driver, the Rust UI's host bridge and its `ui::Host` contract, the interface's settings declarations) | `vigil_ui_driver` | `vigil_shadow`, `vigil_services_driver` | the settings registry, the identity façade, the activity log **through the host bridge's queries and actions** | JNI; GL state of its own (the Rust UI owns its GL objects); C++ drawing |
 | `game/` (the runtime's decisions on the query answers: `alerts`, `chat_language`, `highlight.h`) | `vigil_runtime` | `vigil_core` (and the query records' header) | std only | JNI, Windows, OpenGL, the engine host |
@@ -44,7 +44,7 @@ runtime's query records, the interface's reads (inside Rust) and the tools' read
 `vigil_rs_engine_parity`).
 
 **Rust (`rust/`, RUST_PLAN P2–P5).** A Cargo workspace beside the C++ tree. Its engine is linked into
-`Vigil.dll` (`vigil-ffi` → `vigil_rs.lib`, C ABI `src/shadow/vigil_rs.h`) and is **Vigil's detection
+`Vigil.dll` (`vigil-ffi`, linked through `vigil-runtime` → `vigil_runtime.lib` since P9; C ABI `src/shadow/vigil_rs.h`) and is **Vigil's detection
 engine** (§2): the interface and (since P7D) the runtime read it directly, and it writes the user's files. The C++ engine
 drove until P4, ran beside the Rust engine as the standby and fallback for the P5 release, and was
 **removed** when P5 completed (P5_COMPLETION_PLAN.md); what it produced on the offline instruments
@@ -305,7 +305,8 @@ change in the middle of `Engine::onFrame`.
 | `shadow/engine_queries.*` | The runtime's query answers (ABI 7 records): `RuntimeState`, `RuntimeAlert`, `RuntimePlayer`, bounded decoders, comparison |
 | `game/chat_language.*`, `game/alerts.*`, `game/highlight.h` | `vigil_runtime`: the chat alert lines, the briefing and its clock, the highlight style and hook trigger, `/vigil` lookups — pure functions of the query answers |
 | `shadow/rust_engine.*` | One Rust engine behind the C ABI: start checks, frame marshalling, documents, digests, queries, marks edits, parity readouts, dump, log queue |
-| `shadow/vigil_rs.h` | The C ABI of `vigil_rs.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start; ABI 3 adds the services, ABI 4 the identity service's handle, ABI 5 the interface, ABI 6 the highlight colors, ABI 7 the runtime's queries and the declaration, ABI 8 removes the view and adds the marks edits and the parity readouts) |
+| `shadow/vigil_rs.h` | The component C ABI in `vigil_runtime.lib` (twin of `vigil-ffi/src/abi.rs`; layout checked at start; ABI 3 adds the services, ABI 4 the identity service's handle, ABI 5 the interface, ABI 6 the highlight colors, ABI 7 the runtime's queries and the declaration, ABI 8 removes the view and adds the marks edits and the parity readouts) |
+| `shadow/vigil_tape.h` | P9 Stage 1: the JNI proxy and the runtime tape in `vigil_runtime.lib` (twin of `vigil-jni/src/sys/exports.rs`; `vigil_rs_jni_*`, `vigil_rs_tape_*`). Checked by `tests/jni` (V1 layout against `jni.h`, V2 forwarding) |
 | `shadow/ui_driver.*` | The interface (P7C-1): the Rust interface and its failure handling (running, restarted, stopped, unavailable), the thread rule, the highlight colors; the App-shaped calls the runtime and the preview make; Diagnostics *Interface* |
 | `shadow/rust_ui.*` | The Rust interface behind ABI 5/6: the host bridge's answers (settings, identity, activity, status, faces, log) and actions, each catching every exception; the font resources; the probes the harness compares; reference mode (fixed version and log times) for the instruments |
 | `shadow/ui_host.h` | `ui::Host` and its status structs: what the runtime (and the preview) give the interface |

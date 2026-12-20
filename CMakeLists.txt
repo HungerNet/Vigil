@@ -129,32 +129,39 @@ if(VIGIL_RUST_ENGINE)
         message(FATAL_ERROR "rust/.cargo/config.toml is missing: VIGIL_RUST_ENGINE needs it (static CRT, RUST_PLAN.md §6.2). "
                             "It is part of the repository; restore it (git checkout -- rust/.cargo/config.toml).")
     endif()
-    set(VIGIL_RS_LIB "${VIGIL_CARGO_TARGET}/release/vigil_rs.lib")
+    # Since P9 the one Rust library is vigil_runtime.lib (rust/crates/vigil-runtime): vigil-ffi's component
+    # ABI (1-8), the JNI proxy and tape (vigil-jni) and the runtime (ABI 9). The CMake target keeps the
+    # name vigil_rs (vigil_runtime is the C++ runtime's decisions library below).
+    set(VIGIL_RS_LIB "${VIGIL_CARGO_TARGET}/release/vigil_runtime.lib")
     file(GLOB_RECURSE VIGIL_RS_SOURCES CONFIGURE_DEPENDS
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-jni/src/*.rs"
+         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-runtime/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/src/*.rs")
     add_custom_command(OUTPUT "${VIGIL_RS_LIB}"
-        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release -p vigil-ffi --lib
+        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release -p vigil-runtime --lib
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
         DEPENDS ${VIGIL_RS_SOURCES}
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.lock"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-jni/Cargo.toml"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-runtime/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/src/identity/nick_skins.inc"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/Cargo.toml"
-        COMMENT "cargo build -p vigil-ffi (vigil_rs.lib, static CRT, panic = unwind)"
+        COMMENT "cargo build -p vigil-runtime (vigil_runtime.lib, static CRT, panic = unwind)"
         VERBATIM)
     add_custom_target(vigil_rs_build DEPENDS "${VIGIL_RS_LIB}")
     add_library(vigil_rs STATIC IMPORTED GLOBAL)
-    # What Rust's std needs (`cargo rustc -p vigil-ffi --crate-type staticlib -- --print
+    # What Rust's std needs (`cargo rustc -p vigil-runtime --crate-type staticlib -- --print
     # native-static-libs`; the static CRT, libcmt, is already the C++ default with /MT).
     set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
                           INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32")
@@ -322,6 +329,25 @@ if(VIGIL_BUILD_TESTS)
         add_test(NAME shadow_runtime COMMAND VigilShadow --runtime --count 1000 --work "${CMAKE_BINARY_DIR}/shadow-runtime"
                  --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
                  --runtime-expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/runtime-outputs.txt")
+
+        # RUST_PLAN.md P9 (P9_PLAN.md §4.1): the JNI function table's layout against the JDK's jni.h (V1),
+        # and the recording proxy's forwarding of every function Vigil uses into a checking fake (V2).
+        # They need the JDK's jni.h (as Vigil.dll does); without a JDK they are not built.
+        find_package(JNI)
+        if(JNI_FOUND)
+            add_executable(jni_layout tests/jni/jni_layout.cpp)
+            target_include_directories(jni_layout PRIVATE ${JNI_INCLUDE_DIRS})
+            target_link_libraries(jni_layout PRIVATE vigil_rs)
+            add_dependencies(jni_layout vigil_rs_build)
+            add_test(NAME jni_layout COMMAND jni_layout)
+            add_executable(jni_forwarding tests/jni/jni_forwarding.cpp)
+            target_include_directories(jni_forwarding PRIVATE ${JNI_INCLUDE_DIRS})
+            target_link_libraries(jni_forwarding PRIVATE vigil_rs)
+            add_dependencies(jni_forwarding vigil_rs_build)
+            add_test(NAME jni_forwarding COMMAND jni_forwarding "${CMAKE_BINARY_DIR}/jni-forwarding")
+        else()
+            message(STATUS "No JDK found: the JNI layout and forwarding tests (P9 V1, V2) are not built.")
+        endif()
 
         # RUST_PLAN.md P7A: the utilities and identity tools as the DLL runs them — the Rust services
         # through the driver. The features suite (its C++ tests, on the product path since the C++

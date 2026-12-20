@@ -86,7 +86,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Before configuring: Vigil.dll links the Rust engine (vigil_rs.lib, RUST_PLAN P4).
+      # Before configuring: Vigil.dll links the Rust library (vigil_runtime.lib since P9; RUST_PLAN P4, P9).
       - name: Rust toolchain (pinned by rust/rust-toolchain.toml)
         working-directory: rust
         run: rustup toolchain install

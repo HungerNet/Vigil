@@ -1,5 +1,5 @@
 #pragma once
-// Vigil — one Rust engine behind the C ABI (vigil_rs.lib, vigil_rs.h), for the C++ engine host.
+// Vigil — one Rust engine behind the C ABI (vigil_runtime.lib, vigil_rs.h), for the C++ engine host.
 //
 // create() checks the ABI version, the layout of the boundary structs and the panic policy before
 // it makes an engine. Every call says whether it succeeded; a failure keeps its reason in one line
