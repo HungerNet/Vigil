@@ -9,4 +9,9 @@ namespace vigil::clock {
 
 double epochNowMs();
 
+// The system wall clock, the default reader. Vigil.dll installs a reader that records each read on the
+// runtime tape (P9_PLAN.md §4.2; src/shadow/clock_taps.h) and calls this.
+double systemEpochMs();
+void setReader(double (*reader)());
+
 }  // namespace vigil::clock

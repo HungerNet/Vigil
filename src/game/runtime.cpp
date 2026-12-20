@@ -340,7 +340,7 @@ bool Runtime::setTraceRecording(bool on) {
     detection::TraceHeader h;
     h.vigil = VIGIL_VERSION_STRING;
     h.build = VIGIL_BUILD_ID;
-    h.startedEpochMs = taps::epochMs(clock::epochNowMs);
+    h.startedEpochMs = clock::epochNowMs();
     h.note = serverHost_;
     if (!trace_.start(path, h)) {
         log::writef("runtime", "trace recording could not start: %s", path.c_str());

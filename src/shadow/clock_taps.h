@@ -57,7 +57,8 @@ inline std::tm localTime(std::time_t t) {
     return v;
 }
 
-// clock::epochNowMs's value, read through `read` (core/clock.h, which has no tape).
+// The wall clock, read through `read` (core/clock.h's systemEpochMs): Vigil.dll installs
+// `[] { return taps::epochMs(clock::systemEpochMs); }` as core/clock's reader.
 template <class Read>
 double epochMs(Read read) {
     tape::Call call(tape::kClock, tape::clock::kEpochMs);

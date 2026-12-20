@@ -166,7 +166,7 @@ if(VIGIL_RUST_ENGINE)
     # What Rust's std needs (`cargo rustc -p vigil-runtime --crate-type staticlib -- --print
     # native-static-libs`; the static CRT, libcmt, is already the C++ default with /MT).
     set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
-                          INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32")
+                          INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32;ole32;winhttp")
     add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp src/shadow/engine_queries.cpp
                 src/shadow/rust_log.cpp src/shadow/file_taps.cpp)
     target_link_libraries(vigil_shadow PUBLIC vigil_detection vigil_rs)

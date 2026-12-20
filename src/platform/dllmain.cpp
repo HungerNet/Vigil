@@ -6,6 +6,7 @@
 // 4. Every 50 ms post a VigilClientPump to Minecraft's scheduled tasks so Vigil runs on the
 //    client thread even when no frames are presented (menus, minimized).
 
+#include "../core/clock.h"
 #include "../core/diagnostics.h"
 #include "../core/json.h"
 #include "../core/log.h"
@@ -14,6 +15,7 @@
 #include "../game/class_finder.h"
 #include "../game/jvm.h"
 #include "../game/runtime.h"
+#include "../shadow/clock_taps.h"
 #include "../shadow/file_taps.h"
 #include "../shadow/rust_log.h"
 #include "../shadow/vigil_tape.h"
@@ -221,6 +223,7 @@ DWORD WINAPI mainThread(LPVOID module) {
     vigil::shadow::installRustLog();
     // The files the runtime writes, on the tape while one records (P9_PLAN.md §4.2).
     vigil::shadow::installFileTaps();
+    vigil::clock::setReader([] { return vigil::taps::epochMs(vigil::clock::systemEpochMs); });
     vigil::log::init(vigil::paths::dataDirectory(g_dllDir) + "\\logs");
     vigil::log::writef("vigil", "runtime %s (build %s) loaded from %s", VIGIL_VERSION_STRING, VIGIL_BUILD_ID, path);
 
