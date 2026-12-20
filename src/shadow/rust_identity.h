@@ -1,5 +1,5 @@
 #pragma once
-// Vigil — the Rust identity service behind the C ABI (vigil_rs.lib, ABI 4; RUST_PLAN.md P7A,
+// Vigil — the Rust identity service behind the C ABI (vigil_runtime.lib, ABI 4; RUST_PLAN.md P7A,
 // P7_PLAN.md §3.3).
 //
 // The threaded Rust service calls back into the host: the settings a section reads, the transport,

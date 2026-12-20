@@ -1,0 +1,35 @@
+[package]
+name = "vigil-runtime"
+description = "Vigil's game runtime in Rust (RUST_PLAN.md P9): the adapter, runtime, registry, log, drivers and transport; vigil_runtime.lib, the one Rust library linked into Vigil.dll and every C++ instrument"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Only the workspace's own crates (P3A_PLAN.md §1.1, P9_PLAN.md D2).
+[dependencies]
+vigil-ffi = { path = "../vigil-ffi" }
+vigil-jni = { path = "../vigil-jni" }
+vigil-detection = { path = "../vigil-detection" }
+vigil-formats = { path = "../vigil-formats" }
+vigil-services = { path = "../vigil-services" }
+vigil-app = { path = "../vigil-app" }
+vigil-ui = { path = "../vigil-ui", default-features = false }
+
+[lib]
+# vigil_runtime.lib (P9_PLAN.md §3): it contains vigil-ffi's C ABI (ABI 1-8) and the runtime's (ABI 9),
+# so a C++ binary links one Rust static library. The rlib lets the harness and tests call it in-process.
+name = "vigil_runtime"
+crate-type = ["staticlib", "rlib"]
+
+# The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so its one
+# module that calls Win32 and exports the ABI (src/sys/) can allow it. Every unsafe block there carries a
+# SAFETY comment (clippy::undocumented_unsafe_blocks).
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"

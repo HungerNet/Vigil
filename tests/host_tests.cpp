@@ -6,7 +6,7 @@
 // rust/crates/vigil-detection); here they run on the product path: the declaration and the engine are
 // the Rust engine's, through the engine host as Vigil.dll builds it.
 //
-// Links vigil_shadow and vigil_rs.lib.
+// Links vigil_shadow and vigil_runtime.lib.
 
 #include "../src/core/json.h"
 #include "../src/core/log.h"

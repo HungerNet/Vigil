@@ -35,10 +35,27 @@ name = "vigil-formats"
 version = "0.1.0"
 
 [[package]]
+name = "vigil-jni"
+version = "0.1.0"
+
+[[package]]
 name = "vigil-launcher"
 version = "0.1.0"
 dependencies = [
  "vigil-formats",
+ "vigil-ui",
+]
+
+[[package]]
+name = "vigil-runtime"
+version = "0.1.0"
+dependencies = [
+ "vigil-app",
+ "vigil-detection",
+ "vigil-ffi",
+ "vigil-formats",
+ "vigil-jni",
+ "vigil-services",
  "vigil-ui",
 ]
 

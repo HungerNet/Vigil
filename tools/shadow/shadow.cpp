@@ -1,7 +1,7 @@
 // VigilShadow — the engine host, offline (RUST_PLAN.md P4, P5; P5_PLAN.md V4–V10,
 // P5_COMPLETION_PLAN.md V3, V5–V7).
 //
-// Runs the engine host exactly as Vigil.dll builds it (src/shadow/host.cpp + vigil_rs.lib through
+// Runs the engine host exactly as Vigil.dll builds it (src/shadow/host.cpp + vigil_runtime.lib through
 // the C ABI), with the host calls game/runtime.cpp makes, over recorded and generated sessions:
 //
 //   VigilShadow --trace <file.vtrace> [--marks <marks.json>] [--config <engine-config.json>]

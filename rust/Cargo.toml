@@ -3,6 +3,8 @@
 # P2: `vigil-formats` reads and writes every Vigil file format byte-for-byte like the C++ code, and
 # `replay-check` reads a trace and an outcome. P3: `vigil-detection`, the engine. P4: `vigil-ffi`,
 # the C ABI, built as vigil_rs.lib and linked into Vigil.dll, where the engine runs in shadow mode.
+# P9: `vigil-jni`, the JNI bindings, recording proxy and runtime tape; `vigil-runtime`, built as
+# vigil_runtime.lib, the one Rust library linked into Vigil.dll (vigil-ffi is an rlib since).
 # P6: `vigil-services`, the utilities and identity tools, run beside the C++ services in shadow mode
 # (since P7A they drive Vigil.dll, and since the P7A completion they are the only implementation).
 # P7B: `vigil-ui`, the UI toolkit and the `vigil-preview` harness, pixel-identical to the C++ toolkit;
@@ -14,7 +16,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher"]
+members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime"]
 
 [workspace.package]
 version = "0.1.0"

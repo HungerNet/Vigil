@@ -156,8 +156,9 @@ rust/            Cargo workspace: vigil-formats (every file format, byte-compati
                  driving Vigil since P7A), vigil-ui (the UI toolkit, pixel-identical to
                  the C++ toolkit it replaced, and the vigil-preview harness), vigil-app (the interface:
                  pages, HUD, shell, search, records; Vigil's only interface since P7C-1), vigil-ffi
-                 (the C ABI: vigil_rs.lib, linked into Vigil.dll) and vigil-launcher (Vigil.exe
-                 since P8, and its harness)
+                 (the C ABI), vigil-jni (P9: JNI bindings, the
+                 recording proxy and the runtime tape), vigil-runtime (P9: vigil_runtime.lib, the one
+                 Rust library linked into Vigil.dll) and vigil-launcher (Vigil.exe since P8, and its harness)
 docs/            architecture, validation, release process, audits and reports
 ```
 
