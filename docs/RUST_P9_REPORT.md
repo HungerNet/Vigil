@@ -15,6 +15,8 @@ released, and live item L30 is not ready.** Version is unchanged (1.0-dev.32).
   * `sys/mod.rs`: `RawJni` and the invoke interface.
   * `sys/proxy.rs`: the recording proxy. It forwards every call unchanged and records it, decoding `va_list`
     arguments by the method signature learned from `GetMethodID`.
+    It copies only the 234 slots before `IsVirtualThread`, which JDK 19 added: Java 8–18 JVMs, including
+    Lunar's Java 17, have no such slot. The V1 test builds against JDK 9–21 headers and checks 234 or 235 slots.
   * `tape.rs`, `record.rs`: the tape format (`vigil-tape` 1) and the process recorder, with the 10 min /
     256 MB cap.
   * `replay.rs`, `shadow.rs`: the replay `Jni` and the live shadow's read-only `Jni`, which refuses writes.

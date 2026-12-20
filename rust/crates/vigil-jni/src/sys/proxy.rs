@@ -29,6 +29,11 @@ struct ProxyEnv {
     table: Box<[usize; slots::SLOT_COUNT]>,
 }
 
+/// The slots copied from the JVM's table: every slot before `IsVirtualThread`, which JDK 19 added. Java 8-18
+/// JVMs (Lunar Client runs Java 17) have no such slot, so reading it would read past their table; Vigil never
+/// calls it, and the proxy leaves it null.
+pub const COPIED_SLOTS: usize = slots::idx::IsVirtualThread;
+
 static PROXIES: Mutex<Option<HashMap<RawEnv, usize>>> = Mutex::new(None);
 
 /// The proxy for `real` (made once per real environment, i.e. per thread, and kept for the process).
@@ -44,11 +49,12 @@ pub fn wrap(real: RawEnv) -> RawEnv {
     if let Some(&p) = map.get(&real) {
         return p;
     }
-    // SAFETY: `real` is a live JNIEnv*: its first member points to a table of SLOT_COUNT functions.
+    // SAFETY: `real` is a live JNIEnv*: its first member points to the JVM's function table, which has at
+    // least COPIED_SLOTS entries on every JVM Vigil supports (see COPIED_SLOTS).
     let real_table = unsafe { *(real as *const *const usize) };
     let mut table = Box::new([0usize; slots::SLOT_COUNT]);
-    for (i, slot) in table.iter_mut().enumerate() {
-        // SAFETY: as above; i < SLOT_COUNT.
+    for (i, slot) in table.iter_mut().enumerate().take(COPIED_SLOTS) {
+        // SAFETY: as above; i < COPIED_SLOTS.
         *slot = unsafe { *real_table.add(i) };
     }
     install(&mut table);

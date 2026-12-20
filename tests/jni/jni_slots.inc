@@ -235,4 +235,7 @@ SLOT(GetDirectBufferAddress, 230)
 SLOT(GetDirectBufferCapacity, 231)
 SLOT(GetObjectRefType, 232)
 SLOT(GetModule, 233)
+// Added in JDK 19: older jni.h headers (and JVMs) do not have it.
+#if defined(JNI_VERSION_19)
 SLOT(IsVirtualThread, 234)
+#endif

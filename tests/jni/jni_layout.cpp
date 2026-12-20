@@ -1,5 +1,8 @@
 // V1 (P9_PLAN.md §4.1): every function slot of the JDK's JNINativeInterface_ (jni.h, offsetof) is the slot
 // vigil-jni calls, by name, and the table has the same size. A wrong slot cannot reach a JVM.
+//
+// Builds against any JDK from 9 on. A jni.h older than JDK 19 has no IsVirtualThread (the last slot, which
+// the proxy never copies or calls: vigil-jni COPIED_SLOTS); there the table is one slot shorter.
 
 #include "../../src/shadow/vigil_tape.h"
 
@@ -22,8 +25,13 @@ int main() {
     }
 #include "jni_slots.inc"
 #undef SLOT
+#if defined(JNI_VERSION_19)
+    const size_t expected = static_cast<size_t>(vigil_rs_jni_slot_count());
+#else
+    const size_t expected = static_cast<size_t>(vigil_rs_jni_slot_count()) - 1;
+#endif
     const size_t total = sizeof(JNINativeInterface_) / sizeof(void*);
-    if (total != static_cast<size_t>(vigil_rs_jni_slot_count()) || total != static_cast<size_t>(checked)) {
+    if (total != expected || total != static_cast<size_t>(checked)) {
         std::printf("FAIL table size: jni.h %zu, vigil-jni %d, include %d\n", total, vigil_rs_jni_slot_count(), checked);
         ++failures;
     }
