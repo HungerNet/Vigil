@@ -11,3 +11,4 @@ pub mod jvm;
 pub mod mc;
 pub mod minecraft_util;
 pub mod sampler;
+pub mod world_render;
