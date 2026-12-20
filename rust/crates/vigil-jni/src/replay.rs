@@ -9,11 +9,7 @@ use crate::tape::{Value, tag};
 use std::cell::RefCell;
 use std::ffi::CStr;
 
-/// The replay session: one outward call against the tape (compare, then answer). Implemented by the
-/// runtime harness, which also replays nested inward calls (a native entered during a JNI call).
-pub trait Exchange {
-    fn call(&self, tag: u8, op: u16, outs: Vec<Value>) -> Vec<Value>;
-}
+pub use crate::session::Exchange;
 
 pub fn obj_of(id: u64) -> Obj {
     Obj((id as usize) << 3)

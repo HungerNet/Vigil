@@ -22,6 +22,12 @@ vigil-ui = { path = "../vigil-ui", default-features = false }
 name = "vigil_runtime"
 crate-type = ["staticlib", "rlib"]
 
+# Tape tools (P9_PLAN.md §4.2): `dump` and `check` a tape; `replay` runs the Rust runtime against one
+# (from Stage 1 step 3, when the runtime is ported).
+[[bin]]
+name = "vigil-runtime-harness"
+path = "src/bin/vigil-runtime-harness.rs"
+
 # The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so its one
 # module that calls Win32 and exports the ABI (src/sys/) can allow it. Every unsafe block there carries a
 # SAFETY comment (clippy::undocumented_unsafe_blocks).

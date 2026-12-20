@@ -479,6 +479,46 @@ impl Tape {
         Record::decode(&mut r).unwrap_or(Record { begin: false, thread: 255, tag: 0, op: 0, values: Vec::new() })
     }
 
+    /// Checks the tape's structure: on every thread each END closes a BEGIN of the same channel, and
+    /// every BEGIN is closed (a truncated tape may leave calls open at its cut). Returns the number of
+    /// calls per thread.
+    pub fn check(&self) -> Result<[usize; 3], String> {
+        let mut open: [Vec<(usize, u8)>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+        let mut calls = [0usize; 3];
+        for i in 0..self.len() {
+            let r = self.record(i);
+            let t = r.thread as usize;
+            if t > 2 {
+                return Err(format!("record {i}: unknown thread {}", r.thread));
+            }
+            if r.tag == tag::MARK {
+                continue;
+            }
+            if r.begin {
+                open[t].push((i, r.tag));
+                calls[t] += 1;
+            } else {
+                match open[t].pop() {
+                    Some((_, b)) if b == r.tag => {}
+                    Some((j, b)) => {
+                        return Err(format!(
+                            "record {i}: the end of a {} call closes the {} call of record {j}",
+                            tag::name(r.tag),
+                            tag::name(b)
+                        ));
+                    }
+                    None => return Err(format!("record {i}: an end with no call open on thread {t}")),
+                }
+            }
+        }
+        if !self.truncated
+            && let Some((t, (j, _))) = open.iter().enumerate().find_map(|(t, v)| v.first().map(|x| (t, *x)))
+        {
+            return Err(format!("thread {t}: the call of record {j} is never closed"));
+        }
+        Ok(calls)
+    }
+
     /// The tape as text: the header, then one line per record (`Record::show`).
     pub fn dump(&self) -> String {
         let mut s = format!("header {}\n", self.header);
