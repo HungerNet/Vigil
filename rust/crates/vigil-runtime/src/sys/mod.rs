@@ -7,6 +7,7 @@ pub mod engine;
 pub mod exports;
 pub mod http;
 pub mod services;
+pub mod ui;
 
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStringExt;
@@ -208,4 +209,14 @@ pub fn local_time() -> LocalTime {
     // SAFETY: `st` is a valid SYSTEMTIME to write.
     unsafe { GetLocalTime(&mut st) };
     LocalTime { year: st.year, month: st.month, day: st.day, hour: st.hour, minute: st.minute, second: st.second }
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    safe fn GetCurrentThreadId() -> u32;
+}
+
+/// `GetCurrentThreadId`.
+pub fn current_thread_id() -> u64 {
+    u64::from(GetCurrentThreadId())
 }
