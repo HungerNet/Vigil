@@ -116,6 +116,66 @@ pub struct LocalTime {
 unsafe extern "system" {
     fn QueryPerformanceCounter(count: *mut i64) -> i32;
     fn QueryPerformanceFrequency(freq: *mut i64) -> i32;
+    fn GetTickCount64() -> u64;
+}
+
+/// The C runtime's `struct tm`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tm {
+    pub sec: i32,
+    pub min: i32,
+    pub hour: i32,
+    pub mday: i32,
+    pub mon: i32,
+    pub year: i32,
+    pub wday: i32,
+    pub yday: i32,
+    pub isdst: i32,
+}
+
+unsafe extern "C" {
+    fn _localtime64_s(tm: *mut Tm, time: *const i64) -> i32;
+}
+
+/// `GetTickCount64`.
+pub fn tick_count64() -> u64 {
+    // SAFETY: no arguments; cannot fail.
+    unsafe { GetTickCount64() }
+}
+
+/// `QueryPerformanceCounter`.
+pub fn perf_counter() -> i64 {
+    let mut v = 0i64;
+    // SAFETY: `v` is a valid i64 to write.
+    unsafe { QueryPerformanceCounter(&mut v) };
+    v
+}
+
+/// `QueryPerformanceFrequency`.
+pub fn perf_frequency() -> i64 {
+    let mut v = 0i64;
+    // SAFETY: `v` is a valid i64 to write.
+    unsafe { QueryPerformanceFrequency(&mut v) };
+    v
+}
+
+/// `std::time(nullptr)`: seconds since 1970.
+pub fn time_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+/// `clock::systemEpochMs()`: `duration_cast<milliseconds>(system_clock::now().time_since_epoch())`.
+pub fn system_epoch_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
+}
+
+/// `localtime_s(&tm, &t)`.
+pub fn local_tm(t: i64) -> Tm {
+    let mut tm = Tm::default();
+    // SAFETY: valid pointers for the call; on failure `tm` stays zeroed, as C++'s `std::tm v{}` does.
+    unsafe { _localtime64_s(&mut tm, &t) };
+    tm
 }
 
 /// `std::chrono::steady_clock::now().time_since_epoch().count()` as MSVC's STL computes it: nanoseconds
