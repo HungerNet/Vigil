@@ -90,7 +90,8 @@ pub struct Outcome {
     pub calls: usize,
     /// Records skipped as the environment's own work.
     pub skipped: usize,
-    /// The tape ended at its cap: the replay stops at the cut, which is not a difference.
+    /// The tape ended at its cap, or with the process: each thread's replay stops where its records end,
+    /// which is not a difference.
     pub truncated: bool,
     pub difference: Option<Difference>,
 }
@@ -122,8 +123,9 @@ pub struct Session {
     tape_seen: RefCell<VecDeque<String>>,
     runtime_seen: RefCell<VecDeque<String>>,
     difference: RefCell<Option<Difference>>,
-    /// The cut of a truncated tape was reached.
-    cut: Cell<bool>,
+    /// The threads whose records of a truncated tape ran out. The bootstrap entry never returns, so its
+    /// thread's records end with the tape; only that thread stops there, and the others' entries go on.
+    cut: RefCell<Vec<u8>>,
 }
 
 impl Session {
@@ -142,7 +144,7 @@ impl Session {
             tape_seen: RefCell::new(VecDeque::new()),
             runtime_seen: RefCell::new(VecDeque::new()),
             difference: RefCell::new(None),
-            cut: Cell::new(false),
+            cut: RefCell::new(Vec::new()),
         }
     }
 
@@ -207,7 +209,10 @@ impl Session {
     /// The tape ended (or reached its cap) where the runtime made a call.
     fn ended(&self, actual: String) -> ! {
         if self.tape.truncated {
-            self.cut.set(true);
+            let t = self.current.get();
+            if !self.cut.borrow().contains(&t) {
+                self.cut.borrow_mut().push(t);
+            }
             resume_unwind(Box::new(Stop))
         }
         self.differ(self.tape.len(), "(the tape's end on this thread)".into(), actual)
@@ -278,9 +283,10 @@ impl Session {
     }
 
     /// Replays the whole tape through `runtime`.
-    /// A difference was found, or the truncated tape ended: every later call stops.
+    /// A difference was found (every later call stops), or the current thread's records of a truncated
+    /// tape ran out (that thread's later calls stop).
     fn stopped(&self) -> bool {
-        self.cut.get() || self.difference.borrow().is_some()
+        self.difference.borrow().is_some() || self.cut.borrow().contains(&self.current.get())
     }
 
     pub fn run(&self, runtime: &dyn Inward) -> Outcome {
@@ -319,25 +325,26 @@ impl Session {
             }
             entries += 1;
             let result = catch_unwind(AssertUnwindSafe(|| self.inward(runtime, i, &begin)));
-            if result.is_ok() && self.stopped() {
-                break; // a difference inside an export that cannot unwind (record::replayed)
+            if self.difference.borrow().is_some() {
+                break; // includes a difference inside an export that cannot unwind (record::replayed)
             }
             if let Err(payload) = result {
-                if payload.downcast_ref::<Stop>().is_none() && self.difference.borrow().is_none() {
-                    let what = payload
-                        .downcast_ref::<String>()
-                        .cloned()
-                        .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
-                        .unwrap_or_else(|| "a panic".into());
-                    *self.difference.borrow_mut() = Some(Difference {
-                        thread: self.current.get(),
-                        record: i,
-                        expected: show(&begin),
-                        actual: format!("the runtime panicked: {what}"),
-                        tape_context: self.tape_seen.borrow().iter().cloned().collect(),
-                        runtime_context: self.runtime_seen.borrow().iter().cloned().collect(),
-                    });
+                if payload.downcast_ref::<Stop>().is_some() {
+                    continue; // this thread's records ran out: the other threads' entries go on
                 }
+                let what = payload
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
+                    .unwrap_or_else(|| "a panic".into());
+                *self.difference.borrow_mut() = Some(Difference {
+                    thread: self.current.get(),
+                    record: i,
+                    expected: show(&begin),
+                    actual: format!("the runtime panicked: {what}"),
+                    tape_context: self.tape_seen.borrow().iter().cloned().collect(),
+                    runtime_context: self.runtime_seen.borrow().iter().cloned().collect(),
+                });
                 break;
             }
         }
@@ -346,7 +353,7 @@ impl Session {
             calls: self.calls.get(),
             skipped: self.skipped.get(),
             truncated: self.tape.truncated,
-            difference: if self.cut.get() { None } else { self.difference.borrow().clone() },
+            difference: self.difference.borrow().clone(),
         }
     }
 }

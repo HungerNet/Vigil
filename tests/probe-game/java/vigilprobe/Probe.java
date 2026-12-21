@@ -54,7 +54,7 @@ public final class Probe {
         System.exit(exitCode);
     }
 
-    static void event(String e) {
+    public static void event(String e) {
         synchronized (events) {
             events.add(e);
         }
@@ -97,7 +97,7 @@ public final class Probe {
         long[] input = Host.takeInput();
         for (int i = 0; i + 1 < input.length; i += 2) event("input " + input[i] + " " + input[i + 1]);
         mc.runScheduledTasks();
-        mc.renderGlobal.renderEntities(null, null, 0.0f);
+        mc.renderGlobal.renderEntities(mc.thePlayer, null, 0.5f);
         Host.swap();
         try {
             Thread.sleep(16);

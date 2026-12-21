@@ -457,6 +457,7 @@ mod tests {
 
     #[test]
     fn the_interface_starts_opens_and_answers_through_the_host() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // it logs
         let mut settings = Settings::new(b"test");
         settings.add_bool("alerts.chat", "Chat alerts", true, "");
         let mut h = TestHost { settings, services: ServicesDriver::new(), queries: 0 };

@@ -93,6 +93,50 @@ fn substitute(units: &[u16], root: &[u16]) -> Option<Vec<u16>> {
     found.then_some(out)
 }
 
+/// `text` with every pointer printed as 16 hex digits (`%p`, `{:016X}`) that `name` knows as a JNI
+/// reference replaced by its tape identity `@N`. Reference addresses are the environment's (the C++
+/// runtime logs a real global reference, a replay its replay handle); the identity is the tape's.
+pub fn pointer_names(text: &[u8], name: impl Fn(u64) -> Option<u64>) -> Vec<u8> {
+    let hex = |b: u8| b.is_ascii_digit() || (b'A'..=b'F').contains(&b) || (b'a'..=b'f').contains(&b);
+    let mut out = Vec::with_capacity(text.len());
+    let mut i = 0;
+    while i < text.len() {
+        let mut j = i;
+        while j < text.len() && hex(text[j]) {
+            j += 1;
+        }
+        let bounded = i == 0 || !text[i - 1].is_ascii_alphanumeric();
+        if j - i == 16 && bounded && (j == text.len() || !text[j].is_ascii_alphanumeric()) {
+            let v = std::str::from_utf8(&text[i..j]).ok().and_then(|h| u64::from_str_radix(h, 16).ok());
+            if let Some(id) = v.and_then(&name) {
+                out.extend_from_slice(format!("@{id}").as_bytes());
+                i = j;
+                continue;
+            }
+        }
+        if j > i {
+            out.extend_from_slice(&text[i..j]);
+            i = j;
+        } else {
+            out.push(text[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// A log line's references named ([`pointer_names`]) by `name`.
+fn log_pointers(tag_: u8, mut values: Vec<Value>, name: impl Fn(u64) -> Option<u64>) -> Vec<Value> {
+    if tag_ == tape::tag::LOG {
+        for v in values.iter_mut() {
+            if let Value::Bytes(t) = v {
+                *t = pointer_names(t, &name);
+            }
+        }
+    }
+    values
+}
+
 /// A call's outputs with the data folder made [`data_relative`]: a `file` call's path, a `log` line's
 /// text (lines name files in the data folder) and an ABI call's strings (narrow and UTF-16).
 fn file_values(tag_: u8, mut values: Vec<Value>) -> Vec<Value> {
@@ -177,7 +221,7 @@ pub fn replaying() -> bool {
 pub fn replayed(tag: u8, op: u16, outs: impl FnOnce(&mut Handles) -> Vec<Value>) -> Option<Vec<Value>> {
     let ex = REPLAY.with(|r| r.borrow().clone())?;
     let mut h = Handles { replay: true, ..Handles::default() };
-    let outs = file_values(tag, outs(&mut h));
+    let outs = log_pointers(tag, file_values(tag, outs(&mut h)), crate::replay::issued);
     // The exports cannot unwind (extern "C"): a difference found here stops the replay at the runtime's
     // next outward call instead (the session refuses every call after its first difference), and the
     // export answers its defaults meanwhile.
@@ -188,7 +232,7 @@ pub fn replayed(tag: u8, op: u16, outs: impl FnOnce(&mut Handles) -> Vec<Value>)
 /// tape answers (and `live` is not run); otherwise `live` runs, recorded while a recording runs.
 pub fn exchange(tag: u8, op: u16, outs: Vec<Value>, live: impl FnOnce() -> Vec<Value>) -> Vec<Value> {
     if let Some(ex) = REPLAY.with(|r| r.borrow().clone()) {
-        return ex.call(tag, op, file_values(tag, outs));
+        return ex.call(tag, op, log_pointers(tag, file_values(tag, outs), crate::replay::issued));
     }
     if !active() {
         return live();
@@ -413,6 +457,8 @@ pub fn begin_with(tag: u8, op: u16, values: impl FnOnce(&mut Handles) -> Vec<Val
             return;
         }
         let values = file_values(tag, values(&mut st.handles));
+        let objs = &st.handles.objs;
+        let values = log_pointers(tag, values, |v| objs.get(&(v as usize)).copied());
         write(st, &Record { begin: true, thread, tag, op, values });
     }
 }
@@ -451,4 +497,21 @@ pub fn call(tag: u8, op: u16, outs: Vec<Value>, ins: Vec<Value>) {
 pub fn with_handles<R>(f: impl FnOnce(&mut Handles) -> R) -> Option<R> {
     let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
     guard.as_mut().map(|st| f(&mut st.handles))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pointer_names;
+
+    #[test]
+    fn known_references_in_log_text_become_tape_identities() {
+        let name = |v: u64| (v == 0x27A_8241_A70A).then_some(32);
+        assert_eq!(pointer_names(b"loader=0000027A8241A70A", name), b"loader=@32".to_vec());
+        // Unknown pointers, other widths and tokens inside words stay as they are.
+        assert_eq!(
+            pointer_names(b"window=0000000000320308, size=854x480", name),
+            b"window=0000000000320308, size=854x480".to_vec()
+        );
+        assert_eq!(pointer_names(b"x0000027A8241A70A 27A8241A70A", name), b"x0000027A8241A70A 27A8241A70A".to_vec());
+    }
 }

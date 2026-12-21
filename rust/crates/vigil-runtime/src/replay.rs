@@ -10,7 +10,7 @@
 //! relative to it (`record::data_relative`).
 
 use crate::env::Platform;
-use crate::game::{bootstrap, runtime, world_render};
+use crate::game::{bootstrap, jvm, runtime, world_render};
 use crate::{log, paths, sys};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -69,6 +69,9 @@ impl Platform for ReplayPlatform {
 /// The runtime as the tape enters it.
 struct Harness {
     dll_dir: PathBuf,
+    /// The tape was recorded with the Rust runtime driving: the platform entered it through the exports
+    /// (`sys::entries`), which add their own steps (the exception check after each `with_env`).
+    rust_tape: bool,
 }
 
 impl Harness {
@@ -99,6 +102,16 @@ impl Harness {
     }
 }
 
+impl Harness {
+    /// The end of an export the platform calls with its `JNIEnv` (`sys::entries::with_env`) on a tape the
+    /// Rust runtime recorded: the pending exception cleared. The C++ runtime's entries have no such step.
+    fn export_exit(&self, jni: &dyn Jni) {
+        if self.rust_tape && jni.exception_check() {
+            jni.exception_clear();
+        }
+    }
+}
+
 impl Inward for Harness {
     fn enter(&self, _session: &Session, t: u8, op: u16, inputs: &[Value]) -> Vec<Value> {
         let u = |k: usize| inputs.get(k).map_or(0, Value::as_u64);
@@ -117,11 +130,15 @@ impl Inward for Harness {
                     world_render::after_render_entities(jni, &mut |jni: &dyn Jni, mc, mc_class| {
                         runtime::with_runtime(|rt| rt.on_render_entities(jni, mc, mc_class));
                     });
+                    self.export_exit(jni);
                 });
                 vec![]
             }
             (tag::ENTRY, entry::INSTALL_RENDER_GLOBAL) => {
-                with_jni(world_render::install_render_global);
+                with_jni(|jni| {
+                    world_render::install_render_global(jni);
+                    self.export_exit(jni);
+                });
                 vec![]
             }
             (tag::ENTRY, entry::WINDOW_MESSAGE) => {
@@ -132,7 +149,19 @@ impl Inward for Harness {
                 vec![Value::Bool(handled), Value::Long(result as i64)]
             }
             (tag::ENTRY, entry::SWAP_BUFFERS) => {
-                runtime::with_runtime(|rt| rt.on_swap_buffers(0));
+                // The platform's hookedSwapBuffers inside the entry: the pump on the game's thread
+                // (currentEnv, minecraft, pump), then the frame.
+                ReplayPlatform.with_current_env(&mut |jni: &dyn Jni| {
+                    let mc = jvm::minecraft(jni);
+                    if !mc.is_null() {
+                        runtime::with_runtime(|rt| rt.pump(jni, mc));
+                        self.export_exit(jni); // vigil_rs_runtime_pump
+                        jni.delete_local_ref(mc);
+                    }
+                });
+                // The game's DC is not on the tape (handles are not comparable; WindowFromDC is taped
+                // without it): any non-zero DC enters the frame, and the tape answers WindowFromDC.
+                runtime::with_runtime(|rt| rt.on_swap_buffers(1));
                 vec![]
             }
             (tag::CALLBACK, cb::UI_QUERY) => vec![Value::bytes(&sys::ui::replay_query(u(0) as u32, bytes(1)))],
@@ -185,8 +214,9 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
     }));
     world_render::set_hook_natives(world_render::HookNatives { after_render_entities: 1, install_render_global: 2 });
     runtime::install(Box::new(ReplayPlatform));
+    let rust_tape = tape.header_field("runtime").as_deref() == Some("rust");
     let session = Rc::new(Session::new(tape));
-    let harness = Rc::new(Harness { dll_dir: work.join("dll") });
+    let harness = Rc::new(Harness { dll_dir: work.join("dll"), rust_tape });
     record::set_replay(Some(Rc::new(Owned { session: Rc::clone(&session), harness: Rc::clone(&harness) })));
     let outcome = session.run(&*harness);
     record::set_replay(None);

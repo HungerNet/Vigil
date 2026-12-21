@@ -13,6 +13,7 @@ the real %LOCALAPPDATA%\\Vigil. Identity lookups are off in the probe's configur
 holds a network request fails the run. Without a JDK (javac and java) the instrument exits 77.
 """
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -22,8 +23,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "tests" / "probe-game"
+EXPECTED = PROBE / "expected"  # <script>.events.txt: what reaches the game, whichever runtime drives (V3)
 SKIP = 77
-SCRIPTS = ["idle"]
+SCRIPTS = ["idle", "bedwars"]
 RUNTIME_SWITCH = {"cpp": 1, "rust": 2}
 
 
@@ -55,7 +57,29 @@ def probe_config(runtime):
         "diagnostics.recordTape": True,
         "diagnostics.runtime": RUNTIME_SWITCH[runtime],
         "identity.skinDenick": False,
+        # Features off by default, on so the probe reaches their bindings (the shop, /who, parties).
+        "utilities.fastBuy": True,
+        "utilities.autoWho": True,
+        "utilities.partyChat": True,
     }}
+
+
+def probe_uuid(name):
+    """The probe's UUID for a player name: Java's UUID.nameUUIDFromBytes("probe:" + name), as Worlds.uuid."""
+    b = bytearray(hashlib.md5(("probe:" + name).encode("utf-8")).digest())
+    b[6] = (b[6] & 0x0F) | 0x30
+    b[8] = (b[8] & 0x3F) | 0x80
+    h = b.hex()
+    return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+
+
+def probe_marks():
+    """history/marks.json: ProbeBlue confirmed, so the world highlight (the RenderGlobal hook) is needed."""
+    u = probe_uuid("ProbeBlue")
+    return {"format": 2, "players": {u: {
+        "name": "ProbeBlue", "uuid": u, "watch": False, "confirmed": True, "exempt": False,
+        "added": 1766275200000.0, "confirmedAt": 1766275200000.0, "updated": 1766275200000.0,
+        "reasons": ["KillAura"], "note": "", "confidenceAtConfirm": -1.0, "origin": "probe"}}}
 
 
 def run_probe(args, classes, script):
@@ -66,6 +90,8 @@ def run_probe(args, classes, script):
     data = run_dir / "data"
     data.mkdir(parents=True)
     (data / "config.json").write_text(json.dumps(probe_config(args.runtime), indent=2), encoding="utf-8")
+    (data / "history").mkdir()
+    (data / "history" / "marks.json").write_text(json.dumps(probe_marks(), indent=2), encoding="utf-8")
     out = run_dir / "events.txt"
     env = dict(os.environ)
     env["VIGIL_DATA_DIR"] = str(data)
@@ -117,6 +143,22 @@ def cmd_probe(args):
             print(f"FAIL {tag}: the probe exited {code}; events: {events[-3:]}")
             failures += 1
             continue
+        expected_file = EXPECTED / f"{script}.events.txt"
+        if args.update_events:
+            EXPECTED.mkdir(exist_ok=True)
+            expected_file.write_text("".join(e + "\n" for e in events), encoding="utf-8", newline="\n")
+        expected = expected_file.read_text(encoding="utf-8").splitlines() if expected_file.exists() else None
+        if expected is None:
+            print(f"FAIL {tag}: {expected_file} is missing (write it with --update-events)")
+            failures += 1
+            continue
+        if events != expected:
+            first = next((i for i, (a, b) in enumerate(zip(events, expected)) if a != b), min(len(events), len(expected)))
+            got = events[first] if first < len(events) else "(no more events)"
+            want = expected[first] if first < len(expected) else "(no more events)"
+            print(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}")
+            failures += 1
+            continue
         if not tape:
             print(f"FAIL {tag}: no tape was recorded")
             failures += 1
@@ -149,6 +191,8 @@ def main():
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--script", action="append")
     p.add_argument("--runtime", choices=sorted(RUNTIME_SWITCH), default="cpp")
+    p.add_argument("--update-events", action="store_true",
+                   help="write each script's events to tests/probe-game/expected (review the change)")
     args = ap.parse_args()
     args.work = args.work.resolve()
     return cmd_probe(args)

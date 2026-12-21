@@ -55,7 +55,7 @@ fn main() -> ExitCode {
                     calls[0],
                     calls[1],
                     calls[2],
-                    if tape.truncated { "; truncated at its cap" } else { "" }
+                    if tape.truncated { "; the tape ends at its cap or with the process" } else { "" }
                 );
                 ExitCode::SUCCESS
             }
@@ -85,7 +85,7 @@ fn main() -> ExitCode {
                         o.entries,
                         o.calls,
                         o.skipped,
-                        if o.truncated { "; truncated at its cap" } else { "" }
+                        if o.truncated { "; the tape ends at its cap or with the process" } else { "" }
                     );
                     match &o.difference {
                         None => {

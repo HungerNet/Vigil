@@ -499,6 +499,7 @@ mod tests {
 
     #[test]
     fn difference_stops_and_writes_the_file() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // it logs
         let dir = std::env::temp_dir().join(format!("vigil-jshadow-test-{}", std::process::id()));
         let mut s = Shadow::new(dir.clone());
         s.pumps = 1;
@@ -513,6 +514,7 @@ mod tests {
 
     #[test]
     fn cost_above_the_limit_suspends() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // it logs
         let mut s = Shadow::new(PathBuf::new());
         s.begin_pump(0.0);
         s.pump_ns = MAX_PUMP_NS + 1;

@@ -358,7 +358,7 @@ if(VIGIL_BUILD_TESTS)
             target_link_libraries(jni_forwarding PRIVATE vigil_rs)
             add_dependencies(jni_forwarding vigil_rs_build)
             add_test(NAME jni_forwarding COMMAND jni_forwarding "${CMAKE_BINARY_DIR}/jni-forwarding")
-            # P9_PLAN.md �4.4: the probe game's native host (test code): the LWJGL window, its GL context,
+            # P9_PLAN.md §4.4: the probe game's native host (test code): the LWJGL window, its GL context,
             # SwapBuffers and scripted input (tools/ci/runtime_parity.py probe).
             add_library(VigilProbeHost SHARED tests/probe-game/host/probe_host.cpp)
             target_include_directories(VigilProbeHost PRIVATE ${JNI_INCLUDE_DIRS})
@@ -486,5 +486,24 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/ui_declarations.py"
                          --preview "$<TARGET_FILE:VigilPreview>" --work "${CMAKE_BINARY_DIR}/ui-declarations")
         set_tests_properties(toolkit_parity page_parity ui_workflows ui_switch PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    # P9_PLAN.md §4.4: the probe game. The product Vigil.dll in a real JVM (-Xcheck:jni) over the Java
+    # stand-ins, every script recorded to a runtime tape and the tape strictly replayed through the Rust
+    # runtime (vigil-runtime-harness replay): runtime_probe with the C++ runtime driving (the oracle
+    # tapes), runtime_probe_rust with the Rust runtime driving; the scripts' events must agree. Without a
+    # JDK or a GL window the runner exits 77 and CTest reports the tests skipped.
+    if(VIGIL_BUILD_DLL AND TARGET VigilProbeHost)
+        foreach(runtime cpp rust)
+            set(name runtime_probe)
+            if(runtime STREQUAL "rust")
+                set(name runtime_probe_rust)
+            endif()
+            add_test(NAME ${name}
+                     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" probe
+                             --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
+                             --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                             --work "${CMAKE_BINARY_DIR}/${name}" --runtime ${runtime})
+            set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+        endforeach()
     endif()
 endif()

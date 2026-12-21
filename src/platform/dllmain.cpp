@@ -408,19 +408,21 @@ DWORD WINAPI mainThread(LPVOID module) {
         FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
     }
     if (vigil::platform::rustDrives()) {
+        // The Rust bootstrap holds the globals and the pump class. The platform needs them whichever runtime
+        // drives: the frame hook pumps through game::minecraft (hooks.cpp), and the C++ runtime takes over
+        // when the Rust one cannot initialize.
+        void* mcClass = nullptr;
+        void* getMinecraft = nullptr;
+        void* loader = nullptr;
+        vigil_rs_runtime_globals(&mcClass, &getMinecraft, &loader);
+        g_mcClassGlobal = static_cast<jclass>(mcClass);
+        g_midGetMinecraftStatic = static_cast<jmethodID>(getMinecraft);
+        g_injectClassLoaderGlobal = static_cast<jobject>(loader);
         const std::wstring dir = std::filesystem::path(g_dllDir).wstring();
         if (vigil_rs_runtime_initialize(reinterpret_cast<const uint16_t*>(dir.c_str()), dir.size(),
                                         reinterpret_cast<uint64_t>(hwnd)) != 0) {
             vigil::platform::setRustDrives(false);
             vigil::log::write("vigil", "the Rust runtime could not initialize: the C++ runtime drives");
-            // The Rust bootstrap holds the globals and the pump class: the C++ runtime pumps from the frame.
-            void* mcClass = nullptr;
-            void* getMinecraft = nullptr;
-            void* loader = nullptr;
-            vigil_rs_runtime_globals(&mcClass, &getMinecraft, &loader);
-            g_mcClassGlobal = static_cast<jclass>(mcClass);
-            g_midGetMinecraftStatic = static_cast<jmethodID>(getMinecraft);
-            g_injectClassLoaderGlobal = static_cast<jobject>(loader);
             env = vigil::game::currentEnv();
         }
     }
