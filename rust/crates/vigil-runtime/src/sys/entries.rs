@@ -6,9 +6,11 @@
 //! runtime through [`VigilRsPlatform`].
 //!
 //! Every entry runs under `catch_unwind`, and the ones given a `JNIEnv*` clear a pending Java exception
-//! before returning to the JVM (a panic must never reach the game).
+//! before returning to the JVM (a panic must never reach the game). The game entries follow the failure
+//! policy (`game::failure`, D11): restart once, then stop.
 
 use crate::env::Platform;
+use crate::game::failure::{self, entry as e};
 use crate::game::{bootstrap, jvm, runtime, world_render};
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -72,14 +74,16 @@ impl Platform for CallbackPlatform {
     }
 }
 
-/// Runs `f` with the environment, then clears what it left pending (and swallows a panic).
-fn with_env(env: *mut c_void, f: impl FnOnce(&dyn Jni)) {
+/// Runs the entry `name`'s `f` with the environment under the failure policy, then clears what it left
+/// pending.
+fn with_env(name: &'static str, env: *mut c_void, f: impl FnOnce(&dyn Jni)) {
     if env.is_null() {
         return;
     }
     // SAFETY: the calling thread's `JNIEnv*`, given by the platform for this call.
     let jni = unsafe { RawJni::new(env as usize) };
-    let _ = catch_unwind(AssertUnwindSafe(|| f(&jni)));
+    failure::contain(name, (), || f(&jni));
+    failure::release_after_stop(&jni);
     if jni.exception_check() {
         jni.exception_clear();
     }
@@ -160,7 +164,7 @@ pub unsafe extern "C" fn vigil_rs_runtime_initialize(dll_dir: *const u16, len: u
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_runtime_pump(env: *mut c_void, mc: *mut c_void, scheduled: u32) {
     runtime::note_pump_source(scheduled != 0);
-    with_env(env, |jni| {
+    with_env(e::PUMP, env, |jni| {
         runtime::with_runtime(|rt| rt.pump(jni, Obj(mc as usize)));
     });
 }
@@ -168,7 +172,7 @@ pub extern "C" fn vigil_rs_runtime_pump(env: *mut c_void, mc: *mut c_void, sched
 /// The body of `VigilRenderGlobal.nativeAfterRenderEntities` (the world pass).
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_runtime_render_entities(env: *mut c_void) {
-    with_env(env, |jni| {
+    with_env(e::RENDER_ENTITIES, env, |jni| {
         world_render::after_render_entities(jni, &mut |jni: &dyn Jni, mc: Obj, mc_class: Obj| {
             runtime::with_runtime(|rt| rt.on_render_entities(jni, mc, mc_class));
         });
@@ -178,13 +182,15 @@ pub extern "C" fn vigil_rs_runtime_render_entities(env: *mut c_void) {
 /// The body of `VigilHitboxInstaller.nativeInstallRenderGlobal`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_runtime_install_render_global(env: *mut c_void) {
-    with_env(env, world_render::install_render_global);
+    with_env(e::INSTALL_RENDER_GLOBAL, env, world_render::install_render_global);
 }
 
 /// `Runtime::onSwapBuffers(hdc)`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_runtime_swap_buffers(hdc: u64) {
-    let _ = catch_unwind(|| runtime::with_runtime(|rt| rt.on_swap_buffers(hdc as usize)));
+    failure::contain(e::SWAP_BUFFERS, (), || {
+        runtime::with_runtime(|rt| rt.on_swap_buffers(hdc as usize));
+    });
 }
 
 /// `Runtime::onWindowMessage`: 1 when handled, with its result in `*result`.
@@ -193,10 +199,10 @@ pub extern "C" fn vigil_rs_runtime_swap_buffers(hdc: u64) {
 /// `result` is null or writable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_runtime_window_message(msg: u32, wparam: u64, lparam: i64, result: *mut i64) -> i32 {
-    let (handled, r) = catch_unwind(|| {
+    // Stopped (or failing), every message passes to the game.
+    let (handled, r) = failure::contain(e::WINDOW_MESSAGE, (false, 0), || {
         runtime::with_runtime(|rt| rt.on_window_message(msg, wparam as usize, lparam as isize)).unwrap_or((false, 0))
-    })
-    .unwrap_or((false, 0));
+    });
     if !result.is_null() {
         // SAFETY: the caller's contract.
         unsafe { *result = r as i64 };
@@ -240,7 +246,13 @@ extern "system" fn native_client_pump(env: usize, _cls: usize) {
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
         let jni = unsafe { RawJni::new(env) };
-        if catch_unwind(AssertUnwindSafe(|| bootstrap::client_pump(&jni))).is_err() && jni.exception_check() {
+        // Exceptions are looked at only after a failure, as before the policy (the tape's calls).
+        let ran = failure::contain(e::CLIENT_PUMP, false, || {
+            bootstrap::client_pump(&jni);
+            true
+        });
+        failure::release_after_stop(&jni);
+        if !ran && jni.exception_check() {
             jni.exception_clear();
         }
     }
@@ -284,7 +296,11 @@ pub extern "C" fn vigil_rs_runtime_schedule_pump() {
     }
     // SAFETY: the bootstrap thread's environment, valid while it stays attached (the loop never ends).
     let jni = unsafe { RawJni::new(env) };
-    if catch_unwind(AssertUnwindSafe(|| bootstrap::schedule_pump(&jni))).is_err() && jni.exception_check() {
+    let ran = failure::contain(e::SCHEDULE_PUMP, false, || {
+        bootstrap::schedule_pump(&jni);
+        true
+    });
+    if !ran && jni.exception_check() {
         jni.exception_clear();
     }
 }

@@ -664,6 +664,27 @@ impl Runtime {
         self.initialized
     }
 
+    /// The restart of the failure policy (`failure`, D11): the adapter's caches and bindings are dropped,
+    /// to be resolved again; the engine, services, interface and registry are kept.
+    pub fn restart_adapter(&mut self) {
+        let c = &mut self.core;
+        c.sampler = Sampler::new();
+        c.context = ContextDetector::default();
+        c.chat = ChatReader::default();
+        c.utilities = UtilitiesRuntime::default();
+        crate::game::mc::drop_bindings();
+        crate::game::world_render::drop_bindings();
+    }
+
+    /// After the policy's stop: the menu host screen's global reference is released (once).
+    pub fn release_menu_screen(&mut self, env: &dyn Jni) {
+        let c = &mut self.core;
+        if !c.menu_screen.is_null() {
+            env.delete_global_ref(c.menu_screen);
+            c.menu_screen = Obj::NULL;
+        }
+    }
+
     /// `initialize`: on the bootstrap thread, holding the runtime's lock.
     pub fn initialize(&mut self, dll_directory: &Path, game_window: usize) {
         if self.initialized {

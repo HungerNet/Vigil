@@ -19,6 +19,17 @@ import net.minecraft.client.Minecraft;
 public final class Probe {
     static final List<String> events = new ArrayList<String>();
     static int exitCode = 0;
+    // V15: the script's frames' cost (the loop's work, not its sleep) and the world pass's, with
+    // -Dvigil.probe.timing=<file>.
+    static boolean timing = false;
+    static long frameNs = 0, worldNs = 0, frames = 0;
+    // V13: each script frame's world pass in a framebuffer object (pixels and GL state digests), with
+    // -Dvigil.probe.gl=<file>.
+    static final String glFile = System.getProperty("vigil.probe.gl");
+    static final List<String> glFrames = new ArrayList<String>();
+    static boolean glMissing = false;
+    /** V13: the world pass is being captured (the stand-ins draw as vanilla does). */
+    public static boolean glDrawing = false;
 
     public static void main(String[] args) throws Exception {
         if (args.length != 4) {
@@ -67,8 +78,11 @@ public final class Probe {
         }
         Minecraft mc = new Minecraft();
         System.load(dll);
-        // The game runs while the runtime starts, as it does when Lunar injects it.
-        long deadline = System.currentTimeMillis() + 60000;
+        // The game runs while the runtime starts, as it does when Lunar injects it. With
+        // vigil.probe.goOn (V14: a runtime stopped before it signals) the script runs anyway after the wait.
+        int wait = Integer.getInteger("vigil.probe.readyWait", 60);
+        boolean goOn = Boolean.getBoolean("vigil.probe.goOn");
+        long deadline = System.currentTimeMillis() + wait * 1000L;
         while (true) {
             frame(mc);
             int s = Host.signals();
@@ -78,14 +92,37 @@ public final class Probe {
             }
             if ((s & 1) != 0) break;
             if (System.currentTimeMillis() > deadline) {
-                event("not ready after 60 s");
+                event("not ready after " + wait + " s");
+                if (goOn) break;
                 return 4;
             }
         }
-        event("ready");
+        if ((Host.signals() & 1) != 0) event("ready");
+        timing = true;
         for (int tick = 0; tick < script.ticks; ++tick) {
             script.tick(mc, tick);
             frame(mc);
+        }
+        timing = false;
+        if (glFile != null) {
+            try {
+                PrintWriter g = new PrintWriter(new OutputStreamWriter(new FileOutputStream(glFile), StandardCharsets.UTF_8));
+                g.println(glMissing ? "no framebuffer objects" : "renderer " + Host.glRenderer());
+                for (String l : glFrames) g.println(l);
+                g.close();
+            } catch (java.io.IOException e) {
+                event("gl digests not written: " + e);
+            }
+        }
+        String timingFile = System.getProperty("vigil.probe.timing");
+        if (timingFile != null) {
+            try {
+                PrintWriter t = new PrintWriter(new OutputStreamWriter(new FileOutputStream(timingFile), StandardCharsets.UTF_8));
+                t.println("frames " + frames + " frameNs " + frameNs + " worldNs " + worldNs);
+                t.close();
+            } catch (java.io.IOException e) {
+                event("timing not written: " + e);
+            }
         }
         Faults.report();
         event("done");
@@ -94,6 +131,7 @@ public final class Probe {
 
     /** One pass of the client loop: input, scheduled tasks, the world pass, swap. */
     static void frame(Minecraft mc) {
+        long start = System.nanoTime();
         Faults.inFrame = true;
         Host.pump();
         Faults.inFrame = false;
@@ -101,9 +139,24 @@ public final class Probe {
         for (int i = 0; i + 1 < input.length; i += 2) event("input " + input[i] + " " + input[i + 1]);
         Faults.inFrame = true;
         mc.runScheduledTasks();
+        boolean gl = timing && glFile != null && !glMissing && Host.glBeginWorld();
+        if (timing && glFile != null && !gl) glMissing = true;
+        glDrawing = gl;
+        long world = System.nanoTime();
         mc.renderGlobal.renderEntities(mc.thePlayer, null, 0.5f);
+        world = System.nanoTime() - world;
+        glDrawing = false;
+        if (gl) {
+            long[] d = Host.glEndWorld();
+            glFrames.add("frame " + frames + " pixels=" + Long.toHexString(d[0]) + " state=" + Long.toHexString(d[1]) + " drawn=" + d[2]);
+        }
         Host.swap();
         Faults.inFrame = false;
+        if (timing) {
+            frameNs += System.nanoTime() - start;
+            worldNs += world;
+            ++frames;
+        }
         try {
             Thread.sleep(16);
         } catch (InterruptedException e) {

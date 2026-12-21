@@ -30,6 +30,12 @@
 //         pre-switch code on the C++ view also produced until the P7D completion removed it);
 //         --runtime-reference <out> writes them
 //   VigilShadow --host-bench [--count N]     the cost per frame
+//   VigilShadow --plans [--count N] [--seed S] [--trace <golden>]   every session --primary and --runtime
+//         run (the trace, the corpus, the generated sessions with their host events, marks, history and
+//         settings), as text on standard output, for the Rust runtime's harness (P9_PLAN.md §4.5:
+//         vigil-runtime-harness host|runtime -): per session "session <name>", "marks <hex|->",   (hex "=": empty)
+//         "history <hex|->", "config <frame> <hex json>"..., "event <frame> <kind> <action> <hex key>
+//         <hex name>"..., "frames <n>" and n trace frame lines; "end" after the last session
 //   VigilShadow --all [--count N] [--trace <file>] [--expect <file>]   trace, primary, restart,
 //         host sensitivity
 //   common: --work <dir> (data folders; default ./shadow-work)
@@ -46,6 +52,9 @@
 #include "../../src/shadow/vigil_rs.h"
 #include "../../tests/corpus.h"
 #include "../../tests/generator.h"
+
+#include <fcntl.h>
+#include <io.h>
 
 #include <algorithm>
 #include <cctype>
@@ -1089,9 +1098,41 @@ int runHostBench(int count, std::uint64_t seed) {
     return within ? 0 : 1;
 }
 
+std::string hexOf(const std::string& s) {
+    static const char* digits = "0123456789abcdef";
+    std::string out;
+    out.reserve(s.size() * 2 + 1);
+    for (unsigned char c : s) { out += digits[c >> 4]; out += digits[c & 15]; }
+    return out.empty() ? std::string("=") : out;   // "=": empty ("-": absent)
+}
+
+int runPlans(int count, std::uint64_t seed, const std::string& tracePath) {
+    std::vector<Session> sessions;
+    if (!fixedSessions(tracePath, sessions)) return 2;
+    shadow::EngineHost probe;
+    probe.initialize();
+    _setmode(_fileno(stdout), _O_BINARY);
+    const std::size_t fixed = sessions.size();
+    for (std::size_t i = 0; i < fixed + static_cast<std::size_t>(count); ++i) {
+        const Session s = i < fixed ? sessions[i] : generatedSession(seed, static_cast<int>(i - fixed), probe.schemaPtr());
+        std::string out = "session " + s.name + "\nmarks " + (s.marks.empty() ? "-" : hexOf(s.marks)) + "\nhistory " +
+                          (s.hasHistory ? hexOf(s.history) : "-") + "\n";
+        for (const auto& c : s.configs) out += "config " + std::to_string(c.first) + " " + hexOf(configToJson(c.second, -1)) + "\n";
+        for (const Event& e : s.events) {
+            out += "event " + std::to_string(e.frame) + " " + std::to_string(static_cast<int>(e.kind)) + " " + std::to_string(e.action) + " " +
+                   hexOf(e.key) + " " + hexOf(e.name) + "\n";
+        }
+        out += "frames " + std::to_string(s.frames.size()) + "\n";
+        for (const WorldFrame& f : s.frames) out += traceFrameLine(f) + "\n";
+        if (std::fwrite(out.data(), 1, out.size(), stdout) != out.size()) return 1;
+    }
+    std::fputs("end\n", stdout);
+    return std::fflush(stdout) == 0 ? 0 : 1;
+}
+
 int usage() {
     std::printf("usage: VigilShadow (--trace <f> | --primary | --reference <out> | --restart | --host-sensitivity | --host-bench | --all |\n"
-                "                    --runtime [--runtime-expect <runtime-outputs.txt>] | --runtime-reference <out>)\n"
+                "                    --runtime [--runtime-expect <runtime-outputs.txt>] | --runtime-reference <out> | --plans)\n"
                 "                   [--count N] [--seed S] [--expect <host-sessions.txt>] [--work <dir>]\n"
                 "                   [--marks <f>] [--config <f>] [--history <f>]   (with --trace)\n");
     return 2;
@@ -1106,7 +1147,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--trace" && i + 1 < argc) { trace = argv[++i]; if (mode.empty()) mode = "trace"; }
-        else if (a == "--primary" || a == "--restart" || a == "--host-sensitivity" || a == "--host-bench" || a == "--all" || a == "--runtime") mode = a.substr(2);
+        else if (a == "--primary" || a == "--restart" || a == "--host-sensitivity" || a == "--host-bench" || a == "--all" || a == "--runtime" || a == "--plans") mode = a.substr(2);
         else if (a == "--reference" && i + 1 < argc) { mode = "reference"; referenceOut = argv[++i]; }
         else if (a == "--runtime-reference" && i + 1 < argc) { mode = "runtime"; runtimeOut = argv[++i]; }
         else if (a == "--runtime-expect" && i + 1 < argc) runtimeExpect = argv[++i];
@@ -1128,6 +1169,7 @@ int main(int argc, char** argv) {
     if (mode == "host-sensitivity") return runHostSensitivity(trace);
     if (mode == "host-bench") return runHostBench(count, seed);
     if (mode == "runtime") return runRuntime(count, seed, trace, runtimeExpect, runtimeOut);
+    if (mode == "plans") return runPlans(count, seed, trace);
     int rc = 0;
     if (!trace.empty()) rc |= runTrace(trace);
     rc |= runPrimary(count, seed, trace);

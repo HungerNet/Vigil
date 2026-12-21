@@ -1,10 +1,22 @@
 //! `vigil-runtime-harness`: the runtime's offline tools (P9_PLAN.md §4.2, §4.5).
 //!
 //!   dump <tape> [--out FILE]   the tape as text: its header, then one line per record
-//!   check <tape>               the tape's structure (every call closed on every thread)
+//!   check <tape>               the tape's structure (every call closed on every thread) and its JNI
+//!                              hygiene (vigil_jni::hygiene, V9)
 //!   replay <tape> [--work DIR] strict replay through this runtime (P9_PLAN.md §4.2): every outward call
 //!                              compared and answered from the tape; the first difference with its context.
 //!                              The runtime's data folder is DIR\data (default: a folder in the temp folder)
+//!
+//!   host <plans|-> [--expect host-sessions.txt] [--work DIR]
+//!                              every session of `VigilShadow --plans` through this runtime's engine host
+//!                              (V11): its line must be the frozen reference's (`VigilShadow --primary`)
+//!   text <text.txt>            the runtime's pure text helpers on the inputs of `runtime_text`'s output
+//!                              (V10): every line must be the C++ runtime's
+//!   config-scripts <config-scripts.txt> [--work DIR]
+//!                              the registry's scripts (V12): every config.json must be the C++ registry's
+//!   runtime <plans|-> [--expect runtime-outputs.txt] [--work DIR]
+//!                              the runtime's decisions on the engine's answers after every frame (V10),
+//!                              against the frozen outputs (`VigilShadow --runtime`)
 //!
 //! Exit codes: 0 success, 1 a failed check, 2 a usage or file error.
 
@@ -12,7 +24,10 @@ use std::process::ExitCode;
 use vigil_runtime::vigil_jni::tape::Tape;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape> | replay <tape> [--work DIR]");
+    eprintln!(
+        "usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape> | replay <tape> [--work DIR] |\n\
+         \x20      (host | runtime) <plans|-> [--expect FILE] [--work DIR]"
+    );
     ExitCode::from(2)
 }
 
@@ -21,9 +36,183 @@ fn load(path: &str) -> Result<Tape, String> {
     Tape::parse(data).map_err(|e| format!("{path}: {e}"))
 }
 
+/// `text`: every line of the C++ helpers' output recomputed by this runtime.
+fn text(path: &str) -> ExitCode {
+    let content = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let mut n = 0;
+    for (i, line) in content.lines().enumerate() {
+        match vigil_runtime::fixtures::text_line(line) {
+            Ok(None) => {}
+            Ok(Some(ours)) if ours == line => n += 1,
+            Ok(Some(ours)) => {
+                println!("FAIL text line {}: the C++ runtime: {line}\n     this runtime:  {ours}", i + 1);
+                return ExitCode::from(1);
+            }
+            Err(e) => {
+                eprintln!("{path}:{}: {e}", i + 1);
+                return ExitCode::from(2);
+            }
+        }
+    }
+    println!("ok: text: {n} outputs of the pure text helpers equal the C++ runtime's");
+    ExitCode::SUCCESS
+}
+
+/// `config-scripts`: the registry's scripts, against the C++ registry's output.
+fn config_scripts(path: &str, rest: &[String]) -> ExitCode {
+    let work = match rest {
+        [] => std::env::temp_dir().join(format!("vigil-config-scripts-{}", std::process::id())),
+        [flag, dir] if flag == "--work" => std::path::PathBuf::from(dir),
+        _ => return usage(),
+    };
+    let expected = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let ours = match vigil_runtime::fixtures::config_scripts(&work) {
+        Ok(t) => t,
+        Err(e) => {
+            println!("FAIL config-scripts: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    let (want, got): (Vec<&str>, Vec<&str>) = (expected.lines().collect(), ours.lines().collect());
+    for i in 0..want.len().max(got.len()) {
+        let (w, g) = (want.get(i).copied().unwrap_or("(none)"), got.get(i).copied().unwrap_or("(none)"));
+        if w != g {
+            println!("FAIL config-scripts line {}: the C++ registry: {w}\n     this registry:  {g}", i + 1);
+            return ExitCode::from(1);
+        }
+    }
+    println!(
+        "ok: config-scripts: {} scripts, every config.json equal to the C++ registry's",
+        got.len().saturating_sub(1)
+    );
+    ExitCode::SUCCESS
+}
+
+/// `host` and `runtime`: the plans' sessions through the engine host, against a frozen reference.
+fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
+    use std::io::BufRead;
+    use vigil_runtime::host_parity::{self as hp, Observer, PlanReader};
+    let (mut expect, mut work) = (None, std::env::temp_dir().join(format!("vigil-host-parity-{}", std::process::id())));
+    let mut i = 0;
+    while i < rest.len() {
+        match (rest[i].as_str(), rest.get(i + 1)) {
+            ("--expect", Some(v)) => expect = Some(v.clone()),
+            ("--work", Some(v)) => work = std::path::PathBuf::from(v),
+            _ => return usage(),
+        }
+        i += 2;
+    }
+    let prefix = if runtime { "runtime " } else { "host " };
+    let reference = match &expect {
+        Some(f) => match std::fs::read_to_string(f) {
+            Ok(t) => Some(hp::load_reference(&t, prefix)),
+            Err(e) => {
+                eprintln!("{f}: {e}");
+                return ExitCode::from(2);
+            }
+        },
+        None => None,
+    };
+    let input: Box<dyn BufRead> = if path == "-" {
+        Box::new(std::io::BufReader::with_capacity(1 << 20, std::io::stdin()))
+    } else {
+        match std::fs::File::open(path) {
+            Ok(f) => Box::new(std::io::BufReader::with_capacity(1 << 20, f)),
+            Err(e) => {
+                eprintln!("{path}: {e}");
+                return ExitCode::from(2);
+            }
+        }
+    };
+    let mut plans = PlanReader::new(input);
+    let mut probe = vigil_runtime::host::EngineHost::new();
+    probe.initialize();
+    let schema = probe.schema().clone();
+    let dir = work.join("host");
+    let (mut n, mut failed, mut matched, mut missing, mut frames, mut outputs) =
+        (0usize, 0usize, 0usize, 0usize, 0usize, 0u64);
+    loop {
+        let s = match plans.next_session() {
+            Ok(Some(s)) => s,
+            Ok(None) => break,
+            Err(e) => {
+                eprintln!("the plans: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        n += 1;
+        let mut check = hp::RuntimeCheck::default();
+        let obs: &mut dyn Observer = if runtime { &mut check } else { &mut () };
+        let r = hp::run_host(&s, &dir, &schema, obs);
+        frames += r.frames;
+        let line = if runtime { hp::runtime_line(&s.name, &check) } else { hp::session_line(&s.name, &r) };
+        outputs += check.outputs;
+        let mut why = hp::host_verdict(&r);
+        if why.is_empty() && runtime && check.frames != s.frames.len() {
+            why = format!("the runtime ran {} of {} frames", check.frames, s.frames.len());
+        }
+        if why.is_empty()
+            && let Some(reference) = &reference
+        {
+            match reference.get(&s.name) {
+                None => missing += 1,
+                Some(l) if *l == line => matched += 1,
+                Some(l) => why = format!("differs from the frozen reference\n     frozen: {l}\n     now:    {line}"),
+            }
+        }
+        if !why.is_empty() {
+            println!("{}{}: {why}", prefix, s.name);
+            failed += 1;
+            if failed >= 5 {
+                break;
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&work);
+    let what = if runtime {
+        format!("{outputs} runtime outputs folded")
+    } else {
+        "engine digests, dumps and files folded".into()
+    };
+    println!("{}{n} sessions, {frames} frames through this runtime's engine host; {what}", prefix);
+    if reference.is_some() {
+        println!(
+            "{}against the frozen reference: {matched} sessions identical{}",
+            prefix,
+            if missing > 0 { format!(", {missing} not in the reference") } else { String::new() }
+        );
+        if missing > 0 && failed == 0 {
+            println!("FAIL {}the reference lacks sessions", prefix);
+            return ExitCode::from(1);
+        }
+    }
+    if failed > 0 { ExitCode::from(1) } else { ExitCode::SUCCESS }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (Some(cmd), Some(path)) = (args.first(), args.get(1)) else { return usage() };
+    if cmd == "text" {
+        return text(path);
+    }
+    if cmd == "config-scripts" {
+        return config_scripts(path, &args[2..]);
+    }
+    if cmd == "host" || cmd == "runtime" {
+        return sessions(cmd == "runtime", path, &args[2..]);
+    }
     let tape = match load(path) {
         Ok(t) => t,
         Err(e) => {
@@ -57,7 +246,20 @@ fn main() -> ExitCode {
                     calls[2],
                     if tape.truncated { "; the tape ends at its cap or with the process" } else { "" }
                 );
-                ExitCode::SUCCESS
+                // The JNI invariants of P9_PLAN.md §4.2 on this tape by itself (V9).
+                let h = vigil_runtime::vigil_jni::hygiene::check(&tape);
+                if h.violations.is_empty() {
+                    println!(
+                        "ok: JNI hygiene: {} calls, {} exceptions seen, each cleared; no reference used after its delete",
+                        h.calls, h.exceptions
+                    );
+                    ExitCode::SUCCESS
+                } else {
+                    for v in &h.violations {
+                        println!("FAIL JNI hygiene: {v}");
+                    }
+                    ExitCode::from(1)
+                }
             }
             Err(e) => {
                 println!("FAIL {e}");

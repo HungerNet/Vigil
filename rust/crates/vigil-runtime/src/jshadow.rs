@@ -294,6 +294,12 @@ impl Shadow {
     }
 
     fn read(&mut self, env: &dyn Jni, mc: Obj, step: Step, now: f64, cpp: &CppSide<'_>) -> Vec<Value> {
+        // V14: the probe's planted failures of the shadow itself.
+        match crate::game::failure::planted() {
+            Some("shadow-write") => env.set_object_field(mc, vigil_jni::jni::Fid(0), Obj::NULL),
+            Some("shadow-panic") => panic!("planted by the probe"),
+            _ => {}
+        }
         let c = &cpp.values;
         match step {
             Step::Server => {

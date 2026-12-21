@@ -8,15 +8,44 @@
   shadow  the probe game with the C++ runtime driving and the live JNI shadow on (§4.3, V7 in the
           probe): no tape (the shadow does not run while one records); the events must equal the
           C++ runtime's expected events (the shadow never writes), and the shadow must neither
-          stop, suspend nor write a difference file.
+          stop, suspend nor write a difference file. Without CheckJNI: the shadow's cost budget
+          (2 ms per pump) is a real game's.
 
   runtime_parity.py probe --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
                           --work <dir> [--script NAME ...] [--variant NAME ...] [--runtime cpp|rust]
 
+  failure the D11 failure policy (V14): the bedwars script with a panic planted in one runtime entry
+          at a time (VIGIL_PROBE_PANIC) under the Rust runtime, then in the live JNI shadow (a refused
+          write, a panic) under the C++ runtime. The game must run to its end every time; the runtime
+          restarts once (exactly), stops at the second failure (an entry the script reaches every frame
+          must stop), and then passes every window message to the game;
+          the shadow stops alone and the game's events are the C++ runtime's.
+
+  runtime_parity.py failure --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--entry NAME ...]
+
+  perf    V15: the bedwars script's frame cost and world-pass cost, the C++ runtime against the Rust
+          runtime (no recorder, no shadow, no CheckJNI), best of 5 each, alternating; the Rust runtime
+          must be at most 1.10 x the C++ one. Reports Vigil.dll's size, imports and exports.
+
+  runtime_parity.py perf --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--runs N]
+
+  gl      V13: the world pass's GL drawing. The bedwars script with each frame's world pass drawn into a
+          framebuffer object (a fixed camera and state, VigilProbeHost.dll): the pixels' digest, the
+          digest of the GL state the pass left, and the pixels drawn. The Rust runtime's frames must
+          equal the C++ runtime's in the same run; on the renderer the frozen fixture
+          (tests/fixtures/runtime/highlight-gl.txt) was taken on, both must also equal it. Without
+          framebuffer objects (GDI's GL 1.1) it exits 77.
+
+  runtime_parity.py gl --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--update]
+
 Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
 fallback names, tools/ci/probe_classes.py), missing-<member class>, and fault-<point> (a Java
 exception or null at a chosen read or write; the idle script reaches none of them, so it skips
-them). Each script and variant has its expected events in tests/probe-game/expected.
+them). Each script and variant has its expected events in tests/probe-game/expected, and the C++
+runtime's CheckJNI warning kinds (V9: no other runtime may add a kind). Every tape is checked by
+`vigil-runtime-harness check` (its structure and JNI hygiene, §4.2) before its strict replay.
+--runtime plain runs the C++ runtime without the recorder: its events must be the recording run's
+(V3, the recorder's transparency).
 
 Every run has its own data folder under --work, named by VIGIL_DATA_DIR (G8): nothing reads or writes
 the real %LOCALAPPDATA%\\Vigil. Identity lookups are off in the probe's configuration, and a tape that
@@ -27,6 +56,7 @@ import probe_classes
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -41,7 +71,18 @@ FAULTS = ["health-throws", "nethandler-null", "chat-throws", "scoreboard-null", 
 VARIANTS = (["mcp", "obfuscated"] + [f"missing-{m}" for m in probe_classes.MISSING]
             + [f"fault-{f}" for f in FAULTS])
 OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
-RUNTIME_SWITCH = {"cpp": 1, "rust": 2, "shadow": 1}
+# cpp and rust record a tape; plain is the C++ runtime with neither the recorder nor the shadow (V3: its
+# events must equal the recording run's); shadow is the probe's shadow subcommand.
+RUNTIME_SWITCH = {"cpp": 1, "rust": 2, "plain": 1, "shadow": 1, "failure": 2, "perf-cpp": 1, "perf-rust": 2,
+                  "gl-cpp": 1, "gl-rust": 2}
+PERF_LIMIT = 1.10  # V15: Rust at most 1.10 x C++
+# The runtime entries (game/failure.rs), and the shadow's own planted failures (the C++ runtime drives).
+ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "window-message",
+           "client-pump", "schedule-pump"]
+SHADOW_PLANTS = {"shadow-write": "refused", "shadow-panic": "a panic in"}
+# V14: the entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
+EVERY_FRAME = {"pump", "render-entities", "swap-buffers", "window-message", "schedule-pump"}
+HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # V13, recorded from C++
 
 
 def jdk_tool(name):
@@ -80,7 +121,7 @@ def variant_classes(work, classes, variant):
 
 def probe_config(runtime):
     return {"settings": {
-        "diagnostics.recordTape": runtime != "shadow",
+        "diagnostics.recordTape": runtime in ("cpp", "rust"),  # failure: the Rust runtime, no recorder
         "diagnostics.jniShadow": runtime == "shadow",
         "diagnostics.runtime": RUNTIME_SWITCH[runtime],
         "identity.skinDenick": False,
@@ -109,9 +150,9 @@ def probe_marks():
         "reasons": ["KillAura"], "note": "", "confidenceAtConfirm": -1.0, "origin": "probe"}}}
 
 
-def run_probe(args, classes, script, variant):
+def run_probe(args, classes, script, variant, panic=None):
     """Runs one script; returns (exit code, events, tape path or None, data folder)."""
-    run_dir = args.work / f"{script}.{variant}-{args.runtime}"
+    run_dir = args.work / f"{script}.{variant}-{args.runtime}{'.' + panic if panic else ''}"
     if run_dir.exists():
         shutil.rmtree(run_dir)
     data = run_dir / "data"
@@ -122,9 +163,24 @@ def run_probe(args, classes, script, variant):
     out = run_dir / "events.txt"
     env = dict(os.environ)
     env["VIGIL_DATA_DIR"] = str(data)
+    env.pop("VIGIL_PROBE_PANIC", None)
+    if panic:
+        env["VIGIL_PROBE_PANIC"] = panic
     java = jdk_tool("java")
     fault = [f"-Dvigil.probe.fault={variant[len('fault-'):]}"] if variant.startswith("fault-") else []
-    cmd = [java, "-Xcheck:jni", *fault, "-cp", str(classes), "vigilprobe.Probe",
+    # The shadow's 2 ms budget is a real game's: no CheckJNI, which slows every JNI call (V9 is the
+    # recording and plain runs').
+    timed = args.runtime.startswith("perf-")
+    gl = args.runtime.startswith("gl-")
+    checkjni = [] if args.runtime == "shadow" or timed or gl else ["-Xcheck:jni"]
+    if timed:
+        fault = fault + [f"-Dvigil.probe.timing={run_dir / 'timing.txt'}"]
+    if gl:
+        fault = fault + [f"-Dvigil.probe.gl={run_dir / 'gl.txt'}"]
+    # A runtime stopped before it signals ready (V14) leaves the game running: the script goes on.
+    if args.runtime == "failure":
+        fault += ["-Dvigil.probe.readyWait=15", "-Dvigil.probe.goOn=true"]
+    cmd = [java, *checkjni, *fault, "-cp", str(classes), "vigilprobe.Probe",
            str(args.host), str(args.dll), script, str(out)]
     try:
         p = subprocess.run(cmd, env=env, cwd=str(run_dir), capture_output=True, text=True, timeout=180,
@@ -148,6 +204,37 @@ def harness(args, *rest):
         if p.returncode & 0xFFFFFFFF != DLL_INIT_FAILED:
             break
     return p.returncode, p.stdout + p.stderr
+
+
+CHECKJNI = re.compile(r"^(WARNING|FATAL ERROR) in native method: (.*)$")
+
+
+def checkjni_kinds(java_out):
+    """The CheckJNI warning kinds of a run (V9): the message, with the JNI function's V/A/plain
+    variant folded (the C++ runtime calls CallIntMethodV where the Rust one calls CallIntMethodA)."""
+    kinds = set()
+    for line in java_out.splitlines():
+        m = CHECKJNI.match(line.strip())
+        if m:
+            kinds.add(re.sub(r"\b(\w+Method)[VA]\b", r"\1", re.sub(r"0x[0-9a-fA-F]+", "0x?", m.group(0))))
+    return kinds
+
+
+def check_checkjni(args, tag, run_dir, name):
+    """No CheckJNI warning kind that the C++ runtime's run of the same script and variant has not."""
+    java_out = (run_dir / "java.out.txt").read_text(encoding="utf-8", errors="replace")
+    kinds = checkjni_kinds(java_out)
+    baseline_file = EXPECTED / name.replace(".events.txt", ".checkjni.txt")
+    if args.update_events:
+        baseline_file.write_text("".join(k + "\n" for k in sorted(kinds)), encoding="utf-8", newline="\n")
+    if not baseline_file.exists():
+        print(f"FAIL {tag}: {baseline_file} is missing (write it with probe --runtime cpp --update-events)")
+        return 1
+    new = sorted(kinds - set(baseline_file.read_text(encoding="utf-8").splitlines()))
+    if new:
+        print(f"FAIL {tag}: a CheckJNI warning kind the C++ runtime does not have: {new[0]}")
+        return 1
+    return 0
 
 
 def check_shadow(tag, data, n_events):
@@ -185,7 +272,7 @@ def run_one(args, classes, script, variant):
     expected_file = EXPECTED / name
     if args.update_events:
         EXPECTED.mkdir(exist_ok=True)
-        if args.runtime == "shadow":
+        if args.runtime != "cpp":
             print(f"FAIL {tag}: expected events are written from the C++ runtime (probe --runtime cpp)")
             return 1
         expected_file.write_text("".join(e + "\n" for e in events), encoding="utf-8", newline="\n")
@@ -199,8 +286,13 @@ def run_one(args, classes, script, variant):
         want = expected[first] if first < len(expected) else "(no more events)"
         print(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}")
         return 1
+    if args.runtime != "shadow" and check_checkjni(args, tag, data.parent, name):
+        return 1
     if args.runtime == "shadow":
         return check_shadow(tag, data, len(events))
+    if args.runtime == "plain":
+        print(f"ok   {tag}: {len(events)} events, as with the recorder on (V3)")
+        return 0
     if not tape:
         print(f"FAIL {tag}: no tape was recorded")
         return 1
@@ -211,6 +303,11 @@ def run_one(args, classes, script, variant):
     (tape.parent / (tape.stem + ".txt")).write_text(dump, encoding="utf-8")
     if "httpGet" in dump:
         print(f"FAIL {tag}: the probe made a network request")
+        return 1
+    rc, hygiene = harness(args, "check", tape)
+    if rc != 0:
+        bad = [l for l in hygiene.splitlines() if l.startswith("FAIL")]
+        print(f"FAIL {tag}: {bad[0] if bad else hygiene.strip()[:400]}")
         return 1
     rc, report = harness(args, "replay", tape, "--work", tape.parent.parent.parent / "replay")
     (tape.parent.parent.parent / "replay.txt").write_text(report, encoding="utf-8")
@@ -244,6 +341,219 @@ def cmd_probe(args):
     return 1 if failures else 0
 
 
+def run_failure(args, classes, panic):
+    """One planted failure (V14); returns 0 or 1."""
+    shadow = panic in SHADOW_PLANTS
+    args.runtime = "shadow" if shadow else "failure"
+    code, events, _, data = run_probe(args, classes, "bedwars", "mcp", panic)
+    tag = f"bedwars {panic} ({'cpp, the JNI shadow' if shadow else 'rust'})"
+    if code == SKIP:
+        print(f"SKIP {tag}: no GL window")
+        return SKIP
+    if code != 0 or "done" not in events:
+        print(f"FAIL {tag}: the game did not run to its end (exit {code}); events: {events[-3:]}")
+        return 1
+    log = (data / "logs" / "runtime.log").read_text(encoding="utf-8", errors="replace") \
+        if (data / "logs" / "runtime.log").exists() else ""
+    if shadow:
+        expected = (EXPECTED / "bedwars.events.txt").read_text(encoding="utf-8").splitlines()
+        stops = [l for l in log.splitlines() if "JNI shadow stopped" in l]
+        if not stops or SHADOW_PLANTS[panic] not in stops[0]:
+            print(f"FAIL {tag}: the shadow did not stop on its failure: {stops[:1]}")
+            return 1
+        if "the runtime failed" in log:
+            print(f"FAIL {tag}: the shadow's failure reached the runtime")
+            return 1
+        if events != expected:
+            print(f"FAIL {tag}: the game's events are not the C++ runtime's")
+            return 1
+        print(f"ok   {tag}: the shadow stopped alone ({stops[0].split('JNI shadow stopped: ')[-1]}); "
+              f"{len(events)} events, the C++ runtime's")
+        return 0
+    restarts = log.count("the runtime failed in ")
+    stops = log.count("the runtime failed again in ")
+    restarted = f"the runtime failed in {panic} " in log
+    stopped = stops > 0
+    if not restarted:
+        print(f"FAIL {tag}: no restart in the log (was the entry reached?)")
+        return 1
+    # D11: one restart, then a stop at the next failure (every frame's entries fail again).
+    if restarts != 1 or stops > 1 or (panic in EVERY_FRAME and not stopped):
+        print(f"FAIL {tag}: {restarts} restarts and {stops} stops in the log; the policy is one restart, then a stop"
+              f"{' (the entry runs every frame)' if panic in EVERY_FRAME else ''}")
+        return 1
+    passed = [e for e in events if e.startswith("input ")]
+    # Stopped before the script's Right Shift: the key down the menu would take reaches the game.
+    if stopped and "input 256 16" not in passed:
+        print(f"FAIL {tag}: stopped, yet a window message did not reach the game: {passed}")
+        return 1
+    if "ready" not in events:
+        tag += " (stopped before it signalled ready)"
+    print(f"ok   {tag}: restarted once{', then stopped' if stopped else ''}; the game ran to its end "
+          f"({len(events)} events{'; every window message passed: ' + ' '.join(p[6:] for p in passed) if stopped else ''})")
+    return 0
+
+
+def cmd_failure(args):
+    if not jdk_tool("java") or not jdk_tool("javac"):
+        print("SKIP: no JDK (javac and java)")
+        return SKIP
+    for f in (args.dll, args.host):
+        if not f.exists():
+            print(f"FAIL: {f} does not exist")
+            return 1
+    args.work.mkdir(parents=True, exist_ok=True)
+    classes = compile_probe(args.work)
+    args.update_events = False
+    failures = 0
+    for panic in args.entry or ENTRIES + list(SHADOW_PLANTS):
+        result = run_failure(args, classes, panic)
+        if result == SKIP:
+            return SKIP
+        failures += result
+    return 1 if failures else 0
+
+
+def pe_summary(path):
+    """Vigil.dll's imported DLLs and exported names, from its PE headers."""
+    b = path.read_bytes()
+    u16 = lambda o: int.from_bytes(b[o:o + 2], "little")
+    u32 = lambda o: int.from_bytes(b[o:o + 4], "little")
+    pe = u32(0x3C)
+    nsec, opt_size = u16(pe + 6), u16(pe + 20)
+    opt = pe + 24
+    dirs = opt + (112 if u16(opt) == 0x20B else 96)
+    secs = [(u32(s + 12), u32(s + 8), u32(s + 20)) for s in (opt + opt_size + 40 * i for i in range(nsec))]
+
+    def off(rva):
+        for va, size, raw in secs:
+            if va <= rva < va + max(size, 1):
+                return rva - va + raw
+        raise ValueError(f"rva {rva:#x} outside the sections")
+
+    def cstr(o):
+        return b[o:b.index(b"\0", o)].decode("ascii", "replace")
+
+    exports = []
+    if u32(dirs):
+        e = off(u32(dirs))
+        names, count = off(u32(e + 32)), u32(e + 24)
+        exports = [cstr(off(u32(names + 4 * i))) for i in range(count)]
+    imports = []
+    if u32(dirs + 8):
+        d = off(u32(dirs + 8))
+        while u32(d + 12):
+            imports.append(cstr(off(u32(d + 12))))
+            d += 20
+    return imports, exports
+
+
+def cmd_perf(args):
+    if not jdk_tool("java") or not jdk_tool("javac"):
+        print("SKIP: no JDK (javac and java)")
+        return SKIP
+    for f in (args.dll, args.host):
+        if not f.exists():
+            print(f"FAIL: {f} does not exist")
+            return 1
+    imports, exports = pe_summary(args.dll)
+    print(f"     Vigil.dll: {args.dll.stat().st_size} bytes; {len(exports)} exports ({', '.join(exports)}); "
+          f"imports {', '.join(sorted(imports, key=str.lower))}")
+    args.work.mkdir(parents=True, exist_ok=True)
+    classes = compile_probe(args.work)
+    args.update_events = False
+    best = {}
+    for i in range(args.runs):
+        for runtime in ("perf-cpp", "perf-rust"):
+            args.runtime = runtime
+            code, events, _, data = run_probe(args, classes, "bedwars", "mcp")
+            if code == SKIP:
+                print("SKIP: no GL window")
+                return SKIP
+            timing = data.parent / "timing.txt"
+            if code != 0 or "done" not in events or not timing.exists():
+                print(f"FAIL bedwars ({runtime}, run {i + 1}): exit {code}; events: {events[-3:]}")
+                return 1
+            f = timing.read_text(encoding="utf-8").split()
+            frames, frame_ns, world_ns = int(f[1]), int(f[3]), int(f[5])
+            cost = (frame_ns / frames / 1e6, world_ns / frames / 1e6)
+            old = best.get(runtime)
+            best[runtime] = cost if old is None else (min(old[0], cost[0]), min(old[1], cost[1]))
+    cpp, rust = best["perf-cpp"], best["perf-rust"]
+    failures = 0
+    for what, c, r in (("frame", cpp[0], rust[0]), ("world pass", cpp[1], rust[1])):
+        ratio = r / c if c else 1.0
+        ok = ratio <= PERF_LIMIT
+        failures += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} bedwars {what} cost, best of {args.runs}: C++ {c:.3f} ms, Rust {r:.3f} ms "
+              f"({ratio:.2f} x; at most {PERF_LIMIT:.2f})")
+    return 1 if failures else 0
+
+
+def cmd_gl(args):
+    if not jdk_tool("java") or not jdk_tool("javac"):
+        print("SKIP: no JDK (javac and java)")
+        return SKIP
+    for f in (args.dll, args.host):
+        if not f.exists():
+            print(f"FAIL: {f} does not exist")
+            return 1
+    args.work.mkdir(parents=True, exist_ok=True)
+    classes = compile_probe(args.work)
+    args.update_events = False
+    got = {}
+    for runtime in ("gl-cpp", "gl-rust"):
+        args.runtime = runtime
+        code, events, _, data = run_probe(args, classes, "bedwars", "mcp")
+        if code == SKIP:
+            print("SKIP: no GL window")
+            return SKIP
+        gl = data.parent / "gl.txt"
+        if code != 0 or "done" not in events or not gl.exists():
+            print(f"FAIL bedwars ({runtime}): exit {code}; events: {events[-3:]}")
+            return 1
+        if events != (EXPECTED / "bedwars.events.txt").read_text(encoding="utf-8").splitlines():
+            print(f"FAIL bedwars ({runtime}): the events differ from bedwars.events.txt")
+            return 1
+        got[runtime] = gl.read_text(encoding="utf-8").splitlines()
+    cpp, rust = got["gl-cpp"], got["gl-rust"]
+    if cpp and cpp[0] == "no framebuffer objects":
+        print("SKIP: no framebuffer objects (GDI's GL 1.1)")
+        return SKIP
+    frames = cpp[1:]
+    drawn = sum(1 for l in frames if not l.endswith(" drawn=0"))
+    if not frames or not drawn:
+        print(f"FAIL: {len(frames)} frames, {drawn} with pixels drawn: the world pass drew nothing to compare")
+        return 1
+    if rust != cpp:
+        diff = next((i for i, (a, b) in enumerate(zip(cpp, rust)) if a != b), min(len(cpp), len(rust)))
+        a = cpp[diff] if diff < len(cpp) else "<end>"
+        b = rust[diff] if diff < len(rust) else "<end>"
+        print(f"FAIL world-pass GL: the Rust runtime differs from C++ at line {diff + 1}:\n  C++  {a}\n  Rust {b}")
+        return 1
+    renderer = cpp[0]
+    print(f"ok   world-pass GL, C++ against Rust: {len(frames)} frames ({drawn} drawing) identical in pixels and "
+          f"GL state; {renderer}")
+    if args.update:
+        HIGHLIGHT_GL.write_bytes(("\n".join(cpp) + "\n").encode("utf-8"))
+        print(f"     wrote {HIGHLIGHT_GL.relative_to(ROOT)}")
+        return 0
+    if not HIGHLIGHT_GL.exists():
+        print(f"FAIL: {HIGHLIGHT_GL.relative_to(ROOT)} does not exist (--update records it)")
+        return 1
+    frozen = HIGHLIGHT_GL.read_text(encoding="utf-8").splitlines()
+    if not frozen or frozen[0] != renderer:
+        print(f"note the frozen fixture was taken on another renderer ({frozen[0] if frozen else 'empty'}): "
+              f"the live C++ comparison stands alone")
+        return 0
+    if frozen != cpp:
+        diff = next((i for i, (a, b) in enumerate(zip(frozen, cpp)) if a != b), min(len(frozen), len(cpp)))
+        print(f"FAIL world-pass GL: the runtimes differ from the frozen fixture at line {diff + 1}")
+        return 1
+    print(f"ok   world-pass GL equals the frozen fixture ({HIGHLIGHT_GL.relative_to(ROOT)})")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -262,8 +572,27 @@ def main():
         s.add_argument(a, type=Path, required=True)
     s.add_argument("--script", action="append")
     s.add_argument("--variant", action="append", choices=VARIANTS)
+    f = sub.add_parser("failure")
+    for a in ("--dll", "--host", "--work"):
+        f.add_argument(a, type=Path, required=True)
+    f.add_argument("--entry", action="append", choices=ENTRIES + list(SHADOW_PLANTS))
+    q = sub.add_parser("perf")
+    for a in ("--dll", "--host", "--work"):
+        q.add_argument(a, type=Path, required=True)
+    q.add_argument("--runs", type=int, default=5)
+    g = sub.add_parser("gl")
+    for a in ("--dll", "--host", "--work"):
+        g.add_argument(a, type=Path, required=True)
+    g.add_argument("--update", action="store_true",
+                   help="record tests/fixtures/runtime/highlight-gl.txt from this run (review the change)")
     args = ap.parse_args()
     args.work = args.work.resolve()
+    if args.cmd == "gl":
+        return cmd_gl(args)
+    if args.cmd == "perf":
+        return cmd_perf(args)
+    if args.cmd == "failure":
+        return cmd_failure(args)
     if args.cmd == "shadow":
         args.runtime, args.harness, args.update_events = "shadow", None, False
     return cmd_probe(args)

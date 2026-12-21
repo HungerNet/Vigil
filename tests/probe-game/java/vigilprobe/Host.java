@@ -1,7 +1,7 @@
 // The probe's native side (tests/probe-game/host/probe_host.cpp, VigilProbeHost.dll).
 package vigilprobe;
 
-final class Host {
+public final class Host {
     private Host() {
     }
 
@@ -22,4 +22,17 @@ final class Host {
 
     /** (message, wParam) pairs that reached the game's window procedure since the last call. */
     static native long[] takeInput();
+
+    /** V13: binds a framebuffer object for the world pass (a fixed camera and state); false without one. */
+    static native boolean glBeginWorld();
+
+    /** V13: {pixels digest, GL state digest, pixels drawn} after the world pass; the framebuffer unbound. */
+    static native long[] glEndWorld();
+
+    /** V13: vanilla RenderGlobal.drawOutlinedBoundingBox, for the stand-in while the world pass is captured. */
+    public static native void drawOutlinedBox(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                                              int red, int green, int blue, int alpha);
+
+    /** V13: the renderer the digests were taken on. */
+    static native String glRenderer();
 }

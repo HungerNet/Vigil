@@ -8,6 +8,7 @@ pub mod chat;
 pub mod chat_language;
 pub mod class_finder;
 pub mod context;
+pub mod failure;
 pub mod jvm;
 pub mod mc;
 pub mod minecraft_util;

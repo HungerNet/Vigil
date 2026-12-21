@@ -475,6 +475,12 @@ pub fn play_sound(env: &dyn Jni, mc: Obj, sound_name: &CStr, pitch: f32) {
 static CURRENT_SCREEN_FID: Mutex<Fid> = Mutex::new(Fid(0));
 static DISPLAY_SCREEN_MID: Mutex<Mid> = Mutex::new(Mid(0));
 
+/// The runtime's restart (D11): the screen member IDs are resolved again.
+pub fn drop_bindings() {
+    *CURRENT_SCREEN_FID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Fid(0);
+    *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Mid(0);
+}
+
 /// `currentScreen`: Minecraft's open screen (a local reference), or null.
 pub fn current_screen(env: &dyn Jni, mc: Obj) -> Obj {
     if mc.is_null() {

@@ -95,6 +95,12 @@ fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The runtime's restart (D11): the world pass's bindings are resolved again (the hook classes and the
+/// installed hook stay).
+pub fn drop_bindings() {
+    state().cache = Cache::default();
+}
+
 /// The native entry points the hook classes bind (`Java_VigilRenderGlobal_nativeAfterRenderEntities`,
 /// `Java_VigilHitboxInstaller_nativeInstallRenderGlobal`), as function addresses. The runtime's
 /// entries (src/sys) set them; they wrap [`after_render_entities`] and [`install_render_global`].

@@ -7,11 +7,16 @@
 //
 // The launcher's handshake objects (Local\Vigil.Ready/Failed.<pid>, FailReason) are created here, so
 // a startup failure signals the probe instead of raising a message box.
+//
+// V13 (the world pass's GL drawing): glBeginWorld binds a framebuffer object (the window's own pixels
+// are undefined off-screen) with a fixed camera and a Minecraft-like state; glEndWorld reads its pixels
+// and the GL state the world pass left, as digests. Without framebuffer objects (GDI's GL 1.1) they say so.
 #include <windows.h>
 #include <GL/gl.h>
 
 #include <jni.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <mutex>
 #include <string>
@@ -45,6 +50,66 @@ LRESULT CALLBACK gameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     default:
         return DefWindowProcA(hwnd, msg, wParam, lParam);
     }
+}
+
+// ── V13: the world pass into a framebuffer object ──────────────────────────────────────────────
+
+constexpr GLenum kFramebuffer = 0x8D40, kRenderbuffer = 0x8D41, kRgba8 = 0x8058, kDepth24 = 0x81A6,
+                 kColorAttachment0 = 0x8CE0, kDepthAttachment = 0x8D00, kFramebufferComplete = 0x8CD5;
+
+struct Fbo {
+    bool tried = false, ok = false;
+    GLuint fbo = 0, color = 0, depth = 0;
+    GLsizei w = 0, h = 0;
+    void(APIENTRY* genFramebuffers)(GLsizei, GLuint*) = nullptr;
+    void(APIENTRY* bindFramebuffer)(GLenum, GLuint) = nullptr;
+    void(APIENTRY* genRenderbuffers)(GLsizei, GLuint*) = nullptr;
+    void(APIENTRY* bindRenderbuffer)(GLenum, GLuint) = nullptr;
+    void(APIENTRY* renderbufferStorage)(GLenum, GLenum, GLsizei, GLsizei) = nullptr;
+    void(APIENTRY* framebufferRenderbuffer)(GLenum, GLenum, GLenum, GLuint) = nullptr;
+    GLenum(APIENTRY* checkFramebufferStatus)(GLenum) = nullptr;
+};
+Fbo g_fbo;
+
+template <typename F>
+bool proc(F& out, const char* name) {
+    out = reinterpret_cast<F>(wglGetProcAddress(name));
+    return out != nullptr;
+}
+
+bool fboReady() {
+    if (g_fbo.tried) return g_fbo.ok;
+    g_fbo.tried = true;
+    Fbo& f = g_fbo;
+    if (!g_hwnd || !proc(f.genFramebuffers, "glGenFramebuffers") || !proc(f.bindFramebuffer, "glBindFramebuffer") ||
+        !proc(f.genRenderbuffers, "glGenRenderbuffers") || !proc(f.bindRenderbuffer, "glBindRenderbuffer") ||
+        !proc(f.renderbufferStorage, "glRenderbufferStorage") || !proc(f.framebufferRenderbuffer, "glFramebufferRenderbuffer") ||
+        !proc(f.checkFramebufferStatus, "glCheckFramebufferStatus")) {
+        return false;
+    }
+    RECT r{};
+    GetClientRect(g_hwnd, &r);
+    f.w = r.right - r.left;
+    f.h = r.bottom - r.top;
+    f.genFramebuffers(1, &f.fbo);
+    f.bindFramebuffer(kFramebuffer, f.fbo);
+    f.genRenderbuffers(1, &f.color);
+    f.bindRenderbuffer(kRenderbuffer, f.color);
+    f.renderbufferStorage(kRenderbuffer, kRgba8, f.w, f.h);
+    f.framebufferRenderbuffer(kFramebuffer, kColorAttachment0, kRenderbuffer, f.color);
+    f.genRenderbuffers(1, &f.depth);
+    f.bindRenderbuffer(kRenderbuffer, f.depth);
+    f.renderbufferStorage(kRenderbuffer, kDepth24, f.w, f.h);
+    f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, f.depth);
+    f.ok = f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
+    f.bindFramebuffer(kFramebuffer, 0);
+    return f.ok;
+}
+
+std::uint64_t fnv(std::uint64_t h, const void* data, std::size_t n) {
+    const unsigned char* b = static_cast<const unsigned char*>(data);
+    for (std::size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ull; }
+    return h;
 }
 
 std::wstring objectName(const wchar_t* kind) {
@@ -132,6 +197,118 @@ JNIEXPORT void JNICALL Java_vigilprobe_Host_swap(JNIEnv*, jclass) {
     glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     SwapBuffers(g_dc);
+}
+
+// V13: binds the framebuffer object for the world pass, cleared, with a fixed camera (a perspective
+// projection, the modelview at the viewer) and the state Minecraft leaves for renderEntities.
+// False without framebuffer objects.
+JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_glBeginWorld(JNIEnv*, jclass) {
+    if (!fboReady()) return JNI_FALSE;
+    g_fbo.bindFramebuffer(kFramebuffer, g_fbo.fbo);
+    glViewport(0, 0, g_fbo.w, g_fbo.h);
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClearDepth(1.0);
+    glDepthMask(GL_TRUE);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    const double aspect = static_cast<double>(g_fbo.w) / static_cast<double>(g_fbo.h);
+    glFrustum(-0.05 * aspect, 0.05 * aspect, -0.05, 0.05, 0.05, 256.0);
+    // The viewer above and behind the players (they circle the origin at y 64; the stand-in RenderManager's
+    // render position is 0, so the pass draws at world coordinates), looking down at them.
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glRotatef(23.0f, 1.0f, 0.0f, 0.0f);
+    glTranslatef(0.0f, -70.0f, -12.0f);
+    glEnable(GL_TEXTURE_2D);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glEnable(GL_CULL_FACE);
+    glEnable(GL_ALPHA_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_LINE_SMOOTH);
+    glLineWidth(1.0f);
+    glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+    return JNI_TRUE;
+}
+
+// V13: after the world pass: {the pixels' digest, the GL state's digest, the pixels drawn}; the
+// framebuffer object unbound. Null when glBeginWorld did not bind it.
+JNIEXPORT jlongArray JNICALL Java_vigilprobe_Host_glEndWorld(JNIEnv* env, jclass) {
+    if (!g_fbo.ok) return nullptr;
+    std::vector<unsigned char> pixels(static_cast<std::size_t>(g_fbo.w) * g_fbo.h * 4);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, g_fbo.w, g_fbo.h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    jlong drawn = 0;
+    for (std::size_t i = 0; i < pixels.size(); i += 4) {
+        if (pixels[i] | pixels[i + 1] | pixels[i + 2] | pixels[i + 3]) ++drawn;
+    }
+    const std::uint64_t base = 1469598103934665603ull;
+    const std::uint64_t pix = fnv(base, pixels.data(), pixels.size());
+    // The state the world pass left: capabilities, masks, functions, matrices, stacks and the error flag.
+    std::uint64_t st = base;
+    static const GLenum kCaps[] = {GL_TEXTURE_2D, GL_DEPTH_TEST, GL_CULL_FACE, GL_ALPHA_TEST, GL_BLEND, GL_LIGHTING,
+                                   GL_LINE_SMOOTH, GL_POLYGON_OFFSET_FILL, GL_FOG, GL_COLOR_MATERIAL, GL_NORMALIZE, GL_SCISSOR_TEST};
+    for (GLenum cap : kCaps) {
+        const GLboolean on = glIsEnabled(cap);
+        st = fnv(st, &on, sizeof on);
+    }
+    static const GLenum kInts[] = {GL_DEPTH_WRITEMASK, GL_DEPTH_FUNC, GL_BLEND_SRC, GL_BLEND_DST, GL_MATRIX_MODE,
+                                   GL_MODELVIEW_STACK_DEPTH, GL_PROJECTION_STACK_DEPTH, GL_ATTRIB_STACK_DEPTH,
+                                   GL_CULL_FACE_MODE, GL_SHADE_MODEL, GL_TEXTURE_BINDING_2D, GL_COLOR_WRITEMASK};
+    for (GLenum e : kInts) {
+        GLint v[4] = {};
+        glGetIntegerv(e, v);
+        st = fnv(st, v, sizeof v);
+    }
+    static const GLenum kFloats[] = {GL_LINE_WIDTH, GL_CURRENT_COLOR, GL_MODELVIEW_MATRIX, GL_PROJECTION_MATRIX};
+    for (GLenum e : kFloats) {
+        GLfloat v[16] = {};
+        glGetFloatv(e, v);
+        st = fnv(st, v, sizeof v);
+    }
+    const GLenum error = glGetError();
+    st = fnv(st, &error, sizeof error);
+    g_fbo.bindFramebuffer(kFramebuffer, 0);
+    RECT r{};
+    GetClientRect(g_hwnd, &r);
+    glViewport(0, 0, r.right - r.left, r.bottom - r.top);
+    const jlong out[3] = {static_cast<jlong>(pix), static_cast<jlong>(st), drawn};
+    jlongArray a = env->NewLongArray(3);
+    if (a) env->SetLongArrayRegion(a, 0, 3, out);
+    return a;
+}
+
+// V13: vanilla RenderGlobal.drawOutlinedBoundingBox for the stand-in while the world pass is captured:
+// the bottom and top loops (GL_LINE_STRIP), then the four verticals (GL_LINES), coloured per vertex.
+JNIEXPORT void JNICALL Java_vigilprobe_Host_drawOutlinedBox(JNIEnv*, jclass, jdouble x0, jdouble y0, jdouble z0,
+                                                             jdouble x1, jdouble y1, jdouble z1,
+                                                             jint r, jint g, jint b, jint a) {
+    auto color = [&] { glColor4ub(static_cast<GLubyte>(r), static_cast<GLubyte>(g), static_cast<GLubyte>(b), static_cast<GLubyte>(a)); };
+    for (double y : {y0, y1}) {
+        glBegin(GL_LINE_STRIP);
+        color(); glVertex3d(x0, y, z0);
+        color(); glVertex3d(x1, y, z0);
+        color(); glVertex3d(x1, y, z1);
+        color(); glVertex3d(x0, y, z1);
+        color(); glVertex3d(x0, y, z0);
+        glEnd();
+    }
+    glBegin(GL_LINES);
+    color(); glVertex3d(x0, y0, z0); color(); glVertex3d(x0, y1, z0);
+    color(); glVertex3d(x1, y0, z0); color(); glVertex3d(x1, y1, z0);
+    color(); glVertex3d(x1, y0, z1); color(); glVertex3d(x1, y1, z1);
+    color(); glVertex3d(x0, y0, z1); color(); glVertex3d(x0, y1, z1);
+    glEnd();
+}
+
+// V13: GL_RENDERER and GL_VERSION, the frozen digests' renderer.
+JNIEXPORT jstring JNICALL Java_vigilprobe_Host_glRenderer(JNIEnv* env, jclass) {
+    const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+    const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+    const std::string s = std::string(renderer ? renderer : "?") + " / " + (version ? version : "?");
+    return env->NewStringUTF(s.c_str());
 }
 
 // Scripted input: sent to the window (through Vigil's subclass when it is installed).
