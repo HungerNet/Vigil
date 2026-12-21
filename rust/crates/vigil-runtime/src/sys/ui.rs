@@ -100,6 +100,14 @@ unsafe extern "system" {
     fn LockResource(data: *mut c_void) -> *const c_void;
 }
 
+/// The interface's fonts when this code is not in Vigil.dll (the replay harness embeds the same files).
+static FONTS: std::sync::OnceLock<[&'static [u8]; 4]> = std::sync::OnceLock::new();
+
+/// Sets the fonts [`RustUi::create`] passes instead of the module's resources 201-204 (once per process).
+pub fn set_fonts(fonts: [&'static [u8]; 4]) {
+    let _ = FONTS.set(fonts);
+}
+
 /// `fontResource(id)`: an RCDATA resource of the module this code is linked into.
 fn font_resource(id: u16) -> VigilRsStr {
     const FROM_ADDRESS: u32 = 0x4;
@@ -230,7 +238,10 @@ impl RustUi {
             context: (&raw mut self.imp.0).cast(),
             query: Some(query_cb),
             action: Some(action_cb),
-            fonts: ids.map(font_resource),
+            fonts: match FONTS.get() {
+                Some(f) => f.map(|b| VigilRsStr { ptr: b.as_ptr(), len: b.len() }),
+                None => ids.map(font_resource),
+            },
         };
         let mut ui = std::ptr::null_mut();
         // SAFETY: `cb` is read during the call; its context outlives the handle (both are owned here).

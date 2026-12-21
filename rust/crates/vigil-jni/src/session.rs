@@ -231,7 +231,7 @@ impl Session {
     /// Runs an inward call whose BEGIN was consumed: enters the runtime, then checks its END.
     fn inward(&self, runtime: &dyn Inward, index: usize, begin: &Record) {
         Session::remember(&self.runtime_seen, show(begin));
-        let answer = runtime.enter(self, begin.tag, begin.op, &begin.values);
+        let answer = crate::record::answer_values(begin.tag, runtime.enter(self, begin.tag, begin.op, &begin.values));
         let actual = show_call(self.current.get(), begin.tag, 0, &answer, false);
         Session::remember(&self.runtime_seen, actual.clone());
         match self.next() {
@@ -243,6 +243,9 @@ impl Session {
 
     /// One outward call of the runtime: compared with the tape, answered from it.
     pub fn outward(&self, runtime: &dyn Inward, tag_: u8, op: u16, outs: Vec<Value>) -> Vec<Value> {
+        if self.stopped() {
+            resume_unwind(Box::new(Stop))
+        }
         let actual = show_call(self.current.get(), tag_, op, &outs, true);
         Session::remember(&self.runtime_seen, actual.clone());
         self.calls.set(self.calls.get() + 1);
@@ -275,6 +278,11 @@ impl Session {
     }
 
     /// Replays the whole tape through `runtime`.
+    /// A difference was found, or the truncated tape ended: every later call stops.
+    fn stopped(&self) -> bool {
+        self.cut.get() || self.difference.borrow().is_some()
+    }
+
     pub fn run(&self, runtime: &dyn Inward) -> Outcome {
         let mut entries = 0usize;
         let mut order: Vec<usize> = Vec::new();
@@ -311,6 +319,9 @@ impl Session {
             }
             entries += 1;
             let result = catch_unwind(AssertUnwindSafe(|| self.inward(runtime, i, &begin)));
+            if result.is_ok() && self.stopped() {
+                break; // a difference inside an export that cannot unwind (record::replayed)
+            }
             if let Err(payload) = result {
                 if payload.downcast_ref::<Stop>().is_none() && self.difference.borrow().is_none() {
                     let what = payload

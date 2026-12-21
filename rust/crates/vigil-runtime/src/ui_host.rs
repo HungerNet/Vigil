@@ -20,6 +20,24 @@ pub const BUILD_ID: &str = match option_env!("VIGIL_BUILD_ID") {
     None => "unbuilt",
 };
 
+/// The recording's version and build id, which a replay answers with (the tape header's `vigil`, `build`).
+static IDENTITY: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new();
+
+/// Sets the version and build id this process reports instead of its own (once per process).
+pub fn set_identity(version: &str, build: &str) {
+    let _ = IDENTITY.set((version.to_string(), build.to_string()));
+}
+
+/// The version this runtime reports: [`VERSION`], or a replay's recording's.
+pub fn version() -> &'static str {
+    IDENTITY.get().map_or(VERSION, |(v, _)| v.as_str())
+}
+
+/// The build id this runtime reports: [`BUILD_ID`], or a replay's recording's.
+pub fn build_id() -> &'static str {
+    IDENTITY.get().map_or(BUILD_ID, |(_, b)| b.as_str())
+}
+
 static REFERENCE_MODE: AtomicBool = AtomicBool::new(false);
 
 /// `RustUi::setReferenceMode`: the reference renderer's fixed version and log times.
@@ -193,7 +211,7 @@ pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
             if REFERENCE_MODE.load(Ordering::SeqCst) {
                 w.bytes(b"1.0-reference").bytes(b"reference");
             } else {
-                w.bytes(VERSION.as_bytes()).bytes(BUILD_ID.as_bytes());
+                w.bytes(version().as_bytes()).bytes(build_id().as_bytes());
             }
         }
         18 => {

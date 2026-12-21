@@ -145,9 +145,13 @@ if(VIGIL_RUST_ENGINE)
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/src/*.rs")
     add_custom_command(OUTPUT "${VIGIL_RS_LIB}"
-        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release -p vigil-runtime --lib
+        # The version and build id the C++ side carries (core/version.h), for the Rust runtime's own
+        # (vigil-runtime ui_host.rs VERSION, BUILD_ID): the header is regenerated with each new build id.
+        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
+                "VIGIL_VERSION=${VIGIL_VERSION_STRING}" "VIGIL_BUILD_ID=${VIGIL_BUILD_ID}"
+                "${CARGO}" build --release -p vigil-runtime --lib
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
-        DEPENDS ${VIGIL_RS_SOURCES}
+        DEPENDS ${VIGIL_RS_SOURCES} "${VIGIL_GENERATED_DIR}/core/version.h"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.lock"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/Cargo.toml"
@@ -354,6 +358,11 @@ if(VIGIL_BUILD_TESTS)
             target_link_libraries(jni_forwarding PRIVATE vigil_rs)
             add_dependencies(jni_forwarding vigil_rs_build)
             add_test(NAME jni_forwarding COMMAND jni_forwarding "${CMAKE_BINARY_DIR}/jni-forwarding")
+            # P9_PLAN.md §4.4: the probe game's native host (test code): the LWJGL window, its GL context,
+            # SwapBuffers and scripted input (tools/ci/runtime_parity.py probe).
+            add_library(VigilProbeHost SHARED tests/probe-game/host/probe_host.cpp)
+            target_include_directories(VigilProbeHost PRIVATE ${JNI_INCLUDE_DIRS})
+            target_link_libraries(VigilProbeHost PRIVATE opengl32 gdi32 user32)
         else()
             message(STATUS "No JDK found: the JNI layout and forwarding tests (P9 V1, V2) are not built.")
         endif()

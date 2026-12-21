@@ -158,6 +158,11 @@ impl Exchange for Owned {
     }
 }
 
+/// The interface's fonts (Vigil.dll's resources 201-204), for a replay outside Vigil.dll.
+pub fn set_fonts(fonts: [&'static [u8]; 4]) {
+    crate::sys::ui::set_fonts(fonts);
+}
+
 /// Replays `tape` through this runtime, in `work` (its data folder `work\data`, with the tape's initial
 /// `config.json`). Once per process: the runtime is installed for the replay.
 pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
@@ -165,6 +170,9 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
     std::fs::create_dir_all(&data)?;
     if let Some(config) = tape.header_field("config") {
         std::fs::write(data.join("config.json"), config)?;
+    }
+    if let (Some(v), Some(b)) = (tape.header_field("vigil"), tape.header_field("build")) {
+        crate::ui_host::set_identity(&v, &b);
     }
     paths::set_override(Some(data.clone()));
     record::set_data_root(&data);

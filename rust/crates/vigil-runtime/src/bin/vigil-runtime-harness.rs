@@ -65,6 +65,12 @@ fn main() -> ExitCode {
             }
         },
         "replay" => {
+            vigil_runtime::replay::set_fonts([
+                include_bytes!("../../../../../assets/fonts/Inter-Regular.ttf"),
+                include_bytes!("../../../../../assets/fonts/Inter-Medium.ttf"),
+                include_bytes!("../../../../../assets/fonts/Inter-SemiBold.ttf"),
+                include_bytes!("../../../../../assets/fonts/InterDisplay-SemiBold.ttf"),
+            ]);
             let work = match (args.get(2).map(String::as_str), args.get(3)) {
                 (Some("--work"), Some(dir)) => std::path::PathBuf::from(dir),
                 (None, _) => std::env::temp_dir().join(format!("vigil-replay-{}", std::process::id())),

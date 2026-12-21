@@ -34,7 +34,7 @@ use crate::support::{SettingsSync, TraceWriter};
 use crate::sys::services::IdentityHooks;
 use crate::sys::ui::EngineHandle;
 use crate::ui_driver::{Cursor, EngineRef, UiDriver, UiState};
-use crate::ui_host::{BUILD_ID, Host, VERSION};
+use crate::ui_host::{Host, build_id, version};
 use crate::utilities::{self, ActivityKind};
 use crate::{clock, log, paths};
 use std::cell::RefCell;
@@ -178,7 +178,7 @@ impl Core {
             hwnd: 0,
             host: EngineHost::new(),
             engine_generation: 0,
-            settings: Settings::new(VERSION.as_bytes()),
+            settings: Settings::new(version().as_bytes()),
             settings_sync: SettingsSync::default(),
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
@@ -522,8 +522,8 @@ impl Host for Core {
         st.chat_reader = self.chat.available();
         st.chat_lines = self.chat.lines_read();
         st.data_dir = self.data_dir.to_string_lossy().into_owned();
-        st.runtime_version = VERSION.into();
-        st.runtime_build = BUILD_ID.into();
+        st.runtime_version = version().into();
+        st.runtime_build = build_id().into();
         if self.sampler.resolved() {
             let b = self.sampler.bindings();
             st.bindings_total = b.total;
@@ -595,8 +595,8 @@ impl Host for Core {
         let path = self.data_dir.join("traces").join(format!("trace-{stamp}.vtrace"));
         let path = path.to_string_lossy().into_owned();
         let header = TraceHeader {
-            vigil: VERSION.as_bytes().to_vec(),
-            build: BUILD_ID.as_bytes().to_vec(),
+            vigil: version().as_bytes().to_vec(),
+            build: build_id().as_bytes().to_vec(),
             started_epoch_ms: clock::epoch_ms(),
             note: self.server_host.clone(),
             ..TraceHeader::default()
@@ -742,7 +742,7 @@ impl Runtime {
                         vigil_jni::taps::platform::HTTP_GET,
                         vec![vigil_jni::tape::Value::Bytes(vigil_jni::taps::mask_url(url))],
                         || {
-                            let (ok, r) = match crate::sys::http::get(url, VERSION.as_bytes(), 8000) {
+                            let (ok, r) = match crate::sys::http::get(url, version().as_bytes(), 8000) {
                                 Ok(r) => (true, r),
                                 Err(r) => (false, r),
                             };

@@ -38,32 +38,117 @@ pub fn set_data_root(dir: &Path) {
     *DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner()) = root;
 }
 
-/// `path` as the tape keeps it: under the data folder, `<data>` and the rest (ASCII case and the separator
-/// ignored in the comparison).
-pub fn data_relative(path: &[u8]) -> Vec<u8> {
-    let root = DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner());
-    let sep = |c: u8| c == b'\\' || c == b'/';
-    let same = |a: u8, b: u8| a.eq_ignore_ascii_case(&b) || (sep(a) && sep(b));
-    if !root.is_empty()
-        && path.len() > root.len()
-        && sep(path[root.len()])
-        && path.iter().zip(root.iter()).all(|(&a, &b)| same(a, b))
-    {
-        let mut out = b"<data>".to_vec();
-        out.extend_from_slice(&path[root.len()..]);
-        return out;
+/// `text` as the tape keeps it: every occurrence of the data folder (followed by a separator or the end)
+/// written `<data>` (ASCII case and the separator ignored in the comparison).
+pub fn data_relative(text: &[u8]) -> Vec<u8> {
+    let root = DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let units: Vec<u16> = text.iter().map(|&b| u16::from(b)).collect();
+    let root: Vec<u16> = root.iter().map(|&b| u16::from(b)).collect();
+    match substitute(&units, &root) {
+        Some(out) => out.into_iter().map(|u| u as u8).collect(),
+        None => text.to_vec(),
     }
-    path.to_vec()
 }
 
-/// A `file` call's outputs with the path made [`data_relative`].
+/// [`data_relative`] for UTF-16LE text (the engine's paths): `<data>` in UTF-16LE.
+pub fn data_relative_wide(text: &[u8]) -> Vec<u8> {
+    let root = DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if text.len() % 2 != 0 {
+        return text.to_vec();
+    }
+    let units: Vec<u16> = text.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let root: Vec<u16> = String::from_utf8_lossy(&root).encode_utf16().collect();
+    match substitute(&units, &root) {
+        Some(out) => out.into_iter().flat_map(u16::to_le_bytes).collect(),
+        None => text.to_vec(),
+    }
+}
+
+/// Every occurrence of `root` in `units` (followed by a separator or the end) replaced by `<data>`;
+/// None when there is none.
+fn substitute(units: &[u16], root: &[u16]) -> Option<Vec<u16>> {
+    let sep = |c: u16| c == u16::from(b'\\') || c == u16::from(b'/');
+    let lower = |c: u16| if (u16::from(b'A')..=u16::from(b'Z')).contains(&c) { c + 32 } else { c };
+    let same = |a: u16, b: u16| lower(a) == lower(b) || (sep(a) && sep(b));
+    let n = root.len();
+    if n == 0 || units.len() < n {
+        return None;
+    }
+    let mut out = Vec::with_capacity(units.len());
+    let mut found = false;
+    let mut i = 0;
+    while i < units.len() {
+        let here = i + n <= units.len()
+            && units[i..i + n].iter().zip(root.iter()).all(|(&a, &b)| same(a, b))
+            && (i + n == units.len() || sep(units[i + n]));
+        if here {
+            out.extend(b"<data>".iter().map(|&b| u16::from(b)));
+            found = true;
+            i += n;
+        } else {
+            out.push(units[i]);
+            i += 1;
+        }
+    }
+    found.then_some(out)
+}
+
+/// A call's outputs with the data folder made [`data_relative`]: a `file` call's path, a `log` line's
+/// text (lines name files in the data folder) and an ABI call's strings (narrow and UTF-16).
 fn file_values(tag_: u8, mut values: Vec<Value>) -> Vec<Value> {
-    if tag_ == tape::tag::FILE
-        && let Some(Value::Bytes(p)) = values.first_mut()
-    {
-        *p = data_relative(p);
+    if tag_ == tape::tag::FILE {
+        if let Some(Value::Bytes(p)) = values.first_mut() {
+            *p = data_relative(p);
+        }
+    } else if tag_ == tape::tag::LOG || tag_ == tape::tag::ABI {
+        // ABI calls carry the engine's paths (UTF-16) and the host's (UTF-8).
+        for v in values.iter_mut() {
+            if let Value::Bytes(t) = v {
+                *t = data_relative(t);
+                if tag_ == tape::tag::ABI {
+                    *t = data_relative_wide(t);
+                }
+            }
+        }
     }
     values
+}
+
+/// A callback's answer as the tape keeps it: the data folder made [`data_relative`], also inside an answer
+/// framed as length-prefixed (u32 LE) strings, whose lengths are rewritten.
+pub fn answer_values(tag_: u8, mut values: Vec<Value>) -> Vec<Value> {
+    if tag_ != tape::tag::CALLBACK {
+        return values;
+    }
+    for v in values.iter_mut() {
+        if let Value::Bytes(b) = v {
+            *b = match frames(b) {
+                Some(items) => items
+                    .into_iter()
+                    .flat_map(|t| {
+                        let t = data_relative(t);
+                        let mut f = (t.len() as u32).to_le_bytes().to_vec();
+                        f.extend_from_slice(&t);
+                        f
+                    })
+                    .collect(),
+                None => data_relative(b),
+            };
+        }
+    }
+    values
+}
+
+/// `b` as a whole sequence of length-prefixed (u32 LE) strings.
+fn frames(b: &[u8]) -> Option<Vec<&[u8]>> {
+    let mut items = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let n = u32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?) as usize;
+        items.push(b.get(i + 4..i + 4 + n)?);
+        i += 4 + n;
+    }
+    (!items.is_empty()).then_some(items)
 }
 
 thread_local! {
@@ -92,7 +177,11 @@ pub fn replaying() -> bool {
 pub fn replayed(tag: u8, op: u16, outs: impl FnOnce(&mut Handles) -> Vec<Value>) -> Option<Vec<Value>> {
     let ex = REPLAY.with(|r| r.borrow().clone())?;
     let mut h = Handles { replay: true, ..Handles::default() };
-    Some(ex.call(tag, op, outs(&mut h)))
+    let outs = file_values(tag, outs(&mut h));
+    // The exports cannot unwind (extern "C"): a difference found here stops the replay at the runtime's
+    // next outward call instead (the session refuses every call after its first difference), and the
+    // export answers its defaults meanwhile.
+    Some(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ex.call(tag, op, outs))).unwrap_or_default())
 }
 
 /// One outward call: `outs` are the runtime's outputs, `live` the environment's answer. Replaying, the
@@ -339,7 +428,7 @@ pub fn end_with(tag: u8, values: impl FnOnce(&mut Handles) -> Vec<Value>) {
         if !active() {
             return;
         }
-        let values = values(&mut st.handles);
+        let values = answer_values(tag, values(&mut st.handles));
         write(st, &Record { begin: false, thread, tag, op: 0, values });
     }
 }
