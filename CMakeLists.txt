@@ -505,5 +505,12 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                              --work "${CMAKE_BINARY_DIR}/${name}" --runtime ${runtime})
             set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
         endforeach()
+        # §4.3 in the probe (V7): the C++ runtime drives with the live JNI shadow on and no tape; the
+        # events are the C++ runtime's and the shadow ends without a difference, a stop or a suspension.
+        add_test(NAME runtime_probe_shadow
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" shadow
+                         --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
+                         --work "${CMAKE_BINARY_DIR}/runtime_probe_shadow")
+        set_tests_properties(runtime_probe_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
     endif()
 endif()

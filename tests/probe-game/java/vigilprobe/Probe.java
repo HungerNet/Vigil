@@ -94,12 +94,16 @@ public final class Probe {
 
     /** One pass of the client loop: input, scheduled tasks, the world pass, swap. */
     static void frame(Minecraft mc) {
+        Faults.inFrame = true;
         Host.pump();
+        Faults.inFrame = false;
         long[] input = Host.takeInput();
         for (int i = 0; i + 1 < input.length; i += 2) event("input " + input[i] + " " + input[i + 1]);
+        Faults.inFrame = true;
         mc.runScheduledTasks();
         mc.renderGlobal.renderEntities(mc.thePlayer, null, 0.5f);
         Host.swap();
+        Faults.inFrame = false;
         try {
             Thread.sleep(16);
         } catch (InterruptedException e) {

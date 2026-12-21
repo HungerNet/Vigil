@@ -41,8 +41,12 @@ use vigil_jni::jni::{Jni, Obj, jni_failed};
 use vigil_jni::shadow::ShadowJni;
 use vigil_jni::tape::Value;
 
-/// Above this Rust cost in one pump the shadow suspends.
+/// Above this mean Rust cost per pump, over the last `COST_PUMPS` pumps, the shadow suspends. A mean
+/// and not one pump: one-time work (the bindings, a world change) and the thread being preempted
+/// during a read are not the shadow's overhead.
 pub const MAX_PUMP_NS: u64 = 2_000_000;
+/// The pumps the cost is averaged over.
+pub const COST_PUMPS: usize = 50;
 /// Pumps kept for the difference file.
 pub const HISTORY_PUMPS: usize = 50;
 /// A `runtime.log` line this often.
@@ -126,6 +130,9 @@ pub struct Shadow {
     rust_ns: u64,
     cpp_ns: u64,
     pump_ns: u64,
+    pump_cpp_ns: u64,
+    /// The last `COST_PUMPS` pumps' (Rust, C++) cost.
+    costs: VecDeque<(u64, u64)>,
     history: VecDeque<Vec<(Step, Vec<Value>)>>,
     last_log_ms: Option<f64>,
     pub difference_file: Option<PathBuf>,
@@ -183,6 +190,8 @@ impl Shadow {
             rust_ns: 0,
             cpp_ns: 0,
             pump_ns: 0,
+            pump_cpp_ns: 0,
+            costs: VecDeque::new(),
             history: VecDeque::new(),
             last_log_ms: None,
             difference_file: None,
@@ -215,6 +224,7 @@ impl Shadow {
         self.rust_ns = self.rust_ns.saturating_add(ns);
         self.pump_ns = self.pump_ns.saturating_add(ns);
         self.cpp_ns = self.cpp_ns.saturating_add(cpp_ns);
+        self.pump_cpp_ns = self.pump_cpp_ns.saturating_add(cpp_ns);
         self.steps += 1;
         if let Some(h) = self.history.back_mut() {
             h.push((step, expected.clone()));
@@ -243,14 +253,27 @@ impl Shadow {
     }
 
     fn begin_pump(&mut self, now: f64) {
-        if self.pumps > 0 && self.pump_ns > MAX_PUMP_NS {
-            let why = format!("the Rust reads cost {} ms in one pump (at most 2)", fmt_ms(self.pump_ns));
-            log::write(b"runtime", format!("JNI shadow suspended: {why}").as_bytes());
-            self.phase = Phase::Suspended(why);
-            return;
+        if self.pumps > 0 {
+            self.costs.push_back((self.pump_ns, self.pump_cpp_ns));
+            while self.costs.len() > COST_PUMPS {
+                self.costs.pop_front();
+            }
+            let rust: u64 = self.costs.iter().map(|c| c.0).sum();
+            if self.costs.len() == COST_PUMPS && rust > MAX_PUMP_NS * COST_PUMPS as u64 {
+                let cpp: u64 = self.costs.iter().map(|c| c.1).sum();
+                let why = format!(
+                    "the Rust reads cost {} ms per pump over the last {COST_PUMPS} pumps (at most 2; the C++ reads {} ms)",
+                    fmt_ms(rust / COST_PUMPS as u64),
+                    fmt_ms(cpp / COST_PUMPS as u64)
+                );
+                log::write(b"runtime", format!("JNI shadow suspended: {why}").as_bytes());
+                self.phase = Phase::Suspended(why);
+                return;
+            }
         }
         self.pumps += 1;
         self.pump_ns = 0;
+        self.pump_cpp_ns = 0;
         self.history.push_back(Vec::new());
         while self.history.len() > HISTORY_PUMPS {
             self.history.pop_front();
@@ -517,8 +540,19 @@ mod tests {
         let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // it logs
         let mut s = Shadow::new(PathBuf::new());
         s.begin_pump(0.0);
-        s.pump_ns = MAX_PUMP_NS + 1;
-        s.begin_pump(15.0);
+        s.pump_ns = 40 * MAX_PUMP_NS; // one costly pump (bindings, preemption) is absorbed
+        for i in 1..COST_PUMPS {
+            s.begin_pump(15.0 * i as f64);
+            assert_eq!(s.phase, Phase::Running);
+            s.pump_ns = MAX_PUMP_NS / 2;
+        }
+        for i in 0..COST_PUMPS {
+            s.pump_ns = MAX_PUMP_NS + MAX_PUMP_NS / 10; // sustained: suspends once the mean is above
+            s.begin_pump(1000.0 + 15.0 * i as f64);
+            if s.phase != Phase::Running {
+                break;
+            }
+        }
         assert!(matches!(s.phase, Phase::Suspended(_)));
         assert_eq!(s.value(), "suspended (cost)");
     }

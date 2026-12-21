@@ -1,23 +1,33 @@
 // The probe's fault variant (P9_PLAN.md §4.4): scripted Java exceptions and nulls at chosen reads
-// and writes. The fault is named by the system property vigil.probe.fault, and it fires only when
-// the product calls in through JNI (the caller's frame is native), so the script's own calls still
-// work. How often and when it fires follows frame timing, so the events say only that it fired.
+// and writes. The fault is named by the system property vigil.probe.fault, and it fires only inside
+// the client frame (where the runtime runs: the window pump, scheduled tasks, the world pass and the
+// swap), so the script's own calls between frames still work. How often and when it fires follows
+// frame timing, so the events say only that it fired. It is cheap (no stack walk, a preallocated
+// exception without a stack trace), so the probe's cost stays the runtime's.
 package vigilprobe;
 
 public final class Faults {
     private static final String NAME = System.getProperty("vigil.probe.fault", "");
+    private static final RuntimeException FAULT = new ProbeFault("probe fault: " + NAME);
+    /** Set by Probe.frame around the parts of the frame where the runtime runs. */
+    static volatile boolean inFrame;
     private static volatile boolean fired;
 
     private Faults() {
     }
 
-    private static boolean armed(String point) {
-        if (!NAME.equals(point)) {
-            return false;
+    private static final class ProbeFault extends RuntimeException {
+        ProbeFault(String message) {
+            super(message, null, false, false);
         }
-        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
-        // [0] getStackTrace, [1] armed, [2] throwAt/nullAt, [3] the stand-in member, [4] its caller
-        return stack.length > 4 && stack[4].isNativeMethod();
+    }
+
+    private static boolean armed(String point) {
+        if (inFrame && NAME.equals(point)) {
+            fired = true;
+            return true;
+        }
+        return false;
     }
 
     /** At the end of the script: the event that says the fault fired. */
@@ -27,20 +37,15 @@ public final class Faults {
         }
     }
 
-    /** Throws when the fault named point is armed and the product made this call. */
+    /** Throws when the fault named point is armed. */
     public static void throwAt(String point) {
         if (armed(point)) {
-            fired = true;
-            throw new IllegalStateException("probe fault: " + point);
+            throw FAULT;
         }
     }
 
-    /** True when the fault named point is armed and the product made this call: answer null. */
+    /** True when the fault named point is armed: answer null. */
     public static boolean nullAt(String point) {
-        if (armed(point)) {
-            fired = true;
-            return true;
-        }
-        return false;
+        return armed(point);
     }
 }

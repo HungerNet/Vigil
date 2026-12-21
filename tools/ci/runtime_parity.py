@@ -5,6 +5,11 @@
           its runtime tape recorded, then strictly replayed through the Rust runtime
           (vigil-runtime-harness replay).
 
+  shadow  the probe game with the C++ runtime driving and the live JNI shadow on (§4.3, V7 in the
+          probe): no tape (the shadow does not run while one records); the events must equal the
+          C++ runtime's expected events (the shadow never writes), and the shadow must neither
+          stop, suspend nor write a difference file.
+
   runtime_parity.py probe --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
                           --work <dir> [--script NAME ...] [--variant NAME ...] [--runtime cpp|rust]
 
@@ -36,7 +41,7 @@ FAULTS = ["health-throws", "nethandler-null", "chat-throws", "scoreboard-null", 
 VARIANTS = (["mcp", "obfuscated"] + [f"missing-{m}" for m in probe_classes.MISSING]
             + [f"fault-{f}" for f in FAULTS])
 OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
-RUNTIME_SWITCH = {"cpp": 1, "rust": 2}
+RUNTIME_SWITCH = {"cpp": 1, "rust": 2, "shadow": 1}
 
 
 def jdk_tool(name):
@@ -75,7 +80,8 @@ def variant_classes(work, classes, variant):
 
 def probe_config(runtime):
     return {"settings": {
-        "diagnostics.recordTape": True,
+        "diagnostics.recordTape": runtime != "shadow",
+        "diagnostics.jniShadow": runtime == "shadow",
         "diagnostics.runtime": RUNTIME_SWITCH[runtime],
         "identity.skinDenick": False,
         # Features off by default, on so the probe reaches their bindings (the shop, /who, parties).
@@ -144,6 +150,24 @@ def harness(args, *rest):
     return p.returncode, p.stdout + p.stderr
 
 
+def check_shadow(tag, data, n_events):
+    """The live JNI shadow's verdict from what it leaves in the data folder (§4.3)."""
+    log = (data / "logs" / "runtime.log").read_text(encoding="utf-8", errors="replace") \
+        if (data / "logs" / "runtime.log").exists() else ""
+    lines = [l.split("  ", 1)[-1] for l in log.splitlines() if "JNI shadow" in l]
+    if not any("reads beside the C++ runtime" in l for l in lines):
+        print(f"FAIL {tag}: the JNI shadow did not start")
+        return 1
+    bad = [l for l in lines if "stopped" in l or "suspended" in l or "could not start" in l]
+    files = sorted((data / "shadow").glob("jni-difference-*.txt")) if (data / "shadow").exists() else []
+    if bad or files:
+        where = f"; {files[0]}" if files else ""
+        print(f"FAIL {tag}: {bad[0] if bad else 'a difference'}{where}")
+        return 1
+    print(f"ok   {tag}: {n_events} events; the JNI shadow ran without a difference")
+    return 0
+
+
 def run_one(args, classes, script, variant):
     """Runs one script under one variant and checks it; returns 0, 1 (failed) or SKIP."""
     code, events, tape, data = run_probe(args, classes, script, variant)
@@ -161,6 +185,9 @@ def run_one(args, classes, script, variant):
     expected_file = EXPECTED / name
     if args.update_events:
         EXPECTED.mkdir(exist_ok=True)
+        if args.runtime == "shadow":
+            print(f"FAIL {tag}: expected events are written from the C++ runtime (probe --runtime cpp)")
+            return 1
         expected_file.write_text("".join(e + "\n" for e in events), encoding="utf-8", newline="\n")
     expected = expected_file.read_text(encoding="utf-8").splitlines() if expected_file.exists() else None
     if expected is None:
@@ -172,6 +199,8 @@ def run_one(args, classes, script, variant):
         want = expected[first] if first < len(expected) else "(no more events)"
         print(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}")
         return 1
+    if args.runtime == "shadow":
+        return check_shadow(tag, data, len(events))
     if not tape:
         print(f"FAIL {tag}: no tape was recorded")
         return 1
@@ -194,7 +223,7 @@ def cmd_probe(args):
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
         return SKIP
-    for f in (args.dll, args.host, args.harness):
+    for f in (args.dll, args.host) + ((args.harness,) if args.harness else ()):
         if not f.exists():
             print(f"FAIL: {f} does not exist")
             return 1
@@ -228,8 +257,15 @@ def main():
     p.add_argument("--runtime", choices=sorted(RUNTIME_SWITCH), default="cpp")
     p.add_argument("--update-events", action="store_true",
                    help="write each script's events to tests/probe-game/expected (review the change)")
+    s = sub.add_parser("shadow")
+    for a in ("--dll", "--host", "--work"):
+        s.add_argument(a, type=Path, required=True)
+    s.add_argument("--script", action="append")
+    s.add_argument("--variant", action="append", choices=VARIANTS)
     args = ap.parse_args()
     args.work = args.work.resolve()
+    if args.cmd == "shadow":
+        args.runtime, args.harness, args.update_events = "shadow", None, False
     return cmd_probe(args)
 
 
