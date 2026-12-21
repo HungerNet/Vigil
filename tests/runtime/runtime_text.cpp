@@ -9,6 +9,11 @@
 // `vigil-runtime-harness config-scripts` runs the same): one registry of every kind of setting, and per
 // script "script <n> <load result|-> <import result|-> <config.json as hex>", the version masked.
 //
+//   runtime_text --http <timeout ms> <url> ...
+//
+// The C++ HTTPS transport (src/net/http.cpp) on each URL, for tools/ci/transport_parity.py (V17), which
+// runs `vigil-runtime-harness http` on the same ones. Nothing else in this program uses the network.
+//
 // Lines (bytes as hex, "=" when empty):
 //   s <in> <Trim> <IsValidIgn> <LowerAscii> <StripMinecraftFormatting> <TeamColorNameToRgb> <HostEndsWithHypixelNet>
 //   rgb <int> <TeamRgbToColorName>
@@ -19,12 +24,14 @@
 #include "../../src/game/minecraft_util.h"
 #include "core/settings.h"
 #include "core/version.h"
+#include "net/http.h"
 
 #include <filesystem>
 #include <fstream>
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -144,11 +151,33 @@ int configScripts(const char* outPath, const std::filesystem::path& work) {
     return writeBytes(outPath, out) ? 0 : 1;
 }
 
+// V17: "http <returned> status=<n> body=<bytes>:<fnv> head=<bytes>:<fnv> error=<text>" per URL. The head is
+// the first 1 MB + 1 bytes: a longer body is cut after whichever read passed 1 MB, so its length varies.
+int http(int timeoutMs, char** urls, int n) {
+    constexpr std::size_t kHead = (1u << 20) + 1;
+    auto fnv = [](const std::string& s, std::size_t len) {
+        std::uint64_t h = 1469598103934665603ull;
+        for (std::size_t i = 0; i < len; ++i) { h ^= static_cast<unsigned char>(s[i]); h *= 1099511628211ull; }
+        return h;
+    };
+    for (int i = 0; i < n; ++i) {
+        vigil::net::Response r;
+        const bool ok = vigil::net::get(urls[i], r, timeoutMs);
+        const std::size_t head = r.body.size() < kHead ? r.body.size() : kHead;
+        std::printf("http %d status=%d body=%zu:%016llx head=%zu:%016llx error=%s\n", ok ? 1 : 0, r.status, r.body.size(),
+                    static_cast<unsigned long long>(fnv(r.body, r.body.size())), head,
+                    static_cast<unsigned long long>(fnv(r.body, head)), r.error.c_str());
+        std::fflush(stdout);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc >= 4 && std::strcmp(argv[1], "--http") == 0) return http(std::atoi(argv[2]), argv + 3, argc - 3);
     if (argc != 2 && argc != 4) {
-        std::fprintf(stderr, "usage: runtime_text <out.txt> [<config-scripts.txt> <work folder>]\n");
+        std::fprintf(stderr, "usage: runtime_text <out.txt> [<config-scripts.txt> <work folder>] | --http <timeout ms> <url> ...\n");
         return 2;
     }
     if (argc == 4 && configScripts(argv[2], argv[3]) != 0) return 1;

@@ -49,6 +49,9 @@ pub const MAX_PUMP_NS: u64 = 2_000_000;
 pub const COST_PUMPS: usize = 50;
 /// Pumps kept for the difference file.
 pub const HISTORY_PUMPS: usize = 50;
+/// The pump at which the cost is logged once (V15: the last `COST_PUMPS` pumps, past the start's one-time
+/// work), before the line every `LOG_EVERY_MS`.
+pub const COST_LOG_PUMP: u64 = 100;
 /// A `runtime.log` line this often.
 pub const LOG_EVERY_MS: f64 = 300_000.0;
 
@@ -269,6 +272,19 @@ impl Shadow {
                 log::write(b"runtime", format!("JNI shadow suspended: {why}").as_bytes());
                 self.phase = Phase::Suspended(why);
                 return;
+            }
+            if self.pumps == COST_LOG_PUMP && self.costs.len() == COST_PUMPS {
+                let cpp: u64 = self.costs.iter().map(|c| c.1).sum();
+                let ratio = if cpp == 0 { "-".to_string() } else { format!("{:.2}", rust as f64 / cpp as f64) };
+                log::write(
+                    b"runtime",
+                    format!(
+                        "JNI shadow cost: the Rust reads {} ms per pump over the last {COST_PUMPS} pumps, the C++ reads {} ms (Rust/C++ {ratio})",
+                        fmt_ms(rust / COST_PUMPS as u64),
+                        fmt_ms(cpp / COST_PUMPS as u64)
+                    )
+                    .as_bytes(),
+                );
             }
         }
         self.pumps += 1;

@@ -251,7 +251,17 @@ def check_shadow(tag, data, n_events):
         where = f"; {files[0]}" if files else ""
         print(f"FAIL {tag}: {bad[0] if bad else 'a difference'}{where}")
         return 1
-    print(f"ok   {tag}: {n_events} events; the JNI shadow ran without a difference")
+    # V15: the shadow's cost beside the C++ runtime's reads, the same pumps (logged once, at pump 100).
+    cost = [l for l in lines if l.startswith("JNI shadow cost:")]
+    m = re.search(r"Rust/C\+\+ ([0-9.]+)\)", cost[0]) if cost else None
+    if not m:
+        print(f"FAIL {tag}: the JNI shadow logged no cost (V15)")
+        return 1
+    ratio = float(m.group(1))
+    if ratio > PERF_LIMIT:
+        print(f"FAIL {tag}: {cost[0]} (at most {PERF_LIMIT:.2f}, V15)")
+        return 1
+    print(f"ok   {tag}: {n_events} events; the JNI shadow ran without a difference; Rust/C++ read cost {ratio:.2f}")
     return 0
 
 

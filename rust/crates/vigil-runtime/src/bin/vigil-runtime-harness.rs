@@ -18,6 +18,10 @@
 //!                              the runtime's decisions on the engine's answers after every frame (V10),
 //!                              against the frozen outputs (`VigilShadow --runtime`)
 //!
+//!   http <timeout ms> <url> ...  this runtime's HTTPS transport on each URL (V17), one line per URL as
+//!                              `runtime_text --http` writes for the C++ one (tools/ci/transport_parity.py).
+//!                              The only command that uses the network
+//!
 //! Exit codes: 0 success, 1 a failed check, 2 a usage or file error.
 
 use std::process::ExitCode;
@@ -26,7 +30,8 @@ use vigil_runtime::vigil_jni::tape::Tape;
 fn usage() -> ExitCode {
     eprintln!(
         "usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape> | replay <tape> [--work DIR] |\n\
-         \x20      (host | runtime) <plans|-> [--expect FILE] [--work DIR]"
+         \x20      (host | runtime) <plans|-> [--expect FILE] [--work DIR] | text <text.txt> |\n\
+         \x20      config-scripts <config-scripts.txt> [--work DIR] | http <timeout ms> <url> ..."
     );
     ExitCode::from(2)
 }
@@ -34,6 +39,33 @@ fn usage() -> ExitCode {
 fn load(path: &str) -> Result<Tape, String> {
     let data = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
     Tape::parse(data).map_err(|e| format!("{path}: {e}"))
+}
+
+/// `http`: "http <returned> status=<n> body=<bytes>:<fnv> head=<bytes>:<fnv> error=<text>" per URL. The
+/// head is the first 1 MB + 1 bytes: a longer body is cut after whichever read passed 1 MB.
+fn http(timeout: &str, urls: &[String]) -> ExitCode {
+    use vigil_runtime::{host_parity::fnv, sys::http, ui_host::VERSION};
+    let Ok(timeout_ms) = timeout.parse::<i32>() else { return usage() };
+    if urls.is_empty() {
+        return usage();
+    }
+    for url in urls {
+        let (ok, r) = match http::get(url.as_bytes(), VERSION.as_bytes(), timeout_ms) {
+            Ok(r) => (1, r),
+            Err(r) => (0, r),
+        };
+        let head = &r.body[..r.body.len().min((1 << 20) + 1)];
+        println!(
+            "http {ok} status={} body={}:{:016x} head={}:{:016x} error={}",
+            r.status,
+            r.body.len(),
+            fnv(&r.body),
+            head.len(),
+            fnv(head),
+            r.error
+        );
+    }
+    ExitCode::SUCCESS
 }
 
 /// `text`: every line of the C++ helpers' output recomputed by this runtime.
@@ -206,6 +238,9 @@ fn main() -> ExitCode {
     let (Some(cmd), Some(path)) = (args.first(), args.get(1)) else { return usage() };
     if cmd == "text" {
         return text(path);
+    }
+    if cmd == "http" {
+        return http(path, &args[2..]);
     }
     if cmd == "config-scripts" {
         return config_scripts(path, &args[2..]);

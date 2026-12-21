@@ -513,6 +513,12 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                          --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
                          --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/runtime"
                          --work "${CMAKE_BINARY_DIR}/runtime-fixtures")
+        # V17, the part that stays on this machine: both HTTPS transports on URLs they refuse, a closed port and
+        # local servers that hang up or never answer. The fetches from a real server need --network, by hand.
+        add_test(NAME runtime_transport
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/transport_parity.py"
+                         --cpp "$<TARGET_FILE:runtime_text>"
+                         --rust "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe")
     endif()
     # P9_PLAN.md §4.4: the probe game. The product Vigil.dll in a real JVM (-Xcheck:jni) over the Java
     # stand-ins, every script recorded to a runtime tape and the tape strictly replayed through the Rust

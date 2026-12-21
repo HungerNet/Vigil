@@ -27,10 +27,12 @@ def run(args, mode, reference):
         if DLL_INIT_FAILED not in (rc & 0xFFFFFFFF, plans_rc & 0xFFFFFFFF):
             break
     sys.stdout.write(out)
+    if rc:
+        return 1  # the harness stops reading after its fifth differing session: the plans' pipe then breaks
     if plans_rc != 0:
         print(f"FAIL {mode}: VigilShadow --plans exited {plans_rc:#x}")
         return 1
-    return 1 if rc else 0
+    return 0
 
 
 def run_once(args, mode, reference):
