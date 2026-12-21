@@ -87,6 +87,7 @@ public final class Probe {
             script.tick(mc, tick);
             frame(mc);
         }
+        Faults.report();
         event("done");
         return 0;
     }

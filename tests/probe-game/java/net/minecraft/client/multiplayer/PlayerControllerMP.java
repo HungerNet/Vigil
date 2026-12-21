@@ -7,6 +7,7 @@ import vigilprobe.Probe;
 
 public class PlayerControllerMP {
     public ItemStack windowClick(int windowId, int slotId, int mouseButton, int mode, EntityPlayer player) {
+        vigilprobe.Faults.throwAt("click-throws");
         Probe.event("click window=" + windowId + " slot=" + slotId + " button=" + mouseButton + " mode=" + mode);
         return null;
     }

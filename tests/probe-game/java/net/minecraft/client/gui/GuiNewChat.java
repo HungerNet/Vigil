@@ -11,6 +11,7 @@ public class GuiNewChat {
     private final List<ChatLine> chatLines = new ArrayList<ChatLine>();
 
     public void printChatMessage(IChatComponent component) {
+        vigilprobe.Faults.throwAt("chat-throws");
         Probe.event("chat " + component.getUnformattedText());
         chatLines.add(0, new ChatLine(component));
     }

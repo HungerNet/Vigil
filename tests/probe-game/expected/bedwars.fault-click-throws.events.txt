@@ -1,0 +1,12 @@
+ready
+chat [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
+send /who
+screen net.minecraft.client.gui.inventory.GuiChest
+screen null
+screen net.minecraft.client.gui.GuiChat
+screen null
+input 257 16
+screen VigilMenuScreen
+screen null
+fault click-throws fired
+done

@@ -6,13 +6,19 @@
           (vigil-runtime-harness replay).
 
   runtime_parity.py probe --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
-                          --work <dir> [--script NAME ...] [--runtime cpp|rust]
+                          --work <dir> [--script NAME ...] [--variant NAME ...] [--runtime cpp|rust]
+
+Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
+fallback names, tools/ci/probe_classes.py), missing-<member class>, and fault-<point> (a Java
+exception or null at a chosen read or write; the idle script reaches none of them, so it skips
+them). Each script and variant has its expected events in tests/probe-game/expected.
 
 Every run has its own data folder under --work, named by VIGIL_DATA_DIR (G8): nothing reads or writes
 the real %LOCALAPPDATA%\\Vigil. Identity lookups are off in the probe's configuration, and a tape that
 holds a network request fails the run. Without a JDK (javac and java) the instrument exits 77.
 """
 import argparse
+import probe_classes
 import hashlib
 import json
 import os
@@ -26,6 +32,10 @@ PROBE = ROOT / "tests" / "probe-game"
 EXPECTED = PROBE / "expected"  # <script>.events.txt: what reaches the game, whichever runtime drives (V3)
 SKIP = 77
 SCRIPTS = ["idle", "bedwars"]
+FAULTS = ["health-throws", "nethandler-null", "chat-throws", "scoreboard-null", "click-throws"]
+VARIANTS = (["mcp", "obfuscated"] + [f"missing-{m}" for m in probe_classes.MISSING]
+            + [f"fault-{f}" for f in FAULTS])
+OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
 RUNTIME_SWITCH = {"cpp": 1, "rust": 2}
 
 
@@ -50,6 +60,17 @@ def compile_probe(work):
     subprocess.run([javac, "--release", "8", "-nowarn", "-encoding", "UTF-8", "-d", str(classes), *sources],
                    check=True, stdin=subprocess.DEVNULL)
     return classes
+
+
+def variant_classes(work, classes, variant):
+    """The compiled stand-ins for a variant: a renamed copy for obfuscated and missing-*."""
+    if variant == "mcp" or variant.startswith("fault-"):
+        return classes, []
+    out = work / f"classes-{variant}"
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(classes, out)
+    return out, probe_classes.apply_variant(out, variant, OBFUSCATION_MAP)
 
 
 def probe_config(runtime):
@@ -82,9 +103,9 @@ def probe_marks():
         "reasons": ["KillAura"], "note": "", "confidenceAtConfirm": -1.0, "origin": "probe"}}}
 
 
-def run_probe(args, classes, script):
+def run_probe(args, classes, script, variant):
     """Runs one script; returns (exit code, events, tape path or None, data folder)."""
-    run_dir = args.work / f"{script}-{args.runtime}"
+    run_dir = args.work / f"{script}.{variant}-{args.runtime}"
     if run_dir.exists():
         shutil.rmtree(run_dir)
     data = run_dir / "data"
@@ -96,7 +117,8 @@ def run_probe(args, classes, script):
     env = dict(os.environ)
     env["VIGIL_DATA_DIR"] = str(data)
     java = jdk_tool("java")
-    cmd = [java, "-Xcheck:jni", "-cp", str(classes), "vigilprobe.Probe",
+    fault = [f"-Dvigil.probe.fault={variant[len('fault-'):]}"] if variant.startswith("fault-") else []
+    cmd = [java, "-Xcheck:jni", *fault, "-cp", str(classes), "vigilprobe.Probe",
            str(args.host), str(args.dll), script, str(out)]
     try:
         p = subprocess.run(cmd, env=env, cwd=str(run_dir), capture_output=True, text=True, timeout=180,
@@ -122,6 +144,52 @@ def harness(args, *rest):
     return p.returncode, p.stdout + p.stderr
 
 
+def run_one(args, classes, script, variant):
+    """Runs one script under one variant and checks it; returns 0, 1 (failed) or SKIP."""
+    code, events, tape, data = run_probe(args, classes, script, variant)
+    if code == SKIP:
+        print(f"SKIP {script}: no GL window")
+        return SKIP
+    tag = f"{script} {variant} ({args.runtime})"
+    if code != 0:
+        print(f"FAIL {tag}: the probe exited {code}; events: {events[-3:]}")
+        return 1
+    if variant.startswith("fault-") and f"fault {variant[len('fault-'):]} fired" not in events:
+        print(f"FAIL {tag}: the fault never fired")
+        return 1
+    name = f"{script}.events.txt" if variant == "mcp" else f"{script}.{variant}.events.txt"
+    expected_file = EXPECTED / name
+    if args.update_events:
+        EXPECTED.mkdir(exist_ok=True)
+        expected_file.write_text("".join(e + "\n" for e in events), encoding="utf-8", newline="\n")
+    expected = expected_file.read_text(encoding="utf-8").splitlines() if expected_file.exists() else None
+    if expected is None:
+        print(f"FAIL {tag}: {expected_file} is missing (write it with --update-events)")
+        return 1
+    if events != expected:
+        first = next((i for i, (a, b) in enumerate(zip(events, expected)) if a != b), min(len(events), len(expected)))
+        got = events[first] if first < len(events) else "(no more events)"
+        want = expected[first] if first < len(expected) else "(no more events)"
+        print(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}")
+        return 1
+    if not tape:
+        print(f"FAIL {tag}: no tape was recorded")
+        return 1
+    rc, dump = harness(args, "dump", tape)
+    if rc != 0:
+        print(f"FAIL {tag}: the tape does not read (exit {rc:#x}): {dump.strip()[:400]}")
+        return 1
+    (tape.parent / (tape.stem + ".txt")).write_text(dump, encoding="utf-8")
+    if "httpGet" in dump:
+        print(f"FAIL {tag}: the probe made a network request")
+        return 1
+    rc, report = harness(args, "replay", tape, "--work", tape.parent.parent.parent / "replay")
+    (tape.parent.parent.parent / "replay.txt").write_text(report, encoding="utf-8")
+    brief = report.split("last 200 tape records")[0].strip().replace("\n", "; ")
+    print(f"{'ok  ' if rc == 0 else 'FAIL'} {tag}: {len(events)} events; {brief}")
+    return 1 if rc else 0
+
+
 def cmd_probe(args):
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
@@ -133,51 +201,17 @@ def cmd_probe(args):
     args.work.mkdir(parents=True, exist_ok=True)
     classes = compile_probe(args.work)
     failures = 0
-    for script in args.script or SCRIPTS:
-        code, events, tape, data = run_probe(args, classes, script)
-        if code == SKIP:
-            print(f"SKIP {script}: no GL window")
-            return SKIP
-        tag = f"{script} ({args.runtime})"
-        if code != 0:
-            print(f"FAIL {tag}: the probe exited {code}; events: {events[-3:]}")
-            failures += 1
-            continue
-        expected_file = EXPECTED / f"{script}.events.txt"
-        if args.update_events:
-            EXPECTED.mkdir(exist_ok=True)
-            expected_file.write_text("".join(e + "\n" for e in events), encoding="utf-8", newline="\n")
-        expected = expected_file.read_text(encoding="utf-8").splitlines() if expected_file.exists() else None
-        if expected is None:
-            print(f"FAIL {tag}: {expected_file} is missing (write it with --update-events)")
-            failures += 1
-            continue
-        if events != expected:
-            first = next((i for i, (a, b) in enumerate(zip(events, expected)) if a != b), min(len(events), len(expected)))
-            got = events[first] if first < len(events) else "(no more events)"
-            want = expected[first] if first < len(expected) else "(no more events)"
-            print(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}")
-            failures += 1
-            continue
-        if not tape:
-            print(f"FAIL {tag}: no tape was recorded")
-            failures += 1
-            continue
-        rc, dump = harness(args, "dump", tape)
-        if rc != 0:
-            print(f"FAIL {tag}: the tape does not read (exit {rc:#x}): {dump.strip()[:400]}")
-            failures += 1
-            continue
-        (tape.parent / (tape.stem + ".txt")).write_text(dump, encoding="utf-8")
-        if "httpGet" in dump:
-            print(f"FAIL {tag}: the probe made a network request")
-            failures += 1
-            continue
-        rc, report = harness(args, "replay", tape, "--work", tape.parent.parent.parent / "replay")
-        (tape.parent.parent.parent / "replay.txt").write_text(report, encoding="utf-8")
-        brief = report.split("last 200 tape records")[0].strip().replace("\n", "; ")
-        print(f"{'ok  ' if rc == 0 else 'FAIL'} {tag}: {len(events)} events; {brief}")
-        failures += rc != 0
+    for variant in args.variant or VARIANTS:
+        variant_dir, notes = variant_classes(args.work, classes, variant)
+        for note in notes:
+            print(f"     {variant}: {note}")
+        for script in args.script or SCRIPTS:
+            if variant.startswith("fault-") and script == "idle":
+                continue
+            result = run_one(args, variant_dir, script, variant)
+            if result == SKIP:
+                return SKIP
+            failures += result
     return 1 if failures else 0
 
 
@@ -190,6 +224,7 @@ def main():
     p.add_argument("--harness", type=Path, required=True)
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--script", action="append")
+    p.add_argument("--variant", action="append", choices=VARIANTS)
     p.add_argument("--runtime", choices=sorted(RUNTIME_SWITCH), default="cpp")
     p.add_argument("--update-events", action="store_true",
                    help="write each script's events to tests/probe-game/expected (review the change)")

@@ -64,6 +64,9 @@ public class Minecraft {
     }
 
     public NetHandlerPlayClient getNetHandler() {
+        if (vigilprobe.Faults.nullAt("nethandler-null")) {
+            return null;
+        }
         return netHandler;
     }
 

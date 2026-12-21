@@ -67,6 +67,9 @@ public class Entity {
     }
 
     public Scoreboard getWorldScoreboard() {
+        if (vigilprobe.Faults.nullAt("scoreboard-null")) {
+            return null;
+        }
         return worldObj == null ? null : worldObj.getScoreboard();
     }
 

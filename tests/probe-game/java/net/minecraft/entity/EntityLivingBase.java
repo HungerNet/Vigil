@@ -23,6 +23,7 @@ public class EntityLivingBase extends Entity {
     public Team team;
 
     public float getHealth() {
+        vigilprobe.Faults.throwAt("health-throws");
         return health;
     }
 
