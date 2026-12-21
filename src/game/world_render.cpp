@@ -14,7 +14,9 @@
 #include "minecraft_util.h"
 #include "runtime.h"
 #include "../shadow/clock_taps.h"
+#include "../shadow/vigil_runtime_abi.h"
 #include "../shadow/vigil_tape.h"
+#include "../platform/runtime_switch.h"
 
 #include <algorithm>
 #include <cctype>
@@ -1170,6 +1172,10 @@ extern "C" JNIEXPORT void JNICALL Java_VigilHitboxInstaller_nativeInstallRenderG
 extern "C" JNIEXPORT void JNICALL Java_VigilRenderGlobal_nativeAfterRenderEntities(JNIEnv* realEnv, jclass) {
     vigil::tape::Entry entry(vigil::tape::kClient, vigil::tape::entry::kAfterRenderEntities);
     JNIEnv* env = vigil::game::tapeEnv(realEnv);
+    if (vigil::platform::rustDrives()) {
+        vigil_rs_runtime_render_entities(env);
+        return;
+    }
     if (!env || !g_mcClassGlobal || !g_midGetMinecraftStatic) return;
 
     jobject mcObj = env->CallStaticObjectMethod(g_mcClassGlobal, g_midGetMinecraftStatic);
@@ -1334,6 +1340,10 @@ static bool InstallRenderGlobalHookImpl(JNIEnv* env, jobject mcObj) {
 extern "C" JNIEXPORT void JNICALL Java_VigilHitboxInstaller_nativeInstallRenderGlobal(JNIEnv* realEnv, jclass) {
     vigil::tape::Entry entry(vigil::tape::kClient, vigil::tape::entry::kInstallRenderGlobal);
     JNIEnv* env = vigil::game::tapeEnv(realEnv);
+    if (vigil::platform::rustDrives()) {
+        vigil_rs_runtime_install_render_global(env);
+        return;
+    }
     HitboxInstallScheduledFlag() = false;
     if (!env || !g_mcClassGlobal || !g_midGetMinecraftStatic) {
         return;

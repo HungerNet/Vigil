@@ -18,7 +18,9 @@
 #include "../shadow/clock_taps.h"
 #include "../shadow/file_taps.h"
 #include "../shadow/rust_log.h"
+#include "../shadow/vigil_runtime_abi.h"
 #include "../shadow/vigil_tape.h"
+#include "runtime_switch.h"
 #include "core/version.h"
 #include "hooks.h"
 #include "runtime_guard.h"
@@ -34,6 +36,10 @@
 #include <string>
 #include <utility>
 
+
+// The RenderGlobal hook's natives (game/world_render.cpp), which the Rust runtime binds when it drives.
+extern "C" JNIEXPORT void JNICALL Java_VigilRenderGlobal_nativeAfterRenderEntities(JNIEnv* env, jclass);
+extern "C" JNIEXPORT void JNICALL Java_VigilHitboxInstaller_nativeInstallRenderGlobal(JNIEnv* env, jclass);
 namespace {
 
 std::atomic<bool> g_pumpInflight{false};
@@ -53,11 +59,29 @@ extern "C" void JNICALL nativeClientPump(JNIEnv* realEnv, jclass) {
     JNIEnv* env = vigil::game::tapeEnv(realEnv);
     struct Guard { ~Guard() { g_pumpInflight.store(false); } } guard;
     if (jobject mc = vigil::game::minecraft(env)) {
-        vigil::game::Runtime::instance().notePumpSource(true);
-        vigil::game::Runtime::instance().pump(env, mc);
+        if (vigil::platform::rustDrives()) {
+            vigil_rs_runtime_pump(env, mc, 1);
+        } else {
+            vigil::game::Runtime::instance().notePumpSource(true);
+            vigil::game::Runtime::instance().pump(env, mc);
+        }
         env->DeleteLocalRef(mc);
     }
     if (env->ExceptionCheck()) env->ExceptionClear();
+}
+
+// The platform's side of the Rust runtime (vigil_runtime_abi.h): the raw platform functions (the runtime
+// records them on the tape itself) and the RenderGlobal natives.
+VigilRsPlatform rustPlatform() {
+    VigilRsPlatform p{};
+    p.signal_launcher = [](void*) -> int32_t { return vigil::platform::signalLauncher(L"Ready") ? 1 : 0; };
+    p.present_hook_slots = [](void*) -> int32_t { return vigil::platform::presentHookSlots(); };
+    p.window_hook_active = [](void*) -> int32_t { return vigil::platform::windowHookActive() ? 1 : 0; };
+    p.jvm_attached = [](void*) -> int32_t { return g_jvm != nullptr ? 1 : 0; };
+    p.current_env = [](void*) -> void* { return vigil::game::currentEnv(); };
+    p.after_render_native = reinterpret_cast<const void*>(&Java_VigilRenderGlobal_nativeAfterRenderEntities);
+    p.install_native = reinterpret_cast<const void*>(&Java_VigilHitboxInstaller_nativeInstallRenderGlobal);
+    return p;
 }
 
 bool definePumpClass(JNIEnv* env, jobject loader) {
@@ -233,7 +257,13 @@ DWORD WINAPI mainThread(LPVOID module) {
     if (switches.recordTape) startTape(dataDir);
     if (switches.runtime == vigil::diagnostics::Runtime::Rust) {
         // Stage 1 builds the Rust runtime beside this one; until it is complete the C++ runtime drives.
-        vigil::log::write("vigil", "diagnostics.runtime is 2, but this build has no Rust runtime yet: the C++ runtime drives");
+        const VigilRsPlatform platform = rustPlatform();
+        if (vigil_rs_runtime_install(&platform) == 0) {
+            vigil::platform::setRustDrives(true);
+            vigil::log::write("vigil", "diagnostics.runtime is 2: the Rust runtime drives");
+        } else {
+            vigil::log::write("vigil", "diagnostics.runtime is 2, but the Rust runtime could not be installed: the C++ runtime drives");
+        }
     }
     // The bootstrap thread is the tape's thread 0: one entry that never returns while the game runs (G4).
     vigil::tape::Entry boot(vigil::tape::kBootstrap, vigil::tape::entry::kBootstrap);
@@ -324,7 +354,16 @@ DWORD WINAPI mainThread(LPVOID module) {
         boot.end({});
         FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
     }
-    vigil::game::Runtime::instance().initialize(g_dllDir, hwnd);
+    if (vigil::platform::rustDrives()) {
+        vigil_rs_runtime_set_globals(g_mcClassGlobal, g_midGetMinecraftStatic, g_injectClassLoaderGlobal);
+        const std::wstring dir = std::filesystem::path(g_dllDir).wstring();
+        if (vigil_rs_runtime_initialize(reinterpret_cast<const uint16_t*>(dir.c_str()), dir.size(),
+                                        reinterpret_cast<uint64_t>(hwnd)) != 0) {
+            vigil::platform::setRustDrives(false);
+            vigil::log::write("vigil", "the Rust runtime could not initialize: the C++ runtime drives");
+        }
+    }
+    if (!vigil::platform::rustDrives()) vigil::game::Runtime::instance().initialize(g_dllDir, hwnd);
     if (!vigil::platform::installWindowHook(hwnd)) {
         vigil::log::write("runtime", "window procedure hook not installed yet; will retry");
     }

@@ -4,6 +4,7 @@
 #![allow(unsafe_code)]
 
 pub mod engine;
+pub mod entries;
 pub mod exports;
 pub mod http;
 pub mod services;

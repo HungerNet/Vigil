@@ -4,6 +4,8 @@
 //   vigil_rs_log_*            the one log writer (P9_PLAN.md D10); core/log forwards to it in Vigil.dll
 //                             (rust_log.h). Paths are UTF-16, log text is bytes.
 //   vigil_rs_data_directory   the data folder, with the VIGIL_DATA_DIR override (G8)
+//   vigil_rs_runtime_*        the Rust runtime's entries (sys/entries.rs): the platform installs it with its
+//                             callbacks, then hands it the runtime calls when diagnostics.runtime is 2
 //
 // Buffers are released with vigil_rs_buffer_free (vigil_rs.h).
 #pragma once
@@ -21,5 +23,30 @@ void vigil_rs_log_write(const uint8_t* channel, size_t channel_len, const uint8_
 int32_t vigil_rs_log_recent(size_t max, VigilRsBuffer* out);
 // UTF-16LE bytes, no terminator. 0, or -1 (a null buffer).
 int32_t vigil_rs_data_directory(const uint16_t* fallback, size_t len, VigilRsBuffer* out);
+
+// The platform's side of the Rust runtime. Every member is required; `context` is passed back.
+struct VigilRsPlatform {
+    void* context;
+    int32_t (*signal_launcher)(void* context);      // platform::signalLauncher(L"Ready") (not the tap)
+    int32_t (*present_hook_slots)(void* context);
+    int32_t (*window_hook_active)(void* context);
+    int32_t (*jvm_attached)(void* context);
+    void* (*current_env)(void* context);            // game::currentEnv(): the recording JNIEnv*, or null
+    const void* after_render_native;                // the RenderGlobal hook's natives, which forward to
+    const void* install_native;                     // the two entries below when Rust drives
+};
+
+// 0, or -1 (an incomplete platform).
+int32_t vigil_rs_runtime_install(const VigilRsPlatform* platform);
+void vigil_rs_runtime_set_globals(void* mc_class, void* get_minecraft, void* class_loader);
+// 0 when initialized, -1 otherwise.
+int32_t vigil_rs_runtime_initialize(const uint16_t* dll_dir, size_t len, uint64_t hwnd);
+void vigil_rs_runtime_pump(void* env, void* mc, uint32_t scheduled);
+void vigil_rs_runtime_render_entities(void* env);
+void vigil_rs_runtime_install_render_global(void* env);
+void vigil_rs_runtime_swap_buffers(uint64_t hdc);
+// 1 when handled (the result in *result).
+int32_t vigil_rs_runtime_window_message(uint32_t msg, uint64_t wparam, int64_t lparam, int64_t* result);
+void vigil_rs_runtime_shutdown(void* env);
 
 }  // extern "C"
