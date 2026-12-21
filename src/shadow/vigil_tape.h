@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
+#include <string>
 
 extern "C" {
 
@@ -85,7 +86,13 @@ namespace file {
 enum : uint16_t { kReplace = 1, kAppend = 2 };
 }
 namespace platform {
-enum : uint16_t { kPumpInflight = 1, kSignalLauncher = 2, kPresentHookSlots = 3, kWindowHookActive = 4 };
+enum : uint16_t {
+    kPumpInflight = 1, kSignalLauncher = 2, kPresentHookSlots = 3, kWindowHookActive = 4,
+    // The bootstrap's own work, its log lines nested (strict replay answers the call and skips them).
+    kClaimRuntime = 5, kFindGameWindow = 6, kInstallHooks = 7, kEnsureHooks = 8,
+    // The identity tools' HTTPS transport: the URL (MaskUrl) -> ok, status, body, error.
+    kHttpGet = 9,
+};
 }
 
 inline bool Active() { return vigil_rs_tape_active() != 0; }
@@ -96,6 +103,23 @@ inline VigilRsTapeValue U64(uint64_t v) { return {kU64, v, nullptr, 0}; }
 inline VigilRsTapeValue Bool(bool v) { return {kBool, v ? 1u : 0u, nullptr, 0}; }
 inline VigilRsTapeValue Bytes(const void* p, size_t n) { return {kBytes, 0, static_cast<const uint8_t*>(p), n}; }
 inline VigilRsTapeValue Raw(const void* obj) { return {kRawObject, reinterpret_cast<uintptr_t>(obj), nullptr, 0}; }
+// A request URL as the tape keeps it: the Bordic key (`key=` up to the next `&`) masked, as the services script
+// does (taps.rs mask_url).
+inline std::string MaskUrl(const std::string& url) {
+    std::string out;
+    out.reserve(url.size());
+    for (size_t i = 0; i < url.size();) {
+        if (url.compare(i, 4, "key=") == 0) {
+            out += "key=<masked>";
+            i += 4;
+            while (i < url.size() && url[i] != '&') ++i;
+            continue;
+        }
+        out += url[i++];
+    }
+    return out;
+}
+
 inline VigilRsTapeValue F64(double v) {
     uint64_t b = 0;
     static_assert(sizeof b == sizeof v);

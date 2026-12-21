@@ -6,12 +6,14 @@
 //! relaxed atomic load. A recording stops at its cap (10 minutes or 256 MB): a `Mark TRUNCATED` record is
 //! written and the game continues.
 
+use crate::session::Exchange;
 use crate::tape::{self, Record, Value};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
@@ -23,8 +25,89 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static RECORDS: AtomicU64 = AtomicU64::new(0);
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 
+/// The data folder (`<data>\tapes\<tape>`'s grandparent, or the replay's): a `file` call's path under it is
+/// kept as `<data>\...`, so a tape names no user folder and replays in any folder.
+static DATA_ROOT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+/// Sets the data folder file paths are kept relative to (a recording sets it from its own path).
+pub fn set_data_root(dir: &Path) {
+    let mut root = dir.to_string_lossy().into_owned().into_bytes();
+    while root.last().is_some_and(|&c| c == b'\\' || c == b'/') {
+        root.pop();
+    }
+    *DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner()) = root;
+}
+
+/// `path` as the tape keeps it: under the data folder, `<data>` and the rest (ASCII case and the separator
+/// ignored in the comparison).
+pub fn data_relative(path: &[u8]) -> Vec<u8> {
+    let root = DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner());
+    let sep = |c: u8| c == b'\\' || c == b'/';
+    let same = |a: u8, b: u8| a.eq_ignore_ascii_case(&b) || (sep(a) && sep(b));
+    if !root.is_empty()
+        && path.len() > root.len()
+        && sep(path[root.len()])
+        && path.iter().zip(root.iter()).all(|(&a, &b)| same(a, b))
+    {
+        let mut out = b"<data>".to_vec();
+        out.extend_from_slice(&path[root.len()..]);
+        return out;
+    }
+    path.to_vec()
+}
+
+/// A `file` call's outputs with the path made [`data_relative`].
+fn file_values(tag_: u8, mut values: Vec<Value>) -> Vec<Value> {
+    if tag_ == tape::tag::FILE
+        && let Some(Value::Bytes(p)) = values.first_mut()
+    {
+        *p = data_relative(p);
+    }
+    values
+}
+
 thread_local! {
     static THREAD: Cell<u8> = const { Cell::new(tape::thread::OTHER) };
+    static REPLAY: RefCell<Option<Rc<dyn Exchange>>> = const { RefCell::new(None) };
+}
+
+/// Strict replay (`vigil-runtime-harness replay`): while set on this thread, every outward call made
+/// through [`exchange`] is answered by `ex` (the tape) instead of the live environment.
+pub fn set_replay(ex: Option<Rc<dyn Exchange>>) {
+    REPLAY.with(|r| *r.borrow_mut() = ex);
+}
+
+/// Replaying on this thread: the tape's exchange (the replay environment's JNI answers through it).
+pub fn replay_exchange() -> Option<Rc<dyn Exchange>> {
+    REPLAY.with(|r| r.borrow().clone())
+}
+
+/// Whether this thread replays a tape.
+pub fn replaying() -> bool {
+    REPLAY.with(|r| r.borrow().is_some())
+}
+
+/// Replaying on this thread: the tape's answer to an outward call whose outputs `outs` builds (handles
+/// by their replay identity). `None` when not replaying (and `outs` is not run).
+pub fn replayed(tag: u8, op: u16, outs: impl FnOnce(&mut Handles) -> Vec<Value>) -> Option<Vec<Value>> {
+    let ex = REPLAY.with(|r| r.borrow().clone())?;
+    let mut h = Handles { replay: true, ..Handles::default() };
+    Some(ex.call(tag, op, outs(&mut h)))
+}
+
+/// One outward call: `outs` are the runtime's outputs, `live` the environment's answer. Replaying, the
+/// tape answers (and `live` is not run); otherwise `live` runs, recorded while a recording runs.
+pub fn exchange(tag: u8, op: u16, outs: Vec<Value>, live: impl FnOnce() -> Vec<Value>) -> Vec<Value> {
+    if let Some(ex) = REPLAY.with(|r| r.borrow().clone()) {
+        return ex.call(tag, op, file_values(tag, outs));
+    }
+    if !active() {
+        return live();
+    }
+    begin(tag, op, outs);
+    let ins = live();
+    end(tag, ins.clone());
+    ins
 }
 
 /// Names the calling thread for the tape (the bootstrap thread and the client thread's entries).
@@ -56,6 +139,8 @@ pub struct Handles {
     fids: HashMap<usize, u64>,
     next_member: u64,
     sigs: HashMap<usize, (Vec<u8>, u8)>,
+    /// Strict replay: a handle is its own identity (`replay::id_of`), as the replay environment made it.
+    replay: bool,
 }
 
 impl Handles {
@@ -64,6 +149,9 @@ impl Handles {
         if ptr == 0 {
             return Value::Obj(0);
         }
+        if self.replay {
+            return Value::Obj(crate::replay::id_of(crate::jni::Obj(ptr)));
+        }
         if let Some(&id) = self.objs.get(&ptr) {
             return Value::Obj(id);
         }
@@ -71,6 +159,9 @@ impl Handles {
     }
     /// An object reference returned: always a new identity (addresses are reused after a delete).
     pub fn obj_ret(&mut self, ptr: usize) -> Value {
+        if self.replay {
+            return Value::Obj(crate::replay::id_of(crate::jni::Obj(ptr)));
+        }
         if ptr == 0 {
             return Value::Obj(0);
         }
@@ -132,6 +223,9 @@ pub fn start(path: &Path, header_json: &str, max_bytes: u64, max_ms: u64) -> std
     }
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
+        if let Some(data) = dir.parent() {
+            set_data_root(data);
+        }
     }
     let mut out = BufWriter::with_capacity(1 << 20, File::create(path)?);
     let head = tape::encode_header(header_json);
@@ -229,7 +323,7 @@ pub fn begin_with(tag: u8, op: u16, values: impl FnOnce(&mut Handles) -> Vec<Val
         if !active() {
             return;
         }
-        let values = values(&mut st.handles);
+        let values = file_values(tag, values(&mut st.handles));
         write(st, &Record { begin: true, thread, tag, op, values });
     }
 }

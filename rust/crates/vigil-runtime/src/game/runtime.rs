@@ -735,9 +735,32 @@ impl Runtime {
             let config = Arc::clone(&c.identity_config);
             let hooks = IdentityHooks {
                 config: Some(Arc::new(move || config.lock().unwrap_or_else(PoisonError::into_inner).clone())),
-                fetch: Some(Arc::new(|url: &[u8]| match crate::sys::http::get(url, VERSION.as_bytes(), 8000) {
-                    Ok(r) => FetchResult { ok: true, status: r.status, body: r.body, error: r.error.into_bytes() },
-                    Err(r) => FetchResult { ok: false, status: r.status, body: r.body, error: r.error.into_bytes() },
+                fetch: Some(Arc::new(|url: &[u8]| {
+                    // The transport is the environment's: on the tape, so strict replay answers it.
+                    let ins = vigil_jni::record::exchange(
+                        vigil_jni::tape::tag::PLATFORM,
+                        vigil_jni::taps::platform::HTTP_GET,
+                        vec![vigil_jni::tape::Value::Bytes(vigil_jni::taps::mask_url(url))],
+                        || {
+                            let (ok, r) = match crate::sys::http::get(url, VERSION.as_bytes(), 8000) {
+                                Ok(r) => (true, r),
+                                Err(r) => (false, r),
+                            };
+                            vec![
+                                vigil_jni::tape::Value::Bool(ok),
+                                vigil_jni::tape::Value::Int(r.status),
+                                vigil_jni::tape::Value::Bytes(r.body),
+                                vigil_jni::tape::Value::Bytes(r.error.into_bytes()),
+                            ]
+                        },
+                    );
+                    let bytes = |k: usize| ins.get(k).map_or_else(Vec::new, |v| v.as_bytes().to_vec());
+                    FetchResult {
+                        ok: ins.first().is_some_and(vigil_jni::tape::Value::as_bool),
+                        status: ins.get(1).map_or(0, |v| v.as_i64() as i32),
+                        body: bytes(2),
+                        error: bytes(3),
+                    }
                 })),
                 log: Some(Arc::new(|line: &[u8]| log::write(b"identity", line))),
                 ..IdentityHooks::default()

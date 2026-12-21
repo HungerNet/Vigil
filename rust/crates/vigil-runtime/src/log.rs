@@ -106,9 +106,15 @@ pub fn write(channel: &[u8], message: &[u8]) {
     if MUTED.with(std::cell::Cell::get) {
         return;
     }
-    record::begin(tag::LOG, ops::WRITE, vec![Value::Bytes(channel.to_vec()), Value::Bytes(message.to_vec())]);
-    write_line(channel, message);
-    record::end(tag::LOG, vec![]);
+    record::exchange(
+        tag::LOG,
+        ops::WRITE,
+        vec![Value::Bytes(channel.to_vec()), Value::Bytes(message.to_vec())],
+        || {
+            write_line(channel, message);
+            vec![]
+        },
+    );
 }
 
 fn write_line(channel: &[u8], message: &[u8]) {

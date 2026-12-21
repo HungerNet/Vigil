@@ -8,9 +8,19 @@ use std::path::{Path, PathBuf};
 /// (P9_PLAN.md G8): the user's real data is on the development machine.
 pub const DATA_DIR_ENV: &str = "VIGIL_DATA_DIR";
 
+static OVERRIDE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// The data folder for this process, before `VIGIL_DATA_DIR` (strict replay runs in its own folder).
+pub fn set_override(dir: Option<PathBuf>) {
+    *OVERRIDE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = dir;
+}
+
 /// `paths::dataDirectory(fallbackDir)`: `VIGIL_DATA_DIR` when set and not empty; else
 /// `%LOCALAPPDATA%\Vigil`; else `<fallback or current folder>\vigil`.
 pub fn data_directory(fallback: &Path) -> PathBuf {
+    if let Some(dir) = OVERRIDE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
+        return dir;
+    }
     data_directory_with(std::env::var_os(DATA_DIR_ENV), sys::local_app_data(), fallback)
 }
 

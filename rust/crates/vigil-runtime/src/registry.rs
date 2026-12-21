@@ -436,12 +436,8 @@ pub fn file_appended(path: &[u8], data: &[u8]) {
 }
 
 fn file_event(op: u16, path: &[u8], data: &[u8]) {
-    record::begin(
-        tag::FILE,
-        op,
-        vec![TapeValue::Bytes(path.to_vec()), TapeValue::U64(data.len() as u64), TapeValue::U64(digest(data))],
-    );
-    record::end(tag::FILE, vec![]);
+    let outs = vec![TapeValue::Bytes(path.to_vec()), TapeValue::U64(data.len() as u64), TapeValue::U64(digest(data))];
+    record::exchange(tag::FILE, op, outs, Vec::new);
 }
 
 #[cfg(test)]

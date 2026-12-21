@@ -1,18 +1,23 @@
 //! The runtime's entries (ABI 9, P9_PLAN.md §3), declared in `src/shadow/vigil_runtime_abi.h`. In Stage 1
-//! the C++ platform stays (attach, the pump class, the window and present hooks): when
-//! `diagnostics.runtime` is 2 it hands each runtime call to these functions instead of the C++ runtime,
-//! inside its own tape entry and with its recording environment. The platform answers the runtime
-//! through [`VigilRsPlatform`].
+//! the C++ platform stays (the claim, the window search, the window and present hooks): when
+//! `diagnostics.runtime` is 2 it hands the bootstrap's JNI ([`vigil_rs_runtime_attach`],
+//! [`vigil_rs_runtime_schedule_pump`]: `game/bootstrap.rs`) and each runtime call to these functions instead
+//! of the C++ ones, inside its own tape entry and with its recording environment. The platform answers the
+//! runtime through [`VigilRsPlatform`].
 //!
 //! Every entry runs under `catch_unwind`, and the ones given a `JNIEnv*` clear a pending Java exception
 //! before returning to the JVM (a panic must never reach the game).
 
 use crate::env::Platform;
-use crate::game::{jvm, runtime, world_render};
+use crate::game::{bootstrap, jvm, runtime, world_render};
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use vigil_jni::jni::{Jni, Mid, Obj};
-use vigil_jni::sys::RawJni;
+use vigil_jni::record;
+use vigil_jni::sys::{RawJni, proxy};
+use vigil_jni::tape::{tag, thread};
+use vigil_jni::taps::entry;
 
 /// The platform's side (`VigilRsPlatform`). Every function pointer is required; `context` is passed back.
 /// `after_render_native` and `install_native` are the platform's JNI natives the hook classes bind
@@ -216,4 +221,92 @@ pub extern "C" fn vigil_rs_runtime_shutdown(env: *mut c_void) {
             }
         }
     }));
+}
+
+/// The bootstrap thread's environment (`attachJvm`'s, as recorded), for [`vigil_rs_runtime_schedule_pump`].
+static BOOT_ENV: AtomicUsize = AtomicUsize::new(0);
+
+/// `tapeEnv`: the recording proxy for `env` while a tape records, else `env`.
+fn tape_env(env: usize) -> usize {
+    if record::active() { proxy::wrap(env) } else { env }
+}
+
+/// `VigilClientPump.nativeClientPump`, bound by [`vigil_rs_runtime_attach`]: the scheduled pump on the
+/// client thread, in its tape entry.
+extern "system" fn native_client_pump(env: usize, _cls: usize) {
+    record::set_thread(thread::CLIENT);
+    record::begin(tag::ENTRY, entry::CLIENT_PUMP, vec![]);
+    let env = tape_env(env);
+    if env != 0 {
+        // SAFETY: the JVM's environment for this native call (or its recording proxy).
+        let jni = unsafe { RawJni::new(env) };
+        if catch_unwind(AssertUnwindSafe(|| bootstrap::client_pump(&jni))).is_err() && jni.exception_check() {
+            jni.exception_clear();
+        }
+    }
+    record::end(tag::ENTRY, vec![]);
+}
+
+/// The bootstrap's JNI up to the window search (`attachJvm`, the Minecraft class and loader, the pump class
+/// and its native), on the bootstrap thread inside its tape entry. 0 with the JavaVM* in `*vm`, or a
+/// startup failure (`bootstrap::fail`; its log line is written, the user's message is the platform's).
+///
+/// # Safety
+/// `vm` is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_runtime_attach(vm: *mut *mut c_void) -> i32 {
+    let rc = catch_unwind(|| {
+        let make = |real: usize| {
+            let env = tape_env(real);
+            BOOT_ENV.store(env, Ordering::Relaxed);
+            // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).
+            unsafe { RawJni::new(env) }
+        };
+        match bootstrap::attach(make, native_client_pump as *const () as usize) {
+            Ok(_) => 0,
+            Err(code) => code,
+        }
+    })
+    .unwrap_or(bootstrap::fail::JVM);
+    if !vm.is_null() {
+        // SAFETY: the caller's contract.
+        unsafe { *vm = bootstrap::vm() as *mut c_void };
+    }
+    rc
+}
+
+/// `schedulePump`, from the bootstrap loop (every 50 ms) on the thread [`vigil_rs_runtime_attach`] attached.
+#[unsafe(no_mangle)]
+pub extern "C" fn vigil_rs_runtime_schedule_pump() {
+    let env = BOOT_ENV.load(Ordering::Relaxed);
+    if env == 0 {
+        return;
+    }
+    // SAFETY: the bootstrap thread's environment, valid while it stays attached (the loop never ends).
+    let jni = unsafe { RawJni::new(env) };
+    if catch_unwind(AssertUnwindSafe(|| bootstrap::schedule_pump(&jni))).is_err() && jni.exception_check() {
+        jni.exception_clear();
+    }
+}
+
+/// The bootstrap's globals (as [`vigil_rs_runtime_set_globals`] takes them), for the platform when the C++
+/// runtime takes over after the Rust bootstrap.
+///
+/// # Safety
+/// Each pointer is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_runtime_globals(
+    mc_class: *mut *mut c_void,
+    get_minecraft: *mut *mut c_void,
+    loader: *mut *mut c_void,
+) {
+    let g = catch_unwind(|| *jvm::globals()).unwrap_or_default();
+    for (out, v) in
+        [(mc_class, g.mc_class.0), (get_minecraft, g.mid_get_minecraft.0), (loader, g.inject_class_loader.0)]
+    {
+        if !out.is_null() {
+            // SAFETY: the caller's contract.
+            unsafe { *out = v as *mut c_void };
+        }
+    }
 }

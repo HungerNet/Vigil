@@ -2,6 +2,7 @@
 //! `vigil_jni::jni::Jni` so its calls match the C++ runtime's on the tape.
 
 pub mod alerts;
+pub mod bootstrap;
 pub mod bytecode;
 pub mod chat;
 pub mod chat_language;

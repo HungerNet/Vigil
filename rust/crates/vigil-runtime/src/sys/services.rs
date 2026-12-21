@@ -162,6 +162,54 @@ fn ctx<'a>(c: *mut std::ffi::c_void) -> &'a Context {
     unsafe { &*(c as *const Context) }
 }
 
+/// The live identity service's hooks (strict replay answers the service's callbacks with them).
+static LIVE: std::sync::atomic::AtomicPtr<Context> = std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+
+/// Strict replay: the identity service's callback `op` (`taps::callback`) with the tape's inputs, answered
+/// as the `on_*` callbacks and the library's host do (the tape replays the service itself).
+pub fn replay_identity(op: u16, inputs: &[vigil_jni::tape::Value]) -> Vec<vigil_jni::tape::Value> {
+    use vigil_jni::tape::Value;
+    use vigil_jni::taps::callback as cb;
+    let p = LIVE.load(std::sync::atomic::Ordering::Acquire);
+    let hooks = if p.is_null() {
+        None
+    } else {
+        // SAFETY: a live `Context` until `destroy` clears LIVE before freeing it.
+        Some(unsafe { &(*p).hooks })
+    };
+    let arg = |k: usize| inputs.get(k).map_or(&[][..], Value::as_bytes);
+    match op {
+        cb::IDENTITY_CONFIG => ffi::tv_config(&hooks.and_then(|h| h.config.as_ref()).map(|f| f()).unwrap_or_default()),
+        cb::IDENTITY_CLOCK => {
+            let t = match hooks.and_then(|h| h.clock.as_ref()) {
+                Some(f) => f(),
+                None => ffi::identity_clock_now(),
+            };
+            vec![Value::f64(t)]
+        }
+        cb::IDENTITY_LOG => {
+            if let Some(f) = hooks.and_then(|h| h.log.as_ref()) {
+                f(arg(0));
+            }
+            vec![]
+        }
+        cb::IDENTITY_FETCH => {
+            let r = match hooks.and_then(|h| h.fetch.as_ref()) {
+                Some(f) => f(arg(0)),
+                None => FetchResult { error: b"no transport".to_vec(), ..FetchResult::default() },
+            };
+            vec![Value::Bool(r.ok), Value::Int(r.status), Value::bytes(&r.body), Value::bytes(&r.error)]
+        }
+        cb::IDENTITY_TAP => {
+            if let Some(f) = hooks.and_then(|h| h.tap.as_ref()) {
+                f(arg(0), arg(1), arg(2));
+            }
+            vec![]
+        }
+        _ => panic!("no identity callback {op}"),
+    }
+}
+
 unsafe extern "C" fn on_config(c: *mut std::ffi::c_void, out: *mut VigilRsIdentityConfigOut) {
     let cfg = catch_unwind(AssertUnwindSafe(|| ctx(c).hooks.config.as_ref().map(|f| f()).unwrap_or_default()))
         .unwrap_or_default();
@@ -297,6 +345,7 @@ impl RustIdentity {
             return false;
         }
         self.ctx = std::ptr::NonNull::new(ctx);
+        LIVE.store(ctx, std::sync::atomic::Ordering::Release);
         true
     }
 
@@ -402,6 +451,12 @@ impl RustIdentity {
             }
         }
         if let Some(c) = self.ctx.take() {
+            let _ = LIVE.compare_exchange(
+                c.as_ptr(),
+                std::ptr::null_mut(),
+                std::sync::atomic::Ordering::AcqRel,
+                std::sync::atomic::Ordering::Acquire,
+            );
             // SAFETY: the worker is joined and the handle freed: nothing calls the context any more.
             drop(unsafe { Box::from_raw(c.as_ptr()) });
         }

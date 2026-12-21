@@ -2,6 +2,9 @@
 //!
 //!   dump <tape> [--out FILE]   the tape as text: its header, then one line per record
 //!   check <tape>               the tape's structure (every call closed on every thread)
+//!   replay <tape> [--work DIR] strict replay through this runtime (P9_PLAN.md §4.2): every outward call
+//!                              compared and answered from the tape; the first difference with its context.
+//!                              The runtime's data folder is DIR\data (default: a folder in the temp folder)
 //!
 //! Exit codes: 0 success, 1 a failed check, 2 a usage or file error.
 
@@ -9,7 +12,7 @@ use std::process::ExitCode;
 use vigil_runtime::vigil_jni::tape::Tape;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape>");
+    eprintln!("usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape> | replay <tape> [--work DIR]");
     ExitCode::from(2)
 }
 
@@ -61,6 +64,40 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         },
+        "replay" => {
+            let work = match (args.get(2).map(String::as_str), args.get(3)) {
+                (Some("--work"), Some(dir)) => std::path::PathBuf::from(dir),
+                (None, _) => std::env::temp_dir().join(format!("vigil-replay-{}", std::process::id())),
+                _ => return usage(),
+            };
+            let header = tape.header.clone();
+            match vigil_runtime::replay::run(tape, &work) {
+                Ok(o) => {
+                    let runtime = vigil_runtime::vigil_jni::tape::header_field(&header, "runtime").unwrap_or_default();
+                    println!(
+                        "{runtime} tape: {} entries, {} outward calls compared, {} records of the environment's own work{}",
+                        o.entries,
+                        o.calls,
+                        o.skipped,
+                        if o.truncated { "; truncated at its cap" } else { "" }
+                    );
+                    match &o.difference {
+                        None => {
+                            println!("ok: the Rust runtime replays the tape");
+                            ExitCode::SUCCESS
+                        }
+                        Some(d) => {
+                            println!("FAIL {}", d.report());
+                            ExitCode::from(1)
+                        }
+                    }
+                }
+                Err(e) => {
+                    eprintln!("{}: {e}", work.display());
+                    ExitCode::from(2)
+                }
+            }
+        }
         _ => usage(),
     }
 }

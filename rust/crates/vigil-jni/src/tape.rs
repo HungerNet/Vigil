@@ -564,11 +564,19 @@ pub fn header_field(header: &str, key: &str) -> Option<String> {
         while let Some(c) = chars.next() {
             match c {
                 '"' => return Some(out),
-                '\\' => {
-                    if let Some(n) = chars.next() {
-                        out.push(n);
+                '\\' => match chars.next() {
+                    Some('n') => out.push('\n'),
+                    Some('r') => out.push('\r'),
+                    Some('t') => out.push('\t'),
+                    Some('b') => out.push('\u{8}'),
+                    Some('f') => out.push('\u{c}'),
+                    Some('u') => {
+                        let hex: String = chars.by_ref().take(4).collect();
+                        out.push(u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32).unwrap_or('\u{fffd}'));
                     }
-                }
+                    Some(n) => out.push(n),
+                    None => {}
+                },
                 _ => out.push(c),
             }
         }

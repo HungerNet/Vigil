@@ -148,6 +148,17 @@ pub mod platform {
     pub const PRESENT_HOOK_SLOTS: u16 = 3;
     /// Hook health for Status: whether the window procedure hook receives messages → bool.
     pub const WINDOW_HOOK_ACTIVE: u16 = 4;
+    /// The bootstrap claims the process for this runtime (`runtime_guard`) → whether it may run. A refusal's
+    /// report is nested in the call.
+    pub const CLAIM_RUNTIME: u16 = 5;
+    /// The bootstrap's game window search (its log lines nested in the call) → the window (U64, 0: none).
+    pub const FIND_GAME_WINDOW: u16 = 6;
+    /// The bootstrap installs the window procedure and present hooks (their log lines nested) → nothing.
+    pub const INSTALL_HOOKS: u16 = 7;
+    /// The bootstrap loop's hook upkeep, every 50 ms (re-hook log lines nested) → nothing.
+    pub const ENSURE_HOOKS: u16 = 8;
+    /// The identity tools' HTTPS transport: the URL (`key=` masked) → ok, status, body, error.
+    pub const HTTP_GET: u16 = 9;
 }
 
 /// `log`: a line given to the runtime's one log writer (`vigil-runtime` `log.rs`, P9_PLAN.md D10): the
@@ -242,6 +253,11 @@ pub const OPS: &[(u8, u16, &str)] = &[
     (tag::PLATFORM, platform::SIGNAL_LAUNCHER, "signalLauncher"),
     (tag::PLATFORM, platform::PRESENT_HOOK_SLOTS, "presentHookSlots"),
     (tag::PLATFORM, platform::WINDOW_HOOK_ACTIVE, "windowHookActive"),
+    (tag::PLATFORM, platform::CLAIM_RUNTIME, "claimRuntime"),
+    (tag::PLATFORM, platform::FIND_GAME_WINDOW, "findGameWindow"),
+    (tag::PLATFORM, platform::INSTALL_HOOKS, "installHooks"),
+    (tag::PLATFORM, platform::ENSURE_HOOKS, "ensureHooks"),
+    (tag::PLATFORM, platform::HTTP_GET, "httpGet"),
     (tag::LOG, log::WRITE, "log.write"),
 ];
 

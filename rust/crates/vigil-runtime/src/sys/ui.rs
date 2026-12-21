@@ -35,6 +35,32 @@ impl Impl {
     }
 }
 
+thread_local! {
+    /// The callbacks' context of the `vigil_rs_ui_*` call in progress on this thread (strict replay).
+    static ACTIVE: std::cell::Cell<*mut Impl> = const { std::cell::Cell::new(std::ptr::null_mut()) };
+}
+
+/// Strict replay: the interface's host query, answered as `query_cb` does, by the host of the
+/// `vigil_rs_ui_*` call in progress on this thread (the tape replays the interface itself).
+pub fn replay_query(kind: u32, arg: &[u8]) -> Vec<u8> {
+    let p = ACTIVE.with(std::cell::Cell::get);
+    if p.is_null() {
+        return Vec::new();
+    }
+    // SAFETY: set by `RustUi::scoped` for the duration of its call on this thread, and cleared after.
+    unsafe { &mut *p }.with(|h| h.answer(kind, arg)).unwrap_or_default()
+}
+
+/// Strict replay: the interface's host action, as `action_cb` performs it.
+pub fn replay_action(kind: u32, arg: &[u8], number: f64) -> i32 {
+    let p = ACTIVE.with(std::cell::Cell::get);
+    if p.is_null() {
+        return 0;
+    }
+    // SAFETY: as in `replay_query`.
+    unsafe { &mut *p }.with(|h| h.perform(kind, arg, number)).unwrap_or(0)
+}
+
 unsafe extern "C" fn query_cb(ctx: *mut c_void, kind: u32, arg: VigilRsStr, out: *mut VigilRsOut) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // SAFETY: `ctx` is the boxed `Impl` of a live `RustUi`; `arg` is valid for this call.
@@ -158,7 +184,10 @@ impl RustUi {
         // SAFETY: only the lifetime is erased; the pointer is cleared before `host`'s borrow ends.
         let p: *mut (dyn UiHost + 'static) = unsafe { std::mem::transmute(p) };
         self.imp.0.host = Some(p);
+        let imp: *mut Impl = &mut self.imp.0;
+        let prev = ACTIVE.with(|a| a.replace(imp));
         let r = f(self);
+        ACTIVE.with(|a| a.set(prev));
         self.imp.0.host = None;
         r
     }

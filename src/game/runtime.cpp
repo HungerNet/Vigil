@@ -13,6 +13,7 @@
 #include "../shadow/jni_shadow.h"
 #include "../shadow/rust_engine.h"
 #include "../shadow/ui_settings.h"
+#include "../shadow/vigil_tape.h"
 #include "alerts.h"
 #include "../core/key_names.h"
 #include "chat_language.h"
@@ -225,8 +226,13 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         hooks.config = [] { return identity::currentConfig(); };
         hooks.fetch = [](const std::string& url, int& status, std::string& body, std::string& error) {
             // The C++ transport (net/http.h: WinHTTP, HTTPS only, no cookies, generic agent, 8 s, 1 MB).
+            // The transport is the environment's: on the tape, so strict replay answers it.
+            const std::string masked = tape::MaskUrl(url);
+            tape::Call call(tape::kPlatform, tape::platform::kHttpGet, {tape::Bytes(masked.data(), masked.size())});
             net::Response r;
             const bool ok = net::get(url, r);
+            call.end({tape::Bool(ok), tape::I32(r.status), tape::Bytes(r.body.data(), r.body.size()),
+                      tape::Bytes(r.error.data(), r.error.size())});
             status = r.status;
             body = std::move(r.body);
             error = r.error;

@@ -1,0 +1,235 @@
+//! Strict replay (P9_PLAN.md §4.2; `vigil-runtime-harness replay <tape>`): this runtime runs against a tape
+//! instead of the game. Each top-level inward record (an entry from the game or Windows, a component's
+//! callback) enters the runtime here, and every outward call the runtime makes is compared with the tape
+//! and answered from it ([`vigil_jni::session`]).
+//!
+//! What the platform does in the bootstrap entry (the claim, the window search, the hooks) is on the tape
+//! as `platform` calls with their own work nested; the replay answers them as the platform's stand-in and
+//! runs the runtime's part (`game/bootstrap.rs`, `Runtime::initialize`, the scheduling loop) itself. The
+//! data folder is a work folder holding the tape's initial `config.json`; file paths on the tape are
+//! relative to it (`record::data_relative`).
+
+use crate::env::Platform;
+use crate::game::{bootstrap, runtime, world_render};
+use crate::{log, paths, sys};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use vigil_jni::jni::Jni;
+use vigil_jni::ops::vm as vop;
+use vigil_jni::record;
+use vigil_jni::replay::ReplayJni;
+use vigil_jni::session::{Exchange, Inward, Outcome, Session, Stop};
+use vigil_jni::tape::{Tape, Value, tag};
+use vigil_jni::taps::{callback as cb, entry, platform as pop};
+
+const JNI_VERSION_1_6: i32 = 0x0001_0006;
+
+/// The tape's exchange on this thread (set for the whole replay).
+fn exchange() -> Rc<dyn Exchange> {
+    record::replay_exchange().expect("strict replay: the tape's exchange is set")
+}
+
+fn with_jni<R>(f: impl FnOnce(&dyn Jni) -> R) -> R {
+    let ex = exchange();
+    let jni = ReplayJni::new(&*ex);
+    f(&jni)
+}
+
+/// One `platform` call of the bootstrap (the tape answers it).
+fn platform_call(op: u16) -> Vec<Value> {
+    record::exchange(tag::PLATFORM, op, vec![], Vec::new)
+}
+
+/// The platform while replaying: what the runtime tapes ([`crate::env::Env`]) is answered by the tape
+/// before it reaches these functions.
+struct ReplayPlatform;
+
+impl Platform for ReplayPlatform {
+    fn signal_launcher(&self) -> bool {
+        false
+    }
+    fn present_hook_slots(&self) -> i32 {
+        0
+    }
+    fn window_hook_active(&self) -> bool {
+        false
+    }
+    fn jvm_attached(&self) -> bool {
+        true
+    }
+    fn with_current_env(&self, f: &mut dyn FnMut(&dyn Jni)) {
+        // The platform's `currentEnv()`: JavaVM::GetEnv, on the tape.
+        let ins = record::exchange(tag::VM, vop::GET_ENV, vec![Value::Int(JNI_VERSION_1_6)], Vec::new);
+        if ins.first().is_some_and(|v| v.as_i64() == 0) {
+            with_jni(|jni| f(jni));
+        }
+    }
+}
+
+/// The runtime as the tape enters it.
+struct Harness {
+    dll_dir: PathBuf,
+}
+
+impl Harness {
+    /// `mainThread` from the claim on (the bootstrap entry never returns while the game runs: the tape's
+    /// end stops it).
+    fn bootstrap(&self) {
+        if !platform_call(pop::CLAIM_RUNTIME).first().is_some_and(Value::as_bool) {
+            return;
+        }
+        let ex = exchange();
+        let Ok(jni) = bootstrap::attach(|_| ReplayJni::new(&*ex), 0) else { return };
+        let hwnd = platform_call(pop::FIND_GAME_WINDOW).first().map_or(0, Value::as_u64) as usize;
+        if hwnd == 0 {
+            bootstrap::detach();
+            log::write(b"vigil", b"startup failed: game window was not found after retries");
+            return;
+        }
+        let initialized = runtime::lock().as_mut().is_some_and(|rt| {
+            rt.initialize(&self.dll_dir, hwnd);
+            rt.initialized()
+        });
+        assert!(initialized, "the Rust runtime did not initialize (the C++ runtime would take over)");
+        platform_call(pop::INSTALL_HOOKS);
+        loop {
+            platform_call(pop::ENSURE_HOOKS);
+            bootstrap::schedule_pump(&jni);
+        }
+    }
+}
+
+impl Inward for Harness {
+    fn enter(&self, _session: &Session, t: u8, op: u16, inputs: &[Value]) -> Vec<Value> {
+        let u = |k: usize| inputs.get(k).map_or(0, Value::as_u64);
+        let bytes = |k: usize| inputs.get(k).map_or(&[][..], Value::as_bytes);
+        match (t, op) {
+            (tag::ENTRY, entry::BOOTSTRAP) => {
+                self.bootstrap();
+                vec![]
+            }
+            (tag::ENTRY, entry::CLIENT_PUMP) => {
+                with_jni(bootstrap::client_pump);
+                vec![]
+            }
+            (tag::ENTRY, entry::AFTER_RENDER_ENTITIES) => {
+                with_jni(|jni| {
+                    world_render::after_render_entities(jni, &mut |jni: &dyn Jni, mc, mc_class| {
+                        runtime::with_runtime(|rt| rt.on_render_entities(jni, mc, mc_class));
+                    });
+                });
+                vec![]
+            }
+            (tag::ENTRY, entry::INSTALL_RENDER_GLOBAL) => {
+                with_jni(world_render::install_render_global);
+                vec![]
+            }
+            (tag::ENTRY, entry::WINDOW_MESSAGE) => {
+                let lparam = inputs.get(2).map_or(0, Value::as_i64) as isize;
+                let (handled, result) =
+                    runtime::with_runtime(|rt| rt.on_window_message(u(0) as u32, u(1) as usize, lparam))
+                        .unwrap_or((false, 0));
+                vec![Value::Bool(handled), Value::Long(result as i64)]
+            }
+            (tag::ENTRY, entry::SWAP_BUFFERS) => {
+                runtime::with_runtime(|rt| rt.on_swap_buffers(0));
+                vec![]
+            }
+            (tag::CALLBACK, cb::UI_QUERY) => vec![Value::bytes(&sys::ui::replay_query(u(0) as u32, bytes(1)))],
+            (tag::CALLBACK, cb::UI_ACTION) => {
+                let number = inputs.get(2).map_or(0.0, Value::as_f64);
+                vec![Value::Int(sys::ui::replay_action(u(0) as u32, bytes(1), number))]
+            }
+            (tag::CALLBACK, _) => sys::services::replay_identity(op, inputs),
+            _ => panic!("strict replay: no inward call {t}/{op}"),
+        }
+    }
+}
+
+/// The session as the runtime's outward calls reach it (owned, for the thread's replay slot).
+struct Owned {
+    session: Rc<Session>,
+    harness: Rc<Harness>,
+}
+
+impl Exchange for Owned {
+    fn call(&self, t: u8, op: u16, outs: Vec<Value>) -> Vec<Value> {
+        self.session.outward(&*self.harness, t, op, outs)
+    }
+}
+
+/// Replays `tape` through this runtime, in `work` (its data folder `work\data`, with the tape's initial
+/// `config.json`). Once per process: the runtime is installed for the replay.
+pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
+    let data = work.join("data");
+    std::fs::create_dir_all(&data)?;
+    if let Some(config) = tape.header_field("config") {
+        std::fs::write(data.join("config.json"), config)?;
+    }
+    paths::set_override(Some(data.clone()));
+    record::set_data_root(&data);
+    // The replay's own stops unwind quietly; any other panic is reported as the runtime's.
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if info.payload().downcast_ref::<Stop>().is_none() {
+            previous(info);
+        }
+    }));
+    world_render::set_hook_natives(world_render::HookNatives { after_render_entities: 1, install_render_global: 2 });
+    runtime::install(Box::new(ReplayPlatform));
+    let session = Rc::new(Session::new(tape));
+    let harness = Rc::new(Harness { dll_dir: work.join("dll") });
+    record::set_replay(Some(Rc::new(Owned { session: Rc::clone(&session), harness: Rc::clone(&harness) })));
+    let outcome = session.run(&*harness);
+    record::set_replay(None);
+    Ok(outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vigil_jni::tape::{Record, encode_header, thread};
+    use vigil_jni::taps::log as lop;
+
+    fn rec(begin: bool, tag_: u8, op: u16, values: Vec<Value>) -> Record {
+        Record { begin, thread: thread::BOOTSTRAP, tag: tag_, op, values }
+    }
+
+    /// The bootstrap entry when the JVM never appears: the claim, 225 attempts, the failure's log line.
+    fn no_jvm_tape(log_line: &str) -> Tape {
+        let mut r = vec![
+            rec(true, tag::ENTRY, entry::BOOTSTRAP, vec![]),
+            rec(true, tag::PLATFORM, pop::CLAIM_RUNTIME, vec![]),
+            rec(false, tag::PLATFORM, 0, vec![Value::Bool(true)]),
+        ];
+        for _ in 0..225 {
+            r.push(rec(true, tag::VM, vop::GET_CREATED_JAVA_VMS, vec![Value::Int(1)]));
+            r.push(rec(false, tag::VM, 0, vec![Value::Int(-2), Value::Int(0), Value::Bool(false)]));
+        }
+        r.push(rec(true, tag::LOG, lop::WRITE, vec![Value::str("vigil"), Value::str(log_line)]));
+        r.push(rec(false, tag::LOG, 0, vec![]));
+        r.push(rec(false, tag::ENTRY, 0, vec![]));
+        let mut b = encode_header(r#"{"runtime":"cpp","config":"{\"a\":\"x\\ny\"}"}"#);
+        for x in &r {
+            x.encode(&mut b);
+        }
+        Tape::parse(b).expect("tape")
+    }
+
+    #[test]
+    fn bootstrap_without_a_jvm_replays() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let work = std::env::temp_dir().join(format!("vigil-replay-test-{}", std::process::id()));
+        let out = run(no_jvm_tape("startup failed: could not attach to the JVM"), &work).expect("replay");
+        assert!(out.passed(), "{}", out.difference.map(|d| d.report()).unwrap_or_default());
+        assert_eq!((out.entries, out.calls), (1, 227));
+        let config = std::fs::read_to_string(work.join("data").join("config.json")).expect("config");
+        assert_eq!(config, r#"{"a":"x\ny"}"#);
+
+        // A different log line is the first difference.
+        let out = run(no_jvm_tape("startup failed: something else"), &work).expect("replay");
+        let d = out.difference.expect("a difference");
+        assert!(d.report().contains("something else"), "{}", d.report());
+        let _ = std::fs::remove_dir_all(&work);
+    }
+}

@@ -33,6 +33,8 @@
 #include <cstdio>
 #include <cwctype>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -48,10 +50,27 @@ std::string g_dllDir;
 
 // Reports a startup failure. When Vigil.exe is waiting, it shows the reason in its own window;
 // otherwise (manual injection) a message box is the only way to tell the user.
-void reportFailure(const char* logLine, const char* userMessage) {
-    vigil::log::write("vigil", logLine);
+void notifyFailure(const char* userMessage) {
     if (vigil::platform::signalLauncher(L"Failed")) return;
     MessageBoxA(nullptr, userMessage, "Vigil", MB_ICONERROR | MB_TOPMOST);
+}
+
+void reportFailure(const char* logLine, const char* userMessage) {
+    vigil::log::write("vigil", logLine);
+    notifyFailure(userMessage);
+}
+
+// The bootstrap's JNI failures (vigil_rs_runtime_attach's codes), as the user reads them.
+enum : int32_t { kAttachOk = 0, kNoJvm = 1, kNoMinecraftClass = 2, kNotRetained = 3, kNoGetMinecraft = 4 };
+
+const char* startupFailureMessage(int32_t code) {
+    switch (code) {
+        case kNoJvm: return "Vigil could not attach to the game's Java runtime.";
+        case kNoMinecraftClass:
+            return "Vigil could not find Minecraft after waiting for startup. Logs are in %LOCALAPPDATA%\\Vigil\\logs.";
+        case kNoGetMinecraft: return "Vigil does not support this Minecraft version.";
+        default: return "Vigil could not start inside Minecraft.";
+    }
 }
 
 extern "C" void JNICALL nativeClientPump(JNIEnv* realEnv, jclass) {
@@ -213,19 +232,28 @@ std::string osBuild() {
 
 // diagnostics.recordTape (P9_PLAN.md §4.2): records the runtime tape from DLL load, before the first JNI
 // call (G11), to <data>\tapes, capped at 10 minutes or 256 MB (the game continues).
-void startTape(const std::string& dataDir) {
+// The header (P9_PLAN.md §4.2): the recording runtime and the initial config.json (strict replay starts from it).
+void startTape(const std::string& dataDir, bool rust) {
     SYSTEMTIME t{};
     GetLocalTime(&t);
     char name[64];
-    std::snprintf(name, sizeof(name), "%04u%02u%02u-%02u%02u%02u-cpp.vtape", t.wYear, t.wMonth, t.wDay, t.wHour,
-                  t.wMinute, t.wSecond);
+    std::snprintf(name, sizeof(name), "%04u%02u%02u-%02u%02u%02u-%s.vtape", t.wYear, t.wMonth, t.wDay, t.wHour,
+                  t.wMinute, t.wSecond, rust ? "rust" : "cpp");
     const std::filesystem::path path = std::filesystem::path(dataDir) / "tapes" / name;
     vigil::json::Value header = vigil::json::Value::object();
     header["vigil"] = vigil::json::Value(std::string(VIGIL_VERSION_STRING));
     header["build"] = vigil::json::Value(std::string(VIGIL_BUILD_ID));
-    header["runtime"] = vigil::json::Value(std::string("cpp"));
+    header["runtime"] = vigil::json::Value(std::string(rust ? "rust" : "cpp"));
     header["os"] = vigil::json::Value(osBuild());
     header["commandLine"] = vigil::json::Value(anonymousCommandLine());
+    {
+        std::ifstream config(std::filesystem::path(dataDir) / "config.json", std::ios::binary);
+        if (config) {
+            std::ostringstream text;
+            text << config.rdbuf();
+            header["config"] = vigil::json::Value(text.str());
+        }
+    }
     const std::string text = vigil::json::write(header, -1);
     const std::wstring wide = path.wstring();
     const int32_t rc = vigil_rs_tape_start(reinterpret_cast<const uint16_t*>(wide.c_str()), wide.size(),
@@ -236,6 +264,64 @@ void startTape(const std::string& dataDir) {
     } else {
         vigil::log::writef("vigil", "the runtime tape could not be started (%d)", rc);
     }
+}
+
+// The C++ bootstrap's JNI: attach, the Minecraft class, getMinecraft, the loader and the pump class. kAttachOk
+// with the bootstrap thread's environment in env, or a failure (its log line written).
+int32_t cppAttach(JNIEnv*& env) {
+    env = attachJvm();
+    if (!env) {
+        vigil::log::write("vigil", "startup failed: could not attach to the JVM");
+        return kNoJvm;
+    }
+
+    jclass mcClass = nullptr;
+    for (int attempt = 0; attempt < 225 && !mcClass; ++attempt) {
+        mcClass = McFindClass(env, "net/minecraft/client/Minecraft");
+        if (!mcClass) {
+            if (attempt == 0 || (attempt + 1) % 25 == 0) {
+                vigil::log::writef("vigil", "waiting for Minecraft class (attempt %d/225)", attempt + 1);
+            }
+            Sleep(200);
+        }
+    }
+    if (!mcClass) {
+        detachThread();
+        vigil::log::write("vigil", "startup failed: Minecraft class was not found after retries");
+        return kNoMinecraftClass;
+    }
+    g_mcClassGlobal = static_cast<jclass>(env->NewGlobalRef(mcClass));
+    if (!g_mcClassGlobal || env->ExceptionCheck()) {
+        env->ExceptionClear();
+        env->DeleteLocalRef(mcClass);
+        detachThread();
+        vigil::log::write("vigil", "startup failed: could not retain the Minecraft class");
+        return kNotRetained;
+    }
+    g_midGetMinecraftStatic = env->GetStaticMethodID(g_mcClassGlobal, "getMinecraft", "()Lnet/minecraft/client/Minecraft;");
+    if (env->ExceptionCheck() || !g_midGetMinecraftStatic) {
+        env->ExceptionClear();
+        env->DeleteLocalRef(mcClass);
+        env->DeleteGlobalRef(g_mcClassGlobal);
+        g_mcClassGlobal = nullptr;
+        detachThread();
+        vigil::log::write("vigil", "startup failed: Minecraft#getMinecraft was not found");
+        return kNoGetMinecraft;
+    }
+    {
+        jclass classClass = env->GetObjectClass(mcClass);
+        jmethodID getLoader = env->GetMethodID(classClass, "getClassLoader", "()Ljava/lang/ClassLoader;");
+        jobject loader = getLoader ? env->CallObjectMethod(mcClass, getLoader) : nullptr;
+        if (env->ExceptionCheck()) { env->ExceptionClear(); loader = nullptr; }
+        if (loader) {
+            g_injectClassLoaderGlobal = env->NewGlobalRef(loader);
+            if (!definePumpClass(env, loader)) vigil::log::write("runtime", "client pump unavailable; relying on frame pump");
+            env->DeleteLocalRef(loader);
+        }
+        env->DeleteLocalRef(classClass);
+    }
+    env->DeleteLocalRef(mcClass);
+    return kAttachOk;
 }
 
 DWORD WINAPI mainThread(LPVOID module) {
@@ -254,7 +340,7 @@ DWORD WINAPI mainThread(LPVOID module) {
     // The hidden switches (core/diagnostics.h), read from config.json before anything else (P9_PLAN.md D12).
     const std::string dataDir = vigil::paths::dataDirectory(g_dllDir);
     const vigil::diagnostics::Switches switches = vigil::diagnostics::read(dataDir + "\\config.json");
-    if (switches.recordTape) startTape(dataDir);
+    if (switches.recordTape) startTape(dataDir, switches.runtime == vigil::diagnostics::Runtime::Rust);
     if (switches.runtime == vigil::diagnostics::Runtime::Rust) {
         // Stage 1 builds the Rust runtime beside this one; until it is complete the C++ runtime drives.
         const VigilRsPlatform platform = rustPlatform();
@@ -270,82 +356,49 @@ DWORD WINAPI mainThread(LPVOID module) {
 
     // One Vigil runtime per game: a second one (any version) would hook the same window twice.
     {
+        vigil::tape::Call claim(vigil::tape::kPlatform, vigil::tape::platform::kClaimRuntime);
         vigil::platform::RuntimeInfo holder;
-        if (!vigil::platform::claimRuntime(VIGIL_VERSION_STRING, VIGIL_BUILD_ID, holder)) {
+        const bool claimed = vigil::platform::claimRuntime(VIGIL_VERSION_STRING, VIGIL_BUILD_ID, holder);
+        if (!claimed) {
             const std::string running = holder.known() ? "Vigil " + holder.version : std::string("Another Vigil runtime");
             const std::string why = running + " is already running in this game. Restart Lunar Client to use Vigil " +
                                     VIGIL_VERSION_STRING + ".";
             vigil::platform::publishFailureReason(GetCurrentProcessId(), why);
             reportFailure(("startup refused: " + why).c_str(), why.c_str());
+        }
+        claim.end({vigil::tape::Bool(claimed)});
+        if (!claimed) {
             boot.end({});
-        FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
+            FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
         }
     }
 
-    JNIEnv* env = attachJvm();
-    if (!env) {
-        reportFailure("startup failed: could not attach to the JVM", "Vigil could not attach to the game's Java runtime.");
+    // The bootstrap's JNI: the Rust runtime's own when it drives (P9_PLAN.md §3, G5), else the C++ one.
+    JNIEnv* env = nullptr;
+    int32_t attached = kAttachOk;
+    if (vigil::platform::rustDrives()) {
+        void* vm = nullptr;
+        attached = vigil_rs_runtime_attach(&vm);
+        if (vm) g_jvm = static_cast<JavaVM*>(vm);
+    } else {
+        attached = cppAttach(env);
+    }
+    if (attached != kAttachOk) {
+        notifyFailure(startupFailureMessage(attached));
         boot.end({});
         FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
     }
-
-    jclass mcClass = nullptr;
-    for (int attempt = 0; attempt < 225 && !mcClass; ++attempt) {
-        mcClass = McFindClass(env, "net/minecraft/client/Minecraft");
-        if (!mcClass) {
-            if (attempt == 0 || (attempt + 1) % 25 == 0) {
-                vigil::log::writef("vigil", "waiting for Minecraft class (attempt %d/225)", attempt + 1);
-            }
-            Sleep(200);
-        }
-    }
-    if (!mcClass) {
-        detachThread();
-        reportFailure("startup failed: Minecraft class was not found after retries",
-                      "Vigil could not find Minecraft after waiting for startup. Logs are in %LOCALAPPDATA%\\Vigil\\logs.");
-        boot.end({});
-        FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
-    }
-    g_mcClassGlobal = static_cast<jclass>(env->NewGlobalRef(mcClass));
-    if (!g_mcClassGlobal || env->ExceptionCheck()) {
-        env->ExceptionClear();
-        env->DeleteLocalRef(mcClass);
-        detachThread();
-        reportFailure("startup failed: could not retain the Minecraft class", "Vigil could not start inside Minecraft.");
-        boot.end({});
-        FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
-    }
-    g_midGetMinecraftStatic = env->GetStaticMethodID(g_mcClassGlobal, "getMinecraft", "()Lnet/minecraft/client/Minecraft;");
-    if (env->ExceptionCheck() || !g_midGetMinecraftStatic) {
-        env->ExceptionClear();
-        env->DeleteLocalRef(mcClass);
-        env->DeleteGlobalRef(g_mcClassGlobal);
-        g_mcClassGlobal = nullptr;
-        detachThread();
-        reportFailure("startup failed: Minecraft#getMinecraft was not found", "Vigil does not support this Minecraft version.");
-        boot.end({});
-        FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
-    }
-    {
-        jclass classClass = env->GetObjectClass(mcClass);
-        jmethodID getLoader = env->GetMethodID(classClass, "getClassLoader", "()Ljava/lang/ClassLoader;");
-        jobject loader = getLoader ? env->CallObjectMethod(mcClass, getLoader) : nullptr;
-        if (env->ExceptionCheck()) { env->ExceptionClear(); loader = nullptr; }
-        if (loader) {
-            g_injectClassLoaderGlobal = env->NewGlobalRef(loader);
-            if (!definePumpClass(env, loader)) vigil::log::write("runtime", "client pump unavailable; relying on frame pump");
-            env->DeleteLocalRef(loader);
-        }
-        env->DeleteLocalRef(classClass);
-    }
-    env->DeleteLocalRef(mcClass);
 
     HWND hwnd = nullptr;
-    for (int i = 0; i < 450 && !(hwnd = vigil::platform::findGameWindow()); ++i) {
-        if (i == 0 || (i + 1) % 50 == 0) {
-            vigil::log::writef("vigil", "waiting for game window (attempt %d/450)", i + 1);
+    {
+        vigil::tape::Call find(vigil::tape::kPlatform, vigil::tape::platform::kFindGameWindow);
+        for (int i = 0; i < 450 && !(hwnd = vigil::platform::findGameWindow()); ++i) {
+            if (i == 0 || (i + 1) % 50 == 0) {
+                vigil::log::writef("vigil", "waiting for game window (attempt %d/450)", i + 1);
+            }
+            Sleep(100);
         }
-        Sleep(100);
+        find.end({vigil::tape::U64(reinterpret_cast<uint64_t>(hwnd))});
     }
     if (!hwnd) {
         detachThread();
@@ -355,12 +408,20 @@ DWORD WINAPI mainThread(LPVOID module) {
         FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
     }
     if (vigil::platform::rustDrives()) {
-        vigil_rs_runtime_set_globals(g_mcClassGlobal, g_midGetMinecraftStatic, g_injectClassLoaderGlobal);
         const std::wstring dir = std::filesystem::path(g_dllDir).wstring();
         if (vigil_rs_runtime_initialize(reinterpret_cast<const uint16_t*>(dir.c_str()), dir.size(),
                                         reinterpret_cast<uint64_t>(hwnd)) != 0) {
             vigil::platform::setRustDrives(false);
             vigil::log::write("vigil", "the Rust runtime could not initialize: the C++ runtime drives");
+            // The Rust bootstrap holds the globals and the pump class: the C++ runtime pumps from the frame.
+            void* mcClass = nullptr;
+            void* getMinecraft = nullptr;
+            void* loader = nullptr;
+            vigil_rs_runtime_globals(&mcClass, &getMinecraft, &loader);
+            g_mcClassGlobal = static_cast<jclass>(mcClass);
+            g_midGetMinecraftStatic = static_cast<jmethodID>(getMinecraft);
+            g_injectClassLoaderGlobal = static_cast<jobject>(loader);
+            env = vigil::game::currentEnv();
         }
     }
     if (!vigil::platform::rustDrives()) {
@@ -375,16 +436,26 @@ DWORD WINAPI mainThread(LPVOID module) {
         }
         vigil::game::Runtime::instance().initialize(g_dllDir, hwnd);
     }
-    if (!vigil::platform::installWindowHook(hwnd)) {
-        vigil::log::write("runtime", "window procedure hook not installed yet; will retry");
+    {
+        vigil::tape::Call hooks(vigil::tape::kPlatform, vigil::tape::platform::kInstallHooks);
+        if (!vigil::platform::installWindowHook(hwnd)) {
+            vigil::log::write("runtime", "window procedure hook not installed yet; will retry");
+        }
+        vigil::platform::installPresentHook();
+        vigil::log::write("vigil", "runtime initialized");
     }
-    vigil::platform::installPresentHook();
-    vigil::log::write("vigil", "runtime initialized");
 
     for (;;) {
-        vigil::platform::ensureWindowHook();
-        vigil::platform::ensurePresentHook();
-        schedulePump(env);
+        {
+            vigil::tape::Call upkeep(vigil::tape::kPlatform, vigil::tape::platform::kEnsureHooks);
+            vigil::platform::ensureWindowHook();
+            vigil::platform::ensurePresentHook();
+        }
+        if (vigil::platform::rustDrives()) {
+            vigil_rs_runtime_schedule_pump();
+        } else if (env) {
+            schedulePump(env);
+        }
         Sleep(50);
     }
 }

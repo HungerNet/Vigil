@@ -454,11 +454,93 @@ pub unsafe fn world_frame(f: &VigilRsFrame) -> Result<WorldFrame, String> {
     Ok(out)
 }
 
+// ── Strict replay (P9_PLAN.md §4.2, `vigil-runtime-harness replay`) ──────────────────────────
+// While a thread replays a tape, every export answers from it (record::replayed): the tape's END values
+// become the result and the outputs, and the body does not run. Handles are their replay identities.
+
+fn rp_i32(ins: &[Value]) -> i32 {
+    ins.first().map_or(-1, |v| v.as_i64() as i32)
+}
+
+fn rp_u64(ins: &[Value]) -> u64 {
+    ins.first().map_or(0, Value::as_u64)
+}
+
+fn rp_str(ins: &[Value]) -> VigilRsStr {
+    // Leaked: the build information is read once per component (a static string otherwise).
+    let b: &'static [u8] = Box::leak(ins.first().map_or_else(Vec::new, |v| v.as_bytes().to_vec()).into_boxed_slice());
+    VigilRsStr::of(b)
+}
+
+/// # Safety
+/// `out` is null or valid for one write.
+unsafe fn rp_put<T>(out: *mut T, v: Option<T>) {
+    if let (false, Some(v)) = (out.is_null(), v) {
+        // SAFETY: the caller's contract.
+        unsafe { out.write(v) };
+    }
+}
+
+/// # Safety
+/// `out` is null or valid for one write.
+unsafe fn rp_buf(out: *mut VigilRsBuffer, v: Option<&Value>) {
+    if let Some(Value::Bytes(b)) = v {
+        // SAFETY: the caller's contract.
+        unsafe { rp_put(out, Some(into_buffer(b.clone()))) };
+    }
+}
+
+/// # Safety
+/// `out` is null or valid for one write.
+unsafe fn rp_handle<T>(out: *mut *mut T, v: Option<&Value>) {
+    if let Some(Value::Obj(id)) = v {
+        // SAFETY: the caller's contract.
+        unsafe { rp_put(out, Some(vigil_jni::replay::obj_of(*id).0 as *mut T)) };
+    }
+}
+
+/// # Safety
+/// `buf` is null or writable for `cap` bytes.
+unsafe fn rp_msg(buf: *mut u8, cap: usize, ins: &[Value]) -> usize {
+    let n = rp_u64(ins) as usize;
+    if let Some(Value::Bytes(b)) = ins.get(1)
+        && !buf.is_null()
+    {
+        let k = b.len().min(cap);
+        // SAFETY: `buf` is writable for `cap` >= `k` bytes (the caller's contract).
+        unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), buf, k) };
+    }
+    n
+}
+
+/// # Safety
+/// `out` is null or valid for one write.
+unsafe fn rp_ui_state(out: *mut VigilRsUiState, v: Option<&Value>) {
+    if let Some(Value::Bytes(b)) = v
+        && b.len() == 12
+    {
+        let mut f = [0u8; 8];
+        f.copy_from_slice(&b[..8]);
+        let s = VigilRsUiState {
+            frames: u64::from_le_bytes(f),
+            open: b[8],
+            close_finished: b[9],
+            text_input_active: b[10],
+            cursor: b[11],
+        };
+        // SAFETY: the caller's contract.
+        unsafe { rp_put(out, Some(s)) };
+    }
+}
+
 // ── Exported functions ───────────────────────────────────────────────────────────────────────
 
 /// `VIGIL_RS_ABI_VERSION` of this library. Returns a constant; cannot panic.
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_abi_version() -> u32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ABI_VERSION, |_| vec![]) {
+        return rp_u64(&ins) as u32;
+    }
     record::begin_with(tag::ABI, ops::ABI_VERSION, |_| vec![]);
     let r = vigil_rs_abi_version_body();
     record::end_with(tag::ABI, |_| vec![Value::U64(u64::from(r))]);
@@ -473,6 +555,9 @@ fn vigil_rs_abi_version_body() -> u32 {
 /// The digest of [`layout`] (0 if computing it panicked).
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_layout_digest() -> u64 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::LAYOUT_DIGEST, |_| vec![]) {
+        return rp_u64(&ins);
+    }
     record::begin_with(tag::ABI, ops::LAYOUT_DIGEST, |_| vec![]);
     let r = vigil_rs_layout_digest_body();
     record::end_with(tag::ABI, |_| vec![Value::U64(r)]);
@@ -494,6 +579,9 @@ fn vigil_rs_layout_digest_body() -> u64 {
 /// The library's build information (a static string, not NUL-terminated). Cannot panic.
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_build_info() -> VigilRsStr {
+    if let Some(ins) = record::replayed(tag::ABI, ops::BUILD_INFO, |_| vec![]) {
+        return rp_str(&ins);
+    }
     record::begin_with(tag::ABI, ops::BUILD_INFO, |_| vec![]);
     let r = vigil_rs_build_info_body();
     record::end_with(tag::ABI, |_| vec![tv_str(&r)]);
@@ -509,6 +597,9 @@ fn vigil_rs_build_info_body() -> VigilRsStr {
 /// caught); the host refuses to start the shadow otherwise. Returns a constant; cannot panic.
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_panic_unwinds() -> u32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::PANIC_UNWINDS, |_| vec![]) {
+        return rp_u64(&ins) as u32;
+    }
     record::begin_with(tag::ABI, ops::PANIC_UNWINDS, |_| vec![]);
     let r = vigil_rs_panic_unwinds_body();
     record::end_with(tag::ABI, |_| vec![Value::U64(u64::from(r))]);
@@ -526,6 +617,11 @@ fn vigil_rs_panic_unwinds_body() -> u32 {
 /// `out` is null or valid for one pointer write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_new(out: *mut *mut VigilRsEngine) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_NEW, |_| vec![]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_handle(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_NEW, |_| vec![]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_new_body(out) };
@@ -560,6 +656,10 @@ unsafe fn vigil_rs_engine_new_body(out: *mut *mut VigilRsEngine) -> i32 {
 /// `handle` is null or a live handle from [`vigil_rs_engine_new`], freed exactly once.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_free(handle: *mut VigilRsEngine) {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_FREE, |h| vec![h.obj_arg(handle as usize)]) {
+        let _ = ins;
+        return;
+    }
     record::begin_with(tag::ABI, ops::ENGINE_FREE, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     unsafe { vigil_rs_engine_free_body(handle) };
@@ -586,6 +686,11 @@ unsafe fn vigil_rs_engine_free_body(handle: *mut VigilRsEngine) {
 /// `handle` as for [`vigil_rs_engine_free`] (live); `document` satisfies the range contract.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_check_schema(handle: *mut VigilRsEngine, document: VigilRsStr) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::ENGINE_CHECK_SCHEMA, |h| vec![h.obj_arg(handle as usize), tv_str(&document)])
+    {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_CHECK_SCHEMA, |h| vec![h.obj_arg(handle as usize), tv_str(&document)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_check_schema_body(handle, document) };
@@ -613,6 +718,11 @@ unsafe fn vigil_rs_engine_check_schema_body(handle: *mut VigilRsEngine, document
 /// As [`vigil_rs_engine_check_schema`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_set_config(handle: *mut VigilRsEngine, document: VigilRsStr) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::ENGINE_SET_CONFIG, |h| vec![h.obj_arg(handle as usize), tv_str(&document)])
+    {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_SET_CONFIG, |h| vec![h.obj_arg(handle as usize), tv_str(&document)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_set_config_body(handle, document) };
@@ -640,6 +750,11 @@ unsafe fn vigil_rs_engine_set_config_body(handle: *mut VigilRsEngine, document: 
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_reset_session(handle: *mut VigilRsEngine, now_ms: f64) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::ENGINE_RESET_SESSION, |h| vec![h.obj_arg(handle as usize), Value::f64(now_ms)])
+    {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_RESET_SESSION, |h| vec![h.obj_arg(handle as usize), Value::f64(now_ms)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_reset_session_body(handle, now_ms) };
@@ -667,6 +782,9 @@ unsafe fn vigil_rs_engine_reset_session_body(handle: *mut VigilRsEngine, now_ms:
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_world_changed(handle: *mut VigilRsEngine) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_WORLD_CHANGED, |h| vec![h.obj_arg(handle as usize)]) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_WORLD_CHANGED, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_world_changed_body(handle) };
@@ -694,6 +812,11 @@ unsafe fn vigil_rs_engine_world_changed_body(handle: *mut VigilRsEngine) -> i32 
 /// `handle` is null or live; `frame` is null or points to a frame that satisfies the contract.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_frame(handle: *mut VigilRsEngine, frame: *const VigilRsFrame) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::ENGINE_FRAME, |h| vec![h.obj_arg(handle as usize), tv_frame(frame)])
+    {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_FRAME, |h| vec![h.obj_arg(handle as usize), tv_frame(frame)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_frame_body(handle, frame) };
@@ -729,6 +852,13 @@ pub unsafe extern "C" fn vigil_rs_engine_digest(
     slot: u64,
     out: *mut u64,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_DIGEST, |h| {
+        vec![h.obj_arg(handle as usize), Value::U64(u64::from(kind)), Value::U64(slot)]
+    }) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_put(out, ins.get(1).map(Value::as_u64)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_DIGEST, |h| {
         vec![h.obj_arg(handle as usize), Value::U64(u64::from(kind)), Value::U64(slot)]
     });
@@ -768,6 +898,11 @@ unsafe fn vigil_rs_engine_digest_body(handle: *mut VigilRsEngine, kind: u32, slo
 /// `handle` is null or live; `out` is null or valid for one write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_dump(handle: *mut VigilRsEngine, out: *mut VigilRsBuffer) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_DUMP, |h| vec![h.obj_arg(handle as usize)]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_DUMP, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_dump_body(handle, out) };
@@ -801,6 +936,11 @@ pub unsafe extern "C" fn vigil_rs_engine_set_paths(
     marks: VigilRsWStr,
     journal: VigilRsWStr,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_SET_PATHS, |h| {
+        vec![h.obj_arg(handle as usize), tv_wstr(&history), tv_wstr(&marks), tv_wstr(&journal)]
+    }) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_SET_PATHS, |h| {
         vec![h.obj_arg(handle as usize), tv_wstr(&history), tv_wstr(&marks), tv_wstr(&journal)]
     });
@@ -838,6 +978,9 @@ unsafe fn vigil_rs_engine_set_paths_body(
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_flush_history(handle: *mut VigilRsEngine) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_FLUSH_HISTORY, |h| vec![h.obj_arg(handle as usize)]) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_FLUSH_HISTORY, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_flush_history_body(handle) };
@@ -866,6 +1009,11 @@ unsafe fn vigil_rs_engine_flush_history_body(handle: *mut VigilRsEngine) -> i32 
 /// `handle` is null or live; `out` is null or valid for one write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_take_log(handle: *mut VigilRsEngine, out: *mut VigilRsBuffer) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_TAKE_LOG, |h| vec![h.obj_arg(handle as usize)]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_TAKE_LOG, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_take_log_body(handle, out) };
@@ -909,6 +1057,12 @@ pub unsafe extern "C" fn vigil_rs_buffer_free(buffer: VigilRsBuffer) {
 /// `handle` is null or live; a non-null `buf` is writable for `cap` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_message(handle: *mut VigilRsEngine, buf: *mut u8, cap: usize) -> usize {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::ENGINE_MESSAGE, |h| vec![h.obj_arg(handle as usize), Value::U64(cap as u64)])
+    {
+        // SAFETY: the export's contract for `buf` and `cap`.
+        return unsafe { rp_msg(buf, cap, &ins) };
+    }
     record::begin_with(tag::ABI, ops::ENGINE_MESSAGE, |h| vec![h.obj_arg(handle as usize), Value::U64(cap as u64)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_message_body(handle, buf, cap) };
@@ -938,6 +1092,9 @@ unsafe fn vigil_rs_engine_message_body(handle: *mut VigilRsEngine, buf: *mut u8,
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_selftest_panic(handle: *mut VigilRsEngine) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_SELFTEST_PANIC, |h| vec![h.obj_arg(handle as usize)]) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_SELFTEST_PANIC, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_selftest_panic_body(handle) };
@@ -1003,6 +1160,11 @@ unsafe fn call_services(
 /// `out` is null or valid for one pointer write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_services_new(out: *mut *mut VigilRsServices) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::SERVICES_NEW, |_| vec![]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_handle(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::SERVICES_NEW, |_| vec![]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_services_new_body(out) };
@@ -1041,6 +1203,10 @@ unsafe fn vigil_rs_services_new_body(out: *mut *mut VigilRsServices) -> i32 {
 /// `handle` is null or a live handle from [`vigil_rs_services_new`], freed exactly once.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_services_free(handle: *mut VigilRsServices) {
+    if let Some(ins) = record::replayed(tag::ABI, ops::SERVICES_FREE, |h| vec![h.obj_arg(handle as usize)]) {
+        let _ = ins;
+        return;
+    }
     record::begin_with(tag::ABI, ops::SERVICES_FREE, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     unsafe { vigil_rs_services_free_body(handle) };
@@ -1073,6 +1239,13 @@ pub unsafe extern "C" fn vigil_rs_services_run(
     script: VigilRsStr,
     out: *mut VigilRsBuffer,
 ) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::SERVICES_RUN, |h| vec![h.obj_arg(handle as usize), tv_str(&script)])
+    {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::SERVICES_RUN, |h| vec![h.obj_arg(handle as usize), tv_str(&script)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_services_run_body(handle, script, out) };
@@ -1111,6 +1284,12 @@ unsafe fn vigil_rs_services_run_body(handle: *mut VigilRsServices, script: Vigil
 /// `handle` is null or live; a non-null `buf` is writable for `cap` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_services_message(handle: *mut VigilRsServices, buf: *mut u8, cap: usize) -> usize {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::SERVICES_MESSAGE, |h| vec![h.obj_arg(handle as usize), Value::U64(cap as u64)])
+    {
+        // SAFETY: the export's contract for `buf` and `cap`.
+        return unsafe { rp_msg(buf, cap, &ins) };
+    }
     record::begin_with(tag::ABI, ops::SERVICES_MESSAGE, |h| vec![h.obj_arg(handle as usize), Value::U64(cap as u64)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_services_message_body(handle, buf, cap) };
@@ -1140,6 +1319,9 @@ unsafe fn vigil_rs_services_message_body(handle: *mut VigilRsServices, buf: *mut
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_services_selftest_panic(handle: *mut VigilRsServices) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::SERVICES_SELFTEST_PANIC, |h| vec![h.obj_arg(handle as usize)]) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::SERVICES_SELFTEST_PANIC, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_services_selftest_panic_body(handle) };
@@ -1203,6 +1385,14 @@ unsafe impl Sync for Host {}
 
 /// `std::chrono::system_clock` in milliseconds, as C++'s `epochMs` (both read
 /// `GetSystemTimePreciseAsFileTime`; both truncate).
+/// The identity service's clock when the host gives none: the system clock, on the tape (`clock` epoch).
+pub fn identity_clock_now() -> f64 {
+    let ins = record::exchange(tag::CLOCK, vigil_jni::taps::clock::EPOCH_MS, vec![], || {
+        vec![Value::Double(system_ms().to_bits())]
+    });
+    ins.first().map_or(0.0, Value::as_f64)
+}
+
 fn system_ms() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0)
 }
@@ -1223,7 +1413,7 @@ impl Host {
         let t = match self.0.clock {
             // SAFETY: the host's contract.
             Some(f) => unsafe { f(self.0.context) },
-            None => system_ms(),
+            None => identity_clock_now(),
         };
         record::end(tag::CALLBACK, vec![Value::f64(t)]);
         t
@@ -1372,6 +1562,11 @@ pub unsafe extern "C" fn vigil_rs_identity_new(
     host: *const VigilRsIdentityHost,
     out: *mut *mut VigilRsIdentity,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_NEW, |_| vec![tv_identity_host(host)]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_handle(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_NEW, |_| vec![tv_identity_host(host)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_new_body(host, out) };
@@ -1432,6 +1627,10 @@ unsafe fn vigil_rs_identity_new_body(host: *const VigilRsIdentityHost, out: *mut
 /// other call on it in progress or to come.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_free(handle: *mut VigilRsIdentity) {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_FREE, |h| vec![h.obj_arg(handle as usize)]) {
+        let _ = ins;
+        return;
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_FREE, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     unsafe { vigil_rs_identity_free_body(handle) };
@@ -1463,6 +1662,11 @@ pub unsafe extern "C" fn vigil_rs_identity_observe(
     uuid: VigilRsStr,
     textures: VigilRsStr,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_OBSERVE, |h| {
+        vec![h.obj_arg(handle as usize), tv_str(&key), tv_str(&name), tv_str(&uuid), tv_str(&textures)]
+    }) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_OBSERVE, |h| {
         vec![h.obj_arg(handle as usize), tv_str(&key), tv_str(&name), tv_str(&uuid), tv_str(&textures)]
     });
@@ -1502,6 +1706,11 @@ unsafe fn vigil_rs_identity_observe_body(
 /// `handle` is null or live; `key` satisfies the range contract.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_request(handle: *const VigilRsIdentity, key: VigilRsStr) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::IDENTITY_REQUEST, |h| vec![h.obj_arg(handle as usize), tv_str(&key)])
+    {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_REQUEST, |h| vec![h.obj_arg(handle as usize), tv_str(&key)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_request_body(handle, key) };
@@ -1529,6 +1738,11 @@ unsafe fn vigil_rs_identity_request_body(handle: *const VigilRsIdentity, key: Vi
 /// `handle` is null or live; `line` satisfies the range contract.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_chat(handle: *const VigilRsIdentity, line: VigilRsStr) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::IDENTITY_CHAT, |h| vec![h.obj_arg(handle as usize), tv_str(&line)])
+    {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_CHAT, |h| vec![h.obj_arg(handle as usize), tv_str(&line)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_chat_body(handle, line) };
@@ -1556,6 +1770,9 @@ unsafe fn vigil_rs_identity_chat_body(handle: *const VigilRsIdentity, line: Vigi
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_reset(handle: *const VigilRsIdentity) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_RESET, |h| vec![h.obj_arg(handle as usize)]) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_RESET, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_reset_body(handle) };
@@ -1584,6 +1801,9 @@ unsafe fn vigil_rs_identity_reset_body(handle: *const VigilRsIdentity) -> i32 {
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_stop(handle: *const VigilRsIdentity) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_STOP, |h| vec![h.obj_arg(handle as usize)]) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_STOP, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_stop_body(handle) };
@@ -1648,6 +1868,11 @@ unsafe fn identity_buffer(
 /// `handle` is null or live; `out` is null or valid for one write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_take(handle: *const VigilRsIdentity, out: *mut VigilRsBuffer) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_TAKE, |h| vec![h.obj_arg(handle as usize)]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_TAKE, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_take_body(handle, out) };
@@ -1674,6 +1899,11 @@ unsafe fn vigil_rs_identity_take_body(handle: *const VigilRsIdentity, out: *mut 
 /// `handle` is null or live; `out` is null or valid for one write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_view(handle: *const VigilRsIdentity, out: *mut VigilRsBuffer) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_VIEW, |h| vec![h.obj_arg(handle as usize)]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_VIEW, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_view_body(handle, out) };
@@ -1699,6 +1929,11 @@ unsafe fn vigil_rs_identity_view_body(handle: *const VigilRsIdentity, out: *mut 
 /// `handle` is null or live; `out` is null or valid for one write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_digest(handle: *const VigilRsIdentity, out: *mut u64) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_DIGEST, |h| vec![h.obj_arg(handle as usize)]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_put(out, ins.get(1).map(Value::as_u64)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_DIGEST, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_digest_body(handle, out) };
@@ -1737,6 +1972,9 @@ unsafe fn vigil_rs_identity_digest_body(handle: *const VigilRsIdentity, out: *mu
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_status(handle: *const VigilRsIdentity) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_STATUS, |h| vec![h.obj_arg(handle as usize)]) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_STATUS, |h| vec![h.obj_arg(handle as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_status_body(handle) };
@@ -1776,6 +2014,12 @@ unsafe fn vigil_rs_identity_status_body(handle: *const VigilRsIdentity) -> i32 {
 /// `handle` is null or live; a non-null `buf` is writable for `cap` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_message(handle: *const VigilRsIdentity, buf: *mut u8, cap: usize) -> usize {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::IDENTITY_MESSAGE, |h| vec![h.obj_arg(handle as usize), Value::U64(cap as u64)])
+    {
+        // SAFETY: the export's contract for `buf` and `cap`.
+        return unsafe { rp_msg(buf, cap, &ins) };
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_MESSAGE, |h| vec![h.obj_arg(handle as usize), Value::U64(cap as u64)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_identity_message_body(handle, buf, cap) };
@@ -1807,6 +2051,11 @@ unsafe fn vigil_rs_identity_message_body(handle: *const VigilRsIdentity, buf: *m
 /// `handle` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_identity_selftest_panic(handle: *const VigilRsIdentity, place: u32) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::IDENTITY_SELFTEST_PANIC, |h| {
+        vec![h.obj_arg(handle as usize), Value::U64(u64::from(place))]
+    }) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::IDENTITY_SELFTEST_PANIC, |h| {
         vec![h.obj_arg(handle as usize), Value::U64(u64::from(place))]
     });
@@ -1962,6 +2211,11 @@ pub unsafe extern "C" fn vigil_rs_out_put(out: *mut VigilRsOut, data: VigilRsStr
 /// valid for one pointer write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_ui_new(host: *const VigilRsUiHost, out: *mut *mut VigilRsUi) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::UI_NEW, |_| vec![tv_ui_host(host)]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_handle(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::UI_NEW, |_| vec![tv_ui_host(host)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_ui_new_body(host, out) };
@@ -2018,6 +2272,10 @@ unsafe fn vigil_rs_ui_new_body(host: *const VigilRsUiHost, out: *mut *mut VigilR
 /// `ui` is null or a live handle from [`vigil_rs_ui_new`], freed exactly once.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_ui_free(ui: *mut VigilRsUi) {
+    if let Some(ins) = record::replayed(tag::ABI, ops::UI_FREE, |h| vec![h.obj_arg(ui as usize)]) {
+        let _ = ins;
+        return;
+    }
     record::begin_with(tag::ABI, ops::UI_FREE, |h| vec![h.obj_arg(ui as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     unsafe { vigil_rs_ui_free_body(ui) };
@@ -2055,6 +2313,19 @@ pub unsafe extern "C" fn vigil_rs_ui_render(
     now_ms: f64,
     in_game_hud: u32,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::UI_RENDER, |h| {
+        vec![
+            h.obj_arg(ui as usize),
+            h.obj_arg(engine as usize),
+            Value::U64(generation),
+            Value::Int(width),
+            Value::Int(height),
+            Value::f64(now_ms),
+            Value::U64(u64::from(in_game_hud)),
+        ]
+    }) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::UI_RENDER, |h| {
         vec![
             h.obj_arg(ui as usize),
@@ -2140,6 +2411,19 @@ pub unsafe extern "C" fn vigil_rs_ui_input(
     d: i32,
     f: f64,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::UI_INPUT, |h| {
+        vec![
+            h.obj_arg(ui as usize),
+            Value::U64(u64::from(kind)),
+            Value::Int(a),
+            Value::Int(b),
+            Value::Int(c),
+            Value::Int(d),
+            Value::f64(f),
+        ]
+    }) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::UI_INPUT, |h| {
         vec![
             h.obj_arg(ui as usize),
@@ -2200,6 +2484,11 @@ pub unsafe extern "C" fn vigil_rs_ui_command(
     s3: VigilRsStr,
     s4: VigilRsStr,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::UI_COMMAND, |h| {
+        vec![h.obj_arg(ui as usize), Value::U64(u64::from(kind)), tv_str(&s1), tv_str(&s2), tv_str(&s3), tv_str(&s4)]
+    }) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::UI_COMMAND, |h| {
         vec![h.obj_arg(ui as usize), Value::U64(u64::from(kind)), tv_str(&s1), tv_str(&s2), tv_str(&s3), tv_str(&s4)]
     });
@@ -2266,6 +2555,11 @@ unsafe fn vigil_rs_ui_command_body(
 /// `ui` as for [`vigil_rs_ui_free`] (live); `out` is null or valid for one write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_ui_state(ui: *mut VigilRsUi, out: *mut VigilRsUiState) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::UI_STATE, |h| vec![h.obj_arg(ui as usize)]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_ui_state(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::UI_STATE, |h| vec![h.obj_arg(ui as usize)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_ui_state_body(ui, out) };
@@ -2317,6 +2611,13 @@ pub unsafe extern "C" fn vigil_rs_ui_trace(
     arg: VigilRsStr,
     out: *mut VigilRsBuffer,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::UI_TRACE, |h| {
+        vec![h.obj_arg(ui as usize), h.obj_arg(engine as usize), Value::U64(u64::from(kind)), tv_str(&arg)]
+    }) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::UI_TRACE, |h| {
         vec![h.obj_arg(ui as usize), h.obj_arg(engine as usize), Value::U64(u64::from(kind)), tv_str(&arg)]
     });
@@ -2368,6 +2669,12 @@ unsafe fn vigil_rs_ui_trace_body(
 /// `ui` is null or live; a non-null `buf` is writable for `cap` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_ui_message(ui: *const VigilRsUi, buf: *mut u8, cap: usize) -> usize {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::UI_MESSAGE, |h| vec![h.obj_arg(ui as usize), Value::U64(cap as u64)])
+    {
+        // SAFETY: the export's contract for `buf` and `cap`.
+        return unsafe { rp_msg(buf, cap, &ins) };
+    }
     record::begin_with(tag::ABI, ops::UI_MESSAGE, |h| vec![h.obj_arg(ui as usize), Value::U64(cap as u64)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_ui_message_body(ui, buf, cap) };
@@ -2399,6 +2706,11 @@ unsafe fn vigil_rs_ui_message_body(ui: *const VigilRsUi, buf: *mut u8, cap: usiz
 /// `ui` is null or live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_ui_selftest_panic(ui: *mut VigilRsUi, place: u32) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::UI_SELFTEST_PANIC, |h| {
+        vec![h.obj_arg(ui as usize), Value::U64(u64::from(place))]
+    }) {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::UI_SELFTEST_PANIC, |h| {
         vec![h.obj_arg(ui as usize), Value::U64(u64::from(place))]
     });
@@ -2445,6 +2757,14 @@ pub unsafe extern "C" fn vigil_rs_theme_highlight(
     severity_rgb: *mut u32,
     verdict_rgb: *mut u32,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::THEME_HIGHLIGHT, |_| vec![Value::f32(confidence)]) {
+        // SAFETY: the export's contract for the outputs.
+        unsafe {
+            rp_put(severity_rgb, ins.get(1).map(|v| v.as_u64() as u32));
+            rp_put(verdict_rgb, ins.get(2).map(|v| v.as_u64() as u32));
+        }
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::THEME_HIGHLIGHT, |_| vec![Value::f32(confidence)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_theme_highlight_body(confidence, severity_rgb, verdict_rgb) };
@@ -2490,6 +2810,13 @@ pub unsafe extern "C" fn vigil_rs_engine_query(
     arg: u64,
     out: *mut VigilRsBuffer,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_QUERY, |h| {
+        vec![h.obj_arg(handle as usize), Value::U64(u64::from(kind)), Value::U64(arg)]
+    }) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_QUERY, |h| {
         vec![h.obj_arg(handle as usize), Value::U64(u64::from(kind)), Value::U64(arg)]
     });
@@ -2541,6 +2868,11 @@ fn declaration() -> &'static (Vec<u8>, Vec<Option<vigil_detection::config::WarnF
 /// `out` is null or valid for one write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_schema_document(out: *mut VigilRsBuffer) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::SCHEMA_DOCUMENT, |_| vec![]) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::SCHEMA_DOCUMENT, |_| vec![]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_schema_document_body(out) };
@@ -2574,6 +2906,13 @@ unsafe fn vigil_rs_schema_document_body(out: *mut VigilRsBuffer) -> i32 {
 /// `shows` is null or valid for one write.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_schema_warns(index: u32, value: f64, shows: *mut u8) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::SCHEMA_WARNS, |_| vec![Value::U64(u64::from(index)), Value::f64(value)])
+    {
+        // SAFETY: the export's contract for `shows`.
+        unsafe { rp_put(shows, ins.get(1).map(|v| v.as_u64() as u8)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::SCHEMA_WARNS, |_| vec![Value::U64(u64::from(index)), Value::f64(value)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_schema_warns_body(index, value, shows) };
@@ -2615,6 +2954,11 @@ unsafe fn vigil_rs_schema_warns_body(index: u32, value: f64, shows: *mut u8) -> 
 /// `handle` is null or live; `edit` satisfies the range contract.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_engine_edit_marks(handle: *mut VigilRsEngine, edit: VigilRsStr) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::ENGINE_EDIT_MARKS, |h| vec![h.obj_arg(handle as usize), tv_str(&edit)])
+    {
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_EDIT_MARKS, |h| vec![h.obj_arg(handle as usize), tv_str(&edit)]);
     // SAFETY: the caller's contract, passed on unchanged.
     let r = unsafe { vigil_rs_engine_edit_marks_body(handle, edit) };
@@ -2650,6 +2994,13 @@ pub unsafe extern "C" fn vigil_rs_engine_parity(
     arg: VigilRsStr,
     out: *mut VigilRsBuffer,
 ) -> i32 {
+    if let Some(ins) = record::replayed(tag::ABI, ops::ENGINE_PARITY, |h| {
+        vec![h.obj_arg(handle as usize), Value::U64(u64::from(kind)), tv_str(&arg)]
+    }) {
+        // SAFETY: the export's contract for `out`.
+        unsafe { rp_buf(out, ins.get(1)) };
+        return rp_i32(&ins);
+    }
     record::begin_with(tag::ABI, ops::ENGINE_PARITY, |h| {
         vec![h.obj_arg(handle as usize), Value::U64(u64::from(kind)), tv_str(&arg)]
     });
@@ -2854,7 +3205,8 @@ fn tv_ui_host(host: *const VigilRsUiHost) -> Value {
 }
 
 /// The identity settings, the Bordic key masked (its length kept).
-fn tv_config(c: &Config) -> Vec<Value> {
+/// The identity settings as the tape keeps them (the Bordic key by its length).
+pub fn tv_config(c: &Config) -> Vec<Value> {
     vec![
         Value::Bool(c.skin_denick),
         Value::Bool(c.auto_lookup),

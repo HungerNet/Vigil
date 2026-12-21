@@ -51,66 +51,69 @@ impl std::fmt::Debug for Env {
 }
 
 impl Env {
+    /// One outward call on `tag` (the tape answers while replaying).
+    fn ex(tag: u8, op: u16, outs: Vec<Value>, live: impl FnOnce() -> Vec<Value>) -> Vec<Value> {
+        record::exchange(tag, op, outs, live)
+    }
     pub fn window_from_dc(&self, hdc: usize) -> usize {
-        record::begin(tag::WIN, wop::WINDOW_FROM_DC, vec![]);
-        let w = self.0.window_from_dc(hdc);
-        record::end(tag::WIN, vec![Value::U64(w as u64)]);
-        w
+        let ins =
+            Env::ex(tag::WIN, wop::WINDOW_FROM_DC, vec![], || vec![Value::U64(self.0.window_from_dc(hdc) as u64)]);
+        ins.first().map_or(0, |v| v.as_u64() as usize)
     }
     pub fn client_rect(&self, hwnd: usize) -> Option<[i32; 4]> {
-        record::begin(tag::WIN, wop::CLIENT_RECT, vec![Value::U64(hwnd as u64)]);
-        let (ok, r) = self.0.client_rect(hwnd);
-        let mut ins = vec![Value::Bool(ok)];
-        ins.extend(r.map(Value::Int));
-        record::end(tag::WIN, ins);
+        let ins = Env::ex(tag::WIN, wop::CLIENT_RECT, vec![Value::U64(hwnd as u64)], || {
+            let (ok, r) = self.0.client_rect(hwnd);
+            let mut ins = vec![Value::Bool(ok)];
+            ins.extend(r.map(Value::Int));
+            ins
+        });
+        let ok = ins.first().is_some_and(Value::as_bool);
+        let r: [i32; 4] = std::array::from_fn(|k| ins.get(k + 1).map_or(0, |v| v.as_i64() as i32));
         ok.then_some(r)
     }
     pub fn map_virtual_key(&self, code: u32, map_type: u32) -> u32 {
-        record::begin(tag::WIN, wop::MAP_VIRTUAL_KEY, vec![Value::U64(code.into()), Value::U64(map_type.into())]);
-        let v = self.0.map_virtual_key(code, map_type);
-        record::end(tag::WIN, vec![Value::U64(v.into())]);
-        v
+        let outs = vec![Value::U64(code.into()), Value::U64(map_type.into())];
+        let ins = Env::ex(tag::WIN, wop::MAP_VIRTUAL_KEY, outs, || {
+            vec![Value::U64(self.0.map_virtual_key(code, map_type).into())]
+        });
+        ins.first().map_or(0, |v| v.as_u64() as u32)
     }
     pub fn key_state(&self, vk: i32) -> i16 {
-        record::begin(tag::WIN, wop::KEY_STATE, vec![Value::Int(vk)]);
-        let v = self.0.key_state(vk);
-        record::end(tag::WIN, vec![Value::Int(v.into())]);
-        v
+        let ins =
+            Env::ex(tag::WIN, wop::KEY_STATE, vec![Value::Int(vk)], || vec![Value::Int(self.0.key_state(vk).into())]);
+        ins.first().map_or(0, |v| v.as_i64() as i16)
     }
     pub fn key_name(&self, vk: i32) -> Vec<u8> {
-        record::begin(tag::WIN, wop::KEY_NAME, vec![Value::Int(vk)]);
-        let v = self.0.key_name(vk);
-        record::end(tag::WIN, vec![Value::bytes(&v)]);
-        v
+        let ins = Env::ex(tag::WIN, wop::KEY_NAME, vec![Value::Int(vk)], || vec![Value::bytes(&self.0.key_name(vk))]);
+        ins.first().map_or_else(Vec::new, |v| v.as_bytes().to_vec())
     }
     pub fn set_cursor(&self, id: usize) {
-        record::begin(tag::WIN, wop::SET_CURSOR, vec![Value::U64(id as u64)]);
-        self.0.set_cursor(id);
-        record::end(tag::WIN, vec![]);
+        Env::ex(tag::WIN, wop::SET_CURSOR, vec![Value::U64(id as u64)], || {
+            self.0.set_cursor(id);
+            vec![]
+        });
     }
     pub fn shell_open(&self, path: &[u8]) {
-        record::begin(tag::WIN, wop::SHELL_OPEN, vec![Value::bytes(path)]);
-        let r = self.0.shell_open(path);
-        record::end(tag::WIN, vec![Value::U64(r as u64)]);
+        Env::ex(tag::WIN, wop::SHELL_OPEN, vec![Value::bytes(path)], || {
+            vec![Value::U64(self.0.shell_open(path) as u64)]
+        });
     }
     pub fn signal_launcher(&self) -> bool {
         let kind: Vec<u8> = "Ready".encode_utf16().flat_map(u16::to_le_bytes).collect();
-        record::begin(tag::PLATFORM, pop::SIGNAL_LAUNCHER, vec![Value::bytes(&kind)]);
-        let ok = self.0.signal_launcher();
-        record::end(tag::PLATFORM, vec![Value::Bool(ok)]);
-        ok
+        let ins = Env::ex(tag::PLATFORM, pop::SIGNAL_LAUNCHER, vec![Value::bytes(&kind)], || {
+            vec![Value::Bool(self.0.signal_launcher())]
+        });
+        ins.first().is_some_and(Value::as_bool)
     }
     pub fn present_hook_slots(&self) -> i32 {
-        record::begin(tag::PLATFORM, pop::PRESENT_HOOK_SLOTS, vec![]);
-        let v = self.0.present_hook_slots();
-        record::end(tag::PLATFORM, vec![Value::Int(v)]);
-        v
+        let ins =
+            Env::ex(tag::PLATFORM, pop::PRESENT_HOOK_SLOTS, vec![], || vec![Value::Int(self.0.present_hook_slots())]);
+        ins.first().map_or(0, |v| v.as_i64() as i32)
     }
     pub fn window_hook_active(&self) -> bool {
-        record::begin(tag::PLATFORM, pop::WINDOW_HOOK_ACTIVE, vec![]);
-        let v = self.0.window_hook_active();
-        record::end(tag::PLATFORM, vec![Value::Bool(v)]);
-        v
+        let ins =
+            Env::ex(tag::PLATFORM, pop::WINDOW_HOOK_ACTIVE, vec![], || vec![Value::Bool(self.0.window_hook_active())]);
+        ins.first().is_some_and(Value::as_bool)
     }
     pub fn jvm_attached(&self) -> bool {
         self.0.jvm_attached()

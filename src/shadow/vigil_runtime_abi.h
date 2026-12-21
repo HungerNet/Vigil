@@ -41,6 +41,14 @@ struct VigilRsPlatform {
 // 0, or -1 (an incomplete platform).
 int32_t vigil_rs_runtime_install(const VigilRsPlatform* platform);
 void vigil_rs_runtime_set_globals(void* mc_class, void* get_minecraft, void* class_loader);
+// The bootstrap's JNI (game/bootstrap.rs): attach (retried), the Minecraft class and loader, the pump class and
+// its native. 0 with the JavaVM* in *vm, or a startup failure: 1 no JVM, 2 no Minecraft class, 3 the class not
+// retained, 4 no getMinecraft (the log line is written; the user's message is the platform's).
+int32_t vigil_rs_runtime_attach(void** vm);
+// schedulePump, from the bootstrap loop on the thread vigil_rs_runtime_attach attached.
+void vigil_rs_runtime_schedule_pump(void);
+// The bootstrap's globals (as vigil_rs_runtime_set_globals takes them); each out pointer may be null.
+void vigil_rs_runtime_globals(void** mc_class, void** get_minecraft, void** class_loader);
 // 0 when initialized, -1 otherwise.
 int32_t vigil_rs_runtime_initialize(const uint16_t* dll_dir, size_t len, uint64_t hwnd);
 void vigil_rs_runtime_pump(void* env, void* mc, uint32_t scheduled);

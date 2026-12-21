@@ -17,6 +17,7 @@ pub mod jshadow;
 pub mod log;
 pub mod paths;
 pub mod registry;
+pub mod replay;
 pub mod services;
 pub mod support;
 pub mod sys;
