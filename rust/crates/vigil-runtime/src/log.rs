@@ -84,8 +84,28 @@ fn channel_path(dir: &Path, channel: &[u8]) -> PathBuf {
     dir.join(name)
 }
 
+thread_local! {
+    static MUTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with this thread's log lines dropped: the live JNI shadow's readers (P9_PLAN.md §4.3) read
+/// beside the C++ runtime, which writes the same lines itself.
+pub fn muted<R>(f: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            MUTED.with(|m| m.set(self.0));
+        }
+    }
+    let _restore = Restore(MUTED.with(|m| m.replace(true)));
+    f()
+}
+
 /// `log::write`: one line on `channel`.
 pub fn write(channel: &[u8], message: &[u8]) {
+    if MUTED.with(std::cell::Cell::get) {
+        return;
+    }
     record::begin(tag::LOG, ops::WRITE, vec![Value::Bytes(channel.to_vec()), Value::Bytes(message.to_vec())]);
     write_line(channel, message);
     record::end(tag::LOG, vec![]);

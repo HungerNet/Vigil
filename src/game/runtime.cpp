@@ -10,6 +10,8 @@
 #include "../platform/hooks.h"
 #include "../platform/runtime_guard.h"
 #include "../shadow/clock_taps.h"
+#include "../shadow/jni_shadow.h"
+#include "../shadow/rust_engine.h"
 #include "../shadow/ui_settings.h"
 #include "alerts.h"
 #include "../core/key_names.h"
@@ -35,6 +37,40 @@
 namespace vigil::game {
 
 namespace {
+
+// The live JNI shadow's S4 (P9_PLAN.md §4.3): the sampler's readout, the frame (when sampled) as at the ABI.
+void shadowSample(JNIEnv* env, jobject mc, double now, std::uint64_t ns, const Sampler& sampler, bool sampled, bool worldChanged,
+                  const detection::WorldFrame& frame, const std::vector<std::string>& observed) {
+    jshadow::Readout r;
+    r.b(sampled).b(worldChanged);
+    const std::vector<int>& spawns = sampler.spawns();
+    r.i32(static_cast<std::int32_t>(spawns.size()));
+    for (int s : spawns) r.i32(s);
+    r.i32(static_cast<std::int32_t>(observed.size() / 4));
+    for (const std::string& o : observed) r.str(o);
+    std::vector<std::pair<std::string, unsigned int>> faces(sampler.faces().begin(), sampler.faces().end());
+    std::sort(faces.begin(), faces.end());
+    r.i32(static_cast<std::int32_t>(faces.size()));
+    for (const auto& f : faces) r.str(f.first).u64(f.second);
+    const SignalStatus& s = sampler.signals();
+    const bool bits[] = {s.serverPositions, s.headRotation, s.moveAttribute, s.potions, s.potionParticles, s.blocks, s.heldItem,
+                         s.swing, s.hurt, s.profiles, s.skins, s.tabList, s.latency, s.burning};
+    std::uint64_t packed = 0;
+    for (std::size_t i = 0; i < std::size(bits); ++i) packed |= static_cast<std::uint64_t>(bits[i]) << i;
+    r.u64(packed);
+    const BindingReport& b = sampler.bindings();
+    r.i32(b.total).i32(b.missing).i32(b.obfuscated).i32(static_cast<std::int32_t>(b.notes.size()));
+    for (const std::string& n : b.notes) r.str(n);
+    if (!sampled) {
+        jshadow::step(env, mc, jshadow::kSample, now, ns, r);
+        return;
+    }
+    struct Call { JNIEnv* env; jobject mc; double now; std::uint64_t ns; const jshadow::Readout* r; } call{env, mc, now, ns, &r};
+    shadow::withAbiFrame(frame, [](const void* abi, void* c) {
+        const Call& k = *static_cast<const Call*>(c);
+        jshadow::step(k.env, k.mc, jshadow::kSample, k.now, k.ns, *k.r, abi);
+    }, &call);
+}
 
 // What the identity tools know of a player (the briefing's "nicked" entries).
 bool identityNicks(const std::string& key, NickInfo& out) {
@@ -405,7 +441,15 @@ void Runtime::updateRates(double now) {
 void Runtime::readChat(JNIEnv* env, jobject mc, double now) {
     if (now - lastChatMs_ < 50.0) return;
     lastChatMs_ = now;
-    for (const std::string& line : chat_.poll(env, mc)) {
+    const auto t = jshadow::started();
+    const std::vector<std::string> lines = chat_.poll(env, mc);
+    if (jshadow::active()) {
+        jshadow::Readout r;
+        r.b(chat_.available()).i32(chat_.linesRead()).i32(static_cast<std::int32_t>(lines.size()));
+        for (const std::string& l : lines) r.str(l);
+        jshadow::step(env, mc, jshadow::kChat, now, jshadow::elapsedNs(t), r);
+    }
+    for (const std::string& line : lines) {
         utilities_.onChat(line, context_.bedwarsPregame(), hypixel_, now);
         identity::Service::instance().onChatLine(line);
         // The match tracker reads end-of-game announcements from the next frame.
@@ -425,10 +469,16 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
     // before anything in this pump runs it.
     syncSettings();
 
+    // The live JNI shadow (P9_PLAN.md §4.3) compares at S1-S4 below, S5 in handleMenu, S6 in the
+    // utilities' Fast Buy, S7 in the world pass.
+    const bool shadowOn = jshadow::active();
+    auto t = jshadow::started();
     jclass mcClass = env->GetObjectClass(mc);
     VigilUpdateHypixelServerWhitelist(env, mc, mcClass);
     static double lastHostRead = 0.0;
+    bool hostRead = false;
     if (now - lastHostRead > 2000.0) {
+        hostRead = true;
         lastHostRead = now;
         std::string host;
         serverHost_ = ReadMinecraftServerHost(env, mc, mcClass, host) ? host : std::string();
@@ -436,14 +486,35 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
     env->DeleteLocalRef(mcClass);
     jniFailed(env);
     hypixel_ = VigilIsHypixelServerActive();
+    if (shadowOn) {
+        jshadow::Readout r;
+        r.b(hostRead).str(hostRead ? serverHost_ : std::string()).b(hypixel_);
+        jshadow::step(env, mc, jshadow::kServer, now, jshadow::elapsedNs(t), r);
+    }
 
     const bool allowed = hypixel_ || anyServer_->b();
-    if (allowed) context_.poll(env, mc, now);
+    if (allowed) {
+        t = jshadow::started();
+        context_.poll(env, mc, now);
+        if (shadowOn) {
+            jshadow::Readout r;
+            r.i32(static_cast<std::int32_t>(context_.context())).str(context_.detail()).str(context_.mode());
+            jshadow::step(env, mc, jshadow::kContext, now, jshadow::elapsedNs(t), r);
+        }
+    }
     readChat(env, mc, now);
 
     detection::WorldFrame frame;
     bool worldChanged = false;
+    std::vector<std::string> observed;
+    if (shadowOn) sampler_.setObserveLog(&observed);
+    t = jshadow::started();
     const bool sampled = sampler_.sample(env, mc, frame, worldChanged);
+    if (shadowOn) {
+        const std::uint64_t ns = jshadow::elapsedNs(t);
+        sampler_.setObserveLog(nullptr);
+        shadowSample(env, mc, now, ns, sampler_, sampled, worldChanged, frame, observed);
+    }
     if (worldChanged) {
         host_.worldChanged();
         followEngine();
@@ -536,16 +607,23 @@ void Runtime::announceMatch(JNIEnv* env, jobject mc, double /*now*/) {
 
 void Runtime::handleMenu(JNIEnv* env, jobject mc) {
     shadow::UiDriver& app = uiDriver_;
+    const auto t = jshadow::started();
     jobject screen = currentScreen(env, mc);
     const bool chat = screen && isChatScreen(env, screen);
     screenOpen_ = screen != nullptr;
     chatOpen_ = chat;
+    std::string text;
     if (chat) {
-        const std::string text = chatInputText(env, screen);
+        text = chatInputText(env, screen);
         std::lock_guard<std::mutex> lk(inputMu_);
         chatInput_ = text;
     }
     menuOnScreen_ = screen && menuScreen_ && env->IsSameObject(screen, menuScreen_);
+    if (jshadow::active()) {
+        jshadow::Readout r;
+        r.i32(jshadow::kMenu).b(screen != nullptr).b(chat).str(text).b(menuOnScreen_);
+        jshadow::step(env, mc, jshadow::kScreen, 0.0, jshadow::elapsedNs(t), r, menuScreen_);
+    }
 
     // Commands typed in chat.
     std::string command;
@@ -692,7 +770,16 @@ void Runtime::onRenderEntities(JNIEnv* env, jobject mc, jclass /*mcClass*/) {
     };
     // One players answer for the whole pass (the Rust engine's, cached until the next host call or frame).
     const std::vector<RuntimePlayer>& players = host_.queryPlayers();
-    RenderSuspectHighlights(env, mc, [&](int entityId, HighlightStyle& s) { return highlightStyle(players, entityId, hs, colors, s); });
+    const bool shadowOn = jshadow::active();
+    HighlightProbe probe;
+    const auto t = jshadow::started();
+    RenderSuspectHighlights(env, mc, [&](int entityId, HighlightStyle& s) { return highlightStyle(players, entityId, hs, colors, s); },
+                            shadowOn ? &probe : nullptr);
+    if (shadowOn) {
+        jshadow::Readout r;
+        r.i32(probe.asked).append(probe.answers).append(probe.reads);
+        jshadow::step(env, mc, jshadow::kWorld, 0.0, jshadow::elapsedNs(t), r);
+    }
 }
 
 void Runtime::followEngine() {
@@ -771,11 +858,17 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                 // Re-check the screen right now: the cached state can be one pump old.
                 if (JNIEnv* env = currentEnv()) {
                     if (jobject mc = minecraft(env)) {
+                        const auto t = jshadow::started();
                         if (jobject screen = currentScreen(env, mc)) {
                             screenOpen = true;
                             env->DeleteLocalRef(screen);
                         } else {
                             screenOpen = false;
+                        }
+                        if (jshadow::active()) {
+                            jshadow::Readout r;
+                            r.i32(jshadow::kMenuKey).b(screenOpen);
+                            jshadow::step(env, mc, jshadow::kScreen, 0.0, jshadow::elapsedNs(t), r);
                         }
                         env->DeleteLocalRef(mc);
                     }
@@ -805,9 +898,15 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                 bool chat = chatOpen_.load();
                 if (JNIEnv* env = currentEnv()) {
                     if (jobject mc = minecraft(env)) {
+                        const auto t = jshadow::started();
                         jobject screen = currentScreen(env, mc);
                         chat = screen && isChatScreen(env, screen);
                         if (chat) text = chatInputText(env, screen);
+                        if (jshadow::active()) {
+                            jshadow::Readout r;
+                            r.i32(jshadow::kReturn).b(screen != nullptr).b(chat).str(chat ? text : std::string());
+                            jshadow::step(env, mc, jshadow::kScreen, 0.0, jshadow::elapsedNs(t), r);
+                        }
                         if (screen) env->DeleteLocalRef(screen);
                         env->DeleteLocalRef(mc);
                     }

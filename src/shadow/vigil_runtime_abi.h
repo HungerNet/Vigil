@@ -6,6 +6,8 @@
 //   vigil_rs_data_directory   the data folder, with the VIGIL_DATA_DIR override (G8)
 //   vigil_rs_runtime_*        the Rust runtime's entries (sys/entries.rs): the platform installs it with its
 //                             callbacks, then hands it the runtime calls when diagnostics.runtime is 2
+//   vigil_rs_jshadow_*        the live JNI shadow (sys/jshadow.rs, P9_PLAN.md §4.3): the C++ runtime hands
+//                             each read point's readout to the Rust adapter, which reads beside it (jni_shadow.h)
 //
 // Buffers are released with vigil_rs_buffer_free (vigil_rs.h).
 #pragma once
@@ -48,5 +50,16 @@ void vigil_rs_runtime_swap_buffers(uint64_t hdc);
 // 1 when handled (the result in *result).
 int32_t vigil_rs_runtime_window_message(uint32_t msg, uint64_t wparam, int64_t lparam, int64_t* result);
 void vigil_rs_runtime_shutdown(void* env);
+
+struct VigilRsTapeValue;  // vigil_tape.h
+// 0 when started (once per process); dir is the data folder.
+int32_t vigil_rs_jshadow_start(const uint16_t* dir, size_t len);
+int32_t vigil_rs_jshadow_active(void);
+// One step (1..7, jni_shadow.h) after the C++ read: 1 if the readouts are equal, 0 when the shadow stopped.
+// aux: S4's VigilRsFrame when sampled, S5's menu screen (a global reference), else null.
+int32_t vigil_rs_jshadow_step(void* env, void* mc, uint32_t step, double now, uint64_t cpp_ns,
+                              const VigilRsTapeValue* values, size_t n, const void* aux);
+// The Diagnostics row (host query 19): empty when no shadow started.
+int32_t vigil_rs_jshadow_report(VigilRsBuffer* out);
 
 }  // extern "C"

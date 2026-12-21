@@ -1004,15 +1004,19 @@ impl Runtime {
             (sev as i32, ver as i32)
         };
         let players = c.host.query_players();
-        render_suspect_highlights(env, mc, thickness, &mut |id: i32, s: &mut HighlightStyle| match highlight_style(
-            players, id, &hs, &colors,
-        ) {
-            Some(style) => {
-                *s = style;
-                true
-            }
-            None => false,
-        });
+        render_suspect_highlights(
+            env,
+            mc,
+            thickness,
+            &mut |id: i32, s: &mut HighlightStyle| match highlight_style(players, id, &hs, &colors) {
+                Some(style) => {
+                    *s = style;
+                    true
+                }
+                None => false,
+            },
+            None,
+        );
     }
 
     /// `onSwapBuffers`: the interface frame.

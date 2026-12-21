@@ -3,6 +3,7 @@
 #include "../core/log.h"
 #include "../core/settings.h"
 #include "../shadow/clock_taps.h"
+#include "../shadow/jni_shadow.h"
 #include "alerts.h"
 #include "class_finder.h"
 #include "jvm.h"
@@ -132,7 +133,7 @@ bool UtilitiesRuntime::resolveShop(JNIEnv* env, jobject mc) {
     return shopResolved_;
 }
 
-bool UtilitiesRuntime::quickBuyVisible(JNIEnv* env, jobject screen) {
+bool UtilitiesRuntime::quickBuyVisible(JNIEnv* env, jobject screen, bool* nameRead, std::string* nameOut) {
     if (!screen || !env->IsInstanceOf(screen, clsChest_)) return false;
     bool found = false;
     jobject inv = env->GetObjectField(screen, fLowerInv_);
@@ -140,7 +141,12 @@ bool UtilitiesRuntime::quickBuyVisible(JNIEnv* env, jobject screen) {
         jobject stack = env->CallObjectMethod(inv, mStackInSlot_, 0);
         if (stack && !jniFailed(env)) {
             jstring name = static_cast<jstring>(env->CallObjectMethod(stack, mDisplayName_));
-            if (name && !jniFailed(env)) found = shadow::isQuickBuyMenu(caller_, jstringToUtf8(env, name));
+            if (name && !jniFailed(env)) {
+                const std::string text = jstringToUtf8(env, name);
+                if (nameRead) *nameRead = true;
+                if (nameOut) *nameOut = text;
+                found = shadow::isQuickBuyMenu(caller_, text);
+            }
             if (name) env->DeleteLocalRef(name);
             env->DeleteLocalRef(stack);
         }
@@ -225,9 +231,23 @@ void UtilitiesRuntime::update(JNIEnv* env, jobject mc, const ContextDetector& ct
 
     // Fast Buy.
     bool shopOpen = false;
-    if (s.fastBuy && s.fastBuy->b() && hypixel && resolveShop(env, mc)) {
-        if (jobject screen = currentScreen(env, mc)) {
-            shopOpen = quickBuyVisible(env, screen);
+    if (s.fastBuy && s.fastBuy->b() && hypixel) {
+        const bool shadowOn = jshadow::active();
+        const auto t = jshadow::started();
+        const bool resolved = resolveShop(env, mc);
+        jobject screen = resolved ? currentScreen(env, mc) : nullptr;
+        bool nameRead = false;
+        std::string name;
+        if (screen) shopOpen = quickBuyVisible(env, screen, &nameRead, &name);
+        if (shadowOn) {
+            // Before any click.
+            jshadow::Readout r;
+            r.b(resolved);
+            if (resolved) r.b(screen != nullptr);
+            if (screen) r.b(nameRead).str(name);
+            jshadow::step(env, mc, jshadow::kFastBuy, nowMs, jshadow::elapsedNs(t), r);
+        }
+        if (screen) {
             if (shopOpen) {
                 while (pendingClicks_.load() > 0) {
                     int slot = -1;

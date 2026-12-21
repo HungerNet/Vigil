@@ -13,6 +13,7 @@ pub mod declarations;
 pub mod env;
 pub mod game;
 pub mod host;
+pub mod jshadow;
 pub mod log;
 pub mod paths;
 pub mod registry;

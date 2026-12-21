@@ -370,7 +370,7 @@ unsafe fn array<'a, T>(ptr: *const T, count: usize, max: usize, what: &str) -> R
 ///
 /// # Safety
 /// `f` and every range it points to satisfy the caller's contract (module documentation).
-unsafe fn world_frame(f: &VigilRsFrame) -> Result<WorldFrame, String> {
+pub unsafe fn world_frame(f: &VigilRsFrame) -> Result<WorldFrame, String> {
     let context = match f.context {
         0 => GameContext::Unknown,
         1 => GameContext::Lobby,

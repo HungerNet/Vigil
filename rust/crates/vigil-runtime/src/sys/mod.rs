@@ -7,6 +7,7 @@ pub mod engine;
 pub mod entries;
 pub mod exports;
 pub mod http;
+pub mod jshadow;
 pub mod services;
 pub mod ui;
 pub mod win;

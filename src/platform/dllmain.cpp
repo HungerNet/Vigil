@@ -363,7 +363,18 @@ DWORD WINAPI mainThread(LPVOID module) {
             vigil::log::write("vigil", "the Rust runtime could not initialize: the C++ runtime drives");
         }
     }
-    if (!vigil::platform::rustDrives()) vigil::game::Runtime::instance().initialize(g_dllDir, hwnd);
+    if (!vigil::platform::rustDrives()) {
+        // The live JNI shadow (P9_PLAN.md §4.3): the Rust adapter reads beside the C++ runtime. Not while a
+        // tape records, so the tape holds the C++ runtime alone.
+        if (switches.jniShadow && !switches.recordTape) {
+            vigil_rs_runtime_set_globals(g_mcClassGlobal, g_midGetMinecraftStatic, g_injectClassLoaderGlobal);
+            const std::wstring data = std::filesystem::path(dataDir).wstring();
+            if (vigil_rs_jshadow_start(reinterpret_cast<const uint16_t*>(data.c_str()), data.size()) != 0) {
+                vigil::log::write("runtime", "JNI shadow: could not start");
+            }
+        }
+        vigil::game::Runtime::instance().initialize(g_dllDir, hwnd);
+    }
     if (!vigil::platform::installWindowHook(hwnd)) {
         vigil::log::write("runtime", "window procedure hook not installed yet; will retry");
     }

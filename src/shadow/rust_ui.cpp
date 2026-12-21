@@ -2,6 +2,7 @@
 
 #include "rust_engine.h"
 #include "vigil_rs.h"
+#include "vigil_runtime_abi.h"
 
 #include "../core/log.h"
 #include "../core/settings.h"
@@ -270,6 +271,14 @@ struct RustUi::Impl {
                 const utilities::LiveState l = utilities::liveState();
                 w.b(l.hosted).b(l.hypixel).b(l.chatReader).b(l.bedwarsPregame).str(l.mode).i32(l.queueMaxParty).b(l.quickBuyOpen);
                 break;
+            }
+            case 19: {
+                // The live JNI shadow's Diagnostics row (P9_PLAN.md §4.3): empty when none started.
+                VigilRsBuffer buf{};
+                if (vigil_rs_jshadow_report(&buf) != 0) return {};
+                std::string bytes(reinterpret_cast<const char*>(buf.ptr), buf.len);
+                vigil_rs_buffer_free(buf);
+                return bytes;
             }
             default: return {};
         }

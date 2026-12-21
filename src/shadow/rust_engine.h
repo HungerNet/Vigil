@@ -97,4 +97,8 @@ private:
     bool panicked_ = false;
 };
 
+// Calls use(frame, context) with `f` as a VigilRsFrame (vigil_rs.h), valid during the call: the JNI
+// shadow's S4 hands the C++ sampler's frame to the Rust one this way (P9_PLAN.md §4.3).
+void withAbiFrame(const detection::WorldFrame& f, void (*use)(const void* abiFrame, void* context), void* context);
+
 }  // namespace vigil::shadow

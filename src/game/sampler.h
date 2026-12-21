@@ -48,6 +48,11 @@ public:
     bool faceTexture(const std::string& playerKey, unsigned int& texture) const;
     // Entity ids of players that appeared since the last call (Party Queue Detector).
     std::vector<int> takeSpawns() { std::vector<int> s; s.swap(spawns_); return s; }
+    // The live JNI shadow (P9_PLAN.md §4.3): the identity observations sample() makes (4 strings each:
+    // key, name, uuid, textures) go to `log` too while it is set; the faces and the spawns not yet taken.
+    void setObserveLog(std::vector<std::string>* log) { observeLog_ = log; }
+    const std::unordered_map<std::string, unsigned int>& faces() const { return faces_; }
+    const std::vector<int>& spawns() const { return spawns_; }
 
 private:
     struct Identity {
@@ -88,6 +93,7 @@ private:
     std::unordered_map<std::string, unsigned int> faces_;
     std::unordered_map<int, bool> seenIds_;
     std::vector<int> spawns_;
+    std::vector<std::string>* observeLog_ = nullptr;
     struct CachedBlock { int id; detection::Tick at; };
     std::unordered_map<long long, CachedBlock> blockCache_;
 

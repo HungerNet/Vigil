@@ -1066,7 +1066,7 @@ static bool DrawTeamColoredBoxVanilla(JNIEnv* env,
     return false;
 }
 
-void RenderSuspectHighlights(JNIEnv* env, jobject mcObj, const HighlightQuery& query) {
+void RenderSuspectHighlights(JNIEnv* env, jobject mcObj, const HighlightQuery& query, HighlightProbe* probe) {
     if (!env || !mcObj || !query) return;
     if (!g_hitbox.ok) {
         TryResolveHitboxJni(env, mcObj);
@@ -1099,6 +1099,7 @@ void RenderSuspectHighlights(JNIEnv* env, jobject mcObj, const HighlightQuery& q
         env->DeleteLocalRef(renderManager);
         return;
     }
+    if (probe) probe->reads.f32(partialTicks).f64(viewerX).f64(viewerY).f64(viewerZ);
 
     jobject world = g_hitbox.fidWorld ? env->GetObjectField(mcObj, g_hitbox.fidWorld) : nullptr;
     if (env->ExceptionCheck()) { env->ExceptionClear(); world = nullptr; }
@@ -1120,7 +1121,12 @@ void RenderSuspectHighlights(JNIEnv* env, jobject mcObj, const HighlightQuery& q
         if (self && env->IsSameObject(entity, self)) { env->DeleteLocalRef(entity); continue; }
         const int entityId = g_hitbox.fidEid ? env->GetIntField(entity, g_hitbox.fidEid) : -1;
         HighlightStyle style;
-        if (entityId < 0 || !query(entityId, style)) { env->DeleteLocalRef(entity); continue; }
+        const bool wanted = entityId >= 0 && query(entityId, style);
+        if (probe && entityId >= 0) {
+            ++probe->asked;
+            probe->answers.i32(entityId).b(wanted).b(wanted && style.marker && (style.tier > 0 || style.confirmed));
+        }
+        if (!wanted) { env->DeleteLocalRef(entity); continue; }
         const int rgb = style.rgb;
         const float fill = style.fillAlpha;
 
@@ -1141,6 +1147,10 @@ void RenderSuspectHighlights(JNIEnv* env, jobject mcObj, const HighlightQuery& q
         const bool drawn = DrawTeamColoredBoxVanilla(env, entity, renderManager, ix, iy, iz, viewerX, viewerY, viewerZ,
                                                      ix - viewerX, iy - viewerY, iz - viewerZ, yaw, partialTicks, rgb,
                                                      &rminX, &rminY, &rminZ, &rmaxX, &rmaxY, &rmaxZ);
+        if (probe) {
+            probe->reads.i32(entityId).f64(ix).f64(iy).f64(iz).f32(yaw);
+            probe->reads.f64(rminX).f64(rminY).f64(rminZ).f64(rmaxX).f64(rmaxY).f64(rmaxZ);
+        }
         if (drawn && fill > 0.f) {
             glDepthMask(GL_FALSE);
             DrawFilledRelativeSlab(rminX, rminY, rminZ, rmaxX, rmaxY, rmaxZ, rgb, fill);
@@ -1151,6 +1161,7 @@ void RenderSuspectHighlights(JNIEnv* env, jobject mcObj, const HighlightQuery& q
             const float viewPitch = env->GetFloatField(renderManager, g_hitbox.fidRmViewYaw);
             const float viewYaw = env->GetFloatField(renderManager, g_hitbox.fidRmViewPitch);
             if (!env->ExceptionCheck()) {
+                if (probe) probe->reads.f32(viewPitch).f32(viewYaw);
                 const double top = drawn ? rmaxY : (iy + 1.9 - viewerY);
                 DrawMarker((drawn ? (rminX + rmaxX) * 0.5 : ix - viewerX), top + 0.55, (drawn ? (rminZ + rmaxZ) * 0.5 : iz - viewerZ),
                            viewYaw, viewPitch, style);

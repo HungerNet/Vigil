@@ -150,7 +150,7 @@ impl UtilitiesRuntime {
         None
     }
 
-    fn resolve_shop(&mut self, env: &dyn Jni, mc: Obj) -> bool {
+    pub(crate) fn resolve_shop(&mut self, env: &dyn Jni, mc: Obj) -> bool {
         if self.shop_resolved {
             return true;
         }
@@ -251,6 +251,12 @@ impl UtilitiesRuntime {
     }
 
     fn quick_buy_visible(&self, c: Caller<'_>, env: &dyn Jni, screen: Obj) -> bool {
+        self.quick_buy_read(env, screen, &mut |name| client::is_quick_buy_menu(c, name))
+    }
+
+    /// `quickBuyVisible`'s reads: `verdict` judges the first slot's name where the C++ code asks the
+    /// services (the live shadow records the name instead).
+    pub(crate) fn quick_buy_read(&self, env: &dyn Jni, screen: Obj, verdict: &mut dyn FnMut(&[u8]) -> bool) -> bool {
         if screen.is_null() || !env.is_instance_of(screen, self.cls_chest) {
             return false;
         }
@@ -261,7 +267,7 @@ impl UtilitiesRuntime {
             if !stack.is_null() && !jni_failed(env) {
                 let name = env.call_object_method(stack, self.m_display_name, &[]);
                 if !name.is_null() && !jni_failed(env) {
-                    found = client::is_quick_buy_menu(c, &jstring_to_utf8(env, name));
+                    found = verdict(&jstring_to_utf8(env, name));
                 }
                 if !name.is_null() {
                     env.delete_local_ref(name);
