@@ -3,6 +3,7 @@
 //!   dump <tape> [--out FILE]   the tape as text: its header, then one line per record
 //!   check <tape>               the tape's structure (every call closed on every thread) and its JNI
 //!                              hygiene (vigil_jni::hygiene, V9)
+//!   summary <tape>             what the tape holds, without names or chat (vigil_jni::summary)
 //!   replay <tape> [--work DIR] strict replay through this runtime (P9_PLAN.md §4.2): every outward call
 //!                              compared and answered from the tape; the first difference with its context.
 //!                              The runtime's data folder is DIR\data (default: a folder in the temp folder)
@@ -35,7 +36,8 @@ use vigil_runtime::vigil_jni::tape::Tape;
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape> | replay <tape> [--work DIR] |\n\
+        "usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape> | summary <tape> |\n\
+         \x20      replay <tape> [--work DIR] |\n\
          \x20      (host | runtime) <plans|-> [--expect FILE] [--work DIR] | services <plans|-> [--expect FILE] |\n\
          \x20      text <text.txt> |\n\
          \x20      config-scripts <config-scripts.txt> [--work DIR] | log <log.txt> [--work DIR] | http <timeout ms> <url> ..."
@@ -311,6 +313,10 @@ fn main() -> ExitCode {
                 Some(_) => return usage(),
                 None => print!("{text}"),
             }
+            ExitCode::SUCCESS
+        }
+        "summary" => {
+            print!("{}", vigil_runtime::vigil_jni::summary::summary(&tape));
             ExitCode::SUCCESS
         }
         "check" => match tape.check() {

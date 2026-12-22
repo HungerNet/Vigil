@@ -548,6 +548,13 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                          --cpp "$<TARGET_FILE:runtime_text>"
                          --rust "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe")
     endif()
+    # P9_PLAN.md §4.2 (V5): the C++ runtime's frozen tapes of the probe game, strictly replayed through the Rust
+    # runtime. No JVM, window or C++ code: it stays when the C++ runtime leaves (P9_COMPLETION_PLAN.md §1.3).
+    add_test(NAME runtime_reference
+             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" replay
+                     --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                     --work "${CMAKE_BINARY_DIR}/runtime-reference")
+    set_tests_properties(runtime_reference PROPERTIES TIMEOUT 900 PROCESSORS 4)
     # P9_PLAN.md §4.4: the probe game. The product Vigil.dll in a real JVM (-Xcheck:jni) over the Java
     # stand-ins, every script recorded to a runtime tape and the tape strictly replayed through the Rust
     # runtime (vigil-runtime-harness replay): runtime_probe with the C++ runtime driving (the oracle

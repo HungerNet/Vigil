@@ -603,7 +603,7 @@ reference: every instrument compares the Rust runtime with it ([P9_PLAN.md](../P
 [report](RUST_P9_REPORT.md)). The `runtime_*` CTests are registered with `VIGIL_BUILD_RUST=ON`, and those of
 the probe game also need a JDK and a window. CI configures without that option, so they run locally and in the
 fresh-copy gate. `jni_layout`,
-`jni_forwarding` and `runtime_log` run everywhere.
+`jni_forwarding` and `runtime_log` run everywhere, and CI replays the frozen tapes in a step of its own.
 
 **The tape.** With `diagnostics.recordTape` on, `Vigil.dll` records every call across the runtime's
 boundary: JNI, the component ABI, clocks, window and platform calls, files, log lines. **Strict replay**
@@ -632,6 +632,8 @@ is listed last: both depend on real time, and strict replay compares them exactl
 |---|---|---|
 | Probe | `runtime_parity.py probe --runtime cpp\|rust\|plain` | The events; no new CheckJNI warning; strict replay of the tape. `plain`: no tape, no shadow |
 | Planted JNI failures | `runtime_parity.py probe --runtime cpp --variant jni-<seed>` | The same error handling: calls into Java fail all over the C++ runtime, and its tape still replays strictly |
+| Frozen tapes | `runtime_parity.py replay` (CTest `runtime_reference`, CI) | The Rust runtime still does what the C++ runtime did in `tests/fixtures/runtime-reference`. No Java, window or C++ code |
+| Live tapes | `runtime_parity.py live --tapes <folder>` (one folder in it per Lunar Client build) | V6 and V8 on L30's tapes: each replays strictly (a Rust one twice, with the same outcome), and both builds and both runtimes find the same game members. Lists what no tape reached. Prints no names or chat; its details stay outside the repository |
 | Live shadow | `runtime_parity.py shadow` | The Rust adapter reads the same as the C++ one in the same tick, and its cost. Runs alone |
 | Failure policy | `runtime_parity.py failure` | A panic planted at each entry: restart once, then stop; the game goes on |
 | World pass | `runtime_parity.py gl` | OpenGL state and calls equal to `tests/fixtures/runtime/highlight-gl.txt` |

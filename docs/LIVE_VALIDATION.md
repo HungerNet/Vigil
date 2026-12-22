@@ -483,4 +483,5 @@ closed; a change takes effect at the next game start.
 lines and server addresses. The Bordic key and the Windows user name are masked.
 
 **Pass:** 0 shadow differences on both builds (the shadow also compares which game members each runtime
-found); the preview behaves as C++ does. The tapes are then replayed against the Rust runtime (Stage 2's gate).
+found); the preview behaves as C++ does. The tapes are then replayed against the Rust runtime (Stage 2's gate:
+`runtime_parity.py live`, [VALIDATION.md](VALIDATION.md) §17), which also lists what no tape contains.

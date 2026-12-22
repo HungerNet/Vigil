@@ -52,6 +52,14 @@
   runtime_parity.py freeze --harness <vigil-runtime-harness.exe> --work <dir> --tapes <probe work dir>
                            --run SCRIPT.VARIANT [...] [--reference DIR]
 
+  live    V6 and V8, on tapes of the real game (docs/LIVE_VALIDATION.md §6.11): --tapes holds one folder per
+          Lunar Client build. Each tape is checked and strictly replayed (a tape of the Rust runtime twice,
+          with the same outcome), and the members both builds and both runtimes found are compared. Then it
+          lists what no tape of a build reached. It prints no name, chat or address; the details go to
+          --work, which is as private as the tapes: never inside the repository.
+
+  runtime_parity.py live --harness <vigil-runtime-harness.exe> --work <dir> --tapes <dir>
+
 Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
 fallback names, tools/ci/probe_classes.py) and missing-<member class>; fault-<point> (a Java
 exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS);
@@ -634,6 +642,77 @@ def cmd_freeze(args):
     return 0
 
 
+def live_tape(args, tape):
+    """One tape of the real game: its lines to print, its summary's facts and whether it passed."""
+    build = tape.relative_to(args.tapes).parts[0] if tape.parent != args.tapes else "-"
+    work = args.work / build / tape.stem
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    problems = []
+
+    def step(name, *cmd):
+        rc, out = harness(args, *cmd)
+        (work / f"{name}.txt").write_text(out, encoding="utf-8")
+        if rc != 0:
+            problems.append(f"{name} (private: {work / name}.txt)")
+        return out
+
+    step("check", "check", tape)
+    facts = [tuple(l.split("\t")) for l in step("summary", "summary", tape).splitlines()]
+    runtime, version = next((f[1:3] for f in facts if f[0] == "tape"), ("?", "?"))
+    span = next((f"{f[1]} s, {f[2]}" for f in facts if f[0] == "span"), "?")
+    m = REPLAYED.search(step("replay", "replay", tape, "--work", work / "replay"))
+    if runtime == "rust":
+        step("replay-again", "replay", tape, "--work", work / "replay-again")
+        same = (work / "replay.txt").read_bytes() == (work / "replay-again.txt").read_bytes()
+        if not same or tree_digests(work / "replay") != tree_digests(work / "replay-again"):
+            problems.append(f"two replays differ (private: {work})")
+    counts = f"{m.group(2)} entries, {m.group(3)} calls compared" if m else "nothing compared"
+    line = f"{'FAIL' if problems else 'ok  '} {build} {tape.stem} ({runtime}, {version}, {span}): {counts}"
+    return [line] + [f"       {p}" for p in problems], (build, runtime), facts, not problems
+
+
+def tree_digests(root):
+    return {f.relative_to(root).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
+            for f in root.rglob("*") if f.is_file()}
+
+
+def cmd_live(args):
+    args.tapes = args.tapes.resolve()
+    tapes = sorted(args.tapes.rglob("*.vtape"))
+    if not tapes:
+        print(f"FAIL no tape in {args.tapes}")
+        return 1
+    if ROOT in (args.work, *args.work.parents):
+        print("FAIL --work is inside the repository: its files would hold names and chat")
+        return 1
+    failed, members, reached, runtimes = 0, {}, {}, {}
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for lines, (build, runtime), facts, ok in pool.map(lambda t: live_tape(args, t), tapes):
+            print("\n".join(lines), flush=True)
+            failed += not ok
+            runtimes.setdefault(build, set()).add(runtime)
+            for kind, *f in facts:
+                if kind == "member":
+                    found = members.setdefault(tuple(f[:-1]), {})
+                    found[(build, runtime)] = found.get((build, runtime), False) or f[-1] == "found"
+                elif kind == "reached":
+                    seen = reached.setdefault(build, {})
+                    seen[f[0]] = seen.get(f[0], 0) + int(f[1])
+    odd = {m: found for m, found in members.items() if len(set(found.values())) > 1}
+    for m, found in sorted(odd.items()):
+        where = ", ".join(f"{b} {r}: {'found' if ok else 'missing'}" for (b, r), ok in sorted(found.items()))
+        print(f"FAIL member {' '.join(x for x in m if x)}: {where}")
+    print(f"{'FAIL' if odd else 'ok  '} {len(members)} members looked up, {len(odd)} found in one place and not in another")
+    for build, seen in sorted(reached.items()):
+        never = [label for label, n in sorted(seen.items()) if n == 0]
+        print(f"note {build} ({', '.join(sorted(runtimes[build]))}): on no tape: {'; '.join(never) or 'nothing is missing'}")
+    print(f"{'FAIL' if failed or odd else 'ok'}: {len(tapes) - failed} of {len(tapes)} tapes pass, "
+          f"from {len(runtimes)} build folder{'s' if len(runtimes) != 1 else ''}")
+    return 1 if failed or odd else 0
+
+
 def run_failure(args, print, classes, panic):
     """One planted failure (V14); returns 0, 1 or SKIP. print takes its lines."""
     shadow = panic in SHADOW_PLANTS
@@ -902,11 +981,15 @@ def main():
         x.add_argument("--jobs", type=int, default=JOBS, help="tapes at once (default %(default)s)")
     z.add_argument("--tapes", type=Path, required=True)
     z.add_argument("--run", nargs="+", required=True, metavar="SCRIPT.VARIANT")
+    v = sub.add_parser("live")
+    for a in ("--harness", "--work", "--tapes"):
+        v.add_argument(a, type=Path, required=True)
+    v.add_argument("--jobs", type=int, default=2, help="tapes at once (default %(default)s; a tape has up to 256 MB)")
     args = ap.parse_args()
     args.work = args.work.resolve()
-    if args.cmd in ("replay", "freeze"):
+    if args.cmd in ("replay", "freeze", "live"):
         args.harness = args.harness.resolve()
-        return cmd_replay(args) if args.cmd == "replay" else cmd_freeze(args)
+        return {"replay": cmd_replay, "freeze": cmd_freeze, "live": cmd_live}[args.cmd](args)
     if args.cmd == "gl":
         return cmd_gl(args)
     if args.cmd == "perf":

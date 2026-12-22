@@ -158,6 +158,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The Rust services no longer reproduce the C++ services' frozen results (docs/VALIDATION.md §13; the log names the first differing event)." }
           Remove-Item -Recurse -Force services-parity
 
+      - name: Runtime reference — the Rust runtime strictly replays the C++ runtime's frozen tapes (every call to the game, in order, with the same values)
+        shell: pwsh
+        run: |
+          Push-Location rust
+          cargo build --release -p vigil-runtime --bin vigil-runtime-harness
+          $built = $LASTEXITCODE
+          Pop-Location
+          if ($built -ne 0) { throw "vigil-runtime-harness did not build." }
+          python tools/ci/runtime_parity.py replay --harness ./rust/target/release/vigil-runtime-harness.exe --work runtime-reference
+          if ($LASTEXITCODE -ne 0) { throw "The Rust runtime no longer does what the C++ runtime did in the probe game (docs/VALIDATION.md §17; the log names the first differing call)." }
+
       - name: Self-check (exe, embedded runtime, versions, build IDs; Vigil.exe is the Rust launcher)
         shell: pwsh
         run: |

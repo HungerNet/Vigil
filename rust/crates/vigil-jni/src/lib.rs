@@ -13,6 +13,7 @@
 //!   shadow   the live shadow's read-only `Jni` (writes refused)
 //!   hygiene  a tape's JNI invariants by itself: exceptions cleared before the next call, no use of a
 //!            deleted reference (V9)
+//!   summary  what one tape holds, without names or chat (for tapes of a real game)
 
 pub mod hygiene;
 pub mod jni;
@@ -22,6 +23,7 @@ pub mod record;
 pub mod replay;
 pub mod session;
 pub mod shadow;
+pub mod summary;
 pub mod sys;
 pub mod tape;
 pub mod taps;

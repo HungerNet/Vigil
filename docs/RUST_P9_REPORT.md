@@ -136,7 +136,7 @@ reported and a switch rounded differently (host tests).
 
 | Item | To |
 |---|---|
-| Frozen tapes and log fixture, with their digests | Stage 2 |
+| Frozen tapes and log fixture, with their digests | Stage 2. Prepared since, with the checks of L30's tapes ([VALIDATION.md](VALIDATION.md) §17) |
 | V6 and V8 on real Lunar Client | Stage 2, from L30's tapes |
 | Removing the C++ runtime, its suites and the switches | Stage 3 |
 
