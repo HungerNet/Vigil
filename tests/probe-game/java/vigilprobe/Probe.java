@@ -71,6 +71,15 @@ public final class Probe {
         }
     }
 
+    /** The events so far that start with one text and hold the other. */
+    static int seen(String start, String text) {
+        int n = 0;
+        synchronized (events) {
+            for (String e : events) if (e.startsWith(start) && e.contains(text)) ++n;
+        }
+        return n;
+    }
+
     static int clientMain(String dll, Script script) {
         if (!Host.open("Minecraft 1.8.9", 854, 480)) {
             System.err.println("no GL window: skipped");
@@ -99,11 +108,18 @@ public final class Probe {
         }
         if ((Host.signals() & 1) != 0) event("ready");
         timing = true;
-        for (int tick = 0; tick < script.ticks; ++tick) {
+        long longest = 0, last = System.nanoTime();
+        for (int tick = 0; tick < script.ticks + script.held; ++tick) {
             script.tick(mc, tick);
+            if (tick == STALL_TICK) pause(STALL_MS);
             frame(mc);
+            long now = System.nanoTime();
+            longest = Math.max(longest, now - last);
+            last = now;
         }
         timing = false;
+        // A stalled machine reaches Vigil's timers before the script's next step (runtime_parity.py SLOW_MS).
+        System.out.println("longest frame " + longest / 1000000 + " ms");
         if (glFile != null) {
             try {
                 PrintWriter g = new PrintWriter(new OutputStreamWriter(new FileOutputStream(glFile), StandardCharsets.UTF_8));
@@ -131,6 +147,17 @@ public final class Probe {
 
     /** The pause after a frame: vigil.probe.frameMs plays a slow machine (runtime_parity.py --frame-ms). */
     private static final int FRAME_MS = Integer.getInteger("vigil.probe.frameMs", 16);
+    /** One long pause at a tick plays a machine that stalls (runtime_parity.py --stall). */
+    private static final int STALL_TICK = Integer.getInteger("vigil.probe.stallTick", -1);
+    private static final int STALL_MS = Integer.getInteger("vigil.probe.stallMs", 0);
+
+    private static void pause(int ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
 
     /** One pass of the client loop: input, scheduled tasks, the world pass, swap. */
     static void frame(Minecraft mc) {
@@ -160,10 +187,6 @@ public final class Probe {
             worldNs += world;
             ++frames;
         }
-        try {
-            Thread.sleep(FRAME_MS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        pause(FRAME_MS);
     }
 }

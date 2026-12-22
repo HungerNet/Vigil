@@ -565,7 +565,8 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                              --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
                              --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
                              --work "${CMAKE_BINARY_DIR}/${name}" --runtime ${runtime})
-            set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 PROCESSORS 8)
+            # Eight games at once, whose events follow Vigil's real-time timers: nothing else beside them.
+            set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
         endforeach()
         # §4.3 in the probe (V7): the C++ runtime drives with the live JNI shadow on and no tape; the
         # events are the C++ runtime's and the shadow ends without a difference, a stop or a suspension.
@@ -574,14 +575,14 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                          --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
                          --work "${CMAKE_BINARY_DIR}/runtime_probe_shadow")
         # Its cost budget is measured: alone.
-        set_tests_properties(runtime_probe_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
+        set_tests_properties(runtime_probe_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 RUN_SERIAL TRUE)
         # D11 (V14): a panic planted in each runtime entry restarts the Rust runtime once and stops it at the
         # second; the game runs to its end and gets every window message; the shadow's own failures stop it alone.
         add_test(NAME runtime_failure
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" failure
                          --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
                          --work "${CMAKE_BINARY_DIR}/runtime_failure")
-        set_tests_properties(runtime_failure PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 PROCESSORS 8)
+        set_tests_properties(runtime_failure PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
         # V15: the bedwars frame and world-pass cost, Rust at most 1.10 x C++ (best of 5); Vigil.dll's size,
         # imports and exports reported.
         add_test(NAME runtime_perf

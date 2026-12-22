@@ -168,7 +168,9 @@ def probe_marks():
 
 def run_probe(args, classes, script, variant, panic=None):
     """Runs one script; returns (exit code, events, tape path or None, data folder)."""
-    run_dir = args.work / f"{script}.{variant}-{args.runtime}{'.' + panic if panic else ''}"
+    attempt = getattr(args, "attempt", 1)  # a repeated run keeps the stalled one's files
+    run_dir = args.work / (f"{script}.{variant}-{args.runtime}{'.' + panic if panic else ''}"
+                           f"{f'.attempt-{attempt}' if attempt > 1 else ''}")
     if run_dir.exists():
         shutil.rmtree(run_dir)
     data = run_dir / "data"
@@ -191,6 +193,8 @@ def run_probe(args, classes, script, variant, panic=None):
     checkjni = [] if args.runtime == "shadow" or timed or gl else ["-Xcheck:jni"]
     if getattr(args, "frame_ms", None):
         fault = fault + [f"-Dvigil.probe.frameMs={args.frame_ms}"]
+    if getattr(args, "stall", None) and attempt == 1:
+        fault = fault + ["-Dvigil.probe.stallTick={}".format(args.stall[0]), "-Dvigil.probe.stallMs={}".format(args.stall[1])]
     if timed:
         fault = fault + [f"-Dvigil.probe.timing={run_dir / 'timing.txt'}"]
     if gl:
@@ -211,6 +215,19 @@ def run_probe(args, classes, script, variant, panic=None):
     events = comparable(events)
     tapes = sorted((data / "tapes").glob("*.vtape")) if (data / "tapes").exists() else []
     return code, events, (tapes[-1] if tapes else None), data
+
+
+# Every script and variant gives its events at --frame-ms 150. Vigil's timers count real time, so after a longer
+# pause than this between two frames the events prove nothing: such a run is repeated alone (cmd_probe).
+SLOW_MS = 200
+RETRY = 75
+ATTEMPTS = 3
+LONGEST = re.compile(r"^longest frame (\d+) ms", re.M)
+
+
+def longest_frame(run_dir):
+    m = LONGEST.search((run_dir / "java.out.txt").read_text(encoding="utf-8", errors="replace"))
+    return int(m.group(1)) if m else 0
 
 
 BRIEFING = "chat [Vigil] Match briefing"  # the one line on a wall-clock timer
@@ -354,7 +371,19 @@ def run_one(args, say, classes, script, variant):
         first = next((i for i, (a, b) in enumerate(zip(events, expected)) if a != b), min(len(events), len(expected)))
         got = events[first] if first < len(events) else "(no more events)"
         want = expected[first] if first < len(expected) else "(no more events)"
-        say(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}")
+        slow = longest_frame(data.parent)
+        if slow > SLOW_MS and args.attempt < ATTEMPTS:
+            # Slow or not, the Rust runtime must do what this tape says.
+            rc, report = harness(args, "replay", tape, "--work", data.parent / "replay") if tape else (0, "")
+            if rc == 0:
+                say(f"     {tag}: the machine stalled for {slow} ms and event {first + 1} differs "
+                    f"({got!r}); {'its tape replays; ' if tape else ''}repeated alone")
+                return RETRY
+            (data.parent / "replay.txt").write_text(report, encoding="utf-8")
+            say(f"FAIL {tag}: {report.split('last 200 tape records')[0].strip()[:600]}")
+            return 1
+        say(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}"
+            f"{f' (after a {slow} ms stall, {args.attempt} times)' if slow > SLOW_MS else ''}")
         return 1
     if args.runtime != "shadow" and check_checkjni(args, say, tag, data.parent, script, variant):
         return 1
@@ -409,12 +438,27 @@ def cmd_probe(args):
         return run_one(args, lines.append, *run), lines
 
     results = []
+    again = []
+    args.attempt = 1
     # Updating writes a script's own lines (mcp) before the variants compare theirs with them.
     first = [r for r in runs if args.update_events and r[2] == "mcp"]
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         for batch in (first, [r for r in runs if r not in first]):
-            for result, lines in pool.map(one, batch):
+            for run, (result, lines) in zip(batch, pool.map(one, batch)):
                 print("\n".join(lines), flush=True)
+                if result == RETRY:
+                    again.append(run)
+                else:
+                    results.append(result)
+    while again:
+        args.attempt += 1
+        repeat, again = again, []
+        for run in repeat:
+            result, lines = one(run)
+            print("\n".join(lines), flush=True)
+            if result == RETRY:
+                again.append(run)
+            else:
                 results.append(result)
     if SKIP in results:
         return SKIP
@@ -658,6 +702,8 @@ def main():
     p.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     p.add_argument("--frame-ms", type=int, help="pause after each frame (default 16): a slow machine, on which "
                                                 "every script must still give its events")
+    p.add_argument("--stall", nargs=2, type=int, metavar=("TICK", "MS"),
+                   help="one pause at a tick, in the first attempt only: a stalled run is repeated")
     s = sub.add_parser("shadow")
     for a in ("--dll", "--host", "--work"):
         s.add_argument(a, type=Path, required=True)

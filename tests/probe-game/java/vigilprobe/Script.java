@@ -15,6 +15,8 @@ import net.minecraft.util.EnumChatFormatting;
 
 abstract class Script {
     final int ticks;
+    /** Frames spent waiting for something Vigil does (match): the script is that much longer. */
+    int held = 0;
 
     Script(int ticks) {
         this.ticks = ticks;
@@ -336,8 +338,29 @@ abstract class Script {
         return new Script(540) {
             Worlds w;
             AbstractClientPlayer blue, cheat, nick, far;
+            long since;      // the cheating began, or the first alert about it came
+            boolean alerted;
 
-            void tick(Minecraft mc, int tick) {
+            /** Both alerts about the cheater came, NoSlow's and AutoBlock's, each a chat line and a sound (a fault
+             *  can lose either). A variant can blind one check: then 15 s after the other's alert (a check
+             *  alerts again after 20 s). Or both: then after 15 s and 300 frames. */
+            boolean caught() {
+                int alerts = Math.max(Probe.seen("chat [Vigil] ", " ProbeCheat "), Probe.seen("sound ", "note.pling"));
+                if (!alerted && alerts > 0) {
+                    alerted = true;
+                    since = System.nanoTime();
+                }
+                return alerts > 1 || System.nanoTime() - since > 15_000_000_000L && (alerted || held > 210);
+            }
+
+            void tick(Minecraft mc, int frame) {
+                int tick = frame - held;
+                if (tick == 200) since = System.nanoTime();
+                boolean caught = tick > 200 && tick <= 290 && caught();
+                if (tick == 290 && !caught) {
+                    ++held;
+                    --tick;
+                }
                 if (tick == 0) {
                     w = new Worlds(mc);
                     ScorePlayerTeam red = w.team("Red", "\u00a7cR \u00a7c", EnumChatFormatting.RED);
@@ -357,13 +380,13 @@ abstract class Script {
                     w.sidebar("\u00a7e\u00a7lBED WARS", "\u00a7cR \u00a7fRed: \u00a7a\u2714", "\u00a79B \u00a7fBlue: \u00a7a\u2714", "\u00a7eY \u00a7fYellow: \u00a7a\u2714",
                               "\u00a7aG \u00a7fGreen: \u00a7a\u2714", "\u00a7ewww.hypixel.net").enter(Worlds.HOST);
                 }
-                w.tick(tick);
+                w.tick(frame);
                 if (tick < 460) {
                     blue.moveTo(-5.3, 64.0, -5.3, 45.0f, 0.0f);
                     far.moveTo(40.0, 64.0, 40.0, 0.0f, 0.0f);
                     far.serverPosX = 0; // the position the server sent last is far behind the drawn one
-                    // The alerts follow the briefing (3 s of real time) and come once: a check alerts again
-                    // after 20 s, which a slow machine would otherwise reach before the script goes on.
+                    // The cheater cheats until the alerts came: how much evidence a second gives depends on
+                    // the machine.
                     cheat.sprinting = cheat.usingItem = cheat.blocking = tick >= 200 && tick < 290;
                 }
                 switch (tick) {
