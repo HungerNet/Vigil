@@ -7,6 +7,7 @@
 //!   tape     the tape format (`vigil-tape` 1): typed values, records, files
 //!   record   the process's recorder, shared by every channel and both runtimes
 //!   ops      operation codes of the `jni` and `vm` channels
+//!   plant    the probe's planted JNI failures (tests only)
 //!   replay   a `Jni` answered from a tape by a replay session
 //!   session  strict replay of a tape: outward calls compared and answered, re-entries replayed
 //!   shadow   the live shadow's read-only `Jni` (writes refused)
@@ -16,6 +17,7 @@
 pub mod hygiene;
 pub mod jni;
 pub mod ops;
+pub mod plant;
 pub mod record;
 pub mod replay;
 pub mod session;

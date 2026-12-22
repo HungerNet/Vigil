@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""The runtime's frozen fixtures (P9_PLAN.md §4.5): V10's text helpers and V12's registry scripts.
+"""The runtime's frozen fixtures (P9_PLAN.md §4.5): V10's text helpers, V12's registry scripts and log lines.
 
   runtime_fixtures.py --recorder <runtime_text.exe> --harness <vigil-runtime-harness.exe>
                       --fixtures tests/fixtures/runtime --work <dir>
 
 The C++ recorder (tests/runtime/runtime_text.cpp, built from Vigil.dll's own sources) must still write
-the frozen files byte for byte (text.txt, config-scripts.txt), and the Rust runtime must give every
+the frozen files byte for byte (text.txt, config-scripts.txt, log.txt), and the Rust runtime must give every
 output in them: `vigil-runtime-harness text` recomputes each helper's output from the file's inputs,
-`config-scripts` runs the same registry scripts and compares every config.json.
+`config-scripts` runs the same registry scripts and compares every config.json, `log` repeats the writes and
+compares every line.
 """
 import argparse
 import shutil
@@ -40,7 +41,11 @@ def main():
     if rc != 0:
         print(f"FAIL the C++ recorder exited {rc:#x}: {out.strip()[:400]}")
         return 1
-    for name in ("text.txt", "config-scripts.txt"):
+    rc, out = run([args.recorder, "--log", args.work / "log.txt", args.work / "log"])
+    if rc != 0:
+        print(f"FAIL the C++ log recorder exited {rc:#x}: {out.strip()[:400]}")
+        return 1
+    for name in ("text.txt", "config-scripts.txt", "log.txt"):
         if (args.work / name).read_bytes() != (args.fixtures / name).read_bytes():
             print(f"FAIL {name}: the C++ runtime no longer writes the frozen fixture (an intended change: review "
                   f"and copy {args.work / name})")
@@ -48,7 +53,8 @@ def main():
         else:
             print(f"ok   {name}: the C++ runtime writes the frozen fixture")
     for cmd in (["text", args.fixtures / "text.txt"],
-                ["config-scripts", args.fixtures / "config-scripts.txt", "--work", args.work / "rust-registry"]):
+                ["config-scripts", args.fixtures / "config-scripts.txt", "--work", args.work / "rust-registry"],
+                ["log", args.fixtures / "log.txt", "--work", args.work / "rust-log"]):
         rc, out = run([args.harness, *cmd])
         sys.stdout.write(out)
         failed += 1 if rc else 0

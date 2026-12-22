@@ -2,6 +2,7 @@
 //! `vigil-runtime-harness text` and `config-scripts`: `tests/fixtures/runtime/text.txt` (V10: the pure text
 //! helpers, inputs and outputs) and `config-scripts.txt` (V12: the registry's `config.json` after each script).
 //! Both were written by `tests/runtime/runtime_text.cpp`, whose corpus and scripts this module mirrors.
+//! `log.txt` (V12, `vigil-runtime-harness log`) holds the C++ log writer's lines, with the writes to repeat.
 
 use crate::host_parity::unhex;
 use crate::registry::{SettingRange, Settings};
@@ -12,6 +13,55 @@ pub fn hex_text(s: &[u8]) -> String {
         return "=".into();
     }
     s.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The digits of a line's time stamp (its first `stamp` bytes) as 0.
+fn masked(line: &[u8], stamp: usize) -> Vec<u8> {
+    line.iter().enumerate().map(|(i, &c)| if i < stamp && c.is_ascii_digit() { b'0' } else { c }).collect()
+}
+
+/// `log.txt` recomputed: its writes repeated through this runtime's log (`crate::log`) in `work`, then every
+/// line of every file and in memory. The log is the process's: called once per process.
+pub fn log_lines(fixture: &str, work: &Path) -> Result<String, String> {
+    use std::fmt::Write;
+    let io = |e: std::io::Error| e.to_string();
+    let _ = std::fs::remove_dir_all(work);
+    crate::log::init(work);
+    let mut out = String::new();
+    let mut channels: Vec<&str> = Vec::new();
+    for line in fixture.lines() {
+        let w: Vec<&str> = line.split(' ').collect();
+        match (w[0], w.len()) {
+            ("#", _) => {}
+            ("fill", 3) => {
+                let n = w[2].parse::<usize>().map_err(|e| e.to_string())?;
+                std::fs::write(work.join(format!("{}.log", w[1])), vec![b'x'; n]).map_err(io)?;
+            }
+            ("write", 3) => crate::log::write(w[1].as_bytes(), &unhex(w[2])?),
+            ("file" | "old" | "recent", _) => {
+                if w[0] == "file" && channels.last() != Some(&w[1]) {
+                    channels.push(w[1]);
+                }
+                continue; // the outputs, recomputed below
+            }
+            _ => return Err(format!("bad line {line:?}")),
+        }
+        let _ = writeln!(out, "{line}");
+    }
+    for channel in channels {
+        let text = std::fs::read(work.join(format!("{channel}.log"))).map_err(io)?;
+        for line in text.split_inclusive(|&c| c == b'\n') {
+            let _ = writeln!(out, "file {channel} {}", hex_text(&masked(line, 19)));
+        }
+    }
+    let old = std::fs::metadata(work.join("big.log.old")).map_err(io)?.len();
+    let _ = writeln!(out, "old big {old}");
+    for line in crate::log::recent(1000) {
+        let _ = writeln!(out, "recent {}", hex_text(&masked(&line, 8)));
+    }
+    crate::log::init(Path::new(""));
+    let _ = std::fs::remove_dir_all(work);
+    Ok(out)
 }
 
 /// One line of `runtime_text`'s output, recomputed by this runtime from its inputs; None for a comment.

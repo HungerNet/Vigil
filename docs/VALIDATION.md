@@ -631,13 +631,14 @@ is listed last: both depend on real time, and strict replay compares them exactl
 | Instrument | Command | Proves |
 |---|---|---|
 | Probe | `runtime_parity.py probe --runtime cpp\|rust\|plain` | The events; no new CheckJNI warning; strict replay of the tape. `plain`: no tape, no shadow |
+| Planted JNI failures | `runtime_parity.py probe --runtime cpp --variant jni-<seed>` | The same error handling: calls into Java fail all over the C++ runtime, and its tape still replays strictly |
 | Live shadow | `runtime_parity.py shadow` | The Rust adapter reads the same as the C++ one in the same tick, and its cost. Runs alone |
 | Failure policy | `runtime_parity.py failure` | A panic planted at each entry: restart once, then stop; the game goes on |
 | World pass | `runtime_parity.py gl` | OpenGL state and calls equal to `tests/fixtures/runtime/highlight-gl.txt` |
 | Cost | `runtime_parity.py perf` | Frame and world-pass cost, Rust ≤ 1.10 × C++. Runs alone |
 | Host, runtime, services | `host_parity.py --mode host\|runtime\|services` | The same scripted sessions through the C++ harnesses and `vigil-runtime-harness` |
 | Interface | `page_parity.py --preview vigil-app-preview.exe --against VigilPreview.exe`; `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py` | Pages, workflows and declarations on the Rust host equal to those on the C++ host |
-| Fixtures | `runtime_fixtures.py` | Chat language, commands, contexts, configuration scripts |
+| Fixtures | `runtime_fixtures.py` | Chat language, commands, contexts, configuration scripts, the log's files and lines |
 | Transport | `transport_parity.py` (`--network` also contacts Mojang) | Both transports give the same status, body and error |
 
 `--jobs N` runs that many probes at once (they share nothing). `--update-events` records the expected
@@ -646,6 +647,13 @@ default): with 150 the probe behaves as on a busy machine, and every run must st
 events differ after a pause of more than 200 ms is repeated alone, up to twice, if its tape replays (Vigil's timers
 count real time); the output says so. `--stall TICK MS` plants such a pause. After a change to a script, run the
 whole matrix at both speeds.
+
+**Planted JNI failures.** `VIGIL_PROBE_JNI_FAULTS=<seed>` (only with `VIGIL_DATA_DIR` set) makes the tape's JNI
+proxy fail some of the runtime's calls: a Java exception, or a null where the call can return one. The seed picks
+the calls. A member called often fails rarely, so every member fails now and then without stopping the script. What
+the game sees then depends on the failures, so these runs compare no events: only the tape, which must hold at
+least one exception and replay strictly. They reach most of the runtime's error handling, which the other runs do
+not: three mistakes planted there passed all 74 normal tapes, and 20, 19 and 4 of 24 of these tapes caught them.
 
 **When it fails**, strict replay prints the first difference with the last 200 records of both sides. The
 C++ side is the reference: fix the Rust runtime, unless the environment is not on the tape at all.

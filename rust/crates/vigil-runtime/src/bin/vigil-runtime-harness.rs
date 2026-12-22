@@ -13,6 +13,7 @@
 //!   text <text.txt>            the runtime's pure text helpers on the inputs of `runtime_text`'s output
 //!                              (V10): every line must be the C++ runtime's
 //!   config-scripts <config-scripts.txt> [--work DIR]
+//!   log <log.txt> [--work DIR]
 //!                              the registry's scripts (V12): every config.json must be the C++ registry's
 //!   runtime <plans|-> [--expect runtime-outputs.txt] [--work DIR]
 //!                              the runtime's decisions on the engine's answers after every frame (V10),
@@ -37,7 +38,7 @@ fn usage() -> ExitCode {
         "usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape> | replay <tape> [--work DIR] |\n\
          \x20      (host | runtime) <plans|-> [--expect FILE] [--work DIR] | services <plans|-> [--expect FILE] |\n\
          \x20      text <text.txt> |\n\
-         \x20      config-scripts <config-scripts.txt> [--work DIR] | http <timeout ms> <url> ..."
+         \x20      config-scripts <config-scripts.txt> [--work DIR] | log <log.txt> [--work DIR] | http <timeout ms> <url> ..."
     );
     ExitCode::from(2)
 }
@@ -102,10 +103,10 @@ fn text(path: &str) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `config-scripts`: the registry's scripts, against the C++ registry's output.
-fn config_scripts(path: &str, rest: &[String]) -> ExitCode {
+/// `config-scripts` (the registry's scripts) and `log` (the log writer's lines), against what C++ wrote.
+fn fixture_file(cmd: &str, path: &str, rest: &[String]) -> ExitCode {
     let work = match rest {
-        [] => std::env::temp_dir().join(format!("vigil-config-scripts-{}", std::process::id())),
+        [] => std::env::temp_dir().join(format!("vigil-{cmd}-{}", std::process::id())),
         [flag, dir] if flag == "--work" => std::path::PathBuf::from(dir),
         _ => return usage(),
     };
@@ -116,10 +117,15 @@ fn config_scripts(path: &str, rest: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let ours = match vigil_runtime::fixtures::config_scripts(&work) {
+    let ours = if cmd == "log" {
+        vigil_runtime::fixtures::log_lines(&expected, &work)
+    } else {
+        vigil_runtime::fixtures::config_scripts(&work)
+    };
+    let ours = match ours {
         Ok(t) => t,
         Err(e) => {
-            println!("FAIL config-scripts: {e}");
+            println!("FAIL {cmd}: {e}");
             return ExitCode::from(1);
         }
     };
@@ -127,14 +133,16 @@ fn config_scripts(path: &str, rest: &[String]) -> ExitCode {
     for i in 0..want.len().max(got.len()) {
         let (w, g) = (want.get(i).copied().unwrap_or("(none)"), got.get(i).copied().unwrap_or("(none)"));
         if w != g {
-            println!("FAIL config-scripts line {}: the C++ registry: {w}\n     this registry:  {g}", i + 1);
+            println!("FAIL {cmd} line {}: the C++ runtime: {w}\n     this runtime:    {g}", i + 1);
             return ExitCode::from(1);
         }
     }
-    println!(
-        "ok: config-scripts: {} scripts, every config.json equal to the C++ registry's",
-        got.len().saturating_sub(1)
-    );
+    let n = got.len().saturating_sub(1);
+    if cmd == "log" {
+        println!("ok: log: {n} lines (writes, files, memory) equal to the C++ writer's");
+    } else {
+        println!("ok: config-scripts: {n} scripts, every config.json equal to the C++ registry's");
+    }
     ExitCode::SUCCESS
 }
 
@@ -273,8 +281,8 @@ fn main() -> ExitCode {
     if cmd == "http" {
         return http(path, &args[2..]);
     }
-    if cmd == "config-scripts" {
-        return config_scripts(path, &args[2..]);
+    if cmd == "config-scripts" || cmd == "log" {
+        return fixture_file(cmd, path, &args[2..]);
     }
     if cmd == "services" {
         return services(path, &args[2..]);
@@ -324,6 +332,7 @@ fn main() -> ExitCode {
                     );
                     ExitCode::SUCCESS
                 } else {
+                    println!("JNI hygiene: {} calls, {} exceptions seen", h.calls, h.exceptions);
                     for v in &h.violations {
                         println!("FAIL JNI hygiene: {v}");
                     }

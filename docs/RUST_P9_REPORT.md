@@ -140,6 +140,6 @@ reported and a switch rounded differently (host tests).
 | V6 and V8 on real Lunar Client | Stage 2, from L30's tapes |
 | Removing the C++ runtime, its suites and the switches | Stage 3 |
 
-CI on `dev` was not checked from here. CI configures without `VIGIL_BUILD_RUST`, so it does not run the parity
+CI passes on `dev`, on `1fd10e9` too. It configures without `VIGIL_BUILD_RUST`, so it does not run the parity
 tests of §2; the fresh-copy gate does. The plan for Stage 3 brings the ones that need no window into CI
 ([P9_COMPLETION_PLAN.md](../P9_COMPLETION_PLAN.md) §5).
