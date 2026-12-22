@@ -1,6 +1,7 @@
 # RUST_PLAN P9 — the game runtime in Rust: Stage 1 report
 
-Plan: [P9_PLAN.md](../P9_PLAN.md) §5, Stage 1. Release: **1.0-dev.33** (prepared on `dev`; not released when this was written).
+Plan: [P9_PLAN.md](../P9_PLAN.md) §5, Stage 1. Release: **1.0-dev.33**, published 2026-12-22 from `538359a`
+(`509d9e2` merged into `master`).
 
 **Stage 1 is done. The C++ runtime still drives, exactly as in 1.0-dev.32.** The complete Rust runtime ships
 beside it: as a live, read-only shadow of the game reads, and as a preview behind a hidden switch. Offline it
