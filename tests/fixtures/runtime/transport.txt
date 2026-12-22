@@ -1,0 +1,14 @@
+plain HTTP is refused: status 0, 0 bytes, only HTTPS is allowed
+plain HTTP on port 443: status 0, 0 bytes, only HTTPS is allowed
+another scheme: status 0, 0 bytes, only HTTPS is allowed
+not a URL: status 0, 0 bytes, invalid URL
+an empty URL: status 0, 0 bytes, invalid URL
+a host too long for the buffer: status 0, 0 bytes, invalid URL
+a path too long for the buffer: status 0, 0 bytes, invalid URL
+a query too long for the buffer: status 0, 0 bytes, invalid URL
+a port out of range: status 0, 0 bytes, invalid URL
+a name that does not exist: status 0, 0 bytes, request failed (error 12007)
+a closed port: status 0, 0 bytes, request failed (error 12029)
+a server that hangs up: status 0, 0 bytes, request failed (error *)
+a server without TLS: status 0, 0 bytes, request failed (error *)
+a server that never answers (the timeout): status 0, 0 bytes, request failed (error 12002)

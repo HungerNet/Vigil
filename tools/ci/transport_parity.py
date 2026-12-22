@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """V17 (P9_PLAN.md §6): the C++ and the Rust HTTPS transport on the same URLs: the same status, body and
-error text.
+error text, and the ones frozen from the C++ transport (tests/fixtures/runtime/transport.txt, the offline cases).
 
-  transport_parity.py --cpp <runtime_text.exe> --rust <vigil-runtime-harness.exe> [--network]
+  transport_parity.py --rust <vigil-runtime-harness.exe> [--cpp <runtime_text.exe> [--freeze]] [--network]
+
+Without --cpp the Rust transport is compared with the fixture alone. --freeze writes the fixture from the C++
+transport's answers. "(error *)" there: what the server that hangs up and the one without TLS give is Windows'
+choice, so both transports need the same code only when they run together.
 
 Without --network nothing leaves this machine, except the name lookup of a reserved name that cannot exist
 (nonexistent.invalid, RFC 2606): the URLs both must refuse, a closed port, and local servers that hang up,
@@ -13,6 +17,7 @@ an unknown name (404) and a body over 1 MB, all public pages of Mojang's. It sen
 send (the agent Vigil/<version>, no cookies). It is not a CTest and not run in CI.
 """
 import argparse
+import re
 import socket
 import subprocess
 import sys
@@ -22,6 +27,7 @@ from pathlib import Path
 
 DLL_INIT_FAILED = 0xC0000142  # a process could not start (desktop resources): retried
 MB = 1 << 20
+FIXTURE = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "runtime" / "transport.txt"
 TIMEOUT_MS = 1500  # the offline cases'; the silent server is waited for this long
 
 
@@ -89,10 +95,13 @@ def same(a, b):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--cpp", type=Path, required=True)
+    ap.add_argument("--cpp", type=Path)
     ap.add_argument("--rust", type=Path, required=True)
     ap.add_argument("--network", action="store_true", help="also the cases that fetch from Mojang's servers")
+    ap.add_argument("--freeze", action="store_true", help="write the fixture from the C++ transport's answers")
     args = ap.parse_args()
+    if args.freeze and not args.cpp:
+        ap.error("--freeze records the C++ transport: it needs --cpp")
     refused, hangup, plain, silent = Server("hangup"), Server("hangup"), Server("plain"), Server("silent")
     # (name, url, what both must answer: a predicate on the parsed line)
     refusal = lambda text: lambda r: not r["ok"] and r["status"] == 0 and r["size"] == 0 and r["error"] == text
@@ -124,23 +133,38 @@ def main():
             ("a body over 1 MB", "https://libraries.minecraft.net/com/google/guava/guava/17.0/guava-17.0.jar",
              got(200, lambda n: n > MB)),
         ]))
-    failed = 0
+    frozen, answers, failed = {}, [], 0
+    if not args.freeze:
+        frozen = dict(l.split(": ", 1) for l in FIXTURE.read_text(encoding="utf-8").splitlines())
+        if list(frozen) != [name for name, _, _ in cases]:
+            print(f"FAIL {FIXTURE.name} does not hold the offline cases, in their order")
+            return 1
+    sides = [("C++", [args.cpp, "--http"])] if args.cpp else []
+    sides.append(("Rust", [args.rust, "http"]))
     for timeout, group in groups:
         urls = [u for _, u, _ in group]
         out = {}
-        for side, cmd in (("C++", [args.cpp, "--http"]), ("Rust", [args.rust, "http"])):
+        for side, cmd in sides:
             rc, lines, _ = run([*cmd, timeout, *urls])
             if rc != 0 or len(lines) != len(urls):
                 print(f"FAIL the {side} transport exited {rc:#x} with {len(lines)} of {len(urls)} answers")
                 return 1
             out[side] = [parse(l) for l in lines]
-        for (name, url, expected), c, r in zip(group, out["C++"], out["Rust"]):
+        for (name, url, expected), c, r in zip(group, out.get("C++", out["Rust"]), out["Rust"]):
+            answer = f"status {c['status']}, {c['size']} bytes, {c['error']}"
+            if expected is failure:
+                answer = re.sub(r"\(error \d+\)", "(error *)", answer)
+            if group is cases:
+                answers.append(f"{name}: {answer}\n")
             text = lambda x: f"status {x['status']}, {x['size']} bytes ({x['digest']}), error {x['error']!r}"
             if not same(c, r):
                 print(f"FAIL {name}: C++ {text(c)}; Rust {text(r)}")
                 failed += 1
             elif not expected(c):
-                print(f"FAIL {name}: both answer {text(c)}, not what the case expects")
+                print(f"FAIL {name}: the answer is {text(c)}, not what the case expects")
+                failed += 1
+            elif frozen.get(name, answer) != answer:
+                print(f"FAIL {name}: the answer is {answer!r}; {FIXTURE.name} has {frozen[name]!r}")
                 failed += 1
             else:
                 size = f"{'over 1 MB, the first 1 MB' if c['size'] > MB else str(c['size']) + ' bytes'} equal"
@@ -152,6 +176,9 @@ def main():
         if not s.connections:
             print(f"FAIL no transport reached the server that {name}")
             failed += 1
+    if args.freeze and not failed:
+        FIXTURE.write_bytes("".join(answers).encode("utf-8"))
+        print(f"     wrote {FIXTURE.name}: {len(answers)} answers")
     if not args.network:
         print("note the fetches from a real server (a profile, a 404, a body over 1 MB) need --network")
     return 1 if failed else 0

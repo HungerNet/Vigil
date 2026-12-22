@@ -122,7 +122,9 @@ makes today (`getMinecraft`, pump, release), inside the same tape entry. The fro
 
 ### 4.1 Preparation: adds and freezes, removes nothing
 
-Each step is its own commit on `dev`, with every existing check green. **Done: A1, A2** (2026-12-22).
+Each step is its own commit on `dev`, with every existing check green. **Done: A1, A2, A4;
+A3** with the Stage 2 preparation (`a854937`): 1,214 pages and 774 toolkit scenes for the present driver,
+0 differences.
 
 | Step | Work | Proof |
 |---|---|---|

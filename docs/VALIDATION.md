@@ -645,11 +645,11 @@ is listed last: both depend on real time, and strict replay compares them exactl
 | Live shadow | `runtime_parity.py shadow` | The Rust adapter reads the same as the C++ one in the same tick, and its cost. Runs alone |
 | Failure policy | `runtime_parity.py failure` | A panic planted at each entry: restart once, then stop; the game goes on. Planted in the start or the initialization: the C++ runtime takes over |
 | World pass | `runtime_parity.py gl` | OpenGL state and calls equal to `tests/fixtures/runtime/highlight-gl.txt` |
-| Cost | `runtime_parity.py perf` | Frame and world-pass cost, Rust ≤ 1.10 × C++. Runs alone |
+| Cost | `runtime_parity.py perf` | Frame and world-pass cost, Rust ≤ 1.10 × C++: the C++ runtime of the same run, and its cost frozen in `tests/fixtures/runtime/perf.json` for this machine (renderer and processor; on another one the cost is only reported). `--frozen` runs the Rust runtime alone. Runs alone |
 | Host, runtime, services | `host_parity.py --mode host\|runtime\|services` | The same scripted sessions through the C++ harnesses and `vigil-runtime-harness` |
 | Interface | `page_parity.py --preview vigil-app-preview.exe --against VigilPreview.exe`; `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py` | Pages, workflows and declarations on the Rust host equal to those on the C++ host |
 | Fixtures | `runtime_fixtures.py` | Chat language, commands, contexts, configuration scripts, the log's files and lines |
-| Transport | `transport_parity.py` (`--network` also contacts Mojang) | Both transports give the same status, body and error |
+| Transport | `transport_parity.py` (`--network` also contacts Mojang) | Both transports give the same status, body and error, and offline the 14 answers frozen from C++ (`tests/fixtures/runtime/transport.txt`). Without `--cpp`: the Rust transport against those alone |
 | Session generators | `testgen_parity.py` (`--mode` for one kind, `--count` for fewer) | `vigil-testgen` writes the test sessions of `VigilShadow`, `VigilParity` and `VigilServices` byte for byte, so the frozen references keep their input when those tools are removed |
 
 Every probe run also checks in `vigil.log` that the runtime it is of really drove. The Rust runs of `probe` have no

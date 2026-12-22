@@ -26,9 +26,13 @@
 
   perf    V15: the bedwars script's frame cost and world-pass cost, the C++ runtime against the Rust
           runtime (no recorder, no shadow, no CheckJNI), best of 5 each, alternating; the Rust runtime
-          must be at most 1.10 x the C++ one. Reports Vigil.dll's size, imports and exports.
+          must be at most 1.10 x the C++ one, and at most 1.10 x the C++ cost frozen for this machine
+          (tests/fixtures/runtime/perf.json, by renderer and processor; on another machine the cost is
+          only reported). --frozen runs the Rust runtime alone; --freeze records the C++ cost of this
+          machine. Reports Vigil.dll's size, imports and exports.
 
   runtime_parity.py perf --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--runs N]
+                         [--frozen | --freeze]
 
   gl      V13: the world pass's GL drawing. The bedwars script with each frame's world pass drawn into a
           framebuffer object (a fixed camera and state, VigilProbeHost.dll): the pixels' digest, the
@@ -126,6 +130,7 @@ SHADOW_PLANTS = {"shadow-write": "refused", "shadow-panic": "a panic in"}
 EVERY_FRAME = {"pump", "render-entities", "swap-buffers", "window-message", "schedule-pump"}
 REFERENCE = ROOT / "tests" / "fixtures" / "runtime-reference"  # the C++ runtime's tapes and tapes.txt
 HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # V13, recorded from C++
+PERF = ROOT / "tests" / "fixtures" / "runtime" / "perf.json"  # V15, the C++ runtime's cost by machine
 
 
 def jdk_tool(name):
@@ -869,6 +874,17 @@ def pe_summary(path):
     return imports, exports
 
 
+def machine_key(renderer):
+    """The renderer and the processor: a frozen cost says something only about the machine it was measured on."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+            cpu = str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).strip()
+    except OSError:
+        cpu = "?"
+    return f"{renderer} | {cpu}"
+
+
 def cmd_perf(args):
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
@@ -883,9 +899,9 @@ def cmd_perf(args):
     args.work.mkdir(parents=True, exist_ok=True)
     classes = compile_probe(args.work)
     args.update_events = False
-    best = {}
+    best, renderer = {}, "?"
     for i in range(args.runs):
-        for runtime in ("perf-cpp", "perf-rust"):
+        for runtime in ("perf-rust",) if args.frozen else ("perf-cpp", "perf-rust"):
             args.runtime = runtime
             code, events, _, data = run_probe(args, classes, "bedwars", "mcp")
             if code == SKIP:
@@ -895,19 +911,36 @@ def cmd_perf(args):
             if code != 0 or "done" not in events or not timing.exists():
                 print(f"FAIL bedwars ({runtime}, run {i + 1}): exit {code}; events: {events[-3:]}")
                 return 1
-            f = timing.read_text(encoding="utf-8").split()
+            costs, gl = timing.read_text(encoding="utf-8").splitlines()
+            f, renderer = costs.split(), gl.removeprefix("renderer ")
             frames, frame_ns, world_ns = int(f[1]), int(f[3]), int(f[5])
             cost = (frame_ns / frames / 1e6, world_ns / frames / 1e6)
             old = best.get(runtime)
             best[runtime] = cost if old is None else (min(old[0], cost[0]), min(old[1], cost[1]))
-    cpp, rust = best["perf-cpp"], best["perf-rust"]
+    rust, machine = best["perf-rust"], machine_key(renderer)
+    doc = json.loads(PERF.read_text(encoding="utf-8")) if PERF.exists() else {"machines": {}}
+    frozen = doc["machines"].get(machine)
+    against = []
+    if not args.frozen:
+        against.append(("C++", best["perf-cpp"]))
+    if frozen and not args.freeze:
+        against.append(("frozen C++", (frozen["frame_ms"], frozen["world_pass_ms"])))
     failures = 0
-    for what, c, r in (("frame", cpp[0], rust[0]), ("world pass", cpp[1], rust[1])):
-        ratio = r / c if c else 1.0
-        ok = ratio <= PERF_LIMIT
-        failures += not ok
-        print(f"{'ok  ' if ok else 'FAIL'} bedwars {what} cost, best of {args.runs}: C++ {c:.3f} ms, Rust {r:.3f} ms "
-              f"({ratio:.2f} x; at most {PERF_LIMIT:.2f})")
+    for side, cpp in against:
+        for what, c, r in (("frame", cpp[0], rust[0]), ("world pass", cpp[1], rust[1])):
+            ratio = r / c if c else 1.0
+            ok = ratio <= PERF_LIMIT
+            failures += not ok
+            print(f"{'ok  ' if ok else 'FAIL'} bedwars {what} cost, best of {args.runs}: {side} {c:.3f} ms, "
+                  f"Rust {r:.3f} ms ({ratio:.2f} x; at most {PERF_LIMIT:.2f})")
+    if args.freeze and not failures:
+        c = best["perf-cpp"]
+        doc["machines"][machine] = {"runs": args.runs, "frame_ms": round(c[0], 4), "world_pass_ms": round(c[1], 4)}
+        PERF.write_bytes((json.dumps(doc, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+        print(f"     wrote {PERF.relative_to(ROOT)}: {machine}")
+    elif not frozen:
+        print(f"note {PERF.name} has no cost for this machine ({machine}); Rust: frame {rust[0]:.3f} ms, "
+              f"world pass {rust[1]:.3f} ms")
     return 1 if failures else 0
 
 
@@ -1010,6 +1043,9 @@ def main():
     for a in ("--dll", "--host", "--work"):
         q.add_argument(a, type=Path, required=True)
     q.add_argument("--runs", type=int, default=5)
+    side = q.add_mutually_exclusive_group()
+    side.add_argument("--frozen", action="store_true", help="the Rust runtime alone, against perf.json")
+    side.add_argument("--freeze", action="store_true", help="record the C++ runtime's cost of this machine in perf.json")
     g = sub.add_parser("gl")
     for a in ("--dll", "--host", "--work"):
         g.add_argument(a, type=Path, required=True)

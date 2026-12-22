@@ -135,6 +135,7 @@ public final class Probe {
             try {
                 PrintWriter t = new PrintWriter(new OutputStreamWriter(new FileOutputStream(timingFile), StandardCharsets.UTF_8));
                 t.println("frames " + frames + " frameNs " + frameNs + " worldNs " + worldNs);
+                t.println("renderer " + Host.glRenderer());
                 t.close();
             } catch (java.io.IOException e) {
                 event("timing not written: " + e);
