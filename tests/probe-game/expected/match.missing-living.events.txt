@@ -14,4 +14,4 @@ input 257 16
 screen VigilMenuScreen
 screen null
 done
-chat [Vigil] Match briefing · 6 players: ✖ ProbeBlue (Confirmed by you · KillAura) · ≈ ProbeNick (Nicked)
+chat [Vigil] Match briefing · N players: ✖ ProbeBlue (Confirmed by you · KillAura) · ≈ ProbeNick (Nicked)

@@ -88,4 +88,4 @@ input 522 7864320
 input 258 119
 fault screen-throws fired
 done
-chat [Vigil] Match briefing · 3 players: ✖ ProbeBlue (Confirmed by you · KillAura)
+chat [Vigil] Match briefing · N players: ✖ ProbeBlue (Confirmed by you · KillAura)

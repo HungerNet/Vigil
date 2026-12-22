@@ -189,6 +189,8 @@ def run_probe(args, classes, script, variant, panic=None):
     timed = args.runtime.startswith("perf-")
     gl = args.runtime.startswith("gl-")
     checkjni = [] if args.runtime == "shadow" or timed or gl else ["-Xcheck:jni"]
+    if getattr(args, "frame_ms", None):
+        fault = fault + [f"-Dvigil.probe.frameMs={args.frame_ms}"]
     if timed:
         fault = fault + [f"-Dvigil.probe.timing={run_dir / 'timing.txt'}"]
     if gl:
@@ -206,16 +208,34 @@ def run_probe(args, classes, script, variant, panic=None):
         code, stdout, stderr = -1, e.stdout or "", e.stderr or ""
     (run_dir / "java.out.txt").write_text(f"{stdout}\n--- stderr ---\n{stderr}", encoding="utf-8", errors="replace")
     events = out.read_text(encoding="utf-8").splitlines() if out.exists() else []
-    # An alert's confidence decays with the time between its ticks; the strict replay compares its digits.
-    events = [re.sub(r"\b\d+%", "N%", e) for e in events]
-    # The briefing comes 3 s of real time into a game, wherever the script is by then: it goes last here
-    # (the strict replay compares its place).
-    events.sort(key=lambda e: e.startswith(BRIEFING))
+    events = comparable(events)
     tapes = sorted((data / "tapes").glob("*.vtape")) if (data / "tapes").exists() else []
     return code, events, (tapes[-1] if tapes else None), data
 
 
 BRIEFING = "chat [Vigil] Match briefing"  # the one line on a wall-clock timer
+ALERT = re.compile(r"chat \[Vigil\] [\u25c6\u26a0] ")  # an alert's line; its click and its sound follow it
+
+
+def comparable(events):
+    """The events without what the machine's speed decides (runs must agree at any --frame-ms); the strict
+    replay compares each number and place exactly. An alert's confidence decays with the time between its
+    ticks; the briefing comes 3 s of real time into a game, wherever the script is by then, and counts the
+    players seen until then (it goes last here); alerts of two checks one right after the other are sorted."""
+    events = [re.sub(r"\b\d+%", "N%", re.sub(r"\b\d+ players:", "N players:", e)) for e in events]
+    briefings = [e for e in events if e.startswith(BRIEFING)]
+    out, alerts = [], []
+    for e in [e for e in events if not e.startswith(BRIEFING)] + [None]:
+        if e is not None and ALERT.match(e):
+            alerts.append([e])
+        elif e is not None and alerts and e.startswith(("chat-click ", "sound ")):
+            alerts[-1].append(e)
+        else:
+            out += [line for block in sorted(alerts) for line in block]
+            alerts = []
+            if e is not None:
+                out.append(e)
+    return out + briefings
 DLL_INIT_FAILED = 0xC0000142  # the process could not start (desktop resources): retried
 
 
@@ -247,7 +267,8 @@ def expected_lines(script, variant, kind):
     where it has one, else the script's. None: neither exists."""
     for name in (f"{script}.{variant}.{kind}.txt", f"{script}.{kind}.txt"):
         if (EXPECTED / name).exists():
-            return (EXPECTED / name).read_text(encoding="utf-8").splitlines()
+            lines = (EXPECTED / name).read_text(encoding="utf-8").splitlines()
+            return comparable(lines) if kind == "events" else lines
     return None
 
 
@@ -635,6 +656,8 @@ def main():
     p.add_argument("--update-events", action="store_true",
                    help="write each script's events to tests/probe-game/expected (review the change)")
     p.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
+    p.add_argument("--frame-ms", type=int, help="pause after each frame (default 16): a slow machine, on which "
+                                                "every script must still give its events")
     s = sub.add_parser("shadow")
     for a in ("--dll", "--host", "--work"):
         s.add_argument(a, type=Path, required=True)

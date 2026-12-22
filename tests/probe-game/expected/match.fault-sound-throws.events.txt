@@ -18,4 +18,4 @@ screen VigilMenuScreen
 screen null
 fault sound-throws fired
 done
-chat [Vigil] Match briefing · 6 players: ✖ ProbeBlue (Confirmed by you · KillAura) · ≈ ProbeNick (Nicked)
+chat [Vigil] Match briefing · N players: ✖ ProbeBlue (Confirmed by you · KillAura) · ≈ ProbeNick (Nicked)

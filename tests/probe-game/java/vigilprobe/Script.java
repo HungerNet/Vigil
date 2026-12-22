@@ -362,7 +362,9 @@ abstract class Script {
                     blue.moveTo(-5.3, 64.0, -5.3, 45.0f, 0.0f);
                     far.moveTo(40.0, 64.0, 40.0, 0.0f, 0.0f);
                     far.serverPosX = 0; // the position the server sent last is far behind the drawn one
-                    cheat.sprinting = cheat.usingItem = cheat.blocking = tick >= 200; // the alerts follow the briefing (3 s)
+                    // The alerts follow the briefing (3 s of real time) and come once: a check alerts again
+                    // after 20 s, which a slow machine would otherwise reach before the script goes on.
+                    cheat.sprinting = cheat.usingItem = cheat.blocking = tick >= 200 && tick < 290;
                 }
                 switch (tick) {
                 case 60:
@@ -374,8 +376,8 @@ abstract class Script {
                 case 340: type(mc, "/vigil ProbeCheat"); break;
                 case 344: enter(); break;
                 case 358: move(762, 138); break;
-                case 360: case 370: button(true, 762, 138); break; // Report asks first, and then runs /wdr
-                case 363: case 373: button(false, 762, 138); break;
+                case 360: case 364: button(true, 762, 138); break; // Report asks first, and within 3 s runs /wdr
+                case 362: case 366: button(false, 762, 138); break;
                 case 380: case 400: case 420: escape(mc); break;
                 case 430:
                     w.chat("\u00a7e\u00a7l1st Killer \u00a77- \u00a7cProbeSelf\u00a77 - 3");

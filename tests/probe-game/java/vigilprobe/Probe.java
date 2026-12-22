@@ -129,6 +129,9 @@ public final class Probe {
         return 0;
     }
 
+    /** The pause after a frame: vigil.probe.frameMs plays a slow machine (runtime_parity.py --frame-ms). */
+    private static final int FRAME_MS = Integer.getInteger("vigil.probe.frameMs", 16);
+
     /** One pass of the client loop: input, scheduled tasks, the world pass, swap. */
     static void frame(Minecraft mc) {
         long start = System.nanoTime();
@@ -158,7 +161,7 @@ public final class Probe {
             ++frames;
         }
         try {
-            Thread.sleep(16);
+            Thread.sleep(FRAME_MS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
