@@ -129,8 +129,10 @@ reported and a switch rounded differently (host tests).
   runtimes give it.
 * **Kept: two obfuscated fallbacks** (`getChatGUI`, `printChatMessage`) work only when the whole signature is
   obfuscated. Lunar uses MCP names.
-* **The frozen page digests are for another graphics driver** than this machine's, so the interface was
-  compared live with the C++ host's preview instead.
+* **The frozen page digests were for another graphics driver** than this machine's, so in Stage 1 the interface was
+  compared live with the C++ host's preview instead. Since then 1.0-dev.29, the last release whose pixels were checked
+  on the old driver, was run on this one: its 4,240 probes are the frozen ones, and its digests are now in the
+  references. The interface matches them with either runtime's host: 1,214 pages and 774 toolkit scenes, 0 differences.
 
 ## 5. Deferred
 

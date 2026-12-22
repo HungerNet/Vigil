@@ -338,9 +338,17 @@ and corrects §12.
    only in history documents.
 3. **Ships 1.0-dev.35**. Live item **L32**. **P9 is complete when L32 passes.**
 
-Stage 2's preparation does not depend on the user's L30 sessions. Freezing the probe tapes and
-writing the fallback can start as soon as 1.0-dev.33 ships. Only the strict replay of live tapes and
-the release wait for L30.
+Stage 2's preparation does not depend on the user's L30 sessions, and is done (2026-12-22, on `dev`; C++ still drives):
+
+| Prepared | Where |
+|---|---|
+| Step 2: the C++ tapes frozen, replayed by CTest and CI; the log fixture | `tests/fixtures/runtime-reference`, `tests/fixtures/runtime/log.txt` |
+| Step 1's instrument: every live tape checked, both builds compared, what no tape reached | `runtime_parity.py live` |
+| The runtime's error handling, which no normal run reaches | Planted JNI failures: `runtime_probe_jni` |
+| The interface's pixels compared again, on this machine's present graphics driver | `tests/fixtures/ui-reference` |
+
+What is left needs L30's tapes, in this order: `live` over them; fix and re-prove any difference; flip the default (D12)
+and correct the comments that say C++ drives (`src/platform/dllmain.cpp`); step 4's gate on a fresh copy; the release.
 
 ## 6. Validation
 
