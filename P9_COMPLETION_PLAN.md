@@ -3,9 +3,9 @@
 The last stage of P9 ([P9_PLAN.md](P9_PLAN.md) §5, Stage 3): remove the C++ game runtime, everything that
 only served it, and the two switches between the runtimes. Release **1.0-dev.35**.
 
-**Status: planned.** Nothing here has started. It needs Stage 2 released (1.0-dev.34, Rust drives) and
-**L31** passed (on one Lunar Client build, by the user's decision: P9_PLAN §8). The preparation in §4.1 can be done earlier: it adds and freezes,
-and removes nothing. P10 ([P10_PLAN.md](P10_PLAN.md)) is not in scope.
+**Status: prepared.** §4.1 is done: it adds and freezes, and removes nothing. Stage 2 is released (1.0-dev.34, Rust
+drives, 2026-12-22). The removal (§4.2) waits for **L31** (on one Lunar Client build, by the user's decision:
+P9_PLAN §8). P10 ([P10_PLAN.md](P10_PLAN.md)) is not in scope.
 
 P9_PLAN §12 is the first inventory. This plan checks it against the tree at commit `5675331` (1.0-dev.33) and
 corrects it.
@@ -122,9 +122,9 @@ makes today (`getMinecraft`, pump, release), inside the same tape entry. The fro
 
 ### 4.1 Preparation: adds and freezes, removes nothing
 
-Each step is its own commit on `dev`, with every existing check green. **Done: A1, A2, A4;
-A3** with the Stage 2 preparation (`a854937`): 1,214 pages and 774 toolkit scenes for the present driver,
-0 differences.
+Each step is its own commit on `dev`, with every existing check green. **Done: A1 to A6**
+(2026-12-22; A3 already with the Stage 2 preparation, `a854937`: 1,214 pages and 774 toolkit scenes for the present
+driver, 0 differences).
 
 | Step | Work | Proof |
 |---|---|---|

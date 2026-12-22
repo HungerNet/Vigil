@@ -348,8 +348,8 @@ Stage 2's preparation does not depend on the user's L30 sessions, and is done (2
 | The interface's pixels compared again, on this machine's present graphics driver | `tests/fixtures/ui-reference` |
 
 **The switch is made** (2026-12-22, on `dev`, 1.0-dev.34): L30 passed (docs/LIVE_VALIDATION.md §6.11), both of its tapes
-replay strictly, nothing had to be fixed, and the default is Rust. Results: [report](docs/RUST_P9_REPORT.md) §6. The
-release waits for the user, then L31.
+replay strictly, nothing had to be fixed, and the default is Rust. Results: [report](docs/RUST_P9_REPORT.md) §6.
+**1.0-dev.34 was released the same day.** L31 comes next, then Stage 3.
 
 ## 6. Validation
 
