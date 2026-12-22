@@ -30,7 +30,7 @@ unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
 ///
 /// # Safety
 /// `ptr` is null or valid for `len` reads of u16.
-unsafe fn wide_path(ptr: *const u16, len: usize) -> PathBuf {
+pub(super) unsafe fn wide_path(ptr: *const u16, len: usize) -> PathBuf {
     if ptr.is_null() || len == 0 {
         return PathBuf::new();
     }

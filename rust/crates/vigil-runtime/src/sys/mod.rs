@@ -123,6 +123,50 @@ unsafe extern "system" {
     fn GetTickCount64() -> u64;
 }
 
+/// `RTL_OSVERSIONINFOW`.
+#[repr(C)]
+struct OsVersion {
+    size: u32,
+    major: u32,
+    minor: u32,
+    build: u32,
+    platform: u32,
+    service_pack: [u16; 128],
+}
+
+#[link(name = "ntdll")]
+unsafe extern "system" {
+    fn RtlGetVersion(out: *mut OsVersion) -> i32;
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    safe fn GetCommandLineW() -> *const u16;
+}
+
+/// Windows' version (`major.minor.build`), or nothing when it cannot be read.
+pub fn os_build() -> String {
+    let size = size_of::<OsVersion>() as u32;
+    let mut v = OsVersion { size, major: 0, minor: 0, build: 0, platform: 0, service_pack: [0; 128] };
+    // SAFETY: `v` is a writable RTL_OSVERSIONINFOW that names its size.
+    if unsafe { RtlGetVersion(&mut v) } != 0 {
+        return String::new();
+    }
+    format!("{}.{}.{}", v.major, v.minor, v.build)
+}
+
+/// The process's command line (`GetCommandLineW`), without its terminator.
+pub fn command_line() -> Vec<u16> {
+    let p = GetCommandLineW();
+    if p.is_null() {
+        return Vec::new();
+    }
+    // SAFETY: the process's command line is a NUL-terminated string that lives as long as the process.
+    let len = (0..).take_while(|&i| unsafe { *p.add(i) } != 0).count();
+    // SAFETY: `len` units precede the terminator.
+    unsafe { std::slice::from_raw_parts(p, len) }.to_vec()
+}
+
 /// The C runtime's `struct tm`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

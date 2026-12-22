@@ -1,9 +1,10 @@
 //! The runtime's entries (ABI 9, P9_PLAN.md §3), declared in `src/shadow/vigil_runtime_abi.h`. The C++
 //! platform stays in P9 (the claim, the window search, the window and present hooks): unless
-//! `diagnostics.runtime` is 1 it hands the bootstrap's JNI ([`vigil_rs_runtime_attach`],
-//! [`vigil_rs_runtime_schedule_pump`]: `game/bootstrap.rs`) and each runtime call to these functions instead
-//! of the C++ ones, inside its own tape entry and with its recording environment. The platform answers the
-//! runtime through [`VigilRsPlatform`].
+//! `diagnostics.runtime` is 1 it hands everything before the claim ([`vigil_rs_runtime_start`]:
+//! `start.rs`), the bootstrap's JNI ([`vigil_rs_runtime_attach`], [`vigil_rs_runtime_schedule_pump`]:
+//! `game/bootstrap.rs`), the frame ([`vigil_rs_runtime_swap`]) and each other runtime call to these functions
+//! instead of the C++ ones, inside its own tape entry. The platform answers the runtime through
+//! [`VigilRsPlatform`].
 //!
 //! Every entry runs under `catch_unwind`, and the ones given a `JNIEnv*` clear a pending Java exception
 //! before returning to the JVM (a panic must never reach the game). The game entries follow the failure
@@ -12,6 +13,7 @@
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::{bootstrap, jvm, runtime, world_render};
+use crate::start::{self, Started};
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -82,10 +84,47 @@ fn with_env(name: &'static str, env: *mut c_void, f: impl FnOnce(&dyn Jni)) {
     }
     // SAFETY: the calling thread's `JNIEnv*`, given by the platform for this call.
     let jni = unsafe { RawJni::new(env as usize) };
-    failure::contain(name, (), || f(&jni));
-    failure::release_after_stop(&jni);
+    under_policy(name, &jni, f);
+}
+
+/// [`with_env`] for an environment at hand.
+fn under_policy(name: &'static str, jni: &dyn Jni, f: impl FnOnce(&dyn Jni)) {
+    failure::contain(name, (), || f(jni));
+    failure::release_after_stop(jni);
     if jni.exception_check() {
         jni.exception_clear();
+    }
+}
+
+/// `vigil_rs_runtime_start`'s results.
+const STARTED: i32 = 0;
+const CPP_WANTED: i32 = 1;
+const NOT_STARTED: i32 = -1;
+
+/// Everything `mainThread` does before the claim (`start.rs`): the data folder, the switches, the log, the
+/// tape's header and recording, and the installation over the platform. `dll_path` is the DLL's own path.
+///
+/// * 0: the Rust runtime drives.
+/// * 1: `diagnostics.runtime` is 1. Nothing was done; the C++ runtime's own start does it.
+/// * -1: it could not start (an incomplete platform, or a panic, caught). The log and the tape may run
+///   already; the C++ runtime takes over and says so.
+///
+/// # Safety
+/// `dll_path` is null or valid for `len` UTF-16 units; `platform` as in [`vigil_rs_runtime_install`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vigil_rs_runtime_start(
+    dll_path: *const u16,
+    len: usize,
+    platform: *const VigilRsPlatform,
+) -> i32 {
+    // SAFETY: the caller's contract, passed on.
+    let path = unsafe { super::exports::wide_path(dll_path, len) };
+    // SAFETY: the caller's contract, passed on.
+    let install = || unsafe { vigil_rs_runtime_install(platform) } == 0;
+    match catch_unwind(AssertUnwindSafe(|| start::start(&path, install))) {
+        Ok(Started::Rust) => STARTED,
+        Ok(Started::CppWanted) => CPP_WANTED,
+        Ok(Started::Failed) | Err(_) => NOT_STARTED,
     }
 }
 
@@ -140,14 +179,12 @@ pub extern "C" fn vigil_rs_runtime_set_globals(mc_class: *mut c_void, get_minecr
 /// `dll_dir` is null or valid for `len` UTF-16 units.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vigil_rs_runtime_initialize(dll_dir: *const u16, len: usize, hwnd: u64) -> i32 {
-    let dir = if dll_dir.is_null() || len == 0 {
-        std::path::PathBuf::new()
-    } else {
-        // SAFETY: the caller's contract.
-        let units = unsafe { std::slice::from_raw_parts(dll_dir, len) };
-        std::path::PathBuf::from(<std::ffi::OsString as std::os::windows::ffi::OsStringExt>::from_wide(units))
-    };
+    // SAFETY: the caller's contract, passed on.
+    let dir = unsafe { super::exports::wide_path(dll_dir, len) };
     catch_unwind(AssertUnwindSafe(|| {
+        if failure::planted() == Some(e::INITIALIZE) {
+            panic!("planted by the probe");
+        }
         let mut guard = runtime::lock();
         match guard.as_mut() {
             Some(rt) => {
@@ -183,6 +220,23 @@ pub extern "C" fn vigil_rs_runtime_render_entities(env: *mut c_void) {
 #[unsafe(no_mangle)]
 pub extern "C" fn vigil_rs_runtime_install_render_global(env: *mut c_void) {
     with_env(e::INSTALL_RENDER_GLOBAL, env, world_render::install_render_global);
+}
+
+/// The present hook's frame (`hookedSwapBuffers`), inside the platform's tape entry: the pump with this
+/// thread's environment, then [`vigil_rs_runtime_swap_buffers`]. The platform makes no JNI call itself.
+#[unsafe(no_mangle)]
+pub extern "C" fn vigil_rs_runtime_swap(hdc: u64) {
+    let _ = catch_unwind(|| {
+        let Some(env) = bootstrap::current_env().filter(|&env| env != 0) else { return };
+        // SAFETY: this thread's environment, or its recording proxy, valid for this call.
+        let jni = unsafe { RawJni::new(tape_env(env)) };
+        bootstrap::frame_pump(&jni, |jni, mc| {
+            under_policy(e::PUMP, jni, |jni| {
+                runtime::with_runtime(|rt| rt.pump(jni, mc));
+            });
+        });
+    });
+    vigil_rs_runtime_swap_buffers(hdc);
 }
 
 /// `Runtime::onSwapBuffers(hdc)`.
@@ -324,5 +378,100 @@ pub unsafe extern "C" fn vigil_rs_runtime_globals(
             // SAFETY: the caller's contract.
             unsafe { *out = v as *mut c_void };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+    use vigil_jni::sys::slots::{SLOT_COUNT, idx};
+
+    static CALLS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    fn note(call: String) {
+        CALLS.lock().unwrap().push(call);
+    }
+
+    extern "system" fn get_env(_vm: usize, out: *mut usize, version: i32) -> i32 {
+        note(format!("GetEnv {version:#x}"));
+        // SAFETY: `vm_get_env`'s out pointer.
+        unsafe { *out = TEST_ENV.load(Ordering::Relaxed) };
+        TEST_RC.load(Ordering::Relaxed) as i32
+    }
+    extern "system" fn get_minecraft(_env: usize, class: usize, method: usize, _args: *const u64) -> usize {
+        note(format!("getMinecraft {class:#x} {method:#x}"));
+        0x3C
+    }
+    extern "system" fn exception_check(_env: usize) -> u8 {
+        note("ExceptionCheck".into());
+        0
+    }
+    extern "system" fn delete_local_ref(_env: usize, obj: usize) {
+        note(format!("DeleteLocalRef {obj:#x}"));
+    }
+
+    static TEST_ENV: AtomicUsize = AtomicUsize::new(0);
+    static TEST_RC: AtomicUsize = AtomicUsize::new(0);
+
+    /// The swap's JNI, call for call the C++ hook's: the environment, Minecraft, the pump (nothing to do before
+    /// the runtime is initialized; its entry's exception check), the reference released after it.
+    #[test]
+    fn the_swap_makes_the_hooks_calls_in_its_order() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut vm_table = [0usize; 8];
+        vm_table[6] = get_env as *const () as usize;
+        let vm = vm_table.as_ptr();
+        let mut env_table = vec![0usize; SLOT_COUNT];
+        env_table[idx::CallStaticObjectMethodA] = get_minecraft as *const () as usize;
+        env_table[idx::ExceptionCheck] = exception_check as *const () as usize;
+        env_table[idx::DeleteLocalRef] = delete_local_ref as *const () as usize;
+        let env = env_table.as_ptr();
+        let before = *jvm::globals();
+        let swap = || {
+            CALLS.lock().unwrap().clear();
+            vigil_rs_runtime_swap(1);
+            CALLS.lock().unwrap().clone()
+        };
+
+        assert!(swap().is_empty(), "no JVM known: no JNI");
+        bootstrap::set_vm_for_test(&raw const vm as usize);
+        TEST_ENV.store(&raw const env as usize, Ordering::Relaxed);
+        assert_eq!(swap(), ["GetEnv 0x10006"], "no Minecraft class yet");
+        vigil_rs_runtime_set_globals(0xC1 as *mut c_void, 0x1D as *mut c_void, std::ptr::null_mut());
+        let calls =
+            ["GetEnv 0x10006", "getMinecraft 0xc1 0x1d", "ExceptionCheck", "ExceptionCheck", "DeleteLocalRef 0x3c"];
+        assert_eq!(swap(), calls);
+        TEST_RC.store(-2i32 as usize, Ordering::Relaxed); // JNI_EDETACHED
+        assert_eq!(swap(), ["GetEnv 0x10006"], "a thread the JVM does not know");
+
+        bootstrap::set_vm_for_test(0);
+        *jvm::globals() = before;
+    }
+
+    #[test]
+    fn a_start_without_a_platform_fails_and_a_cpp_start_does_nothing() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let data = std::env::temp_dir().join(format!("vigil-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        std::fs::create_dir_all(&data).expect("a folder");
+        crate::paths::set_override(Some(data.clone()));
+        let dll: Vec<u16> = r"C:\x\Vigil.dll".encode_utf16().collect();
+        // SAFETY: a valid path; no platform.
+        let start = || unsafe { vigil_rs_runtime_start(dll.as_ptr(), dll.len(), std::ptr::null()) };
+
+        std::fs::write(data.join("config.json"), r#"{"settings":{"diagnostics.runtime":1}}"#).expect("written");
+        assert_eq!(start(), CPP_WANTED);
+        assert!(!data.join("logs").exists(), "the C++ start opens the log");
+        std::fs::remove_file(data.join("config.json")).expect("removed");
+        assert_eq!(start(), NOT_STARTED, "a new install starts the Rust runtime");
+        let log = std::fs::read_to_string(data.join("logs").join("vigil.log")).expect("a log");
+        assert!(log.ends_with(") loaded from C:\\x\\Vigil.dll\n"), "{log}");
+        assert!(!log.contains("drives"), "{log}");
+        assert!(!data.join("tapes").exists());
+
+        crate::log::init(std::path::Path::new(""));
+        crate::paths::set_override(None);
+        let _ = std::fs::remove_dir_all(&data);
     }
 }

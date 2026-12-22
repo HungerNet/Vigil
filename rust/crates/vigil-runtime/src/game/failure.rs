@@ -6,7 +6,8 @@
 //!
 //! The probe plants panics (V14) with `VIGIL_PROBE_PANIC=<entry>`: every call of that entry panics. It
 //! is read only with `VIGIL_DATA_DIR` set (a private data folder: a probe or a replay, G8). The JNI
-//! shadow reads it too (`shadow-write`: a refused write; `shadow-panic`: a panic in its read).
+//! shadow reads it too (`shadow-write`: a refused write; `shadow-panic`: a panic in its read), and so do
+//! the two steps after which the C++ runtime takes over (`start`, `initialize`).
 
 use crate::game::runtime;
 use crate::log;
@@ -25,6 +26,9 @@ pub mod entry {
     pub const WINDOW_MESSAGE: &str = "window-message";
     pub const CLIENT_PUMP: &str = "client-pump";
     pub const SCHEDULE_PUMP: &str = "schedule-pump";
+    /// Before the game is entered: no restart, the C++ runtime takes over.
+    pub const START: &str = "start";
+    pub const INITIALIZE: &str = "initialize";
 }
 
 static FAILURES: AtomicU32 = AtomicU32::new(0);
@@ -37,6 +41,7 @@ pub fn stopped() -> bool {
 }
 
 /// The entry `VIGIL_PROBE_PANIC` names, if any (also `shadow-write` and `shadow-panic`, the shadow's).
+/// [`contain`] plants it in the game's entries; the start and the initialization ask for themselves.
 pub fn planted() -> Option<&'static str> {
     static PLANTED: OnceLock<Option<String>> = OnceLock::new();
     PLANTED

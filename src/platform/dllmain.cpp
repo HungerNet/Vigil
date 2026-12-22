@@ -233,17 +233,18 @@ std::string osBuild() {
 // diagnostics.recordTape (P9_PLAN.md §4.2): records the runtime tape from DLL load, before the first JNI
 // call (G11), to <data>\tapes, capped at 10 minutes or 256 MB (the game continues).
 // The header (P9_PLAN.md §4.2): the recording runtime and the initial config.json (strict replay starts from it).
-void startTape(const std::string& dataDir, bool rust) {
+// The Rust runtime's own start records the same (vigil-runtime/src/start.rs).
+void startTape(const std::string& dataDir) {
     SYSTEMTIME t{};
     GetLocalTime(&t);
     char name[64];
-    std::snprintf(name, sizeof(name), "%04u%02u%02u-%02u%02u%02u-%s.vtape", t.wYear, t.wMonth, t.wDay, t.wHour,
-                  t.wMinute, t.wSecond, rust ? "rust" : "cpp");
+    std::snprintf(name, sizeof(name), "%04u%02u%02u-%02u%02u%02u-cpp.vtape", t.wYear, t.wMonth, t.wDay, t.wHour,
+                  t.wMinute, t.wSecond);
     const std::filesystem::path path = std::filesystem::path(dataDir) / "tapes" / name;
     vigil::json::Value header = vigil::json::Value::object();
     header["vigil"] = vigil::json::Value(std::string(VIGIL_VERSION_STRING));
     header["build"] = vigil::json::Value(std::string(VIGIL_BUILD_ID));
-    header["runtime"] = vigil::json::Value(std::string(rust ? "rust" : "cpp"));
+    header["runtime"] = vigil::json::Value(std::string("cpp"));
     header["os"] = vigil::json::Value(osBuild());
     header["commandLine"] = vigil::json::Value(anonymousCommandLine());
     {
@@ -264,6 +265,38 @@ void startTape(const std::string& dataDir, bool rust) {
     } else {
         vigil::log::writef("vigil", "the runtime tape could not be started (%d)", rc);
     }
+}
+
+// What the C++ runtime needs when it drives: the data folder, its log folder and the hidden switches
+// (core/diagnostics.h, P9_PLAN.md D12), read from config.json. The one log writer is Rust's either way (D10);
+// naming its folder again changes nothing.
+struct CppSide {
+    std::string dataDir;
+    vigil::diagnostics::Switches switches;
+};
+
+CppSide cppSide() {
+    CppSide c;
+    c.dataDir = vigil::paths::dataDirectory(g_dllDir);
+    vigil::log::init(c.dataDir + "\\logs");
+    c.switches = vigil::diagnostics::read(c.dataDir + "\\config.json");
+    return c;
+}
+
+// Everything before the claim for the C++ runtime (diagnostics.runtime is 1): the twin of vigil_rs_runtime_start.
+CppSide cppStart(const char* dllPath) {
+    CppSide c = cppSide();
+    vigil::log::writef("vigil", "runtime %s (build %s) loaded from %s", VIGIL_VERSION_STRING, VIGIL_BUILD_ID, dllPath);
+    if (c.switches.recordTape) startTape(c.dataDir);
+    vigil::log::write("vigil", "diagnostics.runtime is 1: the C++ runtime drives");
+    return c;
+}
+
+// The C++ runtime takes over from the Rust one, whose start opened the log and the tape: both go on.
+CppSide cppTakesOver(const char* why) {
+    CppSide c = cppSide();
+    vigil::log::write("vigil", why);
+    return c;
 }
 
 // The C++ bootstrap's JNI: attach, the Minecraft class, getMinecraft, the loader and the pump class. kAttachOk
@@ -334,26 +367,19 @@ DWORD WINAPI mainThread(LPVOID module) {
     // The files the runtime writes, on the tape while one records (P9_PLAN.md §4.2).
     vigil::shadow::installFileTaps();
     vigil::clock::setReader([] { return vigil::taps::epochMs(vigil::clock::systemEpochMs); });
-    vigil::log::init(vigil::paths::dataDirectory(g_dllDir) + "\\logs");
-    vigil::log::writef("vigil", "runtime %s (build %s) loaded from %s", VIGIL_VERSION_STRING, VIGIL_BUILD_ID, path);
 
-    // The hidden switches (core/diagnostics.h), read from config.json before anything else (P9_PLAN.md D12).
-    const std::string dataDir = vigil::paths::dataDirectory(g_dllDir);
-    const vigil::diagnostics::Switches switches = vigil::diagnostics::read(dataDir + "\\config.json");
-    const bool wantsRust = vigil::diagnostics::wantsRust(switches.runtime);
-    if (switches.recordTape) startTape(dataDir, wantsRust);
-    if (wantsRust) {
-        // The Rust runtime drives (P9 Stage 2). The C++ one stays until Stage 3: the fallback the setting asks
-        // for, or the one that takes over when the Rust runtime cannot start.
+    // The Rust runtime drives (P9 Stage 2): it reads the switches, opens the log and starts the tape itself. The
+    // C++ one stays until Stage 3: the fallback the setting asks for, or the one that takes over when the Rust
+    // runtime cannot start.
+    CppSide cpp;
+    {
+        wchar_t wide[MAX_PATH] = {};
+        const DWORD n = GetModuleFileNameW(static_cast<HMODULE>(module), wide, MAX_PATH);
         const VigilRsPlatform platform = rustPlatform();
-        if (vigil_rs_runtime_install(&platform) == 0) {
-            vigil::platform::setRustDrives(true);
-            vigil::log::write("vigil", "the Rust runtime drives");
-        } else {
-            vigil::log::write("vigil", "the Rust runtime could not be installed: the C++ runtime drives");
-        }
-    } else {
-        vigil::log::write("vigil", "diagnostics.runtime is 1: the C++ runtime drives");
+        const int32_t started = vigil_rs_runtime_start(reinterpret_cast<const uint16_t*>(wide), n, &platform);
+        if (started == 0) vigil::platform::setRustDrives(true);
+        else if (started == 1) cpp = cppStart(path);
+        else cpp = cppTakesOver("the Rust runtime could not be installed: the C++ runtime drives");
     }
     // The bootstrap thread is the tape's thread 0: one entry that never returns while the game runs (G4).
     vigil::tape::Entry boot(vigil::tape::kBootstrap, vigil::tape::entry::kBootstrap);
@@ -412,30 +438,29 @@ DWORD WINAPI mainThread(LPVOID module) {
         FreeLibraryAndExitThread(static_cast<HMODULE>(module), 1);
     }
     if (vigil::platform::rustDrives()) {
-        // The Rust bootstrap holds the globals and the pump class. The platform needs them whichever runtime
-        // drives: the frame hook pumps through game::minecraft (hooks.cpp), and the C++ runtime takes over
-        // when the Rust one cannot initialize.
-        void* mcClass = nullptr;
-        void* getMinecraft = nullptr;
-        void* loader = nullptr;
-        vigil_rs_runtime_globals(&mcClass, &getMinecraft, &loader);
-        g_mcClassGlobal = static_cast<jclass>(mcClass);
-        g_midGetMinecraftStatic = static_cast<jmethodID>(getMinecraft);
-        g_injectClassLoaderGlobal = static_cast<jobject>(loader);
         const std::wstring dir = std::filesystem::path(g_dllDir).wstring();
         if (vigil_rs_runtime_initialize(reinterpret_cast<const uint16_t*>(dir.c_str()), dir.size(),
                                         reinterpret_cast<uint64_t>(hwnd)) != 0) {
             vigil::platform::setRustDrives(false);
-            vigil::log::write("vigil", "the Rust runtime could not initialize: the C++ runtime drives");
+            cpp = cppTakesOver("the Rust runtime could not initialize: the C++ runtime drives");
+            // The Rust bootstrap's globals. Its pump class stays bound to the Rust native: the C++ runtime is
+            // pumped by the frames alone.
+            void* mcClass = nullptr;
+            void* getMinecraft = nullptr;
+            void* loader = nullptr;
+            vigil_rs_runtime_globals(&mcClass, &getMinecraft, &loader);
+            g_mcClassGlobal = static_cast<jclass>(mcClass);
+            g_midGetMinecraftStatic = static_cast<jmethodID>(getMinecraft);
+            g_injectClassLoaderGlobal = static_cast<jobject>(loader);
             env = vigil::game::currentEnv();
         }
     }
     if (!vigil::platform::rustDrives()) {
         // The live JNI shadow (P9_PLAN.md §4.3): the Rust adapter reads beside the C++ runtime. Not while a
         // tape records, so the tape holds the C++ runtime alone.
-        if (switches.jniShadow && !switches.recordTape) {
+        if (cpp.switches.jniShadow && !cpp.switches.recordTape) {
             vigil_rs_runtime_set_globals(g_mcClassGlobal, g_midGetMinecraftStatic, g_injectClassLoaderGlobal);
-            const std::wstring data = std::filesystem::path(dataDir).wstring();
+            const std::wstring data = std::filesystem::path(cpp.dataDir).wstring();
             if (vigil_rs_jshadow_start(reinterpret_cast<const uint16_t*>(data.c_str()), data.size()) != 0) {
                 vigil::log::write("runtime", "JNI shadow: could not start");
             }

@@ -4,7 +4,7 @@
 //   vigil_rs_log_*            the one log writer (P9_PLAN.md D10); core/log forwards to it in Vigil.dll
 //                             (rust_log.h). Paths are UTF-16, log text is bytes.
 //   vigil_rs_data_directory   the data folder, with the VIGIL_DATA_DIR override (G8)
-//   vigil_rs_runtime_*        the Rust runtime's entries (sys/entries.rs): the platform installs it with its
+//   vigil_rs_runtime_*        the Rust runtime's entries (sys/entries.rs): the platform starts it with its
 //                             callbacks, then hands it the runtime calls unless diagnostics.runtime is 1
 //   vigil_rs_jshadow_*        the live JNI shadow (sys/jshadow.rs, P9_PLAN.md §4.3): the C++ runtime hands
 //                             each read point's readout to the Rust adapter, which reads beside it (jni_shadow.h)
@@ -38,7 +38,11 @@ struct VigilRsPlatform {
     const void* install_native;                     // the two entries below when Rust drives
 };
 
-// 0, or -1 (an incomplete platform).
+// Everything before the claim: the data folder, the switches, the log and its first line, the runtime tape and the
+// installation. dll_path is the DLL's own path. 0: the Rust runtime drives. 1: diagnostics.runtime is 1, nothing
+// was done. -1: it could not start; the log and the tape may run already (the C++ runtime takes over and says so).
+int32_t vigil_rs_runtime_start(const uint16_t* dll_path, size_t len, const VigilRsPlatform* platform);
+// The installation alone. 0, or -1 (an incomplete platform).
 int32_t vigil_rs_runtime_install(const VigilRsPlatform* platform);
 void vigil_rs_runtime_set_globals(void* mc_class, void* get_minecraft, void* class_loader);
 // The bootstrap's JNI (game/bootstrap.rs): attach (retried), the Minecraft class and loader, the pump class and
@@ -54,6 +58,8 @@ int32_t vigil_rs_runtime_initialize(const uint16_t* dll_dir, size_t len, uint64_
 void vigil_rs_runtime_pump(void* env, void* mc, uint32_t scheduled);
 void vigil_rs_runtime_render_entities(void* env);
 void vigil_rs_runtime_install_render_global(void* env);
+// The present hook's frame, inside its tape entry: the pump with this thread's environment, then swap_buffers.
+void vigil_rs_runtime_swap(uint64_t hdc);
 void vigil_rs_runtime_swap_buffers(uint64_t hdc);
 // 1 when handled (the result in *result).
 int32_t vigil_rs_runtime_window_message(uint32_t msg, uint64_t wparam, int64_t lparam, int64_t* result);

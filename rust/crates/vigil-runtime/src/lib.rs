@@ -22,6 +22,7 @@ pub mod registry;
 pub mod replay;
 pub mod services;
 pub mod services_parity;
+pub mod start;
 pub mod support;
 pub mod sys;
 pub mod ui_driver;

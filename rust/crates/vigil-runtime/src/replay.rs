@@ -10,19 +10,16 @@
 //! relative to it (`record::data_relative`).
 
 use crate::env::Platform;
-use crate::game::{bootstrap, jvm, runtime, world_render};
+use crate::game::{bootstrap, runtime, world_render};
 use crate::{log, paths, sys};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use vigil_jni::jni::Jni;
-use vigil_jni::ops::vm as vop;
 use vigil_jni::record;
 use vigil_jni::replay::ReplayJni;
 use vigil_jni::session::{Exchange, Inward, Outcome, Session, Stop};
 use vigil_jni::tape::{Tape, Value, tag};
 use vigil_jni::taps::{callback as cb, entry, platform as pop};
-
-const JNI_VERSION_1_6: i32 = 0x0001_0006;
 
 /// The tape's exchange on this thread (set for the whole replay).
 fn exchange() -> Rc<dyn Exchange> {
@@ -58,9 +55,7 @@ impl Platform for ReplayPlatform {
         true
     }
     fn with_current_env(&self, f: &mut dyn FnMut(&dyn Jni)) {
-        // The platform's `currentEnv()`: JavaVM::GetEnv, on the tape.
-        let ins = record::exchange(tag::VM, vop::GET_ENV, vec![Value::Int(JNI_VERSION_1_6)], Vec::new);
-        if ins.first().is_some_and(|v| v.as_i64() == 0) {
+        if bootstrap::current_env().is_some() {
             with_jni(|jni| f(jni));
         }
     }
@@ -187,16 +182,16 @@ impl Inward for Harness {
                 vec![Value::Bool(handled), Value::Long(result as i64)]
             }
             (tag::ENTRY, entry::SWAP_BUFFERS) => {
-                // The platform's hookedSwapBuffers inside the entry: the pump on the game's thread
-                // (currentEnv, minecraft, pump), then the frame.
-                ReplayPlatform.with_current_env(&mut |jni: &dyn Jni| {
-                    let mc = jvm::minecraft(jni);
-                    if !mc.is_null() {
-                        runtime::with_runtime(|rt| rt.pump(jni, mc));
-                        self.export_exit(jni); // vigil_rs_runtime_pump
-                        jni.delete_local_ref(mc);
-                    }
-                });
+                // vigil_rs_runtime_swap (the C++ hookedSwapBuffers) inside the entry: the pump on the game's
+                // thread, then the frame.
+                if bootstrap::current_env().is_some() {
+                    with_jni(|jni| {
+                        bootstrap::frame_pump(jni, |jni, mc| {
+                            runtime::with_runtime(|rt| rt.pump(jni, mc));
+                            self.export_exit(jni);
+                        });
+                    });
+                }
                 // The game's DC is not on the tape (handles are not comparable; WindowFromDC is taped
                 // without it): any non-zero DC enters the frame, and the tape answers WindowFromDC.
                 runtime::with_runtime(|rt| rt.on_swap_buffers(1));
@@ -264,6 +259,7 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vigil_jni::ops::vm as vop;
     use vigil_jni::tape::{Record, encode_header, thread};
     use vigil_jni::taps::log as lop;
 

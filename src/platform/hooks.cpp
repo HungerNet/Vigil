@@ -78,18 +78,20 @@ BOOL WINAPI hookedSwapBuffers(HDC hdc) {
     if (!g_inSwap && wglGetCurrentContext()) {
         g_inSwap = true;
         tape::Entry entry(tape::kClient, tape::entry::kSwapBuffers);
-        game::Runtime& rt = game::Runtime::instance();
-        // The swap happens on Minecraft's thread: pump there too, so sampling never waits for a
-        // scheduled task when the frame rate is high.
-        if (JNIEnv* env = game::currentEnv()) {
-            if (jobject mc = game::minecraft(env)) {
-                if (platform::rustDrives()) vigil_rs_runtime_pump(env, mc, 0);
-                else rt.pump(env, mc);
-                env->DeleteLocalRef(mc);
+        if (platform::rustDrives()) {
+            vigil_rs_runtime_swap(reinterpret_cast<uint64_t>(hdc));
+        } else {
+            game::Runtime& rt = game::Runtime::instance();
+            // The swap happens on Minecraft's thread: pump there too, so sampling never waits for a
+            // scheduled task when the frame rate is high.
+            if (JNIEnv* env = game::currentEnv()) {
+                if (jobject mc = game::minecraft(env)) {
+                    rt.pump(env, mc);
+                    env->DeleteLocalRef(mc);
+                }
             }
+            rt.onSwapBuffers(hdc);
         }
-        if (platform::rustDrives()) vigil_rs_runtime_swap_buffers(reinterpret_cast<uint64_t>(hdc));
-        else rt.onSwapBuffers(hdc);
         g_inSwap = false;
     }
     return g_origSwap ? g_origSwap(hdc) : FALSE;

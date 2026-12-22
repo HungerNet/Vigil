@@ -19,7 +19,8 @@
           write, a panic) under the C++ runtime. The game must run to its end every time; the runtime
           restarts once (exactly), stops at the second failure (an entry the script reaches every frame
           must stop), and then passes every window message to the game;
-          the shadow stops alone and the game's events are the C++ runtime's.
+          the shadow stops alone and the game's events are the C++ runtime's. A panic in the start or the
+          initialization of the Rust runtime (start, initialize) hands over to the C++ one, with its events.
 
   runtime_parity.py failure --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--entry NAME ...]
 
@@ -108,8 +109,8 @@ OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
 # cpp and rust record a tape; plain is the C++ runtime with neither the recorder nor the shadow (V3: its
 # events must equal the recording run's); shadow is the probe's shadow subcommand.
 # diagnostics.runtime of each: None leaves it out, as a new install does; 0, 2 and no setting are the Rust runtime.
-RUNTIME_SWITCH = {"cpp": 1, "rust": None, "plain": 1, "shadow": 1, "failure": 0, "perf-cpp": 1, "perf-rust": 2,
-                  "gl-cpp": 1, "gl-rust": 2}
+RUNTIME_SWITCH = {"cpp": 1, "rust": None, "plain": 1, "shadow": 1, "failure": 0, "takeover": None,
+                  "perf-cpp": 1, "perf-rust": 2, "gl-cpp": 1, "gl-rust": 2}
 # What vigil.log says of the runtime that drives (platform/dllmain.cpp).
 RUST_DRIVES = "the Rust runtime drives"
 CPP_DRIVES = "the C++ runtime drives"
@@ -118,6 +119,8 @@ JOBS = max(1, min(8, (os.cpu_count() or 2) // 2))  # a probe run is a JVM drawin
 # The runtime entries (game/failure.rs), and the shadow's own planted failures (the C++ runtime drives).
 ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "window-message",
            "client-pump", "schedule-pump"]
+# The Rust runtime fails before it drives: the C++ one takes over (V14), and vigil.log says why.
+TAKEOVERS = {"start": "the Rust runtime could not be installed", "initialize": "the Rust runtime could not initialize"}
 SHADOW_PLANTS = {"shadow-write": "refused", "shadow-panic": "a panic in"}
 # V14: the entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
 EVERY_FRAME = {"pump", "render-entities", "swap-buffers", "window-message", "schedule-pump"}
@@ -205,7 +208,9 @@ def check_driver(data, runtime):
     if not log.exists():
         return  # the game did not get that far; the caller sees it
     said = [m for m in (RUST_DRIVES, CPP_DRIVES) if m in log.read_text(encoding="utf-8", errors="replace")]
-    if said != [CPP_DRIVES if RUNTIME_SWITCH[runtime] == 1 else RUST_DRIVES]:
+    if runtime == "takeover":  # "initialize" fails after "the Rust runtime drives"
+        said = said[-1:]
+    if said != [CPP_DRIVES if RUNTIME_SWITCH[runtime] == 1 or runtime == "takeover" else RUST_DRIVES]:
         raise RuntimeError(f"{runtime}: another runtime drove ({said}); see {log}")
 
 
@@ -729,8 +734,30 @@ def cmd_live(args):
     return 1 if failed or odd else 0
 
 
+def run_takeover(args, print, classes, panic):
+    """A failure before the Rust runtime drives (V14); returns 0, 1 or SKIP. print takes its lines."""
+    args = argparse.Namespace(**{**vars(args), "runtime": "takeover"})
+    code, events, _, data = run_probe(args, classes, "bedwars", "mcp", panic)
+    tag = f"bedwars {panic} (rust, then cpp)"
+    if code == SKIP:
+        print(f"SKIP {tag}: no GL window")
+        return SKIP
+    log = (data / "logs" / "vigil.log").read_text(encoding="utf-8", errors="replace").splitlines()
+    why = [l for l in log if CPP_DRIVES in l]
+    if len(why) != 1 or TAKEOVERS[panic] not in why[0] or sum(" loaded from " in l for l in log) != 1:
+        print(f"FAIL {tag}: vigil.log does not say once that the C++ runtime took over: {log}")
+        return 1
+    if code != 0 or events != expected_lines("bedwars", "mcp", "events"):
+        print(f"FAIL {tag}: exit {code}; the game's events are not the C++ runtime's; last: {events[-3:]}")
+        return 1
+    print(f"ok   {tag}: the C++ runtime took over; {len(events)} events, its own")
+    return 0
+
+
 def run_failure(args, print, classes, panic):
     """One planted failure (V14); returns 0, 1 or SKIP. print takes its lines."""
+    if panic in TAKEOVERS:
+        return run_takeover(args, print, classes, panic)
     shadow = panic in SHADOW_PLANTS
     args = argparse.Namespace(**{**vars(args), "runtime": "shadow" if shadow else "failure"})
     code, events, _, data = run_probe(args, classes, "bedwars", "mcp", panic)
@@ -800,7 +827,7 @@ def cmd_failure(args):
 
     results = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for result, lines in pool.map(one, args.entry or ENTRIES + list(SHADOW_PLANTS)):
+        for result, lines in pool.map(one, args.entry or ENTRIES + list(TAKEOVERS) + list(SHADOW_PLANTS)):
             print("\n".join(lines), flush=True)
             results.append(result)
     if SKIP in results:
@@ -977,7 +1004,7 @@ def main():
     f = sub.add_parser("failure")
     for a in ("--dll", "--host", "--work"):
         f.add_argument(a, type=Path, required=True)
-    f.add_argument("--entry", action="append", choices=ENTRIES + list(SHADOW_PLANTS))
+    f.add_argument("--entry", action="append", choices=ENTRIES + list(TAKEOVERS) + list(SHADOW_PLANTS))
     f.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     q = sub.add_parser("perf")
     for a in ("--dll", "--host", "--work"):

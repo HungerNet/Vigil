@@ -643,7 +643,7 @@ is listed last: both depend on real time, and strict replay compares them exactl
 | Frozen tapes | `runtime_parity.py replay` (CTest `runtime_reference`, CI) | The Rust runtime still does what the C++ runtime did in `tests/fixtures/runtime-reference`. No Java, window or C++ code |
 | Live tapes | `runtime_parity.py live --tapes <folder>` (one folder in it per Lunar Client build) | V6 and V8 on L30's tapes: each replays strictly (a Rust one twice, with the same outcome), and both builds and both runtimes find the same game members. Lists what no tape reached. Prints no names or chat; its details stay outside the repository |
 | Live shadow | `runtime_parity.py shadow` | The Rust adapter reads the same as the C++ one in the same tick, and its cost. Runs alone |
-| Failure policy | `runtime_parity.py failure` | A panic planted at each entry: restart once, then stop; the game goes on |
+| Failure policy | `runtime_parity.py failure` | A panic planted at each entry: restart once, then stop; the game goes on. Planted in the start or the initialization: the C++ runtime takes over |
 | World pass | `runtime_parity.py gl` | OpenGL state and calls equal to `tests/fixtures/runtime/highlight-gl.txt` |
 | Cost | `runtime_parity.py perf` | Frame and world-pass cost, Rust ≤ 1.10 × C++. Runs alone |
 | Host, runtime, services | `host_parity.py --mode host\|runtime\|services` | The same scripted sessions through the C++ harnesses and `vigil-runtime-harness` |

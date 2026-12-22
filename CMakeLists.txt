@@ -595,7 +595,8 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
         # Its cost budget is measured: alone.
         set_tests_properties(runtime_probe_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 RUN_SERIAL TRUE)
         # D11 (V14): a panic planted in each runtime entry restarts the Rust runtime once and stops it at the
-        # second; the game runs to its end and gets every window message; the shadow's own failures stop it alone.
+        # second; the game runs to its end and gets every window message; the shadow's own failures stop it alone;
+        # when it cannot start or initialize, the C++ runtime takes over.
         add_test(NAME runtime_failure
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" failure
                          --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"

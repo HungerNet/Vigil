@@ -4,8 +4,9 @@
 //!
 //! Every boundary call is the C++ one, in the same order (strict replay compares them): the JVM's invoke
 //! interface through the `vm` taps, the pump's in-flight flag through the `platform` tap, and JNI through
-//! the caller's environment. The startup failures write the same log lines and leave the user's message
-//! to the platform ([`fail`]).
+//! the caller's environment. [`current_env`] and [`frame_pump`] are the present hook's JNI, as the C++ hook
+//! makes it (`src/platform/hooks.cpp`). The startup failures write the same log lines and leave the user's
+//! message to the platform ([`fail`]).
 
 use crate::game::{class_finder, jvm, runtime};
 use crate::log;
@@ -33,6 +34,7 @@ const ATTEMPTS: i32 = 225;
 const RETRY_MS: u64 = 200;
 const JNI_OK: i32 = 0;
 const JNI_EDETACHED: i32 = -2;
+const JNI_VERSION_1_6: i32 = 0x0001_0006;
 
 /// `g_jvm` (the JavaVM*, 0 while replaying).
 static VM: AtomicUsize = AtomicUsize::new(0);
@@ -106,9 +108,30 @@ pub fn detach() {
     });
 }
 
+/// `currentEnv()`: the calling thread's `JNIEnv*` (0 while replaying), or None when no JVM is known yet or
+/// the thread is not attached to it.
+pub fn current_env() -> Option<usize> {
+    let vm = vm();
+    if vm == 0 && !record::replaying() {
+        return None;
+    }
+    let mut env = 0usize;
+    let ins = record::exchange(tag::VM, vop::GET_ENV, vec![Value::Int(JNI_VERSION_1_6)], || {
+        let (rc, e) = vigil_jni::sys::vm_get_env(vm);
+        env = e;
+        vec![Value::Int(rc)]
+    });
+    ins.first().is_some_and(|rc| rc.as_i64() == i64::from(JNI_OK)).then_some(env)
+}
+
 /// The JavaVM* (0 before [`attach_vm`] or while replaying).
 pub fn vm() -> usize {
     VM.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+pub(crate) fn set_vm_for_test(vm: usize) {
+    VM.store(vm, Ordering::Relaxed);
 }
 
 /// The bootstrap's JNI up to the window search: [`attach_vm`], then the Minecraft class (retried ~45 s),
@@ -274,6 +297,16 @@ pub fn schedule_pump(env: &dyn Jni) {
         env.delete_local_ref(task);
     }
     env.delete_local_ref(mc);
+}
+
+/// The present hook's pump: a swap happens on Minecraft's thread, so sampling never waits for a scheduled
+/// task when the frame rate is high. `pump` runs with Minecraft's reference, which is released after it.
+pub fn frame_pump(env: &dyn Jni, pump: impl FnOnce(&dyn Jni, Obj)) {
+    let mc = jvm::minecraft(env);
+    if !mc.is_null() {
+        pump(env, mc);
+        env.delete_local_ref(mc);
+    }
 }
 
 /// `nativeClientPump`'s body (the scheduled pump, on the client thread): the runtime's pump, then the
