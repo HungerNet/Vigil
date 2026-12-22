@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Compile Vigil's Java shim classes and embed them as C++ headers.
+"""Compile Vigil's Java shim classes, for the Rust and the C++ runtime.
 
 Usage: python tools/build_java.py [--javac PATH]
 
 Compiles java/src/*.java against java/stubs (Java 8 bytecode, the version Lunar 1.8.9 loads) and
-writes src/game/bytecode/<Class>.h containing `k<Class>Bytes` / `k<Class>Size`. The generated
-headers are committed so the native build does not need a JDK.
+writes java/classes/<Class>.class (what vigil-runtime embeds) and, while the C++ runtime exists,
+src/game/bytecode/<Class>.h containing the same bytes as `k<Class>Bytes` / `k<Class>Size`. Both are
+committed so the native build does not need a JDK.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "java" / "src"
 STUBS = ROOT / "java" / "stubs"
 OUT = ROOT / "src" / "game" / "bytecode"
+CLASSES = ROOT / "java" / "classes"
 
 
 def find_javac(explicit: str | None) -> str:
@@ -73,6 +75,8 @@ def main() -> None:
         for src in sources:
             name = src.stem
             data = (cls_out / f"{name}.class").read_bytes()
+            CLASSES.mkdir(parents=True, exist_ok=True)
+            (CLASSES / f"{name}.class").write_bytes(data)
             write_header(name, data)
             print(f"{name}: {len(data)} bytes")
 

@@ -8,5 +8,7 @@ tests/fixtures/ui-reference/** -text
 tests/fixtures/preview/** -text
 # The runtime fixtures (P9_PLAN.md 4.5): read byte for byte by the Rust runtime harness.
 tests/fixtures/runtime/** -text
+# The compiled Java shims vigil-runtime embeds (tools/build_java.py).
+java/classes/** binary
 # The C++ runtime's frozen tapes and their digests (P9_PLAN.md 4.2).
 tests/fixtures/runtime-reference/** -text

@@ -266,7 +266,7 @@ jobs:
       - shell: pwsh
         run: |
           python tools/build_java.py --javac "$env:JAVA_HOME\bin\javac.exe"
-          git diff --exit-code -- src/game/bytecode
+          git diff --exit-code -- java/classes src/game/bytecode
 
   complete:
     name: Validation complete

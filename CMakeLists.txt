@@ -135,6 +135,7 @@ if(VIGIL_RUST_ENGINE)
     # ABI (1-8), the JNI proxy and tape (vigil-jni) and the runtime (ABI 9). The CMake target keeps the
     # name vigil_rs (vigil_runtime is the C++ runtime's decisions library below).
     set(VIGIL_RS_LIB "${VIGIL_CARGO_TARGET}/release/vigil_runtime.lib")
+    file(GLOB VIGIL_JAVA_CLASSES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/java/classes/*.class")
     file(GLOB_RECURSE VIGIL_RS_SOURCES CONFIGURE_DEPENDS
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-jni/src/*.rs"
@@ -159,7 +160,8 @@ if(VIGIL_RUST_ENGINE)
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-runtime/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/Cargo.toml"
-                "${CMAKE_CURRENT_SOURCE_DIR}/src/identity/nick_skins.inc"
+                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/src/nick_skins.inc"
+                ${VIGIL_JAVA_CLASSES}
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/Cargo.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/Cargo.toml"
