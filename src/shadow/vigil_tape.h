@@ -10,6 +10,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
+#include <string>
 
 extern "C" {
 
@@ -62,6 +64,37 @@ enum : uint8_t {
 // Threads (tape.rs `thread`).
 enum : uint8_t { kBootstrap = 0, kClient = 1, kOther = 2 };
 
+// Operation codes (rust/crates/vigil-jni/src/ops.rs `vm`, taps.rs).
+namespace vm {
+enum : uint16_t { kGetCreatedJavaVMs = 1, kAttachCurrentThread = 2, kGetEnv = 3, kDetachCurrentThread = 4 };
+}
+namespace entry {
+enum : uint16_t {
+    kBootstrap = 1, kClientPump = 2, kAfterRenderEntities = 3, kInstallRenderGlobal = 4, kWindowMessage = 5,
+    kSwapBuffers = 6,
+};
+}
+namespace clock {
+enum : uint16_t { kTickCount = 1, kPerfCounter = 2, kPerfFrequency = 3, kTime = 4, kLocalTime = 5, kEpochMs = 6, kSteady = 7 };
+}
+namespace win {
+enum : uint16_t {
+    kWindowFromDC = 1, kClientRect = 2, kMapVirtualKey = 3, kKeyState = 4, kKeyName = 5, kSetCursor = 6, kShellOpen = 7,
+};
+}
+namespace file {
+enum : uint16_t { kReplace = 1, kAppend = 2 };
+}
+namespace platform {
+enum : uint16_t {
+    kPumpInflight = 1, kSignalLauncher = 2, kPresentHookSlots = 3, kWindowHookActive = 4,
+    // The bootstrap's own work, its log lines nested (strict replay answers the call and skips them).
+    kClaimRuntime = 5, kFindGameWindow = 6, kInstallHooks = 7, kEnsureHooks = 8,
+    // The identity tools' HTTPS transport: the URL (MaskUrl) -> ok, status, body, error.
+    kHttpGet = 9,
+};
+}
+
 inline bool Active() { return vigil_rs_tape_active() != 0; }
 
 inline VigilRsTapeValue I64(int64_t v) { return {kLong, static_cast<uint64_t>(v), nullptr, 0}; }
@@ -70,11 +103,56 @@ inline VigilRsTapeValue U64(uint64_t v) { return {kU64, v, nullptr, 0}; }
 inline VigilRsTapeValue Bool(bool v) { return {kBool, v ? 1u : 0u, nullptr, 0}; }
 inline VigilRsTapeValue Bytes(const void* p, size_t n) { return {kBytes, 0, static_cast<const uint8_t*>(p), n}; }
 inline VigilRsTapeValue Raw(const void* obj) { return {kRawObject, reinterpret_cast<uintptr_t>(obj), nullptr, 0}; }
+// A request URL as the tape keeps it: the Bordic key (`key=` up to the next `&`) masked, as the services script
+// does (taps.rs mask_url).
+inline std::string MaskUrl(const std::string& url) {
+    std::string out;
+    out.reserve(url.size());
+    for (size_t i = 0; i < url.size();) {
+        if (url.compare(i, 4, "key=") == 0) {
+            out += "key=<masked>";
+            i += 4;
+            while (i < url.size() && url[i] != '&') ++i;
+            continue;
+        }
+        out += url[i++];
+    }
+    return out;
+}
+
 inline VigilRsTapeValue F64(double v) {
     uint64_t b = 0;
     static_assert(sizeof b == sizeof v);
     std::memcpy(&b, &v, sizeof b);
     return {kDouble, b, nullptr, 0};
 }
+
+// One tapped call: BEGIN when made (if a recording runs), END with end() or, with no values, when it goes
+// out of scope. With no recording running it costs one call to vigil_rs_tape_active.
+class Call {
+public:
+    Call(uint8_t tag, uint16_t op, std::initializer_list<VigilRsTapeValue> values = {}) : tag_(tag), on_(Active()) {
+        if (on_) vigil_rs_tape_begin(tag, op, values.begin(), values.size());
+    }
+    Call(const Call&) = delete;
+    Call& operator=(const Call&) = delete;
+    ~Call() { end({}); }
+    void end(std::initializer_list<VigilRsTapeValue> values) {
+        if (!on_) return;
+        on_ = false;
+        vigil_rs_tape_end(tag_, values.begin(), values.size());
+    }
+
+private:
+    uint8_t tag_;
+    bool on_;
+};
+
+// An entry from the game or Windows on `thread`: tags the thread, then records the entry.
+class Entry : public Call {
+public:
+    Entry(uint8_t thread, uint16_t op, std::initializer_list<VigilRsTapeValue> values = {})
+        : Call((vigil_rs_tape_set_thread(thread), kEntry), op, values) {}
+};
 
 }  // namespace vigil::tape

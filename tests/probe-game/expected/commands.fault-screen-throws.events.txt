@@ -1,0 +1,91 @@
+ready
+chat [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
+input 257 117
+input 257 118
+input 257 119
+input 257 120
+input 257 117
+input 257 118
+input 257 119
+input 257 120
+input 256 117
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+sent-history /vigil help
+chat [Vigil] /vigil open  /vigil <player> investigate  /vigil search <text>  /vigil status  /vigil reset new session
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+sent-history /vigil   HELP
+chat [Vigil] /vigil open  /vigil <player> investigate  /vigil search <text>  /vigil status  /vigil reset new session
+screen net.minecraft.client.gui.GuiChat
+input 256 13
+input 257 13
+screen null
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+sent-history /vigil status
+chat [Vigil] Vigil could not open its menu. See the runtime log.
+input 512 0
+input 522 4287102976
+input 256 122
+input 257 122
+input 256 113
+input 257 113
+input 512 0
+input 513 1
+input 514 0
+input 512 0
+input 516 0
+input 517 0
+input 518 0
+input 517 0
+input 519 0
+input 520 0
+input 515 0
+input 514 0
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+sent-history /vigil search new session
+chat [Vigil] Vigil could not open its menu. See the runtime log.
+input 257 13
+sent-history /vigil search new session
+chat [Vigil] Vigil could not open its menu. See the runtime log.
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+sent-history /vigil ProbeGreen
+chat [Vigil] Vigil could not open its menu. See the runtime log.
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+sent-history /vigil Zed
+chat [Vigil] Vigil could not open its menu. See the runtime log.
+input 258 113
+input 258 233
+input 256 8
+input 257 8
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+sent-history /vigil
+chat [Vigil] Vigil could not open its menu. See the runtime log.
+screen null
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+sent-history /vigil reset
+chat [Vigil] Started a new session.
+screen net.minecraft.client.gui.GuiChat
+input 256 16
+input 257 16
+input 256 13
+input 257 13
+screen null
+input 256 17
+input 257 17
+input 256 17
+input 260 18
+input 261 18
+input 260 18
+input 512 0
+input 522 7864320
+input 258 119
+fault screen-throws fired
+done
+chat [Vigil] Match briefing · N players: ✖ ProbeBlue (Confirmed by you · KillAura)

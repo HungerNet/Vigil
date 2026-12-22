@@ -73,6 +73,10 @@ pub mod thread {
 pub mod mark {
     /// The recording reached its cap (time or size); nothing follows.
     pub const TRUNCATED: u16 = 1;
+    /// The recording was stopped (`record::stop`); nothing follows. A tape that ends with neither mark ended
+    /// with the process: Vigil has no exit handling (P9_PLAN.md G4), so a game's tape normally ends so, and
+    /// is read as truncated there.
+    pub const STOPPED: u16 = 2;
 }
 
 /// One typed value. Floating point values are kept as bits, so comparisons are exact (tolerance 0).
@@ -442,6 +446,7 @@ impl Tape {
             .map_err(|_| "header is not UTF-8".to_string())?;
         let mut offsets = Vec::new();
         let mut truncated = false;
+        let mut last_is_mark = false;
         {
             let mut r = Reader::new(&data);
             r.pos = hend;
@@ -452,6 +457,7 @@ impl Tape {
                         if rec.begin && rec.tag == tag::MARK && rec.op == mark::TRUNCATED {
                             truncated = true;
                         }
+                        last_is_mark = rec.tag == tag::MARK;
                         offsets.push(at);
                     }
                     None => {
@@ -461,6 +467,10 @@ impl Tape {
                     }
                 }
             }
+        }
+        // No closing mark: the process ended while recording.
+        if !last_is_mark {
+            truncated = true;
         }
         Ok(Tape { header, data, offsets, truncated })
     }
@@ -477,6 +487,46 @@ impl Tape {
         let mut r = Reader::new(&self.data);
         r.pos = self.offsets[i];
         Record::decode(&mut r).unwrap_or(Record { begin: false, thread: 255, tag: 0, op: 0, values: Vec::new() })
+    }
+
+    /// Checks the tape's structure: on every thread each END closes a BEGIN of the same channel, and
+    /// every BEGIN is closed (a truncated tape may leave calls open at its cut). Returns the number of
+    /// calls per thread.
+    pub fn check(&self) -> Result<[usize; 3], String> {
+        let mut open: [Vec<(usize, u8)>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+        let mut calls = [0usize; 3];
+        for i in 0..self.len() {
+            let r = self.record(i);
+            let t = r.thread as usize;
+            if t > 2 {
+                return Err(format!("record {i}: unknown thread {}", r.thread));
+            }
+            if r.tag == tag::MARK {
+                continue;
+            }
+            if r.begin {
+                open[t].push((i, r.tag));
+                calls[t] += 1;
+            } else {
+                match open[t].pop() {
+                    Some((_, b)) if b == r.tag => {}
+                    Some((j, b)) => {
+                        return Err(format!(
+                            "record {i}: the end of a {} call closes the {} call of record {j}",
+                            tag::name(r.tag),
+                            tag::name(b)
+                        ));
+                    }
+                    None => return Err(format!("record {i}: an end with no call open on thread {t}")),
+                }
+            }
+        }
+        if !self.truncated
+            && let Some((t, (j, _))) = open.iter().enumerate().find_map(|(t, v)| v.first().map(|x| (t, *x)))
+        {
+            return Err(format!("thread {t}: the call of record {j} is never closed"));
+        }
+        Ok(calls)
     }
 
     /// The tape as text: the header, then one line per record (`Record::show`).
@@ -514,11 +564,19 @@ pub fn header_field(header: &str, key: &str) -> Option<String> {
         while let Some(c) = chars.next() {
             match c {
                 '"' => return Some(out),
-                '\\' => {
-                    if let Some(n) = chars.next() {
-                        out.push(n);
+                '\\' => match chars.next() {
+                    Some('n') => out.push('\n'),
+                    Some('r') => out.push('\r'),
+                    Some('t') => out.push('\t'),
+                    Some('b') => out.push('\u{8}'),
+                    Some('f') => out.push('\u{c}'),
+                    Some('u') => {
+                        let hex: String = chars.by_ref().take(4).collect();
+                        out.push(u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32).unwrap_or('\u{fffd}'));
                     }
-                }
+                    Some(n) => out.push(n),
+                    None => {}
+                },
                 _ => out.push(c),
             }
         }
@@ -590,8 +648,12 @@ mod tests {
             Record { begin: i % 2 == 0, thread: *t, tag: tag::LOG, op: 0, values: vec![Value::Int(i as i32)] }
                 .encode(&mut data);
         }
+        // Without a closing mark the process ended while recording (G4): read as truncated.
+        assert!(Tape::parse(data.clone()).unwrap().truncated);
+        Record { begin: true, thread: thread::OTHER, tag: tag::MARK, op: mark::STOPPED, values: vec![] }
+            .encode(&mut data);
         let tape = Tape::parse(data).unwrap();
-        assert_eq!(tape.len(), 4);
+        assert_eq!(tape.len(), 5);
         assert_eq!(tape.thread_indices(thread::CLIENT), vec![1, 2]);
         assert_eq!(tape.header_field("runtime").as_deref(), Some("cpp"));
         assert!(!tape.truncated);

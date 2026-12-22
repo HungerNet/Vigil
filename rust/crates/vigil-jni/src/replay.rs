@@ -9,14 +9,25 @@ use crate::tape::{Value, tag};
 use std::cell::RefCell;
 use std::ffi::CStr;
 
-/// The replay session: one outward call against the tape (compare, then answer). Implemented by the
-/// runtime harness, which also replays nested inward calls (a native entered during a JNI call).
-pub trait Exchange {
-    fn call(&self, tag: u8, op: u16, outs: Vec<Value>) -> Vec<Value>;
-}
+pub use crate::session::Exchange;
 
 pub fn obj_of(id: u64) -> Obj {
+    if id != 0 {
+        ISSUED.with(|i| i.borrow_mut().insert(id));
+    }
     Obj((id as usize) << 3)
+}
+
+thread_local! {
+    /// The object identities this thread's replay environment has handed the runtime.
+    static ISSUED: RefCell<std::collections::HashSet<u64>> = RefCell::new(std::collections::HashSet::new());
+}
+
+/// The identity of `ptr` when it is a reference the replay environment handed out (a log line that
+/// prints a reference names it so: [`crate::record::pointer_names`]).
+pub fn issued(ptr: u64) -> Option<u64> {
+    let id = ptr >> 3;
+    (ptr & 7 == 0 && id != 0 && ISSUED.with(|i| i.borrow().contains(&id))).then_some(id)
 }
 pub fn id_of(o: Obj) -> u64 {
     (o.0 >> 3) as u64

@@ -16,6 +16,10 @@
 //   VigilServices --replay <script> <expected>   a script through the Rust services behind the ABI (the
 //                                            DLL's handle), session by session: every result identical
 //   VigilServices --all [--count N] [--work <dir>] --fixtures <dir> --reference <dir>
+//   VigilServices --plans [--count N] [--seed S] [--part K --parts P]   the --reference sessions as C++ runs
+//         them (or every P-th from K: they are independent), on stdout: a header per session, then each event
+//         and its result, for the Rust runtime's own clients and driver (vigil-runtime-harness services,
+//         P9_PLAN.md §4.5)
 //   VigilServices --bench [--count N]        the driver's cost per pump
 //
 // Exit 0: everything equal; 1: a difference (the first one is printed); 2: usage or I/O.
@@ -38,6 +42,9 @@
 #include <sstream>
 #include <string>
 #include <vector>
+
+#include <fcntl.h>
+#include <io.h>
 
 using namespace vigil;
 using vigil::shadow::tokBool;
@@ -218,6 +225,63 @@ std::vector<std::string> sectionUrls(const test::Lines& lines) {
     return out;
 }
 
+// The utilities session i: the generated calls through the clients and the driver, as UtilitiesRuntime makes
+// them (and the activity log's calls). False: the Rust services could not start.
+bool utilitiesLines(std::uint64_t seed, int i, test::Lines& calls, test::Lines& activity, shadow::ServicesDriverStatus& st) {
+    test::Rng r(seed * 1000003ull + static_cast<std::uint64_t>(i));
+    auto facade = ServicesAccess::makeFacade();
+    shadow::ServicesDriver d;
+    if (!d.start(facade.get(), shadow::IdentityHooks{})) {
+        std::fprintf(stderr, "session %d: the Rust services could not start: %s\n", i, d.status().reason.c_str());
+        return false;
+    }
+    test::Recording rec(d);
+    test::ActivityProbe act;
+    test::utilitiesSession(r, rec, 150 + static_cast<int>(test::pick(r, 300)), act);
+    d.flush();
+    st = d.status();
+    d.shutdown();
+    calls = std::move(rec.lines);
+    activity = std::move(act.lines);
+    return true;
+}
+
+// The identity session i (an even one is quiescent): the façade driven by the threaded Rust service with the
+// scripted transport. False: the worker never went idle, or the services did not keep running.
+bool identityLines(std::uint64_t seed, int i, test::Lines& lines, test::FetchLog& log, shadow::ServicesDriverStatus& st, bool& viewExact,
+                   std::string& why) {
+    const bool quiescent = i % 2 == 0;
+    test::Rng r(seed * 7919ull + static_cast<std::uint64_t>(i));
+    test::SessionOptions o;
+    o.countingClock = quiescent;
+    o.status = &st;
+    o.viewExact = &viewExact;
+    return test::identitySession(r, lines, log, seed + static_cast<std::uint64_t>(i), 20 + static_cast<int>(test::pick(r, 60)), quiescent, &why, o);
+}
+
+int plans(int count, std::uint64_t seed, int part, int parts) {
+    // "u <session> <lines>" or "i <session> <lines>" (an even i: quiescent), then "<event>\t<result>" lines.
+    auto put = [](char kind, int i, const test::Lines& lines) {
+        std::string s = std::string(1, kind) + " " + std::to_string(i) + " " + std::to_string(lines.size()) + "\n";
+        for (const auto& [e, r] : lines) s += e + "\t" + r + "\n";
+        return std::fwrite(s.data(), 1, s.size(), stdout) == s.size();
+    };
+    for (int i = part; i < count; i += parts) {
+        test::Lines calls, activity, lines;
+        test::FetchLog log;
+        shadow::ServicesDriverStatus st;
+        bool viewExact = false;
+        std::string why;
+        if (!utilitiesLines(seed, i, calls, activity, st)) return 2;
+        if (!identityLines(seed, i, lines, log, st, viewExact, why)) {
+            std::fprintf(stderr, "session %d: %s\n", i, why.c_str());
+            return 1;
+        }
+        if (!put('u', i, calls) || !put('i', i, lines)) return 2;
+    }
+    return std::fflush(stdout) == 0 ? 0 : 2;
+}
+
 int reference(const std::filesystem::path& refDir, const std::filesystem::path& work, int count, std::uint64_t seed, Totals& t) {
     // The frozen lines: u <session> … and i <session> ….
     std::filesystem::path file;
@@ -273,43 +337,26 @@ int reference(const std::filesystem::path& refDir, const std::filesystem::path& 
         }
     };
     for (int i = 0; i < count; ++i) {
-        // Utilities: the generated calls through the clients and the driver, as UtilitiesRuntime makes them.
+        // Utilities.
         {
-            test::Rng r(seed * 1000003ull + static_cast<std::uint64_t>(i));
-            auto facade = ServicesAccess::makeFacade();
-            shadow::ServicesDriver d;
-            if (!d.start(facade.get(), shadow::IdentityHooks{})) {
-                std::printf("session %d: the Rust services could not start: %s\n", i, d.status().reason.c_str());
-                return 2;
-            }
-            test::Recording rec(d);
-            test::ActivityProbe act;
-            test::utilitiesSession(r, rec, 150 + static_cast<int>(test::pick(r, 300)), act);
-            d.flush();
-            const auto st = d.status();
+            test::Lines calls, activity;
+            shadow::ServicesDriverStatus st;
+            if (!utilitiesLines(seed, i, calls, activity, st)) return 2;
             if (st.state != shadow::ServicesDriverStatus::Running) fail(i, "utilities: the Rust services did not keep running: " + st.reason);
-            d.shutdown();
-            t.utilityCalls += rec.lines.size();
-            compare('u', i, rec.lines);
+            t.utilityCalls += calls.size();
+            compare('u', i, calls);
             // The activity log (C++ until P7C) and its Rust twin.
-            replays(i, act.lines, "the activity log");
-            t.activity += act.lines.size();
+            replays(i, activity, "the activity log");
+            t.activity += activity.size();
         }
-        // Identity: the façade driven by the threaded Rust service (the scripted transport).
+        // Identity.
         const bool quiescent = i % 2 == 0;
-        const std::uint64_t idSeed = seed * 7919ull + static_cast<std::uint64_t>(i);
         test::Lines lines;
         test::FetchLog log;
         shadow::ServicesDriverStatus st;
         bool viewExact = false;
         std::string why;
-        test::Rng r(idSeed);
-        test::SessionOptions o;
-        o.countingClock = quiescent;
-        o.status = &st;
-        o.viewExact = &viewExact;
-        if (!test::identitySession(r, lines, log, seed + static_cast<std::uint64_t>(i), 20 + static_cast<int>(test::pick(r, 60)), quiescent, &why,
-                                   o)) {
+        if (!identityLines(seed, i, lines, log, st, viewExact, why)) {
             std::printf("session %d: %s\n", i, why.c_str());
             ++t.stuck;
         }
@@ -470,6 +517,10 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (has("--bench")) return bench(count);
+    if (has("--plans")) {
+        _setmode(_fileno(stdout), _O_BINARY);
+        return plans(count, seed, std::stoi(opt("--part", "0")), std::max(1, std::stoi(opt("--parts", "1"))));
+    }
     if (has("--replay")) {
         for (std::size_t i = 0; i + 2 < a.size(); ++i) {
             if (a[i] == "--replay") return replay(a[i + 1], a[i + 2]);
@@ -497,6 +548,7 @@ int main(int argc, char** argv) {
     }
     if (has("--fixtures")) return checkFixtures(opt("--fixtures", ""));
     std::printf("usage: VigilServices --write-fixtures <dir> | --fixtures <dir> | --reference <dir> [--count N] [--seed S] [--work dir] | "
-                "--replay <script> <expected> | --all --fixtures <dir> --reference <dir> [--count N] [--work dir] | --bench [--count N]\n");
+                "--replay <script> <expected> | --all --fixtures <dir> --reference <dir> [--count N] [--work dir] | --plans [--count N] [--seed S] [--part K --parts P] | "
+                "--bench [--count N]\n");
     return 2;
 }

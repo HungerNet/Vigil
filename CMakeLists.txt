@@ -74,6 +74,8 @@ include_directories("${VIGIL_GENERATED_DIR}")
 add_library(vigil_core STATIC
     src/core/json.cpp
     src/core/clock.cpp
+    src/core/diagnostics.cpp
+    src/core/file_events.cpp
     src/core/key_names.cpp
     src/core/log.cpp
     src/core/paths.cpp
@@ -143,9 +145,13 @@ if(VIGIL_RUST_ENGINE)
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/src/*.rs"
          "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/src/*.rs")
     add_custom_command(OUTPUT "${VIGIL_RS_LIB}"
-        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release -p vigil-runtime --lib
+        # The version and build id the C++ side carries (core/version.h), for the Rust runtime's own
+        # (vigil-runtime ui_host.rs VERSION, BUILD_ID): the header is regenerated with each new build id.
+        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
+                "VIGIL_VERSION=${VIGIL_VERSION_STRING}" "VIGIL_BUILD_ID=${VIGIL_BUILD_ID}"
+                "${CARGO}" build --release -p vigil-runtime --lib
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
-        DEPENDS ${VIGIL_RS_SOURCES}
+        DEPENDS ${VIGIL_RS_SOURCES} "${VIGIL_GENERATED_DIR}/core/version.h"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.lock"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml"
                 "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/Cargo.toml"
@@ -164,8 +170,9 @@ if(VIGIL_RUST_ENGINE)
     # What Rust's std needs (`cargo rustc -p vigil-runtime --crate-type staticlib -- --print
     # native-static-libs`; the static CRT, libcmt, is already the C++ default with /MT).
     set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
-                          INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32")
-    add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp src/shadow/engine_queries.cpp)
+                          INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32;ole32;winhttp")
+    add_library(vigil_shadow STATIC src/shadow/rust_engine.cpp src/shadow/host.cpp src/shadow/engine_queries.cpp
+                src/shadow/rust_log.cpp src/shadow/file_taps.cpp)
     target_link_libraries(vigil_shadow PUBLIC vigil_detection vigil_rs)
     add_dependencies(vigil_shadow vigil_rs_build)
     # RUST_PLAN.md P7A (P7A_COMPLETION_PLAN.md §3): the utilities and identity tools are the Rust
@@ -189,7 +196,7 @@ endif()
 # ── Vigil.dll (runtime injected into the game) and Vigil.exe (the only file users run) ───────
 if(VIGIL_BUILD_DLL)
     find_package(JNI REQUIRED)
-    add_library(Vigil SHARED
+    set(VIGIL_DLL_SOURCES
         src/platform/dllmain.cpp
         src/platform/hooks.cpp
         src/platform/runtime_guard.cpp
@@ -202,11 +209,15 @@ if(VIGIL_BUILD_DLL)
         src/game/runtime.cpp
         src/game/sampler.cpp
         src/game/utilities_runtime.cpp
-        src/game/world_render.cpp
-        assets/vigil.rc
-    )
+        src/game/world_render.cpp)
+    add_library(Vigil SHARED ${VIGIL_DLL_SOURCES} assets/vigil.rc)
     target_include_directories(Vigil PRIVATE ${JNI_INCLUDE_DIRS})
     target_link_libraries(Vigil PRIVATE vigil_runtime vigil_ui_driver vigil_shadow vigil_services_driver)
+    # P9_PLAN.md §4.5 (V10): the C++ runtime's pure text helpers over a fixed corpus, built from the DLL's own
+    # sources (tests/fixtures/runtime/text.txt; vigil-runtime-harness text gives the same outputs).
+    add_executable(runtime_text tests/runtime/runtime_text.cpp ${VIGIL_DLL_SOURCES})
+    target_include_directories(runtime_text PRIVATE ${JNI_INCLUDE_DIRS})
+    target_link_libraries(runtime_text PRIVATE vigil_runtime vigil_ui_driver vigil_shadow vigil_services_driver)
 
     # Vigil.exe embeds Vigil.dll as a plain (uncompressed, unencrypted) resource and writes it to
     # a fixed, versioned path at run time. The embedding script is generated so it can name the
@@ -330,6 +341,12 @@ if(VIGIL_BUILD_TESTS)
                  --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
                  --runtime-expect "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference/runtime-outputs.txt")
 
+        # RUST_PLAN.md P9 (P9_PLAN.md D10, G8): the Rust log writer core/log forwards to in Vigil.dll writes
+        # what the C++ writer wrote, and both honour VIGIL_DATA_DIR.
+        add_executable(runtime_log tests/runtime/runtime_log.cpp)
+        target_link_libraries(runtime_log PRIVATE vigil_shadow)
+        add_test(NAME runtime_log COMMAND runtime_log "${CMAKE_BINARY_DIR}/runtime-log")
+
         # RUST_PLAN.md P9 (P9_PLAN.md §4.1): the JNI function table's layout against the JDK's jni.h (V1),
         # and the recording proxy's forwarding of every function Vigil uses into a checking fake (V2).
         # They need the JDK's jni.h (as Vigil.dll does); without a JDK they are not built.
@@ -345,6 +362,11 @@ if(VIGIL_BUILD_TESTS)
             target_link_libraries(jni_forwarding PRIVATE vigil_rs)
             add_dependencies(jni_forwarding vigil_rs_build)
             add_test(NAME jni_forwarding COMMAND jni_forwarding "${CMAKE_BINARY_DIR}/jni-forwarding")
+            # P9_PLAN.md §4.4: the probe game's native host (test code): the LWJGL window, its GL context,
+            # SwapBuffers and scripted input (tools/ci/runtime_parity.py probe).
+            add_library(VigilProbeHost SHARED tests/probe-game/host/probe_host.cpp)
+            target_include_directories(VigilProbeHost PRIVATE ${JNI_INCLUDE_DIRS})
+            target_link_libraries(VigilProbeHost PRIVATE opengl32 gdi32 user32)
         else()
             message(STATUS "No JDK found: the JNI layout and forwarding tests (P9 V1, V2) are not built.")
         endif()
@@ -468,5 +490,112 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/ui_declarations.py"
                          --preview "$<TARGET_FILE:VigilPreview>" --work "${CMAKE_BINARY_DIR}/ui-declarations")
         set_tests_properties(toolkit_parity page_parity ui_workflows ui_switch PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    # P9_PLAN.md §4.5 (V10, V11): every session VigilShadow --primary and --runtime run (VigilShadow --plans:
+    # the C++ generator stays their source) through the Rust runtime's engine host and its decisions
+    # (vigil-runtime-harness host, runtime), against the frozen host-sessions.txt and runtime-outputs.txt.
+    if(TARGET VigilShadow)
+        add_test(NAME runtime_host_parity
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/host_parity.py"
+                         --shadow "$<TARGET_FILE:VigilShadow>"
+                         --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                         --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/engine-reference"
+                         --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/traces/golden-arena.vtrace"
+                         --work "${CMAKE_BINARY_DIR}/runtime-host-parity")
+        set_tests_properties(runtime_host_parity PROPERTIES TIMEOUT 1800)
+    endif()
+    # P9_PLAN.md §4.5 (V11): the generated services sessions (VigilServices --plans) through the Rust runtime's
+    # utility clients and services driver, against the C++ services' frozen results.
+    if(TARGET VigilServices)
+        add_test(NAME runtime_services_parity
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/host_parity.py" --mode services
+                         --services "$<TARGET_FILE:VigilServices>"
+                         --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                         --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services-reference"
+                         --work "${CMAKE_BINARY_DIR}/runtime-services-parity")
+        set_tests_properties(runtime_services_parity PROPERTIES TIMEOUT 1800 PROCESSORS 8)
+    endif()
+    # P9_PLAN.md §4.5 (V11): the interface through the Rust runtime's own host and drivers (vigil-app-preview,
+    # VigilPreview's twin): the four instruments above unchanged, and every page capture also beside
+    # VigilPreview's, the same frame and probes on whatever renderer runs them.
+    if(VIGIL_BUILD_PREVIEW)
+        set(app_preview "${VIGIL_CARGO_TARGET}/release/vigil-app-preview.exe")
+        add_test(NAME runtime_page_parity
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/page_parity.py"
+                         --preview "${app_preview}" --against "$<TARGET_FILE:VigilPreview>"
+                         --work "${CMAKE_BINARY_DIR}/runtime-page-parity")
+        set_tests_properties(runtime_page_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 PROCESSORS 4)
+        foreach(t ui_workflows ui_switch ui_declarations)
+            add_test(NAME runtime_${t}
+                     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/${t}.py"
+                             --preview "${app_preview}" --work "${CMAKE_BINARY_DIR}/runtime-${t}")
+            set_tests_properties(runtime_${t} PROPERTIES SKIP_RETURN_CODE 77)
+        endforeach()
+    endif()
+    # P9_PLAN.md §4.5 (V10, V12): the frozen runtime fixtures (tests/fixtures/runtime): the C++ recorder still
+    # writes them, and the Rust runtime gives every output in them (the text helpers, the registry's scripts).
+    if(TARGET runtime_text)
+        add_test(NAME runtime_fixtures
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_fixtures.py"
+                         --recorder "$<TARGET_FILE:runtime_text>"
+                         --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                         --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/runtime"
+                         --work "${CMAKE_BINARY_DIR}/runtime-fixtures")
+        # V17, the part that stays on this machine: both HTTPS transports on URLs they refuse, a closed port and
+        # local servers that hang up or never answer. The fetches from a real server need --network, by hand.
+        add_test(NAME runtime_transport
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/transport_parity.py"
+                         --cpp "$<TARGET_FILE:runtime_text>"
+                         --rust "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe")
+    endif()
+    # P9_PLAN.md §4.4: the probe game. The product Vigil.dll in a real JVM (-Xcheck:jni) over the Java
+    # stand-ins, every script recorded to a runtime tape and the tape strictly replayed through the Rust
+    # runtime (vigil-runtime-harness replay): runtime_probe with the C++ runtime driving (the oracle
+    # tapes), runtime_probe_rust with the Rust runtime driving; the scripts' events must agree.
+    # runtime_probe_plain: the C++ runtime with no recorder, the same events (V3). Without a
+    # JDK or a GL window the runner exits 77 and CTest reports the tests skipped.
+    if(VIGIL_BUILD_DLL AND TARGET VigilProbeHost)
+        foreach(runtime cpp rust plain)
+            set(name runtime_probe)
+            if(NOT runtime STREQUAL "cpp")
+                set(name runtime_probe_${runtime})
+            endif()
+            add_test(NAME ${name}
+                     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" probe
+                             --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
+                             --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                             --work "${CMAKE_BINARY_DIR}/${name}" --runtime ${runtime})
+            # Eight games at once, whose events follow Vigil's real-time timers: nothing else beside them.
+            set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
+        endforeach()
+        # §4.3 in the probe (V7): the C++ runtime drives with the live JNI shadow on and no tape; the
+        # events are the C++ runtime's and the shadow ends without a difference, a stop or a suspension.
+        add_test(NAME runtime_probe_shadow
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" shadow
+                         --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
+                         --work "${CMAKE_BINARY_DIR}/runtime_probe_shadow")
+        # Its cost budget is measured: alone.
+        set_tests_properties(runtime_probe_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 RUN_SERIAL TRUE)
+        # D11 (V14): a panic planted in each runtime entry restarts the Rust runtime once and stops it at the
+        # second; the game runs to its end and gets every window message; the shadow's own failures stop it alone.
+        add_test(NAME runtime_failure
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" failure
+                         --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
+                         --work "${CMAKE_BINARY_DIR}/runtime_failure")
+        set_tests_properties(runtime_failure PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+        # V15: the bedwars frame and world-pass cost, Rust at most 1.10 x C++ (best of 5); Vigil.dll's size,
+        # imports and exports reported.
+        add_test(NAME runtime_perf
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" perf
+                         --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
+                         --work "${CMAKE_BINARY_DIR}/runtime_perf")
+        set_tests_properties(runtime_perf PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+        # V13: the world pass's GL drawing into a framebuffer object, the Rust runtime against C++ in the
+        # same run (pixels and GL state), and against tests/fixtures/runtime/highlight-gl.txt on its renderer.
+        add_test(NAME runtime_probe_gl
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" gl
+                         --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
+                         --work "${CMAKE_BINARY_DIR}/runtime_probe_gl")
+        set_tests_properties(runtime_probe_gl PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     endif()
 endif()

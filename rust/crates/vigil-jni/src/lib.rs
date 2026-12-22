@@ -8,12 +8,17 @@
 //!   record   the process's recorder, shared by every channel and both runtimes
 //!   ops      operation codes of the `jni` and `vm` channels
 //!   replay   a `Jni` answered from a tape by a replay session
+//!   session  strict replay of a tape: outward calls compared and answered, re-entries replayed
 //!   shadow   the live shadow's read-only `Jni` (writes refused)
+//!   hygiene  a tape's JNI invariants by itself: exceptions cleared before the next call, no use of a
+//!            deleted reference (V9)
 
+pub mod hygiene;
 pub mod jni;
 pub mod ops;
 pub mod record;
 pub mod replay;
+pub mod session;
 pub mod shadow;
 pub mod sys;
 pub mod tape;

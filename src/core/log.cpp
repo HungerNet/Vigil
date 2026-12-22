@@ -1,5 +1,6 @@
 #include "log.h"
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <ctime>
@@ -17,6 +18,7 @@ constexpr std::size_t kRecentLines = 200;
 std::mutex g_mutex;
 std::string g_dir;
 std::deque<std::string> g_recent;
+std::atomic<const Sink*> g_sink{nullptr};
 
 std::string timestamp(const char* format) {
     std::time_t t = std::time(nullptr);
@@ -33,9 +35,15 @@ std::string timestamp(const char* format) {
 
 }  // namespace
 
+void setSink(const Sink* sink) { g_sink.store(sink); }
+
 void init(const std::string& logDirectory) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_dir = logDirectory;
+    if (const Sink* sink = g_sink.load()) {
+        sink->init(logDirectory);
+        return;
+    }
     std::error_code ec;
     if (!g_dir.empty()) std::filesystem::create_directories(g_dir, ec);
 }
@@ -43,6 +51,10 @@ void init(const std::string& logDirectory) {
 const std::string& directory() { return g_dir; }
 
 void write(const char* channel, const std::string& message) {
+    if (const Sink* sink = g_sink.load()) {
+        if (channel) sink->write(channel, message);
+        return;
+    }
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!channel) return;
     g_recent.push_back(timestamp("%H:%M:%S") + "  " + channel + "  " + message);
@@ -72,6 +84,7 @@ void writef(const char* channel, const char* fmt, ...) {
 }
 
 std::vector<std::string> recent(std::size_t maxLines) {
+    if (const Sink* sink = g_sink.load()) return sink->recent(maxLines);
     std::lock_guard<std::mutex> lock(g_mutex);
     const std::size_t n = std::min(maxLines, g_recent.size());
     return std::vector<std::string>(g_recent.end() - static_cast<std::ptrdiff_t>(n), g_recent.end());

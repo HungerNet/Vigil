@@ -1,6 +1,7 @@
 #include "runtime.h"
 
 #include "../core/clock.h"
+#include "../core/diagnostics.h"
 #include "../core/log.h"
 #include "../core/paths.h"
 #include "../core/settings.h"
@@ -8,7 +9,11 @@
 #include "../net/http.h"
 #include "../platform/hooks.h"
 #include "../platform/runtime_guard.h"
+#include "../shadow/clock_taps.h"
+#include "../shadow/jni_shadow.h"
+#include "../shadow/rust_engine.h"
 #include "../shadow/ui_settings.h"
+#include "../shadow/vigil_tape.h"
 #include "alerts.h"
 #include "../core/key_names.h"
 #include "chat_language.h"
@@ -16,6 +21,7 @@
 #include "jvm.h"
 #include "mc.h"
 #include "minecraft_util.h"
+#include "win_taps.h"
 #include "world_render.h"
 
 #include <shellapi.h>
@@ -33,6 +39,40 @@ namespace vigil::game {
 
 namespace {
 
+// The live JNI shadow's S4 (P9_PLAN.md §4.3): the sampler's readout, the frame (when sampled) as at the ABI.
+void shadowSample(JNIEnv* env, jobject mc, double now, std::uint64_t ns, const Sampler& sampler, bool sampled, bool worldChanged,
+                  const detection::WorldFrame& frame, const std::vector<std::string>& observed) {
+    jshadow::Readout r;
+    r.b(sampled).b(worldChanged);
+    const std::vector<int>& spawns = sampler.spawns();
+    r.i32(static_cast<std::int32_t>(spawns.size()));
+    for (int s : spawns) r.i32(s);
+    r.i32(static_cast<std::int32_t>(observed.size() / 4));
+    for (const std::string& o : observed) r.str(o);
+    std::vector<std::pair<std::string, unsigned int>> faces(sampler.faces().begin(), sampler.faces().end());
+    std::sort(faces.begin(), faces.end());
+    r.i32(static_cast<std::int32_t>(faces.size()));
+    for (const auto& f : faces) r.str(f.first).u64(f.second);
+    const SignalStatus& s = sampler.signals();
+    const bool bits[] = {s.serverPositions, s.headRotation, s.moveAttribute, s.potions, s.potionParticles, s.blocks, s.heldItem,
+                         s.swing, s.hurt, s.profiles, s.skins, s.tabList, s.latency, s.burning};
+    std::uint64_t packed = 0;
+    for (std::size_t i = 0; i < std::size(bits); ++i) packed |= static_cast<std::uint64_t>(bits[i]) << i;
+    r.u64(packed);
+    const BindingReport& b = sampler.bindings();
+    r.i32(b.total).i32(b.missing).i32(b.obfuscated).i32(static_cast<std::int32_t>(b.notes.size()));
+    for (const std::string& n : b.notes) r.str(n);
+    if (!sampled) {
+        jshadow::step(env, mc, jshadow::kSample, now, ns, r);
+        return;
+    }
+    struct Call { JNIEnv* env; jobject mc; double now; std::uint64_t ns; const jshadow::Readout* r; } call{env, mc, now, ns, &r};
+    shadow::withAbiFrame(frame, [](const void* abi, void* c) {
+        const Call& k = *static_cast<const Call*>(c);
+        jshadow::step(k.env, k.mc, jshadow::kSample, k.now, k.ns, *k.r, abi);
+    }, &call);
+}
+
 // What the identity tools know of a player (the briefing's "nicked" entries).
 bool identityNicks(const std::string& key, NickInfo& out) {
     identity::Profile ip;
@@ -46,10 +86,9 @@ bool identityNicks(const std::string& key, NickInfo& out) {
 }  // namespace
 
 double nowMs() {
-    static LARGE_INTEGER freq = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return static_cast<double>(t.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+    static const LONGLONG freq = taps::perfFrequency();
+    const LONGLONG t = taps::perfCounter();
+    return static_cast<double>(t) * 1000.0 / static_cast<double>(freq);
 }
 
 Runtime& Runtime::instance() {
@@ -105,6 +144,9 @@ void Runtime::registerSettings() {
     // RUST_PLAN P7D completion: "diagnostics.viewQueries" (the hidden fallback of the P7D switch release:
     // the runtime read the view's answers) is no longer registered: the view was removed. A config.json
     // that holds it keeps it (unknown keys are written back), and it does nothing.
+    // RUST_PLAN P9 (P9_PLAN.md D12, §4.2, §4.3): the runtime switch, the JNI shadow and the tape recorder.
+    // No group: not shown in Settings; kept in config.json. Read at DLL load (core/diagnostics.h).
+    diagnostics::registerSettings(S);
 }
 
 void Runtime::syncSettings() {
@@ -184,8 +226,13 @@ void Runtime::initialize(const std::string& dllDirectory, HWND gameWindow) {
         hooks.config = [] { return identity::currentConfig(); };
         hooks.fetch = [](const std::string& url, int& status, std::string& body, std::string& error) {
             // The C++ transport (net/http.h: WinHTTP, HTTPS only, no cookies, generic agent, 8 s, 1 MB).
+            // The transport is the environment's: on the tape, so strict replay answers it.
+            const std::string masked = tape::MaskUrl(url);
+            tape::Call call(tape::kPlatform, tape::platform::kHttpGet, {tape::Bytes(masked.data(), masked.size())});
             net::Response r;
             const bool ok = net::get(url, r);
+            call.end({tape::Bool(ok), tape::I32(r.status), tape::Bytes(r.body.data(), r.body.size()),
+                      tape::Bytes(r.error.data(), r.error.size())});
             status = r.status;
             body = std::move(r.body);
             error = r.error;
@@ -230,10 +277,10 @@ ui::RuntimeStatus Runtime::runtimeStatus() const {
     st.jvmAttached = g_jvm != nullptr;
     st.clientPump = scheduledRate_ > 0.5;
     st.pumpsPerSecond = pumpRate_;
-    st.presentSlots = platform::presentHookSlots();
+    st.presentSlots = taps::presentHookSlots();
     st.presentHook = st.presentSlots > 0;
     st.framesPerSecond = frameRate_;
-    st.inputHook = platform::windowHookActive();
+    st.inputHook = taps::windowHookActive();
     st.menuHost = menuHostReady();
     st.worldHookWanted = highlight_ && highlight_->b() && worldHookNeeded_;
     st.worldHook = IsRenderGlobalHookInstalled();
@@ -328,9 +375,8 @@ bool Runtime::setTraceRecording(bool on) {
     }
     if (trace_.active()) return true;
     char stamp[32];
-    const std::time_t now = std::time(nullptr);
-    std::tm tmv{};
-    localtime_s(&tmv, &now);
+    const std::time_t now = taps::timeNow();
+    const std::tm tmv = taps::localTime(now);
     std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tmv);
     const std::string path = (std::filesystem::path(dataDir_) / "traces" / (std::string("trace-") + stamp + ".vtrace")).string();
     detection::TraceHeader h;
@@ -360,7 +406,7 @@ void Runtime::reportPlayer(const std::string& name) {
 }
 
 void Runtime::openFolder(const std::string& path) {
-    ShellExecuteA(nullptr, "open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    taps::shellOpen(path);
 }
 
 void Runtime::newSession() {
@@ -401,7 +447,15 @@ void Runtime::updateRates(double now) {
 void Runtime::readChat(JNIEnv* env, jobject mc, double now) {
     if (now - lastChatMs_ < 50.0) return;
     lastChatMs_ = now;
-    for (const std::string& line : chat_.poll(env, mc)) {
+    const auto t = jshadow::started();
+    const std::vector<std::string> lines = chat_.poll(env, mc);
+    if (jshadow::active()) {
+        jshadow::Readout r;
+        r.b(chat_.available()).i32(chat_.linesRead()).i32(static_cast<std::int32_t>(lines.size()));
+        for (const std::string& l : lines) r.str(l);
+        jshadow::step(env, mc, jshadow::kChat, now, jshadow::elapsedNs(t), r);
+    }
+    for (const std::string& line : lines) {
         utilities_.onChat(line, context_.bedwarsPregame(), hypixel_, now);
         identity::Service::instance().onChatLine(line);
         // The match tracker reads end-of-game announcements from the next frame.
@@ -421,10 +475,16 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
     // before anything in this pump runs it.
     syncSettings();
 
+    // The live JNI shadow (P9_PLAN.md §4.3) compares at S1-S4 below, S5 in handleMenu, S6 in the
+    // utilities' Fast Buy, S7 in the world pass.
+    const bool shadowOn = jshadow::active();
+    auto t = jshadow::started();
     jclass mcClass = env->GetObjectClass(mc);
     VigilUpdateHypixelServerWhitelist(env, mc, mcClass);
     static double lastHostRead = 0.0;
+    bool hostRead = false;
     if (now - lastHostRead > 2000.0) {
+        hostRead = true;
         lastHostRead = now;
         std::string host;
         serverHost_ = ReadMinecraftServerHost(env, mc, mcClass, host) ? host : std::string();
@@ -432,14 +492,35 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
     env->DeleteLocalRef(mcClass);
     jniFailed(env);
     hypixel_ = VigilIsHypixelServerActive();
+    if (shadowOn) {
+        jshadow::Readout r;
+        r.b(hostRead).str(hostRead ? serverHost_ : std::string()).b(hypixel_);
+        jshadow::step(env, mc, jshadow::kServer, now, jshadow::elapsedNs(t), r);
+    }
 
     const bool allowed = hypixel_ || anyServer_->b();
-    if (allowed) context_.poll(env, mc, now);
+    if (allowed) {
+        t = jshadow::started();
+        context_.poll(env, mc, now);
+        if (shadowOn) {
+            jshadow::Readout r;
+            r.i32(static_cast<std::int32_t>(context_.context())).str(context_.detail()).str(context_.mode());
+            jshadow::step(env, mc, jshadow::kContext, now, jshadow::elapsedNs(t), r);
+        }
+    }
     readChat(env, mc, now);
 
     detection::WorldFrame frame;
     bool worldChanged = false;
+    std::vector<std::string> observed;
+    if (shadowOn) sampler_.setObserveLog(&observed);
+    t = jshadow::started();
     const bool sampled = sampler_.sample(env, mc, frame, worldChanged);
+    if (shadowOn) {
+        const std::uint64_t ns = jshadow::elapsedNs(t);
+        sampler_.setObserveLog(nullptr);
+        shadowSample(env, mc, now, ns, sampler_, sampled, worldChanged, frame, observed);
+    }
     if (worldChanged) {
         host_.worldChanged();
         followEngine();
@@ -490,7 +571,7 @@ void Runtime::pump(JNIEnv* env, jobject mc) {
         }
     }
     if (activationChatPending_.exchange(false)) {
-        const std::string key = menuKey_ ? keyName(menuKey_->i()) : std::string("Right Shift");
+        const std::string key = menuKey_ ? taps::keyName(menuKey_->i()) : std::string("Right Shift");
         printChat(env, mc, chatPrefix() + "\xC2\xA7" "aActive. \xC2\xA7" "7Press \xC2\xA7" "f" + key +
                                "\xC2\xA7" "7 or type \xC2\xA7" "f/vigil\xC2\xA7" "7 to open Vigil.");
     }
@@ -532,16 +613,23 @@ void Runtime::announceMatch(JNIEnv* env, jobject mc, double /*now*/) {
 
 void Runtime::handleMenu(JNIEnv* env, jobject mc) {
     shadow::UiDriver& app = uiDriver_;
+    const auto t = jshadow::started();
     jobject screen = currentScreen(env, mc);
     const bool chat = screen && isChatScreen(env, screen);
     screenOpen_ = screen != nullptr;
     chatOpen_ = chat;
+    std::string text;
     if (chat) {
-        const std::string text = chatInputText(env, screen);
+        text = chatInputText(env, screen);
         std::lock_guard<std::mutex> lk(inputMu_);
         chatInput_ = text;
     }
     menuOnScreen_ = screen && menuScreen_ && env->IsSameObject(screen, menuScreen_);
+    if (jshadow::active()) {
+        jshadow::Readout r;
+        r.i32(jshadow::kMenu).b(screen != nullptr).b(chat).str(text).b(menuOnScreen_);
+        jshadow::step(env, mc, jshadow::kScreen, 0.0, jshadow::elapsedNs(t), r, menuScreen_);
+    }
 
     // Commands typed in chat.
     std::string command;
@@ -688,7 +776,16 @@ void Runtime::onRenderEntities(JNIEnv* env, jobject mc, jclass /*mcClass*/) {
     };
     // One players answer for the whole pass (the Rust engine's, cached until the next host call or frame).
     const std::vector<RuntimePlayer>& players = host_.queryPlayers();
-    RenderSuspectHighlights(env, mc, [&](int entityId, HighlightStyle& s) { return highlightStyle(players, entityId, hs, colors, s); });
+    const bool shadowOn = jshadow::active();
+    HighlightProbe probe;
+    const auto t = jshadow::started();
+    RenderSuspectHighlights(env, mc, [&](int entityId, HighlightStyle& s) { return highlightStyle(players, entityId, hs, colors, s); },
+                            shadowOn ? &probe : nullptr);
+    if (shadowOn) {
+        jshadow::Readout r;
+        r.i32(probe.asked).append(probe.answers).append(probe.reads);
+        jshadow::step(env, mc, jshadow::kWorld, 0.0, jshadow::elapsedNs(t), r);
+    }
 }
 
 void Runtime::followEngine() {
@@ -702,17 +799,17 @@ void Runtime::followEngine() {
 
 void Runtime::signalLauncher() {
     // Vigil.exe waits on this event so it can report success only once Vigil is really running.
-    platform::signalLauncher(L"Ready");
+    taps::signalLauncher(L"Ready");
 }
 
 void Runtime::onSwapBuffers(HDC hdc) {
     if (!initialized_ || !hdc) return;
-    HWND wnd = WindowFromDC(hdc);
+    HWND wnd = taps::windowFromDC(hdc);
     HWND renderWindow = wnd ? wnd : hwnd_;
     if (!renderWindow) return;
     if (!hwnd_) hwnd_ = renderWindow;
     RECT rc{};
-    if (!GetClientRect(renderWindow, &rc)) return;
+    if (!taps::clientRect(renderWindow, rc)) return;
     const int w = rc.right - rc.left, h = rc.bottom - rc.top;
     if (w <= 0 || h <= 0) return;
     ++framesInWindow_;
@@ -739,7 +836,7 @@ static int resolveVirtualKey(WPARAM wParam, LPARAM lParam) {
     const UINT scan = (lParam >> 16) & 0xFF;
     const bool extended = (lParam >> 24) & 1;
     switch (wParam) {
-        case VK_SHIFT: return static_cast<int>(MapVirtualKeyA(scan, MAPVK_VSC_TO_VK_EX));
+        case VK_SHIFT: return static_cast<int>(taps::mapVirtualKey(scan, MAPVK_VSC_TO_VK_EX));
         case VK_CONTROL: return extended ? VK_RCONTROL : VK_LCONTROL;
         case VK_MENU: return extended ? VK_RMENU : VK_LMENU;
         default: return static_cast<int>(wParam);
@@ -758,7 +855,7 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
             if (visible) {
                 if (vk == VK_F11 || vk == VK_F2) return false;  // fullscreen / screenshot keep working
                 if (vk == VK_ESCAPE && !app.textInputActive()) { app.requestClose(); return true; }
-                app.onKey(vk, true, (GetKeyState(VK_CONTROL) & 0x8000) != 0, (GetKeyState(VK_SHIFT) & 0x8000) != 0);
+                app.onKey(vk, true, (taps::keyState(VK_CONTROL) & 0x8000) != 0, (taps::keyState(VK_SHIFT) & 0x8000) != 0);
                 return true;
             }
             bool screenOpen = screenOpen_.load();
@@ -767,11 +864,17 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                 // Re-check the screen right now: the cached state can be one pump old.
                 if (JNIEnv* env = currentEnv()) {
                     if (jobject mc = minecraft(env)) {
+                        const auto t = jshadow::started();
                         if (jobject screen = currentScreen(env, mc)) {
                             screenOpen = true;
                             env->DeleteLocalRef(screen);
                         } else {
                             screenOpen = false;
+                        }
+                        if (jshadow::active()) {
+                            jshadow::Readout r;
+                            r.i32(jshadow::kMenuKey).b(screenOpen);
+                            jshadow::step(env, mc, jshadow::kScreen, 0.0, jshadow::elapsedNs(t), r);
                         }
                         env->DeleteLocalRef(mc);
                     }
@@ -790,7 +893,7 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                     const utilities::Kind kind = toggled == us.autoWho ? utilities::Kind::AutoWho
                                                : toggled == us.fastBuy ? utilities::Kind::FastBuy
                                                : toggled == us.partyChat ? utilities::Kind::PartyChat : utilities::Kind::PartyQueue;
-                    app.notify(toggled->label + (toggled->b() ? " on" : " off"), keyName(vk));
+                    app.notify(toggled->label + (toggled->b() ? " on" : " off"), taps::keyName(vk));
                     utilities::Activity::instance().add(kind, toggled->label + (toggled->b() ? " turned on" : " turned off") +
                                                                   " with its shortcut");
                     return true;
@@ -801,9 +904,15 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                 bool chat = chatOpen_.load();
                 if (JNIEnv* env = currentEnv()) {
                     if (jobject mc = minecraft(env)) {
+                        const auto t = jshadow::started();
                         jobject screen = currentScreen(env, mc);
                         chat = screen && isChatScreen(env, screen);
                         if (chat) text = chatInputText(env, screen);
+                        if (jshadow::active()) {
+                            jshadow::Readout r;
+                            r.i32(jshadow::kReturn).b(screen != nullptr).b(chat).str(chat ? text : std::string());
+                            jshadow::step(env, mc, jshadow::kScreen, 0.0, jshadow::elapsedNs(t), r);
+                        }
                         if (screen) env->DeleteLocalRef(screen);
                         env->DeleteLocalRef(mc);
                     }
@@ -863,7 +972,7 @@ bool Runtime::onWindowMessage(HWND, UINT msg, WPARAM wParam, LPARAM lParam, LRES
                     case ui::Cursor::Resize: id = IDC_SIZEWE; break;
                     default: break;
                 }
-                SetCursor(LoadCursorA(nullptr, id));
+                taps::setSystemCursor(id);
                 result = TRUE;
                 return true;
             }

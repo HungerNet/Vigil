@@ -1,0 +1,298 @@
+//! The bootstrap's JNI (`src/platform/dllmain.cpp`, P9_PLAN.md §3, G5): attaching to the JVM, the Minecraft
+//! class and its loader, the client pump class and its native, and scheduling the pump. The platform keeps
+//! the rest of the bootstrap (the claim, the window search, the hooks; P10).
+//!
+//! Every boundary call is the C++ one, in the same order (strict replay compares them): the JVM's invoke
+//! interface through the `vm` taps, the pump's in-flight flag through the `platform` tap, and JNI through
+//! the caller's environment. The startup failures write the same log lines and leave the user's message
+//! to the platform ([`fail`]).
+
+use crate::game::{class_finder, jvm, runtime};
+use crate::log;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
+use vigil_jni::jni::{Arg, Jni, Mid, Native, Obj};
+use vigil_jni::ops::vm as vop;
+use vigil_jni::record;
+use vigil_jni::tape::{Value, tag};
+use vigil_jni::taps::platform as pop;
+
+/// The startup failures (`vigil_rs_runtime_attach`'s results), each with its log line written.
+pub mod fail {
+    /// No JVM after the retries ("could not attach to the JVM").
+    pub const JVM: i32 = 1;
+    /// The Minecraft class was not found after the retries.
+    pub const MINECRAFT_CLASS: i32 = 2;
+    /// The Minecraft class could not be retained (a global reference).
+    pub const RETAIN: i32 = 3;
+    /// `Minecraft#getMinecraft` was not found.
+    pub const GET_MINECRAFT: i32 = 4;
+}
+
+const ATTEMPTS: i32 = 225;
+const RETRY_MS: u64 = 200;
+const JNI_OK: i32 = 0;
+const JNI_EDETACHED: i32 = -2;
+
+/// `g_jvm` (the JavaVM*, 0 while replaying).
+static VM: AtomicUsize = AtomicUsize::new(0);
+/// `g_pumpInflight`: set when a pump is scheduled, cleared by the client thread when it ran.
+static PUMP_INFLIGHT: AtomicBool = AtomicBool::new(false);
+
+/// `g_pumpClass` and `schedulePump`'s two cached method ids.
+#[derive(Clone, Copy, Debug)]
+struct Pump {
+    class: Obj,
+    schedule: Mid,
+    ctor: Mid,
+}
+
+static PUMP: Mutex<Pump> = Mutex::new(Pump { class: Obj(0), schedule: Mid(0), ctor: Mid(0) });
+
+fn pump() -> std::sync::MutexGuard<'static, Pump> {
+    PUMP.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `Sleep(ms)`, except while replaying a tape.
+fn sleep(ms: u64) {
+    if !record::replaying() {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
+}
+
+fn int(ins: &[Value], k: usize) -> i32 {
+    ins.get(k).map_or(0, |v| v.as_i64() as i32)
+}
+
+fn flag(ins: &[Value], k: usize) -> bool {
+    ins.get(k).is_some_and(Value::as_bool)
+}
+
+/// `attachJvm`: the JVM, attached to this thread (Lunar can finish LoadLibrary before jvm.dll is ready, so
+/// it retries for ~45 s). The real `JNIEnv*` (0 while replaying), or None.
+pub fn attach_vm() -> Option<usize> {
+    for attempt in 0..ATTEMPTS {
+        let mut vm = 0usize;
+        // jvm.dll not ready yet is recorded as the call failing with JNI_EDETACHED and no VM.
+        let ins = record::exchange(tag::VM, vop::GET_CREATED_JAVA_VMS, vec![Value::Int(1)], || {
+            let (r, v, count) = vigil_jni::sys::get_created_java_vms();
+            let (rc, count) = if r == -1000 { (JNI_EDETACHED, 0) } else { (r, count) };
+            vm = v;
+            vec![Value::Int(rc), Value::Int(count), Value::Bool(v != 0)]
+        });
+        if int(&ins, 0) == JNI_OK && int(&ins, 1) > 0 && flag(&ins, 2) {
+            let mut env = 0usize;
+            let ins = record::exchange(tag::VM, vop::ATTACH_CURRENT_THREAD, vec![], || {
+                let (r, e) = vigil_jni::sys::vm_attach_current_thread(vm);
+                env = e;
+                vec![Value::Int(r), Value::Bool(e != 0)]
+            });
+            if int(&ins, 0) == JNI_OK && flag(&ins, 1) {
+                VM.store(vm, Ordering::Relaxed);
+                log::write(b"vigil", format!("attached to JVM (attempt {})", attempt + 1).as_bytes());
+                return Some(env);
+            }
+        }
+        sleep(RETRY_MS);
+    }
+    None
+}
+
+/// `detachThread`.
+pub fn detach() {
+    let vm = VM.load(Ordering::Relaxed);
+    record::exchange(tag::VM, vop::DETACH_CURRENT_THREAD, vec![], || {
+        vec![Value::Int(vigil_jni::sys::vm_detach_current_thread(vm))]
+    });
+}
+
+/// The JavaVM* (0 before [`attach_vm`] or while replaying).
+pub fn vm() -> usize {
+    VM.load(Ordering::Relaxed)
+}
+
+/// The bootstrap's JNI up to the window search: [`attach_vm`], then the Minecraft class (retried ~45 s),
+/// its `getMinecraft`, its loader and the pump class, as the globals. `env_for` makes the environment of
+/// the attached thread (the recording proxy, or the replay environment). Err: a [`fail`] code, after its
+/// log line (and the detach, once attached).
+pub fn attach<J: Jni>(env_for: impl FnOnce(usize) -> J, pump_native: usize) -> Result<J, i32> {
+    let Some(real) = attach_vm() else {
+        log::write(b"vigil", b"startup failed: could not attach to the JVM");
+        return Err(fail::JVM);
+    };
+    let env = env_for(real);
+    minecraft_globals(&env, pump_native)?;
+    Ok(env)
+}
+
+/// The Minecraft class, `getMinecraft`, the class loader and the pump class (`mainThread`).
+fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
+    let mut mc_class = Obj::NULL;
+    let mut attempt = 0;
+    while attempt < ATTEMPTS && mc_class.is_null() {
+        mc_class = class_finder::find_class(env, c"net/minecraft/client/Minecraft");
+        if mc_class.is_null() {
+            if attempt == 0 || (attempt + 1) % 25 == 0 {
+                log::write(b"vigil", format!("waiting for Minecraft class (attempt {}/225)", attempt + 1).as_bytes());
+            }
+            sleep(RETRY_MS);
+        }
+        attempt += 1;
+    }
+    if mc_class.is_null() {
+        detach();
+        log::write(b"vigil", b"startup failed: Minecraft class was not found after retries");
+        return Err(fail::MINECRAFT_CLASS);
+    }
+    let mc_global = env.new_global_ref(mc_class);
+    if mc_global.is_null() || env.exception_check() {
+        env.exception_clear();
+        env.delete_local_ref(mc_class);
+        detach();
+        log::write(b"vigil", b"startup failed: could not retain the Minecraft class");
+        return Err(fail::RETAIN);
+    }
+    let get_minecraft = env.get_static_method_id(mc_global, c"getMinecraft", c"()Lnet/minecraft/client/Minecraft;");
+    if env.exception_check() || get_minecraft.is_null() {
+        env.exception_clear();
+        env.delete_local_ref(mc_class);
+        env.delete_global_ref(mc_global);
+        detach();
+        log::write(b"vigil", b"startup failed: Minecraft#getMinecraft was not found");
+        return Err(fail::GET_MINECRAFT);
+    }
+    let mut loader_global = Obj::NULL;
+    {
+        let class_class = env.get_object_class(mc_class);
+        let get_loader = env.get_method_id(class_class, c"getClassLoader", c"()Ljava/lang/ClassLoader;");
+        let mut loader =
+            if get_loader.is_null() { Obj::NULL } else { env.call_object_method(mc_class, get_loader, &[]) };
+        if env.exception_check() {
+            env.exception_clear();
+            loader = Obj::NULL;
+        }
+        if !loader.is_null() {
+            loader_global = env.new_global_ref(loader);
+            if !define_pump_class(env, loader, pump_native) {
+                log::write(b"runtime", b"client pump unavailable; relying on frame pump");
+            }
+            env.delete_local_ref(loader);
+        }
+        env.delete_local_ref(class_class);
+    }
+    env.delete_local_ref(mc_class);
+    let mut g = jvm::globals();
+    g.mc_class = mc_global;
+    g.mid_get_minecraft = get_minecraft;
+    g.inject_class_loader = loader_global;
+    Ok(())
+}
+
+/// `definePumpClass`: `VigilClientPump` in Minecraft's loader (or the one a previous injection defined),
+/// with its native bound to `native`.
+fn define_pump_class(env: &dyn Jni, loader: Obj, native: usize) -> bool {
+    let mut cls = env.define_class(c"VigilClientPump", loader, super::bytecode::VIGIL_CLIENT_PUMP);
+    if env.exception_check() || cls.is_null() {
+        env.exception_clear();
+        // Already defined by a previous injection into this JVM.
+        let loader_class = env.get_object_class(loader);
+        let load = env.get_method_id(loader_class, c"loadClass", c"(Ljava/lang/String;)Ljava/lang/Class;");
+        let name = env.new_string_utf(b"VigilClientPump");
+        cls = if load.is_null() { Obj::NULL } else { env.call_object_method(loader, load, &[Arg::L(name)]) };
+        if env.exception_check() {
+            env.exception_clear();
+            cls = Obj::NULL;
+        }
+        env.delete_local_ref(name);
+        env.delete_local_ref(loader_class);
+    }
+    if cls.is_null() {
+        return false;
+    }
+    let natives = [Native { name: c"nativeClientPump", sig: c"()V", fn_ptr: native }];
+    if env.register_natives(cls, &natives) != JNI_OK {
+        env.exception_clear();
+        env.delete_local_ref(cls);
+        return false;
+    }
+    let global = env.new_global_ref(cls);
+    pump().class = global;
+    env.delete_local_ref(cls);
+    !global.is_null()
+}
+
+/// `schedulePump` (the bootstrap loop, every 50 ms): one `VigilClientPump` task on Minecraft's scheduled
+/// tasks, unless the previous one has not run yet.
+pub fn schedule_pump(env: &dyn Jni) {
+    let mut p = *pump();
+    if p.class.is_null() {
+        return;
+    }
+    // Set by the client thread: an input of the bootstrap thread (P9_PLAN.md §4.2).
+    let ins = record::exchange(tag::PLATFORM, pop::PUMP_INFLIGHT, vec![], || {
+        vec![Value::Bool(PUMP_INFLIGHT.load(Ordering::SeqCst))]
+    });
+    if flag(&ins, 0) {
+        return;
+    }
+    if p.schedule.is_null() {
+        let mc_class = jvm::globals().mc_class;
+        p.schedule = env.get_method_id(
+            mc_class,
+            c"addScheduledTask",
+            c"(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;",
+        );
+        p.ctor = env.get_method_id(p.class, c"<init>", c"()V");
+        if env.exception_check() || p.schedule.is_null() || p.ctor.is_null() {
+            env.exception_clear();
+            pump().schedule = Mid::default();
+            return;
+        }
+        let mut g = pump();
+        g.schedule = p.schedule;
+        g.ctor = p.ctor;
+    }
+    let mc = jvm::minecraft(env);
+    if mc.is_null() {
+        return;
+    }
+    let task = env.new_object(p.class, p.ctor, &[]);
+    if !task.is_null() && !env.exception_check() {
+        PUMP_INFLIGHT.store(true, Ordering::SeqCst);
+        let future = env.call_object_method(mc, p.schedule, &[Arg::L(task)]);
+        if env.exception_check() {
+            env.exception_clear();
+            PUMP_INFLIGHT.store(false, Ordering::SeqCst);
+        }
+        if !future.is_null() {
+            env.delete_local_ref(future);
+        }
+    } else {
+        env.exception_clear();
+    }
+    if !task.is_null() {
+        env.delete_local_ref(task);
+    }
+    env.delete_local_ref(mc);
+}
+
+/// `nativeClientPump`'s body (the scheduled pump, on the client thread): the runtime's pump, then the
+/// in-flight flag cleared.
+pub fn client_pump(env: &dyn Jni) {
+    struct Clear;
+    impl Drop for Clear {
+        fn drop(&mut self) {
+            PUMP_INFLIGHT.store(false, Ordering::SeqCst);
+        }
+    }
+    let _clear = Clear;
+    let mc = jvm::minecraft(env);
+    if !mc.is_null() {
+        runtime::note_pump_source(true);
+        runtime::with_runtime(|rt| rt.pump(env, mc));
+        env.delete_local_ref(mc);
+    }
+    if env.exception_check() {
+        env.exception_clear();
+    }
+}

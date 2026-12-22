@@ -1,0 +1,12 @@
+ready
+chat [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil ProbeCheat
+screen VigilMenuScreen
+screen null
+input 257 16
+screen VigilMenuScreen
+screen null
+done

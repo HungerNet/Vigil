@@ -6,12 +6,14 @@
 //! relaxed atomic load. A recording stops at its cap (10 minutes or 256 MB): a `Mark TRUNCATED` record is
 //! written and the game continues.
 
+use crate::session::Exchange;
 use crate::tape::{self, Record, Value};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
@@ -23,8 +25,222 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static RECORDS: AtomicU64 = AtomicU64::new(0);
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 
+/// The data folder (`<data>\tapes\<tape>`'s grandparent, or the replay's): a `file` call's path under it is
+/// kept as `<data>\...`, so a tape names no user folder and replays in any folder.
+static DATA_ROOT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+/// Sets the data folder file paths are kept relative to (a recording sets it from its own path).
+pub fn set_data_root(dir: &Path) {
+    let mut root = dir.to_string_lossy().into_owned().into_bytes();
+    while root.last().is_some_and(|&c| c == b'\\' || c == b'/') {
+        root.pop();
+    }
+    *DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner()) = root;
+}
+
+/// `text` as the tape keeps it: every occurrence of the data folder (followed by a separator or the end)
+/// written `<data>` (ASCII case and the separator ignored in the comparison).
+pub fn data_relative(text: &[u8]) -> Vec<u8> {
+    let root = DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let units: Vec<u16> = text.iter().map(|&b| u16::from(b)).collect();
+    let root: Vec<u16> = root.iter().map(|&b| u16::from(b)).collect();
+    match substitute(&units, &root) {
+        Some(out) => out.into_iter().map(|u| u as u8).collect(),
+        None => text.to_vec(),
+    }
+}
+
+/// [`data_relative`] for UTF-16LE text (the engine's paths): `<data>` in UTF-16LE.
+pub fn data_relative_wide(text: &[u8]) -> Vec<u8> {
+    let root = DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if text.len() % 2 != 0 {
+        return text.to_vec();
+    }
+    let units: Vec<u16> = text.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let root: Vec<u16> = String::from_utf8_lossy(&root).encode_utf16().collect();
+    match substitute(&units, &root) {
+        Some(out) => out.into_iter().flat_map(u16::to_le_bytes).collect(),
+        None => text.to_vec(),
+    }
+}
+
+/// Every occurrence of `root` in `units` (followed by a separator or the end) replaced by `<data>`;
+/// None when there is none.
+fn substitute(units: &[u16], root: &[u16]) -> Option<Vec<u16>> {
+    let sep = |c: u16| c == u16::from(b'\\') || c == u16::from(b'/');
+    let lower = |c: u16| if (u16::from(b'A')..=u16::from(b'Z')).contains(&c) { c + 32 } else { c };
+    let same = |a: u16, b: u16| lower(a) == lower(b) || (sep(a) && sep(b));
+    let n = root.len();
+    if n == 0 || units.len() < n {
+        return None;
+    }
+    let mut out = Vec::with_capacity(units.len());
+    let mut found = false;
+    let mut i = 0;
+    while i < units.len() {
+        let here = i + n <= units.len()
+            && units[i..i + n].iter().zip(root.iter()).all(|(&a, &b)| same(a, b))
+            && (i + n == units.len() || sep(units[i + n]));
+        if here {
+            out.extend(b"<data>".iter().map(|&b| u16::from(b)));
+            found = true;
+            i += n;
+        } else {
+            out.push(units[i]);
+            i += 1;
+        }
+    }
+    found.then_some(out)
+}
+
+/// `text` with every pointer printed as 16 hex digits (`%p`, `{:016X}`) that `name` knows as a JNI
+/// reference replaced by its tape identity `@N`. Reference addresses are the environment's (the C++
+/// runtime logs a real global reference, a replay its replay handle); the identity is the tape's.
+pub fn pointer_names(text: &[u8], name: impl Fn(u64) -> Option<u64>) -> Vec<u8> {
+    let hex = |b: u8| b.is_ascii_digit() || (b'A'..=b'F').contains(&b) || (b'a'..=b'f').contains(&b);
+    let mut out = Vec::with_capacity(text.len());
+    let mut i = 0;
+    while i < text.len() {
+        let mut j = i;
+        while j < text.len() && hex(text[j]) {
+            j += 1;
+        }
+        let bounded = i == 0 || !text[i - 1].is_ascii_alphanumeric();
+        if j - i == 16 && bounded && (j == text.len() || !text[j].is_ascii_alphanumeric()) {
+            let v = std::str::from_utf8(&text[i..j]).ok().and_then(|h| u64::from_str_radix(h, 16).ok());
+            if let Some(id) = v.and_then(&name) {
+                out.extend_from_slice(format!("@{id}").as_bytes());
+                i = j;
+                continue;
+            }
+        }
+        if j > i {
+            out.extend_from_slice(&text[i..j]);
+            i = j;
+        } else {
+            out.push(text[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// A log line's references named ([`pointer_names`]) by `name`.
+fn log_pointers(tag_: u8, mut values: Vec<Value>, name: impl Fn(u64) -> Option<u64>) -> Vec<Value> {
+    if tag_ == tape::tag::LOG {
+        for v in values.iter_mut() {
+            if let Value::Bytes(t) = v {
+                *t = pointer_names(t, &name);
+            }
+        }
+    }
+    values
+}
+
+/// A call's outputs with the data folder made [`data_relative`]: a `file` call's path, a `log` line's
+/// text (lines name files in the data folder) and an ABI call's strings (narrow and UTF-16).
+fn file_values(tag_: u8, mut values: Vec<Value>) -> Vec<Value> {
+    if tag_ == tape::tag::FILE {
+        if let Some(Value::Bytes(p)) = values.first_mut() {
+            *p = data_relative(p);
+        }
+    } else if tag_ == tape::tag::LOG || tag_ == tape::tag::ABI {
+        // ABI calls carry the engine's paths (UTF-16) and the host's (UTF-8).
+        for v in values.iter_mut() {
+            if let Value::Bytes(t) = v {
+                *t = data_relative(t);
+                if tag_ == tape::tag::ABI {
+                    *t = data_relative_wide(t);
+                }
+            }
+        }
+    }
+    values
+}
+
+/// A callback's answer as the tape keeps it: the data folder made [`data_relative`], also inside an answer
+/// framed as length-prefixed (u32 LE) strings, whose lengths are rewritten.
+pub fn answer_values(tag_: u8, mut values: Vec<Value>) -> Vec<Value> {
+    if tag_ != tape::tag::CALLBACK {
+        return values;
+    }
+    for v in values.iter_mut() {
+        if let Value::Bytes(b) = v {
+            *b = match frames(b) {
+                Some(items) => items
+                    .into_iter()
+                    .flat_map(|t| {
+                        let t = data_relative(t);
+                        let mut f = (t.len() as u32).to_le_bytes().to_vec();
+                        f.extend_from_slice(&t);
+                        f
+                    })
+                    .collect(),
+                None => data_relative(b),
+            };
+        }
+    }
+    values
+}
+
+/// `b` as a whole sequence of length-prefixed (u32 LE) strings.
+fn frames(b: &[u8]) -> Option<Vec<&[u8]>> {
+    let mut items = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let n = u32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?) as usize;
+        items.push(b.get(i + 4..i + 4 + n)?);
+        i += 4 + n;
+    }
+    (!items.is_empty()).then_some(items)
+}
+
 thread_local! {
     static THREAD: Cell<u8> = const { Cell::new(tape::thread::OTHER) };
+    static REPLAY: RefCell<Option<Rc<dyn Exchange>>> = const { RefCell::new(None) };
+}
+
+/// Strict replay (`vigil-runtime-harness replay`): while set on this thread, every outward call made
+/// through [`exchange`] is answered by `ex` (the tape) instead of the live environment.
+pub fn set_replay(ex: Option<Rc<dyn Exchange>>) {
+    REPLAY.with(|r| *r.borrow_mut() = ex);
+}
+
+/// Replaying on this thread: the tape's exchange (the replay environment's JNI answers through it).
+pub fn replay_exchange() -> Option<Rc<dyn Exchange>> {
+    REPLAY.with(|r| r.borrow().clone())
+}
+
+/// Whether this thread replays a tape.
+pub fn replaying() -> bool {
+    REPLAY.with(|r| r.borrow().is_some())
+}
+
+/// Replaying on this thread: the tape's answer to an outward call whose outputs `outs` builds (handles
+/// by their replay identity). `None` when not replaying (and `outs` is not run).
+pub fn replayed(tag: u8, op: u16, outs: impl FnOnce(&mut Handles) -> Vec<Value>) -> Option<Vec<Value>> {
+    let ex = REPLAY.with(|r| r.borrow().clone())?;
+    let mut h = Handles { replay: true, ..Handles::default() };
+    let outs = log_pointers(tag, file_values(tag, outs(&mut h)), crate::replay::issued);
+    // The exports cannot unwind (extern "C"): a difference found here stops the replay at the runtime's
+    // next outward call instead (the session refuses every call after its first difference), and the
+    // export answers its defaults meanwhile.
+    Some(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ex.call(tag, op, outs))).unwrap_or_default())
+}
+
+/// One outward call: `outs` are the runtime's outputs, `live` the environment's answer. Replaying, the
+/// tape answers (and `live` is not run); otherwise `live` runs, recorded while a recording runs.
+pub fn exchange(tag: u8, op: u16, outs: Vec<Value>, live: impl FnOnce() -> Vec<Value>) -> Vec<Value> {
+    if let Some(ex) = REPLAY.with(|r| r.borrow().clone()) {
+        return ex.call(tag, op, log_pointers(tag, file_values(tag, outs), crate::replay::issued));
+    }
+    if !active() {
+        return live();
+    }
+    begin(tag, op, outs);
+    let ins = live();
+    end(tag, ins.clone());
+    ins
 }
 
 /// Names the calling thread for the tape (the bootstrap thread and the client thread's entries).
@@ -56,6 +272,8 @@ pub struct Handles {
     fids: HashMap<usize, u64>,
     next_member: u64,
     sigs: HashMap<usize, (Vec<u8>, u8)>,
+    /// Strict replay: a handle is its own identity (`replay::id_of`), as the replay environment made it.
+    replay: bool,
 }
 
 impl Handles {
@@ -64,6 +282,9 @@ impl Handles {
         if ptr == 0 {
             return Value::Obj(0);
         }
+        if self.replay {
+            return Value::Obj(crate::replay::id_of(crate::jni::Obj(ptr)));
+        }
         if let Some(&id) = self.objs.get(&ptr) {
             return Value::Obj(id);
         }
@@ -71,6 +292,9 @@ impl Handles {
     }
     /// An object reference returned: always a new identity (addresses are reused after a delete).
     pub fn obj_ret(&mut self, ptr: usize) -> Value {
+        if self.replay {
+            return Value::Obj(crate::replay::id_of(crate::jni::Obj(ptr)));
+        }
         if ptr == 0 {
             return Value::Obj(0);
         }
@@ -121,6 +345,7 @@ struct State {
     handles: Handles,
     buf: Vec<u8>,
     stop_reason: String,
+    last_flush: Instant,
 }
 
 /// Starts a recording at `path` (the header is JSON text). Fails if one runs or the file cannot be made.
@@ -131,6 +356,9 @@ pub fn start(path: &Path, header_json: &str, max_bytes: u64, max_ms: u64) -> std
     }
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
+        if let Some(data) = dir.parent() {
+            set_data_root(data);
+        }
     }
     let mut out = BufWriter::with_capacity(1 << 20, File::create(path)?);
     let head = tape::encode_header(header_json);
@@ -145,6 +373,7 @@ pub fn start(path: &Path, header_json: &str, max_bytes: u64, max_ms: u64) -> std
         handles: Handles::default(),
         buf: Vec::with_capacity(256),
         stop_reason: String::new(),
+        last_flush: Instant::now(),
     });
     RECORDS.store(0, Ordering::Relaxed);
     ACTIVE.store(true, Ordering::Release);
@@ -156,6 +385,19 @@ pub fn stop(reason: &str) -> Option<(PathBuf, String)> {
     ACTIVE.store(false, Ordering::Release);
     let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
     let mut st = guard.take()?;
+    if st.stop_reason.is_empty() {
+        // The closing mark (tape::mark::STOPPED): the tape is complete.
+        st.buf.clear();
+        Record {
+            begin: true,
+            thread: current_thread(),
+            tag: tape::tag::MARK,
+            op: tape::mark::STOPPED,
+            values: vec![Value::str(reason)],
+        }
+        .encode(&mut st.buf);
+        let _ = st.out.write_all(&st.buf);
+    }
     let _ = st.out.flush();
     if st.stop_reason.is_empty() {
         st.stop_reason = reason.to_string();
@@ -179,6 +421,11 @@ fn write(st: &mut State, rec: &Record) {
     }
     st.bytes += st.buf.len() as u64;
     RECORDS.fetch_add(1, Ordering::Relaxed);
+    // At most a second of records is lost when the game ends (it ends without stopping the recording: G4).
+    if st.last_flush.elapsed().as_millis() >= 1000 {
+        let _ = st.out.flush();
+        st.last_flush = Instant::now();
+    }
     let over_size = st.bytes >= st.max_bytes;
     let over_time = st.started.elapsed().as_millis() as u64 >= st.max_ms;
     if over_size || over_time {
@@ -209,7 +456,9 @@ pub fn begin_with(tag: u8, op: u16, values: impl FnOnce(&mut Handles) -> Vec<Val
         if !active() {
             return;
         }
-        let values = values(&mut st.handles);
+        let values = file_values(tag, values(&mut st.handles));
+        let objs = &st.handles.objs;
+        let values = log_pointers(tag, values, |v| objs.get(&(v as usize)).copied());
         write(st, &Record { begin: true, thread, tag, op, values });
     }
 }
@@ -225,7 +474,7 @@ pub fn end_with(tag: u8, values: impl FnOnce(&mut Handles) -> Vec<Value>) {
         if !active() {
             return;
         }
-        let values = values(&mut st.handles);
+        let values = answer_values(tag, values(&mut st.handles));
         write(st, &Record { begin: false, thread, tag, op: 0, values });
     }
 }
@@ -248,4 +497,21 @@ pub fn call(tag: u8, op: u16, outs: Vec<Value>, ins: Vec<Value>) {
 pub fn with_handles<R>(f: impl FnOnce(&mut Handles) -> R) -> Option<R> {
     let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
     guard.as_mut().map(|st| f(&mut st.handles))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pointer_names;
+
+    #[test]
+    fn known_references_in_log_text_become_tape_identities() {
+        let name = |v: u64| (v == 0x27A_8241_A70A).then_some(32);
+        assert_eq!(pointer_names(b"loader=0000027A8241A70A", name), b"loader=@32".to_vec());
+        // Unknown pointers, other widths and tokens inside words stay as they are.
+        assert_eq!(
+            pointer_names(b"window=0000000000320308, size=854x480", name),
+            b"window=0000000000320308, size=854x480".to_vec()
+        );
+        assert_eq!(pointer_names(b"x0000027A8241A70A 27A8241A70A", name), b"x0000027A8241A70A 27A8241A70A".to_vec());
+    }
 }

@@ -4,6 +4,7 @@
 // teams, the tab list) is modified.
 
 #include "highlight.h"
+#include "../shadow/jni_shadow.h"
 
 #include <jni.h>
 
@@ -16,4 +17,12 @@ bool TryResolveHitboxJni(JNIEnv* env, jobject mcObj);
 bool HitboxJniReady();
 bool TryInstallRenderGlobalHook(JNIEnv* env, jobject mcObj, jobject classLoader);
 bool IsRenderGlobalHookInstalled();
-void RenderSuspectHighlights(JNIEnv* env, jobject mcObj, const HighlightQuery& query);
+// The live JNI shadow's S7 (P9_PLAN.md §4.3): with a probe the pass also records its answers (per entity
+// asked: id, drawn, marker) and its reads (partial ticks, viewer; per entity drawn: id, interpolated
+// position, yaw, relative box and, for a marker, the view angles). It draws exactly as without.
+struct HighlightProbe {
+    int asked = 0;
+    vigil::jshadow::Readout answers;
+    vigil::jshadow::Readout reads;
+};
+void RenderSuspectHighlights(JNIEnv* env, jobject mcObj, const HighlightQuery& query, HighlightProbe* probe = nullptr);

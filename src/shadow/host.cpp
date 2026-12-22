@@ -1,6 +1,7 @@
 #include "host.h"
 
 #include "../core/log.h"
+#include "clock_taps.h"
 #include "vigil_rs.h"
 
 #include <algorithm>
@@ -131,13 +132,13 @@ void EngineHost::resetSession(double nowMs) { call(Op::Reset, nullptr, nowMs); }
 void EngineHost::call(Op op, const WorldFrame* f, double nowMs) {
     if (!running()) return;
     ++revision_;   // whatever happens, the queries read afresh
-    const auto t0 = Clock::now();
+    const auto t0 = taps::steadyNow();
     // 1. What the settings changed since the last call.
     if (!pushConfig()) { failed(failure_, op, f, nowMs); return; }
     // 2. The Rust engine.
-    const auto r0 = Clock::now();
+    const auto r0 = taps::steadyNow();
     const bool ok = op == Op::Frame ? rust_.frame(*f) : op == Op::World ? rust_.worldChanged() : rust_.resetSession(nowMs);
-    const double rustUs = micros(r0, Clock::now());
+    const double rustUs = micros(r0, taps::steadyNow());
     if (!ok) { failed(rust_.failure(), op, f, nowMs); return; }
     if (afterRustCall) afterRustCall(rust_);
     // 3. Its log lines, written as the C++ engine wrote its own.
@@ -147,7 +148,7 @@ void EngineHost::call(Op op, const WorldFrame* f, double nowMs) {
     if (op == Op::Frame) {
         ++frames_;
         lastFrameMs_ = f->timeMs;
-        const double hostUs = std::max(0.0, micros(t0, Clock::now()) - rustUs);
+        const double hostUs = std::max(0.0, micros(t0, taps::steadyNow()) - rustUs);
         ++timedFrames_;
         hostMicros_ += hostUs;
         hostPeak_ = std::max(hostPeak_, hostUs);

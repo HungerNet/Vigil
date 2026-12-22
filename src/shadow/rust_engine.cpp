@@ -222,8 +222,14 @@ bool RustEngine::resetSession(double nowMs) {
 
 bool RustEngine::worldChanged() { return check(vigil_rs_engine_world_changed(impl_->engine), "a world change"); }
 
-bool RustEngine::frame(const WorldFrame& f) {
-    Impl& m = *impl_;
+namespace {
+
+// The frame as at the ABI, pointing into `players`, `chat` and `f` (RustEngine::frame, the JNI shadow's S4).
+VigilRsFrame abiFrame(const WorldFrame& f, std::vector<VigilRsPlayerFrame>& players, std::vector<VigilRsStr>& chat) {
+    struct {
+        std::vector<VigilRsPlayerFrame>& players;
+        std::vector<VigilRsStr>& chat;
+    } m{players, chat};
     m.players.resize(f.players.size());
     for (std::size_t i = 0; i < f.players.size(); ++i) {
         const PlayerFrame& p = f.players[i];
@@ -286,6 +292,21 @@ bool RustEngine::frame(const WorldFrame& f) {
     frame.player_count = m.players.size();
     frame.chat = m.chat.empty() ? nullptr : m.chat.data();
     frame.chat_count = m.chat.size();
+    return frame;
+}
+
+}  // namespace
+
+void withAbiFrame(const WorldFrame& f, void (*use)(const void* abiFrame, void* context), void* context) {
+    std::vector<VigilRsPlayerFrame> players;
+    std::vector<VigilRsStr> chat;
+    const VigilRsFrame frame = abiFrame(f, players, chat);
+    use(&frame, context);
+}
+
+bool RustEngine::frame(const WorldFrame& f) {
+    Impl& m = *impl_;
+    const VigilRsFrame frame = abiFrame(f, m.players, m.chat);
     return check(vigil_rs_engine_frame(m.engine, &frame), "a frame");
 }
 

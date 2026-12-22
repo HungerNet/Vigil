@@ -1,0 +1,79 @@
+ready
+chat [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
+input 257 117
+input 257 118
+input 257 119
+input 257 120
+input 257 117
+input 257 118
+input 257 119
+input 257 120
+input 256 117
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil help
+chat [Vigil] /vigil open  /vigil <player> investigate  /vigil search <text>  /vigil status  /vigil reset new session
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil   HELP
+chat [Vigil] /vigil open  /vigil <player> investigate  /vigil search <text>  /vigil status  /vigil reset new session
+screen net.minecraft.client.gui.GuiChat
+input 256 13
+input 257 13
+screen null
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil status
+screen VigilMenuScreen
+input 256 122
+input 256 113
+screen null
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil search new session
+screen VigilMenuScreen
+chat [Vigil] Started a new session.
+screen null
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil ProbeGreen
+screen VigilMenuScreen
+screen null
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil Zed
+screen VigilMenuScreen
+screen null
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil
+screen VigilMenuScreen
+screen null
+screen net.minecraft.client.gui.GuiChat
+input 257 13
+screen null
+sent-history /vigil reset
+chat [Vigil] Started a new session.
+screen net.minecraft.client.gui.GuiChat
+input 256 16
+input 257 16
+input 256 13
+input 257 13
+screen null
+input 256 17
+input 257 17
+input 256 17
+input 260 18
+input 261 18
+input 260 18
+input 512 0
+input 522 7864320
+input 258 119
+done

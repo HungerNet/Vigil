@@ -38,7 +38,8 @@ public:
 private:
     void announce(JNIEnv* env, jobject mc, const std::string& text);
     bool resolveShop(JNIEnv* env, jobject mc);
-    bool quickBuyVisible(JNIEnv* env, jobject screen);
+    // `nameRead`/`name`: the first slot's name, when read (the live JNI shadow's S6, P9_PLAN.md §4.3).
+    bool quickBuyVisible(JNIEnv* env, jobject screen, bool* nameRead = nullptr, std::string* name = nullptr);
     bool replayClick(JNIEnv* env, jobject mc, jobject screen, int& slotOut);
 
     // The utilities, as clients of the Rust services with the C++ objects' methods (shadow/services_script.h).

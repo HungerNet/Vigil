@@ -1,5 +1,6 @@
 #include "utilities.h"
 
+#include "../core/clock.h"
 #include "../core/settings.h"
 
 #include <chrono>
@@ -57,8 +58,7 @@ const char* kindName(Kind k) {
 }
 
 double epochMs() {
-    using namespace std::chrono;
-    return static_cast<double>(duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
+    return clock::epochNowMs();   // the same value; recorded on the runtime tape in Vigil.dll
 }
 
 namespace {

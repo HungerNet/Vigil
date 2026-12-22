@@ -1,5 +1,6 @@
 #include "ui_driver.h"
 
+#include "clock_taps.h"
 #include "host.h"
 #include "vigil_rs.h"
 
@@ -241,7 +242,7 @@ bool UiDriver::textInputActive() {
 void UiDriver::render(int width, int height, double nowMs, bool inGameHud) {
     onThread();
     if (!available()) return;
-    const auto t0 = std::chrono::steady_clock::now();
+    const auto t0 = taps::steadyNow();
     const std::uint64_t gen = engineHost_ ? engineHost_->engineGeneration() : 0;
     if (rust_.render(engineHandle(), gen, width, height, nowMs, inGameHud)) {
         RustUi::State st;
@@ -254,7 +255,7 @@ void UiDriver::render(int width, int height, double nowMs, bool inGameHud) {
     }
     // The frame may have applied the user's marks edits to the engine (P7D): the runtime's next query reads them.
     if (engineHost_) engineHost_->noteExternalChange();
-    const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+    const double us = std::chrono::duration<double, std::micro>(taps::steadyNow() - t0).count();
     ++frames_;
     ++timedFrames_;
     micros_ += us;

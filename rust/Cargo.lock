@@ -26,6 +26,7 @@ dependencies = [
  "vigil-app",
  "vigil-detection",
  "vigil-formats",
+ "vigil-jni",
  "vigil-services",
  "vigil-ui",
 ]

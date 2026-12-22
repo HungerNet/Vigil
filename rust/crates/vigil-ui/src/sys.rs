@@ -17,6 +17,8 @@ pub type Handle = isize;
 // ── OpenGL 1.x ───────────────────────────────────────────────────────────────────────────────
 
 pub const POINTS_NONE: u32 = 0;
+pub const LINES: u32 = 0x0001;
+pub const LINE_LOOP: u32 = 0x0002;
 pub const TRIANGLES: u32 = 0x0004;
 pub const TRIANGLE_STRIP: u32 = 0x0005;
 pub const TRIANGLE_FAN: u32 = 0x0006;
@@ -66,6 +68,9 @@ pub const RGB: u32 = 0x1907;
 pub const ALPHA: u32 = 0x1906;
 pub const UNSIGNED_BYTE: u32 = 0x1401;
 pub const COLOR_BUFFER_BIT: u32 = 0x4000;
+pub const DEPTH_BUFFER_BIT: u32 = 0x0100;
+pub const LINE_BIT: u32 = 0x0004;
+pub const ENABLE_BIT: u32 = 0x2000;
 pub const FALSE: u8 = 0;
 pub const TRUE: u8 = 1;
 
@@ -90,6 +95,11 @@ unsafe extern "system" {
     pub safe fn glBegin(mode: u32);
     pub safe fn glEnd();
     pub safe fn glVertex2f(x: f32, y: f32);
+    pub safe fn glVertex3d(x: f64, y: f64, z: f64);
+    pub safe fn glLineWidth(width: f32);
+    pub safe fn glTranslated(x: f64, y: f64, z: f64);
+    pub safe fn glRotatef(angle: f32, x: f32, y: f32, z: f32);
+    pub safe fn glScalef(x: f32, y: f32, z: f32);
     pub safe fn glColor4f(r: f32, g: f32, b: f32, a: f32);
     pub safe fn glColor3f(r: f32, g: f32, b: f32);
     pub safe fn glTexCoord2f(s: f32, t: f32);
@@ -138,6 +148,14 @@ pub fn get_integer(pname: u32) -> i32 {
     let mut v = 0i32;
     // SAFETY: glGetIntegerv writes one integer for the pnames this crate asks for.
     unsafe { glGetIntegerv(pname, &mut v) };
+    v
+}
+
+/// `GL_VIEWPORT`: x, y, width, height.
+pub fn get_viewport() -> [i32; 4] {
+    let mut v = [0i32; 4];
+    // SAFETY: glGetIntegerv writes four integers for GL_VIEWPORT.
+    unsafe { glGetIntegerv(0x0BA2, v.as_mut_ptr()) };
     v
 }
 

@@ -1,5 +1,7 @@
 #include "settings.h"
 
+#include "file_events.h"
+
 #include "core/version.h"
 #include "json.h"
 #include "log.h"
@@ -198,10 +200,11 @@ bool Settings::save() {
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path(path_).parent_path(), ec);
     const std::string tmp = path_ + ".tmp";
+    const std::string text = json::write(root, 2);
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         if (!out) return false;
-        out << json::write(root, 2);
+        out << text;
     }
     std::filesystem::rename(tmp, path_, ec);
     if (ec) {
@@ -209,6 +212,7 @@ bool Settings::save() {
         std::filesystem::rename(tmp, path_, ec);
     }
     dirty_ = false;
+    if (!ec) files::replaced(path_, text);
     return !ec;
 }
 

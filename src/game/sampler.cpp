@@ -341,6 +341,7 @@ void Sampler::readProfileExtras(JNIEnv* env, jobject mc, jobject entity, jobject
             env->DeleteLocalRef(props);
         }
         jniFailed(env);
+        if (observeLog_) observeLog_->insert(observeLog_->end(), {key, id.name, id.uuid, textures});
         identity::Service::instance().observe(key, id.name, id.uuid, textures);
     }
     // Skin texture for faces: retried until Minecraft has loaded the skin, then refreshed slowly.

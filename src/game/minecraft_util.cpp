@@ -4,6 +4,7 @@
 #include "minecraft_util.h"
 
 #include <windows.h>
+#include "../shadow/clock_taps.h"
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -1192,7 +1193,7 @@ void VigilUpdateHypixelServerWhitelist(JNIEnv* env, jobject mcObj, jclass mcClas
     if (readOk) {
         if (HostEndsWithHypixelNet(host)) {
             onHypixel = true;
-            s_lastHypixelHostOkAt = GetTickCount64();
+            s_lastHypixelHostOkAt = vigil::taps::tickCount64();
         } else {
             // Explicitly connected elsewhere - disable immediately.
             s_lastHypixelHostOkAt = 0;
@@ -1202,7 +1203,7 @@ void VigilUpdateHypixelServerWhitelist(JNIEnv* env, jobject mcObj, jclass mcClas
         // ServerData briefly null during world/server transfers on Hypixel.
         // Keep last known for a short grace so session HUD keeps ticking.
         constexpr ULONGLONG kGraceMs = 2500;
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = vigil::taps::tickCount64();
         if (s_lastHypixelHostOkAt != 0 && now - s_lastHypixelHostOkAt < kGraceMs) {
             onHypixel = true;
         } else {

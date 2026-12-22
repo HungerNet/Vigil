@@ -28,6 +28,12 @@ equal probes required) and alone with --reference (its probes equal the comparis
 and build replaced by the fixed ones); the captures whose two digests differ are the ones that show the
 version, and are listed in the references. --themes, --scales, --phases, --only, --jobs, --keep as
 before. Exit 0 equal, 1 a difference, 2 a run failed, 77 no OpenGL framebuffer objects (CTest skips).
+
+--against runs every capture through a second preview too and requires the same frame and probes, on any
+renderer: with vigil-app-preview (the Rust runtime's host and drivers) as --preview and VigilPreview (the
+C++ ones) as --against, it is P9_PLAN.md V11's comparison of the interface under the two runtimes.
+
+  python tools/ci/page_parity.py --preview vigil-app-preview.exe --against VigilPreview.exe --work page-parity
 """
 
 import argparse
@@ -221,9 +227,10 @@ def body_hash(body):
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:16]
 
 
-def capture(preview, work, name, args, script, theme, scale, probes, keep, mode, version):
+def capture(preview, work, name, args, script, theme, scale, probes, keep, mode, version, against=None):
     """One capture. mode 'reference' runs the Rust interface alone (--reference); mode 'freeze' also runs
-    the comparison of the two interfaces (a preview of 1.0-dev.28)."""
+    the comparison of the two interfaces (a preview of 1.0-dev.28). 'against': the same capture through
+    that preview as well, the same frame and probes required."""
     d = os.path.join(work, name)
     os.makedirs(d, exist_ok=True)
     tag = f"t{theme}-s{scale}"
@@ -239,10 +246,10 @@ def capture(preview, work, name, args, script, theme, scale, probes, keep, mode,
             last = max(int(s.split()[0]) for s in script)
             extra += ["--frames", str(max(90, last + 12))]
 
-    def one(ui, flag, suffix):
+    def one(ui, flag, suffix, exe=preview):
         data = os.path.join(d, f"{tag}{suffix}-data")  # a data folder of its own: the jobs run in parallel
         png = os.path.join(d, f"{tag}{suffix}.png")
-        cmd = [preview, "--ui", ui, flag, "--require-fbo", "--data", data, "--shot", png,
+        cmd = [exe, "--ui", ui, flag, "--require-fbo", "--data", data, "--shot", png,
                "--theme", str(theme), "--scale", scale] + args + extra
         rc, text = run(cmd)
         shutil.rmtree(data, ignore_errors=True)
@@ -253,6 +260,19 @@ def capture(preview, work, name, args, script, theme, scale, probes, keep, mode,
     rc, text, png = one("rust", "--reference", "")
     r = dict(name=name, tag=tag, key=f"{name} {tag}", rc=rc, text=text, digest=digest_of(text, "ui"),
              renderer=renderer_of(text), probes=side_probes(text, "rust"), bad=repairs_bad(text))
+    if against and rc == 0:
+        crc, ctext, _ = one("rust", "--reference", "-against", against)
+        r["compare_rc"] = crc
+        if crc != 0:
+            r["text"] = ctext
+        want = side_probes(ctext, "rust")
+        for what, a, b in (("the frame", digest_of(ctext, "ui"), r["digest"]), ("renderer", renderer_of(ctext), r["renderer"]),
+                           ("probes", [(p, n) for p, n, _ in want], [(p, n) for p, n, _ in r["probes"]])):
+            if a is None or a != b:
+                r["bad"].append((f"{what} (against {os.path.basename(against)})", str(a), str(b)))
+        r["bad"] += [(f"{p} #{n} (against {os.path.basename(against)})", a, b)
+                     for (p, n, a), (_, _, b) in zip(want, r["probes"]) if a != b]
+        r["bad"] += repairs_bad(ctext)
     if mode == "freeze" and rc == 0:
         crc, ctext, _ = one("compare", "--fixed-clock", "-compare")
         r["compare_rc"] = crc
@@ -274,7 +294,7 @@ def capture(preview, work, name, args, script, theme, scale, probes, keep, mode,
                 r["bad"].append(("probe count", str(len(fixed)), str(len(r["probes"]))))
         r["bad"] += repairs_bad(ctext)
     if not keep and rc == 0 and theme not in (0, 4):
-        for p in (png, png.replace(".png", "-compare.png"), png.replace(".png", "-compare-cpp.png"),
+        for p in (png, png.replace(".png", "-against.png"), png.replace(".png", "-compare.png"), png.replace(".png", "-compare-cpp.png"),
                   png.replace(".png", "-compare-rust.png")):
             try:
                 os.remove(p)
@@ -334,6 +354,7 @@ def main():
     ap.add_argument("--preview", required=True, help="VigilPreview.exe")
     ap.add_argument("--work", required=True, help="output directory (recreated)")
     ap.add_argument("--reference", default=DEFAULT_REFERENCE, help="pages.json")
+    ap.add_argument("--against", help="a second preview: the same frame and probes in every capture")
     ap.add_argument("--freeze", action="store_true", help="make the references (a preview of 1.0-dev.28)")
     ap.add_argument("--version-header", help="with --freeze: that build's generated core/version.h")
     ap.add_argument("--anchor", action="store_true", help="record this renderer's digests (every probe must match)")
@@ -358,7 +379,7 @@ def main():
 
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        futs = [ex.submit(capture, args.preview, args.work, n, a, s, t, sc, p, args.keep, mode, version)
+        futs = [ex.submit(capture, args.preview, args.work, n, a, s, t, sc, p, args.keep, mode, version, args.against)
                 for n, a, s, t, sc, p in jobs]
         for fut in concurrent.futures.as_completed(futs):
             r = fut.result()
@@ -452,7 +473,8 @@ def main():
         print(f"page parity: {unrun} referenced captures were not run")
     print(f"page parity: {len(ok)} captures ({len(VIEWS)} views, {len(KEYBOARD)} key sequences, {len(SEARCH_QUERIES)} queries) "
           f"on {renderer}; {compared_probes} probes and {compared_pixels} frames compared"
-          + ("" if digests is not None else " (no frozen digests for this renderer: pixels not compared)")
+          + ("" if digests is not None else " (no frozen digests for this renderer: those pixels not compared)")
+          + (f"; every frame and probe also compared with {os.path.basename(args.against)}'s" if args.against else "")
           + f"; {differences} differences, {missing + unrun} missing, {len(failures)} failed runs")
     if args.anchor:
         if differences or missing or failures:

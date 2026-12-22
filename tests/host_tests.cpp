@@ -8,6 +8,8 @@
 //
 // Links vigil_shadow and vigil_runtime.lib.
 
+#include "../src/core/diagnostics.h"
+#include "../src/core/file_events.h"
 #include "../src/core/json.h"
 #include "../src/core/log.h"
 #include "../src/core/settings.h"
@@ -187,6 +189,48 @@ void testSettingsKeepUnknownKeys() {
     EXPECT(root.get("settings").find("future.feature") && root.get("settings").find("future.flag"),
            "keys this version doesn't know are written back");
     EXPECT(!root.get("writtenBy").asString().empty(), "the writing version is recorded");
+    S.setPath("");
+    std::error_code ec;
+    fs::remove(path, ec);
+}
+
+// P9 (P9_PLAN.md D12): the switches read at DLL load are what the registry loads from the same file.
+void testDiagnosticsSwitches() {
+    Settings& S = Settings::instance();
+    vigil::diagnostics::registerSettings(S);
+    Setting* runtime = S.find(vigil::diagnostics::kRuntimeKey);
+    Setting* shadow = S.find(vigil::diagnostics::kJniShadowKey);
+    Setting* tape = S.find(vigil::diagnostics::kRecordTapeKey);
+    EXPECT(runtime && shadow && tape, "registered");
+    if (!runtime || !shadow || !tape) return;
+    EXPECT(runtime->group.empty() && shadow->group.empty() && tape->group.empty(), "not shown in Settings");
+    const char* const cases[] = {
+        R"({"format":1,"settings":{}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":2,"diagnostics.jniShadow":false,"diagnostics.recordTape":true}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":1.4,"diagnostics.jniShadow":0,"diagnostics.recordTape":3}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":1.6,"diagnostics.jniShadow":"no","diagnostics.recordTape":null}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":-7,"diagnostics.recordTape":false}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":9}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":true}})",
+        R"({"format":1,"settings":{"diagnostics.runtime":"2"}})",
+        R"({"settings":[1,2]})",
+        "not json",
+    };
+    const fs::path path = tempPath("vigil_host_test_diagnostics.json");
+    S.setPath(path.string());
+    for (const char* text : cases) {
+        runtime->value = runtime->def;
+        shadow->value = shadow->def;
+        tape->value = tape->def;
+        writeAll(path, text);
+        S.load();
+        const vigil::diagnostics::Switches sw = vigil::diagnostics::read(path.string());
+        EXPECT(static_cast<int>(sw.runtime) == runtime->i(), "runtime %d vs %d in %s", static_cast<int>(sw.runtime),
+               runtime->i(), text);
+        EXPECT(sw.jniShadow == shadow->b() && sw.recordTape == tape->b(), "switches in %s", text);
+    }
+    const vigil::diagnostics::Switches none = vigil::diagnostics::read(tempPath("vigil_no_such_config.json").string());
+    EXPECT(none.runtime == vigil::diagnostics::Runtime::Default && none.jniShadow && !none.recordTape, "defaults");
     S.setPath("");
     std::error_code ec;
     fs::remove(path, ec);
@@ -499,6 +543,58 @@ void testTraceWriter() {
     fs::remove_all(dir, ec);
 }
 
+// P9 (P9_PLAN.md §4.2, the tape's file channel): every file the runtime writes is reported once, with the
+// bytes it now holds (replace) or gained (append), so the recorded size and digest are the file's.
+struct FileEvent {
+    vigil::files::Write kind;
+    std::string path;
+    std::string data;
+};
+std::vector<FileEvent> g_fileEvents;
+
+void testFileEvents() {
+    g_fileEvents.clear();
+    vigil::files::setObserver([](vigil::files::Write kind, const std::string& path, const char* data, std::size_t len) {
+        g_fileEvents.push_back({kind, path, std::string(data, len)});
+    });
+    const fs::path dir = tempPath("vigil-host-file-events");
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+
+    Settings& S = Settings::instance();
+    const std::string cfg = (dir / "config.json").string();
+    S.setPath(cfg);
+    EXPECT(S.save(), "settings save");
+    EXPECT(g_fileEvents.size() == 1 && g_fileEvents[0].kind == vigil::files::Write::Replace && g_fileEvents[0].path == cfg &&
+               g_fileEvents[0].data == readAll(cfg),
+           "config.json: one replace with the file's bytes");
+    S.setPath("");
+
+    const auto frames = goldenFrames();
+    TraceWriter w;
+    const std::string trace = (dir / "t.vtrace").string();
+    TraceHeader h;
+    h.build = "host_tests";
+    g_fileEvents.clear();
+    EXPECT(w.start(trace, h), "the recorder starts");
+    for (std::size_t i = 0; i < 5 && i < frames.size(); ++i) w.write(frames[i]);
+    w.stop();
+    std::string rebuilt;
+    bool kinds = !g_fileEvents.empty() && g_fileEvents[0].kind == vigil::files::Write::Replace;
+    for (std::size_t i = 0; i < g_fileEvents.size(); ++i) {
+        rebuilt += g_fileEvents[i].data;
+        if (i > 0) kinds = kinds && g_fileEvents[i].kind == vigil::files::Write::Append && g_fileEvents[i].path == trace;
+    }
+    EXPECT(g_fileEvents.size() == 6 && kinds, "a trace: its header replaced, then one append per frame (%zu events)",
+           g_fileEvents.size());
+    EXPECT(rebuilt == readAll(trace), "the reported bytes are the file's");
+    EXPECT(vigil::files::digest("a", 1) == 0xaf63dc4c8601ec8cull && vigil::files::digest("", 0) == 0xcbf29ce484222325ull,
+           "FNV-1a 64");
+
+    vigil::files::setObserver(nullptr);
+    fs::remove_all(dir, ec);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -506,6 +602,7 @@ int main(int argc, char** argv) {
     static const vigil::test::Test tests[] = {
         {"settings registry", testJsonAndSettings},
         {"settings keep unknown keys", testSettingsKeepUnknownKeys},
+        {"diagnostics switches at load", testDiagnosticsSwitches},
         {"json number round trip", testJsonRoundTrip},
         {"the declaration is the Rust engine's", testDeclaration},
         {"presets keep defaults", testPresetsKeepDefaults},
@@ -514,6 +611,7 @@ int main(int argc, char** argv) {
         {"config documents", testConfigDocuments},
         {"traces", testTraces},
         {"trace recorder", testTraceWriter},
+        {"files written are reported", testFileEvents},
     };
     return vigil::test::runSuite(argc, argv, tests, "host");
 }

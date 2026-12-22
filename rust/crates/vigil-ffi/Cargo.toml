@@ -9,6 +9,8 @@ publish.workspace = true
 # Only the workspace's own crates (P3A_PLAN.md §1.1).
 [dependencies]
 vigil-detection = { path = "../vigil-detection" }
+# P9: the tape recorder (each export and host callback is recorded while a recording runs).
+vigil-jni = { path = "../vigil-jni" }
 vigil-formats = { path = "../vigil-formats" }
 vigil-services = { path = "../vigil-services" }
 # P7C: the interface. Vigil.dll registers the fonts from its own resources, so vigil-ui's embedded

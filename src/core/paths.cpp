@@ -24,6 +24,11 @@ std::string knownLocalAppData() {
 }  // namespace
 
 std::string dataDirectory(const std::string& fallbackDir) {
+    // P9_PLAN.md G8: every instrument that loads the product DLL points it at a temporary folder (the
+    // twin of rust/crates/vigil-runtime/src/paths.rs).
+    std::wstring override(32767, L'\0');
+    const DWORD n = GetEnvironmentVariableW(L"VIGIL_DATA_DIR", override.data(), static_cast<DWORD>(override.size()));
+    if (n > 0 && n < override.size()) return fs::path(override.substr(0, n)).string();
     const std::string base = knownLocalAppData();
     if (!base.empty()) return (fs::path(base) / "Vigil").string();
     return (fs::path(fallbackDir.empty() ? fs::current_path() : fs::path(fallbackDir)) / "vigil").string();

@@ -1,0 +1,192 @@
+// The probe game (P9_PLAN.md §4.4): a client loop on "Client thread" over the stand-ins, with the
+// product Vigil.dll loaded into it. Records what reached the game.
+//
+//   java -Xcheck:jni -cp <classes> vigilprobe.Probe <VigilProbeHost.dll> <Vigil.dll> <script> <out.txt>
+//
+// VIGIL_DATA_DIR must name the probe's own data folder (G8): the probe refuses to start without it.
+// Exit codes: 0 done, 3 the runtime signalled a startup failure, 4 it never became ready,
+// 77 no GL window (skipped), 2 usage.
+package vigilprobe;
+
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+
+public final class Probe {
+    static final List<String> events = new ArrayList<String>();
+    static int exitCode = 0;
+    // V15: the script's frames' cost (the loop's work, not its sleep) and the world pass's, with
+    // -Dvigil.probe.timing=<file>.
+    static boolean timing = false;
+    static long frameNs = 0, worldNs = 0, frames = 0;
+    // V13: each script frame's world pass in a framebuffer object (pixels and GL state digests), with
+    // -Dvigil.probe.gl=<file>.
+    static final String glFile = System.getProperty("vigil.probe.gl");
+    static final List<String> glFrames = new ArrayList<String>();
+    static boolean glMissing = false;
+    /** V13: the world pass is being captured (the stand-ins draw as vanilla does). */
+    public static boolean glDrawing = false;
+
+    public static void main(String[] args) throws Exception {
+        if (args.length != 4) {
+            System.err.println("usage: vigilprobe.Probe <VigilProbeHost.dll> <Vigil.dll> <script> <out.txt>");
+            System.exit(2);
+        }
+        String data = System.getenv("VIGIL_DATA_DIR");
+        if (data == null || data.isEmpty()) {
+            System.err.println("VIGIL_DATA_DIR is not set: the probe never runs on the real data folder");
+            System.exit(2);
+        }
+        System.load(args[0]);
+        if (!Host.prepareSignals()) {
+            System.err.println("could not create the launcher's handshake objects");
+            System.exit(2);
+        }
+        final String dll = args[1];
+        final Script script = Script.named(args[2]);
+        if (script == null) {
+            System.err.println("unknown script " + args[2]);
+            System.exit(2);
+        }
+        Thread client = new Thread(new Runnable() {
+            public void run() {
+                exitCode = clientMain(dll, script);
+            }
+        }, "Client thread");
+        client.start();
+        client.join();
+        PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(args[3]), StandardCharsets.UTF_8));
+        for (String e : events) out.println(e);
+        out.close();
+        System.exit(exitCode);
+    }
+
+    public static void event(String e) {
+        synchronized (events) {
+            events.add(e);
+        }
+    }
+
+    /** The events so far that start with one text and hold the other. */
+    static int seen(String start, String text) {
+        int n = 0;
+        synchronized (events) {
+            for (String e : events) if (e.startsWith(start) && e.contains(text)) ++n;
+        }
+        return n;
+    }
+
+    static int clientMain(String dll, Script script) {
+        if (!Host.open("Minecraft 1.8.9", 854, 480)) {
+            System.err.println("no GL window: skipped");
+            return 77;
+        }
+        Minecraft mc = new Minecraft();
+        System.load(dll);
+        // The game runs while the runtime starts, as it does when Lunar injects it. With
+        // vigil.probe.goOn (V14: a runtime stopped before it signals) the script runs anyway after the wait.
+        int wait = Integer.getInteger("vigil.probe.readyWait", 60);
+        boolean goOn = Boolean.getBoolean("vigil.probe.goOn");
+        long deadline = System.currentTimeMillis() + wait * 1000L;
+        while (true) {
+            frame(mc);
+            int s = Host.signals();
+            if ((s & 2) != 0) {
+                event("startup failed: " + Host.failReason().trim());
+                return 3;
+            }
+            if ((s & 1) != 0) break;
+            if (System.currentTimeMillis() > deadline) {
+                event("not ready after " + wait + " s");
+                if (goOn) break;
+                return 4;
+            }
+        }
+        if ((Host.signals() & 1) != 0) event("ready");
+        timing = true;
+        long longest = 0, last = System.nanoTime();
+        for (int tick = 0; tick < script.ticks + script.held; ++tick) {
+            script.tick(mc, tick);
+            if (tick == STALL_TICK) pause(STALL_MS);
+            frame(mc);
+            long now = System.nanoTime();
+            longest = Math.max(longest, now - last);
+            last = now;
+        }
+        timing = false;
+        // A stalled machine reaches Vigil's timers before the script's next step (runtime_parity.py SLOW_MS).
+        System.out.println("longest frame " + longest / 1000000 + " ms");
+        if (glFile != null) {
+            try {
+                PrintWriter g = new PrintWriter(new OutputStreamWriter(new FileOutputStream(glFile), StandardCharsets.UTF_8));
+                g.println(glMissing ? "no framebuffer objects" : "renderer " + Host.glRenderer());
+                for (String l : glFrames) g.println(l);
+                g.close();
+            } catch (java.io.IOException e) {
+                event("gl digests not written: " + e);
+            }
+        }
+        String timingFile = System.getProperty("vigil.probe.timing");
+        if (timingFile != null) {
+            try {
+                PrintWriter t = new PrintWriter(new OutputStreamWriter(new FileOutputStream(timingFile), StandardCharsets.UTF_8));
+                t.println("frames " + frames + " frameNs " + frameNs + " worldNs " + worldNs);
+                t.close();
+            } catch (java.io.IOException e) {
+                event("timing not written: " + e);
+            }
+        }
+        Faults.report();
+        event("done");
+        return 0;
+    }
+
+    /** The pause after a frame: vigil.probe.frameMs plays a slow machine (runtime_parity.py --frame-ms). */
+    private static final int FRAME_MS = Integer.getInteger("vigil.probe.frameMs", 16);
+    /** One long pause at a tick plays a machine that stalls (runtime_parity.py --stall). */
+    private static final int STALL_TICK = Integer.getInteger("vigil.probe.stallTick", -1);
+    private static final int STALL_MS = Integer.getInteger("vigil.probe.stallMs", 0);
+
+    private static void pause(int ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** One pass of the client loop: input, scheduled tasks, the world pass, swap. */
+    static void frame(Minecraft mc) {
+        long start = System.nanoTime();
+        Faults.inFrame = true;
+        Host.pump();
+        Faults.inFrame = false;
+        long[] input = Host.takeInput();
+        for (int i = 0; i + 1 < input.length; i += 2) event("input " + input[i] + " " + input[i + 1]);
+        Faults.inFrame = true;
+        mc.runScheduledTasks();
+        boolean gl = timing && glFile != null && !glMissing && Host.glBeginWorld();
+        if (timing && glFile != null && !gl) glMissing = true;
+        glDrawing = gl;
+        long world = System.nanoTime();
+        mc.renderGlobal.renderEntities(mc.thePlayer, null, 0.5f);
+        world = System.nanoTime() - world;
+        glDrawing = false;
+        if (gl) {
+            long[] d = Host.glEndWorld();
+            glFrames.add("frame " + frames + " pixels=" + Long.toHexString(d[0]) + " state=" + Long.toHexString(d[1]) + " drawn=" + d[2]);
+        }
+        Host.swap();
+        Faults.inFrame = false;
+        if (timing) {
+            frameNs += System.nanoTime() - start;
+            worldNs += world;
+            ++frames;
+        }
+        pause(FRAME_MS);
+    }
+}

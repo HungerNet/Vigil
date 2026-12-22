@@ -329,6 +329,9 @@ New frozen fixtures, recorded from C++ in Stage 1:
 
 ### Stage 3 — the completion · release **1.0-dev.35**
 
+The detailed plan is [P9_COMPLETION_PLAN.md](P9_COMPLETION_PLAN.md). It was checked against the tree after Stage 1
+and corrects §12.
+
 1. Remove the inventory (§12). ABI 10.
 2. Gate: every instrument green against the frozen references alone, on a fresh copy; the planted
    faults of §7 caught; `Vigil.dll` imports recorded (no new DLL); `git grep` finds the removed names
@@ -411,6 +414,11 @@ need two builds; they may be the same pair or newer ones.
   Status → Diagnostics shows *JNI shadow* "no differences" and the binding report. Then one
   **preview session per build with `diagnostics.runtime: 2`**: the same list, briefly; set it back
   afterwards. Tapes are sent privately.
+
+  *Clarified at the end of Stage 1:* the shadow does not run while a tape records (both would wrap the
+  runtime's `JNIEnv`), so the shadow result comes from separate sessions with `diagnostics.recordTape`
+  off, and a tape covers the first 10 minutes after a game start. The sessions are laid out in
+  docs/LIVE_VALIDATION.md §6.11.
 
   *Pass*: 0 shadow differences; the binding report identical between the C++ runtime and the shadow
   on each build; the preview behaves as C++ does, with no crash or stutter; L3–L12 statuses recorded.
