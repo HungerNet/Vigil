@@ -138,7 +138,7 @@ L13 Rust launcher (P8) ....... [ ]   Windows build: ____  display scale(s): ____
     Game closed while "Coming online" → "The game closed" ............... [ ]
     Window: sharp at every scale, drag, Escape, ×, Open logs, hover ...... [ ]
     Waiting for the game: started Vigil first, then Lunar → found ........ [ ]
-    Taskbar pin: label "Vigil <version>" after one start ................ [ ]
+    Taskbar pin: label "Vigil <version>", before and after a start ...... [ ]
     Antivirus: no warning, no quarantine (name the product) ............. [ ]
     launcher.log has the start line and nothing unexpected .............. [ ]
 L29 Engine model removed ...... [ ]   sessions: __  frames / runtime queries (runtime.log): ______ / ______  restarts: __
@@ -417,7 +417,7 @@ regression from anything else. (For 1.0-dev.31 the C++ launcher of the same buil
 | 6 | Restart Lunar Client. Run Vigil and **close the game** while the window shows "Waiting for the game to finish loading" (if the timing cannot be hit, note it and skip) | **"The game closed"**, "Lunar Client exited before Vigil finished starting." |
 | 7 | Start Vigil with the game closed and click × while it waits | The window and the process end at once (no `Vigil.exe` left in Task Manager) |
 | 8 | At a second display scale (Settings → Display → Scale, e.g. 125 % or 150 %; sign out if Windows asks), item 2 again | Text and icons sharp, the layout as at 100 % (the window is 480 × 340 at 100 %) |
-| 9 | Pin `Vigil-<version>.exe` to the taskbar (or keep a pin of an earlier version of the same file path), start Vigil from it once | The pin's tooltip and name read "Vigil <version>"; `launcher.log`: `updated a pinned taskbar label to Vigil <version>` |
+| 9 | Pin `Vigil-<version>.exe` to the taskbar (or keep a pin of an earlier version of the same file path), start Vigil from it once | The pin's tooltip and name read "Vigil <version>", already before that start (up to 1.0-dev.33 a new pin read "Vigil 1.0-dev"); `launcher.log`: `updated a pinned taskbar label to Vigil <version>` |
 | 10 | Antivirus: the download, the first start and the injection with Microsoft Defender (and the antivirus you normally use, if another) | No warning, block or quarantine. Name the product and its version |
 | 11 | `launcher.log` after the items above | Each start begins with `Vigil.exe <version> (build <id>) starting`; no line you cannot explain (`could not inspect pinned taskbar shortcuts (error 2)` only means there is no pinned-taskbar folder; it is harmless and the C++ launcher wrote it too) |
 
