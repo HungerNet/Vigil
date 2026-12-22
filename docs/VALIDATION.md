@@ -67,7 +67,7 @@ a test there means doing the same on the other side in the same pull request.
 All suites share [`tests/test_framework.h`](../tests/test_framework.h) (`EXPECT`, filters,
 summary), and the tools share the simulator in [`tests/sim.h`](../tests/sim.h): a vanilla 1.8.9
 movement model plus a `FrameWorld` that builds frames exactly as the game adapter does (server relay
-delay, cadence and freezes included). Its Rust port (`vigil-detection/tests/common/sim.rs`) drives
+delay, cadence and freezes included). Its Rust port (`vigil-testgen/src/sim.rs`) drives
 the engine tests.
 
 ## 3. Writing a test
@@ -312,7 +312,7 @@ with `-DVIGIL_BUILD_RUST=ON`) runs both sides and requires, for every C++ test:
 * the same number of expectations — counts can depend on behavior (a loop over evidence), so equal
   counts are themselves evidence of equal behavior;
 * the same frames: `--counts` prints a digest of every frame the test fed to an engine through
-  `tests/sim.h` (`World::frame`), and the Rust simulator (`tests/common/sim.rs`) prints the same
+  `tests/sim.h` (`World::frame`), and the Rust simulator (`vigil-testgen/src/sim.rs`) prints the same
   digest. With the engines proven identical (§9), identical frames mean the Rust test exercises
   exactly what its C++ original does.
 
@@ -322,7 +322,7 @@ python tools\ci\test_parity.py --cpp-dir build\Release --rust-dir rust --markdow
 
 Exceptions are listed, with their reason, in [`tests/test-parity.json`](../tests/test-parity.json):
 tests that touch the C++ settings registry (host code) either use a stand-in of the registry
-(`tests/common/registry.rs`), or leave those expectations to the C++ suite (`host`), and one test
+(`vigil-testgen/src/registry.rs`), or leave those expectations to the C++ suite (`host`), and one test
 (`settings keep unknown keys`) tests the registry alone. The simulator port is itself proven: its
 golden arena equals the committed trace frame for frame, and its random number generators
 reproduce `random.txt`.
@@ -642,6 +642,7 @@ is listed last: both depend on real time, and strict replay compares them exactl
 | Interface | `page_parity.py --preview vigil-app-preview.exe --against VigilPreview.exe`; `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py` | Pages, workflows and declarations on the Rust host equal to those on the C++ host |
 | Fixtures | `runtime_fixtures.py` | Chat language, commands, contexts, configuration scripts, the log's files and lines |
 | Transport | `transport_parity.py` (`--network` also contacts Mojang) | Both transports give the same status, body and error |
+| Session generators | `testgen_parity.py` (`--mode` for one kind, `--count` for fewer) | `vigil-testgen` writes the test sessions of `VigilShadow`, `VigilParity` and `VigilServices` byte for byte, so the frozen references keep their input when those tools are removed |
 
 Every probe run also checks in `vigil.log` that the runtime it is of really drove. The Rust runs of `probe` have no
 `diagnostics.runtime` in their configuration, as a new install, so they prove the default.

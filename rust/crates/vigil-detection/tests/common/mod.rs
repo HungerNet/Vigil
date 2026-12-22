@@ -5,13 +5,12 @@
 //!   failing one is reported with its message and the test continues; [`Expect::finish`] prints
 //!   `expectations <n> <C++ test name>` (read by tools/ci/test_parity.py) and fails the test if any
 //!   expectation failed;
-//! * `rng` — the C++ tests' random number generators; `sim` — tests/sim.h; `scenarios` —
-//!   tests/scenarios.h; `registry` — a stand-in for the C++ settings registry;
+//! * `sim` — the simulated world feeding an engine; `scenarios` — tests/scenarios.h. The simulator, the
+//!   C++ tests' random numbers and the stand-in for the settings registry are `vigil-testgen`'s, which
+//!   the session generators use too;
 //! * [`TempFile`] / [`temp_dir`] — files under `%TEMP%` removed afterwards.
 #![allow(dead_code, unused_macros)]
 
-pub mod registry;
-pub mod rng;
 pub mod scenarios;
 pub mod sim;
 

@@ -6,9 +6,8 @@
 #[macro_use]
 mod common;
 
-use common::registry::{Registry, SettingsSync};
 use common::scenarios::golden_arena;
-use common::sim::{Sim, World, low_hop_step, setup_local};
+use common::sim::World;
 use common::{Expect, TempFile, read_all, repo, without_cr};
 use vigil_detection::config::ConfigRead;
 use vigil_detection::engine::Engine;
@@ -20,6 +19,8 @@ use vigil_formats::config::{ENGINE_CONFIG_MAX_BYTES, EngineConfig, ParamType};
 use vigil_formats::json;
 use vigil_formats::outcome::{self, DEFAULT_TOLERANCE};
 use vigil_formats::trace::{self, TraceHeader, WorldFrame};
+use vigil_testgen::registry::{Registry, SettingsSync};
+use vigil_testgen::sim::{Sim, low_hop_step, setup_local};
 
 fn params() -> ConfidenceParams {
     ConfidenceParams {

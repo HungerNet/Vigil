@@ -12,6 +12,12 @@ Last reviewed in the Rust P8 completion pass (L13 passed on 1.0-dev.31; the C++ 
 | In the probe game the trace switch, *Copy report* and *Open folder* are not exercised | They would replace the clipboard and open Explorer on the machine that runs the tests | L30 (LIVE_VALIDATION §6.11) covers them |
 | The runtime's CTests need `VIGIL_BUILD_RUST` and a JDK, so CI does not run them | CI has no JDK step; the fresh-copy gate runs them locally | P9 Stage 2 |
 
+## Found in L30's live sessions (P9 Stage 2), left as they are
+
+| Item | Why it stays for now | When to revisit |
+|---|---|---|
+| **"matches" in the diagnostics report counts too many.** Leaving a game counts one more match for every world change that follows within 500 ms: the change resets the match, but the context, read from the sidebar only every 500 ms, still says "in game" (`matchtracker`, `game/context`). On L30's C++ tape two SkyWars games count as 5; a lobby change made three world changes in 0.1 s | Both runtimes count the same, and strict replay compares them. Only the number is wrong: the briefing waits 3 s and then asks again whether a match is running | After P9 Stage 3: forget the context when the world changes, with a test of its own |
+
 ## Found in the Rust P9 audit (P9_PLAN.md §1.5)
 
 | Item | Why it stays for now | When to revisit |
@@ -247,7 +253,7 @@ Last reviewed in the Rust P8 completion pass (L13 passed on 1.0-dev.31; the C++ 
 |---|---|---|
 | The Rust side reproduces MSVC `std::sort` (`msvcsort`) | `Marks::all()` and the profile list order equal keys the way MSVC's introsort does above 32 elements | After P5, a stable sort may replace it as a deliberate, reviewed change |
 | Wall clock and local time are injected (`clock`); the default local time is UTC | Rust `std` has no time zones and the workspace allows neither `unsafe` nor dependencies | **Settled in P5:** nothing crosses the ABI. The Rust engine's system clock is the C++ engine's (`GetSystemTimePreciseAsFileTime` both); the only local time the engine's files need is the log timestamp, which the host's `core/log` adds. Local time returns when the profile store (UI-side, C++) is ported |
-| A registry stand-in in the Rust tests (`tests/common/registry.rs`) | Three engine-facing tests go through the C++ settings registry, which is host code | When `core/settings` is ported, replace the stand-in with the real registry |
+| A registry stand-in in the Rust tests (`vigil-testgen/src/registry.rs`) | Three engine-facing tests go through the C++ settings registry, which is host code | When `core/settings` is ported, replace the stand-in with the real registry |
 | `tests/sim.h` hashes every frame a test feeds (`test_framework.h --counts`) | The test parity matrix proves each Rust test feeds the same frames as its C++ original | Kept: the C++ suites live on, driving the Rust engine through the host; remove with them (P7 or when the host is Rust) |
 
 ## Introduced deliberately in Rust P3A (accepted)

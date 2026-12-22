@@ -13,9 +13,7 @@
 #[macro_use]
 mod common;
 
-use common::registry::Registry;
-use common::rng::{Discrete, Mt19937, UniformReal};
-use common::sim::{PI, Sim, World, low_hop_step, setup_local, v3};
+use common::sim::World;
 use common::{Expect, TempFile};
 use vigil_detection::cpp;
 use vigil_detection::engine::Engine;
@@ -25,6 +23,9 @@ use vigil_detection::matchtracker::{GamePhase, MatchTracker, game_phase_name, ma
 use vigil_detection::session::TimelineKind;
 use vigil_detection::types::{GameContext, Vec3, mc};
 use vigil_formats::json::{self, Value};
+use vigil_testgen::registry::Registry;
+use vigil_testgen::rng::{Discrete, Mt19937, UniformReal};
+use vigil_testgen::sim::{PI, Sim, low_hop_step, setup_local, v3};
 
 fn fwd_of(yaw: f64) -> Vec3 {
     let rad = yaw * PI / 180.0;

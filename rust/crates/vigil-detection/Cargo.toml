@@ -10,5 +10,9 @@ publish.workspace = true
 [dependencies]
 vigil-formats = { path = "../vigil-formats" }
 
+# The simulator, random numbers and scenarios of the mirrored suites (tests/common).
+[dev-dependencies]
+vigil-testgen = { path = "../vigil-testgen" }
+
 [lints]
 workspace = true

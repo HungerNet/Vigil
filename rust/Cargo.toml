@@ -10,13 +10,15 @@
 # P7B: `vigil-ui`, the UI toolkit and the `vigil-preview` harness, pixel-identical to the C++ toolkit;
 # not a dependency of `vigil-ffi`, so nothing in Vigil.dll changes until P7C. P8: `vigil-launcher`,
 # Vigil.exe (CMake builds it under the `launcher` profile with the resources and the build's version).
+# P9 Stage 3: `vigil-testgen`, the test sessions every parity instrument replays, as the C++ tools
+# generated them; part of no product.
 #
 #   cargo fmt --check · cargo clippy --all-targets -- -D warnings · cargo test
 #   (from this directory; docs/VALIDATION.md §8)
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime"]
+members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime", "crates/vigil-testgen"]
 
 [workspace.package]
 version = "0.1.0"
