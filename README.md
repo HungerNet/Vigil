@@ -75,90 +75,55 @@ See [docs/TRUST_AUDIT.md](docs/TRUST_AUDIT.md).
 
 ## Build
 
-Requirements: Visual Studio 2022 Build Tools (x64), CMake ≥ 3.20, and a JDK for the JNI headers.
+Requirements: Visual Studio 2022 Build Tools (x64), CMake ≥ 3.20, Rust (`rustup`; the toolchain is pinned in
+`rust/rust-toolchain.toml`), and Python 3 and a JDK for the tests.
 
 ```powershell
-cmake -S . -B build -A x64
+cmake -S . -B build -A x64 -DVIGIL_BUILD_RUST=ON    # without the option: Vigil.exe, Vigil.dll and the launcher's and JNI tests only
 cmake --build build --config Release
-ctest --test-dir build -C Release           # the suites, format fixtures and offline instruments
-build\Release\VigilPreview.exe              # UI + engine with a simulated arena
-build\Release\VigilPreview.exe --shot out.png --page players --player Kestrel --tab evidence --theme 7
-build\Release\VigilShadow.exe --trace tests\traces\golden-arena.vtrace   # a trace through the engine host, as Vigil.dll runs it
+ctest --test-dir build -C Release --output-on-failure   # every test and every comparison with the frozen C++ references
+build\cargo\release\vigil-app-preview.exe           # UI + engine with a simulated arena
+build\cargo\release\vigil-app-preview.exe --shot out.png --page players --player Kestrel --tab evidence --theme 7
 build\Release\Vigil.exe --self-check report.json   # verifies the exe and its embedded runtime; starts nothing
-python tools\ci\launcher_parity.py --build build\Release --rust-dir build\cargo\launcher --scratch build\launcher-parity   # the Rust launcher against the C++ launcher's frozen references
-build\Release\VigilParity.exe parity.txt           # full engine state over the scenario corpus (compare two builds)
-build\Release\VigilServices.exe --all --fixtures tests\fixtures\services --reference tests\fixtures\services-reference   # the Rust services as Vigil.dll runs them, against the C++ services' frozen results
 
-# Rust (rust/; toolchain pinned in rust/rust-toolchain.toml)
 cd rust; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test --release; cd ..
-rust\target\release\replay-check.exe tests\traces\golden-arena.vtrace tests\traces\golden-arena.expect.json --strict --engine
-python tools\ci\cross_formats.py --cpp build\Release\VigilFormats.exe --rust rust\target\release\vigil-fmt.exe --fixtures tests\fixtures --work build\round-trips
-python tools\ci\toolkit_parity.py --rust rust\target\release\vigil-preview.exe --scenes tests\fixtures\ui\gallery --work build\toolkit-parity
-python tools\ci\page_parity.py --preview build\Release\VigilPreview.exe --work build\page-parity   # the interface against the C++ interface's frozen references (also ui_workflows.py, ui_switch.py, ui_declarations.py)
+build\cargo\release\replay-check.exe tests\traces\golden-arena.vtrace tests\traces\golden-arena.expect.json --strict --engine
+python tools\ci\runtime_parity.py probe --dll build\Release\Vigil.dll --host build\Release\VigilProbeHost.dll --harness build\cargo\release\vigil-runtime-harness.exe --work build\probe   # Vigil.dll in a real JVM over Java stand-ins of the game
 ```
 
-`-DVIGIL_RUST_ENGINE=ON` (the default; needs cargo) builds the Rust engine, **Vigil's detection
-engine** (RUST_PLAN P5; Status → Diagnostics "Engine", "Engine view"), and everything that runs it:
-`Vigil.dll`, the preview, the tools and the engine host tests (`shadow_tests`, `host_tests`,
-`VigilShadow`), and the Rust services, **Vigil's utilities and identity tools**
-(RUST_PLAN P7A; Status → Diagnostics "Services"; `feature_tests`, `services_tests`, `VigilServices`),
-and the Rust interface, **Vigil's only interface** (RUST_PLAN P7C; Status → Diagnostics "Interface";
-the C++ interface was removed in P7C-1 — a failure restarts the interface once, a second one stops it
-while detection continues). Since the P7D switch the runtime's chat alerts, briefing, highlight and
-`/vigil <player>` read the Rust engine through queries (`VigilShadow --runtime`, CTest
-`shadow_runtime`); since the P7D completion (RUST_PLAN P7, complete) there is no C++ copy of the
-engine's state left — the C++ view and the C++ engine model were removed (C ABI 8).
-It needs `rust/.cargo/config.toml` (the static CRT) and refuses to configure without it. Without it
-only the toolkit fixtures build (the C++ engine was removed when P5 completed, the C++ services when
-P7A completed, the C++ interface at P7C-1). `-DVIGIL_BUILD_RUST=ON` makes `cmake --build` build the
-Rust tools and adds the Rust tests, the format round trips, engine parity (against the C++ engine's
-frozen outputs, `tests/fixtures/engine-reference`), test parity and services parity (against the C++
-services' frozen results, `tests/fixtures/services-reference`) to CTest, and the interface's
-references (`tests/fixtures/ui-reference`, frozen from the C++ interface and toolkit before their
-removal): the gallery (every scene × 9 themes × 2 scales through the Rust toolkit), the pages (every
-view × 9 themes × 3 scales, key sequences, search queries, tolerance 0, with their probes), the
-workflows, the settings declarations, and the interface's failure handling (the GL instruments
-skipped without OpenGL framebuffer objects).
+Vigil is a Rust program with a C++ platform layer. `Vigil.exe`, the launcher, is Rust. `Vigil.dll` is
+`src/platform` in C++ — the DLL's entry, the `SwapBuffers` and window hooks, the version guard — and one
+Rust library, `vigil_runtime.lib`, with everything else: the game runtime, the detection engine, the
+utilities and identity tools, and the interface. Each part replaced a C++ one that was removed
+([RUST_PLAN.md](RUST_PLAN.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
+and `tests/probe-game/expected`, and CTest compares with it on every build
+([docs/VALIDATION.md](docs/VALIDATION.md)). The tests that draw are skipped without OpenGL framebuffer
+objects, the probe game without a JDK.
 
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
-`Vigil.dll`. Since RUST_PLAN P8 it is **the Rust launcher** (`rust/crates/vigil-launcher`, built by
-CMake through cargo with the launcher's resources; CTest `launcher_parity` compares it with the
-behaviour, frames and frame cost frozen from the C++ launcher, `tests/fixtures/launcher-reference`). The
-C++ launcher and the C++ UI toolkit were removed at the P8 completion. The version comes from
-`version.yaml`. The Java shims (`src/game/bytecode/`) are
+`Vigil.dll`. CMake builds it through cargo with the launcher's resources (`rust/crates/vigil-launcher`). The
+version comes from `version.yaml`. The Java shims (`java/classes/`, embedded in the Rust runtime) are
 generated from `java/src` with `python tools/build_java.py`; brand assets with
 `python tools/make_brand_assets.py`. CI and releases: [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
 ## Layout
 
 ```
-src/core/        logging, JSON, paths, typed settings registry                  (vigil_core)
-src/detection/   the engine's configuration and its documents, the registry binding,
-                 frame types, traces — the engine itself is Rust                 (vigil_detection)
-src/utilities/   the utilities' settings and activity log (the utilities are Rust) (vigil_services)
-src/identity/    the identity façade (a view of the Rust service); src/net/ HTTPS (vigil_services)
-src/game/        Minecraft adapter over JNI: sampler, context, chat, utilities, alerts, highlight
-src/platform/    DLL bootstrap, render/input hooks, the runtime's half of the version guard
-src/shadow/      the engine host (the Rust engine, its configuration, the runtime's queries,
-                 restart and stop), its C ABI header and wrapper; the services driver
-                 (the Rust services, their clients and the identity view); the interface
-                 driver (the Rust interface, its restart and stop), its host bridge and settings
-tests/           the host code's, the engine host's and the services' suites (the engine's are
-                 Rust), shared framework, simulator, scenario corpus and generators, golden trace, fixtures shared with
-                 Rust, the C++ engine's, services', interface's and launcher's frozen outputs
-                 (tests/fixtures/*-reference); the launcher instruments' probe game and test runtimes
-tools/           preview harness, parity probe, engine host offline, services harness, format
-                 fixtures, CI checks, Java and brand asset builders
-rust/            Cargo workspace: vigil-formats (every file format, byte-compatible),
-                 vigil-detection (the engine — ported from C++ and proven identical to it — with
-                 marks, profiles, history, journal, log channel; every C++ engine test mirrored by
-                 name; replay-check, vigil-parity), vigil-services (utilities and identity tools,
-                 driving Vigil since P7A), vigil-ui (the UI toolkit, pixel-identical to
-                 the C++ toolkit it replaced, and the vigil-preview harness), vigil-app (the interface:
-                 pages, HUD, shell, search, records; Vigil's only interface since P7C-1), vigil-ffi
-                 (the C ABI), vigil-jni (P9: JNI bindings, the
-                 recording proxy and the runtime tape), vigil-runtime (P9: vigil_runtime.lib, the one
-                 Rust library linked into Vigil.dll) and vigil-launcher (Vigil.exe since P8, and its harness)
+src/platform/    the C++ platform layer of Vigil.dll: entry, render and window hooks, the
+                 runtime's half of the version guard, the tape of its calls
+java/            the Java shims Vigil defines in the game (source and compiled classes)
+rust/            Cargo workspace (rust/README.md): vigil-runtime (the game runtime; the one Rust
+                 library linked into Vigil.dll, and its replay harness and preview), vigil-jni
+                 (JNI bindings, the recording proxy, the runtime tape), vigil-detection (the engine),
+                 vigil-services (utilities and identity tools), vigil-app (the interface),
+                 vigil-ui (its toolkit), vigil-formats (every file format), vigil-ffi (the
+                 boundary between the runtime and the engine, services and interface),
+                 vigil-launcher (Vigil.exe), vigil-testgen (generated test sessions)
+tests/           golden trace, fixtures and the C++ code's frozen results
+                 (tests/fixtures/*-reference), the probe game (tests/probe-game), the JNI tests
+                 (tests/jni), the launcher's test programs (tests/launcher)
+tools/           the comparison instruments and repository checks (tools/ci), Java and brand
+                 asset builders
 docs/            architecture, validation, release process, audits and reports
 ```
 
@@ -180,7 +145,9 @@ docs/            architecture, validation, release process, audits and reports
 [P7D](P7D_PLAN.md), [report](docs/RUST_P7D_REPORT.md);
 [P7D completion](P7D_COMPLETION_PLAN.md), [report](docs/RUST_P7D_COMPLETION_REPORT.md);
 [P8](P8_PLAN.md), [report](docs/RUST_P8_REPORT.md);
-[P8 completion](P8_COMPLETION_PLAN.md), [report](docs/RUST_P8_COMPLETION_REPORT.md)) ·
+[P8 completion](P8_COMPLETION_PLAN.md), [report](docs/RUST_P8_COMPLETION_REPORT.md);
+[P9](P9_PLAN.md), [report](docs/RUST_P9_REPORT.md);
+[P9 completion](P9_COMPLETION_PLAN.md), [report](docs/RUST_P9_COMPLETION_REPORT.md)) ·
 [Tech debt](docs/TECH_DEBT.md)
 
 **Design and earlier passes:** [Quality report](docs/QUALITY_REPORT.md) ·

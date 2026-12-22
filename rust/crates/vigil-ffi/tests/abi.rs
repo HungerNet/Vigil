@@ -8,7 +8,7 @@
 //! completion): a marks edit through the ABI is the interface's own edit, and the parity readouts are
 //! `vigil-parity`'s.
 
-#![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the C++ host does
+#![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the runtime does
 
 use std::path::Path;
 
@@ -24,7 +24,7 @@ fn golden() -> Vec<WorldFrame> {
     trace::read(&bytes).expect("golden trace parses").frames
 }
 
-/// A frame laid out as the C++ host lays it out (`shadow.cpp`), borrowing `f`.
+/// A frame laid out as the runtime lays it out, borrowing `f`.
 struct Marshalled {
     players: Vec<VigilRsPlayerFrame>,
     chat: Vec<VigilRsStr>,

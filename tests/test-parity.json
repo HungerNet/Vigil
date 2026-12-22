@@ -1,13 +1,13 @@
 {
   "kind": "vigil-test-parity",
   "format": 1,
-  "about": "Every C++ engine test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). Tests not listed here are mirrored in full: the Rust test counts the same expectations and feeds the engine the same frames. Listed tests say what differs and why. Since the C++ engine was removed (RUST_PLAN.md P5) the C++ suites drive the Rust engine through the engine host; the tests of removed C++ units are 'retired': their last C++ run (8a3d2b4, --counts) is recorded here and their Rust twin must still match it. Since RUST_PLAN.md P6 the services suite (features) is in the matrix too, mirrored in rust/crates/vigil-services (a suite's 'crate'). Since the C++ services were removed (RUST_PLAN.md P7A completion) the features suite drives the Rust services through the DLL's driver and façade, with its names and expectation counts unchanged. Since RUST_PLAN.md P7B the UI toolkit's suite (ui_logic) is in the matrix; since P7C it is mirrored in full in rust/crates/vigil-app (the pages' suspicion module over the engine, and the vigil-ui toolkit beneath it). Since P7C-1 (the C++ interface removed) the whole ui_logic suite is retired: its C++ executable no longer exists ('retired': true on the suite), and each of its tests is matched against its last C++ run (1.0-dev.28). Since the P7D completion (the C++ engine model removed) the detection, validation and records suites are retired too ('retired': true; their last C++ run, 30bde92 = 1.0-dev.29, --counts, is each test's record, whatever its class). Their settings-registry expectations (the 'host' counts) run in the C++ host suite (tests/host_tests.cpp), which tests host code only and has no Rust twin.",
+  "about": "Every C++ engine, services and interface test has a Rust counterpart of the same name (P3B_PLAN.md section 2.1, tools/ci/test_parity.py). No C++ suite is left: each test's last C++ run (--counts) is its record here, and its Rust counterpart must count the same expectations, minus the 'host' ones, and feed the engine the same frames. Classes: 'retired' is mirrored in full; 'partial' leaves the 'host' expectations, which tested host code, to the tests named in 'removed'; 'stand-in' uses a stand-in for something only C++ had; 'host' tested host code only and has no counterpart of its name. Last runs: 8a3d2b4 (the units removed with the C++ engine, 1.0-dev.20), 1.0-dev.28 (ui_logic, removed with the C++ interface), 30bde92 (detection, validation and records, removed with the C++ engine model, 1.0-dev.29), 227451b (features, removed with the C++ runtime, 1.0-dev.34). 'removed' is the same for the suites and comparisons that had no counterparts of the same names.",
   "suites": {
-    "detection": {"cpp": "detection_tests", "rust": "detection", "retired": true},
-    "validation": {"cpp": "validation_tests", "rust": "validation", "retired": true},
-    "records": {"cpp": "records_tests", "rust": "records", "retired": true},
-    "features": {"cpp": "feature_tests", "rust": "features", "crate": "vigil-services"},
-    "ui_logic": {"cpp": "ui_logic_tests", "retired": true, "rust": "ui_logic", "crate": "vigil-app"}
+    "detection": {"crate": "vigil-detection", "rust": "detection"},
+    "validation": {"crate": "vigil-detection", "rust": "validation"},
+    "records": {"crate": "vigil-detection", "rust": "records"},
+    "features": {"crate": "vigil-services", "rust": "features"},
+    "ui_logic": {"crate": "vigil-app", "rust": "ui_logic"}
   },
   "tests": [
     {
@@ -16,7 +16,7 @@
       "class": "partial",
       "host": 5,
       "cpp": {"expectations": 10, "frames": ["14650fb0739d0383", 0]},
-      "why": "The JSON half is mirrored on vigil-formats. The other five expectations tested the C++ settings registry (Setting::set step snapping and clamping, Settings::save/load), host code (core/settings) that stays in C++: since the P7D completion they run in the C++ host suite (tests/host_tests.cpp, 'settings registry'). The C++ suite was retired at the P7D completion; matched against its last run (30bde92)."
+      "why": "The JSON half is mirrored on vigil-formats. The other five expectations tested the C++ settings registry (Setting::set step snapping and clamping, Settings::save/load), host code (core/settings): from the P7D completion they ran in the C++ host suite ('settings registry'), whose line in 'removed' names the Rust registry's tests. The C++ suite was retired at the P7D completion; matched against its last run (30bde92)."
     },
     {
       "suite": "detection",
@@ -48,7 +48,7 @@
       "class": "partial",
       "host": 1,
       "cpp": {"expectations": 5, "frames": ["91888448a6aa8ffd", 600]},
-      "why": "Mirrored except 'running engines never touches the settings registry': the C++ expectation guarded the global registry; the Rust crate has no registry an engine could touch. The C++ suite was retired at the P7D completion (30bde92 record); the host suite (tests/host_tests.cpp, 'engine host leaves the registry alone') keeps the guard on the product path."
+      "why": "Mirrored except 'running engines never touches the settings registry': the C++ expectation guarded the global registry; the Rust crate has no registry an engine could touch. The C++ suite was retired at the P7D completion (30bde92 record); the C++ host suite kept the guard on the product path ('engine host leaves the registry alone'; its line in 'removed')."
     },
     {
       "suite": "records",
@@ -56,35 +56,39 @@
       "class": "host",
       "host": 5,
       "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
-      "why": "Tests only the C++ settings registry's file handling (core/settings), which stays in C++: since the P7D completion it runs in the C++ host suite (tests/host_tests.cpp, 'settings keep unknown keys'), with the same five expectations. No Rust counterpart until the core layer is ported (RUST_PLAN.md P9). The records suite was retired at the P7D completion; its record is the last run (30bde92)."
+      "why": "Tests only the C++ settings registry's file handling (core/settings). From the P7D completion it ran in the C++ host suite ('settings keep unknown keys'), with the same five expectations; that suite's line in 'removed' names the Rust registry's test (RUST_PLAN.md P9). The records suite was retired at the P7D completion; its record is the last run (30bde92)."
     },
     {
       "suite": "features",
       "name": "identity service",
       "class": "stand-in",
       "host": 0,
-      "why": "The C++ test turns the number denicker on and sets a Bordic key through the C++ settings registry (host code, core/settings) that the Rust service reads through its host callback, as in Vigil.dll; the Rust twin gives its service the same values as its Config (RUST_PLAN.md P6: the services receive settings as values). Every expectation is about the service: since the P7A completion both run the threaded Rust service with an injected fetcher (the C++ test through the DLL's driver and façade)."
+      "why": "The C++ test turns the number denicker on and sets a Bordic key through the C++ settings registry (host code, core/settings) that the Rust service reads through its host callback, as in Vigil.dll; the Rust twin gives its service the same values as its Config (RUST_PLAN.md P6: the services receive settings as values). Every expectation is about the service: since the P7A completion both run the threaded Rust service with an injected fetcher (the C++ test through the DLL's driver and façade).",
+      "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]}
     },
     {
       "suite": "features",
       "name": "who triggers",
       "class": "stand-in",
       "host": 0,
-      "why": "Since the C++ services were removed (P7A completion) the C++ test runs the product path: its five trigger expectations ask a fresh, enabled Auto Who (the Rust services through the DLL's client and driver) whether the line schedules /who — what the trigger match decides there; the Rust twin calls the matcher directly. The other four are the same calls on both sides."
+      "why": "Since the C++ services were removed (P7A completion) the C++ test runs the product path: its five trigger expectations ask a fresh, enabled Auto Who (the Rust services through the DLL's client and driver) whether the line schedules /who — what the trigger match decides there; the Rust twin calls the matcher directly. The other four are the same calls on both sides.",
+      "cpp": {"expectations": 9, "frames": ["14650fb0739d0383", 0]}
     },
     {
       "suite": "features",
       "name": "party chat detector",
       "class": "stand-in",
       "host": 0,
-      "why": "Since the P7A completion the C++ test runs the product path: its three parse expectations feed two lines to a fresh party detector (the Rust services through the DLL's client) and read the announcement (the parsed name first, or no party); the Rust twin calls the parsers directly. The other four are the same calls on both sides."
+      "why": "Since the P7A completion the C++ test runs the product path: its three parse expectations feed two lines to a fresh party detector (the Rust services through the DLL's client) and read the announcement (the parsed name first, or no party); the Rust twin calls the parsers directly. The other four are the same calls on both sides.",
+      "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]}
     },
     {
       "suite": "features",
       "name": "identity helpers",
       "class": "stand-in",
       "host": 0,
-      "why": "Since the P7A completion the C++ test keeps the UI's helpers (uuidVersion, normalizeUuid: four expectations, the same as the twin's) and reads the rest through the identity façade driven by the Rust service: the textures a nicked player is seen with, every hash of the frozen nick-pool fixture recognised (the embedded pool), and the counter each chat line gives the player it names; the Rust twin calls the decoder, the pool and the parsers directly."
+      "why": "Since the P7A completion the C++ test keeps the UI's helpers (uuidVersion, normalizeUuid: four expectations, the same as the twin's) and reads the rest through the identity façade driven by the Rust service: the textures a nicked player is seen with, every hash of the frozen nick-pool fixture recognised (the embedded pool), and the counter each chat line gives the player it names; the Rust twin calls the decoder, the pool and the parsers directly.",
+      "cpp": {"expectations": 12, "frames": ["14650fb0739d0383", 0]}
     },
     {
       "suite": "detection",
@@ -509,31 +513,34 @@
       "host": 0,
       "cpp": {"expectations": 12, "frames": ["26209cb3c796e54e", 600]},
       "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
+    },
+    {
+      "suite": "features",
+      "name": "auto who disabled means disabled",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+      "why": "The C++ suite was removed with the C++ side of the services (1.0-dev.35); matched against its last run (227451b)."
+    },
+    {
+      "suite": "features",
+      "name": "queue party detector",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+      "why": "The C++ suite was removed with the C++ side of the services (1.0-dev.35); matched against its last run (227451b)."
+    },
+    {
+      "suite": "features",
+      "name": "fast buy menu",
+      "class": "retired",
+      "host": 0,
+      "cpp": {"expectations": 2, "frames": ["14650fb0739d0383", 0]},
+      "why": "The C++ suite was removed with the C++ side of the services (1.0-dev.35); matched against its last run (227451b)."
     }
   ],
-  "retiring": {
-    "about": "The C++ code that is left leaves with RUST_PLAN.md P9 (Stage 3), and these suites and comparisons with it. One line per C++ test says what stands for it, and tools/ci/test_parity.py checks each while the suites still run: a 'twin' (the Rust tests in 'rust', each '<crate> <lib, or the file in tests/> <test>'), an 'instrument' (the CTests in 'instruments', none of them in 'leaving'), or 'nothing left' (the reason only). 'cpp' is the C++ test's run (--counts), as in the matrix above. When a suite is removed, mark it 'retired': its lines stay as records.",
-    "suites": {
-      "host": {"cpp": "host_tests"},
-      "shadow": {"cpp": "shadow_tests"},
-      "services": {"cpp": "services_tests"},
-      "features": {"cpp": "feature_tests"}
-    },
-    "leaving": [
-      "host",
-      "shadow",
-      "services",
-      "features",
-      "runtime_log",
-      "format_fixtures",
-      "format_round_trips",
-      "shadow_mode",
-      "shadow_runtime",
-      "services_mode",
-      "runtime_probe",
-      "runtime_probe_plain",
-      "runtime_probe_shadow"
-    ],
+  "removed": {
+    "about": "The C++ suites and comparisons that left with the C++ runtime (RUST_PLAN.md P9, 1.0-dev.35). One line per test says what stands for it, and tools/ci/test_parity.py checks that it is there and passes: a 'twin' (the Rust tests in 'rust', each '<crate> <lib, or the file in tests/> <test>'), an 'instrument' (the CTests in 'instruments'), or 'nothing left' (the reason only). 'cpp' is the C++ test's last run (227451b, --counts).",
     "tests": [
       {
         "suite": "host",
@@ -1032,10 +1039,9 @@
         "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
         "rust": ["vigil-services features identity_service"],
         "why": "The matrix above already holds the twin to the same name and expectations."
-      }
-    ],
-    "comparisons": [
+      },
       {
+        "suite": "comparison",
         "name": "runtime_log",
         "class": "instrument",
         "rust": [
@@ -1048,10 +1054,11 @@
         "why": "The C++ writer's files and lines are frozen (tests/fixtures/runtime/log.txt) and the Rust writer must give them; the data folder's rules are paths::tests'. Nothing is left of a null channel: a Rust channel is bytes."
       },
       {
+        "suite": "comparison",
         "name": "runtime_text",
         "class": "instrument",
         "instruments": ["runtime_fixtures"],
-        "why": "The outputs of the C++ text helpers, registry and log are frozen (text.txt, config-scripts.txt, log.txt) and the Rust runtime must give each. Its other mode, --http, is the C++ side of transport_parity.py."
+        "why": "The outputs of the C++ text helpers, registry and log are frozen (text.txt, config-scripts.txt, log.txt) and the Rust runtime must give each. Its other mode, --http, was the C++ side of transport_parity.py (tests/fixtures/runtime/transport.txt)."
       }
     ]
   }

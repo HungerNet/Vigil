@@ -1,6 +1,6 @@
 [package]
 name = "vigil-runtime"
-description = "Vigil's game runtime in Rust (RUST_PLAN.md P9): the adapter, runtime, registry, log, drivers and transport; vigil_runtime.lib, the one Rust library linked into Vigil.dll and every C++ instrument"
+description = "Vigil's game runtime in Rust (RUST_PLAN.md P9): the adapter, runtime, registry, log, drivers and transport; vigil_runtime.lib, the one Rust library linked into Vigil.dll"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,18 +17,19 @@ vigil-app = { path = "../vigil-app" }
 vigil-ui = { path = "../vigil-ui", default-features = false }
 
 [lib]
-# vigil_runtime.lib (P9_PLAN.md §3): it contains vigil-ffi's C ABI (ABI 1-8) and the runtime's (ABI 9),
-# so a C++ binary links one Rust static library. The rlib lets the harness and tests call it in-process.
+# vigil_runtime.lib (P9_PLAN.md §3), linked into Vigil.dll: the C++ platform calls it through ABI 10
+# (src/platform/vigil_runtime_abi.h). The rlib lets the harness and tests call it in-process.
 name = "vigil_runtime"
 crate-type = ["staticlib", "rlib"]
 
-# Tape tools (P9_PLAN.md §4.2): `dump` and `check` a tape; `replay` runs the Rust runtime against one
-# (from Stage 1 step 3, when the runtime is ported).
+# Tape tools (P9_PLAN.md §4.2): `dump` and `check` a tape, `replay` it through this runtime; and the runtime's
+# own parts against the frozen references of the C++ code.
 [[bin]]
 name = "vigil-runtime-harness"
 path = "src/bin/vigil-runtime-harness.rs"
 
-# The interface through the runtime's own host and drivers (P9_PLAN.md §4.5, V11): VigilPreview's twin.
+# The interface through the runtime's own host and drivers (P9_PLAN.md §4.5, V11): a window, or pictures
+# and probes for the interface's instruments.
 [[bin]]
 name = "vigil-app-preview"
 path = "src/bin/vigil-app-preview.rs"

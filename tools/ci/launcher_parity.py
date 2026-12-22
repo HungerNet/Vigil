@@ -23,7 +23,7 @@ replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882
 Instruments (the Rust launcher against the references; with --cpp-dir also against the C++ launcher, byte
 for byte, tolerance 0):
   about      the harness's "<version> <build>" and the executable's --version output agree; the executable is
-             described "Vigil <version> ", which Windows does not shorten on the taskbar
+             described "Vigil <version>.exe", which Windows shortens to "Vigil <version>" for a taskbar pin
   selfcheck  --self-check on intact and damaged copies of the executable (resources rewritten with
              UpdateResourceW): exit codes and reports; references masked (version, build, hashes)
   render     every scene of tests/launcher/scenes.json at every scale: raw pixels and probes (buttons,
@@ -167,9 +167,10 @@ def inst_about(t: Tools, a) -> None:
         if side is not t.rust:
             continue  # the C++ launcher's description ended with the version
         shown = file_description(side.exe)
-        cut = ctypes.create_unicode_buffer(shown, 260)
+        # As Windows names a new pin: the spaces at the end go first, then what looks like an extension.
+        cut = ctypes.create_unicode_buffer(shown.rstrip(), 260)
         ctypes.WinDLL("shlwapi").PathRemoveExtensionW(cut)
-        if shown != f"Vigil {v} " or cut.value != shown:
+        if cut.value != f"Vigil {v}":
             fail(f"{side.exe.name} is described {shown!r}, which a taskbar pin shows as {cut.value!r}")
         else:
             print(f"  {side.name}: a taskbar pin shows {cut.value!r}")

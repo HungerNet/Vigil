@@ -1,5 +1,5 @@
-//! tests/scenarios.h for the mirrored suites: `vigil-testgen`'s golden arena, its frames counted for the
-//! test parity matrix as the C++ suites count them.
+//! The golden arena for the mirrored suites: `vigil-testgen`'s, its frames counted for the
+//! test parity matrix as the C++ suites counted them.
 
 use vigil_detection::types::WorldFrame;
 

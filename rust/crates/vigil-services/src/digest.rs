@@ -1,9 +1,9 @@
-//! State digests of the services, the twin of `src/shadow/services_digest.cpp`: the same fields, in
-//! the same order, hashed the same way as the engine's shadow digests (`vigil-detection` `digest`):
+//! State digests of the services, hashed as the engine's (`vigil-detection` `digest`):
 //! integers as `i64` words, floating point as the bits of the `f64`, booleans as 0/1 words, strings
 //! as their length and then byte by byte; every step `h ← mix((h ^ x) · P)`, `mix(h) = h ^ (h >> 32)`.
 //!
-//! The shadow compares them after every event (P6_PLAN.md §3.3): a utility object in full; the
+//! The services script gives them after every event (P6_PLAN.md §3.3), and the frozen results hold them, so the
+//! fields and their order cannot change: a utility object in full; the
 //! identity service's globals (statistics, the job queue, announcements, counts) and the profiles the
 //! event touched; at the end of a session, everything.
 

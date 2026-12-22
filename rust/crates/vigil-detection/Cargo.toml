@@ -1,6 +1,6 @@
 [package]
 name = "vigil-detection"
-description = "Vigil's detection engine in Rust (RUST_PLAN.md P3A): a behavior-preserving port of src/detection, proven against the C++ engine by full-state parity"
+description = "Vigil's detection engine in Rust (RUST_PLAN.md P3A): a behavior-preserving port of the C++ engine, still compared with its frozen results by full-state parity"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

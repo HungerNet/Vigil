@@ -1,13 +1,13 @@
 //! What the interface needs from outside Rust (P7C_PLAN.md D7, D9, D10): the host answers queries and
-//! performs actions. In `Vigil.dll` the host is the C++ runtime behind the C ABI (`vigil_rs_ui_*`,
-//! `src/shadow/rust_ui.cpp`); its answers are `wire` records. Tests use their own hosts.
+//! performs actions. In `Vigil.dll` the host is the runtime (vigil-runtime `ui_host.rs`), behind vigil-ffi's
+//! `vigil_rs_ui_*`; its answers are `wire` records. Tests use their own hosts.
 //!
 //! The typed accessors below decode the records; a record that cannot be read gives the default (the
 //! C++ `ui::Host` defaults: nothing hosted, no face, no identity profile).
 
 use crate::wire::{Bad, Reader, Writer};
 
-/// The queries (`VIGIL_RS_UI_Q_*` in `vigil_rs.h`).
+/// The queries. A number keeps its meaning: the runtime tapes hold them (19 was the JNI shadow's).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Query {
@@ -23,7 +23,6 @@ pub enum Query {
     MarksPath = 16,
     Version = 17,
     LogRecent = 18,
-    JniShadow = 19,
     IdentityFind = 20,
     IdentityFindByName = 21,
     IdentityNicked = 22,
@@ -521,25 +520,6 @@ fn read_activity(r: &mut Reader<'_>) -> Result<Vec<ActivityEntry>, Bad> {
 /// `Host::runtimeStatus`.
 pub fn runtime_status(h: &mut dyn Host) -> RuntimeStatus {
     decode(&h.query(Query::RuntimeStatus, &[]), read_status)
-}
-
-/// P9 (P9_PLAN.md §4.3): the live JNI shadow's Diagnostics row, shown only while a shadow started.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct JniShadowInfo {
-    pub running: bool,
-    pub value: String,
-    pub detail: String,
-}
-
-/// The JNI shadow's row, or `None` (no shadow: the preview, the Rust runtime driving).
-pub fn jni_shadow(h: &mut dyn Host) -> Option<JniShadowInfo> {
-    let bytes = h.query(Query::JniShadow, &[]);
-    if bytes.is_empty() {
-        return None;
-    }
-    let mut r = Reader::new(&bytes);
-    let info = (|| Ok::<_, Bad>(JniShadowInfo { running: r.bool()?, value: r.string()?, detail: r.string()? }))();
-    info.ok()
 }
 
 /// `Host::traceInfo`.

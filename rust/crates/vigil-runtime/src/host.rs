@@ -1,7 +1,7 @@
 //! The engine host (`src/shadow/host.cpp`, `engine_queries.cpp`): it starts the Rust engine, keeps its
 //! configuration pushed and verified, runs its frames, restarts it once after a failure, and answers the
 //! runtime's reads from the engine's query records. Calls go through `sys::engine` in the order and with the
-//! arguments the C++ host uses, so the two runtimes' tapes match.
+//! arguments the C++ host used, so the frozen tapes match.
 
 use crate::clock::{micros, steady_now};
 use crate::declarations::engine_declaration;
@@ -33,7 +33,7 @@ pub struct HostFiles {
 /// Where the engine's own log lines go (`HostOptions::log`); `None` writes them to the Vigil log.
 pub type LogSink = Box<dyn FnMut(&[u8], &[u8]) + Send>;
 
-/// `afterRustCall`: runs after each successful engine step (the shadow's comparisons).
+/// `afterRustCall`: runs after each successful engine step (the instruments' digests).
 pub type AfterRustCall = Box<dyn FnMut(&mut RustEngine) + Send>;
 
 pub struct HostOptions {
@@ -742,7 +742,7 @@ mod tests {
         h
     }
 
-    // tests/shadow_tests.cpp's failure policy: "a failed engine restarts", "a second failure stops the
+    // The C++ host suite's failure policy: "a failed engine restarts", "a second failure stops the
     // engine", "a foreign configuration restarts the engine", "an engine that cannot start".
     #[test]
     fn a_failed_engine_restarts_once_then_stops() {

@@ -6,8 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# Only the workspace's own crates (P6_PLAN.md §3.1): vigil-formats is the JSON layer that is already
-# byte-exact with src/core/json.
+# Only the workspace's own crates (P6_PLAN.md §3.1): vigil-formats is the JSON layer, byte-exact
+# with the C++ one it replaced.
 [dependencies]
 vigil-formats = { path = "../vigil-formats" }
 

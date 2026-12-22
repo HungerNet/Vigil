@@ -3,9 +3,10 @@
 The last stage of P9 ([P9_PLAN.md](P9_PLAN.md) §5, Stage 3): remove the C++ game runtime, everything that
 only served it, and the two switches between the runtimes. Release **1.0-dev.35**.
 
-**Status: prepared.** §4.1 is done: it adds and freezes, and removes nothing. Stage 2 is released (1.0-dev.34, Rust
-drives, 2026-12-22), and **L31** passed on it (on one Lunar Client build, by the user's decision: P9_PLAN §8). The
-removal (§4.2) comes next. P10 ([P10_PLAN.md](P10_PLAN.md)) is not in scope.
+**Status: the removal is made; the release and L32 are open.** §4.1 (the preparation) and §4.2 (the removal) are done;
+the results of §6 and §7 are in the [report](docs/RUST_P9_COMPLETION_REPORT.md), and so is what turned out differently from
+this plan. Before it, Stage 2 was released (1.0-dev.34, Rust drives, 2026-12-22), and **L31** passed on it (on one Lunar
+Client build, by the user's decision: P9_PLAN §8). P10 ([P10_PLAN.md](P10_PLAN.md)) is not in scope.
 
 P9_PLAN §12 is the first inventory. This plan checks it against the tree at commit `5675331` (1.0-dev.33) and
 corrects it.

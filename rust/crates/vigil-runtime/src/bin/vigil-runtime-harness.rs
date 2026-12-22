@@ -9,24 +9,24 @@
 //!                              The runtime's data folder is DIR\data (default: a folder in the temp folder)
 //!
 //!   host <plans|-> [--expect host-sessions.txt] [--work DIR]
-//!                              every session of `VigilShadow --plans` through this runtime's engine host
-//!                              (V11): its line must be the frozen reference's (`VigilShadow --primary`)
-//!   text <text.txt>            the runtime's pure text helpers on the inputs of `runtime_text`'s output
+//!                              every session of `vigil-testgen host` through this runtime's engine host
+//!                              (V11): its line must be the frozen reference's
+//!   text <text.txt>            the runtime's pure text helpers on the inputs of the frozen file
 //!                              (V10): every line must be the C++ runtime's
 //!   config-scripts <config-scripts.txt> [--work DIR]
 //!   log <log.txt> [--work DIR]
 //!                              the registry's scripts (V12): every config.json must be the C++ registry's
 //!   runtime <plans|-> [--expect runtime-outputs.txt] [--work DIR]
 //!                              the runtime's decisions on the engine's answers after every frame (V10),
-//!                              against the frozen outputs (`VigilShadow --runtime`)
+//!                              against the frozen outputs
 //!
 //!   services <plans|-> [--expect sessions-*.txt]
-//!                              every session of `VigilServices --plans` through this runtime's utility clients
+//!                              every session of `vigil-testgen services` through this runtime's utility clients
 //!                              and services driver (V11): events, results and answers, against the frozen
 //!                              reference (tests/fixtures/services-reference)
 //!
-//!   http <timeout ms> <url> ...  this runtime's HTTPS transport on each URL (V17), one line per URL as
-//!                              `runtime_text --http` writes for the C++ one (tools/ci/transport_parity.py).
+//!   http <timeout ms> <url> ...  this runtime's HTTPS transport on each URL (V17), one line per URL
+//!                              (tools/ci/transport_parity.py).
 //!                              The only command that uses the network
 //!
 //! Exit codes: 0 success, 1 a failed check, 2 a usage or file error.

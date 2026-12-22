@@ -533,8 +533,8 @@ log Vigil.exe <version> (build <build>) starting
 log updated a pinned taskbar label to Vigil <version>
 log updated a pinned taskbar label to Vigil <version>
 pinned Other.lnk | <work>\exe\Other.exe | Other
-pinned Vigil <version> (2).lnk | <work>\exe\Vigil.exe | Vigil <version> 
-pinned Vigil <version> .lnk | <work>\EXE\Vigil.exe | Vigil <version> 
+pinned Vigil <version> (2).lnk | <work>\exe\Vigil.exe | Vigil <version>
+pinned Vigil <version>.lnk | <work>\EXE\Vigil.exe | Vigil <version>
 pinned readme.txt | unreadable
 == pinned-collision
 step 0 done | Version <version>
@@ -550,8 +550,8 @@ file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log updated a pinned taskbar label to Vigil <version>
 pinned Vigil <version> (2).lnk | <work>\exe\Elsewhere2.exe | Someone else's too
-pinned Vigil <version> (3).lnk | <work>\exe\Vigil.exe | Vigil <version> 
-pinned Vigil <version> .lnk | <work>\exe\Elsewhere.exe | Someone else's
+pinned Vigil <version> (3).lnk | <work>\exe\Vigil.exe | Vigil <version>
+pinned Vigil <version>.lnk | <work>\exe\Elsewhere.exe | Someone else's
 == pinned-already-named
 step 0 done | Version <version>
 step 1 active | Start Minecraft 1.8.9 in Lunar Client
@@ -565,7 +565,7 @@ message
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log updated a pinned taskbar label to Vigil <version>
-pinned vigil <version> .LNK | <work>\exe\Vigil.exe | Vigil <version> 
+pinned vigil <version>.LNK | <work>\exe\Vigil.exe | Vigil <version>
 == waiting-for-game
 step 0 done | Version <version>
 step 1 active | Start Minecraft 1.8.9 in Lunar Client

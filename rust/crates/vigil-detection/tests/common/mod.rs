@@ -1,11 +1,11 @@
 //! Shared by the mirrored C++ suites (detection, validation, records), the property tests and the
 //! fixture tests (P3B_PLAN.md §3.1):
 //!
-//! * [`Expect`] / `expect!` — `EXPECT` of tests/test_framework.h: every expectation is counted, a
+//! * [`Expect`] / `expect!` — the C++ tests' `EXPECT`: every expectation is counted, a
 //!   failing one is reported with its message and the test continues; [`Expect::finish`] prints
 //!   `expectations <n> <C++ test name>` (read by tools/ci/test_parity.py) and fails the test if any
 //!   expectation failed;
-//! * `sim` — the simulated world feeding an engine; `scenarios` — tests/scenarios.h. The simulator, the
+//! * `sim` — the simulated world feeding an engine; `scenarios` — the golden arena. The simulator, the
 //!   C++ tests' random numbers and the stand-in for the settings registry are `vigil-testgen`'s, which
 //!   the session generators use too;
 //! * [`TempFile`] / [`temp_dir`] — files under `%TEMP%` removed afterwards.
@@ -21,7 +21,7 @@ const FNV_OFFSET: u64 = 1_469_598_103_934_665_603;
 
 thread_local! {
     /// The frames the running test fed to engines (`frameDigest()` / `framesFed()` of
-    /// tests/test_framework.h): FNV-1a over their trace lines. Each test runs on its own thread.
+    /// the C++ `FrameWorld`): FNV-1a over their trace lines. Each test runs on its own thread.
     static FRAMES: Cell<(u64, i64)> = const { Cell::new((FNV_OFFSET, 0)) };
 }
 

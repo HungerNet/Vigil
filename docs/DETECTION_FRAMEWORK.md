@@ -1,20 +1,22 @@
 # Detection framework
 
-`src/detection/` is pure C++17. It has no JNI, OpenGL or Windows dependencies, so the same
-code runs in the game, in the test suite and in the UI preview.
+`rust/crates/vigil-detection` is pure Rust. It has no JNI, OpenGL or Windows dependencies and no `unsafe`, so the
+same code runs in the game, in the tests and in the interface's preview. (It was ported from C++ expression for
+expression and is still compared with the C++ engine's frozen results: [VALIDATION.md](VALIDATION.md) §9.) The files
+named below are in its `src` folder.
 
 ## Pipeline
 
 ```
-WorldFrame (one per client tick, from game/sampler.cpp)
-  └─ Engine::onFrame
+WorldFrame (one per client tick, from vigil-runtime/src/game/sampler.rs)
+  └─ Engine::on_frame
        ├─ PlayerTrack::push         history ring (200 ticks), edge events, air segments
        ├─ Exemptions                 knockback, teleport, riding, liquid, climbing, web,
        │                             ice, slime, flying, warm-up, dead, nearest opponent
-       ├─ Check::onTick              per player, per enabled check (optional sampling)
+       ├─ CheckImpl::on_tick         per player, per enabled check (optional sampling)
        ├─ CombatResolver             hurt start → attributed CombatEvent (after settle delay)
-       │    ├─ Check::onCombat       judged on the attacker (KillAura, Reach)
-       │    └─ Check::onHitTaken     judged on the victim (Velocity)
+       │    ├─ CheckImpl::on_combat  judged on the attacker (KillAura, Reach)
+       │    └─ CheckImpl::on_hit_taken judged on the victim (Velocity)
        ├─ ConfidenceModel            per (player, check): gain, decay, evidence gate
        ├─ Detection + Alert          when the gate opens
        └─ Session                    records, timelines, confidence history, behavior stats,
@@ -25,14 +27,14 @@ WorldFrame (one per client tick, from game/sampler.cpp)
 
 | Type | File | Purpose |
 |---|---|---|
-| `PlayerFrame` | `types.h` | One tick of one player: server position (1/32 precision), head yaw, pitch, ground/sprint/sneak/use/block flags, item, swing, hurt time, potions, surface and ceiling blocks |
-| `WorldFrame` | `types.h` | All players for a tick + tick number, skipped ticks, game context |
-| `PlayerTrack` | `track.h` | History + derived signals: windowed velocity, swing/hurt/teleport edges, `AirSegment`s (takeoff, apex, landing, air time, start/end velocity, data gaps, cleanliness) |
-| `CombatEvent` | `combat.h` | Attacker, victim, candidates, certainty, latency-compensated reach, aim outside hitbox, knockback direction |
-| `Evidence` | `evidence.h` | Indicator, weight, severity, contribution, confidence after, summary, reasoning, measured values with limits, target |
-| `ConfidenceModel` | `evidence.h` | Gain with diminishing returns, exponential decay, evidence gate, cooldown |
-| `Check` | `check.h` | Registers its settings, declares indicators and presets, implements `onTick` / `onCombat` / `onHitTaken` |
-| `Session` | `session.h` | `PlayerRecord`s with evidence, detections, timeline, per-check `CheckRecord`, `BehaviorStats` |
+| `PlayerFrame` | `types.rs` | One tick of one player: server position (1/32 precision), head yaw, pitch, ground/sprint/sneak/use/block flags, item, swing, hurt time, potions, surface and ceiling blocks |
+| `WorldFrame` | `types.rs` | All players for a tick + tick number, skipped ticks, game context |
+| `PlayerTrack` | `track.rs` | History + derived signals: windowed velocity, swing/hurt/teleport edges, `AirSegment`s (takeoff, apex, landing, air time, start/end velocity, data gaps, cleanliness) |
+| `CombatEvent` | `combat.rs` | Attacker, victim, candidates, certainty, latency-compensated reach, aim outside hitbox, knockback direction |
+| `Evidence` | `evidence.rs` | Indicator, weight, severity, contribution, confidence after, summary, reasoning, measured values with limits, target |
+| `ConfidenceModel` | `evidence.rs` | Gain with diminishing returns, exponential decay, evidence gate, cooldown |
+| `Check` | `check.rs` | What every check shares (`CheckBase`) and its behavior (`CheckImpl`: registers its settings, declares indicators and presets, implements `on_tick` / `on_combat` / `on_hit_taken`) |
+| `Session` | `session.rs` | `PlayerRecord`s with evidence, detections, timeline, per-check `CheckRecord`, `BehaviorStats` |
 
 ## Behavioral envelopes (1.0-dev.9)
 
@@ -40,7 +42,7 @@ Checks model legitimate play and report deviations from it. Each `EvidenceValue`
 **Measure** (the first one with a limit is what the observation is about), **Expected** (what
 vanilla play produces in this player's context) and **Context** (what shaped the expectation:
 movement multiplier, ping, data quality). `Engine::emit` derives `Evidence::envelope` from them
-(`deriveEnvelope`): quantity, expected, limit, observed, which side is legitimate, and context.
+(`derive_envelope`): quantity, expected, limit, observed, which side is legitimate, and context.
 Every observation sits at or beyond its limit; the inspector shows *expected vs observed* and how
 far beyond the limit it was. Envelopes describe evidence; they never change severity or
 thresholds.
@@ -48,8 +50,8 @@ thresholds.
 ## User exemptions (1.0-dev.9)
 
 Players the user exempted (Records → Exempt, or a profile's More menu) are tracked and listed but
-`Engine::shouldAnalyze` returns false for them, like teammates: no evidence, no detections, no
-alerts. Marks are otherwise never read by detection. `Engine::playerState` reports how a listed
+`Engine::should_analyze` returns false for them, like teammates: no evidence, no detections, no
+alerts. Marks are otherwise never read by detection. `Engine::player_state` reports how a listed
 player is treated (local, teammate, exempt, judged).
 
 ## Confidence model
@@ -112,12 +114,26 @@ session journal and player history.
 
 ## Adding a check
 
-1. Create `src/detection/checks/mycheck.cpp` deriving from `Check`.
-2. In `registerSettings()`, call `addIndicator(...)` and `addFloat/addInt/addBool(...)` with
-   tooltips, and `preset(setting, relaxed, balanced=default, strict)`.
-3. Implement `onTick` and/or `onCombat` / `onHitTaken`; emit evidence with
-   `ctx.emit(subject, indicator, severity, summary, reasoning, values, target)`.
-4. Register it in `checks/registry.cpp` and add the file to `CMakeLists.txt`.
-5. Add a legit and a cheating scenario to `tests/detection_tests.cpp`.
+1. Create `src/checks/mycheck.rs` with `use super::prelude::*;`. It has a struct for the check's parameter ids and
+   indicators, and `pub fn make() -> Check`: `CheckBase::new(id, name, category, summary, about)`, its `def_*`
+   defaults (alert threshold, half-life, evidence required, …), and `Check::new(base, Box::new(…))`.
+   `autoblock.rs` is the shortest example.
+2. Implement `CheckImpl` for the struct. In `register`, call `r.indicator(id, name, description, weight)` and
+   `r.float` / `r.int` / `r.boolean` with `range(…)` and a tooltip, and
+   `r.preset(param, relaxed, balanced, strict)`, where Balanced is the default.
+3. Implement `on_tick` and/or `on_combat` / `on_hit_taken`, and report evidence with
+   `ctx.emit(subject, indicator, severity, summary, detail, values, target)`. The first `V::limited` value is what
+   the observation is about; `V::expected` gives the vanilla expectation. A check that remembers something per
+   player returns it from `create_state` and reads it with `state::<T>(s)`.
+4. Register it in `src/checks/mod.rs`: `pub mod mycheck;` and `mycheck::make()` in `create_all_checks`. The order
+   there is the order in the interface.
+5. Add a legitimate and a cheating scenario in a file of their own under `tests/` (`mod common;`, then a `World` with
+   `Sim`s, as in `detection.rs`). `detection.rs` itself mirrors the C++ suite test for test, and `test_parity.py`
+   refuses a test there under a name the C++ suite did not have.
+6. A new check changes what the engine declares, so frozen files change with it, on purpose and in the same pull
+   request: `tests/fixtures/engine-schema.json`, `engine-config.default.json`, `formats/check-catalog.json` and
+   `formats/checks.json` (`tests/declaration.rs` also counts the parameters), the engine and host references
+   (VALIDATION.md §9, §12), and the interface's settings declarations and pages (§15). Run every instrument; each
+   names what differs. Review it, and say in each reference's README what changed and why.
 
 The Checks page renders the new check's settings, indicators and evidence without UI code.

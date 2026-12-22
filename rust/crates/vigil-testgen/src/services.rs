@@ -1,4 +1,4 @@
-//! tests/services_generator.h: sessions for the services (`VigilServices --plans`), driven the way
+//! The C++ `tests/services_generator.h`: sessions for the services (`VigilServices --plans`), driven the way
 //! Vigil.dll drives them, with every event and its result. A utility session makes the calls
 //! `UtilitiesRuntime` makes; an identity session observes players and chat on the threaded identity
 //! service with a scripted transport (good, malformed, hostile, refused and failed answers).
@@ -867,7 +867,7 @@ pub fn identity_session(seed: u64, i: u64) -> Result<Lines, String> {
     Ok(lines)
 }
 
-/// One session as `VigilServices --plans` writes it: `kind` is `u` or `i`.
+/// One session as text: `kind` is `u` or `i`.
 pub fn write_session(out: &mut impl Write, kind: char, i: u64, lines: &Lines) -> io::Result<()> {
     writeln!(out, "{kind} {i} {}", lines.len())?;
     for (event, result) in lines {

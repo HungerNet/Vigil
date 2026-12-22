@@ -1,5 +1,5 @@
-//! tests/sim.h for the mirrored suites: the simulator and the frames are `vigil-testgen`'s (shared with
-//! the session generators); [`World`] feeds them to the real engine, as `EngineWorld` does in C++.
+//! The simulated world of the mirrored suites: the simulator and the frames are `vigil-testgen`'s (shared with
+//! the session generators); [`World`] feeds them to the real engine, as the C++ `EngineWorld` did.
 
 use std::ops::{Deref, DerefMut};
 

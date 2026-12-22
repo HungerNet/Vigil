@@ -4,12 +4,9 @@
 
 #include "hooks.h"
 
-#include "../core/log.h"
-#include "../game/jvm.h"
-#include "../game/runtime.h"
-#include "../shadow/vigil_runtime_abi.h"
-#include "../shadow/vigil_tape.h"
-#include "runtime_switch.h"
+#include "log.h"
+#include "vigil_runtime_abi.h"
+#include "vigil_tape.h"
 
 #include <tlhelp32.h>
 
@@ -48,14 +45,9 @@ LRESULT CALLBACK hookedWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
     {
         tape::Entry entry(tape::kClient, tape::entry::kWindowMessage,
                           {tape::U64(msg), tape::U64(static_cast<uint64_t>(wParam)), tape::I64(static_cast<int64_t>(lParam))});
-        bool handled = false;
-        if (platform::rustDrives()) {
-            int64_t r = 0;
-            handled = vigil_rs_runtime_window_message(msg, static_cast<uint64_t>(wParam), static_cast<int64_t>(lParam), &r) != 0;
-            result = static_cast<LRESULT>(r);
-        } else {
-            handled = game::Runtime::instance().onWindowMessage(hwnd, msg, wParam, lParam, result);
-        }
+        int64_t r = 0;
+        const bool handled = vigil_rs_runtime_window_message(msg, static_cast<uint64_t>(wParam), static_cast<int64_t>(lParam), &r) != 0;
+        result = static_cast<LRESULT>(r);
         entry.end({tape::Bool(handled), tape::I64(static_cast<int64_t>(result))});
         if (handled) return result;
     }
@@ -78,20 +70,7 @@ BOOL WINAPI hookedSwapBuffers(HDC hdc) {
     if (!g_inSwap && wglGetCurrentContext()) {
         g_inSwap = true;
         tape::Entry entry(tape::kClient, tape::entry::kSwapBuffers);
-        if (platform::rustDrives()) {
-            vigil_rs_runtime_swap(reinterpret_cast<uint64_t>(hdc));
-        } else {
-            game::Runtime& rt = game::Runtime::instance();
-            // The swap happens on Minecraft's thread: pump there too, so sampling never waits for a
-            // scheduled task when the frame rate is high.
-            if (JNIEnv* env = game::currentEnv()) {
-                if (jobject mc = game::minecraft(env)) {
-                    rt.pump(env, mc);
-                    env->DeleteLocalRef(mc);
-                }
-            }
-            rt.onSwapBuffers(hdc);
-        }
+        vigil_rs_runtime_swap(reinterpret_cast<uint64_t>(hdc));
         g_inSwap = false;
     }
     return g_origSwap ? g_origSwap(hdc) : FALSE;

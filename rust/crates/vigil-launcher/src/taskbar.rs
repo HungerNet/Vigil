@@ -1,8 +1,5 @@
 //! The pinned-taskbar label (the C++ `updatePinnedTaskbarLabel`): a taskbar shortcut pinned to this
 //! executable is described and named "Vigil <version>", so the pinned button says which version it starts.
-//! The space at the end is meant: without one Windows can take the version's last part for a file extension
-//! and show "Vigil 1.0-dev". The executable's description, Windows' own name for a new pin, has it too
-//! (`version.h.in`).
 
 use crate::flow::Env;
 use crate::paths::lexically_normal;
@@ -88,7 +85,7 @@ pub fn update_pinned_label(env: &Env) {
         return;
     }
 
-    let title = format!("Vigil {} ", env.version);
+    let title = format!("Vigil {}", env.version);
     let desired_name = format!("{title}.lnk");
     let executable = lexically_normal(&exe.to_string_lossy());
 
@@ -148,7 +145,7 @@ pub fn update_pinned_label(env: &Env) {
             loop {
                 match renamed.try_exists() {
                     Ok(true) => {
-                        renamed = parent.join(format!("{title}({duplicate}).lnk"));
+                        renamed = parent.join(format!("{title} ({duplicate}).lnk"));
                         duplicate += 1;
                     }
                     Ok(false) => break,

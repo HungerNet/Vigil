@@ -1,7 +1,6 @@
-//! The Rust engine behind its C ABI (`src/shadow/rust_engine.{h,cpp}`), ported call for call: the runtime
-//! calls the same `vigil_rs_*` exports the C++ runtime calls, with the same arguments, so both record the
-//! same `abi` records on the tape (P9_PLAN.md §4.2) and the engine's failure semantics stay at the same
-//! boundary (G15). ABI 10 (Stage 3) replaces this with direct calls.
+//! The engine behind vigil-ffi (`src/shadow/rust_engine.{h,cpp}`), ported call for call: the runtime calls the
+//! `vigil_rs_*` functions the C++ runtime called, with the same arguments, so the tape has the same `abi` records
+//! (P9_PLAN.md §4.2) and the engine's failure semantics stay at the same boundary (G15; P9_COMPLETION_PLAN.md C3).
 
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;

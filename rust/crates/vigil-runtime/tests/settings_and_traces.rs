@@ -1,7 +1,7 @@
 //! The settings registry with the Rust engine's declaration, the settings reaching the engine through the
-//! host, the diagnostics settings, and the trace recorder. The expectations are those of the C++ host code's
-//! suite, tests/host_tests.cpp, which held them against the C++ registry; vigil-detection's tests of the same
-//! names use a stand-in of the registry. tests/test-parity.json ("retiring") names what stands for each.
+//! host, the diagnostics settings, and the trace recorder. The expectations are those of the C++ suite `host`,
+//! which held them against the C++ registry; vigil-detection's tests of the same names use a stand-in of the
+//! registry. tests/test-parity.json ("removed") names what stands for each.
 
 mod common;
 
@@ -236,9 +236,7 @@ fn every_parameter_moved_reaches_the_engine() {
 
 // ── The diagnostics settings ─────────────────────────────────────────────────────────────────
 
-/// What a config.json gives the three diagnostics settings, which no page shows. The C++ side also read them
-/// a second way, at DLL load (`diagnostics::read`), and compared the two; that reader leaves with the C++
-/// runtime.
+/// What a config.json gives the diagnostics setting, which no page shows.
 #[test]
 fn the_diagnostics_settings_load() {
     let _serial = serial();
@@ -246,37 +244,51 @@ fn the_diagnostics_settings_load() {
     let path = dir.0.join("config.json");
     let mut s = Settings::new(b"test");
     register_runtime_settings(&mut s);
-    let keys = ["diagnostics.runtime", "diagnostics.jniShadow", "diagnostics.recordTape"].map(|k| s.index(k).unwrap());
-    assert!(keys.iter().all(|&i| s.get(i).group.is_empty()), "not shown in Settings");
+    let i = s.index("diagnostics.recordTape").unwrap();
+    assert!(s.get(i).group.is_empty(), "not shown in Settings");
     s.set_path(&path);
     let with = |settings: &str| format!(r#"{{"format":1,"settings":{settings}}}"#);
     for (text, want) in [
-        (with("{}"), [0.0, 1.0, 0.0]),
-        (
-            with(r#"{"diagnostics.runtime":2,"diagnostics.jniShadow":false,"diagnostics.recordTape":true}"#),
-            [2.0, 0.0, 1.0],
-        ),
-        (with(r#"{"diagnostics.runtime":1.4,"diagnostics.jniShadow":0,"diagnostics.recordTape":3}"#), [1.0, 0.0, 1.0]),
-        (
-            with(r#"{"diagnostics.runtime":1.6,"diagnostics.jniShadow":"no","diagnostics.recordTape":null}"#),
-            [2.0, 1.0, 0.0],
-        ),
-        (with(r#"{"diagnostics.runtime":-7,"diagnostics.recordTape":false}"#), [0.0, 1.0, 0.0]),
-        (with(r#"{"diagnostics.runtime":9}"#), [2.0, 1.0, 0.0]),
-        (with(r#"{"diagnostics.runtime":true}"#), [1.0, 1.0, 0.0]),
-        (with(r#"{"diagnostics.runtime":"2"}"#), [0.0, 1.0, 0.0]),
-        (r#"{"settings":[1,2]}"#.into(), [0.0, 1.0, 0.0]),
-        ("not json".into(), [0.0, 1.0, 0.0]),
+        (with("{}"), false),
+        (with(r#"{"diagnostics.recordTape":true}"#), true),
+        (with(r#"{"diagnostics.recordTape":3}"#), true),
+        (with(r#"{"diagnostics.recordTape":null}"#), false),
+        (with(r#"{"diagnostics.recordTape":"yes"}"#), false),
+        (r#"{"settings":[1,2]}"#.into(), false),
+        ("not json".into(), false),
     ] {
-        keys.iter().for_each(|&i| s.reset(i));
+        s.reset(i);
         std::fs::write(&path, &text).unwrap();
         s.load();
-        assert_eq!(keys.map(|i| s.get(i).value), want, "{text}");
+        assert_eq!(s.get(i).b(), want, "{text}");
     }
-    keys.iter().for_each(|&i| s.reset(i));
+    s.reset(i);
     s.set_path(&dir.0.join("no-such-config.json"));
     assert!(!s.load(), "no file");
-    assert_eq!(keys.map(|i| s.get(i).value), [0.0, 1.0, 0.0], "the defaults");
+    assert!(!s.get(i).b(), "the default");
+}
+
+/// The C++ runtime's switches in a config.json from 1.0-dev.34 or before: not declared, and kept as they are when
+/// the file is saved, so that an older Vigil still finds them.
+#[test]
+fn the_old_runtime_switches_are_kept_and_ignored() {
+    let _serial = serial();
+    let dir = Dir::new("old-switches");
+    let path = dir.0.join("config.json");
+    let mut s = Settings::new(b"test");
+    register_runtime_settings(&mut s);
+    assert!(s.index("diagnostics.runtime").is_none() && s.index("diagnostics.jniShadow").is_none());
+    s.set_path(&path);
+    std::fs::write(&path, r#"{"format":1,"settings":{"diagnostics.jniShadow":false,"diagnostics.runtime":1}}"#)
+        .unwrap();
+    assert!(s.load());
+    s.set(s.index("diagnostics.recordTape").unwrap(), 1.0);
+    assert!(s.save());
+    let saved = vigil_formats::json::parse(&std::fs::read(&path).unwrap()).unwrap();
+    let settings = saved.get("settings");
+    assert_eq!(settings.get("diagnostics.runtime").as_number(), 1.0);
+    assert!(settings.get("diagnostics.jniShadow").is_bool() && !settings.get("diagnostics.jniShadow").as_bool());
+    assert!(settings.get("diagnostics.recordTape").as_bool());
 }
 
 // ── The trace recorder ───────────────────────────────────────────────────────────────────────

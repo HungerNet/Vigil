@@ -1,6 +1,6 @@
 //! The Rust engine declares itself exactly like the C++ engine (P3A_PLAN.md V2): its parameter
 //! schema, default configuration, check catalog and check metadata (names, texts, requirements,
-//! sampling support, presets) are byte-identical to the fixtures the C++ side writes.
+//! sampling support, presets) are byte-identical to the fixtures the C++ side wrote.
 
 use std::path::{Path, PathBuf};
 

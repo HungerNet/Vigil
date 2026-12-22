@@ -1,4 +1,4 @@
-//! tests/scenarios.h and tests/corpus.h: deterministic frame sequences that together exercise every
+//! The C++ `tests/scenarios.h` and `tests/corpus.h`: deterministic frame sequences that together exercise every
 //! check, every game phase and every engine parameter. Frames depend only on the simulator
 //! ([`crate::sim`]), never on the engine that listens. Statement for statement: the order of the
 //! simulator's steps and of the random draws is part of the output.

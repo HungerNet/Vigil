@@ -1,4 +1,4 @@
-//! The runtime's Win32 calls and its C ABI (ABI 9, P9_PLAN.md §3): the only module of the crate with
+//! The runtime's Win32 calls and its C interface (ABI 10, P9_COMPLETION_PLAN.md §3): the only module of the crate with
 //! unsafe code. Every unsafe block carries a SAFETY comment.
 
 #![allow(unsafe_code)]
@@ -7,7 +7,6 @@ pub mod engine;
 pub mod entries;
 pub mod exports;
 pub mod http;
-pub mod jshadow;
 pub mod services;
 pub mod ui;
 pub mod win;
@@ -62,7 +61,7 @@ unsafe extern "system" {
     ) -> i32;
 }
 
-/// A path as the C++ runtime's `std::string` holds it (`path::string()`: the ANSI code page), for log
+/// A path as the C++ runtime's `std::string` held it (`path::string()`: the ANSI code page), for log
 /// lines and tape records that must match its bytes.
 pub fn ansi(path: &std::path::Path) -> Vec<u8> {
     use std::os::windows::ffi::OsStrExt;
@@ -88,7 +87,7 @@ pub fn ansi(path: &std::path::Path) -> Vec<u8> {
 /// `SHGetKnownFolderPath(FOLDERID_LocalAppData)`; None on failure.
 pub fn local_app_data() -> Option<PathBuf> {
     let mut p: *mut u16 = std::ptr::null_mut();
-    // SAFETY: `p` receives a CoTaskMem string (freed below, also on failure, as the C++ code does).
+    // SAFETY: `p` receives a CoTaskMem string (freed below, also on failure, as the C++ code did).
     let hr = unsafe { SHGetKnownFolderPath(&FOLDERID_LOCAL_APP_DATA, 0, std::ptr::null_mut(), &mut p) };
     let mut out = None;
     if hr >= 0 && !p.is_null() {
@@ -105,7 +104,7 @@ pub fn local_app_data() -> Option<PathBuf> {
     out
 }
 
-/// The local wall-clock time to the second (what `localtime_s(time(nullptr))` gives the C++ log).
+/// The local wall-clock time to the second (what `localtime_s(time(nullptr))` gave the C++ log).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LocalTime {
     pub year: u16,

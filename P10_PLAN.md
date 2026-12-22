@@ -5,11 +5,12 @@ after P9: the entry point, the bootstrap thread, the claim, the window search an
 becomes a Rust library. The phase ends with the one behaviour P9 kept back on purpose: what Vigil does when the
 game closes.
 
-**Status: planned.** Nothing here has started. It needs P9 complete (1.0-dev.35 and **L32**,
-[P9_COMPLETION_PLAN.md](P9_COMPLETION_PLAN.md)). Stage 0 (§5) can be done earlier: it only adds instruments.
+**Status: planned.** Nothing here has started. It needs P9 complete: the C++ runtime is removed
+([report](docs/RUST_P9_COMPLETION_REPORT.md)), its release (1.0-dev.35) and **L32** are open. Stage 0 (§5) can be done
+earlier: it only adds instruments.
 
 The facts in §1 were checked against the tree at commit `3aa617c` (1.0-dev.33) and, where marked *measured*, by
-experiment on Windows 11 build 26300 with Rust 1.98.1.
+experiment on Windows 11 build 26300 with Rust 1.98.1. What P9's last stage changed since is noted where it matters.
 
 ---
 
@@ -39,7 +40,7 @@ make.
 | # | Finding | Consequence |
 |---|---|---|
 | F1 | **Two hooks cannot run side by side.** Until now each phase ran the new code beside the old one, live. A second window procedure or import patch would change what is being compared | No live shadow. The proof is offline: one scenario set run through both implementations (§4), then a switch with a fallback for one release |
-| F2 | **A Rust DLL exports every `no_mangle` name of the crates it links** (*measured*). `vigil-ffi`, `vigil-jni` and `vigil-runtime` hold about 90 today; ABI 10 leaves about 20 | In the product build none of them is `no_mangle`. They stay behind the feature `jni-tests`. `Vigil.dll` exports `DllMain` and nothing else (V10) |
+| F2 | **A Rust DLL exports every `no_mangle` name of the crates it links** (*measured*). `vigil-ffi`, `vigil-jni` and `vigil-runtime` held about 90 before P9's last stage; ABI 10 leaves 13, and 8 more only with `vigil-jni`'s feature `cpp-tests` | In the product build none of them is `no_mangle`. What `tests/jni` needs stays behind the feature `cpp-tests`. `Vigil.dll` exports `DllMain` and nothing else (V10) |
 | F3 | **Thread-locals are safe** (*measured*). The Rust standard library uses fiber-local storage in a DLL: no TLS callback, as in today's `Vigil.dll`. Destructors run on the game's threads with thread notifications off, and 20 of 20 loads that unload themselves were clean. A thread that still holds a value when the DLL unloads leaks it and does not crash | RUST_P7C_COMPLETION_REPORT's open question is answered. V10 checks it in every gate, because a new Rust version could change it |
 | F4 | **The refusal and failure paths unload the DLL**, and nothing tests that. *Measured* once with 1.0-dev.33: the claim already held (10 of 10 clean on both runtimes) and no Java runtime (clean, about 45 s) | Permanent tests before the port (Stage 0). Rule: the DLL may unload only while no hook is installed and no native method of Vigil can be called |
 | F5 | **A window message can be lost while the input hook is installed.** The hook is set first and the original procedure stored after it. A message in between goes to `DefWindowProc` instead of the game | Store before setting (D6) |
@@ -52,6 +53,7 @@ make.
 | F12 | **Nothing runs when the game closes.** `Runtime::shutdown` has no caller. Lost: settings changed in the last second, up to 60 s of player history, the end of a recording trace, the closing log lines | §3 |
 | F13 | The bootstrap thread attaches to Java as an ordinary thread, not as a daemon. If a client ended by returning from `main`, Java would wait for it forever | Measure in the probe game (Stage 0), change with the game-close work (§3) |
 | F14 | `Sleep(50)` takes 50 to 63 ms, depending on the system timer. Rust's `thread::sleep` uses a high-resolution timer and would raise the pump's rate | The loop calls Win32 `Sleep` |
+| F15 | **A failed start looks like a running Vigil to the next `Vigil.exe`.** The claim's block outlives an unloaded DLL, and a DLL that stayed is found by its name: "Vigil is already running" | Decide with `vigil-handshake` (Stage 1): a failed runtime says so in its block, in a way older launchers can still read, and the launcher answers "Restart Lunar Client". A flow scenario for each failure |
 
 ### 1.3 What must not change
 
@@ -150,9 +152,10 @@ Exit: every instrument passes with the C++ platform, and each has caught one pla
 Starts when L33 has passed.
 
 1. `vigil-dll`: `Vigil.dll` is linked by cargo. `src/platform` leaves, and with it the switch and its fallback.
-2. The C names of ABI 10 leave the product (F2). `tests/jni` builds the static library with `jni-tests`.
-3. CMake: the target `Vigil` is replaced by a cargo build and a copy, as `VigilApp`. The product no longer needs a
-   JDK to build; `tests/jni` and the probe game do.
+2. The C names of ABI 10 leave the product (F2). `tests/jni` keeps its own library, `vigil_jni.lib` with the feature
+   `cpp-tests`, as since P9's last stage.
+3. CMake: the target `Vigil` is replaced by a cargo build and a copy, as `VigilApp`. (The product needs no JDK to
+   build since P9's last stage; `tests/jni` and the probe game do.)
 4. CI: the DLL checks of V10, I5, and the parts of I1 to I3 that need no graphics driver.
 5. Release, **L34**.
 

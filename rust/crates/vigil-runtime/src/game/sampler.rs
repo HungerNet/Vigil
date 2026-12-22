@@ -232,17 +232,11 @@ impl Sampler {
     pub fn face_texture(&self, player_key: &[u8]) -> Option<u32> {
         self.faces.get(player_key).copied().filter(|&t| t != 0)
     }
-    /// `takeSpawns`: the entity ids first seen since the last call.
-    /// The faces read so far, by player key (the live shadow's readout, sorted).
-    pub fn faces(&self) -> Vec<(Vec<u8>, u32)> {
-        let mut v: Vec<_> = self.faces.iter().map(|(k, &t)| (k.clone(), t)).collect();
-        v.sort();
-        v
-    }
     /// The spawns not yet taken.
     pub fn spawns(&self) -> &[i32] {
         &self.spawns
     }
+    /// `takeSpawns`: the entity ids first seen since the last call.
     pub fn take_spawns(&mut self) -> Vec<i32> {
         std::mem::take(&mut self.spawns)
     }

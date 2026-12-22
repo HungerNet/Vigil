@@ -1,7 +1,7 @@
 //! The gallery's scene language (P7B_PLAN.md §3.2): one text description of frames, input and toolkit
-//! calls that both harnesses interpret — `VigilPreview --gallery` with the C++ toolkit
-//! (`tools/preview/gallery.cpp`, the twin of this file until P7C-1 removed it; its captures are frozen in tests/fixtures/ui-reference/gallery.json) and `vigil-preview --gallery` with this crate —
-//! so a scene drives both toolkits identically and their pixels can be compared byte for byte.
+//! calls that `vigil-preview --gallery` interprets with this crate. The C++ toolkit had an interpreter of its own
+//! until P7C-1; its captures are frozen (tests/fixtures/ui-reference/gallery.json), so the pixels are compared byte
+//! for byte.
 //!
 //! A scene is lines of whitespace-separated tokens; `#` starts a comment; strings are quoted (`\"`,
 //! `\\`, `\n`, `\xHH`). Header lines: `size W H` (the canvas in dp; required), `frames N` (default 30),

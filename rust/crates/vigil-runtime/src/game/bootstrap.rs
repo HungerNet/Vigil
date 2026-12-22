@@ -1,6 +1,6 @@
-//! The bootstrap's JNI (`src/platform/dllmain.cpp`, P9_PLAN.md §3, G5): attaching to the JVM, the Minecraft
-//! class and its loader, the client pump class and its native, and scheduling the pump. The platform keeps
-//! the rest of the bootstrap (the claim, the window search, the hooks; P10).
+//! The bootstrap's JNI (the C++ `src/platform/dllmain.cpp` had it until 1.0-dev.34; P9_PLAN.md §3, G5): attaching
+//! to the JVM, the Minecraft class and its loader, the client pump class and its native, and scheduling the pump.
+//! The platform keeps the rest of the bootstrap (the claim, the window search, the hooks; P10).
 //!
 //! Every boundary call is the C++ one, in the same order (strict replay compares them): the JVM's invoke
 //! interface through the `vm` taps, the pump's in-flight flag through the `platform` tap, and JNI through

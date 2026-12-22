@@ -1,4 +1,4 @@
-//! tests/sim.h in Rust: a minimal vanilla 1.8.9 movement model ([`Sim`]) and the frames of a simulated
+//! The C++ `tests/sim.h`: a minimal vanilla 1.8.9 movement model ([`Sim`]) and the frames of a simulated
 //! world ([`FrameWorld`]), built exactly as the game adapter builds them (server relay delay, cadence
 //! and freezes included). Expression for expression, so a mirrored test or a generated session has the
 //! frames its C++ original has: the golden arena must equal the committed

@@ -88,7 +88,7 @@ public final class Probe {
         Minecraft mc = new Minecraft();
         System.load(dll);
         // The game runs while the runtime starts, as it does when Lunar injects it. With
-        // vigil.probe.goOn (V14: a runtime stopped before it signals) the script runs anyway after the wait.
+        // vigil.probe.goOn (V14: a runtime that stops before it signals, or cannot start) the script runs anyway.
         int wait = Integer.getInteger("vigil.probe.readyWait", 60);
         boolean goOn = Boolean.getBoolean("vigil.probe.goOn");
         long deadline = System.currentTimeMillis() + wait * 1000L;
@@ -97,6 +97,7 @@ public final class Probe {
             int s = Host.signals();
             if ((s & 2) != 0) {
                 event("startup failed: " + Host.failReason().trim());
+                if (goOn) break;
                 return 3;
             }
             if ((s & 1) != 0) break;

@@ -8,15 +8,16 @@
 //! | [`identity`] | `identity.*`'s pure helpers and the nick-skin pool (`nick_skins.inc`, included) |
 //! | [`service`] | `identity::Service`: [`service::State`] (every step it performs under its mutex) and [`service::Service`] (the same steps on a worker thread, with an injectable fetcher and clock) |
 //! | [`settings`] | `utilities::registerSettings`, `identity::registerSettings`, as data |
-//! | [`digest`] | state digests, twin of `src/shadow/services_digest.cpp` |
-//! | [`script`] | the services script: events, results and the runner shared by the shadow in `Vigil.dll`, the offline harness and `vigil-services`; the formatters the threaded service's tap uses |
+//! | [`digest`] | state digests |
+//! | [`script`] | the services script: events, results and the runner the runtime, the offline harness and `vigil-services` share; the formatters the threaded service's tap uses |
 //! | [`view`] | the view of the identity service: what a host needs after each section to hold an exact copy of its state |
 //!
-//! In P6 the C++ services drove Vigil and these ran beside them in shadow mode. Since the services
-//! switch (RUST_PLAN.md P7A, P7_PLAN.md §3) **these drive**: `Vigil.dll` runs the utilities through
-//! the script runner, call by call, and the identity service as the threaded [`service::Service`]
-//! (the C++ transport injected as its fetcher); the C++ services stand by and are compared on every
-//! event (docs/VALIDATION.md §13).
+//! `Vigil.dll` runs the utilities through the script runner, call by call, and the identity service as the threaded
+//! [`service::Service`] with the runtime's transport as its fetcher. What the C++ services gave on the same events
+//! is frozen (tests/fixtures/services-reference; docs/VALIDATION.md §13).
+//!
+//! The C++ files the module documents name are the originals each module was ported from. They were removed; git
+//! history has them up to commit 227451b.
 
 #![forbid(unsafe_code)]
 

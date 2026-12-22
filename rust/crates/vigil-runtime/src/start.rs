@@ -1,85 +1,57 @@
-//! What the bootstrap thread does before the claim (`mainThread` in `src/platform/dllmain.cpp`,
-//! P9_COMPLETION_PLAN.md §3): the data folder, the hidden switches, the log and its first line, the
-//! runtime tape. The C++ platform keeps the same steps for the C++ runtime (`cppStart`) until Stage 3.
+//! What the bootstrap thread does before the claim (P9_COMPLETION_PLAN.md §3): the data folder, the log and its
+//! first line, the runtime tape.
 
 use crate::game::failure::{self, entry};
 use crate::ui_host::{BUILD_ID, VERSION};
 use crate::{log, paths, sys};
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStrExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use vigil_formats::json::{self, Value};
 use vigil_jni::record;
 
-/// `diagnostics::Switches` (`src/core/diagnostics.h`, P9_PLAN.md D12), read before the registry exists.
-/// `diagnostics.jniShadow` is the C++ runtime's alone.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Switches {
-    /// `diagnostics.runtime` is 1: the C++ runtime drives.
-    pub cpp: bool,
-    pub record_tape: bool,
-}
-
-impl Switches {
-    /// The switches in config.json's text, with the registry's rules: a boolean from true/false or a number
-    /// (non-zero); the runtime from a number (rounded, clamped to 0-2) or a boolean. Anything missing or
-    /// unreadable keeps its default.
-    pub fn parse(config: &[u8]) -> Switches {
-        let mut out = Switches::default();
-        let Ok(root) = json::parse(config) else { return out };
-        for (key, v) in root.get("settings").members() {
-            if key.as_slice() == b"diagnostics.runtime" {
-                if v.is_bool() {
-                    out.cpp = v.as_bool();
-                } else if v.is_number() && v.as_number().is_finite() {
-                    out.cpp = v.as_number().round().clamp(0.0, 2.0) == 1.0;
-                }
-            } else if key.as_slice() == b"diagnostics.recordTape" {
-                if v.is_bool() {
-                    out.record_tape = v.as_bool();
-                } else if v.is_number() {
-                    out.record_tape = v.as_number() != 0.0;
-                }
+/// `diagnostics.recordTape` in config.json's text, read before the registry exists and with its rules: a boolean
+/// from true/false or a number (non-zero). Missing or unreadable: off.
+fn record_tape(config: &[u8]) -> bool {
+    let Ok(root) = json::parse(config) else { return false };
+    let mut on = false;
+    for (key, v) in root.get("settings").members() {
+        if key.as_slice() == b"diagnostics.recordTape" {
+            if v.is_bool() {
+                on = v.as_bool();
+            } else if v.is_number() {
+                on = v.as_number() != 0.0;
             }
         }
-        out
     }
+    on
 }
 
-/// How [`start`] ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Started {
-    /// The Rust runtime is installed and drives.
-    Rust,
-    /// The setting asks for the C++ runtime. Nothing was done: its own start writes the log and the tape.
-    CppWanted,
-    /// The runtime could not be installed. The log and the tape (if asked for) run.
-    Failed,
+static DLL_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// The folder the DLL was loaded from, as [`start`] was given it.
+pub fn dll_dir() -> PathBuf {
+    DLL_DIR.get().cloned().unwrap_or_default()
 }
 
-/// Everything before the claim, for the DLL at `dll_path`; `install` puts the runtime over the platform.
-pub fn start(dll_path: &Path, install: impl FnOnce() -> bool) -> Started {
-    let data = paths::data_directory(dll_path.parent().unwrap_or(Path::new("")));
+/// Everything before the claim, for the DLL at `dll_path`; `install` puts the runtime over the platform. False when
+/// that failed; the log and the tape (if asked for) run then.
+pub fn start(dll_path: &Path, install: impl FnOnce() -> bool) -> bool {
+    let dir = DLL_DIR.get_or_init(|| dll_path.parent().unwrap_or(Path::new("")).to_path_buf());
+    let data = paths::data_directory(dir);
     let config = std::fs::read(data.join("config.json")).ok();
-    let switches = config.as_deref().map_or_else(Switches::default, Switches::parse);
-    if switches.cpp {
-        return Started::CppWanted;
-    }
     log::init(&data.join("logs"));
     let mut line = format!("runtime {VERSION} (build {BUILD_ID}) loaded from ").into_bytes();
     line.extend_from_slice(&sys::ansi(dll_path));
     log::write(b"vigil", &line);
-    if switches.record_tape {
+    if config.as_deref().is_some_and(record_tape) {
         start_tape(&data, config.as_deref());
     }
     if failure::planted() == Some(entry::START) {
         panic!("planted by the probe");
     }
-    if !install() {
-        return Started::Failed;
-    }
-    log::write(b"vigil", b"the Rust runtime drives");
-    Started::Rust
+    install()
 }
 
 /// `startTape`: records the runtime tape from here, before the first JNI call (G11), to `<data>\tapes`,
@@ -153,39 +125,32 @@ mod tests {
     use crate::declarations::register_runtime_settings;
     use crate::registry::Settings;
 
-    /// The switches are what the registry reads from the same file.
+    /// The switch is what the registry reads from the same file.
     #[test]
-    fn switches_follow_the_registry() {
+    fn the_switch_follows_the_registry() {
         let mut s = Settings::new(b"test");
         register_runtime_settings(&mut s);
-        let key = |s: &Settings, k: &str| s.all().iter().position(|x| x.key == k).expect("declared");
-        let (runtime, tape) = (key(&s, "diagnostics.runtime"), key(&s, "diagnostics.recordTape"));
+        let tape = s.all().iter().position(|x| x.key == "diagnostics.recordTape").expect("declared");
         let path = std::env::temp_dir().join(format!("vigil-switches-{}.json", std::process::id()));
         s.set_path(&path);
         let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // a load can log
         let cases = [
             r#"{"settings":{}}"#,
             r#"{"settings":{"diagnostics.runtime":1,"diagnostics.recordTape":true}}"#,
-            r#"{"settings":{"diagnostics.runtime":2,"diagnostics.recordTape":0}}"#,
-            r#"{"settings":{"diagnostics.runtime":1.4,"diagnostics.recordTape":0.5}}"#,
-            r#"{"settings":{"diagnostics.runtime":1.5,"diagnostics.recordTape":-1}}"#,
-            r#"{"settings":{"diagnostics.runtime":0.5}}"#,
-            r#"{"settings":{"diagnostics.runtime":-3}}"#,
-            r#"{"settings":{"diagnostics.runtime":true}}"#,
-            r#"{"settings":{"diagnostics.runtime":false,"diagnostics.recordTape":"yes"}}"#,
-            r#"{"settings":{"diagnostics.runtime":"1"}}"#,
+            r#"{"settings":{"diagnostics.recordTape":false}}"#,
+            r#"{"settings":{"diagnostics.recordTape":0}}"#,
+            r#"{"settings":{"diagnostics.recordTape":0.5}}"#,
+            r#"{"settings":{"diagnostics.recordTape":-1}}"#,
+            r#"{"settings":{"diagnostics.recordTape":"yes"}}"#,
             r#"{"settings":[1,2]}"#,
             "not json",
         ];
         for text in cases {
-            for i in [runtime, tape] {
-                let default = s.all()[i].def;
-                s.set(i, default);
-            }
+            let default = s.all()[tape].def;
+            s.set(tape, default);
             std::fs::write(&path, text).expect("written");
             s.load();
-            let sw = Switches::parse(text.as_bytes());
-            assert_eq!((sw.cpp, sw.record_tape), (s.get(runtime).i() == 1, s.get(tape).b()), "{text}");
+            assert_eq!(record_tape(text.as_bytes()), s.get(tape).b(), "{text}");
         }
         s.set_path(Path::new(""));
         let _ = std::fs::remove_file(&path);

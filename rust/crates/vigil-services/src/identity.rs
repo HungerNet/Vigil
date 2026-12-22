@@ -116,7 +116,7 @@ pub fn decode_textures(base64_value: &[u8]) -> (bool, Textures) {
     (ok, out)
 }
 
-/// The pool of Hypixel's nick skins (the C++ code includes a copy, `src/identity/nick_skins.inc`).
+/// The pool of Hypixel's nick skins.
 const NICK_SKINS: &str = include_str!("nick_skins.inc");
 
 fn nick_pool() -> &'static HashSet<Vec<u8>> {
@@ -385,16 +385,4 @@ pub enum SkinKind {
     Own = 1,
     NickPool = 2,
     Foreign = 3,
-}
-
-#[cfg(test)]
-mod tests {
-    /// While the C++ code exists (P9_COMPLETION_PLAN.md A2), both lists are the same file.
-    #[test]
-    fn nick_skins_are_the_cpp_codes() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../src/identity/nick_skins.inc");
-        let cpp = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
-        assert!(super::NICK_SKINS.replace("\r\n", "\n") == cpp, "nick_skins.inc: the two copies differ");
-        assert_eq!(super::nick_pool_size(), 228);
-    }
 }

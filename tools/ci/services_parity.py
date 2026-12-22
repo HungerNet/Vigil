@@ -9,14 +9,13 @@ results and requests — through the Rust services:
   1. the full files agree with the digest lines of sessions-*.txt (the reference is one recording);
   2. vigil-services run <script> (the Rust services natively): every result line identical, and the
      requests the Rust state machine computed (every id.begin result) equal the C++ requests, in order,
-     per session — "network behavior identical (requests logged)" (RUST_PLAN §7 P6);
-  3. VigilServices --replay <script> <expected> (through the C ABI, the DLL's handle): identical.
+     per session — "network behavior identical (requests logged)" (RUST_PLAN §7 P6).
 
-The product path — the same generated sessions regenerated through the DLL's clients, driver and
-threaded Rust identity service — is CTest services_mode (VigilServices --reference).
+The product path — the generated sessions through the runtime's clients, driver and threaded identity
+service — is CTest runtime_services_parity (host_parity.py --mode services).
 
-  python tools/ci/services_parity.py --cpp build/Release/VigilServices.exe \\
-      --rust rust/target/release/vigil-services.exe --reference tests/fixtures/services-reference --work services-parity
+  python tools/ci/services_parity.py --rust rust/target/release/vigil-services.exe \\
+      --reference tests/fixtures/services-reference --work services-parity
 
 Exit 0 identical, 1 a difference, 2 a tool failed.
 """
@@ -125,19 +124,12 @@ def check_set(label, files, kind, frozen, args):
         total = sum(len(v) for v in cpp_req.values())
         mojang = sum(1 for v in cpp_req.values() for u in v if b"sessionserver" in u)
         print(f"{label}: {total} requests identical in order and bytes (Mojang {mojang}, Bordic {total - mojang})")
-    # 3. Through the ABI.
-    code, out = run([args.cpp, "--replay", script, expected])
-    print(out.strip())
-    if code != 0:
-        print(f"VigilServices --replay failed on {label}")
-        return 1 if code == 1 else 2
-    print(f"{label}: {len(sessions)} sessions, {len(events) - len(sessions)} events: identical natively and through the ABI")
+    print(f"{label}: {len(sessions)} sessions, {len(events) - len(sessions)} events: identical")
     return 0
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--cpp", required=True, help="VigilServices.exe")
     p.add_argument("--rust", required=True, help="vigil-services.exe")
     p.add_argument("--reference", required=True, help="tests/fixtures/services-reference")
     p.add_argument("--work", required=True)

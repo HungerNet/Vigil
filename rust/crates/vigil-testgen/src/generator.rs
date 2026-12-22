@@ -1,4 +1,4 @@
-//! tests/generator.h: random sessions for differential testing. Each scenario is a pure function of
+//! The C++ `tests/generator.h`: random sessions for differential testing. Each scenario is a pure function of
 //! (seed, index): a frame sequence built with the simulator, the configuration snapshots the engine
 //! receives and an optional marks file. Nothing here depends on the engine that later replays the
 //! frames.

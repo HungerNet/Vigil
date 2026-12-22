@@ -450,20 +450,21 @@ pub fn register_runtime_settings(s: &mut Settings) {
     let m = s.meta(i);
     m.warning = "Other servers use different scoreboards and mechanics; contexts may be misread.".into();
     m.warn_when = Some(Warn::new(|reg, i| reg.get(i).b()));
-    // core/diagnostics.cpp registerSettings (P9_PLAN.md D12).
-    s.add_int(
-        "diagnostics.runtime",
-        "Runtime",
-        0,
-        range(0.0, 2.0, 1.0, 0, ""),
-        "Which runtime drives the game integration: 0 = this release's default, 1 = C++, 2 = Rust. Read at start.",
-    );
-    s.add_bool(
-        "diagnostics.jniShadow",
-        "JNI shadow",
-        true,
-        "Let the Rust adapter read the game beside the C++ one and compare (Status, Diagnostics). Read at start.",
-    );
+    if crate::replay::old_switches() {
+        s.add_int(
+            "diagnostics.runtime",
+            "Runtime",
+            0,
+            range(0.0, 2.0, 1.0, 0, ""),
+            "Which runtime drives the game integration: 0 = this release's default, 1 = C++, 2 = Rust. Read at start.",
+        );
+        s.add_bool(
+            "diagnostics.jniShadow",
+            "JNI shadow",
+            true,
+            "Let the Rust adapter read the game beside the C++ one and compare (Status, Diagnostics). Read at start.",
+        );
+    }
     s.add_bool(
         "diagnostics.recordTape",
         "Record the runtime tape",
@@ -532,7 +533,7 @@ mod tests {
         // The runtime's own come after (Runtime::initialize's order) and are idempotent.
         let before = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 14);
+        assert_eq!(s.all().len(), before + 12);
         let any = s.index("general.anyServer").unwrap();
         assert!(!s.warning_active(any));
         s.set(any, 1.0);

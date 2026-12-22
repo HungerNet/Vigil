@@ -4,7 +4,7 @@
 //! ABI 6 (P7C_COMPLETION_PLAN.md §3.2, V5): the world highlight's colors equal the ones the runtime
 //! packed from the C++ theme (tests/fixtures/ui/highlight.txt), and commands 16 and 17.
 
-#![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the C++ host does
+#![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the runtime does
 
 use std::ptr::{null, null_mut};
 

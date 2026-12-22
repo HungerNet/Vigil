@@ -7,9 +7,9 @@
 #define VIGIL_VERSION_PATCH @VIGIL_VERSION_PATCH@
 #define VIGIL_VERSION_RC_STRING "@VIGIL_VERSION_STRING@\0"
 #define VIGIL_FILE_DESCRIPTION_RC_STRING "Vigil @VIGIL_VERSION_STRING@\0"
-// Vigil.exe's, which Windows shows for a taskbar pin. Windows cuts what follows the last dot as a file
-// extension ("Vigil 1.0-dev"), unless there is a space in it: hence the one at the end (also taskbar.rs).
-#define VIGIL_LAUNCHER_DESCRIPTION_RC_STRING "Vigil @VIGIL_VERSION_STRING@ \0"
+// Vigil.exe's. Windows names a new taskbar pin after it, without what follows the last dot, which it takes for
+// a file extension (after removing spaces at the end): without ".exe" the pin reads "Vigil 1.0-dev".
+#define VIGIL_LAUNCHER_DESCRIPTION_RC_STRING "Vigil @VIGIL_VERSION_STRING@.exe\0"
 // Ties Vigil.exe to the exact Vigil.dll it embeds: <commit>.<UTC configure time>.
 #define VIGIL_BUILD_ID "@VIGIL_BUILD_ID@"
 #define VIGIL_BUILD_ID_RC_STRING "@VIGIL_BUILD_ID@\0"

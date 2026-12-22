@@ -1,8 +1,6 @@
-//! The engine host and the runtime's decisions, offline (P9_PLAN.md §4.5, V10, V11): the Rust twins of
-//! `VigilShadow --primary` and `VigilShadow --runtime` (tools/shadow/shadow.cpp). The sessions come from
-//! `VigilShadow --plans` (the trace, the corpus and the generated sessions with their host events, marks,
-//! history and settings: the C++ generator stays the one source of them), and every session runs through
-//! this runtime's engine host (`host.rs`) as `runHost` runs it through the C++ one. `host` folds what the
+//! The engine host and the runtime's decisions, offline (P9_PLAN.md §4.5, V10, V11). `vigil-testgen host` writes the
+//! sessions (the trace, the corpus and the generated sessions with their host events, marks, history and
+//! settings), and every session runs through this runtime's engine host (`host.rs`). `host` folds what the
 //! engine concluded after every frame, at the end and in its files into the session line of
 //! `host-sessions.txt`; `runtime` folds the runtime's decisions on the engine's query answers (chat
 //! alerts, the briefing, highlight styles and triggers, `/vigil` lookups) into the line of
@@ -74,7 +72,7 @@ fn optional(s: &str) -> Result<Option<Vec<u8>>, String> {
     if s == "-" { Ok(None) } else { unhex(s).map(Some) }
 }
 
-/// Reads `VigilShadow --plans` output one session at a time.
+/// Reads `vigil-testgen host`'s output one session at a time.
 pub struct PlanReader<R: BufRead> {
     input: R,
     line: String,

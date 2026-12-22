@@ -1,9 +1,9 @@
 //! `src/game/runtime.cpp`: the runtime: initialization, the client pump, chat commands, the menu's
 //! lifecycle, alerts, the match briefing, window input, the interface frame and Status.
 //!
-//! The C++ runtime is one object on the client thread (with a bootstrap thread that initializes it).
+//! The C++ runtime was one object on the client thread (with a bootstrap thread that initialized it).
 //! Here it is a [`Runtime`] behind one lock: initialization holds it, and every entry from the game
-//! takes it without waiting (an entry that finds it held behaves as the C++ does before
+//! takes it without waiting (an entry that finds it held behaves as the C++ did before
 //! initialization). The interface's callbacks are answered by [`Core`], everything but the driver.
 
 use super::alerts::{alert_marks, build_alert_json, build_alert_legacy, chat_prefix};
@@ -1040,19 +1040,15 @@ impl Runtime {
             (sev as i32, ver as i32)
         };
         let players = c.host.query_players();
-        render_suspect_highlights(
-            env,
-            mc,
-            thickness,
-            &mut |id: i32, s: &mut HighlightStyle| match highlight_style(players, id, &hs, &colors) {
-                Some(style) => {
-                    *s = style;
-                    true
-                }
-                None => false,
-            },
-            None,
-        );
+        render_suspect_highlights(env, mc, thickness, &mut |id: i32, s: &mut HighlightStyle| match highlight_style(
+            players, id, &hs, &colors,
+        ) {
+            Some(style) => {
+                *s = style;
+                true
+            }
+            None => false,
+        });
     }
 
     /// `onSwapBuffers`: the interface frame.

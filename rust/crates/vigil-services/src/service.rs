@@ -4,15 +4,14 @@
 //!   as a method: a player observed, a lookup requested, a chat line, a new game, announcements
 //!   taken, a stop, a job taken by the worker, a request's URL, its start and end, its result. A step
 //!   receives the settings it reads ([`Config`]) and reads the clock through a closure, only where
-//!   C++ reads it. The shadow and the offline harness replay the C++ service's steps with the values
+//!   C++ read it. The offline harness replays the C++ service's steps with the values
 //!   it read (`crate::script`); the threaded [`Service`] performs them with live values.
 //! * [`Service`] — the same steps on a worker thread, with an injectable fetcher (the transport) and
 //!   clock, the same 150 ms pause between jobs, and the same stop semantics. Since the services switch
 //!   (RUST_PLAN.md P7A, P7_PLAN.md §3.3) it **drives** `Vigil.dll`'s identity tools through
-//!   `vigil-ffi` (the C++ transport injected as the fetcher); a [`Tap`] hands the host every section as
-//!   a services-script event with its result and the view of what it touched, so the C++ UI can show
-//!   the state (a checked view) and the offline harness can replay it. Since the P7A completion it is the
-//!   only identity service (the C++ one was removed).
+//!   `vigil-ffi` (the runtime's transport injected as the fetcher); a [`Tap`] hands the host every section as
+//!   a services-script event with its result and the view of what it touched, so the interface can show
+//!   the state (a checked view) and the offline harness can replay it.
 //!
 //! Privacy (as in C++): requests only for nicked players, only to Mojang's session server and (with
 //! the user's own key) Bordic, from the worker thread.

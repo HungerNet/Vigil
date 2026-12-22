@@ -8,18 +8,37 @@
 //! runs the runtime's part (`game/bootstrap.rs`, `Runtime::initialize`, the scheduling loop) itself. The
 //! data folder is a work folder holding the tape's initial `config.json`; file paths on the tape are
 //! relative to it (`record::data_relative`).
+//!
+//! A tape of 1.0-dev.34 or before was recorded with two settings that left with the C++ runtime
+//! (`diagnostics.runtime`, `diagnostics.jniShadow`). They are in its counts, its saved settings and what the
+//! interface was told, so its replay declares them ([`old_switches`]); nothing reads them. Vigil itself never
+//! does: there they are unknown keys, kept and written back (`tests/settings_and_traces.rs`).
 
 use crate::env::Platform;
 use crate::game::{bootstrap, runtime, world_render};
 use crate::{log, paths, sys};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use vigil_jni::jni::Jni;
 use vigil_jni::record;
 use vigil_jni::replay::ReplayJni;
 use vigil_jni::session::{Exchange, Inward, Outcome, Session, Stop};
 use vigil_jni::tape::{Tape, Value, tag};
 use vigil_jni::taps::{callback as cb, entry, platform as pop};
+
+/// The replayed tape's build declared the switches of the C++ runtime. Set by [`run`] only.
+static OLD_SWITCHES: AtomicBool = AtomicBool::new(false);
+
+/// Whether the registry declares the two removed switches (module docs): never outside a replay.
+pub(crate) fn old_switches() -> bool {
+    OLD_SWITCHES.load(Ordering::Relaxed)
+}
+
+/// The builds that declared them: up to 1.0-dev.34.
+fn had_old_switches(vigil: Option<&str>) -> bool {
+    vigil.and_then(|v| v.strip_prefix("1.0-dev.")?.parse::<u32>().ok()).is_some_and(|n| n <= 34)
+}
 
 /// The tape's exchange on this thread (set for the whole replay).
 fn exchange() -> Rc<dyn Exchange> {
@@ -236,6 +255,7 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
     if let (Some(v), Some(b)) = (tape.header_field("vigil"), tape.header_field("build")) {
         crate::ui_host::set_identity(&v, &b);
     }
+    OLD_SWITCHES.store(had_old_switches(tape.header_field("vigil").as_deref()), Ordering::Relaxed);
     paths::set_override(Some(data.clone()));
     record::set_data_root(&data);
     // The replay's own stops unwind quietly; any other panic is reported as the runtime's.
@@ -274,6 +294,15 @@ mod tests {
         let zero = log_answer(&answer(b"00:00:00  runtime  loader=0000000000000000"));
         assert_eq!(log_answer(&answer(b"18:32:29  runtime  loader=000002A27973964A")), zero);
         assert_ne!(log_answer(&answer(b"18:32:29  runtime  loader=2A27973964A")), zero);
+    }
+
+    #[test]
+    fn only_tapes_up_to_dev_34_have_the_old_switches() {
+        for (v, had) in [("1.0-dev.33", true), ("1.0-dev.34", true), ("1.0-dev.35", false), ("1.0", false), ("", false)]
+        {
+            assert_eq!(had_old_switches(Some(v)), had, "{v}");
+        }
+        assert!(!had_old_switches(None) && !old_switches());
     }
 
     fn rec(begin: bool, tag_: u8, op: u16, values: Vec<Value>) -> Record {

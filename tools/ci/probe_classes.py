@@ -21,7 +21,7 @@ RENAMED_PACKAGES = ("net/minecraft/", "com/mojang/")
 OBJECT_METHODS = {("toString", "()Ljava/lang/String;"), ("equals", "(Ljava/lang/Object;)Z"), ("hashCode", "()I"),
                   ("clone", "()Ljava/lang/Object;"), ("finalize", "()V")}
 
-# The product's fallback names (src/game: sampler, mc, context, utilities_runtime, world_render) that it
+# The product's fallback names (vigil-runtime/src/game and sampler.rs) that it
 # tries with the MCP descriptor: (owner, member, descriptor, obfuscated name). Methods have a
 # descriptor starting with "(". getChatGUI (d) and printChatMessage (a) are left out: the product
 # pairs those names only with fully obfuscated descriptors ("(Leu;)V").

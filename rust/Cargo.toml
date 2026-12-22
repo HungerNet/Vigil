@@ -1,17 +1,12 @@
 # Vigil — Rust workspace (RUST_PLAN.md §6.2).
 #
-# P2: `vigil-formats` reads and writes every Vigil file format byte-for-byte like the C++ code, and
-# `replay-check` reads a trace and an outcome. P3: `vigil-detection`, the engine. P4: `vigil-ffi`,
-# the C ABI, built as vigil_rs.lib and linked into Vigil.dll, where the engine runs in shadow mode.
-# P9: `vigil-jni`, the JNI bindings, recording proxy and runtime tape; `vigil-runtime`, built as
-# vigil_runtime.lib, the one Rust library linked into Vigil.dll (vigil-ffi is an rlib since).
-# P6: `vigil-services`, the utilities and identity tools, run beside the C++ services in shadow mode
-# (since P7A they drive Vigil.dll, and since the P7A completion they are the only implementation).
-# P7B: `vigil-ui`, the UI toolkit and the `vigil-preview` harness, pixel-identical to the C++ toolkit;
-# not a dependency of `vigil-ffi`, so nothing in Vigil.dll changes until P7C. P8: `vigil-launcher`,
-# Vigil.exe (CMake builds it under the `launcher` profile with the resources and the build's version).
-# P9 Stage 3: `vigil-testgen`, the test sessions every parity instrument replays, as the C++ tools
-# generated them; part of no product.
+# `vigil-runtime`, the game runtime, is built as vigil_runtime.lib, the one Rust library linked into Vigil.dll. In it:
+# `vigil-jni` (JNI bindings, the recording proxy, the runtime tape), `vigil-ffi` (the boundary between the runtime
+# and the components), and the components: `vigil-detection` (the engine), `vigil-services` (utilities and identity
+# tools), `vigil-app` (the interface) on `vigil-ui` (its toolkit), and `vigil-formats` (every file format).
+# `vigil-launcher` is Vigil.exe (CMake builds it under the `launcher` profile with the resources and the build's
+# version). `vigil-testgen` writes the test sessions the parity instruments replay; part of no product.
+# README.md has a row for each.
 #
 #   cargo fmt --check · cargo clippy --all-targets -- -D warnings · cargo test
 #   (from this directory; docs/VALIDATION.md §8)
@@ -34,8 +29,8 @@ missing_debug_implementations = "warn"
 all = { level = "warn", priority = -1 }
 
 [profile.release]
-# RUST_PLAN.md §5: unwinding, never abort, so the FFI boundary (vigil-ffi) can catch panics; the DLL
-# checks it (vigil_rs_panic_unwinds) before it starts the shadow engine.
+# RUST_PLAN.md §5: unwinding, never abort, so the component boundary (vigil-ffi) and the runtime's entries can
+# catch panics; it is checked (vigil_rs_panic_unwinds) before the engine starts.
 panic = "unwind"
 
 # P3A: integer arithmetic wraps in every profile, as the C++ engine's does in practice (hostile

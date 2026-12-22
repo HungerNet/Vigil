@@ -8,7 +8,7 @@
 // must have decoded the va_list arguments exactly (a float read as 32 bits instead of the promoted double
 // is caught here; P9_PLAN.md §7).
 
-#include "../../src/shadow/vigil_tape.h"
+#include "vigil_jni_tests.h"
 
 #include <jni.h>
 

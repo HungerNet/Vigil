@@ -1,4 +1,4 @@
-//! vigil-fmt — the Rust twin of `VigilFormats` (tools/formats).
+//! vigil-fmt — the canonical form of any of Vigil's files.
 //!
 //!   vigil-fmt canon <kind> <in> [<out>] [--schema <engine-schema.json>]
 //!       Writes the canonical form (parse + write) of <in>, read as <kind>, to <out> or stdout.

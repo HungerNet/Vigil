@@ -1,8 +1,8 @@
-//! tests/records_tests.cpp, mirrored test for test (P3B_PLAN.md §3.1): the user's durable records —
+//! The C++ suite `records`, mirrored test for test (P3B_PLAN.md §3.1): the user's durable records —
 //! marks (watch, confirmed by you, exempt), players added by name, saved / exported / imported
 //! profiles, and the format guards that keep one Vigil version from destroying another version's
-//! files. `settings keep unknown keys` tests the C++ settings registry only (host, `core/settings`)
-//! and has no counterpart here (tests/test-parity.json).
+//! files. `settings keep unknown keys` tested the settings registry only and
+//! has no counterpart here (tests/test-parity.json).
 
 #[macro_use]
 mod common;

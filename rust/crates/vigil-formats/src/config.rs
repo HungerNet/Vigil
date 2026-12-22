@@ -1,7 +1,7 @@
 //! Engine configuration documents (RUST_PLAN.md P1) — a mirror of `src/detection/config.{h,cpp}`.
 //!
 //! * [`Schema`]: the engine's declaration of its parameters (`vigil-engine-schema` 1), as written
-//!   by `schemaToJson` (`VigilFormats declaration`, tests/fixtures/engine-schema.json).
+//!   by `schemaToJson` (tests/fixtures/engine-schema.json).
 //! * [`EngineConfig`]: one value per parameter (`vigil-engine-config` 1), read and written exactly
 //!   like `configFromJson` / `configToJson`. This is the document a Rust engine receives across
 //!   the C ABI (RUST_PLAN.md §6.1).

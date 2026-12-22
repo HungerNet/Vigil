@@ -1,4 +1,4 @@
-//! tools/parity/parity.cpp's plans: what vigil-parity replays. Every plan is a folder with
+//! The plans vigil-parity replays (the C++ `VigilParity`'s). Every plan is a folder with
 //! `plan.jsonl` — a header line, then one run per line — and the files its runs name:
 //!
 //! * [`corpus`] (`VigilParity --export`): every corpus scenario under every configuration — the

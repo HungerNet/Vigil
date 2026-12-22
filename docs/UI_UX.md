@@ -2,7 +2,8 @@
 
 > **Note (P8 completion):** this design record names the C++ files of its time. The interface and the
 > toolkit are Rust now — `rust/crates/vigil-app` and `rust/crates/vigil-ui`; `src/ui` was removed (its
-> interface in RUST_PLAN P7C-1, its drawing core with the C++ launcher at the P8 completion).
+> interface in RUST_PLAN P7C-1, its drawing core with the C++ launcher at the P8 completion). The preview is
+> `vigil-app-preview` since the P9 completion.
 
 > **Update (1.0-dev.7):** the navigation was regrouped (Monitor · Investigate · Configure + Status), Evidence and Players merged into one profile, and the motion system was centralised in `src/ui/motion.h`. See [`PLAN.md`](../PLAN.md) §3–5 and [`POLISH_REPORT.md`](POLISH_REPORT.md) §4–5.
 
@@ -97,7 +98,8 @@ automatically on light surfaces to keep contrast.
 
 ## Verification
 
-`tools/preview` renders the real UI and engine against a simulated arena and writes PNG
-screenshots (`VigilPreview.exe --shot out.png --page evidence --theme 3`). All pages and all five
+`vigil-app-preview` (`rust/crates/vigil-runtime/src/bin`) renders the real interface and engine against a simulated
+arena and writes PNG screenshots (`vigil-app-preview --shot out.png --page players --theme 3`); without `--shot` it
+opens a window to use the interface in. All pages and all five
 themes were rendered and reviewed; layout defects found this way (indicator columns, truncated
 sensitivity text, header width) were fixed.

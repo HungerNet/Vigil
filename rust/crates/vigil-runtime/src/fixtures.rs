@@ -1,7 +1,7 @@
 //! The runtime's frozen fixtures recorded from C++ in Stage 1 (P9_PLAN.md §4.5), read by
 //! `vigil-runtime-harness text` and `config-scripts`: `tests/fixtures/runtime/text.txt` (V10: the pure text
 //! helpers, inputs and outputs) and `config-scripts.txt` (V12: the registry's `config.json` after each script).
-//! Both were written by `tests/runtime/runtime_text.cpp`, whose corpus and scripts this module mirrors.
+//! Both were written by the C++ tool `runtime_text`, whose corpus and scripts this module mirrors.
 //! `log.txt` (V12, `vigil-runtime-harness log`) holds the C++ log writer's lines, with the writes to repeat.
 
 use crate::host_parity::unhex;
@@ -64,7 +64,7 @@ pub fn log_lines(fixture: &str, work: &Path) -> Result<String, String> {
     Ok(out)
 }
 
-/// One line of `runtime_text`'s output, recomputed by this runtime from its inputs; None for a comment.
+/// One line of `text.txt`, recomputed by this runtime from its inputs; None for a comment.
 pub fn text_line(line: &str) -> Result<Option<String>, String> {
     use crate::game::chat_language::{tier_glyph, tier_of};
     use crate::game::context::ContextDetector;
@@ -109,7 +109,7 @@ pub fn text_line(line: &str) -> Result<Option<String>, String> {
     Ok(Some(out))
 }
 
-/// `declare`: one registry of every kind of setting (runtime_text.cpp).
+/// `declare`: one registry of every kind of setting.
 fn declare(s: &mut Settings) {
     s.add_bool("a.bool", "A", true, "t");
     s.add_int("a.int", "I", 5, SettingRange { min: 1.0, max: 10.0, step: 1.0, decimals: 0, unit: "px" }, "t");
@@ -131,7 +131,7 @@ const FILES: [&[u8]; 7] = [
     br#"{"settings":{"a.choice":1.5,"a.float":0.124,"a.cont":4.99999,"a.bool":0,"new.key":"\u0001"}}"#,
 ];
 
-/// `configScripts`: the registry's scripts, the same output as `runtime_text` (the version as `<version>`).
+/// `configScripts`: the registry's scripts, the text of `config-scripts.txt` (the version as `<version>`).
 pub fn config_scripts(work: &Path) -> Result<String, String> {
     let _ = std::fs::remove_dir_all(work);
     std::fs::create_dir_all(work).map_err(|e| format!("{}: {e}", work.display()))?;

@@ -10,9 +10,10 @@
     python tools/ci/validate_repo.py golden
         The golden trace and its expected outcome exist and are well formed.
     python tools/ci/validate_repo.py engine-globals
-        The detection engine owns no global state (RUST_PLAN.md P1): nothing under src/detection
-        except the registry binding (config_binding.*) includes the settings registry or names
-        Settings/Setting, and no file declares a mutable static variable.
+        The detection engine owns no global state (RUST_PLAN.md P1): in rust/crates/vigil-detection no
+        static is mutable (static mut, an atomic, a lock or a cell, a thread_local), and the crate
+        depends only on the format crate, so it cannot reach the settings registry: every value comes
+        in through its EngineConfig.
 
 Standard library only. Exit code 1 with one line per problem when a check fails.
 """
@@ -131,25 +132,39 @@ def check_golden():
     return problems
 
 
-REGISTRY_RE = re.compile(r'core/settings\.h|\bSettings\s*::|\bSettings\s*&|\bSetting\s*[*&]|\bSettingRange\b')
-STATIC_RE = re.compile(r"^\s*static\s+(?!const\b|constexpr\b|inline\b)([^=;{(]*)[=;{]")
+STATIC_RE = re.compile(r"\bstatic\s+(mut\s+)?(\w+)\s*:\s*([^=;]*)|\b(thread_local|lazy_static)\s*!")
+MUTABLE_RE = re.compile(r"\b(Atomic\w+|Mutex|RwLock|Condvar|Cell|RefCell|UnsafeCell|OnceCell|OnceLock|LazyCell|LazyLock|Once)\b")
+# Statics written once with a value that depends on nothing.
+CONSTANT_STATICS = {("rust/crates/vigil-detection/src/track.rs", "EMPTY")}
+ENGINE_DEPENDENCIES = {"vigil-formats"}
+
+
+def strip_comments(text):
+    """The Rust source without its // comments (line numbers kept)."""
+    return re.sub(r"//[^\n]*", "", text)
 
 
 def check_engine_globals():
     problems = []
-    allowed = {"config_binding.h", "config_binding.cpp"}
-    files = sorted(p for p in (ROOT / "src" / "detection").rglob("*") if p.suffix in (".h", ".cpp"))
+    crate = ROOT / "rust" / "crates" / "vigil-detection"
+    files = sorted((crate / "src").rglob("*.rs"))
+    if not files:
+        problems.append("rust/crates/vigil-detection/src holds no Rust source: nothing was checked")
     for path in files:
-        if path.name in allowed:
-            continue
         rel = path.relative_to(ROOT).as_posix()
-        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            code = line.split("//", 1)[0]
-            if REGISTRY_RE.search(code):
-                problems.append(f"{rel}:{n}: the engine reads the settings registry (use EngineConfig; only config_binding.* may)")
-            if STATIC_RE.match(code):
-                problems.append(f"{rel}:{n}: mutable static state in the engine")
-    print(f"engine globals: checked {len(files)} files under src/detection")
+        code = strip_comments(path.read_text(encoding="utf-8"))
+        for m in STATIC_RE.finditer(code):
+            mut, name, kind, macro = m.groups()
+            if macro or ((mut or MUTABLE_RE.search(kind)) and (rel, name) not in CONSTANT_STATICS):
+                n = code.count("\n", 0, m.start()) + 1
+                problems.append(f"{rel}:{n}: mutable static state in the engine ({macro or name})")
+    manifest = (crate / "Cargo.toml").read_text(encoding="utf-8")
+    section = re.search(r"(?ms)^\[dependencies\]\s*$(.*?)(?=^\[|\Z)", manifest)
+    names = set(re.findall(r"(?m)^([\w-]+)\s*[=.]", section.group(1))) if section else set()
+    for name in sorted(names - ENGINE_DEPENDENCIES):
+        problems.append(f"rust/crates/vigil-detection/Cargo.toml: the engine depends on {name} (only {', '.join(sorted(ENGINE_DEPENDENCIES))}: "
+                        "settings come in through EngineConfig)")
+    print(f"engine globals: checked {len(files)} files under rust/crates/vigil-detection/src")
     return problems
 
 

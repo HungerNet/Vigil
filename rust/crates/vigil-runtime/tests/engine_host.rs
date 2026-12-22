@@ -1,6 +1,6 @@
 //! The engine host as the runtime drives it, over the golden trace: the user's files, one writer per file,
 //! the failure policy, the host's events and configuration, and the runtime's queries. The expectations are
-//! those of the C++ host's suite, tests/shadow_tests.cpp; tests/test-parity.json ("retiring") names the
+//! those of the C++ host's suite, `shadow`; tests/test-parity.json ("removed") names the
 //! tests that stand for each of its tests.
 
 mod common;

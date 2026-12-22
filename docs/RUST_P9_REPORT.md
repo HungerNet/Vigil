@@ -8,8 +8,10 @@ beside it: as a live, read-only shadow of the game reads, and as a preview behin
 does the same as the C++ runtime, call for call. §1 to §5 are Stage 1's report, as of its release.
 
 **Stage 2, the switch, is released as 1.0-dev.34: the Rust runtime drives** (§6). Published 2026-12-22 from `97af9a8`
-(`c00b7ab` merged into `master`). **L31 passed** the same day ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.12). Stage 3
-is prepared ([plan](../P9_COMPLETION_PLAN.md) §4.1), and its removal can begin; P10 was not started.
+(`c00b7ab` merged into `master`). **L31 passed** the same day ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.12).
+
+**Stage 3, the removal of the C++ runtime**, has its own report: [RUST_P9_COMPLETION_REPORT.md](RUST_P9_COMPLETION_REPORT.md)
+(§7). What is said below about the C++ side, the live shadow and the switches holds for 1.0-dev.33 and 1.0-dev.34.
 
 ## 1. What was delivered
 
@@ -184,3 +186,11 @@ the Rust runtime driving.
   the same events. Every probe run now checks in `vigil.log` which runtime drove. Tried on seven logs, five of them wrong.
 * The length of a tape in `summary` came from a clock that Vigil reads only on Hypixel or without a server: 11 s for a
   tape of 321 s. It now comes from the clock that is always read.
+
+## 7. Stage 3: the removal
+
+The C++ runtime, the live shadow, the C++ tools and suites and the two switches are removed after 1.0-dev.34. What was
+removed, what replaced it, the validation (X1–X12) and the falsification against the frozen side alone are in
+[RUST_P9_COMPLETION_REPORT.md](RUST_P9_COMPLETION_REPORT.md). The preparation (the session generators in Rust, the last frozen
+references, the parity lines of the retired tests) was made on `dev` before it, up to `227451b`, the last commit with both
+runtimes. Open: the release, 1.0-dev.35, and L32.

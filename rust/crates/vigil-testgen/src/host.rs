@@ -1,4 +1,4 @@
-//! tools/shadow/shadow.cpp's sessions (`VigilShadow --plans`): the fixed ones (a trace, the corpus) and
+//! The engine-host sessions (the C++ `VigilShadow --plans`): the fixed ones (a trace, the corpus) and
 //! the generated ones with what the runtime does between frames — a world change, a reset, the user's
 //! marks — and a marks and history file. One session is a block of lines; `vigil-runtime-harness host`
 //! and `runtime` read them.
@@ -151,7 +151,7 @@ fn hex(s: &[u8]) -> String {
     s.iter().flat_map(|c| [c >> 4, c & 15]).map(|d| DIGITS[usize::from(d)] as char).collect()
 }
 
-/// One session as `VigilShadow --plans` writes it.
+/// One session as text.
 pub fn write_session(out: &mut impl Write, s: &Session, schema: &Schema) -> io::Result<()> {
     let absent = || "-".to_string();
     writeln!(out, "session {}", s.name)?;

@@ -1,7 +1,7 @@
-//! The C++ `features` suite (tests/feature_tests.cpp), mirrored test for test (P6_PLAN.md V1): the
+//! The C++ `features` suite, mirrored test for test (P6_PLAN.md V1): the
 //! same names, the same expectations in the same order, so tools/ci/test_parity.py can require equal
 //! counts. `identity service` runs the threaded Rust service with an injected fetcher, as the C++
-//! test runs the C++ one; its two settings (set through the C++ registry there) are its `Config`.
+//! test ran the C++ one; its two settings (set through the C++ registry there) are its `Config`.
 
 #[macro_use]
 mod common;

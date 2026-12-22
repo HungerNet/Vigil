@@ -1,11 +1,11 @@
-//! tests/detection_tests.cpp, mirrored test for test (P3B_PLAN.md §3.1): synthetic traces built
+//! The C++ suite `detection`, mirrored test for test (P3B_PLAN.md §3.1): synthetic traces built
 //! from vanilla 1.8.9 movement physics drive the real engine exactly as the game adapter does;
 //! legitimate behavior stays quiet, cheating behavior produces detections. Each test carries its
 //! C++ name and counts its expectations like `EXPECT`; the scenarios draw the same random numbers
 //! (tests/common/rng.rs) and so produce the same frames.
 //!
 //! `json & settings` mirrors its JSON half; the settings-registry half (step snapping, clamping and
-//! persistence of a free-standing setting) is host code (`core/settings`, tests/test-parity.json).
+//! persistence of a free-standing setting) is the runtime's registry (tests/test-parity.json).
 
 // The expectations are written as the C++ tests write them (`airTicks + 1 >= 11`).
 #![allow(clippy::int_plus_one)]

@@ -1,13 +1,14 @@
 //! vigil-app-preview — the interface through this runtime's own host and drivers, outside the game
-//! (P9_PLAN.md §4.5, V11): the twin of `tools/preview/preview.cpp` (`VigilPreview`), which draws the same
-//! interface through the C++ ones. The instruments run it unchanged (`page_parity.py`, `ui_workflows.py`,
-//! `ui_switch.py`, `ui_declarations.py`): the same simulated arena, demo data, command line and printed lines.
+//! (P9_PLAN.md §4.5, V11): a simulated arena (legitimate players and players who cheat in known ways) under
+//! the engine host, and the interface behind the UI driver, as in Vigil.dll. The interface's instruments run
+//! it (`page_parity.py`, `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py`); its arena, demo data,
+//! command line and printed lines are those of the C++ preview that made their frozen references.
 //!
+//!   vigil-app-preview                       an interactive window (Esc closes and opens the interface)
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
 //!   vigil-app-preview --declarations out.txt
 //!
-//! Captures only: the interactive window stays in `VigilPreview` (until P9 Stage 3). Exit codes: 0 written,
-//! 1 an output error, 2 usage, 77 no OpenGL framebuffer objects (CTest skips).
+//! Exit codes: 0 written or closed, 1 an output error, 2 usage, 77 no OpenGL framebuffer objects (CTest skips).
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -25,7 +26,7 @@ use vigil_runtime::registry::{SettingType, Settings};
 use vigil_runtime::services::{ServicesDriver, identity_config};
 use vigil_runtime::support::SettingsSync;
 use vigil_runtime::sys::services::IdentityHooks;
-use vigil_runtime::ui_driver::{EngineRef, UiDriver};
+use vigil_runtime::ui_driver::{Cursor, EngineRef, UiDriver};
 use vigil_runtime::ui_host::{self, Host};
 use vigil_runtime::{clock, log, utilities};
 use vigil_services::service::{Config, FetchResult};
@@ -792,13 +793,6 @@ fn parse_options() -> Result<Options, u8> {
             "--option" => o.options.push(next()),
             "--transition-to" => o.transition_to = Some(atoi(&next())),
             "--transition-frames" => o.transition_frames = atoi(&next()),
-            "--ui" => {
-                let ui = next();
-                if ui != "rust" {
-                    println!("--ui {ui}: the C++ interface was removed in P7C-1; only --ui rust remains");
-                    return Err(2);
-                }
-            }
             "--script" => o.script = next(),
             "--dump" => o.dump = next(),
             "--fail-at" => {
@@ -822,11 +816,6 @@ fn parse_options() -> Result<Options, u8> {
             }
             _ => {}
         }
-    }
-    if o.shot.is_empty() && o.declarations.is_empty() {
-        eprintln!("usage: vigil-app-preview --shot out.png [options of VigilPreview] | --declarations out.txt");
-        eprintln!("(captures only: the interactive window is VigilPreview's)");
-        return Err(2);
     }
     Ok(o)
 }
@@ -956,6 +945,37 @@ fn qpc_ms() -> f64 {
     clock::perf_counter() as f64 * 1000.0 / clock::perf_frequency() as f64
 }
 
+/// The interactive window's input, as the runtime's window procedure gives it to the interface.
+fn window_event(ui: &mut UiDriver, p: &mut Preview, event: WindowEvent) {
+    const VK_ESCAPE: i32 = 0x1B;
+    match event {
+        WindowEvent::Close => {}
+        WindowEvent::MouseMove(x, y) => ui.on_mouse_move(p, x, y),
+        WindowEvent::Button(down, x, y) => ui.on_mouse_button(p, 0, down, x, y),
+        WindowEvent::Wheel(notches) => ui.on_mouse_wheel(p, notches),
+        WindowEvent::Char(c) => ui.on_char(p, c),
+        WindowEvent::KeyDown { vk: VK_ESCAPE, .. } if !ui.text_input_active(p) => {
+            if ui.is_open(p) {
+                ui.request_close(p);
+            } else {
+                ui.open(p);
+            }
+        }
+        WindowEvent::KeyDown { vk, ctrl, shift } => ui.on_key(p, vk, true, ctrl, shift),
+    }
+}
+
+/// The interface's frame as the runtime draws it (`Runtime::render_frame`): the engine as it is now, then its
+/// marks edits noted.
+fn render_interface(ui: &mut UiDriver, p: &mut Preview, (w, h): (i32, i32), now: f64) {
+    let engine = EngineRef::of(&mut p.engine);
+    let available = ui.available();
+    ui.render(p, engine, w, h, now, true);
+    if available {
+        p.engine.note_external_change();
+    }
+}
+
 // ── Main ─────────────────────────────────────────────────────────────────────────────────────────
 
 fn main() -> ExitCode {
@@ -1021,7 +1041,7 @@ fn main() -> ExitCode {
     let _ = std::fs::remove_dir_all(&records);
 
     let (w, h) = o.size;
-    let Some(_window) = GlWindow::create(w, h) else {
+    let Some(window) = GlWindow::create(w, h) else {
         eprintln!("no OpenGL context");
         return ExitCode::from(77);
     };
@@ -1081,6 +1101,42 @@ fn main() -> ExitCode {
     let menu = !o.hud && !o.activation;
     if menu {
         ui.open(&mut p);
+    }
+    if o.shot.is_empty() {
+        // The interactive window: the simulation in real time, 20 ticks a second, until it is closed.
+        ui.open_to(&mut p, o.page.as_bytes(), b"", b"", b"");
+        window.show();
+        let mut next_tick = qpc_ms();
+        loop {
+            let events = window.events();
+            for &e in &events {
+                window_event(&mut ui, &mut p, e);
+            }
+            if events.contains(&WindowEvent::Close) {
+                break;
+            }
+            window.set_cursor(match ui.cursor(&mut p) {
+                Cursor::Arrow => IDC_ARROW,
+                Cursor::Hand => IDC_HAND,
+                Cursor::IBeam => IDC_IBEAM,
+                Cursor::Resize => IDC_SIZEWE,
+            });
+            let now = qpc_ms();
+            while now >= next_tick {
+                step(&mut p, &mut arena);
+                next_tick += 50.0;
+            }
+            let size = window.size();
+            draw_world(size.0, size.1, now / 1000.0, false);
+            render_interface(&mut ui, &mut p, size, now);
+            window.swap_buffers();
+            p.settings.tick(now);
+        }
+        for t in &o.traces {
+            emit_trace(&mut ui, &mut p, t);
+        }
+        p.services.shutdown();
+        return ExitCode::SUCCESS;
     }
     ui.set_preview_mode(&mut p, true);
     let (fbo, color_tex) = gfx::create_framebuffer(w, h);
@@ -1197,13 +1253,7 @@ fn main() -> ExitCode {
         }
         draw_world(w, h, now / 1000.0, o.reference);
         let before = if failing { gl_state() } else { String::new() };
-        // The runtime's frame (Runtime::renderFrame): the engine as it is now, then its marks edits noted.
-        let engine = EngineRef::of(&mut p.engine);
-        let available = ui.available();
-        ui.render(&mut p, engine, w, h, now, true);
-        if available {
-            p.engine.note_external_change();
-        }
+        render_interface(&mut ui, &mut p, (w, h), now);
         if failing {
             let after = gl_state();
             let equal = if before == after { "yes" } else { "no" };

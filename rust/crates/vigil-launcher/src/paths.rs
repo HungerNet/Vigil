@@ -1,4 +1,4 @@
-//! Folders (src/core/paths.cpp's launcher half): `%LOCALAPPDATA%\Vigil`, its runtime folder, the
+//! Folders (the C++ `src/core/paths.cpp`'s launcher half): `%LOCALAPPDATA%\Vigil`, its runtime folder, the
 //! one-time carry-over from a 2.0 folder layout, and `std::filesystem::path::lexically_normal` as MSVC
 //! computes it (the pinned-shortcut comparison uses it).
 //!
