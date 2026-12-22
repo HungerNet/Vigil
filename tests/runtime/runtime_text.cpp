@@ -9,6 +9,11 @@
 // `vigil-runtime-harness config-scripts` runs the same): one registry of every kind of setting, and per
 // script "script <n> <load result|-> <import result|-> <config.json as hex>", the version masked.
 //
+//   runtime_text --log <log.txt> <work folder>
+//
+// core/log's own writer (V12, tests/fixtures/runtime/log.txt; `vigil-runtime-harness log` runs the same writes):
+// the writes, then every line of every file and in memory, the digits of the time stamps as 0.
+//
 //   runtime_text --http <timeout ms> <url> ...
 //
 // The C++ HTTPS transport (src/net/http.cpp) on each URL, for tools/ci/transport_parity.py (V17), which
@@ -22,6 +27,7 @@
 #include "../../src/game/chat_language.h"
 #include "../../src/game/context.h"
 #include "../../src/game/minecraft_util.h"
+#include "core/log.h"
 #include "core/settings.h"
 #include "core/version.h"
 #include "net/http.h"
@@ -174,10 +180,59 @@ int http(int timeoutMs, char** urls, int n) {
 
 }  // namespace
 
+// core/log's files and in-memory lines after a fixed list of writes: the lines' format, bytes outside UTF-8, an
+// empty message, the rotation above 4 MB, and the 200 lines kept in memory.
+std::string masked(std::string line, std::size_t stamp) {
+    for (std::size_t i = 0; i < stamp && i < line.size(); ++i) {
+        if (line[i] >= '0' && line[i] <= '9') line[i] = '0';
+    }
+    return line;
+}
+
+int logFixture(const char* out, const char* work) {
+    namespace fs = std::filesystem;
+    constexpr std::size_t kFill = 4u * 1024u * 1024u + 1u;
+    const char* const channels[] = {"vigil", "runtime", "engine", "big"};
+    std::vector<std::pair<std::string, std::string>> writes = {{"vigil", "runtime 1.0 loaded"},
+                                                               {"runtime", "a 42 formatted line"},
+                                                               {"engine", std::string("bytes \xff\x01 and \xc3\xa9\ttab", 19)},
+                                                               {"vigil", ""},
+                                                               {"big", "after the rotation"}};
+    for (int i = 0; i < 205; ++i) writes.emplace_back("runtime", "line " + std::to_string(i));
+    std::error_code ec;
+    fs::remove_all(work, ec);
+    log::init(work);
+    { std::ofstream(fs::path(work) / "big.log", std::ios::binary) << std::string(kFill, 'x'); }
+    std::FILE* f = std::fopen(out, "wb");
+    if (!f) return 2;
+    std::fputs("# runtime_text log, format 1: core/log's files and in-memory lines after these writes (tests/runtime/runtime_text.cpp)\n", f);
+    std::fprintf(f, "fill big %zu\n", kFill);
+    for (const auto& [channel, message] : writes) {
+        std::fprintf(f, "write %s %s\n", channel.c_str(), hex(message).c_str());
+        log::write(channel.c_str(), message);
+    }
+    for (const char* channel : channels) {
+        std::ifstream in(fs::path(work) / (std::string(channel) + ".log"), std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        for (std::size_t at = 0; at < text.size();) {
+            const std::size_t end = std::min(text.find('\n', at), text.size() - 1) + 1;
+            std::fprintf(f, "file %s %s\n", channel, hex(masked(text.substr(at, end - at), 19)).c_str());
+            at = end;
+        }
+    }
+    std::fprintf(f, "old big %llu\n", static_cast<unsigned long long>(fs::file_size(fs::path(work) / "big.log.old", ec)));
+    for (const std::string& line : log::recent(1000)) std::fprintf(f, "recent %s\n", hex(masked(line, 8)).c_str());
+    std::fclose(f);
+    log::init("");
+    fs::remove_all(work, ec);
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 4 && std::strcmp(argv[1], "--log") == 0) return logFixture(argv[2], argv[3]);
     if (argc >= 4 && std::strcmp(argv[1], "--http") == 0) return http(std::atoi(argv[2]), argv + 3, argc - 3);
     if (argc != 2 && argc != 4) {
-        std::fprintf(stderr, "usage: runtime_text <out.txt> [<config-scripts.txt> <work folder>] | --http <timeout ms> <url> ...\n");
+        std::fprintf(stderr, "usage: runtime_text <out.txt> [<config-scripts.txt> <work folder>] | --log <log.txt> <work folder> | --http <timeout ms> <url> ...\n");
         return 2;
     }
     if (argc == 4 && configScripts(argv[2], argv[3]) != 0) return 1;

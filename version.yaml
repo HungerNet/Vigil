@@ -1,10 +1,10 @@
 run: true
-version: '1.0-dev.33'
+version: '1.0-dev.34'
 description: |
-  - Rust rewrite Phase 9, Stage 1 (the game runtime):
-    - The whole game runtime now also exists in Rust; the C++ runtime still drives, exactly as in 1.0-dev.32
-    - The Rust game reads run beside the C++ ones and are compared live, without ever writing to the game (Status, Diagnostics: "JNI shadow")
-    - Hidden config.json switches for testing, off by default: a runtime recorder (its files stay on this computer) and a preview of the Rust runtime
-    - In the preview, a failure restarts the Rust runtime once; a second one stops it and leaves the game running
-    - No visible changes otherwise
-    - Added runtime validation: a probe game, strict replay of recorded sessions, drawing, failure and frame-cost checks
+  - Rust rewrite Phase 9, Stage 2 (the switch):
+    - The game runtime is now the Rust one: it reads the game, sends the alerts, draws the highlight and runs the utilities
+    - Checked on recorded Lunar Client play and in a test game: it does what the C++ runtime does, call for call
+    - If it fails, it restarts once; a second failure stops Vigil and leaves the game running
+    - The C++ runtime stays in this release as a hidden fallback (config.json, "diagnostics.runtime": 1)
+    - No visible changes in game
+  - A taskbar pin shows the full version number; Windows cut it to "Vigil 1.0-dev"

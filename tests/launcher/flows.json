@@ -45,10 +45,10 @@
    "seed": [{"path": "pinned/readme.txt", "text": "not a shortcut"}], "probe": ["--watch", "<dll>", "--on-load", "ready"]},
   {"name": "pinned-collision", "embedded": "runtime", "links": [
      {"path": "pinned/Vigil.lnk", "target": "<work>\\exe\\Vigil.exe", "description": "Vigil"},
-     {"path": "pinned/Vigil <version>.lnk", "target": "<work>\\exe\\Elsewhere.exe", "description": "Someone else's"},
+     {"path": "pinned/Vigil <version> .lnk", "target": "<work>\\exe\\Elsewhere.exe", "description": "Someone else's"},
      {"path": "pinned/Vigil <version> (2).lnk", "target": "<work>\\exe\\Elsewhere2.exe", "description": "Someone else's too"}], "pid": 4, "quit_after": 1200},
   {"name": "pinned-already-named", "embedded": "runtime", "links": [
-     {"path": "pinned/vigil <version>.LNK", "target": "<work>\\exe\\Vigil.exe", "description": "old description"}], "pid": 4, "quit_after": 1200},
+     {"path": "pinned/vigil <version> .LNK", "target": "<work>\\exe\\Vigil.exe", "description": "old description"}], "pid": 4, "quit_after": 1200},
   {"name": "waiting-for-game", "embedded": "runtime", "pid": 4, "quit_after": 1200},
   {"name": "glfw-window", "embedded": "runtime", "probe": ["--class", "GLFW30", "--title", "Minecraft 1.8.9", "--watch", "<dll>", "--on-load", "ready"]},
   {"name": "not-a-game-class", "embedded": "runtime", "probe": ["--class", "Chrome_WidgetWin_1"], "quit_after": 1500},

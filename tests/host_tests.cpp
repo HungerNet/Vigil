@@ -231,6 +231,10 @@ void testDiagnosticsSwitches() {
     }
     const vigil::diagnostics::Switches none = vigil::diagnostics::read(tempPath("vigil_no_such_config.json").string());
     EXPECT(none.runtime == vigil::diagnostics::Runtime::Default && none.jniShadow && !none.recordTape, "defaults");
+    // P9 Stage 2: the Rust runtime drives unless the setting is 1.
+    using vigil::diagnostics::Runtime;
+    using vigil::diagnostics::wantsRust;
+    EXPECT(wantsRust(none.runtime) && wantsRust(Runtime::Rust) && !wantsRust(Runtime::Cpp), "Rust is the default");
     S.setPath("");
     std::error_code ec;
     fs::remove(path, ec);

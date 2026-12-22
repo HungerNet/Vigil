@@ -1,6 +1,6 @@
-//! The runtime's entries (ABI 9, P9_PLAN.md §3), declared in `src/shadow/vigil_runtime_abi.h`. In Stage 1
-//! the C++ platform stays (the claim, the window search, the window and present hooks): when
-//! `diagnostics.runtime` is 2 it hands the bootstrap's JNI ([`vigil_rs_runtime_attach`],
+//! The runtime's entries (ABI 9, P9_PLAN.md §3), declared in `src/shadow/vigil_runtime_abi.h`. The C++
+//! platform stays in P9 (the claim, the window search, the window and present hooks): unless
+//! `diagnostics.runtime` is 1 it hands the bootstrap's JNI ([`vigil_rs_runtime_attach`],
 //! [`vigil_rs_runtime_schedule_pump`]: `game/bootstrap.rs`) and each runtime call to these functions instead
 //! of the C++ ones, inside its own tape entry and with its recording environment. The platform answers the
 //! runtime through [`VigilRsPlatform`].

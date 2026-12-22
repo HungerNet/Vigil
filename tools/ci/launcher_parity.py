@@ -22,7 +22,8 @@ replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882
 
 Instruments (the Rust launcher against the references; with --cpp-dir also against the C++ launcher, byte
 for byte, tolerance 0):
-  about      the harness's "<version> <build>" and the executable's --version output agree
+  about      the harness's "<version> <build>" and the executable's --version output agree; the executable is
+             described "Vigil <version> ", which Windows does not shorten on the taskbar
   selfcheck  --self-check on intact and damaged copies of the executable (resources rewritten with
              UpdateResourceW): exit codes and reports; references masked (version, build, hashes)
   render     every scene of tests/launcher/scenes.json at every scale: raw pixels and probes (buttons,
@@ -141,6 +142,17 @@ class Tools:
 
 # ── about ───────────────────────────────────────────────────────────────────────────────────
 
+def file_description(exe: Path) -> str:
+    """The description in the executable's version information."""
+    v = ctypes.WinDLL("version")
+    block = ctypes.create_string_buffer(v.GetFileVersionInfoSizeW(str(exe), None))
+    text, n = ctypes.c_wchar_p(), wintypes.UINT()
+    if not v.GetFileVersionInfoW(str(exe), 0, len(block), block) or not v.VerQueryValueW(
+            block, "\\StringFileInfo\\040904b0\\FileDescription", ctypes.byref(text), ctypes.byref(n)):
+        return ""
+    return text.value or ""
+
+
 def inst_about(t: Tools, a) -> None:
     print("about")
     for side in t.sides():
@@ -152,6 +164,15 @@ def inst_about(t: Tools, a) -> None:
             fail(f"{side.exe.name} --version is {got!r}, its harness says {v} {bld}")
         else:
             print(f"  {side.name}: {v} {bld}: harness and executable agree")
+        if side is not t.rust:
+            continue  # the C++ launcher's description ended with the version
+        shown = file_description(side.exe)
+        cut = ctypes.create_unicode_buffer(shown, 260)
+        ctypes.WinDLL("shlwapi").PathRemoveExtensionW(cut)
+        if shown != f"Vigil {v} " or cut.value != shown:
+            fail(f"{side.exe.name} is described {shown!r}, which a taskbar pin shows as {cut.value!r}")
+        else:
+            print(f"  {side.name}: a taskbar pin shows {cut.value!r}")
 
 
 # ── selfcheck ───────────────────────────────────────────────────────────────────────────────

@@ -1,11 +1,14 @@
-# RUST_PLAN P9 — the game runtime in Rust: Stage 1 report
+# RUST_PLAN P9 — the game runtime in Rust: report of Stages 1 and 2
 
-Plan: [P9_PLAN.md](../P9_PLAN.md) §5, Stage 1. Release: **1.0-dev.33** (prepared on `dev`; not released when this was written).
+Plan: [P9_PLAN.md](../P9_PLAN.md) §5, Stage 1. Release: **1.0-dev.33**, published 2026-12-22 from `538359a`
+(`509d9e2` merged into `master`).
 
 **Stage 1 is done. The C++ runtime still drives, exactly as in 1.0-dev.32.** The complete Rust runtime ships
 beside it: as a live, read-only shadow of the game reads, and as a preview behind a hidden switch. Offline it
-does the same as the C++ runtime, call for call. Stage 2 (the switch) needs the live sessions of **L30**
-([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.11), which are ready to run. Stages 2, 3 and P10 were not started.
+does the same as the C++ runtime, call for call. §1 to §5 are Stage 1's report, as of its release.
+
+**Stage 2, the switch, is made on `dev` as 1.0-dev.34: the Rust runtime drives** (§6). It is not released yet.
+Stage 3 and P10 were not started.
 
 ## 1. What was delivered
 
@@ -129,17 +132,47 @@ reported and a switch rounded differently (host tests).
   runtimes give it.
 * **Kept: two obfuscated fallbacks** (`getChatGUI`, `printChatMessage`) work only when the whole signature is
   obfuscated. Lunar uses MCP names.
-* **The frozen page digests are for another graphics driver** than this machine's, so the interface was
-  compared live with the C++ host's preview instead.
+* **The frozen page digests were for another graphics driver** than this machine's, so in Stage 1 the interface was
+  compared live with the C++ host's preview instead. Since then 1.0-dev.29, the last release whose pixels were checked
+  on the old driver, was run on this one: its 4,240 probes are the frozen ones, and its digests are now in the
+  references. The interface matches them with either runtime's host: 1,214 pages and 774 toolkit scenes, 0 differences.
 
 ## 5. Deferred
 
 | Item | To |
 |---|---|
-| Frozen tapes and log fixture, with their digests | Stage 2 |
+| Frozen tapes and log fixture, with their digests | Stage 2. Prepared since, with the checks of L30's tapes ([VALIDATION.md](VALIDATION.md) §17) |
 | V6 and V8 on real Lunar Client | Stage 2, from L30's tapes |
 | Removing the C++ runtime, its suites and the switches | Stage 3 |
 
-CI on `dev` was not checked from here. CI configures without `VIGIL_BUILD_RUST`, so it does not run the parity
+CI passes on `dev`, on `1fd10e9` too. It configures without `VIGIL_BUILD_RUST`, so it does not run the parity
 tests of §2; the fresh-copy gate does. The plan for Stage 3 brings the ones that need no window into CI
 ([P9_COMPLETION_PLAN.md](../P9_COMPLETION_PLAN.md) §5).
+
+## 6. Stage 2: the switch (1.0-dev.34)
+
+**What changed.** A `config.json` in which `diagnostics.runtime` is missing or `0` now means the Rust runtime; `1` keeps
+the C++ one, with its live shadow, as the hidden fallback. If the Rust runtime cannot start, the C++ one takes over.
+`vigil.log` names the runtime that drives. The runtimes themselves are those of 1.0-dev.33.
+
+**L30** ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.11, 2026-12-22) had one session of each kind:
+
+| Checked | Result |
+|---|---|
+| V7, the live shadow | 33,433 pumps and 211,340 steps of real play, no differences; the Rust reads cost 0.43 × of the C++ ones |
+| V6, the C++ runtime's tape | 208 s with two SkyWars games and the highlight: 8,501,520 calls equal in order and value. Nothing had to be fixed |
+| The Rust runtime's tape | 321 s with the menu, commands, chat and *Copy report*: replays twice with the same outcome, 6,700,820 calls; never restarted |
+| V8, the game's members | 175 looked up, the same ones found by both runtimes |
+
+**What this does not show.** The user decided that one Lunar build is enough (P9_PLAN §8). No tape has a chat alert, the
+briefing, Fast Buy, Auto Who, a party, a nicked player or the game's end. The menu and the commands are on the Rust
+runtime's tape only, so there the two runtimes were compared in the probe game and not in Lunar. L31 covers these with
+the Rust runtime driving.
+
+**Instruments corrected on the way:**
+
+* No test ran what a new install runs. All of them set `diagnostics.runtime`; now the Rust runs of the probe leave it out.
+* A Rust runtime that could not start would have gone unnoticed in some tests, because the C++ one takes over and gives
+  the same events. Every probe run now checks in `vigil.log` which runtime drove. Tried on seven logs, five of them wrong.
+* The length of a tape in `summary` came from a clock that Vigil reads only on Hypixel or without a server: 11 s for a
+  tape of 321 s. It now comes from the clock that is always read.

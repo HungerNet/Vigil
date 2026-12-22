@@ -6,7 +6,7 @@ Last reviewed in the Rust P8 completion pass (L13 passed on 1.0-dev.31; the C++ 
 
 | Item | Why | When to revisit |
 |---|---|---|
-| Two game runtimes are in `Vigil.dll` (C++ drives; Rust with `diagnostics.runtime: 2`), with the hidden switches `diagnostics.runtime`, `jniShadow` and `recordTape` | The Rust runtime may drive only after L30; the C++ one is its reference and fallback for the switch release | P9 Stage 3 (the C++ runtime and the shadow go) |
+| Two game runtimes are in `Vigil.dll` (Rust drives since 1.0-dev.34; C++ with `diagnostics.runtime: 1`), with the hidden switches `diagnostics.runtime`, `jniShadow` and `recordTape` | The C++ runtime is the reference and the fallback of the switch release, until L31 | P9 Stage 3 (the C++ runtime and the shadow go) |
 | The C++ suites `host`, `shadow` and `services` still run beside the Rust runtime's own tests; only the failure policies were ported now | The C++ code they test still ships | P9 Stage 3 |
 | Strict replay does not compare the wall-clock stamps and addresses inside the Status page's log lines | Neither is on the tape, and the lines themselves are compared where they are written | — |
 | In the probe game the trace switch, *Copy report* and *Open folder* are not exercised | They would replace the clipboard and open Explorer on the machine that runs the tests | L30 (LIVE_VALIDATION §6.11) covers them |
@@ -16,6 +16,7 @@ Last reviewed in the Rust P8 completion pass (L13 passed on 1.0-dev.31; the C++ 
 
 | Item | Why it stays for now | When to revisit |
 |---|---|---|
+| **After some failed calls into Java the runtime makes another one before it clears the exception** (found by the planted JNI failures, VALIDATION §17). For example `getPotionID` then `getAmplifier`, `List.get` then the next `List.get`, a block position's `NewObject` then the next, `getItem` then `getActivePotionEffects`. JNI does not allow it; CheckJNI warns, and the JVM in the probe went on every time | The C++ runtime does it, and the Rust runtime must do the same to be compared with it. It needs a game method to throw, which no session has shown | After P9 Stage 3, in the Rust runtime alone: a reviewed change of the recorded calls |
 | **`Runtime::shutdown()` has no caller** (`src/game/runtime.cpp`; nothing in `src/platform` invokes it). At game close a recording trace is not stopped with its reason, the engine host does not flush the cross-session history or log "the Rust engine stopped with the game …", the registry gets no final save (its debounced save covers changes older than 1 s), and the services driver is not shut down (its destructor runs at process exit). L28/L29 listed that log line as expected (note added to LIVE_VALIDATION §2) | P9 ports behaviour, not improvements (RUST_PLAN §11.3), so its tapes compare like with like (P9_PLAN D13). An orderly close needs DLL-detach or JVM-shutdown-hook handling, which is platform code | **P10**, Stage 3 ([P10_PLAN.md](../P10_PLAN.md) §3: what is lost is measured first; then a Java shutdown hook and a flush when the window closes) |
 
 ## Introduced deliberately in the Rust P8 completion (accepted)

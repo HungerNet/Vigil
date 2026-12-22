@@ -11,9 +11,11 @@
 //! (a `jvalue` array), recorded the same way: the tape cannot tell the two apart.
 //!
 //! The 43 functions Vigil uses are recorded; every other slot forwards to the JVM's own function.
+//! The one exception to "unchanged" is the probe's planted failures (`plant`), off everywhere else.
 
 use super::{P, RawEnv, slots};
 use crate::ops::jni as op;
+use crate::plant::{self, Fault};
 use crate::record::{self, Handles};
 use crate::tape::{Value, tag};
 use slots::idx;
@@ -150,6 +152,45 @@ fn ret_value(h: &mut Handles, t: u8, raw: u64) -> Value {
     }
 }
 
+// ── Planted failures ─────────────────────────────────────────────────────────────────────────────
+
+/// The failure planted at this call (`plant`), never while an exception is already pending. A `Throw` is
+/// raised here; the caller then returns 0 without calling the JVM.
+fn planted(env: RawEnv, code: u16, member: usize, nullable: bool) -> Option<Fault> {
+    let fault = plant::next(code, member, nullable)?;
+    let pending = real!(env, idx::ExceptionCheck, fn() -> u8);
+    // SAFETY: slot ExceptionCheck, on the calling thread's real environment.
+    if unsafe { pending(real(env)) } != 0 {
+        return None;
+    }
+    if fault == Fault::Throw {
+        let find = real!(env, idx::FindClass, fn(*const c_char) -> usize);
+        let throw = real!(env, idx::ThrowNew, fn(usize, *const c_char) -> i32);
+        // SAFETY: as above, no exception pending; a bootstrap class and NUL-terminated strings.
+        unsafe {
+            let class = find(real(env), c"java/lang/RuntimeException".as_ptr());
+            throw(real(env), class, c"planted by the probe".as_ptr());
+        }
+    }
+    Some(fault)
+}
+
+/// A field read planted as null (it cannot throw: a planted `Throw` is ignored).
+fn planted_null(env: RawEnv, code: u16, member: usize) -> bool {
+    plant::next(code, member, true).is_some() && {
+        let pending = real!(env, idx::ExceptionCheck, fn() -> u8);
+        // SAFETY: slot ExceptionCheck, on the calling thread's real environment.
+        unsafe { pending(real(env)) == 0 }
+    }
+}
+
+/// Drops the object of a call planted as null: the runtime never sees the reference.
+fn drop_object(env: RawEnv, obj: usize) {
+    let delete = real!(env, idx::DeleteLocalRef, fn(usize) -> ());
+    // SAFETY: `obj` is null or the local reference the JVM just returned on this thread.
+    unsafe { delete(real(env), obj) };
+}
+
 // ── Lookups ──────────────────────────────────────────────────────────────────────────────────────
 
 unsafe extern "system" fn find_class(env: RawEnv, name: *const c_char) -> usize {
@@ -222,6 +263,22 @@ unsafe extern "system" fn get_static_field_id(
 
 // ── Calls (V and A) ──────────────────────────────────────────────────────────────────────────────
 
+/// `$call`'s result, unless a failure is planted at it. `NewObject` never gives null without an exception.
+macro_rules! failing {
+    ($env:expr, $code:expr, $member:expr, $ret:expr, $rty:ty, $to_raw:expr, $call:expr) => {
+        match planted($env, $code, $member, $ret == b'L' && $code != op::NEW_OBJECT) {
+            None => $call,
+            Some(Fault::Throw) => <$rty>::default(),
+            Some(Fault::Null) => {
+                #[allow(clippy::redundant_closure_call)]
+                let dropped: u64 = ($to_raw)($call);
+                drop_object($env, dropped as usize);
+                <$rty>::default()
+            }
+        }
+    };
+}
+
 /// One `Call…Method` family: records with the decoded arguments, forwards, records the result.
 /// `ret` is the JNI return type (`L`, `Z`, `I`, `F`, `D`, `V`); the forwarded function returns its value
 /// in an integer or floating register, so each family has its own forwarders below.
@@ -231,7 +288,7 @@ macro_rules! call_family {
             record::begin_with(tag::JNI, $code, |h| call_values(h, target, mid, args as *const u64, true));
             let r = real!(env, $slot_v, fn(usize, usize, P) -> $rty);
             // SAFETY: forwarded unchanged (the same va_list; decoding only read it).
-            let out = unsafe { r(real(env), target, mid, args) };
+            let out = failing!(env, $code, mid, $ret, $rty, $to_raw, unsafe { r(real(env), target, mid, args) });
             #[allow(clippy::redundant_closure_call)]
             let raw: u64 = ($to_raw)(out);
             record::end_with(tag::JNI, |h| vec![ret_value(h, $ret, raw)]);
@@ -241,7 +298,7 @@ macro_rules! call_family {
             record::begin_with(tag::JNI, $code, |h| call_values(h, target, mid, args, false));
             let r = real!(env, $slot_a, fn(usize, usize, *const u64) -> $rty);
             // SAFETY: forwarded unchanged.
-            let out = unsafe { r(real(env), target, mid, args) };
+            let out = failing!(env, $code, mid, $ret, $rty, $to_raw, unsafe { r(real(env), target, mid, args) });
             #[allow(clippy::redundant_closure_call)]
             let raw: u64 = ($to_raw)(out);
             record::end_with(tag::JNI, |h| vec![ret_value(h, $ret, raw)]);
@@ -352,6 +409,15 @@ macro_rules! get_field {
             let r = real!(env, $slot, fn(usize, usize) -> $rty);
             // SAFETY: forwarded unchanged.
             let out = unsafe { r(real(env), obj, fid) };
+            // A field read cannot throw; only an object field is ever planted, as null.
+            let out = if $ret == b'L' && planted_null(env, $code, fid) {
+                #[allow(clippy::redundant_closure_call)]
+                let dropped: u64 = ($to_raw)(out);
+                drop_object(env, dropped as usize);
+                <$rty>::default()
+            } else {
+                out
+            };
             #[allow(clippy::redundant_closure_call)]
             let raw: u64 = ($to_raw)(out);
             record::end_with(tag::JNI, |h| vec![ret_value(h, $ret, raw)]);
@@ -460,8 +526,11 @@ unsafe extern "system" fn exception_occurred(env: RawEnv) -> usize {
 unsafe extern "system" fn new_string_utf(env: RawEnv, s: *const c_char) -> usize {
     record::begin_with(tag::JNI, op::NEW_STRING_UTF, |_| vec![cbytes(s)]);
     let r = real!(env, idx::NewStringUTF, fn(*const c_char) -> usize);
-    // SAFETY: forwarded unchanged.
-    let out = unsafe { r(real(env), s) };
+    let out = match planted(env, op::NEW_STRING_UTF, 0, false) {
+        // SAFETY: forwarded unchanged.
+        None => unsafe { r(real(env), s) },
+        Some(_) => 0,
+    };
     record::end_with(tag::JNI, |h| vec![h.obj_ret(out)]);
     out
 }
@@ -495,8 +564,11 @@ unsafe extern "system" fn get_array_length(env: RawEnv, arr: usize) -> i32 {
 unsafe extern "system" fn get_object_array_element(env: RawEnv, arr: usize, index: i32) -> usize {
     record::begin_with(tag::JNI, op::GET_OBJECT_ARRAY_ELEMENT, |h| vec![h.obj_arg(arr), Value::Int(index)]);
     let r = real!(env, idx::GetObjectArrayElement, fn(usize, i32) -> usize);
-    // SAFETY: forwarded unchanged.
-    let out = unsafe { r(real(env), arr, index) };
+    let out = match planted(env, op::GET_OBJECT_ARRAY_ELEMENT, 0, false) {
+        // SAFETY: forwarded unchanged.
+        None => unsafe { r(real(env), arr, index) },
+        Some(_) => 0,
+    };
     record::end_with(tag::JNI, |h| vec![h.obj_ret(out)]);
     out
 }

@@ -38,9 +38,34 @@
 
   runtime_parity.py gl --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--update]
 
+  replay  V5 without a JVM or a window: the frozen C++ tapes (tests/fixtures/runtime-reference), each
+          refused unless its SHA-256 and size are tapes.txt's, then checked and strictly replayed; the
+          entries and calls compared must be the manifest's. A file without a line, or a line without a
+          file, fails.
+
+  runtime_parity.py replay --harness <vigil-runtime-harness.exe> --work <dir> [--reference DIR]
+
+  freeze  writes that reference from a probe --runtime cpp run's --work folder (every tape there has
+          passed): the named runs, their header's command line (the recording machine's paths) blanked.
+          Only from the commit the reference names; never to make replay pass.
+
+  runtime_parity.py freeze --harness <vigil-runtime-harness.exe> --work <dir> --tapes <probe work dir>
+                           --run SCRIPT.VARIANT [...] [--reference DIR]
+
+  live    V6 and V8, on tapes of the real game (docs/LIVE_VALIDATION.md §6.11): --tapes holds one folder per
+          Lunar Client build. Each tape is checked and strictly replayed (a tape of the Rust runtime twice,
+          with the same outcome), and the members both builds and both runtimes found are compared. Then it
+          lists what no tape of a build reached. It prints no name, chat or address; the details go to
+          --work, which is as private as the tapes: never inside the repository.
+
+  runtime_parity.py live --harness <vigil-runtime-harness.exe> --work <dir> --tapes <dir>
+
 Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
 fallback names, tools/ci/probe_classes.py) and missing-<member class>; fault-<point> (a Java
-exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS). Each
+exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS);
+jni-<seed> (asked for by name) lets calls into Java fail all over the runtime, chosen by the seed
+(vigil-jni/src/plant.rs): what reaches the game then depends on the failures, so only the strict replay
+is compared. Each
 script has its expected events in tests/probe-game/expected, and a variant its own where they differ;
 likewise the C++ runtime's CheckJNI warning kinds (V9: no other runtime may add a kind). The runs
 share nothing (each has its own process, window, handshake names and data folder), so --jobs of
@@ -57,9 +82,11 @@ import argparse
 import probe_classes
 import hashlib
 import json
+import lzma
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -80,8 +107,12 @@ VARIANTS = (["mcp", "obfuscated"] + [f"missing-{m}" for m in probe_classes.MISSI
 OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
 # cpp and rust record a tape; plain is the C++ runtime with neither the recorder nor the shadow (V3: its
 # events must equal the recording run's); shadow is the probe's shadow subcommand.
-RUNTIME_SWITCH = {"cpp": 1, "rust": 2, "plain": 1, "shadow": 1, "failure": 2, "perf-cpp": 1, "perf-rust": 2,
+# diagnostics.runtime of each: None leaves it out, as a new install does; 0, 2 and no setting are the Rust runtime.
+RUNTIME_SWITCH = {"cpp": 1, "rust": None, "plain": 1, "shadow": 1, "failure": 0, "perf-cpp": 1, "perf-rust": 2,
                   "gl-cpp": 1, "gl-rust": 2}
+# What vigil.log says of the runtime that drives (platform/dllmain.cpp).
+RUST_DRIVES = "the Rust runtime drives"
+CPP_DRIVES = "the C++ runtime drives"
 PERF_LIMIT = 1.10  # V15: Rust at most 1.10 x C++
 JOBS = max(1, min(8, (os.cpu_count() or 2) // 2))  # a probe run is a JVM drawing 60 frames a second, then a replay
 # The runtime entries (game/failure.rs), and the shadow's own planted failures (the C++ runtime drives).
@@ -90,6 +121,7 @@ ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "
 SHADOW_PLANTS = {"shadow-write": "refused", "shadow-panic": "a panic in"}
 # V14: the entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
 EVERY_FRAME = {"pump", "render-entities", "swap-buffers", "window-message", "schedule-pump"}
+REFERENCE = ROOT / "tests" / "fixtures" / "runtime-reference"  # the C++ runtime's tapes and tapes.txt
 HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # V13, recorded from C++
 
 
@@ -118,7 +150,7 @@ def compile_probe(work):
 
 def variant_classes(work, classes, variant):
     """The compiled stand-ins for a variant: a renamed copy for obfuscated and missing-*."""
-    if variant == "mcp" or variant.startswith("fault-"):
+    if variant == "mcp" or variant.startswith(("fault-", "jni-")):
         return classes, []
     out = work / f"classes-{variant}"
     if out.exists():
@@ -138,7 +170,7 @@ def probe_config(runtime, script):
     return {"settings": {
         "diagnostics.recordTape": runtime in ("cpp", "rust"),  # failure: the Rust runtime, no recorder
         "diagnostics.jniShadow": runtime == "shadow",
-        "diagnostics.runtime": RUNTIME_SWITCH[runtime],
+        **({} if RUNTIME_SWITCH[runtime] is None else {"diagnostics.runtime": RUNTIME_SWITCH[runtime]}),
         "identity.skinDenick": False,
         # Features off by default, on so the probe reaches their bindings (the shop, /who, parties).
         "utilities.fastBuy": True,
@@ -166,6 +198,17 @@ def probe_marks():
         "reasons": ["KillAura"], "note": "", "confidenceAtConfirm": -1.0, "origin": "probe"}}}
 
 
+def check_driver(data, runtime):
+    """Raises when another runtime drove than the run is of: the C++ one takes over from a Rust runtime that
+    cannot start, and gives the same events."""
+    log = data / "logs" / "vigil.log"
+    if not log.exists():
+        return  # the game did not get that far; the caller sees it
+    said = [m for m in (RUST_DRIVES, CPP_DRIVES) if m in log.read_text(encoding="utf-8", errors="replace")]
+    if said != [CPP_DRIVES if RUNTIME_SWITCH[runtime] == 1 else RUST_DRIVES]:
+        raise RuntimeError(f"{runtime}: another runtime drove ({said}); see {log}")
+
+
 def run_probe(args, classes, script, variant, panic=None):
     """Runs one script; returns (exit code, events, tape path or None, data folder)."""
     attempt = getattr(args, "attempt", 1)  # a repeated run keeps the stalled one's files
@@ -184,6 +227,9 @@ def run_probe(args, classes, script, variant, panic=None):
     env.pop("VIGIL_PROBE_PANIC", None)
     if panic:
         env["VIGIL_PROBE_PANIC"] = panic
+    env.pop("VIGIL_PROBE_JNI_FAULTS", None)
+    if variant.startswith("jni-"):
+        env["VIGIL_PROBE_JNI_FAULTS"] = variant[len("jni-"):]
     java = jdk_tool("java")
     fault = [f"-Dvigil.probe.fault={variant[len('fault-'):]}"] if variant.startswith("fault-") else []
     # The shadow's 2 ms budget is a real game's: no CheckJNI, which slows every JNI call (V9 is the
@@ -200,7 +246,7 @@ def run_probe(args, classes, script, variant, panic=None):
     if gl:
         fault = fault + [f"-Dvigil.probe.gl={run_dir / 'gl.txt'}"]
     # A runtime stopped before it signals ready (V14) leaves the game running: the script goes on.
-    if args.runtime == "failure":
+    if args.runtime == "failure" or variant.startswith("jni-"):
         fault += ["-Dvigil.probe.readyWait=15", "-Dvigil.probe.goOn=true"]
     cmd = [java, *checkjni, *fault, "-cp", str(classes), "vigilprobe.Probe",
            str(args.host), str(args.dll), script, str(out)]
@@ -213,6 +259,7 @@ def run_probe(args, classes, script, variant, panic=None):
     (run_dir / "java.out.txt").write_text(f"{stdout}\n--- stderr ---\n{stderr}", encoding="utf-8", errors="replace")
     events = out.read_text(encoding="utf-8").splitlines() if out.exists() else []
     events = comparable(events)
+    check_driver(data, args.runtime)
     tapes = sorted((data / "tapes").glob("*.vtape")) if (data / "tapes").exists() else []
     return code, events, (tapes[-1] if tapes else None), data
 
@@ -345,6 +392,26 @@ def check_shadow(say, tag, data, n_events):
     return 0
 
 
+def check_jni_faults(args, say, tag, tape, run_dir):
+    """A run with planted JNI failures: the runtime saw some, and its tape replays strictly."""
+    if not tape:
+        say(f"FAIL {tag}: no tape was recorded")
+        return 1
+    _, hygiene = harness(args, "check", tape)
+    (run_dir / "check.txt").write_text(hygiene, encoding="utf-8")
+    m = re.search(r"(\d+) exceptions", hygiene)
+    if not m or int(m.group(1)) == 0:
+        say(f"FAIL {tag}: no planted failure was seen: {hygiene.strip()[:300]}")
+        return 1
+    untidy = sum(1 for l in hygiene.splitlines() if l.startswith("FAIL"))
+    rc, report = harness(args, "replay", tape, "--work", run_dir / "replay")
+    (run_dir / "replay.txt").write_text(report, encoding="utf-8")
+    brief = report.split("last 200 tape records")[0].strip().replace("\n", "; ")
+    say(f"{'ok  ' if rc == 0 else 'FAIL'} {tag}: {m.group(1)} planted exceptions seen"
+        f"{f', {untidy} calls with one pending' if untidy else ''}; {brief}")
+    return 1 if rc else 0
+
+
 def run_one(args, say, classes, script, variant):
     """Runs one script under one variant and checks it; returns 0, 1 (failed) or SKIP. say takes its lines."""
     code, events, tape, data = run_probe(args, classes, script, variant)
@@ -358,6 +425,8 @@ def run_one(args, say, classes, script, variant):
     if variant.startswith("fault-") and f"fault {variant[len('fault-'):]} fired" not in events:
         say(f"FAIL {tag}: the fault never fired")
         return 1
+    if variant.startswith("jni-"):
+        return check_jni_faults(args, say, tag, tape, data.parent)
     if args.update_events:
         if args.runtime != "cpp":
             say(f"FAIL {tag}: expected events are written from the C++ runtime (probe --runtime cpp)")
@@ -415,6 +484,12 @@ def run_one(args, say, classes, script, variant):
     return 1 if rc else 0
 
 
+def probe_variant(name):
+    if name in VARIANTS or re.fullmatch(r"jni-\d+", name):
+        return name
+    raise argparse.ArgumentTypeError(f"no variant {name!r}")
+
+
 def cmd_probe(args):
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
@@ -463,6 +538,195 @@ def cmd_probe(args):
     if SKIP in results:
         return SKIP
     return 1 if any(results) else 0
+
+
+MANIFEST = "tapes.txt"
+TAPE_MAGIC = b"VTAPE1\r\n"
+REPLAYED = re.compile(r"^(\w+) tape: (\d+) entries, (\d+) outward calls compared", re.M)
+
+
+def replay_tape(args, name, raw):
+    """Checks and strictly replays one tape (bytes); returns (runtime, entries, calls), or the failure's text."""
+    work = args.work / name
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    tape = work / f"{name}.vtape"
+    tape.write_bytes(raw)
+    rc, out = harness(args, "check", tape)
+    if rc != 0:
+        return next((l for l in out.splitlines() if l.startswith("FAIL")), out.strip()[:400])
+    rc, out = harness(args, "replay", tape, "--work", work / "replay")
+    if rc != 0:
+        (work / "replay.txt").write_text(out, encoding="utf-8")
+        return f"{out.split('last 200 tape records')[0].strip()[:600]}\n     (all of it: {work / 'replay.txt'})"
+    m = REPLAYED.search(out)
+    shutil.rmtree(work)
+    return (m.group(1), int(m.group(2)), int(m.group(3))) if m else f"no counts in: {out.strip()[:200]}"
+
+
+def read_manifest(reference):
+    """tapes.txt: {name: (sha256, bytes, entries, calls)}; '#' lines are comments."""
+    tapes = {}
+    for line in (reference / MANIFEST).read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            name, sha, size, entries, calls = line.split()
+            tapes[name] = (sha, int(size), int(entries), int(calls))
+    return tapes
+
+
+def cmd_replay(args):
+    manifest = read_manifest(args.reference)
+    files = {f.name[:-len(".vtape.xz")] for f in args.reference.glob("*.vtape.xz")}
+    odd = [f"{n}: in {MANIFEST} without its tape" for n in sorted(set(manifest) - files)]
+    odd += [f"{n}: a tape without its line in {MANIFEST}" for n in sorted(files - set(manifest))]
+    if odd or not manifest:
+        print("\n".join(f"FAIL {o}" for o in odd) or f"FAIL {MANIFEST} names no tape")
+        return 1
+
+    def one(name):
+        sha, size, entries, calls = manifest[name]
+        try:
+            raw = lzma.decompress((args.reference / f"{name}.vtape.xz").read_bytes())
+        except lzma.LZMAError as e:
+            return f"FAIL {name}: refused: {e}", 0
+        if len(raw) != size or hashlib.sha256(raw).hexdigest() != sha:
+            return f"FAIL {name}: refused: not the recorded tape (its SHA-256 or size is not {MANIFEST}'s)", 0
+        r = replay_tape(args, name, raw)
+        if isinstance(r, str):
+            return f"FAIL {name}: {r}", 0
+        if r != ("cpp", entries, calls):
+            return f"FAIL {name}: compared {r[1]} entries and {r[2]} calls of a {r[0]} tape, not {entries} and {calls}", 0
+        return f"ok   {name}: {entries} entries, {calls} calls equal to the C++ runtime's", calls
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        results = list(pool.map(one, sorted(manifest)))
+    print("\n".join(r[0] for r in results))
+    failed = sum(1 for r in results if not r[1])
+    print(f"{'FAIL' if failed else 'ok'}: {len(results) - failed} of {len(results)} frozen C++ tapes replayed; "
+          f"{sum(r[1] for r in results)} calls compared")
+    return 1 if failed else 0
+
+
+def cmd_freeze(args):
+    lines = []
+
+    def one(run):
+        tapes = sorted((args.tapes / f"{run}-cpp" / "data" / "tapes").glob("*.vtape"))
+        if len(tapes) != 1:
+            return f"FAIL {run}: {len(tapes)} tapes in {args.tapes}", None
+        raw = tapes[0].read_bytes()
+        size = struct.unpack_from("<I", raw, len(TAPE_MAGIC))[0] if raw.startswith(TAPE_MAGIC) else 0
+        at = len(TAPE_MAGIC) + 4
+        header = raw[at:at + size].decode("utf-8")
+        blank, n = re.subn(r'"commandLine":"(?:[^"\\]|\\.)*"', '"commandLine":""', header)
+        if n != 1 or '"runtime":"cpp"' not in header:
+            return f"FAIL {run}: not a C++ runtime tape's header", None
+        head = blank.encode("utf-8")
+        raw = TAPE_MAGIC + struct.pack("<I", len(head)) + head + raw[at + size:]
+        home = os.environ.get("USERPROFILE", "")
+        spellings = {home, home.replace("\\", "/"), home.replace("\\", "\\\\")} if home else set()
+        if any(s.lower().encode(e) in raw.lower() for s in spellings for e in ("utf-8", "utf-16-le")):
+            return f"FAIL {run}: the tape holds this machine's user folder", None
+        r = replay_tape(args, run, raw)
+        if isinstance(r, str):
+            return f"FAIL {run}: {r}", None
+        packed = lzma.compress(raw, preset=9 | lzma.PRESET_EXTREME)
+        return (f"ok   {run}: {len(raw)} bytes, {len(packed)} packed",
+                (run, packed, f"{run} {hashlib.sha256(raw).hexdigest()} {len(raw)} {r[1]} {r[2]}", blank))
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        results = list(pool.map(one, sorted(set(args.run))))
+    print("\n".join(r[0] for r in results))
+    if any(r[1] is None for r in results):
+        return 1
+    builds = {re.search(r'"vigil":"([^"]*)","build":"([^"]*)"', r[1][3]).groups() for r in results}
+    if len(builds) != 1:
+        print(f"FAIL the tapes are from {len(builds)} builds: {sorted(builds)}")
+        return 1
+    args.reference.mkdir(parents=True, exist_ok=True)
+    for f in args.reference.glob("*.vtape.xz"):
+        f.unlink()
+    for _, (run, packed, line, _) in results:
+        (args.reference / f"{run}.vtape.xz").write_bytes(packed)
+        lines.append(line)
+    version, build = builds.pop()
+    text = (f"# The C++ runtime's tapes: Vigil {version}, build {build} (README.md)\n"
+            "# run, SHA-256 of the tape, bytes, entries, outward calls compared\n" + "".join(l + "\n" for l in lines))
+    (args.reference / MANIFEST).write_text(text, encoding="utf-8", newline="\n")
+    print(f"ok: {len(lines)} tapes frozen in {args.reference}")
+    return 0
+
+
+def live_tape(args, tape):
+    """One tape of the real game: its lines to print, its summary's facts and whether it passed."""
+    build = tape.relative_to(args.tapes).parts[0] if tape.parent != args.tapes else "-"
+    work = args.work / build / tape.stem
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    problems = []
+
+    def step(name, *cmd):
+        rc, out = harness(args, *cmd)
+        (work / f"{name}.txt").write_text(out, encoding="utf-8")
+        if rc != 0:
+            problems.append(f"{name} (private: {work / name}.txt)")
+        return out
+
+    step("check", "check", tape)
+    facts = [tuple(l.split("\t")) for l in step("summary", "summary", tape).splitlines()]
+    runtime, version = next((f[1:3] for f in facts if f[0] == "tape"), ("?", "?"))
+    span = next((f"{f[1]} s, {f[2]}" for f in facts if f[0] == "span"), "?")
+    m = REPLAYED.search(step("replay", "replay", tape, "--work", work / "replay"))
+    if runtime == "rust":
+        step("replay-again", "replay", tape, "--work", work / "replay-again")
+        same = (work / "replay.txt").read_bytes() == (work / "replay-again.txt").read_bytes()
+        if not same or tree_digests(work / "replay") != tree_digests(work / "replay-again"):
+            problems.append(f"two replays differ (private: {work})")
+    counts = f"{m.group(2)} entries, {m.group(3)} calls compared" if m else "nothing compared"
+    line = f"{'FAIL' if problems else 'ok  '} {build} {tape.stem} ({runtime}, {version}, {span}): {counts}"
+    return [line] + [f"       {p}" for p in problems], (build, runtime), facts, not problems
+
+
+def tree_digests(root):
+    return {f.relative_to(root).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
+            for f in root.rglob("*") if f.is_file()}
+
+
+def cmd_live(args):
+    args.tapes = args.tapes.resolve()
+    tapes = sorted(args.tapes.rglob("*.vtape"))
+    if not tapes:
+        print(f"FAIL no tape in {args.tapes}")
+        return 1
+    if ROOT in (args.work, *args.work.parents):
+        print("FAIL --work is inside the repository: its files would hold names and chat")
+        return 1
+    failed, members, reached, runtimes = 0, {}, {}, {}
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for lines, (build, runtime), facts, ok in pool.map(lambda t: live_tape(args, t), tapes):
+            print("\n".join(lines), flush=True)
+            failed += not ok
+            runtimes.setdefault(build, set()).add(runtime)
+            for kind, *f in facts:
+                if kind == "member":
+                    found = members.setdefault(tuple(f[:-1]), {})
+                    found[(build, runtime)] = found.get((build, runtime), False) or f[-1] == "found"
+                elif kind == "reached":
+                    seen = reached.setdefault(build, {})
+                    seen[f[0]] = seen.get(f[0], 0) + int(f[1])
+    odd = {m: found for m, found in members.items() if len(set(found.values())) > 1}
+    for m, found in sorted(odd.items()):
+        where = ", ".join(f"{b} {r}: {'found' if ok else 'missing'}" for (b, r), ok in sorted(found.items()))
+        print(f"FAIL member {' '.join(x for x in m if x)}: {where}")
+    print(f"{'FAIL' if odd else 'ok  '} {len(members)} members looked up, {len(odd)} found in one place and not in another")
+    for build, seen in sorted(reached.items()):
+        never = [label for label, n in sorted(seen.items()) if n == 0]
+        print(f"note {build} ({', '.join(sorted(runtimes[build]))}): on no tape: {'; '.join(never) or 'nothing is missing'}")
+    print(f"{'FAIL' if failed or odd else 'ok'}: {len(tapes) - failed} of {len(tapes)} tapes pass, "
+          f"from {len(runtimes)} build folder{'s' if len(runtimes) != 1 else ''}")
+    return 1 if failed or odd else 0
 
 
 def run_failure(args, print, classes, panic):
@@ -695,7 +959,8 @@ def main():
     p.add_argument("--harness", type=Path, required=True)
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--script", action="append")
-    p.add_argument("--variant", action="append", choices=VARIANTS)
+    p.add_argument("--variant", action="append", type=probe_variant,
+                   help=f"one of {', '.join(VARIANTS)}, or jni-<seed>")
     p.add_argument("--runtime", choices=sorted(RUNTIME_SWITCH), default="cpp")
     p.add_argument("--update-events", action="store_true",
                    help="write each script's events to tests/probe-game/expected (review the change)")
@@ -723,8 +988,24 @@ def main():
         g.add_argument(a, type=Path, required=True)
     g.add_argument("--update", action="store_true",
                    help="record tests/fixtures/runtime/highlight-gl.txt from this run (review the change)")
+    r = sub.add_parser("replay")
+    z = sub.add_parser("freeze")
+    for x in (r, z):
+        for a in ("--harness", "--work"):
+            x.add_argument(a, type=Path, required=True)
+        x.add_argument("--reference", type=Path, default=REFERENCE)
+        x.add_argument("--jobs", type=int, default=JOBS, help="tapes at once (default %(default)s)")
+    z.add_argument("--tapes", type=Path, required=True)
+    z.add_argument("--run", nargs="+", required=True, metavar="SCRIPT.VARIANT")
+    v = sub.add_parser("live")
+    for a in ("--harness", "--work", "--tapes"):
+        v.add_argument(a, type=Path, required=True)
+    v.add_argument("--jobs", type=int, default=2, help="tapes at once (default %(default)s; a tape has up to 256 MB)")
     args = ap.parse_args()
     args.work = args.work.resolve()
+    if args.cmd in ("replay", "freeze", "live"):
+        args.harness = args.harness.resolve()
+        return {"replay": cmd_replay, "freeze": cmd_freeze, "live": cmd_live}[args.cmd](args)
     if args.cmd == "gl":
         return cmd_gl(args)
     if args.cmd == "perf":

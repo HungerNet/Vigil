@@ -4,7 +4,7 @@
 // the runtime tape records. They are also registered (with no group, so Settings does not show them) by
 // Runtime::registerSettings, so config.json keeps them; a change takes effect at the next game start.
 //
-//   diagnostics.runtime     0 = this release's default (the C++ runtime in 1.0-dev.33), 1 = C++, 2 = Rust
+//   diagnostics.runtime     0 = this release's default (the Rust runtime since 1.0-dev.34), 1 = C++, 2 = Rust
 //   diagnostics.jniShadow   the Rust adapter reads beside the C++ one and compares (default on)
 //   diagnostics.recordTape  record the runtime tape to <data>\tapes (default off; capped at 10 min, 256 MB)
 
@@ -21,6 +21,9 @@ constexpr const char* kJniShadowKey = "diagnostics.jniShadow";
 constexpr const char* kRecordTapeKey = "diagnostics.recordTape";
 
 enum class Runtime { Default = 0, Cpp = 1, Rust = 2 };
+
+// Whether `runtime` asks for the Rust runtime: it is the default, C++ only the hidden fallback.
+constexpr bool wantsRust(Runtime runtime) { return runtime != Runtime::Cpp; }
 
 struct Switches {
     Runtime runtime = Runtime::Default;

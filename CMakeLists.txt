@@ -548,6 +548,13 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                          --cpp "$<TARGET_FILE:runtime_text>"
                          --rust "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe")
     endif()
+    # P9_PLAN.md §4.2 (V5): the C++ runtime's frozen tapes of the probe game, strictly replayed through the Rust
+    # runtime. No JVM, window or C++ code: it stays when the C++ runtime leaves (P9_COMPLETION_PLAN.md §1.3).
+    add_test(NAME runtime_reference
+             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" replay
+                     --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                     --work "${CMAKE_BINARY_DIR}/runtime-reference")
+    set_tests_properties(runtime_reference PROPERTIES TIMEOUT 900 PROCESSORS 4)
     # P9_PLAN.md §4.4: the probe game. The product Vigil.dll in a real JVM (-Xcheck:jni) over the Java
     # stand-ins, every script recorded to a runtime tape and the tape strictly replayed through the Rust
     # runtime (vigil-runtime-harness replay): runtime_probe with the C++ runtime driving (the oracle
@@ -568,6 +575,15 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
             # Eight games at once, whose events follow Vigil's real-time timers: nothing else beside them.
             set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
         endforeach()
+        # The runtime's error handling: calls into Java fail all over the C++ runtime (exceptions and nulls,
+        # chosen by a seed, vigil-jni/src/plant.rs), and each tape must replay strictly through the Rust one.
+        add_test(NAME runtime_probe_jni
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" probe
+                         --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
+                         --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                         --work "${CMAKE_BINARY_DIR}/runtime_probe_jni" --runtime cpp
+                         --variant jni-1 --variant jni-2 --variant jni-3 --variant jni-4)
+        set_tests_properties(runtime_probe_jni PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
         # §4.3 in the probe (V7): the C++ runtime drives with the live JNI shadow on and no tape; the
         # events are the C++ runtime's and the shadow ends without a difference, a stop or a suspension.
         add_test(NAME runtime_probe_shadow

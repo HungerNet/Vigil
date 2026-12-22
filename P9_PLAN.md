@@ -315,7 +315,7 @@ New frozen fixtures, recorded from C++ in Stage 1:
 
 ### Stage 2 — the switch · release **1.0-dev.34** (Rust drives)
 
-1. Every L30 tape from **both Lunar builds** passes strict replay against the Rust runtime (locally,
+1. Every L30 tape passes strict replay against the Rust runtime (locally,
    kept private). A difference is fixed and re-proven on every tape and probe script. If a fix
    changes the Rust runtime's JNI call stream for a live path, the L30 preview session is repeated
    before the switch ships.
@@ -338,9 +338,18 @@ and corrects §12.
    only in history documents.
 3. **Ships 1.0-dev.35**. Live item **L32**. **P9 is complete when L32 passes.**
 
-Stage 2's preparation does not depend on the user's L30 sessions. Freezing the probe tapes and
-writing the fallback can start as soon as 1.0-dev.33 ships. Only the strict replay of live tapes and
-the release wait for L30.
+Stage 2's preparation does not depend on the user's L30 sessions, and is done (2026-12-22, on `dev`; C++ still drives):
+
+| Prepared | Where |
+|---|---|
+| Step 2: the C++ tapes frozen, replayed by CTest and CI; the log fixture | `tests/fixtures/runtime-reference`, `tests/fixtures/runtime/log.txt` |
+| Step 1's instrument: every live tape checked, both builds compared, what no tape reached | `runtime_parity.py live` |
+| The runtime's error handling, which no normal run reaches | Planted JNI failures: `runtime_probe_jni` |
+| The interface's pixels compared again, on this machine's present graphics driver | `tests/fixtures/ui-reference` |
+
+**The switch is made** (2026-12-22, on `dev`, 1.0-dev.34): L30 passed (docs/LIVE_VALIDATION.md §6.11), both of its tapes
+replay strictly, nothing had to be fixed, and the default is Rust. Results: [report](docs/RUST_P9_REPORT.md) §6. The
+release waits for the user, then L31.
 
 ## 6. Validation
 
@@ -396,6 +405,12 @@ recorded in the stage's report):
 | A frozen reference or a tape tampered with | refused by its digest |
 
 ## 8. Live validation — two Lunar Client builds
+
+**Changed on 2026-12-22 by the user's decision: one Lunar Client build is enough**, for L30 (done), L31 and L32. Where
+this section, §6 and §11 say two builds, read one. What this gives up: a difference between Lunar builds would show in
+use, not before the release. L30 did run on two (the shadow on one, the tapes on the other). There is also no
+*Runtime* row in Status → Diagnostics: which runtime drives, and whether it restarted, is in `vigil.log` and
+`runtime.log`, so the pages stay as they are.
 
 **Two Lunar versions** means two distinct Lunar Client game builds for Minecraft 1.8.9, identified in
 each tape's header. In practice: the build current at the start of L30, and the build after Lunar's
