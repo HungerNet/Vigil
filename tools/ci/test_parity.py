@@ -46,6 +46,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 # A count line, at the start of a line or (cargo --nocapture) after the harness's "test <fn> ... ".
 LINE = re.compile(r"(?:^|\.\.\. )(expectations|frames|failed) (.*)$")
@@ -275,4 +276,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # The suites use fixed folder names below %TEMP%, and CTest runs the same programs as tests of their own, possibly
+    # at the same moment: here they get a folder of their own.
+    with tempfile.TemporaryDirectory(prefix="vigil-test-parity-", ignore_cleanup_errors=True) as temp:
+        os.environ["TEMP"] = os.environ["TMP"] = temp
+        sys.exit(main())
