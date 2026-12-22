@@ -6,7 +6,7 @@ Last reviewed in the Rust P8 completion pass (L13 passed on 1.0-dev.31; the C++ 
 
 | Item | Why | When to revisit |
 |---|---|---|
-| Two game runtimes are in `Vigil.dll` (C++ drives; Rust with `diagnostics.runtime: 2`), with the hidden switches `diagnostics.runtime`, `jniShadow` and `recordTape` | The Rust runtime may drive only after L30; the C++ one is its reference and fallback for the switch release | P9 Stage 3 (the C++ runtime and the shadow go) |
+| Two game runtimes are in `Vigil.dll` (Rust drives since 1.0-dev.34; C++ with `diagnostics.runtime: 1`), with the hidden switches `diagnostics.runtime`, `jniShadow` and `recordTape` | The C++ runtime is the reference and the fallback of the switch release, until L31 | P9 Stage 3 (the C++ runtime and the shadow go) |
 | The C++ suites `host`, `shadow` and `services` still run beside the Rust runtime's own tests; only the failure policies were ported now | The C++ code they test still ships | P9 Stage 3 |
 | Strict replay does not compare the wall-clock stamps and addresses inside the Status page's log lines | Neither is on the tape, and the lines themselves are compared where they are written | — |
 | In the probe game the trace switch, *Copy report* and *Open folder* are not exercised | They would replace the clipboard and open Explorer on the machine that runs the tests | L30 (LIVE_VALIDATION §6.11) covers them |

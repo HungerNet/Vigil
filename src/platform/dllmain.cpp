@@ -340,16 +340,20 @@ DWORD WINAPI mainThread(LPVOID module) {
     // The hidden switches (core/diagnostics.h), read from config.json before anything else (P9_PLAN.md D12).
     const std::string dataDir = vigil::paths::dataDirectory(g_dllDir);
     const vigil::diagnostics::Switches switches = vigil::diagnostics::read(dataDir + "\\config.json");
-    if (switches.recordTape) startTape(dataDir, switches.runtime == vigil::diagnostics::Runtime::Rust);
-    if (switches.runtime == vigil::diagnostics::Runtime::Rust) {
-        // Stage 1 builds the Rust runtime beside this one; until it is complete the C++ runtime drives.
+    const bool wantsRust = vigil::diagnostics::wantsRust(switches.runtime);
+    if (switches.recordTape) startTape(dataDir, wantsRust);
+    if (wantsRust) {
+        // The Rust runtime drives (P9 Stage 2). The C++ one stays until Stage 3: the fallback the setting asks
+        // for, or the one that takes over when the Rust runtime cannot start.
         const VigilRsPlatform platform = rustPlatform();
         if (vigil_rs_runtime_install(&platform) == 0) {
             vigil::platform::setRustDrives(true);
-            vigil::log::write("vigil", "diagnostics.runtime is 2: the Rust runtime drives");
+            vigil::log::write("vigil", "the Rust runtime drives");
         } else {
-            vigil::log::write("vigil", "diagnostics.runtime is 2, but the Rust runtime could not be installed: the C++ runtime drives");
+            vigil::log::write("vigil", "the Rust runtime could not be installed: the C++ runtime drives");
         }
+    } else {
+        vigil::log::write("vigil", "diagnostics.runtime is 1: the C++ runtime drives");
     }
     // The bootstrap thread is the tape's thread 0: one entry that never returns while the game runs (G4).
     vigil::tape::Entry boot(vigil::tape::kBootstrap, vigil::tape::entry::kBootstrap);

@@ -4,7 +4,7 @@ The last stage of P9 ([P9_PLAN.md](P9_PLAN.md) §5, Stage 3): remove the C++ gam
 only served it, and the two switches between the runtimes. Release **1.0-dev.35**.
 
 **Status: planned.** Nothing here has started. It needs Stage 2 released (1.0-dev.34, Rust drives) and
-**L31** passed on two Lunar Client builds. The preparation in §4.1 can be done earlier: it adds and freezes,
+**L31** passed (on one Lunar Client build, by the user's decision: P9_PLAN §8). The preparation in §4.1 can be done earlier: it adds and freezes,
 and removes nothing. P10 ([P10_PLAN.md](P10_PLAN.md)) is not in scope.
 
 P9_PLAN §12 is the first inventory. This plan checks it against the tree at commit `5675331` (1.0-dev.33) and
@@ -197,10 +197,10 @@ Planted after the removal, so that each must be caught by the frozen side alone:
 
 ## 8. Live validation: L32
 
-One session on each of the two Lunar Client builds of L31, on 1.0-dev.35:
+One session, on 1.0-dev.35:
 
 * Everything as on 1.0-dev.34: the checklist of L31 once through.
-* `diagnostics.runtime: 1` in `config.json` changes nothing; Status → Diagnostics has no *Runtime* choice to report.
+* `diagnostics.runtime: 1` in `config.json` changes nothing.
 * `runtime.log` and `vigil.log` hold no line about a shadow or a second runtime.
 * *Tick cost* and frames per second as on 1.0-dev.34.
 
@@ -228,9 +228,9 @@ One session on each of the two Lunar Client builds of L31, on 1.0-dev.35:
 
 ## 11. Exit criteria
 
-1. L31 passed on two builds before the first removal commit.
+1. L31 passed before the first removal commit.
 2. X1–X12 pass; the faults of §7 are caught; the results are in `docs/RUST_P9_COMPLETION_REPORT.md`.
 3. The inventory of §2.1 is gone, and CI runs the steps of §5.
-4. 1.0-dev.35 is released, and L32 passes on two builds.
+4. 1.0-dev.35 is released, and L32 passes.
 5. Documents: RUST_PLAN §7 (P9 ✅), ARCHITECTURE, VALIDATION, LIVE_VALIDATION, TECH_DEBT (the C++ entries closed),
    the READMEs.

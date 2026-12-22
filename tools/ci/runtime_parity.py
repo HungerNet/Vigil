@@ -107,8 +107,12 @@ VARIANTS = (["mcp", "obfuscated"] + [f"missing-{m}" for m in probe_classes.MISSI
 OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
 # cpp and rust record a tape; plain is the C++ runtime with neither the recorder nor the shadow (V3: its
 # events must equal the recording run's); shadow is the probe's shadow subcommand.
-RUNTIME_SWITCH = {"cpp": 1, "rust": 2, "plain": 1, "shadow": 1, "failure": 2, "perf-cpp": 1, "perf-rust": 2,
+# diagnostics.runtime of each: None leaves it out, as a new install does; 0, 2 and no setting are the Rust runtime.
+RUNTIME_SWITCH = {"cpp": 1, "rust": None, "plain": 1, "shadow": 1, "failure": 0, "perf-cpp": 1, "perf-rust": 2,
                   "gl-cpp": 1, "gl-rust": 2}
+# What vigil.log says of the runtime that drives (platform/dllmain.cpp).
+RUST_DRIVES = "the Rust runtime drives"
+CPP_DRIVES = "the C++ runtime drives"
 PERF_LIMIT = 1.10  # V15: Rust at most 1.10 x C++
 JOBS = max(1, min(8, (os.cpu_count() or 2) // 2))  # a probe run is a JVM drawing 60 frames a second, then a replay
 # The runtime entries (game/failure.rs), and the shadow's own planted failures (the C++ runtime drives).
@@ -166,7 +170,7 @@ def probe_config(runtime, script):
     return {"settings": {
         "diagnostics.recordTape": runtime in ("cpp", "rust"),  # failure: the Rust runtime, no recorder
         "diagnostics.jniShadow": runtime == "shadow",
-        "diagnostics.runtime": RUNTIME_SWITCH[runtime],
+        **({} if RUNTIME_SWITCH[runtime] is None else {"diagnostics.runtime": RUNTIME_SWITCH[runtime]}),
         "identity.skinDenick": False,
         # Features off by default, on so the probe reaches their bindings (the shop, /who, parties).
         "utilities.fastBuy": True,
@@ -192,6 +196,17 @@ def probe_marks():
         "name": "ProbeBlue", "uuid": u, "watch": False, "confirmed": True, "exempt": False,
         "added": 1766275200000.0, "confirmedAt": 1766275200000.0, "updated": 1766275200000.0,
         "reasons": ["KillAura"], "note": "", "confidenceAtConfirm": -1.0, "origin": "probe"}}}
+
+
+def check_driver(data, runtime):
+    """Raises when another runtime drove than the run is of: the C++ one takes over from a Rust runtime that
+    cannot start, and gives the same events."""
+    log = data / "logs" / "vigil.log"
+    if not log.exists():
+        return  # the game did not get that far; the caller sees it
+    said = [m for m in (RUST_DRIVES, CPP_DRIVES) if m in log.read_text(encoding="utf-8", errors="replace")]
+    if said != [CPP_DRIVES if RUNTIME_SWITCH[runtime] == 1 else RUST_DRIVES]:
+        raise RuntimeError(f"{runtime}: another runtime drove ({said}); see {log}")
 
 
 def run_probe(args, classes, script, variant, panic=None):
@@ -244,6 +259,7 @@ def run_probe(args, classes, script, variant, panic=None):
     (run_dir / "java.out.txt").write_text(f"{stdout}\n--- stderr ---\n{stderr}", encoding="utf-8", errors="replace")
     events = out.read_text(encoding="utf-8").splitlines() if out.exists() else []
     events = comparable(events)
+    check_driver(data, args.runtime)
     tapes = sorted((data / "tapes").glob("*.vtape")) if (data / "tapes").exists() else []
     return code, events, (tapes[-1] if tapes else None), data
 

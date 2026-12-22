@@ -153,8 +153,9 @@ pub fn summary(tape: &Tape) -> String {
                 *looked.entry(("Class", text(b.values.first()), String::new())).or_default() |= found;
             }
             (tag::JNI, op::EXCEPTION_CHECK) => exceptions += usize::from(r.values.first().is_some_and(Value::as_bool)),
-            (tag::CLOCK, clock::TICK_COUNT) => {
-                last = r.values.first().map_or(last, Value::as_u64);
+            // Read all the time; GetTickCount64 only on Hypixel or without a server.
+            (tag::CLOCK, clock::STEADY) => {
+                last = r.values.first().map_or(last, Value::as_i64);
                 first.get_or_insert(last);
             }
             _ => {}
@@ -164,7 +165,7 @@ pub fn summary(tape: &Tape) -> String {
     let field = |k| header_field(&tape.header, k).unwrap_or_default();
     let _ = writeln!(s, "tape\t{}\t{}\t{}", field("runtime"), field("vigil"), field("build"));
     let ends = if tape.truncated { "cut off" } else { "complete" };
-    let _ = writeln!(s, "span\t{}\t{ends}", last.saturating_sub(first.unwrap_or(last)) / 1000);
+    let _ = writeln!(s, "span\t{}\t{ends}", last.saturating_sub(first.unwrap_or(last)) / 1_000_000_000);
     let _ = writeln!(s, "records\t{}", tape.len());
     let _ = writeln!(s, "exceptions\t{exceptions}");
     for (name, n) in entries {
@@ -215,8 +216,9 @@ mod tests {
         put(tag::JNI, op::NEW_STRING_UTF, vec![Value::str("Match briefing \u{b7} Somebody")], vec![Value::Obj(3)]);
         put(tag::ENTRY, entry::WINDOW_MESSAGE, vec![Value::U64(0x10), Value::U64(0), Value::Long(0)], vec![]);
         put(tag::LOG, 1, vec![Value::str("detections"), Value::str("DETECTION Somebody noslow")], vec![]);
-        put(tag::CLOCK, clock::TICK_COUNT, vec![], vec![Value::U64(5_000)]);
-        put(tag::CLOCK, clock::TICK_COUNT, vec![], vec![Value::U64(65_999)]);
+        put(tag::CLOCK, clock::STEADY, vec![], vec![Value::Long(5_000_000_000)]);
+        put(tag::CLOCK, clock::TICK_COUNT, vec![], vec![Value::U64(6_000)]);
+        put(tag::CLOCK, clock::STEADY, vec![], vec![Value::Long(65_999_000_000)]);
         let s = summary(&Tape::parse(data).unwrap());
         for line in [
             "tape\tcpp\t1\tb",

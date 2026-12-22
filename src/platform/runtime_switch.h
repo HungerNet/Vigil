@@ -1,7 +1,7 @@
-// Which runtime drives (diagnostics.runtime, P9_PLAN.md D12). In Stage 1 the C++ runtime drives unless the
-// setting is 2 and the Rust runtime installed and initialized; then the platform's entries (the client
-// pump, the window procedure, the present hook, the RenderGlobal natives) hand their calls to the Rust
-// runtime's ABI 9 entries (vigil_runtime_abi.h) instead of game::Runtime.
+// Which runtime drives (diagnostics.runtime, P9_PLAN.md D12). Since Stage 2 the Rust runtime drives, once
+// installed and initialized: the platform's entries (the client pump, the window procedure, the present
+// hook, the RenderGlobal natives) hand their calls to its ABI 9 entries (vigil_runtime_abi.h). The C++
+// game::Runtime drives when the setting is 1, or when the Rust runtime cannot start.
 #pragma once
 
 #include <atomic>

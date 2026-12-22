@@ -598,7 +598,7 @@ products, a game run as administrator (`OpenProcess` denied: not reproducible of
 
 ## 17. The game runtime (RUST_PLAN P9)
 
-`rust/crates/vigil-runtime` is the game runtime in Rust. In 1.0-dev.33 the C++ runtime drives and is the
+`rust/crates/vigil-runtime` is the game runtime in Rust, and drives since 1.0-dev.34. The C++ runtime is still the
 reference: every instrument compares the Rust runtime with it ([P9_PLAN.md](../P9_PLAN.md) §4, §6;
 [report](RUST_P9_REPORT.md)). The `runtime_*` CTests are registered with `VIGIL_BUILD_RUST=ON`, and those of
 the probe game also need a JDK and a window. CI configures without that option, so they run locally and in the
@@ -642,6 +642,9 @@ is listed last: both depend on real time, and strict replay compares them exactl
 | Interface | `page_parity.py --preview vigil-app-preview.exe --against VigilPreview.exe`; `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py` | Pages, workflows and declarations on the Rust host equal to those on the C++ host |
 | Fixtures | `runtime_fixtures.py` | Chat language, commands, contexts, configuration scripts, the log's files and lines |
 | Transport | `transport_parity.py` (`--network` also contacts Mojang) | Both transports give the same status, body and error |
+
+Every probe run also checks in `vigil.log` that the runtime it is of really drove. The Rust runs of `probe` have no
+`diagnostics.runtime` in their configuration, as a new install, so they prove the default.
 
 `--jobs N` runs that many probes at once (they share nothing). `--update-events` records the expected
 files from the C++ runtime; review the change. `--frame-ms N` sets the game's pause between frames (16 by

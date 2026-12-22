@@ -5,7 +5,7 @@
 //                             (rust_log.h). Paths are UTF-16, log text is bytes.
 //   vigil_rs_data_directory   the data folder, with the VIGIL_DATA_DIR override (G8)
 //   vigil_rs_runtime_*        the Rust runtime's entries (sys/entries.rs): the platform installs it with its
-//                             callbacks, then hands it the runtime calls when diagnostics.runtime is 2
+//                             callbacks, then hands it the runtime calls unless diagnostics.runtime is 1
 //   vigil_rs_jshadow_*        the live JNI shadow (sys/jshadow.rs, P9_PLAN.md §4.3): the C++ runtime hands
 //                             each read point's readout to the Rust adapter, which reads beside it (jni_shadow.h)
 //
