@@ -112,7 +112,45 @@ impl Harness {
     }
 }
 
+/// The interface's query for the newest log lines (`ui_host::Impl::answer`).
+const QUERY_LOG_LINES: u64 = 18;
+
+/// A log query's answer (length-prefixed fields) with what differs between two processes made equal: each
+/// line's `HH:MM:SS` made [`log::REPLAY_STAMP`], and the addresses (`%p`: 16 upper-case hex digits) zeroed.
+/// The lines themselves are compared whole where they are written (the tape names their references).
+fn log_answer(answer: &[u8]) -> Vec<u8> {
+    let mut out = answer.to_vec();
+    let mut i = 0;
+    while let Some(n) = out.get(i..i + 4).map(|n| u32::from_le_bytes([n[0], n[1], n[2], n[3]]) as usize) {
+        let Some(field) = out.get_mut(i + 4..i + 4 + n) else { break };
+        if n >= 8
+            && field[..8].iter().enumerate().all(|(k, c)| if k % 3 == 2 { *c == b':' } else { c.is_ascii_digit() })
+        {
+            field[..8].copy_from_slice(log::REPLAY_STAMP);
+        }
+        for run in field.split_mut(|c| !c.is_ascii_digit() && !(b'A'..=b'F').contains(c)).filter(|r| r.len() == 16) {
+            run.fill(b'0');
+        }
+        i += 4 + n;
+    }
+    out
+}
+
 impl Inward for Harness {
+    fn environment(&self, t: u8, op: u16, outs: &[Value]) {
+        // A component's own line: in the live runtime the same memory keeps it.
+        if let (tag::LOG, vigil_jni::taps::log::WRITE, [channel, message]) = (t, op, outs) {
+            log::replayed(channel.as_bytes(), message.as_bytes());
+        }
+    }
+
+    fn comparable(&self, t: u8, op: u16, inputs: &[Value], answer: Vec<Value>) -> Vec<Value> {
+        if (t, op, inputs.first().map(Value::as_u64)) != (tag::CALLBACK, cb::UI_QUERY, Some(QUERY_LOG_LINES)) {
+            return answer;
+        }
+        answer.iter().map(|v| Value::Bytes(log_answer(v.as_bytes()))).collect()
+    }
+
     fn enter(&self, _session: &Session, t: u8, op: u16, inputs: &[Value]) -> Vec<Value> {
         let u = |k: usize| inputs.get(k).map_or(0, Value::as_u64);
         let bytes = |k: usize| inputs.get(k).map_or(&[][..], Value::as_bytes);
@@ -228,6 +266,19 @@ mod tests {
     use super::*;
     use vigil_jni::tape::{Record, encode_header, thread};
     use vigil_jni::taps::log as lop;
+
+    #[test]
+    fn only_stamps_and_addresses_of_log_lines_are_ignored() {
+        let field = |b: &[u8]| [&(b.len() as u32).to_le_bytes()[..], b].concat();
+        let answer = |line: &[u8]| [field(&1u64.to_le_bytes()), field(line)].concat();
+        let kept = log_answer(&answer(b"00:00:00  runtime  a"));
+        assert_eq!(log_answer(&answer(b"18:32:29  runtime  a")), kept);
+        assert_ne!(log_answer(&answer(b"18:32:29  runtime  b")), kept);
+        assert_ne!(log_answer(&answer(b"18-32-29  runtime  a")), kept);
+        let zero = log_answer(&answer(b"00:00:00  runtime  loader=0000000000000000"));
+        assert_eq!(log_answer(&answer(b"18:32:29  runtime  loader=000002A27973964A")), zero);
+        assert_ne!(log_answer(&answer(b"18:32:29  runtime  loader=2A27973964A")), zero);
+    }
 
     fn rec(begin: bool, tag_: u8, op: u16, values: Vec<Value>) -> Record {
         Record { begin, thread: thread::BOOTSTRAP, tag: tag_, op, values }

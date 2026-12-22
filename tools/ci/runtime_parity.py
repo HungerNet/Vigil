@@ -39,10 +39,12 @@
   runtime_parity.py gl --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--update]
 
 Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
-fallback names, tools/ci/probe_classes.py), missing-<member class>, and fault-<point> (a Java
-exception or null at a chosen read or write; the idle script reaches none of them, so it skips
-them). Each script and variant has its expected events in tests/probe-game/expected, and the C++
-runtime's CheckJNI warning kinds (V9: no other runtime may add a kind). Every tape is checked by
+fallback names, tools/ci/probe_classes.py) and missing-<member class>; fault-<point> (a Java
+exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS). Each
+script has its expected events in tests/probe-game/expected, and a variant its own where they differ;
+likewise the C++ runtime's CheckJNI warning kinds (V9: no other runtime may add a kind). The runs
+share nothing (each has its own process, window, handshake names and data folder), so --jobs of
+them go at once; the shadow's go one at a time, for its cost budget. Every tape is checked by
 `vigil-runtime-harness check` (its structure and JNI hygiene, §4.2) before its strict replay.
 --runtime plain runs the C++ runtime without the recorder: its events must be the recording run's
 (V3, the recorder's transparency).
@@ -60,14 +62,19 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "tests" / "probe-game"
 EXPECTED = PROBE / "expected"  # <script>.events.txt: what reaches the game, whichever runtime drives (V3)
 SKIP = 77
-SCRIPTS = ["idle", "bedwars"]
-FAULTS = ["health-throws", "nethandler-null", "chat-throws", "scoreboard-null", "click-throws"]
+SCRIPTS = ["idle", "bedwars", "lobby", "queue", "commands", "match"]
+# Each fault, and the scripts that reach its point.
+FAULTS = {"health-throws": ["bedwars", "match"], "nethandler-null": ["bedwars", "match"],
+          "chat-throws": ["bedwars", "commands", "match"], "scoreboard-null": ["bedwars", "queue"],
+          "click-throws": ["bedwars"], "send-throws": ["bedwars"], "screen-throws": ["commands"],
+          "json-throws": ["match"], "sound-throws": ["match"]}
 VARIANTS = (["mcp", "obfuscated"] + [f"missing-{m}" for m in probe_classes.MISSING]
             + [f"fault-{f}" for f in FAULTS])
 OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
@@ -76,6 +83,7 @@ OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
 RUNTIME_SWITCH = {"cpp": 1, "rust": 2, "plain": 1, "shadow": 1, "failure": 2, "perf-cpp": 1, "perf-rust": 2,
                   "gl-cpp": 1, "gl-rust": 2}
 PERF_LIMIT = 1.10  # V15: Rust at most 1.10 x C++
+JOBS = max(1, min(8, (os.cpu_count() or 2) // 2))  # a probe run is a JVM drawing 60 frames a second, then a replay
 # The runtime entries (game/failure.rs), and the shadow's own planted failures (the C++ runtime drives).
 ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "window-message",
            "client-pump", "schedule-pump"]
@@ -119,7 +127,14 @@ def variant_classes(work, classes, variant):
     return out, probe_classes.apply_variant(out, variant, OBFUSCATION_MAP)
 
 
-def probe_config(runtime):
+# The scripts after bedwars reach what is off by default: every utility and its shortcut (F6 to F9), and the
+# match briefing in chat; without the first-run introduction, which covers the menu in bedwars.
+MORE_SETTINGS = {"utilities.partyQueue": True, "utilities.autoWho.key": 0x75, "utilities.fastBuy.key": 0x76,
+                 "utilities.partyChat.key": 0x77, "utilities.partyQueue.key": 0x78, "alerts.briefing": 2,
+                 "ui.onboarded": True}
+
+
+def probe_config(runtime, script):
     return {"settings": {
         "diagnostics.recordTape": runtime in ("cpp", "rust"),  # failure: the Rust runtime, no recorder
         "diagnostics.jniShadow": runtime == "shadow",
@@ -129,6 +144,7 @@ def probe_config(runtime):
         "utilities.fastBuy": True,
         "utilities.autoWho": True,
         "utilities.partyChat": True,
+        **(MORE_SETTINGS if script not in ("idle", "bedwars") else {}),
     }}
 
 
@@ -157,7 +173,7 @@ def run_probe(args, classes, script, variant, panic=None):
         shutil.rmtree(run_dir)
     data = run_dir / "data"
     data.mkdir(parents=True)
-    (data / "config.json").write_text(json.dumps(probe_config(args.runtime), indent=2), encoding="utf-8")
+    (data / "config.json").write_text(json.dumps(probe_config(args.runtime, script), indent=2), encoding="utf-8")
     (data / "history").mkdir()
     (data / "history" / "marks.json").write_text(json.dumps(probe_marks(), indent=2), encoding="utf-8")
     out = run_dir / "events.txt"
@@ -190,10 +206,16 @@ def run_probe(args, classes, script, variant, panic=None):
         code, stdout, stderr = -1, e.stdout or "", e.stderr or ""
     (run_dir / "java.out.txt").write_text(f"{stdout}\n--- stderr ---\n{stderr}", encoding="utf-8", errors="replace")
     events = out.read_text(encoding="utf-8").splitlines() if out.exists() else []
+    # An alert's confidence decays with the time between its ticks; the strict replay compares its digits.
+    events = [re.sub(r"\b\d+%", "N%", e) for e in events]
+    # The briefing comes 3 s of real time into a game, wherever the script is by then: it goes last here
+    # (the strict replay compares its place).
+    events.sort(key=lambda e: e.startswith(BRIEFING))
     tapes = sorted((data / "tapes").glob("*.vtape")) if (data / "tapes").exists() else []
     return code, events, (tapes[-1] if tapes else None), data
 
 
+BRIEFING = "chat [Vigil] Match briefing"  # the one line on a wall-clock timer
 DLL_INIT_FAILED = 0xC0000142  # the process could not start (desktop resources): retried
 
 
@@ -220,109 +242,126 @@ def checkjni_kinds(java_out):
     return kinds
 
 
-def check_checkjni(args, tag, run_dir, name):
+def expected_lines(script, variant, kind):
+    """The expected lines (kind: events or checkjni) of a script under a variant: the variant's own file
+    where it has one, else the script's. None: neither exists."""
+    for name in (f"{script}.{variant}.{kind}.txt", f"{script}.{kind}.txt"):
+        if (EXPECTED / name).exists():
+            return (EXPECTED / name).read_text(encoding="utf-8").splitlines()
+    return None
+
+
+def update_expected(script, variant, kind, lines):
+    """Records the expected lines: the script's from mcp, a variant's only where they differ from those."""
+    EXPECTED.mkdir(exist_ok=True)
+    base = EXPECTED / f"{script}.{kind}.txt"
+    f = base if variant == "mcp" else EXPECTED / f"{script}.{variant}.{kind}.txt"
+    if variant != "mcp" and base.exists() and base.read_text(encoding="utf-8").splitlines() == lines:
+        f.unlink(missing_ok=True)
+        return
+    f.write_text("".join(l + "\n" for l in lines), encoding="utf-8", newline="\n")
+
+
+def check_checkjni(args, say, tag, run_dir, script, variant):
     """No CheckJNI warning kind that the C++ runtime's run of the same script and variant has not."""
     java_out = (run_dir / "java.out.txt").read_text(encoding="utf-8", errors="replace")
     kinds = checkjni_kinds(java_out)
-    baseline_file = EXPECTED / name.replace(".events.txt", ".checkjni.txt")
     if args.update_events:
-        baseline_file.write_text("".join(k + "\n" for k in sorted(kinds)), encoding="utf-8", newline="\n")
-    if not baseline_file.exists():
-        print(f"FAIL {tag}: {baseline_file} is missing (write it with probe --runtime cpp --update-events)")
+        update_expected(script, variant, "checkjni", sorted(kinds))
+    baseline = expected_lines(script, variant, "checkjni")
+    if baseline is None:
+        say(f"FAIL {tag}: no {script}.checkjni.txt (write it with probe --runtime cpp --update-events)")
         return 1
-    new = sorted(kinds - set(baseline_file.read_text(encoding="utf-8").splitlines()))
+    new = sorted(kinds - set(baseline))
     if new:
-        print(f"FAIL {tag}: a CheckJNI warning kind the C++ runtime does not have: {new[0]}")
+        say(f"FAIL {tag}: a CheckJNI warning kind the C++ runtime does not have: {new[0]}")
         return 1
     return 0
 
 
-def check_shadow(tag, data, n_events):
+def check_shadow(say, tag, data, n_events):
     """The live JNI shadow's verdict from what it leaves in the data folder (§4.3)."""
     log = (data / "logs" / "runtime.log").read_text(encoding="utf-8", errors="replace") \
         if (data / "logs" / "runtime.log").exists() else ""
     lines = [l.split("  ", 1)[-1] for l in log.splitlines() if "JNI shadow" in l]
     if not any("reads beside the C++ runtime" in l for l in lines):
-        print(f"FAIL {tag}: the JNI shadow did not start")
+        say(f"FAIL {tag}: the JNI shadow did not start")
         return 1
     bad = [l for l in lines if "stopped" in l or "suspended" in l or "could not start" in l]
     files = sorted((data / "shadow").glob("jni-difference-*.txt")) if (data / "shadow").exists() else []
     if bad or files:
         where = f"; {files[0]}" if files else ""
-        print(f"FAIL {tag}: {bad[0] if bad else 'a difference'}{where}")
+        say(f"FAIL {tag}: {bad[0] if bad else 'a difference'}{where}")
         return 1
     # V15: the shadow's cost beside the C++ runtime's reads, the same pumps (logged once, at pump 100).
     cost = [l for l in lines if l.startswith("JNI shadow cost:")]
     m = re.search(r"Rust/C\+\+ ([0-9.]+)\)", cost[0]) if cost else None
     if not m:
-        print(f"FAIL {tag}: the JNI shadow logged no cost (V15)")
+        say(f"FAIL {tag}: the JNI shadow logged no cost (V15)")
         return 1
     ratio = float(m.group(1))
     if ratio > PERF_LIMIT:
-        print(f"FAIL {tag}: {cost[0]} (at most {PERF_LIMIT:.2f}, V15)")
+        say(f"FAIL {tag}: {cost[0]} (at most {PERF_LIMIT:.2f}, V15)")
         return 1
-    print(f"ok   {tag}: {n_events} events; the JNI shadow ran without a difference; Rust/C++ read cost {ratio:.2f}")
+    say(f"ok   {tag}: {n_events} events; the JNI shadow ran without a difference; Rust/C++ read cost {ratio:.2f}")
     return 0
 
 
-def run_one(args, classes, script, variant):
-    """Runs one script under one variant and checks it; returns 0, 1 (failed) or SKIP."""
+def run_one(args, say, classes, script, variant):
+    """Runs one script under one variant and checks it; returns 0, 1 (failed) or SKIP. say takes its lines."""
     code, events, tape, data = run_probe(args, classes, script, variant)
     if code == SKIP:
-        print(f"SKIP {script}: no GL window")
+        say(f"SKIP {script}: no GL window")
         return SKIP
     tag = f"{script} {variant} ({args.runtime})"
     if code != 0:
-        print(f"FAIL {tag}: the probe exited {code}; events: {events[-3:]}")
+        say(f"FAIL {tag}: the probe exited {code}; events: {events[-3:]}")
         return 1
     if variant.startswith("fault-") and f"fault {variant[len('fault-'):]} fired" not in events:
-        print(f"FAIL {tag}: the fault never fired")
+        say(f"FAIL {tag}: the fault never fired")
         return 1
-    name = f"{script}.events.txt" if variant == "mcp" else f"{script}.{variant}.events.txt"
-    expected_file = EXPECTED / name
     if args.update_events:
-        EXPECTED.mkdir(exist_ok=True)
         if args.runtime != "cpp":
-            print(f"FAIL {tag}: expected events are written from the C++ runtime (probe --runtime cpp)")
+            say(f"FAIL {tag}: expected events are written from the C++ runtime (probe --runtime cpp)")
             return 1
-        expected_file.write_text("".join(e + "\n" for e in events), encoding="utf-8", newline="\n")
-    expected = expected_file.read_text(encoding="utf-8").splitlines() if expected_file.exists() else None
+        update_expected(script, variant, "events", events)
+    expected = expected_lines(script, variant, "events")
     if expected is None:
-        print(f"FAIL {tag}: {expected_file} is missing (write it with --update-events)")
+        say(f"FAIL {tag}: no {script}.events.txt (write it with --update-events)")
         return 1
     if events != expected:
         first = next((i for i, (a, b) in enumerate(zip(events, expected)) if a != b), min(len(events), len(expected)))
         got = events[first] if first < len(events) else "(no more events)"
         want = expected[first] if first < len(expected) else "(no more events)"
-        print(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}")
+        say(f"FAIL {tag}: event {first + 1} differs: expected {want!r}, got {got!r}")
         return 1
-    if args.runtime != "shadow" and check_checkjni(args, tag, data.parent, name):
+    if args.runtime != "shadow" and check_checkjni(args, say, tag, data.parent, script, variant):
         return 1
     if args.runtime == "shadow":
-        return check_shadow(tag, data, len(events))
+        return check_shadow(say, tag, data, len(events))
     if args.runtime == "plain":
-        print(f"ok   {tag}: {len(events)} events, as with the recorder on (V3)")
+        say(f"ok   {tag}: {len(events)} events, as with the recorder on (V3)")
         return 0
     if not tape:
-        print(f"FAIL {tag}: no tape was recorded")
+        say(f"FAIL {tag}: no tape was recorded")
         return 1
     rc, dump = harness(args, "dump", tape)
     if rc != 0:
-        print(f"FAIL {tag}: the tape does not read (exit {rc:#x}): {dump.strip()[:400]}")
+        say(f"FAIL {tag}: the tape does not read (exit {rc:#x}): {dump.strip()[:400]}")
         return 1
     (tape.parent / (tape.stem + ".txt")).write_text(dump, encoding="utf-8")
     if "httpGet" in dump:
-        print(f"FAIL {tag}: the probe made a network request")
+        say(f"FAIL {tag}: the probe made a network request")
         return 1
     rc, hygiene = harness(args, "check", tape)
     if rc != 0:
         bad = [l for l in hygiene.splitlines() if l.startswith("FAIL")]
-        print(f"FAIL {tag}: {bad[0] if bad else hygiene.strip()[:400]}")
+        say(f"FAIL {tag}: {bad[0] if bad else hygiene.strip()[:400]}")
         return 1
     rc, report = harness(args, "replay", tape, "--work", tape.parent.parent.parent / "replay")
     (tape.parent.parent.parent / "replay.txt").write_text(report, encoding="utf-8")
     brief = report.split("last 200 tape records")[0].strip().replace("\n", "; ")
-    print(f"{'ok  ' if rc == 0 else 'FAIL'} {tag}: {len(events)} events; {brief}")
+    say(f"{'ok  ' if rc == 0 else 'FAIL'} {tag}: {len(events)} events; {brief}")
     return 1 if rc else 0
 
 
@@ -336,25 +375,35 @@ def cmd_probe(args):
             return 1
     args.work.mkdir(parents=True, exist_ok=True)
     classes = compile_probe(args.work)
-    failures = 0
+    runs = []
     for variant in args.variant or VARIANTS:
         variant_dir, notes = variant_classes(args.work, classes, variant)
         for note in notes:
             print(f"     {variant}: {note}")
-        for script in args.script or SCRIPTS:
-            if variant.startswith("fault-") and script == "idle":
-                continue
-            result = run_one(args, variant_dir, script, variant)
-            if result == SKIP:
-                return SKIP
-            failures += result
-    return 1 if failures else 0
+        reached = FAULTS[variant[len("fault-"):]] if variant.startswith("fault-") else SCRIPTS
+        runs += [(variant_dir, script, variant) for script in args.script or SCRIPTS if script in reached]
+
+    def one(run):
+        lines = []
+        return run_one(args, lines.append, *run), lines
+
+    results = []
+    # Updating writes a script's own lines (mcp) before the variants compare theirs with them.
+    first = [r for r in runs if args.update_events and r[2] == "mcp"]
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for batch in (first, [r for r in runs if r not in first]):
+            for result, lines in pool.map(one, batch):
+                print("\n".join(lines), flush=True)
+                results.append(result)
+    if SKIP in results:
+        return SKIP
+    return 1 if any(results) else 0
 
 
-def run_failure(args, classes, panic):
-    """One planted failure (V14); returns 0 or 1."""
+def run_failure(args, print, classes, panic):
+    """One planted failure (V14); returns 0, 1 or SKIP. print takes its lines."""
     shadow = panic in SHADOW_PLANTS
-    args.runtime = "shadow" if shadow else "failure"
+    args = argparse.Namespace(**{**vars(args), "runtime": "shadow" if shadow else "failure"})
     code, events, _, data = run_probe(args, classes, "bedwars", "mcp", panic)
     tag = f"bedwars {panic} ({'cpp, the JNI shadow' if shadow else 'rust'})"
     if code == SKIP:
@@ -366,7 +415,7 @@ def run_failure(args, classes, panic):
     log = (data / "logs" / "runtime.log").read_text(encoding="utf-8", errors="replace") \
         if (data / "logs" / "runtime.log").exists() else ""
     if shadow:
-        expected = (EXPECTED / "bedwars.events.txt").read_text(encoding="utf-8").splitlines()
+        expected = expected_lines("bedwars", "mcp", "events")
         stops = [l for l in log.splitlines() if "JNI shadow stopped" in l]
         if not stops or SHADOW_PLANTS[panic] not in stops[0]:
             print(f"FAIL {tag}: the shadow did not stop on its failure: {stops[:1]}")
@@ -415,13 +464,19 @@ def cmd_failure(args):
     args.work.mkdir(parents=True, exist_ok=True)
     classes = compile_probe(args.work)
     args.update_events = False
-    failures = 0
-    for panic in args.entry or ENTRIES + list(SHADOW_PLANTS):
-        result = run_failure(args, classes, panic)
-        if result == SKIP:
-            return SKIP
-        failures += result
-    return 1 if failures else 0
+
+    def one(panic):
+        lines = []
+        return run_failure(args, lines.append, classes, panic), lines
+
+    results = []
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for result, lines in pool.map(one, args.entry or ENTRIES + list(SHADOW_PLANTS)):
+            print("\n".join(lines), flush=True)
+            results.append(result)
+    if SKIP in results:
+        return SKIP
+    return 1 if any(results) else 0
 
 
 def pe_summary(path):
@@ -522,7 +577,7 @@ def cmd_gl(args):
         if code != 0 or "done" not in events or not gl.exists():
             print(f"FAIL bedwars ({runtime}): exit {code}; events: {events[-3:]}")
             return 1
-        if events != (EXPECTED / "bedwars.events.txt").read_text(encoding="utf-8").splitlines():
+        if events != expected_lines("bedwars", "mcp", "events"):
             print(f"FAIL bedwars ({runtime}): the events differ from bedwars.events.txt")
             return 1
         got[runtime] = gl.read_text(encoding="utf-8").splitlines()
@@ -565,6 +620,8 @@ def cmd_gl(args):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="backslashreplace")  # events hold characters a console may lack
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("probe")
@@ -577,6 +634,7 @@ def main():
     p.add_argument("--runtime", choices=sorted(RUNTIME_SWITCH), default="cpp")
     p.add_argument("--update-events", action="store_true",
                    help="write each script's events to tests/probe-game/expected (review the change)")
+    p.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     s = sub.add_parser("shadow")
     for a in ("--dll", "--host", "--work"):
         s.add_argument(a, type=Path, required=True)
@@ -586,6 +644,7 @@ def main():
     for a in ("--dll", "--host", "--work"):
         f.add_argument(a, type=Path, required=True)
     f.add_argument("--entry", action="append", choices=ENTRIES + list(SHADOW_PLANTS))
+    f.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     q = sub.add_parser("perf")
     for a in ("--dll", "--host", "--work"):
         q.add_argument(a, type=Path, required=True)
@@ -604,7 +663,7 @@ def main():
     if args.cmd == "failure":
         return cmd_failure(args)
     if args.cmd == "shadow":
-        args.runtime, args.harness, args.update_events = "shadow", None, False
+        args.runtime, args.harness, args.update_events, args.jobs = "shadow", None, False, 1
     return cmd_probe(args)
 
 

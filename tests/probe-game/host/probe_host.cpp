@@ -37,9 +37,9 @@ std::vector<jlong> g_input;   // (message, wParam) pairs that reached the game's
 
 LRESULT CALLBACK gameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
-    case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR:
-    case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_RBUTTONDOWN: case WM_RBUTTONUP:
-    case WM_MOUSEMOVE: case WM_MOUSEWHEEL: {
+    case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR: case WM_SYSKEYDOWN: case WM_SYSKEYUP:
+    case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK: case WM_RBUTTONDOWN: case WM_RBUTTONUP:
+    case WM_RBUTTONDBLCLK: case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_MOUSEMOVE: case WM_MOUSEWHEEL: {
         std::lock_guard<std::mutex> lock(g_inputLock);
         g_input.push_back(static_cast<jlong>(msg));
         g_input.push_back(static_cast<jlong>(wParam));

@@ -422,4 +422,11 @@ impl RustEngine {
         }
         take(&mut buf)
     }
+
+    /// `selftestPanic` (instruments only): a panic caught inside the library, which poisons the engine.
+    pub fn selftest_panic(&mut self) -> bool {
+        // SAFETY: a live handle, or null (refused).
+        let st = unsafe { ffi::vigil_rs_engine_selftest_panic(self.h()) };
+        self.check(st, "a self-test")
+    }
 }

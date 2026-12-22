@@ -6,6 +6,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -33,6 +34,8 @@ final class Worlds {
     final NetHandlerPlayClient net = new NetHandlerPlayClient();
     final List<AbstractClientPlayer> others = new ArrayList<AbstractClientPlayer>();
     EntityPlayerSP self;
+    /** The circle the others walk: 6 blocks is 0.3 a tick; 5 is a sprint's 0.25. */
+    double radius = 6.0;
 
     Worlds(Minecraft mc) {
         this.mc = mc;
@@ -59,6 +62,69 @@ final class Worlds {
         net.playerInfo.put(p.getGameProfile().getId(), info);
         p.team = team;
         world.getScoreboard().playerTeams.put(p.getName(), team);
+    }
+
+    /** Hypixel's nicked players have version 1 ids; this one wears a skin another account owns. */
+    static GameProfile nickedProfile(String name) {
+        UUID u = uuid(name);
+        GameProfile p = new GameProfile(new UUID((u.getMostSignificantBits() & ~0xF000L) | 0x1000L, u.getLeastSignificantBits()), name);
+        String textures = "{\"profileId\":\"" + uuid("ProbeOwner").toString().replace("-", "") + "\",\"profileName\":\"ProbeOwner\","
+                + "\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/0123456789abcdef\"}}}";
+        p.getProperties().put("textures", new Property("textures", Base64.getEncoder().encodeToString(textures.getBytes(StandardCharsets.UTF_8))));
+        return p;
+    }
+
+    /** The local player, on team (null: none). */
+    Worlds self(ScorePlayerTeam team) {
+        radius = 5.0;
+        self = new EntityPlayerSP(world, profile("ProbeSelf"));
+        self.moveTo(0.5, 64.0, 0.5, 0.0f, 0.0f);
+        world.spawn(self);
+        addInfo(self, team, 25);
+        return this;
+    }
+
+    /** Another player, with entity id id (0: the next one), team (null: none) and ping (-1: not in the tab list). */
+    AbstractClientPlayer add(GameProfile profile, int id, ScorePlayerTeam team, int ping) {
+        EntityOtherPlayerMP o = new EntityOtherPlayerMP(world, profile);
+        if (id > 0) o.entityId = id;
+        o.moveTo(5.0, 64.0, 0.0, 0.0f, 0.0f);
+        world.spawn(o);
+        if (ping >= 0) addInfo(o, team, ping);
+        others.add(o);
+        return o;
+    }
+
+    Worlds floor(int radius) {
+        for (int x = -radius; x <= radius; ++x)
+            for (int z = -radius; z <= radius; ++z) world.blocks.put(WorldClient.key(x, 63, z), 35);
+        return this;
+    }
+
+    /** The sidebar's title and lines, top first (title null: no sidebar). */
+    Worlds sidebar(String title, String... lines) {
+        Scoreboard sb = world.getScoreboard();
+        sb.sidebar = title == null ? null : new ScoreObjective(title);
+        sb.sidebarScores.clear();
+        for (int i = 0; i < lines.length; ++i) sb.sidebarScores.add(new Score(lines[i], lines.length - i));
+        return this;
+    }
+
+    /** The game enters this world, on the server at host (null: single player). */
+    Worlds enter(String host) {
+        mc.join(host == null ? null : new ServerData("Probe", host), world, self, net);
+        return this;
+    }
+
+    /** The local player respawns: a new entity in the same world. */
+    void respawn() {
+        world.remove(self);
+        EntityPlayerSP again = new EntityPlayerSP(world, self.getGameProfile());
+        again.moveTo(0.5, 64.0, 0.5, 0.0f, 0.0f);
+        again.team = self.team;
+        world.spawn(again);
+        self = again;
+        mc.thePlayer = again;
     }
 
     /** A Bed Wars game: the local player on red, three others on blue, green and yellow. */
@@ -99,7 +165,7 @@ final class Worlds {
         for (int i = 0; i < others.size(); ++i) {
             AbstractClientPlayer o = others.get(i);
             double a = (tick + 40 * i) / 20.0;
-            o.moveTo(6.0 * Math.cos(a), 64.0, 6.0 * Math.sin(a), (float) Math.toDegrees(a), 5.0f);
+            o.moveTo(radius * Math.cos(a), 64.0, radius * Math.sin(a), (float) Math.toDegrees(a), 5.0f);
             o.rotationYawHead = o.rotationYaw;
             o.sprinting = i == 0 && tick % 40 < 20;
             o.blocking = i == 1 && tick % 30 < 10;

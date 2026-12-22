@@ -11,6 +11,7 @@ public class EntityPlayerSP extends AbstractClientPlayer {
     }
 
     public void sendChatMessage(String message) {
+        vigilprobe.Faults.throwAt("send-throws");
         Probe.event("send " + message);
     }
 }

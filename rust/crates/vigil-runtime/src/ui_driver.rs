@@ -3,6 +3,7 @@
 //! the host that answers its callbacks for that call.
 
 use crate::clock::{micros, steady_now};
+use crate::host::EngineHost;
 use crate::log;
 use crate::sys::ui::{EngineHandle, RustUi};
 use crate::ui_host::UiHost;
@@ -34,6 +35,14 @@ pub enum Cursor {
 pub struct EngineRef {
     pub handle: EngineHandle,
     pub generation: u64,
+}
+
+impl EngineRef {
+    /// The engine host's engine as it is now.
+    pub fn of(host: &mut EngineHost) -> EngineRef {
+        let handle = if host.running() { host.rust().handle() } else { std::ptr::null_mut() };
+        EngineRef { handle: EngineHandle(handle), generation: host.engine_generation() }
+    }
 }
 
 /// `UiDriver`.

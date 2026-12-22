@@ -8,6 +8,7 @@ use super::minecraft_util::{entity_team_color_name, strip_minecraft_formatting};
 use crate::log;
 use std::collections::HashMap;
 use std::ffi::CStr;
+use vigil_detection::hashorder::HashOrder;
 use vigil_detection::types::mc as dmc;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -183,7 +184,8 @@ pub struct Sampler {
     last_self: Obj,
     local_team: &'static str,
     local_team_at: i64,
-    identities: HashMap<i32, Identity>,
+    /// In C++'s order: `reset` and the clean-up release the entries' references in it.
+    identities: HashOrder<i32, Identity>,
     faces: HashMap<Vec<u8>, u32>,
     seen_ids: HashMap<i32, bool>,
     spawns: Vec<i32>,
@@ -666,8 +668,10 @@ impl Sampler {
         self.last_world = Obj::NULL;
         self.last_self = Obj::NULL;
         self.last_ticks_existed = -1;
-        for id in self.identities.values_mut() {
-            Self::release_identity(env, id);
+        for k in self.identities.keys() {
+            if let Some(id) = self.identities.get_mut(&k) {
+                Self::release_identity(env, id);
+            }
         }
         self.identities.clear();
         self.faces.clear(); // texture ids may be reused after a world change
@@ -878,7 +882,7 @@ impl Sampler {
     ) {
         f.entity_id = env.get_int_field(e, self.ids.f_entity_id);
         f.is_local = is_local;
-        let mut id = self.identities.remove(&f.entity_id).unwrap_or_default();
+        let mut id = std::mem::take(self.identities.entry_or_insert_with(f.entity_id, Identity::default));
         self.refresh_identity(env, mc, e, &mut id, is_local, observe);
         f.uuid = id.uuid.clone();
         f.name = if id.name.is_empty() { format!("#{}", f.entity_id).into_bytes() } else { id.name.clone() };
@@ -906,7 +910,7 @@ impl Sampler {
         f.tab_known = !is_local && id.tab_at > -100000;
         f.tab_listed = is_local || id.listed;
         f.ping_ms = if id.listed { id.ping_ms } else { -1 };
-        self.identities.insert(f.entity_id, id);
+        *self.identities.entry_or_insert_with(f.entity_id, Identity::default) = id;
         f.burning = call_bool(env, e, d.m_burning);
         let px = env.get_double_field(e, d.f_pos_x);
         let py = env.get_double_field(e, d.f_pos_y);
@@ -1173,7 +1177,7 @@ impl Sampler {
         }
         if self.tick % 200 == 0 {
             let present: Vec<i32> = out.players.iter().map(|p| p.entity_id).collect();
-            let gone: Vec<i32> = self.identities.keys().copied().filter(|k| !present.contains(k)).collect();
+            let gone: Vec<i32> = self.identities.keys().into_iter().filter(|k| !present.contains(k)).collect();
             for k in gone {
                 if let Some(mut id) = self.identities.remove(&k) {
                     Self::release_identity(env, &mut id);

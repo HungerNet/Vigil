@@ -13,6 +13,7 @@ public class PositionedSoundRecord implements ISound {
     }
 
     public static PositionedSoundRecord create(ResourceLocation location, float pitch) {
+        vigilprobe.Faults.throwAt("sound-throws");
         return new PositionedSoundRecord(location, pitch);
     }
 

@@ -115,20 +115,31 @@ pub fn write(channel: &[u8], message: &[u8]) {
             vec![]
         },
     );
+    if record::replaying() {
+        replayed(channel, message);
+    }
+}
+
+/// Strict replay: the tape answers the write, so the line is only kept in memory (the Status page reads
+/// it back). The tape has no wall clock: the stamp is [`REPLAY_STAMP`].
+pub fn replayed(channel: &[u8], message: &[u8]) {
+    keep(&mut state(), REPLAY_STAMP, channel, message);
+}
+
+/// The stamp of a line kept during a replay.
+pub const REPLAY_STAMP: &[u8] = b"00:00:00";
+
+fn keep(st: &mut State, stamp: &[u8], channel: &[u8], message: &[u8]) {
+    st.recent.push_back([stamp, b"  ", channel, b"  ", message].concat());
+    while st.recent.len() > RECENT_LINES {
+        st.recent.pop_front();
+    }
 }
 
 fn write_line(channel: &[u8], message: &[u8]) {
     let mut st = state();
     let now = sys::local_time();
-    let mut line = clock_text(&now);
-    line.extend_from_slice(b"  ");
-    line.extend_from_slice(channel);
-    line.extend_from_slice(b"  ");
-    line.extend_from_slice(message);
-    st.recent.push_back(line);
-    while st.recent.len() > RECENT_LINES {
-        st.recent.pop_front();
-    }
+    keep(&mut st, &clock_text(&now), channel, message);
     let Some(dir) = st.dir.as_ref().filter(|d| !d.as_os_str().is_empty()) else { return };
     let path = channel_path(dir, channel);
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG_BYTES) {

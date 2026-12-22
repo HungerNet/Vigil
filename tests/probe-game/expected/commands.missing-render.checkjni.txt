@@ -1,0 +1,1 @@
+WARNING in native method: JNI call made with exception pending

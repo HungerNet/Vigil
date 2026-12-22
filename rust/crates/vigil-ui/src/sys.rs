@@ -151,6 +151,14 @@ pub fn get_integer(pname: u32) -> i32 {
     v
 }
 
+/// `GL_VIEWPORT`: x, y, width, height.
+pub fn get_viewport() -> [i32; 4] {
+    let mut v = [0i32; 4];
+    // SAFETY: glGetIntegerv writes four integers for GL_VIEWPORT.
+    unsafe { glGetIntegerv(0x0BA2, v.as_mut_ptr()) };
+    v
+}
+
 pub const VENDOR: u32 = 0x1F00;
 pub const RENDERER: u32 = 0x1F01;
 pub const VERSION: u32 = 0x1F02;

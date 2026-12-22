@@ -13,6 +13,8 @@ public class GuiNewChat {
     public void printChatMessage(IChatComponent component) {
         vigilprobe.Faults.throwAt("chat-throws");
         Probe.event("chat " + component.getUnformattedText());
+        String click = component instanceof ChatComponentText ? ((ChatComponentText) component).click : null;
+        if (click != null) Probe.event("chat-click " + click);
         chatLines.add(0, new ChatLine(component));
     }
 

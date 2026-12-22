@@ -5,13 +5,14 @@
 
 use crate::clock::{micros, steady_now};
 use crate::log;
+use crate::registry::Settings;
 use crate::sys::services::{IdentityHooks, RustIdentity, RustServices};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, Weak};
 use vigil_rs::STATUS_OK;
 use vigil_services::digest;
 use vigil_services::script::{Event, event_line};
-use vigil_services::service::{Job, Profile, ServiceStats, State};
+use vigil_services::service::{Config, Job, Profile, ServiceStats, State};
 use vigil_services::utilities::{PartyAnnouncement, QueueParty, QueueResult};
 use vigil_services::view;
 
@@ -21,6 +22,17 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn runtime_log(message: &str) {
     log::write(b"runtime", message.as_bytes());
+}
+
+/// `identity::currentConfig()`.
+pub fn identity_config(s: &Settings) -> Config {
+    Config {
+        skin_denick: s.get_bool("identity.skinDenick", false),
+        auto_lookup: s.get_bool("identity.autoLookup", false),
+        number_denick: s.get_bool("identity.numberDenick", false),
+        bordic_key: s.find("identity.bordicKey").map(|x| x.text.clone()).unwrap_or_default(),
+        announce: s.get_bool("identity.announce", false),
+    }
 }
 
 // ── The script clients ───────────────────────────────────────────────────────────────────────────
@@ -353,6 +365,10 @@ impl IdentityFacade {
     pub fn stats(&self) -> ServiceStats {
         self.state.stats()
     }
+    /// `ServicesAccess::identityFull`: the digest of everything the façade holds.
+    pub fn digest(&self) -> u64 {
+        digest::identity_full(&self.state)
+    }
 }
 
 // ── The driver ───────────────────────────────────────────────────────────────────────────────────
@@ -455,8 +471,14 @@ impl Shared {
         }
         let mut hooks = h.hooks.clone();
         let me: Weak<Shared> = Arc::downgrade(self);
+        // The harness's listener first (`setListenerForTests`): it must count a section before the view
+        // shows its effect.
+        let listener = hooks.tap.take();
         hooks.tap = Some(Arc::new(move |e: &[u8], r: &[u8], v: &[u8]| {
             if let Some(s) = me.upgrade() {
+                if let Some(l) = listener.as_ref().filter(|_| !s.retired.load(Ordering::SeqCst)) {
+                    l(e, r, v);
+                }
                 s.on_section(e, r, v);
             }
         }));
@@ -563,8 +585,9 @@ impl ServicesDriver {
         Self::default()
     }
 
-    /// `start`: the Rust services with these hooks (their `tap` is the driver's own).
-    pub fn start(&self, mut hooks: IdentityHooks) -> bool {
+    /// `start`: the Rust services with these hooks (the harness's `tap` hears every section first; the
+    /// runtime sets none).
+    pub fn start(&self, hooks: IdentityHooks) -> bool {
         let sh = &self.shared;
         let mut h = sh.write();
         *lock(&sh.info) = Info::default();
@@ -576,7 +599,6 @@ impl ServicesDriver {
         h.generation += 1;
         sh.retired.store(false, Ordering::SeqCst);
         sh.state.store(DriverState::Unavailable as i32, Ordering::SeqCst);
-        hooks.tap = None;
         h.hooks = hooks;
         match sh.start_locked(&mut h) {
             Ok(()) => {
@@ -643,6 +665,12 @@ impl ServicesDriver {
     }
     pub fn stop(&self) {
         self.shared.identity_call(|id| id.stop());
+    }
+
+    /// The digest of the Rust identity service's whole state (`identityForTests().digest`).
+    pub fn identity_digest(&self) -> Option<u64> {
+        let mut d = 0;
+        (self.shared.read().identity.digest(&mut d) == STATUS_OK).then_some(d)
     }
 
     /// `flush`: once per pump — a broken view or a failed worker restarts the services.
@@ -762,6 +790,10 @@ impl Drop for ServicesDriver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicU32;
+    use std::time::Duration;
+    use vigil_services::identity::Lookup;
+    use vigil_services::service::FetchResult;
 
     #[test]
     fn utilities_and_identity_run_through_the_driver() {
@@ -784,5 +816,201 @@ mod tests {
         assert!(!d.live());
         assert_eq!(result_digest(b"aw.sent d0123456789abcdef"), Some(0x0123_4567_89ab_cdef));
         assert!(read_poll(b"pc.poll 1 1 2 1 6869 d0000000000000000").is_some());
+    }
+
+    // ── tests/services_tests.cpp: the same scenario and the driver's failure policy ──────────────
+
+    const TEXTURES: &[u8] = b"eyJwcm9maWxlSWQiOiIwNjlhNzlmNDQ0ZTk0NzI2YTViZWZjYTkwZTM4YWFmNSIsInByb2ZpbGVOYW1lIjoiTm90Y2giLCJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIzIn19fQ==";
+    const NICK: &[u8] = b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b";
+    const TRIGGER: &[u8] = b"Protect your bed and destroy the enemy beds.";
+
+    /// A driver started with the scenario's transport (Notch owns the skin; the counters intersect to
+    /// Bravo), each request taking `ms`; and how many requests it sent.
+    fn driven(ms: u64) -> (ServicesDriver, Arc<AtomicU32>) {
+        let (d, sent) = (ServicesDriver::new(), Arc::new(AtomicU32::new(0)));
+        let count = Arc::clone(&sent);
+        let hooks = IdentityHooks {
+            config: Some(Arc::new(|| Config {
+                skin_denick: true,
+                auto_lookup: true,
+                number_denick: true,
+                announce: true,
+                bordic_key: b"test-key".to_vec(),
+            })),
+            fetch: Some(Arc::new(move |url: &[u8]| {
+                count.fetch_add(1, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(ms));
+                let url = String::from_utf8_lossy(url);
+                let body = if url.contains("sessionserver") {
+                    r#"{"id":"069a79f444e94726a5befca90e38aaf5","name":"Notch"}"#
+                } else if url.contains("finals") {
+                    r#"{"success":true,"data":[{"name":"Alpha","distance":0},{"name":"Bravo","distance":0}]}"#
+                } else {
+                    r#"{"success":true,"data":[{"name":"Bravo","distance":0},{"name":"Charlie","distance":0}]}"#
+                };
+                FetchResult { ok: true, status: 200, body: body.into(), error: Vec::new() }
+            })),
+            pause_ms: 1,
+            ..IdentityHooks::default()
+        };
+        assert!(d.start(hooks), "{}", d.status().reason);
+        (d, sent)
+    }
+
+    /// Pumps until `done` (at most 5 s).
+    fn wait(d: &ServicesDriver, done: impl Fn() -> bool) -> bool {
+        (0..2500).any(|_| {
+            d.flush();
+            done() || {
+                std::thread::sleep(Duration::from_millis(2));
+                false
+            }
+        })
+    }
+
+    // The façade's guard is a lock: read through these, never twice in one statement.
+    fn knows(d: &ServicesDriver, key: &[u8]) -> bool {
+        d.facade().find(key).is_some()
+    }
+    fn requests(d: &ServicesDriver) -> i32 {
+        d.facade().stats().requests
+    }
+    fn looked_up(d: &ServicesDriver, key: &[u8]) -> Option<Vec<u8>> {
+        d.facade().find(key).filter(|p| p.skin_lookup == Lookup::Done).map(|p| p.real_name)
+    }
+
+    #[test]
+    fn the_identity_facade_shows_the_rust_state() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (d, _) = driven(0);
+        d.observe(b"real", b"RealPlayer", b"11111111-2222-4333-8444-555555555555", TEXTURES);
+        d.observe(b"nick", b"Disguised", NICK, TEXTURES);
+        d.on_chat_line(b"Victim was Disguised's final #100. FINAL KILL!");
+        d.on_chat_line(b"BED DESTRUCTION > Red Bed was bed #200 destroyed by Disguised!");
+        let done = || {
+            let f = d.facade();
+            f.stats().pending == 0
+                && f.find(b"nick").is_some_and(|p| p.skin_lookup == Lookup::Done && p.number_lookup == Lookup::Done)
+        };
+        assert!(wait(&d, done), "both lookups");
+        assert_eq!(d.take_announcements(), [b"Disguised|Notch".to_vec(), b"Disguised|Bravo".to_vec()]);
+        d.flush();
+        let p = d.facade().find_by_name(b"DISGUISED").expect("the name index");
+        assert_eq!(
+            (&p.key[..], &p.real_name[..], &p.candidates[..]),
+            (&b"nick"[..], &b"Notch"[..], &[b"Bravo".to_vec()][..])
+        );
+        let nicked = d.facade().nicked().len();
+        assert_eq!((nicked, requests(&d)), (1, 3));
+        let st = d.status();
+        assert!(st.state == DriverState::Running && st.requests == 3 && st.sections > 10, "{st:?}");
+        let shown = d.facade().digest();
+        assert_eq!((st.view_checks, d.identity_digest()), (st.sections, Some(shown)));
+        d.shutdown();
+    }
+
+    #[test]
+    fn without_the_rust_services_every_answer_is_idle() {
+        for c in [None, Some(&ServicesDriver::new() as &dyn ServicesCaller)] {
+            client::aw_enable(c, true);
+            assert!(!client::aw_chat(c, TRIGGER, 0.0, 0.0) && !client::aw_due(c, 10.0) && !client::aw_pending(c));
+            client::qp_set_active(c, true, 0.0);
+            assert!(!client::qp_active(c) && client::qp_poll(c, 1000.0).parties.is_empty());
+            client::pc_chat(c, b"A has joined (1/16)!", 0.0);
+            client::pc_chat(c, b"B has joined (2/16)!", 0.0);
+            assert!(client::pc_poll(c, 1000.0).is_empty() && !client::is_quick_buy_menu(c, b"Quick Buy"));
+            assert_eq!(client::max_party_size_from_mode(c, b"Doubles"), 0);
+        }
+        let d = ServicesDriver::new();
+        d.observe(b"nick", b"Disguised", NICK, TEXTURES);
+        assert!(!knows(&d, b"nick") && d.take_announcements().is_empty());
+    }
+
+    #[test]
+    fn a_failure_restarts_the_services_once_then_stops_them() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (d, _) = driven(0);
+        let c: Option<&dyn ServicesCaller> = Some(&d);
+        client::aw_enable(c, true);
+        assert!(client::aw_chat(c, TRIGGER, 1000.0, 400.0) && client::aw_pending(c));
+        assert!(!lock(&d.shared.read().utilities).selftest_panic(), "the Rust services panic");
+        assert!(!client::aw_due(c, 1400.0), "the call that found the failure answers idle");
+        let st = d.status();
+        assert!(st.state == DriverState::Restarted && st.restarts == 1 && st.reason.contains("panicked"), "{st:?}");
+        client::aw_enable(c, true);
+        assert!(client::aw_chat(c, TRIGGER, 5000.0, 0.0) && client::aw_due(c, 5000.0), "fresh services answer");
+        d.observe(b"nick", b"Disguised", NICK, TEXTURES);
+        assert!(wait(&d, || looked_up(&d, b"nick").as_deref() == Some(b"Notch")), "and the fresh identity service");
+        lock(&d.shared.read().utilities).selftest_panic();
+        client::aw_enable(c, true);
+        let st = d.status();
+        assert!(st.state == DriverState::Stopped && st.reason.contains("after a restart"), "{st:?}");
+        assert!(!client::aw_chat(c, TRIGGER, 9000.0, 0.0) && !client::aw_due(c, 9000.0), "idle answers");
+        assert!(looked_up(&d, b"nick").is_some(), "the façade keeps what it showed");
+        d.observe(b"later", b"Later", NICK, TEXTURES);
+        assert!(!knows(&d, b"later"), "nothing is observed any more");
+        d.shutdown();
+    }
+
+    #[test]
+    fn a_worker_panic_a_broken_view_and_an_unreadable_result_restart_the_services() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // The worker panics on its next job: the pump notices, the façade shows the fresh service.
+        let (d, _) = driven(0);
+        d.observe(b"real", b"RealPlayer", b"11111111-2222-4333-8444-555555555555", TEXTURES);
+        assert_eq!(d.shared.read().identity.selftest_panic(1), STATUS_OK);
+        d.observe(b"nick", b"Disguised", NICK, TEXTURES);
+        assert!(wait(&d, || d.status().state == DriverState::Restarted), "{:?}", d.status());
+        assert!(d.status().reason.contains("worker panicked"), "{:?}", d.status());
+        assert!(!knows(&d, b"real") && !knows(&d, b"nick"));
+        d.observe(b"nick", b"Disguised", NICK, TEXTURES);
+        assert!(wait(&d, || looked_up(&d, b"nick").as_deref() == Some(b"Notch")), "looked up by the fresh service");
+        d.shutdown();
+        // A view that is not the Rust state.
+        let (d, _) = driven(0);
+        d.observe(b"real", b"RealPlayer", b"11111111-2222-4333-8444-555555555555", b"");
+        let mut view = Vec::new();
+        assert_eq!(d.shared.read().identity.view(&mut view), STATUS_OK);
+        d.shared.on_section(b"id.reset", b"id.reset d0000000000000000", &view);
+        d.flush();
+        let st = d.status();
+        assert!(st.state == DriverState::Restarted && st.reason.contains("the view of id.reset"), "{st:?}");
+        let shown = d.facade().digest();
+        assert_eq!(d.identity_digest(), Some(shown), "the façade holds the fresh service's state");
+        d.shutdown();
+        // A result the client cannot read.
+        struct Garbling<'a>(&'a ServicesDriver);
+        impl ServicesCaller for Garbling<'_> {
+            fn call(&self, event: &[u8]) -> Vec<u8> {
+                self.0.call(event);
+                b"aw.chat maybe d0".to_vec()
+            }
+            fn unreadable(&self, event: &[u8], result: &[u8]) {
+                self.0.unreadable(event, result);
+            }
+        }
+        let (d, _) = driven(0);
+        assert!(!client::aw_chat(Some(&Garbling(&d)), TRIGGER, 1000.0, 0.0), "answered idle");
+        let st = d.status();
+        assert!(st.state == DriverState::Restarted && st.reason.contains("cannot be read"), "{st:?}");
+        d.shutdown();
+    }
+
+    /// The abandoned worker finishes its request against the old state; nothing of it reaches the façade.
+    #[test]
+    fn a_restart_during_a_request_changes_nothing() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (d, sent) = driven(300);
+        d.observe(b"nick", b"Disguised", NICK, TEXTURES);
+        assert!(wait(&d, || requests(&d) == 1 && sent.load(Ordering::SeqCst) == 1), "a request in flight");
+        lock(&d.shared.read().utilities).selftest_panic();
+        client::aw_enable(Some(&d), true); // the call notices: restart
+        assert_eq!(d.status().state, DriverState::Restarted);
+        std::thread::sleep(Duration::from_millis(450));
+        assert!(!knows(&d, b"nick") && requests(&d) == 0);
+        assert_eq!(sent.load(Ordering::SeqCst), 1, "it was sent once");
+        d.shutdown();
+        d.observe(b"nick", b"Disguised", NICK, TEXTURES);
+        assert!(!knows(&d, b"nick") && d.status().state == DriverState::Stopped, "after shutdown nothing answers");
     }
 }

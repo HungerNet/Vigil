@@ -1,1 +1,0 @@
-WARNING in native method: JNI call made without checking exceptions when required to from CallIntMethod

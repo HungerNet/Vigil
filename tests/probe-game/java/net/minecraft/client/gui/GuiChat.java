@@ -7,4 +7,9 @@ public class GuiChat extends GuiScreen {
     public GuiChat(String text) {
         inputField.setText(text);
     }
+
+    /** The probe's own: the field emptied after the runtime read it. */
+    public void clear() {
+        inputField.setText("");
+    }
 }

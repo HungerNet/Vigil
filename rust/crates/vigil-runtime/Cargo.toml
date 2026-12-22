@@ -28,6 +28,11 @@ crate-type = ["staticlib", "rlib"]
 name = "vigil-runtime-harness"
 path = "src/bin/vigil-runtime-harness.rs"
 
+# The interface through the runtime's own host and drivers (P9_PLAN.md §4.5, V11): VigilPreview's twin.
+[[bin]]
+name = "vigil-app-preview"
+path = "src/bin/vigil-app-preview.rs"
+
 # The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so its one
 # module that calls Win32 and exports the ABI (src/sys/) can allow it. Every unsafe block there carries a
 # SAFETY comment (clippy::undocumented_unsafe_blocks).

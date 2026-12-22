@@ -1,9 +1,10 @@
 run: true
-version: '1.0-dev.32'
+version: '1.0-dev.33'
 description: |
-  - Rust rewrite Phase 8 completion:
-    - Vigil.exe is now only the Rust launcher; the C++ launcher and its fallback are removed
-    - Removed the last C++ UI toolkit; every window Vigil draws is Rust
-    - No visible changes: same window, messages, files, log lines and self-check report as 1.0-dev.31
-    - Launcher crash handling is now unit-tested
-    - Launcher validation now checks the frozen references alone, including frame cost
+  - Rust rewrite Phase 9, Stage 1 (the game runtime):
+    - The whole game runtime now also exists in Rust; the C++ runtime still drives, exactly as in 1.0-dev.32
+    - The Rust game reads run beside the C++ ones and are compared live, without ever writing to the game (Status, Diagnostics: "JNI shadow")
+    - Hidden config.json switches for testing, off by default: a runtime recorder (its files stay on this computer) and a preview of the Rust runtime
+    - In the preview, a failure restarts the Rust runtime once; a second one stops it and leaves the game running
+    - No visible changes otherwise
+    - Added runtime validation: a probe game, strict replay of recorded sessions, drawing, failure and frame-cost checks

@@ -32,6 +32,16 @@ pub const HISTORY: usize = 200;
 pub trait Inward {
     /// Runs one inward call (`tag`, `op`, the inputs) and returns the runtime's answer.
     fn enter(&self, session: &Session, tag: u8, op: u16, inputs: &[Value]) -> Vec<Value>;
+
+    /// One outward call the environment made on its own (skipped by the replay), for a runtime that keeps
+    /// state from it.
+    fn environment(&self, _tag: u8, _op: u16, _outs: &[Value]) {}
+
+    /// Both sides' answer to an inward call, before they are compared: what the tape cannot give the
+    /// runtime again (a wall clock it does not record) made equal. Everything else stays as it is.
+    fn comparable(&self, _tag: u8, _op: u16, _inputs: &[Value], answer: Vec<Value>) -> Vec<Value> {
+        answer
+    }
 }
 
 /// The runtime's outward calls, answered from a tape.
@@ -220,12 +230,14 @@ impl Session {
 
     /// Skips one outward call the environment made on its own (its BEGIN is consumed), with everything
     /// nested in it.
-    fn skip_nested(&self) {
+    fn skip_nested(&self, runtime: &dyn Inward, begin: &Record) {
+        runtime.environment(begin.tag, begin.op, &begin.values);
         let mut depth = 1usize;
         while depth > 0 {
             let Some((_, r)) = self.next() else { return };
             self.skipped.set(self.skipped.get() + 1);
             if r.begin {
+                runtime.environment(r.tag, r.op, &r.values);
                 depth += 1;
             } else {
                 depth -= 1;
@@ -239,8 +251,12 @@ impl Session {
         let answer = crate::record::answer_values(begin.tag, runtime.enter(self, begin.tag, begin.op, &begin.values));
         let actual = show_call(self.current.get(), begin.tag, 0, &answer, false);
         Session::remember(&self.runtime_seen, actual.clone());
+        let same = |tape: &[Value]| {
+            let comparable = |v: &[Value]| runtime.comparable(begin.tag, begin.op, &begin.values, v.to_vec());
+            *tape == answer[..] || comparable(tape) == comparable(&answer)
+        };
         match self.next() {
-            Some((_, end)) if !end.begin && end.tag == begin.tag && end.values == answer => {}
+            Some((_, end)) if !end.begin && end.tag == begin.tag && same(&end.values) => {}
             Some((i, end)) => self.differ(i, show(&end), actual),
             None => self.ended(format!("{actual} (after the inward call at record {index})")),
         }
@@ -277,7 +293,7 @@ impl Session {
                 self.inward(runtime, i, &r);
             } else {
                 self.skipped.set(self.skipped.get() + 1);
-                self.skip_nested();
+                self.skip_nested(runtime, &r);
             }
         }
     }
@@ -320,7 +336,7 @@ impl Session {
             if !tag::inward(begin.tag) {
                 // Outward work at top level is the environment's own (a component thread's log line).
                 self.skipped.set(self.skipped.get() + 1);
-                self.skip_nested();
+                self.skip_nested(runtime, &begin);
                 continue;
             }
             entries += 1;

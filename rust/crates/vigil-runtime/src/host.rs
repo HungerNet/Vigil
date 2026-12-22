@@ -721,4 +721,63 @@ mod tests {
         assert!(decode_alerts(&[1, 0, 0, 0]).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// Ten frames through a host; after the Rust call of each frame in `at` the engine meets `fault`, once.
+    fn ten_frames(at: &[usize], fault: fn(&mut RustEngine, &Schema, &EngineConfig)) -> EngineHost {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let mut h = EngineHost::new();
+        h.initialize();
+        let armed = std::sync::Arc::new(AtomicBool::new(false));
+        let (now, schema, config) = (armed.clone(), h.schema().clone(), h.config().clone());
+        h.after_rust_call = Some(Box::new(move |r| {
+            if now.swap(false, Ordering::SeqCst) {
+                fault(r, &schema, &config);
+            }
+        }));
+        assert!(h.start(HostFiles::default(), HostOptions::default(), 0.0));
+        for i in 0..10 {
+            armed.store(at.contains(&i), Ordering::SeqCst);
+            h.frame(&WorldFrame { time_ms: 50.0 * i as f64, ..WorldFrame::default() });
+        }
+        h
+    }
+
+    // tests/shadow_tests.cpp's failure policy: "a failed engine restarts", "a second failure stops the
+    // engine", "a foreign configuration restarts the engine", "an engine that cannot start".
+    #[test]
+    fn a_failed_engine_restarts_once_then_stops() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let panic = |r: &mut RustEngine, _: &Schema, _: &EngineConfig| {
+            r.selftest_panic();
+        };
+        let mut h = ten_frames(&[3], panic);
+        let st = h.status();
+        assert!(st.state == EngineState::Restarted && st.reason.contains("panicked"), "{}", st.reason);
+        assert_eq!((st.restarts, h.engine_generation(), st.frames, h.query_state().last_time_ms), (1, 1, 10, 450.0));
+        let mut h = ten_frames(&[3, 6], panic);
+        let st = h.status();
+        assert!(st.state == EngineState::Stopped && st.reason.contains("panicked"), "{}", st.reason);
+        assert_eq!((st.restarts, st.frames, h.running()), (1, 6, false), "no frame after the stop");
+        assert!(h.query_players().is_empty() && !h.rust().exists());
+        // A configuration changed behind the host's back: found after the call, and the engine replaced.
+        let st = ten_frames(&[3], |r, schema, config| {
+            let mut c = config.clone();
+            c.values[schema.find(b"general.monitoring").unwrap()] = 0.0;
+            assert!(r.set_config(&c, schema));
+        })
+        .status();
+        assert!(st.state == EngineState::Restarted && st.reason.contains("another configuration"), "{}", st.reason);
+        assert_eq!(st.frames, 10);
+    }
+
+    #[test]
+    fn an_engine_that_cannot_start() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut h = EngineHost::new(); // no declaration, as with a library of another ABI
+        assert!(!h.start(HostFiles::default(), HostOptions::default(), 0.0));
+        h.frame(&WorldFrame::default());
+        let st = h.status();
+        assert!(st.state == EngineState::Unavailable && st.reason.contains("could not start"), "{}", st.reason);
+        assert!(st.frames == 0 && h.query_players().is_empty() && h.query_state().alert_seq == 0);
+    }
 }

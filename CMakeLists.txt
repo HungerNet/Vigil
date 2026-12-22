@@ -504,6 +504,34 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                          --work "${CMAKE_BINARY_DIR}/runtime-host-parity")
         set_tests_properties(runtime_host_parity PROPERTIES TIMEOUT 1800)
     endif()
+    # P9_PLAN.md §4.5 (V11): the generated services sessions (VigilServices --plans) through the Rust runtime's
+    # utility clients and services driver, against the C++ services' frozen results.
+    if(TARGET VigilServices)
+        add_test(NAME runtime_services_parity
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/host_parity.py" --mode services
+                         --services "$<TARGET_FILE:VigilServices>"
+                         --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
+                         --reference "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/services-reference"
+                         --work "${CMAKE_BINARY_DIR}/runtime-services-parity")
+        set_tests_properties(runtime_services_parity PROPERTIES TIMEOUT 1800 PROCESSORS 8)
+    endif()
+    # P9_PLAN.md §4.5 (V11): the interface through the Rust runtime's own host and drivers (vigil-app-preview,
+    # VigilPreview's twin): the four instruments above unchanged, and every page capture also beside
+    # VigilPreview's, the same frame and probes on whatever renderer runs them.
+    if(VIGIL_BUILD_PREVIEW)
+        set(app_preview "${VIGIL_CARGO_TARGET}/release/vigil-app-preview.exe")
+        add_test(NAME runtime_page_parity
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/page_parity.py"
+                         --preview "${app_preview}" --against "$<TARGET_FILE:VigilPreview>"
+                         --work "${CMAKE_BINARY_DIR}/runtime-page-parity")
+        set_tests_properties(runtime_page_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 PROCESSORS 4)
+        foreach(t ui_workflows ui_switch ui_declarations)
+            add_test(NAME runtime_${t}
+                     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/${t}.py"
+                             --preview "${app_preview}" --work "${CMAKE_BINARY_DIR}/runtime-${t}")
+            set_tests_properties(runtime_${t} PROPERTIES SKIP_RETURN_CODE 77)
+        endforeach()
+    endif()
     # P9_PLAN.md §4.5 (V10, V12): the frozen runtime fixtures (tests/fixtures/runtime): the C++ recorder still
     # writes them, and the Rust runtime gives every output in them (the text helpers, the registry's scripts).
     if(TARGET runtime_text)
@@ -537,7 +565,7 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                              --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
                              --harness "${VIGIL_CARGO_TARGET}/release/vigil-runtime-harness.exe"
                              --work "${CMAKE_BINARY_DIR}/${name}" --runtime ${runtime})
-            set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+            set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 PROCESSORS 8)
         endforeach()
         # §4.3 in the probe (V7): the C++ runtime drives with the live JNI shadow on and no tape; the
         # events are the C++ runtime's and the shadow ends without a difference, a stop or a suspension.
@@ -545,14 +573,15 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" shadow
                          --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
                          --work "${CMAKE_BINARY_DIR}/runtime_probe_shadow")
-        set_tests_properties(runtime_probe_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+        # Its cost budget is measured: alone.
+        set_tests_properties(runtime_probe_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
         # D11 (V14): a panic planted in each runtime entry restarts the Rust runtime once and stops it at the
         # second; the game runs to its end and gets every window message; the shadow's own failures stop it alone.
         add_test(NAME runtime_failure
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/runtime_parity.py" failure
                          --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>"
                          --work "${CMAKE_BINARY_DIR}/runtime_failure")
-        set_tests_properties(runtime_failure PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+        set_tests_properties(runtime_failure PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 PROCESSORS 8)
         # V15: the bedwars frame and world-pass cost, Rust at most 1.10 x C++ (best of 5); Vigil.dll's size,
         # imports and exports reported.
         add_test(NAME runtime_perf

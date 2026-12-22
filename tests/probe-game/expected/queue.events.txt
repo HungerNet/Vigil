@@ -1,0 +1,8 @@
+ready
+chat [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
+chat [Vigil] New server · requeue to read parties
+chat [Vigil] Queue party of 2 (ids 5001-5002)
+chat [Vigil] Queue party of 2 (ids 5010-5011)
+chat [Vigil] Party of 2 joined.
+chat [Vigil] Party of 2 quit.
+done

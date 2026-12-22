@@ -47,6 +47,7 @@ public class Minecraft {
     }
 
     public void displayGuiScreen(GuiScreen screen) {
+        vigilprobe.Faults.throwAt("screen-throws");
         Probe.event("screen " + (screen == null ? "null" : screen.getClass().getName()));
         currentScreen = screen;
     }

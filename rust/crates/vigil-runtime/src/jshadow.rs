@@ -134,8 +134,12 @@ pub struct Shadow {
     cpp_ns: u64,
     pump_ns: u64,
     pump_cpp_ns: u64,
-    /// The last `COST_PUMPS` pumps' (Rust, C++) cost.
-    costs: VecDeque<(u64, u64)>,
+    /// The last `COST_PUMPS` pumps' cost: the shadow's whole, its reads alone, the C++ reads.
+    costs: VecDeque<(u64, u64, u64)>,
+    /// This pump's reads alone, and the current step's encoding of what was read (`ns` has both; the C++
+    /// side's time stops before its encoding).
+    pump_read_ns: u64,
+    encode_ns: u64,
     history: VecDeque<Vec<(Step, Vec<Value>)>>,
     last_log_ms: Option<f64>,
     pub difference_file: Option<PathBuf>,
@@ -195,6 +199,8 @@ impl Shadow {
             pump_ns: 0,
             pump_cpp_ns: 0,
             costs: VecDeque::new(),
+            pump_read_ns: 0,
+            encode_ns: 0,
             history: VecDeque::new(),
             last_log_ms: None,
             difference_file: None,
@@ -218,13 +224,16 @@ impl Shadow {
             expected.insert(2, bytes(text.as_bytes()));
         }
         let shadow = ShadowJni::new(env);
+        self.encode_ns = 0;
         let t = Instant::now();
         let read = catch_unwind(AssertUnwindSafe(|| log::muted(|| self.read(&shadow, mc, step, now, &cpp))));
         if env.exception_check() {
             env.exception_clear();
         }
         let ns = u64::try_from(t.elapsed().as_nanos()).unwrap_or(u64::MAX);
-        self.rust_ns = self.rust_ns.saturating_add(ns);
+        let read_ns = ns.saturating_sub(self.encode_ns);
+        self.rust_ns = self.rust_ns.saturating_add(read_ns);
+        self.pump_read_ns = self.pump_read_ns.saturating_add(read_ns);
         self.pump_ns = self.pump_ns.saturating_add(ns);
         self.cpp_ns = self.cpp_ns.saturating_add(cpp_ns);
         self.pump_cpp_ns = self.pump_cpp_ns.saturating_add(cpp_ns);
@@ -257,16 +266,16 @@ impl Shadow {
 
     fn begin_pump(&mut self, now: f64) {
         if self.pumps > 0 {
-            self.costs.push_back((self.pump_ns, self.pump_cpp_ns));
+            self.costs.push_back((self.pump_ns, self.pump_read_ns, self.pump_cpp_ns));
             while self.costs.len() > COST_PUMPS {
                 self.costs.pop_front();
             }
-            let rust: u64 = self.costs.iter().map(|c| c.0).sum();
-            if self.costs.len() == COST_PUMPS && rust > MAX_PUMP_NS * COST_PUMPS as u64 {
-                let cpp: u64 = self.costs.iter().map(|c| c.1).sum();
+            let whole: u64 = self.costs.iter().map(|c| c.0).sum();
+            if self.costs.len() == COST_PUMPS && whole > MAX_PUMP_NS * COST_PUMPS as u64 {
+                let cpp: u64 = self.costs.iter().map(|c| c.2).sum();
                 let why = format!(
-                    "the Rust reads cost {} ms per pump over the last {COST_PUMPS} pumps (at most 2; the C++ reads {} ms)",
-                    fmt_ms(rust / COST_PUMPS as u64),
+                    "the shadow costs {} ms per pump over the last {COST_PUMPS} pumps (at most 2; the C++ reads {} ms)",
+                    fmt_ms(whole / COST_PUMPS as u64),
                     fmt_ms(cpp / COST_PUMPS as u64)
                 );
                 log::write(b"runtime", format!("JNI shadow suspended: {why}").as_bytes());
@@ -274,7 +283,8 @@ impl Shadow {
                 return;
             }
             if self.pumps == COST_LOG_PUMP && self.costs.len() == COST_PUMPS {
-                let cpp: u64 = self.costs.iter().map(|c| c.1).sum();
+                let rust: u64 = self.costs.iter().map(|c| c.1).sum();
+                let cpp: u64 = self.costs.iter().map(|c| c.2).sum();
                 let ratio = if cpp == 0 { "-".to_string() } else { format!("{:.2}", rust as f64 / cpp as f64) };
                 log::write(
                     b"runtime",
@@ -289,6 +299,7 @@ impl Shadow {
         }
         self.pumps += 1;
         self.pump_ns = 0;
+        self.pump_read_ns = 0;
         self.pump_cpp_ns = 0;
         self.history.push_back(Vec::new());
         while self.history.len() > HISTORY_PUMPS {
@@ -412,6 +423,7 @@ impl Shadow {
         let mut frame = WorldFrame::default();
         let mut world_changed = false;
         let sampled = self.sampler.sample(env, mc, &mut frame, &mut world_changed, &observe);
+        let encode = Instant::now();
         let mut v = vec![Value::Bool(sampled), Value::Bool(world_changed)];
         if sampled {
             v.push(bytes(format!("{frame:?}").as_bytes()));
@@ -454,6 +466,7 @@ impl Shadow {
         let b = self.sampler.bindings();
         v.extend([Value::Int(b.total), Value::Int(b.missing), Value::Int(b.obfuscated), len(b.notes.len())]);
         v.extend(b.notes.iter().map(|n| bytes(n.as_bytes())));
+        self.encode_ns = u64::try_from(encode.elapsed().as_nanos()).unwrap_or(u64::MAX);
         v
     }
 

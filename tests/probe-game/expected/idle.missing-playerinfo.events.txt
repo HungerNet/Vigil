@@ -1,3 +1,0 @@
-ready
-chat [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
-done

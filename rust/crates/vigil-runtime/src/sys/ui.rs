@@ -347,6 +347,13 @@ impl RustUi {
         }
         take(&mut buf)
     }
+
+    /// `selftestPanic` (instruments only): the interface's next frame (1), input (2), command (3) or marks
+    /// application (4) panics.
+    pub fn selftest_panic(&mut self, place: u32) -> bool {
+        // SAFETY: a live handle, or null (refused).
+        unsafe { ffi::vigil_rs_ui_selftest_panic(self.ui, place) == STATUS_OK }
+    }
 }
 
 /// `vigil_rs_theme_highlight`: the severity and verdict colours for a confidence.

@@ -32,7 +32,6 @@ use crate::registry::Settings;
 use crate::services::{DriverState, ServicesCaller, ServicesDriver};
 use crate::support::{SettingsSync, TraceWriter};
 use crate::sys::services::IdentityHooks;
-use crate::sys::ui::EngineHandle;
 use crate::ui_driver::{Cursor, EngineRef, UiDriver, UiState};
 use crate::ui_host::{Host, build_id, version};
 use crate::utilities::{self, ActivityKind};
@@ -236,14 +235,7 @@ impl Core {
 
     /// `identity::currentConfig()`, as of the last settings change (the worker reads this snapshot).
     fn identity_config(&self) -> Config {
-        let s = &self.settings;
-        Config {
-            skin_denick: s.get_bool("identity.skinDenick", false),
-            auto_lookup: s.get_bool("identity.autoLookup", false),
-            number_denick: s.get_bool("identity.numberDenick", false),
-            bordic_key: s.find("identity.bordicKey").map(|x| x.text.clone()).unwrap_or_default(),
-            announce: s.get_bool("identity.announce", false),
-        }
+        crate::services::identity_config(&self.settings)
     }
 
     /// `syncSettings`: the registry to the engine host when it changed.
@@ -1094,11 +1086,7 @@ impl Runtime {
         let hud = self.core.on("alerts.toast");
         let now = now_ms();
         let c = &mut self.core;
-        let running = c.host.running();
-        let engine = EngineRef {
-            handle: EngineHandle(if running { c.host.rust().handle() } else { std::ptr::null_mut() }),
-            generation: c.host.engine_generation(),
-        };
+        let engine = EngineRef::of(&mut c.host);
         let available = self.ui.available();
         app!(self, render(engine, w, h, now, hud));
         if available {

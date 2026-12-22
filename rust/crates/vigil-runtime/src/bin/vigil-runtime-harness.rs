@@ -18,6 +18,11 @@
 //!                              the runtime's decisions on the engine's answers after every frame (V10),
 //!                              against the frozen outputs (`VigilShadow --runtime`)
 //!
+//!   services <plans|-> [--expect sessions-*.txt]
+//!                              every session of `VigilServices --plans` through this runtime's utility clients
+//!                              and services driver (V11): events, results and answers, against the frozen
+//!                              reference (tests/fixtures/services-reference)
+//!
 //!   http <timeout ms> <url> ...  this runtime's HTTPS transport on each URL (V17), one line per URL as
 //!                              `runtime_text --http` writes for the C++ one (tools/ci/transport_parity.py).
 //!                              The only command that uses the network
@@ -30,7 +35,8 @@ use vigil_runtime::vigil_jni::tape::Tape;
 fn usage() -> ExitCode {
     eprintln!(
         "usage: vigil-runtime-harness dump <tape> [--out FILE] | check <tape> | replay <tape> [--work DIR] |\n\
-         \x20      (host | runtime) <plans|-> [--expect FILE] [--work DIR] | text <text.txt> |\n\
+         \x20      (host | runtime) <plans|-> [--expect FILE] [--work DIR] | services <plans|-> [--expect FILE] |\n\
+         \x20      text <text.txt> |\n\
          \x20      config-scripts <config-scripts.txt> [--work DIR] | http <timeout ms> <url> ..."
     );
     ExitCode::from(2)
@@ -132,9 +138,38 @@ fn config_scripts(path: &str, rest: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// The plans: a file, or stdin.
+fn open_plans(path: &str) -> Result<Box<dyn std::io::BufRead>, String> {
+    let input: Box<dyn std::io::Read> = if path == "-" {
+        Box::new(std::io::stdin())
+    } else {
+        Box::new(std::fs::File::open(path).map_err(|e| format!("{path}: {e}"))?)
+    };
+    Ok(Box::new(std::io::BufReader::with_capacity(1 << 20, input)))
+}
+
+/// `services`: the plans' sessions through this runtime's utility clients and services driver.
+fn services(path: &str, rest: &[String]) -> ExitCode {
+    let reference = match rest {
+        [] => Ok(String::new()),
+        [flag, f] if flag == "--expect" => std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}")),
+        _ => return usage(),
+    };
+    match reference.and_then(|r| Ok((open_plans(path)?, r))) {
+        Ok((plans, reference)) => {
+            let (text, ok) = vigil_runtime::services_parity::run(plans, &reference);
+            print!("{text}");
+            ExitCode::from(u8::from(!ok))
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
 /// `host` and `runtime`: the plans' sessions through the engine host, against a frozen reference.
 fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
-    use std::io::BufRead;
     use vigil_runtime::host_parity::{self as hp, Observer, PlanReader};
     let (mut expect, mut work) = (None, std::env::temp_dir().join(format!("vigil-host-parity-{}", std::process::id())));
     let mut i = 0;
@@ -157,15 +192,11 @@ fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
         },
         None => None,
     };
-    let input: Box<dyn BufRead> = if path == "-" {
-        Box::new(std::io::BufReader::with_capacity(1 << 20, std::io::stdin()))
-    } else {
-        match std::fs::File::open(path) {
-            Ok(f) => Box::new(std::io::BufReader::with_capacity(1 << 20, f)),
-            Err(e) => {
-                eprintln!("{path}: {e}");
-                return ExitCode::from(2);
-            }
+    let input = match open_plans(path) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
         }
     };
     let mut plans = PlanReader::new(input);
@@ -244,6 +275,9 @@ fn main() -> ExitCode {
     }
     if cmd == "config-scripts" {
         return config_scripts(path, &args[2..]);
+    }
+    if cmd == "services" {
+        return services(path, &args[2..]);
     }
     if cmd == "host" || cmd == "runtime" {
         return sessions(cmd == "runtime", path, &args[2..]);

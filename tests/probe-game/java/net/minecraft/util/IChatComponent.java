@@ -7,15 +7,15 @@ public interface IChatComponent {
     String getUnformattedText();
 
     class Serializer {
-        /** The probe's chat JSON is {"text":"..."}; anything else becomes its raw text. */
+        /** The texts of {"text":..,"extra":[..]} joined, and what a click does. */
         public static IChatComponent jsonToComponent(String json) {
-            String t = json;
-            int k = json.indexOf("\"text\":\"");
-            if (k >= 0) {
-                int s = k + 8, e = json.indexOf('"', s);
-                if (e > s) t = json.substring(s, e);
-            }
-            return new ChatComponentText(t);
+            vigilprobe.Faults.throwAt("json-throws");
+            vigilprobe.Json root = vigilprobe.Json.parse(json);
+            StringBuilder text = new StringBuilder(root.string("text"));
+            for (vigilprobe.Json extra : root.list("extra")) text.append(extra.string("text"));
+            vigilprobe.Json click = root.get("clickEvent");
+            return new ChatComponentText(text.toString(),
+                                         click == null ? null : click.string("action") + " " + click.string("value"));
         }
     }
 }

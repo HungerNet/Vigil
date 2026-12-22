@@ -114,6 +114,13 @@ impl RustServices {
         true
     }
 
+    /// Tests: a panic inside the services' guard (they are poisoned). True: it did not panic.
+    pub fn selftest_panic(&mut self) -> bool {
+        // SAFETY: the handle (or null, refused).
+        let st = unsafe { ffi::vigil_rs_services_selftest_panic(self.h()) };
+        self.check(st, "a self-test")
+    }
+
     /// `run`: a script's results (`None` with the failure set).
     pub fn run(&mut self, script: &[u8]) -> Option<Vec<u8>> {
         let mut buf = empty();
@@ -420,6 +427,13 @@ impl RustIdentity {
         // SAFETY: as above.
         let st = unsafe { ffi::vigil_rs_identity_status(self.h()) };
         self.check(st, "its worker")
+    }
+
+    /// Tests: place 1, the worker panics when it takes its next job.
+    pub fn selftest_panic(&self, place: u32) -> i32 {
+        // SAFETY: the handle (or null, refused).
+        let st = unsafe { ffi::vigil_rs_identity_selftest_panic(self.h(), place) };
+        self.check(st, "a self-test")
     }
 
     /// `abandon`: frees the handle without joining; the context is kept alive (a request in flight may
