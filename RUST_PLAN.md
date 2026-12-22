@@ -92,7 +92,7 @@ bridges. It makes JNI checkable offline with three instruments: a **runtime tape
 traffic, replayed strictly against Rust), a **probe game** (the product DLL in a real JVM under
 `-Xcheck:jni`) and a **live JNI shadow** (the Rust adapter reads Lunar beside the C++ one, read-only,
 tolerance 0). It runs in three stages with three releases: build and shadow (1.0-dev.33, done, L30 passed: [report](docs/RUST_P9_REPORT.md)), the
-switch (1.0-dev.34, released; L31 to run) and the completion (1.0-dev.35, L32), each live item on one
+switch (1.0-dev.34, released; L31 passed) and the completion (1.0-dev.35, L32), each live item on one
 Lunar Client build (the user's decision, P9_PLAN §8).
 
 Contents: §1 Summary · §2 Current architecture · §3 Why Rust (and why not) · §4 Layer-by-layer

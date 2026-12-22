@@ -4,8 +4,8 @@ The last stage of P9 ([P9_PLAN.md](P9_PLAN.md) §5, Stage 3): remove the C++ gam
 only served it, and the two switches between the runtimes. Release **1.0-dev.35**.
 
 **Status: prepared.** §4.1 is done: it adds and freezes, and removes nothing. Stage 2 is released (1.0-dev.34, Rust
-drives, 2026-12-22). The removal (§4.2) waits for **L31** (on one Lunar Client build, by the user's decision:
-P9_PLAN §8). P10 ([P10_PLAN.md](P10_PLAN.md)) is not in scope.
+drives, 2026-12-22), and **L31** passed on it (on one Lunar Client build, by the user's decision: P9_PLAN §8). The
+removal (§4.2) comes next. P10 ([P10_PLAN.md](P10_PLAN.md)) is not in scope.
 
 P9_PLAN §12 is the first inventory. This plan checks it against the tree at commit `5675331` (1.0-dev.33) and
 corrects it.
@@ -44,6 +44,8 @@ About 24 400 of the repository's 26 750 lines of C++ leave.
 | C10 | `validate_repo.py engine-globals` reads `src/detection`, which leaves. It would pass while checking nothing | Point it at `rust/crates/vigil-detection/src`: no `static` that can change (`unsafe` and so `static mut` is already forbidden there; atomics, locks and cells are not) |
 | C11 | The tape's platform records (claim, window search, hooks) are written by `dllmain.cpp` through `vigil_tape.h` | The header moves to `src/platform` and stays until P10. New tapes keep the same format as the frozen ones |
 | C12 | `VigilLauncherProbe` links `vigil_core` only for its include folders | It gets the folders directly |
+| C13 | The component library's version (`vigil_rs_abi_version`, 8) is on every tape: the engine's start asks for it. Raising it to 10 would break the replay of the frozen tapes | It stays 8. The platform's interface gets a number of its own, `vigil_rs_runtime_abi` (10) |
+| C14 | The C++ runtime took over when the Rust one could not start or initialize. After Stage 3 nothing does | The start fails like the other startup failures: a log line, the launcher's *Failed* event and the user's message. No hook is installed and the DLL stays loaded, because the runtime's threads may run |
 
 ### 1.3 What proves the runtime afterwards
 
@@ -102,10 +104,11 @@ What the C++ platform still calls. Everything else loses its exported name.
 
 | Function | Role | Replaces |
 |---|---|---|
-| `vigil_rs_abi_version`, `vigil_rs_build_info`, `vigil_rs_panic_unwinds` | Checked at load, as before | — |
+| `vigil_rs_runtime_abi` | This interface's version, checked before anything else (C13). The engine's start still checks the components' (`vigil_rs_abi_version`, `_panic_unwinds`), inside Rust | — |
 | `vigil_rs_runtime_start(dll_path, platform)` | Data folder, log, switch, tape header and recording. Everything `mainThread` does before the claim | `log_init`, `data_directory`, `tape_start`, `runtime_install`, and the C++ JSON reader |
 | `vigil_rs_log_write` | The platform's own lines | — |
 | `vigil_rs_runtime_attach` | The JNI bootstrap, with its failure codes | — |
+| `vigil_rs_runtime_detach` | The bootstrap thread, when the start ends after the attach | `detachThread` |
 | `vigil_rs_runtime_initialize(hwnd)` | The runtime over the found window | — |
 | `vigil_rs_runtime_schedule_pump` | From the bootstrap loop | — |
 | `vigil_rs_runtime_swap(hdc)` | Pump and interface frame in one entry | `runtime_pump` + `runtime_swap_buffers` + `runtime_globals`: the hook stops touching JNI |
@@ -113,7 +116,8 @@ What the C++ platform still calls. Everything else loses its exported name.
 | `vigil_rs_tape_active`, `_begin`, `_end` | The platform's own records (C11) | — |
 | `vigil_rs_jni_slot_count`, `_slot_index`, `_wrap_always`, `_unwrap`, `vigil_rs_tape_start`, `_stop` | Only for `tests/jni` (V1, V2). Behind the cargo feature `jni-tests`, so the product does not export them | — |
 
-The platform callbacks shrink to three: signal the launcher, hook slots, window hook active.
+The platform callbacks shrink to three: signal the launcher, hook slots, window hook active. The RenderGlobal
+natives are Rust functions, in the same tape entries.
 
 **The order of JNI calls in the swap must not change.** `vigil_rs_runtime_swap` makes the same calls the C++ hook
 makes today (`getMinecraft`, pump, release), inside the same tape entry. The frozen tapes prove it.

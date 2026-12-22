@@ -8,8 +8,8 @@ beside it: as a live, read-only shadow of the game reads, and as a preview behin
 does the same as the C++ runtime, call for call. §1 to §5 are Stage 1's report, as of its release.
 
 **Stage 2, the switch, is released as 1.0-dev.34: the Rust runtime drives** (§6). Published 2026-12-22 from `97af9a8`
-(`c00b7ab` merged into `master`). L31 comes next. Stage 3 is prepared ([plan](../P9_COMPLETION_PLAN.md) §4.1) and
-removes nothing before L31 has passed; P10 was not started.
+(`c00b7ab` merged into `master`). **L31 passed** the same day ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.12). Stage 3
+is prepared ([plan](../P9_COMPLETION_PLAN.md) §4.1), and its removal can begin; P10 was not started.
 
 ## 1. What was delivered
 
@@ -169,7 +169,7 @@ the C++ one, with its live shadow, as the hidden fallback. If the Rust runtime c
 `runtime_probe_shadow` failed on 2 of its 74 runs. Both exceeded only the cost limit, while other work ran on the
 computer; no value differed. Repeated on the quiet computer, both passed, and so did all 74 runs on the released
 commit. That commit adds only the full version number on a taskbar pin (the launcher's file description and the
-pin's name); it was built again, with the tests of the launcher and the runtime. GitHub's checks passed on both, and on
+pin's name; on a real taskbar it does not work yet, see TECH_DEBT); it was built again, with the tests of the launcher and the runtime. GitHub's checks passed on both, and on
 the release itself. The published file matches its checksum and passes its self-check.
 
 **What this does not show.** The user decided that one Lunar build is enough (P9_PLAN §8). No tape has a chat alert, the
