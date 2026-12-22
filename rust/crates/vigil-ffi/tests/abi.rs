@@ -542,7 +542,59 @@ fn a_panic_is_caught_and_poisons_the_engine() {
         assert_eq!(vigil_rs_engine_selftest_panic(h), STATUS_POISONED);
         let mut out = 0;
         assert_eq!(vigil_rs_engine_digest(h, 1, 0, &mut out), STATUS_POISONED);
+        let m = marshal(&golden()[0]);
+        assert_eq!(vigil_rs_engine_frame(h, &m.frame), STATUS_POISONED, "a poisoned engine is never run again");
         vigil_rs_engine_free(h);
+        // A second engine is unaffected.
+        let second = new_engine();
+        assert_eq!(vigil_rs_engine_reset_session(second, 0.0), STATUS_OK);
+        assert_eq!(vigil_rs_engine_frame(second, &m.frame), STATUS_OK);
+        vigil_rs_engine_free(second);
+    }
+}
+
+/// Each refusal says why and changes nothing the next call needs: a valid frame still runs after them all.
+#[test]
+fn refusals_say_why_and_leave_the_engine_usable() {
+    let h = new_engine();
+    let config = digest_of(h, digest::KIND_CONFIG, 0);
+    let refused = |st: i32| {
+        assert_eq!(st, STATUS_REFUSED);
+        let mut msg = [0u8; 256];
+        // SAFETY: live handle; `msg` is writable for its length.
+        let n = unsafe { vigil_rs_engine_message(h, msg.as_mut_ptr(), msg.len()) };
+        String::from_utf8_lossy(&msg[..n.min(256)]).into_owned()
+    };
+    let mut m = marshal(&WorldFrame { context: trace::GameContext::InGame, ..WorldFrame::default() });
+    // SAFETY: live (or null) handle; every range outlives its call; null ranges with a count are what the
+    // function must refuse; freed once (a null handle and an empty buffer are ignored).
+    unsafe {
+        // A document that leaves parameters out: the host always writes all of them.
+        let empty = br#"{"kind":"vigil-engine-config","format":1,"values":{}}"#;
+        for doc in [&b"{ not json"[..], empty] {
+            assert!(!refused(vigil_rs_engine_set_config(h, VigilRsStr::of(doc))).is_empty());
+        }
+        assert!(!refused(vigil_rs_engine_check_schema(h, VigilRsStr::of(b"{}"))).is_empty());
+        assert!(!refused(vigil_rs_engine_frame(h, std::ptr::null())).is_empty());
+        m.frame.context = 9;
+        assert!(refused(vigil_rs_engine_frame(h, &m.frame)).contains("context"));
+        m.frame.context = 3;
+        m.frame.player_count = 3; // players null
+        m.frame.players = std::ptr::null();
+        assert!(!refused(vigil_rs_engine_frame(h, &m.frame)).is_empty());
+        m.frame.player_count = 0;
+        m.frame.context_detail = VigilRsStr { ptr: std::ptr::null(), len: 5 };
+        assert!(!refused(vigil_rs_engine_frame(h, &m.frame)).is_empty());
+        m.frame.context_detail = VigilRsStr::EMPTY;
+        let mut d = 0;
+        assert!(!refused(vigil_rs_engine_digest(h, 99, 0, &mut d)).is_empty());
+        assert_eq!(vigil_rs_engine_digest(h, 1, 0, std::ptr::null_mut()), STATUS_REFUSED);
+        assert_eq!(vigil_rs_engine_reset_session(std::ptr::null_mut(), 0.0), STATUS_REFUSED);
+        assert_eq!(digest_of(h, digest::KIND_CONFIG, 0), config, "the configuration is the one before");
+        assert_eq!(vigil_rs_engine_frame(h, &m.frame), STATUS_OK, "a valid frame still runs");
+        vigil_rs_engine_free(h);
+        vigil_rs_engine_free(std::ptr::null_mut());
+        vigil_rs_buffer_free(VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 });
     }
 }
 
@@ -797,6 +849,76 @@ fn abi8_marks_edits_are_the_interfaces_edits() {
         assert_eq!(vigil_rs_engine_edit_marks(h, VigilRsStr::of(&good)), STATUS_POISONED);
         vigil_rs_engine_free(h);
     }
+}
+
+/// What each marks edit means, read from the saved file. The test above decodes a record on both sides
+/// with the same function, so an operation mapped to the wrong edit would agree with itself there.
+#[test]
+fn abi8_what_each_marks_edit_means_in_the_saved_file() {
+    let dir = std::env::temp_dir().join(format!("vigil-ffi-marks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("marks.json");
+    let wide = utf16(&path);
+    let store = || {
+        let h = new_engine();
+        // SAFETY: live handle; the ranges outlive the call.
+        let st =
+            unsafe { vigil_rs_engine_set_paths(h, VigilRsWStr::EMPTY, VigilRsWStr::of(&wide), VigilRsWStr::EMPTY) };
+        assert_eq!(st, STATUS_OK);
+        h
+    };
+    const ALPHA: &str = "00000000-0000-4000-8000-000000000001";
+    const BRAVO: &str = "00000000-0000-4000-8000-000000000002";
+    const FOXTROT: &str = "00000000-0000-4000-8000-000000000003";
+    let of =
+        |op: u32, key: &str, name: &str| edit_record(op, key.as_bytes(), name.as_bytes(), true, &[], -1.0, b"", 0, b"");
+    let by_name = |name: &str, kind: u32| edit_record(8, b"", name.as_bytes(), false, &[], -1.0, b"", kind, b"");
+    let h = store();
+    for record in [
+        of(1, ALPHA, "Alpha"),
+        edit_record(2, BRAVO.as_bytes(), b"Bravo", true, &[b"Reach", b"KillAura"], 81.25, b"", 0, b""),
+        edit_record(5, BRAVO.as_bytes(), b"", true, &[], -1.0, &[b'n'; 600], 0, b""),
+        edit_record(6, BRAVO.as_bytes(), b"", true, &[b"Speed"], -1.0, b"", 0, b""),
+        of(4, "name:Charlie", "Charlie"),
+        by_name("Delta", 0),
+        by_name("Echo", 2),
+        of(2, FOXTROT, "Foxtrot"),
+        of(3, FOXTROT, ""),
+        of(7, ALPHA, ""),
+        of(1, "name:Golf", "Golf"),
+    ] {
+        assert_eq!(edit(h, &record), STATUS_OK);
+    }
+    let held = digest_of(h, digest::KIND_MARKS, 0);
+    let fresh = store();
+    assert_eq!(digest_of(fresh, digest::KIND_MARKS, 0), held, "a fresh store reads the same marks");
+    let root = vigil_formats::json::parse(&std::fs::read(&path).expect("saved")).expect("valid JSON");
+    let players = root.get("players");
+    // (watched, confirmed, exempt) of a mark.
+    let marks = |m: &vigil_formats::json::Value| ["watch", "confirmed", "exempt"].map(|k| m.get(k).as_bool());
+    let named = |name: &str| {
+        let m = players.members().iter().find(|(_, m)| m.get("name").as_bytes() == name.as_bytes());
+        marks(&m.unwrap_or_else(|| panic!("no mark for {name}")).1)
+    };
+    assert!(players.find(ALPHA).is_none(), "removed");
+    let bravo = players.get(BRAVO);
+    assert_eq!(marks(bravo), [true, true, false], "confirm, which also watches");
+    let reasons: Vec<_> = bravo.get("reasons").items().iter().map(|r| r.as_text()).collect();
+    assert_eq!(reasons, [b"Speed".to_vec()], "the reasons replaced");
+    let note = bravo.get("note").as_text();
+    assert!(!note.is_empty() && note.iter().all(|&c| c == b'n'), "the note");
+    assert_eq!(marks(players.get("name:Charlie")), [false, false, true], "exempt is exempt");
+    assert_eq!(marks(players.get("name:Golf")), [true, false, false], "watch is watch");
+    assert!(!players.get(FOXTROT).get("confirmed").as_bool(), "unconfirm clears the confirmation");
+    assert_eq!(named("Delta"), [true, false, false], "added by name: watched");
+    assert_eq!(named("Echo"), [false, false, true], "added by name: exempt");
+    // SAFETY: each freed once.
+    unsafe {
+        vigil_rs_engine_free(h);
+        vigil_rs_engine_free(fresh);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn parity(h: *mut VigilRsEngine, kind: u32, arg: &[u8]) -> (i32, Vec<u8>) {

@@ -349,6 +349,14 @@ expectations and frames, a partial test's its Rust share. The registry expectati
 host-only tests (the `host` counts) run in the `host` suite (§2), which tests C++ host code and has no
 Rust twin. `--cpp-dir` still runs `features` (mirrored) and checks that no retired suite is built.
 
+**The suites that leave with P9** (`host`, `shadow`, `services`, `features`: 51 tests) and the two comparisons
+with the C++ writers (`runtime_log`, `runtime_text`) have a line each in the `retiring` block of
+`tests/test-parity.json`: the Rust tests that expect the same (`twin`), the CTests that prove the same
+(`instrument`), or why nothing is left to test. While those suites still run, `test_parity.py` requires a line for
+every test they have and none for a test they do not have, the counts of their run in it, every named Rust test to
+pass, and every named CTest to exist and to stay after P9. It checks names and results, not meaning: whoever writes
+a line reads both tests. A changed C++ test needs its line, and its twin, changed too.
+
 ## 11. Shadow mode and the engine switch (RUST_PLAN P4, P5) — history
 
 From 1.0-dev.16 the Rust engine ran in `Vigil.dll` **beside** the C++ engine (shadow mode, P4): the

@@ -510,5 +510,549 @@
       "cpp": {"expectations": 12, "frames": ["26209cb3c796e54e", 600]},
       "why": "Ran the Rust engine through the C++ engine host on the C++ model suite; the suite was retired at the P7D completion (its executable removed with the C++ engine model). Matched against its last C++ run (30bde92, 1.0-dev.29); the Rust twin runs the same frames with the same expectations."
     }
-  ]
+  ],
+  "retiring": {
+    "about": "The C++ code that is left leaves with RUST_PLAN.md P9 (Stage 3), and these suites and comparisons with it. One line per C++ test says what stands for it, and tools/ci/test_parity.py checks each while the suites still run: a 'twin' (the Rust tests in 'rust', each '<crate> <lib, or the file in tests/> <test>'), an 'instrument' (the CTests in 'instruments', none of them in 'leaving'), or 'nothing left' (the reason only). 'cpp' is the C++ test's run (--counts), as in the matrix above. When a suite is removed, mark it 'retired': its lines stay as records.",
+    "suites": {
+      "host": {"cpp": "host_tests"},
+      "shadow": {"cpp": "shadow_tests"},
+      "services": {"cpp": "services_tests"},
+      "features": {"cpp": "feature_tests"}
+    },
+    "leaving": [
+      "host",
+      "shadow",
+      "services",
+      "features",
+      "runtime_log",
+      "format_fixtures",
+      "format_round_trips",
+      "shadow_mode",
+      "shadow_runtime",
+      "services_mode",
+      "runtime_probe",
+      "runtime_probe_plain",
+      "runtime_probe_shadow"
+    ],
+    "tests": [
+      {
+        "suite": "host",
+        "name": "settings registry",
+        "class": "twin",
+        "cpp": {"expectations": 10, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-detection detection json_settings",
+          "vigil-runtime lib registry::tests::declarations_values_and_config_json"
+        ],
+        "instruments": ["runtime_fixtures"],
+        "why": "JSON in vigil-formats, the same five expectations; snapping, clamping, saving and loading in the Rust registry, which also runs the frozen registry scripts (config-scripts.txt)."
+      },
+      {
+        "suite": "host",
+        "name": "settings keep unknown keys",
+        "class": "twin",
+        "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib registry::tests::declarations_values_and_config_json"],
+        "instruments": ["runtime_fixtures"],
+        "why": "The saved file is compared whole: the unknown key and writtenBy are in it."
+      },
+      {
+        "suite": "host",
+        "name": "diagnostics switches at load",
+        "class": "twin",
+        "cpp": {"expectations": 24, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime settings_and_traces the_diagnostics_settings_load"],
+        "why": "The same ten documents, each with the values it must give. Nothing is left of the second reader (diagnostics::read, wantsRust), which the C++ test compared with the registry: it leaves with the C++ runtime."
+      },
+      {
+        "suite": "host",
+        "name": "json number round trip",
+        "class": "twin",
+        "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-detection records json_number_round_trip"],
+        "why": "The same seven values and the short form."
+      },
+      {
+        "suite": "host",
+        "name": "the declaration is the Rust engine's",
+        "class": "twin",
+        "cpp": {"expectations": 60, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-detection declaration the_schema_is_the_committed_declaration",
+          "vigil-detection declaration the_defaults_are_the_committed_configuration",
+          "vigil-runtime settings_and_traces the_registry_declares_the_engines_defaults",
+          "vigil-runtime engine_host the_declaration_comes_from_rust",
+          "vigil-runtime lib declarations::tests::engine_and_interface_declarations_are_the_frozen_reference"
+        ],
+        "why": "The committed declaration and defaults on the engine; the registry's defaults and warnings on the Rust registry, each warning at five values."
+      },
+      {
+        "suite": "host",
+        "name": "presets keep defaults",
+        "class": "twin",
+        "cpp": {"expectations": 129, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime settings_and_traces presets_keep_the_registrys_defaults",
+          "vigil-detection declaration check_metadata_and_presets_match_cpp"
+        ],
+        "why": "The same catalogue (checks.json) through the Rust registry; vigil-detection holds the catalogue to the engine's checks and tests the presets on a stand-in."
+      },
+      {
+        "suite": "host",
+        "name": "config sync between frames",
+        "class": "twin",
+        "cpp": {"expectations": 12, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime settings_and_traces settings_reach_the_engine_between_frames"],
+        "why": "The same steps with the Rust registry, SettingsSync and EngineHost. A Rust configuration has no schema of its own: one of another length gives the defaults."
+      },
+      {
+        "suite": "host",
+        "name": "engine host leaves the registry alone",
+        "class": "twin",
+        "cpp": {"expectations": 4, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime settings_and_traces two_hosts_share_nothing",
+          "vigil-detection validation config_engines_share_nothing"
+        ],
+        "why": "The two hosts fed alternately. Nothing is left of the registry's expectation: the Rust host has no registry, and there is no global one."
+      },
+      {
+        "suite": "host",
+        "name": "config documents",
+        "class": "twin",
+        "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-detection validation config_documents",
+          "vigil-runtime settings_and_traces every_parameter_moved_reaches_the_engine"
+        ],
+        "why": "The documents' six expectations on vigil-formats, and the seventh (the engine runs what the host gave it) through the Rust host."
+      },
+      {
+        "suite": "host",
+        "name": "traces",
+        "class": "twin",
+        "cpp": {"expectations": 7, "frames": ["91888448a6aa8ffd", 600]},
+        "rust": [
+          "vigil-detection validation trace_round_trip",
+          "vigil-detection validation golden_trace",
+          "vigil-detection sinks golden_arena_equals_the_committed_trace_frame_for_frame"
+        ],
+        "why": "The format, the refusals, the replay and the committed trace; the Rust test compares every frame with the scenario, not only the last."
+      },
+      {
+        "suite": "host",
+        "name": "trace recorder",
+        "class": "twin",
+        "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime settings_and_traces the_trace_recorder_writes_what_it_was_given"],
+        "why": "The runtime's own recorder (support::TraceWriter)."
+      },
+      {
+        "suite": "host",
+        "name": "files written are reported",
+        "class": "twin",
+        "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime tape_files a_recording_keeps_every_file_written_and_never_the_key"],
+        "instruments": ["runtime_reference"],
+        "why": "Read from a tape, which is what the reports are for: path, size and digest of every write. The frozen C++ tapes hold the C++ runtime's reports, and the Rust runtime must make the same ones."
+      },
+      {
+        "suite": "shadow",
+        "name": "host runs the Rust engine",
+        "class": "twin",
+        "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime engine_host the_host_runs_the_rust_engine"],
+        "instruments": ["runtime_host_parity"],
+        "why": "The same expectations on the Rust host."
+      },
+      {
+        "suite": "shadow",
+        "name": "host keeps the user's files",
+        "class": "twin",
+        "cpp": {"expectations": 10, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host the_host_keeps_the_users_files",
+          "vigil-app lib app::tests::without_an_engine_the_standby_store_saves_the_users_edits"
+        ],
+        "instruments": ["runtime_host_parity"],
+        "why": "The same expectations on the Rust host; the interface's standby store is also tested where it lives."
+      },
+      {
+        "suite": "shadow",
+        "name": "one writer per file",
+        "class": "twin",
+        "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host one_writer_per_file",
+          "vigil-ffi abi primary_role_owns_the_files"
+        ],
+        "instruments": ["runtime_host_parity"],
+        "why": "The same expectations on the Rust host."
+      },
+      {
+        "suite": "shadow",
+        "name": "a failed engine restarts",
+        "class": "twin",
+        "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host a_failed_engine_starts_a_new_session",
+          "vigil-runtime lib host::tests::a_failed_engine_restarts_once_then_stops"
+        ],
+        "why": "The same expectations on the Rust host, with marks the user made before the start."
+      },
+      {
+        "suite": "shadow",
+        "name": "a second failure stops the engine",
+        "class": "twin",
+        "cpp": {"expectations": 9, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host after_a_second_failure_the_records_still_save_edits",
+          "vigil-runtime lib host::tests::a_failed_engine_restarts_once_then_stops",
+          "vigil-app lib app::tests::without_an_engine_the_standby_store_saves_the_users_edits"
+        ],
+        "why": "The same expectations on the Rust host."
+      },
+      {
+        "suite": "shadow",
+        "name": "an engine that cannot start",
+        "class": "twin",
+        "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host without_an_engine_the_records_still_save_edits",
+          "vigil-runtime lib host::tests::an_engine_that_cannot_start",
+          "vigil-app lib app::tests::without_an_engine_the_standby_store_saves_the_users_edits"
+        ],
+        "why": "The same expectations on the Rust host."
+      },
+      {
+        "suite": "shadow",
+        "name": "a foreign configuration restarts the engine",
+        "class": "twin",
+        "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime lib host::tests::a_failed_engine_restarts_once_then_stops",
+          "vigil-runtime engine_host a_foreign_configuration_in_every_engine_stops_the_host"
+        ],
+        "why": "Changed once: replaced, and every later frame runs. Changed in every engine: stopped after one restart."
+      },
+      {
+        "suite": "shadow",
+        "name": "golden trace with host events",
+        "class": "twin",
+        "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime engine_host host_events_reach_the_engine_as_given"],
+        "instruments": ["runtime_host_parity"],
+        "why": "The same twin engine; the frozen host sessions also hold world changes and resets."
+      },
+      {
+        "suite": "shadow",
+        "name": "configuration changes reach the Rust engine",
+        "class": "twin",
+        "cpp": {"expectations": 2, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host configuration_changes_reach_the_engine_mid_session",
+          "vigil-runtime settings_and_traces settings_reach_the_engine_between_frames"
+        ],
+        "instruments": ["runtime_host_parity"],
+        "why": "The same changes at the same frames. The C++ test's second value (checks.bhop.weight) is no parameter and was skipped; the Rust test changes checks.speed.ind.sustained.weight."
+      },
+      {
+        "suite": "shadow",
+        "name": "the runtime's queries read the Rust engine",
+        "class": "twin",
+        "cpp": {"expectations": 4, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host the_runtimes_reads_are_the_engines",
+          "vigil-ffi abi queries_through_the_abi_read_the_engine"
+        ],
+        "instruments": ["runtime_host_parity"],
+        "why": "After every frame, every field. The Rust test compares with an engine read directly, not with a second host's decoder, and edits three players' marks instead of one name's."
+      },
+      {
+        "suite": "shadow",
+        "name": "queries are cached per call",
+        "class": "twin",
+        "cpp": {"expectations": 2, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime engine_host queries_are_cached_per_call"],
+        "why": "The same expectations on the Rust host."
+      },
+      {
+        "suite": "shadow",
+        "name": "queries on a failed engine",
+        "class": "twin",
+        "cpp": {"expectations": 2, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host queries_on_a_failed_engine",
+          "vigil-ffi abi queries_refuse_what_they_must"
+        ],
+        "why": "The same expectations on the Rust host."
+      },
+      {
+        "suite": "shadow",
+        "name": "the declaration comes from Rust",
+        "class": "twin",
+        "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime engine_host the_declaration_comes_from_rust",
+          "vigil-ffi abi the_declaration_crosses_the_abi_exactly",
+          "vigil-runtime settings_and_traces the_registry_declares_the_engines_defaults"
+        ],
+        "why": "The declaration, its round trip and the predicates. Of the ten malformed documents the Rust reader refuses six; it reads the other four (a number for a switch's default, fractional decimals, a choice that is no text, an unknown unit). What keeps such a document out is declarations::engine_declaration, which requires the document to write back exactly: the first three do not, and any unit is kept for the process, so an unknown one is no fault in Rust."
+      },
+      {
+        "suite": "shadow",
+        "name": "abi and start checks",
+        "class": "twin",
+        "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-ffi abi boundary_layout_is_stable",
+          "vigil-runtime engine_host the_host_runs_the_rust_engine"
+        ],
+        "why": "The version, the layout and the build text; every Rust host start runs the same start checks (sys::engine::check_rust_library)."
+      },
+      {
+        "suite": "shadow",
+        "name": "marks edits through the ABI",
+        "class": "twin",
+        "cpp": {"expectations": 14, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-ffi abi abi8_what_each_marks_edit_means_in_the_saved_file",
+          "vigil-ffi abi abi8_marks_edits_are_the_interfaces_edits"
+        ],
+        "why": "The same eleven edits and what each means in the saved file; the refusals in the second test."
+      },
+      {
+        "suite": "shadow",
+        "name": "parity readouts",
+        "class": "twin",
+        "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-ffi abi abi8_parity_readouts_are_vigil_paritys"],
+        "why": "Every readout against the engine's own text, and the refusals."
+      },
+      {
+        "suite": "shadow",
+        "name": "refusals leave the engine usable",
+        "class": "twin",
+        "cpp": {"expectations": 12, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-ffi abi refusals_say_why_and_leave_the_engine_usable",
+          "vigil-ffi abi hostile_inputs_are_refused_never_panic",
+          "vigil-ffi abi abi2_hostile_inputs_are_refused"
+        ],
+        "why": "The same refusals, each with its message, then a valid frame."
+      },
+      {
+        "suite": "shadow",
+        "name": "panic is caught and poisons",
+        "class": "twin",
+        "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-ffi abi a_panic_is_caught_and_poisons_the_engine",
+          "vigil-ffi abi abi8_marks_edits_are_the_interfaces_edits",
+          "vigil-ffi abi abi8_parity_readouts_are_vigil_paritys"
+        ],
+        "why": "The panic, the message, the poisoned frame and digest and the second engine; the poisoned edit and readout in the two others."
+      },
+      {
+        "suite": "services",
+        "name": "the Rust services answer the utilities",
+        "class": "instrument",
+        "cpp": {"expectations": 4, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::utilities_and_identity_run_through_the_driver"],
+        "instruments": ["runtime_services_parity"],
+        "why": "A thousand generated utility sessions through the Rust driver and clients: every call answered as the C++ services answered it, the driver still running, no restart."
+      },
+      {
+        "suite": "services",
+        "name": "the clients read the Rust state",
+        "class": "twin",
+        "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime services_driver the_clients_read_the_rust_state",
+          "vigil-services queries queries_answer_the_getters"
+        ],
+        "instruments": ["runtime_services_parity"],
+        "why": "The same steps through the Rust driver and clients."
+      },
+      {
+        "suite": "services",
+        "name": "the identity facade shows the Rust state",
+        "class": "twin",
+        "cpp": {"expectations": 9, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::the_identity_facade_shows_the_rust_state"],
+        "instruments": ["runtime_services_parity"],
+        "why": "The same scenario and expectations."
+      },
+      {
+        "suite": "services",
+        "name": "without the Rust services every answer is idle",
+        "class": "twin",
+        "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::without_the_rust_services_every_answer_is_idle"],
+        "why": "No driver and a driver that never started. Nothing is left of a start without a facade, or a facade without a driver: the Rust driver owns its facade."
+      },
+      {
+        "suite": "services",
+        "name": "a Rust panic in a utility call: fresh services take over",
+        "class": "twin",
+        "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::a_failure_restarts_the_services_once_then_stops_them"],
+        "why": "The same steps; the test goes on to the second failure."
+      },
+      {
+        "suite": "services",
+        "name": "a Rust worker panic: fresh services take over",
+        "class": "twin",
+        "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::a_worker_panic_a_broken_view_and_an_unreadable_result_restart_the_services"],
+        "why": "The same steps, the first of the test's three failures."
+      },
+      {
+        "suite": "services",
+        "name": "a broken view: fresh services take over",
+        "class": "twin",
+        "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::a_worker_panic_a_broken_view_and_an_unreadable_result_restart_the_services"],
+        "why": "A section whose result is not the view's state, the second of the test's three failures."
+      },
+      {
+        "suite": "services",
+        "name": "an unreadable result: fresh services take over",
+        "class": "twin",
+        "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::a_worker_panic_a_broken_view_and_an_unreadable_result_restart_the_services"],
+        "why": "The same garbling caller, the third of the test's three failures."
+      },
+      {
+        "suite": "services",
+        "name": "a second failure stops the services",
+        "class": "twin",
+        "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::a_failure_restarts_the_services_once_then_stops_them"],
+        "why": "Stopped after one restart, idle answers, the facade as it was, nothing observed or requested."
+      },
+      {
+        "suite": "services",
+        "name": "a restart during a request changes nothing",
+        "class": "twin",
+        "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::a_restart_during_a_request_changes_nothing"],
+        "why": "The same steps and the same request of 300 ms."
+      },
+      {
+        "suite": "services",
+        "name": "a chat line std::regex gave up on is no counter line",
+        "class": "twin",
+        "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime services_driver a_hostile_chat_line_is_no_counter_line",
+          "vigil-services robustness bed_break_is_linear_on_hostile_lines"
+        ],
+        "why": "The same line through the Rust driver, and one fifty times as long through the parser."
+      },
+      {
+        "suite": "services",
+        "name": "secrets are masked",
+        "class": "twin",
+        "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
+        "rust": [
+          "vigil-runtime tape_files a_recording_keeps_every_file_written_and_never_the_key",
+          "vigil-jni lib taps::tests::masks_the_key"
+        ],
+        "why": "The C++ test covers maskSecrets, which only VigilServices' failure messages use; nothing is left of it. What Rust writes down is the tape: it keeps the key's length, and the request's URL with the key masked."
+      },
+      {
+        "suite": "services",
+        "name": "shutdown forgets the driver",
+        "class": "twin",
+        "cpp": {"expectations": 2, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime lib services::tests::a_restart_during_a_request_changes_nothing"],
+        "why": "Its last lines: after the shutdown nothing is observed and nothing answers."
+      },
+      {
+        "suite": "services",
+        "name": "the driver stays within its budget",
+        "class": "twin",
+        "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-runtime services_driver the_driver_stays_within_its_budget"],
+        "why": "The same thousand pumps and the same budget, one millisecond on average."
+      },
+      {
+        "suite": "features",
+        "name": "who triggers",
+        "class": "twin",
+        "cpp": {"expectations": 9, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-services features who_triggers"],
+        "why": "The matrix above already holds the twin to the same name and expectations."
+      },
+      {
+        "suite": "features",
+        "name": "auto who disabled means disabled",
+        "class": "twin",
+        "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-services features auto_who_disabled_means_disabled"],
+        "why": "The matrix above already holds the twin to the same name and expectations."
+      },
+      {
+        "suite": "features",
+        "name": "party chat detector",
+        "class": "twin",
+        "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-services features party_chat_detector"],
+        "why": "The matrix above already holds the twin to the same name and expectations."
+      },
+      {
+        "suite": "features",
+        "name": "queue party detector",
+        "class": "twin",
+        "cpp": {"expectations": 8, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-services features queue_party_detector"],
+        "why": "The matrix above already holds the twin to the same name and expectations."
+      },
+      {
+        "suite": "features",
+        "name": "fast buy menu",
+        "class": "twin",
+        "cpp": {"expectations": 2, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-services features fast_buy_menu"],
+        "why": "The matrix above already holds the twin to the same name and expectations."
+      },
+      {
+        "suite": "features",
+        "name": "identity helpers",
+        "class": "twin",
+        "cpp": {"expectations": 12, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-services features identity_helpers"],
+        "why": "The matrix above already holds the twin to the same name and expectations."
+      },
+      {
+        "suite": "features",
+        "name": "identity service",
+        "class": "twin",
+        "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
+        "rust": ["vigil-services features identity_service"],
+        "why": "The matrix above already holds the twin to the same name and expectations."
+      }
+    ],
+    "comparisons": [
+      {
+        "name": "runtime_log",
+        "class": "instrument",
+        "rust": [
+          "vigil-runtime lib log::tests::writes_rotates_and_keeps_recent_lines",
+          "vigil-runtime lib log::tests::stamps_are_zero_padded",
+          "vigil-runtime lib paths::tests::override_known_folder_and_fallbacks",
+          "vigil-runtime settings_and_traces the_local_app_data_folder_is_found"
+        ],
+        "instruments": ["runtime_fixtures"],
+        "why": "The C++ writer's files and lines are frozen (tests/fixtures/runtime/log.txt) and the Rust writer must give them; the data folder's rules are paths::tests'. Nothing is left of a null channel: a Rust channel is bytes."
+      },
+      {
+        "name": "runtime_text",
+        "class": "instrument",
+        "instruments": ["runtime_fixtures"],
+        "why": "The outputs of the C++ text helpers, registry and log are frozen (text.txt, config-scripts.txt, log.txt) and the Rust runtime must give each. Its other mode, --http, is the C++ side of transport_parity.py."
+      }
+    ]
+  }
 }

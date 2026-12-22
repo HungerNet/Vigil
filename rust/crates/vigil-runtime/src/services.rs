@@ -924,6 +924,7 @@ mod tests {
         let d = ServicesDriver::new();
         d.observe(b"nick", b"Disguised", NICK, TEXTURES);
         assert!(!knows(&d, b"nick") && d.take_announcements().is_empty());
+        assert_eq!(d.status().state, DriverState::Unavailable);
     }
 
     #[test]
@@ -944,11 +945,16 @@ mod tests {
         lock(&d.shared.read().utilities).selftest_panic();
         client::aw_enable(c, true);
         let st = d.status();
-        assert!(st.state == DriverState::Stopped && st.reason.contains("after a restart"), "{st:?}");
+        assert!(
+            st.state == DriverState::Stopped && st.restarts == 1 && st.reason.contains("after a restart"),
+            "{st:?}"
+        );
         assert!(!client::aw_chat(c, TRIGGER, 9000.0, 0.0) && !client::aw_due(c, 9000.0), "idle answers");
         assert!(looked_up(&d, b"nick").is_some(), "the façade keeps what it showed");
+        let asked = requests(&d);
         d.observe(b"later", b"Later", NICK, TEXTURES);
-        assert!(!knows(&d, b"later"), "nothing is observed any more");
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!knows(&d, b"later") && requests(&d) == asked, "nothing is observed or requested any more");
         d.shutdown();
     }
 
@@ -1011,6 +1017,9 @@ mod tests {
         assert_eq!(sent.load(Ordering::SeqCst), 1, "it was sent once");
         d.shutdown();
         d.observe(b"nick", b"Disguised", NICK, TEXTURES);
-        assert!(!knows(&d, b"nick") && d.status().state == DriverState::Stopped, "after shutdown nothing answers");
+        client::aw_enable(Some(&d), true);
+        let answered = client::aw_chat(Some(&d), TRIGGER, 0.0, 0.0);
+        assert!(!answered && !knows(&d, b"nick"), "after shutdown nothing answers");
+        assert_eq!(d.status().state, DriverState::Stopped);
     }
 }
