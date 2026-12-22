@@ -595,3 +595,57 @@ there.
 **What only the game proves** (L13, [LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.10): injection into
 Lunar Client and the real runtime's handshake, the window on real monitors, the taskbar, antivirus
 products, a game run as administrator (`OpenProcess` denied: not reproducible offline).
+
+## 17. The game runtime (RUST_PLAN P9)
+
+`rust/crates/vigil-runtime` is the game runtime in Rust. In 1.0-dev.33 the C++ runtime drives and is the
+reference: every instrument compares the Rust runtime with it ([P9_PLAN.md](../P9_PLAN.md) §4, §6;
+[report](RUST_P9_REPORT.md)). The `runtime_*` CTests are registered with `VIGIL_BUILD_RUST=ON`, and those of
+the probe game also need a JDK and a window. CI configures without that option, so they run locally and in the
+fresh-copy gate. `jni_layout`,
+`jni_forwarding` and `runtime_log` run everywhere.
+
+**The tape.** With `diagnostics.recordTape` on, `Vigil.dll` records every call across the runtime's
+boundary: JNI, the component ABI, clocks, window and platform calls, files, log lines. **Strict replay**
+(`vigil-runtime-harness replay`) runs the Rust runtime against a tape instead of the game: every call it
+makes must equal the tape's next one, in order and with the same values, and is answered from it.
+
+**The probe game** (`tests/probe-game`) is a small Java program with Minecraft 1.8.9's class, method and
+field names, run in a real JVM under `-Xcheck:jni`. It loads the product's `Vigil.dll` and plays a script:
+
+| Script | Covers |
+|---|---|
+| `idle` | The bootstrap, the bindings, no world |
+| `bedwars` | A Bed Wars game: players, teams, blocks, inventory, Fast Buy, chat, the first-run introduction, the menu |
+| `lobby` | The 16 team colours, another server, single player, respawn, tick jumps, a host with a port and a dot |
+| `queue` | The party detectors by entity ids and by chat, a fresh server, replay and unknown places |
+| `commands` | Every `/vigil` command, the utilities' shortcuts, mouse, keys and typing in the menu, a forced close |
+| `match` | A cheater and his alerts, a nicked player, the briefing, a report, the game's end, a world change with the menu open |
+
+Each script runs under ten **variants** of the game's names (as in MCP; obfuscated; one member class
+missing at a time) and with **faults** (a Java exception or a null at one call). `tests/probe-game/expected`
+holds what the game saw (`*.events.txt`) and the JVM's CheckJNI warnings (`*.checkjni.txt`): the script's
+file, and a variant's own where it differs. Percentages in events are written `N%`, and the match briefing
+is listed last: both depend on real time, and strict replay compares them exactly.
+
+| Instrument | Command | Proves |
+|---|---|---|
+| Probe | `runtime_parity.py probe --runtime cpp\|rust\|plain` | The events; no new CheckJNI warning; strict replay of the tape. `plain`: no tape, no shadow |
+| Live shadow | `runtime_parity.py shadow` | The Rust adapter reads the same as the C++ one in the same tick, and its cost. Runs alone |
+| Failure policy | `runtime_parity.py failure` | A panic planted at each entry: restart once, then stop; the game goes on |
+| World pass | `runtime_parity.py gl` | OpenGL state and calls equal to `tests/fixtures/runtime/highlight-gl.txt` |
+| Cost | `runtime_parity.py perf` | Frame and world-pass cost, Rust ≤ 1.10 × C++. Runs alone |
+| Host, runtime, services | `host_parity.py --mode host\|runtime\|services` | The same scripted sessions through the C++ harnesses and `vigil-runtime-harness` |
+| Interface | `page_parity.py --preview vigil-app-preview.exe --against VigilPreview.exe`; `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py` | Pages, workflows and declarations on the Rust host equal to those on the C++ host |
+| Fixtures | `runtime_fixtures.py` | Chat language, commands, contexts, configuration scripts |
+| Transport | `transport_parity.py` (`--network` also contacts Mojang) | Both transports give the same status, body and error |
+
+`--jobs N` runs that many probes at once (they share nothing). `--update-events` records the expected
+files from the C++ runtime; review the change. `--frame-ms N` sets the game's pause between frames (16 by
+default): with 150 the probe behaves as on a busy machine, and every run must still give its events. A run whose
+events differ after a pause of more than 200 ms is repeated alone, up to twice, if its tape replays (Vigil's timers
+count real time); the output says so. `--stall TICK MS` plants such a pause. After a change to a script, run the
+whole matrix at both speeds.
+
+**When it fails**, strict replay prints the first difference with the last 200 records of both sides. The
+C++ side is the reference: fix the Rust runtime, unless the environment is not on the tape at all.

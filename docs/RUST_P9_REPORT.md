@@ -1,133 +1,145 @@
-# RUST_PLAN P9 — the game runtime in Rust: Stage 1 report (in progress)
+# RUST_PLAN P9 — the game runtime in Rust: Stage 1 report
 
-Plan: [P9_PLAN.md](../P9_PLAN.md). Stage 1 builds the Rust runtime and its instruments while the C++ runtime
-keeps driving (release 1.0-dev.33). **This report is a progress record: Stage 1 is not complete, nothing is
-released, and live item L30 is not ready.** Version is unchanged (1.0-dev.32).
+Plan: [P9_PLAN.md](../P9_PLAN.md) §5, Stage 1. Release: **1.0-dev.33** (prepared on `dev`; not released when this was written).
 
-## 1. Done
+**Stage 1 is done. The C++ runtime still drives, exactly as in 1.0-dev.32.** The complete Rust runtime ships
+beside it: as a live, read-only shadow of the game reads, and as a preview behind a hidden switch. Offline it
+does the same as the C++ runtime, call for call. Stage 2 (the switch) needs the live sessions of **L30**
+([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.11), which are ready to run. Stages 2, 3 and P10 were not started.
 
-**Step 2 of Stage 1 (§5): `vigil-jni` and its instruments (§4.1).**
+## 1. What was delivered
 
-* `rust/crates/vigil-jni`:
-  * `sys/slots.rs`: the 235 slots of `JNINativeInterface_` (JDK 21). The indices the code calls are derived at
-    compile time from the one name table.
-  * `jni.rs`: the 43 JNI functions Vigil uses, as the `Jni` trait.
-  * `sys/mod.rs`: `RawJni` and the invoke interface.
-  * `sys/proxy.rs`: the recording proxy. It forwards every call unchanged and records it, decoding `va_list`
-    arguments by the method signature learned from `GetMethodID`.
-    It copies only the 234 slots before `IsVirtualThread`, which JDK 19 added: Java 8–18 JVMs, including
-    Lunar's Java 17, have no such slot. The V1 test builds against JDK 9–21 headers and checks 234 or 235 slots.
-  * `tape.rs`, `record.rs`: the tape format (`vigil-tape` 1) and the process recorder, with the 10 min /
-    256 MB cap.
-  * `replay.rs`, `shadow.rs`: the replay `Jni` and the live shadow's read-only `Jni`, which refuses writes.
-  * `sys/exports.rs`: the C ABI of the proxy and the tape, declared in `src/shadow/vigil_tape.h`.
-* **The replay session** (`vigil-jni/src/session.rs`): strict replay of a tape, one thread at a time.
-  * Every outward call of the runtime is compared with the tape and answered from it.
-  * A re-entry (a native entered during a JNI call, a host callback) is fed back into the runtime.
-  * Work the environment did on its own (a component's log line) is skipped.
-  * The first difference stops the replay, with the last 200 records of both sides. A tape cut at its cap
-    stops without a difference.
-* **The component ABI on the tape.** Every `vigil_rs_*` export of `vigil-ffi` is now a thin wrapper around
-  its unchanged body.
-  * While a recording runs, the wrapper records the arguments (the runtime's outputs) and the result and
-    out-values (its inputs) on the `abi` channel. Both runtimes call these exports, so they record them
-    identically.
-  * The four memory and answer helpers are not recorded.
-  * The host callbacks (interface query and action; identity config, clock, log, fetch and tap) are recorded
-    on the `callback` channel.
-  * The Bordic key is masked, in the settings answer and in request URLs (D15).
-  * Operation codes are in `vigil-jni/src/taps.rs`.
-* **`vigil-runtime-harness`**: `dump` and `check` (every call closed on every thread) for tapes; `replay`
-  comes with the runtime (step 3).
-* **One Rust library.** `rust/crates/vigil-runtime` builds `vigil_runtime.lib`, the only Rust static library
-  that every C++ binary links. It carries `vigil-ffi`'s C ABI 1–8, unchanged, plus `vigil-jni`'s.
-  * `vigil-ffi` is now an rlib.
-  * The CMake target keeps the name `vigil_rs`.
-  * The runtime's port lands in this crate (step 3).
-* **One log writer (D10) and the data-folder override (G8)**, the first of the C++ seams (step 1):
-  * `vigil-runtime/src/log.rs` is the Rust log, with `core/log`'s file and in-memory line formats and its
-    4 MB rotation. Each line is also recorded on the tape (`log.write`).
-  * `Vigil.dll` installs it as `core/log`'s sink at load (`src/shadow/rust_log.cpp`), so every C++ log line
-    goes through it. Binaries without the sink (`VigilLauncherProbe`, the instruments) keep the C++ writer.
-  * `VIGIL_DATA_DIR`, when set and not empty, is the data folder for both `paths::dataDirectory` and the
-    Rust `paths::data_directory`.
-  * ABI 9 so far: `vigil_rs_log_init`, `_write`, `_recent` and `vigil_rs_data_directory`
-    (`src/shadow/vigil_runtime_abi.h`).
-* **The hidden switches (D12)**: `diagnostics.runtime` (0 default, 1 C++, 2 Rust), `diagnostics.jniShadow`
-  (on) and `diagnostics.recordTape` (off), in `src/core/diagnostics.cpp`.
-  * They are read from `config.json` when the DLL loads, before the registry exists, with the registry's
-    rules. They are also registered with no group, so Settings does not show them and `config.json`
-    keeps them. The preview does not register them, so its frozen references are unchanged.
-  * Until the Rust runtime is complete, `diagnostics.runtime: 2` logs that the C++ runtime drives.
-* **The recorder in the C++ runtime (§4.2):**
-  * With `diagnostics.recordTape` on, the DLL records from load, before its first JNI call (G11), to
-    `<data>\tapes\<time>-cpp.vtape`, capped at 10 minutes or 256 MB. The header has the version, build,
-    runtime, OS build and the command line with the user's folder and name replaced.
-  * Entries (`src/shadow/vigil_tape.h` `tape::Entry`): the bootstrap thread (thread 0), the three natives,
-    the window procedure and the `SwapBuffers` hook (thread 1). Each wraps its `JNIEnv` with the proxy,
-    and `currentEnv()` does too, so every JNI call of the C++ runtime is recorded.
-  * The VM calls (`JNI_GetCreatedJavaVMs`, `AttachCurrentThread`, `GetEnv`, `DetachCurrentThread`) and the
-    pump-in-flight flag the bootstrap reads are recorded as inputs.
-  * The recorder now flushes at least once a second, since the game ends without stopping it (G4). A
-    stopped recording ends with a `stopped` mark; a tape without a closing mark ended with the process and
-    is read as truncated.
-  * With no recording running, each tap is one call that reads an atomic flag, and the proxy is not used.
-  * Every clock read of the runtime goes through `src/shadow/clock_taps.h` and is recorded as an input:
-    the performance counter and its frequency (`nowMs`), `GetTickCount64` (five sites), the wall clock and
-    local time of a trace's name and start, and the drivers' `steady_clock` cost measurements. The
-    platform layer's own timers (hook retries, the chain probe) are P10's and stay untapped.
-  * The runtime's window and platform calls go through `src/game/win_taps.h`: `WindowFromDC`,
-    `GetClientRect`, `MapVirtualKey`, `GetKeyState`, key names, `SetCursor`, `ShellExecute` (opening a
-    folder), the launcher signal, and the hook health shown in Status.
-  * Files the runtime writes (`config.json`, detection traces) are reported to `core/file_events.h`, whose
-    observer in `Vigil.dll` (`src/shadow/file_taps.cpp`) records each write's path, size and FNV-1a 64
-    digest. The log, the engine's files and the interface's are already recorded through the log and
-    the component ABI.
+| Step (§5) | Result |
+|---|---|
+| 1. C++ seams | The tape taps on every entry, JNI call, component call, clock, window call, file and log line; the shadow's steps; `VIGIL_DATA_DIR`; the `diagnostics.runtime` dispatch; one log writer (Rust) for the process |
+| 2. `vigil-jni` | The JNI table and 43 functions, the recording proxy, the tape (`vigil-tape` 1), strict replay, the shadow's read-only JNI |
+| 3. `vigil-runtime` | The whole runtime: class finder, bindings, sampler, chat, context, Fast Buy, world pass, alerts, menu, commands, registry and configuration, the engine, services and interface drivers, the failure policy |
+| 4. Instruments | The probe game (6 scripts, 10 variants, 9 faults), `runtime_parity.py`, `host_parity.py`, `runtime_fixtures.py`, `transport_parity.py`, `vigil-runtime-harness`, `vigil-app-preview`, new fixtures |
+| 5. Gate | §2 and §3 |
 
-## 2. Validation so far
+**The hidden switches** (`config.json`, read at game start): `diagnostics.runtime` (0 or 1: C++, 2: Rust),
+`diagnostics.jniShadow` (on), `diagnostics.recordTape` (off; first 10 minutes or 256 MB). The shadow does not
+run while a tape records or while Rust drives.
 
-| # | Instrument | Result |
+How to run every instrument: [VALIDATION.md](VALIDATION.md) §17.
+
+## 2. Validation
+
+| # | Checked | Result |
 |---|---|---|
-| V1 | `tests/jni/jni_layout.cpp` (CTest `jni_layout`): `offsetof` of every slot in the JDK's `jni.h` against `vigil-jni`'s table; `vigil-jni` test `slots_match_include` | 235 slots, 0 failures |
-| V2 | `tests/jni/jni_forwarding.cpp` (CTest `jni_forwarding`): one script of calls on a checking fake JNI, run directly and then through the proxy while a tape records. It uses the C++ wrappers (`va_list`) and the `…A` functions, with every argument type from `jboolean` to `jdouble`, objects, nulls and the exception state. The tape is then read back | 72 calls and 44 results identical; decoded values exact |
-| Replay (unit) | `vigil-jni` session tests: a matching runtime; a wrong argument; a missing call; a re-entry with environment work skipped; a wrong answer to a re-entry; a truncated tape; a runtime panic | All behave as specified |
-| ABI recording | `vigil-ffi` test `tape`: a session of exports with and without a recording | Same results; 10 calls recorded with their exact values; tape structure valid; `buffer_free` not recorded |
-| D10, G8 | `tests/runtime/runtime_log.cpp` (CTest `runtime_log`): the same lines (bytes outside UTF-8, an empty message, a null channel, 205 more lines) through the C++ writer and then through the Rust sink; the data folder with, with an empty, and without `VIGIL_DATA_DIR`. `vigil-runtime` unit tests for stamps, rotation, the in-memory cap and every data-folder branch | Files identical apart from time stamps; both rotate above 4 MB; the same 200 newest lines; the same folder in every case |
-| D12 | `host_tests` "diagnostics switches at load": ten `config.json` texts (missing keys, numbers to round and clamp, booleans, strings, nulls, a bad document, no file) read by the early reader and loaded by the registry | The same switches in every case |
-| File channel | `host_tests` "files written are reported": a settings save and a five-frame trace with a test observer | One replace for `config.json` and its exact bytes; the trace's header and one append per frame, which rebuild the file |
-| Taps off | Every CTest and Rust test, with the taps and proxy wrapping compiled in and no recording running | Unchanged results. The taps with a recording running need a JVM: the probe game (step 4) |
-| V16 (partial) | Full CMake build `/W4 /WX`; CTest (all but `launcher_parity`, which this change does not touch); `cargo fmt`, `clippy -D warnings`, `cargo test -p vigil-jni`; `validate_repo` (metadata, links, golden, engine-globals) | All pass |
+| V1 | JNI table layout | 235 slots equal to the JDK's `jni.h` |
+| V2 | Proxy forwarding | 72 calls and 44 results identical; decoded values exact |
+| V3 | Recorder transparency | 74 of 74 probe runs give the same events with the recorder off |
+| V4 | Recorder completeness | The Rust runtime replays its own tapes: 74 of 74, 14.1 million calls |
+| V5 | Behaviour parity | The Rust runtime strictly replays the C++ runtime's tapes: 74 of 74, 14.0 million calls equal in order and value |
+| V6 | Real Lunar tapes | Stage 2: needs L30's tapes |
+| V7 | Live shadow in the probe | 74 of 74 runs without a difference |
+| V8 | Binding report | Identical in every variant (part of V5). On Lunar: L30 |
+| V9 | JNI hygiene | No new CheckJNI warning in any run; the reference and exception rules hold on every tape |
+| V10 | Runtime decisions | 1,008 sessions, 531,338 frames, 28.5 million outputs, 2,758 texts: identical |
+| V11 | Host, services, interface | Services: 1,000 generated sessions and 1,500 frozen ones, about 696,000 calls. Interface: 1,214 page captures against the C++ host (9 themes, 2 scales, 4,240 probes); 13 workflows, 283 settings, the 11 switch checks. All identical |
+| V12 | Registry and files | 10 configuration scripts byte-identical; the log identical but for its time stamps; every tape's file writes compared by digest |
+| V13 | World-pass OpenGL | 240 frames identical in pixels and state, and equal to the frozen fixture |
+| V14 | Failure policy | 9 of 9: a panic at each of the 7 entries (one restart, then a stop, the game goes on, window messages pass); a write or a panic in the shadow stops the shadow alone |
+| V15 | Cost | On V16's build: a frame costs 0.831 ms with C++ and 0.838 ms with Rust (1.01 ×), the world pass 0.083 and 0.085 ms (1.03 ×; limit 1.10). The shadow's reads: 0.33–0.77 × of the C++ reads'. `Vigil.dll` is 6,151,680 bytes with 2 exports; no new system library beyond what Rust's standard library uses |
+| V16 | Fresh copy, CI configuration | The third check, on a fresh clone of `1fd10e9`, passes: a build with `/W4 /WX`, 37 of 37 CTest suites (none of the 222 probe runs had to be repeated), 218 Rust tests, `cargo fmt` and `clippy`, `validate_repo`, engine, services, formats and launcher parity, the launcher's self-check. The first two checks failed because of the probe game (§4) |
+| V17 | Transport | 17 of 17 answers identical, from the binaries of V16. Offline: 14 (refused URLs, dead and silent servers). From Mojang's servers: a profile, an unknown name (404) and a body over 1 MB |
 
-## 3. Falsification runs (§7)
+**How much of the runtime the tapes exercise.** The first scripts left large parts untouched, so a fault in
+the order of two service events went unseen. Four scripts were added (`lobby`, `queue`, `commands`, `match`).
+Covered regions of the Rust source, by replaying the C++ tapes:
 
-Each fault was planted, run, and reverted. Afterwards the instruments were re-run and passed.
+| File | Before | After |
+|---|---|---|
+| `game/runtime.rs` | 57 % | 79 % |
+| `game/mc.rs` | 56 % | 85 % |
+| `game/alerts.rs` | 2 % | 91 % |
+| `game/chat_language.rs` | 26 % | 83 % |
+| `game/utilities_runtime.rs` | 74 % | 95 % |
+| `game/minecraft_util.rs` | 71 % | 83 % |
+| `game/sampler.rs` | 92 % | 94 % |
+| `game/chat.rs`, `game/context.rs` | 89 %, 88 % | 89 %, 93 % |
 
-| Fault | Planted as | Caught by | Result |
-|---|---|---|---|
-| A JNI slot shifted | `DefineClass` and `FindClass` swapped in `SLOT_NAMES` | V1 | 2 failures: `DefineClass: jni.h 5, include 5, vigil-jni 6`, `FindClass: jni.h 6, include 6, vigil-jni 5`. V2 also fails (the test process crashes when calls reach the wrong functions) |
-| A `va_list` float read as a 32-bit value | `decode_arg` reads `F` from a `va_list` as `Float(raw as u32)` | V2 | 3 failures: the tape lacks the exact `CallObjectMethod`, `CallFloatMethod` and `CallDoubleMethod` arguments |
-| The Rust log's file line format | One space instead of two after the time stamp (`log.rs`) | `runtime_log` | 4 failures: every channel's file differs from the C++ writer's |
-| A trace frame not reported | `files::appended` skipped for the third frame (`trace.cpp`) | `host_tests` | 2 failures: 5 events instead of 6; the reported bytes no longer rebuild the file |
-| The early reader rounds differently from the registry | `std::trunc` instead of `std::round` for `diagnostics.runtime` | `host_tests` | 1 failure: `runtime 1 vs 2` for the value 1.6 |
+What remains is mostly the branches for a Java call that fails or returns null, and text variants that V10
+compares directly. Not exercised in the probe: the trace switch, *Copy report* and *Open folder* (they act on
+the machine that runs the tests), and nick announcements (they need the network; V11 compares them). L30 lists
+the first three.
 
-## 4. Remaining for Stage 1
+## 3. Falsification
 
-These steps follow P9_PLAN.md §5.
+Each fault was planted in the Rust side, run and removed. **All 22 that apply to Stage 1 were caught.**
 
-* **Step 1, the C++ seams:**
-  * the shadow's step calls;
-  * the `diagnostics.runtime` dispatch to the Rust entries (they come with step 3);
-  * the rest of ABI 9.
-* **Step 2, the rest:** `vigil-runtime-harness replay`, which needs the runtime (step 3).
-* **Step 3:** the whole Rust runtime (`vigil-runtime`).
-* **Step 4:**
-  * the probe game;
-  * `tools/ci/runtime_parity.py`;
-  * the ported harnesses;
-  * the new fixtures.
-* **Step 5:**
-  * V3–V5, V7 in the probe, V9–V17;
-  * the remaining 21 falsification faults;
-  * the fresh-copy gate;
-  * version 1.0-dev.33;
-  * readiness for L30.
+| Fault (§7) | Caught by |
+|---|---|
+| A JNI slot shifted | V1 |
+| A `va_list` float read as a 32-bit value | V2 |
+| The recorder skips the clock channel | V4 |
+| `posX`'s obfuscated fallback misspelled | V5, obfuscated variant |
+| One exception left pending | V9 |
+| A local reference leaked in the sampler loop | The tape's reference rule |
+| Server Y read from server Z | V7 |
+| The block cache key's sign wrong | V5, every script with blocks |
+| The chat reader keeps `[Vigil]` lines | V5 (`queue`, `match`, `commands`) |
+| The team colour's white rule inverted | V5 (`lobby`, `queue`, `match`) |
+| A binding note's arrow changed | V8 |
+| The highlight's interpolation uses `posX` for `lastX` | V13 |
+| An alert's click action reversed | V10 |
+| `/vigil search` drops its first character | V5 (`commands`) |
+| The menu-close path skips `displayGuiScreen(null)` | V5 (`bedwars`, `match`, `commands`) |
+| The registry clamp uses `>` | V12 |
+| The log's timestamp format | V12 |
+| A services event reordered | V5 (`lobby`, `queue`, `match`). **Missed by the first scripts**; the reason the new ones exist |
+| An identity answer from a stale view | V5, every script: the runtime's own digest check stops the services |
+| The restart count | V14 |
+| A shadow that writes chat | Refused; the shadow stops alone (V14) |
+| A busy loop in the pump | V15 (2.96 ×) |
+| A frozen reference or a tape tampered with | Stage 2, with the frozen tapes |
+
+Seven more, one per comparison the table does not name, were also caught: the world change after its frame
+(V10), three in the services and interface comparisons (V11), plain HTTP accepted (V17), a trace frame not
+reported and a switch rounded differently (host tests).
+
+## 4. Findings
+
+* **Fixed: the order in which cached players are released.** C++ walks a hash map in a fixed order; the Rust
+  sampler walked its own in a random one. The game saw no difference, but the call order differed. The new
+  scripts found it on their first run.
+* **Fixed: probe scripts that depended on the machine's speed.** Two fresh-copy gates failed because of the test
+  game, not because of Vigil: Rust replayed the tape of every failed run exactly. Vigil's timers count real
+  seconds (an alert repeats after 20 s, *Report* wants its second click within 3 s), and a busy machine reached
+  them before the script's next step.
+  * The first gate failed 7 of 74 C++ runs. The first fix then made it worse in one place: the script's cheater
+    cheated for about 2 s only, which was too little for one variant at any speed. That fix had been tried on some
+    variants, not on all. The second gate found it (3 C++ runs, 1 Rust run and 1 plain run).
+  * Now the script waits for the alerts it needs. The comparison ignores the order of alerts raised together. A
+    run in which the machine stalled for more than 200 ms and whose events differ is repeated alone, at most
+    twice, and only if its tape replays. The probe suites no longer share the machine with other suites.
+  * Checked: 74 of 74 with each runtime at normal speed, and 74 of 74 at 150 ms per
+    frame, none of them repeated. Planted stalls reproduce both failures of the
+    second gate and are repeated. A real difference still fails, at once or after the third slow run.
+* **Measured: refusing to start unloads cleanly.** With another Vigil already in the game, `Vigil.dll` reports the
+  failure and unloads, 10 of 10 times with each runtime. So does the path without a Java runtime.
+* **Fixed: an unfair cost measurement.** The shadow's own cost figure counted the time to format what Rust had
+  read, but not C++'s equivalent. With 17 players in the lobby it showed 1.19 × for reads that cost 0.74 ×.
+  Only the instrument was wrong. The 2 ms limit that suspends the shadow still counts everything it does.
+* **Kept as it is: nothing calls the runtime's shutdown** at game close, in C++ or Rust. A recording is not
+  closed and the last second of settings may not be saved. The Rust runtime preserves this on purpose; it is
+  P10's to change ([TECH_DEBT.md](TECH_DEBT.md)).
+* **Kept: one CheckJNI warning** of the C++ runtime (`CallIntMethod` without an exception check). Both
+  runtimes give it.
+* **Kept: two obfuscated fallbacks** (`getChatGUI`, `printChatMessage`) work only when the whole signature is
+  obfuscated. Lunar uses MCP names.
+* **The frozen page digests are for another graphics driver** than this machine's, so the interface was
+  compared live with the C++ host's preview instead.
+
+## 5. Deferred
+
+| Item | To |
+|---|---|
+| Frozen tapes and log fixture, with their digests | Stage 2 |
+| V6 and V8 on real Lunar Client | Stage 2, from L30's tapes |
+| Removing the C++ runtime, its suites and the switches | Stage 3 |
+
+CI on `dev` was not checked from here. CI configures without `VIGIL_BUILD_RUST`, so it does not run the parity
+tests of §2; the fresh-copy gate does. The plan for Stage 3 brings the ones that need no window into CI
+([P9_COMPLETION_PLAN.md](../P9_COMPLETION_PLAN.md) §5).

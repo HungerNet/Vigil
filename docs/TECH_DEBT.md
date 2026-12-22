@@ -2,11 +2,21 @@
 
 Last reviewed in the Rust P8 completion pass (L13 passed on 1.0-dev.31; the C++ launcher, the C++ toolkit and their harness and fixtures tool removed; P8 complete). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md).
 
+## Introduced deliberately in Rust P9 Stage 1 (accepted)
+
+| Item | Why | When to revisit |
+|---|---|---|
+| Two game runtimes are in `Vigil.dll` (C++ drives; Rust with `diagnostics.runtime: 2`), with the hidden switches `diagnostics.runtime`, `jniShadow` and `recordTape` | The Rust runtime may drive only after L30; the C++ one is its reference and fallback for the switch release | P9 Stage 3 (the C++ runtime and the shadow go) |
+| The C++ suites `host`, `shadow` and `services` still run beside the Rust runtime's own tests; only the failure policies were ported now | The C++ code they test still ships | P9 Stage 3 |
+| Strict replay does not compare the wall-clock stamps and addresses inside the Status page's log lines | Neither is on the tape, and the lines themselves are compared where they are written | — |
+| In the probe game the trace switch, *Copy report* and *Open folder* are not exercised | They would replace the clipboard and open Explorer on the machine that runs the tests | L30 (LIVE_VALIDATION §6.11) covers them |
+| The runtime's CTests need `VIGIL_BUILD_RUST` and a JDK, so CI does not run them | CI has no JDK step; the fresh-copy gate runs them locally | P9 Stage 2 |
+
 ## Found in the Rust P9 audit (P9_PLAN.md §1.5)
 
 | Item | Why it stays for now | When to revisit |
 |---|---|---|
-| **`Runtime::shutdown()` has no caller** (`src/game/runtime.cpp`; nothing in `src/platform` invokes it). At game close a recording trace is not stopped with its reason, the engine host does not flush the cross-session history or log "the Rust engine stopped with the game …", the registry gets no final save (its debounced save covers changes older than 1 s), and the services driver is not shut down (its destructor runs at process exit). L28/L29 listed that log line as expected (note added to LIVE_VALIDATION §2) | P9 ports behaviour, not improvements (RUST_PLAN §11.3), so its tapes compare like with like (P9_PLAN D13). An orderly close needs DLL-detach or JVM-shutdown-hook handling, which is platform code | **P10** (the game-close path: measure what is lost, then a reviewed behaviour change) |
+| **`Runtime::shutdown()` has no caller** (`src/game/runtime.cpp`; nothing in `src/platform` invokes it). At game close a recording trace is not stopped with its reason, the engine host does not flush the cross-session history or log "the Rust engine stopped with the game …", the registry gets no final save (its debounced save covers changes older than 1 s), and the services driver is not shut down (its destructor runs at process exit). L28/L29 listed that log line as expected (note added to LIVE_VALIDATION §2) | P9 ports behaviour, not improvements (RUST_PLAN §11.3), so its tapes compare like with like (P9_PLAN D13). An orderly close needs DLL-detach or JVM-shutdown-hook handling, which is platform code | **P10**, Stage 3 ([P10_PLAN.md](../P10_PLAN.md) §3: what is lost is measured first; then a Java shutdown hook and a flush when the window closes) |
 
 ## Introduced deliberately in the Rust P8 completion (accepted)
 
