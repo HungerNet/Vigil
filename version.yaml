@@ -6,6 +6,7 @@ description: |
   - Installed, Vigil waits as a V beside the clock and connects by itself whenever Lunar Client 1.8.9 starts. No more starting it for every game
   - It needs no administrator rights. Remove it from its menu or from Windows' list of apps; your settings and records stay unless you say otherwise
   - Other versions of Minecraft are left alone, and Vigil says which one it found
+  - It can look on GitHub once a day and tell you when there is a new version; a click opens the download page. You can switch this off
 
   **A new first start**
   - Four short steps with a sample alert to try. If you have used Vigil before: Settings, "Replay the introduction"
@@ -19,5 +20,4 @@ description: |
 
   **Under the hood**
   - Vigil's interface is drawn in fewer steps, so an open menu costs less time per frame
-  - Vigil can look for new versions and update itself; this part stays switched off until updates can be signed
   - Detection is the same as in 1.0-dev.38

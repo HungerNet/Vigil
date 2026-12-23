@@ -649,7 +649,9 @@ About ten minutes, with the game closed at first. If a step does not do what it 
 4. Start another version, for example 1.21.11: nothing happens in the game; the menu of the V says which version is open.
 5. Sign out of Windows and in again: the V is there. In its menu switch "Start with Windows" off and on: Task Manager's list of autostart apps
    follows.
-6. In Windows' settings, Apps, find Vigil with its version, and uninstall it, without the data. The V is gone, the entry in the Start menu too, and
+6. In the V's menu choose "Look for a new version now": it says that Vigil is up to date. (Once a newer version is out: a notification, and a
+   click leads to its download page.)
+7. In Windows' settings, Apps, find Vigil with its version, and uninstall it, without the data. The V is gone, the entry in the Start menu too, and
    `%LOCALAPPDATA%\Vigil\config.json` is still there. Install it again if you like it.
 
 **Result:** not run yet.

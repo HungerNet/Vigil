@@ -95,8 +95,9 @@ ID (`<commit>.<UTC configure time>`) stamped into both binaries' version resourc
 ## 7. The key for updates
 
 An installed Vigil takes a new version only when the release has a `Vigil.update` that is signed with Vigil's own key (ECDSA P-256;
-[INSTALLING.md](plans/INSTALLING.md) I8). It costs nothing and is not a Windows certificate. **Until the steps below are done, Vigil does not look
-for updates and does not speak of them**: `KEY` in `rust/crates/vigil-launcher/src/update.rs` is empty.
+[INSTALLING.md](plans/INSTALLING.md) I8). It costs nothing and is not a Windows certificate. **Until the steps below are done, Vigil only
+tells of a new version and opens its page**, whose name it reads from the newest release's `SHA256SUMS`: `KEY` in
+`rust/crates/vigil-launcher/src/update.rs` is empty. With the key, README's section on privacy and [PRIVACY.md](PRIVACY.md) say so too.
 
 Once, by the owner of the repository:
 

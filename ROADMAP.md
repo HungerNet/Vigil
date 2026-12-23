@@ -59,7 +59,7 @@ What follows from it:
 |---|---|---|---|
 | 1 | Drawing without old OpenGL | — | 1.0-dev.39 |
 | 2 | First start and interface | — | 1.0-dev.39 |
-| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); updates wait for a key |
+| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key |
 | 4 | Reorganization and clean-up | 1.0-dev.38 | after 1.0-dev.39 |
 | 5 | Game profiles; Vanilla and Forge 1.8.9 | 4 | after 4 |
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | after 5 |

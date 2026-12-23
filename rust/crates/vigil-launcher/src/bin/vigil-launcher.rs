@@ -12,6 +12,7 @@
 #![windows_subsystem = "windows"]
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -147,7 +148,7 @@ fn run_window(removes: bool, updates: bool) {
     let waits = installed == Installed::This && places.as_ref().is_some_and(install::starts_with_windows);
     let mut ask = places.and_then(|places| {
         let waiting = background::NAME.to_string();
-        let source = update::Source::product();
+        let source = Some(update::Source::product());
         let setting = Setting { places, exe: exe.clone(), version: env.version.clone(), waiting, source };
         match (removes, updates) {
             (true, _) => Some(Ask::removing(&setting)),
@@ -231,6 +232,10 @@ fn run_window(removes: bool, updates: bool) {
             match next {
                 Next::Stay => {}
                 Next::Close => break,
+                Next::Open(address) => {
+                    sys::shell_open(Path::new(&address));
+                    break;
+                }
                 Next::Start(program) => {
                     then = Some((program, None));
                     break;
