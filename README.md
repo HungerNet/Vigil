@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/vigil-app-icon.png" width="96" alt="Vigil"></p>
 
 <h1 align="center">Vigil</h1>
-<p align="center">Cheat detection and player analysis for Hypixel on Lunar Client 1.8.9</p>
+<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9: Lunar Client, Vanilla and Forge</p>
 
 ![Evidence Explorer](docs/images/evidence.png)
 
@@ -13,9 +13,9 @@ the measured values, the limits they were compared against and the reasoning tha
 
 1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
-2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Lunar Client
-   1.8.9 starts (the V beside the clock). Or choose **Only this time**: Vigil waits in its window for the game and leaves
-   nothing installed. If an older Vigil is already running in the game, it asks you to restart Lunar Client instead of
+2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
+   1.8.9 starts: Lunar Client, Vanilla or Forge (the V beside the clock). Or choose **Only this time**: Vigil waits in its
+   window for the game and leaves nothing installed. If an older Vigil is already running in the game, it asks you to restart the game instead of
    loading a second one.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
@@ -167,6 +167,7 @@ docs/            architecture, validation, release process, audits and reports
 
 Vigil is free software: you may use, study, change and share it under the [GNU General Public License, version 3](LICENSE)
 (`GPL-3.0-only`). Whoever passes on a changed version must pass on its source under the same license. It comes without any warranty.
+An [additional permission](ADDITIONAL_PERMISSION.md) allows combining Vigil with Minecraft and its mod loaders, and passing that on.
 
 Copyright © 2026 the Vigil authors.
 

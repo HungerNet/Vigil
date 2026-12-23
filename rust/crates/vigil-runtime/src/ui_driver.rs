@@ -425,6 +425,13 @@ mod tests {
         settings: Settings,
         services: ServicesDriver,
         queries: usize,
+        status: RuntimeStatus,
+    }
+
+    impl TestHost {
+        fn new(settings: Settings) -> TestHost {
+            TestHost { settings, services: ServicesDriver::new(), queries: 0, status: RuntimeStatus::default() }
+        }
     }
 
     impl Host for TestHost {
@@ -451,7 +458,7 @@ mod tests {
         }
         fn new_session(&mut self) {}
         fn runtime_status(&self) -> RuntimeStatus {
-            RuntimeStatus::default()
+            self.status.clone()
         }
         fn player_face(&mut self, _: &[u8]) -> Option<FaceTexture> {
             None
@@ -469,7 +476,7 @@ mod tests {
         let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // it logs
         let mut settings = Settings::new(b"test");
         settings.add_bool("alerts.chat", "Chat alerts", true, "");
-        let mut h = TestHost { settings, services: ServicesDriver::new(), queries: 0 };
+        let mut h = TestHost::new(settings);
         let mut ui = UiDriver::default();
         ui.start(&mut h);
         assert_eq!(ui.state(), UiState::Running, "{}", ui.status().reason);
@@ -479,5 +486,32 @@ mod tests {
         assert!(ui.is_open(&mut h));
         assert_eq!(ui.status().mode, "Rust");
         assert!(!ui.text_input_active(&mut h));
+    }
+
+    /// The pages read what the runtime writes about itself. Only another game than Lunar Client is named: an answer without a name is the
+    /// one that recordings hold.
+    #[test]
+    fn the_pages_read_the_status_with_and_without_another_game() {
+        struct Pages(TestHost);
+        impl vigil_app::host::Host for Pages {
+            fn query(&mut self, q: vigil_app::host::Query, arg: &[u8]) -> Vec<u8> {
+                crate::ui_host::answer(&mut self.0, q as u32, arg)
+            }
+            fn action(&mut self, _: vigil_app::host::Action, _: &[u8], _: f64) -> i32 {
+                0
+            }
+        }
+        let mut pages = Pages(TestHost::new(Settings::new(b"test")));
+        let lunar = RuntimeStatus { hosted: true, server: "mc.hypixel.net".into(), ..RuntimeStatus::default() };
+        let forge = RuntimeStatus { other_game: Some("Forge".into()), ..lunar.clone() };
+        let mut answers = Vec::new();
+        for (status, game, support) in [(lunar, "Lunar Client", "tested"), (forge, "Forge", "should work")] {
+            pages.0.status = status.clone();
+            let read = vigil_app::host::runtime_status(&mut pages);
+            assert_eq!(read, status);
+            assert_eq!((read.game(), read.support()), (game, support));
+            answers.push(crate::ui_host::answer(&mut pages.0, vigil_app::host::Query::RuntimeStatus as u32, &[]));
+        }
+        assert!(answers[1].starts_with(&answers[0]) && answers[1].len() > answers[0].len());
     }
 }

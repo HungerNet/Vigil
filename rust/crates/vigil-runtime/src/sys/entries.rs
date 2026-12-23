@@ -10,10 +10,11 @@
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::{bootstrap, runtime, world_render};
-use crate::{log, start};
+use crate::names::{self, Named};
+use crate::{log, start, sys};
 use std::panic::catch_unwind;
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 use vigil_jni::jni::{Jni, Obj};
@@ -54,11 +55,20 @@ impl Platform for Hooks {
     }
 }
 
+/// Java with the game's names (`names.rs`).
+///
+/// # Safety
+/// `env` is this thread's `JNIEnv*` or its recording proxy, valid while the result is used.
+unsafe fn game(env: usize) -> Named<RawJni> {
+    // SAFETY: the caller's promise.
+    Named(unsafe { RawJni::new(env) })
+}
+
 /// This thread's environment (or its recording proxy), when the JVM knows the thread.
-fn current_jni() -> Option<RawJni> {
+fn current_jni() -> Option<Named<RawJni>> {
     let env = bootstrap::current_env().filter(|&env| env != 0)?;
     // SAFETY: this thread's environment, valid while the native frame it was asked in lasts.
-    Some(unsafe { RawJni::new(tape_env(env)) })
+    Some(unsafe { game(tape_env(env)) })
 }
 
 /// Runs the entry `name`'s `f` with the environment under the failure policy, then clears what it left
@@ -103,6 +113,22 @@ pub fn initialize(window: usize) -> bool {
     .unwrap_or(false)
 }
 
+/// The thread that the game runs on, as its first scheduled pump tells. 0: not known yet.
+static GAMES_THREAD: AtomicU64 = AtomicU64::new(0);
+
+/// Whether this thread's frames are the game's. While mods load, Forge and NeoForge have another thread draw a picture into the game's window,
+/// and the game itself is being built meanwhile: nothing of Vigil's may look at it or draw then. The present hook asks before
+/// it records the frame, so that such frames are on no tape. (Lunar Client has no such thread.)
+pub fn draws_the_game() -> bool {
+    names::other_game().is_none()
+        || is_the_games(GAMES_THREAD.load(Ordering::Relaxed), sys::current_thread_id(), bootstrap::has_pump())
+}
+
+fn is_the_games(known: u64, this: u64, has_pump: bool) -> bool {
+    // Without the pump it would never be known.
+    if known == 0 { !has_pump } else { known == this }
+}
+
 /// The present hook's frame, inside the platform's tape entry: the pump with this thread's environment, then the
 /// interface (`on_swap_buffers`). The platform makes no JNI call itself.
 pub fn swap(hdc: usize) {
@@ -139,12 +165,13 @@ fn tape_env(env: usize) -> usize {
 /// `VigilClientPump.nativeClientPump`, bound by [`attach`]: the scheduled pump on the
 /// client thread, in its tape entry.
 extern "system" fn native_client_pump(env: usize, _cls: usize) {
+    GAMES_THREAD.store(sys::current_thread_id(), Ordering::Relaxed);
     record::set_thread(thread::CLIENT);
     record::begin(tag::ENTRY, entry::CLIENT_PUMP, vec![]);
     let env = tape_env(env);
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
-        let jni = unsafe { RawJni::new(env) };
+        let jni = unsafe { game(env) };
         // Exceptions are looked at only after a failure, as before the policy (the tape's calls).
         let ran = failure::contain(e::CLIENT_PUMP, false, || {
             bootstrap::client_pump(&jni);
@@ -166,7 +193,7 @@ fn hook_native(op: u16, name: &'static str, env: usize, f: impl FnOnce(&dyn Jni)
     let env = tape_env(env);
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
-        let jni = unsafe { RawJni::new(env) };
+        let jni = unsafe { game(env) };
         under_policy(name, &jni, f);
     }
     record::end(tag::ENTRY, vec![]);
@@ -194,7 +221,7 @@ pub fn attach() -> Result<(), i32> {
             let env = tape_env(real);
             BOOT_ENV.store(env, Ordering::Relaxed);
             // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).
-            unsafe { RawJni::new(env) }
+            unsafe { game(env) }
         };
         bootstrap::attach(make, native_client_pump as *const () as usize).map(|_| ())
     })
@@ -216,7 +243,7 @@ pub fn schedule_pump() {
         return;
     }
     // SAFETY: the bootstrap thread's environment, valid while it stays attached (the loop never ends).
-    let jni = unsafe { RawJni::new(env) };
+    let jni = unsafe { game(env) };
     let ran = failure::contain(e::SCHEDULE_PUMP, false, || {
         bootstrap::schedule_pump(&jni);
         true
@@ -237,7 +264,7 @@ pub fn add_shutdown_hook() {
         let (rc, env) = vigil_jni::sys::vm_get_env(bootstrap::vm());
         let added = if rc == 0 && env != 0 {
             // SAFETY: this thread's environment, as Java just gave it.
-            let jni = unsafe { RawJni::new(env) };
+            let jni = unsafe { game(env) };
             bootstrap::add_shutdown_hook(&jni, native_shutdown as *const () as usize)
         } else {
             Err("this thread is not Java's")
@@ -364,6 +391,16 @@ mod tests {
 
         bootstrap::set_vm_for_test(0);
         *jvm::globals() = before;
+    }
+
+    /// Another thread's frames are not the game's where a mod loader draws while it loads.
+    #[test]
+    fn only_the_games_thread_draws_the_game() {
+        assert!(is_the_games(7, 7, true));
+        assert!(!is_the_games(7, 8, true), "the loader's");
+        assert!(!is_the_games(0, 8, true), "not known yet");
+        assert!(is_the_games(0, 8, false), "nobody can tell");
+        assert!(std::thread::spawn(draws_the_game).join().unwrap(), "Lunar Client: every frame");
     }
 
     /// The game's end waits for a runtime another thread holds only so long, and what waited still ends.

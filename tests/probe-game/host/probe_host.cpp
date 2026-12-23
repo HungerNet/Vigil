@@ -276,7 +276,7 @@ JNIEXPORT jlongArray JNICALL Java_vigilprobe_Host_overlayCounts(JNIEnv* env, jcl
 // V13: binds the framebuffer object for the world pass, cleared, with a fixed camera (a perspective
 // projection, the modelview at the viewer) and the state Minecraft leaves for renderEntities.
 // False without framebuffer objects.
-JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_glBeginWorld(JNIEnv*, jclass) {
+JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_glBeginWorld(JNIEnv*, jclass, jdouble x, jdouble y, jdouble z) {
     if (!fboReady()) return JNI_FALSE;
     g_fbo.bindFramebuffer(kFramebuffer, g_fbo.fbo);
     glViewport(0, 0, g_fbo.w, g_fbo.h);
@@ -294,6 +294,7 @@ JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_glBeginWorld(JNIEnv*, jclass) {
     glLoadIdentity();
     glRotatef(23.0f, 1.0f, 0.0f, 0.0f);
     glTranslatef(0.0f, -70.0f, -12.0f);
+    glTranslated(x, y, z);
     glEnable(GL_TEXTURE_2D);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);

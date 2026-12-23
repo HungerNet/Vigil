@@ -42,8 +42,11 @@ public final class Host {
     /** (message, wParam) pairs that reached the game's window procedure since the last call. */
     static native long[] takeInput();
 
-    /** V13: binds a framebuffer object for the world pass (a fixed camera and state); false without one. */
-    static native boolean glBeginWorld();
+    /**
+     * V13: binds a framebuffer object for the world pass (a fixed camera and state); false without one. (x, y, z): where the drawing's
+     * own origin is, 0 for world coordinates.
+     */
+    static native boolean glBeginWorld(double x, double y, double z);
 
     /** V13: {pixels digest, GL state digest, pixels drawn} after the world pass; the framebuffer unbound. */
     static native long[] glEndWorld();

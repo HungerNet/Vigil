@@ -2,7 +2,7 @@
 //!
 //!   1. Prepares Vigil: writes the embedded Vigil.dll to `%LOCALAPPDATA%\Vigil\runtime\` (once per
 //!      version, verified by content hash; never to Temp, never under a random name).
-//!   2. Finds Lunar Client (Minecraft 1.8.9), waiting politely if it is not running yet.
+//!   2. Finds Minecraft 1.8.9, waiting politely if it is not running yet.
 //!   3. Loads Vigil.dll into the game with the standard LoadLibrary technique — unless a Vigil runtime is
 //!      already there: the same build is "already running", another one means restarting the game.
 //!   4. Waits until Vigil reports that it is running (first frame rendered in game), then closes.
@@ -50,7 +50,7 @@ pub struct Progress {
 }
 
 pub const STEP_TITLES: [&str; 4] =
-    ["Preparing Vigil", "Finding Lunar Client", "Starting inside the game", "Coming online"];
+    ["Preparing Vigil", "Finding Minecraft", "Starting inside the game", "Coming online"];
 
 impl Default for Progress {
     fn default() -> Progress {
@@ -193,9 +193,9 @@ pub fn left_alone(version: &str) -> String {
 /// What to do when only a new start of the game helps, after another sentence.
 fn restart(env: &Env) -> String {
     if env.waits {
-        " Close Lunar Client and start it again. Vigil then connects by itself.".to_string()
+        " Close the game and start it again. Vigil then connects by itself.".to_string()
     } else {
-        format!(" Close Lunar Client, start it again, then run Vigil {}.", env.version)
+        format!(" Close the game, start it again, then run Vigil {}.", env.version)
     }
 }
 
@@ -277,7 +277,7 @@ fn extract_runtime(env: &Env) -> Result<PathBuf, String> {
             return Ok(target);
         }
         return Err(
-            "Vigil could not update its runtime file because a game is using an older copy. Close Lunar Client and \
+            "Vigil could not update its runtime file because a game is using an older copy. Close the game and \
                     start Vigil again."
                 .to_string(),
         );
@@ -326,7 +326,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     g.set_step(0, StepState::Done, &format!("Version {}", env.version));
 
     // 2. Find the game (wait for it).
-    g.set_step(1, StepState::Active, "Start Minecraft 1.8.9 in Lunar Client");
+    g.set_step(1, StepState::Active, "Start Minecraft 1.8.9");
     let (mut hwnd, mut seen) = (0, None);
     while !quit.load(Ordering::SeqCst) {
         let other;
@@ -341,7 +341,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
                     logfile::launcher(&left_alone(v));
                     format!("{v} is open. Vigil needs {}", score::SUPPORTED)
                 }
-                None => "Start Minecraft 1.8.9 in Lunar Client".to_string(),
+                None => "Start Minecraft 1.8.9".to_string(),
             };
             g.set_step(1, StepState::Active, &detail);
         }
@@ -367,11 +367,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             // It claimed the game and gave up; Windows keeps its claim until the game ends.
             logfile::launcher("that runtime could not start");
             g.set_step(2, StepState::Failed, "An earlier start failed");
-            g.finish(
-                false,
-                "Restart Lunar Client",
-                &format!("Vigil could not start in this game before.{}", restart(env)),
-            );
+            g.finish(false, "Restart the game", &format!("Vigil could not start in this game before.{}", restart(env)));
             return;
         }
         if m == RuntimeMatch::Same || m == RuntimeMatch::Unknown {
@@ -392,7 +388,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
         } else {
             format!("A different build of Vigil {} is running in this game.", running.version)
         };
-        g.finish(false, "Restart Lunar Client to update", &format!("{what}{}", restart(env)));
+        g.finish(false, "Restart the game to update", &format!("{what}{}", restart(env)));
         return;
     }
     g.set_step(2, StepState::Active, "");
@@ -414,7 +410,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
         g.finish(
             false,
             "Vigil could not reach the game",
-            "Windows denied access to the game process. If Lunar Client runs as administrator, run Vigil.exe as \
+            "Windows denied access to the game process. If the game runs as administrator, run Vigil.exe as \
              administrator too.",
         );
         return;
@@ -444,7 +440,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
                     if wait != sys::WAIT_OBJECT_0 {
                         "The game took too long to load Vigil."
                     } else {
-                        "The game could not load Vigil. Make sure you use the 64-bit Lunar Client and that your antivirus \
+                        "The game could not load Vigil. Make sure that it runs in 64-bit Java and that your antivirus \
                          allows Vigil."
                     },
                 );
@@ -473,7 +469,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             false,
             if closed { "The game closed" } else { "Vigil did not come online" },
             if closed {
-                "Lunar Client exited before Vigil finished starting."
+                "It closed before Vigil finished starting."
             } else if !why.is_empty() {
                 &why
             } else {
@@ -536,7 +532,7 @@ mod tests {
         // The worker: steps as they were, the failure shown, the reason logged.
         let g = Shared::default();
         g.set_step(0, StepState::Done, "Version x");
-        g.set_step(1, StepState::Active, "Start Minecraft 1.8.9 in Lunar Client");
+        g.set_step(1, StepState::Active, "Start Minecraft 1.8.9");
         run_guarded(&g, || panic!("planted {}", 7));
         let p = g.snapshot();
         assert!(p.finished && !p.success && !p.already_running);

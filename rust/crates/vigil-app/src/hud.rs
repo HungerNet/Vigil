@@ -519,7 +519,7 @@ impl Hud {
             "Monitoring \u{b7} standing by until a game starts".to_string()
         };
         let items = [
-            (if rs.hosted { "Attached to Lunar Client" } else { "Attached to the game" }).to_string(),
+            format!("Attached to {}", if rs.hosted { rs.game() } else { "the game" }),
             format!("Detection engine \u{b7} {enabled} checks"),
             where_,
             "Interface ready".to_string(),

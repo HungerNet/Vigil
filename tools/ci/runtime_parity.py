@@ -30,7 +30,8 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
           framebuffer object (a fixed camera and state, VigilProbeHost.dll): the pixels' digest, the
           digest of the GL state the pass left, and the pixels drawn. On the renderer the C++ runtime's
           were frozen on (tests/fixtures/runtime/highlight-gl.txt) every line must equal them; on another
-          the run only has to draw. Without framebuffer objects (GDI's GL 1.1) it exits 77.
+          the run only has to draw. Without framebuffer objects (GDI's GL 1.1) it exits 77. The same again under the
+          names of Vanilla and Forge.
 
   runtime_parity.py gl --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir>
 
@@ -62,7 +63,7 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
   runtime_parity.py live --harness <vigil-runtime-harness.exe> --work <dir> --tapes <dir>
 
 Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
-fallback names, tools/ci/probe_classes.py) and missing-<member class>; fault-<point> (a Java
+fallback names, tools/ci/probe_classes.py), vanilla and forge (every name as those games have it) and missing-<member class>; fault-<point> (a Java
 exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS);
 jni-<seed> (asked for by name) lets calls into Java fail all over the runtime, chosen by the seed
 (vigil-jni/src/plant.rs): what reaches the game then depends on the failures, so only the strict replay is
@@ -104,7 +105,7 @@ FAULTS = {"health-throws": ["bedwars", "match"], "nethandler-null": ["bedwars", 
           "chat-throws": ["bedwars", "commands", "match"], "scoreboard-null": ["bedwars", "queue"],
           "click-throws": ["bedwars"], "send-throws": ["bedwars"], "screen-throws": ["commands"],
           "json-throws": ["match"], "sound-throws": ["match"]}
-VARIANTS = (["mcp", "obfuscated"] + [f"missing-{m}" for m in probe_classes.MISSING]
+VARIANTS = (["mcp", "obfuscated", *probe_classes.GAMES] + [f"missing-{m}" for m in probe_classes.MISSING]
             + [f"fault-{f}" for f in FAULTS])
 # Another overlay in the game (P10_PLAN.md I4): how it hooks, and whether before or after Vigil and leaving halfway.
 OVERLAYS = {f"overlay-{how}-{when}": ["commands", "match"] if how == "all" else ["commands"]
@@ -263,6 +264,8 @@ def prepare_probe(args, classes, script, variant, panic=None):
         fault = fault + [f"-Dvigil.probe.timing={run_dir / 'timing.txt'}"]
     if args.mode == "gl":
         fault = fault + [f"-Dvigil.probe.gl={run_dir / 'gl.txt'}"]
+        if variant != "mcp":
+            fault.append("-Dvigil.probe.cameraMoves=true")
     # A runtime stopped before it signals ready (V14) leaves the game running: the script goes on.
     if args.mode == "failure" or variant.startswith("jni-"):
         fault += ["-Dvigil.probe.readyWait=15", "-Dvigil.probe.goOn=true"]
@@ -286,6 +289,9 @@ def run_probe(args, classes, script, variant, panic=None):
         code, stdout, stderr = -1, e.stdout or "", e.stderr or ""
     (run_dir / "java.out.txt").write_text(f"{stdout}\n--- stderr ---\n{stderr}", encoding="utf-8", errors="replace")
     events = out.read_text(encoding="utf-8").splitlines() if out.exists() else []
+    if variant == "vanilla":  # the stand-in says which screen it was given by its class's name
+        readable = {short: c.replace("/", ".") for c, short in probe_classes.read_names(variant)[0].items()}
+        events = [f"screen {readable.get(e[7:], e[7:])}" if e.startswith("screen ") else e for e in events]
     events = comparable(events)
     tapes = sorted((data / "tapes").glob("*.vtape")) if (data / "tapes").exists() else []
     return code, events, (tapes[-1] if tapes else None), data
@@ -1164,7 +1170,30 @@ def cmd_gl(args):
         return 1
     print(f"ok   world-pass GL: {len(frames)} frames ({drawn} drawing) equal to the C++ runtime's in pixels and GL "
           f"state; {got[0]}")
-    return gl_after_panic(args, classes, got)
+    return max(gl_other_names(args, classes), gl_after_panic(args, classes, got))
+
+
+def gl_other_names(args, classes):
+    """The highlight in a game with other names (Vanilla, Forge): the same pixels and GL state as in Lunar Client."""
+    games = ["lunar", *probe_classes.GAMES]
+    renamed = [variant_classes(args.work, classes, game)[0] for game in games]
+    with ThreadPoolExecutor(len(games)) as pool:
+        done = list(pool.map(lambda game, c: run_probe(args, c, "bedwars", game), games, renamed))
+    runs = {}
+    for game, (code, events, _, data) in zip(games, done):
+        gl = data.parent / "gl.txt"
+        runs[game] = gl.read_text(encoding="utf-8").splitlines() if gl.exists() else []
+        if code != 0 or events != expected_lines("bedwars", "mcp", "events"):
+            print(f"FAIL world-pass GL with the names of {game}: exit {code}; events: {events[-3:]}")
+            return 1
+    lunar, failed = runs["lunar"], 0
+    drawn = sum(1 for l in lunar[1:] if not l.endswith(" drawn=0"))
+    for game in probe_classes.GAMES:
+        differ = sum(a != b for a, b in zip(runs[game], lunar)) + abs(len(runs[game]) - len(lunar))
+        failed |= bool(differ or not drawn)
+        print(f"{'FAIL' if differ or not drawn else 'ok  '} world-pass GL with the names of {game}: {differ} of {len(lunar) - 1} frames "
+              f"differ from Lunar Client's ({drawn} drawing)")
+    return int(failed)
 
 
 def gl_after_panic(args, classes, without):

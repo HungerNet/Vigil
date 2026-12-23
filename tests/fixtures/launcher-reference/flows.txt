@@ -145,8 +145,8 @@ step 3 pending |
 finished 1
 success 0
 alreadyRunning 0
-headline Restart Lunar Client to update
-message Vigil 1.0-dev.8 is running in this game. Close Lunar Client, start it again, then run Vigil <version>.
+headline Restart the game to update
+message Vigil 1.0-dev.8 is running in this game. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
@@ -159,8 +159,8 @@ step 3 pending |
 finished 1
 success 0
 alreadyRunning 0
-headline Restart Lunar Client to update
-message A different build of Vigil <version> is running in this game. Close Lunar Client, start it again, then run Vigil <version>.
+headline Restart the game to update
+message A different build of Vigil <version> is running in this game. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
@@ -173,8 +173,8 @@ step 3 pending |
 finished 1
 success 0
 alreadyRunning 0
-headline Restart Lunar Client
-message Vigil could not start in this game before. Close Lunar Client, start it again, then run Vigil <version>.
+headline Restart the game
+message Vigil could not start in this game before. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
@@ -188,8 +188,8 @@ step 3 pending |
 finished 1
 success 0
 alreadyRunning 0
-headline Restart Lunar Client
-message Vigil could not start in this game before. Close Lunar Client, start it again, then run Vigil <version>.
+headline Restart the game
+message Vigil could not start in this game before. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
@@ -203,8 +203,8 @@ step 3 pending |
 finished 1
 success 0
 alreadyRunning 0
-headline Restart Lunar Client to update
-message Vigil 1.0-dev.8 is running in this game. Close Lunar Client, start it again, then run Vigil <version>.
+headline Restart the game to update
+message Vigil 1.0-dev.8 is running in this game. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 file game/Vigil-1.0-dev.8.dll <bare>
 log Vigil.exe <version> (build <build>) starting
@@ -218,8 +218,8 @@ step 3 pending |
 finished 1
 success 0
 alreadyRunning 0
-headline Restart Lunar Client to update
-message Vigil 1.0-dev.8 is running in this game. Close Lunar Client, start it again, then run Vigil <version>.
+headline Restart the game to update
+message Vigil 1.0-dev.8 is running in this game. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 file game/Vigil.dll <old>
 log Vigil.exe <version> (build <build>) starting
@@ -233,8 +233,8 @@ step 3 pending |
 finished 1
 success 0
 alreadyRunning 0
-headline Restart Lunar Client to update
-message A different build of Vigil <version> is running in this game. Close Lunar Client, start it again, then run Vigil <version>.
+headline Restart the game to update
+message A different build of Vigil <version> is running in this game. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 file game/Vigil.dll <other-build>
 log Vigil.exe <version> (build <build>) starting
@@ -306,7 +306,7 @@ finished 1
 success 0
 alreadyRunning 0
 headline The game closed
-message Lunar Client exited before Vigil finished starting.
+message It closed before Vigil finished starting.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
@@ -334,7 +334,7 @@ finished 1
 success 0
 alreadyRunning 0
 headline Vigil could not start
-message The game could not load Vigil. Make sure you use the 64-bit Lunar Client and that your antivirus allows Vigil.
+message The game could not load Vigil. Make sure that it runs in 64-bit Java and that your antivirus allows Vigil.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
@@ -404,7 +404,7 @@ log could not inspect pinned taskbar shortcuts (error 2)
 log embedded runtime mismatch: exe <version>/<build>, runtime <version>/another.build
 == replace-other-build
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -424,7 +424,7 @@ finished 1
 success 0
 alreadyRunning 0
 headline Vigil could not start
-message Vigil could not update its runtime file because a game is using an older copy. Close Lunar Client and start Vigil again.
+message Vigil could not update its runtime file because a game is using an older copy. Close the game and start Vigil again.
 file data/runtime/Vigil-<version>.dll <other-build>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
@@ -443,7 +443,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == reuse-identical
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -457,7 +457,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == replace-same-version-other-bytes
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -470,7 +470,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == replace-different
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -508,7 +508,7 @@ finished 1
 success 0
 alreadyRunning 0
 headline Vigil could not start
-message Vigil could not update its runtime file because a game is using an older copy. Close Lunar Client and start Vigil again.
+message Vigil could not update its runtime file because a game is using an older copy. Close the game and start Vigil again.
 file data/runtime/Vigil-<version>.dll <old>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
@@ -568,7 +568,7 @@ pinned Vigil <version>.lnk | <work>\EXE\Vigil.exe | Vigil <version>
 pinned readme.txt | unreadable
 == pinned-collision
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -584,7 +584,7 @@ pinned Vigil <version> (3).lnk | <work>\exe\Vigil.exe | Vigil <version>
 pinned Vigil <version>.lnk | <work>\exe\Elsewhere.exe | Someone else's
 == pinned-already-named
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -598,7 +598,7 @@ log updated a pinned taskbar label to Vigil <version>
 pinned vigil <version>.LNK | <work>\exe\Vigil.exe | Vigil <version>
 == waiting-for-game
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -624,7 +624,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == not-a-game-class
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -637,7 +637,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == hidden-window
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -664,7 +664,7 @@ log could not inspect pinned taskbar shortcuts (error 2)
 log Minecraft 1.21.11 is open: left alone, this Vigil is for 1.8.9
 == another-program
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 1 active | Start Minecraft 1.8.9
 step 2 pending | 
 step 3 pending | 
 finished 0

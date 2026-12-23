@@ -9,6 +9,7 @@
 //!   vigil-app-preview --shot … --both       in memory and on the graphics card: the first is written, the second must be close
 //!   vigil-app-preview … --core V            with modern OpenGL of version V (32 for 3.2), in a context that has only that
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
+//!   vigil-app-preview … --game Vanilla      as in that game ("Lunar Client", "Vanilla", "Forge"), and not as a preview
 //!   vigil-app-preview --declarations out.txt
 //!
 //! Exit codes: 0 written or closed, 1 an output error, 2 usage, 77 no OpenGL framebuffer objects (CTest skips).
@@ -442,6 +443,8 @@ struct Preview {
     stage: Option<Stage>,
     /// The host actions the workflows compare (report, folders, new session, trace).
     actions: Vec<Vec<u8>>,
+    /// The game the pages are to believe they are in; empty: none, and they say that this is a preview.
+    game: String,
 }
 
 const DATA_DIR: &str = "C:\\Users\\you\\AppData\\Local\\Vigil";
@@ -492,7 +495,19 @@ impl Host for Preview {
             "Player latency",
         ];
         let signal = |n: &str| SignalStatus { name: n.into(), available: true, feeds: String::new() };
+        let in_game = !self.game.is_empty();
         RuntimeStatus {
+            hosted: in_game,
+            uptime_sec: if in_game { 754.0 } else { 0.0 },
+            jvm_attached: in_game,
+            client_pump: in_game,
+            pumps_per_second: if in_game { 120.0 } else { 0.0 },
+            present_hook: in_game,
+            present_slots: i32::from(in_game) * 2,
+            frames_per_second: if in_game { 144.0 } else { 0.0 },
+            input_hook: in_game,
+            menu_host: in_game,
+            other_game: Some(self.game.clone()).filter(|g| !g.is_empty() && g != "Lunar Client"),
             hypixel: true,
             server: "mc.hypixel.net".into(),
             sampler_resolved: true,
@@ -739,6 +754,7 @@ struct Options {
     fail_at: Vec<i32>,
     fail_place: u32,
     unavailable: bool,
+    game: String,
     fixed_clock: bool,
     data: String,
     restart_at: i32,
@@ -820,6 +836,7 @@ fn parse_options() -> Result<Options, u8> {
                 }
             }
             "--unavailable" => o.unavailable = true,
+            "--game" => o.game = next(),
             "--fixed-clock" => o.fixed_clock = true,
             "--data" => o.data = next(),
             "--restart-at" => o.restart_at = atoi(&next()),
@@ -1020,6 +1037,7 @@ fn main() -> ExitCode {
         faces: HashMap::new(),
         stage: None,
         actions: Vec::new(),
+        game: o.game.clone(),
     };
     p.engine.initialize();
     // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's. The declarations'

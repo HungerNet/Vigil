@@ -29,6 +29,7 @@
 
 use crate::env::Platform;
 use crate::game::{bootstrap, runtime, world_render};
+use crate::names::Named;
 use crate::{log, paths, sys};
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -55,6 +56,8 @@ struct Build {
     saves_at_close: bool,
     /// A world change ends the context the engine is told. Up to 1.0-dev.36 the old one stayed until the new world's sidebar was read.
     context_ends_with_world: bool,
+    /// It looks for the game under other names than Vigil's too (`names.rs`). Not up to 1.0-dev.38.
+    knows_other_names: bool,
     /// The skin denicker was on until the user turned it off. Up to 1.0-dev.36.
     skin_denicker_on: bool,
     settings: u32,
@@ -65,6 +68,7 @@ impl Build {
         old_switches: false,
         saves_at_close: true,
         context_ends_with_world: true,
+        knows_other_names: true,
         skin_denicker_on: false,
         settings: SETTINGS,
     };
@@ -85,6 +89,10 @@ pub(crate) fn saves_at_close() -> bool {
 
 pub(crate) fn context_ends_with_world() -> bool {
     BUILD.get().context_ends_with_world
+}
+
+pub(crate) fn knows_other_names() -> bool {
+    BUILD.get().knows_other_names
 }
 
 /// Whether the skin denicker is on until the user turns it off: never outside the replay of an older tape.
@@ -109,7 +117,7 @@ fn exchange() -> Rc<dyn Exchange> {
 
 fn with_jni<R>(f: impl FnOnce(&dyn Jni) -> R) -> R {
     let ex = exchange();
-    let jni = ReplayJni::new(&*ex);
+    let jni = Named(ReplayJni::new(&*ex));
     f(&jni)
 }
 
@@ -158,7 +166,7 @@ impl Harness {
             return;
         }
         let ex = exchange();
-        let Ok(jni) = bootstrap::attach(|_| ReplayJni::new(&*ex), 0) else { return };
+        let Ok(jni) = bootstrap::attach(|_| Named(ReplayJni::new(&*ex)), 0) else { return };
         let hwnd = platform_call(pop::FIND_GAME_WINDOW).first().map_or(0, Value::as_u64) as usize;
         if hwnd == 0 {
             bootstrap::detach();
@@ -358,6 +366,7 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
         skin_denicker_on: up_to(36, vigil.as_deref()),
         saves_at_close: tape.header_field("savesAtClose").is_some(),
         context_ends_with_world: tape.header_field("contextEndsWithWorld").is_some(),
+        knows_other_names: tape.header_field("knowsOtherNames").is_some(),
         settings: tape.header_field("settings").and_then(|n| n.parse().ok()).unwrap_or(1),
     });
     paths::set_override(Some(data.clone()));

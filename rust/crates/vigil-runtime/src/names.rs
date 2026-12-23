@@ -1,0 +1,993 @@
+//! The game's names (docs/plans/GAME_PROFILES.md). Vigil speaks of Minecraft's classes, fields and methods in the names that Lunar Client
+//! has (MCP's). The game as Mojang ships it has short, scrambled ones, and Forge has the readable classes with members called `func_…` and
+//! `field_…`: there [`Named`], between the runtime and Java, says each name as the game has it. `names/1.8.9.txt` is the table, made by
+//! `tools/names/make_names.py`.
+//!
+//! In a game with readable names it passes every call on as it is, so that Java sees the same calls with it and without it.
+//!
+//! A scrambled name is looked up in the class that *declares* the member. `Entity.entityId` is `c`, and so is another field of its subclass
+//! `EntityCreeper`: whoever asks the subclass for `c` gets the wrong one.
+
+use std::collections::HashMap;
+use std::ffi::{CStr, CString};
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
+
+const TABLE: &str = include_str!("names/1.8.9.txt");
+
+/// Whose names the game has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Naming {
+    /// Vigil's own (Lunar Client).
+    Readable,
+    /// The game as Mojang ships it.
+    Vanilla,
+    Forge,
+}
+
+static NAMING: AtomicU8 = AtomicU8::new(Naming::Readable as u8);
+
+/// From now on the game's names are these.
+pub fn set(naming: Naming) {
+    *state() = State::default();
+    NAMING.store(naming as u8, Ordering::Release);
+}
+
+/// The game by its names, for the user; None: Lunar Client.
+pub fn other_game() -> Option<&'static str> {
+    names().map(|n| if n.naming == Naming::Vanilla { "Vanilla" } else { "Forge" })
+}
+
+/// The table in use; None: the names are Vigil's own.
+fn names() -> Option<&'static Names> {
+    static VANILLA: OnceLock<Names> = OnceLock::new();
+    static FORGE: OnceLock<Names> = OnceLock::new();
+    let naming = NAMING.load(Ordering::Acquire);
+    if naming == Naming::Vanilla as u8 {
+        Some(VANILLA.get_or_init(|| Names::of(Naming::Vanilla)))
+    } else if naming == Naming::Forge as u8 {
+        Some(FORGE.get_or_init(|| Names::of(Naming::Forge)))
+    } else {
+        None
+    }
+}
+
+/// One game's names. Classes are written with slashes.
+#[derive(Debug)]
+struct Names {
+    naming: Naming,
+    /// Vigil's name of a class → the game's.
+    classes: HashMap<&'static str, &'static str>,
+    /// (the game's name of the class that declares it, Vigil's name of the member) → each type, in Vigil's names, with the game's name.
+    members: HashMap<(&'static str, &'static str), Vec<(&'static str, &'static str)>>,
+}
+
+impl Names {
+    fn of(naming: Naming) -> Names {
+        let mut names = Names { naming, classes: HashMap::new(), members: HashMap::new() };
+        let mut class = "";
+        for line in TABLE.lines().filter(|l| !l.starts_with('#')) {
+            let words: Vec<&'static str> = line.split_whitespace().collect();
+            match words[..] {
+                [readable, scrambled] => {
+                    class = if naming == Naming::Vanilla { scrambled } else { readable };
+                    names.classes.insert(readable, class);
+                }
+                [name, kind, scrambled, forge] => {
+                    let theirs = if naming == Naming::Vanilla { scrambled } else { forge };
+                    names.members.entry((class, name)).or_default().push((kind, theirs));
+                }
+                _ => {}
+            }
+        }
+        names
+    }
+
+    fn class<'a>(&self, name: &'a str) -> &'a str {
+        self.classes.get(name).copied().unwrap_or(name)
+    }
+
+    /// A field's or method's type with the game's names for the classes in it.
+    fn kind(&self, kind: &str) -> String {
+        let (mut out, mut rest) = (String::with_capacity(kind.len()), kind);
+        while let Some((before, (class, after))) = rest.split_once('L').and_then(|(b, r)| Some((b, r.split_once(';')?)))
+        {
+            out.push_str(before);
+            out.push('L');
+            out.push_str(self.class(class));
+            out.push(';');
+            rest = after;
+        }
+        out + rest
+    }
+
+    /// The game's name of a member that its class `class` declares.
+    fn member(&self, class: &str, name: &str, kind: &str) -> Option<&'static str> {
+        self.members.get(&(class, name))?.iter().find(|(k, _)| *k == kind).map(|(_, theirs)| *theirs)
+    }
+
+    /// Whether a class is the game's own, by its name. The scrambled ones are in no package, as Vigil's are.
+    fn is_the_games(&self, class: &str) -> bool {
+        class.starts_with("net/minecraft/")
+            || (self.naming == Naming::Vanilla && !class.contains('/') && !class.starts_with("Vigil"))
+    }
+}
+
+/// How a member is asked for.
+#[derive(Clone, Copy, Debug)]
+#[repr(u8)]
+enum How {
+    Method,
+    StaticMethod,
+    Field,
+    StaticField,
+}
+
+/// What an earlier lookup of the same member of the same class came to. The game's classes stay loaded, and so its ids stay valid.
+#[derive(Clone, Copy, Debug)]
+enum Found {
+    Id(usize),
+    /// Nothing above this class is the game's: Java is asked as it is.
+    Foreign,
+    Missing,
+}
+
+#[derive(Debug, Default)]
+struct State {
+    /// By the way it was asked for, the class's name, the member's and its type.
+    found: HashMap<Vec<u8>, Found>,
+    /// `java.lang.Class`'s getName, getSuperclass and getInterfaces.
+    of_class: Option<[Mid; 3]>,
+}
+
+fn state() -> MutexGuard<'static, State> {
+    static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+    STATE.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Java, spoken to in Vigil's names (module docs).
+#[derive(Debug)]
+pub struct Named<J>(pub J);
+
+impl<J: Jni> Named<J> {
+    fn ask(&self, how: How, cls: Obj, name: &CStr, sig: &CStr) -> usize {
+        match how {
+            How::Method => self.0.get_method_id(cls, name, sig).0,
+            How::StaticMethod => self.0.get_static_method_id(cls, name, sig).0,
+            How::Field => self.0.get_field_id(cls, name, sig).0,
+            How::StaticField => self.0.get_static_field_id(cls, name, sig).0,
+        }
+    }
+
+    /// `Get…ID` in the game's names. 0 leaves Java's exception pending, as there.
+    fn id(&self, how: How, cls: Obj, name: &CStr, sig: &CStr) -> usize {
+        let Some(names) = names() else { return self.ask(how, cls, name, sig) };
+        let (Ok(member), Ok(kind)) = (name.to_str(), sig.to_str()) else { return self.ask(how, cls, name, sig) };
+        let Ok(theirs) = CString::new(names.kind(kind)) else { return self.ask(how, cls, name, sig) };
+        if cls.is_null() || member == "<init>" {
+            return self.ask(how, cls, name, &theirs);
+        }
+        if self.0.exception_check() {
+            return 0; // Java has to be asked more than once, which it does not allow then.
+        }
+        let Some(of_class) = self.of_class(cls) else { return 0 };
+        let class = self.class_name(of_class, cls);
+        let key = [&[how as u8][..], class.as_bytes(), &[0], name.to_bytes_with_nul(), sig.to_bytes()].concat();
+        let known = state().found.get(&key).copied();
+        let found = match known {
+            Some(found) => found,
+            None => {
+                let found = self.search(names, of_class, how, cls, (member, kind), &theirs);
+                state().found.insert(key, found);
+                found
+            }
+        };
+        match found {
+            Found::Id(id) => id,
+            Found::Foreign => self.ask(how, cls, name, &theirs),
+            // What `java.lang.Object` has, every class has; for the rest it gives the same exception as a readable game.
+            Found::Missing => {
+                let object = self.0.find_class(c"java/lang/Object");
+                let id = if object.is_null() { 0 } else { self.ask(how, object, name, &theirs) };
+                self.0.delete_local_ref(object);
+                id
+            }
+        }
+    }
+
+    /// Finds the class at or above `cls` that declares the member, and asks that one.
+    fn search(&self, names: &Names, of: [Mid; 3], how: How, cls: Obj, what: (&str, &str), theirs: &CStr) -> Found {
+        if self.0.push_local_frame(64) != 0 {
+            self.0.exception_clear();
+            return Found::Missing;
+        }
+        let classes = self.above(of, cls);
+        let declared = classes.iter().find_map(|(c, class)| Some((*c, names.member(class, what.0, what.1)?)));
+        let found = match declared {
+            Some((c, name)) => {
+                let name = CString::new(name).unwrap_or_default();
+                match self.ask(how, c, &name, theirs) {
+                    0 => {
+                        self.0.exception_clear();
+                        Found::Missing
+                    }
+                    id => Found::Id(id),
+                }
+            }
+            None if classes.iter().any(|(_, class)| names.is_the_games(class)) => Found::Missing,
+            None => Found::Foreign,
+        };
+        self.0.pop_local_frame(Obj::NULL);
+        found
+    }
+
+    /// `cls` and all above it, each with its name, in the order in which Java looks: the superclasses, then the interfaces.
+    fn above(&self, of: [Mid; 3], cls: Obj) -> Vec<(Obj, String)> {
+        let [_, superclass, interfaces] = of;
+        let mut classes: Vec<(Obj, String)> = Vec::new();
+        let mut next = cls;
+        while !next.is_null() {
+            classes.push((next, self.class_name(of, next)));
+            next = self.0.call_object_method(next, superclass, &[]);
+            if self.failed() {
+                break;
+            }
+        }
+        let mut k = 0;
+        while k < classes.len() {
+            let list = self.0.call_object_method(classes[k].0, interfaces, &[]);
+            let count = if self.failed() || list.is_null() { 0 } else { self.0.get_array_length(list) };
+            for i in 0..count {
+                let c = self.0.get_object_array_element(list, i);
+                let name = self.class_name(of, c);
+                if !classes.iter().any(|(_, seen)| *seen == name) {
+                    classes.push((c, name));
+                }
+            }
+            k += 1;
+        }
+        classes
+    }
+
+    fn failed(&self) -> bool {
+        vigil_jni::jni::jni_failed(&self.0)
+    }
+
+    /// The ids of `java.lang.Class`, which `cls` is an instance of.
+    fn of_class(&self, cls: Obj) -> Option<[Mid; 3]> {
+        if let Some(ids) = state().of_class {
+            return Some(ids);
+        }
+        let class = self.0.get_object_class(cls);
+        let ids = [
+            (c"getName", c"()Ljava/lang/String;"),
+            (c"getSuperclass", c"()Ljava/lang/Class;"),
+            (c"getInterfaces", c"()[Ljava/lang/Class;"),
+        ]
+        .map(|(name, sig)| if self.0.exception_check() { Mid::NULL } else { self.0.get_method_id(class, name, sig) });
+        self.0.delete_local_ref(class);
+        if ids.iter().any(|id| id.is_null()) {
+            return None;
+        }
+        state().of_class = Some(ids);
+        Some(ids)
+    }
+
+    /// A class's name with slashes; empty when Java does not say.
+    fn class_name(&self, of: [Mid; 3], cls: Obj) -> String {
+        let name = self.0.call_object_method(cls, of[0], &[]);
+        if self.failed() || name.is_null() {
+            return String::new();
+        }
+        let text = vigil_jni::jni::jstring_to_utf8(&self.0, name);
+        self.0.delete_local_ref(name);
+        String::from_utf8_lossy(&text).replace('.', "/")
+    }
+}
+
+impl<J: Jni> Jni for Named<J> {
+    fn find_class(&self, name: &CStr) -> Obj {
+        let theirs = names().and_then(|n| CString::new(n.class(name.to_str().ok()?)).ok());
+        self.0.find_class(theirs.as_deref().unwrap_or(name))
+    }
+
+    fn get_method_id(&self, cls: Obj, name: &CStr, sig: &CStr) -> Mid {
+        Mid(self.id(How::Method, cls, name, sig))
+    }
+    fn get_static_method_id(&self, cls: Obj, name: &CStr, sig: &CStr) -> Mid {
+        Mid(self.id(How::StaticMethod, cls, name, sig))
+    }
+    fn get_field_id(&self, cls: Obj, name: &CStr, sig: &CStr) -> Fid {
+        Fid(self.id(How::Field, cls, name, sig))
+    }
+    fn get_static_field_id(&self, cls: Obj, name: &CStr, sig: &CStr) -> Fid {
+        Fid(self.id(How::StaticField, cls, name, sig))
+    }
+
+    /// A text that is the whole name of a class of the game (`net.minecraft.entity.Entity`) is for a class loader.
+    fn new_string_utf(&self, bytes: &[u8]) -> Obj {
+        let theirs = names().filter(|_| bytes.starts_with(b"net.minecraft.")).and_then(|n| {
+            let class = std::str::from_utf8(bytes).ok()?.replace('.', "/");
+            Some(n.classes.get(class.as_str())?.replace('/', "."))
+        });
+        self.0.new_string_utf(theirs.as_deref().map_or(bytes, str::as_bytes))
+    }
+
+    fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj {
+        let theirs = names().and_then(|n| in_their_names(n, bytes));
+        self.0.define_class(name, loader, theirs.as_deref().unwrap_or(bytes))
+    }
+
+    fn get_object_class(&self, obj: Obj) -> Obj {
+        self.0.get_object_class(obj)
+    }
+    fn call_object_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> Obj {
+        self.0.call_object_method(obj, mid, args)
+    }
+    fn call_boolean_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> bool {
+        self.0.call_boolean_method(obj, mid, args)
+    }
+    fn call_int_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> i32 {
+        self.0.call_int_method(obj, mid, args)
+    }
+    fn call_float_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> f32 {
+        self.0.call_float_method(obj, mid, args)
+    }
+    fn call_double_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> f64 {
+        self.0.call_double_method(obj, mid, args)
+    }
+    fn call_void_method(&self, obj: Obj, mid: Mid, args: &[Arg]) {
+        self.0.call_void_method(obj, mid, args);
+    }
+    fn call_static_object_method(&self, cls: Obj, mid: Mid, args: &[Arg]) -> Obj {
+        self.0.call_static_object_method(cls, mid, args)
+    }
+    fn call_static_int_method(&self, cls: Obj, mid: Mid, args: &[Arg]) -> i32 {
+        self.0.call_static_int_method(cls, mid, args)
+    }
+    fn call_static_void_method(&self, cls: Obj, mid: Mid, args: &[Arg]) {
+        self.0.call_static_void_method(cls, mid, args);
+    }
+    fn new_object(&self, cls: Obj, mid: Mid, args: &[Arg]) -> Obj {
+        self.0.new_object(cls, mid, args)
+    }
+    fn get_object_field(&self, obj: Obj, fid: Fid) -> Obj {
+        self.0.get_object_field(obj, fid)
+    }
+    fn get_boolean_field(&self, obj: Obj, fid: Fid) -> bool {
+        self.0.get_boolean_field(obj, fid)
+    }
+    fn get_int_field(&self, obj: Obj, fid: Fid) -> i32 {
+        self.0.get_int_field(obj, fid)
+    }
+    fn get_float_field(&self, obj: Obj, fid: Fid) -> f32 {
+        self.0.get_float_field(obj, fid)
+    }
+    fn get_double_field(&self, obj: Obj, fid: Fid) -> f64 {
+        self.0.get_double_field(obj, fid)
+    }
+    fn get_static_object_field(&self, cls: Obj, fid: Fid) -> Obj {
+        self.0.get_static_object_field(cls, fid)
+    }
+    fn set_object_field(&self, obj: Obj, fid: Fid, value: Obj) {
+        self.0.set_object_field(obj, fid, value);
+    }
+    fn new_global_ref(&self, obj: Obj) -> Obj {
+        self.0.new_global_ref(obj)
+    }
+    fn delete_global_ref(&self, obj: Obj) {
+        self.0.delete_global_ref(obj);
+    }
+    fn delete_local_ref(&self, obj: Obj) {
+        self.0.delete_local_ref(obj);
+    }
+    fn new_local_ref(&self, obj: Obj) -> Obj {
+        self.0.new_local_ref(obj)
+    }
+    fn new_weak_global_ref(&self, obj: Obj) -> Obj {
+        self.0.new_weak_global_ref(obj)
+    }
+    fn delete_weak_global_ref(&self, obj: Obj) {
+        self.0.delete_weak_global_ref(obj);
+    }
+    fn is_same_object(&self, a: Obj, b: Obj) -> bool {
+        self.0.is_same_object(a, b)
+    }
+    fn is_instance_of(&self, obj: Obj, cls: Obj) -> bool {
+        self.0.is_instance_of(obj, cls)
+    }
+    fn exception_check(&self) -> bool {
+        self.0.exception_check()
+    }
+    fn exception_clear(&self) {
+        self.0.exception_clear();
+    }
+    fn exception_occurred(&self) -> Obj {
+        self.0.exception_occurred()
+    }
+    fn get_string_utf_chars(&self, s: Obj) -> Option<Utf> {
+        self.0.get_string_utf_chars(s)
+    }
+    fn release_string_utf_chars(&self, s: Obj, chars: &Utf) {
+        self.0.release_string_utf_chars(s, chars);
+    }
+    fn get_array_length(&self, arr: Obj) -> i32 {
+        self.0.get_array_length(arr)
+    }
+    fn get_object_array_element(&self, arr: Obj, index: i32) -> Obj {
+        self.0.get_object_array_element(arr, index)
+    }
+    fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32 {
+        self.0.register_natives(cls, methods)
+    }
+    fn push_local_frame(&self, capacity: i32) -> i32 {
+        self.0.push_local_frame(capacity)
+    }
+    fn pop_local_frame(&self, result: Obj) -> Obj {
+        self.0.pop_local_frame(result)
+    }
+}
+
+/// An entry of a compiled class's constant pool, as far as names go through it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Constant {
+    Text(String),
+    Class(u16),
+    /// A field or method: its class, its name and type.
+    Member(u8, u16, u16),
+    NameAndType(u16, u16),
+    /// Everything else, with its bytes; and the unused place behind a long or double.
+    Other(Vec<u8>),
+}
+
+/// Reads a compiled class from front to back; None at its end.
+struct Bytes<'a>(&'a [u8]);
+
+impl<'a> Bytes<'a> {
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+        let (taken, rest) = self.0.split_at_checked(n)?;
+        self.0 = rest;
+        Some(taken)
+    }
+    fn u16(&mut self) -> Option<u16> {
+        self.take(2).map(|b| u16::from_be_bytes([b[0], b[1]]))
+    }
+}
+
+/// One of Vigil's compiled classes (`java/src`) in the game's names: the classes it uses, their types, the members it calls, and the methods
+/// with which it replaces the game's. None when nothing changes, or when it is no class. Its attributes that only a debugger reads stay.
+fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut r = Bytes(bytes);
+    let head = r.take(8)?;
+    let mut pool = vec![Constant::Other(Vec::new())]; // 0 is nothing.
+    let count = usize::from(r.u16()?);
+    while pool.len() < count {
+        let tag = r.take(1)?[0];
+        let entry = match tag {
+            1 => {
+                let n = r.u16()?;
+                Constant::Text(String::from_utf8(r.take(usize::from(n))?.to_vec()).ok()?)
+            }
+            7 => Constant::Class(r.u16()?),
+            9..=11 => Constant::Member(tag, r.u16()?, r.u16()?),
+            12 => Constant::NameAndType(r.u16()?, r.u16()?),
+            _ => {
+                let n = match tag {
+                    8 | 16 | 19 | 20 => 2,
+                    15 => 3,
+                    3 | 4 | 17 | 18 => 4,
+                    5 | 6 => 8,
+                    _ => return None,
+                };
+                Constant::Other([&[tag], r.take(n)?].concat())
+            }
+        };
+        let double = matches!(tag, 5 | 6);
+        pool.push(entry);
+        if double {
+            pool.push(Constant::Other(Vec::new()));
+        }
+    }
+    let before = pool.clone();
+    let text = |i: u16| match before.get(usize::from(i)) {
+        Some(Constant::Text(t)) => Some(t.as_str()),
+        _ => None,
+    };
+    let class = |i: u16| match before.get(usize::from(i)) {
+        Some(Constant::Class(n)) => text(*n),
+        _ => None,
+    };
+    let member = |owner: &str, name: &str, kind: &str| names.member(names.class(owner), name, kind);
+    let add = |pool: &mut Vec<Constant>, c: Constant| {
+        let at = pool.iter().position(|p| *p == c).unwrap_or_else(|| {
+            pool.push(c);
+            pool.len() - 1
+        });
+        u16::try_from(at).ok()
+    };
+    for i in 1..before.len() {
+        match before[i] {
+            Constant::Class(n) => {
+                let name = text(n)?;
+                let theirs = if name.starts_with('[') { names.kind(name) } else { names.class(name).to_owned() };
+                pool[i] = Constant::Class(add(&mut pool, Constant::Text(theirs))?);
+            }
+            Constant::Member(tag, owner, at) => {
+                let Some(Constant::NameAndType(n, k)) = before.get(usize::from(at)) else { return None };
+                let (name, kind) = (text(*n)?, text(*k)?);
+                let theirs = member(class(owner)?, name, kind).unwrap_or(name).to_owned();
+                let n = add(&mut pool, Constant::Text(theirs))?;
+                let k = add(&mut pool, Constant::Text(names.kind(kind)))?;
+                pool[i] = Constant::Member(tag, owner, add(&mut pool, Constant::NameAndType(n, k))?);
+            }
+            _ => {}
+        }
+    }
+    // Access, this class, the class above it, its interfaces; then its fields and its methods.
+    let mut body = Vec::new();
+    let start = r.take(6)?;
+    body.extend_from_slice(start);
+    let above = class(u16::from_be_bytes([start[4], start[5]]))?;
+    let interfaces = r.u16()?;
+    body.extend_from_slice(&interfaces.to_be_bytes());
+    body.extend_from_slice(r.take(usize::from(interfaces) * 2)?);
+    for _ in 0..2 {
+        let members = r.u16()?;
+        body.extend_from_slice(&members.to_be_bytes());
+        for _ in 0..members {
+            body.extend_from_slice(r.take(2)?);
+            let (name, kind) = (text(r.u16()?)?, text(r.u16()?)?);
+            let theirs = member(above, name, kind).unwrap_or(name).to_owned();
+            body.extend_from_slice(&add(&mut pool, Constant::Text(theirs))?.to_be_bytes());
+            body.extend_from_slice(&add(&mut pool, Constant::Text(names.kind(kind)))?.to_be_bytes());
+            let attributes = r.u16()?;
+            body.extend_from_slice(&attributes.to_be_bytes());
+            for _ in 0..attributes {
+                body.extend_from_slice(r.take(2)?);
+                let n = r.take(4)?;
+                body.extend_from_slice(n);
+                body.extend_from_slice(r.take(u32::from_be_bytes([n[0], n[1], n[2], n[3]]) as usize)?);
+            }
+        }
+    }
+    if pool == before {
+        return None;
+    }
+    let mut out = head.to_vec();
+    out.extend_from_slice(&u16::try_from(pool.len()).ok()?.to_be_bytes());
+    for c in &pool[1..] {
+        match c {
+            Constant::Text(t) => {
+                out.push(1);
+                out.extend_from_slice(&u16::try_from(t.len()).ok()?.to_be_bytes());
+                out.extend_from_slice(t.as_bytes());
+            }
+            Constant::Class(n) => {
+                out.push(7);
+                out.extend_from_slice(&n.to_be_bytes());
+            }
+            Constant::Member(tag, a, b) => {
+                out.push(*tag);
+                out.extend_from_slice(&a.to_be_bytes());
+                out.extend_from_slice(&b.to_be_bytes());
+            }
+            Constant::NameAndType(a, b) => {
+                out.push(12);
+                out.extend_from_slice(&a.to_be_bytes());
+                out.extend_from_slice(&b.to_be_bytes());
+            }
+            Constant::Other(bytes) => out.extend_from_slice(bytes),
+        }
+    }
+    out.extend_from_slice(&body);
+    out.extend_from_slice(r.0);
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::bytecode::{
+        VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_MENU_SCREEN, VIGIL_RENDER_GLOBAL, VIGIL_SHUTDOWN,
+    };
+    use std::cell::{Cell, RefCell};
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    const ENTITY: &str = "net/minecraft/entity/Entity";
+    const RENDER: &str = "(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V";
+
+    #[test]
+    fn a_name_in_each_game() {
+        let (vanilla, forge) = (Names::of(Naming::Vanilla), Names::of(Naming::Forge));
+        assert_eq!((vanilla.class(ENTITY), forge.class(ENTITY)), ("pk", ENTITY));
+        assert_eq!(vanilla.class("java/util/List"), "java/util/List");
+        assert_eq!(vanilla.kind(RENDER), "(Lpk;Lbia;F)V");
+        assert_eq!(forge.kind(RENDER), RENDER);
+        assert_eq!(
+            vanilla.kind("(I[[Lnet/minecraft/entity/Entity;Ljava/lang/String;)J"),
+            "(I[[Lpk;Ljava/lang/String;)J"
+        );
+        assert_eq!((vanilla.kind("D").as_str(), vanilla.kind("()V").as_str()), ("D", "()V"));
+        assert_eq!(vanilla.member("pk", "entityId", "I"), Some("c"));
+        assert_eq!(forge.member(ENTITY, "entityId", "I"), Some("field_145783_c"));
+        assert_eq!(vanilla.member("pk", "entityId", "J"), None);
+        assert_eq!(vanilla.member("bfr", "renderEntities", RENDER), Some("a"));
+        for (class, theirs) in [("pk", true), ("net/minecraft/client/main/Main", true), ("VigilMenuScreen", false)] {
+            assert_eq!(vanilla.is_the_games(class), theirs, "{class}");
+        }
+        assert!(!vanilla.is_the_games("java/lang/Object") && !forge.is_the_games("pk") && forge.is_the_games(ENTITY));
+    }
+
+    /// A small Java: classes with their members, looked up as Java does, and an exception that stays until it is cleared.
+    #[derive(Default)]
+    struct Java {
+        /// An id is 100 × the class + the member + 1.
+        classes: Vec<Class>,
+        texts: RefCell<Vec<String>>,
+        lists: RefCell<Vec<Vec<usize>>>,
+        pending: Cell<bool>,
+        /// Lookups that reached Java.
+        asked: Cell<usize>,
+        defined: RefCell<Vec<u8>>,
+    }
+
+    /// Name, superclass, interfaces, members as (kind of lookup, name, type).
+    type Class = (&'static str, Option<usize>, Vec<usize>, Vec<(How, &'static str, &'static str)>);
+
+    /// Class `i` is object `i + 1`; texts and lists have ranges of their own.
+    const TEXT: usize = 10_000;
+    const LIST: usize = 20_000;
+
+    impl Java {
+        fn class(&self, name: &str) -> Obj {
+            Obj(self.classes.iter().position(|c| c.0 == name).unwrap_or_else(|| panic!("{name}")) + 1)
+        }
+        fn find(&self, how: How, class: usize, name: &str, sig: &str) -> Option<usize> {
+            let (_, above, interfaces, members) = &self.classes[class];
+            let own = members.iter().position(|m| m.0 as u8 == how as u8 && (m.1, m.2) == (name, sig));
+            if let Some(k) = own {
+                return Some(class * 100 + k + 1);
+            }
+            interfaces.iter().chain(above).find_map(|&c| self.find(how, c, name, sig))
+        }
+        fn id(&self, how: How, cls: Obj, name: &CStr, sig: &CStr) -> usize {
+            assert!(!self.pending.get(), "a lookup with an exception pending");
+            self.asked.set(self.asked.get() + 1);
+            let found = self.find(how, cls.0 - 1, name.to_str().unwrap(), sig.to_str().unwrap());
+            self.pending.set(found.is_none());
+            found.unwrap_or(0)
+        }
+        fn text(&self, s: &str) -> Obj {
+            self.texts.borrow_mut().push(s.to_owned());
+            Obj(TEXT + self.texts.borrow().len() - 1)
+        }
+    }
+
+    #[rustfmt::skip]
+    impl Jni for Java {
+        fn find_class(&self, name: &CStr) -> Obj { self.class(&name.to_str().unwrap().replace('/', ".")) }
+        fn get_object_class(&self, _: Obj) -> Obj { self.class("java.lang.Class") }
+        fn get_method_id(&self, c: Obj, n: &CStr, s: &CStr) -> Mid { Mid(self.id(How::Method, c, n, s)) }
+        fn get_static_method_id(&self, c: Obj, n: &CStr, s: &CStr) -> Mid { Mid(self.id(How::StaticMethod, c, n, s)) }
+        fn get_field_id(&self, c: Obj, n: &CStr, s: &CStr) -> Fid { Fid(self.id(How::Field, c, n, s)) }
+        fn get_static_field_id(&self, c: Obj, n: &CStr, s: &CStr) -> Fid { Fid(self.id(How::StaticField, c, n, s)) }
+        fn call_object_method(&self, obj: Obj, mid: Mid, _: &[Arg]) -> Obj {
+            let class = &self.classes[obj.0 - 1];
+            match self.classes[mid.0 / 100].3[mid.0 % 100 - 1].1 {
+                "getName" => self.text(class.0),
+                "getSuperclass" => class.1.map_or(Obj::NULL, |c| Obj(c + 1)),
+                "getInterfaces" => {
+                    self.lists.borrow_mut().push(class.2.clone());
+                    Obj(LIST + self.lists.borrow().len() - 1)
+                }
+                other => panic!("{other}"),
+            }
+        }
+        fn get_array_length(&self, list: Obj) -> i32 { self.lists.borrow()[list.0 - LIST].len() as i32 }
+        fn get_object_array_element(&self, list: Obj, i: i32) -> Obj { Obj(self.lists.borrow()[list.0 - LIST][i as usize] + 1) }
+        fn get_string_utf_chars(&self, s: Obj) -> Option<Utf> {
+            Some(Utf { ptr: 0, bytes: self.texts.borrow()[s.0 - TEXT].clone().into_bytes() })
+        }
+        fn release_string_utf_chars(&self, _: Obj, _: &Utf) {}
+        fn new_string_utf(&self, bytes: &[u8]) -> Obj { self.text(std::str::from_utf8(bytes).unwrap()) }
+        fn define_class(&self, _: &CStr, _: Obj, bytes: &[u8]) -> Obj { *self.defined.borrow_mut() = bytes.to_vec(); Obj(1) }
+        fn exception_check(&self) -> bool { self.pending.get() }
+        fn exception_clear(&self) { self.pending.set(false) }
+        fn delete_local_ref(&self, _: Obj) {}
+        fn push_local_frame(&self, _: i32) -> i32 { 0 }
+        fn pop_local_frame(&self, _: Obj) -> Obj { Obj::NULL }
+
+        fn call_boolean_method(&self, _: Obj, _: Mid, _: &[Arg]) -> bool { unreachable!() }
+        fn call_int_method(&self, _: Obj, _: Mid, _: &[Arg]) -> i32 { unreachable!() }
+        fn call_float_method(&self, _: Obj, _: Mid, _: &[Arg]) -> f32 { unreachable!() }
+        fn call_double_method(&self, _: Obj, _: Mid, _: &[Arg]) -> f64 { unreachable!() }
+        fn call_void_method(&self, _: Obj, _: Mid, _: &[Arg]) { unreachable!() }
+        fn call_static_object_method(&self, _: Obj, _: Mid, _: &[Arg]) -> Obj { unreachable!() }
+        fn call_static_int_method(&self, _: Obj, _: Mid, _: &[Arg]) -> i32 { unreachable!() }
+        fn call_static_void_method(&self, _: Obj, _: Mid, _: &[Arg]) { unreachable!() }
+        fn new_object(&self, _: Obj, _: Mid, _: &[Arg]) -> Obj { unreachable!() }
+        fn get_object_field(&self, _: Obj, _: Fid) -> Obj { unreachable!() }
+        fn get_boolean_field(&self, _: Obj, _: Fid) -> bool { unreachable!() }
+        fn get_int_field(&self, _: Obj, _: Fid) -> i32 { unreachable!() }
+        fn get_float_field(&self, _: Obj, _: Fid) -> f32 { unreachable!() }
+        fn get_double_field(&self, _: Obj, _: Fid) -> f64 { unreachable!() }
+        fn get_static_object_field(&self, _: Obj, _: Fid) -> Obj { unreachable!() }
+        fn set_object_field(&self, _: Obj, _: Fid, _: Obj) { unreachable!() }
+        fn new_global_ref(&self, _: Obj) -> Obj { unreachable!() }
+        fn delete_global_ref(&self, _: Obj) { unreachable!() }
+        fn new_local_ref(&self, _: Obj) -> Obj { unreachable!() }
+        fn new_weak_global_ref(&self, _: Obj) -> Obj { unreachable!() }
+        fn delete_weak_global_ref(&self, _: Obj) { unreachable!() }
+        fn is_same_object(&self, _: Obj, _: Obj) -> bool { unreachable!() }
+        fn is_instance_of(&self, _: Obj, _: Obj) -> bool { unreachable!() }
+        fn exception_occurred(&self) -> Obj { unreachable!() }
+        fn register_natives(&self, _: Obj, _: &[Native]) -> i32 { unreachable!() }
+    }
+
+    /// Lunar Client's, Vanilla's and Forge's names in one Java: an entity, a creeper with a field of its own under the entity's short
+    /// name (as in the real game), a mod's creeper, and what is not the game's.
+    fn java() -> Java {
+        use How::{Field, Method, StaticMethod};
+        let (class, text) = ("()Ljava/lang/Class;", "()Ljava/lang/String;");
+        Java {
+            classes: vec![
+                ("java.lang.Object", None, vec![], vec![(Method, "toString", text)]),
+                (
+                    "java.lang.Class",
+                    Some(0),
+                    vec![],
+                    vec![
+                        (Method, "getName", text),
+                        (Method, "getSuperclass", class),
+                        (Method, "getInterfaces", "()[Ljava/lang/Class;"),
+                    ],
+                ),
+                ("m", None, vec![], vec![(Method, "e_", text)]),
+                ("pk", Some(0), vec![2], vec![(Field, "c", "I"), (Method, "a", "(I)V"), (Field, "o", "Ladm;")]),
+                ("vn", Some(3), vec![], vec![(Field, "c", "I"), (Method, "<init>", "(Ladm;)V"), (Method, "a", "()V")]),
+                ("some.mod.Creeper", Some(4), vec![], vec![(Field, "c", "I")]),
+                ("java.util.ArrayList", Some(0), vec![], vec![(Method, "size", "()I"), (Method, "a", "()V")]),
+                (
+                    "VigilHitboxInstaller",
+                    Some(0),
+                    vec![],
+                    vec![(StaticMethod, "copyRenderGlobalFields", "(Lbfr;Lbfr;)V")],
+                ),
+                (
+                    "net.minecraft.entity.Entity",
+                    Some(0),
+                    vec![],
+                    vec![(Field, "field_145783_c", "I"), (Field, "entityId", "I")],
+                ),
+            ],
+            ..Java::default()
+        }
+    }
+
+    /// One test, since the names in use are the process's.
+    #[test]
+    fn a_member_is_asked_from_the_class_that_declares_it() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+        let named = Named(java());
+        let class = |name: &str| named.0.class(name);
+        let entity_id = |of: &str| named.get_field_id(class(of), c"entityId", c"I");
+
+        // Readable names: Java is asked once, in Vigil's words.
+        assert_eq!(entity_id("net.minecraft.entity.Entity"), Fid(802));
+        assert_eq!(named.0.asked.get(), 1);
+        named.new_string_utf(b"net.minecraft.entity.Entity");
+        named.define_class(c"VigilRenderGlobal", Obj(1), VIGIL_RENDER_GLOBAL);
+        assert_eq!(*named.0.defined.borrow(), VIGIL_RENDER_GLOBAL);
+        assert!(entity_id("pk").is_null() && named.exception_check());
+        named.exception_clear();
+
+        set(Naming::Vanilla);
+        // The entity's own `c`, also through a creeper or a mod's, which have another.
+        for of in ["pk", "vn", "some.mod.Creeper"] {
+            assert_eq!(entity_id(of), Fid(301), "{of}");
+        }
+        let asked = named.0.asked.get();
+        assert_eq!(entity_id("vn"), Fid(301));
+        assert_eq!(named.0.asked.get(), asked, "remembered");
+        let world = c"Lnet/minecraft/world/World;";
+        assert_eq!(named.get_field_id(class("vn"), c"worldObj", world), Fid(303));
+        assert_eq!(
+            named.get_method_id(class("vn"), c"getName", c"()Ljava/lang/String;"),
+            Mid(201),
+            "from an interface"
+        );
+        assert_eq!(named.get_method_id(class("vn"), c"toString", c"()Ljava/lang/String;"), Mid(1), "from Object");
+        assert_eq!(named.get_method_id(class("vn"), c"<init>", c"(Lnet/minecraft/world/World;)V"), Mid(402));
+
+        // Not there: null with the exception, each time; and an unknown name never finds another member that has it.
+        for (name, sig) in [(c"noSuchThing", c"()V"), (c"a", c"()V"), (c"isSneaking", c"()Z")] {
+            for _ in 0..2 {
+                assert!(named.get_method_id(class("vn"), name, sig).is_null() && named.exception_check(), "{name:?}");
+                assert!(named.get_method_id(class("vn"), name, sig).is_null(), "asked with the exception pending");
+                named.exception_clear();
+            }
+        }
+        assert!(named.get_static_field_id(class("vn"), c"entityId", c"I").is_null() && named.exception_check());
+        named.exception_clear();
+
+        // Java's own and Vigil's: their names, the game's types.
+        assert_eq!(named.get_method_id(class("java.util.ArrayList"), c"size", c"()I"), Mid(601));
+        assert_eq!(named.get_method_id(class("java.util.ArrayList"), c"a", c"()V"), Mid(602));
+        let copy = c"(Lnet/minecraft/client/renderer/RenderGlobal;Lnet/minecraft/client/renderer/RenderGlobal;)V";
+        let id = named.get_static_method_id(class("VigilHitboxInstaller"), c"copyRenderGlobalFields", copy);
+        assert_eq!(id, Mid(701));
+
+        assert_eq!(named.find_class(c"net/minecraft/entity/Entity"), class("pk"));
+        assert_eq!(named.find_class(c"java/lang/Object"), class("java.lang.Object"));
+        for text in
+            [&b"net.minecraft.entity.Entity"[..], b"a chat line about net.minecraft.entity.Entity", b"net.minecraft."]
+        {
+            named.new_string_utf(text);
+        }
+        assert_eq!(
+            named.0.texts.borrow()[named.0.texts.borrow().len() - 3..],
+            ["pk", "a chat line about net.minecraft.entity.Entity", "net.minecraft."]
+        );
+        named.define_class(c"VigilRenderGlobal", Obj(1), VIGIL_RENDER_GLOBAL);
+        assert!(parts(&named.0.defined.borrow()).0.contains("bfr"));
+
+        set(Naming::Forge);
+        assert_eq!(entity_id("net.minecraft.entity.Entity"), Fid(801));
+        set(Naming::Readable);
+        assert_eq!(entity_id("net.minecraft.entity.Entity"), Fid(802));
+    }
+
+    /// The texts `c"…"` in the runtime's source, without its tests.
+    fn literals() -> BTreeSet<String> {
+        fn files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    files(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        let mut sources = Vec::new();
+        files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("game"), &mut sources);
+        assert!(sources.len() > 10);
+        let mut out = BTreeSet::new();
+        for source in sources {
+            let text = std::fs::read_to_string(source).unwrap();
+            let text = text.split("#[cfg(test)]\nmod ").next().unwrap().split("#[cfg(test)]\r\nmod ").next().unwrap();
+            for part in text.split("c\"").skip(1) {
+                out.insert(part.split('"').next().unwrap().to_owned());
+            }
+        }
+        out
+    }
+
+    /// Whoever lets Vigil use another class or member of the game adds it to `tools/names/asked-1.8.9.txt` and makes the table again.
+    #[test]
+    fn the_table_has_every_name_vigil_uses() {
+        let names = Names::of(Naming::Vanilla);
+        let members: BTreeSet<&str> = names.members.keys().map(|(_, name)| *name).collect();
+        let mut missing = Vec::new();
+        for text in literals() {
+            // A class's name, or a type: every class of the game in it becomes one without a package.
+            if names.kind(names.class(&text)).contains("net/minecraft/") {
+                missing.push(text);
+                continue;
+            }
+            let word = text.len() > 2 && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            if word && !members.contains(text.as_str()) && !NOT_THE_GAMES.contains(&text.as_str()) {
+                missing.push(text);
+            }
+        }
+        assert!(missing.is_empty(), "{missing:?}");
+    }
+
+    /// Java's, its libraries' and Vigil's own.
+    #[rustfmt::skip]
+    const NOT_THE_GAMES: &[&str] = &[
+        "addShutdownHook", "fromString", "get", "getAllStackTraces", "getClass", "getClassLoader", "getContextClassLoader", "getRuntime",
+        "hasNext", "iterator", "keySet", "loadClass", "next", "size", "toArray", "toString",
+        // authlib's GameProfile
+        "getId", "getProperties",
+        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
+        "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeClientPump", "nativeInstallRenderGlobal", "nativeShutdown",
+    ];
+
+    /// The texts of a compiled class that something refers to: (its classes, "class.name type" of its uses, "name type" of its methods).
+    fn parts(bytes: &[u8]) -> (BTreeSet<String>, BTreeSet<String>, BTreeSet<String>) {
+        let u16_at = |i: usize| usize::from(u16::from_be_bytes([bytes[i], bytes[i + 1]]));
+        let (mut at, mut offsets) = (10, vec![0]);
+        while offsets.len() < u16_at(8) {
+            offsets.push(at);
+            at += match bytes[at] {
+                1 => 3 + u16_at(at + 1),
+                7 | 8 => 3,
+                3 | 4 | 9..=12 => 5,
+                tag => panic!("{tag}"),
+            };
+        }
+        let text = |i: usize| {
+            let o = offsets[i];
+            assert_eq!(bytes[o], 1);
+            String::from_utf8(bytes[o + 3..o + 3 + u16_at(o + 1)].to_vec()).unwrap()
+        };
+        let class = |i: usize| text(u16_at(offsets[i] + 1));
+        let (mut classes, mut uses, mut methods) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+        for (i, &o) in offsets.iter().enumerate().skip(1) {
+            match bytes[o] {
+                7 => {
+                    classes.insert(class(i));
+                }
+                9..=11 => {
+                    let nt = offsets[u16_at(o + 3)];
+                    uses.insert(format!("{}.{} {}", class(u16_at(o + 1)), text(u16_at(nt + 1)), text(u16_at(nt + 3))));
+                }
+                _ => {}
+            }
+        }
+        at += 6;
+        at += 2 + 2 * u16_at(at);
+        assert_eq!(u16_at(at), 0, "fields");
+        at += 2;
+        let count = u16_at(at);
+        at += 2;
+        for _ in 0..count {
+            methods.insert(format!("{} {}", text(u16_at(at + 2)), text(u16_at(at + 4))));
+            let attributes = u16_at(at + 6);
+            at += 8;
+            for _ in 0..attributes {
+                at += 6 + (u16_at(at + 2) << 16) + u16_at(at + 4);
+            }
+        }
+        assert_eq!((u16_at(at), at + 2), (0, bytes.len()), "its own attributes");
+        (classes, uses, methods)
+    }
+
+    #[test]
+    fn vigils_classes_in_the_games_names() {
+        let (vanilla, forge) = (Names::of(Naming::Vanilla), Names::of(Naming::Forge));
+        let has =
+            |set: &BTreeSet<String>, all: &[&str]| all.iter().for_each(|t| assert!(set.contains(*t), "{t}: {set:?}"));
+
+        let (classes, uses, methods) = parts(&in_their_names(&vanilla, VIGIL_RENDER_GLOBAL).unwrap());
+        assert!(
+            classes.iter().chain(&uses).chain(&methods).all(|t| !t.contains("net/minecraft")),
+            "{classes:?} {uses:?}"
+        );
+        has(&classes, &["VigilRenderGlobal", "bfr"]);
+        has(&uses, &["bfr.a (Lpk;Lbia;F)V", "bfr.<init> (Lave;)V", "VigilRenderGlobal.nativeAfterRenderEntities ()V"]);
+        has(&methods, &["a (Lpk;Lbia;F)V", "<init> (Lave;)V", "nativeAfterRenderEntities ()V"]);
+
+        let (classes, uses, methods) = parts(&in_their_names(&forge, VIGIL_RENDER_GLOBAL).unwrap());
+        has(&classes, &["VigilRenderGlobal", "net/minecraft/client/renderer/RenderGlobal"]);
+        has(&uses, &[&format!("net/minecraft/client/renderer/RenderGlobal.func_180446_a {RENDER}")]);
+        has(&methods, &[&format!("func_180446_a {RENDER}"), "nativeAfterRenderEntities ()V"]);
+
+        let (classes, _, methods) = parts(&in_their_names(&vanilla, VIGIL_HITBOX_INSTALLER).unwrap());
+        assert!(classes.iter().chain(&methods).all(|t| !t.contains("net/minecraft")), "{classes:?} {methods:?}");
+        has(&classes, &["bfr", "VigilHitboxInstaller", "java/lang/Runnable"]);
+        has(&methods, &["copyRenderGlobalFields (Lbfr;Lbfr;)V", "run ()V"]);
+
+        let (classes, uses, _) = parts(&in_their_names(&vanilla, VIGIL_MENU_SCREEN).unwrap());
+        assert_eq!(classes, ["VigilMenuScreen", "axu"].map(String::from).into());
+        assert_eq!(uses, ["axu.<init> ()V".to_owned()].into());
+
+        // Nothing of the game in them, or already in its names.
+        for (names, class) in [
+            (&vanilla, VIGIL_CLIENT_PUMP),
+            (&vanilla, VIGIL_SHUTDOWN),
+            (&forge, VIGIL_MENU_SCREEN),
+            (&forge, VIGIL_HITBOX_INSTALLER),
+        ] {
+            assert!(in_their_names(names, class).is_none());
+        }
+        // Damaged ones are left to Java.
+        for n in 0..VIGIL_RENDER_GLOBAL.len() - 2 {
+            assert!(in_their_names(&vanilla, &VIGIL_RENDER_GLOBAL[..n]).is_none(), "{n}");
+        }
+    }
+}

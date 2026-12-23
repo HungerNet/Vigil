@@ -82,15 +82,14 @@ scene fail-in-use@1 480x340
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil could not update its runtime file
   wrap because a game is using an older copy.
-  wrap Close Lunar Client and start Vigil again.
+  wrap Close the game and start Vigil again.
 scene fail-denied@1 480x340
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Windows denied access to the game
-  wrap process. If Lunar Client runs as
-  wrap administrator, run Vigil.exe as administrator
-  wrap too.
+  wrap process. If the game runs as administrator,
+  wrap run Vigil.exe as administrator too.
 scene fail-prepare@1 480x340
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -113,28 +112,27 @@ scene fail-load@1 480x340
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap The game could not load Vigil. Make sure
-  wrap you use the 64-bit Lunar Client and that
-  wrap your antivirus allows Vigil.
+  wrap that it runs in 64-bit Java and that your
+  wrap antivirus allows Vigil.
 scene restart-version@1 480x340
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil 1.0-dev.8 is running in this game. Close
-  wrap Lunar Client, start it again, then run Vigil
+  wrap the game, start it again, then run Vigil
   wrap 1.0-dev.30.
 scene restart-build@1 480x340
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap A different build of Vigil 1.0-dev.30 is
-  wrap running in this game. Close Lunar Client,
-  wrap start it again, then run Vigil 1.0-dev.30.
+  wrap running in this game. Close the game, start it
+  wrap again, then run Vigil 1.0-dev.30.
 scene fail-closed@1 480x340
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Lunar Client exited before Vigil finished
-  wrap starting.
+  wrap It closed before Vigil finished starting.
 scene fail-offline@1 480x340
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -286,15 +284,14 @@ scene fail-in-use@1.25 600x425
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil could not update its runtime file
   wrap because a game is using an older copy.
-  wrap Close Lunar Client and start Vigil again.
+  wrap Close the game and start Vigil again.
 scene fail-denied@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Windows denied access to the game
-  wrap process. If Lunar Client runs as
-  wrap administrator, run Vigil.exe as administrator
-  wrap too.
+  wrap process. If the game runs as administrator,
+  wrap run Vigil.exe as administrator too.
 scene fail-prepare@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -317,28 +314,27 @@ scene fail-load@1.25 600x425
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap The game could not load Vigil. Make sure
-  wrap you use the 64-bit Lunar Client and that
-  wrap your antivirus allows Vigil.
+  wrap that it runs in 64-bit Java and that your
+  wrap antivirus allows Vigil.
 scene restart-version@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil 1.0-dev.8 is running in this game.
-  wrap Close Lunar Client, start it again, then run
-  wrap Vigil 1.0-dev.30.
+  wrap Close the game, start it again, then run Vigil
+  wrap 1.0-dev.30.
 scene restart-build@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap A different build of Vigil 1.0-dev.30 is
-  wrap running in this game. Close Lunar Client,
-  wrap start it again, then run Vigil 1.0-dev.30.
+  wrap running in this game. Close the game, start
+  wrap it again, then run Vigil 1.0-dev.30.
 scene fail-closed@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Lunar Client exited before Vigil finished
-  wrap starting.
+  wrap It closed before Vigil finished starting.
 scene fail-offline@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -490,15 +486,14 @@ scene fail-in-use@1.5 720x510
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil could not update its runtime file
   wrap because a game is using an older copy.
-  wrap Close Lunar Client and start Vigil again.
+  wrap Close the game and start Vigil again.
 scene fail-denied@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Windows denied access to the game
-  wrap process. If Lunar Client runs as
-  wrap administrator, run Vigil.exe as administrator
-  wrap too.
+  wrap process. If the game runs as administrator,
+  wrap run Vigil.exe as administrator too.
 scene fail-prepare@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -521,28 +516,27 @@ scene fail-load@1.5 720x510
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap The game could not load Vigil. Make sure
-  wrap you use the 64-bit Lunar Client and that
-  wrap your antivirus allows Vigil.
+  wrap that it runs in 64-bit Java and that your
+  wrap antivirus allows Vigil.
 scene restart-version@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil 1.0-dev.8 is running in this game.
-  wrap Close Lunar Client, start it again, then run
-  wrap Vigil 1.0-dev.30.
+  wrap Close the game, start it again, then run Vigil
+  wrap 1.0-dev.30.
 scene restart-build@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap A different build of Vigil 1.0-dev.30 is
-  wrap running in this game. Close Lunar Client,
-  wrap start it again, then run Vigil 1.0-dev.30.
+  wrap running in this game. Close the game, start
+  wrap it again, then run Vigil 1.0-dev.30.
 scene fail-closed@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Lunar Client exited before Vigil finished
-  wrap starting.
+  wrap It closed before Vigil finished starting.
 scene fail-offline@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -694,15 +688,14 @@ scene fail-in-use@1.75 840x595
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil could not update its runtime file
   wrap because a game is using an older copy.
-  wrap Close Lunar Client and start Vigil again.
+  wrap Close the game and start Vigil again.
 scene fail-denied@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Windows denied access to the game
-  wrap process. If Lunar Client runs as
-  wrap administrator, run Vigil.exe as administrator
-  wrap too.
+  wrap process. If the game runs as administrator,
+  wrap run Vigil.exe as administrator too.
 scene fail-prepare@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -725,28 +718,27 @@ scene fail-load@1.75 840x595
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap The game could not load Vigil. Make sure
-  wrap you use the 64-bit Lunar Client and that
-  wrap your antivirus allows Vigil.
+  wrap that it runs in 64-bit Java and that your
+  wrap antivirus allows Vigil.
 scene restart-version@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil 1.0-dev.8 is running in this game. Close
-  wrap Lunar Client, start it again, then run Vigil
+  wrap the game, start it again, then run Vigil
   wrap 1.0-dev.30.
 scene restart-build@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap A different build of Vigil 1.0-dev.30 is
-  wrap running in this game. Close Lunar Client,
-  wrap start it again, then run Vigil 1.0-dev.30.
+  wrap running in this game. Close the game, start
+  wrap it again, then run Vigil 1.0-dev.30.
 scene fail-closed@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Lunar Client exited before Vigil finished
-  wrap starting.
+  wrap It closed before Vigil finished starting.
 scene fail-offline@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -898,15 +890,14 @@ scene fail-in-use@2 960x680
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil could not update its runtime file
   wrap because a game is using an older copy.
-  wrap Close Lunar Client and start Vigil again.
+  wrap Close the game and start Vigil again.
 scene fail-denied@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Windows denied access to the game
-  wrap process. If Lunar Client runs as
-  wrap administrator, run Vigil.exe as administrator
-  wrap too.
+  wrap process. If the game runs as administrator,
+  wrap run Vigil.exe as administrator too.
 scene fail-prepare@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -929,28 +920,27 @@ scene fail-load@2 960x680
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap The game could not load Vigil. Make sure
-  wrap you use the 64-bit Lunar Client and that
-  wrap your antivirus allows Vigil.
+  wrap that it runs in 64-bit Java and that your
+  wrap antivirus allows Vigil.
 scene restart-version@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap Vigil 1.0-dev.8 is running in this game.
-  wrap Close Lunar Client, start it again, then run
-  wrap Vigil 1.0-dev.30.
+  wrap Close the game, start it again, then run Vigil
+  wrap 1.0-dev.30.
 scene restart-build@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
   wrap A different build of Vigil 1.0-dev.30 is
-  wrap running in this game. Close Lunar Client,
-  wrap start it again, then run Vigil 1.0-dev.30.
+  wrap running in this game. Close the game, start
+  wrap it again, then run Vigil 1.0-dev.30.
 scene fail-closed@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Lunar Client exited before Vigil finished
-  wrap starting.
+  wrap It closed before Vigil finished starting.
 scene fail-offline@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000

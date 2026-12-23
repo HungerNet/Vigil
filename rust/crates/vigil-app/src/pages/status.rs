@@ -173,7 +173,9 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
     line("[Injection & hooks]");
     if rs.hosted {
         line(&format!(
-            "uptime {} \u{b7} JVM attached {} \u{b7} client pump {}",
+            "game {} ({}) \u{b7} uptime {} \u{b7} JVM attached {} \u{b7} client pump {}",
+            rs.game(),
+            rs.support(),
             format_duration(rs.uptime_sec),
             yes_no(rs.jvm_attached),
             if rs.client_pump { format!("{}/s", format_number(rs.pumps_per_second, 0)) } else { "no".into() }
@@ -776,9 +778,13 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 inr.x,
                 ry,
                 inr.w,
-                if rs.jvm_attached { State::Ok } else { State::Warn },
-                "Attached to the game",
-                if rs.jvm_attached { "JVM" } else { "no" },
+                match (rs.jvm_attached, rs.tested()) {
+                    (false, _) => State::Warn,
+                    (true, true) => State::Ok,
+                    (true, false) => State::Info,
+                },
+                "Attached to",
+                &if rs.jvm_attached { format!("{} \u{b7} {}", rs.game(), rs.support()) } else { "no game".into() },
             );
             ry = status_row(
                 ui,
@@ -843,7 +849,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 },
                 "World render hook",
                 if !rs.world_hook_wanted {
-                    "installed when first needed"
+                    "when needed"
                 } else if rs.world_hook {
                     "Suspect Highlight"
                 } else {

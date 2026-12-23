@@ -60,9 +60,9 @@ What follows from it:
 | 1 | Drawing without old OpenGL | — | 1.0-dev.39 |
 | 2 | First start and interface | — | 1.0-dev.39 |
 | 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key |
-| 4 | Reorganization and clean-up | 1.0-dev.38 | after 1.0-dev.39 |
-| 5 | Game profiles; Vanilla and Forge 1.8.9 | 4 | after 4 |
-| 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | after 5 |
+| 4 | Reorganization and clean-up | 1.0-dev.39 and 1.0-dev.40 tried by a person | after step 5: while a fix of a released version may be needed, no file moves |
+| 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40 |
+| 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | after 5; plays in GitHub's real-game test |
 | 7 | The Vigil mod | 6 | after 6 |
 | 8 | 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 | 6 | after 6 |
 | 9 | Linux, then macOS | 7, 8 | after 26.4 works on Windows |
@@ -172,8 +172,9 @@ For example, AutoBlock means blocking with a sword, which left the game with 1.9
 know the weapon, since 1.21.11 has spears. New versions can also get checks of their own. A server can also change the rules
 (Hypixel's games were made for 1.8 combat), so it counts too: which rules hold for a new client there is measured, not assumed.
 
-**Vanilla 1.8.9 is the first new profile, Forge 1.8.9 the second**: the same renderer, window and rules as today, other names. The probe game already runs with
-Vanilla's names, so most of it is proven; it needs a live test.
+**Vanilla 1.8.9 is the first new profile, Forge 1.8.9 the second**: the same renderer, window and rules as today, other names. Vigil did not work in either:
+it knew second names for some fields and methods, but not for the classes. The names are translated on branch `next-profiles`, and the probe game behaves the same
+with all three sets of names; it needs a live test. Plan: [GAME_PROFILES.md](docs/plans/GAME_PROFILES.md).
 
 Adding a version is then: its name table (made by a tool from Mojang's files), its profile, its recordings, its live test.
 
@@ -288,10 +289,8 @@ Each is measured before and after; a change that brings nothing measurable is dr
 
 Decided 2026-12-23: 1.21.11 before the 26 versions; Fabric and NeoForge too; self-updating; the first start in four steps with a sample
 alert; no certificate for hundreds of dollars; Vigil installs itself; "tested" and "should work" as levels of support; a program and a mod with the same library
-instead of AutoStart; the source under GPL-3.0.
+instead of AutoStart; the source under GPL-3.0, with an [additional permission](ADDITIONAL_PERMISSION.md) to combine Vigil with Minecraft.
 
 Open, for the user:
 
-1. Before the mod is published: an extra permission beside the GPL that allows others to combine Vigil with Minecraft, which is not free
-   software. Many GPL mods have one; without it, others may not be sure whether they can pass on a changed Vigil mod.
-2. Later: a Mac to test on.
+1. Later: a Mac to test on.

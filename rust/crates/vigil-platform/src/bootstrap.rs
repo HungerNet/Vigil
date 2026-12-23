@@ -2,7 +2,7 @@
 //!
 //! 1. The runtime starts: data folder, log, tape.
 //! 2. This runtime claims the game: a second one, of any version, would hook the same window twice.
-//! 3. The runtime attaches to the game's JVM and finds Minecraft, retrying while Lunar finishes starting.
+//! 3. The runtime attaches to the game's JVM and finds Minecraft, retrying while the game finishes starting.
 //! 4. The game's window; the runtime over it; the two hooks.
 //! 5. Java is asked to say when the game ends.
 //! 6. Every 50 ms the hooks are checked and the runtime schedules its client pump, so that Vigil runs on the client
@@ -69,7 +69,7 @@ pub fn run(rt: &'static dyn Runtime, dll: &std::path::Path, version: &str, build
     let claim = Claim::take(version, build);
     if let Err(holder) = &claim {
         let running = if holder.known() { format!("Vigil {}", holder.version) } else { "Another Vigil runtime".into() };
-        let why = format!("{running} is already running in this game. Restart Lunar Client to use Vigil {version}.");
+        let why = format!("{running} is already running in this game. Restart the game to use Vigil {version}.");
         publish_failure_reason(sys::process_id(), &why);
         report(&format!("startup refused: {why}"), &why);
     }

@@ -12,8 +12,15 @@ dispatch is unchanged. Only classes under net/minecraft and com/mojang are renam
               is taken
   missing-*   one variant per member class: every member of the class(es) gets an unknown name,
               so the bindings degrade as on an incomplete client
+  vanilla     the names of the game as Mojang ships it: classes and members, from the table Vigil itself reads
+              (vigil-runtime/src/names). Every subclass also gets a field of its own with the short name and type of one
+              that it inherits, as some have in the real game: a lookup in the wrong class finds that one.
+  forge       the same with Forge's names: only the members have others
+  lunar       the camera's position under its MCP names, as in the real Lunar Client: the stand-in has it under the scrambled ones, which
+              Vigil tries, and where it finds none it works the position out from the player's
 """
 import json
+import re
 import struct
 from pathlib import Path
 
@@ -67,6 +74,14 @@ MISSING = {
                "net/minecraft/util/Timer"],
 }
 MISSING_SUFFIX = "_missing"
+GAMES = ["vanilla", "forge"]
+# Where the stand-ins are simpler than the game: the interface that declares a class's members there.
+INTERFACES = {
+    "net/minecraft/entity/Entity": "net/minecraft/command/ICommandSender",
+    "net/minecraft/client/Minecraft": "net/minecraft/util/IThreadListener",
+    "net/minecraft/world/World": "net/minecraft/world/IBlockAccess",
+}
+NAMES = Path(__file__).resolve().parents[2] / "rust" / "crates" / "vigil-runtime" / "src" / "names" / "1.8.9.txt"
 
 
 def confirmed_fallbacks(map_path):
@@ -165,8 +180,9 @@ def renamed_class(name):
 
 
 class Classes:
-    def __init__(self, folder):
-        self.folder = Path(folder)
+    def __init__(self, folder, game=False):
+        """game: the whole game gets its names, with what the probe's own classes override of it."""
+        self.folder, self.game = Path(folder), game
         self.files = {}
         for p in self.folder.rglob("*.class"):
             cf = ClassFile(p.read_bytes())
@@ -211,11 +227,12 @@ class Classes:
             if c not in self.files:
                 return None  # another JDK supertype: it may declare the method
             if self.declares(c, "method", name, desc):
-                if not renamed_class(c):
+                if renamed_class(c):
+                    top = c
+                elif not self.game:
                     return None
-                top = c
             todo.extend(self.supertypes(c))
-        return top
+        return top if renamed_class(top) else None
 
     def apply(self, renames):
         """renames: {(kind, owner, name, desc): new name}, owner the declaring class (for methods, any
@@ -272,6 +289,11 @@ class Classes:
                 extra.append(b"\x0c" + struct.pack(">HH", name_index, cf.pool[cf.pool[i][2]][2]))
                 next_index += 1
                 patches.append((cf.offsets[i] + 3, nat_index))
+                if self.game and kind == "field":  # by the class that declares it: one below may have another of this name
+                    decl = new_utf8(self.declaring(owner, kind, name, desc))
+                    extra.append(b"\x07" + struct.pack(">H", decl))
+                    patches.append((cf.offsets[i] + 1, next_index))
+                    next_index += 1
             if not patches:
                 continue
             for off, value in patches:
@@ -283,9 +305,152 @@ class Classes:
         return key_of
 
 
+def read_names(game):
+    """The table: ({class: the game's name}, {class: {(member, type): the game's name}}), all in MCP's names."""
+    classes, members = {}, {}
+    for line in NAMES.read_text(encoding="utf-8").splitlines():
+        words = line.split()
+        if line.startswith("#") or not words:
+            continue
+        if len(words) == 2:
+            current = words[0]
+            classes[current] = words[1] if game == "vanilla" else words[0]
+        else:
+            members.setdefault(current, {})[(words[0], words[1])] = words[2 if game == "vanilla" else 3]
+    return classes, members
+
+
+def add_members(path, kind, members):
+    """Gives a compiled class more fields, or methods without a body: (name, type)."""
+    cf = ClassFile(path.read_bytes())
+    data = cf.data
+    pos = cf.pool_end + 8 + 2 * len(cf.interfaces)
+    for k in ("field", "method"):
+        count_at = pos
+        (count,) = struct.unpack_from(">H", data, count_at)
+        pos += 2
+        for _ in range(count):
+            (attributes,) = struct.unpack_from(">H", data, pos + 6)
+            pos += 8
+            for _ in range(attributes):
+                pos += 6 + struct.unpack_from(">I", data, pos + 2)[0]
+        if k == kind:
+            break
+    pool, new, n = b"", b"", len(cf.pool)
+    for name, desc in members:
+        for text in (name, desc):
+            b = text.encode("utf-8")
+            pool += b"\x01" + struct.pack(">H", len(b)) + b
+        new += struct.pack(">HHHH", 0x0001 if kind == "field" else 0x0401, n, n + 1, 0)  # public (abstract)
+        n += 2
+    path.write_bytes(data[:8] + struct.pack(">H", n) + data[10:cf.pool_end] + pool + data[cf.pool_end:count_at]
+                     + struct.pack(">H", count + len(members)) + data[count_at + 2:pos] + new + data[pos:])
+
+
+def add_interface(folder, cls, interface, methods):
+    """Compiles an interface with these methods, (name, type), and has a compiled class implement it."""
+    text = lambda t: b"\x01" + struct.pack(">H", len(t.encode("utf-8"))) + t.encode("utf-8")
+    pool = [text(interface), b"\x07\x00\x01", text("java/lang/Object"), b"\x07\x00\x03"]
+    body = struct.pack(">HHHHHH", 0x0601, 2, 4, 0, 0, len(methods))  # public interface abstract; no interfaces, no fields
+    for name, desc in methods:
+        pool += [text(name), text(desc)]
+        body += struct.pack(">HHHH", 0x0401, len(pool) - 1, len(pool), 0)  # public abstract
+    path = Path(folder) / (interface + ".class")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\xca\xfe\xba\xbe\x00\x00\x00\x34" + struct.pack(">H", len(pool) + 1) + b"".join(pool) + body + b"\x00\x00")
+
+    path = Path(folder) / (cls + ".class")
+    cf = ClassFile(path.read_bytes())
+    data, n, at = cf.data, len(cf.pool), cf.pool_end + 6
+    path.write_bytes(data[:8] + struct.pack(">H", n + 2) + data[10:cf.pool_end] + text(interface) + b"\x07" + struct.pack(">H", n)
+                     + data[cf.pool_end:at] + struct.pack(">H", len(cf.interfaces) + 1) + struct.pack(">H", n + 1) + data[at + 2:])
+
+
+def rename_classes(folder, names):
+    """Gives the compiled classes other names, wherever a class file says them."""
+    for path in sorted(Path(folder).rglob("*.class")):
+        cf = ClassFile(path.read_bytes())
+        out = b""
+        for i in sorted(cf.offsets):
+            at = cf.offsets[i]
+            end = cf.offsets.get(i + 1, cf.offsets.get(i + 2, cf.pool_end))
+            if cf.pool[i][0] == 1:
+                text = cf.pool[i][1]
+                text = names.get(text) or re.sub(r"L([^;<>()]+);", lambda m: f"L{names.get(m[1], m[1])};", text)
+                b = text.encode("utf-8", "surrogatepass")
+                out += b"\x01" + struct.pack(">H", len(b)) + b
+            else:
+                out += cf.data[at:end]
+        path.unlink()
+        path = Path(folder) / (names.get(cf.name, cf.name) + ".class")
+        path.write_bytes(cf.data[:10] + out + cf.data[cf.pool_end:])
+
+
+def apply_game(classes_dir, game):
+    """The stand-ins with the names of another game (vanilla, forge)."""
+    classes = Classes(classes_dir, game=True)
+    class_names, members = read_names(game)
+    for cls, interface in INTERFACES.items():
+        methods = [what for what in members[interface] if classes.declares(cls, "method", *what)]
+        add_interface(classes_dir, cls, interface, methods)
+    classes = Classes(classes_dir, game=True)
+    asked = {what for rows in members.values() for what in rows}
+
+    def above(cls):
+        seen, todo = [], [cls]
+        while todo:
+            c = todo.pop(0)
+            if c not in seen:
+                seen.append(c)
+                todo += classes.supertypes(c)
+        return seen
+
+    # A method that the game declares in a class above the stand-in's.
+    for cls, (_path, cf) in classes.files.items():
+        for _off, _acc, name, desc in cf.members["method"]:
+            c = next((c for c in above(cls) if (name, desc) in members.get(c, {})), cls)
+            if not any(classes.declares(d, "method", name, desc) for d in above(c)):
+                add_members(classes.files[c][0], "method", [(name, desc)])
+    classes = Classes(classes_dir, game=True)
+    renames, unknown, decoys = {}, [], {}
+    for cls, (path, cf) in classes.files.items():
+        if not cls.startswith("net/minecraft/"):
+            continue
+        for kind in ("field", "method"):
+            for _off, _acc, name, desc in cf.members[kind]:
+                if (name, desc) not in asked:
+                    continue
+                below = [c for c in classes.files if cls in above(c)]  # a stand-in declares some of them higher up than the game
+                rows = [members[c][(name, desc)] for c in above(cls) + below if (name, desc) in members.get(c, {})]
+                if rows:
+                    renames[(kind, cls, name, desc)] = rows[0]
+                else:
+                    unknown.append(f"{cls}.{name} {desc}")
+        own = {(name, desc) for _off, _acc, name, desc in cf.members["field"]}
+        inherited = {(short, desc) for c in above(cls)[1:] for (name, desc), short in members.get(c, {}).items()
+                     if not desc.startswith("(")}
+        if inherited - own:
+            decoys[path] = sorted(inherited - own)
+    if unknown:
+        raise ValueError(f"the game declares these elsewhere (INTERFACES): {unknown}")
+    applied = classes.apply(renames)
+    if game == "vanilla":
+        for path, fields in decoys.items():
+            add_members(path, "field", fields)
+        others = sorted(c for c in classes.files if c.startswith("net/minecraft/") and c not in class_names)
+        rename_classes(classes_dir, class_names | {c: f"zz{i}" for i, c in enumerate(others)})
+    return [f"{len(applied)} members renamed"]
+
+
 def apply_variant(classes_dir, variant, map_path):
     """Applies a binding variant to compiled stand-ins; returns notes (lines) for the run report."""
+    if variant in GAMES:
+        return apply_game(classes_dir, variant)
     classes = Classes(classes_dir)
+    if variant == "lunar":
+        camera = {("field", "net/minecraft/client/renderer/entity/RenderManager", short, "D"): f"renderPos{axis}"
+                  for short, axis in zip("opq", "XYZ")}
+        return [f"{len(classes.apply(camera))} members renamed"]
     if variant == "obfuscated":
         confirmed, notes = confirmed_fallbacks(map_path)
         renames = {(("method" if d.startswith("(") else "field"), o, n, d): obf for o, n, d, obf in confirmed}
