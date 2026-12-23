@@ -7,6 +7,9 @@ const FONTS: [&[u8]; 4] = [
     include_bytes!("../../../../../assets/fonts/InterDisplay-SemiBold.ttf"),
 ];
 
+/// A Chinese character: Vigil's fonts have none.
+const NOT_THERE: u32 = 0x4E00;
+
 fn font() -> TrueType<'static> {
     TrueType::read(FONTS[0]).expect("a TrueType font")
 }
@@ -65,7 +68,7 @@ fn the_fonts_have_what_the_interface_says() {
     for data in FONTS {
         let f = TrueType::read(data).expect("a TrueType font");
         assert_eq!(f.line(16), (16, 4), "1984 and 494 of 2048");
-        let missing = f.shape(16, 0xE000);
+        let missing = f.shape(16, NOT_THERE);
         for c in "ABCXYZabcxyz0189.,:;!?%()[]/\\'\"+-=<>|_#&@*~·…–—×→←✓Äéñß".chars() {
             let s = f.shape(16, c.into());
             assert!(s.advance > 0 && s.width > 0 && ink(&s) > 0.5, "{c}");
@@ -115,5 +118,5 @@ fn a_damaged_font_does_no_harm() {
         data[at] ^= 0xFF;
     }
     let f = font();
-    assert_eq!(f.shape(16, u32::MAX), f.shape(16, 0xE000), "no such character");
+    assert_eq!(f.shape(16, u32::MAX), f.shape(16, NOT_THERE), "no such character");
 }
