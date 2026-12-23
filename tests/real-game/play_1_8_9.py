@@ -321,7 +321,7 @@ def main() -> int:
     t = Test(work)
     t.data.mkdir()
     settings = {"general.anyServer": True, "identity.skinDenick": False, "ui.menuKey": MENU_KEY, "highlight.enabled": True,
-                "general.sessionJournal": True}
+                "data.journal": True}
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
     files = bring(args.to, args.forge)
     server = Server()
