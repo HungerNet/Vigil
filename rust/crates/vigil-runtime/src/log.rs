@@ -2,9 +2,9 @@
 //! `<data>/logs/<channel>.log`, rotated to `<channel>.log.old` above 4 MB; the newest 200 lines of all
 //! channels are kept in memory for the Status page.
 //!
-//! From Stage 1 the C++ `core/log` forwards to it in `Vigil.dll`, so one writer owns rotation. The line
-//! formats are C++'s byte for byte: `YYYY-MM-DD HH:MM:SS  message\n` in the file, `HH:MM:SS  channel
-//! message` in memory, both in local time. Channels and messages are bytes, as C++ passed them on.
+//! The platform's lines come in through `vigil_rs_log_write`. The line formats are the C++ writer's, byte for byte:
+//! `YYYY-MM-DD HH:MM:SS  message\n` in the file, `HH:MM:SS  channel  message` in memory, both in local time.
+//! Channels and messages are bytes, as C++ had them.
 
 use crate::sys;
 use std::collections::VecDeque;
@@ -84,28 +84,8 @@ fn channel_path(dir: &Path, channel: &[u8]) -> PathBuf {
     dir.join(name)
 }
 
-thread_local! {
-    static MUTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Runs `f` with this thread's log lines dropped: the live JNI shadow's readers (P9_PLAN.md §4.3) read
-/// beside the C++ runtime, which writes the same lines itself.
-pub fn muted<R>(f: impl FnOnce() -> R) -> R {
-    struct Restore(bool);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            MUTED.with(|m| m.set(self.0));
-        }
-    }
-    let _restore = Restore(MUTED.with(|m| m.replace(true)));
-    f()
-}
-
 /// `log::write`: one line on `channel`.
 pub fn write(channel: &[u8], message: &[u8]) {
-    if MUTED.with(std::cell::Cell::get) {
-        return;
-    }
     record::exchange(
         tag::LOG,
         ops::WRITE,

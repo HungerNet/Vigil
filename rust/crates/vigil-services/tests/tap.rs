@@ -10,7 +10,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use vigil_services::digest;
 use vigil_services::script::Services;
@@ -67,14 +67,17 @@ fn tapped(cfg: Arc<Mutex<Config>>) -> (Service, Sections, Urls) {
     (s, sections, urls)
 }
 
-fn settle(s: &Service) {
-    for _ in 0..2000 {
-        if s.idle() {
-            return;
-        }
+/// Waits for `done`; only a hang takes a minute, a slow machine does not.
+fn wait_until(what: &str, done: impl Fn() -> bool) {
+    let t0 = Instant::now();
+    while !done() {
+        assert!(t0.elapsed() < Duration::from_secs(60), "never: {what}");
         std::thread::sleep(Duration::from_millis(1));
     }
-    panic!("the worker never went idle");
+}
+
+fn settle(s: &Service) {
+    wait_until("the worker idle", || s.idle());
 }
 
 fn digest_of(result: &str) -> u64 {
@@ -190,12 +193,7 @@ fn worker_panic_is_caught_and_reported() {
     let (s, sections, _) = tapped(Arc::clone(&cfg));
     s.inject_worker_panic();
     s.observe(b"nick-a", b"Disguised", b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b", NOTCH_TEXTURES);
-    for _ in 0..2000 {
-        if s.failure().is_some() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    wait_until("the worker's failure", || s.failure().is_some());
     let f = s.failure().expect("the panic is reported");
     assert!(f.contains("self-test panic"), "{f}");
     // The job it had taken is still known (a host taking over queues it again), and the service's

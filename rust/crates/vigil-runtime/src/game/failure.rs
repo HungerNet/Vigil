@@ -2,11 +2,11 @@
 //! runtime once per game start: the adapter's caches and bindings are dropped and resolved again, and
 //! the engine, services, interface and registry are kept. A second failure stops it: the entries return
 //! at once, the window procedure passes every message to the game, the natives return, and the menu host
-//! screen is released once (at the next entry given an environment). The C++ runtime had no containment.
+//! screen is released once (at the next entry given an environment).
 //!
 //! The probe plants panics (V14) with `VIGIL_PROBE_PANIC=<entry>`: every call of that entry panics. It
-//! is read only with `VIGIL_DATA_DIR` set (a private data folder: a probe or a replay, G8). The JNI
-//! shadow reads it too (`shadow-write`: a refused write; `shadow-panic`: a panic in its read).
+//! is read only with `VIGIL_DATA_DIR` set (a private data folder: a probe or a replay, G8). The two steps
+//! before the game is entered read it too (`start`, `initialize`): their failure is a failed start.
 
 use crate::game::runtime;
 use crate::log;
@@ -25,6 +25,9 @@ pub mod entry {
     pub const WINDOW_MESSAGE: &str = "window-message";
     pub const CLIENT_PUMP: &str = "client-pump";
     pub const SCHEDULE_PUMP: &str = "schedule-pump";
+    /// Before the game is entered: no restart, Vigil does not start.
+    pub const START: &str = "start";
+    pub const INITIALIZE: &str = "initialize";
 }
 
 static FAILURES: AtomicU32 = AtomicU32::new(0);
@@ -36,7 +39,8 @@ pub fn stopped() -> bool {
     FAILURES.load(Ordering::Relaxed) >= 2
 }
 
-/// The entry `VIGIL_PROBE_PANIC` names, if any (also `shadow-write` and `shadow-panic`, the shadow's).
+/// The entry `VIGIL_PROBE_PANIC` names, if any.
+/// [`contain`] plants it in the game's entries; the start and the initialization ask for themselves.
 pub fn planted() -> Option<&'static str> {
     static PLANTED: OnceLock<Option<String>> = OnceLock::new();
     PLANTED

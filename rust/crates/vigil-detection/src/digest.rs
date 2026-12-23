@@ -1,9 +1,8 @@
-//! Binary state digests for shadow mode (P4_PLAN.md §3.4). The twin of `src/shadow/digest.cpp`:
-//! the same fields, in the same order, hashed the same way.
+//! Binary state digests (P4_PLAN.md §3.4, shadow mode: the Rust engine beside the C++ one), whose values the
+//! frozen engine sessions hold: the fields, their order and the hash cannot change.
 //!
 //! The `VigilParity` dump (`parity.rs`) is the exact description of an engine's state, but it is
-//! text and grows to megabytes in a long session; inside the game the two engines are compared with
-//! these digests instead, every frame:
+//! text and grows to megabytes in a long session; these digests are taken every frame instead:
 //!
 //! * **pulse** — everything in the dump that is not an unbounded list (engine, statistics, match and
 //!   session lines, list sizes and last ids, and per record its identity, state, statistics and every

@@ -83,7 +83,8 @@ the ground without sneaking (backward walking caps at 0.216). LegitScaff now loo
 
 ## Verification
 
-`tests/detection_tests.cpp` drives the real engine with vanilla-physics traces at server
+`rust/crates/vigil-detection/tests/detection.rs` (at the time `tests/detection_tests.cpp`, whose tests it mirrors
+by name) drives the real engine with vanilla-physics traces at server
 precision (1/32 positions, 1.4° rotations). 16 scenarios / 94 expectations, all passing:
 
 | Legitimate (must stay quiet) | Cheating (must be detected) |

@@ -1,4 +1,4 @@
-//! tests/validation_tests.cpp, mirrored test for test (P3B_PLAN.md §3.1): properties that must hold
+//! The C++ suite `validation`, mirrored test for test (P3B_PLAN.md §3.1): properties that must hold
 //! for every release — confidence invariants, the match lifecycle, the player-state table,
 //! envelopes, determinism, traces and the golden trace, and the engine configuration. Each test
 //! carries its C++ name and counts its expectations like `EXPECT` (tools/ci/test_parity.py).
@@ -6,9 +6,8 @@
 #[macro_use]
 mod common;
 
-use common::registry::{Registry, SettingsSync};
 use common::scenarios::golden_arena;
-use common::sim::{Sim, World, low_hop_step, setup_local};
+use common::sim::World;
 use common::{Expect, TempFile, read_all, repo, without_cr};
 use vigil_detection::config::ConfigRead;
 use vigil_detection::engine::Engine;
@@ -20,6 +19,8 @@ use vigil_formats::config::{ENGINE_CONFIG_MAX_BYTES, EngineConfig, ParamType};
 use vigil_formats::json;
 use vigil_formats::outcome::{self, DEFAULT_TOLERANCE};
 use vigil_formats::trace::{self, TraceHeader, WorldFrame};
+use vigil_testgen::registry::{Registry, SettingsSync};
+use vigil_testgen::sim::{Sim, low_hop_step, setup_local};
 
 fn params() -> ConfidenceParams {
     ConfidenceParams {
@@ -393,7 +394,7 @@ fn trace_round_trip() {
 }
 
 /// The committed golden trace replays to its committed outcome, and it is the scenario the Rust
-/// simulator produces: the proof that tests/common/sim.rs is tests/sim.h.
+/// simulator produces: the proof that the simulator is the C++ tests' one.
 #[test]
 fn golden_trace() {
     let mut x = Expect::new("golden trace");
@@ -416,7 +417,7 @@ fn golden_trace() {
         now.len() == frames.len()
             && (frames.is_empty()
                 || trace::frame_line(now.last().unwrap()) == trace::frame_line(frames.last().unwrap())),
-        "the committed trace matches tests/scenarios.h"
+        "the committed trace matches the scenario"
     );
     x.finish();
 }

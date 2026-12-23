@@ -1,10 +1,10 @@
-//! `vigil-services` — runs services scripts natively (the offline twin of the shadow in Vigil.dll).
+//! `vigil-services` — runs services scripts natively.
 //!
 //!   vigil-services run <script> <results>     every event, one result line each
 //!   vigil-services settings <out.json>        the settings declaration document
 //!
 //! `tools/ci/services_parity.py` compares the results with what the C++ services produced
-//! (`VigilServices --generate`); docs/VALIDATION.md §13.
+//! (tests/fixtures/services-reference); docs/VALIDATION.md §13.
 
 use std::process::ExitCode;
 

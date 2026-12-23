@@ -116,8 +116,8 @@ pub fn decode_textures(base64_value: &[u8]) -> (bool, Textures) {
     (ok, out)
 }
 
-/// The pool of Hypixel's nick skins: the same file the C++ code includes.
-const NICK_SKINS: &str = include_str!("../../../../src/identity/nick_skins.inc");
+/// The pool of Hypixel's nick skins.
+const NICK_SKINS: &str = include_str!("nick_skins.inc");
 
 fn nick_pool() -> &'static HashSet<Vec<u8>> {
     static POOL: OnceLock<HashSet<Vec<u8>>> = OnceLock::new();

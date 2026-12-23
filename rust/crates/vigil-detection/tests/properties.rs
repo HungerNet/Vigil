@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::sim::{Sim, World, low_hop_step, setup_local};
+use common::sim::World;
 use common::{TempFile, read_all, write_all};
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
 use vigil_detection::marks::{MarkKind, Marks};
@@ -15,6 +15,7 @@ use vigil_detection::session::PlayerRecord;
 use vigil_detection::snapshot::{capture, catalog_of};
 use vigil_detection::types::GameContext;
 use vigil_formats::profile;
+use vigil_testgen::sim::{Sim, low_hop_step, setup_local};
 
 /// xorshift64* (as tests/engine.rs).
 struct Rng(u64);

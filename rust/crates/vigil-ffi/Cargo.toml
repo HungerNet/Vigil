@@ -1,6 +1,6 @@
 [package]
 name = "vigil-ffi"
-description = "The C ABI of Vigil's Rust engine (RUST_PLAN.md P4): linked into Vigil.dll through vigil-runtime (vigil_runtime.lib)"
+description = "The boundary between Vigil's runtime and its engine, services and interface (RUST_PLAN.md P4-P9): C calling convention, panics contained, every call on the runtime tape"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,7 +19,7 @@ vigil-app = { path = "../vigil-app" }
 vigil-ui = { path = "../vigil-ui", default-features = false }
 
 [lib]
-# Since P9 an rlib only: its C ABI is linked into vigil_runtime.lib (crates/vigil-runtime, P9_PLAN.md §3).
+# Linked by crates/vigil-runtime. No function has an exported name since ABI 10 (P9_COMPLETION_PLAN.md §3).
 name = "vigil_rs"
 crate-type = ["rlib"]
 

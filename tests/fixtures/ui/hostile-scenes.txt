@@ -1,6 +1,6 @@
-#> Hostile gallery scenes (P7B_PLAN.md V7): each must be refused with a message by both interpreters —
-#> vigil-ui tests/gallery.rs (Scene::parse returns Err) and tools/ci/toolkit_parity.py (VigilPreview
-#> --gallery and vigil-preview --gallery exit 1, never 0, never a crash). Scenes are separated by lines
+#> Hostile gallery scenes (P7B_PLAN.md V7): each must be refused with a message —
+#> vigil-ui tests/gallery.rs (Scene::parse returns Err) and tools/ci/toolkit_parity.py (vigil-preview
+#> --gallery exits 1, never 0, never a crash). Scenes are separated by lines
 #> of five equals signs; lines starting with #> are notes of this file, not part of a scene.
 =====
 =====

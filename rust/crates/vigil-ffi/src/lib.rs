@@ -1,37 +1,33 @@
-//! `vigil_rs` — the C ABI of Vigil's Rust engine (RUST_PLAN.md P4, P5; P4_PLAN.md §3.2,
-//! P5_PLAN.md §3.3).
+//! `vigil_rs` — the boundary between Vigil's runtime and its engine, services and interface (RUST_PLAN.md P4-P9).
 //!
-//! Built as a static library (`vigil_rs.lib`) and linked into `Vigil.dll`. Since P5 this engine
-//! **drives** Vigil: the C++ host gives it the user's files ([`abi::vigil_rs_engine_set_paths`]) and
-//! runs every frame through it. Since the completion of P5 it is Vigil's only engine. Since the P7D
-//! completion (ABI 8) nothing of the C++ engine model remains on either side: the runtime reads the
-//! engine through the queries ([`abi::vigil_rs_engine_query`]), the interface reads it directly, and the
-//! C++ view, its feed and the P4 shadow role's entry points were removed.
+//! It began as the C ABI of the Rust engine inside a C++ runtime. Both sides are Rust now, and it stays because it
+//! holds two things: the panic boundary of each component (a failed component is restarted alone), and the `abi`
+//! and `callback` records of the runtime tape, which the frozen tapes of the C++ runtime also hold
+//! (P9_COMPLETION_PLAN.md C3). Nothing outside the library can call it: no function has an exported name.
 //!
-//! The boundary (`src/shadow/vigil_rs.h` is its C declaration, kept in step by hand and checked at
-//! run time with [`abi::vigil_rs_layout_digest`]):
+//! The boundary:
 //!
 //! * inputs are flat `#[repr(C)]` mirrors of `WorldFrame`/`PlayerFrame`, byte documents
 //!   (configuration, marks, history) and UTF-16 paths — data, never pointers into Rust;
-//! * outputs are `u64` digests and Rust-owned buffers (a full-state dump, queued log messages, query
-//!   records) that Rust frees;
+//! * outputs are `u64` digests and buffers (a full-state dump, queued log messages, query records) that this
+//!   crate frees;
 //! * every entry point runs inside `catch_unwind`: a panic poisons the handle (every later call
 //!   returns [`STATUS_POISONED`] without touching it) and never crosses into the game;
 //! * the crate is built with `panic = "unwind"`, which the host checks
 //!   ([`abi::vigil_rs_panic_unwinds`]) before it creates an engine.
 //!
-//! Since P6 the library also carries the **services** (`vigil_services`: utilities and identity
-//! tools), behind their own handle ([`abi::vigil_rs_services_new`]). Since P7A (the services switch)
-//! they **drive**: the utilities through that handle, call by call, and the identity tools as the
-//! threaded service behind [`abi::vigil_rs_identity_new`], with the host's transport, settings,
-//! log and a tap as callbacks; the C++ services stand by (P7_PLAN.md §3).
+//! The **services** (`vigil_services`: utilities and identity tools) have their own handles: the utilities call by
+//! call ([`abi::vigil_rs_services_new`]), the identity tools as the threaded service behind
+//! [`abi::vigil_rs_identity_new`], with the host's transport, settings, log and a tap as callbacks. The
+//! **interface** is behind [`abi::vigil_rs_ui_new`].
 //!
 //! Unsafe code exists only in [`abi`].
 
 pub mod abi;
 pub mod handle;
 
-/// The C ABI version (`VIGIL_RS_ABI_VERSION` in `vigil_rs.h`). Bumped whenever a function, a struct
+/// The boundary's version. It stays 8: the runtime asks for it at every start, so every tape holds it, the frozen
+/// ones too (P9_COMPLETION_PLAN.md C13). Bumped whenever a function, a struct
 /// or a meaning changes (RUST_PLAN.md §11.5). 2: P5's primary role (paths, user marks, history
 /// flush, view, log queue; the `VigilRsWStr` struct). 3: P6's services (`vigil_rs_services_*`: the
 /// utilities and identity tools run beside the C++ services in shadow mode); every ABI 2 function,

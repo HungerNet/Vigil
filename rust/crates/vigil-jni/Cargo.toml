@@ -9,6 +9,10 @@ publish.workspace = true
 # No dependencies: 43 JNI functions do not need the `jni` crate (P9_PLAN.md D2).
 [dependencies]
 
+[features]
+# The functions tests/jni calls (src/sys/test_exports.rs). CMake builds vigil_jni.lib with it for those tests only.
+cpp-tests = []
+
 # The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one
 # module that binds JNI and Win32 (src/sys/) can allow it, as vigil-ffi's abi.rs does. Every unsafe block
 # there carries a SAFETY note.

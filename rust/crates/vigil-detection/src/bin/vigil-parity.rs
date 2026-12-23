@@ -1,12 +1,12 @@
 //! vigil-parity — the Rust half of the differential harness (RUST_PLAN P3A, P3A_PLAN.md §2).
 //!
 //!   vigil-parity <plan-dir> <out.txt> [--full <variant> <scenario> <dump.txt>]
-//!   vigil-parity --bench <corpus-plan-dir> <reps>      (tick cost; twin of `VigilParity --bench`)
+//!   vigil-parity --bench <corpus-plan-dir> <reps>      (tick cost)
 //!
-//! Reads `<plan-dir>/plan.jsonl` (written by `VigilParity --export` or `VigilParity --generate`),
-//! replays every run through the Rust engine — the same trace, marks and configuration snapshots
-//! at the same frames — and writes the result in the `VigilParity` format. The C++ and Rust
-//! engines agree when the two outputs are byte-identical:
+//! Reads `<plan-dir>/plan.jsonl` (written by `vigil-testgen corpus` or `vigil-testgen generated`),
+//! replays every run through the engine — the same trace, marks and configuration snapshots
+//! at the same frames — and writes the result in the format of `VigilParity`, the C++ engine's tool. The
+//! engine agrees with the C++ one when the output is the frozen one (tests/fixtures/engine-reference):
 //!
 //! * corpus plans: the whole `VigilParity` output (registry declaration, corpus shapes, one
 //!   digest per run, full default dumps);
@@ -529,7 +529,7 @@ fn run_plan(dir: &Path, out_path: &Path, full: Option<(&str, &str, &Path)>) -> R
     Ok((runs, frames_total))
 }
 
-/// `--bench <plan-dir> <reps>`: the twin of `VigilParity --bench` — each corpus scenario under the
+/// `--bench <plan-dir> <reps>`: each corpus scenario under the
 /// defaults, `reps` times, timing only `on_frame`.
 fn bench(dir: &Path, reps: usize) -> Result<(), String> {
     let plan = read(&dir.join("plan.jsonl"))?;

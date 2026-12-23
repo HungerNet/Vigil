@@ -1,4 +1,4 @@
-//! The runtime's clock reads, each recorded on the tape as `src/shadow/clock_taps.h` records the C++ ones.
+//! The runtime's clock reads, each recorded on the tape as the C++ runtime's were.
 
 use crate::sys;
 use vigil_jni::record;

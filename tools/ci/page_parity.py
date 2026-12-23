@@ -2,11 +2,11 @@
 """Page references (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md §4.2, V1): the Rust interface shows
 and does what the C++ interface did when it was removed.
 
-Until 1.0-dev.28 this instrument compared the two interfaces in one process (`VigilPreview --ui compare`).
-P7C-1 removed the C++ interface; before it did, every capture was frozen from that comparison into
+Until 1.0-dev.28 a preview drew both interfaces in one process and compared them. P7C-1 removed the C++
+interface; before it did, every capture was frozen from that comparison into
 tests/fixtures/ui-reference/pages.json: the frame's digest (FNV-1a 64 of its RGBA bytes) and every probe
 (focus order and focused control, navigation state, labels, search results). The check now runs the Rust
-interface alone (`VigilPreview --reference`: fixed clock, fixed version, the world band cleared) and
+interface (`vigil-app-preview --reference`: fixed clock, fixed version, the world band cleared) and
 compares both. Nothing differs from run to run, so the tolerance is 0.
 
   views     every page, tab, overlay and state (V1) under every theme at 0.8 and 1.4, and at 1.0 under
@@ -19,21 +19,13 @@ Frame digests are exact only on the renderer they were recorded on (the referenc
 renderer the probes are still compared and the pixels are reported as not compared; --anchor records
 that renderer's digests once every probe matches (P7C_COMPLETION_PLAN.md §4.3).
 
-  python tools/ci/page_parity.py --preview build/VigilPreview.exe --work page-parity
-  python tools/ci/page_parity.py --preview build/VigilPreview.exe --work page-parity --anchor
+  python tools/ci/page_parity.py --preview build/cargo/release/vigil-app-preview.exe --work page-parity [--anchor]
 
---freeze made the references, from a preview that still had the C++ interface (1.0-dev.28 with the
-harness changes of P7C_COMPLETION_PLAN.md §4.1): each capture ran in comparison (0 differing pixels and
-equal probes required) and alone with --reference (its probes equal the comparison's, the real version
-and build replaced by the fixed ones); the captures whose two digests differ are the ones that show the
-version, and are listed in the references. --themes, --scales, --phases, --only, --jobs, --keep as
-before. Exit 0 equal, 1 a difference, 2 a run failed, 77 no OpenGL framebuffer objects (CTest skips).
+--themes, --scales, --phases and --only choose a part of the matrix; --keep keeps every capture. Exit 0
+equal, 1 a difference, 2 a run failed, 77 no OpenGL framebuffer objects (CTest skips).
 
---against runs every capture through a second preview too and requires the same frame and probes, on any
-renderer: with vigil-app-preview (the Rust runtime's host and drivers) as --preview and VigilPreview (the
-C++ ones) as --against, it is P9_PLAN.md V11's comparison of the interface under the two runtimes.
-
-  python tools/ci/page_parity.py --preview vigil-app-preview.exe --against VigilPreview.exe --work page-parity
+--against runs every capture through a second preview too (an earlier build's) and requires the same frame
+and probes, on any renderer.
 """
 
 import argparse
@@ -51,7 +43,6 @@ VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN = 37, 38, 39, 40
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REFERENCE = os.path.join(HERE, "..", "..", "tests", "fixtures", "ui-reference", "pages.json")
-REFERENCE_VERSION, REFERENCE_BUILD = "1.0-reference", "reference"
 
 # Each view: name, preview arguments, script lines ("frame action args"; the page opens at frame 1).
 VIEWS = [
@@ -227,10 +218,8 @@ def body_hash(body):
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:16]
 
 
-def capture(preview, work, name, args, script, theme, scale, probes, keep, mode, version, against=None):
-    """One capture. mode 'reference' runs the Rust interface alone (--reference); mode 'freeze' also runs
-    the comparison of the two interfaces (a preview of 1.0-dev.28). 'against': the same capture through
-    that preview as well, the same frame and probes required."""
+def capture(preview, work, name, args, script, theme, scale, probes, keep, against=None):
+    """One capture. 'against': the same capture through that preview as well, the same frame and probes required."""
     d = os.path.join(work, name)
     os.makedirs(d, exist_ok=True)
     tag = f"t{theme}-s{scale}"
@@ -246,10 +235,10 @@ def capture(preview, work, name, args, script, theme, scale, probes, keep, mode,
             last = max(int(s.split()[0]) for s in script)
             extra += ["--frames", str(max(90, last + 12))]
 
-    def one(ui, flag, suffix, exe=preview):
+    def one(suffix, exe):
         data = os.path.join(d, f"{tag}{suffix}-data")  # a data folder of its own: the jobs run in parallel
         png = os.path.join(d, f"{tag}{suffix}.png")
-        cmd = [exe, "--ui", ui, flag, "--require-fbo", "--data", data, "--shot", png,
+        cmd = [exe, "--reference", "--require-fbo", "--data", data, "--shot", png,
                "--theme", str(theme), "--scale", scale] + args + extra
         rc, text = run(cmd)
         shutil.rmtree(data, ignore_errors=True)
@@ -257,11 +246,11 @@ def capture(preview, work, name, args, script, theme, scale, probes, keep, mode,
             f.write(text)
         return rc, text, png
 
-    rc, text, png = one("rust", "--reference", "")
+    rc, text, png = one("", preview)
     r = dict(name=name, tag=tag, key=f"{name} {tag}", rc=rc, text=text, digest=digest_of(text, "ui"),
              renderer=renderer_of(text), probes=side_probes(text, "rust"), bad=repairs_bad(text))
     if against and rc == 0:
-        crc, ctext, _ = one("rust", "--reference", "-against", against)
+        crc, ctext, _ = one("-against", against)
         r["compare_rc"] = crc
         if crc != 0:
             r["text"] = ctext
@@ -273,29 +262,8 @@ def capture(preview, work, name, args, script, theme, scale, probes, keep, mode,
         r["bad"] += [(f"{p} #{n} (against {os.path.basename(against)})", a, b)
                      for (p, n, a), (_, _, b) in zip(want, r["probes"]) if a != b]
         r["bad"] += repairs_bad(ctext)
-    if mode == "freeze" and rc == 0:
-        crc, ctext, _ = one("compare", "--fixed-clock", "-compare")
-        r["compare_rc"] = crc
-        m = re.search(r"compare: (\d+) differing pixels of (\d+)", ctext)
-        r["compare_pixels"] = int(m.group(1)) if m else -1
-        r["compare_digest"] = digest_of(ctext, "rust")
-        cpp, rust = side_probes(ctext, "cpp"), side_probes(ctext, "rust")
-        if cpp != rust:
-            r["bad"].append(("comparison probes", repr(cpp)[:400], repr(rust)[:400]))
-        # The reference run's probes are the comparison's, with the fixed version and build.
-        real_version, real_build = version
-        fixed = [(p, n, b.replace(real_version, REFERENCE_VERSION).replace(real_build, REFERENCE_BUILD)) for p, n, b in cpp]
-        if fixed != r["probes"]:
-            for (p, n, a), (_, _, b) in zip(fixed, r["probes"]):
-                if a != b:
-                    r["bad"].append((f"{p} #{n} (reference run against the comparison)", a, b))
-                    break
-            else:
-                r["bad"].append(("probe count", str(len(fixed)), str(len(r["probes"]))))
-        r["bad"] += repairs_bad(ctext)
     if not keep and rc == 0 and theme not in (0, 4):
-        for p in (png, png.replace(".png", "-against.png"), png.replace(".png", "-compare.png"), png.replace(".png", "-compare-cpp.png"),
-                  png.replace(".png", "-compare-rust.png")):
+        for p in (png, png.replace(".png", "-against.png")):
             try:
                 os.remove(p)
             except OSError:
@@ -342,21 +310,12 @@ def jobs_for(args):
     return jobs
 
 
-def read_version(path):
-    text = open(path, encoding="utf-8").read()
-    v = re.search(r'#define VIGIL_VERSION_STRING "([^"]+)"', text).group(1)
-    b = re.search(r'#define VIGIL_BUILD_ID "([^"]+)"', text).group(1)
-    return v, b
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--preview", required=True, help="VigilPreview.exe")
+    ap.add_argument("--preview", required=True, help="vigil-app-preview.exe")
     ap.add_argument("--work", required=True, help="output directory (recreated)")
     ap.add_argument("--reference", default=DEFAULT_REFERENCE, help="pages.json")
     ap.add_argument("--against", help="a second preview: the same frame and probes in every capture")
-    ap.add_argument("--freeze", action="store_true", help="make the references (a preview of 1.0-dev.28)")
-    ap.add_argument("--version-header", help="with --freeze: that build's generated core/version.h")
     ap.add_argument("--anchor", action="store_true", help="record this renderer's digests (every probe must match)")
     ap.add_argument("--themes", default="0-8")
     ap.add_argument("--scales", default="0.8,1.4")
@@ -370,16 +329,12 @@ def main():
     shutil.rmtree(args.work, ignore_errors=True)
     os.makedirs(args.work)
     jobs = jobs_for(args)
-    mode = "freeze" if args.freeze else "reference"
-    version = read_version(args.version_header) if args.freeze else ("", "")
-    ref = None
-    if not args.freeze:
-        with open(args.reference, encoding="utf-8") as f:
-            ref = json.load(f)
+    with open(args.reference, encoding="utf-8") as f:
+        ref = json.load(f)
 
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        futs = [ex.submit(capture, args.preview, args.work, n, a, s, t, sc, p, args.keep, mode, version, args.against)
+        futs = [ex.submit(capture, args.preview, args.work, n, a, s, t, sc, p, args.keep, args.against)
                 for n, a, s, t, sc, p in jobs]
         for fut in concurrent.futures.as_completed(futs):
             r = fut.result()
@@ -389,8 +344,7 @@ def main():
             results.append(r)
     results.sort(key=lambda r: r["key"])
 
-    failures = [r for r in results if r["rc"] != 0 or r["digest"] is None or r.get("compare_rc", 0) != 0
-                or r.get("compare_pixels", 0) < 0]
+    failures = [r for r in results if r["rc"] != 0 or r["digest"] is None or r.get("compare_rc", 0) != 0]
     for r in failures:
         print(f"page parity: {r['key']}: the preview failed (exit {r['rc']}):\n{r['text'][-1500:]}")
     ok = [r for r in results if r not in failures]
@@ -399,47 +353,6 @@ def main():
         print(f"page parity: the captures ran on more than one renderer: {renderers}")
         return 2
     renderer = renderers[0] if renderers else "?"
-
-    if args.freeze:
-        differences = 0
-        version_views = []
-        for r in ok:
-            if r["compare_pixels"] != 0:
-                print(f"page parity: {r['key']}: the two interfaces differ in {r['compare_pixels']} pixels")
-                differences += 1
-            for probe, a, b in r["bad"]:
-                print(f"page parity: {r['key']}: {probe}: {first_difference(a, b, 'cpp', 'rust')}")
-                differences += 1
-            if r["compare_digest"] != r["digest"]:
-                version_views.append(r["key"])
-        if differences or failures:
-            print(f"page parity: not frozen: {differences} differences, {len(failures)} failed runs")
-            return 1 if differences else 2
-        bodies, captures = {}, {}
-        for r in ok:
-            entry = []
-            for p, n, b in r["probes"]:
-                h = body_hash(b)
-                bodies[h] = b
-                entry.append([p, n, h])
-            captures[r["key"]] = entry
-        out = {
-            "comment": "Frozen by tools/ci/page_parity.py --freeze from 1.0-dev.28 (P7C_COMPLETION_PLAN.md §4.2): "
-                       "every capture's probes and, per renderer, its frame digest; the C++ and Rust interfaces "
-                       "agreed in every capture (0 differing pixels, equal probes).",
-            "frozen_from": f"{version[0]} build {version[1]}",
-            "version_views": sorted(version_views),
-            "renderers": {renderer: {r["key"]: r["digest"] for r in ok}},
-            "captures": captures,
-            "probes": dict(sorted(bodies.items())),
-        }
-        os.makedirs(os.path.dirname(os.path.abspath(args.reference)), exist_ok=True)
-        with open(args.reference, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(out, f, indent=1, ensure_ascii=False, sort_keys=False)
-            f.write("\n")
-        print(f"page parity: froze {len(ok)} captures on {renderer} ({len(bodies)} distinct probe bodies; "
-              f"{len(version_views)} captures show the version: {', '.join(version_views) or 'none'})")
-        return 0
 
     # Check (and --anchor).
     digests = ref["renderers"].get(renderer)

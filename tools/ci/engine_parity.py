@@ -1,35 +1,32 @@
 #!/usr/bin/env python3
 """Engine parity (RUST_PLAN P3A/P3B/P5, P3A_PLAN.md §2, P3B_PLAN.md §3.6, docs/VALIDATION.md §9).
 
-Runs the engine twice on the same inputs — VigilParity (the Rust engine as Vigil.dll runs it,
-behind the engine host, its state read through the C ABI: since the P7D completion no C++ copy of it
-exists) and vigil-parity (the Rust engine on its own) — and requires both results to be byte-identical
-to each other and to what the C++ engine produced on the same inputs before it was removed (the
-frozen reference, tests/fixtures/engine-reference):
+vigil-testgen writes the inputs (byte for byte what the C++ generator wrote, P9_COMPLETION_PLAN.md A1),
+vigil-parity runs the engine on them, and the results must be byte-identical to what the C++ engine
+produced on the same inputs before it was removed (the frozen reference, tests/fixtures/engine-reference):
 
-  corpus     the scenario corpus under every configuration VigilParity knows (416 x 7 runs):
-             the whole VigilParity output, registry declaration and full default dumps included
-  generated  N generated scenarios (tests/generator.h): one full-state digest, one summary line,
+  corpus     the scenario corpus under every configuration (416 x 7 runs): the registry declaration
+             and full default dumps included
+  generated  N generated scenarios: one full-state digest, one summary line,
              one "sinks" line per scenario — the session journal, the history file after every
              flush, the "detections" log, the marks file, captured profiles and the records'
-             history fields, with wall-clock values masked on both sides — and one "shadow" line:
-             the shadow digests (vigil-detection digest.rs, read through the C ABI) after every
+             history fields, with wall-clock values masked — and one "shadow" line:
+             the shadow digests (vigil-detection digest.rs) after every
              frame, of every configuration and of every sweep slot at the end
-  marks      M random action scripts over the whole marks state machine: VigilParity writes the
-             plan, the Rust engine runs it (vigil-parity), and the state after every action, the
-             marks file included, must equal the C++ store's frozen results (the store was removed
-             at the P7D completion); a second run of the same plan must be identical
+  marks      M random action scripts over the whole marks state machine: the state after every action,
+             the marks file included; a second run of the same plan must be identical
+
+The engine behind the runtime's host is host_parity.py's.
 
 The reference covers the default inputs (the corpus, 1000 generated scenarios of seed 20261127,
 300 marks scripts of seed 20261128); other counts up to those, with the same seeds, compare with
-the reference's first scenarios; other seeds compare the two runs with each other only (the marks
-scripts: two runs of the Rust engine).
+the reference's first scenarios; other seeds only require two runs to be identical.
 
-On a difference it names the first differing line and run, and writes the full state of that run
-from both tools, so the first differing line is visible. It also reports what the generated set
-exercised (indicators fired, filtered entities, stalls, pruning, binding, collisions, sinks...).
+On a difference it names the first differing line and run, and writes the engine's full state of that run. It
+also reports what the generated set exercised (indicators fired, filtered entities, stalls, pruning, binding,
+collisions, sinks...).
 
-  python tools/ci/engine_parity.py --cpp build/Release/VigilParity.exe \
+  python tools/ci/engine_parity.py --testgen rust/target/release/vigil-testgen.exe \
       --rust rust/target/release/vigil-parity.exe --reference tests/fixtures/engine-reference \
       --work parity-work [--count 1000] [--seed S] [--marks-count 300] [--skip-corpus]
 
@@ -77,51 +74,44 @@ def first_difference(a, b):
     return min(len(la), len(lb)), b"<end>", b"<end>"
 
 
-def explain(args, kind, plan_dir, expected, actual, who, base_cmd):
-    """The first differing line of `actual` (who produced it) against `expected`, and the full
-    dumps of that run from both tools."""
+def explain(args, kind, plan_dir, expected, actual):
+    """The first differing line of `actual` against `expected`, and the engine's full dump of that run."""
     line, x, y = first_difference(expected, actual)
-    print(f"{kind}: {who} differs from line {line + 1}")
+    print(f"{kind}: the engine differs from the reference from line {line + 1}")
     print("  expected: " + x.decode("utf-8", "replace")[:300])
-    print(f"  {who}: " + y.decode("utf-8", "replace")[:300])
+    print("  engine:   " + y.decode("utf-8", "replace")[:300])
     words = (x or y).decode("utf-8", "replace").split()
     target = None
     if len(words) >= 3 and words[0] == "variant":
-        target = (words[1], words[2], "")
+        target = (words[1], words[2])
     elif len(words) >= 2 and words[0] in ("summary", "sinks", "shadow"):
-        target = ("generated", words[1], ".sinks.txt" if words[0] == "sinks" else "")
+        target = ("generated", words[1])
     elif len(words) >= 2 and words[0] == "marks":
-        target = ("marks", words[1], "")
+        target = ("marks", words[1])
     if target:
-        variant, scenario, suffix = target
-        host_dump = os.path.join(args.work, f"{kind}-host-full.txt")
-        rust_dump = os.path.join(args.work, f"{kind}-rust-full.txt")
-        subprocess.run([str(c) for c in base_cmd + ["--full", variant, scenario, host_dump]])
-        subprocess.run([str(c) for c in [args.rust, plan_dir, os.path.join(args.work, f"{kind}-rust-again.txt"),
-                                         "--full", variant, scenario, rust_dump]])
-        if os.path.exists(host_dump + suffix) and os.path.exists(rust_dump + suffix):
-            l2, x2, y2 = first_difference(read(host_dump + suffix), read(rust_dump + suffix))
-            print(f"  full {'sinks of' if suffix else 'state of'} {variant} / {scenario}, host vs Rust, first difference at line {l2 + 1}:")
-            print("    host: " + x2.decode("utf-8", "replace")[:300])
-            print("    Rust: " + y2.decode("utf-8", "replace")[:300])
-            print(f"  full dumps: {host_dump}{suffix} {rust_dump}{suffix}")
+        dump = os.path.join(args.work, f"{kind}-full.txt")
+        subprocess.run([str(c) for c in [args.rust, plan_dir, os.path.join(args.work, f"{kind}-again.txt"),
+                                         "--full", *target, dump]])
+        if os.path.exists(dump):
+            print(f"  full state of {' / '.join(target)}: {dump}")
 
 
-def compare3(args, kind, plan, host_out, rust_out, ref, base_cmd):
-    """Host = reference and Rust = reference (hence host = Rust). Returns the problem count."""
-    problems = 0
-    host, rust = read(host_out), read(rust_out)
-    if ref is not None and host != ref:
-        problems += 1
-        explain(args, kind, plan, ref, host, "the engine host", base_cmd)
-    if ref is not None and rust != ref:
-        problems += 1
-        explain(args, kind, plan, ref, rust, "the Rust engine", base_cmd)
-    if host != rust:
-        if ref is None or not problems:
-            problems += 1
-            explain(args, kind, plan, host, rust, "the Rust engine (vs the host)", base_cmd)
-    return problems
+def engine(args, kind, plan, ref):
+    """Runs the engine on the plan. The results must be the reference's; without one, a second run's. Returns the
+    results' path and the problem count."""
+    out = os.path.join(args.work, f"{kind}-rust.txt")
+    run([args.rust, plan, out])
+    if ref is not None:
+        if read(out) == ref:
+            return out, 0
+        explain(args, kind, plan, ref, read(out))
+        return out, 1
+    again = os.path.join(args.work, f"{kind}-rust-again.txt")
+    run([args.rust, plan, again])
+    if read(out) == read(again):
+        return out, 0
+    print(f"{kind}: NOT DETERMINISTIC - two runs of the same plan differ")
+    return out, 1
 
 
 def coverage(expected_path):
@@ -204,11 +194,11 @@ def prefix(ref, count, per):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--cpp", required=True, help="VigilParity executable (the engine through the engine host)")
+    p.add_argument("--testgen", required=True, help="vigil-testgen executable (the inputs)")
     p.add_argument("--rust", required=True, help="vigil-parity executable")
     p.add_argument("--reference", required=True, help="tests/fixtures/engine-reference (the C++ engine's outputs)")
     p.add_argument("--work", required=True, help="working directory (traces are large)")
-    p.add_argument("--count", type=int, default=1000, help="generated scenarios (RUST_PLAN P3: at least 1000)")
+    p.add_argument("--count", type=int, default=1000, help="generated scenarios (RUST_PLAN P3: at least 1000); 0 skips them")
     p.add_argument("--seed", type=int, default=20261127)
     p.add_argument("--marks-count", type=int, default=300, help="marks action scripts (P3B); 0 skips them")
     p.add_argument("--marks-seed", type=int, default=20261128)
@@ -219,85 +209,58 @@ def main():
 
     if not args.skip_corpus:
         plan = os.path.join(args.work, "corpus")
-        host_out = os.path.join(args.work, "corpus-host.txt")
-        rust_out = os.path.join(args.work, "corpus-rust.txt")
-        base = [args.cpp, host_out, "--export", plan]
-        run(base)
-        run([args.rust, plan, rust_out])
-        n = compare3(args, "corpus", plan, host_out, rust_out, reference(args, "corpus.txt.gz"), base)
+        shutil.rmtree(plan, ignore_errors=True)
+        run([args.testgen, "corpus", plan])
+        out, n = engine(args, "corpus", plan, reference(args, "corpus.txt.gz"))
         problems += n
         if not n:
-            runs = sum(1 for l in read(host_out).splitlines() if l.startswith(b"variant "))
-            print(f"corpus: IDENTICAL to the C++ engine's reference, through the engine host and natively "
-                  f"({runs} full-state digests, registry declaration and default dumps)")
+            runs = sum(1 for l in read(out).splitlines() if l.startswith(b"variant "))
+            print(f"corpus: IDENTICAL to the C++ engine's reference ({runs} full-state digests, registry declaration "
+                  "and default dumps)")
 
-    plan = os.path.join(args.work, "generated")
-    base = [args.cpp, "--generate", plan, "--count", str(args.count), "--seed", str(args.seed)]
-    run(base)
-    expected = os.path.join(plan, "expected.txt")
-    # The generated set must be a function of its seed (a generator reading undefined memory would
-    # hand the engines different worlds on different runs).
-    again = os.path.join(args.work, "generated-again")
-    run([args.cpp, "--generate", again, "--count", str(args.count), "--seed", str(args.seed)])
-    if read(expected) != read(os.path.join(again, "expected.txt")) or read(os.path.join(plan, "plan.jsonl")) != read(os.path.join(again, "plan.jsonl")):
-        problems += 1
-        print("generated: NOT DETERMINISTIC - two generations of the same seed differ")
-    else:
-        print("generated: deterministic (two generations of the same seed are identical, plan and results)")
-    shutil.rmtree(again, ignore_errors=True)
-    rust_out = os.path.join(args.work, "generated-rust.txt")
-    run([args.rust, plan, rust_out])
-    name, ref_count, ref_seed = REF_GENERATED
-    ref = None
-    if args.seed == ref_seed and args.count <= ref_count:
-        ref = prefix(reference(args, name), args.count, 4)
-    else:
-        print(f"generated: no C++ reference for {args.count} scenarios of seed {args.seed}: the host and the Rust engine compared only")
-    n = compare3(args, "generated", plan, expected, rust_out, ref, base)
-    problems += n
-    if not n:
-        shadow = [l for l in read(expected).splitlines() if l.startswith(b"shadow ")]
-        frames = sum(int(f.split(b"=")[1]) for l in shadow for f in l.split() if f.startswith(b"frames="))
-        print(f"generated: IDENTICAL{' to the C++ engine' + chr(39) + 's reference' if ref is not None else ''}, through the engine host "
-              f"and natively ({args.count} scenarios, seed {args.seed}; full state, summaries, sinks and shadow digests of {frames} frames)")
-        if len(shadow) != args.count:
+    if args.count > 0:
+        plan, again = (os.path.join(args.work, d) for d in ("generated", "generated-again"))
+        for d in (plan, again):
+            shutil.rmtree(d, ignore_errors=True)
+            run([args.testgen, "generated", d, "--count", args.count, "--seed", args.seed])
+        # The generated set must be a function of its seed.
+        if read(os.path.join(plan, "plan.jsonl")) != read(os.path.join(again, "plan.jsonl")):
             problems += 1
-            print(f"generated: {len(shadow)} shadow lines for {args.count} scenarios")
-    coverage(expected)
-    if sinks_coverage(expected, quiet=True):
-        problems += 1
-        print("generated: a captured profile did not survive its own round trip")
+            print("generated: NOT DETERMINISTIC - two generations of the same seed differ")
+        shutil.rmtree(again, ignore_errors=True)
+        name, ref_count, ref_seed = REF_GENERATED
+        known = args.seed == ref_seed and args.count <= ref_count
+        out, n = engine(args, "generated", plan, prefix(reference(args, name), args.count, 4) if known else None)
+        problems += n
+        if not n:
+            shadow = [l for l in read(out).splitlines() if l.startswith(b"shadow ")]
+            frames = sum(int(f.split(b"=")[1]) for l in shadow for f in l.split() if f.startswith(b"frames="))
+            print(f"generated: IDENTICAL{' to the C++ engine' + chr(39) + 's reference' if known else ' (two runs)'} "
+                  f"({args.count} scenarios, seed {args.seed}; full state, summaries, sinks and shadow digests of {frames} frames)")
+            if len(shadow) != args.count:
+                problems += 1
+                print(f"generated: {len(shadow)} shadow lines for {args.count} scenarios")
+        coverage(out)
+        if sinks_coverage(out, quiet=True):
+            problems += 1
+            print("generated: a captured profile did not survive its own round trip")
 
     if args.marks_count > 0:
         plan = os.path.join(args.work, "marks")
         shutil.rmtree(plan, ignore_errors=True)
-        base = [args.cpp, "--marks", plan, "--count", str(args.marks_count), "--seed", str(args.marks_seed)]
-        run(base)
-        rust_out = os.path.join(args.work, "marks-rust.txt")
-        run([args.rust, plan, rust_out])
-        # The C++ store was removed at the P7D completion: the Rust engine's results against the store's
-        # frozen ones, and against a second run of the same plan (the state after every action is a
-        # function of the plan; times are injected per action).
-        again = os.path.join(args.work, "marks-rust-again.txt")
-        run([args.rust, plan, again])
+        run([args.testgen, "marks", plan, "--count", args.marks_count, "--seed", args.marks_seed])
         name, ref_count, ref_seed = REF_MARKS
-        ref = prefix(reference(args, name), args.marks_count, 1) if args.marks_seed == ref_seed and args.marks_count <= ref_count else None
-        n = 0
-        rust = read(rust_out)
-        if ref is not None and rust != ref:
-            n += 1
-            explain(args, "marks", plan, ref, rust, "the Rust engine", base)
-        if rust != read(again):
-            n += 1
-            print("marks: NOT DETERMINISTIC - two runs of the same plan differ")
+        known = args.marks_seed == ref_seed and args.marks_count <= ref_count
+        # The state after every action is a function of the plan (times are injected per action).
+        out, n = engine(args, "marks", plan, prefix(reference(args, name), args.marks_count, 1) if known else None)
         problems += n
         if not n:
-            scripts = [l for l in rust.splitlines() if l.startswith(b"marks ")]
+            scripts = [l for l in read(out).splitlines() if l.startswith(b"marks ")]
             ro = sum(1 for l in scripts if b" ro=1" in l)
             if len(scripts) != args.marks_count:
                 problems += 1
                 print(f"marks: {len(scripts)} script results for {args.marks_count} scripts")
-            print(f"marks: IDENTICAL{' to the C++ store' + chr(39) + 's frozen results' if ref is not None else ' (two runs)'}, the Rust engine "
+            print(f"marks: IDENTICAL{' to the C++ store' + chr(39) + 's frozen results' if known else ' (two runs)'} "
                   f"({len(scripts)} scripts, seed {args.marks_seed}; the state after every action, {ro} read-only)")
     return 1 if problems else 0
 

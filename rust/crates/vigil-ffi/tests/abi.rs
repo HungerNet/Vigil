@@ -8,8 +8,9 @@
 //! completion): a marks edit through the ABI is the interface's own edit, and the parity readouts are
 //! `vigil-parity`'s.
 
-#![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the C++ host does
+#![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the runtime does
 
+use std::marker::PhantomData;
 use std::path::Path;
 
 use vigil_detection::digest;
@@ -24,11 +25,13 @@ fn golden() -> Vec<WorldFrame> {
     trace::read(&bytes).expect("golden trace parses").frames
 }
 
-/// A frame laid out as the C++ host lays it out (`shadow.cpp`), borrowing `f`.
-struct Marshalled {
+/// A frame laid out as the runtime lays it out. Its raw ranges point into the frame it was made from: the
+/// lifetime makes the compiler refuse one that is gone.
+struct Marshalled<'a> {
     players: Vec<VigilRsPlayerFrame>,
     chat: Vec<VigilRsStr>,
     frame: VigilRsFrame,
+    of: PhantomData<&'a WorldFrame>,
 }
 
 fn player(p: &PlayerFrame) -> VigilRsPlayerFrame {
@@ -78,7 +81,7 @@ fn player(p: &PlayerFrame) -> VigilRsPlayerFrame {
     }
 }
 
-fn marshal(f: &WorldFrame) -> Marshalled {
+fn marshal(f: &WorldFrame) -> Marshalled<'_> {
     let players: Vec<_> = f.players.iter().map(player).collect();
     let chat: Vec<_> = f.chat.iter().map(|c| VigilRsStr::of(c)).collect();
     let mut m = Marshalled {
@@ -96,6 +99,7 @@ fn marshal(f: &WorldFrame) -> Marshalled {
             chat: std::ptr::null(),
             chat_count: 0,
         },
+        of: PhantomData,
     };
     m.frame.players = if m.players.is_empty() { std::ptr::null() } else { m.players.as_ptr() };
     m.frame.player_count = m.players.len();
@@ -542,7 +546,61 @@ fn a_panic_is_caught_and_poisons_the_engine() {
         assert_eq!(vigil_rs_engine_selftest_panic(h), STATUS_POISONED);
         let mut out = 0;
         assert_eq!(vigil_rs_engine_digest(h, 1, 0, &mut out), STATUS_POISONED);
+        let frames = golden();
+        let m = marshal(&frames[0]);
+        assert_eq!(vigil_rs_engine_frame(h, &m.frame), STATUS_POISONED, "a poisoned engine is never run again");
         vigil_rs_engine_free(h);
+        // A second engine is unaffected.
+        let second = new_engine();
+        assert_eq!(vigil_rs_engine_reset_session(second, 0.0), STATUS_OK);
+        assert_eq!(vigil_rs_engine_frame(second, &m.frame), STATUS_OK);
+        vigil_rs_engine_free(second);
+    }
+}
+
+/// Each refusal says why and changes nothing the next call needs: a valid frame still runs after them all.
+#[test]
+fn refusals_say_why_and_leave_the_engine_usable() {
+    let h = new_engine();
+    let config = digest_of(h, digest::KIND_CONFIG, 0);
+    let refused = |st: i32| {
+        assert_eq!(st, STATUS_REFUSED);
+        let mut msg = [0u8; 256];
+        // SAFETY: live handle; `msg` is writable for its length.
+        let n = unsafe { vigil_rs_engine_message(h, msg.as_mut_ptr(), msg.len()) };
+        String::from_utf8_lossy(&msg[..n.min(256)]).into_owned()
+    };
+    let f = WorldFrame { context: trace::GameContext::InGame, ..WorldFrame::default() };
+    let mut m = marshal(&f);
+    // SAFETY: live (or null) handle; every range outlives its call; null ranges with a count are what the
+    // function must refuse; freed once (a null handle and an empty buffer are ignored).
+    unsafe {
+        // A document that leaves parameters out: the host always writes all of them.
+        let empty = br#"{"kind":"vigil-engine-config","format":1,"values":{}}"#;
+        for doc in [&b"{ not json"[..], empty] {
+            assert!(!refused(vigil_rs_engine_set_config(h, VigilRsStr::of(doc))).is_empty());
+        }
+        assert!(!refused(vigil_rs_engine_check_schema(h, VigilRsStr::of(b"{}"))).is_empty());
+        assert!(!refused(vigil_rs_engine_frame(h, std::ptr::null())).is_empty());
+        m.frame.context = 9;
+        assert!(refused(vigil_rs_engine_frame(h, &m.frame)).contains("context"));
+        m.frame.context = 3;
+        m.frame.player_count = 3; // players null
+        m.frame.players = std::ptr::null();
+        assert!(!refused(vigil_rs_engine_frame(h, &m.frame)).is_empty());
+        m.frame.player_count = 0;
+        m.frame.context_detail = VigilRsStr { ptr: std::ptr::null(), len: 5 };
+        assert!(!refused(vigil_rs_engine_frame(h, &m.frame)).is_empty());
+        m.frame.context_detail = VigilRsStr::EMPTY;
+        let mut d = 0;
+        assert!(!refused(vigil_rs_engine_digest(h, 99, 0, &mut d)).is_empty());
+        assert_eq!(vigil_rs_engine_digest(h, 1, 0, std::ptr::null_mut()), STATUS_REFUSED);
+        assert_eq!(vigil_rs_engine_reset_session(std::ptr::null_mut(), 0.0), STATUS_REFUSED);
+        assert_eq!(digest_of(h, digest::KIND_CONFIG, 0), config, "the configuration is the one before");
+        assert_eq!(vigil_rs_engine_frame(h, &m.frame), STATUS_OK, "a valid frame still runs");
+        vigil_rs_engine_free(h);
+        vigil_rs_engine_free(std::ptr::null_mut());
+        vigil_rs_buffer_free(VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 });
     }
 }
 
@@ -799,6 +857,76 @@ fn abi8_marks_edits_are_the_interfaces_edits() {
     }
 }
 
+/// What each marks edit means, read from the saved file. The test above decodes a record on both sides
+/// with the same function, so an operation mapped to the wrong edit would agree with itself there.
+#[test]
+fn abi8_what_each_marks_edit_means_in_the_saved_file() {
+    let dir = std::env::temp_dir().join(format!("vigil-ffi-marks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("marks.json");
+    let wide = utf16(&path);
+    let store = || {
+        let h = new_engine();
+        // SAFETY: live handle; the ranges outlive the call.
+        let st =
+            unsafe { vigil_rs_engine_set_paths(h, VigilRsWStr::EMPTY, VigilRsWStr::of(&wide), VigilRsWStr::EMPTY) };
+        assert_eq!(st, STATUS_OK);
+        h
+    };
+    const ALPHA: &str = "00000000-0000-4000-8000-000000000001";
+    const BRAVO: &str = "00000000-0000-4000-8000-000000000002";
+    const FOXTROT: &str = "00000000-0000-4000-8000-000000000003";
+    let of =
+        |op: u32, key: &str, name: &str| edit_record(op, key.as_bytes(), name.as_bytes(), true, &[], -1.0, b"", 0, b"");
+    let by_name = |name: &str, kind: u32| edit_record(8, b"", name.as_bytes(), false, &[], -1.0, b"", kind, b"");
+    let h = store();
+    for record in [
+        of(1, ALPHA, "Alpha"),
+        edit_record(2, BRAVO.as_bytes(), b"Bravo", true, &[b"Reach", b"KillAura"], 81.25, b"", 0, b""),
+        edit_record(5, BRAVO.as_bytes(), b"", true, &[], -1.0, &[b'n'; 600], 0, b""),
+        edit_record(6, BRAVO.as_bytes(), b"", true, &[b"Speed"], -1.0, b"", 0, b""),
+        of(4, "name:Charlie", "Charlie"),
+        by_name("Delta", 0),
+        by_name("Echo", 2),
+        of(2, FOXTROT, "Foxtrot"),
+        of(3, FOXTROT, ""),
+        of(7, ALPHA, ""),
+        of(1, "name:Golf", "Golf"),
+    ] {
+        assert_eq!(edit(h, &record), STATUS_OK);
+    }
+    let held = digest_of(h, digest::KIND_MARKS, 0);
+    let fresh = store();
+    assert_eq!(digest_of(fresh, digest::KIND_MARKS, 0), held, "a fresh store reads the same marks");
+    let root = vigil_formats::json::parse(&std::fs::read(&path).expect("saved")).expect("valid JSON");
+    let players = root.get("players");
+    // (watched, confirmed, exempt) of a mark.
+    let marks = |m: &vigil_formats::json::Value| ["watch", "confirmed", "exempt"].map(|k| m.get(k).as_bool());
+    let named = |name: &str| {
+        let m = players.members().iter().find(|(_, m)| m.get("name").as_bytes() == name.as_bytes());
+        marks(&m.unwrap_or_else(|| panic!("no mark for {name}")).1)
+    };
+    assert!(players.find(ALPHA).is_none(), "removed");
+    let bravo = players.get(BRAVO);
+    assert_eq!(marks(bravo), [true, true, false], "confirm, which also watches");
+    let reasons: Vec<_> = bravo.get("reasons").items().iter().map(|r| r.as_text()).collect();
+    assert_eq!(reasons, [b"Speed".to_vec()], "the reasons replaced");
+    let note = bravo.get("note").as_text();
+    assert!(!note.is_empty() && note.iter().all(|&c| c == b'n'), "the note");
+    assert_eq!(marks(players.get("name:Charlie")), [false, false, true], "exempt is exempt");
+    assert_eq!(marks(players.get("name:Golf")), [true, false, false], "watch is watch");
+    assert!(!players.get(FOXTROT).get("confirmed").as_bool(), "unconfirm clears the confirmation");
+    assert_eq!(named("Delta"), [true, false, false], "added by name: watched");
+    assert_eq!(named("Echo"), [false, false, true], "added by name: exempt");
+    // SAFETY: each freed once.
+    unsafe {
+        vigil_rs_engine_free(h);
+        vigil_rs_engine_free(fresh);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn parity(h: *mut VigilRsEngine, kind: u32, arg: &[u8]) -> (i32, Vec<u8>) {
     let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 9 };
     // SAFETY: live (or null) handle; the buffer is copied and released once.
@@ -918,7 +1046,7 @@ fn the_declaration_crosses_the_abi_exactly() {
 
 mod identity_host {
     use std::ffi::c_void;
-    use std::sync::Mutex;
+    use std::sync::{Condvar, Mutex};
     use std::time::{Duration, Instant};
 
     use vigil_rs::abi::*;
@@ -931,14 +1059,25 @@ mod identity_host {
         b"eyJwcm9maWxlSWQiOiIwNjlhNzlmNDQ0ZTk0NzI2YTViZWZjYTkwZTM4YWFmNSIsInByb2ZpbGVOYW1lIjoiTm90Y2giLCJ0ZXh0dXJlcyI6\
 eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIzIn19fQ==";
 
-    /// What the host saw: the tap's sections, the requests, the log lines, the clock reads.
+    /// Only a hang takes this long; a slow machine does not.
+    const HANG: Duration = Duration::from_secs(60);
+
+    /// What the host saw: the tap's sections, the requests, the log lines, the clock reads. While `held`, a
+    /// request does not return.
     #[derive(Default)]
     pub struct Seen {
         pub sections: Mutex<Vec<(String, String, String)>>,
         pub urls: Mutex<Vec<Vec<u8>>>,
         pub logs: Mutex<Vec<Vec<u8>>>,
         pub clock: Mutex<f64>,
-        pub fetch_delay: Mutex<Duration>,
+        pub held: Mutex<bool>,
+        pub released: Condvar,
+    }
+
+    /// The host's context, kept for good, as the runtime keeps an abandoned service's: the worker may call it
+    /// after the handle is freed, until its request in flight is done (`VigilRsIdentityHost`).
+    fn seen() -> &'static Seen {
+        Box::leak(Box::default())
     }
 
     fn text(s: VigilRsStr) -> Vec<u8> {
@@ -949,7 +1088,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
         unsafe { std::slice::from_raw_parts(s.ptr, s.len) }.to_vec()
     }
 
-    // Every callback: `ctx` is the `Seen` the test owns, alive until after the handle is freed.
+    // Every callback: `ctx` is the test's `Seen`, which is never freed.
     unsafe extern "C" fn config(_ctx: *mut c_void, out: *mut VigilRsIdentityConfigOut) {
         let key = b"test-key";
         // SAFETY: `out` is the pointer this callback received.
@@ -958,8 +1097,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
     unsafe extern "C" fn fetch(ctx: *mut c_void, url: VigilRsStr, out: *mut VigilRsFetchOut) {
         // SAFETY: see above.
         let seen = unsafe { &*(ctx as *const Seen) };
-        let delay = *seen.fetch_delay.lock().unwrap();
-        std::thread::sleep(delay);
+        drop(seen.released.wait_timeout_while(seen.held.lock().unwrap(), HANG, |held| *held).unwrap());
         let u = text(url);
         seen.urls.lock().unwrap().push(u.clone());
         let body: &[u8] = if String::from_utf8_lossy(&u).contains("sessionserver") {
@@ -986,7 +1124,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
         *c
     }
 
-    pub fn host(seen: &Seen) -> VigilRsIdentityHost {
+    pub fn host(seen: &'static Seen) -> VigilRsIdentityHost {
         VigilRsIdentityHost {
             context: seen as *const Seen as *mut c_void,
             config: Some(config),
@@ -998,7 +1136,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
         }
     }
 
-    pub fn new_identity(seen: &Seen) -> *mut VigilRsIdentity {
+    pub fn new_identity(seen: &'static Seen) -> *mut VigilRsIdentity {
         let h = host(seen);
         let mut out = std::ptr::null_mut();
         // SAFETY: valid host and out pointer.
@@ -1007,14 +1145,17 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
         out
     }
 
-    fn wait_for(seen: &Seen, what: &str, n: usize) {
-        for _ in 0..4000 {
-            if seen.sections.lock().unwrap().iter().filter(|x| x.0.starts_with(what)).count() >= n {
-                return;
-            }
+    fn wait_until(what: &str, done: impl Fn() -> bool) {
+        let t0 = Instant::now();
+        while !done() {
+            assert!(t0.elapsed() < HANG, "never saw {what}");
             std::thread::sleep(Duration::from_millis(1));
         }
-        panic!("never saw {n} x {what}");
+    }
+
+    fn wait_for(seen: &Seen, what: &str, n: usize) {
+        let count = || seen.sections.lock().unwrap().iter().filter(|x| x.0.starts_with(what)).count();
+        wait_until(&format!("{n} x {what}"), || count() >= n);
     }
 
     fn digest_of(result: &str) -> u64 {
@@ -1023,8 +1164,8 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
 
     #[test]
     fn identity_through_the_abi_calls_the_host_and_its_view_is_exact() {
-        let seen = Seen::default();
-        let h = new_identity(&seen);
+        let seen = seen();
+        let h = new_identity(seen);
         let s = |b: &[u8]| VigilRsStr::of(b);
         // SAFETY: every call below gets a live handle and valid ranges.
         unsafe {
@@ -1041,7 +1182,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
             assert_eq!(vigil_rs_identity_chat(h, s(b"Victim was Disguised's final #100. FINAL KILL!")), STATUS_OK);
             assert_eq!(vigil_rs_identity_chat(h, s(b"[MVP+] Someone: gg")), STATUS_OK);
         }
-        wait_for(&seen, "id.done", 2);
+        wait_for(seen, "id.done", 2);
         let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
         // SAFETY: a live handle and a valid out pointer.
         assert_eq!(unsafe { vigil_rs_identity_take(h, &mut buf) }, STATUS_OK);
@@ -1090,8 +1231,8 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
 
     #[test]
     fn identity_refuses_hostile_input_and_contains_panics() {
-        let seen = Seen::default();
-        let h = new_identity(&seen);
+        let seen = seen();
+        let h = new_identity(seen);
         let big = vec![b'x'; (1 << 20) + 1];
         let mut out = std::ptr::null_mut();
         // SAFETY: null and oversized arguments are what is being tested; every range is valid.
@@ -1122,7 +1263,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
             vigil_rs_identity_free(h);
         }
         // A panic on the worker is reported by the status, which then poisons the handle.
-        let h = new_identity(&seen);
+        let h = new_identity(seen);
         // SAFETY: as above.
         unsafe {
             assert_eq!(vigil_rs_identity_selftest_panic(h, 1), STATUS_OK);
@@ -1137,12 +1278,10 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
                 STATUS_OK
             );
             let mut status = STATUS_OK;
-            for _ in 0..2000 {
-                status = vigil_rs_identity_status(h);
-                if status != STATUS_OK {
-                    break;
-                }
+            let t0 = Instant::now();
+            while status == STATUS_OK && t0.elapsed() < HANG {
                 std::thread::sleep(Duration::from_millis(1));
+                status = vigil_rs_identity_status(h);
             }
             assert_eq!(status, STATUS_PANICKED);
             assert_eq!(vigil_rs_identity_status(h), STATUS_POISONED);
@@ -1155,9 +1294,9 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
 
     #[test]
     fn free_never_waits_for_a_request_in_flight() {
-        let seen = Seen::default();
-        *seen.fetch_delay.lock().unwrap() = Duration::from_millis(400);
-        let h = new_identity(&seen);
+        let seen = seen();
+        *seen.held.lock().unwrap() = true;
+        let h = new_identity(seen);
         // SAFETY: a live handle and valid ranges.
         unsafe {
             vigil_rs_identity_observe(
@@ -1168,16 +1307,18 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
                 VigilRsStr::of(NOTCH_TEXTURES),
             );
         }
-        wait_for(&seen, "id.begin", 1);
-        let t0 = Instant::now();
+        wait_for(seen, "id.begin", 1);
         // SAFETY: freed once; no other call in progress.
         unsafe { vigil_rs_identity_free(h) };
-        assert!(t0.elapsed() < Duration::from_millis(200), "free returned at once ({:?})", t0.elapsed());
-        // The worker finishes its request and exits; it hands the tap nothing more.
-        std::thread::sleep(Duration::from_millis(600));
+        // The request is held until the line below: a free that waited for it would have found it given up.
+        assert!(seen.urls.lock().unwrap().is_empty(), "free returned with the request still in flight");
         let n = seen.sections.lock().unwrap().len();
-        std::thread::sleep(Duration::from_millis(100));
-        assert_eq!(seen.sections.lock().unwrap().len(), n);
-        assert!(!seen.sections.lock().unwrap().iter().any(|x| x.0.starts_with("id.done")), "no section after the free");
+        *seen.held.lock().unwrap() = false;
+        seen.released.notify_all();
+        // The worker finishes its request (its last call to the host is the log line) and exits; it hands the
+        // tap nothing more.
+        wait_until("the abandoned request's log line", || !seen.logs.lock().unwrap().is_empty());
+        assert_eq!(seen.urls.lock().unwrap().len(), 1);
+        assert_eq!(seen.sections.lock().unwrap().len(), n, "no section after the free");
     }
 }

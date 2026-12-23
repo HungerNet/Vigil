@@ -5,15 +5,17 @@
 //!   sys      the JVM's C interfaces (the crate's only `unsafe` code): the function table by slot
 //!            (checked against `jni.h`, V1), `RawJni`, the invoke interface, and the recording proxy (V2)
 //!   tape     the tape format (`vigil-tape` 1): typed values, records, files
-//!   record   the process's recorder, shared by every channel and both runtimes
+//!   record   the process's recorder, shared by every channel
 //!   ops      operation codes of the `jni` and `vm` channels
 //!   plant    the probe's planted JNI failures (tests only)
 //!   replay   a `Jni` answered from a tape by a replay session
 //!   session  strict replay of a tape: outward calls compared and answered, re-entries replayed
-//!   shadow   the live shadow's read-only `Jni` (writes refused)
 //!   hygiene  a tape's JNI invariants by itself: exceptions cleared before the next call, no use of a
 //!            deleted reference (V9)
 //!   summary  what one tape holds, without names or chat (for tapes of a real game)
+//!
+//! The C++ files the module documents name are the originals each module was ported from. They were removed; git
+//! history has them up to commit 227451b.
 
 pub mod hygiene;
 pub mod jni;
@@ -22,7 +24,6 @@ pub mod plant;
 pub mod record;
 pub mod replay;
 pub mod session;
-pub mod shadow;
 pub mod summary;
 pub mod sys;
 pub mod tape;

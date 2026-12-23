@@ -1,4 +1,4 @@
-//! The `VigilParity` format (tools/parity/parity.cpp), byte for byte: a digest of the engine's
+//! The format of `VigilParity` (the C++ engine's tool, removed), byte for byte: a digest of the engine's
 //! entire state, the registry declaration and the corpus shapes. Two engines agree when these
 //! texts are identical (P3A_PLAN.md §2).
 //!

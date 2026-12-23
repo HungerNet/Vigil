@@ -4,7 +4,7 @@
 // Builds against any JDK from 9 on. A jni.h older than JDK 19 has no IsVirtualThread (the last slot, which
 // the proxy never copies or calls: vigil-jni COPIED_SLOTS); there the table is one slot shorter.
 
-#include "../../src/shadow/vigil_tape.h"
+#include "vigil_jni_tests.h"
 
 #include <jni.h>
 

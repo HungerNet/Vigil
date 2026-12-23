@@ -3,10 +3,9 @@
 
 Since P7C-1 there is no fallback interface: when the Rust interface fails (a caught panic or a
 refusal) the UI driver replaces it once with a fresh one, and stops it if it fails again. Through the
-driver, as Vigil.dll runs it (`VigilPreview`):
+driver, as Vigil.dll runs it (`vigil-app-preview`):
 
   default        the Rust UI draws ("interface: Rust")
-  no C++ UI      --ui cpp and --ui compare are refused (exit 2): the C++ interface was removed
   restart        a panic injected in the Rust UI's frame, input or command: a fresh interface draws
                  the same frame ("Rust · restarted"), the open menu is open again on Overview (the
                  failing input, Ctrl+3 to Records, is not replayed), the log says why, and the GL state
@@ -23,7 +22,7 @@ driver, as Vigil.dll runs it (`VigilPreview`):
   B1             a Rust engine restart: the interface takes the fresh engine's alerts (the alert count
                  grows after the restart)
 
-  python tools/ci/ui_switch.py --preview build/VigilPreview.exe --work ui-switch
+  python tools/ci/ui_switch.py --preview build/cargo/release/vigil-app-preview.exe --work ui-switch
 
 Exit 0 all hold, 1 one does not, 77 no OpenGL framebuffer objects (CTest skips).
 """
@@ -87,10 +86,6 @@ def main():
 
     rc, out, log, _ = preview("default", ["--page", "overview", "--frames", "20"])
     check("default", rc == 0 and "interface: Rust\n" in out and "interface: the Rust UI draws" in log, "the Rust UI draws")
-    for mode in ("cpp", "compare"):
-        rc, out, _, _ = preview(f"no-{mode}", ["--ui", mode, "--frames", "5"])
-        check(f"no --ui {mode}", rc == 2 and "removed in P7C-1" in out, "the C++ interface's modes are refused")
-
     places = {1: "frame", 2: "input", 3: "command", 4: "marks"}
     # The log names the failure the restart answered: the panic of that very call, not a later call
     # refused because the handle was poisoned.

@@ -1,6 +1,5 @@
-//! Canonical forms: parse + write, per format. The C++ twin is `VigilFormats canon`
-//! (tools/formats/formats.cpp); for every input both produce the same bytes or both refuse
-//! (P2_PLAN.md §2.3).
+//! Canonical forms: parse + write, per format. The committed ones (tests/fixtures/formats) are
+//! what the C++ code produced: for every input these produce the same bytes, or refuse as it did (P2_PLAN.md §2.3).
 
 use crate::catalog::CheckCatalog;
 use crate::config::{EngineConfig, Schema};

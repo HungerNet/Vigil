@@ -59,7 +59,7 @@ impl LogQueue {
     }
 }
 
-/// ABI 7 query kinds (`VIGIL_RS_QUERY_*` in `vigil_rs.h`; P7D_PLAN.md §3.1).
+/// ABI 7 query kinds (P7D_PLAN.md §3.1).
 ///
 /// `QUERY_STATE` (the argument is ignored): `u64` alert sequence, `u64` match count, `f64` match start,
 /// `f64` last frame time, `u8` in match, `u8` marks read-only, text marks load note.

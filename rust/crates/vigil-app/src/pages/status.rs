@@ -372,9 +372,8 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let rs = host::runtime_status(ctx.host);
     let ti = host::trace_info(ctx.host);
     let (version, build) = host::version(ctx.host);
-    let shadow = host::jni_shadow(ctx.host);
     // P7C: one row more than the C++ UI of the P7B release (*Interface*), in both UIs.
-    let c = Rect::new(x, y, w, if shadow.is_some() { 282.0 } else { 256.0 });
+    let c = Rect::new(x, y, w, 256.0);
     let ui = &mut *ctx.ui;
     card(ui, c, false, -1.0);
     draw_icon(&mut ui.r, Icon::Pulse, c.x + 20.0, c.y + 17.0, 16.0, t.text_muted, 1.6);
@@ -565,13 +564,6 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             );
         }
         ui.tooltip(hash_id("diag-interface"), &Rect::new(cx, ry - 4.0, cw, 24.0), tip);
-    }
-    // P9 Stage 1 (P9_PLAN.md §4.3): only while a JNI shadow runs, so the preview's pages are unchanged.
-    if let Some(js) = shadow {
-        let ry = ry + 26.0;
-        let st = if js.running { State::Ok } else { State::Warn };
-        status_row(ui, cx, ry, cw, st, "JNI shadow", &js.value);
-        ui.tooltip(hash_id("diag-jni-shadow"), &Rect::new(cx, ry - 4.0, cw, 24.0), js.detail);
     }
 
     // Actions (right column).

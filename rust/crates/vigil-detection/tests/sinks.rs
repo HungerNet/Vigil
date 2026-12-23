@@ -35,7 +35,7 @@ fn golden_arena_equals_the_committed_trace_frame_for_frame() {
 }
 
 /// Profile capture, byte for byte: `inputs/profile/session-hopper.json` is what the C++ engine
-/// captured from the golden arena (tools/formats `sessionProfile`); the Rust capture of the same
+/// captured from the golden arena (the C++ `VigilFormats`); the Rust capture of the same
 /// session with the same identity fields writes the same file.
 #[test]
 fn profile_capture_reproduces_the_committed_fixture() {

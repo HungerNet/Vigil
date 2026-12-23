@@ -8,6 +8,8 @@
 pub mod exports;
 pub mod proxy;
 pub mod slots;
+#[cfg(feature = "cpp-tests")]
+pub mod test_exports;
 
 use crate::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
 use slots::idx;

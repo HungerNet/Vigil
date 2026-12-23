@@ -8,6 +8,7 @@
 #![allow(unsafe_code)]
 #![allow(non_snake_case, clippy::too_many_arguments, missing_debug_implementations)]
 
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::sync::OnceLock;
 
@@ -458,6 +459,7 @@ unsafe extern "system" {
     fn AddFontMemResourceEx(data: *const c_void, size: u32, reserved: *mut c_void, count: *mut u32) -> Handle;
     pub safe fn RemoveFontMemResourceEx(h: Handle) -> i32;
     fn ChoosePixelFormat(dc: Handle, pfd: *const PixelFormatDescriptor) -> i32;
+    safe fn SwapBuffers(dc: Handle) -> i32;
     fn SetPixelFormat(dc: Handle, fmt: i32, pfd: *const PixelFormatDescriptor) -> i32;
 }
 
@@ -590,6 +592,31 @@ const PFD_DRAW_TO_WINDOW: u32 = 0x4;
 const PFD_SUPPORT_OPENGL: u32 = 0x20;
 const PFD_DOUBLEBUFFER: u32 = 0x1;
 const MAPVK_VK_TO_VSC: u32 = 0;
+const SW_SHOW: i32 = 5;
+const PM_REMOVE: u32 = 1;
+const VK_SHIFT: i32 = 0x10;
+const VK_CONTROL: i32 = 0x11;
+const WM_CLOSE: u32 = 0x0010;
+const WM_SETCURSOR: u32 = 0x0020;
+const WM_KEYDOWN: u32 = 0x0100;
+const WM_CHAR: u32 = 0x0102;
+const WM_MOUSEMOVE: u32 = 0x0200;
+const WM_LBUTTONDOWN: u32 = 0x0201;
+const WM_LBUTTONUP: u32 = 0x0202;
+const WM_MOUSEWHEEL: u32 = 0x020A;
+const HTCLIENT: usize = 1;
+
+/// `MSG`.
+#[repr(C)]
+#[derive(Default)]
+struct Msg {
+    hwnd: Handle,
+    message: u32,
+    wparam: usize,
+    lparam: isize,
+    time: u32,
+    pt: [i32; 2],
+}
 
 // SAFETY: the documented user32.dll / kernel32.dll exports with their C signatures.
 #[link(name = "user32")]
@@ -616,6 +643,14 @@ unsafe extern "system" {
     fn AdjustWindowRect(r: *mut Rect, style: u32, menu: i32) -> i32;
     pub safe fn MapVirtualKeyA(code: u32, map: u32) -> u32;
     fn GetKeyNameTextA(lparam: i32, out: *mut u8, n: i32) -> i32;
+    safe fn ShowWindow(hwnd: Handle, show: i32) -> i32;
+    fn PeekMessageA(msg: *mut Msg, hwnd: Handle, min: u32, max: u32, remove: u32) -> i32;
+    fn TranslateMessage(msg: *const Msg) -> i32;
+    fn DispatchMessageA(msg: *const Msg) -> isize;
+    fn GetClientRect(hwnd: Handle, r: *mut Rect) -> i32;
+    safe fn GetKeyState(vk: i32) -> i16;
+    safe fn LoadCursorA(inst: Handle, id: usize) -> Handle;
+    safe fn SetCursor(cursor: Handle) -> Handle;
 }
 
 #[link(name = "kernel32")]
@@ -623,11 +658,64 @@ unsafe extern "system" {
     fn GetModuleHandleA(name: *const u8) -> Handle;
 }
 
-extern "system" fn wnd_proc(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isize {
-    DefWindowProcA(hwnd, msg, wp, lp)
+/// What a shown window received (`GlWindow::events`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum WindowEvent {
+    Close,
+    MouseMove(i32, i32),
+    /// The left button: pressed, x, y.
+    Button(bool, i32, i32),
+    /// Wheel notches, up is positive.
+    Wheel(f32),
+    Char(u32),
+    KeyDown {
+        vk: i32,
+        ctrl: bool,
+        shift: bool,
+    },
 }
 
-/// A hidden window with an OpenGL context current on this thread, made as `tools/preview` makes
+thread_local! {
+    /// The events of this thread's shown window since the last `events` call; None before `show` (a capture's
+    /// hidden window reads none).
+    static EVENTS: RefCell<Option<Vec<WindowEvent>>> = const { RefCell::new(None) };
+    /// The system cursor over the shown window (`IDC_*`).
+    static CURSOR: Cell<usize> = const { Cell::new(IDC_ARROW) };
+}
+
+pub const IDC_ARROW: usize = 32512;
+pub const IDC_IBEAM: usize = 32513;
+pub const IDC_SIZEWE: usize = 32644;
+pub const IDC_HAND: usize = 32649;
+
+extern "system" fn wnd_proc(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isize {
+    let shown = EVENTS.with_borrow(Option::is_some);
+    let (x, y) = (i32::from(lp as u16 as i16), i32::from((lp >> 16) as u16 as i16));
+    let event = match msg {
+        _ if !shown => None,
+        WM_CLOSE => Some(WindowEvent::Close),
+        WM_MOUSEMOVE => Some(WindowEvent::MouseMove(x, y)),
+        WM_LBUTTONDOWN => Some(WindowEvent::Button(true, x, y)),
+        WM_LBUTTONUP => Some(WindowEvent::Button(false, x, y)),
+        WM_MOUSEWHEEL => Some(WindowEvent::Wheel(f32::from((wp >> 16) as u16 as i16) / 120.0)),
+        WM_CHAR => Some(WindowEvent::Char(wp as u32)),
+        WM_KEYDOWN => Some(WindowEvent::KeyDown {
+            vk: wp as i32,
+            ctrl: GetKeyState(VK_CONTROL) < 0,
+            shift: GetKeyState(VK_SHIFT) < 0,
+        }),
+        WM_SETCURSOR if lp as usize & 0xFFFF == HTCLIENT => {
+            SetCursor(LoadCursorA(0, CURSOR.get()));
+            return 1;
+        }
+        _ => None,
+    };
+    let Some(event) = event else { return DefWindowProcA(hwnd, msg, wp, lp) };
+    EVENTS.with_borrow_mut(|q| q.get_or_insert_default().push(event));
+    0
+}
+
+/// A hidden window with an OpenGL context current on this thread, made as the C++ preview made
 /// its own (the same pixel format request).
 pub struct GlWindow {
     pub hwnd: Handle,
@@ -697,6 +785,42 @@ impl GlWindow {
             return None;
         }
         Some(GlWindow { hwnd, dc, rc })
+    }
+
+    /// Shows the window; from now on it answers input (`events`).
+    pub fn show(&self) {
+        EVENTS.set(Some(Vec::new()));
+        ShowWindow(self.hwnd, SW_SHOW);
+    }
+
+    /// Dispatches the thread's waiting messages: what the shown window received, in order.
+    pub fn events(&self) -> Vec<WindowEvent> {
+        let mut msg = Msg::default();
+        // SAFETY: a writable MSG, then the message PeekMessageA wrote to it.
+        unsafe {
+            while PeekMessageA(&mut msg, 0, 0, 0, PM_REMOVE) != 0 {
+                TranslateMessage(&msg);
+                DispatchMessageA(&msg);
+            }
+        }
+        EVENTS.with_borrow_mut(|q| q.as_mut().map(std::mem::take)).unwrap_or_default()
+    }
+
+    /// The client area's width and height.
+    pub fn size(&self) -> (i32, i32) {
+        let mut r = Rect::default();
+        // SAFETY: a writable RECT.
+        unsafe { GetClientRect(self.hwnd, &mut r) };
+        (r.right, r.bottom)
+    }
+
+    /// The cursor over the window (`IDC_*`), from its next WM_SETCURSOR.
+    pub fn set_cursor(&self, id: usize) {
+        CURSOR.set(id);
+    }
+
+    pub fn swap_buffers(&self) {
+        SwapBuffers(self.dc);
     }
 }
 

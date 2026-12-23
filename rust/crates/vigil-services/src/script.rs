@@ -1,6 +1,5 @@
-//! The services script (P6_PLAN.md §3.3): one text language for the shadow in `Vigil.dll`
-//! (`vigil_rs_services_run`), the offline harness (`VigilServices`) and the native runner
-//! (`vigil-services run`). Its C++ twin is `src/shadow/services_script.cpp`.
+//! The services script (P6_PLAN.md §3.3): one text language for the runtime (`vigil_rs_services_run`),
+//! the offline harness (`vigil-runtime-harness services`) and the native runner (`vigil-services run`).
 //!
 //! A script is lines of **events**; running it gives one **result** line per event. Tokens are
 //! separated by one space: integers in decimal, booleans `0`/`1`, doubles as `x` and the 16 hex
@@ -45,7 +44,7 @@ use crate::utilities::{
     Activity, AutoWho, Kind, PartyChatDetector, QueuePartyDetector, is_quick_buy_menu, max_party_size_from_mode,
 };
 
-/// Every service, as the shadow holds them.
+/// Every service, as a script runs them.
 #[derive(Debug, Default)]
 pub struct Services {
     pub auto_who: AutoWho,

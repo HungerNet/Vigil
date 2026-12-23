@@ -1,10 +1,12 @@
 //! `vigil_runtime`: Vigil's game runtime in Rust (RUST_PLAN.md P9, P9_PLAN.md §3).
 //!
-//! Built as the static library every C++ binary links (`vigil_runtime.lib`). It carries the component
-//! C ABI of `vigil-ffi` (engine, services, identity, interface: ABI 1-8, unchanged), the JNI proxy and
-//! the tape (`vigil-jni`), and the runtime's own entries (ABI 9).
+//! Built as the static library `Vigil.dll` links (`vigil_runtime.lib`): the runtime with the engine, the services and
+//! the interface (behind `vigil-ffi`), the JNI layer and the tape (`vigil-jni`). The C++ platform (`src/platform`)
+//! enters it through the functions of [`sys::entries`] (ABI 10).
+//!
+//! The C++ files the module documents name are the originals each module was ported from. They were removed; git
+//! history has them up to commit 227451b.
 
-// The component ABI and the JNI/tape ABI are linked through these crates' exports.
 pub use vigil_jni;
 pub use vigil_rs;
 
@@ -15,13 +17,13 @@ pub mod fixtures;
 pub mod game;
 pub mod host;
 pub mod host_parity;
-pub mod jshadow;
 pub mod log;
 pub mod paths;
 pub mod registry;
 pub mod replay;
 pub mod services;
 pub mod services_parity;
+pub mod start;
 pub mod support;
 pub mod sys;
 pub mod ui_driver;

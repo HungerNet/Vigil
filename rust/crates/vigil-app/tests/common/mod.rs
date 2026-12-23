@@ -1,5 +1,5 @@
 //! Shared by the mirrored C++ `ui_logic` suite and the fixture tests (P7B_PLAN.md V3, V4):
-//! [`Expect`] / `expect!` — `EXPECT` of tests/test_framework.h, as in `vigil-detection`'s and
+//! [`Expect`] / `expect!` — the C++ tests' `EXPECT`, as in `vigil-detection`'s and
 //! `vigil-services`' tests: every expectation is counted, a failing one is reported and the test
 //! continues; [`Expect::finish`] prints `expectations <n> <C++ test name>` and the (empty) frame digest
 //! for tools/ci/test_parity.py.

@@ -3,9 +3,8 @@
 //! pending exception left pending), never a `Result`. The runtime is ported expression for expression
 //! in JNI call order over this trait, so the tape can compare it with the C++ runtime call by call.
 //!
-//! Implementations: `sys::RawJni` (a real `JNIEnv*`: the JVM, or the recording proxy in front of it),
-//! `replay::ReplayJni` (answers from a tape) and `ShadowJni` (the live shadow: reads only; every write
-//! is refused and reported).
+//! Implementations: `sys::RawJni` (a real `JNIEnv*`: the JVM, or the recording proxy in front of it)
+//! and `replay::ReplayJni` (answers from a tape).
 
 use std::ffi::CStr;
 

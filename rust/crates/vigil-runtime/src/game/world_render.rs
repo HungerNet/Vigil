@@ -15,7 +15,6 @@ use crate::{clock, log};
 use std::ffi::CStr;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj};
-use vigil_jni::tape::Value;
 use vigil_ui::sys as gl;
 
 const WORLD: &CStr = c"Lnet/minecraft/world/World;";
@@ -986,7 +985,6 @@ fn draw_team_colored_box_vanilla(
     yaw: f32,
     partial_ticks: f32,
     rgb: i32,
-    dry: bool,
 ) -> (bool, [f64; 6]) {
     let mut b = [0.0; 6];
     let mut have_box = false;
@@ -1044,14 +1042,6 @@ fn draw_team_colored_box_vanilla(
         }
     }
     let rel = std::array::from_fn(|i| b[i] - render_pos[i % 3]);
-    if dry {
-        // The live shadow reads only: it draws nothing.
-        let aabb = !h.cls_aabb.is_null()
-            && !h.mid_aabb_ctor.is_null()
-            && !h.cls_render_global.is_null()
-            && !h.mid_draw_outlined.is_null();
-        return (aabb || (!render_manager.is_null() && !h.mid_render_debug_bb.is_null()), rel);
-    }
     if !h.cls_aabb.is_null()
         && !h.mid_aabb_ctor.is_null()
         && !h.cls_render_global.is_null()
@@ -1075,18 +1065,8 @@ fn draw_team_colored_box_vanilla(
 /// `HighlightQuery`: the style for an entity id, or false to skip it.
 pub type HighlightQuery<'a> = dyn FnMut(i32, &mut HighlightStyle) -> bool + 'a;
 
-/// `RenderSuspectHighlights`. `thickness` is the `highlight.thickness` setting. With `probe` it draws
-/// nothing and records its reads there instead (the live shadow's S7, P9_PLAN.md §4.3): partial ticks
-/// and viewer; per entity drawn, its id, interpolated position, yaw, relative box and, for a marker, the
-/// view angles.
-pub fn render_suspect_highlights(
-    env: &dyn Jni,
-    mc: Obj,
-    thickness: f64,
-    query: &mut HighlightQuery<'_>,
-    mut probe: Option<&mut Vec<Value>>,
-) {
-    let dry = probe.is_some();
+/// `RenderSuspectHighlights`. `thickness` is the `highlight.thickness` setting.
+pub fn render_suspect_highlights(env: &dyn Jni, mc: Obj, thickness: f64, query: &mut HighlightQuery<'_>) {
     if mc.is_null() {
         return;
     }
@@ -1138,10 +1118,6 @@ pub fn render_suspect_highlights(
         }
         env.delete_local_ref(render_manager);
         return;
-    }
-    if let Some(p) = probe.as_deref_mut() {
-        p.push(Value::Float(partial_ticks.to_bits()));
-        p.extend(viewer.map(|v| Value::Double(v.to_bits())));
     }
     let mut world = if h.fid_world.is_null() { Obj::NULL } else { env.get_object_field(mc, h.fid_world) };
     if env.exception_check() {
@@ -1201,7 +1177,7 @@ pub fn render_suspect_highlights(
         let t = f64::from(partial_ticks);
         let interp: [f64; 3] = std::array::from_fn(|k| lerp(last[k], pos[k], t));
         let [ix, iy, iz] = interp;
-        if !begun && !dry {
+        if !begun {
             hitbox_begin_draw_pass(clamp_hitbox_line_width(thickness as i32));
             begun = true;
         }
@@ -1217,15 +1193,8 @@ pub fn render_suspect_highlights(
             yaw,
             partial_ticks,
             rgb,
-            dry,
         );
-        if let Some(p) = probe.as_deref_mut() {
-            p.push(Value::Int(entity_id));
-            p.extend(interp.map(|v| Value::Double(v.to_bits())));
-            p.push(Value::Float(yaw.to_bits()));
-            p.extend(r.map(|v| Value::Double(v.to_bits())));
-        }
-        if drawn && fill > 0.0 && !dry {
+        if drawn && fill > 0.0 {
             gl::glDepthMask(0);
             draw_filled_relative_slab(r, rgb, fill);
             gl::glDepthMask(1);
@@ -1238,12 +1207,6 @@ pub fn render_suspect_highlights(
             let view_pitch = env.get_float_field(render_manager, h.fid_rm_view_yaw);
             let view_yaw = env.get_float_field(render_manager, h.fid_rm_view_pitch);
             if !env.exception_check() {
-                if let Some(p) = probe.as_deref_mut() {
-                    p.push(Value::Float(view_pitch.to_bits()));
-                    p.push(Value::Float(view_yaw.to_bits()));
-                    env.delete_local_ref(entity);
-                    continue;
-                }
                 let top = if drawn { r[4] } else { iy + 1.9 - vy };
                 let x = if drawn { (r[0] + r[3]) * 0.5 } else { ix - vx };
                 let z = if drawn { (r[2] + r[5]) * 0.5 } else { iz - vz };

@@ -1,13 +1,13 @@
-//! The C++ `features` suite (tests/feature_tests.cpp), mirrored test for test (P6_PLAN.md V1): the
+//! The C++ `features` suite, mirrored test for test (P6_PLAN.md V1): the
 //! same names, the same expectations in the same order, so tools/ci/test_parity.py can require equal
 //! counts. `identity service` runs the threaded Rust service with an injected fetcher, as the C++
-//! test runs the C++ one; its two settings (set through the C++ registry there) are its `Config`.
+//! test ran the C++ one; its two settings (set through the C++ registry there) are its `Config`.
 
 #[macro_use]
 mod common;
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::Expect;
 use vigil_services::identity::{
@@ -202,12 +202,11 @@ fn identity_service() {
     s.observe(b"nick", b"Disguised", b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b", NOTCH_TEXTURES);
     s.on_chat_line(b"Victim was Disguised's final #100. FINAL KILL!");
     s.on_chat_line(b"BED DESTRUCTION > Red Bed was bed #200 destroyed by Disguised!");
-    for _ in 0..100 {
-        if let Some(p) = s.find(b"nick") {
-            if p.skin_lookup == Lookup::Done && p.number_lookup == Lookup::Done {
-                break;
-            }
-        }
+    // Only a hang takes a minute; a slow machine does not.
+    let t0 = Instant::now();
+    while t0.elapsed() < Duration::from_secs(60)
+        && !s.find(b"nick").is_some_and(|p| p.skin_lookup == Lookup::Done && p.number_lookup == Lookup::Done)
+    {
         std::thread::sleep(Duration::from_millis(20));
     }
     let p = s.find(b"nick");

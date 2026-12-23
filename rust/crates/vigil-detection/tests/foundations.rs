@@ -7,14 +7,12 @@
 //! * `sort-order.txt` — MSVC `std::sort` on ties, including the heap-sort fallback (P3B);
 //! * `random.txt` — `std::mt19937` and the MSVC distributions the C++ tests draw from (P3B).
 
-mod common;
-
 use std::path::{Path, PathBuf};
 
-use common::rng::{Discrete, Mt19937, UniformReal};
 use vigil_detection::hashorder::HashOrder;
 use vigil_detection::msvcsort::{SortPaths, sort_by_traced};
 use vigil_detection::printf::{Arg, format};
+use vigil_testgen::rng::{Discrete, Mt19937, UniformReal};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/formats")

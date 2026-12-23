@@ -1,4 +1,4 @@
-//! `vigil-runtime-harness services` (P9_PLAN.md §4.5, V11): the sessions of `VigilServices --plans` through
+//! `vigil-runtime-harness services` (P9_PLAN.md §4.5, V11): the sessions of `vigil-testgen services` through
 //! this runtime's own utility clients and services driver, against what C++ did and the frozen reference
 //! (`tests/fixtures/services-reference`, P7A).
 //!

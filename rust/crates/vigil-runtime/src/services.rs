@@ -818,7 +818,7 @@ mod tests {
         assert!(read_poll(b"pc.poll 1 1 2 1 6869 d0000000000000000").is_some());
     }
 
-    // ── tests/services_tests.cpp: the same scenario and the driver's failure policy ──────────────
+    // ── The C++ suite's (`services`) scenario and failure policy ─────────────────────────────────
 
     const TEXTURES: &[u8] = b"eyJwcm9maWxlSWQiOiIwNjlhNzlmNDQ0ZTk0NzI2YTViZWZjYTkwZTM4YWFmNSIsInByb2ZpbGVOYW1lIjoiTm90Y2giLCJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIzIn19fQ==";
     const NICK: &[u8] = b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b";
@@ -857,15 +857,19 @@ mod tests {
         (d, sent)
     }
 
-    /// Pumps until `done` (at most 5 s).
+    /// Pumps until `done`; gives up after a minute, which only a hang takes, not a slow machine.
     fn wait(d: &ServicesDriver, done: impl Fn() -> bool) -> bool {
-        (0..2500).any(|_| {
+        let t0 = std::time::Instant::now();
+        loop {
             d.flush();
-            done() || {
-                std::thread::sleep(Duration::from_millis(2));
-                false
+            if done() {
+                return true;
             }
-        })
+            if t0.elapsed() > Duration::from_secs(60) {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
     }
 
     // The façade's guard is a lock: read through these, never twice in one statement.
@@ -924,6 +928,7 @@ mod tests {
         let d = ServicesDriver::new();
         d.observe(b"nick", b"Disguised", NICK, TEXTURES);
         assert!(!knows(&d, b"nick") && d.take_announcements().is_empty());
+        assert_eq!(d.status().state, DriverState::Unavailable);
     }
 
     #[test]
@@ -944,11 +949,16 @@ mod tests {
         lock(&d.shared.read().utilities).selftest_panic();
         client::aw_enable(c, true);
         let st = d.status();
-        assert!(st.state == DriverState::Stopped && st.reason.contains("after a restart"), "{st:?}");
+        assert!(
+            st.state == DriverState::Stopped && st.restarts == 1 && st.reason.contains("after a restart"),
+            "{st:?}"
+        );
         assert!(!client::aw_chat(c, TRIGGER, 9000.0, 0.0) && !client::aw_due(c, 9000.0), "idle answers");
         assert!(looked_up(&d, b"nick").is_some(), "the façade keeps what it showed");
+        let asked = requests(&d);
         d.observe(b"later", b"Later", NICK, TEXTURES);
-        assert!(!knows(&d, b"later"), "nothing is observed any more");
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!knows(&d, b"later") && requests(&d) == asked, "nothing is observed or requested any more");
         d.shutdown();
     }
 
@@ -1011,6 +1021,9 @@ mod tests {
         assert_eq!(sent.load(Ordering::SeqCst), 1, "it was sent once");
         d.shutdown();
         d.observe(b"nick", b"Disguised", NICK, TEXTURES);
-        assert!(!knows(&d, b"nick") && d.status().state == DriverState::Stopped, "after shutdown nothing answers");
+        client::aw_enable(Some(&d), true);
+        let answered = client::aw_chat(Some(&d), TRIGGER, 0.0, 0.0);
+        assert!(!answered && !knows(&d, b"nick"), "after shutdown nothing answers");
+        assert_eq!(d.status().state, DriverState::Stopped);
     }
 }

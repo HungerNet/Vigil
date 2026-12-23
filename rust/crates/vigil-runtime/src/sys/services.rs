@@ -1,5 +1,5 @@
-//! The Rust services and identity service behind their C ABI (`src/shadow/rust_services.cpp`,
-//! `rust_identity.cpp`), ported call for call so both runtimes record the same `abi` and `callback` records.
+//! The services and the identity service behind vigil-ffi (`src/shadow/rust_services.cpp`, `rust_identity.cpp`),
+//! ported call for call, so the tape has the same `abi` and `callback` records.
 
 use super::engine::{check_rust_library, empty, s, take};
 use std::panic::{AssertUnwindSafe, catch_unwind};

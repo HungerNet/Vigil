@@ -1,0 +1,182 @@
+//! What the bootstrap thread does before the claim (P9_COMPLETION_PLAN.md §3): the data folder, the log and its
+//! first line, the runtime tape.
+
+use crate::game::failure::{self, entry};
+use crate::ui_host::{BUILD_ID, VERSION};
+use crate::{log, paths, sys};
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use vigil_formats::json::{self, Value};
+use vigil_jni::record;
+
+/// `diagnostics.recordTape` in config.json's text, read before the registry exists and with its rules: a boolean
+/// from true/false or a number (non-zero). Missing or unreadable: off.
+fn record_tape(config: &[u8]) -> bool {
+    let Ok(root) = json::parse(config) else { return false };
+    let mut on = false;
+    for (key, v) in root.get("settings").members() {
+        if key.as_slice() == b"diagnostics.recordTape" {
+            if v.is_bool() {
+                on = v.as_bool();
+            } else if v.is_number() {
+                on = v.as_number() != 0.0;
+            }
+        }
+    }
+    on
+}
+
+static DLL_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// The folder the DLL was loaded from, as [`start`] was given it.
+pub fn dll_dir() -> PathBuf {
+    DLL_DIR.get().cloned().unwrap_or_default()
+}
+
+/// Everything before the claim, for the DLL at `dll_path`; `install` puts the runtime over the platform. False when
+/// that failed; the log and the tape (if asked for) run then.
+pub fn start(dll_path: &Path, install: impl FnOnce() -> bool) -> bool {
+    let dir = DLL_DIR.get_or_init(|| dll_path.parent().unwrap_or(Path::new("")).to_path_buf());
+    let data = paths::data_directory(dir);
+    let config = std::fs::read(data.join("config.json")).ok();
+    log::init(&data.join("logs"));
+    let mut line = format!("runtime {VERSION} (build {BUILD_ID}) loaded from ").into_bytes();
+    line.extend_from_slice(&sys::ansi(dll_path));
+    log::write(b"vigil", &line);
+    if config.as_deref().is_some_and(record_tape) {
+        start_tape(&data, config.as_deref());
+    }
+    if failure::planted() == Some(entry::START) {
+        panic!("planted by the probe");
+    }
+    install()
+}
+
+/// `startTape`: records the runtime tape from here, before the first JNI call (G11), to `<data>\tapes`,
+/// capped at 10 minutes or 256 MB (the game continues).
+fn start_tape(data: &Path, config: Option<&[u8]>) {
+    let t = sys::local_time();
+    let name =
+        format!("{:04}{:02}{:02}-{:02}{:02}{:02}-rust.vtape", t.year, t.month, t.day, t.hour, t.minute, t.second);
+    let path = data.join("tapes").join(name);
+    let header = tape_header(&sys::os_build(), &anonymous(&sys::command_line(), std::env::var_os), config);
+    match record::start(&path, &header, record::DEFAULT_MAX_BYTES, record::DEFAULT_MAX_MS) {
+        Ok(()) => {
+            let mut line = b"recording the runtime tape to ".to_vec();
+            line.extend_from_slice(&sys::ansi(&path));
+            line.extend_from_slice(b" (at most 10 minutes or 256 MB)");
+            log::write(b"vigil", &line);
+        }
+        Err(_) => log::write(b"vigil", b"the runtime tape could not be started (2)"),
+    }
+}
+
+/// The header (P9_PLAN.md §4.2): the recording runtime and the initial config.json, which strict replay
+/// starts from.
+fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
+    let mut header = Value::object();
+    header.set("vigil", Value::str(VERSION));
+    header.set("build", Value::str(BUILD_ID));
+    header.set("runtime", Value::str("rust"));
+    header.set("os", Value::str(os));
+    header.set("commandLine", Value::str(command_line));
+    if let Some(text) = config {
+        header.set("config", Value::str(text));
+    }
+    json::write_string(&header, -1)
+}
+
+/// `anonymousCommandLine`: the command line with the user's folder and name removed (P9_PLAN.md D15).
+fn anonymous(line: &[u16], var: impl Fn(&'static str) -> Option<OsString>) -> String {
+    let mut line = line.to_vec();
+    for name in ["USERPROFILE", "USERNAME"] {
+        let value: Vec<u16> = var(name).map_or_else(Vec::new, |v| v.encode_wide().collect());
+        if value.len() >= 2 {
+            let with: Vec<u16> = format!("%{name}%").encode_utf16().collect();
+            line = replace_ignoring_case(&line, &value, &with);
+        }
+    }
+    String::from_utf16_lossy(&line)
+}
+
+/// Every `needle` in `text` (ASCII case ignored, as the CRT's `towlower` does in the "C" locale) as `with`.
+fn replace_ignoring_case(text: &[u16], needle: &[u16], with: &[u16]) -> Vec<u16> {
+    let lower = |c: u16| if (u16::from(b'A')..=u16::from(b'Z')).contains(&c) { c + 32 } else { c };
+    let mut out = Vec::with_capacity(text.len());
+    let mut i = 0;
+    while i < text.len() {
+        let here = text[i..].len() >= needle.len() && text[i..].iter().zip(needle).all(|(&a, &b)| lower(a) == lower(b));
+        if here {
+            out.extend_from_slice(with);
+            i += needle.len();
+        } else {
+            out.push(text[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::declarations::register_runtime_settings;
+    use crate::registry::Settings;
+
+    /// The switch is what the registry reads from the same file.
+    #[test]
+    fn the_switch_follows_the_registry() {
+        let mut s = Settings::new(b"test");
+        register_runtime_settings(&mut s);
+        let tape = s.all().iter().position(|x| x.key == "diagnostics.recordTape").expect("declared");
+        let path = std::env::temp_dir().join(format!("vigil-switches-{}.json", std::process::id()));
+        s.set_path(&path);
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // a load can log
+        let cases = [
+            r#"{"settings":{}}"#,
+            r#"{"settings":{"diagnostics.runtime":1,"diagnostics.recordTape":true}}"#,
+            r#"{"settings":{"diagnostics.recordTape":false}}"#,
+            r#"{"settings":{"diagnostics.recordTape":0}}"#,
+            r#"{"settings":{"diagnostics.recordTape":0.5}}"#,
+            r#"{"settings":{"diagnostics.recordTape":-1}}"#,
+            r#"{"settings":{"diagnostics.recordTape":"yes"}}"#,
+            r#"{"settings":[1,2]}"#,
+            "not json",
+        ];
+        for text in cases {
+            let default = s.all()[tape].def;
+            s.set(tape, default);
+            std::fs::write(&path, text).expect("written");
+            s.load();
+            assert_eq!(record_tape(text.as_bytes()), s.get(tape).b(), "{text}");
+        }
+        s.set_path(Path::new(""));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn the_command_line_loses_the_user() {
+        let var = |name: &str| match name {
+            "USERPROFILE" => Some(OsString::from(r"C:\Users\Some.One")),
+            "USERNAME" => Some(OsString::from("Some.One")),
+            _ => None,
+        };
+        let wide = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
+        let line = r#""c:\users\SOME.one\java.exe" --user some.one -Dé=C:\USERS\some.one\x"#;
+        assert_eq!(anonymous(&wide(line), var), r#""%USERPROFILE%\java.exe" --user %USERNAME% -Dé=%USERPROFILE%\x"#);
+        // A name of one character, or none, is not looked for.
+        assert_eq!(anonymous(&wide("a b"), |_| Some(OsString::from("a"))), "a b");
+        assert_eq!(anonymous(&wide("a b"), |_| None), "a b");
+        assert_eq!(anonymous(&[0xD800, 0x41], |_| None), "\u{fffd}A");
+    }
+
+    #[test]
+    fn the_header_is_what_the_platform_wrote() {
+        let h = tape_header("10.0.1", r#"a "b""#, Some(b"{\"x\":\t\xc3\xa9}\r\n"));
+        let head = format!(r#"{{"vigil":"{VERSION}","build":"{BUILD_ID}","runtime":"rust","os":"10.0.1","#);
+        assert_eq!(h, head.clone() + r#""commandLine":"a \"b\"","config":"{\"x\":\té}\r\n"}"#);
+        assert_eq!(tape_header("10.0.1", "c", None), head + r#""commandLine":"c"}"#);
+    }
+}

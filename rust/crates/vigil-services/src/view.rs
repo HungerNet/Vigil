@@ -1,6 +1,6 @@
 //! The view of the identity service (P7_PLAN.md §3.4): what a host that shows the service's state —
-//! `Vigil.dll`'s C++ UI, through the `identity::Service` façade — needs after each section to hold an
-//! exact copy of it. Its C++ reader is `src/shadow/services_script.cpp` (`decodeView`).
+//! the runtime, through its façade (vigil-runtime `services.rs`) — needs after each section to hold an exact copy
+//! of it.
 //!
 //! A section's view is the state its result digest covers ([`crate::digest::identity_event`]): the
 //! globals, every profile it touched (in full, or "no such profile") and the name index entry of an

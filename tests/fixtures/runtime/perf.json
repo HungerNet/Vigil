@@ -1,0 +1,9 @@
+{
+ "machines": {
+  "AMD Radeon (TM) Graphics / 4.6.0 Compatibility Profile Context 23.11.1.231017 | AMD Ryzen 7 5825U with Radeon Graphics": {
+   "frame_ms": 0.8909,
+   "runs": 5,
+   "world_pass_ms": 0.0991
+  }
+ }
+}

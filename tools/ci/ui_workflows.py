@@ -2,11 +2,10 @@
 """UI workflows (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md V2, §4.2): the Rust interface does what
 the C++ interface did when it was removed.
 
-Until 1.0-dev.28 every workflow ran on both interfaces (`--ui cpp` and `--ui rust`) from the same seeded
-state with the same scripted input, and their results were compared. P7C-1 removed the C++ interface;
-before it did, the results of both (required equal) were frozen into
-tests/fixtures/ui-reference/workflows.json. The check now runs each workflow on the Rust interface and
-compares its results with the frozen ones:
+Until 1.0-dev.28 every workflow ran on both interfaces from the same seeded state with the same scripted
+input, and their results were compared. P7C-1 removed the C++ interface; before it did, the results of both
+(required equal) were frozen into tests/fixtures/ui-reference/workflows.json. The check now runs each
+workflow on the Rust interface and compares its results with the frozen ones:
 
   marks.json   the marks store (watch, confirm with reasons, unconfirm, exempt, remove, add by name,
                notes); mark times masked
@@ -22,11 +21,9 @@ Each workflow must also change something (a workflow whose result equals the unt
 nothing): its expected changes are checked, and the untouched run itself is checked against its frozen
 result.
 
-  python tools/ci/ui_workflows.py --preview build/VigilPreview.exe --work ui-workflows
+  python tools/ci/ui_workflows.py --preview build/cargo/release/vigil-app-preview.exe --work ui-workflows
 
---freeze made the references with a preview that still had the C++ interface (1.0-dev.28 with the
-harness changes of P7C_COMPLETION_PLAN.md §4.1). Exit 0 equal, 1 a difference, 2 a run failed, 77 no
-OpenGL framebuffer objects (CTest skips).
+Exit 0 equal, 1 a difference, 2 a run failed, 77 no OpenGL framebuffer objects (CTest skips).
 """
 
 import argparse
@@ -221,14 +218,14 @@ def read(path):
         return None
 
 
-def one(preview, work, name, side, args, script):
-    d = os.path.join(work, name, side)
+def one(preview, work, name, args, script):
+    d = os.path.join(work, name)
     os.makedirs(d, exist_ok=True)
     sp = os.path.join(d, "script.txt")
     with open(sp, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(script) + "\n")
     last = max(int(s.split()[0]) for s in script)
-    cmd = [preview, "--ui", side, "--fixed-clock", "--require-fbo", "--data", os.path.join(d, "data"), "--shot", os.path.join(d, "end.png"),
+    cmd = [preview, "--fixed-clock", "--require-fbo", "--data", os.path.join(d, "data"), "--shot", os.path.join(d, "end.png"),
            "--script", sp, "--frames", str(last + 20), "--dump", os.path.join(d, "dump"), "--trace", "state"] + args
     rc, text = run(cmd)
     with open(os.path.join(d, "out.txt"), "w", encoding="utf-8", newline="\n") as f:
@@ -243,7 +240,7 @@ def one(preview, work, name, side, args, script):
     # V6 since the P7D completion: the Rust engine ran throughout (no view is left to repair).
     rep = re.search(r"engine host: (\w+), \d+ frames, \d+ runtime queries, (\d+) restarts", text)
     repairs = None if rep is None else ("0" if rep.group(1) == "running" and rep.group(2) == "0" else f"{rep.group(1)}, {rep.group(2)} restarts")
-    return name, side, rc, text, result, repairs
+    return name, rc, text, result, repairs
 
 
 def first_difference(a, b, left="reference", right="now"):
@@ -260,7 +257,6 @@ def main():
     ap.add_argument("--preview", required=True)
     ap.add_argument("--work", required=True)
     ap.add_argument("--reference", default=DEFAULT_REFERENCE)
-    ap.add_argument("--freeze", action="store_true", help="make the references (a preview of 1.0-dev.28)")
     ap.add_argument("--only", default="")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = ap.parse_args()
@@ -268,51 +264,34 @@ def main():
     os.makedirs(args.work)
     only = [s for s in args.only.split(",") if s]
     names = [n for n in WORKFLOWS if not only or any(s in n for s in only)]
-    sides = ("cpp", "rust") if args.freeze else ("rust",)
     # The untouched state: a run with no input (what a workflow must change).
-    jobs = [("untouched", side, ["--page", "overview"], ["2 trace state"]) for side in sides]
-    jobs += [(n, side, WORKFLOWS[n][0], WORKFLOWS[n][1]) for n in names for side in sides]
+    jobs = [("untouched", ["--page", "overview"], ["2 trace state"])]
+    jobs += [(n, WORKFLOWS[n][0], WORKFLOWS[n][1]) for n in names]
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        for name, side, rc, text, result, repairs in ex.map(lambda j: one(args.preview, args.work, *j), jobs):
+        for name, rc, text, result, repairs in ex.map(lambda j: one(args.preview, args.work, *j), jobs):
             if rc == 77:
                 print("ui workflows: skipped - no framebuffer objects")
                 return 77
-            results[(name, side)] = (rc, text, result, repairs)
+            results[name] = (rc, text, result, repairs)
 
-    ref = None
-    if not args.freeze:
-        with open(args.reference, encoding="utf-8") as f:
-            ref = json.load(f)["workflows"]
+    with open(args.reference, encoding="utf-8") as f:
+        ref = json.load(f)["workflows"]
     failures = differences = 0
-    frozen = {}
     for name in ["untouched"] + names:
-        got = {}
-        for side in sides:
-            rc, text, result, repairs = results[(name, side)]
-            if rc != 0:
-                print(f"ui workflows: {name} {side}: the preview failed (exit {rc}):\n{text[-1500:]}")
-                failures += 1
-                continue
-            if repairs not in (None, "0"):
-                print(f"ui workflows: {name} {side}: the engine host did not run throughout (V6): {repairs}")
-                differences += 1
-            got[side] = result
-        if len(got) != len(sides):
+        rc, text, now, repairs = results[name]
+        if rc != 0:
+            print(f"ui workflows: {name}: the preview failed (exit {rc}):\n{text[-1500:]}")
+            failures += 1
             continue
-        if args.freeze:
-            for f in FILES + ("state",):
-                if got["cpp"][f] != got["rust"][f]:
-                    print(f"ui workflows: {name}: {f} differs: {first_difference(got['cpp'][f], got['rust'][f], 'cpp', 'rust')}")
-                    differences += 1
-            frozen[name] = {f: stored(f, got["cpp"][f]) for f in FILES + ("state",)}
-            continue
+        if repairs not in (None, "0"):
+            print(f"ui workflows: {name}: the engine host did not run throughout (V6): {repairs}")
+            differences += 1
         want = ref.get(name)
         if want is None:
             print(f"ui workflows: {name}: not in the references")
             differences += 1
             continue
-        now = got["rust"]
         for f in FILES + ("state",):
             if want[f] != stored(f, now[f]):
                 print(f"ui workflows: {name}: {f} differs: {first_difference(want[f], stored(f, now[f]))}")
@@ -326,21 +305,6 @@ def main():
                 differences += 1
         print(f"ui workflows: {name}: as frozen; changed: {', '.join(changed) or 'nothing'}")
 
-    if args.freeze:
-        if differences or failures:
-            print(f"ui workflows: not frozen: {differences} differences, {failures} failed runs")
-            return 1 if differences else 2
-        out = {
-            "comment": "Frozen by tools/ci/ui_workflows.py --freeze from 1.0-dev.28 (P7C_COMPLETION_PLAN.md §4.2): each "
-                       "workflow's masked results; the C++ and Rust interfaces produced the same results in every one.",
-            "retired_settings": list(RETIRED_SETTINGS),
-            "workflows": frozen,
-        }
-        with open(args.reference, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(out, f, indent=1, ensure_ascii=False)
-            f.write("\n")
-        print(f"ui workflows: froze {len(frozen)} results ({len(names)} workflows and the untouched state)")
-        return 0
     print(f"ui workflows: {len(names)} workflows on the Rust interface; {differences} differences, {failures} failed runs")
     if failures:
         return 2

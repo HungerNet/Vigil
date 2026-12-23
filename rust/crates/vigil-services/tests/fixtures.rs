@@ -1,5 +1,5 @@
-//! The services fixtures (tests/fixtures/services, written by the C++ `VigilServices
-//! --write-fixtures`; P6_PLAN.md §3.5, V2, V5): every text function of the services equals the C++
+//! The services fixtures (tests/fixtures/services, written by the C++ side; P6_PLAN.md
+//! §3.5, V2, V5): every text function of the services equals the C++
 //! function on every corpus line — all 256 byte values in every position class of every pattern,
 //! real Hypixel lines and their mutations — the settings declaration equals the registry's, and the
 //! nick-skin pool is the C++ set.

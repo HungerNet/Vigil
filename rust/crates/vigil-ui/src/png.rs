@@ -1,4 +1,4 @@
-//! The preview's PNG writer (`writePng` in tools/preview): RGB, stored deflate blocks, GL rows
+//! The preview's PNG writer (the C++ `writePng`): RGB, stored deflate blocks, GL rows
 //! flipped to top-down.
 
 fn crc32(d: &[u8], mut c: u32) -> u32 {

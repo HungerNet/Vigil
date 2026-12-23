@@ -1,0 +1,15 @@
+[package]
+name = "vigil-testgen"
+description = "The generated test sessions of Vigil's parity instruments, byte for byte as the C++ tools generated them (P9_COMPLETION_PLAN.md A1)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+vigil-formats = { path = "../vigil-formats" }
+vigil-detection = { path = "../vigil-detection" }
+vigil-services = { path = "../vigil-services" }
+
+[lints]
+workspace = true

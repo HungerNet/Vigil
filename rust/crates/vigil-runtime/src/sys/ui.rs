@@ -1,5 +1,5 @@
-//! The Rust interface behind its C ABI (`src/shadow/rust_ui.{h,cpp}`'s `RustUi`), ported call for call
-//! like [`super::engine`]: the runtime calls the same `vigil_rs_ui_*` exports with the same arguments,
+//! The interface behind vigil-ffi (`src/shadow/rust_ui.{h,cpp}`'s `RustUi`), ported call for call
+//! like [`super::engine`]: the runtime calls the same `vigil_rs_ui_*` functions with the same arguments,
 //! and answers the interface's queries and actions through the same callbacks.
 
 use super::engine::{check_rust_library, s, take};

@@ -1,7 +1,6 @@
 //! The operation codes of the tape's channels other than `jni` and `vm` (P9_PLAN.md §4.2): one code per
 //! boundary call of the runtime. Records of the `abi` and `callback` channels are made inside vigil-ffi's
-//! exports and host bridges (so both runtimes record them identically); the C++ taps of the other
-//! channels use the same numbers (`src/shadow/vigil_tape.h`).
+//! functions and host bridges; the platform's records use the same numbers (`src/platform/vigil_tape.h`).
 
 use crate::tape::tag;
 
@@ -93,7 +92,7 @@ pub mod entry {
     pub const SWAP_BUFFERS: u16 = 6;
 }
 
-/// `clock`: the runtime's clock reads (inputs; END carries the value). `src/shadow/clock_taps.h`.
+/// `clock`: the runtime's clock reads (inputs; END carries the value).
 pub mod clock {
     /// `GetTickCount64` → u64.
     pub const TICK_COUNT: u16 = 1;
@@ -111,7 +110,7 @@ pub mod clock {
     pub const STEADY: u16 = 7;
 }
 
-/// `win`: the runtime's Win32 window calls (`src/game/win_taps.h`). BEGIN: what it passes (compared);
+/// `win`: the runtime's Win32 window calls. BEGIN: what it passes (compared);
 /// END: what it gets back (replayed).
 pub mod win {
     /// `WindowFromDC` → the window (u64).
@@ -130,7 +129,7 @@ pub mod win {
     pub const SHELL_OPEN: u16 = 7;
 }
 
-/// `file`: a file the runtime wrote (`src/core/file_events.h`): path, size and FNV-1a 64 digest (outputs).
+/// `file`: a file the runtime wrote: path, size and FNV-1a 64 digest (outputs).
 pub mod file {
     /// The file now holds exactly these bytes (`config.json`, a trace's header).
     pub const REPLACE: u16 = 1;

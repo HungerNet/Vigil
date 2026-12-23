@@ -101,7 +101,7 @@ pub mod jni {
 
     /// Reference management and exception bookkeeping: may be reordered by a port without changing
     /// behaviour (P9_PLAN.md §4.2). The comparison of P9 is stricter (every call in order); this set is
-    /// what the hygiene report and the shadow's allow list use.
+    /// what the hygiene report uses.
     pub fn bookkeeping(op: u16) -> bool {
         matches!(
             op,

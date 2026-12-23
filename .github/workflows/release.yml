@@ -97,7 +97,8 @@ jobs:
           if ($before.runtimeSha256 -ne $after.runtimeSha256 -or $after.exeVersion -ne $env:VERSION) { throw "Artifact changed after validation." }
           Copy-Item ./validated/build/Release/Vigil.exe $env:ASSET
           $hash = (Get-FileHash $env:ASSET -Algorithm SHA256).Hash.ToLower()
-          "$hash  $env:ASSET" | Set-Content -Encoding ascii SHA256SUMS
+          # LF: sha256sum -c would take a CR as part of the file name.
+          "$hash  $env:ASSET`n" | Set-Content -Encoding ascii -NoNewline SHA256SUMS
           "SHA256=$hash" >> $env:GITHUB_ENV
           Get-Content SHA256SUMS
 

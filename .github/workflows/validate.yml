@@ -3,16 +3,12 @@
 #   Pull requests and pushes to other branches run it directly. Pushes to master/main run it
 #   through release.yml (workflow_call), which publishes only the artifacts it validated.
 #
-#   Required:      lint · metadata · build (warnings as errors, every test suite, golden trace,
-#                  self-check, embedded-runtime hash, Rust gates, C++ <-> Rust format round
-#                  trips, engine parity against the C++ engine's frozen outputs and test parity,
-#                  the Rust engine in Vigil.dll and its engine host checked offline, the Rust
-#                  services as Vigil.dll runs them against the C++ services' frozen results, the
-#                  Rust launcher (Vigil.exe, P8) against the frozen references recorded from
-#                  the C++ launcher: self-check, flows, window score, strings; frames where
-#                  the runner has framebuffer objects) ·
+#   Required:      lint · metadata · build (warnings as errors; every CTest but the probe game: the Rust
+#                  tests, the golden trace, and the engine, the services, the runtime, the interface and
+#                  the launcher against what the C++ code did on the same input, frozen before it was
+#                  removed; the Rust quality gates; self-check; embedded-runtime hash) ·
 #                  "Validation complete"
-#   Informational: UI smoke renders, Java shim reproducibility
+#   Informational: the probe game (Vigil.dll in a real JVM), UI smoke renders, Java shim reproducibility
 #
 # See docs/RELEASE_PROCESS.md and docs/VALIDATION.md.
 name: Validate
@@ -76,29 +72,36 @@ jobs:
     name: Build, test and self-check
     needs: metadata
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK (JNI headers only)
+      - name: Set up JDK (JNI headers for the JNI tests and the probe game's host)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # Before configuring: Vigil.dll links the Rust library (vigil_runtime.lib since P9; RUST_PLAN P4, P9).
+      # Before configuring: Vigil.dll links the Rust library (vigil_runtime.lib).
       - name: Rust toolchain (pinned by rust/rust-toolchain.toml)
         working-directory: rust
         run: rustup toolchain install
 
-      - name: Configure (warnings are errors; the Rust engine, the only engine since P5)
-        run: cmake -S . -B build -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON -DVIGIL_RUST_ENGINE=ON
+      - name: Configure (warnings are errors; the Rust workspace's tools and the parity instruments)
+        run: cmake -S . -B build -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON -DVIGIL_BUILD_RUST=ON
 
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test suites (host code, features, settings declarations, engine host, engine host offline, the runtime's data path offline, services, services offline, the launcher instruments; the interface's reference instruments and the launcher's frames skip without framebuffer objects)
-        run: ctest --test-dir build -C Release --output-on-failure
+      # CMakeLists.txt says what each test compares. The interface's and the launcher's frames are skipped
+      # without framebuffer objects (this runner has a software OpenGL 1.1); the probe game follows Vigil's
+      # real-time timers and has a job of its own.
+      - name: Tests and parity instruments (every CTest but the probe game)
+        run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|failure|perf|probe_gl)$"
+
+      - name: Name the failed tests
+        if: failure()
+        run: python tools/ci/ctest_annotations.py build/Testing/Temporary/LastTest.log
 
       - name: The shipped Vigil.dll contains the Rust engine
         shell: pwsh
@@ -107,15 +110,19 @@ jobs:
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
           if (-not $text.Contains('(Vigil Rust engine, C ABI 8)')) { throw "Vigil.dll does not contain the Rust engine, services and interface (C ABI 8): it would have no detection engine." }
 
-      - name: Engine determinism under every parameter (scenario corpus through the engine host, run twice)
+      - name: Engine determinism under every parameter (the scenario corpus, run twice)
         shell: pwsh
         run: |
-          ./build/Release/VigilParity.exe parity-1.txt
-          if ($LASTEXITCODE -ne 0) { throw "VigilParity failed." }
-          ./build/Release/VigilParity.exe parity-2.txt
-          if ((Get-FileHash parity-1.txt).Hash -ne (Get-FileHash parity-2.txt).Hash) { throw "The engine is not deterministic: two identical runs of the corpus differ (docs/VALIDATION.md)." }
+          $bin = "./build/cargo/release"
+          & $bin/vigil-testgen.exe corpus determinism
+          if ($LASTEXITCODE -ne 0) { throw "vigil-testgen failed." }
+          foreach ($n in 1, 2) {
+            & $bin/vigil-parity.exe determinism "determinism-$n.txt"
+            if ($LASTEXITCODE -ne 0) { throw "vigil-parity failed." }
+          }
+          if ((Get-FileHash determinism-1.txt).Hash -ne (Get-FileHash determinism-2.txt).Hash) { throw "The engine is not deterministic: two identical runs of the corpus differ (docs/VALIDATION.md)." }
 
-      - name: Rust quality gates (format, lints, tests)
+      - name: Rust quality gates (format, lints; the tests are CTest's rust_tests)
         working-directory: rust
         shell: pwsh
         run: |
@@ -123,51 +130,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "cargo fmt --check failed." }
           cargo clippy --all-targets -- -D warnings
           if ($LASTEXITCODE -ne 0) { throw "cargo clippy reported warnings." }
-          cargo test --release
-          if ($LASTEXITCODE -ne 0) { throw "cargo test failed." }
-
-      - name: C++ <-> Rust format round trips (fixtures, golden trace, scenario corpus)
-        shell: pwsh
-        run: |
-          python tools/ci/cross_formats.py --cpp ./build/Release/VigilFormats.exe --rust ./rust/target/release/vigil-fmt.exe --fixtures tests/fixtures --work format-round-trips
-          if ($LASTEXITCODE -ne 0) { throw "C++ and Rust disagree on a file format (docs/VALIDATION.md §8)." }
-
-      - name: replay-check — the Rust engine reproduces the golden outcome byte for byte
-        shell: pwsh
-        run: |
-          ./rust/target/release/replay-check.exe tests/traces/golden-arena.vtrace tests/traces/golden-arena.expect.json --strict --engine
-          if ($LASTEXITCODE -ne 0) { throw "replay-check failed on the golden trace." }
-
-      - name: Engine parity against the C++ engine's frozen outputs (corpus x 416 configurations, 1000 generated scenarios with sinks, marks scripts)
-        shell: pwsh
-        run: |
-          python tools/ci/engine_parity.py --cpp ./build/Release/VigilParity.exe --rust ./rust/target/release/vigil-parity.exe --reference tests/fixtures/engine-reference --work engine-parity --count 1000 --marks-count 300
-          if ($LASTEXITCODE -ne 0) { throw "The Rust engine no longer reproduces the C++ engine's outputs (docs/VALIDATION.md §9; the log names the first differing run and line)." }
-          Remove-Item -Recurse -Force engine-parity
-
-      - name: Test parity — every C++ engine, services and ui_logic test mirrored in Rust by name (same expectations, same frames; retired tests and the retired ui_logic suite against their record)
-        shell: pwsh
-        run: |
-          python tools/ci/test_parity.py --cpp-dir ./build/Release --rust-dir rust
-          if ($LASTEXITCODE -ne 0) { throw "The Rust test suites no longer mirror the C++ engine, services and ui_logic tests (docs/VALIDATION.md §10, tests/test-parity.json)." }
-
-      - name: Services parity against the C++ services' frozen results (the full frozen sessions natively and through the ABI, every event, every request)
-        shell: pwsh
-        run: |
-          python tools/ci/services_parity.py --cpp ./build/Release/VigilServices.exe --rust ./rust/target/release/vigil-services.exe --reference tests/fixtures/services-reference --work services-parity
-          if ($LASTEXITCODE -ne 0) { throw "The Rust services no longer reproduce the C++ services' frozen results (docs/VALIDATION.md §13; the log names the first differing event)." }
-          Remove-Item -Recurse -Force services-parity
-
-      - name: Runtime reference — the Rust runtime strictly replays the C++ runtime's frozen tapes (every call to the game, in order, with the same values)
-        shell: pwsh
-        run: |
-          Push-Location rust
-          cargo build --release -p vigil-runtime --bin vigil-runtime-harness
-          $built = $LASTEXITCODE
-          Pop-Location
-          if ($built -ne 0) { throw "vigil-runtime-harness did not build." }
-          python tools/ci/runtime_parity.py replay --harness ./rust/target/release/vigil-runtime-harness.exe --work runtime-reference
-          if ($LASTEXITCODE -ne 0) { throw "The Rust runtime no longer does what the C++ runtime did in the probe game (docs/VALIDATION.md §17; the log names the first differing call)." }
 
       - name: Self-check (exe, embedded runtime, versions, build IDs; Vigil.exe is the Rust launcher)
         shell: pwsh
@@ -196,15 +158,52 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload preview harnesses (UI smoke, toolkit parity)
+      - name: Upload the programs of the informational jobs
         uses: actions/upload-artifact@v4
         with:
-          name: vigil-preview
+          name: vigil-harness
           path: |
-            build/Release/VigilPreview.exe
-            rust/target/release/vigil-preview.exe
+            build/Release/Vigil.dll
+            build/Release/VigilProbeHost.dll
+            build/cargo/release/vigil-app-preview.exe
+            build/cargo/release/vigil-runtime-harness.exe
           if-no-files-found: error
           retention-days: 3
+
+  probe-game:
+    name: Probe game (informational)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    # Its events follow Vigil's real-time timers: a busy runner can shift them. The required form of these
+    # tests is the local gate before a release (docs/VALIDATION.md §17).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: vigil-harness
+          path: harness
+      - name: Vigil.dll in a real JVM over the Java stand-ins, and its failure policy
+        shell: pwsh
+        run: |
+          $game = '--dll', './harness/Release/Vigil.dll', '--host', './harness/Release/VigilProbeHost.dll', '--jobs', '2'
+          $failed = @()
+          python tools/ci/runtime_parity.py probe @game --harness ./harness/cargo/release/vigil-runtime-harness.exe --work probe | Tee-Object probe.txt
+          if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The probe game was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'probe' }
+          python tools/ci/runtime_parity.py failure @game --work failure | Tee-Object failure.txt
+          if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The failure policy was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'failure' }
+          if ($failed) { throw "The probe game differs: $failed (docs/VALIDATION.md §17)." }
+          exit 0
+      - name: Name the failed runs
+        if: failure()
+        run: |
+          python tools/ci/ctest_annotations.py --output probe probe.txt
+          python tools/ci/ctest_annotations.py --output failure failure.txt
 
   ui-smoke:
     name: UI smoke renders (informational)
@@ -218,31 +217,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: vigil-preview
+          name: vigil-harness
           path: harness
-      - name: Render every page (the Rust UI, as Vigil.dll draws it; the only interface since P7C-1)
+      - name: Render every page (as Vigil.dll draws it)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
-          foreach ($ui in @('rust')) {
-            foreach ($page in 'overview','players','records','checks','utilities','settings','status') {
-              $p = Start-Process -FilePath ./harness/build/Release/VigilPreview.exe -ArgumentList '--ui', $ui, '--shot', "shots/$page-$ui.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
-              if ($p.ExitCode -ne 0 -or -not (Test-Path "shots/$page-$ui.png")) { throw "Rendering $page ($ui) failed (exit $($p.ExitCode))." }
-            }
-          }
-      - name: Toolkit reference — the Rust UI toolkit against the C++ toolkit's frozen gallery (every scene x 9 themes x 2 scales; digests on the recording renderer; skipped without framebuffer objects)
-        shell: pwsh
-        run: |
-          python tools/ci/toolkit_parity.py --rust ./harness/rust/target/release/vigil-preview.exe --scenes tests/fixtures/ui/gallery --work toolkit-parity
-          if ($LASTEXITCODE -eq 77) { Write-Output "::notice::Toolkit parity skipped: this runner's OpenGL has no framebuffer objects (docs/VALIDATION.md §14)."; $LASTEXITCODE = 0 }
-          if ($LASTEXITCODE -ne 0) { throw "The Rust UI toolkit no longer matches the frozen C++ gallery (docs/VALIDATION.md §14)." }
-      - name: UI references — the Rust UI against the frozen C++ UI references (every view x 9 themes x 3 scales, probes, search corpus; workflows; failure handling; skipped without framebuffer objects)
-        shell: pwsh
-        run: |
-          foreach ($tool in 'page_parity','ui_workflows','ui_switch') {
-            python "tools/ci/$tool.py" --preview ./harness/build/Release/VigilPreview.exe --work $tool
-            if ($LASTEXITCODE -eq 77) { Write-Output "::notice::$tool skipped: this runner's OpenGL has no framebuffer objects (docs/VALIDATION.md §15)."; $LASTEXITCODE = 0; continue }
-            if ($LASTEXITCODE -ne 0) { throw "$tool failed: the Rust UI no longer matches its frozen references or its failure handling (docs/VALIDATION.md §15)." }
+          foreach ($page in 'overview','players','records','checks','utilities','settings','status') {
+            $p = Start-Process -FilePath ./harness/cargo/release/vigil-app-preview.exe -ArgumentList '--shot', "shots/$page.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
+            if ($p.ExitCode -ne 0 -or -not (Test-Path "shots/$page.png")) { throw "Rendering $page failed (exit $($p.ExitCode))." }
           }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -266,7 +249,7 @@ jobs:
       - shell: pwsh
         run: |
           python tools/build_java.py --javac "$env:JAVA_HOME\bin\javac.exe"
-          git diff --exit-code -- src/game/bytecode
+          git diff --exit-code -- java/classes
 
   complete:
     name: Validation complete

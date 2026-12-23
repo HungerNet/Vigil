@@ -1,13 +1,13 @@
-//! tests/records_tests.cpp, mirrored test for test (P3B_PLAN.md §3.1): the user's durable records —
+//! The C++ suite `records`, mirrored test for test (P3B_PLAN.md §3.1): the user's durable records —
 //! marks (watch, confirmed by you, exempt), players added by name, saved / exported / imported
 //! profiles, and the format guards that keep one Vigil version from destroying another version's
-//! files. `settings keep unknown keys` tests the C++ settings registry only (host, `core/settings`)
-//! and has no counterpart here (tests/test-parity.json).
+//! files. `settings keep unknown keys` tested the settings registry only and
+//! has no counterpart here (tests/test-parity.json).
 
 #[macro_use]
 mod common;
 
-use common::sim::{PI, Sim, World, setup_local};
+use common::sim::World;
 use common::{Expect, TempFile, read_all, temp_dir, write_all};
 use vigil_detection::clock::{Clock, LocalTime};
 use vigil_detection::marks::{MarkKind, Marks};
@@ -16,6 +16,7 @@ use vigil_detection::types::Vec3;
 use vigil_formats::catalog::CheckCatalog;
 use vigil_formats::json::{self, Value};
 use vigil_formats::profile;
+use vigil_testgen::sim::{PI, Sim, setup_local};
 
 const REAL_UUID: &[u8] = b"069a79f4-44e9-4726-a5be-fca90e38aaf5"; // version 4
 const NICK_UUID: &[u8] = b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b"; // version 1

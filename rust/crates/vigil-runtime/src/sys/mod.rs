@@ -1,4 +1,4 @@
-//! The runtime's Win32 calls and its C ABI (ABI 9, P9_PLAN.md §3): the only module of the crate with
+//! The runtime's Win32 calls and its C interface (ABI 10, P9_COMPLETION_PLAN.md §3): the only module of the crate with
 //! unsafe code. Every unsafe block carries a SAFETY comment.
 
 #![allow(unsafe_code)]
@@ -7,7 +7,6 @@ pub mod engine;
 pub mod entries;
 pub mod exports;
 pub mod http;
-pub mod jshadow;
 pub mod services;
 pub mod ui;
 pub mod win;
@@ -62,7 +61,7 @@ unsafe extern "system" {
     ) -> i32;
 }
 
-/// A path as the C++ runtime's `std::string` holds it (`path::string()`: the ANSI code page), for log
+/// A path as the C++ runtime's `std::string` held it (`path::string()`: the ANSI code page), for log
 /// lines and tape records that must match its bytes.
 pub fn ansi(path: &std::path::Path) -> Vec<u8> {
     use std::os::windows::ffi::OsStrExt;
@@ -88,7 +87,7 @@ pub fn ansi(path: &std::path::Path) -> Vec<u8> {
 /// `SHGetKnownFolderPath(FOLDERID_LocalAppData)`; None on failure.
 pub fn local_app_data() -> Option<PathBuf> {
     let mut p: *mut u16 = std::ptr::null_mut();
-    // SAFETY: `p` receives a CoTaskMem string (freed below, also on failure, as the C++ code does).
+    // SAFETY: `p` receives a CoTaskMem string (freed below, also on failure, as the C++ code did).
     let hr = unsafe { SHGetKnownFolderPath(&FOLDERID_LOCAL_APP_DATA, 0, std::ptr::null_mut(), &mut p) };
     let mut out = None;
     if hr >= 0 && !p.is_null() {
@@ -105,7 +104,7 @@ pub fn local_app_data() -> Option<PathBuf> {
     out
 }
 
-/// The local wall-clock time to the second (what `localtime_s(time(nullptr))` gives the C++ log).
+/// The local wall-clock time to the second (what `localtime_s(time(nullptr))` gave the C++ log).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LocalTime {
     pub year: u16,
@@ -121,6 +120,50 @@ unsafe extern "system" {
     fn QueryPerformanceCounter(count: *mut i64) -> i32;
     fn QueryPerformanceFrequency(freq: *mut i64) -> i32;
     fn GetTickCount64() -> u64;
+}
+
+/// `RTL_OSVERSIONINFOW`.
+#[repr(C)]
+struct OsVersion {
+    size: u32,
+    major: u32,
+    minor: u32,
+    build: u32,
+    platform: u32,
+    service_pack: [u16; 128],
+}
+
+#[link(name = "ntdll")]
+unsafe extern "system" {
+    fn RtlGetVersion(out: *mut OsVersion) -> i32;
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    safe fn GetCommandLineW() -> *const u16;
+}
+
+/// Windows' version (`major.minor.build`), or nothing when it cannot be read.
+pub fn os_build() -> String {
+    let size = size_of::<OsVersion>() as u32;
+    let mut v = OsVersion { size, major: 0, minor: 0, build: 0, platform: 0, service_pack: [0; 128] };
+    // SAFETY: `v` is a writable RTL_OSVERSIONINFOW that names its size.
+    if unsafe { RtlGetVersion(&mut v) } != 0 {
+        return String::new();
+    }
+    format!("{}.{}.{}", v.major, v.minor, v.build)
+}
+
+/// The process's command line (`GetCommandLineW`), without its terminator.
+pub fn command_line() -> Vec<u16> {
+    let p = GetCommandLineW();
+    if p.is_null() {
+        return Vec::new();
+    }
+    // SAFETY: the process's command line is a NUL-terminated string that lives as long as the process.
+    let len = (0..).take_while(|&i| unsafe { *p.add(i) } != 0).count();
+    // SAFETY: `len` units precede the terminator.
+    unsafe { std::slice::from_raw_parts(p, len) }.to_vec()
 }
 
 /// The C runtime's `struct tm`.
