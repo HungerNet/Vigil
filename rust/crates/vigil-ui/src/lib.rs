@@ -24,4 +24,5 @@ pub mod sound;
 pub mod stage;
 pub mod sys;
 pub mod theme;
+pub mod truetype;
 pub mod widgets;

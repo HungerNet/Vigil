@@ -210,13 +210,13 @@ Status shows which one it is.
 
 ### Step 9: Linux and macOS
 
-* **Loading.** Windows' way does not exist there. The mod needs none, so it is the first way in. Without a mod loader, Java itself can load
-  Vigil into a running game (its "attach" interface); it warns about that since Java 21, and a later Java will forbid it unless the game
-  is started with a permission.
-* **Linux first**: Wayland and X11.
-* **macOS second**: Apple and Intel processors in one file, Apple's signing rules, Vulkan over Metal. It needs a Mac to test on.
-* To be replaced per system: fonts (GDI), sound (winmm), network (WinHTTP), clipboard, the launcher's window. Today the Windows
-  calls are almost all in the `sys` files, so the places are known.
+Plan: [LINUX_MACOS.md](docs/plans/LINUX_MACOS.md). In short:
+
+* **Loading.** Windows' way does not exist there. The mod needs none, so it is the way in: Fabric and NeoForge. (Java's own way to load something into a
+  running game, "attach", warns since Java 21, and a later Java will forbid it.)
+* **Everything else through the game**: it draws Vigil's picture (step 8), and it has input, clipboard and folders for every system already. So hardly
+  anything has to be written for X11, Wayland, Vulkan or Metal. This works from 26.1.2 on.
+* **Linux first, macOS second**: that one needs a Mac to test on.
 
 ## 5. One Vigil, two ways in
 
