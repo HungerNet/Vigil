@@ -3,7 +3,7 @@
 A mod for those who play with a mod loader: they put one file into the folder `mods`, and Vigil is there whenever the game starts.
 Vigil.exe is not needed for it, and does not get in its way. Everyone else (Vanilla, Lunar Client) uses Vigil.exe.
 
-**State**: written on branch `next-mod`; plays in the real 1.21.11 with Fabric and NeoForge (GitHub's computer). Not published anywhere (see [Before it is published](#before-it-is-published)).
+**State**: plays in the real 1.21.11 and in the 26 versions with Fabric and NeoForge, on Windows and Linux (GitHub's computers). Not published anywhere (see [Before it is published](#before-it-is-published)).
 
 ## One file
 
@@ -35,7 +35,7 @@ mod and leaves the others' alone, so one file serves all:
 
 **Java 24 and later** warn when a program loads a library of its own ("restricted method … `System::load`"), and a later one is to refuse it, unless the
 program was started with `--enable-native-access`. Minecraft starts itself with `--enable-native-access=ALL-UNNAMED` since 26.1.2 (read in Mojang's version
-files), because its own libraries need it. That covers Fabric's mods. NeoForge gives each mod a named module, which it may not cover: to be seen in M2 and M4.
+files), because its own libraries need it. That covers Fabric's mods, and NeoForge's too: 26.4.1 loads it with Java 25.
 
 ## What is different in the library
 
@@ -43,6 +43,8 @@ It is the same `Vigil.dll`. By the name of its file it knows that Java loaded it
 
 * **It waits longer for the game's window**: 10 minutes instead of 45 seconds. Mods are started before the window exists, and other mods may take their time.
 * **No message box**, only the log: a mod must not stand in the way of a game that starts.
+* **It waits for the game's own thread.** NeoForge 26 starts mods while the game is still on a thread called "main". Asked then, Java gives a second copy of
+  Minecraft that nobody runs (and starts it), and Vigil read that one and gave up (seen and corrected on 2026-12-23).
 * **It is never unloaded**, also when it could not start: Java holds on to what it loaded.
 * **It says so in its claim** on the game. Vigil.exe then leaves it alone, whatever its version: asking to restart the game for an update, as it does with an
   older Vigil of its own, would only load the same mod again.
@@ -66,7 +68,7 @@ those frames alone. That is needed with Vigil.exe too and is part of step 5.
 | M1 | The file, the Java part, the library's differences, the tests above | written |
 | M2 | `play.py --mod` in Fabric and NeoForge 1.21.11 | done on 2026-12-23: loaded, connected, drawn and closed in both. Fabric 46 of 49 as expected, NeoForge 48 of 49; the rest are bots that were not noticed, or noticed as something else, with 29 frames a second, as without the mod ([MC_26.md](MC_26.md)) |
 | M3 | Forge 1.8.9: a person starts it once with the mod (there is no real-game test for 1.8.9) | |
-| M4 | The 26 versions, when step 8 has added them to `SUPPORTED`: nothing to change here | |
+| M4 | The 26 versions, when step 8 has added them to `SUPPORTED` | done on 2026-12-23, of 49 checks right: Fabric 26.2 47 to 48, 26.3 46 to 48 (Linux and Windows), 26.4.1 49, 26.1.2 on Linux 48; NeoForge 26.1.2 47, 26.3 47 (Linux 46), 26.4.1 49. The rest are bots taken for something else, and BHop on honest running ([MC_26.md](MC_26.md)) |
 | M5 | Publishing: `Vigil-Mod-<version>.jar`, in the same release as the injection and with the same version number (decided on 2026-12-23) | the workflow is written ([RELEASE_PROCESS.md](../RELEASE_PROCESS.md)); see below |
 
 ## Before it is published
