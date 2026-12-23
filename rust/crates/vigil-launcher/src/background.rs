@@ -184,8 +184,8 @@ impl Background {
             _ if self.paused => "Paused".to_string(),
             (_, Some((pid, true, _)), _) if self.watch.has(*pid) => "Running in the game".to_string(),
             (_, Some((pid, false, headline)), _) if self.watch.has(*pid) => headline.clone(),
-            (_, _, Some(v)) => format!("Minecraft {v} is open. Vigil is for {}", score::SUPPORTED),
-            _ => format!("Waiting for Minecraft {}", score::SUPPORTED),
+            (_, _, Some(v)) => format!("Minecraft {v} is open. Vigil is for {}", score::SUPPORTED_WORDS),
+            _ => format!("Waiting for Minecraft {}", score::SUPPORTED_WORDS),
         }
     }
 }

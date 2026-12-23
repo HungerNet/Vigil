@@ -30,3 +30,7 @@
 21	LWJGL	Lünar Client 1.8.9
 101	LWJGL	LUNAR	CLIENT
 161	LWJGL	Minecraft 1.8.9 - Lunar Client 1.8.9 - Minecraft
+61	GLFW30	Minecraft* 1.21.11 - Singleplayer
+61	GLFW30	Minecraft NeoForge* 1.21.11
+121	GLFW30	Lunar Client 1.21.11 (v2.23.23-2648)
+41	GLFW30	Minecraft 1.21.1

@@ -2,7 +2,7 @@
 //!
 //!   1. Prepares Vigil: writes the embedded Vigil.dll to `%LOCALAPPDATA%\Vigil\runtime\` (once per
 //!      version, verified by content hash; never to Temp, never under a random name).
-//!   2. Finds Minecraft 1.8.9, waiting politely if it is not running yet.
+//!   2. Finds Minecraft in a version that Vigil knows, waiting politely if it is not running yet.
 //!   3. Loads Vigil.dll into the game with the standard LoadLibrary technique — unless a Vigil runtime is
 //!      already there: the same build is "already running", another one means restarting the game.
 //!   4. Waits until Vigil reports that it is running (first frame rendered in game), then closes.
@@ -187,7 +187,7 @@ fn find_game_window(only_pid: u32) -> (sys::Handle, Option<String>) {
 
 /// The log's line for a game of another version.
 pub fn left_alone(version: &str) -> String {
-    format!("Minecraft {version} is open: left alone, this Vigil is for {}", score::SUPPORTED)
+    format!("Minecraft {version} is open: left alone, this Vigil is for {}", score::SUPPORTED_WORDS)
 }
 
 /// What to do when only a new start of the game helps, after another sentence.
@@ -326,7 +326,8 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     g.set_step(0, StepState::Done, &format!("Version {}", env.version));
 
     // 2. Find the game (wait for it).
-    g.set_step(1, StepState::Active, "Start Minecraft 1.8.9");
+    let start = format!("Start Minecraft {}", score::SUPPORTED_WORDS);
+    g.set_step(1, StepState::Active, &start);
     let (mut hwnd, mut seen) = (0, None);
     while !quit.load(Ordering::SeqCst) {
         let other;
@@ -339,9 +340,9 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             let detail = match &seen {
                 Some(v) => {
                     logfile::launcher(&left_alone(v));
-                    format!("{v} is open. Vigil needs {}", score::SUPPORTED)
+                    format!("{v} is open. Vigil needs {}", score::SUPPORTED_WORDS)
                 }
-                None => "Start Minecraft 1.8.9".to_string(),
+                None => start.clone(),
             };
             g.set_step(1, StepState::Active, &detail);
         }
