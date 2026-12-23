@@ -35,7 +35,7 @@ use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
 use crate::roster::{EntityKind, EntityObservation, EntityVerdict, UNLISTED_GRACE_TICKS, classify_entity};
-use crate::rules::{Rules, Standing};
+use crate::rules::{Game, Rules, Standing};
 use crate::session::{Alert, ConfidencePoint, DebugLine, PlayerRecord, Session, TimelineEvent, TimelineKind};
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
@@ -892,6 +892,7 @@ impl Engine {
         let mut local_name = Text::new();
         let (tick, time_ms) = (self.tick, self.time_ms);
         let bodies = std::mem::take(&mut self.bodies);
+        let infers_touches = self.rules.game >= Game::V1_21_11;
         for pf in &frame.players {
             if pf.entity_id < 0 {
                 continue;
@@ -913,6 +914,7 @@ impl Engine {
                 t.first_pos = pos(pf);
             }
             let body = bodies.get(&pf.entity_id).copied().unwrap_or_else(|| body::of_1_8_9(pf));
+            t.track.infer_touches(infers_touches);
             t.track.push(pf, body, tick);
             t.last_seen = tick;
             t.obs.ticks_tracked += 1;
