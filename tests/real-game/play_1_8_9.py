@@ -56,8 +56,9 @@ def forge(root: Path, game: dict, libs: Path) -> tuple[list, str, list]:
     for e in about["versionInfo"]["libraries"][1:]:
         if e.get("clientreq", True) and e["name"].rsplit(":", 1)[0] not in there:
             path = maven_path(e["name"])
-            base = FORGES if "url" in e else LIBRARIES
-            jobs.append((base + path, libs / path, read(base + path + ".sha1").decode().split()[0]))
+            url = (FORGES if "url" in e else LIBRARIES) + path
+            # The installer names the sums of most of them: first that of the file itself, then that of its packed form.
+            jobs.append((url, libs / path, e["checksums"][0] if "checksums" in e else read(url + ".sha1").decode().split()[0]))
     return [own, *jobs], about["versionInfo"]["mainClass"], ["--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker"]
 
 
@@ -93,7 +94,7 @@ def bring(to: Path, with_forge: bool) -> dict:
     return {"main": main, "more": more, "jars": jars, "natives": natives, "assets": assets, "index": index["id"]}
 
 
-def start_game(game: dict, java: Path, home: Path, port: int) -> subprocess.Popen:
+def start_game(game: dict, java: Path, home: Path, port: int, data: Path) -> subprocess.Popen:
     natives = home / "natives"
     natives.mkdir(parents=True)
     for jar in game["natives"]:
@@ -107,7 +108,8 @@ def start_game(game: dict, java: Path, home: Path, port: int) -> subprocess.Pope
                "--assetsDir", game["assets"], "--assetIndex", game["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userProperties", "{}",
                "--userType", "legacy", "--width", "960", "--height", "540", "--server", "127.0.0.1", "--port", str(port), *game["more"]]
     log = (home / "game.log").open("wb")
-    return subprocess.Popen([str(c) for c in command], cwd=home, stdout=log, stderr=subprocess.STDOUT)
+    return subprocess.Popen([str(c) for c in command], cwd=home, stdout=log, stderr=subprocess.STDOUT,
+                            env={**os.environ, "VIGIL_DATA_DIR": str(data)})
 
 
 # ── Windows ──────────────────────────────────────────────────────────────────────────────────────
@@ -325,7 +327,7 @@ def main() -> int:
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
     files = bring(args.to, args.forge)
     server = Server()
-    game = start_game(files, args.java, work / "game", server.port)
+    game = start_game(files, args.java, work / "game", server.port, t.data)
     try:
         play(t, args, server, game)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
