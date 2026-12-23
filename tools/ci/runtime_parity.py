@@ -39,6 +39,13 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py endure --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--minutes 30] [--script match]
 
+  ends    P10's V7 and V12: the match script, then a setting changed in the last frame and the game's end in each
+          way (ENDS): what must be on the disk, what vigil.log says, how long the process lives on (at most 2 s
+          longer than without Vigil's shutdown hook), CheckJNI, and the tape's check and strict replay.
+
+  runtime_parity.py ends --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
+                         --work <dir> [--end WAY]
+
   replay  V5 without a JVM or a window: the frozen C++ tapes (tests/fixtures/runtime-reference), each
           refused unless its SHA-256 and size are tapes.txt's, then checked and strictly replayed; the
           entries and calls compared must be the manifest's. A file without a line, or a line without a
@@ -193,7 +200,7 @@ OLD_SWITCHES = {"diagnostics.runtime": 1, "diagnostics.jniShadow": True}
 
 def probe_config(mode, script):
     return {"settings": {
-        "diagnostics.recordTape": mode == "record",
+        "diagnostics.recordTape": mode in ("record", "ends"),
         **(OLD_SWITCHES if script == "idle" else {}),
         "identity.skinDenick": False,
         # Features off by default, on so the probe reaches their bindings (the shop, /who, parties).
@@ -223,7 +230,7 @@ def probe_marks():
 
 
 def prepare_probe(args, classes, script, variant, panic=None):
-    """One script's run (args.mode: record, failure, perf, gl or endure): its folder made new, its command and environment."""
+    """One script's run (args.mode: record, failure, perf, gl, endure or ends): its folder made new, its command and environment."""
     attempt = getattr(args, "attempt", 1)  # a repeated run keeps the stalled one's files
     run_dir = args.work / (f"{script}.{variant}-{args.mode}{'.' + panic if panic else ''}"
                            f"{f'.attempt-{attempt}' if attempt > 1 else ''}")
@@ -245,7 +252,7 @@ def prepare_probe(args, classes, script, variant, panic=None):
         env["VIGIL_PROBE_JNI_FAULTS"] = variant[len("jni-"):]
     java = jdk_tool("java")
     fault = [f"-Dvigil.probe.fault={variant[len('fault-'):]}"] if variant.startswith("fault-") else []
-    checkjni = ["-Xcheck:jni"] if args.mode in ("record", "failure") else []
+    checkjni = ["-Xcheck:jni"] if args.mode in ("record", "failure", "ends") else []
     if variant.startswith("overlay-"):
         fault = ["-Dvigil.probe.overlay={}|{}|{}".format(args.overlay, *variant[len("overlay-"):].split("-", 1))]
     if getattr(args, "frame_ms", None):
@@ -912,6 +919,129 @@ def cmd_perf(args):
     return 1 if failures else 0
 
 
+STOPPED = "Vigil stopped"
+# How the game ends: whether the setting and the players must be on the disk, and what vigil.log must say.
+ENDS = {
+    "quit": (True, STOPPED),  # as Minecraft ends: the window closed and destroyed, then System.exit
+    "quit-off": (True, "shutdown hook off"),  # the same without the hook: how long the end takes then
+    "exit": (True, STOPPED),  # System.exit with the window still there
+    "other": (True, STOPPED),  # System.exit in another thread: the game draws on, and Vigil must do nothing more
+    "return": (True, STOPPED),  # every thread of the game's returns
+    "halt": (True, None),  # the window destroyed, then Runtime.halt: Java tells nobody
+    "kill": (False, None),  # from outside: what was on the disk stays whole
+    "inside": (False, "the game closed before Vigil had saved everything"),  # System.exit in a call of Vigil's
+    "panic": (False, "Vigil could not stop cleanly when the game closed"),  # planted in the stop itself (V14)
+}
+END_LIMIT = 2.5  # seconds longer than quit-off: the hook's 2, and the machine's own differences
+
+
+def end_game(args, classes, way):
+    """Ends one game; returns (what is wrong, how many seconds the process lived on, its folder)."""
+    how = "exit" if way == "panic" else way.removesuffix("-off")
+    args = argparse.Namespace(**{**vars(args), "work": args.work / way})
+    run_dir, cmd, env = prepare_probe(args, classes, "match", "mcp", "shutdown" if way == "panic" else None)
+    if way == "quit-off":
+        config = run_dir / "data" / "config.json"
+        text = json.loads(config.read_text(encoding="utf-8"))
+        text["settings"]["diagnostics.shutdownHook"] = False
+        config.write_text(json.dumps(text, indent=2), encoding="utf-8")
+    out, begun = run_dir / "java.out.txt", None
+    with open(out, "wb") as f:
+        p = subprocess.Popen([cmd[0], f"-Dvigil.probe.end={how}", *cmd[1:]], env=env, cwd=str(run_dir), stdout=f,
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        deadline = time.time() + 180
+        while time.time() < deadline and p.poll() is None:
+            if begun is None:
+                m = re.search(r"^ending (\d+)\r?$", out.read_text(encoding="utf-8", errors="replace"), re.M)
+                if m:
+                    begun, deadline = int(m.group(1)) / 1000, time.time() + 30
+                    if how == "kill":
+                        p.kill()
+            time.sleep(0.01)
+        ended = time.time()
+        if p.poll() is None:
+            p.kill()
+            return [f"the process did not end{'' if begun else ' (nor its script)'}"], 0, run_dir
+    if p.returncode == SKIP:
+        return SKIP, 0, run_dir
+    if begun is None:
+        m = re.search(r"^ending (\d+)\r?$", out.read_text(encoding="utf-8", errors="replace"), re.M)
+        if not m:
+            return [f"the script did not end (exit {p.returncode}; java.out.txt)"], 0, run_dir
+        begun = int(m.group(1)) / 1000
+    bad = []
+    if p.returncode != (1 if how == "kill" else 0) or list(run_dir.glob("hs_err*")):
+        bad.append(f"the process ended with {p.returncode:#x}")
+    kept, said = ENDS[way]
+    try:
+        before, after = (json.loads(f.read_text(encoding="utf-8"))["settings"]["utilities.partyChat"]
+                         for f in (run_dir / "config.before.json", run_dir / "data" / "config.json"))
+        if kept and before == after:
+            bad.append("the changed setting is lost")
+    except (OSError, ValueError, KeyError) as e:
+        bad.append(f"config.json is damaged: {e!r}")
+    players = run_dir / "data" / "history" / "players.json"
+    try:
+        if kept and not (players.exists() and json.loads(players.read_text(encoding="utf-8")).get("players")):
+            bad.append("the match's players are lost")
+        elif players.exists():
+            json.loads(players.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        bad.append(f"players.json is damaged: {e!r}")
+    log = (run_dir / "data" / "logs" / "vigil.log").read_text(encoding="utf-8", errors="replace")
+    if said and said not in log:
+        bad.append(f"vigil.log does not say {said!r}")
+    if log.count(STOPPED) != (said == STOPPED) or said == STOPPED and STOPPED not in log.splitlines()[-1]:
+        bad.append(f"{STOPPED!r} is not vigil.log's last line, or there more than once")
+    if way != "panic" and "failed" in log + (run_dir / "data" / "logs" / "runtime.log").read_text(encoding="utf-8"):
+        bad.append("the runtime failed (vigil.log, runtime.log)")
+    return bad, ended - begun, run_dir
+
+
+def check_end(args, classes, way):
+    """end_game, then its CheckJNI warnings and its tape."""
+    bad, seconds, run_dir = end_game(args, classes, way)
+    if bad == SKIP:
+        return bad, seconds
+    check_checkjni(args, bad.append, way, run_dir, "match", "mcp")
+    tapes = sorted((run_dir / "data" / "tapes").glob("*.vtape"))
+    if not tapes:
+        return [*bad, "no tape was recorded"], seconds
+    if (ENDS[way][1] == STOPPED or way == "panic") and b"the game closed" not in tapes[-1].read_bytes()[-64:]:
+        bad.append("its tape was not closed")
+    rc, report = harness(args, "check", tapes[-1])
+    if rc == 0:
+        rc, report = harness(args, "replay", tapes[-1], "--work", run_dir / "replay")
+    (run_dir / "replay.txt").write_text(report, encoding="utf-8")
+    if rc:
+        bad.append(f"its tape: {report.split('last 200 tape records')[0].strip()[:400]}")
+    return bad, seconds
+
+
+def cmd_ends(args):
+    """V7 and V12 of P10: every way a game ends."""
+    if not jdk_tool("java") or not jdk_tool("javac"):
+        print("SKIP: no JDK (javac and java)")
+        return SKIP
+    args.work.mkdir(parents=True, exist_ok=True)
+    args.mode, args.update_events = "ends", False
+    classes = compile_probe(args.work)
+    ways = list(dict.fromkeys(["quit-off", *(args.end or ENDS)]))
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        ended = dict(zip(ways, pool.map(lambda way: check_end(args, classes, way), ways)))
+    without, results = ended["quit-off"][1], []
+    for way, (bad, seconds) in ended.items():
+        if bad == SKIP:
+            print(f"SKIP {way}: no GL window")
+            results.append(SKIP)
+            continue
+        if without and seconds > without + END_LIMIT and way != "other":  # there a hook of the game's own takes 2.5 s
+            bad.append(f"its end took {seconds - without:.1f} s longer than without the hook")
+        results.append(1 if bad else 0)
+        print(f"{'FAIL' if bad else 'ok  '} {way}: {seconds * 1000:.0f} ms{''.join('; ' + b for b in bad)}", flush=True)
+    return overall(results)
+
+
 class Resources:
     """What a running process holds: its own memory in KB, handles, threads, GDI and USER objects."""
     NAMES = ("memory (KB)", "handles", "threads", "GDI objects", "USER objects")
@@ -982,7 +1112,7 @@ def cmd_endure(args):
         bad += grew > GROWTH[i]
         print(f"  {name}: {', '.join(map(str, q))}{'   GREW' if grew > GROWTH[i] else ''}")
     log = (run_dir / "data" / "logs" / "runtime.log").read_text(encoding="utf-8", errors="replace")
-    if "the runtime failed" in log or "stopped" in log:
+    if "failed" in log or "stopped" in log.replace("the Rust engine stopped with the game", ""):
         print("FAIL: the runtime failed (runtime.log)")
         return 1
     return 1 if bad else 0
@@ -1096,6 +1226,11 @@ def main():
         n.add_argument(a, type=Path, required=True)
     n.add_argument("--script", default="match", choices=SCRIPTS)
     n.add_argument("--minutes", type=int, default=30)
+    d = sub.add_parser("ends")
+    for a in ("--dll", "--host", "--harness", "--work"):
+        d.add_argument(a, type=Path, required=True)
+    d.add_argument("--end", action="append", choices=list(ENDS))
+    d.add_argument("--jobs", type=int, default=JOBS, help="games at once (default %(default)s)")
     r = sub.add_parser("replay")
     for a in ("--harness", "--work"):
         r.add_argument(a, type=Path, required=True)
@@ -1110,8 +1245,8 @@ def main():
     for name, value in vars(args).items():
         if isinstance(value, Path):
             setattr(args, name, value.resolve())
-    return {"probe": cmd_probe, "failure": cmd_failure, "perf": cmd_perf, "gl": cmd_gl, "endure": cmd_endure, "replay": cmd_replay,
-            "live": cmd_live}[args.cmd](args)
+    return {"probe": cmd_probe, "failure": cmd_failure, "perf": cmd_perf, "gl": cmd_gl, "endure": cmd_endure, "ends": cmd_ends,
+            "replay": cmd_replay, "live": cmd_live}[args.cmd](args)
 
 
 if __name__ == "__main__":

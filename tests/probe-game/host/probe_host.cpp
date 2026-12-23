@@ -227,6 +227,18 @@ JNIEXPORT void JNICALL Java_vigilprobe_Host_swap(JNIEnv*, jclass) {
     SwapBuffers(g_dc);
 }
 
+// The window's end: the user closes it, and the game destroys it.
+JNIEXPORT void JNICALL Java_vigilprobe_Host_close(JNIEnv*, jclass) {
+    if (!g_hwnd) return;
+    SendMessageW(g_hwnd, WM_CLOSE, 0, 0);
+    wglMakeCurrent(nullptr, nullptr);
+    wglDeleteContext(g_rc);
+    ReleaseDC(g_hwnd, g_dc);
+    DestroyWindow(g_hwnd);
+    g_dc = nullptr;
+    g_hwnd = nullptr;
+}
+
 // Loads the test overlay and lets it hook this module and this window; `how` as in overlay.cpp.
 JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_overlayEnter(JNIEnv* env, jclass, jstring dll, jstring how) {
     const jchar* path = env->GetStringChars(dll, nullptr);

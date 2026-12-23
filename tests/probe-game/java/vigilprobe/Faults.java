@@ -23,6 +23,10 @@ public final class Faults {
     }
 
     private static boolean armed(String point) {
+        if (Probe.endsInside && inFrame) {
+            Probe.ending();
+            System.exit(0); // Vigil waits for this call's answer, and Java's end for Vigil
+        }
         if (inFrame && NAME.equals(point)) {
             fired = true;
             return true;

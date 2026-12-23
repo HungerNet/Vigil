@@ -23,6 +23,9 @@ public final class Host {
 
     static native void swap();
 
+    /** The window's end, as LWJGL's: WM_CLOSE, then the context and the window destroyed. */
+    static native void close();
+
     /** The test overlay (tests/probe-game/overlay) hooks this game: "inline", "import", "window" or "all". */
     static native boolean overlayEnter(String dll, String how);
 

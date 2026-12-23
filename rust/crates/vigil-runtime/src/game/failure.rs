@@ -31,6 +31,8 @@ pub mod entry {
     pub const START: &str = "start";
     pub const INITIALIZE: &str = "initialize";
     pub const ATTACH: &str = "attach";
+    /// The game ends: there is nothing left to restart.
+    pub const SHUTDOWN: &str = "shutdown";
 }
 
 static FAILURES: AtomicU32 = AtomicU32::new(0);

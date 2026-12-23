@@ -30,5 +30,6 @@ C++ runtime did it:
 
 * `contextEndsWithWorld` (after 1.0-dev.36): a change of the world ends the game the sidebar showed. The C++ runtime
   went on with it for up to 0.5 s, and its diagnostics report counted a match more for each world change in that time.
+* `savesAtClose` (after 1.0-dev.36): Vigil saves when the game's window closes. The C++ runtime did not.
 
 **Not here**: tapes of a real game. Those hold names and chat, so they stay on the machine that recorded them.

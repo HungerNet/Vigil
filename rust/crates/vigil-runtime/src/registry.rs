@@ -383,6 +383,19 @@ impl Settings {
         ok
     }
 
+    /// Writes the file if a setting changed since it was written.
+    pub fn save_changes(&mut self) {
+        if self.dirty {
+            self.save();
+        }
+    }
+
+    /// An undeclared key of the file that is true or false.
+    pub fn unknown_bool(&self, key: &str) -> Option<bool> {
+        let (_, text) = self.unknown.iter().find(|(k, _)| k == key.as_bytes())?;
+        json::parse(text).ok().filter(Value::is_bool).map(|v| v.as_bool())
+    }
+
     /// Call periodically; persists at most once per second after a change.
     pub fn tick(&mut self, now_ms: f64) {
         if !self.dirty {

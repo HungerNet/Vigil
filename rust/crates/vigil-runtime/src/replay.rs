@@ -20,6 +20,9 @@
 //!
 //! A tape of 1.0-dev.36 or before was recorded with a skin denicker that was on from the start, and says so where the interface was told
 //! of the settings. Its replay declares it so ([`skin_denicker_from_the_start`]).
+//!
+//! The game's end is not replayed: Vigil saves then on a thread of its own (`sys::entries`), and only the bootstrap's
+//! and the client's threads are.
 
 use crate::env::Platform;
 use crate::game::{bootstrap, runtime, world_render};
@@ -40,6 +43,14 @@ static OLD_SWITCHES: AtomicBool = AtomicBool::new(false);
 /// Whether the registry declares the two removed switches (module docs): never outside a replay.
 pub(crate) fn old_switches() -> bool {
     OLD_SWITCHES.load(Ordering::Relaxed)
+}
+
+/// The replayed tape's build saved nothing when the game's window closed (up to 1.0-dev.36). Set by [`run`] only.
+static NO_SAVE_AT_CLOSE: AtomicBool = AtomicBool::new(false);
+
+/// Whether the runtime saves when the game's window closes: always, but for the replay of an older tape.
+pub(crate) fn saves_at_close() -> bool {
+    !NO_SAVE_AT_CLOSE.load(Ordering::Relaxed)
 }
 
 /// The replayed tape's build told the engine the old world's context until the new world's sidebar was read (up to
@@ -133,6 +144,9 @@ impl Harness {
         });
         assert!(initialized, "the Rust runtime did not initialize (the C++ runtime would take over)");
         platform_call(pop::INSTALL_HOOKS);
+        if saves_at_close() {
+            platform_call(pop::ADD_SHUTDOWN_HOOK);
+        }
         loop {
             platform_call(pop::ENSURE_HOOKS);
             bootstrap::schedule_pump(&jni);
@@ -282,6 +296,7 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
     let vigil = tape.header_field("vigil");
     OLD_SWITCHES.store(up_to(34, vigil.as_deref()), Ordering::Relaxed);
     DENICKER_ON.store(up_to(36, vigil.as_deref()), Ordering::Relaxed);
+    NO_SAVE_AT_CLOSE.store(tape.header_field("savesAtClose").is_none(), Ordering::Relaxed);
     CONTEXT_STAYS.store(tape.header_field("contextEndsWithWorld").is_none(), Ordering::Relaxed);
     paths::set_override(Some(data.clone()));
     record::set_data_root(&data);

@@ -34,6 +34,8 @@ pub trait Runtime: Sync {
     fn detach(&self);
     /// The runtime over the found window.
     fn initialize(&self, window: usize) -> bool;
+    /// Asks Java to tell the runtime when the game ends. On the bootstrap thread.
+    fn add_shutdown_hook(&self);
     /// From the bootstrap loop, every 50 ms.
     fn schedule_pump(&self);
     /// The game shows a frame.
@@ -64,6 +66,7 @@ pub enum Piece {
     Claim,
     FindWindow,
     InstallHooks,
+    AddShutdownHook,
     EnsureHooks,
 }
 

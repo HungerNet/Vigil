@@ -10,13 +10,16 @@
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::{bootstrap, runtime, world_render};
-use crate::start;
+use crate::{log, start};
 use std::panic::catch_unwind;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::time::Duration;
 use vigil_jni::jni::{Jni, Obj};
 use vigil_jni::record;
 use vigil_jni::sys::{RawJni, proxy};
+use vigil_jni::tape::mark::GAME_CLOSED;
 use vigil_jni::tape::{tag, thread};
 use vigil_jni::taps::entry;
 
@@ -223,6 +226,76 @@ pub fn schedule_pump() {
     }
 }
 
+/// Asks Java to call Vigil when the game ends, unless `diagnostics.shutdownHook` says no. On the thread [`attach`]
+/// attached, inside the platform's tape record: the replay answers it whole, so its calls into Java are not on the tape.
+pub fn add_shutdown_hook() {
+    let _ = catch_unwind(|| {
+        if !runtime::lock().as_ref().is_some_and(runtime::Runtime::wants_shutdown_hook) {
+            log::write(b"vigil", b"shutdown hook off (diagnostics.shutdownHook)");
+            return;
+        }
+        let (rc, env) = vigil_jni::sys::vm_get_env(bootstrap::vm());
+        let added = if rc == 0 && env != 0 {
+            // SAFETY: this thread's environment, as Java just gave it.
+            let jni = unsafe { RawJni::new(env) };
+            bootstrap::add_shutdown_hook(&jni, native_shutdown as *const () as usize)
+        } else {
+            Err("this thread is not Java's")
+        };
+        if let Err(why) = added {
+            log::write(
+                b"vigil",
+                format!("no shutdown hook ({why}): Vigil saves only when the window closes").as_bytes(),
+            );
+        }
+    });
+}
+
+/// How long the game's end may wait for Vigil.
+const CLOSE_LIMIT: Duration = Duration::from_millis(1800);
+const LOG_LIMIT: Duration = Duration::from_millis(200);
+
+/// `VigilShutdown.nativeShutdown`, on the thread Java starts when the game ends and waits for.
+extern "system" fn native_shutdown(_env: usize, _cls: usize) {
+    let _ = catch_unwind(|| close(CLOSE_LIMIT));
+}
+
+/// Runs `work` on a thread of its own and waits for it at most `limit`. Whether it was done in time.
+fn within(limit: Duration, work: impl FnOnce() + Send + 'static) -> bool {
+    let (done, finished) = mpsc::channel();
+    let run = move || {
+        work();
+        let _ = done.send(());
+    };
+    std::thread::Builder::new().name("vigil-close".into()).spawn(run).is_ok() && finished.recv_timeout(limit).is_ok()
+}
+
+/// Saves and stops, for at most `limit`: a thread that hangs may hold the runtime, or the disk may hang. Whether it was
+/// done in time.
+fn close(limit: Duration) -> bool {
+    let in_time = within(limit, || {
+        // Before the runtime is taken: a game that draws on finds it busy and gets nothing from it, which a replay cannot know.
+        record::stop(GAME_CLOSED);
+        let clean = catch_unwind(|| {
+            let mut guard = runtime::lock();
+            if failure::planted() == Some(e::SHUTDOWN) {
+                panic!("planted by the probe");
+            }
+            if let Some(rt) = guard.as_mut() {
+                rt.shutdown();
+            }
+        });
+        if clean.is_err() {
+            log::write(b"vigil", b"Vigil could not stop cleanly when the game closed");
+        }
+    });
+    if !in_time {
+        // What hangs may hold the log too.
+        within(LOG_LIMIT, || log::write(b"vigil", b"the game closed before Vigil had saved everything"));
+    }
+    in_time
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,5 +364,17 @@ mod tests {
 
         bootstrap::set_vm_for_test(0);
         *jvm::globals() = before;
+    }
+
+    /// The game's end waits for a runtime another thread holds only so long, and what waited still ends.
+    #[test]
+    fn the_games_end_waits_only_so_long() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let held = runtime::lock();
+        let start = std::time::Instant::now();
+        assert!(!close(Duration::from_millis(100)));
+        assert!(start.elapsed() < Duration::from_secs(5));
+        drop(held);
+        assert!(close(Duration::from_secs(30)));
     }
 }

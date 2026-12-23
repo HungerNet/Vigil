@@ -309,6 +309,7 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     #   runtime_probe_jni  the runtime's error handling: calls into Java fail all over it (exceptions and nulls,
     #                      chosen by a seed, vigil-jni/src/plant.rs), and each tape replays
     #   runtime_probe_overlay  another overlay in the game, before and after Vigil (P10_PLAN.md V6)
+    #   runtime_ends       the game's end in every way: what is on the disk, how long it takes (P10_PLAN.md V7, V12)
     #   runtime_failure    D11 (V14): a panic planted in each entry restarts the runtime once and stops it at the
     #                      second; the game runs to its end. A failing start is refused and leaves the game alone
     #   runtime_perf       V15: the frame's and the world pass's cost, at most 1.10 x the C++ runtime's, frozen by machine
@@ -327,13 +328,16 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
         add_test(NAME runtime_probe_overlay
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" probe ${game} --harness "${harness}"
                          --overlay "$<TARGET_FILE:VigilTestOverlay>" --work "${CMAKE_BINARY_DIR}/runtime_probe_overlay")
+        add_test(NAME runtime_ends
+                 COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" ends ${game} --harness "${harness}"
+                         --work "${CMAKE_BINARY_DIR}/runtime_ends")
         add_test(NAME runtime_failure
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" failure ${game} --work "${CMAKE_BINARY_DIR}/runtime_failure")
         add_test(NAME runtime_perf
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" perf ${game} --work "${CMAKE_BINARY_DIR}/runtime_perf")
         add_test(NAME runtime_probe_gl
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" gl ${game} --work "${CMAKE_BINARY_DIR}/runtime_probe_gl")
-        set_tests_properties(runtime_probe runtime_probe_jni runtime_probe_overlay runtime_failure runtime_perf PROPERTIES
+        set_tests_properties(runtime_probe runtime_probe_jni runtime_probe_overlay runtime_ends runtime_failure runtime_perf PROPERTIES
                              SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
         set_tests_properties(runtime_probe_gl PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     endif()

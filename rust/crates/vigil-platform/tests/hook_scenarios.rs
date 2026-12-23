@@ -70,6 +70,7 @@ impl Runtime for StandIn {
     fn initialize(&self, _: usize) -> bool {
         unreachable!()
     }
+    fn add_shutdown_hook(&self) {}
     fn schedule_pump(&self) {}
     fn swap(&self, _: usize) {}
     fn begin(&self, _: Piece) {}
