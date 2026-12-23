@@ -382,7 +382,7 @@
     ],
     [
      "active",
-     "Start Minecraft 1.8.9 in Lunar Client",
+     "Start Minecraft 1.8.9",
      2.0
     ],
     [
@@ -418,7 +418,7 @@
     ],
     [
      "active",
-     "Start Minecraft 1.8.9 in Lunar Client",
+     "Start Minecraft 1.8.9",
      2.0
     ],
     [
@@ -454,7 +454,7 @@
     ],
     [
      "active",
-     "Start Minecraft 1.8.9 in Lunar Client",
+     "Start Minecraft 1.8.9",
      2.0
     ],
     [
@@ -634,7 +634,7 @@
     ],
     [
      "active",
-     "Start Minecraft 1.8.9 in Lunar Client",
+     "Start Minecraft 1.8.9",
      2.0
     ],
     [
@@ -670,7 +670,7 @@
     ],
     [
      "active",
-     "Start Minecraft 1.8.9 in Lunar Client",
+     "Start Minecraft 1.8.9",
      2.0
     ],
     [
@@ -706,7 +706,7 @@
     ],
     [
      "active",
-     "Start Minecraft 1.8.9 in Lunar Client",
+     "Start Minecraft 1.8.9",
      2.0
     ],
     [
@@ -1056,7 +1056,7 @@
    "finished": true,
    "success": false,
    "headline": "Vigil could not start",
-   "message": "Vigil could not update its runtime file because a game is using an older copy. Close Lunar Client and start Vigil again.",
+   "message": "Vigil could not update its runtime file because a game is using an older copy. Close the game and start Vigil again.",
    "finishedAt": 8.0,
    "steps": [
     [
@@ -1092,7 +1092,7 @@
    "finished": true,
    "success": false,
    "headline": "Vigil could not reach the game",
-   "message": "Windows denied access to the game process. If Lunar Client runs as administrator, run Vigil.exe as administrator too.",
+   "message": "Windows denied access to the game process. If the game runs as administrator, run Vigil.exe as administrator too.",
    "finishedAt": 8.0,
    "steps": [
     [
@@ -1236,7 +1236,7 @@
    "finished": true,
    "success": false,
    "headline": "Vigil could not start",
-   "message": "The game could not load Vigil. Make sure you use the 64-bit Lunar Client and that your antivirus allows Vigil.",
+   "message": "The game could not load Vigil. Make sure that it runs in 64-bit Java and that your antivirus allows Vigil.",
    "finishedAt": 8.0,
    "steps": [
     [
@@ -1271,8 +1271,8 @@
    ],
    "finished": true,
    "success": false,
-   "headline": "Restart Lunar Client to update",
-   "message": "Vigil 1.0-dev.8 is running in this game. Close Lunar Client, start it again, then run Vigil 1.0-dev.30.",
+   "headline": "Restart the game to update",
+   "message": "Vigil 1.0-dev.8 is running in this game. Close the game, start it again, then run Vigil 1.0-dev.30.",
    "finishedAt": 8.0,
    "steps": [
     [
@@ -1307,8 +1307,8 @@
    ],
    "finished": true,
    "success": false,
-   "headline": "Restart Lunar Client to update",
-   "message": "A different build of Vigil 1.0-dev.30 is running in this game. Close Lunar Client, start it again, then run Vigil 1.0-dev.30.",
+   "headline": "Restart the game to update",
+   "message": "A different build of Vigil 1.0-dev.30 is running in this game. Close the game, start it again, then run Vigil 1.0-dev.30.",
    "finishedAt": 8.0,
    "steps": [
     [
@@ -1344,7 +1344,7 @@
    "finished": true,
    "success": false,
    "headline": "The game closed",
-   "message": "Lunar Client exited before Vigil finished starting.",
+   "message": "It closed before Vigil finished starting.",
    "finishedAt": 8.0,
    "steps": [
     [

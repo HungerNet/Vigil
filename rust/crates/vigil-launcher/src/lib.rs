@@ -1,5 +1,5 @@
 //! Vigil.exe in Rust (RUST_PLAN.md P8, P8_PLAN.md §3): the launcher that writes the embedded runtime to
-//! `%LOCALAPPDATA%\Vigil\runtime`, finds Lunar Client, loads Vigil.dll into it and waits for the
+//! `%LOCALAPPDATA%\Vigil\runtime`, finds the game, loads Vigil.dll into it and waits for the
 //! runtime's handshake, with its window drawn by `vigil-ui`. A port of the C++ launcher
 //! (src/platform/launcher*.cpp and runtime_guard.cpp's launcher half, removed at the P8 completion; last
 //! built in 1.0-dev.31) that keeps every behaviour, message and frame; the launcher instruments

@@ -15,8 +15,8 @@ replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882
               runtimes and Vigil.dll). Every instrument then also compares the C++ launcher with the Rust
               one, each side with its own build's runtimes, version and build ID
   --freeze    write the references from the C++ launcher (needs --cpp-dir; an intended, reviewed change only).
-              catalog.txt is never rewritten: it is the C++ launcher's strings, frozen for good
-  --record    after an intended change of the window's look: write render.json and pages.txt from this run
+              catalog.txt is never written by a run: it is the C++ launcher's strings, changed by hand where a text was changed on purpose
+  --record    after an intended change of the window's look or words: write render.json, pages.txt, probes.txt and flows.txt from this run
   --time N    also run perf: N frames of every scene, best of 5 runs
   --freeze-perf  record the C++ launcher's frame cost on this machine into perf.json (needs --cpp-dir)
 
@@ -311,7 +311,7 @@ def inst_render(t: Tools, a) -> None:
     probes, pages = (out / "probes.txt").read_bytes(), (out / "pages.txt").read_bytes()
     if code == 0:
         shutil.rmtree(out, ignore_errors=True)  # the captures are large; their digests are kept
-    if a.freeze:
+    if a.freeze or a.record:
         write_ref(t.refs, "probes.txt", probes)
     else:
         check_ref(t.refs, "probes.txt", probes, "render probes")
@@ -483,7 +483,7 @@ def inst_flows(t: Tools, a) -> None:
     data = b"".join(frozen)
     if a.flow:
         return
-    if a.freeze:
+    if a.freeze or a.record:
         write_ref(t.refs, "flows.txt", data)
     else:
         check_ref(t.refs, "flows.txt", data, "flows")
@@ -585,7 +585,7 @@ def bg_one_after_the_other(w: Waiting) -> None:
     a.kill()
     a.wait()
     w.expect(WAITS, CONNECTS, RUNS, WAITS)
-    w.show(w.game("--on-load", "ready"))
+    w.show(w.game("--on-load", "ready", "--title", "Minecraft 1.8.9"))  # Vanilla's, or Forge's
     w.expect(WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS)
     if w.starts() != 2:
         raise RuntimeError(f"{w.starts()} starts for two games")
@@ -611,8 +611,8 @@ def bg_failure_told_once(w: Waiting) -> None:
 def bg_old_vigil_in_the_game(w: Waiting) -> None:
     w.expect(WAITS)
     w.show(w.game("--claim", "1.0-dev.8|abc"))
-    w.expect(WAITS, CONNECTS, "note Restart Lunar Client to update | Vigil 1.0-dev.8 is running in this game. "
-             "Close Lunar Client and start it again. Vigil then connects by itself.", "status Restart Lunar Client to update")
+    w.expect(WAITS, CONNECTS, "note Restart the game to update | Vigil 1.0-dev.8 is running in this game. "
+             "Close the game and start it again. Vigil then connects by itself.", "status Restart the game to update")
 
 
 def bg_closed_while_connecting(w: Waiting) -> None:

@@ -1,4 +1,4 @@
-//! How much a window looks like the game (Minecraft 1.8.9 in Lunar Client). Vigil looks twice, with different
+//! How much a window looks like the game (Minecraft 1.8.9). Vigil looks twice, with different
 //! weights: `Vigil.exe` over the windows of every process, and `Vigil.dll` over those of its own, where the
 //! size tells the game's window from a helper's. Class and title as bytes.
 
@@ -49,10 +49,10 @@ pub fn other_version(class: &[u8], title: &[u8]) -> Option<String> {
     version_in(title).filter(|v| class && v != SUPPORTED)
 }
 
-/// Whether Vigil may be loaded into it without anyone asking: the window must say that it is what Vigil was made for.
+/// Whether Vigil may be loaded into it without anyone asking: the window must say that it is what Vigil was made for ("Lunar Client 1.8.9",
+/// or "Minecraft 1.8.9", which Vanilla and Forge both say).
 pub fn is_supported(class: &[u8], title: &[u8]) -> bool {
-    let lunar = title.to_ascii_lowercase().windows(5).any(|w| w == b"lunar");
-    is_game_class(class) && lunar && version_in(title).as_deref() == Some(SUPPORTED)
+    is_game_class(class) && version_in(title).as_deref() == Some(SUPPORTED)
 }
 
 #[cfg(test)]
@@ -88,7 +88,8 @@ mod tests {
         for (class, title, supported, other) in [
             ("LWJGL", "Lunar Client 1.8.9 (v2.23.23-2648)", true, None),
             ("GLFW30", "Lunar Client 1.8.9 (x)", true, None),
-            ("LWJGL", "Minecraft 1.8.9", false, None),
+            ("LWJGL", "Minecraft 1.8.9", true, None),
+            ("LWJGL", "Some other client 1.8.9", false, None),
             ("GLFW30", "Lunar Client 1.21.11 (v2.23.23-2648)", false, Some("1.21.11")),
             ("GLFW30", "Minecraft 1.21.11", false, Some("1.21.11")),
             ("SDL_app", "Minecraft 26.4.1", false, Some("26.4.1")),
