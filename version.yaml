@@ -1,13 +1,23 @@
 run: true
-version: '1.0-dev.37'
+version: '1.0-dev.39'
 description: |
-  - Fixes for 1.0-dev.36:
-    - Status no longer says "Input hook: missing" after switching fullscreen (F11) while another overlay is in the game. Vigil still received every key; only the line was wrong
-    - With "Click to report" off, a click on a chat alert opens the player in Vigil, as the setting says. Before, Minecraft sent "/vigil <name>" to the server instead and Vigil did not open
-    - "Vigil is already running" and the reasons why Vigil could not start now come to the front. They could stay hidden behind a fullscreen game
-    - After an internal error Vigil really goes on. Before, it could stay silent until the game was restarted, while its log said "restarted"
-    - An error while Vigil highlights a player no longer disturbs how the game is drawn afterwards
-    - The diagnostics report counts each match once, not again at every change of the world
-  - The skin denicker is now off until you turn it on (Utilities). If you have used Vigil before, your saved setting stays as it is
-  - Tested in more ways: overlays that keep the game's input to themselves while their menu is open
-  - Vigil is open source under the GPL-3.0
+  **Vigil installs itself**
+  - The first start asks: install Vigil, or use it only this time. Nothing is installed unless you choose it
+  - Installed, Vigil waits as a V beside the clock and connects by itself whenever Lunar Client 1.8.9 starts. No more starting it for every game
+  - It needs no administrator rights. Remove it from its menu or from Windows' list of apps; your settings and records stay unless you say otherwise
+  - Other versions of Minecraft are left alone, and Vigil says which one it found
+  - It can look on GitHub once a day and tell you when there is a new version; a click opens the download page. You can switch this off
+
+  **A new first start**
+  - Four short steps with a sample alert to try. If you have used Vigil before: Settings, "Replay the introduction"
+  - One short hint on each page the first time you open it
+
+  **A clearer interface**
+  - Overview shows who is worth a look, with the reason in plain words
+  - Every piece of evidence starts with one plain sentence; the measurements stand below it
+  - Alerts are compact, two lines each. The detailed ones are one setting away
+  - Descriptions are no longer cut off, pages fit into small windows, rarely needed settings are together under "Advanced", and the menu key also closes the menu
+
+  **Under the hood**
+  - Vigil's interface is drawn in fewer steps, so an open menu costs less time per frame
+  - Detection is the same as in 1.0-dev.38

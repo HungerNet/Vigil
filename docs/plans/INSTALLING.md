@@ -3,8 +3,8 @@
 Step 3 of the [roadmap](../../ROADMAP.md). Branch `next-install`. Everything here is in Vigil.exe; Vigil.dll does not change.
 
 **State (2026-12-23):** built and tested (N1–N8), but for what only a real computer shows (L35 in
-[LIVE_VALIDATION.md](../LIVE_VALIDATION.md)). The look for updates is complete and tested, and switched off until there is a key
-([RELEASE_PROCESS.md](../RELEASE_PROCESS.md) §7).
+[LIVE_VALIDATION.md](../LIVE_VALIDATION.md)). Updating by itself is complete and tested, and waits for a key
+([RELEASE_PROCESS.md](../RELEASE_PROCESS.md) §7); until then Vigil tells of a new version and opens the download page (I11).
 
 ## Why
 
@@ -61,7 +61,7 @@ folder and its entry in the list of apps, and Task Manager can switch its start 
 | I8 | An update is accepted only if a small signed file names it: version, size, SHA-256. ECDSA P-256, checked by Windows' own library; the public key is in Vigil.exe | A checksum beside a download proves nothing when the page itself was changed. No own cryptography, no third-party code |
 | I9 | Only newer versions than the running one | Else an old signed version with a known fault could be offered again |
 | I10 | An update is two renames: the running file to `Vigil.previous.exe`, the new one into its place. If the second fails, the first is undone. The new one must first pass its own `--self-check` | There is never no Vigil |
-| I11 | Without a key in the build (until there is one) the update check does not exist: no switch, no request | Half a feature would promise a safety it does not have |
+| I11 | Without a key in the build (until there is one) Vigil tells of a new version, whose name it reads from the release's `SHA256SUMS`, and a click opens the download page. It fetches no program and installs none | Asked for by the user (2026-12-23). A download by hand is as safe as today; replacing itself with something unsigned would not be |
 
 ## Who signs
 

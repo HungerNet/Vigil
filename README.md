@@ -66,8 +66,8 @@ public profile service who owns a skin, and the number denicker (needs your own 
 Everything else stays on your computer.
 
 An installed Vigil can look for a new version once a day: it fetches one small file from this project's releases on GitHub
-and sends nothing about you. You are asked before, the menu beside the clock switches it off, and an update is only taken
-when it is signed with Vigil's own key. (Versions without such a key in them never look.)
+and sends nothing about you. You are asked before, and the menu beside the clock switches it off. Vigil tells you of a new version
+and opens the download page when you click; it does not replace itself.
 
 Everything in full, also what is stored where and how to delete it: [privacy policy](docs/PRIVACY.md).
 

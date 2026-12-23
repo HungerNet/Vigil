@@ -3,6 +3,9 @@
 //! A release carries, beside `Vigil-<version>.exe`, the file `Vigil.update` of two lines: what is offered, as JSON, and the signature of
 //! exactly that line. Only the owner of the key can write one, and it names the program's bytes; so neither the page, nor the way
 //! here, nor a stolen login can put another program into Vigil's place.
+//!
+//! Until there is such a key, Vigil only tells of a new version: its name comes from the release's `SHA256SUMS`, nothing is fetched, and the
+//! player opens the download page.
 
 use crate::sys::{NoErrorBoxes, crypto, http};
 use crate::{install, logfile, sha256};
@@ -12,7 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use vigil_formats::json::{self, Value};
 
 /// The public key of who may sign updates, 128 hex digits from `tools/ci/sign_update.py public` (docs/RELEASE_PROCESS.md §7). Empty: there is no
-/// such key yet, and Vigil neither looks for a new version nor speaks of it.
+/// such key yet, and Vigil says that there is a new version, but puts none into its place.
 pub const KEY: &str = "";
 const RELEASES: &str = "https://github.com/HungerNet/Vigil/releases";
 const MOST: usize = 64 << 20;
@@ -21,17 +24,23 @@ const MOST: usize = 64 << 20;
 #[derive(Clone, Debug)]
 pub struct Source {
     pub releases: String,
-    pub key: [u8; 64],
+    /// None: nothing can be proven to be the owner's, so nothing is installed.
+    pub key: Option<[u8; 64]>,
 }
 
 impl Source {
-    pub fn product() -> Option<Source> {
-        from_hex(KEY).map(|key| Source { releases: RELEASES.to_string(), key })
+    pub fn product() -> Source {
+        Source { releases: RELEASES.to_string(), key: from_hex(KEY) }
+    }
+
+    /// Where a person gets that version.
+    pub fn page_of(&self, offer: &Offer) -> String {
+        format!("{}/tag/{}", self.releases, offer.version)
     }
 }
 
-/// A signed offer.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A signed offer; without a key only the version, the rest is empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Offer {
     pub version: String,
     pub size: usize,
@@ -69,24 +78,44 @@ pub fn read_offer(file: &[u8], key: &[u8; 64]) -> Result<Offer, String> {
         sha256: text(doc.get("sha256")),
         news: doc.get("news").items().iter().map(text).collect(),
     };
-    // It becomes part of an address and of texts.
-    let plain =
-        |v: &str| !v.is_empty() && v.len() < 40 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b));
-    let good = text(doc.get("program")) == "Vigil" && plain(&offer.version) && (1..=MOST).contains(&offer.size);
+    let good = text(doc.get("program")) == "Vigil" && is_plain(&offer.version) && (1..=MOST).contains(&offer.size);
     if good { Ok(offer) } else { Err(unreadable()) }
+}
+
+/// A version becomes part of an address and of texts.
+fn is_plain(v: &str) -> bool {
+    !v.is_empty() && v.len() < 40 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
+}
+
+/// The version that a release's `SHA256SUMS` names: `<hash>  Vigil-<version>.exe`.
+pub fn version_in_sums(file: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(file).ok()?;
+    let version =
+        |l: &str| Some(l.split_whitespace().nth(1)?.strip_prefix("Vigil-")?.strip_suffix(".exe")?.to_string());
+    text.lines().find_map(version).filter(|v| is_plain(v))
 }
 
 /// The newest version, if it is newer than `version`.
 pub fn look(source: &Source, version: &str) -> Result<Option<Offer>, String> {
-    let url = format!("{}/latest/download/Vigil.update", source.releases);
+    let name = if source.key.is_some() { "Vigil.update" } else { "SHA256SUMS" };
+    let url = format!("{}/latest/download/{name}", source.releases);
     let file = http::get(&url, 64 << 10, &mut |_| true).map_err(|e| format!("GitHub could not be asked: {e}."))?;
-    let offer = read_offer(&file, &source.key)?;
+    let offer = match &source.key {
+        Some(key) => read_offer(&file, key)?,
+        None => {
+            let version = version_in_sums(&file).ok_or("GitHub's answer does not name a version.")?;
+            Offer { version, ..Offer::default() }
+        }
+    };
     // An old offer is signed too; whoever sends it again must not bring back an old fault.
     Ok((install::version_order(&offer.version) > install::version_order(version)).then_some(offer))
 }
 
 /// The offered program's bytes, which are exactly those that were signed for.
 pub fn fetch(source: &Source, offer: &Offer, progress: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
+    if source.key.is_none() {
+        return Err("Without a key, Vigil installs no new version by itself.".to_string());
+    }
     let url = format!("{0}/download/{1}/Vigil-{1}.exe", source.releases, offer.version);
     let bytes = http::get(&url, offer.size, progress).map_err(|e| format!("The download failed: {e}."))?;
     if bytes.len() != offer.size || !sha256::hex(&bytes).eq_ignore_ascii_case(&offer.sha256) {
@@ -250,9 +279,29 @@ mod tests {
             assert_eq!(from_hex::<2>(bad), None, "{bad}");
         }
         assert!(
-            KEY.is_empty() || Source::product().is_some(),
+            KEY.is_empty() || Source::product().key.is_some(),
             "a mistyped key would switch updates off without a word"
         );
+    }
+
+    #[test]
+    fn without_a_key_a_version_is_named_and_never_fetched() {
+        let hash = "0".repeat(64);
+        let named = |name: &str| version_in_sums(format!("{hash}  {name}\n").as_bytes());
+        assert_eq!(named("Vigil-1.0-dev.39.exe").as_deref(), Some("1.0-dev.39"));
+        let two = format!("{hash}  Vigil.jar\r\n{hash}  Vigil-2.0.exe\r\n");
+        assert_eq!(version_in_sums(two.as_bytes()).as_deref(), Some("2.0"));
+        for bad in ["Vigil-.exe", "Vigil-2.0/../../x.exe", "Vigil-2.0", "Other-2.0.exe", "Vigil-2.0?a=b.exe"] {
+            assert_eq!(named(bad), None, "{bad}");
+        }
+        assert_eq!(version_in_sums(b"<html>Sign in to the wireless network</html>"), None);
+        assert_eq!(version_in_sums(&[0xff, 0xfe]), None);
+
+        let source = Source { releases: "http://127.0.0.1:1".into(), key: None };
+        let offer = Offer { version: "2.0".into(), ..Offer::default() };
+        assert_eq!(source.page_of(&offer), "http://127.0.0.1:1/tag/2.0");
+        let fetched = fetch(&source, &offer, &mut |_| panic!("nothing is fetched"));
+        assert_eq!(fetched, Err("Without a key, Vigil installs no new version by itself.".to_string()));
     }
 
     #[test]
