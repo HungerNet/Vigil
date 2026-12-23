@@ -1039,6 +1039,7 @@ fn main() -> ExitCode {
         actions: Vec::new(),
         game: o.game.clone(),
     };
+    p.engine.set_careful(false); // what the pages show is compared with what they showed over the C++ engine
     p.engine.initialize();
     // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's. The declarations'
     // reference is without the runtime's.

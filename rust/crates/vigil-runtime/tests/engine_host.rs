@@ -257,7 +257,7 @@ fn a_foreign_configuration_in_every_engine_stops_the_host() {
             let (schema, mut config) = (host.schema().clone(), host.config().clone());
             config.values[schema.find(b"general.monitoring").unwrap()] = 0.0;
             host.after_rust_call = Some(Box::new(move |rust| {
-                rust.set_config(&config, &schema, Rules::default());
+                rust.set_config(&config, &schema, Rules::default(), true);
             }));
         }
     });
@@ -283,7 +283,7 @@ fn host_events_reach_the_engine_as_given() {
     assert!(
         twin.create()
             && twin.check_schema(probe.schema())
-            && twin.set_config(probe.config(), probe.schema(), Rules::default())
+            && twin.set_config(probe.config(), probe.schema(), Rules::default(), true)
             && twin.reset_session(frames[0].time_ms),
         "a twin engine: {}",
         twin.failure()

@@ -1,12 +1,10 @@
 run: true
-version: '1.0-dev.40'
+version: '1.0-dev.41'
 description: |
-  **Vigil now also works in Vanilla and in Forge 1.8.9**
-  - Until now Vigil only knew Lunar Client. Now it finds and reads all three, by itself
-  - Status, the first start and the diagnostics report say which one Vigil is in, and how far it was tried there: "tested" or "should work"
-  - Vanilla and Forge say "should work" until a person has played a match in them. If you do, please tell how it went
-  - All checks, the highlight, the menu and the chat alerts are the same in all three
-  - Clients such as Badlion, Feather and LabyMod are left alone: some of them protect themselves against other programs
+  **Three corrections in how Vigil reads other players, in Lunar Client, Vanilla and Forge**
+  - Players who jump without a pause are now followed jump by jump. A server only passes on every second moment, and when each landing fell in between, Vigil saw one endless jump: BHop and Scaffold (Keep-Y) then found nothing
+  - A position that arrives a moment late no longer looks like speed, neither in the air (BHop) nor on the ground (Speed). Honest players collected weak evidence that way
+  - Players without a team no longer count as teammates of each other. Teammates are not judged, so in modes without teams some players were left out
 
-  **In Lunar Client**
-  - Nothing changes: detection and the interface are the same as in 1.0-dev.39
+  **Everything else is as in 1.0-dev.40**
+  - All other checks, the alert limits and your settings are unchanged
