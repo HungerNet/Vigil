@@ -488,6 +488,7 @@ unsafe extern "system" {
     pub safe fn DefWindowProcW(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isize;
     pub safe fn ShowWindow(hwnd: Handle, cmd: i32) -> i32;
     pub safe fn SetForegroundWindow(hwnd: Handle) -> i32;
+    safe fn SetWindowPos(hwnd: Handle, after: Handle, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
     fn PeekMessageW(msg: *mut Msg, hwnd: Handle, min: u32, max: u32, remove: u32) -> i32;
     fn TranslateMessage(msg: *const Msg) -> i32;
     fn DispatchMessageW(msg: *const Msg) -> isize;
@@ -643,6 +644,19 @@ pub fn dwm_set_u32(hwnd: Handle, attr: u32, value: u32) {
 
 pub fn show(hwnd: Handle) {
     ShowWindow(hwnd, SW_SHOW);
+}
+
+/// Puts the window above the others, a borderless fullscreen game too, and leaves the keyboard where it is. Windows
+/// refuses `SetForegroundWindow` once the user has clicked elsewhere; this it does not. With `stays` the window
+/// remains above; without, the next window clicked covers it.
+pub fn raise(hwnd: Handle, stays: bool) {
+    const HWND_TOPMOST: Handle = -1;
+    const HWND_NOTOPMOST: Handle = -2;
+    const SWP_NOSIZE_NOMOVE_NOACTIVATE: u32 = 0x0001 | 0x0002 | 0x0010;
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE_NOMOVE_NOACTIVATE);
+    if !stays {
+        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE_NOMOVE_NOACTIVATE);
+    }
 }
 
 /// Sets a 32-bit RGBA, double-buffered pixel format without depth (the C++ launcher's request) and
@@ -932,5 +946,44 @@ impl ShellLink {
         let hr =
             unsafe { std::mem::transmute::<*const c_void, SetStringFn>(self.link.slot(20))(self.link.0, w.as_ptr()) };
         if hr < 0 { Err(hr) } else { Ok(()) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    extern "system" fn procedure(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isize {
+        DefWindowProcW(hwnd, msg, wp, lp)
+    }
+
+    /// The first of the two in the system's order, which is front to back.
+    fn front(a: Handle, b: Handle) -> Handle {
+        let mut first = 0;
+        enum_windows(|w| {
+            if first == 0 && (w == a || w == b) {
+                first = w;
+            }
+        });
+        first
+    }
+
+    #[test]
+    fn a_raised_window_is_above_a_game_that_has_the_keyboard() {
+        // Never shown: the order of windows is kept for hidden ones too.
+        let window = |title| create_launcher_window(procedure, 0, title, -4000, -4000, 32, 32);
+        let (message, game) = (window("message"), window("game"));
+        assert!(message != 0 && game != 0);
+        raise(game, false);
+        assert_eq!(front(message, game), game);
+        raise(message, false);
+        assert_eq!(front(message, game), message);
+        raise(game, false);
+        assert_eq!(front(message, game), game, "a click on the game covers a message that does not stay");
+        raise(message, true);
+        raise(game, false);
+        assert_eq!(front(message, game), message, "and not one that stays");
+        DestroyWindow(message);
+        DestroyWindow(game);
     }
 }

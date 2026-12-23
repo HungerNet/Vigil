@@ -159,7 +159,7 @@ pub mod platform {
     /// The identity tools' HTTPS transport: the URL (`key=` masked) → ok, status, body, error.
     pub const HTTP_GET: u16 = 9;
     /// The bootstrap asks Java to say when the game ends (its calls into Java and its log lines nested) → nothing. On
-    /// tapes whose header has "savesAtClose" (since 1.0-dev.37).
+    /// tapes whose header has "savesAtClose" (since 1.0-dev.38).
     pub const ADD_SHUTDOWN_HOOK: u16 = 10;
 }
 

@@ -45,17 +45,17 @@ What follows from it:
 | Branch | What | Rule |
 |---|---|---|
 | `master` | Releases | Only merges the user approved |
-| `dev` | The current version | **Fixes only** until 1.0-dev.37 is released |
-| `p10-close` | 1.0-dev.37 (saves when the game closes) | Gets every fix from `dev`; merges into `dev` after L33 |
+| `dev` | The current version | **Fixes only** until 1.0-dev.38 is released |
+| `p10-close` | 1.0-dev.38 (saves when the game closes) | Gets every fix from `dev`; merges into `dev` after L33 |
 | `next` | This roadmap | Made from `p10-close`; gets every fix the same day |
 | `next-<step>` | One step at a time | Made from `next`, merged into it when green, then deleted |
 
 * **Fixes only flow up**: `dev` → `p10-close` → `next`. Nothing flows down before a release, so the current version stays as it is
   being tested.
-* **No moved or renamed files before 1.0-dev.37.** That is what makes merging hard. The reorganization (step 4) waits for it.
+* **No moved or renamed files before 1.0-dev.38.** That is what makes merging hard. The reorganization (step 4) waits for it.
 * Until then `next` leaves the files alone that a fix of the current version would touch: `vigil-runtime/src/game`, `vigil-platform`,
   `vigil-jni`, `vigil-detection`. Steps 1 to 3 work in `vigil-ui`, `vigil-app` and `vigil-launcher`.
-* After 1.0-dev.37 `p10-close` is gone, and finished steps go from `next` into `dev` one by one, each a release of its own.
+* After 1.0-dev.38 `p10-close` is gone, and finished steps go from `next` into `dev` one by one, each a release of its own.
 
 ## 4. Steps
 
@@ -64,7 +64,7 @@ What follows from it:
 | 1 | Drawing without old OpenGL | — | now |
 | 2 | First start and interface | — | now |
 | 3 | Installing, starting with the game, updating | — | built; to be tried by a person (L35); updates wait for a key |
-| 4 | Reorganization and clean-up | 1.0-dev.37 | after L33 |
+| 4 | Reorganization and clean-up | 1.0-dev.38 | after L33 |
 | 5 | Game profiles; Vanilla and Forge 1.8.9 | 4 | after 4 |
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | after 5 |
 | 7 | The Vigil mod | 6 | after 6 |
@@ -284,7 +284,7 @@ Each is measured before and after; a change that brings nothing measurable is dr
 | More combinations than can be tested | Two levels of support (step 8) |
 | Mojang removes OpenGL, or renames things | Names and renderers are data and back ends; each new version has a check that lists what is missing |
 | False alerts in a new version | "Trial" never alerts; "On" needs recordings of honest play |
-| A step blocks a fix of the current version | §3: fixes only flow up, no renames before 1.0-dev.37 |
+| A step blocks a fix of the current version | §3: fixes only flow up, no renames before 1.0-dev.38 |
 | macOS refuses to load Vigil | A trial before the port; the mod as the way in |
 | Lunar Client changes from within | Vanilla first in each version, Lunar second; the live check of §17 (VALIDATION) for each build |
 
