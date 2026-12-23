@@ -4,6 +4,7 @@
   play.py LAUNCH.json --dll Vigil.dll --harness vigil-runtime-harness.exe --work DIR [--java java.exe] [--javac javac.exe] [--only NAME …]
           [--game-draws]
   play.py LAUNCH.json --mod Vigil-mod.jar …
+  play.py LAUNCH.json --exe Vigil.exe …                       Vigil.exe finds the game and connects, as for a player
   xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (26 and later), on a screen of its own
 
 get.py writes LAUNCH.json. Two clients start, one opens a world of its own to this computer, the other joins it. Vigil is loaded into
@@ -128,8 +129,11 @@ class Client:
 
 
 class Play:
-    def __init__(self, one: Client, two: Client, work: Path) -> None:
-        self.one, self.two, self.work = one, two, work
+    one: Client
+    two: Client
+
+    def __init__(self, work: Path) -> None:
+        self.work = work
         self.problems: list[str] = []
         self.read = 0
 
@@ -190,6 +194,23 @@ class Play:
 
     def game_draws(self) -> bool:
         return "the game draws Vigil's picture" in self.log("runtime.log")
+
+    def connect(self, exe: Path) -> None:
+        """Vigil.exe is started beside the first game, which shows its first page."""
+        import play_1_8_9 as old
+        launcher = subprocess.Popen([str(exe)], env={**os.environ, "VIGIL_DATA_DIR": str(self.one.data)})
+        old.wait("Vigil.exe shows its window", lambda: old.window_of(launcher.pid), 30)
+        time.sleep(2)
+        windows.picture(old.window_of(launcher.pid), self.work / "launcher-asks.png")
+        old.click(old.window_of(launcher.pid), 314, 298)  # Only this time
+        try:
+            old.wait("Vigil is ready", lambda: "Vigil ready" in self.log("vigil.log"), 60)
+            launcher.wait(30)
+        finally:
+            if launcher.poll() is None:
+                windows.picture(old.window_of(launcher.pid), self.work / "launcher.png")
+                launcher.kill()
+        self.check(launcher.returncode == 0, "Vigil.exe finds the game, loads Vigil into it, and closes by itself")
 
     def names(self, dll: Path | None, asked_to_draw: bool) -> None:
         if dll:
@@ -427,6 +448,7 @@ def main() -> int:
     way = ap.add_mutually_exclusive_group(required=True)
     way.add_argument("--dll", type=Path, help="loaded into the running game")
     way.add_argument("--mod", type=Path, help="put into the game's folder of mods")
+    way.add_argument("--exe", type=Path, help="Vigil.exe, started beside the game")
     ap.add_argument("--harness", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java", help="the one that get.py brought, or the one on the path")
@@ -464,9 +486,12 @@ def main() -> int:
         extra["VIGIL_INPUT_FROM_GAME"] = "1"
     if args.game_input or sys.platform != "win32":
         settings["ui.menuKey"] = MENU_KEY
-    clients = [Client(n, launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra)
-               for n in (1, 2)]
-    play = Play(clients[0], clients[1], work)
+    clients: list[Client] = []
+
+    def start(n: int) -> Client:
+        clients.append(Client(n, launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra))
+        return clients[-1]
+
     stop = threading.Event()
 
     def guard() -> None:
@@ -483,9 +508,17 @@ def main() -> int:
 
     threading.Thread(target=guard, daemon=True).start()
     began = time.monotonic()
+    play = Play(work)
     try:
-        for c in clients:
-            c.wait_for("ready", 120)
+        one = play.one = start(1)
+        if args.exe:  # which has one game to choose from
+            one.wait_for("ready", 120)
+            play.connect(args.exe.resolve())
+            play.two = start(2)
+        else:
+            play.two = start(2)
+            one.wait_for("ready", 120)
+        play.two.wait_for("ready", 120)
         play.prepare()
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
         play.names(args.dll and args.dll.resolve(), args.game_draws)

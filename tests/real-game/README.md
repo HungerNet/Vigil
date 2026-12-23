@@ -16,6 +16,8 @@ or named with `--javac`; the game runs in Mojang's Java, or in the one named wit
 With `--mod build\Release\Vigil-mod.jar` instead of `--dll`, the first client starts with the Vigil mod ([MOD.md](../../docs/plans/MOD.md); Fabric and
 NeoForge). Nothing is loaded from outside then.
 
+With `--exe build\Release\Vigil.exe` instead, `Vigil.exe` is started beside the first client and connects by itself, as for a player.
+
 Two clients start. The first opens a world to this computer only and has Vigil in it, the second joins and does what the script says: the
 ways an honest player moves, fights and builds, then a cheat for each check. It takes seven minutes, refuses to start while somebody uses
 the computer or memory is short, and stops by itself when somebody comes back or memory gets short. Nobody is signed in; Mojang's sign-in
