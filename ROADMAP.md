@@ -44,27 +44,23 @@ What follows from it:
 
 | Branch | What | Rule |
 |---|---|---|
-| `master` | Releases | Only merges the user approved |
-| `dev` | The current version | **Fixes only** until 1.0-dev.38 is released |
-| `p10-close` | 1.0-dev.38 (saves when the game closes) | Gets every fix from `dev`; merges into `dev` after L33 |
-| `next` | This roadmap | Made from `p10-close`; gets every fix the same day |
+| `master` | Releases | A `1.0-dev.N` that passed all its checks (the user's standing yes, 2026-12-23); anything else is asked first |
+| `dev` | The current version | Fixes, and the finished steps from `next`: a release each |
+| `next` | This roadmap | Gets every fix from `dev` the same day |
 | `next-<step>` | One step at a time | Made from `next`, merged into it when green, then deleted |
 
-* **Fixes only flow up**: `dev` → `p10-close` → `next`. Nothing flows down before a release, so the current version stays as it is
-  being tested.
-* **No moved or renamed files before 1.0-dev.38.** That is what makes merging hard. The reorganization (step 4) waits for it.
-* Until then `next` leaves the files alone that a fix of the current version would touch: `vigil-runtime/src/game`, `vigil-platform`,
-  `vigil-jni`, `vigil-detection`. Steps 1 to 3 work in `vigil-ui`, `vigil-app` and `vigil-launcher`.
-* After 1.0-dev.38 `p10-close` is gone, and finished steps go from `next` into `dev` one by one, each a release of its own.
+* **Fixes only flow up**: `dev` → `next` → the steps. Nothing flows down but a release.
+* **No moved or renamed files before 1.0-dev.39 is out and tried.** That is what makes merging hard. The reorganization (step 4) waits for it.
+* Finished steps go from `next` into `dev`, each release with what is ready. Steps 1 to 3 are the first: 1.0-dev.39.
 
 ## 4. Steps
 
 | # | Step | Needs | Can start |
 |---|---|---|---|
-| 1 | Drawing without old OpenGL | — | now |
-| 2 | First start and interface | — | now |
-| 3 | Installing, starting with the game, updating | — | built; to be tried by a person (L35); updates wait for a key |
-| 4 | Reorganization and clean-up | 1.0-dev.38 | after L33 |
+| 1 | Drawing without old OpenGL | — | 1.0-dev.39 |
+| 2 | First start and interface | — | 1.0-dev.39 |
+| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); updates wait for a key |
+| 4 | Reorganization and clean-up | 1.0-dev.38 | after 1.0-dev.39 |
 | 5 | Game profiles; Vanilla and Forge 1.8.9 | 4 | after 4 |
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | after 5 |
 | 7 | The Vigil mod | 6 | after 6 |

@@ -1,9 +1,23 @@
 run: true
-version: '1.0-dev.38'
+version: '1.0-dev.39'
 description: |
-  - Vigil now saves what is not saved yet when Minecraft closes: a setting changed in the last second, and the player history of the last minute. Before, both could be lost
-    - It works with Quit Game and when the window is closed
-    - The game waits for Vigil at most two seconds; normally you will not notice it
-    - If closing the game ever hangs, set "diagnostics.shutdownHook" to false in config.json to switch this part off
-  - The runtime recording (off by default) now ends cleanly when the game closes
-  - Detection is the same as in 1.0-dev.37
+  **Vigil installs itself**
+  - The first start asks: install Vigil, or use it only this time. Nothing is installed unless you choose it
+  - Installed, Vigil waits as a V beside the clock and connects by itself whenever Lunar Client 1.8.9 starts. No more starting it for every game
+  - It needs no administrator rights. Remove it from its menu or from Windows' list of apps; your settings and records stay unless you say otherwise
+  - Other versions of Minecraft are left alone, and Vigil says which one it found
+
+  **A new first start**
+  - Four short steps with a sample alert to try. If you have used Vigil before: Settings, "Replay the introduction"
+  - One short hint on each page the first time you open it
+
+  **A clearer interface**
+  - Overview shows who is worth a look, with the reason in plain words
+  - Every piece of evidence starts with one plain sentence; the measurements stand below it
+  - Alerts are compact, two lines each. The detailed ones are one setting away
+  - Descriptions are no longer cut off, pages fit into small windows, rarely needed settings are together under "Advanced", and the menu key also closes the menu
+
+  **Under the hood**
+  - Vigil's interface is drawn in fewer steps, so an open menu costs less time per frame
+  - Vigil can look for new versions and update itself; this part stays switched off until updates can be signed
+  - Detection is the same as in 1.0-dev.38
