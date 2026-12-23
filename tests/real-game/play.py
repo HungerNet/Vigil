@@ -59,6 +59,8 @@ class Client:
         nobody = "http://127.0.0.1:9"
         natives = self.home / "natives"
         natives.mkdir()
+        # (The first is the one that pictures are taken of. The second only plays: a small window leaves the computer more time.)
+        size = ("--width", "960", "--height", "540") if number == 1 else ("--width", "480", "--height", "270")
         command = [java, "-Xmx1500m", "--enable-native-access=ALL-UNNAMED"]
         command += [f"-Dminecraft.api.{x}.host={nobody}" for x in ("auth", "account", "session", "services", "profiles")]
         command += [f"-D{x}={natives}" for x in ("org.lwjgl.system.SharedLibraryExtractPath", "jna.tmpdir",
@@ -68,7 +70,7 @@ class Client:
                     launch["nameFile"] or "-", launch["main"], "--username", self.name, "--version", launch["version"],
                     "--gameDir", str(self.home), "--assetsDir", launch["assets"], "--assetIndex", launch["assetIndex"],
                     "--uuid", f"0000000000003000800000000000000{number}", "--accessToken", "0", "--versionType", "release",
-                    "--width", "960", "--height", "540", *launch.get("arguments", [])]
+                    *size, *launch.get("arguments", [])]
         self.log = self.home / "game.log"
         self.out = self.log.open("wb")
         self.answers: queue.Queue = queue.Queue()
