@@ -80,6 +80,20 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let hl = compute_health(ctx);
     let hero = Rect::new(area.x, top, area.w, 116.0);
     card(ctx.ui, hero, false, -1.0);
+    // Everyone but the user.
+    let (mut open, mut decided, mut in_game, mut session_players) = (0, 0, 0, 0);
+    for r in session.players() {
+        if r.local {
+            continue;
+        }
+        session_players += 1;
+        let marked = e.marks().confirmed(&r.key) || e.marks().watched(&r.key) || e.marks().exempt(&r.key);
+        decided += i32::from(marked);
+        if e.in_this_game(r) {
+            in_game += 1;
+            open += i32::from(!marked && r.suspicion >= 40.0);
+        }
+    }
     {
         let ui = &mut *ctx.ui;
         let hc = health_color(&t, hl.level);
@@ -101,7 +115,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         };
         draw_icon(&mut ui.r, icon, badge.x + 11.0, badge.y + 11.0, 22.0, hc, 1.6);
         let title = if hl.level == HealthLevel::Active {
-            format!("Watching {} players", e.stats().tracked_players)
+            format!("Watching {in_game} {}", if in_game == 1 { "player" } else { "players" })
         } else {
             hl.title.clone()
         };
@@ -121,19 +135,6 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         draw_icon(&mut ui.r, Icon::ArrowRight, link.x + 8.0 + w, link.y + 5.0, 13.0, ui_t, 1.6);
         if clicked {
             ctx.navigate(Page::Status);
-        }
-    }
-    let (mut open, mut decided, mut in_game, mut session_players) = (0, 0, 0, 0);
-    for r in session.players() {
-        if r.local {
-            continue;
-        }
-        session_players += 1;
-        let marked = e.marks().confirmed(&r.key) || e.marks().watched(&r.key) || e.marks().exempt(&r.key);
-        decided += i32::from(marked);
-        if e.in_this_game(r) {
-            in_game += 1;
-            open += i32::from(!marked && r.suspicion >= 40.0);
         }
     }
     {
