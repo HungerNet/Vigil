@@ -155,4 +155,11 @@ docs/            architecture, validation, release process, audits and reports
 [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md) · [Plans](docs/history/) ·
 [2.0 implementation summary](docs/IMPLEMENTATION_SUMMARY.md)
 
+## License
+
+Vigil is free software: you may use, study, change and share it under the [GNU General Public License, version 3](LICENSE)
+(`GPL-3.0-only`). Whoever passes on a changed version must pass on its source under the same license. It comes without any warranty.
+
+Copyright © 2026 the Vigil authors.
+
 Inter typeface © The Inter Project Authors, SIL Open Font License 1.1 (`assets/fonts/LICENSE-Inter.txt`).
