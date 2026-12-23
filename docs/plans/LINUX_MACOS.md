@@ -1,7 +1,7 @@
 # Linux and macOS (ROADMAP.md, step 9)
 
-Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 is done; X2 compiles and its
-tests run on GitHub's Linux computer; X3 is written.
+Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 to X4 are done: Vigil
+plays in the real 26.1.2 and 26.4.1 on Linux (GitHub's computer, a virtual screen, no graphics card), loaded by the test's Java. Next is X5, the mod.
 
 ## The idea
 
@@ -72,9 +72,23 @@ the texts are equally wide up to rounding.
 screen passes on keys, text, buttons, places and the wheel; the menu's key and the utilities' shortcuts are asked for with every pump; from 26.3 on the game has to be
 asked for text while the menu is open. On Windows the switch is the variable `VIGIL_INPUT_FROM_GAME`, only together with `VIGIL_DATA_DIR`. Still missing without a hook:
 
-* `/vigil` typed in the chat: the game sends it to the server. The mod can stop that (X4), at the place where the game sends a command.
 * Fast Buy, which hears clicks in the shop.
 * The pointer's shapes over text and buttons.
 
 X3 is worth having on Windows by itself: it needs no hook of the window, which other overlays also hook.
-**Not before** 26.4 works on Windows (step 8): the drawing is the same, and it has never run yet.
+
+**X4 as it is written**:
+
+* The library (`libvigil_dll.so`) has one entry, `JNI_OnLoad` ([elsewhere.rs](../../rust/crates/vigil-dll/src/elsewhere.rs)): a thread waits for the game and starts
+  Vigil. No hook, no launcher, no look at other processes.
+* The network, the clipboard, sounds and what opens a folder ([java.rs](../../rust/crates/vigil-runtime/src/java.rs)): Java's own classes, on Vigil's threads. The
+  tests run them in a real Java ([tests/java.rs](../../rust/crates/vigil-runtime/tests/java.rs)).
+* `/vigil` in the chat: Vigil shows a chat screen of its own ([VigilChatScreen.java](../../java/src/VigilChatScreen.java)), made from the game's, which keeps that
+  command from the server.
+* The 38 frozen recordings of 1.8.9 replay on Linux without a difference. Two things are looked at with other eyes there: `/` in the names of files,
+  and the last digit of some of the C library's functions, which only the tests of the interface's curves ask for.
+
+What the script finds in the real game (2026-12-23, Vanilla): 26.1.2 one of 49 wrong, 26.4.1 three of 49: the bots that snap, click evenly and
+bridge with jumps were not always noticed. The same happens now and then on Windows with 30 frames a second ([MC_26.md](MC_26.md)).
+
+Before it is given to anyone: a library built on an older Linux. Built on GitHub's newest it asks for a C library (GLIBC 2.43) that most computers do not have yet.
