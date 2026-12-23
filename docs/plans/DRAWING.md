@@ -18,7 +18,8 @@ The toolkit records a frame, a back end draws it.
 | Shapes, text, clipping: write the list | `gfx.rs`, `font.rs` | no |
 | Old OpenGL (1.8.9, the launcher, the previews) | `gl1.rs` | yes |
 | In memory, without a graphics card (tests) | `soft.rs` | no |
-| Modern OpenGL (3.2 core: 1.21.11 to 26.1.2, and later on request) | `gl3.rs` | yes |
+| Modern OpenGL (3.2 core: 1.21.11 to 26.1.2, and later on request) | `gl3.rs`, `sys/modern.rs` | yes |
+| Which of the two: asked at the first frame | `gl.rs` | yes |
 
 * **A vertex** holds a position in pixels, a texture position and a colour, all `f32`. Colours stay `f32`: 8 bits would move rounding and
   break pixel equality.
@@ -29,7 +30,7 @@ The toolkit records a frame, a back end draws it.
 * **Nothing is drawn before the frame is complete.** A failure halfway leaves nothing on the screen, and the game's OpenGL state is
   untouched while pages ask the game for data. Until now it was changed during that time.
 
-Order: 1. the list and `gl1`; 2. speed; 3. `soft` and its references in CI; 4. `gl3`; 5. Vulkan.
+Order: 1. the list and `gl1`; 2. speed; 3. `soft` and its references in CI; 4. `gl3`. All done 2026-12-23. 5. Vulkan.
 
 **Vulkan** is decided by a trial in a running 26.x game (hand the triangles to the game's own renderer, else hook the present call). It needs Vigil
 to run in such a game, so the trial moves to roadmap step 8; the list is what either way needs.
@@ -44,8 +45,8 @@ to run in such a game, so the trial moves to roadmap step 8; the list is what ei
 | D4 | `runtime_failure` | a failure inside the frame: that frame shows nothing of Vigil, the next is complete |
 | D5 | The graphics card's frame against the one drawn in memory: every gallery scene, page and launcher state | at most 1 value in 20,000 more than 8 of 255 apart |
 | D6 | The frames drawn in memory, on hosted runners | equal to the references |
-| D7 | `gl3` in a core profile, with D2's state check | as D5 |
-| D8 | `runtime_ui_memory`: each page for 300 and for 1500 frames | the memory does not grow with the frames, and stays under a fixed limit |
+| D7 | `toolkit_parity_core`: `gl3` in a context that has only modern OpenGL, 3.2 and 4.6, with a state check like D2's | as D5, and no OpenGL error (the game writes them to its log). **Done**: 344 captures, at most 2 of 255 apart; also 3.3, 4.1 and 4.5 by hand |
+| D8 | `runtime_ui_memory`, `runtime_ui_memory_core`: each page for 300 and for 1500 frames | the memory does not grow with the frames, and stays under a fixed limit |
 
 **Memory.** The first version handed the vertices over as pointers into memory. The driver then copied all of them at every draw call: 8 GB for one
 preview, and a frozen computer (2026-12-23). So: OpenGL's own buffers, three by turns, refilled only when the card is done with them; every
@@ -59,6 +60,8 @@ test program that draws limits its own memory before anything else (`sys::limit_
 | Overlay with the menu closed, a frame | 1.4 ms | 0.6 ms |
 | Memory of the preview, Overview | 340 MB | 220 MB |
 | Corners of a frame, Overview | 226,000 | 41,000 |
+
+Modern OpenGL takes the same time as the old one (measured in turns: 1.6 to 2.1 ms a frame with both, scale 1).
 
 `runtime_perf` (the probe game, against the times of the C++ version): 0.82 ms a frame instead of 0.89 ms, the world pass 0.091 ms instead of
 0.099 ms.

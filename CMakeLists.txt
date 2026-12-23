@@ -289,11 +289,19 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     add_test(NAME toolkit_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/toolkit_parity.py" --rust "${bin}/vigil-preview.exe"
                      --scenes "${fixtures}/ui/gallery" --work "${CMAKE_BINARY_DIR}/toolkit-parity")
-    set_tests_properties(toolkit_parity PROPERTIES PROCESSORS 4)
+    # The same scenes with modern OpenGL, oldest and newest: what newer versions of Minecraft draw with. Exits 77 without it.
+    add_test(NAME toolkit_parity_core
+             COMMAND "${Python3_EXECUTABLE}" "${tools}/toolkit_parity.py" --rust "${bin}/vigil-preview.exe" --core 32,46
+                     --themes 0,4 --scenes "${fixtures}/ui/gallery" --work "${CMAKE_BINARY_DIR}/toolkit-parity-core")
+    set_tests_properties(toolkit_parity toolkit_parity_core PROPERTIES PROCESSORS 4)
+    set_tests_properties(toolkit_parity_core PROPERTIES SKIP_RETURN_CODE 77)
     add_test(NAME runtime_ui_memory
              COMMAND "${Python3_EXECUTABLE}" "${tools}/ui_memory.py" --preview "${bin}/vigil-app-preview.exe"
                      --work "${CMAKE_BINARY_DIR}/runtime-ui_memory")
-    set_tests_properties(runtime_ui_memory PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    add_test(NAME runtime_ui_memory_core
+             COMMAND "${Python3_EXECUTABLE}" "${tools}/ui_memory.py" --preview "${bin}/vigil-app-preview.exe" --core 32
+                     --pages overview,players --work "${CMAKE_BINARY_DIR}/runtime-ui_memory_core")
+    set_tests_properties(runtime_ui_memory runtime_ui_memory_core PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     foreach(t page_parity ui_workflows ui_switch ui_declarations)
         add_test(NAME runtime_${t}
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/${t}.py" --preview "${bin}/vigil-app-preview.exe"

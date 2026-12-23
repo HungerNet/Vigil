@@ -7,6 +7,7 @@
 //!   vigil-app-preview                       an interactive window (Esc closes and opens the interface)
 //!   vigil-app-preview --shot … --soft       in memory, without a graphics card
 //!   vigil-app-preview --shot … --both       in memory and on the graphics card: the first is written, the second must be close
+//!   vigil-app-preview … --core V            with modern OpenGL of version V (32 for 3.2), in a context that has only that
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
 //!   vigil-app-preview --declarations out.txt
 //!
@@ -32,7 +33,8 @@ use vigil_runtime::ui_driver::{Cursor, EngineRef, UiDriver};
 use vigil_runtime::ui_host::{self, Host};
 use vigil_runtime::{clock, log, utilities};
 use vigil_services::service::{Config, FetchResult};
-use vigil_ui::draw::{DrawList, Frame, Shape, Texture, Vertex};
+use vigil_ui::draw::{Backend, DrawList, Frame, Shape, Texture, Vertex};
+use vigil_ui::gl::Gl;
 use vigil_ui::soft::Soft;
 use vigil_ui::stage::{Place, Stage};
 use vigil_ui::sys::*;
@@ -596,41 +598,26 @@ fn world(w: i32, h: i32, t_sec: f64) -> Vec<Quad> {
     out
 }
 
-fn draw_world(w: i32, h: i32, t_sec: f64, clear: bool, place: Place, soft: Option<&Soft>) {
-    let quads = world(w, h, t_sec);
+fn draw_world(w: i32, h: i32, t_sec: f64, clear: bool, place: Place, soft: Option<&Soft>, card: &mut Gl) {
+    let mut list = DrawList::default();
+    for q in world(w, h, t_sec) {
+        list.open();
+        list.vertices.extend(q.map(|(pos, [r, g, b])| Vertex { pos, uv: [0.0; 2], color: [r, g, b, 1.0] }));
+        list.close(Shape::Quads, Texture::None, None);
+    }
+    let frame = Frame { width: w, height: h, to_window: false, list: &list, textures: &[] };
     if let Some(s) = soft.filter(|_| place.memory()) {
-        let mut list = DrawList::default();
-        for q in &quads {
-            list.open();
-            let corner = |&(pos, [r, g, b]): &([f32; 2], [f32; 3])| Vertex { pos, uv: [0.0; 2], color: [r, g, b, 1.0] };
-            list.vertices.extend(q.iter().map(corner));
-            list.close(Shape::Quads, Texture::None, None);
-        }
         let mut canvas = s.canvas();
         canvas.clear([0, 0, 0, 255]);
-        canvas.draw(&Frame { width: w, height: h, to_window: false, list: &list, textures: &[] });
+        canvas.draw(&frame);
     }
-    if !place.card() {
-        return;
+    if place.card() {
+        if clear {
+            glClearColor(0.0, 0.0, 0.0, 1.0);
+            glClear(COLOR_BUFFER_BIT);
+        }
+        card.draw(&frame);
     }
-    glViewport(0, 0, w, h);
-    if clear {
-        glClearColor(0.0, 0.0, 0.0, 1.0);
-        glClear(COLOR_BUFFER_BIT);
-    }
-    glMatrixMode(PROJECTION);
-    glLoadIdentity();
-    glOrtho(0.0, f64::from(w), f64::from(h), 0.0, -1.0, 1.0);
-    glMatrixMode(MODELVIEW);
-    glLoadIdentity();
-    glDisable(TEXTURE_2D);
-    glDisable(BLEND);
-    glBegin(QUADS);
-    for ([x, y], [r, g, b]) in quads.into_iter().flatten() {
-        glColor3f(r, g, b);
-        glVertex2f(x, y);
-    }
-    glEnd();
 }
 
 /// `glState`: the state the interface must leave as it found it (the failure tests).
@@ -754,6 +741,7 @@ struct Options {
     data: String,
     restart_at: i32,
     place: Place,
+    core: Option<i32>,
     declarations: String,
     reference: bool,
 }
@@ -835,6 +823,7 @@ fn parse_options() -> Result<Options, u8> {
             "--restart-at" => o.restart_at = atoi(&next()),
             "--soft" => o.place = Place::Memory,
             "--both" => o.place = Place::Both,
+            "--core" => o.core = Some(atoi(&next())),
             "--declarations" => o.declarations = next(),
             "--reference" => {
                 o.reference = true;
@@ -1063,7 +1052,7 @@ fn main() -> ExitCode {
     let _ = std::fs::remove_dir_all(&records);
 
     let (w, h) = o.size;
-    let window = if o.place.card() { GlWindow::create(w, h) } else { None };
+    let window = if o.place.card() { GlWindow::with_version(w, h, o.core) } else { None };
     if o.place.card() {
         if window.is_none() {
             eprintln!("no OpenGL context");
@@ -1072,6 +1061,7 @@ fn main() -> ExitCode {
         ext_load();
         println!("renderer {} | {} | {}", get_string(VENDOR), get_string(RENDERER), get_string(sys::VERSION));
     }
+    let mut card = Gl::default();
     if !o.shot.is_empty() {
         p.stage = Stage::new(o.place, w, h);
         let Some(stage) = &p.stage else {
@@ -1168,7 +1158,7 @@ fn main() -> ExitCode {
                 next_tick += 50.0;
             }
             let size = window.size();
-            draw_world(size.0, size.1, now / 1000.0, false, Place::Card, None);
+            draw_world(size.0, size.1, now / 1000.0, false, Place::Card, None, &mut card);
             render_interface(&mut ui, &mut p, size, now);
             window.swap_buffers();
             p.settings.tick(now);
@@ -1292,7 +1282,7 @@ fn main() -> ExitCode {
         {
             s.canvas().drawing = true;
         }
-        draw_world(w, h, now / 1000.0, o.reference, o.place, soft);
+        draw_world(w, h, now / 1000.0, o.reference, o.place, soft, &mut card);
         let before = if failing && o.place.card() { gl_state() } else { String::new() };
         render_interface(&mut ui, &mut p, (w, h), now);
         if failing {

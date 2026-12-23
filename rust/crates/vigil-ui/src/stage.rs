@@ -4,7 +4,8 @@
 //! come close to it.
 
 use crate::draw::{Backend, Frame, TextureOp};
-use crate::gl1::{self, Gl1};
+use crate::gl::Gl;
+use crate::gl1;
 use crate::soft::Soft;
 use crate::sys;
 
@@ -36,7 +37,7 @@ impl Place {
 
 /// Draws every frame twice.
 #[derive(Debug)]
-struct Both(Gl1, Soft);
+struct Both(Gl, Soft);
 
 impl Backend for Both {
     fn draw(&mut self, frame: &Frame<'_>) {
@@ -80,9 +81,9 @@ impl Stage {
     /// For `Renderer::with_backend` or `gfx::set_backend`.
     pub fn backend(place: Place, soft: &Soft) -> Box<dyn Backend> {
         match place {
-            Place::Card => Box::new(Gl1::default()),
+            Place::Card => Box::new(Gl::default()),
             Place::Memory => Box::new(soft.clone()),
-            Place::Both => Box::new(Both(Gl1::default(), soft.clone())),
+            Place::Both => Box::new(Both(Gl::default(), soft.clone())),
         }
     }
 

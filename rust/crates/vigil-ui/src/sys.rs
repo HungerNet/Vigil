@@ -1,6 +1,6 @@
 //! The platform the toolkit draws on: OpenGL 1.x, WGL and its extension entry points, GDI (fonts and
 //! glyph outlines), user32 (the preview's window, key names) and winmm (interface sounds) — hand-written
-//! bindings (P7B_PLAN.md D2), the only module of `vigil-ui` with `unsafe` code.
+//! bindings (P7B_PLAN.md D2), with its part `sys/modern.rs` the only module of `vigil-ui` with `unsafe` code.
 //!
 //! Functions that take only values are declared `safe` in their `unsafe extern` blocks: calling them
 //! cannot violate memory safety (without a current GL context a GL call is a no-op that sets an error).
@@ -12,6 +12,8 @@ use crate::draw::Vertex;
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::sync::OnceLock;
+
+pub mod modern;
 
 /// A Win32 handle (`HWND`, `HDC`, `HGLRC`, `HFONT`, `HANDLE`, `HMODULE`); 0 = none.
 pub type Handle = isize;
@@ -96,6 +98,8 @@ pub const SAMPLER_BINDING: u32 = 0x8919;
 pub const FUNC_ADD: u32 = 0x8006;
 pub const TEXTURE_3D: u32 = 0x806F;
 pub const TEXTURE_CUBE_MAP: u32 = 0x8513;
+pub const TEXTURE_BINDING_2D: u32 = 0x8069;
+pub const DEPTH_WRITEMASK: u32 = 0x0B72;
 pub const COLOR_SUM: u32 = 0x8458;
 pub const POLYGON_STIPPLE: u32 = 0x0B42;
 pub const CLIP_PLANE0: u32 = 0x3000;
@@ -253,10 +257,12 @@ pub fn tex_image_2d(ifmt: u32, w: i32, h: i32, fmt: u32, data: Option<&[u8]>) {
     unsafe { glTexImage2D(TEXTURE_2D, 0, ifmt as i32, w, h, 0, fmt, UNSIGNED_BYTE, p) };
 }
 
-pub fn tex_sub_image_2d_alpha(x: i32, y: i32, w: i32, h: i32, data: &[u8]) {
+/// `fmt`: `ALPHA`, in a core profile `RED`.
+pub fn tex_sub_image_2d_bytes(x: i32, y: i32, w: i32, h: i32, fmt: u32, data: &[u8]) {
+    assert!(fmt == ALPHA || fmt == modern::RED);
     assert!(data.len() >= (w.max(0) as usize) * (h.max(0) as usize));
     // SAFETY: `data` covers w*h single-byte pixels.
-    unsafe { glTexSubImage2D(TEXTURE_2D, 0, x, y, w, h, ALPHA, UNSIGNED_BYTE, data.as_ptr().cast::<c_void>()) };
+    unsafe { glTexSubImage2D(TEXTURE_2D, 0, x, y, w, h, fmt, UNSIGNED_BYTE, data.as_ptr().cast::<c_void>()) };
 }
 
 /// A frame's vertices and indices as `with_triangles` gave them to OpenGL.
@@ -302,21 +308,13 @@ pub struct FrameBuffers {
     turn: usize,
 }
 
-/// Gives the frame's triangles to OpenGL in `buffers` (made at the first use), and lets the old kind of drawing read them
-/// while `f` runs. Without buffers (before OpenGL 1.5) every corner is sent by a call of its own. No other array may be on.
-///
-/// Buffers, not pointers into memory: with those the driver copies the vertices at every draw call, all of them on some.
-pub fn with_triangles(
-    buffers: &mut FrameBuffers,
-    vertices: &[Vertex],
-    indices: &[u32],
-    f: impl FnOnce(&Triangles<'_>),
-) {
+/// Puts the frame's triangles into the next pair of `buffers` (made at the first use) and binds it. False: OpenGL has no buffers.
+fn upload(buffers: &mut FrameBuffers, vertices: &[Vertex], indices: &[u32]) -> bool {
     let e = ext();
     let (Some(generate), Some(bind), Some(data), Some(part)) =
         (e.gen_buffers, e.bind_buffer, e.buffer_data, e.buffer_sub_data)
     else {
-        return f(&Triangles { vertices, indices, buffers: false });
+        return false;
     };
     assert!(indices.iter().fold(0, |m, &i| m.max(i as usize + 1)) <= vertices.len(), "an index without a vertex");
     buffers.turn = (buffers.turn + 1) % 3;
@@ -326,12 +324,9 @@ pub fn with_triangles(
         // SAFETY: two names written to `names`.
         unsafe { generate(2, names.as_mut_ptr()) };
     }
-    let stride = size_of::<Vertex>() as i32;
-    let at = std::ptr::without_provenance::<c_void>;
     bind(ARRAY_BUFFER, names[0]);
     bind(ELEMENT_ARRAY_BUFFER, names[1]);
-    // SAFETY: the data are `vertices` and `indices`, whole, copied by the call. The arrays are offsets into the buffer that is
-    // bound, as the layout of `Vertex` (`repr(C)`) has them.
+    // SAFETY: the data are `vertices` and `indices`, whole, copied by the call.
     unsafe {
         for (i, target, bytes, from) in [
             (0, ARRAY_BUFFER, size_of_val(vertices), vertices.as_ptr().cast::<c_void>()),
@@ -355,29 +350,55 @@ pub fn with_triangles(
                 }
             }
         }
+    }
+    true
+}
+
+/// Puts OpenGL's mark behind the frame that used the pair of `upload`.
+fn mark(buffers: &mut FrameBuffers) {
+    if let Some(fence) = ext().fence_sync {
+        buffers.used[buffers.turn] = fence(SYNC_GPU_COMMANDS_COMPLETE, 0);
+    }
+}
+
+/// Gives the frame's triangles to OpenGL in `buffers`, and lets the old kind of drawing read them while `f` runs. Without buffers
+/// (before OpenGL 1.5) every corner is sent by a call of its own. No other array may be on.
+///
+/// Buffers, not pointers into memory: with those the driver copies the vertices at every draw call, all of them on some.
+pub fn with_triangles(
+    buffers: &mut FrameBuffers,
+    vertices: &[Vertex],
+    indices: &[u32],
+    f: impl FnOnce(&Triangles<'_>),
+) {
+    if !upload(buffers, vertices, indices) {
+        return f(&Triangles { vertices, indices, buffers: false });
+    }
+    let stride = size_of::<Vertex>() as i32;
+    let at = std::ptr::without_provenance::<c_void>;
+    // SAFETY: offsets into the buffer that `upload` bound, as the layout of `Vertex` (`repr(C)`) has them.
+    unsafe {
         glVertexPointer(2, FLOAT, stride, at(std::mem::offset_of!(Vertex, pos)));
         glTexCoordPointer(2, FLOAT, stride, at(std::mem::offset_of!(Vertex, uv)));
         glColorPointer(4, FLOAT, stride, at(std::mem::offset_of!(Vertex, color)));
     }
     const ARRAYS: [u32; 3] = [VERTEX_ARRAY, TEXTURE_COORD_ARRAY, COLOR_ARRAY];
-    struct Off(FnUU);
+    struct Off;
     impl Drop for Off {
         fn drop(&mut self) {
             for a in ARRAYS {
                 glDisableClientState(a);
             }
-            self.0(ARRAY_BUFFER, 0);
-            self.0(ELEMENT_ARRAY_BUFFER, 0);
+            bind_buffer(ARRAY_BUFFER, 0);
+            bind_buffer(ELEMENT_ARRAY_BUFFER, 0);
         }
     }
-    let _off = Off(bind);
+    let _off = Off;
     for a in ARRAYS {
         glEnableClientState(a);
     }
     f(&Triangles { vertices, indices, buffers: true });
-    if let Some(fence) = e.fence_sync {
-        buffers.used[buffers.turn] = fence(SYNC_GPU_COMMANDS_COMPLETE, 0);
-    }
+    mark(buffers);
 }
 
 /// Waits until the graphics card has passed `mark`, a second at most, and gives the mark back. True: it has.
@@ -1008,6 +1029,11 @@ pub struct GlWindow {
 
 impl GlWindow {
     pub fn create(w: i32, h: i32) -> Option<GlWindow> {
+        GlWindow::with_version(w, h, None)
+    }
+
+    /// `core`: only the modern functions, of this version (32 for OpenGL 3.2), as newer versions of Minecraft have them.
+    pub fn with_version(w: i32, h: i32, core: Option<i32>) -> Option<GlWindow> {
         // SAFETY: null asks for the executable's module.
         let inst = unsafe { GetModuleHandleA(std::ptr::null()) };
         let class = b"VigilPreviewRust\0";
@@ -1063,9 +1089,12 @@ impl GlWindow {
             let fmt = ChoosePixelFormat(dc, &pfd);
             SetPixelFormat(dc, fmt, &pfd);
         }
-        let rc = wglCreateContext(dc);
+        let mut rc = wglCreateContext(dc);
         if rc == 0 || wglMakeCurrent(dc, rc) == 0 {
             return None;
+        }
+        if let Some(version) = core {
+            rc = modern::core_context(dc, rc, version)?;
         }
         Some(GlWindow { hwnd, dc, rc })
     }

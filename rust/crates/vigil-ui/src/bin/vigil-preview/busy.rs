@@ -43,6 +43,17 @@ macro_rules! newer {
     };
 }
 
+#[path = "busy_core.rs"]
+pub mod core;
+
+/// The game's side of a frame.
+pub trait Game {
+    fn enter(&mut self);
+    /// Notes what the frame changed, and makes OpenGL clean again.
+    fn leave(&mut self);
+    fn differences(&self) -> &[String];
+}
+
 newer! {
     glActiveTexture: fn(u32);
     glClientActiveTexture: fn(u32);
@@ -175,14 +186,14 @@ struct Objects {
     sampler: u32,
 }
 
-/// The game's side: `enter` before a frame, `leave` after it.
+/// A game that draws with the old functions (1.8.9).
 pub struct Busy {
     gl: Newer,
     objects: Objects,
     /// The game has a vertex array of its own on; else it works with the arrays of vertex array 0. By turns.
     own_vertex_array: bool,
     entered: Option<Vec<String>>,
-    pub differences: Vec<String>,
+    differences: Vec<String>,
 }
 
 /// What the old kind of drawing would read if Vigil left the game's arrays on.
@@ -221,8 +232,10 @@ impl Busy {
             vigil_ui::gl1::create_texture_rgba(2, 2, &[0, 255, 0, 128, 0, 0, 0, 0, 9, 9, 9, 9, 255, 0, 255, 255]);
         Busy { gl, objects: o, own_vertex_array: true, entered: None, differences: Vec::new() }
     }
+}
 
-    pub fn enter(&mut self) {
+impl Game for Busy {
+    fn enter(&mut self) {
         sys::glPushAttrib(sys::ALL_ATTRIB_BITS);
         sys::glPushClientAttrib(sys::CLIENT_ALL_ATTRIB_BITS);
         let (gl, o) = (self.gl, &self.objects);
@@ -310,8 +323,7 @@ impl Busy {
         self.entered = Some(self.state());
     }
 
-    /// Notes what the frame changed, and makes OpenGL clean again.
-    pub fn leave(&mut self) {
+    fn leave(&mut self) {
         let Some(before) = self.entered.take() else { return };
         for (b, a) in before.iter().zip(self.state()) {
             if *b != a {
@@ -349,6 +361,12 @@ impl Busy {
         while glGetError() != 0 {}
     }
 
+    fn differences(&self) -> &[String] {
+        &self.differences
+    }
+}
+
+impl Busy {
     /// Everything looked at, as `NAME value` lines.
     fn state(&self) -> Vec<String> {
         let gl = self.gl;

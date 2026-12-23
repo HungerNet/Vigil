@@ -8,7 +8,8 @@ captures are drawn in memory (vigil_ui::soft), the same on every computer, and t
 the one in tests/fixtures/ui-reference/gallery.json. Where there is a graphics card (--both, the default) its
 captures must also be close to them; it draws while OpenGL is as a game may leave it (shaders, buffers, clip planes on ...),
 and every value must be as before afterwards (`--busy`, docs/plans/DRAWING.md D2). The preview checks both. Hosted runners
-have no graphics card (--soft). First, every hostile scene of
+have no graphics card (--soft). --core 32,46 draws with modern OpenGL instead, in contexts of these versions that have only
+that (D7); without a graphics card that has them: exit 77. First, every hostile scene of
 tests/fixtures/ui/hostile-scenes.txt must be refused: exit 1 with a message and nothing written (V7).
 
   python tools/ci/toolkit_parity.py --rust build/cargo/release/vigil-preview.exe \\
@@ -87,9 +88,18 @@ def main():
     ap.add_argument("--themes", default="0-8")
     ap.add_argument("--scales", default="1,1.5")
     ap.add_argument("--soft", action="store_true", help="in memory only, without the graphics card")
+    ap.add_argument("--core", default="", help="versions of modern OpenGL to draw with: 32 for 3.2")
     ap.add_argument("--png", action="store_true", help="also write PNGs for review")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 4))
     args = ap.parse_args()
+    if args.core:
+        for version in args.core.split(","):
+            rc = check(args, ["--core", version])
+            if rc != 0:
+                if rc == 77:
+                    print(f"toolkit parity: skipped: no modern OpenGL {int(version) / 10} here")
+                return rc
+        return 0
     if not args.soft:
         rc = check(args)
         if rc != 77:
@@ -99,7 +109,7 @@ def main():
     return check(args)
 
 
-def check(args):
+def check(args, core=()):
     scenes = sorted(glob.glob(os.path.join(args.scenes, "*.scene")))
     if not scenes:
         print(f"toolkit parity: no scenes in {args.scenes}")
@@ -107,7 +117,7 @@ def check(args):
     shutil.rmtree(args.work, ignore_errors=True)
     os.makedirs(args.work)
 
-    options = ["--soft"] if args.soft else ["--both", "--busy"]
+    options = ["--soft"] if args.soft else ["--both", "--busy", *core]
 
     # V7: every hostile scene is refused — exit 1 with a message, nothing written.
     hostile = hostile_scenes(os.path.join(os.path.dirname(os.path.normpath(args.scenes)), "hostile-scenes.txt"))
@@ -173,7 +183,7 @@ def check(args):
         print(f"toolkit parity: {key}: frozen but not rendered")
     differences += len(missing)
     print(f"toolkit parity: {len(scenes)} scenes, {len(results)} captures "
-          f"{'in memory only' if args.soft else 'in memory and on the graphics card'}; {differences} differences")
+          f"{'in memory only' if args.soft else ' '.join(['in memory and on the graphics card', *core])}; {differences} differences")
     return 1 if differences else 0
 
 

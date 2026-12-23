@@ -75,7 +75,7 @@ What follows from it:
 
 The interface produces lists of triangles, text and clip rectangles instead of calling OpenGL. Small back ends draw them.
 
-* **Back ends**: old OpenGL (1.8.9), modern OpenGL, and one for Vulkan. The Vulkan one is decided by a trial in a running 26 version
+* **Back ends**: old OpenGL (1.8.9) and modern OpenGL, both done, and one for Vulkan. The Vulkan one is decided by a trial in a running 26 version
   (step 8), in this order: hand the triangles to the game's own renderer (one way for OpenGL, Vulkan and all three systems), else hook
   Vulkan's present call.
   A window of its own over the game is the last resort: it does not work over exclusive full screen or on Linux under Wayland,

@@ -262,7 +262,7 @@ impl Gl1 {
                 TextureOp::Update { id, x, y, w, h, pixels } => {
                     if let Some(&name) = self.textures.get(id) {
                         glBindTexture(TEXTURE_2D, name);
-                        tex_sub_image_2d_alpha(*x, *y, *w, *h, pixels);
+                        tex_sub_image_2d_bytes(*x, *y, *w, *h, ALPHA, pixels);
                     }
                 }
                 TextureOp::Delete { .. } => {}

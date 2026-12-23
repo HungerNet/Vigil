@@ -1,6 +1,6 @@
 //! vigil-preview — the Rust preview harness (RUST_PLAN.md P7B, P7B_PLAN.md §3.3).
 //!
-//!   vigil-preview --gallery <scene> [--theme N] [--scale S] [--png out.png] [--raw out.rgba] [--busy] [--soft|--both]
+//!   vigil-preview --gallery <scene> [--theme N] [--scale S] [--png out.png] [--raw out.rgba] [--busy] [--soft|--both] [--core V]
 //!
 //! Renders a gallery scene with the Rust toolkit into an offscreen framebuffer and writes the captured
 //! frames (`--raw`: the RGBA bytes as glReadPixels returns them, bottom-up; `--png`: for review). A
@@ -11,6 +11,8 @@
 //!
 //! `--soft` draws in memory, without a graphics card. `--both` draws in memory and on the graphics card, writes the first (the same
 //! on every computer), and fails when the second is not close to it; it is then written beside it, as `<name>.card.<ext>`.
+//!
+//! `--core V` draws with modern OpenGL of version V (32 for 3.2), in a context that has only that.
 
 #[path = "vigil-preview/busy.rs"]
 mod busy;
@@ -69,7 +71,8 @@ fn main() -> ExitCode {
     let pw = (f64::from(scene.w) * scale).round() as i32;
     let ph = (f64::from(scene.h) * scale).round() as i32;
     let place = args.iter().find_map(|a| Place::of(a)).unwrap_or_default();
-    let window = if place.card() { sys::GlWindow::create(pw, ph) } else { None };
+    let core: Option<i32> = opt("--core").and_then(|v| v.parse().ok());
+    let window = if place.card() { sys::GlWindow::with_version(pw, ph, core) } else { None };
     if place.card() {
         if window.is_none() {
             eprintln!("no OpenGL context");
@@ -97,7 +100,10 @@ fn main() -> ExitCode {
     let png_out = opt("--png");
     let raw_out = opt("--raw");
     let mut failed = false;
-    let busy = RefCell::new(args.iter().any(|a| a == "--busy" && place.card()).then(busy::Busy::new));
+    let game = || -> Box<dyn busy::Game> {
+        if core.is_some() { Box::new(busy::core::Busy::new()) } else { Box::new(busy::Busy::new()) }
+    };
+    let busy = RefCell::new(args.iter().any(|a| a == "--busy" && place.card()).then(game));
     let leave = || {
         if let Some(b) = busy.borrow_mut().as_mut() {
             b.leave();
@@ -141,10 +147,10 @@ fn main() -> ExitCode {
     );
     leave();
     if let Some(b) = busy.into_inner() {
-        for d in b.differences.iter().take(20) {
+        for d in b.differences().iter().take(20) {
             eprintln!("state: {d}");
         }
-        failed |= !b.differences.is_empty();
+        failed |= !b.differences().is_empty();
     }
     ui.fonts.release_graphics(&mut ui.r);
     ui.r.release_resources();

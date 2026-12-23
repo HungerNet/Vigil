@@ -214,12 +214,12 @@ impl Default for Renderer {
 }
 
 impl Renderer {
-    /// Draws with old OpenGL, or with what `set_backend` chose.
+    /// Draws with OpenGL, or with what `set_backend` chose.
     pub fn new() -> Renderer {
         let make = MAKE_BACKEND.lock().unwrap_or_else(|e| e.into_inner());
         Renderer::with_backend(match make.as_ref() {
             Some(make) => make(),
-            None => Box::new(crate::gl1::Gl1::default()),
+            None => Box::new(crate::gl::Gl::default()),
         })
     }
 
