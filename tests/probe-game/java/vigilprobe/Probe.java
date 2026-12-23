@@ -62,7 +62,54 @@ public final class Probe {
         PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(args[3]), StandardCharsets.UTF_8));
         for (String e : events) out.println(e);
         out.close();
+        if (END != null && exitCode == 0) {
+            if (END.equals("halt")) Runtime.getRuntime().halt(0);
+            if (END.equals("return")) return;
+        }
         System.exit(exitCode);
+    }
+
+    /** vigil.probe.end: how the game ends after the script (runtime_parity.py ends, ENDS). */
+    private static final String END = System.getProperty("vigil.probe.end");
+    /** The next call of Vigil's into a stand-in that Faults knows ends the game. */
+    static volatile boolean endsInside;
+
+    static void ending() {
+        System.out.println("ending " + System.currentTimeMillis());
+        System.out.flush();
+    }
+
+    /** A setting changed in the last frame, and what the disk held before it; then the end. */
+    private static void end(Minecraft mc) throws java.io.IOException {
+        for (long until = System.currentTimeMillis() + 1500; System.currentTimeMillis() < until;) frame(mc);
+        java.nio.file.Path data = java.nio.file.Paths.get(System.getenv("VIGIL_DATA_DIR"));
+        java.nio.file.Files.copy(data.resolve("config.json"), data.resolveSibling("config.before.json"));
+        event(java.nio.file.Files.exists(data.resolve("history").resolve("players.json")) ? "history before" : "no history before");
+        Script.key(Script.VK_F8, 0x42); // utilities.partyChat
+        frame(mc);
+        if (END.equals("inside")) {
+            endsInside = true;
+            while (true) frame(mc);
+        }
+        ending();
+        if (END.equals("other")) {
+            // Somebody else's shutdown hook takes its time, so the game draws on after Vigil has stopped.
+            Runtime.getRuntime().addShutdownHook(new Thread("a slow hook") {
+                public void run() {
+                    Probe.pause(2500);
+                }
+            });
+            new Thread("another") {
+                public void run() {
+                    System.exit(0);
+                }
+            }.start();
+            for (long until = System.currentTimeMillis() + 500; System.currentTimeMillis() < until;) frame(mc);
+            Script.key(Script.VK_F8, 0x42); // a Vigil that goes on changes the setting back, and saves it a second later
+            while (true) frame(mc);
+        }
+        if (END.equals("kill")) pause(60000);
+        if (END.equals("quit") || END.equals("halt")) Host.close();
     }
 
     public static void event(String e) {
@@ -152,6 +199,14 @@ public final class Probe {
         }
         Faults.report();
         event("done");
+        if (END != null) {
+            try {
+                end(mc);
+            } catch (java.io.IOException e) {
+                System.err.println("the end: " + e);
+                return 2;
+            }
+        }
         return 0;
     }
 

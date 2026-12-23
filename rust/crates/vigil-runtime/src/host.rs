@@ -598,6 +598,14 @@ impl EngineHost {
         self.reason = reason;
     }
 
+    /// The history up to now, before its minute is over.
+    pub fn save_history(&mut self) {
+        if self.running() && !(self.push_config() && self.rust.flush_history()) {
+            let why = if self.failure.is_empty() { self.rust.failure().to_string() } else { self.failure.clone() };
+            runtime_log(&format!("engine host: the history could not be saved ({why})"));
+        }
+    }
+
     pub fn shutdown(&mut self) {
         if !self.running() {
             self.closed = true;

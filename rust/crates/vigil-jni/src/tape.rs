@@ -74,9 +74,11 @@ pub mod mark {
     /// The recording reached its cap (time or size); nothing follows.
     pub const TRUNCATED: u16 = 1;
     /// The recording was stopped (`record::stop`); nothing follows. A tape that ends with neither mark ended
-    /// with the process: Vigil has no exit handling (P9_PLAN.md G4), so a game's tape normally ends so, and
-    /// is read as truncated there.
+    /// with the process and is read as truncated there: every tape up to 1.0-dev.36, and a game that was killed.
     pub const STOPPED: u16 = 2;
+    /// STOPPED's reason when the game ended: calls may be open there, as in a truncated tape (the bootstrap's entry
+    /// always is), and the tape is read as one.
+    pub const GAME_CLOSED: &str = "the game closed";
 }
 
 /// One typed value. Floating point values are kept as bits, so comparisons are exact (tolerance 0).
@@ -433,7 +435,12 @@ impl Tape {
                 let at = r.pos();
                 match Record::decode(&mut r) {
                     Some(rec) => {
-                        if rec.begin && rec.tag == tag::MARK && rec.op == mark::TRUNCATED {
+                        let closed =
+                            || rec.values.first().is_some_and(|v| v.as_bytes() == mark::GAME_CLOSED.as_bytes());
+                        if rec.begin
+                            && rec.tag == tag::MARK
+                            && (rec.op == mark::TRUNCATED || rec.op == mark::STOPPED && closed())
+                        {
                             truncated = true;
                         }
                         last_is_mark = rec.tag == tag::MARK;
@@ -636,5 +643,18 @@ mod tests {
         assert_eq!(tape.thread_indices(thread::CLIENT), vec![1, 2]);
         assert_eq!(tape.header_field("runtime").as_deref(), Some("cpp"));
         assert!(!tape.truncated);
+    }
+
+    #[test]
+    fn a_call_may_be_open_where_the_game_closed_and_nowhere_else() {
+        let tape = |reason: &str| {
+            let mut data = encode_header(&header_json(&[("vigil", "1.0-dev.37".into())]));
+            Record { begin: true, thread: thread::BOOTSTRAP, tag: tag::ENTRY, op: 1, values: vec![] }.encode(&mut data);
+            let values = vec![Value::str(reason)];
+            Record { begin: true, thread: thread::OTHER, tag: tag::MARK, op: mark::STOPPED, values }.encode(&mut data);
+            Tape::parse(data).unwrap()
+        };
+        assert!(tape(mark::GAME_CLOSED).truncated && tape(mark::GAME_CLOSED).check().is_ok());
+        assert!(!tape("done").truncated && tape("done").check().is_err());
     }
 }

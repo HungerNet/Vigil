@@ -13,6 +13,9 @@
 //! (`diagnostics.runtime`, `diagnostics.jniShadow`). They are in its counts, its saved settings and what the
 //! interface was told, so its replay declares them ([`old_switches`]); nothing reads them. Vigil itself never
 //! does: there they are unknown keys, kept and written back (`tests/settings_and_traces.rs`).
+//!
+//! The game's end is not replayed: Vigil saves then on a thread of its own (`sys::entries`), and only the bootstrap's
+//! and the client's threads are.
 
 use crate::env::Platform;
 use crate::game::{bootstrap, runtime, world_render};
@@ -33,6 +36,14 @@ static OLD_SWITCHES: AtomicBool = AtomicBool::new(false);
 /// Whether the registry declares the two removed switches (module docs): never outside a replay.
 pub(crate) fn old_switches() -> bool {
     OLD_SWITCHES.load(Ordering::Relaxed)
+}
+
+/// The replayed tape's build saved nothing when the game's window closed (up to 1.0-dev.36). Set by [`run`] only.
+static NO_SAVE_AT_CLOSE: AtomicBool = AtomicBool::new(false);
+
+/// Whether the runtime saves when the game's window closes: always, but for the replay of an older tape.
+pub(crate) fn saves_at_close() -> bool {
+    !NO_SAVE_AT_CLOSE.load(Ordering::Relaxed)
 }
 
 /// The builds that declared them: up to 1.0-dev.34.
@@ -109,6 +120,9 @@ impl Harness {
         });
         assert!(initialized, "the Rust runtime did not initialize (the C++ runtime would take over)");
         platform_call(pop::INSTALL_HOOKS);
+        if saves_at_close() {
+            platform_call(pop::ADD_SHUTDOWN_HOOK);
+        }
         loop {
             platform_call(pop::ENSURE_HOOKS);
             bootstrap::schedule_pump(&jni);
@@ -256,6 +270,7 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
         crate::ui_host::set_identity(&v, &b);
     }
     OLD_SWITCHES.store(had_old_switches(tape.header_field("vigil").as_deref()), Ordering::Relaxed);
+    NO_SAVE_AT_CLOSE.store(tape.header_field("savesAtClose").is_none(), Ordering::Relaxed);
     paths::set_override(Some(data.clone()));
     record::set_data_root(&data);
     // The replay's own stops unwind quietly; any other panic is reported as the runtime's.

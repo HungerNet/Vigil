@@ -8,6 +8,7 @@ game closes.
 **Status: the code of Stage 1 is done on the branch `p10`** ([report](docs/RUST_P10_REPORT.md)): `Vigil.dll` is Rust and the C++
 platform is removed. The branch merges into `dev` when P9 is complete: 1.0-dev.35 is released
 ([report](docs/RUST_P9_COMPLETION_REPORT.md)), **L32** is open. Then the release of 1.0-dev.36, which needs the user's yes, and **L33**.
+**The code of Stage 2 is done on the branch `p10-close`**, which starts from `p10` and merges after L33.
 
 The facts in §1 were checked against the tree at commit `725c616`, after P9's last stage. *Measured* marks what an experiment
 showed on Windows 11 build 26300 with Rust 1.98.1. What the logs of the user's own sessions show is marked *logs* (20 sessions,
@@ -89,11 +90,14 @@ make.
 
 ### 3.1 What must be saved, and when
 
-| Way the game ends | Reaches Vigil today | After P10 |
+| Way the game ends | Reaches Vigil in 1.0-dev.35 | After P10 |
 |---|---|---|
 | *Quit Game*, window closed, crash screen: Java's `System.exit` | Nothing | Final shutdown |
 | `Runtime.halt`, or the client ends its own process | Nothing | What the last flush saved |
 | Task Manager, power loss | Nothing | What the last periodic save wrote, as today |
+
+*Measured* with I7: up to Stage 1 a setting changed in the last second and the players of the last minute are lost in every one of
+these ways ([report](docs/RUST_P10_REPORT.md) §6).
 
 ### 3.2 Design
 
@@ -105,7 +109,7 @@ make.
      runtime's lock, then a bounded shutdown. If time runs out, it writes one log line and returns.
    * After the shutdown the pump, the swap and the window procedure do nothing and call the originals.
 2. **A flush when the window closes.** On `WM_CLOSE` and `WM_DESTROY` the input hook asks the runtime to write
-   what is unsaved: settings, history, trace. It stops nothing and can be repeated. LWJGL 2 also destroys the
+   what is unsaved: settings and history (a trace is written as it goes). It stops nothing and can be repeated. LWJGL 2 also destroys the
    window when the player toggles fullscreen, so the window's end is not the game's end.
 3. **Not in `DLL_PROCESS_DETACH`.** At that point the other threads are already gone, perhaps holding a lock, and
    the loader lock is held.
@@ -206,7 +210,7 @@ One planted fault per kind of comparison. Each must be caught by the instrument 
 * A handle left open in the refusal path (I5).
 * An extra export; a TLS callback added by a crafted section (V10).
 * `thread::sleep` instead of `Sleep` in the loop (V3, on the number of scheduled pumps per second).
-* The shutdown hook waits without a limit; the flush skipped on a closed window; the shutdown run twice (I7).
+* The shutdown hook waits without a limit; the flush skipped on a closed window; the runtime goes on after its stop (I7).
 
 ## 8. Open questions
 

@@ -4,7 +4,8 @@
 //! 2. This runtime claims the game: a second one, of any version, would hook the same window twice.
 //! 3. The runtime attaches to the game's JVM and finds Minecraft, retrying while Lunar finishes starting.
 //! 4. The game's window; the runtime over it; the two hooks.
-//! 5. Every 50 ms the hooks are checked and the runtime schedules its client pump, so that Vigil runs on the client
+//! 5. Java is asked to say when the game ends.
+//! 6. Every 50 ms the hooks are checked and the runtime schedules its client pump, so that Vigil runs on the client
 //!    thread even when no frame is shown (menus, minimized).
 
 use crate::input::InputHook;
@@ -115,6 +116,9 @@ pub fn run(rt: &'static dyn Runtime, dll: &std::path::Path, version: &str, build
     let mut present = PresentHook::install(rt);
     rt.log("vigil", "runtime initialized");
     rt.end(Piece::InstallHooks, Answer::None);
+    rt.begin(Piece::AddShutdownHook);
+    rt.add_shutdown_hook();
+    rt.end(Piece::AddShutdownHook, Answer::None);
 
     loop {
         rt.begin(Piece::EnsureHooks);

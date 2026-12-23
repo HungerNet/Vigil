@@ -28,6 +28,8 @@ pub mod entry {
     /// Before the game is entered: no restart, Vigil does not start.
     pub const START: &str = "start";
     pub const INITIALIZE: &str = "initialize";
+    /// The game ends: there is nothing left to restart.
+    pub const SHUTDOWN: &str = "shutdown";
 }
 
 static FAILURES: AtomicU32 = AtomicU32::new(0);

@@ -604,6 +604,8 @@ impl Host for Core {
 }
 
 // Window messages and keys (winuser.h).
+const WM_DESTROY: u32 = 0x0002;
+const WM_CLOSE: u32 = 0x0010;
 const WM_SETCURSOR: u32 = 0x0020;
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
@@ -1127,6 +1129,12 @@ impl Runtime {
         }
         let visible = self.core.menu_visible;
         match msg {
+            WM_CLOSE | WM_DESTROY => {
+                if crate::replay::saves_at_close() {
+                    self.save_unsaved();
+                }
+                (false, 0)
+            }
             WM_KEYDOWN | WM_SYSKEYDOWN => (self.on_key_down(visible, wparam, lparam), 0),
             WM_KEYUP | WM_SYSKEYUP => {
                 if visible {
@@ -1286,27 +1294,37 @@ impl Runtime {
         false
     }
 
-    /// `shutdown`: the engine flushes, the settings are saved, the services stop.
-    pub fn shutdown(&mut self, env: Option<&dyn Jni>) {
+    /// Writes what is not on the disk yet: a setting changed in the last second, the history since its last minute. For
+    /// a window that closes. That may be the game's end, or a change to full screen: nothing stops.
+    fn save_unsaved(&mut self) {
+        let c = &mut self.core;
+        c.settings.save_changes();
+        // "Player history" may have changed since the last pump.
+        c.sync_settings();
+        c.host.save_history();
+    }
+
+    /// Whether the user wants the JVM's shutdown to wait for Vigil: `diagnostics.shutdownHook` in config.json, which
+    /// nothing else shows.
+    pub fn wants_shutdown_hook(&self) -> bool {
+        self.core.settings.unknown_bool("diagnostics.shutdownHook").unwrap_or(true)
+    }
+
+    /// The game ends: what is unsaved is written, and no entry does anything after it. No call into Java. The services
+    /// hold nothing to save, and stopping them would wait for a request on its way: they end with the process.
+    pub fn shutdown(&mut self) {
         if !self.initialized {
             return;
         }
         let c = &mut self.core;
-        c.trace.stop("game closed");
-        // "Player history" may have changed since the last pump.
+        c.settings.save_changes();
+        if c.trace.active() {
+            c.trace.stop("the game closed");
+            logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
+        }
         c.sync_settings();
         c.host.shutdown();
-        c.settings.save();
-        c.caller_set = false;
-        c.services.shutdown();
-        if let Some(env) = env {
-            if !c.menu_screen.is_null() {
-                env.delete_global_ref(c.menu_screen);
-                c.menu_screen = Obj::NULL;
-            }
-            c.sampler.reset(env);
-            c.chat.reset(env);
-        }
+        self.initialized = false;
         log::write(b"vigil", b"Vigil stopped");
     }
 }

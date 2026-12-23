@@ -10,9 +10,10 @@
 
 use crate::game::{class_finder, jvm, runtime};
 use crate::log;
+use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
-use vigil_jni::jni::{Arg, Jni, Mid, Native, Obj};
+use vigil_jni::jni::{Arg, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::ops::vm as vop;
 use vigil_jni::record;
 use vigil_jni::tape::{Value, tag};
@@ -211,16 +212,24 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
     Ok(())
 }
 
-/// `definePumpClass`: `VigilClientPump` in Minecraft's loader (or the one a previous injection defined),
-/// with its native bound to `native`.
+/// `definePumpClass`: `VigilClientPump` with its native bound to `native`.
 fn define_pump_class(env: &dyn Jni, loader: Obj, native: usize) -> bool {
-    let mut cls = env.define_class(c"VigilClientPump", loader, super::bytecode::VIGIL_CLIENT_PUMP);
+    let native = Native { name: c"nativeClientPump", sig: c"()V", fn_ptr: native };
+    let class = define_class(env, loader, c"VigilClientPump", super::bytecode::VIGIL_CLIENT_PUMP, native);
+    pump().class = class.unwrap_or(Obj::NULL);
+    class.is_some()
+}
+
+/// A class of Vigil's in Minecraft's loader (or the one a previous injection defined) with its native bound, as a global
+/// reference.
+fn define_class(env: &dyn Jni, loader: Obj, name: &CStr, bytes: &[u8], native: Native) -> Option<Obj> {
+    let mut cls = env.define_class(name, loader, bytes);
     if env.exception_check() || cls.is_null() {
         env.exception_clear();
         // Already defined by a previous injection into this JVM.
         let loader_class = env.get_object_class(loader);
         let load = env.get_method_id(loader_class, c"loadClass", c"(Ljava/lang/String;)Ljava/lang/Class;");
-        let name = env.new_string_utf(b"VigilClientPump");
+        let name = env.new_string_utf(name.to_bytes());
         cls = if load.is_null() { Obj::NULL } else { env.call_object_method(loader, load, &[Arg::L(name)]) };
         if env.exception_check() {
             env.exception_clear();
@@ -230,18 +239,61 @@ fn define_pump_class(env: &dyn Jni, loader: Obj, native: usize) -> bool {
         env.delete_local_ref(loader_class);
     }
     if cls.is_null() {
-        return false;
+        return None;
     }
-    let natives = [Native { name: c"nativeClientPump", sig: c"()V", fn_ptr: native }];
-    if env.register_natives(cls, &natives) != JNI_OK {
+    if env.register_natives(cls, &[native]) != JNI_OK {
         env.exception_clear();
         env.delete_local_ref(cls);
-        return false;
+        return None;
     }
     let global = env.new_global_ref(cls);
-    pump().class = global;
     env.delete_local_ref(cls);
-    !global.is_null()
+    global.some()
+}
+
+/// Gives Java a thread to run when the game ends (`java/src/VigilShutdown.java`), its native bound to `native`. Err: what
+/// was missing; no exception stays.
+pub fn add_shutdown_hook(env: &dyn Jni, native: usize) -> Result<(), &'static str> {
+    let loader = jvm::globals().inject_class_loader;
+    if loader.is_null() {
+        return Err("no class loader");
+    }
+    let native = Native { name: c"nativeShutdown", sig: c"()V", fn_ptr: native };
+    let class = define_class(env, loader, c"VigilShutdown", super::bytecode::VIGIL_SHUTDOWN, native)
+        .ok_or("its class could not be defined")?;
+    let added = env.push_local_frame(8) == JNI_OK && {
+        let missing = |id: Mid| jni_failed(env) || id.is_null();
+        let register = || {
+            let constructor = env.get_method_id(class, c"<init>", c"()V");
+            if missing(constructor) {
+                return false;
+            }
+            let hook = env.new_object(class, constructor, &[]);
+            let runtime = env.find_class(c"java/lang/Runtime");
+            if jni_failed(env) || hook.is_null() || runtime.is_null() {
+                return false;
+            }
+            let get = env.get_static_method_id(runtime, c"getRuntime", c"()Ljava/lang/Runtime;");
+            if missing(get) {
+                return false;
+            }
+            let add = env.get_method_id(runtime, c"addShutdownHook", c"(Ljava/lang/Thread;)V");
+            if missing(add) {
+                return false;
+            }
+            let this = env.call_static_object_method(runtime, get, &[]);
+            if jni_failed(env) || this.is_null() {
+                return false;
+            }
+            env.call_void_method(this, add, &[Arg::L(hook)]);
+            !jni_failed(env)
+        };
+        let added = register();
+        env.pop_local_frame(Obj::NULL);
+        added
+    };
+    env.delete_global_ref(class);
+    if added { Ok(()) } else { Err("Java refused it") }
 }
 
 /// `schedulePump` (the bootstrap loop, every 50 ms): one `VigilClientPump` task on Minecraft's scheduled

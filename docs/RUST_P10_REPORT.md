@@ -3,7 +3,9 @@
 The last phase of the migration ([RUST_PLAN.md](../RUST_PLAN.md) §7). Plan: [P10_PLAN.md](../P10_PLAN.md).
 
 **Stage 1, the port and the removal: the code is done, on the branch `p10`. It is not released.** It merges when P9's live item
-L32 has passed. Open after that: its own live item **L33**, and Stage 2, the game close.
+L32 has passed. Open after that: its own live item **L33**.
+
+**Stage 2, the game close: the code is done, on the branch `p10-close`. It is not released.** It merges after L33; §6.
 
 | | |
 |---|---|
@@ -61,6 +63,7 @@ only the characters 32 to 126, and the game gets both halves unchanged.
 | V9 | Cost of a frame | `runtime_perf` | Pass, within the budget of 1.10 × the frozen C++ cost |
 | V10 | The DLL's shape | `platform_checks.py shape` | Pass. Exports `DllMain` alone; no TLS callback; the same 11 system libraries; four fonts; 5 277 184 bytes (5 308 928 with the C++ platform) |
 | V11 | Endurance | The probe game for a long time | Open, §5 |
+| V12 | Game close | `runtime_ends` | Pass, §6 |
 | V13 | Gates | A fresh copy in CI's configuration; CI itself | Local: every CTest, format and lints pass. CI: see §5 |
 
 ## 4. Falsification (P10_PLAN §7)
@@ -85,3 +88,41 @@ Not planted: `thread::sleep` for `Sleep` in the loop. The two differ by less tha
 * **V11, endurance.**
 * **CI** on the branch.
 * **L33**, the live item: a few days of normal use with the user's own overlay.
+
+## 6. Stage 2: the game close
+
+`config.json` is written a second after a change, and the player history once a minute. Up to Stage 1 nothing wrote what was newer
+when the game ended.
+
+| What | Where |
+|---|---|
+| The game's window closes (`WM_CLOSE`, `WM_DESTROY`): settings and history are saved, nothing stops. A change to full screen destroys the window too | `Runtime::on_window_message` |
+| Java ends (`System.exit`, or the last thread returns): its shutdown hook calls Vigil, which saves, closes a trace and a tape, and does nothing more. It makes no call into Java | `java/src/VigilShutdown.java`; `close` in `sys/entries.rs`; `Runtime::shutdown` |
+| The hook waits at most 2 s, because a thread that hangs may hold the runtime. The work runs on a thread of its own | `close` |
+| `"diagnostics.shutdownHook": false` in `config.json` switches the hook off. It is shown nowhere, and `config.json` keeps it like any unknown key | `Runtime::wants_shutdown_hook` |
+| The services are not stopped: they hold nothing to save, and stopping them would wait for a request on its way | `Runtime::shutdown` |
+
+**V12**, `runtime_ends`: the probe game ends in nine ways right after a setting changed, less than a minute after its players were
+seen. Measured on the development machine, from the end's beginning to the process's end:
+
+| The game ends by | 1.0-dev.35's platform | Stage 1 | Stage 2 |
+|---|---|---|---|
+| The window closed, then `System.exit` (Minecraft's own way) | Setting and players lost | Lost | Kept; 0.44 s, and 0.46 s with the hook off |
+| `System.exit` alone | Lost | Lost | Kept |
+| `System.exit` in another thread, while the game draws on | Not run | Not run | Kept; Vigil does nothing after its stop |
+| Every thread returns | The process never ends (F13) | Lost | Kept; ends each time, 18 of 18 |
+| The window closed, then `Runtime.halt` | Lost | Lost | Kept, by the window's message |
+| Killed from outside | The files stay whole | The files stay whole | The files stay whole |
+| `System.exit` inside a call of Vigil's, which holds the runtime | Ends | Ends | Ends after 2.2 s; `vigil.log` says that not everything was saved |
+| `System.exit`, and the stop itself crashes (planted) | Not run | Not run | Ends; `vigil.log` says so |
+
+A close with the hook takes as long as one without it, up to the measurement's own spread. Each run's tape passes the check and
+replays, and there is no new CheckJNI warning. The frozen tapes of the C++ runtime replay as before (38 of 38): a tape whose header does
+not say `savesAtClose` is replayed without the saves at the window's end.
+
+**Falsification**, nine faults, each caught by `runtime_ends`: the hook waits without a limit; nothing is saved when the window
+closes; no history then; Java is not asked; the stop does not save the settings; the runtime goes on after the stop; the stop's crash
+reaches Java; the tape is not closed; Java waits for Vigil's thread. Two of them were missed at first. The game now draws on
+for two seconds after Vigil's stop, with a key that would change the setting back, and the tape's closing mark is looked for.
+
+**Not proven**: how Lunar Client ends its process (O2), which **L32** shows from outside, and **L34**.

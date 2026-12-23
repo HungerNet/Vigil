@@ -168,7 +168,8 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 
 | Thread | Owns | Notes |
 |---|---|---|
-| Bootstrap (DLL main thread) | JVM attach, class lookup, hook installation, pump scheduling every 50 ms | Exits only with the process |
+| Bootstrap (DLL main thread) | JVM attach (as a daemon), class lookup, hook installation, the shutdown hook, pump scheduling every 50 ms | Exits only with the process |
+| Shutdown hook (Java's, when the game ends) and `vigil-close` | `Runtime::shutdown`: writes unsaved settings and the history, closes a trace and a tape | Java waits for its hook, and the hook waits for `vigil-close` at most 2 s: the runtime's lock may be held by a thread that hangs. No call into Java |
 | Minecraft client thread | `Runtime`: the pump, the engine, sampler, utilities, chat, menu screen | Every JNI call happens here |
 | Render thread (Lunar: the same thread) | `UiDriver::render` → the interface; HUD, fonts, GL objects | The interface reads the engine between pumps (same thread) and mutates only marks (applied after its frame), settings (through the registry) and records. The driver is started on the injection thread before the first frame; its first call names the client thread, and a call from any other thread is logged once and counted |
 | Window procedure | input routing into `UiDriver::on_key`/`on_mouse_…` | Queues; never touches GL or JNI |
@@ -191,6 +192,12 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `shadow/services-difference-*.txt` | No longer written (the services' difference reports of the two-implementation releases, P6–P7A; old files are left alone) | plain text | Contain chat lines and names; the Bordic key is masked |
 | `logs/<channel>.log` | `log.rs` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
+
+**When the game ends.** `config.json` is written a second after a change and the history once a minute. What is newer is
+written at two moments. When the game's window closes (`WM_CLOSE`, `WM_DESTROY`), the settings and the history are saved and
+nothing stops: a change to full screen destroys the window too. When Java ends (`System.exit`, or the last thread returns),
+`java/src/VigilShutdown.java` calls `Runtime::shutdown` (`sys/entries.rs`), and after it no entry does anything. A game that is
+killed keeps what was written before. `"diagnostics.shutdownHook": false` in `config.json` (shown nowhere) leaves only the first.
 
 ## 5. Key modules
 

@@ -42,6 +42,10 @@ impl Runtime for Joined {
         entries::initialize(window)
     }
 
+    fn add_shutdown_hook(&self) {
+        entries::add_shutdown_hook();
+    }
+
     fn schedule_pump(&self) {
         entries::schedule_pump();
     }
@@ -91,6 +95,7 @@ fn on_tape(piece: Piece) -> (u8, u16) {
         Piece::Claim => (tag::PLATFORM, op::CLAIM_RUNTIME),
         Piece::FindWindow => (tag::PLATFORM, op::FIND_GAME_WINDOW),
         Piece::InstallHooks => (tag::PLATFORM, op::INSTALL_HOOKS),
+        Piece::AddShutdownHook => (tag::PLATFORM, op::ADD_SHUTDOWN_HOOK),
         Piece::EnsureHooks => (tag::PLATFORM, op::ENSURE_HOOKS),
     }
 }
@@ -99,11 +104,18 @@ fn on_tape(piece: Piece) -> (u8, u16) {
 mod tests {
     use super::*;
 
-    /// The codes in the C++ platform's `vigil_tape.h`.
+    /// The codes of the C++ platform, and one that came after it.
     #[test]
-    fn the_records_are_the_cpp_platforms() {
-        let pieces = [Piece::Bootstrap, Piece::Claim, Piece::FindWindow, Piece::InstallHooks, Piece::EnsureHooks];
-        assert_eq!(pieces.map(on_tape), [(5, 1), (8, 5), (8, 6), (8, 7), (8, 8)]);
+    fn the_records_keep_their_codes() {
+        let pieces = [
+            Piece::Bootstrap,
+            Piece::Claim,
+            Piece::FindWindow,
+            Piece::InstallHooks,
+            Piece::AddShutdownHook,
+            Piece::EnsureHooks,
+        ];
+        assert_eq!(pieces.map(on_tape), [(5, 1), (8, 5), (8, 6), (8, 7), (8, 10), (8, 8)]);
         assert_eq!((entry::WINDOW_MESSAGE, entry::SWAP_BUFFERS), (5, 6));
         assert_eq!((thread::BOOTSTRAP, thread::CLIENT), (0, 1));
     }

@@ -97,7 +97,7 @@ jobs:
       # without framebuffer objects (this runner has a software OpenGL 1.1); the probe game follows Vigil's
       # real-time timers and has a job of its own.
       - name: Tests and parity instruments (every CTest but the probe game)
-        run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|probe_overlay|failure|perf|probe_gl)$"
+        run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|probe_overlay|ends|failure|perf|probe_gl)$"
 
       - name: Name the failed tests
         if: failure()
@@ -209,6 +209,8 @@ jobs:
           if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The probe game was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'probe' }
           python tools/ci/runtime_parity.py failure @game --work failure | Tee-Object failure.txt
           if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The failure policy was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'failure' }
+          python tools/ci/runtime_parity.py ends @game --harness ./harness/cargo/release/vigil-runtime-harness.exe --work ends | Tee-Object ends.txt
+          if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The game's end was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'ends' }
           if ($failed) { throw "The probe game differs: $failed (docs/VALIDATION.md §17)." }
           exit 0
       - name: Name the failed runs
@@ -216,6 +218,7 @@ jobs:
         run: |
           python tools/ci/ctest_annotations.py --output probe probe.txt
           python tools/ci/ctest_annotations.py --output failure failure.txt
+          python tools/ci/ctest_annotations.py --output ends ends.txt
 
   ui-smoke:
     name: UI smoke renders (informational)

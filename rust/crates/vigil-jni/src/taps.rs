@@ -158,6 +158,9 @@ pub mod platform {
     pub const ENSURE_HOOKS: u16 = 8;
     /// The identity tools' HTTPS transport: the URL (`key=` masked) → ok, status, body, error.
     pub const HTTP_GET: u16 = 9;
+    /// The bootstrap asks Java to say when the game ends (its calls into Java and its log lines nested) → nothing. On
+    /// tapes whose header has "savesAtClose" (since 1.0-dev.37).
+    pub const ADD_SHUTDOWN_HOOK: u16 = 10;
 }
 
 /// `log`: a line given to the runtime's one log writer (`vigil-runtime` `log.rs`, P9_PLAN.md D10): the
@@ -257,6 +260,7 @@ pub const OPS: &[(u8, u16, &str)] = &[
     (tag::PLATFORM, platform::INSTALL_HOOKS, "installHooks"),
     (tag::PLATFORM, platform::ENSURE_HOOKS, "ensureHooks"),
     (tag::PLATFORM, platform::HTTP_GET, "httpGet"),
+    (tag::PLATFORM, platform::ADD_SHUTDOWN_HOOK, "addShutdownHook"),
     (tag::LOG, log::WRITE, "log.write"),
 ];
 
