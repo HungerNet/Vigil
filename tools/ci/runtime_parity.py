@@ -1084,7 +1084,7 @@ def cmd_endure(args):
         bad += grew > GROWTH[i]
         print(f"  {name}: {', '.join(map(str, q))}{'   GREW' if grew > GROWTH[i] else ''}")
     log = (run_dir / "data" / "logs" / "runtime.log").read_text(encoding="utf-8", errors="replace")
-    if "the runtime failed" in log or "stopped" in log:
+    if "failed" in log or "stopped" in log.replace("the Rust engine stopped with the game", ""):
         print("FAIL: the runtime failed (runtime.log)")
         return 1
     return 1 if bad else 0
