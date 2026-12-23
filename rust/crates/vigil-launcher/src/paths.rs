@@ -20,7 +20,8 @@ pub fn runtime_directory() -> PathBuf {
     data_directory().join("runtime")
 }
 
-fn same_file(a: &Path, b: &Path) -> bool {
+/// Whether both paths lead to one existing file.
+pub fn same_file(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(x), Ok(y)) => x == y,
         _ => false,

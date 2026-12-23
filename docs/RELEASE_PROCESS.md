@@ -27,7 +27,7 @@ push to master
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)
              download artifact → self-check again → same runtime hash and version
-             → Vigil-<version>.exe + SHA256SUMS → GitHub release → verify assets and size
+             → Vigil-<version>.exe + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
 ```
 
 Pull requests and other branches run Validate only (read-only token). Releases are serialized
@@ -51,6 +51,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | Publishing something other than what was validated | publish downloads the validated artifact, re-runs the self-check, compares hash and version |
 | Overwriting a published version with different bytes | gate refuses an existing tag |
 | A release missing its files | `fail_on_unmatched_files` + post-publish asset check |
+| A changed release page or a stolen login putting another program on players' computers | installed copies take only what `Vigil.update` names, and it is signed with a key that only the environment `release` holds (§7) |
 | An over-privileged token on pull requests | `contents: read` everywhere except the publish job |
 
 ## 4. Release files and naming
@@ -59,6 +60,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 |---|---|
 | `Vigil-<version>.exe` | The only file users run |
 | `SHA256SUMS` | `sha256  Vigil-<version>.exe`, verifiable with `Get-FileHash` or `sha256sum -c` |
+| `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
 
 **Why `Vigil-1.0-dev.9.exe`** (PLAN.md §10.2): GitHub replaces spaces in asset names with dots
 (`Vigil 1.0-dev.9.exe` would download as `Vigil.1.0-dev.9.exe`), spaces need quoting in shells and
@@ -89,3 +91,24 @@ is a function. They are not published with the release.
 `version.yaml` is the single source. CMake derives the numeric file version (`1.0.9`) for the
 Windows version resource, the full string (`1.0-dev.9`) for the UI, logs and release, and the build
 ID (`<commit>.<UTC configure time>`) stamped into both binaries' version resources (`VigilBuild`).
+
+## 7. The key for updates
+
+An installed Vigil takes a new version only when the release has a `Vigil.update` that is signed with Vigil's own key (ECDSA P-256;
+[INSTALLING.md](plans/INSTALLING.md) I8). It costs nothing and is not a Windows certificate. **Until the steps below are done, Vigil does not look
+for updates and does not speak of them**: `KEY` in `rust/crates/vigil-launcher/src/update.rs` is empty.
+
+Once, by the owner of the repository:
+
+1. On your own computer, in Git Bash: `openssl ecparam -name prime256v1 -genkey -noout -out private.pem`
+2. `python tools/ci/sign_update.py public --key private.pem` prints 128 digits: the public key. It goes into `KEY`, and is no secret.
+3. On GitHub: Settings → Environments → New environment, named `release`. *Required reviewers*: yourself. *Deployment branches*: `master` only.
+   Add the secret `VIGIL_UPDATE_KEY` with the whole text of `private.pem`.
+4. Keep `private.pem` where you keep passwords, and delete the file. Never put it into the repository, a message or a screenshot.
+
+From then on each release waits for your click before it is signed and published (`release.yml`, job Publish).
+
+* **The key is lost:** make a new one the same way. Installed copies stay on their version, because they know only the old key; the release notes ask
+  people to download the next version by hand.
+* **The key was stolen:** the same, at once, and delete the old secret. Until people have the new version, whoever has the key and can also publish on
+  the release page could offer them a program.

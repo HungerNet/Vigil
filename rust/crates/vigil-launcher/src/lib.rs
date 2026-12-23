@@ -6,25 +6,35 @@
 //! (tools/ci/launcher_parity.py) prove it against the references frozen from the C++ launcher
 //! (tests/fixtures/launcher-reference).
 //!
+//!   ask        what the window asks before installing, replacing and removing
+//!   background the Vigil that waits beside the clock and connects by itself
 //!   flow       the worker: the four steps, extraction, detection, injection, the handshake
 //!   guard      which runtime a game already has (the handshake itself: `vigil-handshake`)
 //!   selfcheck  `--self-check` and `--version`
 //!   view       one frame of the window
+//!   watch      which game to connect to, for the Vigil that waits beside the clock
 //!   taskbar    the pinned-taskbar label
+//!   install    installing, replacing and removing Vigil (docs/plans/INSTALLING.md)
+//!   update     looking for a new version that is signed, and fetching it
 //!   logfile    `launcher.log` (core/log.cpp's file format and rotation)
 //!   paths      the data folder, the 2.0 migration, `lexically_normal`
 //!   sha256     the digest runtime files are compared by
 //!   sys        the platform bindings (the crate's only unsafe code)
 
+pub mod ask;
+pub mod background;
 pub mod flow;
 pub mod guard;
+pub mod install;
 pub mod logfile;
 pub mod paths;
 pub mod selfcheck;
 pub mod sha256;
 pub mod sys;
 pub mod taskbar;
+pub mod update;
 pub mod view;
+pub mod watch;
 
 /// The product version and build this executable was built as (CMake passes them to build.rs).
 pub const VERSION: &str = env!("VIGIL_VERSION");

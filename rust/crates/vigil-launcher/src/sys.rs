@@ -13,6 +13,11 @@
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 
+pub mod crypto;
+pub mod http;
+pub mod registry;
+pub mod tray;
+
 /// A Win32 handle or pointer-sized value (`HANDLE`, `HWND`, `HMODULE`, …); 0 = none.
 pub type Handle = isize;
 pub const INVALID_HANDLE_VALUE: Handle = -1;
@@ -109,6 +114,7 @@ unsafe extern "system" {
         tid: *mut u32,
     ) -> Handle;
     pub safe fn WaitForSingleObject(h: Handle, ms: u32) -> u32;
+    pub safe fn ReleaseMutex(h: Handle) -> i32;
     fn WaitForMultipleObjects(n: u32, handles: *const Handle, all: i32, ms: u32) -> u32;
     fn GetExitCodeThread(thread: Handle, code: *mut u32) -> i32;
     pub safe fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> Handle;
@@ -357,6 +363,7 @@ pub const WM_LBUTTONUP: u32 = 0x0202;
 pub const HTCLIENT: isize = 1;
 pub const HTCAPTION: isize = 2;
 pub const VK_ESCAPE: usize = 0x1B;
+pub const VK_RETURN: usize = 0x0D;
 pub const IDC_ARROW: usize = 32512;
 pub const IDC_HAND: usize = 32649;
 const PM_REMOVE: u32 = 0x0001;

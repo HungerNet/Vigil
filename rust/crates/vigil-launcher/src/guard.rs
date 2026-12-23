@@ -3,6 +3,8 @@
 
 use crate::sys;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use vigil_handshake::sys::create_mutex;
 pub use vigil_handshake::{
     RuntimeInfo, RuntimeMatch, compare_runtime, create_failure_channel, is_runtime_module, object_name,
     read_failure_reason,
@@ -48,4 +50,26 @@ pub fn find_running_runtime(pid: u32) -> Option<RuntimeInfo> {
         true
     })?;
     found.then_some(out)
+}
+
+/// What only one Vigil.exe may do at a time, for as long as this lives.
+#[derive(Debug)]
+pub struct Turn(sys::OwnedHandle);
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        sys::ReleaseMutex(self.0.get());
+    }
+}
+
+/// Waits until no other Vigil.exe has the turn of this name. None: `quit` was set meanwhile.
+pub fn take_turn(name: &str, quit: &AtomicBool) -> Option<Turn> {
+    let (mutex, _) = create_mutex(name);
+    // Anything but a timeout ends the waiting: its turn, one that was left behind by a Vigil.exe that ended, or no such object at all.
+    while sys::WaitForSingleObject(mutex.get(), 200) == sys::WAIT_TIMEOUT {
+        if quit.load(Ordering::SeqCst) {
+            return None;
+        }
+    }
+    Some(Turn(mutex))
 }

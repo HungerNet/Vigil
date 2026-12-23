@@ -54,6 +54,8 @@
   {"name": "waiting-for-game", "embedded": "runtime", "pid": 4, "quit_after": 1200},
   {"name": "glfw-window", "embedded": "runtime", "probe": ["--class", "GLFW30", "--title", "Minecraft 1.8.9", "--watch", "<dll>", "--on-load", "ready"]},
   {"name": "not-a-game-class", "embedded": "runtime", "probe": ["--class", "Chrome_WidgetWin_1"], "quit_after": 1500},
-  {"name": "hidden-window", "embedded": "runtime", "probe": ["--hidden"], "quit_after": 1500}
+  {"name": "hidden-window", "embedded": "runtime", "probe": ["--hidden"], "quit_after": 1500},
+  {"name": "another-minecraft", "embedded": "runtime", "probe": ["--class", "GLFW30", "--title", "Minecraft 1.21.11"], "quit_after": 1500},
+  {"name": "another-program", "embedded": "runtime", "probe": ["--class", "GLFW30", "--title", "A game"], "quit_after": 1500}
  ]
 }

@@ -13,13 +13,14 @@ the measured values, the limits they were compared against and the reasoning tha
 
 1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
-2. Run it. Vigil finds Lunar Client (start Minecraft 1.8.9 first, or it will wait for you),
-   starts itself inside the game and confirms when it is active. If an older Vigil is already
-   running in the game, it asks you to restart Lunar Client instead of loading a second one.
+2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Lunar Client
+   1.8.9 starts (the V beside the clock). Or choose **Only this time**: Vigil waits in its window for the game and leaves
+   nothing installed. If an older Vigil is already running in the game, it asks you to restart Lunar Client instead of
+   loading a second one.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
-That's all — there are no other files to keep track of. Vigil stores its settings and data in
-`%LOCALAPPDATA%\Vigil` (Settings → Data opens it).
+Installing copies the one file to `%LOCALAPPDATA%\Programs\Vigil`; it needs no administrator rights, and Windows' list of
+apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (Settings → Data opens it).
 
 | In game | |
 |---|---|
@@ -64,12 +65,16 @@ denickers, and only for nicked players: the skin denicker (on by default) asks M
 profile service who owns a skin, and the number denicker (off by default, needs your own key) asks
 Bordic. Utilities turns both off. Everything else stays on your computer.
 
+An installed Vigil can look for a new version once a day: it fetches one small file from this project's releases on GitHub
+and sends nothing about you. You are asked before, the menu beside the clock switches it off, and an update is only taken
+when it is signed with Vigil's own key. (Versions without such a key in them never look.)
+
 ## Antivirus
 
 Vigil loads itself into the game process — the same technique every in-game mod loader uses — so
 some antivirus products may warn about it. Vigil does not hide or obfuscate anything: it writes
-one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, never asks for administrator
-rights, and each release publishes `SHA256SUMS` so you can verify your download
+one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, and its own program if you install it, never asks for
+administrator rights, and each release publishes `SHA256SUMS` so you can verify your download
 (`Get-FileHash Vigil-<version>.exe`). `Vigil-<version>.exe --self-check report.json` checks that
 the file and the runtime inside it belong together, without starting anything.
 See [docs/TRUST_AUDIT.md](docs/TRUST_AUDIT.md).

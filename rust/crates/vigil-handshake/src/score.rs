@@ -29,9 +29,81 @@ pub fn for_runtime(class: &[u8], title: &[u8], width: i32, height: i32) -> i32 {
     100 + words(title, 1000, 500, 200) + size
 }
 
+/// The version of Minecraft that this Vigil works in.
+pub const SUPPORTED: &str = "1.8.9";
+
+/// The version of Minecraft a window's title names: the first word after "Minecraft" or "Lunar" that begins with a digit
+/// ("1.21.11", "26.3", "25w45a"). None: the title names no game, or no version.
+pub fn version_in(title: &[u8]) -> Option<String> {
+    let title = String::from_utf8_lossy(title).to_lowercase();
+    let at = [title.find("minecraft"), title.find("lunar")].into_iter().flatten().min()?;
+    let word = title[at..].split_whitespace().find(|w| w.starts_with(|c: char| c.is_ascii_digit()))?;
+    let end = word.find(|c: char| !(c.is_ascii_alphanumeric() || c == '.')).unwrap_or(word.len());
+    Some(word[..end].trim_end_matches('.').to_string())
+}
+
+/// Another version of Minecraft than the supported one, in a window of any class the game has used (26.3 and later: SDL's).
+/// Vigil is not loaded into it.
+pub fn other_version(class: &[u8], title: &[u8]) -> Option<String> {
+    let class = is_game_class(class) || class == b"SDL_app";
+    version_in(title).filter(|v| class && v != SUPPORTED)
+}
+
+/// Whether Vigil may be loaded into it without anyone asking: the window must say that it is what Vigil was made for.
+pub fn is_supported(class: &[u8], title: &[u8]) -> bool {
+    let lunar = title.to_ascii_lowercase().windows(5).any(|w| w == b"lunar");
+    is_game_class(class) && lunar && version_in(title).as_deref() == Some(SUPPORTED)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_version_in_a_title() {
+        for (title, version) in [
+            ("Lunar Client 1.8.9 (v2.23.23-2648)", Some("1.8.9")),
+            ("Lunar Client 1.8.9 (b8fae84/dev)", Some("1.8.9")),
+            ("Minecraft 1.8.9", Some("1.8.9")),
+            ("Minecraft* 1.21.11 - Multiplayer (3rd-party Server)", Some("1.21.11")),
+            ("Minecraft NeoForge* 1.21.11", Some("1.21.11")),
+            ("Minecraft 26.3", Some("26.3")),
+            ("Minecraft 25w45a", Some("25w45a")),
+            ("LUNAR CLIENT MINECRAFT 1.8.9", Some("1.8.9")),
+            ("Lunar Client 1.7.10, 2 players", Some("1.7.10")),
+            ("Lunar Client", None),
+            ("Minecraft Launcher", None),
+            ("1.8.9", None),
+            ("How to install Forge 1.8.9 - Browser", None),
+            ("L\u{fc}nar Client 1.8.9", None),
+            ("", None),
+        ] {
+            assert_eq!(version_in(title.as_bytes()).as_deref(), version, "{title}");
+        }
+        assert_eq!(version_in(b"Minecraft \xff\xfe 1.8.9"), Some("1.8.9".into()), "bytes that are not text");
+    }
+
+    #[test]
+    fn only_the_supported_version_is_taken() {
+        for (class, title, supported, other) in [
+            ("LWJGL", "Lunar Client 1.8.9 (v2.23.23-2648)", true, None),
+            ("GLFW30", "Lunar Client 1.8.9 (x)", true, None),
+            ("LWJGL", "Minecraft 1.8.9", false, None),
+            ("GLFW30", "Lunar Client 1.21.11 (v2.23.23-2648)", false, Some("1.21.11")),
+            ("GLFW30", "Minecraft 1.21.11", false, Some("1.21.11")),
+            ("SDL_app", "Minecraft 26.4.1", false, Some("26.4.1")),
+            ("SDL_app", "Another game 2.0", false, None),
+            ("LWJGL", "Lunar Client", false, None),
+            ("LWJGL", "", false, None),
+            ("GLFW30", "Some editor", false, None),
+            ("Chrome_WidgetWin_1", "Lunar Client 1.8.9 - Browser", false, None),
+            ("Chrome_WidgetWin_1", "Minecraft 1.21.11 - Browser", false, None),
+        ] {
+            let (class, title) = (class.as_bytes(), title.as_bytes());
+            assert_eq!(is_supported(class, title), supported, "{}", String::from_utf8_lossy(title));
+            assert_eq!(other_version(class, title).as_deref(), other, "{}", String::from_utf8_lossy(title));
+        }
+    }
 
     #[test]
     fn the_launchers_score() {

@@ -60,6 +60,7 @@ item without guessing.
 | L32 | The Rust runtime is Vigil's only runtime (the C++ one removed, the P9 completion): one session, everything as on 1.0-dev.34; the old switches in `config.json` change nothing; no log line about a shadow or a second runtime (§6.13) | Rust P9 completion (1.0-dev.35) | ✅ 1.0-dev.35, 2026-12-22: no failure, the old switch changed nothing, nothing looked wrong; a new taskbar pin reads "Vigil 1.0-dev.35" (§6.13, *Result*) | A failure: the runtime restarts once, then stops (the game keeps running). A runtime that cannot start: Vigil says so and stays off, and the game goes on; there is no other runtime to take over |
 | L33 | `Vigil.dll` is a Rust library (the platform: the start, the window search, the hooks): everything as on 1.0-dev.35, also with your own overlay (§6.14) | Rust P10 Stage 1 (1.0-dev.36) | Not released yet | A hook that fails lets the game's own function run. A start that fails says so, and the game goes on |
 | L34 | Vigil saves what is unsaved when the game ends (§6.15) | Rust P10 Stage 2 (1.0-dev.37) | Not released yet | The game waits for Vigil at most 2 s. `"diagnostics.shutdownHook": false` switches that part off |
+| L35 | Vigil installs itself, waits beside the clock, connects to each game, and can be removed (§6.16) | The release with step 3 | Not released yet | The tests use folders of their own and a registry in memory: the real registry, Start menu, icon and notifications are first used here |
 
 **Note on L28 and L29 (found in the P9 audit, P9_PLAN G4).** The "at game close" `runtime.log` lines
 those items list ("engine host: runtime queries: …" and "the Rust engine stopped with the game …")
@@ -621,3 +622,17 @@ In 1.0-dev.37 Vigil saves both when the game's window closes and when Java ends.
 go back to 1.0-dev.36.
 
 **Result:** not run yet; 1.0-dev.37 is not released.
+
+### 6.16 Installing (L35, docs/plans/INSTALLING.md)
+
+About ten minutes, with the game closed at first. If a step does not do what it says: `launcher.log`.
+
+1. Start the downloaded `Vigil-<version>.exe`. It asks whether to install Vigil. **Only this time**: the known window. Close it, start the file again, and
+   **Install**, with "Connect by itself" ticked. The window comes back, now from its new place.
+2. Close the window. The V is beside the clock (maybe under the small arrow); the text at the mouse says "Waiting for Minecraft 1.8.9".
+3. Start Lunar Client 1.8.9. Vigil is in the game without a click. Close the game and start it again: again.
+4. Start another version, for example 1.21.11: nothing happens in the game; the menu of the V says which version is open.
+5. Sign out of Windows and in again: the V is there. In its menu switch "Start with Windows" off and on: Task Manager's list of autostart apps
+   follows.
+6. In Windows' settings, Apps, find Vigil with its version, and uninstall it, without the data. The V is gone, the entry in the Start menu too, and
+   `%LOCALAPPDATA%\Vigil\config.json` is still there. Install it again if you like it.

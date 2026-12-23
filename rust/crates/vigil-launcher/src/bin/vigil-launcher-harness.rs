@@ -7,7 +7,8 @@
 //!   --about                                  "<version> <build>"
 //!   --render <scenes.json> --out <dir> (--fonts <dir> | --fonts-exe <Vigil.exe>) [--scales 1,1.5] [--time N] [--soft|--both]
 //!        every scene at every scale, offscreen: <out>/<scene>@<scale>.rgba (bottom-up rows),
-//!        <out>/probes.txt (size, buttons, the message's wrapped lines); --time N draws each frame N more
+//!        <out>/probes.txt (size, buttons, the message's wrapped lines), and the pages that ask something (`ask::samples`)
+//!        with <out>/pages.txt; --time N draws each frame N more
 //!        times and writes <out>/timing.txt (microseconds per frame). Exit 77 without framebuffer objects.
 //!        --soft: in memory, without a graphics card; --both: in memory and on the graphics card, which must come close
 //!        (<out>/<scene>@<scale>.card.rgba where it does not; exit 1).
@@ -17,6 +18,14 @@
 //!   --flow --work <dir> --embedded <file|none> --pid <n> [--inject-timeout ms] [--online-timeout ms]
 //!          [--quit-after ms] --out <transcript>
 //!        the launcher's real worker in <work>, looking only at <pid>'s windows (see the C++ twin)
+//!   --background <name> --work <dir> --embedded <file> --pids <file> --out <file> [--tick ms]
+//!        the Vigil that waits beside the clock, without its icon, looking only at the processes in <pids> (read again
+//!        and again): writes "status …" when it changes and "note <title> | <text>", until `--stop <name>`. Exit 3 when one
+//!        of this name waits already
+//!        [--releases <address> --key <hex>]   and looks for a new version there, if <work>/data/launcher.json says so
+//!   --stop <name>                            ends it; exit 1 if it goes on
+//!   --update <address> --key <hex> --version <v> --program <dir>
+//!        looks for a version newer than <v>, and puts it into the place of <dir>/Vigil.exe; prints what came of it
 //!   --score <corpus> --out <file>            each "<class>\t<title>" line scored as the game window
 //!   --make-link <lnk> <target> <description> a shell shortcut (the pinned-taskbar scenarios)
 
@@ -25,7 +34,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use vigil_formats::json::{self, Value};
 use vigil_launcher::flow::{self, Env, Progress, Shared, StepState};
-use vigil_launcher::{sha256, sys, view};
+use vigil_launcher::install::{self, Places, Registry};
+use vigil_launcher::update::{self, Daily, Source};
+use vigil_launcher::{background, sha256, sys, view};
 use vigil_ui::font::{Fonts, type_};
 use vigil_ui::gfx::Renderer;
 use vigil_ui::stage::{Place, Stage};
@@ -72,6 +83,64 @@ fn load_fonts(dir: &Path) -> bool {
 
 extern "system" fn hidden_proc(h: sys::Handle, m: u32, w: usize, l: isize) -> isize {
     sys::DefWindowProcW(h, m, w, l)
+}
+
+/// One picture of the window: written to `out_dir`, its buttons to a text, and, if wanted, how long a frame takes.
+struct Picture<'a> {
+    name: &'a str,
+    out_dir: &'a Path,
+    size: (i32, i32),
+    scale: f32,
+    card: bool,
+    time_n: u32,
+}
+
+type Draw<'a> = &'a mut dyn FnMut(&mut Renderer, &mut Fonts) -> Vec<view::ButtonHit>;
+
+impl Picture<'_> {
+    /// 1 when the graphics card's picture is not close to the one drawn in memory.
+    fn take(
+        &mut self,
+        stage: &mut Stage,
+        renderer: &mut Renderer,
+        fonts: &mut Fonts,
+        draw: Draw,
+        probes: &mut String,
+        timing: &mut String,
+    ) -> i32 {
+        let (name, (pw, ph), mut far) = (self.name, self.size, 0);
+        let mut frame = |renderer: &mut Renderer, fonts: &mut Fonts| {
+            stage.clear();
+            renderer.begin(pw, ph, self.scale, false);
+            fonts.set_scale(self.scale);
+            let b = draw(renderer, fonts);
+            renderer.end();
+            b
+        };
+        let buttons = frame(renderer, fonts);
+        if self.time_n > 0 {
+            let a = Instant::now();
+            for _ in 0..self.time_n {
+                frame(renderer, fonts);
+            }
+            if self.card {
+                vigil_ui::sys::glFinish();
+            }
+            timing.push_str(&format!("{name} {:.2}\n", a.elapsed().as_secs_f64() * 1e6 / f64::from(self.time_n)));
+        }
+        let picture = stage.picture();
+        let _ = std::fs::write(self.out_dir.join(format!("{name}.rgba")), &picture.rgba);
+        if let (Some((false, how)), Some(card)) = (picture.verdict(), &picture.card) {
+            eprintln!("{name}: {how}");
+            let _ = std::fs::write(self.out_dir.join(format!("{name}.card.rgba")), card);
+            far = 1;
+        }
+        probes.push_str(&format!("scene {name} {pw}x{ph}\n"));
+        for b in &buttons {
+            probes.push_str(&format!("  button {} {:.3} {:.3} {:.3} {:.3}\n", b.id, b.rc.x, b.rc.y, b.rc.w, b.rc.h));
+        }
+        far
+    }
 }
 
 fn render(
@@ -137,7 +206,7 @@ fn render(
     let mut renderer = Renderer::with_backend(Stage::backend(place, stage.soft()));
     let mut fonts = Fonts::new();
     let _ = std::fs::create_dir_all(out_dir);
-    let mut probes = String::new();
+    let (mut probes, mut pages) = (String::new(), String::new());
     let mut timing = String::new();
     let mut far = 0;
     for scale_text in &scales {
@@ -161,46 +230,26 @@ fn render(
             let opened_at = sc.get("openedAt").as_number();
             let mx = sc.get("mouse").at(0).as_number_or(-1.0) as f32;
             let my = sc.get("mouse").at(1).as_number_or(-1.0) as f32;
-            let frame = |renderer: &mut Renderer, fonts: &mut Fonts| {
-                stage.clear();
-                renderer.begin(pw, ph, scale, false);
-                fonts.set_scale(scale);
-                let b = view::draw_frame(renderer, fonts, &snap, now, opened_at, mx, my, &version);
-                renderer.end();
-                b
-            };
-            let buttons = frame(&mut renderer, &mut fonts);
-            let picture = stage.picture();
             let name = format!("{}@{}", text(sc.get("name")), scale_text);
-            let _ = std::fs::write(out_dir.join(format!("{name}.rgba")), &picture.rgba);
-            if let (Some((false, how)), Some(card)) = (picture.verdict(), &picture.card) {
-                eprintln!("{name}: {how}");
-                let _ = std::fs::write(out_dir.join(format!("{name}.card.rgba")), card);
-                far += 1;
-            }
-            probes.push_str(&format!("scene {name} {pw}x{ph}\n"));
-            for b in &buttons {
-                probes
-                    .push_str(&format!("  button {} {:.3} {:.3} {:.3} {:.3}\n", b.id, b.rc.x, b.rc.y, b.rc.w, b.rc.h));
-            }
+            let mut draw =
+                |r: &mut Renderer, f: &mut Fonts| view::draw_frame(r, f, &snap, now, opened_at, mx, my, &version);
+            let mut picture = Picture { name: &name, out_dir, size: (pw, ph), scale, card: place.card(), time_n };
+            far += picture.take(&mut stage, &mut renderer, &mut fonts, &mut draw, &mut probes, &mut timing);
             if snap.finished {
                 for line in fonts.wrap(&type_::SMALL, &snap.message, view::message_width(snap.success)) {
                     probes.push_str(&format!("  wrap {line}\n"));
                 }
             }
-            if time_n > 0 {
-                let a = Instant::now();
-                for _ in 0..time_n {
-                    frame(&mut renderer, &mut fonts);
-                }
-                if place.card() {
-                    vigil_ui::sys::glFinish();
-                }
-                let us = a.elapsed().as_secs_f64() * 1e6 / f64::from(time_n);
-                timing.push_str(&format!("{name} {us:.2}\n"));
-            }
+        }
+        for (name, page) in vigil_launcher::ask::samples() {
+            let name = format!("{name}@{scale_text}");
+            let mut draw =
+                |r: &mut Renderer, f: &mut Fonts| view::draw_page(r, f, &page, 1.0, 0.0, (400.0, 300.0), &version);
+            let mut picture = Picture { name: &name, out_dir, size: (pw, ph), scale, card: place.card(), time_n };
+            far += picture.take(&mut stage, &mut renderer, &mut fonts, &mut draw, &mut pages, &mut timing);
         }
     }
+    let _ = std::fs::write(out_dir.join("pages.txt"), pages);
     let _ = std::fs::write(out_dir.join("probes.txt"), probes);
     if time_n > 0 {
         let _ = std::fs::write(out_dir.join("timing.txt"), timing);
@@ -254,29 +303,18 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn run_flow(
-    work: &Path,
-    embedded_arg: &str,
-    pid: u32,
-    inject: u32,
-    online: u32,
-    quit_after: u32,
-    out_path: &Path,
-) -> i32 {
-    let embedded: Vec<u8> = if embedded_arg == "none" {
-        Vec::new()
+/// What the launcher works with in the folder `work`. `embedded`: the file that takes the runtime's place, or "none".
+fn env_of(work: &Path, embedded: &str, pid: u32, inject: u32, online: u32) -> Option<Env> {
+    let embedded: &'static [u8] = if embedded == "none" {
+        &[]
     } else {
-        match std::fs::read(embedded_arg) {
-            Ok(b) => b,
-            Err(_) => {
-                eprintln!("cannot read {embedded_arg}");
-                return 2;
-            }
-        }
+        let Ok(bytes) = std::fs::read(embedded) else {
+            eprintln!("cannot read {embedded}");
+            return None;
+        };
+        Box::leak(bytes.into_boxed_slice())
     };
-    let embedded: &'static [u8] = Box::leak(embedded.into_boxed_slice());
-    let env = Env {
+    Some(Env {
         data_dir: work.join("data"),
         runtime_dir: work.join("data").join("runtime"),
         exe_path: work.join("exe").join("Vigil.exe"),
@@ -287,7 +325,61 @@ fn run_flow(
         only_pid: pid,
         inject_timeout_ms: inject,
         online_timeout_ms: online,
+        waits: false,
+    })
+}
+
+/// Where a test's updates come from.
+fn source_of(releases: Option<String>, key: Option<String>) -> Option<Source> {
+    Some(Source { releases: releases?, key: update::from_hex(&key?)? })
+}
+
+/// Exit 0: updated; 3: nothing newer; 1: refused or failed.
+fn run_update(source: &Source, version: &str, program: &Path) -> i32 {
+    let places = Places {
+        program: program.to_path_buf(),
+        start_menu: program.join("Start Menu"),
+        registry: Registry::Memory(Default::default()),
+        data: program.join("data"),
     };
+    let done = update::look(source, version).and_then(|offer| {
+        let Some(offer) = offer else { return Ok(None) };
+        let bytes = update::fetch(source, &offer, &mut |_| true)?;
+        install::update(&places, &bytes, &offer.version).map(|()| Some(offer))
+    });
+    let (said, code) = match done {
+        Ok(Some(offer)) => (format!("updated to {}: {}", offer.version, offer.news.join(" / ")), 0),
+        Ok(None) => ("nothing newer".to_string(), 3),
+        Err(why) => (why, 1),
+    };
+    println!("{said}");
+    code
+}
+
+fn run_background(name: &str, env: Env, daily: Option<Daily>, pids: &Path, tick: u32, out_path: &Path) -> i32 {
+    use std::io::Write;
+    let Some(claim) = background::claim(name) else { return 3 };
+    let Ok(mut out) = std::fs::File::create(out_path) else { return 2 };
+    let mut background = background::Background::new(env, Some(Vec::new()), daily);
+    let mut said = String::new();
+    while !claim.is_over() {
+        let text = std::fs::read_to_string(pids).unwrap_or_default();
+        background.look_only_at(text.split_whitespace().filter_map(|p| p.parse().ok()).collect());
+        if let Some(note) = background.tick() {
+            let _ = writeln!(out, "note {} | {}", note.title, note.text);
+        }
+        let status = background.status();
+        if status != said {
+            let _ = writeln!(out, "status {status}");
+            said = status;
+        }
+        std::thread::sleep(Duration::from_millis(u64::from(tick)));
+    }
+    0
+}
+
+fn run_flow(work: &Path, env: Env, quit_after: u32, out_path: &Path) -> i32 {
+    let embedded = env.embedded.unwrap_or_default();
     flow::start_clock();
     let g = Shared::default();
     let quit = AtomicBool::new(false);
@@ -419,22 +511,45 @@ fn main() {
             opt("--fonts-exe").as_deref().map(Path::new),
             args.iter().find_map(|a| Place::of(a)).unwrap_or_default(),
         )
-    } else if has("--flow") {
-        run_flow(
-            Path::new(&opt("--work").unwrap_or_default()),
-            &opt("--embedded").unwrap_or_else(|| "none".to_string()),
-            num("--pid", 0),
-            num("--inject-timeout", 20_000),
-            num("--online-timeout", 120_000),
-            num("--quit-after", 0),
-            Path::new(&opt("--out").unwrap_or_default()),
-        )
+    } else if has("--flow") || has("--background") {
+        let work = PathBuf::from(opt("--work").unwrap_or_default());
+        let embedded = opt("--embedded").unwrap_or_else(|| "none".to_string());
+        let (inject, online) = (num("--inject-timeout", 20_000), num("--online-timeout", 120_000));
+        let out = PathBuf::from(opt("--out").unwrap_or_default());
+        match (env_of(&work, &embedded, num("--pid", 0), inject, online), opt("--background")) {
+            (None, _) => 2,
+            (Some(env), None) => run_flow(&work, env, num("--quit-after", 0), &out),
+            (Some(env), Some(name)) => {
+                let source = source_of(opt("--releases"), opt("--key"));
+                let daily = source.map(|s| Daily::new(s, &env.version, &env.data_dir, Duration::from_millis(300)));
+                run_background(
+                    &name,
+                    env,
+                    daily,
+                    Path::new(&opt("--pids").unwrap_or_default()),
+                    num("--tick", 100),
+                    &out,
+                )
+            }
+        }
+    } else if let Some(address) = opt("--update") {
+        match source_of(Some(address), opt("--key")) {
+            Some(source) => {
+                let (version, program) = (opt("--version").unwrap_or_default(), opt("--program").unwrap_or_default());
+                run_update(&source, &version, Path::new(&program))
+            }
+            None => 2,
+        }
+    } else if let Some(name) = opt("--stop") {
+        i32::from(!background::stop(&name))
     } else if has("--score") {
         score(Path::new(&opt("--score").unwrap_or_default()), Path::new(&opt("--out").unwrap_or_default()))
     } else if args.len() == 4 && args[0] == "--make-link" {
         make_link(Path::new(&args[1]), Path::new(&args[2]), &args[3])
     } else {
-        eprintln!("usage: vigil-launcher-harness --about | --render ... | --flow ... | --score ... | --make-link ...");
+        eprintln!(
+            "usage: vigil-launcher-harness --about | --render | --flow | --background | --stop | --update | --score | --make-link ..."
+        );
         2
     };
     std::process::exit(code);
