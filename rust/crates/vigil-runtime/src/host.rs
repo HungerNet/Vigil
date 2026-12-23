@@ -311,6 +311,7 @@ pub struct EngineHost {
     config_pushed: bool,
     pushed_config: u64,
     pushed_rules: Rules,
+    careful: bool,
     frames: u64,
     timed_frames: u64,
     host_micros: f64,
@@ -359,6 +360,7 @@ impl EngineHost {
             config_pushed: false,
             pushed_config: 0,
             pushed_rules: Rules::default(),
+            careful: true,
             frames: 0,
             timed_frames: 0,
             host_micros: 0.0,
@@ -396,6 +398,11 @@ impl EngineHost {
         } else {
             EngineConfig::defaults(&self.schema)
         };
+    }
+
+    /// Before [`EngineHost::start`]: off where the engine is compared with the C++ one (`Engine::set_careful`).
+    pub fn set_careful(&mut self, on: bool) {
+        self.careful = on;
     }
 
     pub fn config(&self) -> &EngineConfig {
@@ -536,7 +543,7 @@ impl EngineHost {
         if self.config_pushed && cfg == self.pushed_config && self.rules == self.pushed_rules {
             return true;
         }
-        if !self.rust.set_config(&self.config, &self.schema, self.rules) {
+        if !self.rust.set_config(&self.config, &self.schema, self.rules, self.careful) {
             self.failure = self.rust.failure().to_string();
             return false;
         }
@@ -790,7 +797,7 @@ mod tests {
         let st = ten_frames(&[3], |r, schema, config| {
             let mut c = config.clone();
             c.values[schema.find(b"general.monitoring").unwrap()] = 0.0;
-            assert!(r.set_config(&c, schema, Rules::default()));
+            assert!(r.set_config(&c, schema, Rules::default(), true));
         })
         .status();
         assert!(st.state == EngineState::Restarted && st.reason.contains("another configuration"), "{}", st.reason);
