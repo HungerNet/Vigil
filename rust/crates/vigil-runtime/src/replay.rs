@@ -18,6 +18,9 @@
 //! a world change the old world's context, until the next sidebar was read. Its replay does the same
 //! ([`context_ends_with_world`]).
 //!
+//! A tape of 1.0-dev.36 or before was recorded with a skin denicker that was on from the start, and says so where the interface was told
+//! of the settings. Its replay declares it so ([`skin_denicker_from_the_start`]).
+//!
 //! The list of settings changes; a tape says which one it was recorded with ([`SETTINGS`]). The replay of an older one leaves out what came
 //! later, so that indices and saved files are the tape's, and does not compare the words the interface shows ([`settings_answer`]).
 //!
@@ -55,6 +58,8 @@ struct Build {
     context_ends_with_world: bool,
     /// It looks for the game under other names than Vigil's too (`names.rs`). Not up to 1.0-dev.38.
     knows_other_names: bool,
+    /// The skin denicker was on until the user turned it off. Up to 1.0-dev.36.
+    skin_denicker_on: bool,
     settings: u32,
 }
 
@@ -64,6 +69,7 @@ impl Build {
         saves_at_close: true,
         context_ends_with_world: true,
         knows_other_names: true,
+        skin_denicker_on: false,
         settings: SETTINGS,
     };
 }
@@ -89,14 +95,19 @@ pub(crate) fn knows_other_names() -> bool {
     BUILD.get().knows_other_names
 }
 
+/// Whether the skin denicker is on until the user turns it off: never outside the replay of an older tape.
+pub(crate) fn skin_denicker_from_the_start() -> bool {
+    BUILD.get().skin_denicker_on
+}
+
 /// Whether the settings that came with list `n` are declared: always, but for the replay of an older tape.
 pub(crate) fn has_settings_of(n: u32) -> bool {
     BUILD.get().settings >= n
 }
 
-/// The builds that declared them: up to 1.0-dev.34.
-fn had_old_switches(vigil: Option<&str>) -> bool {
-    vigil.and_then(|v| v.strip_prefix("1.0-dev.")?.parse::<u32>().ok()).is_some_and(|n| n <= 34)
+/// The builds up to 1.0-dev.`last`.
+fn up_to(last: u32, vigil: Option<&str>) -> bool {
+    vigil.and_then(|v| v.strip_prefix("1.0-dev.")?.parse::<u32>().ok()).is_some_and(|n| n <= last)
 }
 
 /// The tape's exchange on this thread (set for the whole replay).
@@ -352,8 +363,10 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
     if let (Some(v), Some(b)) = (tape.header_field("vigil"), tape.header_field("build")) {
         crate::ui_host::set_identity(&v, &b);
     }
+    let vigil = tape.header_field("vigil");
     BUILD.set(Build {
-        old_switches: had_old_switches(tape.header_field("vigil").as_deref()),
+        old_switches: up_to(34, vigil.as_deref()),
+        skin_denicker_on: up_to(36, vigil.as_deref()),
         saves_at_close: tape.header_field("savesAtClose").is_some(),
         context_ends_with_world: tape.header_field("contextEndsWithWorld").is_some(),
         knows_other_names: tape.header_field("knowsOtherNames").is_some(),
@@ -418,12 +431,13 @@ mod tests {
     }
 
     #[test]
-    fn only_tapes_up_to_dev_34_have_the_old_switches() {
-        for (v, had) in [("1.0-dev.33", true), ("1.0-dev.34", true), ("1.0-dev.35", false), ("1.0", false), ("", false)]
+    fn only_tapes_of_older_builds_have_their_old_settings() {
+        for (v, old) in [("1.0-dev.33", true), ("1.0-dev.34", true), ("1.0-dev.35", false), ("1.0", false), ("", false)]
         {
-            assert_eq!(had_old_switches(Some(v)), had, "{v}");
+            assert_eq!(up_to(34, Some(v)), old, "{v}");
         }
-        assert!(!had_old_switches(None) && !old_switches());
+        assert!(up_to(36, Some("1.0-dev.36")) && !up_to(36, Some("1.0-dev.37")) && !up_to(36, None));
+        assert!(!old_switches() && !skin_denicker_from_the_start());
     }
 
     fn rec(begin: bool, tag_: u8, op: u16, values: Vec<Value>) -> Record {

@@ -17,7 +17,7 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Starts with Windows (`HKCU\…\Run`), if the user ticks it when installing | To connect when the game starts | Yes — a box in the first window, a switch in the menu beside the clock and in Task Manager. Named, visible, no service, no scheduled task |
 | Copies its program to `%LOCALAPPDATA%\Programs\Vigil`, if the user installs it | One place, an entry in the Start menu and in Windows' list of apps | Yes — "Only this time" installs nothing |
 | Replaces its program with a downloaded one | Updates | Yes — asked before the first look and again before each update. Only a version that is newer, signed with Vigil's key and passes its own self-check is taken ([INSTALLING.md](plans/INSTALLING.md) I8–I11). A build without a key has no such function |
-| HTTPS requests (identity tools; the look for a new version) | Denickers | Yes — the skin denicker (Mojang) is on by default, the number denicker (Bordic) off; only for nicked players |
+| HTTPS requests (identity tools; the look for a new version) | Denickers | Yes — off by default (since 1.0-dev.37 the skin denicker too): the skin denicker asks Mojang, the number denicker Bordic; only for nicked players |
 
 ## Changes made in this pass
 
