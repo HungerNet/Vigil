@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Vigil in the real Minecraft 1.8.9, Vanilla and Forge, on Windows (docs/plans/GAME_PROFILES.md, N8).
+
+  play_1_8_9.py --exe Vigil.exe --to DIR --work DIR --java java.exe [--forge]
+
+It brings the game (get.py: from Mojang and Forge, each file checked), starts it, lets it join a server of its own on this computer
+(server_1_8_9.py) and starts Vigil.exe beside it, as a player does. Then honest and cheating players run past, one after the other. java.exe: of
+Java 8. The keys go to the game's and Vigil's windows only. Exit 0: as it should be; 1: not.
+"""
+import argparse
+import concurrent.futures
+import ctypes
+import ctypes.wintypes as w
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import zipfile
+from pathlib import Path
+
+import windows
+from get import ASSETS, MANIFEST, fetch, maven_path, read
+from server_1_8_9 import GRAVITY, Player, Server
+
+VERSION = "1.8.9"
+FORGE = "1.8.9-11.15.1.2318-1.8.9"
+FORGES = "https://maven.minecraftforge.net/"
+LIBRARIES = "https://libraries.minecraft.net/"
+MENU_KEY, WM_CLOSE = 0x78, 0x10  # F9
+
+
+# ── The game ─────────────────────────────────────────────────────────────────────────────────────
+def allowed(library: dict) -> bool:
+    says = not library.get("rules")
+    for rule in library.get("rules", []):
+        if rule.get("os", {}).get("name", "windows") == "windows":
+            says = rule["action"] == "allow"
+    return says
+
+
+def forge(root: Path, game: dict, libs: Path) -> tuple[list, str, list]:
+    """Forge's own file and the libraries that it adds, as its installer would."""
+    url = f"{FORGES}net/minecraftforge/forge/{FORGE}/forge-{FORGE}-installer.jar"
+    installer = root / "forge-installer.jar"
+    fetch(url, installer, read(url + ".sha1").decode().split()[0])
+    with zipfile.ZipFile(installer) as z:
+        about = json.loads(z.read("install_profile.json"))
+        own = libs / "forge-universal.jar"
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_bytes(z.read(about["install"]["filePath"]))
+    there = {e["name"].rsplit(":", 1)[0] for e in game["libraries"] if allowed(e)}
+    jobs = []
+    for e in about["versionInfo"]["libraries"][1:]:
+        if e.get("clientreq", True) and e["name"].rsplit(":", 1)[0] not in there:
+            path = maven_path(e["name"])
+            base = FORGES if "url" in e else LIBRARIES
+            jobs.append((base + path, libs / path, read(base + path + ".sha1").decode().split()[0]))
+    return [own, *jobs], about["versionInfo"]["mainClass"], ["--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker"]
+
+
+def bring(to: Path, with_forge: bool) -> dict:
+    root = (to / VERSION).resolve()
+    libs, assets = root / "libs", to.resolve() / "assets"
+    entry = next(v for v in json.loads(read(MANIFEST))["versions"] if v["id"] == VERSION)
+    fetch(entry["url"], root / "version.json", entry["sha1"])
+    game = json.loads((root / "version.json").read_text(encoding="utf-8"))
+    client, index = game["downloads"]["client"], game["assetIndex"]
+    jobs, natives = [(client["url"], root / "client.jar", client["sha1"])], []
+    for e in filter(allowed, game["libraries"]):
+        files = e["downloads"]
+        if "natives" in e:
+            a = files["classifiers"].get(e["natives"].get("windows", "").replace("${arch}", "64"))
+            if a:
+                jobs.append((a["url"], libs / a["path"], a["sha1"]))
+                natives.append(libs / a["path"])
+        elif "artifact" in files:
+            jobs.append((files["artifact"]["url"], libs / files["artifact"]["path"], files["artifact"]["sha1"]))
+    fetch(index["url"], assets / "indexes" / f"{index['id']}.json", index["sha1"])
+    for name, a in json.loads((assets / "indexes" / f"{index['id']}.json").read_text(encoding="utf-8"))["objects"].items():
+        if not name.endswith(".ogg") and "/lang/" not in name:
+            jobs.append((f"{ASSETS}/{a['hash'][:2]}/{a['hash']}", assets / "objects" / a["hash"][:2] / a["hash"], a["hash"]))
+    main, more, first = game["mainClass"], [], []
+    if with_forge:
+        added, main, more = forge(root, game, libs)
+        first, jobs = [added[0]], added[1:] + jobs
+    with concurrent.futures.ThreadPoolExecutor(12) as pool:
+        size = sum(pool.map(lambda j: fetch(*j), jobs))
+    print(f"{len(jobs)} files, {size / 1e6:.1f} MB downloaded", flush=True)
+    jars = first + [p for _, p, _ in jobs if p.suffix == ".jar" and p not in natives]
+    return {"main": main, "more": more, "jars": jars, "natives": natives, "assets": assets, "index": index["id"]}
+
+
+def start_game(game: dict, java: Path, home: Path, port: int) -> subprocess.Popen:
+    natives = home / "natives"
+    natives.mkdir(parents=True)
+    for jar in game["natives"]:
+        with zipfile.ZipFile(jar) as z:
+            z.extractall(natives, [n for n in z.namelist() if n.endswith(".dll")])
+    (home / "options.txt").write_text(
+        "maxFps:30\nrenderDistance:4\nfancyGraphics:false\nao:0\nrenderClouds:false\nparticles:2\nsoundCategory_master:0.0\npauseOnLostFocus:false\n"
+        "enableVsync:false\nguiScale:2\nsnooperEnabled:false\n", encoding="utf-8")
+    command = [java, "-Xmx1200m", f"-Djava.library.path={natives}", "-Dfml.ignoreInvalidMinecraftCertificates=true", "-cp",
+               os.pathsep.join(map(str, game["jars"])), game["main"], "--username", "Dev1", "--version", VERSION, "--gameDir", home,
+               "--assetsDir", game["assets"], "--assetIndex", game["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userProperties", "{}",
+               "--userType", "legacy", "--width", "960", "--height", "540", "--server", "127.0.0.1", "--port", str(port), *game["more"]]
+    log = (home / "game.log").open("wb")
+    return subprocess.Popen([str(c) for c in command], cwd=home, stdout=log, stderr=subprocess.STDOUT)
+
+
+# ── Windows ──────────────────────────────────────────────────────────────────────────────────────
+def window_of(process: int, kind: str = "") -> int:
+    """The visible window of a program, 0 if it has none."""
+    found = []
+
+    def look(window, _):
+        owner, name = w.DWORD(), ctypes.create_unicode_buffer(100)
+        windows.user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        windows.user.GetClassNameW(window, name, 100)
+        if owner.value == process and windows.user.IsWindowVisible(window) and name.value.startswith(kind):
+            found.append(window)
+        return True
+
+    windows.user.EnumWindows(windows._each(look), 0)
+    return found[0] if found else 0
+
+
+def click(window: int, x: float, y: float) -> None:
+    """At a place of the launcher's window, which is 480 units wide."""
+    area = w.RECT()
+    windows.user.GetClientRect(window, ctypes.byref(area))
+    scale = area.right / 480
+    place = int(y * scale) << 16 | int(x * scale)
+    for message, held in ((0x200, 0), (0x201, 1), (0x202, 0)):
+        windows.user.PostMessageW(window, message, held, place)
+        time.sleep(0.1)
+
+
+def wait(what: str, ready, seconds: float) -> None:
+    end = time.monotonic() + seconds
+    while not ready():
+        if time.monotonic() > end:
+            raise RuntimeError(f"{what}: not in {seconds:.0f} s")
+        time.sleep(0.2)
+
+
+# ── What the players do ──────────────────────────────────────────────────────────────────────────
+def around(p: Player, turn: float) -> None:
+    p.yaw = (p.yaw + turn) % 360
+
+
+def run(p: Player) -> None:
+    around(p, 2.5)
+    p.walk()
+
+
+def jumping(p: Player) -> None:
+    around(p, 2.5)
+    p.walk(jump=True)
+
+
+def clicking(p: Player) -> None:
+    around(p, 2.5)
+    p.walk(jump=p.tick % 47 == 0)
+    if p.tick >= getattr(p, "next", 0):
+        p.swings, p.next = True, p.tick + p.random.choice((2, 2, 3, 3, 3, 4, 5, 7))
+
+
+def even_clicks(p: Player) -> None:
+    around(p, 2.5)
+    p.walk()
+    p.swings = p.tick % 4 == 0
+
+
+def fast(p: Player) -> None:
+    around(p, 2.5)
+    p.glide(0.5, 0)
+
+
+def low_hops(p: Player) -> None:
+    around(p, 2.5)
+    p.vy = 0.25 if p.on_ground else (p.vy - GRAVITY) * 0.98
+    p.glide(0.45, p.vy)
+
+
+def eating(p: Player) -> None:
+    around(p, 2.5)
+    p.glide(0.28, 0)
+    p.flags = 8 | 16
+
+
+def bridge(p: Player) -> None:
+    around(p, 1.2)
+    p.pitch = 78
+    p.walk(jump=True)
+    p.swings = p.tick % 3 == 0
+
+
+SWORD, APPLE, WOOL = 267, 322, 35
+PLAYED = [
+    # name, what they do, seconds, what they hold, the tick in which the server passes on where they are, what Vigil should find
+    ("Runner", run, 8, SWORD, 0, None),
+    ("Jumper", jumping, 9, SWORD, 0, None),
+    ("JumperTwo", jumping, 9, SWORD, 1, None),
+    ("Clicker", clicking, 14, SWORD, 0, None),
+    ("EvenClicks", even_clicks, 14, SWORD, 0, "autoclicker"),
+    ("Speeder", fast, 6, SWORD, 0, "speed"),
+    ("LowHops", low_hops, 8, SWORD, 0, "bhop"),
+    ("Eater", eating, 7, APPLE, 0, "noslow"),
+    ("Bridger", bridge, 10, WOOL, 0, "keepy"),
+    ("BridgerTwo", bridge, 10, WOOL, 1, "keepy"),
+]
+
+
+class Test:
+    def __init__(self, work: Path) -> None:
+        self.work, self.data, self.wrong = work, work / "vigil", 0
+
+    def check(self, right: bool, what: str) -> None:
+        print(("  ok    " if right else "  WRONG ") + what, flush=True)
+        self.wrong += not right
+
+    def log(self, name: str) -> str:
+        path = self.data / "logs" / name
+        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+    def found(self, name: str) -> tuple[dict, bool]:
+        each, detected = {}, False
+        for f in (self.data / "sessions").glob("*.jsonl"):
+            for line in f.read_text(encoding="utf-8").splitlines():
+                e = json.loads(line)
+                if e.get("player") == name:
+                    detected |= e["type"] == "detection"
+                    if e["type"] == "evidence":
+                        each.setdefault(e["check"], []).append(e)
+        return each, detected
+
+
+def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Popen) -> None:
+    wait("the game joins the server", server.joined.is_set, 400)
+    server.idle(6)
+    window = window_of(game.pid, "LWJGL")
+    title = ctypes.create_unicode_buffer(100)
+    windows.user.GetWindowTextW(window, title, 100)
+    print(f"the game's window: {title.value!r}", flush=True)
+
+    env = {**os.environ, "VIGIL_DATA_DIR": str(t.data)}
+    launcher = subprocess.Popen([str(args.exe.resolve())], env=env)
+    stop = threading.Event()
+
+    def alive() -> None:
+        while not stop.wait(2):
+            server.send(0x00, b"\x07")
+
+    threading.Thread(target=alive, daemon=True).start()
+    wait("Vigil.exe shows its window", lambda: window_of(launcher.pid), 30)
+    time.sleep(2)
+    windows.picture(window_of(launcher.pid), t.work / "launcher-asks.png")
+    click(window_of(launcher.pid), 314, 298)  # Only this time
+    try:
+        wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
+    finally:
+        if window_of(launcher.pid):
+            windows.picture(window_of(launcher.pid), t.work / "launcher.png")
+    kind = "Forge" if args.forge else "Vanilla"
+    t.check(f"the game has {kind}'s names" in t.log("vigil.log"), f"Vigil.exe loads Vigil into {kind} 1.8.9, and it knows the game's names")
+    launcher.wait(30)
+    t.check(launcher.returncode == 0, "Vigil.exe closes by itself")
+
+    windows.key(window, MENU_KEY)
+    time.sleep(3)
+    windows.picture(window, t.work / "menu.png")
+    t.check("menu opened successfully" in t.log("runtime.log"), "the menu opens with its key")
+    windows.key(window, 0x1B)
+    time.sleep(2)
+    t.check("menu render state changed: hidden" in t.log("runtime.log"), "Escape closes it")
+    stop.set()
+
+    for n, (name, move, seconds, held, phase, wanted) in enumerate(PLAYED):
+        p = Player(n, name, move)
+        p.x, p.z, p.held, p.yaw = 4.0, 14.0, held, 270.0
+        threading.Timer(seconds / 2 + 1, lambda f=t.work / f"{name}.png": windows.picture(window, f)).start()
+        late = server.play(p, seconds, phase)
+        time.sleep(0.7)
+        each, detected = t.found(name)
+        said = "; ".join(f"{c} ({len(l)}, {l[-1]['confidence']:.0f} %; {l[0]['summary']})" for c, l in each.items()) or "nothing found"
+        right = wanted in each if wanted else not detected and all(len(l) == 1 for l in each.values())
+        t.check(right, f"{name}: {said}  [{late} steps late]")
+    server.idle(1)
+    windows.picture(window, t.work / "end.png")
+    log = t.log("runtime.log")
+    t.check("In game (BED WARS)" in log + t.log("vigil.log"), "the sidebar says which game is played")
+    t.check("missing" not in "".join(x for x in log.splitlines() if "class " in x or "method " in x or "field " in x), "nothing that Vigil looks for is missing")
+    windows.user.PostMessageW(window, WM_CLOSE, 0, 0)
+    game.wait(60)
+    t.check("Vigil stopped" in t.log("vigil.log"), "Vigil stops with the game")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for a in ("--exe", "--to", "--work", "--java"):
+        ap.add_argument(a, type=Path, required=True)
+    ap.add_argument("--forge", action="store_true")
+    ap.add_argument("--now", action="store_true", help="also while somebody uses the computer")
+    args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if not args.now and windows.seconds_unused() < 120:
+        print("somebody uses the computer; not started (--now starts anyway)")
+        return 3
+    windows.limit_memory(3000, 5000)
+    work, mark = args.work.resolve(), args.work.resolve() / "made by play_1_8_9.py"
+    if work.exists():
+        if not mark.is_file():
+            print(f"{work} is not from an earlier run; choose another folder")
+            return 3
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    mark.touch()
+    t = Test(work)
+    t.data.mkdir()
+    settings = {"general.anyServer": True, "identity.skinDenick": False, "ui.menuKey": MENU_KEY, "highlight.enabled": True,
+                "general.sessionJournal": True}
+    (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
+    files = bring(args.to, args.forge)
+    server = Server()
+    game = start_game(files, args.java, work / "game", server.port)
+    try:
+        play(t, args, server, game)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        t.check(False, f"{type(e).__name__}: {e}")
+        window = window_of(game.pid)
+        if window:
+            windows.picture(window, work / "failed.png")
+    finally:
+        game.kill()
+    print(f"{t.wrong} problems; {windows.memory_used()} MB at most (one program, all)")
+    return 1 if t.wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
