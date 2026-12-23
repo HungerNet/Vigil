@@ -67,7 +67,7 @@ those frames alone. That is needed with Vigil.exe too and is part of step 5.
 | M2 | `play.py --mod` in Fabric and NeoForge 1.21.11 | done on 2026-12-23: loaded, connected, drawn and closed in both. Fabric 46 of 49 as expected, NeoForge 48 of 49; the rest are bots that were not noticed, or noticed as something else, with 29 frames a second, as without the mod ([MC_26.md](MC_26.md)) |
 | M3 | Forge 1.8.9: a person starts it once with the mod (there is no real-game test for 1.8.9) | |
 | M4 | The 26 versions, when step 8 has added them to `SUPPORTED`: nothing to change here | |
-| M5 | Publishing | see below |
+| M5 | Publishing: `Vigil-Mod-<version>.jar`, in the same release as the injection and with the same version number (decided on 2026-12-23) | the workflow is written ([RELEASE_PROCESS.md](../RELEASE_PROCESS.md)); see below |
 
 ## Before it is published
 

@@ -9,7 +9,21 @@ Vigil observes the players around you, measures their behavior against what vani
 allows, and reports only what it can explain. Every detection is backed by recorded evidence:
 the measured values, the limits they were compared against and the reasoning that connects them.
 
-## Use
+## Which one do I need?
+
+Vigil comes in two versions, which do the same in the game. Take one of them.
+
+| | **Vigil injection** | **Vigil mod** |
+|---|---|---|
+| File | `Vigil-<version>.exe` | `Vigil-Mod-<version>.jar` |
+| What it is | A program that connects to the game while it runs | A mod that the game loads when it starts |
+| For | Vanilla, Lunar Client, or any mod loader | Fabric or NeoForge (1.21.11 and later), Forge (1.8.9) |
+| System | Windows | Windows; Linux with Minecraft 26.1.2 or later |
+
+Both have the same version number and are in the same [release](https://github.com/HungerNet/Vigil/releases). Having both does no harm: the injection leaves
+a game alone that already has the mod.
+
+## Use the Vigil injection
 
 1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
@@ -21,6 +35,16 @@ the measured values, the limits they were compared against and the reasoning tha
 
 Installing copies the one file to `%LOCALAPPDATA%\Programs\Vigil`; it needs no administrator rights, and Windows' list of
 apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (Settings → Data opens it).
+
+## Use the Vigil mod
+
+1. Install [Fabric](https://fabricmc.net/use/) or [NeoForge](https://neoforged.net/) for your Minecraft version. Vigil needs no other mod.
+2. Put **`Vigil-Mod-<version>.jar`** into the folder `mods` of your game, and start the game.
+3. In game, press **Right Shift** (rebindable) or type `/vigil`.
+
+To update, replace the file. To remove Vigil, delete it. On Linux, Vigil's settings and data are in `~/.local/share/Vigil`.
+
+## In game
 
 | In game | |
 |---|---|
@@ -75,7 +99,7 @@ Everything in full, also what is stored where and how to delete it: [privacy pol
 
 Vigil loads itself into the game process — the same technique every in-game mod loader uses — so
 some antivirus products may warn about it. Vigil does not hide or obfuscate anything: it writes
-one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, and its own program if you install it, never asks for
+one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, and its own program if you install it (the mod: `Vigil\mod\<hash>\Vigil-mod.dll`), never asks for
 administrator rights, and each release publishes `SHA256SUMS` so you can verify your download
 (`Get-FileHash Vigil-<version>.exe`). `Vigil-<version>.exe --self-check report.json` checks that
 the file and the runtime inside it belong together, without starting anything.
