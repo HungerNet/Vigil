@@ -1,6 +1,6 @@
 // VigilProbeHost.dll: the probe game's native side (P9_PLAN.md §4.4), test code only.
 //
-// The game's window as the product finds it: class "LWJGL", visible (placed off-screen, never
+// The game's window as the product finds it: a Unicode window of class "LWJGL", visible (placed off-screen, never
 // activated), a GL context current on the client thread, SwapBuffers imported from GDI32 (so the
 // product's IAT hook finds this module's slot) and message pumping. Input is posted to the window and
 // what reaches the game's own window procedure (past Vigil's subclass) is recorded.
@@ -35,6 +35,16 @@ constexpr DWORD kReasonSize = 512;
 std::mutex g_inputLock;
 std::vector<jlong> g_input;   // (message, wParam) pairs that reached the game's window procedure
 
+// The test overlay (tests/probe-game/overlay), and what the game showed, sent and got while it was in: frames, scripted
+// keys and mouse messages, and those that reached the game.
+struct {
+    BOOL(*enter)(const char*, HMODULE, HWND) = nullptr;
+    void(*leave)() = nullptr;
+    void(*counts)(long long*) = nullptr;
+    bool in = false;
+    jlong frames = 0, sent = 0, got = 0;
+} g_overlay;
+
 LRESULT CALLBACK gameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR: case WM_SYSKEYDOWN: case WM_SYSKEYUP:
@@ -43,12 +53,13 @@ LRESULT CALLBACK gameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         std::lock_guard<std::mutex> lock(g_inputLock);
         g_input.push_back(static_cast<jlong>(msg));
         g_input.push_back(static_cast<jlong>(wParam));
+        g_overlay.got += g_overlay.in;
         return 0;
     }
     case WM_CLOSE:
         return 0;
     default:
-        return DefWindowProcA(hwnd, msg, wParam, lParam);
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 }
 
@@ -152,19 +163,20 @@ JNIEXPORT jstring JNICALL Java_vigilprobe_Host_failReason(JNIEnv* env, jclass) {
 
 // The game window and its GL context, on the calling (client) thread. Returns false without a GL context.
 JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_open(JNIEnv* env, jclass, jstring title, jint w, jint h) {
-    WNDCLASSA wc{};
+    WNDCLASSW wc{};
     wc.style = CS_OWNDC;
     wc.lpfnWndProc = gameWndProc;
-    wc.hInstance = GetModuleHandleA(nullptr);
-    wc.lpszClassName = "LWJGL";
-    RegisterClassA(&wc);
-    const char* t = env->GetStringUTFChars(title, nullptr);
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"LWJGL";
+    RegisterClassW(&wc);
+    const jchar* chars = env->GetStringChars(title, nullptr);
+    const std::wstring t(reinterpret_cast<const wchar_t*>(chars), static_cast<std::size_t>(env->GetStringLength(title)));
+    env->ReleaseStringChars(title, chars);
     RECT r{0, 0, w, h};
     AdjustWindowRect(&r, WS_POPUP, FALSE);
     // Off-screen and never activated: visible to the product's window search, out of the user's way.
-    g_hwnd = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "LWJGL", t, WS_POPUP, -32000 + 100, -32000 + 100,
-                             r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
-    env->ReleaseStringUTFChars(title, t);
+    g_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"LWJGL", t.c_str(), WS_POPUP, -32000 + 100,
+                             -32000 + 100, r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
     if (!g_hwnd) return JNI_FALSE;
     ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
     g_dc = GetDC(g_hwnd);
@@ -185,9 +197,9 @@ JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_open(JNIEnv* env, jclass, jstrin
 
 JNIEXPORT void JNICALL Java_vigilprobe_Host_pump(JNIEnv*, jclass) {
     MSG msg;
-    while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
+    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
         TranslateMessage(&msg);
-        DispatchMessageA(&msg);
+        DispatchMessageW(&msg);
     }
 }
 
@@ -196,7 +208,42 @@ JNIEXPORT void JNICALL Java_vigilprobe_Host_swap(JNIEnv*, jclass) {
     if (!g_dc) return;
     glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+    g_overlay.frames += g_overlay.in;
     SwapBuffers(g_dc);
+}
+
+// Loads the test overlay and lets it hook this module and this window; `how` as in overlay.cpp.
+JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_overlayEnter(JNIEnv* env, jclass, jstring dll, jstring how) {
+    const jchar* path = env->GetStringChars(dll, nullptr);
+    const std::wstring p(reinterpret_cast<const wchar_t*>(path), static_cast<std::size_t>(env->GetStringLength(dll)));
+    env->ReleaseStringChars(dll, path);
+    const HMODULE m = LoadLibraryW(p.c_str());
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&objectName), &self);
+    if (!m || !self) return JNI_FALSE;
+    g_overlay.enter = reinterpret_cast<decltype(g_overlay.enter)>(GetProcAddress(m, "overlayEnter"));
+    g_overlay.leave = reinterpret_cast<decltype(g_overlay.leave)>(GetProcAddress(m, "overlayLeave"));
+    g_overlay.counts = reinterpret_cast<decltype(g_overlay.counts)>(GetProcAddress(m, "overlayCounts"));
+    if (!g_overlay.enter || !g_overlay.leave || !g_overlay.counts) return JNI_FALSE;
+    const char* h = env->GetStringUTFChars(how, nullptr);
+    g_overlay.in = g_overlay.enter(h, self, g_hwnd) != FALSE;
+    env->ReleaseStringUTFChars(how, h);
+    return g_overlay.in ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL Java_vigilprobe_Host_overlayLeave(JNIEnv*, jclass) {
+    if (g_overlay.in) g_overlay.leave();
+    g_overlay.in = false;
+}
+
+// {frames shown, messages sent, messages got while the overlay was in; then overlayCounts' four}
+JNIEXPORT jlongArray JNICALL Java_vigilprobe_Host_overlayCounts(JNIEnv* env, jclass) {
+    jlong c[7] = {g_overlay.frames, g_overlay.sent, g_overlay.got};
+    if (g_overlay.counts) g_overlay.counts(reinterpret_cast<long long*>(c + 3));
+    jlongArray out = env->NewLongArray(7);
+    if (out) env->SetLongArrayRegion(out, 0, 7, c);
+    return out;
 }
 
 // V13: binds the framebuffer object for the world pass, cleared, with a fixed camera (a perspective
@@ -313,7 +360,10 @@ JNIEXPORT jstring JNICALL Java_vigilprobe_Host_glRenderer(JNIEnv* env, jclass) {
 
 // Scripted input: sent to the window (through Vigil's subclass when it is installed).
 JNIEXPORT void JNICALL Java_vigilprobe_Host_send(JNIEnv*, jclass, jint msg, jlong wParam, jlong lParam) {
-    if (g_hwnd) SendMessageA(g_hwnd, static_cast<UINT>(msg), static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam));
+    if (!g_hwnd) return;
+    const bool input = (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST);
+    g_overlay.sent += g_overlay.in && input;
+    SendMessageW(g_hwnd, static_cast<UINT>(msg), static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam));
 }
 
 // The input that reached the game since the last call, as (message, wParam) pairs.

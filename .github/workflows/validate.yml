@@ -97,7 +97,7 @@ jobs:
       # without framebuffer objects (this runner has a software OpenGL 1.1); the probe game follows Vigil's
       # real-time timers and has a job of its own.
       - name: Tests and parity instruments (every CTest but the probe game)
-        run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|failure|perf|probe_gl)$"
+        run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|probe_overlay|failure|perf|probe_gl)$"
 
       - name: Name the failed tests
         if: failure()

@@ -18,6 +18,17 @@ public final class Host {
 
     static native void swap();
 
+    /** The test overlay (tests/probe-game/overlay) hooks this game: "inline", "import", "window" or "all". */
+    static native boolean overlayEnter(String dll, String how);
+
+    static native void overlayLeave();
+
+    /**
+     * While the overlay was in: {frames shown, messages sent, messages got}, and what it saw: {frames inline, frames by
+     * import, messages, the deepest nesting of a hook in itself}.
+     */
+    static native long[] overlayCounts();
+
     static native void send(int message, long wParam, long lParam);
 
     /** (message, wParam) pairs that reached the game's window procedure since the last call. */

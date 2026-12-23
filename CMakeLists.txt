@@ -219,6 +219,9 @@ if(VIGIL_BUILD_TESTS)
         add_library(VigilProbeHost SHARED tests/probe-game/host/probe_host.cpp)
         target_include_directories(VigilProbeHost PRIVATE ${JNI_INCLUDE_DIRS})
         target_link_libraries(VigilProbeHost PRIVATE opengl32 gdi32 user32)
+        # Another overlay for it (P10_PLAN.md §4, I4).
+        add_library(VigilTestOverlay SHARED tests/probe-game/overlay/overlay.cpp)
+        target_link_libraries(VigilTestOverlay PRIVATE user32)
     else()
         message(STATUS "No JDK found: the JNI layout and forwarding tests (P9 V1, V2) are not built.")
     endif()
@@ -305,6 +308,7 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     #   runtime_probe      every script: what reaches the game, as with the C++ runtime (V3), and the tape replays (V4)
     #   runtime_probe_jni  the runtime's error handling: calls into Java fail all over it (exceptions and nulls,
     #                      chosen by a seed, vigil-jni/src/plant.rs), and each tape replays
+    #   runtime_probe_overlay  another overlay in the game, before and after Vigil (P10_PLAN.md V6)
     #   runtime_failure    D11 (V14): a panic planted in each entry restarts the runtime once and stops it at the
     #                      second; the game runs to its end. A failing start is refused and leaves the game alone
     #   runtime_perf       V15: the frame's and the world pass's cost, at most 1.10 x the C++ runtime's, frozen by machine
@@ -320,13 +324,16 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" probe ${game} --harness "${harness}"
                          --work "${CMAKE_BINARY_DIR}/runtime_probe_jni"
                          --variant jni-1 --variant jni-2 --variant jni-3 --variant jni-4)
+        add_test(NAME runtime_probe_overlay
+                 COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" probe ${game} --harness "${harness}"
+                         --overlay "$<TARGET_FILE:VigilTestOverlay>" --work "${CMAKE_BINARY_DIR}/runtime_probe_overlay")
         add_test(NAME runtime_failure
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" failure ${game} --work "${CMAKE_BINARY_DIR}/runtime_failure")
         add_test(NAME runtime_perf
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" perf ${game} --work "${CMAKE_BINARY_DIR}/runtime_perf")
         add_test(NAME runtime_probe_gl
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" gl ${game} --work "${CMAKE_BINARY_DIR}/runtime_probe_gl")
-        set_tests_properties(runtime_probe runtime_probe_jni runtime_failure runtime_perf PROPERTIES
+        set_tests_properties(runtime_probe runtime_probe_jni runtime_probe_overlay runtime_failure runtime_perf PROPERTIES
                              SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
         set_tests_properties(runtime_probe_gl PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     endif()

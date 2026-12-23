@@ -472,6 +472,8 @@ is listed last: both depend on real time, and strict replay compares them exactl
 | `runtime_parity.py replay` | `runtime_reference` | The runtime still makes the C++ runtime's calls, on 38 of its tapes (6.8 million calls). No Java or window. These tapes hold two settings that left with the C++ runtime, so their replay declares them (`replay.rs`) |
 | `runtime_parity.py probe` | `runtime_probe` | Every script and variant: the C++ runtime's events, no new CheckJNI warning, the world hook installed where it was needed, and the run's own tape replays strictly |
 | `runtime_parity.py probe --variant jni-<seed>` | `runtime_probe_jni` | The error handling: calls into Java fail all over the runtime, and each tape replays strictly |
+| `runtime_parity.py probe --overlay <VigilTestOverlay.dll>` | `runtime_probe_overlay` | Another overlay in the game (`tests/probe-game/overlay`), hooking by rewriting `gdi32!SwapBuffers`, by import, by window procedure or by all three, before or after Vigil, and leaving halfway: it sees every frame and message once, and the game's events stay the same |
+| `runtime_parity.py endure` | by hand, before a release | A script again and again for half an hour: memory, handles, threads and window objects do not grow |
 | `runtime_parity.py failure` | `runtime_failure` | A panic planted at each entry: restart once, then stop; the game goes on. Planted in the start or the initialization: the start is refused and says why |
 | `runtime_parity.py gl` | `runtime_probe_gl` | The world pass's pixels and the GL state it leaves equal `highlight-gl.txt`, on the renderer it was recorded on |
 | `runtime_parity.py perf` | `runtime_perf` | Frame and world-pass cost at most 1.10 × the C++ runtime's (`perf.json`, by renderer and processor; elsewhere the cost is only reported); the DLL's size, imports and exports |
@@ -516,7 +518,7 @@ the C++ code is `2d150be`.
 | The handshake | `vigil-handshake`, unit tests; §16's flows | Both halves understand each other, and the bytes are those the C++ runtime wrote |
 | `platform_checks.py shape` | CTest `platform_shape` | `Vigil.dll` exports `DllMain` alone, has no TLS callback, needs only the system libraries it always did, and carries four fonts, a version, a build and no path of the computer that built it |
 | `platform_checks.py unload` | CTest `platform_unload` | A start that is refused (another runtime holds the game) or fails (no Java; the runtime cannot start), each in a process of its own: the launcher hears it, nothing is left behind, the process lives on |
-| The probe game | §17 | The same DLL in a real JVM, with a window and an import table of its own |
+| The probe game | §17 | The same DLL in a real JVM, with a window and an import table of its own, also with another overlay in it (`runtime_probe_overlay`) |
 
 **When a hook scenario fails** it prints what each message did, with "WRONG" at the line. A message that goes round in circles
 would end the game, so the test breaks the circle after 200 KB of stack and says so.

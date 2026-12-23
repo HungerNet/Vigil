@@ -86,6 +86,7 @@ public final class Probe {
             return 77;
         }
         Minecraft mc = new Minecraft();
+        if (OVERLAY != null && OVERLAY[2].startsWith("before")) overlayEnters();
         System.load(dll);
         // The game runs while the runtime starts, as it does when Lunar injects it. With
         // vigil.probe.goOn (V14: a runtime that stops before it signals, or cannot start) the script runs anyway.
@@ -108,17 +109,24 @@ public final class Probe {
             }
         }
         if ((Host.signals() & 1) != 0) event("ready");
+        if (OVERLAY != null && OVERLAY[2].startsWith("after")) overlayEnters();
         timing = true;
         long longest = 0, last = System.nanoTime();
-        for (int tick = 0; tick < script.ticks + script.held; ++tick) {
-            script.tick(mc, tick);
-            if (tick == STALL_TICK) pause(STALL_MS);
-            frame(mc);
-            long now = System.nanoTime();
-            longest = Math.max(longest, now - last);
-            last = now;
-        }
+        final long until = last + MINUTES * 60000000000L;
+        do {
+            for (int tick = 0; tick < script.ticks + script.held; ++tick) {
+                script.tick(mc, tick);
+                if (OVERLAY != null && OVERLAY[2].endsWith("leaves") && tick == script.ticks / 2) Host.overlayLeave();
+                if (tick == STALL_TICK) pause(STALL_MS);
+                frame(mc);
+                long now = System.nanoTime();
+                longest = Math.max(longest, now - last);
+                last = now;
+            }
+            if (MINUTES > 0) events.clear(); // only what the process keeps counts (runtime_parity.py endure)
+        } while (last < until);
         timing = false;
+        if (OVERLAY != null) System.out.println("overlay " + java.util.Arrays.toString(Host.overlayCounts()));
         // A stalled machine reaches Vigil's timers before the script's next step (runtime_parity.py SLOW_MS).
         System.out.println("longest frame " + longest / 1000000 + " ms");
         if (glFile != null) {
@@ -152,6 +160,16 @@ public final class Probe {
     /** One long pause at a tick plays a machine that stalls (runtime_parity.py --stall). */
     private static final int STALL_TICK = Integer.getInteger("vigil.probe.stallTick", -1);
     private static final int STALL_MS = Integer.getInteger("vigil.probe.stallMs", 0);
+
+    /** Plays the script again and again for that long. */
+    private static final int MINUTES = Integer.getInteger("vigil.probe.minutes", 0);
+    /** vigil.probe.overlay = dll|how|when: another overlay "before" or "after" Vigil, "…-leaves" halfway again. */
+    private static final String[] OVERLAY =
+        System.getProperty("vigil.probe.overlay") == null ? null : System.getProperty("vigil.probe.overlay").split("\\|");
+
+    private static void overlayEnters() {
+        if (!Host.overlayEnter(OVERLAY[0], OVERLAY[1])) event("the overlay could not hook");
+    }
 
     private static void pause(int ms) {
         try {

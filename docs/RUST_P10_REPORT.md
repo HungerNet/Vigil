@@ -10,7 +10,7 @@ L32 has passed. Open after that: its own live item **L33**, and Stage 2, the gam
 | Outcome | `Vigil.dll` is a Rust library that cargo links. No C++ is left in the product |
 | What changes for the user | Characters outside the system's code page reach the game's chat (they became "?"). A game whose `main` returns ends (Vigil kept it alive). After a start that failed, starting `Vigil.exe` again in the same game says so, instead of "Vigil is already running" |
 | What was removed | `src/platform` (738 lines of C++, two C headers among them) and C ABI 10; `tests/platform` and `tests/launcher/launcher_probe.cpp` (491 lines) |
-| What was added | `vigil-handshake`, `vigil-platform`, `vigil-dll`; for tests `vigil-testgame` and `tools/ci/platform_checks.py` |
+| What was added | `vigil-handshake`, `vigil-platform`, `vigil-dll`; for tests `vigil-testgame`, `tools/ci/platform_checks.py` and the probe game's test overlay |
 | Evidence | §3 (validation), §4 (falsification), §5 (what is not proven yet) |
 
 The last commit with the C++ platform is **`2d150be`**. Its hooks already have the fixes of F5, F6, F16 and F17 (P10_PLAN §1.2).
@@ -55,7 +55,7 @@ only the characters 32 to 126, and the game gets both halves unchanged.
 | V3 | Behaviour call for call | `runtime_reference`; the probe's own tapes | Pass. 38 of 38 frozen tapes of the C++ runtime, and every probe run's own tape |
 | V4 | Handshake | `launcher_parity`; crossed: the new launcher with the C++ runtime half, and the reverse by the bytes of the block | Pass. 46 flows, 245 frames, self-check, score and strings equal to the frozen reference. The same launcher with the C++ runtime half: all equal. The block's bytes are the C++ ones, and a test holds them |
 | V5 | Refusal and failure unload cleanly | `platform_checks.py unload --runs 10` | Pass. 10 of 10 each: refused, no Java, a runtime that cannot start. The first two unload the DLL with no thread and no handle left |
-| V6 | Other tools in the chain | A test overlay in the probe game | Open, §5 |
+| V6 | Other tools in the chain | `runtime_probe_overlay`: another overlay in the probe game (`tests/probe-game/overlay`), hooking by rewriting `gdi32!SwapBuffers`, by import, by window procedure, or by all three; before or after Vigil; staying or leaving halfway | Pass, 20 runs. The overlay sees every frame and every message exactly once, no hook is nested in itself, the game's events are the expected ones, and every tape replays |
 | V7 | A panic stays inside | `runtime_failure`; the scenario "panic"; `unload`'s "panic" | Pass. Nine planted panics in the runtime: one restart, then a stop, or a refused start. In the window hook the game still gets its message |
 | V8 | OpenGL state around the swap | `runtime_probe_gl` | Pass. The world pass's pixels and the OpenGL state it leaves equal the frozen ones |
 | V9 | Cost of a frame | `runtime_perf` | Pass, within the budget of 1.10 × the frozen C++ cost |
@@ -82,8 +82,6 @@ Not planted: `thread::sleep` for `Sleep` in the loop. The two differ by less tha
 
 ## 5. What is not proven yet
 
-* **V6, other overlays**: a test overlay for the probe game, by rewriting `SwapBuffers`, by import and by window procedure, before
-  and after Vigil.
 * **V11, endurance.**
 * **CI** on the branch.
 * **L33**, the live item: a few days of normal use with the user's own overlay.
