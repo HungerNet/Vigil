@@ -77,7 +77,7 @@ mod tests {
         let mut w: Watch<Fake> = Watch::default();
         let ended = [Rc::new(Cell::new(false)), Rc::new(Cell::new(false))];
         let (a, b) = (window(1, "LWJGL", "Lunar Client 1.8.9 (x)"), window(2, "LWJGL", "Lunar Client 1.8.9 (x)"));
-        let newer = window(3, "SDL_app", "Minecraft 26.3");
+        let newer = window(3, "SDL_app", "Minecraft 27.1");
         let browser = window(4, "Chrome_WidgetWin_1", "Lunar Client 1.8.9");
         let starting = window(1, "LWJGL", "Lunar Client");
         let open = |i: usize| {
@@ -86,7 +86,7 @@ mod tests {
         };
 
         assert_eq!(w.next(&[browser.clone(), newer.clone(), starting], open(0)), None);
-        assert_eq!(w.other.as_deref(), Some("26.3"));
+        assert_eq!(w.other.as_deref(), Some("27.1"));
         let all = [browser, newer, a.clone(), b.clone()];
         assert_eq!(w.next(&all, open(0)), Some(1));
         assert_eq!(w.next(&all, open(1)), Some(2), "two games at once: one after the other");
