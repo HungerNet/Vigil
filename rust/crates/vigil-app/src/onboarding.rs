@@ -274,7 +274,11 @@ fn welcome(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
     );
     y += 22.0;
     let facts = [
-        (if status.hosted { "Connected to Lunar Client" } else { "Connected to the game" }).to_string(),
+        match (status.hosted, status.tested()) {
+            (false, _) => "Connected to the game".to_string(),
+            (true, true) => format!("Connected to {}", status.game()),
+            (true, false) => format!("Connected to {} (should work, not fully tested yet)", status.game()),
+        },
         format!("{on} checks are on"),
         "Watching starts by itself when you join a game".to_string(),
     ];

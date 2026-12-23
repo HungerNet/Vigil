@@ -240,6 +240,24 @@ pub struct RuntimeStatus {
     pub engine: EngineInfo,
     pub services: ServicesInfo,
     pub interface: InterfaceInfo,
+    /// The game Vigil is in, when it is not Lunar Client: the runtime says nothing about Lunar Client, as it always has.
+    pub other_game: Option<String>,
+}
+
+impl RuntimeStatus {
+    /// The game Vigil is in, for the user.
+    pub fn game(&self) -> &str {
+        self.other_game.as_deref().unwrap_or("Lunar Client")
+    }
+
+    /// How far Vigil was tried in that game: "tested" once a person has played whole matches in it (docs/plans/GAME_PROFILES.md, N7).
+    pub fn support(&self) -> &'static str {
+        if self.tested() { "tested" } else { "should work" }
+    }
+
+    pub fn tested(&self) -> bool {
+        self.other_game.is_none()
+    }
 }
 
 /// `TraceInfo`.
@@ -448,6 +466,9 @@ fn read_status(r: &mut Reader<'_>) -> Result<RuntimeStatus, Bad> {
         avg_micros: r.f64()?,
         peak_micros: r.f64()?,
     };
+    if !r.done() {
+        s.other_game = Some(r.string()?);
+    }
     Ok(s)
 }
 

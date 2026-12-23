@@ -48,8 +48,8 @@ The events of N3 do not need the declaring class (Vigil mostly asks that one any
 ## Order
 
 1. The table and the translator. **Done.**
-2. The launcher takes a window "Minecraft 1.8.9", and says "Minecraft 1.8.9" instead of "Lunar Client" where it means any client.
-3. Status says which game it is in, and how far Vigil was tried there: "tested" or "should work".
+2. The launcher takes a window "Minecraft 1.8.9", and says "Minecraft 1.8.9" instead of "Lunar Client" where it means any client. **Done.**
+3. Status says which game it is in, and how far Vigil was tried there: "tested" or "should work". So do the first start and the report. **Done.**
 4. N7. Until a person has played it, both say "should work".
 5. The profile as data: what a version supports, check by check. It starts with the second version (1.21.11), because 1.8.9 has one answer for all clients.
 

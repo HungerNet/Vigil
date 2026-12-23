@@ -35,6 +35,11 @@ pub fn set(naming: Naming) {
     NAMING.store(naming as u8, Ordering::Release);
 }
 
+/// The game by its names, for the user; None: Lunar Client.
+pub fn other_game() -> Option<&'static str> {
+    names().map(|n| if n.naming == Naming::Vanilla { "Vanilla" } else { "Forge" })
+}
+
 /// The table in use; None: the names are Vigil's own.
 fn names() -> Option<&'static Names> {
     static VANILLA: OnceLock<Names> = OnceLock::new();
