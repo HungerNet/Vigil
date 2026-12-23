@@ -99,6 +99,10 @@ jobs:
       - name: Tests and parity instruments (every CTest but the probe game)
         run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|failure|perf|probe_gl)$"
 
+      - name: Name the failed tests
+        if: failure()
+        run: python tools/ci/ctest_annotations.py build/Testing/Temporary/LastTest.log
+
       - name: The shipped Vigil.dll contains the Rust engine
         shell: pwsh
         run: |
