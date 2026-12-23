@@ -14,7 +14,7 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Patches `SwapBuffers` import-table slots inside the game | Draws the interface inside the game's frame | **No** for an in-game overlay; it is an IAT patch, not inline code patching |
 | Subclasses the game window (`SetWindowLongPtr`) | Routes keyboard and mouse to the menu | **No** for an in-game menu |
 | Defines small Java classes in the game's JVM | Hosts the menu screen and schedules work on the game thread | **No** |
-| HTTPS requests (identity tools only) | Denickers | Yes — off unless enabled; only for nicked players |
+| HTTPS requests (identity tools only) | Denickers | Yes — the skin denicker (Mojang) is on by default, the number denicker (Bordic) off; only for nicked players |
 
 ## Changes made in this pass
 
