@@ -193,12 +193,17 @@ jobs:
         run: |
           $game = '--dll', './harness/Release/Vigil.dll', '--host', './harness/Release/VigilProbeHost.dll', '--jobs', '2'
           $failed = @()
-          python tools/ci/runtime_parity.py probe @game --harness ./harness/cargo/release/vigil-runtime-harness.exe --work probe
+          python tools/ci/runtime_parity.py probe @game --harness ./harness/cargo/release/vigil-runtime-harness.exe --work probe | Tee-Object probe.txt
           if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The probe game was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'probe' }
-          python tools/ci/runtime_parity.py failure @game --work failure
+          python tools/ci/runtime_parity.py failure @game --work failure | Tee-Object failure.txt
           if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The failure policy was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'failure' }
           if ($failed) { throw "The probe game differs: $failed (docs/VALIDATION.md §17)." }
           exit 0
+      - name: Name the failed runs
+        if: failure()
+        run: |
+          python tools/ci/ctest_annotations.py --output probe probe.txt
+          python tools/ci/ctest_annotations.py --output failure failure.txt
 
   ui-smoke:
     name: UI smoke renders (informational)

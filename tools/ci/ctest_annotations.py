@@ -3,6 +3,7 @@
 can be read without signing in, its log cannot. Prints nothing where every test passed.
 
   ctest_annotations.py <build>/Testing/Temporary/LastTest.log
+  ctest_annotations.py --output <title> <file>    an instrument's own output: its FAIL and SKIP lines
 """
 import re
 import sys
@@ -21,7 +22,17 @@ def failed(log):
             yield name, (output.group(1) if output else block).strip()
 
 
+def of_output(title, text):
+    lines = [l[:400] for l in text.splitlines() if l.startswith(("FAIL", "SKIP", "Traceback"))]
+    if lines:
+        told = "\n".join(lines)[:LENGTH].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::error title={title}: {len(lines)} lines::{told}")
+
+
 def main():
+    if sys.argv[1] == "--output":
+        of_output(sys.argv[2], Path(sys.argv[3]).read_text(encoding="utf-8", errors="replace"))
+        return 0
     tests = list(failed(Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")))
     for name, output in tests[:MOST]:
         lines = output.splitlines()

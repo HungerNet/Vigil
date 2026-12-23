@@ -887,9 +887,10 @@ def main():
         v.add_argument(a, type=Path, required=True)
     v.add_argument("--jobs", type=int, default=2, help="tapes at once (default %(default)s; a tape has up to 256 MB)")
     args = ap.parse_args()
-    args.work = args.work.resolve()
-    if args.cmd in ("replay", "live"):
-        args.harness = args.harness.resolve()
+    # Every run has a working folder of its own, and Java loads a library by its absolute path only.
+    for name, value in vars(args).items():
+        if isinstance(value, Path):
+            setattr(args, name, value.resolve())
     return {"probe": cmd_probe, "failure": cmd_failure, "perf": cmd_perf, "gl": cmd_gl, "replay": cmd_replay,
             "live": cmd_live}[args.cmd](args)
 
