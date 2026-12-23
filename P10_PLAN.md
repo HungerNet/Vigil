@@ -166,7 +166,7 @@ Exit: every instrument passes with the C++ platform, and each has caught one pla
 1.1, 1.2 and 1.5 can be written at the same time. Each of 1.1 to 1.7 is a commit on `dev` that builds and passes its own tests; the
 last commit with both platforms is noted in the report. Then the release and **L33**.
 
-### Stage 2 — The game close (1.0-dev.37)
+### Stage 2 — The game close (1.0-dev.38)
 
 1. §3, in the form the evidence supports: the flush first, then the shutdown hook.
 2. `diagnostics.shutdownHook` (on by default) switches the Java shutdown hook off, because it is the one part that
@@ -213,7 +213,7 @@ One planted fault per kind of comparison. Each must be caught by the instrument 
 | # | Question | State |
 |---|---|---|
 | O1 | Is the game's window a Unicode window (F11)? | **Answered: yes**, and characters are lost. Read from the game's `lwjgl64.dll` and measured on a window of the same kind. The watcher of O2 saw it on the real window during L32: Unicode until Vigil 1.0-dev.35 hooked it, and not after |
-| O2 | How does the client end its process? | **Seen from outside during L32**: the window goes, and the process ends 2.4 s later with exit code 0, as after `System.exit`. The window's end reaches Vigil in any case. Whether the shutdown hook runs shows with 1.0-dev.37 (L34) |
+| O2 | How does the client end its process? | **Seen from outside during L32**: the window goes, and the process ends 2.4 s later with exit code 0, as after `System.exit`. The window's end reaches Vigil in any case. Whether the shutdown hook runs shows with 1.0-dev.38 (L34) |
 | O3 | Does the game make a new window? | **Answered: yes**, in 8 of 20 sessions. I1 has the case either way, so the cause does not matter |
 | O4 | Do antivirus programs judge a DLL linked by Rust differently? | Not by Windows Defender: a scan of both stages' builds found nothing (2026-12-22). L33 on the user's machine |
 
@@ -224,8 +224,8 @@ be sent.
 
 | Item | Release | What |
 |---|---|---|
-| **L33** | 1.0-dev.36 | **Normal use for a few days**, at least five sessions. In them, once each: fullscreen on and off five times; the menu opened and closed with the overlay that the user normally runs (this is **L12**); one character outside the code page typed into the chat field and deleted again; a second start of `Vigil.exe` in the same game. Other overlays are I4's work, not the user's |
-| **L34** | 1.0-dev.37 | Change a setting and quit within a second, once by *Quit Game* and once by closing the window: the setting is kept. The game closes as fast as before. `vigil.log` ends with *Vigil stopped* |
+| **L33** | 1.0-dev.36, 1.0-dev.37 | **Normal use for a few days**, at least five sessions. In them, once each: fullscreen on and off five times; the menu opened and closed with the overlay that the user normally runs (this is **L12**); one character outside the code page typed into the chat field and deleted again; a second start of `Vigil.exe` in the same game. Other overlays are I4's work, not the user's |
+| **L34** | 1.0-dev.38 | Change a setting and quit within a second, once by *Quit Game* and once by closing the window: the setting is kept. The game closes as fast as before. `vigil.log` ends with *Vigil stopped* |
 
 Pass for L33: no freeze, no lost input, no crash. A crash counts against Vigil when Java's crash log
 (`hs_err_pid*.log` in the game folder) names `Vigil.dll`, or when the same steps do not crash without Vigil.
