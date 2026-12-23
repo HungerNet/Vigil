@@ -23,22 +23,38 @@ namespace {
 using SwapBuffersFn = BOOL(WINAPI*)(HDC);
 
 HWND g_hwnd = nullptr;
-WNDPROC g_origWndProc = nullptr;
 SwapBuffersFn g_origSwap = nullptr;
 std::vector<void**> g_swapSlots;
 bool g_inSwap = false;
 
+// The procedure each window had before Vigil's, kept on the window itself: the game may make a new window
+// while the old one lives, or go back to one it had. It ends with the window.
+constexpr const char* kOriginalProp = "Vigil.WndProc.Original";
+
+WNDPROC originalOf(HWND hwnd) { return reinterpret_cast<WNDPROC>(GetPropA(hwnd, kOriginalProp)); }
+
 // Chain-membership probe. When another tool subclasses the window after Vigil, its procedure
 // forwards to ours, so Vigil is still in the chain and must NOT subclass again: doing so would make
 // our "original" procedure theirs, which forwards back to ours — infinite recursion. A registered
-// message posted to the window proves whether our procedure still receives messages.
+// message sent to the window proves whether our procedure still receives messages. Only a window that
+// handled the message can say no: silence (a busy, frozen or destroyed window) proves nothing.
 UINT g_probeMsg = 0;
-std::atomic<ULONGLONG> g_probeSeen{0};
-ULONGLONG g_probeSent = 0;
+std::atomic<unsigned> g_probesSeen{0};
+
+enum class Chain { In, Out, Unknown };
+
+Chain vigilInChain(HWND hwnd) {
+    if (!g_probeMsg) g_probeMsg = RegisterWindowMessageA("Vigil.WndProc.Probe");
+    if (!g_probeMsg) return Chain::Unknown;
+    const unsigned before = g_probesSeen.load();
+    DWORD_PTR ignored = 0;
+    if (!SendMessageTimeoutA(hwnd, g_probeMsg, 0, 0, SMTO_ABORTIFHUNG, 100, &ignored)) return Chain::Unknown;
+    return g_probesSeen.load() != before ? Chain::In : Chain::Out;
+}
 
 LRESULT CALLBACK hookedWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (g_probeMsg && msg == g_probeMsg) {
-        g_probeSeen = GetTickCount64();
+        ++g_probesSeen;
         return 0;   // ours; never forwarded
     }
     LRESULT result = 0;
@@ -51,7 +67,26 @@ LRESULT CALLBACK hookedWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         entry.end({tape::Bool(handled), tape::I64(static_cast<int64_t>(result))});
         if (handled) return result;
     }
-    return g_origWndProc ? CallWindowProcA(g_origWndProc, hwnd, msg, wParam, lParam) : DefWindowProcA(hwnd, msg, wParam, lParam);
+    const WNDPROC original = originalOf(hwnd);
+    return original ? CallWindowProcA(original, hwnd, msg, wParam, lParam) : DefWindowProcA(hwnd, msg, wParam, lParam);
+}
+
+// Puts Vigil's procedure in front of the window's own, which is stored first: a message may come at once.
+// 0, or the Windows error.
+DWORD subclass(HWND hwnd) {
+    const LONG_PTR hook = reinterpret_cast<LONG_PTR>(&hookedWndProc);
+    SetLastError(0);
+    const LONG_PTR current = GetWindowLongPtrA(hwnd, GWLP_WNDPROC);
+    if (current == hook) return 0;
+    if (!current || !SetPropA(hwnd, kOriginalProp, reinterpret_cast<HANDLE>(current))) {
+        const DWORD error = GetLastError();
+        return error ? error : ERROR_INVALID_FUNCTION;
+    }
+    const LONG_PTR previous = SetWindowLongPtrA(hwnd, GWLP_WNDPROC, hook);
+    if (!previous) return GetLastError();
+    // Another tool was faster than the line above.
+    if (previous != current && previous != hook) SetPropA(hwnd, kOriginalProp, reinterpret_cast<HANDLE>(previous));
+    return 0;
 }
 
 // Modules of other overlays and recorders. Their own SwapBuffers imports are left alone: Vigil
@@ -152,25 +187,22 @@ bool installWindowHook(HWND hwnd) {
     GetWindowThreadProcessId(hwnd, &pid);
     log::writef("runtime", "window hook target: hwnd=%p pid=%lu class=%s title=%s",
                 static_cast<void*>(hwnd), pid, cls, title);
-    SetLastError(0);
-    auto prev = reinterpret_cast<WNDPROC>(SetWindowLongPtrA(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&hookedWndProc)));
-    const DWORD error = GetLastError();
-    if (!prev && error != 0) {
+    if (const DWORD error = subclass(hwnd)) {
         log::writef("runtime", "window procedure hook failed: error %lu", error);
         return false;
     }
-    if (prev && prev != &hookedWndProc) g_origWndProc = prev;
-    return prev == &hookedWndProc || g_origWndProc != nullptr;
+    return true;
 }
 
 void ensureWindowHook() {
     static ULONGLONG lastWindowSearch = 0;
+    static ULONGLONG lastProbe = 0;
     const ULONGLONG now = GetTickCount64();
     if (!g_hwnd || now - lastWindowSearch >= 1000) {
         lastWindowSearch = now;
         if (HWND current = findGameWindow(); current && current != g_hwnd) {
             g_hwnd = current;
-            g_origWndProc = nullptr;
+            lastProbe = 0;
             char cls[64] = {};
             char title[256] = {};
             GetClassNameA(current, cls, sizeof(cls));
@@ -179,31 +211,18 @@ void ensureWindowHook() {
                         static_cast<void*>(current), cls, title);
         }
     }
-    if (!g_hwnd) return;
+    if (!g_hwnd || !IsWindow(g_hwnd)) return;   // a closed game, or one between two windows
     auto cur = reinterpret_cast<WNDPROC>(GetWindowLongPtrA(g_hwnd, GWLP_WNDPROC));
-    if (cur != &hookedWndProc && g_origWndProc) {
-        // Someone subclassed after us. If our procedure still receives messages we are in the chain
-        // (they forward to us) and must leave it alone; re-hook only once a probe goes unanswered.
-        if (!g_probeMsg) g_probeMsg = RegisterWindowMessageA("Vigil.WndProc.Probe");
-        if (g_probeSent == 0 || now - g_probeSent > 2000) {
-            if (g_probeSent != 0 && g_probeSeen.load() < g_probeSent) {
-                log::write("runtime", "window procedure: probe unanswered, Vigil left the chain; re-hooking");
-                g_probeSent = 0;
-            } else {
-                g_probeSent = now;
-                PostMessageA(g_hwnd, g_probeMsg, 0, 0);
-                return;
-            }
-        } else {
-            return;
-        }
-    }
     if (cur != &hookedWndProc) {
-        SetLastError(0);
-        auto prev = reinterpret_cast<WNDPROC>(
-            SetWindowLongPtrA(g_hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&hookedWndProc)));
-        const DWORD error = GetLastError();
-        if (!prev && error != 0) {
+        if (originalOf(g_hwnd)) {
+            // Someone subclassed after us. If our procedure still receives messages we are in the chain
+            // (they forward to us) and must leave it alone.
+            if (now - lastProbe < 2000) return;
+            lastProbe = now;
+            if (vigilInChain(g_hwnd) != Chain::Out) return;
+            log::write("runtime", "window procedure: Vigil left the chain; re-hooking");
+        }
+        if (const DWORD error = subclass(g_hwnd)) {
             static ULONGLONG lastFailureLog = 0;
             if (now - lastFailureLog >= 2000) {
                 log::writef("runtime", "window procedure re-hook failed: error %lu", error);
@@ -211,14 +230,15 @@ void ensureWindowHook() {
             }
             return;
         }
-        if (prev && prev != &hookedWndProc) g_origWndProc = prev;
-        else if (!g_origWndProc) g_origWndProc = cur;
         log::write("runtime", "window procedure hooked");
     }
 }
 
 void removeWindowHook() {
-    if (g_hwnd && g_origWndProc) SetWindowLongPtrA(g_hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_origWndProc));
+    if (const WNDPROC original = g_hwnd ? originalOf(g_hwnd) : nullptr) {
+        SetWindowLongPtrA(g_hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(original));
+        RemovePropA(g_hwnd, kOriginalProp);
+    }
     g_hwnd = nullptr;
 }
 

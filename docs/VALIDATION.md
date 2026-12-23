@@ -25,6 +25,7 @@ the build it was recorded from.
 | Toolkit (§14), interface (§15) | The pixels, focus, labels, workflows and declarations of the C++ interface; its own failure handling | `toolkit_parity.py`, `page_parity.py`, `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py` | Every build with OpenGL framebuffer objects; CI: the declarations and the Rust tests |
 | Launcher (§16) | `Vigil.exe` does and draws what the C++ launcher did | `launcher_parity.py`, `cargo test -p vigil-launcher` | Every build, CI (frames skipped) |
 | Game runtime (§17) | The runtime makes the C++ runtime's calls to the game, call for call; `Vigil.dll` works in a real JVM; its failure policy and cost | `runtime_parity.py`, `runtime_fixtures.py`, `transport_parity.py`, `tests/jni` | Every build with a JDK and a window; CI: everything but the probe game, which is informational there |
+| Input hook (P10) | Every window message reaches Vigil and the game once: with other tools in the chain, on a new or an earlier window, while the game is busy | `tests/platform/hook_scenarios.cpp` (CTest `platform_hooks`) | Every build, CI |
 | Self-check | `Vigil.exe` embeds the runtime of the same version and build | `Vigil.exe --self-check` | CI (build and publish) |
 | UI smoke | Every page renders | `vigil-app-preview --shot` | CI (informational) |
 | Preview review | Layout, language and motion look right | `vigil-app-preview` | Each UI change, by hand |

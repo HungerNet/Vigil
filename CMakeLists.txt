@@ -177,6 +177,14 @@ if(VIGIL_BUILD_TESTS)
         target_include_directories(${t} PRIVATE "${VIGIL_GENERATED_DIR}")
     endforeach()
 
+    # RUST_PLAN.md P10 (P10_PLAN.md §4, I1): the input hook (src/platform/hooks.cpp, compiled into the test) on
+    # real windows: other tools on top of it, new windows, a game that is busy. Every message reaches Vigil and
+    # the game once.
+    add_executable(VigilHookScenarios tests/platform/hook_scenarios.cpp)
+    target_link_libraries(VigilHookScenarios PRIVATE user32 gdi32 opengl32)
+    add_test(NAME platform_hooks COMMAND VigilHookScenarios)
+    set_tests_properties(platform_hooks PROPERTIES TIMEOUT 120)
+
     # RUST_PLAN.md P8: the launcher instruments (tools/ci/launcher_parity.py, P8_PLAN.md §4). Vigil.exe
     # (the Rust launcher, which every build with the DLL makes) against the frozen references recorded
     # from the C++ launcher (tests/fixtures/launcher-reference): --version, the self-check on intact and
