@@ -123,7 +123,7 @@ out of sight, and connects to the next game too.
 
 * **Installing.** No installer: Vigil installs itself. The first start asks "install" or "only run this time". Installing copies it to a fixed
   folder of the user (no administrator rights), makes the Start menu entry and an entry in Windows' list of apps to remove it. The one
-  file that is downloaded stays the only one. *(Proposed; the user decides.)*
+  file that is downloaded stays the only one.
 * **Starting with the game.** An option: Vigil starts with Windows, waits as a tray icon, and connects to every supported game. One waiting Vigil per
   user; several games at once; "not now" and "never for this one".
 * **Updating.** Vigil asks GitHub for the newest release, shows what is new, and replaces itself on a click; the old version stays for a way
@@ -208,7 +208,7 @@ Status shows which one it is.
 
 ## 5. One Vigil, two ways in
 
-The first plan was *AutoStart*: a mod that finds and starts Vigil.exe, which then connects. Proposed instead (the user decides, §8): Vigil's own background start (step 3)
+The first plan was *AutoStart*: a mod that finds and starts Vigil.exe, which then connects. Instead, Vigil's own background start (step 3)
 does the same for every client, with or without a mod loader, so such a mod would add nothing on Windows.
 
 | | Vigil (the program) | Vigil (the mod) |
@@ -230,15 +230,28 @@ does the same for every client, with or without a mod loader, so such a mod woul
 
 ### Signing (Windows)
 
-Not worth 300 dollars, and not needed to go on. A signature does not end the SmartScreen warning at once either: Windows builds up trust over
+Not worth 300 dollars, and not needed to go on. **SignPath Foundation is the way to try first.** A signature does not end the SmartScreen warning at once either: Windows builds up trust over
 time. What there is (read 2026-12-23):
 
 | Way | Price | Conditions |
 |---|---|---|
 | None, as today | 0 | Checksums on the release page; the warning stays |
-| SignPath Foundation | 0 | Open-source licence (Vigil has none yet); the publisher shown is SignPath; no software that gets around the protections of the system it runs on: whether loading into a game counts is to be asked |
+| SignPath Foundation | 0 | See below; the publisher shown is SignPath Foundation |
 | Certum, for open source | about 49 euros | Open source, not commercial; a person's name as publisher |
 | Azure Artifact Signing | 9.99 dollars a month | Persons only in the USA and Canada |
+
+**SignPath and programs that load themselves into others** (its [terms](https://signpath.org/terms) and [project list](https://signpath.org/projects), read
+2026-12-23). No case was found of a project refused, or a certificate withdrawn, for that. The list holds several that do it: me3 (loads mods into
+FromSoftware's games), OpenSpeedy (changes a game's speed), asdf-overlay (overlays in games), Pengu Loader (League of Legends). What stands in the way is
+something else:
+
+* **Reputation**: "we cannot sign binaries based on source code that nobody knows". Vigil is new; this is the likeliest reason for a no.
+* **"No hacking tools"**: nothing that gets around the protections of the system it runs on. Vigil does not, and the application says so
+  first: what is loaded where, no other program touched, nothing hidden, how to remove it.
+* **To do before applying**: a licence (done), a way to uninstall (step 3), a privacy policy that names every service asked (Urchin,
+  Bordic, GitHub), a page "Code signing policy", two-factor sign-in for everyone with write access, and a release in the form to be signed.
+
+Apply after step 3 is released. If the answer is no: checksums as today, or Certum.
 
 The mod is not a program that Windows checks at its start, so it does not need one.
 
@@ -269,12 +282,11 @@ Each is measured before and after; a change that brings nothing measurable is dr
 ## 8. Decisions
 
 Decided 2026-12-23: 1.21.11 before the 26 versions; Fabric and NeoForge too; self-updating; the first start in four steps with a sample
-alert; no certificate for hundreds of dollars.
+alert; no certificate for hundreds of dollars; Vigil installs itself; "tested" and "should work" as levels of support; a program and a mod with the same library
+instead of AutoStart; the source under GPL-3.0.
 
 Open, for the user:
 
-1. Vigil installs itself, instead of an installer (step 3).
-2. Two ways in instead of AutoStart (§5).
-3. Two levels of support (step 8).
-4. A licence for the source. Without one nobody may use it, and the free signature is out of reach.
-5. Later: a Mac to test on.
+1. Before the mod is published: an extra permission beside the GPL that allows others to combine Vigil with Minecraft, which is not free
+   software. Many GPL mods have one; without it, others may not be sure whether they can pass on a changed Vigil mod.
+2. Later: a Mac to test on.
