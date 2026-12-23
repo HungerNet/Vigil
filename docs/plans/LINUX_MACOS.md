@@ -1,7 +1,7 @@
 # Linux and macOS (ROADMAP.md, step 9)
 
-Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 to X4 are done and X5 is written for Linux: Vigil
-plays in the real 26.1.2 and 26.4.1 on Linux (GitHub's computer, a virtual screen, no graphics card), loaded by the test's Java. Next: the mod in the real game.
+Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 to X4 are done, and X5 for Linux: Vigil
+plays in the real 26.1.2 and 26.4.1 on Linux (GitHub's computer, a virtual screen, no graphics card), loaded by the test's Java. As a mod it plays there with Fabric too.
 
 ## The idea
 
@@ -93,6 +93,7 @@ bridge with jumps were not always noticed. The same happens now and then on Wind
 
 **X5 as it is written**: the mod's file can carry the library for Linux beside the one for Windows (`make_mod.py --so`), and its Java part takes the one for the
 system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil needs Minecraft 26.1.2 or later: before that the game cannot draw its picture. In an
-earlier one it says so in its log and does not start.
+earlier one it says so in its log and does not start. On 2026-12-23 it was tried with Fabric in the real 26.1.2 and 26.4.1: 47 of 48 as expected in each; the bot that
+bridges with jumps was not noticed, at 30 frames a second.
 
 Before it is given to anyone: a library built on an older Linux. Built on GitHub's newest it asks for a C library (GLIBC 2.43) that most computers do not have yet.
