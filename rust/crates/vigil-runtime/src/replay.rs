@@ -27,9 +27,9 @@
 use crate::env::Platform;
 use crate::game::{bootstrap, runtime, world_render};
 use crate::{log, paths, sys};
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use vigil_app::wire::{Bad, Reader, Writer};
 use vigil_jni::jni::Jni;
 use vigil_jni::record;
@@ -38,41 +38,48 @@ use vigil_jni::session::{Exchange, Inward, Outcome, Session, Stop};
 use vigil_jni::tape::{Tape, Value, tag};
 use vigil_jni::taps::{callback as cb, entry, platform as pop};
 
-/// The replayed tape's build declared the switches of the C++ runtime. Set by [`run`] only.
-static OLD_SWITCHES: AtomicBool = AtomicBool::new(false);
-
-/// Whether the registry declares the two removed switches (module docs): never outside a replay.
-pub(crate) fn old_switches() -> bool {
-    OLD_SWITCHES.load(Ordering::Relaxed)
-}
-
-/// The replayed tape's build saved nothing when the game's window closed (up to 1.0-dev.36). Set by [`run`] only.
-static NO_SAVE_AT_CLOSE: AtomicBool = AtomicBool::new(false);
-
-/// Whether the runtime saves when the game's window closes: always, but for the replay of an older tape.
-pub(crate) fn saves_at_close() -> bool {
-    !NO_SAVE_AT_CLOSE.load(Ordering::Relaxed)
-}
-
-/// The replayed tape's build told the engine the old world's context until the new world's sidebar was read (up to
-/// 1.0-dev.36). Set by [`run`] only.
-static CONTEXT_STAYS: AtomicBool = AtomicBool::new(false);
-
-/// Whether a world change ends the context the engine is told: always, but for the replay of an older tape.
-pub(crate) fn context_ends_with_world() -> bool {
-    !CONTEXT_STAYS.load(Ordering::Relaxed)
-}
-
 /// The list of settings that this runtime declares. One more with every setting that is added; a tape without a number has the first.
 ///
 /// 2: `ui.toastSize`, `ui.hintsSeen`
 pub(crate) const SETTINGS: u32 = 2;
 
-static TAPE_SETTINGS: AtomicU32 = AtomicU32::new(SETTINGS);
+/// What the build that recorded a tape did differently from this one.
+#[derive(Clone, Copy, Debug)]
+struct Build {
+    /// It declared the two switches of the C++ runtime (module docs).
+    old_switches: bool,
+    /// It saves when the game's window closes. Not up to 1.0-dev.36.
+    saves_at_close: bool,
+    /// A world change ends the context the engine is told. Up to 1.0-dev.36 the old one stayed until the new world's sidebar was read.
+    context_ends_with_world: bool,
+    settings: u32,
+}
+
+impl Build {
+    const THIS: Build =
+        Build { old_switches: false, saves_at_close: true, context_ends_with_world: true, settings: SETTINGS };
+}
+
+thread_local! {
+    /// Set by [`run`] only, for the thread that replays: everywhere else it is this build.
+    static BUILD: Cell<Build> = const { Cell::new(Build::THIS) };
+}
+
+pub(crate) fn old_switches() -> bool {
+    BUILD.get().old_switches
+}
+
+pub(crate) fn saves_at_close() -> bool {
+    BUILD.get().saves_at_close
+}
+
+pub(crate) fn context_ends_with_world() -> bool {
+    BUILD.get().context_ends_with_world
+}
 
 /// Whether the settings that came with list `n` are declared: always, but for the replay of an older tape.
 pub(crate) fn has_settings_of(n: u32) -> bool {
-    TAPE_SETTINGS.load(Ordering::Relaxed) >= n
+    BUILD.get().settings >= n
 }
 
 /// The builds that declared them: up to 1.0-dev.34.
@@ -330,11 +337,12 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
     if let (Some(v), Some(b)) = (tape.header_field("vigil"), tape.header_field("build")) {
         crate::ui_host::set_identity(&v, &b);
     }
-    OLD_SWITCHES.store(had_old_switches(tape.header_field("vigil").as_deref()), Ordering::Relaxed);
-    NO_SAVE_AT_CLOSE.store(tape.header_field("savesAtClose").is_none(), Ordering::Relaxed);
-    CONTEXT_STAYS.store(tape.header_field("contextEndsWithWorld").is_none(), Ordering::Relaxed);
-    let settings = tape.header_field("settings").and_then(|n| n.parse().ok()).unwrap_or(1);
-    TAPE_SETTINGS.store(settings, Ordering::Relaxed);
+    BUILD.set(Build {
+        old_switches: had_old_switches(tape.header_field("vigil").as_deref()),
+        saves_at_close: tape.header_field("savesAtClose").is_some(),
+        context_ends_with_world: tape.header_field("contextEndsWithWorld").is_some(),
+        settings: tape.header_field("settings").and_then(|n| n.parse().ok()).unwrap_or(1),
+    });
     paths::set_override(Some(data.clone()));
     record::set_data_root(&data);
     // The replay's own stops unwind quietly; any other panic is reported as the runtime's.
@@ -436,6 +444,9 @@ mod tests {
         assert_eq!((out.entries, out.calls), (1, 227));
         let config = std::fs::read_to_string(work.join("data").join("config.json")).expect("config");
         assert_eq!(config, r#"{"a":"x\ny"}"#);
+        // That tape's build is this thread's only: another test, or the game, is not told of it.
+        assert!(!has_settings_of(SETTINGS));
+        assert!(std::thread::spawn(|| has_settings_of(SETTINGS) && saves_at_close()).join().unwrap());
 
         // A different log line is the first difference.
         let out = run(no_jvm_tape("startup failed: something else"), &work).expect("replay");
