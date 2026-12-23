@@ -1,8 +1,8 @@
 # Vigil in a real Minecraft
 
 The probe game ([tests/probe-game](../probe-game)) is a stand-in: it has what we know of the game. Here Vigil runs in the game itself,
-1.21.11 ([MC_1_21_11.md](../../docs/plans/MC_1_21_11.md), M2b), and 26.1.2 to 26.4.1 ([MC_26.md](../../docs/plans/MC_26.md)). By hand and on
-Windows; not on GitHub.
+1.21.11 ([MC_1_21_11.md](../../docs/plans/MC_1_21_11.md), M2b), and 26.1.2 to 26.4.1 ([MC_26.md](../../docs/plans/MC_26.md)). Not part of CTest:
+by hand on Windows, or on one of GitHub's computers, where it is slow (about 30 frames a second).
 
 ```powershell
 python tests\real-game\get.py 1.21.11 --to C:\games\test --runtime   # about 500 MB, once; --fabric or --neoforge for those
