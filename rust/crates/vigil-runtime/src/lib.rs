@@ -16,6 +16,7 @@ pub mod fixtures;
 pub mod game;
 pub mod host;
 pub mod host_parity;
+pub mod java;
 pub mod log;
 pub mod names;
 pub mod paths;

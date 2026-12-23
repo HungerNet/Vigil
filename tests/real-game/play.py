@@ -4,6 +4,7 @@
   play.py LAUNCH.json --dll Vigil.dll --harness vigil-runtime-harness.exe --work DIR [--java java.exe] [--javac javac.exe] [--only NAME …]
           [--game-draws]
   play.py LAUNCH.json --mod Vigil-mod.jar …
+  xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (26 and later), on a screen of its own
 
 get.py writes LAUNCH.json. Two clients start, one opens a world of its own to this computer, the other joins it. Vigil is loaded into
 the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
@@ -30,7 +31,10 @@ import threading
 import time
 from pathlib import Path
 
-import windows
+if sys.platform == "win32":
+    import windows
+else:
+    import linux as windows
 
 HERE = Path(__file__).resolve().parent
 PORT = 25599
@@ -435,6 +439,7 @@ def main() -> int:
     extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
     if args.game_input:
         extra["VIGIL_INPUT_FROM_GAME"] = "1"
+    if args.game_input or sys.platform != "win32":
         settings["ui.menuKey"] = MENU_KEY
     clients = [Client(n, launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra)
                for n in (1, 2)]

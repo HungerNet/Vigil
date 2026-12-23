@@ -98,6 +98,8 @@ fn install(hooks: Hooks) -> bool {
     picture::set_native(native_draw as *const () as usize);
     input::set_native(native_input as *const () as usize);
     vigil_ui::gfx::set_backend(picture::backend);
+    #[cfg(not(windows))]
+    sys::java::serve();
     runtime::install(Box::new(hooks));
     true
 }

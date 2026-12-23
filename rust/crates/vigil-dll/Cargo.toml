@@ -7,10 +7,13 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+vigil-runtime = { path = "../vigil-runtime" }
+
+# What is Windows' own: the hooks, and the agreement with Vigil.exe.
+[target.'cfg(windows)'.dependencies]
 vigil-handshake = { path = "../vigil-handshake" }
 vigil-jni = { path = "../vigil-jni" }
 vigil-platform = { path = "../vigil-platform" }
-vigil-runtime = { path = "../vigil-runtime" }
 
 [lib]
 name = "vigil_dll"

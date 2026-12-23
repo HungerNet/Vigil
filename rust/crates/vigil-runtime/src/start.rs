@@ -44,7 +44,8 @@ pub fn start(dll_path: &Path, install: impl FnOnce() -> bool) -> bool {
     let mut line = format!("runtime {VERSION} (build {BUILD_ID}) loaded from ").into_bytes();
     line.extend_from_slice(&sys::ansi(dll_path));
     log::write(b"vigil", &line);
-    if config.as_deref().is_some_and(record_tape) {
+    // Without Windows the game itself brings keys and frames, which no tape can hold.
+    if cfg!(windows) && config.as_deref().is_some_and(record_tape) {
         start_tape(&data, config.as_deref());
     }
     if failure::planted() == Some(entry::START) {

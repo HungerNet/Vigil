@@ -11,7 +11,9 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import platform
 import subprocess
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -19,6 +21,15 @@ MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 ASSETS = "https://resources.download.minecraft.net"
 FABRIC = "https://meta.fabricmc.net/v2/versions/loader"
 NEOFORGE = "https://maven.neoforged.net/{}/net/neoforged/neoforge"
+# This system, as Mojang names it: for libraries, for its Java, and the program in that.
+SYSTEM, JAVAS, JAVA = {
+    "win32": ("windows", "windows-x64", "bin/java.exe"),
+    "linux": ("linux", "linux", "bin/java"),
+    "darwin": ("osx", "mac-os-arm64" if platform.machine() == "arm64" else "mac-os", "jre.bundle/Contents/Home/bin/java"),
+}[sys.platform]
+# Libraries of the same system for other processors.
+OTHERS = {"windows": ("windows-arm64", "windows-x86"), "linux": ("aarch_64", "linux-arm64"),
+          "osx": ("macos", "x86_64") if platform.machine() == "arm64" else ("arm64", "aarch_64")}[SYSTEM]
 RUNTIMES = "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"
 
 
@@ -44,12 +55,12 @@ def fetch(url: str, path: Path, digest: str) -> int:
     return len(data)
 
 
-def for_windows(library: dict) -> bool:
-    if any(library["name"].endswith(x) for x in (":natives-windows-arm64", ":natives-windows-x86")):
+def for_this_system(library: dict) -> bool:
+    if len(library["name"].split(":")) > 3 and library["name"].endswith(OTHERS):
         return False
     allowed = not library.get("rules")
     for rule in library.get("rules", []):
-        if rule.get("os", {}).get("name", "windows") == "windows":
+        if rule.get("os", {}).get("name", SYSTEM) == SYSTEM:
             allowed = rule["action"] == "allow"
     return allowed and "artifact" in library.get("downloads", {})
 
@@ -96,8 +107,8 @@ def neoforge(version: str, root: Path, java: str) -> tuple[list[Path], dict]:
 
 
 def runtime(component: str, to: Path) -> tuple[list, Path]:
-    """The files of Mojang's Java for Windows, and its java.exe."""
-    about = json.loads(read(RUNTIMES))["windows-x64"][component][0]
+    """The files of Mojang's Java for this system, and its program."""
+    about = json.loads(read(RUNTIMES))[JAVAS][component][0]
     listed = read(about["manifest"]["url"])
     if sha1(listed) != about["manifest"]["sha1"]:
         raise SystemExit("the list of Java's files is not the one its publisher describes")
@@ -107,7 +118,7 @@ def runtime(component: str, to: Path) -> tuple[list, Path]:
     for name in raw:
         if not (home / name).resolve().is_relative_to(home):
             raise SystemExit(f"{name} would be written outside of {home}")
-    return [(f["url"], home / name, f["sha1"]) for name, f in raw.items()], home / "bin/java.exe"
+    return [(f["url"], home / name, f["sha1"]) for name, f in raw.items()], home / JAVA
 
 
 def main() -> None:
@@ -125,7 +136,7 @@ def main() -> None:
     fetch(entry["url"], description, entry["sha1"])
     game = json.loads(description.read_text(encoding="utf-8"))
 
-    libraries = [e["downloads"]["artifact"] for e in game["libraries"] if for_windows(e)]
+    libraries = [e["downloads"]["artifact"] for e in game["libraries"] if for_this_system(e)]
     libs = root / "libs"
     jobs = [(a["url"], libs / a["path"], a["sha1"]) for a in libraries]
     client, names = game["downloads"]["client"], game["downloads"].get("client_mappings")
@@ -153,6 +164,10 @@ def main() -> None:
         brings, java = runtime(game["javaVersion"]["component"], args.to.resolve() / "java")
     with concurrent.futures.ThreadPoolExecutor(12) as pool:
         size = sum(pool.map(lambda j: fetch(*j), first + jobs + brings))
+    if java:
+        for program in java.parent.parent.glob("**/*"):
+            if program.parent.name == "bin" or program.name in ("jexec", "jspawnhelper"):
+                program.chmod(0o755)
     print(f"{len(first) + len(jobs) + len(brings)} files, {size / 1e6:.1f} MB downloaded")
     jars, own_start = [p for _, p, _ in first + jobs if p.suffix == ".jar"], {}
     if args.neoforge:
