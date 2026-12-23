@@ -7,8 +7,8 @@ game closes.
 
 **Status: Stage 1 is done and on `dev`** ([report](docs/RUST_P10_REPORT.md)): `Vigil.dll` is Rust and the C++ platform is removed.
 P9 is complete (L32 passed on 2026-12-22). 1.0-dev.36 is released (2026-12-22, `f054a0e`), and with
-the fixes 1.0-dev.37 (2026-12-23, `0a266f1`). Open: **L33**, two of five sessions done. The code of
-Stage 2 is done on the branch `p10-close`; it merges after L33.
+the fixes 1.0-dev.37 (2026-12-23, `0a266f1`). Open: **L33**, two of five sessions done, and **L34**. The code of
+Stage 2 is 1.0-dev.38, released on the user's word before L33 was through; the sessions left count on it as well.
 
 The facts in §1 were checked against the tree at commit `725c616`, after P9's last stage. *Measured* marks what an experiment
 showed on Windows 11 build 26300 with Rust 1.98.1. What the logs of the user's own sessions show is marked *logs* (20 sessions,
@@ -228,7 +228,7 @@ be sent.
 
 | Item | Release | What |
 |---|---|---|
-| **L33** | 1.0-dev.36, 1.0-dev.37 | **Normal use for a few days**, at least five sessions. In them, once each: fullscreen on and off five times; the menu opened and closed with the overlay that the user normally runs (this is **L12**); one character outside the code page typed into the chat field and deleted again; a second start of `Vigil.exe` in the same game. Other overlays are I4's work, not the user's |
+| **L33** | 1.0-dev.36 to 1.0-dev.38 | **Normal use for a few days**, at least five sessions. In them, once each: fullscreen on and off five times; the menu opened and closed with the overlay that the user normally runs (this is **L12**); one character outside the code page typed into the chat field and deleted again; a second start of `Vigil.exe` in the same game. Other overlays are I4's work, not the user's |
 | **L34** | 1.0-dev.38 | Change a setting and quit within a second, once by *Quit Game* and once by closing the window: the setting is kept. The game closes as fast as before. `vigil.log` ends with *Vigil stopped* |
 
 Pass for L33: no freeze, no lost input, no crash. A crash counts against Vigil when Java's crash log

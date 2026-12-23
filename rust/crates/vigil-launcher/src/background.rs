@@ -227,7 +227,7 @@ pub fn run() {
     let exe = sys::exe_path().1;
     let mine = |p: &Places| install::installed(p, &exe, &env.version, &env.build) == Installed::This;
     let places = Places::product().filter(mine);
-    let source = Source::product().filter(|_| places.is_some());
+    let source = places.is_some().then(Source::product);
     let updates = source.is_some();
     let daily = source.map(|s| Daily::new(s, &env.version, &env.data_dir, Duration::from_secs(90)));
     let background = Background::new(env, None, daily);

@@ -5,7 +5,7 @@ The last phase of the migration ([RUST_PLAN.md](../RUST_PLAN.md) §7). Plan: [P1
 **Stage 1, the port and the removal: done, released as 1.0-dev.36 on 2026-12-22** (`f054a0e`, the download checked).
 Open: its own live item **L33**.
 
-**Stage 2, the game close: the code is done, on the branch `p10-close`. It is not released.** It merges after L33; §6.
+**Stage 2, the game close: released as 1.0-dev.38 (2026-12-23, `680f67d`).** §6. Open: **L34**.
 
 | | |
 |---|---|
