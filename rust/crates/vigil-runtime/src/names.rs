@@ -1084,7 +1084,10 @@ mod tests {
             (Naming::Mojang264, "net/minecraft/client/gui/GuiPipeline"),
         ] {
             let names = Names::of(naming);
-            let (_, _, methods) = parts(&in_their_names(&names, VIGIL_PICTURE).unwrap());
+            // (In 26.1.2 everything it uses is called as Vigil calls it: nothing to translate.)
+            let theirs = in_their_names(&names, VIGIL_PICTURE);
+            assert_eq!(theirs.is_none(), naming == Naming::Mojang2612);
+            let (_, _, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_PICTURE));
             assert!(methods.contains(&format!("pipeline ()L{pipeline};")), "{naming:?}: {methods:?}");
             assert!(methods.contains("bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"), "{methods:?}");
             let (classes, uses, methods) = parts(&in_their_names(&names, VIGIL_TOASTS).unwrap());

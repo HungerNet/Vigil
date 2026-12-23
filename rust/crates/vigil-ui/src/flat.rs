@@ -70,6 +70,7 @@ impl Flat {
     /// A shape without dents, as quads. `turn`: which way round its corners go.
     fn shape(&mut self, corners: &[Vertex], turn: f32, clip: Option<Clip>) {
         let mut corners = match clip {
+            Some(clip) if clip.w <= 0 || clip.h <= 0 => return,
             Some(clip) => cut(corners, clip),
             None => corners.to_vec(),
         };
