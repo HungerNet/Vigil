@@ -604,7 +604,7 @@ Use Vigil as usual for a few days, at least five sessions. Once in them:
 **Pass:** no freeze, no lost input, no crash. A crash counts against Vigil when Java's crash log (`hs_err_pid*.log` in the game
 folder) names `Vigil.dll`, or when the same steps do not crash without Vigil. If it fails, 1.0-dev.35 reads the same files.
 
-**Result:** not run yet; 1.0-dev.36 is not released.
+**Result:** open; 1.0-dev.36 is released since 2026-12-22.
 
 ### 6.15 The game close (L34, RUST_PLAN P10 Stage 2)
 

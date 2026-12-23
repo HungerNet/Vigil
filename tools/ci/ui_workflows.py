@@ -163,7 +163,8 @@ FILES = ("marks.json", "settings.txt", "records.txt", "actions.txt")
 
 
 def run(cmd):
-    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # The import's file name is the profile's export time in local time: always the zone of the reference.
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, TZ="CST6CDT"))
     return r.returncode, r.stdout.decode("utf-8", "replace")
 
 

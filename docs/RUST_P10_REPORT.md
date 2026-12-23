@@ -2,7 +2,7 @@
 
 The last phase of the migration ([RUST_PLAN.md](../RUST_PLAN.md) §7). Plan: [P10_PLAN.md](../P10_PLAN.md).
 
-**Stage 1, the port and the removal: done and on `dev`** since P9's live item L32 passed (2026-12-22). **It is not released.**
+**Stage 1, the port and the removal: done, released as 1.0-dev.36 on 2026-12-22** (`f054a0e`, the download checked).
 Open: its own live item **L33**.
 
 **Stage 2, the game close: the code is done, on the branch `p10-close`. It is not released.** It merges after L33; §6.
@@ -62,7 +62,7 @@ only the characters 32 to 126, and the game gets both halves unchanged.
 | V8 | OpenGL state around the swap | `runtime_probe_gl` | Pass. The world pass's pixels and the OpenGL state it leaves equal the frozen ones |
 | V9 | Cost of a frame | `runtime_perf` | Pass, within the budget of 1.10 × the frozen C++ cost |
 | V10 | The DLL's shape | `platform_checks.py shape` | Pass. Exports `DllMain` alone; no TLS callback; the same 11 system libraries; four fonts; 5 277 184 bytes (5 308 928 with the C++ platform) |
-| V11 | Endurance | `runtime_parity.py endure`: the match script again and again for 30 minutes | Pass. From the second quarter to the last: memory 452 to 452 MB, handles 1 039 to 1 040, threads 29, GDI objects 12, USER objects 10. The runtime never failed. Java's own threads and memory are fixed at the start, so what grows is not Java's. P10_PLAN asks for two hours: §5 |
+| V11 | Endurance | `runtime_parity.py endure`: the match script again and again for two hours | Pass (2026-12-22, Stage 2's DLL). From the second quarter to the last: memory 450 to 452 MB, handles 1 040, threads 29, GDI objects 12, USER objects 10. The runtime never failed. Java's own threads and memory are fixed at the start, so what grows is not Java's. |
 | V12 | Game close | `runtime_ends` | Pass, §6 |
 | V13 | Gates | A fresh copy in CI's configuration; CI itself | Pass: every CTest, format and lints; GitHub's Validate on `7074c1f`, with the probe game |
 
@@ -85,7 +85,6 @@ Not planted: `thread::sleep` for `Sleep` in the loop. The two differ by less tha
 
 ## 5. What is not proven yet
 
-* **V11 over two hours.** 30 minutes are proven.
 * **L33**, the live item: a few days of normal use with the user's own overlay.
 
 ## 6. Stage 2: the game close

@@ -27,6 +27,7 @@ use super::utilities_runtime::UtilitiesRuntime;
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
 use crate::declarations::{register_engine_settings, register_interface_settings, register_runtime_settings};
 use crate::env::{Env, Platform};
+use crate::game::failure;
 use crate::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use crate::registry::Settings;
 use crate::services::{DriverState, ServicesCaller, ServicesDriver};
@@ -826,7 +827,7 @@ impl Runtime {
             c.sampler.sample(env, mc, &mut frame, &mut world_changed, &observe)
         };
         if sampled {
-            crate::game::failure::plant_inside_pump();
+            failure::plant_inside(failure::entry::PUMP);
         }
         if world_changed {
             c.host.world_changed();
@@ -834,12 +835,13 @@ impl Runtime {
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
             c.utilities.on_world_changed(caller);
             c.services.reset_game();
+            c.context.world_changed();
             c.pending_world_change = true;
         }
         if sampled {
             frame.time_ms = now;
-            frame.context = if allowed { c.context.context() } else { GameContext::Unknown };
-            frame.context_detail = if allowed { c.context.detail().to_vec() } else { Vec::new() };
+            let (context, detail) = if allowed { c.context.of_this_world() } else { (GameContext::Unknown, &b""[..]) };
+            (frame.context, frame.context_detail) = (context, detail.to_vec());
             frame.chat = std::mem::take(&mut c.pending_chat);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
@@ -1079,18 +1081,21 @@ impl Runtime {
         }
         c.frames_in_window += 1;
         if !c.launcher_signaled {
-            c.launcher_signaled = true;
             logf(b"runtime", format!("UI render path active (window={render_window:016X}, size={w}x{h})"));
             log::write(b"vigil", b"Vigil ready");
             app!(self, show_activation());
-            self.core.activation_chat_pending = true;
+            failure::plant_inside(failure::entry::SWAP_BUFFERS);
             self.core.env.signal_launcher();
+            // Last: after a failure on the way here the next frame does it.
+            self.core.launcher_signaled = true;
+            self.core.activation_chat_pending = true;
         }
         let hud = self.core.on("alerts.toast");
         let now = now_ms();
         let c = &mut self.core;
         let engine = EngineRef::of(&mut c.host);
         let available = self.ui.available();
+        failure::plant_inside(failure::entry::SWAP_BUFFERS);
         app!(self, render(engine, w, h, now, hud));
         if available {
             self.core.host.note_external_change();
@@ -1179,6 +1184,7 @@ impl Runtime {
                     return (true, 0);
                 }
                 let fast_buy = self.core.on("utilities.fastBuy");
+                failure::plant_inside(failure::entry::WINDOW_MESSAGE);
                 (self.core.utilities.input.on_mouse(fast_buy, msg), 0)
             }
             WM_MOUSEWHEEL => {

@@ -81,6 +81,7 @@ fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
     header.set("build", Value::str(BUILD_ID));
     header.set("runtime", Value::str("rust"));
     header.set("savesAtClose", Value::str("yes"));
+    header.set("contextEndsWithWorld", Value::str("yes"));
     header.set("os", Value::str(os));
     header.set("commandLine", Value::str(command_line));
     if let Some(text) = config {
@@ -198,7 +199,7 @@ mod tests {
     fn the_header_is_what_the_platform_wrote() {
         let h = tape_header("10.0.1", r#"a "b""#, Some(b"{\"x\":\t\xc3\xa9}\r\n"));
         let head = format!(
-            r#"{{"vigil":"{VERSION}","build":"{BUILD_ID}","runtime":"rust","savesAtClose":"yes","os":"10.0.1","#
+            r#"{{"vigil":"{VERSION}","build":"{BUILD_ID}","runtime":"rust","savesAtClose":"yes","contextEndsWithWorld":"yes","os":"10.0.1","#
         );
         assert_eq!(h, head.clone() + r#""commandLine":"a \"b\"","config":"{\"x\":\té}\r\n"}"#);
         assert_eq!(tape_header("10.0.1", "c", None), head + r#""commandLine":"c"}"#);

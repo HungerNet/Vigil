@@ -11,6 +11,7 @@ use super::chat_language::HighlightStyle;
 use super::class_finder::find_class;
 use super::jvm::globals;
 use super::mc::{resolve_field, resolve_field_flex, resolve_instance_method, resolve_static_method};
+use crate::game::failure;
 use crate::{clock, log};
 use std::ffi::CStr;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -95,9 +96,11 @@ fn state() -> MutexGuard<'static, State> {
 }
 
 /// The runtime's restart (D11): the world pass's bindings are resolved again (the hook classes and the
-/// installed hook stay).
+/// installed hook stay), at once.
 pub fn drop_bindings() {
-    state().cache = Cache::default();
+    let mut st = state();
+    st.cache = Cache::default();
+    st.last_try_at = 0;
 }
 
 /// The native entry points the hook classes bind (`Java_VigilRenderGlobal_nativeAfterRenderEntities`,
@@ -120,16 +123,30 @@ fn clamp_hitbox_line_width(thickness: i32) -> f32 {
     thickness.clamp(1, 10) as f32
 }
 
-fn hitbox_begin_draw_pass(line_width: f32) {
-    gl::glPushAttrib(gl::ENABLE_BIT | gl::LINE_BIT | gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
-    gl::glEnable(gl::BLEND);
-    gl::glBlendFunc(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
-    gl::glLineWidth(line_width);
-    gl::glDisable(gl::TEXTURE_2D);
-    gl::glDisable(gl::LIGHTING);
-    gl::glDisable(gl::FOG);
-    gl::glEnable(gl::DEPTH_TEST);
-    gl::glDepthMask(1);
+/// The highlight's OpenGL state. Dropped, the game's is back, also when a panic ends the pass: the game would draw on
+/// without textures, light and fog.
+struct DrawPass;
+
+impl DrawPass {
+    fn begin(line_width: f32) -> DrawPass {
+        gl::glPushAttrib(gl::ENABLE_BIT | gl::LINE_BIT | gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
+        let pass = DrawPass;
+        gl::glEnable(gl::BLEND);
+        gl::glBlendFunc(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
+        gl::glLineWidth(line_width);
+        gl::glDisable(gl::TEXTURE_2D);
+        gl::glDisable(gl::LIGHTING);
+        gl::glDisable(gl::FOG);
+        gl::glEnable(gl::DEPTH_TEST);
+        gl::glDepthMask(1);
+        pass
+    }
+}
+
+impl Drop for DrawPass {
+    fn drop(&mut self) {
+        gl::glPopAttrib();
+    }
 }
 
 fn channel(rgb: i32, shift: i32) -> f32 {
@@ -1147,7 +1164,7 @@ pub fn render_suspect_highlights(env: &dyn Jni, mc: Obj, thickness: f64, query: 
     if env.exception_check() {
         env.exception_clear();
     }
-    let mut begun = false;
+    let mut pass = None;
     for i in 0..count {
         let entity = env.call_object_method(player_list, h.mid_list_get, &[Arg::I(i)]);
         if entity.is_null() || env.exception_check() {
@@ -1177,9 +1194,8 @@ pub fn render_suspect_highlights(env: &dyn Jni, mc: Obj, thickness: f64, query: 
         let t = f64::from(partial_ticks);
         let interp: [f64; 3] = std::array::from_fn(|k| lerp(last[k], pos[k], t));
         let [ix, iy, iz] = interp;
-        if !begun {
-            hitbox_begin_draw_pass(clamp_hitbox_line_width(thickness as i32));
-            begun = true;
+        if pass.is_none() {
+            pass = Some(DrawPass::begin(clamp_hitbox_line_width(thickness as i32)));
         }
         let render = [ix - vx, iy - vy, iz - vz];
         let (drawn, r) = draw_team_colored_box_vanilla(
@@ -1194,6 +1210,7 @@ pub fn render_suspect_highlights(env: &dyn Jni, mc: Obj, thickness: f64, query: 
             partial_ticks,
             rgb,
         );
+        failure::plant_inside(failure::entry::RENDER_ENTITIES);
         if drawn && fill > 0.0 {
             gl::glDepthMask(0);
             draw_filled_relative_slab(r, rgb, fill);
@@ -1217,9 +1234,7 @@ pub fn render_suspect_highlights(env: &dyn Jni, mc: Obj, thickness: f64, query: 
         }
         env.delete_local_ref(entity);
     }
-    if begun {
-        gl::glPopAttrib();
-    }
+    drop(pass);
     if !self_.is_null() {
         env.delete_local_ref(self_);
     }

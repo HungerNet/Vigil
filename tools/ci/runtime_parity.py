@@ -119,9 +119,15 @@ ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "
 # The runtime fails before it drives (V14): the start is refused, and vigil.log says why.
 REFUSED_STARTS = {"start": "startup failed: the runtime could not be started",
                   "initialize": "startup failed: the runtime could not initialize"}
-# One panic in the middle of the pump (`-n`: in its nth frame). The restart must bring everything back: the game gets
-# what it gets without a panic (GitHub issue 5).
-INSIDE_PUMP = ["inside-pump", "inside-pump-60"]
+# One panic in the middle of an entry's work (`-n`: the nth time it gets there). The restart must bring everything
+# back: the game gets what it gets without a panic (GitHub issue 5).
+INSIDE = ["inside-pump", "inside-pump-60",
+          "inside-swap-buffers",  # in the first frame, before the launcher is told that Vigil is ready
+          "inside-swap-buffers-60", "inside-window-message", "inside-client-pump"]
+# A window message in whose handling Vigil fails goes to the game: here the first click of the shop's two, which Fast
+# Buy would have taken.
+INSIDE_INSTEAD = {"inside-window-message": ("click window=3 slot=19 button=2 mode=3", ["input 513 1", "input 514 0"])}
+INSIDE_HIGHLIGHT = "inside-render-entities-30"  # the same in the highlight's drawing (gl)
 # A program Vigil cannot run in (Starts.java): what vigil.log says. Vigil waits 45 s first.
 IMPOSSIBLE_STARTS = {"no-window": "startup failed: game window was not found after retries",
                      "not-minecraft": "startup failed: Minecraft class was not found after retries"}
@@ -762,12 +768,16 @@ def run_failure(args, print, classes, panic):
         if (data / "logs" / "runtime.log").exists() else ""
     restarts = log.count("the runtime failed in ")
     stops = log.count("the runtime failed again in ")
-    if panic in INSIDE_PUMP:
+    if panic in INSIDE:
         expected = expected_lines("bedwars", "mcp", "events")
+        if panic in INSIDE_INSTEAD:
+            taken, passed = INSIDE_INSTEAD[panic]
+            i = expected.index(taken)
+            expected[i:i + 1] = passed
         if (restarts, stops) != (1, 0) or events != expected:
             print(f"FAIL {tag}: {restarts} restarts and {stops} stops, not one and none; events: {events}")
             return 1
-        print(f"ok   {tag}: restarted once; the game got what it gets without a failure ({len(events)} events)")
+        print(f"ok   {tag}: restarted once; the game got what it should ({len(events)} events)")
         return 0
     restarted = f"the runtime failed in {panic} " in log
     stopped = stops > 0
@@ -809,7 +819,7 @@ def cmd_failure(args):
 
     results = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for result, lines in pool.map(one, args.entry or [*IMPOSSIBLE_STARTS, *INSIDE_PUMP, *ENTRIES, *REFUSED_STARTS]):
+        for result, lines in pool.map(one, args.entry or [*IMPOSSIBLE_STARTS, *INSIDE, *ENTRIES, *REFUSED_STARTS]):
             print("\n".join(lines), flush=True)
             results.append(result)
     if SKIP in results:
@@ -1150,6 +1160,27 @@ def cmd_gl(args):
         return 1
     print(f"ok   world-pass GL: {len(frames)} frames ({drawn} drawing) equal to the C++ runtime's in pixels and GL "
           f"state; {got[0]}")
+    return gl_after_panic(args, classes, got)
+
+
+def gl_after_panic(args, classes, without):
+    """One panic in the middle of the highlight's drawing: that frame lacks what was still to be drawn (and keeps the
+    colour set last, which every frame leaves behind); the game's GL state is back, and each later frame is as without
+    the panic."""
+    code, events, _, data = run_probe(args, classes, "bedwars", "mcp", INSIDE_HIGHLIGHT)
+    gl, log = data.parent / "gl.txt", data / "logs" / "runtime.log"
+    if code != 0 or not gl.exists() or events != expected_lines("bedwars", "mcp", "events"):
+        print(f"FAIL world-pass GL with a panic: exit {code}; events: {events}")
+        return 1
+    restarts = log.read_text(encoding="utf-8", errors="replace").count("the runtime failed in render-entities ")
+    got = gl.read_text(encoding="utf-8").splitlines()
+    differ = [i for i, (a, b) in enumerate(zip(without, got)) if a != b]
+    if restarts != 1 or len(got) != len(without) or len(differ) != 1:
+        print(f"FAIL world-pass GL with a panic: {restarts} failures in runtime.log (1 expected); {len(got) - 1} frames "
+              f"({len(without) - 1} expected); {len(differ)} differ in pixels or GL state from the run without it "
+              f"(1 expected: the frame that failed), at lines {differ[:5]}")
+        return 1
+    print("ok   world-pass GL with a panic in the middle of a frame: only that frame differs")
     return 0
 
 
@@ -1177,7 +1208,7 @@ def main():
     f = sub.add_parser("failure")
     for a in ("--dll", "--host", "--work"):
         f.add_argument(a, type=Path, required=True)
-    f.add_argument("--entry", action="append", choices=[*INSIDE_PUMP, *ENTRIES, *REFUSED_STARTS, *IMPOSSIBLE_STARTS])
+    f.add_argument("--entry", action="append", choices=[*INSIDE, *ENTRIES, *REFUSED_STARTS, *IMPOSSIBLE_STARTS])
     f.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     q = sub.add_parser("perf")
     for a in ("--dll", "--host", "--work"):
