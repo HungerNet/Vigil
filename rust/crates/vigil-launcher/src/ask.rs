@@ -21,7 +21,7 @@ pub struct Setting {
     pub version: String,
     /// The waiting Vigil's name (`background::NAME`).
     pub waiting: String,
-    /// Where new versions come from. None: Vigil does not look for any, and does not speak of it.
+    /// Where new versions come from. None: Vigil does not look for any, and does not speak of it. Without a key it says where to get one.
     pub source: Option<Source>,
 }
 
@@ -52,6 +52,8 @@ pub enum Next {
     Connect,
     /// Starts the installed program and closes.
     Start(PathBuf),
+    /// Opens the address in the browser and closes.
+    Open(String),
     Close,
 }
 
@@ -150,12 +152,19 @@ impl Ask {
         match (id, self.kind) {
             (BUTTON_CLOSE, _) | (BUTTON_NOT, Kind::Remove | Kind::Update | Kind::Told) => Next::Close,
             (BUTTON_NOT, Kind::Install) => Next::Connect,
+            (BUTTON_DO, Kind::Update) if self.by_hand().is_some() => Next::Open(self.by_hand().unwrap_or_default()),
             (BUTTON_DO, Kind::Install | Kind::Remove | Kind::Update) => {
                 self.start();
                 Next::Stay
             }
             _ => Next::Stay,
         }
+    }
+
+    /// The page with the new version, when Vigil may not install it by itself.
+    fn by_hand(&self) -> Option<String> {
+        let source = self.setting.source.as_ref().filter(|s| s.key.is_none())?;
+        Some(source.page_of(self.offer.as_ref()?))
     }
 
     fn start(&mut self) {
@@ -211,19 +220,16 @@ impl Ask {
         self.page.busy.clear();
         match done {
             Some(Ok(Done::Looked(offer))) => {
-                let (headline, text, buttons) = match &offer {
-                    None => ("Vigil is up to date", self.page.text.clone(), vec![(BUTTON_CLOSE, "Close")]),
-                    Some(_) => (
-                        "A new version",
-                        "A running game keeps its Vigil until it is started again.".to_string(),
-                        vec![(BUTTON_NOT, "Not now"), (BUTTON_DO, "Update")],
-                    ),
+                let signed = self.setting.source.as_ref().is_some_and(|s| s.key.is_some());
+                self.page = match &offer {
+                    None => Page {
+                        headline: "Vigil is up to date".to_string(),
+                        text: self.page.text.clone(),
+                        buttons: vec![(BUTTON_CLOSE, "Close")],
+                        ..Page::default()
+                    },
+                    Some(o) => new_version(o, signed),
                 };
-                self.page = Page { headline: headline.to_string(), text, buttons, ..Page::default() };
-                if let Some(o) = &offer {
-                    self.page.headline = format!("Vigil {}", o.version);
-                    self.page.lines = o.news.clone();
-                }
                 self.offer = offer;
                 Next::Stay
             }
@@ -258,6 +264,24 @@ fn end_the_old_one(s: &Setting) {
     }
 }
 
+fn new_version(offer: &Offer, signed: bool) -> Page {
+    let (text, action) = if signed {
+        ("A running game keeps its Vigil until it is started again.", "Update")
+    } else {
+        (
+            "Download it and start it. It then offers to replace this Vigil. Settings, records and history stay as they are.",
+            "Open page",
+        )
+    };
+    Page {
+        headline: format!("Vigil {} is available", offer.version),
+        text: text.to_string(),
+        lines: offer.news.clone(),
+        buttons: vec![(BUTTON_NOT, "Not now"), (BUTTON_DO, action)],
+        ..Page::default()
+    }
+}
+
 /// The last page. `kept`: the data is still there; `left`: what could not be removed.
 fn removed(data: &Path, kept: bool, left: &[PathBuf]) -> Page {
     let mut text = Vec::new();
@@ -288,7 +312,7 @@ pub fn samples() -> Vec<(&'static str, Page)> {
         registry: install::Registry::Memory(Default::default()),
         data: user.join("Vigil"),
     };
-    let source = Some(Source { releases: String::new(), key: [0; 64] });
+    let source = Some(Source { releases: String::new(), key: Some([0; 64]) });
     let setting =
         Setting { places, exe: user.join("Vigil.exe"), version: "1.0".into(), waiting: String::new(), source };
     let without = Setting { source: None, ..setting.clone() };
@@ -299,19 +323,14 @@ pub fn samples() -> Vec<(&'static str, Page)> {
         ("page-installing", Page { busy: "Installing".into(), ..install.clone() }),
         ("page-install", install),
         ("page-install-without-updates", page(Ask::at_start(&without, &Installed::Nothing))),
-        ("page-update", Page {
-            headline: "Vigil 1.0-dev.38".into(),
-            text: "A running game keeps its Vigil until it is started again.".into(),
-            lines: vec![
+        ("page-update-by-hand", new_version(&Offer { version: "1.0-dev.40".into(), ..Offer::default() }, false)),
+        ("page-update", new_version(&Offer { version: "1.0-dev.38".into(), news: vec![
                 "A first start in four steps, with a sample alert to try".into(),
                 "Fixed: the game could crash when another tool, such as an overlay, also listened to the game's input".into(),
                 "Fixed: letters from other alphabets typed in chat no longer arrive as question marks".into(),
                 "The settings that few people need have a section of their own".into(),
                 "This does not fit".into(),
-            ],
-            buttons: vec![(BUTTON_NOT, "Not now"), (BUTTON_DO, "Update")],
-            ..Page::default()
-        }),
+            ], ..Offer::default() }, true)),
         (
             "page-replace-failed",
             Page { problem: locked.into(), ..page(Ask::at_start(&setting, &Installed::Older("1.0-dev.36".into()))) },
@@ -379,7 +398,7 @@ mod tests {
     #[test]
     fn the_choice_to_look_for_new_versions_is_kept() {
         let (root, mut s) = setting("look");
-        s.source = Some(Source { releases: String::new(), key: [0; 64] });
+        s.source = Some(Source { releases: String::new(), key: None });
         for looks in [true, false] {
             let mut ask = Ask::at_start(&s, &Installed::Nothing).unwrap();
             assert!(ask.page.boxes[1].on);
@@ -391,6 +410,25 @@ mod tests {
             let again = Ask::at_start(&s, &Installed::Older("1".into())).unwrap();
             assert_eq!(again.page.boxes[1].on, looks);
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn without_a_key_the_page_with_the_new_version_is_opened() {
+        let (root, mut s) = setting("by-hand");
+        for (key, next) in [(None, Next::Open("a/tag/2.0".into())), (Some([0; 64]), Next::Stay)] {
+            s.source = Some(Source { releases: "a".into(), key });
+            let offer = Offer { version: "2.0".into(), ..Offer::default() };
+            let page = new_version(&offer, key.is_some());
+            let mut ask = Ask { setting: s.clone(), kind: Kind::Update, page, job: None, offer: Some(offer) };
+            assert_eq!(ask.clicked(BUTTON_DO), next);
+            assert_eq!(ask.job.is_some(), key.is_some(), "only with a key something is fetched");
+            // (It writes its log into the folder that is removed below.)
+            if let Some(job) = ask.job {
+                let _ = job.join();
+            }
+        }
+        assert!(!s.places.program.exists());
         std::fs::remove_dir_all(root).unwrap();
     }
 
