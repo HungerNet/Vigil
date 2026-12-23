@@ -35,7 +35,8 @@ for byte, tolerance 0):
              and the waiting Vigil never load into the same game twice; a second waiting Vigil ends, and `--stop` ends the first
   update     a server on this computer offers versions: only one that is newer, signed with the right key, complete and able to
              run takes the program's place; after everything else the old program is there, unchanged; the waiting Vigil
-             looks once a day, only if the player wants it, and tells of a version once
+             looks once a day, only if the player wants it, and tells of a version once. Without a key it tells of one all the
+             same and installs nothing
   score      the game-window score of every line of tests/launcher/score_corpus.txt
   catalog    every user-visible string of the C++ launcher (catalog.txt) appears in the Rust sources
   perf       the Rust launcher's frame cost over every scene may be at most 1.10x the C++ launcher's: the
@@ -756,7 +757,8 @@ class Releases:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def offer(self, version: str, exe: bytes, file: bytes) -> None:
-        self.files = {"/latest/download/Vigil.update": file, f"/download/{version}/Vigil-{version}.exe": exe}
+        sums = f"{hashlib.sha256(exe).hexdigest()}  Vigil-{version}.exe\n".encode()
+        self.files = {"/latest/download/Vigil.update": file, "/latest/download/SHA256SUMS": sums, f"/download/{version}/Vigil-{version}.exe": exe}
 
 
 def inst_update(t: Tools, a) -> None:
@@ -843,24 +845,46 @@ def inst_update(t: Tools, a) -> None:
             fail(f"update, {name}: {w}")
     page.cut = 0
 
+    # A Vigil without a key asks for the version's name alone, and never installs anything.
+    for name, offered, sums, code, says in [
+        ("a newer one", "99.0", None, 1, "Without a key, Vigil installs no new version by itself."),
+        ("an older one", "0.1", None, 3, "nothing newer"),
+        ("a page instead of an answer", "99.0", b"<html>Sign in to the wireless network</html>", 1, "GitHub's answer does not name a version."),
+    ]:
+        page.offer(offered, exe, offer_of(exe, offered))
+        if sums:
+            page.files["/latest/download/SHA256SUMS"] = sums
+        page.asked.clear()
+        place = work / f"no-key-{offered}-{code}-{bool(sums)}"
+        place.mkdir()
+        (place / "Vigil.exe").write_bytes(old)
+        r = run([*t.rust.cmd, "--update", page.address, "--key", "none", "--version", version, "--program", str(place)], timeout=90)
+        said = r.stdout.decode().strip()
+        good_end = (r.returncode, said, page.asked) == (code, says, ["/latest/download/SHA256SUMS"]) and [p.name for p in place.iterdir()] == ["Vigil.exe"]
+        print(f"  without a key, {name}: {said if good_end else 'failed'}")
+        if not good_end or (place / "Vigil.exe").read_bytes() != old:
+            fail(f"update, without a key, {name}: exit {r.returncode}, said {said!r}, asked for {page.asked}, left {[p.name for p in place.iterdir()]}")
+
     # The waiting Vigil.
     page.offer("99.0", exe, offer_of(exe, "99.0"))
-    more = ["--releases", page.address, "--key", sign_update.public_key(keys[0])]
+    key = sign_update.public_key(keys[0])
     told = "note Vigil 99.0 is available | Click to see what is new."
     day = 24 * 3600
     for name, memory, asks, tells in [
         ("wanted, a day ago", {"looksForUpdates": True, "lookedAt": time.time() - day - 60}, True, True),
+        ("without a key, a day ago", {"looksForUpdates": True, "lookedAt": time.time() - day - 60}, True, True),
         ("wanted, an hour ago", {"looksForUpdates": True, "lookedAt": time.time() - 3600}, False, False),
         ("wanted, told already", {"looksForUpdates": True, "lookedAt": 0, "told": "99.0"}, True, False),
         ("not wanted", {"looksForUpdates": False, "lookedAt": 0}, False, False),
         ("never asked", None, False, False),
     ]:
         page.asked.clear()
-        w = Waiting(t, "look-" + name.replace(" ", "-").replace(",", ""), more, memory)
+        mine = "none" if name.startswith("without") else key
+        w = Waiting(t, "look-" + name.replace(" ", "-").replace(",", ""), ["--releases", page.address, "--key", mine], memory)
         try:
             w.expect(*([WAITS, told] if tells else [WAITS]))
             w.close()
-            if page.asked != (["/latest/download/Vigil.update"] if asks else []):
+            if page.asked != ([f"/latest/download/{'SHA256SUMS' if mine == 'none' else 'Vigil.update'}"] if asks else []):
                 raise RuntimeError(f"asked for {page.asked}")
             kept = json.loads((w.work / "data" / "launcher.json").read_text(encoding="utf-8")) if memory else {}
             if asks and (time.time() - kept["lookedAt"] > 60 or kept["told"] != "99.0" or not kept["looksForUpdates"]):
