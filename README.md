@@ -167,6 +167,7 @@ docs/            architecture, validation, release process, audits and reports
 
 Vigil is free software: you may use, study, change and share it under the [GNU General Public License, version 3](LICENSE)
 (`GPL-3.0-only`). Whoever passes on a changed version must pass on its source under the same license. It comes without any warranty.
+An [additional permission](ADDITIONAL_PERMISSION.md) allows combining Vigil with Minecraft and its mod loaders, and passing that on.
 
 Copyright © 2026 the Vigil authors.
 
