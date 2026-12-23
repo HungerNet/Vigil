@@ -32,8 +32,9 @@ mod and leaves the others' alone, so one file serves all:
   games that start together cannot get half a file.
 * Whatever goes wrong is one line in the game's log, `[Vigil] …`, and the game starts without Vigil. So it is on Linux and macOS until step 9.
 
-**Java 24 and later** warn when a mod loads a library of its own ("restricted method … `System::load`"). The library is loaded all the same. A later Java is to
-refuse it unless the game is started with `--enable-native-access`, which Minecraft's own libraries need too.
+**Java 24 and later** warn when a program loads a library of its own ("restricted method … `System::load`"), and a later one is to refuse it, unless the
+program was started with `--enable-native-access`. Minecraft starts itself with `--enable-native-access=ALL-UNNAMED` since 26.1.2 (read in Mojang's version
+files), because its own libraries need it. That covers Fabric's mods. NeoForge gives each mod a named module, which it may not cover: to be seen in M2 and M4.
 
 ## What is different in the library
 
