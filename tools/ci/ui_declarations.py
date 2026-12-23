@@ -4,8 +4,9 @@
 `vigil-app-preview --declarations` writes the declaration of every setting of the engine and of the interface
 (vigil-runtime/src/declarations.rs) in registry order: key, type, label, group, flags, default, range,
 choices, tooltip, warning. tests/fixtures/ui-reference/settings-declarations.txt is that output of the
-1.0-dev.28 preview, before the C++ interface was removed. Any difference is a failure: a changed
-declaration is a change to the settings file format and to the Settings page.
+1.0-dev.28 preview, before the C++ interface was removed, with one intended change since: the skin denicker
+is off by default (1.0-dev.37). Any difference is a failure: a changed declaration is a change to the
+settings file format and to the Settings page.
 
     python tools/ci/ui_declarations.py --preview build/cargo/release/vigil-app-preview.exe --work build/ui-declarations
 """

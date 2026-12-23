@@ -13,6 +13,7 @@ Rust services.
 | `nick-pool.txt` | (frozen) The nick-skin pool as the C++ set held it (count, sorted hashes) | the same; the `features` suite observes a nicked player in every pool skin |
 
 An intended change of a setting or a text function changes its file by hand in the same reviewed change.
+So far: the skin denicker is off by default (1.0-dev.37, `settings.json`).
 
 **The one documented divergence.** `parsers.txt` holds one line on which MSVC's `std::regex` threw
 `regex_error` (`error_complexity`) inside `parseBedBreak`: about a thousand `bed #` candidates with no

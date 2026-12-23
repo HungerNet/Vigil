@@ -188,7 +188,7 @@ fn register_identity_settings(s: &mut Settings) {
     let i = s.add_bool(
         "identity.skinDenick",
         "Skin denicker",
-        true,
+        false,
         "Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts \
          Mojang's public profile service.",
     );
