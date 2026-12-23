@@ -3,6 +3,9 @@
 Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 to X4 are done, and X5 for Linux: Vigil
 plays in the real 26.1.2 and 26.4.1 on Linux (GitHub's computer, a virtual screen, no graphics card), loaded by the test's Java. As a mod it plays there with Fabric too.
 
+**Decided on 2026-12-23: on Linux and macOS there is only the Vigil mod, no injection** for now. Java's own attach mechanism would be a way to injection
+there, if that changes.
+
 ## The idea
 
 **Ask the game, not the system.** On Windows, Vigil takes everything from the system: the call that shows a frame, the window's messages, the clipboard. Written
@@ -66,7 +69,6 @@ the texts are equally wide up to rounding.
 | X3 | Input through Vigil's `Screen` and the size through `Window`, for 26 on Windows too, behind a switch | `play.py` with it: menu, search, scrolling, typing |
 | X4 | The library for Linux: `JNI_OnLoad`, the network, sounds and folders through Java | `play.py` in Fabric under Linux (Windows' own Linux, or GitHub's computer with a virtual screen) |
 | X5 | The mod's file with three libraries: Windows, Linux, macOS (both processors in one) | `mod_checks.py` on each system |
-| X5b | Without a mod loader: a small starter for Linux that finds the game and has its Java load Vigil, through Java's own attach mechanism. Vanilla first, then what Lunar Client allows. Not tried yet; a launcher can switch the mechanism off | `play.py` in Vanilla under Linux, started that way |
 | X6 | macOS | A person with a Mac. GitHub's Macs can compile it and run the tests, but not show the game |
 
 **X3 as it is written** ([input.rs](../../rust/crates/vigil-runtime/src/game/modern/input.rs), [VigilInputScreen.java](../../java/src/VigilInputScreen.java)): the menu's
