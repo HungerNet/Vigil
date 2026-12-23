@@ -29,7 +29,8 @@ VERSION = "1.8.9"
 FORGE = "1.8.9-11.15.1.2318-1.8.9"
 FORGES = "https://maven.minecraftforge.net/"
 LIBRARIES = "https://libraries.minecraft.net/"
-MENU_KEY, WM_CLOSE = 0x78, 0x10  # F9
+MENU_KEY = 0x78  # F9
+WM_SYSCOMMAND, SC_CLOSE = 0x112, 0xF060  # what a window's X sends; LWJGL 2 takes no other
 
 
 # ── The game ─────────────────────────────────────────────────────────────────────────────────────
@@ -243,7 +244,7 @@ class Test:
 def closes(t: Test, args: argparse.Namespace, game: subprocess.Popen, window: int) -> None:
     """The window's X, and the game has to end."""
     began = time.monotonic()
-    windows.user.PostMessageW(window, WM_CLOSE, 0, 0)
+    windows.user.PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE, 0)
     try:
         game.wait(30)
     except subprocess.TimeoutExpired:
@@ -344,7 +345,9 @@ def main() -> int:
     t = Test(work)
     t.data.mkdir()
     settings = {"general.anyServer": True, "identity.skinDenick": False, "ui.menuKey": MENU_KEY, "highlight.enabled": True,
-                "data.journal": True}
+                "data.journal": True, "diagnostics.recordTape": True,
+                # (What these checks measured is in detections.log then.)
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "noslow", "speed")}}
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
     files = bring(args.to, args.forge)
     server = Server()

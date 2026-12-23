@@ -146,6 +146,10 @@ class Server:
             for z in range(-6, 7):
                 self.send(0x21, self._chunk(x, z))
         self.listed(me.bytes, name)
+        # As in a match on Hypixel, everybody has a team: whoever has the player's own is not judged, and so far Vigil takes two players
+        # without any team for a team as well.
+        self.team("blue", "\u00a79", [name])
+        self.team("red", "\u00a7c", [])
         self.send(0x08, struct.pack(">dddffb", 8.5, GROUND, 8.5, 0, 10, 0))
         self.board("BED WARS", ["Red: 3"])
         self.joined.set()
@@ -177,6 +181,10 @@ class Server:
         for n, line in enumerate(lines):
             self.send(0x3C, text(line) + b"\0" + text("side") + varint(n + 1))
 
+    def team(self, name: str, color: str, members: list[str]) -> None:
+        self.send(0x3E, text(name) + b"\0" + text(name) + text(color) + text("") + b"\0" + text("always") + b"\x0f"
+                  + varint(len(members)) + b"".join(map(text, members)))
+
     def say(self, line: str) -> None:
         self.send(0x02, text(json.dumps({"text": line})) + b"\0")
 
@@ -187,6 +195,7 @@ class Server:
         """That long, 20 steps a second; how many steps came late."""
         fixed = lambda v: math.floor(v * 32)  # noqa: E731
         self.listed(p.uuid, p.name)
+        self.send(0x3E, text("red") + b"\3" + varint(1) + text(p.name))
         time.sleep(0.3)
         at = [fixed(p.x), fixed(p.y), fixed(p.z)]
         self.send(0x0C, varint(p.id) + p.uuid + struct.pack(">iiiBBh", *at, angle(p.yaw), angle(p.pitch), p.held) + self._metadata(p))
