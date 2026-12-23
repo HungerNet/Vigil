@@ -186,13 +186,7 @@ fn identity_tools(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let st = host::identity_stats(ctx.host);
     let nicked = host::identity_nicked(ctx.host).len();
     let mut y = y;
-    section_header(
-        ctx.ui,
-        x + 4.0,
-        y,
-        "IDENTITY TOOLS",
-        "denickers \u{b7} only for nicked players, only when you turn them on",
-    );
+    section_header(ctx.ui, x + 4.0, y, "IDENTITY TOOLS", "denickers \u{b7} only for nicked players");
     y += 24.0;
     let gap = 14.0f32;
     let cw = (w - gap) * 0.5;
@@ -244,7 +238,8 @@ fn identity_tools(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     ];
     let mut tallest = 0f32;
     for (i, tool) in tools.iter().enumerate() {
-        let opt_h: f32 = tool.options.iter().flatten().map(|&s| setting_row_height(ctx.settings, s)).sum();
+        let opt_h: f32 =
+            tool.options.iter().flatten().map(|&s| setting_row_height(ctx.ui, ctx.settings, s, cw - 30.0)).sum();
         let ch = 150.0 + opt_h;
         tallest = maxf(tallest, ch);
         let rc = Rect::new(x + (cw + gap) * i as f32, y, cw, ch);
@@ -373,7 +368,11 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let mut y = top + off;
     let gap = 14.0f32;
     let cw = (area.w - 8.0 - gap) * 0.5;
-    let ch = 262.0f32;
+    // The cards are equally high: with the option whose description takes the most lines.
+    let mut ch = 262.0f32;
+    for i in list.iter().flat_map(|u| u.options.iter().flatten()) {
+        ch = maxf(ch, 208.0 + setting_row_height(ctx.ui, ctx.settings, *i, cw - 30.0));
+    }
     for (i, u) in list.iter().enumerate() {
         let rc = Rect::new(area.x + (cw + gap) * (i % 2) as f32, y + (ch + gap) * (i / 2) as f32, cw, ch);
         utility_card(ctx, u, rc, &live);
@@ -383,7 +382,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     y = identity_tools(ctx, area.x, y + 6.0, area.w - 8.0) + gap;
 
     if let Some(a) = k(ctx, "utilities.announce") {
-        let c = Rect::new(area.x, y, area.w - 8.0, 52.0 + setting_row_height(ctx.settings, a));
+        let row_h = setting_row_height(ctx.ui, ctx.settings, a, area.w - 42.0);
+        let c = Rect::new(area.x, y, area.w - 8.0, 52.0 + row_h);
         card(ctx.ui, c, false, -1.0);
         section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "OUTPUT", "");
         setting_row(ctx.ui, ctx.settings, ctx.host, a, c.x + 12.0, c.y + 44.0, c.w - 34.0);

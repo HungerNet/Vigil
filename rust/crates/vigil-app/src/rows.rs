@@ -13,7 +13,7 @@ use vigil_ui::widgets::{
 
 use crate::host::Host;
 use crate::settings::{Setting, SettingType, Settings};
-use crate::state::{lh, txt, txta};
+use crate::state::{lh, tw, txt, txta};
 
 pub fn format_setting_value(s: &Setting, v: f64) -> String {
     let mut out = if s.ty == SettingType::Int { format_number(v, 0) } else { format_number(v, s.range.decimals) };
@@ -80,13 +80,52 @@ pub fn key_conflict(settings: &Settings, i: usize) -> (String, Option<usize>) {
     (String::new(), None)
 }
 
-pub fn setting_row_height(settings: &Settings, i: usize) -> f32 {
+fn control_width(ui: &mut Ui, s: &Setting) -> f32 {
+    match s.ty {
+        SettingType::Bool => 40.0,
+        // As wide as the longest choice needs.
+        SettingType::Choice if s.choices.len() <= 4 => {
+            let widest = s.choices.iter().map(|c| tw(ui, ty::SMALL_STRONG, c)).fold(0.0, maxf);
+            minf(380.0, maxf(200.0, s.choices.len() as f32 * (widest + 18.0)))
+        }
+        SettingType::Choice => 300.0,
+        SettingType::Key => 140.0,
+        SettingType::Text => 280.0,
+        _ => 250.0,
+    }
+}
+
+/// The room for a row's name, beside its control and the reset button.
+fn label_width(ui: &mut Ui, s: &Setting, w: f32) -> f32 {
+    w - control_width(ui, s) - 64.0
+}
+
+/// Where the description stands: beside the control, or below it across a narrow row. Its distance from the row's top,
+/// and its width.
+fn description(ui: &mut Ui, s: &Setting, w: f32) -> (f32, f32) {
+    let beside = label_width(ui, s, w);
+    if beside >= 180.0 { (30.0, beside) } else { (40.0, w - 20.0) }
+}
+
+/// What a setting does is shown completely, up to this many lines.
+const DESCRIPTION_LINES: usize = 4;
+const DESCRIPTION_GAP: f32 = 2.0;
+
+/// The height of a row `w` wide without its warning.
+fn row_height(ui: &mut Ui, s: &Setting, w: f32) -> f32 {
+    let (top, width) = description(ui, s, w);
+    let lines = ui.fonts.wrap(&ty::SMALL, &s.tooltip, width).len().clamp(1, DESCRIPTION_LINES);
+    top + 24.0 + (lines - 1) as f32 * (lh(ui, ty::SMALL) + DESCRIPTION_GAP)
+}
+
+/// The height `setting_row` takes with the same width.
+pub fn setting_row_height(ui: &mut Ui, settings: &Settings, i: usize, w: f32) -> f32 {
     let s = settings.get(i);
     let mut warn = s.warning_active;
     if s.ty == SettingType::Key && !key_conflict(settings, i).0.is_empty() {
         warn = true;
     }
-    54.0 + if warn { 26.0 } else { 0.0 }
+    row_height(ui, s, w) + if warn { 26.0 } else { 0.0 }
 }
 
 /// A complete control row generated from a registered setting. Returns (row height, edited).
@@ -102,7 +141,7 @@ pub fn setting_row(
     let t = ui.th();
     let s = settings.get(i).clone();
     let id = hash_id(&s.key);
-    let row_h = 54.0f32;
+    let row_h = row_height(ui, &s, w);
     let (conflict, conflict_with) =
         if s.ty == SettingType::Key { key_conflict(settings, i) } else { (String::new(), None) };
     let warn = s.warning_active || !conflict.is_empty();
@@ -126,14 +165,9 @@ pub fn setting_row(
         }
     }
 
-    let control_w = match s.ty {
-        SettingType::Bool => 40.0,
-        SettingType::Choice => minf(300.0, maxf(200.0, s.choices.len() as f32 * 78.0)),
-        SettingType::Key => 140.0,
-        SettingType::Text => 280.0,
-        _ => 250.0,
-    };
-    let label_w = w - control_w - 64.0;
+    let control_w = control_width(ui, &s);
+    let label_w = label_width(ui, &s, w);
+    let (text_top, text_w) = description(ui, &s, w);
 
     // Modified marker.
     let modified = !s.is_default();
@@ -144,7 +178,9 @@ pub fn setting_row(
 
     let label_x = x + 10.0;
     let lw = txta(ui, ty::BODY_STRONG, label_x, y + 11.0, &s.label, t.text, Align::Left, label_w - 26.0);
-    info_icon(ui, mix_id(id, 11), label_x + lw + 7.0, y + 11.5, s.tooltip.clone());
+    if ui.fonts.wrap(&ty::SMALL, &s.tooltip, text_w).len() > DESCRIPTION_LINES {
+        info_icon(ui, mix_id(id, 11), label_x + lw + 7.0, y + 11.5, s.tooltip.clone());
+    }
     let capturing = s.ty == SettingType::Key && ui.capture_key == mix_id(id, 4);
     let dragging = s.deferred && ui.active == mix_id(id, 2) && ui.input.down[0];
     if capturing {
@@ -152,21 +188,31 @@ pub fn setting_row(
             ui,
             ty::SMALL,
             label_x,
-            y + 30.0,
+            y + text_top,
             "Press the new key \u{b7} Esc cancels \u{b7} Backspace clears",
             t.accent,
             Align::Left,
-            label_w,
+            text_w,
         );
     } else if dragging {
-        txta(ui, ty::SMALL, label_x, y + 30.0, "Applies when you release", t.accent, Align::Left, label_w);
+        txta(ui, ty::SMALL, label_x, y + text_top, "Applies when you release", t.accent, Align::Left, text_w);
     } else {
-        txta(ui, ty::SMALL, label_x, y + 30.0, &s.tooltip, t.text_faint, Align::Left, label_w);
+        ui.fonts.draw_wrapped(
+            &mut ui.r,
+            &ty::SMALL,
+            label_x,
+            y + text_top,
+            text_w,
+            &s.tooltip,
+            t.text_muted,
+            DESCRIPTION_GAP,
+            DESCRIPTION_LINES as i32,
+        );
     }
 
     // Control.
     let cx = x + w - control_w;
-    let cy = y + row_h * 0.5;
+    let cy = y + if text_w > label_w { 20.0 } else { row_h * 0.5 };
     let mut edited = false;
     match s.ty {
         SettingType::Bool => {

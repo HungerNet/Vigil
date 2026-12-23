@@ -86,6 +86,11 @@ pub struct App {
     ready: bool,
     version: String,
     preview_framebuffer: bool,
+    /// The menu key closes the menu too: not the press that opened it, nor its repetitions while it is held.
+    menu_key_up: bool,
+    /// Its last press. None: the press that opened the menu, until the first frame of it is drawn (the interface's
+    /// time stands still while nothing is drawn).
+    menu_key_at: Option<f64>,
 
     scale: f32,
     applied_user_scale: f32,
@@ -144,6 +149,8 @@ impl App {
             ready: false,
             version: String::new(),
             preview_framebuffer: false,
+            menu_key_up: false,
+            menu_key_at: None,
             scale: 1.0,
             applied_user_scale: -1.0,
             raw_mx: -1e5,
@@ -411,10 +418,12 @@ impl App {
         self.ui.flash_at = self.state.focus_at;
         self.pull_alerts(e, h, in_game_hud);
         if self.shell.open {
+            self.menu_key_at.get_or_insert(now_sec);
             self.draw_menu(h, e);
         } else {
             let life = self.f("ui.toastSeconds", 6.0);
             let position = self.i("ui.toastPosition");
+            let detailed = self.i("ui.toastSize") == 1;
             let menu_key = key_name(self.i("ui.menuKey"));
             let mut hc = HudCtx {
                 ui: &mut self.ui,
@@ -425,6 +434,7 @@ impl App {
                 now: now_sec,
                 life_sec: life,
                 position,
+                detailed,
                 menu_key,
                 show_toasts: in_game_hud,
             };
@@ -445,6 +455,11 @@ impl App {
             } else {
                 request_close(&mut self.shell, &mut self.ui, &mut self.state);
             }
+        }
+        // The key that opens the menu closes it, unless the user is typing or choosing something.
+        let menu_key = self.i("ui.menuKey");
+        if self.shell.open && menu_key != 0 && self.ui.consume_key(menu_key).is_some() && !self.text_input_active() {
+            request_close(&mut self.shell, &mut self.ui, &mut self.state);
         }
         // The pages' popovers (`ui.addOverlay` in C++), with the frame's other overlays.
         if !self.overlays.is_empty() {
@@ -497,7 +512,11 @@ impl App {
         }
         let p = clampf(p, 0.0, 1.0);
         let blur = self.f("ui.blur", 1.0);
-        self.ui.r.backdrop(p, t.backdrop_blur * blur, t.backdrop_tint);
+        // The first start's sample alert appears over the game: the window makes room for it.
+        let away = self.state.onboarding_open && onboarding::window_away(self.state.onboarding_step);
+        let here = self.ui.anim(hash_id("onb-window"), if away { 0.0 } else { 1.0 }, motion::REVEAL);
+        let here = if away && here < 0.01 { 0.0 } else { here };
+        self.ui.r.backdrop(p * (0.3 + 0.7 * here), t.backdrop_blur * blur * here, t.backdrop_tint);
 
         let settle = ease::out_cubic(motion::progress(now, self.scale_changed_at, 0.26));
         let ww = minf(1180.0, self.ui.r.width() - 48.0);
@@ -508,8 +527,37 @@ impl App {
             ww,
             hh,
         );
+        if here > 0.0 {
+            self.draw_window(h, e, win, p * (0.72 + 0.28 * settle) * here);
+        }
+        let mut ctx = Ctx {
+            ui: &mut self.ui,
+            e,
+            host: h,
+            state: &mut self.state,
+            now_ms: e.last_time_ms(),
+            session_start_override: -1.0,
+            snapshot: false,
+            settings: &mut self.settings,
+            cache: &mut self.cache,
+            edits: &mut self.edits,
+            records: &mut self.records,
+            overlays: &mut self.overlays,
+            version: &self.version,
+        };
+        if ctx.state.onboarding_open && onboarding::window_away(ctx.state.onboarding_step) {
+            ctx.ui.modal = false;
+            onboarding::draw_alert(&mut ctx, p * (1.0 - here));
+        }
+        handle_keys(&mut ctx);
+    }
+
+    /// The window: the rail, the top bar, the page, and what lies over them.
+    fn draw_window(&mut self, h: &mut dyn Host, e: &Engine, win: Rect, alpha: f32) {
+        let t = self.ui.th();
+        let now = self.ui.time;
         let ui = &mut self.ui;
-        ui.r.push_alpha(p * (0.72 + 0.28 * settle));
+        ui.r.push_alpha(alpha);
         if t.shadow_strength > 0.0 {
             ui.r.shadow(
                 win,
@@ -566,6 +614,7 @@ impl App {
         }
 
         // Page transition: travels in the direction of navigation.
+        let left = (self.state.page != self.shown_page).then_some(self.shown_page);
         if self.state.page != self.shown_page {
             self.shown_page = self.state.page;
             self.page_changed_at = now;
@@ -595,6 +644,16 @@ impl App {
             overlays: &mut self.overlays,
             version: &self.version,
         };
+        // The hint of a page the user has left was seen.
+        if let Some(page) = left {
+            onboarding::see(&mut ctx, page);
+        }
+        let mut content = content;
+        let hint = onboarding::hint_height(&mut ctx, shown);
+        if hint > 0.0 {
+            let rc = content.take_bottom(hint);
+            onboarding::hint(&mut ctx, shown, rc);
+        }
         match shown {
             Page::Overview => pages::overview::draw(&mut ctx, content),
             Page::Players => pages::players::draw(&mut ctx, content),
@@ -612,12 +671,10 @@ impl App {
         if ctx.state.search_open {
             search::draw(&mut ctx, win);
         }
-        if ctx.state.onboarding_open {
+        if ctx.state.onboarding_open && !onboarding::window_away(ctx.state.onboarding_step) {
             onboarding::draw(&mut ctx, win);
         }
         ctx.ui.r.pop_alpha();
-
-        handle_keys(&mut ctx);
     }
 
     // ── Lifecycle (App's public interface) ─────────────────────────────────────────────────────
@@ -639,10 +696,10 @@ impl App {
             self.state.open_player(&focus, ProfileTab::Summary);
         }
         self.hud.clear();
+        self.menu_key_up = false;
+        self.menu_key_at = None;
         if self.settings.find("ui.onboarded").is_some_and(|s| !s.b()) {
-            self.state.onboarding_open = true;
-            self.state.onboarding_step = 0;
-            self.state.onboarding_step_at = self.ui.time;
+            onboarding::start(&mut self.state, self.ui.time);
         }
     }
 
@@ -787,6 +844,15 @@ impl App {
     }
 
     pub fn on_key(&mut self, code: i32, down: bool, ctrl: bool, shift: bool) {
+        if code != 0 && code == self.i("ui.menuKey") {
+            // Windows repeats a held key after a second at the latest.
+            let fresh = self.menu_key_up || self.menu_key_at.is_some_and(|at| self.ui.time - at > 1.2);
+            self.menu_key_at = self.menu_key_at.and(Some(self.ui.time));
+            self.menu_key_up = !down;
+            if down && !fresh {
+                return;
+            }
+        }
         self.ui.input.keys.push(Key { vk: code, down, ctrl, shift });
     }
 
@@ -1160,7 +1226,7 @@ fn draw_top_bar(ctx: &mut Ctx<'_>, bar: Rect, want_close: &mut bool) {
         }
     }
     // Search field (opens the palette).
-    let sw = 300.0f32;
+    let sw = 330.0f32;
     let sr = Rect::new(bar.r() - 46.0 - sw, bar.cy() - 17.0, sw, 34.0);
     let id = hash_id("open-search");
     let (clicked, hovered, _) = ui.pressable(id, &sr);

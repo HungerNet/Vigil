@@ -88,15 +88,22 @@ VIEWS = [
     ("onboarding-2", ["--onboarding", "2"], []),
     ("onboarding-3", ["--onboarding", "3"], []),
     ("onboarding-4", ["--onboarding", "4"], []),
+    ("onboarding-alert-below", ["--onboarding", "1"], ["0 set ui.toastPosition 3"]),
+    ("onboarding-mixed", ["--onboarding", "3"], ["0 set checks.reach.preset 2"]),
+    ("onboarding-small", ["--onboarding", "4", "--size", "854x480"], []),
+    ("hint-overview", ["--page", "overview"], ["0 set ui.hintsSeen 0"]),
+    ("hint-players", ["--page", "players", "--player", "Kestrel"], ["0 set ui.hintsSeen 0"]),
     ("hud", ["--hud"], []),
     ("hud-notice", ["--hud", "--frames", "40"], ["2 notify Profile saved|Kestrel was saved to Records."]),
     ("hud-late", ["--hud", "--frames", "600"], []),
+    ("hud-detailed", ["--hud"], ["0 set ui.toastSize 1"]),
+    ("hud-below", ["--hud"], ["0 set ui.toastPosition 3"]),
     ("activation", ["--activation", "--frames", "40"], []),
     ("theme-transition", ["--page", "overview", "--transition-to", "2", "--transition-frames", "6"], []),
 ] + [
     (f"settings-{s.replace(' ', '-')}", ["--page", "settings", "--section", s], [])
-    for s in ("general", "alerts", "keybinds", "suspect highlight", "exemptions", "hit attribution",
-              "appearance", "accessibility", "data", "about")
+    for s in ("general", "alerts", "keybinds", "suspect highlight", "exemptions",
+              "appearance", "accessibility", "data", "advanced", "about")
 ] + [
     ("settings-custom-theme", ["--page", "settings", "--section", "appearance"], ["0 set ui.theme 9"]),
     ("settings-custom-editor", ["--page", "settings", "--section", "appearance", "--mouse", "900,600", "--wheel", "-8",
@@ -105,6 +112,8 @@ VIEWS = [
                                 "--frames", "70"], ["0 set ui.theme 9", "50 move 1217 360", "51 down 1217 360", "52 up 1217 360"]),
     ("settings-scrolled", ["--page", "settings", "--section", "general", "--mouse", "900,600", "--wheel", "-8",
                            "--frames", "60"], []),
+    ("settings-advanced-changed", ["--page", "settings", "--section", "advanced"],
+     ["2 set combat.range 8", "5 move 900 600", "20 wheel -40"]),
     ("settings-focus", ["--page", "settings", "--section", "appearance", "--option", "tab=6"], []),
     ("settings-typed-number", ["--page", "settings", "--section", "alerts", "--option", "tab=3",
                                "--option", "edit"], ["8 char 4"]),
@@ -355,6 +364,9 @@ def check(args):
         print(f"page parity: {r['key']}: the preview failed (exit {r['rc']}):\n{r['text'][-1500:]}")
     ok = [r for r in results if r not in failures]
     if args.record:
+        known = {v[0] for v in VIEWS + KEYBOARD} | {"search-corpus", "search-corpus-records"}
+        for part in ("frames", "captures"):  # without the views that are gone
+            ref[part] = {k: v for k, v in ref[part].items() if k.split()[0] in known}
         for r in ok:
             ref["frames"][r["key"]] = r["digest"]
             ref["captures"][r["key"]] = [(p, n, body_hash(b)) for p, n, b in r["probes"]]

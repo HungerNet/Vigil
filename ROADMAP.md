@@ -113,11 +113,15 @@ Proposal for the interface:
 * Wrap descriptions instead of cutting them; larger small text.
 * Overview answers one question, "who should I look at?": one list, each with the reason in plain words and what to do.
 * A plain verdict before the figures: "Hit from 3.9 blocks. 3.0 is the most vanilla allows."
-* Compact alerts (one line), at most N at once, and held back while the player is fighting.
+* Compact alerts, two lines each. (Holding them back during a fight was dropped: that is when it matters who you fight.)
 * Settings show the few that matter; the rest behind "Advanced". The search finds them all.
 * Checks and Status show what works in this version of the game, and why the rest does not (step 5).
 
 The page references change with this on purpose: each changed page is reviewed and recorded anew.
+
+**Done** (branch `next-start`): the first start, the page hints, wrapped descriptions, Overview, plain words for every kind of evidence,
+compact alerts, layouts for narrow windows, "Advanced" as one section of Settings, the menu key closes the menu
+([UI_UX.md](docs/UI_UX.md)). **Open**: what the version of the game supports (step 5).
 
 ### Step 3: installing, starting with the game, updating
 

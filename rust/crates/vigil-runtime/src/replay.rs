@@ -18,6 +18,9 @@
 //! a world change the old world's context, until the next sidebar was read. Its replay does the same
 //! ([`context_ends_with_world`]).
 //!
+//! The list of settings changes; a tape says which one it was recorded with ([`SETTINGS`]). The replay of an older one leaves out what came
+//! later, so that indices and saved files are the tape's, and does not compare the words the interface shows ([`settings_answer`]).
+//!
 //! The game's end is not replayed: Vigil saves then on a thread of its own (`sys::entries`), and only the bootstrap's
 //! and the client's threads are.
 
@@ -26,7 +29,8 @@ use crate::game::{bootstrap, runtime, world_render};
 use crate::{log, paths, sys};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use vigil_app::wire::{Bad, Reader, Writer};
 use vigil_jni::jni::Jni;
 use vigil_jni::record;
 use vigil_jni::replay::ReplayJni;
@@ -57,6 +61,18 @@ static CONTEXT_STAYS: AtomicBool = AtomicBool::new(false);
 /// Whether a world change ends the context the engine is told: always, but for the replay of an older tape.
 pub(crate) fn context_ends_with_world() -> bool {
     !CONTEXT_STAYS.load(Ordering::Relaxed)
+}
+
+/// The list of settings that this runtime declares. One more with every setting that is added; a tape without a number has the first.
+///
+/// 2: `ui.toastSize`, `ui.hintsSeen`
+pub(crate) const SETTINGS: u32 = 2;
+
+static TAPE_SETTINGS: AtomicU32 = AtomicU32::new(SETTINGS);
+
+/// Whether the settings that came with list `n` are declared: always, but for the replay of an older tape.
+pub(crate) fn has_settings_of(n: u32) -> bool {
+    TAPE_SETTINGS.load(Ordering::Relaxed) >= n
 }
 
 /// The builds that declared them: up to 1.0-dev.34.
@@ -156,6 +172,33 @@ impl Harness {
 /// The interface's query for the newest log lines (`ui_host::Impl::answer`).
 const QUERY_LOG_LINES: u64 = 18;
 
+/// The interface's query for the declared settings (`ui_host::Impl::answer`).
+const QUERY_SETTINGS: u64 = 1;
+
+/// The declared settings without the interface's words (name, description, warning, group, unit, the choices' names, whether it is
+/// under "Advanced"): these may change. Key, type, limits, number of choices and defaults stay.
+fn settings_answer(answer: &[u8]) -> Result<Vec<u8>, Bad> {
+    let (mut r, mut w) = (Reader::new(answer), Writer::new());
+    let n = r.count()?;
+    w.count(n);
+    for _ in 0..n {
+        w.bytes(r.bytes()?);
+        for _words in 0..4 {
+            r.bytes()?;
+        }
+        w.i32(r.i32()?).f64(r.f64()?).f64(r.f64()?).f64(r.f64()?).i32(r.i32()?);
+        r.bytes()?;
+        let choices = r.count()?;
+        w.count(choices);
+        for _ in 0..choices {
+            r.bytes()?;
+        }
+        r.bool()?;
+        w.bool(r.bool()?).f64(r.f64()?).bytes(r.bytes()?);
+    }
+    if r.done() { Ok(w.finish()) } else { Err(Bad) }
+}
+
 /// A log query's answer (length-prefixed fields) with what differs between two processes made equal: each
 /// line's `HH:MM:SS` made [`log::REPLAY_STAMP`], and the addresses (`%p`: 16 upper-case hex digits) zeroed.
 /// The lines themselves are compared whole where they are written (the tape names their references).
@@ -186,10 +229,15 @@ impl Inward for Harness {
     }
 
     fn comparable(&self, t: u8, op: u16, inputs: &[Value], answer: Vec<Value>) -> Vec<Value> {
-        if (t, op, inputs.first().map(Value::as_u64)) != (tag::CALLBACK, cb::UI_QUERY, Some(QUERY_LOG_LINES)) {
-            return answer;
+        let query = if (t, op) == (tag::CALLBACK, cb::UI_QUERY) { inputs.first().map(Value::as_u64) } else { None };
+        let same = |f: &dyn Fn(&[u8]) -> Vec<u8>| answer.iter().map(|v| Value::Bytes(f(v.as_bytes()))).collect();
+        match query {
+            Some(QUERY_LOG_LINES) => same(&log_answer),
+            Some(QUERY_SETTINGS) if !has_settings_of(SETTINGS) => {
+                same(&|a| settings_answer(a).unwrap_or_else(|_| a.to_vec()))
+            }
+            _ => answer,
         }
-        answer.iter().map(|v| Value::Bytes(log_answer(v.as_bytes()))).collect()
     }
 
     fn enter(&self, _session: &Session, t: u8, op: u16, inputs: &[Value]) -> Vec<Value> {
@@ -285,6 +333,8 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
     OLD_SWITCHES.store(had_old_switches(tape.header_field("vigil").as_deref()), Ordering::Relaxed);
     NO_SAVE_AT_CLOSE.store(tape.header_field("savesAtClose").is_none(), Ordering::Relaxed);
     CONTEXT_STAYS.store(tape.header_field("contextEndsWithWorld").is_none(), Ordering::Relaxed);
+    let settings = tape.header_field("settings").and_then(|n| n.parse().ok()).unwrap_or(1);
+    TAPE_SETTINGS.store(settings, Ordering::Relaxed);
     paths::set_override(Some(data.clone()));
     record::set_data_root(&data);
     // The replay's own stops unwind quietly; any other panic is reported as the runtime's.
@@ -323,6 +373,24 @@ mod tests {
         let zero = log_answer(&answer(b"00:00:00  runtime  loader=0000000000000000"));
         assert_eq!(log_answer(&answer(b"18:32:29  runtime  loader=000002A27973964A")), zero);
         assert_ne!(log_answer(&answer(b"18:32:29  runtime  loader=2A27973964A")), zero);
+    }
+
+    #[test]
+    fn only_the_words_of_a_setting_may_change() {
+        use crate::registry::Settings;
+        let answer = |label: &str, def: f64, most: f64| {
+            let mut s = Settings::new(b"test");
+            let i = s.add_choice("a.choice", label, 0, vec!["One".into(), "Two".into()], label);
+            s.meta(i).advanced = def > 5.0;
+            s.add_float("a.number", "Number", def, crate::declarations::range(0.0, most, 1.0, 0, "px"), label);
+            settings_answer(&crate::ui_host::settings_list(&s)).unwrap()
+        };
+        let one = answer("A label", 5.0, 9.0);
+        assert_eq!(answer("Other words", 5.0, 9.0), one);
+        assert_ne!(answer("A label", 4.0, 9.0), one);
+        assert_ne!(answer("A label", 5.0, 8.0), one);
+        assert!(settings_answer(&one).is_err());
+        assert!(has_settings_of(SETTINGS));
     }
 
     #[test]
