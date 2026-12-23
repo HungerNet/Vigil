@@ -3,9 +3,9 @@
 The last phase of the migration ([RUST_PLAN.md](../RUST_PLAN.md) §7). Plan: [P10_PLAN.md](../P10_PLAN.md).
 
 **Stage 1, the port and the removal: done, released as 1.0-dev.36 on 2026-12-22** (`f054a0e`, the download checked).
-Open: its own live item **L33**.
+Its live item **L33** passed on 2026-12-23.
 
-**Stage 2, the game close: released as 1.0-dev.38 (2026-12-23, `680f67d`).** §6. Open: **L34**.
+**Stage 2, the game close: released as 1.0-dev.38 (2026-12-23, `680f67d`).** §6. **L34** passed the same day.
 
 | | |
 |---|---|
