@@ -23,6 +23,7 @@ use vigil_detection::marks::MarkKind;
 use vigil_detection::parity::{Out, RecordsText, dump_engine, engine_line, records_text, summary_line};
 use vigil_detection::sinks::LogSink;
 use vigil_formats::config::EngineConfig;
+use vigil_formats::json::Value;
 use vigil_formats::trace::WorldFrame;
 
 /// At most this many log messages wait for the host; older ones are dropped (and counted) — a host
@@ -242,9 +243,13 @@ impl Handle {
                 report.missing.len()
             ));
         }
+        // Only a comparison with the C++ engine names it, to switch it off.
+        let careful =
+            vigil_formats::json::parse(document).map_err(|e| e.0.to_string())?.get("careful") != &Value::Bool(false);
         if !self.engine.set_config(&config) {
             return Err("configuration does not fit the engine's schema".into());
         }
+        self.engine.set_careful(careful);
         Ok(())
     }
 

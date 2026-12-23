@@ -149,6 +149,7 @@ pub struct Engine {
     history_path: Option<PathBuf>,
     journal_dir: Option<OsString>,
     log: LogSlot,
+    careful: bool,
 }
 
 impl Default for Engine {
@@ -203,6 +204,7 @@ impl Engine {
             history_path: None,
             journal_dir: None,
             log: LogSlot::default(),
+            careful: true,
         }
     }
 
@@ -225,6 +227,10 @@ impl Engine {
         }
         self.config = config.clone();
         true
+    }
+    /// Whether positions are read with what they leave out ([`PlayerTrack::set_careful`]). On; off where the engine is compared with the C++ one.
+    pub fn set_careful(&mut self, on: bool) {
+        self.careful = on;
     }
     /// Replaces the user's marks (they take the engine's clock).
     pub fn set_marks(&mut self, mut marks: Marks) {
@@ -862,7 +868,7 @@ impl Engine {
         // Update tracks (every entity in the player list; classification decides who is a player).
         self.local_id = -1;
         let mut local_name = Text::new();
-        let (tick, time_ms) = (self.tick, self.time_ms);
+        let (tick, time_ms, careful) = (self.tick, self.time_ms, self.careful);
         for pf in &frame.players {
             if pf.entity_id < 0 {
                 continue;
@@ -883,6 +889,7 @@ impl Engine {
             if t.track.is_empty() {
                 t.first_pos = pos(pf);
             }
+            t.track.set_careful(careful);
             t.track.push(pf, tick, time_ms);
             t.last_seen = tick;
             t.obs.ticks_tracked += 1;

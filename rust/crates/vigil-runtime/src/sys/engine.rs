@@ -5,6 +5,7 @@
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use vigil_formats::config::{EngineConfig, Schema};
+use vigil_formats::json::Value;
 use vigil_formats::trace::WorldFrame;
 use vigil_rs::abi::{
     self as ffi, VigilRsBuffer, VigilRsEngine, VigilRsFrame, VigilRsPlayerFrame, VigilRsStr, VigilRsWStr,
@@ -223,8 +224,12 @@ impl RustEngine {
         self.check(st, "the engine schema")
     }
 
-    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema) -> bool {
-        let doc = config.to_json(schema, -1);
+    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, careful: bool) -> bool {
+        let doc = if careful {
+            config.to_json(schema, -1)
+        } else {
+            config.to_json_with(schema, -1, "careful", Value::Bool(false))
+        };
         // SAFETY: as above.
         let st = unsafe { ffi::vigil_rs_engine_set_config(self.h(), s(&doc)) };
         self.check(st, "a configuration document")
