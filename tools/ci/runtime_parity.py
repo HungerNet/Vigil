@@ -242,8 +242,9 @@ def prepare_probe(args, classes, script, variant, panic=None):
     # A runtime stopped before it signals ready (V14) leaves the game running: the script goes on.
     if args.mode == "failure" or variant.startswith("jni-"):
         fault += ["-Dvigil.probe.readyWait=15", "-Dvigil.probe.goOn=true"]
-    if args.mode == "endure":  # Java's own memory all taken at the start: what grows is not Java's heap
-        fault += [f"-Dvigil.probe.minutes={args.minutes}", "-Xms256m", "-Xmx256m", "-XX:+AlwaysPreTouch"]
+    if args.mode == "endure":  # Java's own memory and threads all there from the start: what grows is not Java's
+        fault += [f"-Dvigil.probe.minutes={args.minutes}", "-Xms256m", "-Xmx256m", "-XX:+AlwaysPreTouch",
+                  "-XX:+UseSerialGC", "-XX:-UseDynamicNumberOfCompilerThreads"]
     cmd = [java, *checkjni, *fault, "-cp", str(classes), "vigilprobe.Probe",
            str(args.host), str(args.dll), script, str(out)]
     return run_dir, cmd, env
