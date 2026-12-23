@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import make_mod  # noqa: E402
 
 LIBRARY = "vigil/windows-x64/Vigil.dll"
-FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "vigil/icon.png", LIBRARY,
+FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png", LIBRARY,
          *(f"vigil/mod/{c}.class" for c in ("Fabric", "Forge", "Library", "NeoForge"))}
 wrong: list[str] = []
 
