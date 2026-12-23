@@ -94,6 +94,26 @@ public final class Driver {
         return Names.call(mc, "getSingleplayerServer");
     }
 
+    /** With the players' mode in 26.2, without it since 26.3. */
+    static Object publish(Object scope, Object mode, int port) throws Exception {
+        try {
+            return Names.call(server(), "publishServer", scope, true, port);
+        } catch (NoSuchMethodException before) {
+            return Names.call(server(), "publishServer", scope, mode, true, port);
+        }
+    }
+
+    /** As the client does it when somebody clicks. Since 26.3 the server hears of it in a message of its own. */
+    static void swing(Object me, Object hand) throws Exception {
+        String punch = "net.minecraft.network.protocol.game.ServerboundPunchPacket";
+        if (!Names.exists(punch)) {
+            Names.call(me, "swing", hand);
+            return;
+        }
+        Names.call(me, "swing", hand, Names.of("net.minecraft.world.item.component.SwingAnimation", "DEFAULT"), false);
+        Names.call(Names.get(me, "connection"), "send", Names.of(punch, "INSTANCE"));
+    }
+
     static void command(String text) throws Exception {
         Object server = server();
         CountDownLatch done = new CountDownLatch(1);
@@ -303,7 +323,7 @@ public final class Driver {
                     Names.call(field("gameMode"), "attack", me, you);
                     hits[0]++;
                 }
-                if (hit || swing) Names.call(me, "swing", hand);
+                if (hit || swing) swing(me, hand);
                 if (press) Names.call(mc, "startAttack");
                 if (tick == ticks - 1) for (String k : KEYS.keySet()) key(k, false);
             });
@@ -339,8 +359,7 @@ public final class Driver {
                 int port = Integer.parseInt(w[1]);
                 String scope = "net.minecraft.server.MinecraftServer$MultiplayerScope";
                 onClient(() -> say("published: " + (Names.exists(scope)
-                    ? Names.call(server(), "publishServer", Names.of(scope, "LAN"), mode, true, port)
-                    : Names.call(server(), "publishServer", mode, true, port))));
+                    ? publish(Names.of(scope, "LAN"), mode, port) : Names.call(server(), "publishServer", mode, true, port))));
             }
             case "join" -> join(Integer.parseInt(w[1]));
             case "command" -> command(w[1]);
