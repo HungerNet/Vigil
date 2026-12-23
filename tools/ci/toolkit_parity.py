@@ -140,8 +140,10 @@ def check(args):
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
         for name, rc, text, caps in ex.map(one, cases):
             if rc != 0 or not caps:
-                print(f"toolkit parity: {name}: failed (exit {rc}): {text}")
                 ex.shutdown(cancel_futures=True)
+                if rc == 77 and not args.soft:
+                    return 77
+                print(f"toolkit parity: {name}: failed (exit {rc}): {text}")
                 return 2
             for f, capture in caps.items():
                 results[f"{name}/{f}"] = capture
