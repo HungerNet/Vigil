@@ -1,23 +1,12 @@
 run: true
-version: '1.0-dev.39'
+version: '1.0-dev.40'
 description: |
-  **Vigil installs itself**
-  - The first start asks: install Vigil, or use it only this time. Nothing is installed unless you choose it
-  - Installed, Vigil waits as a V beside the clock and connects by itself whenever Lunar Client 1.8.9 starts. No more starting it for every game
-  - It needs no administrator rights. Remove it from its menu or from Windows' list of apps; your settings and records stay unless you say otherwise
-  - Other versions of Minecraft are left alone, and Vigil says which one it found
-  - It can look on GitHub once a day and tell you when there is a new version; a click opens the download page. You can switch this off
+  **Vigil now also works in Vanilla and in Forge 1.8.9**
+  - Until now Vigil only knew Lunar Client. Now it finds and reads all three, by itself
+  - Status, the first start and the diagnostics report say which one Vigil is in, and how far it was tried there: "tested" or "should work"
+  - Vanilla and Forge say "should work" until a person has played a match in them. If you do, please tell how it went
+  - All checks, the highlight, the menu and the chat alerts are the same in all three
+  - Clients such as Badlion, Feather and LabyMod are left alone: some of them protect themselves against other programs
 
-  **A new first start**
-  - Four short steps with a sample alert to try. If you have used Vigil before: Settings, "Replay the introduction"
-  - One short hint on each page the first time you open it
-
-  **A clearer interface**
-  - Overview shows who is worth a look, with the reason in plain words
-  - Every piece of evidence starts with one plain sentence; the measurements stand below it
-  - Alerts are compact, two lines each. The detailed ones are one setting away
-  - Descriptions are no longer cut off, pages fit into small windows, rarely needed settings are together under "Advanced", and the menu key also closes the menu
-
-  **Under the hood**
-  - Vigil's interface is drawn in fewer steps, so an open menu costs less time per frame
-  - Detection is the same as in 1.0-dev.38
+  **In Lunar Client**
+  - Nothing changes: detection and the interface are the same as in 1.0-dev.39

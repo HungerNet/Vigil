@@ -41,6 +41,7 @@ MCP's names.
 | N5 | The frozen recordings of Lunar Client | replay without a difference. **Done**: 38 of 38 |
 | N6 | `runtime_perf` | no slower than before. **Done**: readable names cost nothing, the translation 0.02 ms a frame (0.83 instead of 0.81) |
 | N7 | A real game, played by a person (LIVE_VALIDATION.md): Vanilla 1.8.9 and Forge 1.8.9, one match each | names, checks, highlight, menu, chat; then they are "tested" |
+| N8 | The real Minecraft 1.8.9 and Forge 11.15.1.2318, played by a script on GitHub's computers, with this branch's Vigil.exe and a server of its own (`tests/real-game/play_1_8_9.py`, on the branch `next-1.21.11`) | Vigil.exe finds the game and loads Vigil, every name is found, the menu opens and closes, honest players are not reported, cheats are, and the game ends. **Done** on 2026-12-23, in both: Speed 94 and 93 %, NoSlow 92 and 55 %; the game ends 0.7 s after its window is closed |
 
 In these two variants, the probe game's classes have the real game's interfaces, and every class has a wrong field under each short name that it inherits.
 The events of N3 do not need the declaring class (Vigil mostly asks that one anyway); the size of the highlight's box in N4 does.
