@@ -41,6 +41,8 @@ static RUNTIME: OnceLock<&'static dyn Runtime> = OnceLock::new();
 
 /// The window that is kept hooked; 0: none yet.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
+/// Its messages reach Vigil, as far as is known: Vigil is in front, or the last probe came through.
+static REACHED: AtomicBool = AtomicBool::new(false);
 
 /// The probe's message, and one more than the slot that saw it last (0: none did).
 static PROBE: AtomicU32 = AtomicU32::new(0);
@@ -98,6 +100,7 @@ fn activate(i: usize, w: Hwnd) {
 fn hook(w: Hwnd) -> Result<(), u32> {
     let front = sys::procedure_of(w)?;
     if slot_of(front).is_some() {
+        REACHED.store(true, Ordering::Relaxed);
         return Ok(());
     }
     let free = |s: &Slot| match s.window.load(Ordering::SeqCst) {
@@ -117,6 +120,7 @@ fn hook(w: Hwnd) -> Result<(), u32> {
                 slot.original.set(before);
             }
             activate(i, w);
+            REACHED.store(true, Ordering::Relaxed);
             Ok(())
         }
         Err(error) => {
@@ -208,6 +212,7 @@ impl InputHook {
             if !TABLE[i].active.load(Ordering::SeqCst) {
                 activate(i, w); // a newer one left the chain together with the tool it was on
             }
+            REACHED.store(true, Ordering::Relaxed);
             return;
         }
         if slots_of(w).next().is_some() {
@@ -221,10 +226,14 @@ impl InputHook {
                     if !TABLE[i].active.load(Ordering::SeqCst) {
                         activate(i, w);
                     }
+                    REACHED.store(true, Ordering::Relaxed);
                     return;
                 }
                 Chain::Unknown => return,
-                Chain::Out => self.log("window procedure: Vigil left the chain; re-hooking"),
+                Chain::Out => {
+                    REACHED.store(false, Ordering::Relaxed);
+                    self.log("window procedure: Vigil left the chain; re-hooking");
+                }
             }
         }
         match hook(w) {
@@ -239,16 +248,15 @@ impl InputHook {
 
     fn select(&mut self, w: Hwnd) {
         self.window = Some(w);
+        REACHED.store(false, Ordering::Relaxed);
         WINDOW.store(w, Ordering::Relaxed);
     }
 }
 
-/// Whether Vigil's procedure is the first one of the game's window now (Status page).
-pub fn is_first() -> bool {
-    match WINDOW.load(Ordering::Relaxed) {
-        0 => false,
-        w => sys::procedure_of(w).ok().and_then(slot_of).is_some(),
-    }
+/// Whether the messages of the game's window reach Vigil (Status page). Another tool in front of Vigil is no fault:
+/// every overlay that hooks a new window after Vigil is. When one takes Vigil out, the next probe tells.
+pub fn is_reached() -> bool {
+    REACHED.load(Ordering::Relaxed) && sys::is_window(WINDOW.load(Ordering::Relaxed))
 }
 
 #[cfg(test)]
