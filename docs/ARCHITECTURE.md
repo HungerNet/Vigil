@@ -51,7 +51,8 @@ log, the tape); `swap` is the whole present hook, the pump if one is due and the
 * **Input hook** (`input.rs`). Each time Vigil hooks it uses a window procedure of its own, with the original stored
   before the hook is set, and only the newest one of a window tells the runtime. So a chain with Vigil in it twice cannot
   go round in circles, whatever another tool forwards. When another tool replaces the procedure, a message with no
-  meaning to the game asks whether Vigil is still in the chain; only a clear no makes it hook again.
+  meaning to the game asks whether Vigil is still in the chain; only a clear no makes it hook again. Status calls the
+  hook missing only when messages do not reach Vigil, not when another tool is in front of it.
 * **Present hook** (`present.rs`, `imports.rs`). The import slots of `gdi32!SwapBuffers` in every loaded module but
   known overlays. Every read of a module is checked against its size.
 * **Failure.** A panic never leaves a hook: the game's own function is called. A start that is refused or fails tells

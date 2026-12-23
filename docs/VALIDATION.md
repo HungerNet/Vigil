@@ -514,7 +514,7 @@ the C++ code is `2d150be`.
 
 | Instrument | Where | Proves |
 |---|---|---|
-| Hook scenarios | `vigil-platform/tests/hook_scenarios.rs` (`rust_tests`; `--lines` prints them) | On real windows with other tools in the chain: every message reaches Vigil and the game exactly once. Tools that forward, do not forward, keep everything while their menu is open, or leave; the game makes a new window or returns to an old one; it is busy; 200 windows; a panic in the runtime; characters outside the code page |
+| Hook scenarios | `vigil-platform/tests/hook_scenarios.rs` (`rust_tests`; `--lines` prints them) | On real windows with other tools in the chain: every message reaches Vigil and the game exactly once. Tools that forward, do not forward, keep everything while their menu is open, or leave; the game makes a new window or returns to an old one; it is busy; 200 windows; a panic in the runtime; characters outside the code page. What Status says about the hook is right in each |
 | Import tables | `vigil-platform/src/imports.rs`, unit tests | The slots of `SwapBuffers` in crafted modules: several libraries, no names, by number, cut short, offsets out of range |
 | The handshake | `vigil-handshake`, unit tests; §16's flows | Both halves understand each other, and the bytes are those the C++ runtime wrote |
 | `platform_checks.py shape` | CTest `platform_shape` | `Vigil.dll` exports `DllMain` alone, has no TLS callback, needs only the system libraries it always did, and carries four fonts, a version, a build and no path of the computer that built it |
