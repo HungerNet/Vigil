@@ -1,6 +1,6 @@
 //! The bootstrap's JNI (the C++ `src/platform/dllmain.cpp` had it until 1.0-dev.34; P9_PLAN.md §3, G5): attaching
 //! to the JVM, the Minecraft class and its loader, the client pump class and its native, and scheduling the pump.
-//! The platform keeps the rest of the bootstrap (the claim, the window search, the hooks; P10).
+//! The rest of the bootstrap is the platform's (`vigil-platform`): the claim, the window search, the hooks.
 //!
 //! Every boundary call is the C++ one, in the same order (strict replay compares them): the JVM's invoke
 //! interface through the `vm` taps, the pump's in-flight flag through the `platform` tap, and JNI through
@@ -18,7 +18,7 @@ use vigil_jni::record;
 use vigil_jni::tape::{Value, tag};
 use vigil_jni::taps::platform as pop;
 
-/// The startup failures (`vigil_rs_runtime_attach`'s results), each with its log line written.
+/// The startup failures (`sys::entries::attach`'s errors), each with its log line written.
 pub mod fail {
     /// No JVM after the retries ("could not attach to the JVM").
     pub const JVM: i32 = 1;

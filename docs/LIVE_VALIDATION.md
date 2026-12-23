@@ -419,7 +419,7 @@ bytes), the window score and every user-visible string (docs/RUST_P8_REPORT.md).
 offline is the real game: injection into Lunar Client, the real runtime's handshake, the window on real
 monitors, the taskbar and antivirus products. That is **L13**, and P8 is not complete until it passes.
 `Vigil.dll` is unchanged but for how it signals the launcher (the same events, now through one
-function in `runtime_guard.cpp`).
+function in `runtime_guard.cpp`, since P10 `vigil-handshake`).
 
 **Have ready:** this release's `Vigil-<version>.exe`; an earlier release's `Vigil-<earlier>.exe` (for
 item 4; 1.0-dev.30 when L13 was first run); Lunar Client 1.8.9. If an item fails, run the previous

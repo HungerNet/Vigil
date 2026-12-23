@@ -5,7 +5,6 @@
 #![allow(unsafe_code)]
 #![allow(clippy::missing_safety_doc)]
 
-pub mod exports;
 pub mod proxy;
 pub mod slots;
 #[cfg(feature = "cpp-tests")]
@@ -343,10 +342,11 @@ pub fn vm_get_env(vm: RawVm) -> (i32, RawEnv) {
     (r, env)
 }
 
-/// `JavaVM::AttachCurrentThread(&env, nullptr)`.
+/// `JavaVM::AttachCurrentThreadAsDaemon(&env, nullptr)`: a game whose `main` returns does not wait for this thread
+/// (P10_PLAN.md D12).
 pub fn vm_attach_current_thread(vm: RawVm) -> (i32, RawEnv) {
-    // SAFETY: slot 4 is AttachCurrentThread(JavaVM*, void**, void*).
-    let f: unsafe extern "system" fn(RawVm, *mut RawEnv, P) -> i32 = unsafe { std::mem::transmute(vm_slot(vm, 4)) };
+    // SAFETY: slot 7 is AttachCurrentThreadAsDaemon(JavaVM*, void**, void*).
+    let f: unsafe extern "system" fn(RawVm, *mut RawEnv, P) -> i32 = unsafe { std::mem::transmute(vm_slot(vm, 7)) };
     let mut env: RawEnv = 0;
     // SAFETY: `vm` is the process's JavaVM; null args = default attach.
     let r = unsafe { f(vm, &mut env, std::ptr::null_mut()) };

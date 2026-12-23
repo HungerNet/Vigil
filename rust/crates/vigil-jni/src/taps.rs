@@ -1,6 +1,6 @@
 //! The operation codes of the tape's channels other than `jni` and `vm` (P9_PLAN.md §4.2): one code per
 //! boundary call of the runtime. Records of the `abi` and `callback` channels are made inside vigil-ffi's
-//! functions and host bridges; the platform's records use the same numbers (`src/platform/vigil_tape.h`).
+//! functions and host bridges; the platform's are made in `vigil-dll` (`join.rs`).
 
 use crate::tape::tag;
 
@@ -137,7 +137,7 @@ pub mod file {
     pub const APPEND: u16 = 2;
 }
 
-/// `platform`: the runtime and its platform layer (P10's code).
+/// `platform`: the runtime and its platform layer (`vigil-platform`).
 pub mod platform {
     /// The bootstrap reads whether a scheduled pump is still in flight (set by the client thread) → bool.
     pub const PUMP_INFLIGHT: u16 = 1;
@@ -147,7 +147,7 @@ pub mod platform {
     pub const PRESENT_HOOK_SLOTS: u16 = 3;
     /// Hook health for Status: whether the window procedure hook receives messages → bool.
     pub const WINDOW_HOOK_ACTIVE: u16 = 4;
-    /// The bootstrap claims the process for this runtime (`runtime_guard`) → whether it may run. A refusal's
+    /// The bootstrap claims the process for this runtime (`vigil-handshake`) → whether it may run. A refusal's
     /// report is nested in the call.
     pub const CLAIM_RUNTIME: u16 = 5;
     /// The bootstrap's game window search (its log lines nested in the call) → the window (U64, 0: none).

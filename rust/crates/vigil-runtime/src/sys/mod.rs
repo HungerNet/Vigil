@@ -1,11 +1,10 @@
-//! The runtime's Win32 calls and its C interface (ABI 10, P9_COMPLETION_PLAN.md §3): the only module of the crate with
+//! The runtime's Win32 calls and its entries from the platform and the JVM: the only module of the crate with
 //! unsafe code. Every unsafe block carries a SAFETY comment.
 
 #![allow(unsafe_code)]
 
 pub mod engine;
 pub mod entries;
-pub mod exports;
 pub mod http;
 pub mod services;
 pub mod ui;

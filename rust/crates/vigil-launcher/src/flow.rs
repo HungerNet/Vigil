@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
+use vigil_handshake::score;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum StepState {
@@ -147,27 +148,6 @@ pub fn now_sec() -> f64 {
     clock().lock().unwrap_or_else(|e| e.into_inner()).elapsed().as_secs_f64()
 }
 
-/// `scoreGameWindow`: how much a window looks like the game; negative for a class that is not a game
-/// window (LWJGL, GLFW*).
-pub fn score_game_window(class: &[u8], title: &[u8]) -> i32 {
-    if class != b"LWJGL" && !class.starts_with(b"GLFW") {
-        return -1;
-    }
-    let t = title.to_ascii_lowercase();
-    let has = |needle: &[u8]| t.windows(needle.len()).any(|w| w == needle);
-    let mut score = 1;
-    if has(b"lunar") {
-        score += 100;
-    }
-    if has(b"minecraft") {
-        score += 40;
-    }
-    if has(b"1.8.9") {
-        score += 20;
-    }
-    score
-}
-
 fn find_game_window(only_pid: u32) -> sys::Handle {
     let (mut best, mut best_score) = (0, -1000);
     sys::enum_windows(|hwnd| {
@@ -179,10 +159,10 @@ fn find_game_window(only_pid: u32) -> sys::Handle {
         }
         let class = sys::class_name_a(hwnd);
         // The class first: the title of a window of this process (the launcher's own) is never asked for.
-        if score_game_window(&class, b"") < 0 {
+        if !score::is_game_class(&class) {
             return;
         }
-        let score = score_game_window(&class, &sys::window_text_a(hwnd));
+        let score = score::for_launcher(&class, &sys::window_text_a(hwnd));
         if score > best_score {
             best_score = score;
             best = hwnd;
@@ -339,6 +319,20 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             running.version,
             if running.build.is_empty() { "unknown" } else { &running.build }
         ));
+        if running.failed {
+            // It claimed the game and gave up; Windows keeps its claim until the game ends.
+            logfile::launcher("that runtime could not start");
+            g.set_step(2, StepState::Failed, "An earlier start failed");
+            g.finish(
+                false,
+                "Restart Lunar Client",
+                &format!(
+                    "Vigil could not start in this game before. Close Lunar Client, start it again, then run Vigil {}.",
+                    env.version
+                ),
+            );
+            return;
+        }
         if m == RuntimeMatch::Same || m == RuntimeMatch::Unknown {
             g.set_step(2, StepState::Done, "Already running");
             g.set_step(3, StepState::Done, "");
@@ -365,8 +359,8 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
         return;
     }
     g.set_step(2, StepState::Active, "");
-    let ready = sys::create_event(&guard::object_name("Ready", pid));
-    let failed = sys::create_event(&guard::object_name("Failed", pid));
+    let ready = vigil_handshake::sys::create_event(&guard::object_name("Ready", pid));
+    let failed = vigil_handshake::sys::create_event(&guard::object_name("Failed", pid));
     let reason = guard::create_failure_channel(pid);
     let process = sys::OwnedHandle(sys::OpenProcess(
         sys::PROCESS_CREATE_THREAD
@@ -534,17 +528,6 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn window_scores() {
-        assert_eq!(score_game_window(b"LWJGL", b"Lunar Client 1.8.9 (abc)"), 121);
-        assert_eq!(score_game_window(b"GLFW30", b"Minecraft 1.8.9"), 61);
-        assert_eq!(score_game_window(b"LWJGL", b""), 1);
-        assert_eq!(score_game_window(b"LWJGL", b"LUNAR minecraft 1.8.9"), 161);
-        assert_eq!(score_game_window(b"lwjgl", b"Lunar"), -1);
-        assert_eq!(score_game_window(b"GLF", b"Lunar"), -1);
-        assert_eq!(score_game_window(b"Chrome_WidgetWin_1", b"Lunar Client"), -1);
     }
 
     #[test]

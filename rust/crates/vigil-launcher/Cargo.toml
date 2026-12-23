@@ -9,10 +9,11 @@ publish.workspace = true
 # Only the workspace's own crates. vigil-ui without its embedded fonts: Vigil.exe reads the four faces
 # from its own resources (RCDATA 201-204), as Vigil.dll does, so they are not carried twice; the harness
 # reads them from assets/fonts (P8_PLAN.md §3.3). vigil-formats: config.json and the self-check report
-# (its JSON writer is byte-identical to core/json's).
+# (its JSON writer is byte-identical to core/json's). vigil-handshake: what the launcher and Vigil.dll agree on.
 [dependencies]
 vigil-ui = { path = "../vigil-ui", default-features = false }
 vigil-formats = { path = "../vigil-formats" }
+vigil-handshake = { path = "../vigil-handshake" }
 
 # The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one
 # module that binds Win32, COM, the version and resource APIs (src/sys.rs) can allow it, as vigil-ui's

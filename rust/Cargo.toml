@@ -1,11 +1,12 @@
 # Vigil — Rust workspace (RUST_PLAN.md §6.2).
 #
-# `vigil-runtime`, the game runtime, is built as vigil_runtime.lib, the one Rust library linked into Vigil.dll. In it:
+# `vigil-dll` is Vigil.dll: `vigil-platform` (its entry thread and hooks) over `vigil-runtime` (the game runtime). In that:
 # `vigil-jni` (JNI bindings, the recording proxy, the runtime tape), `vigil-ffi` (the boundary between the runtime
 # and the components), and the components: `vigil-detection` (the engine), `vigil-services` (utilities and identity
 # tools), `vigil-app` (the interface) on `vigil-ui` (its toolkit), and `vigil-formats` (every file format).
-# `vigil-launcher` is Vigil.exe (CMake builds it under the `launcher` profile with the resources and the build's
-# version). `vigil-testgen` writes the test sessions the parity instruments replay; part of no product.
+# `vigil-launcher` is Vigil.exe; `vigil-handshake` is what it and Vigil.dll agree on. CMake builds both products, under the
+# profiles `dll` and `launcher`, with the resources and the build's version. `vigil-testgen` writes the test sessions the
+# parity instruments replay, and `vigil-testgame` plays the game for the launcher's tests; part of no product.
 # README.md has a row for each.
 #
 #   cargo fmt --check · cargo clippy --all-targets -- -D warnings · cargo test
@@ -13,7 +14,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-formats", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime", "crates/vigil-testgen"]
+members = ["crates/vigil-formats", "crates/vigil-handshake", "crates/vigil-platform", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime", "crates/vigil-dll", "crates/vigil-testgen", "crates/vigil-testgame"]
 
 [workspace.package]
 version = "0.1.0"
@@ -46,4 +47,8 @@ overflow-checks = false
 # an output folder of their own (target/launcher), so the workspace's `cargo build --release --bins`
 # (built without the launcher's resources and version) can never overwrite them.
 [profile.launcher]
+inherits = "release"
+
+# P10 (P10_PLAN.md D9): Vigil.dll as CMake builds it, for the same reason (target/dll).
+[profile.dll]
 inherits = "release"

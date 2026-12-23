@@ -173,6 +173,27 @@ mod tests {
     }
 
     #[test]
+    fn a_start_writes_its_line_and_ignores_the_old_switch() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let data = std::env::temp_dir().join(format!("vigil-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        std::fs::create_dir_all(&data).expect("a folder");
+        crate::paths::set_override(Some(data.clone()));
+
+        // 1.0-dev.34's switch to the C++ runtime, which is gone.
+        std::fs::write(data.join("config.json"), r#"{"settings":{"diagnostics.runtime":1}}"#).expect("written");
+        assert!(!start(Path::new(r"C:\x\Vigil.dll"), || false), "the installation's answer");
+        let log = std::fs::read_to_string(data.join("logs").join("vigil.log")).expect("a log");
+        assert!(log.ends_with(") loaded from C:\\x\\Vigil.dll\n"), "{log}");
+        assert!(!log.contains("drives"), "{log}");
+        assert!(!data.join("tapes").exists());
+
+        crate::log::init(Path::new(""));
+        crate::paths::set_override(None);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
     fn the_header_is_what_the_platform_wrote() {
         let h = tape_header("10.0.1", r#"a "b""#, Some(b"{\"x\":\t\xc3\xa9}\r\n"));
         let head = format!(r#"{{"vigil":"{VERSION}","build":"{BUILD_ID}","runtime":"rust","os":"10.0.1","#);

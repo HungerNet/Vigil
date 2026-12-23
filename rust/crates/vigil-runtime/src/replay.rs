@@ -201,7 +201,7 @@ impl Inward for Harness {
                 vec![Value::Bool(handled), Value::Long(result as i64)]
             }
             (tag::ENTRY, entry::SWAP_BUFFERS) => {
-                // vigil_rs_runtime_swap (the C++ hookedSwapBuffers) inside the entry: the pump on the game's
+                // sys::entries::swap (the C++ hookedSwapBuffers) inside the entry: the pump on the game's
                 // thread, then the frame.
                 if bootstrap::current_env().is_some() {
                     with_jni(|jni| {

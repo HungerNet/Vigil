@@ -1,7 +1,7 @@
 // VigilTestRuntime.dll / VigilTestRuntimeBare.dll / VigilTestRuntimeOld.dll — what the launcher
 // instruments inject instead of Vigil.dll (RUST_PLAN P8, P8_PLAN.md §2.1): an empty DLL whose version
 // resource is the build's (test_runtime.rc), none (Bare), or an older version without a build (Old). The
-// probe (launcher_probe.cpp) plays the runtime's part once it sees it loaded. Its process environment
+// probe game (rust/crates/vigil-testgame) plays the runtime's part once it sees it loaded. Its process environment
 // decides how loading goes: VIGIL_TEST_RUNTIME_REFUSE makes DllMain fail (LoadLibraryW returns NULL),
 // VIGIL_TEST_RUNTIME_SLOW_MS delays it (the launcher's load timeout).
 
