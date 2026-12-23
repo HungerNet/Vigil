@@ -148,6 +148,13 @@ def jdk_tool(name):
     return shutil.which(name)
 
 
+def overall(results):
+    """What several games together return: a failure counts more than a skip, which would hide it from CTest."""
+    if any(r not in (0, SKIP) for r in results):
+        return 1
+    return SKIP if SKIP in results else 0
+
+
 def compile_probe(work):
     javac = jdk_tool("javac")
     if not javac:
@@ -543,9 +550,7 @@ def cmd_probe(args):
                 again.append(run)
             else:
                 results.append(result)
-    if SKIP in results:
-        return SKIP
-    return 1 if any(results) else 0
+    return overall(results)
 
 
 MANIFEST = "tapes.txt"
@@ -815,9 +820,7 @@ def cmd_failure(args):
         for result, lines in pool.map(one, args.entry or [*IMPOSSIBLE_STARTS, *INSIDE, *ENTRIES, *REFUSED_STARTS]):
             print("\n".join(lines), flush=True)
             results.append(result)
-    if SKIP in results:
-        return SKIP
-    return 1 if any(results) else 0
+    return overall(results)
 
 
 def pe_summary(path):
