@@ -4,6 +4,7 @@
 use super::class_finder::find_class;
 use super::jvm::jstring_to_utf8;
 use crate::clock::tick_count64;
+use crate::replay;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj};
@@ -686,11 +687,17 @@ pub fn resolve_entity_team_color(env: &dyn Jni, mc: Obj, mc_class: Obj, entity: 
 /// `GetEntityTeamColorName`.
 pub fn entity_team_color_name(env: &dyn Jni, mc: Obj, mc_class: Obj, entity: Obj, entity_class: Obj) -> &'static str {
     let info = resolve_entity_team_color(env, mc, mc_class, entity, entity_class);
-    let from_rgb = team_rgb_to_color_name(info.rgb);
+    team_color_name(info.rgb, &info.prefix)
+}
+
+/// The name of a team's colour, or nothing for who has none. To C++ no colour was "black", which made everyone without a team a teammate of
+/// everyone else without one. A team that is black says so in its prefix.
+fn team_color_name(rgb: i32, prefix: &[u8]) -> &'static str {
+    let from_rgb = if rgb == 0 && replay::knows_no_team() { "" } else { team_rgb_to_color_name(rgb) };
     if !from_rgb.is_empty() && from_rgb != "white" {
         return from_rgb;
     }
-    let from_prefix = parse_first_meaningful_color_name(&info.prefix);
+    let from_prefix = parse_first_meaningful_color_name(prefix);
     if !from_prefix.is_empty() {
         return from_prefix;
     }
@@ -845,5 +852,14 @@ mod tests {
         assert_eq!(parse_first_meaningful_color_name("§f§7".as_bytes()), "white");
         assert_eq!(parse_last_section_color_name("§a§lX§9".as_bytes()), "blue");
         assert!(prefix_declares_white_team("§l§f".as_bytes()) && !prefix_declares_white_team("§c§f".as_bytes()));
+    }
+
+    #[test]
+    fn who_has_no_team_colour_is_in_no_team() {
+        assert_eq!(team_color_name(0, b""), "");
+        assert_eq!(team_color_name(0, "§0".as_bytes()), "black");
+        assert_eq!(team_color_name(0, "§c".as_bytes()), "red");
+        assert_eq!(team_color_name(0xFF5555, b""), "red");
+        assert_eq!(team_color_name(0xFFFFFF, b""), "white");
     }
 }

@@ -139,8 +139,7 @@ impl CheckImpl for Speed {
         }
 
         // Ground (12 ticks continuously on ground, not sneaking).
-        if !under_ceiling && t.ground_ticks() >= 12 && !f.sneaking {
-            let g = t.horizontal_speed_fresh(12);
+        if let Some(g) = t.ground_speed(12).filter(|_| !under_ceiling && !f.sneaking) {
             let q12 = t.data_quality(12);
             let glimit = cfg.value(self.ground_limit) * mult;
             if q12 >= 0.3 && g > glimit && now - st.last_ground >= 20 {

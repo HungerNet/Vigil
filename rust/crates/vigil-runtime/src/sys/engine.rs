@@ -7,6 +7,7 @@ use std::path::Path;
 use vigil_detection::body::{self, Body};
 use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
+use vigil_formats::json::Value;
 use vigil_formats::trace::WorldFrame;
 use vigil_rs::abi::{
     self as ffi, VigilRsBuffer, VigilRsEngine, VigilRsFrame, VigilRsPlayerFrame, VigilRsStr, VigilRsWStr,
@@ -225,8 +226,10 @@ impl RustEngine {
         self.check(st, "the engine schema")
     }
 
-    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, rules: Rules) -> bool {
+    /// `careful`: on but in a comparison with the C++ engine, which knew 1.8.9 only.
+    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, rules: Rules, careful: bool) -> bool {
         let doc = match rules.to_value() {
+            _ if !careful => config.to_json_with(schema, -1, "careful", Value::Bool(false)),
             None => config.to_json(schema, -1),
             Some(rules) => config.to_json_with(schema, -1, "rules", rules),
         };

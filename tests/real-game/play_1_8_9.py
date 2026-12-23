@@ -220,8 +220,6 @@ PLAYED = [
 # What Vigil is known to miss, and why; it counts as neither right nor wrong.
 MISSED = {
     "EvenClicks": "a client takes its 20 steps a second between two frames; with few frames even clicks arrive unevenly",
-    "Bridger": "all landings lie between two positions, so 1.8.9's detection sees one endless jump (docs/TECH_DEBT.md)",
-    "BridgerTwo": "as Bridger, should the connection show the other half of the positions",
 }
 
 
