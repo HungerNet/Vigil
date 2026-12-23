@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The Vigil mod's file (tools/make_mod.py, docs/plans/MOD.md), and what it does in a Java program.
 
-  python mod_checks.py file  --dll Vigil.dll --work DIR
-  python mod_checks.py loads --dll Vigil.dll --work DIR [--java java.exe]
+  python mod_checks.py file  --dll Vigil.dll --work DIR [--so libvigil_dll.so]
+  python mod_checks.py loads --dll Vigil.dll --work DIR [--java java.exe]        on Linux with --so instead of --dll
 
 file    made twice it is the same; what is in it, and nothing else; each loader's description names Vigil, this version, the
         right versions of Minecraft and a class that is there; Java 8's bytecode; the library is the one of this build.
@@ -30,15 +30,16 @@ import time
 import tomllib
 import zipfile
 from collections.abc import Callable
-from ctypes import wintypes as w
+from ctypes import wintypes as w  # (there on Linux too)
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import make_mod  # noqa: E402
 
-LIBRARY = "vigil/windows-x64/Vigil.dll"
-FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "vigil/icon.png", LIBRARY,
+WINDOWS = sys.platform == "win32"
+FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.so"
+FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "vigil/icon.png",
          *(f"vigil/mod/{c}.class" for c in ("Fabric", "Forge", "Library", "NeoForge"))}
 wrong: list[str] = []
 
@@ -50,24 +51,31 @@ def check(ok: bool, what: str) -> None:
 
 
 def make(library: bytes, out: Path) -> Path:
-    make_mod.write(make_mod.entries(library, make_mod.vigils_version(), make_mod.minecrafts()), out)
+    """The mod with `library` as the one for this system."""
+    return make_with(*((library, None) if WINDOWS else (None, library)), out)
+
+
+def make_with(dll: bytes | None, so: bytes | None, out: Path) -> Path:
+    make_mod.write(make_mod.entries(dll, make_mod.vigils_version(), make_mod.minecrafts(), so), out)
     return out
 
 
 # ── file ─────────────────────────────────────────────────────────────────────────────────────
 
-def file(dll: Path, work: Path) -> None:
-    library = dll.read_bytes()
-    one, two = make(library, work / "one.jar"), make(library, work / "two.jar")
+def file(dll: Path | None, so: Path | None, work: Path) -> None:
+    given = [p and p.read_bytes() for p in (dll, so)]
+    libraries = {name: data for name, data in zip((make_mod.WINDOWS, make_mod.LINUX), given) if data}
+    one, two = make_with(*given, work / "one.jar"), make_with(*given, work / "two.jar")
     check(one.read_bytes() == two.read_bytes(), "made twice, the file is the same")
     version, versions = make_mod.vigils_version(), make_mod.minecrafts()
     modern = [v for v in versions if v != make_mod.FORGE]
     with zipfile.ZipFile(one) as jar:
         names = jar.namelist()
         check(jar.testzip() is None and len(names) == len(set(names)), "the file is whole")
-        check(set(names) == FILES, f"what is in it: {', '.join(sorted(set(names) ^ FILES)) or 'as listed'}")
+        files = FILES | set(libraries)
+        check(set(names) == files, f"what is in it: {', '.join(sorted(set(names) ^ files)) or 'as listed'}")
         check(names[0] == "META-INF/MANIFEST.MF", "Java's own description comes first")
-        check(jar.read(LIBRARY) == library, "the library is this build's")
+        check(all(jar.read(name) == data for name, data in libraries.items()), f"this build's libraries: {', '.join(libraries)}")
         classes = {n[:-6].replace("/", "."): jar.read(n) for n in names if n.endswith(".class")}
         check(all(c[:4] == b"\xca\xfe\xba\xbe" and c[4:8] == b"\0\0\0\x34" for c in classes.values()), "Java 8's bytecode")
         fabric = json.loads(jar.read("fabric.mod.json"))
@@ -119,6 +127,10 @@ class Program:
 
 
 def modules(pid: int) -> list[Path]:
+    if not WINDOWS:
+        lines = Path(f"/proc/{pid}/maps").read_text(encoding="utf-8").splitlines()
+        # (A file may be deleted while it is used.)
+        return list({Path(x.split(None, 5)[5].removesuffix(" (deleted)")) for x in lines if "/" in x})
     k, ps = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")
     k.OpenProcess.restype, k.OpenProcess.argtypes = w.HANDLE, [w.DWORD, w.BOOL, w.DWORD]
     ps.EnumProcessModules.argtypes = [w.HANDLE, ctypes.POINTER(w.HMODULE), w.DWORD, ctypes.POINTER(w.DWORD)]
@@ -136,7 +148,9 @@ def modules(pid: int) -> list[Path]:
 
 
 def windows(pid: int) -> list[str]:
-    """The visible windows of a program."""
+    """The visible windows of a program. (On Linux Vigil can open none.)"""
+    if not WINDOWS:
+        return []
     u, found = ctypes.WinDLL("user32"), []
     kind = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 
@@ -153,7 +167,7 @@ def windows(pid: int) -> list[str]:
 
 
 def place(data: Path, library: bytes) -> Path:
-    return data / "mod" / hashlib.sha256(library).hexdigest()[:16] / "Vigil-mod.dll"
+    return data / "mod" / hashlib.sha256(library).hexdigest()[:16] / FILE
 
 
 def is_loaded(p: Program, file: Path) -> bool:
@@ -161,8 +175,9 @@ def is_loaded(p: Program, file: Path) -> bool:
 
 
 def with_a_harmless_library(java: str, work: Path) -> None:
-    # Any library will do for what happens before Vigil: one of Windows' own, which does nothing by itself.
-    library = (Path(os.environ["SystemRoot"]) / "System32" / "version.dll").read_bytes()
+    # Any library will do for what happens before Vigil: one of the system's own, which does nothing by itself.
+    own = Path(os.environ["SystemRoot"]) / "System32" / "version.dll" if WINDOWS else Path("/lib/x86_64-linux-gnu/libz.so.1")
+    library = own.read_bytes()
     newer = library + b"\0" * 16
     jar, newer_jar = make(library, work / "harmless.jar"), make(newer, work / "newer.jar")
     data = work / "data"
@@ -170,12 +185,12 @@ def with_a_harmless_library(java: str, work: Path) -> None:
     file = place(data, library)
     check(p.started and not p.said(), f"first: the mod starts ({p.lines})")
     check(file.is_file() and file.read_bytes() == library, "first: the library is on the disk")
-    check([x.name for x in file.parent.iterdir()] == ["Vigil-mod.dll"], "first: nothing else is beside it")
+    check([x.name for x in file.parent.iterdir()] == [FILE], "first: nothing else is beside it")
     check(is_loaded(p, file), "first: it is loaded")
     check(p.end(), "first: the program ends as it should")
 
     file.write_bytes(library[:1000])
-    old, strange = data / "mod" / ("0" * 16) / "Vigil-mod.dll", data / "mod" / "notes" / "mine.txt"
+    old, strange = data / "mod" / ("0" * 16) / FILE, data / "mod" / "notes" / "mine.txt"
     for x in (old, strange):
         x.parent.mkdir()
         x.write_bytes(b"x")
@@ -194,7 +209,8 @@ def with_a_harmless_library(java: str, work: Path) -> None:
     check(len(both) == 2 and all(q.started and not q.said() and is_loaded(q, file) for q in both), "two: both load the same file")
     third = Program(java, newer_jar, data)
     check(third.started and not third.said() and is_loaded(third, place(data, newer)), "two: another version beside them loads its own")
-    check(file.is_file() and all(is_loaded(q, file) for q in both), "two: and leaves theirs alone")
+    # (Linux lets go of a file that is used; who uses it keeps it.)
+    check((file.is_file() or not WINDOWS) and all(is_loaded(q, file) for q in both), "two: and leaves theirs alone")
     check(all([q.end() for q in [p, *both, third]]), "two: all end as they should")
     p = Program(java, newer_jar, data)
     check(p.end() and not file.parent.exists(), "two: the old version is removed when nobody uses it")
@@ -218,11 +234,12 @@ def alone(java: str, dll: Path, work: Path) -> None:
     for _ in range(8):  # a message box would come now
         seen |= set(windows(p.p.pid))
         time.sleep(0.25)
-    check("Vigil-mod.dll" in text, "alone: its log says where it was loaded from")
+    check(FILE in text, "alone: its log says where it was loaded from")
     check("Minecraft class was not found" in text, "alone: it gives up")
     check(not seen, f"alone: no window appears ({', '.join(sorted(seen)) or 'none'})")
-    claim = published(p.p.pid)
-    check(claim[2:] == ["failed", "mod", ""], f"alone: its claim says so ({claim})")
+    if WINDOWS:
+        claim = published(p.p.pid)
+        check(claim[2:] == ["failed", "mod", ""], f"alone: its claim says so ({claim})")
     check(is_loaded(p, file), "alone: Java keeps the library")
     check(p.end(), "alone: the program goes on")
     check(not list(p.data.glob("hs_err*")), "alone: Java reports no crash")
@@ -262,9 +279,9 @@ def loads(dll: Path, work: Path, java: str) -> None:
 
 
 def find_java(given: str | None) -> str | None:
-    home = os.environ.get("JAVA_HOME")
-    for java in (given, str(Path(home) / "bin" / "java.exe") if home else None, shutil.which("java")):
-        if java and Path(java).is_file() and Path(java).with_name("javac.exe").is_file():
+    home, end = os.environ.get("JAVA_HOME"), ".exe" if WINDOWS else ""
+    for java in (given, str(Path(home) / "bin" / f"java{end}") if home else None, shutil.which("java")):
+        if java and Path(java).is_file() and Path(java).with_name(f"javac{end}").is_file():
             return java
     # (Oracle's installer puts a java.exe on the path that starts the real one.)
     for java in sorted(Path(os.environ.get("ProgramFiles", "C:/Program Files")).glob("Java/jdk*/bin/java.exe"), reverse=True):
@@ -275,7 +292,8 @@ def find_java(given: str | None) -> str | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["file", "loads"])
-    ap.add_argument("--dll", type=Path, required=True)
+    ap.add_argument("--dll", type=Path)
+    ap.add_argument("--so", type=Path)
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java")
     a = ap.parse_args()
@@ -284,14 +302,17 @@ def main() -> int:
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     print(a.what, flush=True)
+    library = a.dll if WINDOWS else a.so
     if a.what == "file":
-        file(a.dll.resolve(), work)
+        file(a.dll and a.dll.resolve(), a.so and a.so.resolve(), work)
+    elif library is None:
+        ap.error("the library for this system: --dll on Windows, --so on Linux")
     else:
         java = find_java(a.java)
         if java is None:
             print("no JDK found: skipped")
             return 77
-        loads(a.dll.resolve(), work, java)
+        loads(library.resolve(), work, java)
     print(f"{len(wrong)} WRONG" if wrong else "all as it must be")
     return 1 if wrong else 0
 

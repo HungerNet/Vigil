@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Make the Vigil mod: one file for Fabric, NeoForge and Forge 1.8.9 (docs/plans/MOD.md).
 
-  python tools/make_mod.py --dll build/Release/Vigil.dll --out build/Release/Vigil-mod.jar
+  python tools/make_mod.py --dll build/Release/Vigil.dll [--so libvigil_dll.so] --out build/Release/Vigil-mod.jar
 
-In it: the library Vigil.dll, the one that Vigil.exe carries too; the few classes that load it (java/mod/classes); each loader's
+In it: the library Vigil.dll, the one that Vigil.exe carries too, and the one for Linux if it is given; the few classes that load it (java/mod/classes); each loader's
 description of the mod (java/mod/meta), with the version of version.yaml and the versions of Minecraft that vigil-handshake
 names. The same input always gives the same file.
 """
@@ -20,6 +20,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 MOD = ROOT / "java" / "mod"
 FORGE = "1.8.9"
 DESCRIPTION = "Cheat detection and player analysis: watches the players around you and shows the evidence for what it reports."
+# The libraries' names in the mod's file (java/mod/src/vigil/mod/Library.java).
+WINDOWS, LINUX = "vigil/windows-x64/Vigil.dll", "vigil/linux-x64/libvigil.so"
 # Each description's name in the mod's file.
 META = {"fabric.mod.json": "fabric.mod.json", "neoforge.mods.toml": "META-INF/neoforge.mods.toml", "mcmod.info": "mcmod.info"}
 
@@ -41,7 +43,7 @@ def minecrafts() -> list[str]:
     return versions
 
 
-def entries(dll: bytes, version: str, versions: list[str]) -> dict[str, bytes]:
+def entries(dll: bytes | None, version: str, versions: list[str], so: bytes | None = None) -> dict[str, bytes]:
     modern = [v for v in versions if v != FORGE]
     words = {
         "@VERSION@": version,
@@ -62,7 +64,7 @@ def entries(dll: bytes, version: str, versions: list[str]) -> dict[str, bytes]:
         files[path.relative_to(MOD / "classes").as_posix()] = path.read_bytes()
     files["LICENSE"] = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
     files["vigil/icon.png"] = (ROOT / "assets/brand/vigil-app-icon.png").read_bytes()
-    files["vigil/windows-x64/Vigil.dll"] = dll
+    files |= {name: library for name, library in ((WINDOWS, dll), (LINUX, so)) if library is not None}
     return files
 
 
@@ -79,11 +81,14 @@ def write(files: dict[str, bytes], out: pathlib.Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--dll", type=pathlib.Path, required=True)
+    parser.add_argument("--dll", type=pathlib.Path, help="for Windows")
+    parser.add_argument("--so", type=pathlib.Path, help="for Linux")
     parser.add_argument("--out", type=pathlib.Path, required=True)
     args = parser.parse_args()
     version, versions = vigils_version(), minecrafts()
-    files = entries(args.dll.read_bytes(), version, versions)
+    if not (args.dll or args.so):
+        parser.error("no library: --dll, --so or both")
+    files = entries(args.dll and args.dll.read_bytes(), version, versions, args.so and args.so.read_bytes())
     write(files, args.out)
     print(f"{args.out}: Vigil {version} for Minecraft {', '.join(versions)}; {len(files)} files, {args.out.stat().st_size} bytes")
     return 0

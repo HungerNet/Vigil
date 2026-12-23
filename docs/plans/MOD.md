@@ -3,7 +3,7 @@
 A mod for those who play with a mod loader: they put one file into the folder `mods`, and Vigil is there whenever the game starts.
 Vigil.exe is not needed for it, and does not get in its way. Everyone else (Vanilla, Lunar Client) uses Vigil.exe.
 
-**State**: written on branch `next-mod`; not yet tried in a real game. Not published anywhere (see [Before it is published](#before-it-is-published)).
+**State**: written on branch `next-mod`; plays in the real 1.21.11 with Fabric and NeoForge (GitHub's computer). Not published anywhere (see [Before it is published](#before-it-is-published)).
 
 ## One file
 
@@ -23,14 +23,15 @@ mod and leaves the others' alone, so one file serves all:
 
 ## What the Java part does
 
-[Library.java](../../java/mod/src/vigil/mod/Library.java), about 170 lines. It writes the library to `%LOCALAPPDATA%\Vigil\mod\<hash>\Vigil-mod.dll` and has Java load it
-(`System.load`). Nothing is injected, and no other program is touched.
+[Library.java](../../java/mod/src/vigil/mod/Library.java), about 190 lines. It writes the library for this system to `%LOCALAPPDATA%\Vigil\mod\<hash>\Vigil-mod.dll`
+(Linux: `~/.local/share/Vigil/mod/<hash>/libVigil-mod.so`) and has Java load it (`System.load`). Nothing is injected, and no other program is touched.
 
 * The folder is named after the file's contents. Windows does not let go of a library that another game still uses, so another version gets a
   folder of its own. Those of earlier versions are removed at the next start.
 * The file is compared with the mod's copy at every start and written again if it differs, first beside its place and then moved there: two
   games that start together cannot get half a file.
-* Whatever goes wrong is one line in the game's log, `[Vigil] …`, and the game starts without Vigil. So it is on Linux and macOS until step 9.
+* Whatever goes wrong is one line in the game's log, `[Vigil] …`, and the game starts without Vigil. So it is where the file has no library
+  for the system: macOS, and Linux until step 9 is released.
 
 **Java 24 and later** warn when a program loads a library of its own ("restricted method … `System::load`"), and a later one is to refuse it, unless the
 program was started with `--enable-native-access`. Minecraft starts itself with `--enable-native-access=ALL-UNNAMED` since 26.1.2 (read in Mojang's version
@@ -63,7 +64,7 @@ those frames alone. That is needed with Vigil.exe too and is part of step 5.
 | # | What | State |
 |---|---|---|
 | M1 | The file, the Java part, the library's differences, the tests above | written |
-| M2 | `play.py --mod` in Fabric and NeoForge 1.21.11 | |
+| M2 | `play.py --mod` in Fabric and NeoForge 1.21.11 | done on 2026-12-23: loaded, connected, drawn and closed in both. Fabric 46 of 49 as expected, NeoForge 48 of 49; the rest are bots that were not noticed, or noticed as something else, with 29 frames a second, as without the mod ([MC_26.md](MC_26.md)) |
 | M3 | Forge 1.8.9: a person starts it once with the mod (there is no real-game test for 1.8.9) | |
 | M4 | The 26 versions, when step 8 has added them to `SUPPORTED`: nothing to change here | |
 | M5 | Publishing | see below |
