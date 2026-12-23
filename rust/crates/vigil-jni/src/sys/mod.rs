@@ -374,6 +374,25 @@ pub fn vm_detach_current_thread(vm: RawVm) -> i32 {
     unsafe { f(vm) }
 }
 
+/// The machine that has loaded this library (`JNI_OnLoad`): elsewhere than on Windows it hands itself over.
+#[cfg(not(windows))]
+static LOADED_BY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(not(windows))]
+pub fn set_java_vm(vm: RawVm) {
+    LOADED_BY.store(vm, std::sync::atomic::Ordering::Release);
+}
+
+/// As the function for Windows answers.
+#[cfg(not(windows))]
+pub fn get_created_java_vms() -> (i32, RawVm, i32) {
+    match LOADED_BY.load(std::sync::atomic::Ordering::Acquire) {
+        0 => (-1000, 0, 0),
+        vm => (0, vm, 1),
+    }
+}
+
+#[cfg(windows)]
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetModuleHandleA(name: *const c_char) -> P;
@@ -382,6 +401,7 @@ unsafe extern "system" {
 
 /// `GetModuleHandleA("jvm.dll")` + `JNI_GetCreatedJavaVMs(&vm, 1, &count)`: (result, vm, count); result
 /// -1000 when jvm.dll or the export is not there yet.
+#[cfg(windows)]
 pub fn get_created_java_vms() -> (i32, RawVm, i32) {
     // SAFETY: plain Win32 calls with NUL-terminated names.
     let module = unsafe { GetModuleHandleA(c"jvm.dll".as_ptr()) };

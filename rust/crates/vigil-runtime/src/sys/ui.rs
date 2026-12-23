@@ -91,6 +91,7 @@ unsafe fn bytes<'a>(v: &VigilRsStr) -> &'a [u8] {
     }
 }
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetModuleHandleExA(flags: u32, name: *const u8, module: *mut *mut c_void) -> i32;
@@ -108,7 +109,14 @@ pub fn set_fonts(fonts: [&'static [u8]; 4]) {
     let _ = FONTS.set(fonts);
 }
 
+/// Without Windows' resources the library brings its fonts through [`set_fonts`].
+#[cfg(not(windows))]
+fn font_resource(_id: u16) -> VigilRsStr {
+    VigilRsStr { ptr: std::ptr::null(), len: 0 }
+}
+
 /// `fontResource(id)`: an RCDATA resource of the module this code is linked into.
+#[cfg(windows)]
 fn font_resource(id: u16) -> VigilRsStr {
     const FROM_ADDRESS: u32 = 0x4;
     const UNCHANGED_REFCOUNT: u32 = 0x2;

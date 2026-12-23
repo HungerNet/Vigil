@@ -99,6 +99,22 @@ pub fn key_name_text(_vk: i32) -> Option<String> {
     None
 }
 
+/// Old OpenGL, with which the highlight of 1.8.9 is drawn (`vigil-runtime`'s `world_render`). That version stays with Windows; a recording of it
+/// can be replayed here, and then nothing is drawn.
+macro_rules! old_opengl {
+    ($($name:ident($($t:ty),*);)* $($constant:ident)*) => {
+        $(#[allow(non_snake_case)] pub fn $name($(_: $t),*) {})*
+        $(pub const $constant: u32 = 0;)*
+    };
+}
+old_opengl! {
+    glBegin(u32); glBlendFunc(u32, u32); glColor4f(f32, f32, f32, f32); glDepthMask(u8); glDisable(u32); glEnable(u32); glEnd();
+    glLineWidth(f32); glPopAttrib(); glPopMatrix(); glPushAttrib(u32); glPushMatrix(); glRotatef(f32, f32, f32, f32);
+    glScalef(f32, f32, f32); glTranslated(f64, f64, f64); glVertex2f(f32, f32); glVertex3d(f64, f64, f64);
+    BLEND COLOR_BUFFER_BIT CULL_FACE DEPTH_BUFFER_BIT DEPTH_TEST ENABLE_BIT FOG LIGHTING LINES LINE_BIT LINE_LOOP ONE_MINUS_SRC_ALPHA QUADS
+    SRC_ALPHA TEXTURE_2D TRIANGLES TRIANGLE_FAN TRIANGLE_STRIP
+}
+
 /// The C library's `struct tm`, the same on Linux and macOS.
 #[repr(C)]
 struct Tm {
