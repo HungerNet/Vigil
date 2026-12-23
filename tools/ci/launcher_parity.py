@@ -4,7 +4,7 @@ against the frozen references in tests/fixtures/launcher-reference, recorded fro
 replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882a1ce).
 
     launcher_parity.py --build <dir> --rust-dir <dir> --scratch <dir> [--refs <dir>] [--cpp-dir <dir>]
-                       [--only about,selfcheck,render,flows,score,catalog,perf] [--freeze] [--record]
+                       [--only about,selfcheck,render,flows,background,update,score,catalog,perf] [--freeze] [--record]
                        [--scales 1,1.25,1.5,1.75,2] [--time N] [--freeze-perf]
 
   --build     the CMake output folder: Vigil.exe (the Rust launcher), Vigil.dll, VigilLauncherProbe.exe,
@@ -16,7 +16,7 @@ replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882
               one, each side with its own build's runtimes, version and build ID
   --freeze    write the references from the C++ launcher (needs --cpp-dir; an intended, reviewed change only).
               catalog.txt is never rewritten: it is the C++ launcher's strings, frozen for good
-  --record    after an intended change of the window's look: write render.json from this run
+  --record    after an intended change of the window's look: write render.json and pages.txt from this run
   --time N    also run perf: N frames of every scene, best of 5 runs
   --freeze-perf  record the C++ launcher's frame cost on this machine into perf.json (needs --cpp-dir)
 
@@ -26,10 +26,16 @@ for byte, tolerance 0):
              described "Vigil <version>.exe", which Windows shortens to "Vigil <version>" for a taskbar pin
   selfcheck  --self-check on intact and damaged copies of the executable (resources rewritten with
              UpdateResourceW): exit codes and reports; references masked (version, build, hashes)
-  render     every scene of tests/launcher/scenes.json at every scale: raw pixels and probes (buttons,
-             wrapped lines). The frames are drawn in memory, the same on every computer, and equal the
+  render     every scene of tests/launcher/scenes.json and every page that asks something, at every scale: raw pixels
+             and probes (buttons, wrapped lines). The frames are drawn in memory, the same on every computer, and equal the
              references (render.json); where there is a graphics card its frames must be close to them
   flows      every scenario of tests/launcher/flows.json: steps, outcome, files, log lines, shortcuts
+  background the Vigil that waits beside the clock, with probes as games: each supported game is connected to once, one
+             after the other, also when two are open; another version is left alone; a failure is told once; the window
+             and the waiting Vigil never load into the same game twice; a second waiting Vigil ends, and `--stop` ends the first
+  update     a server on this computer offers versions: only one that is newer, signed with the right key, complete and able to
+             run takes the program's place; after everything else the old program is there, unchanged; the waiting Vigil
+             looks once a day, only if the player wants it, and tells of a version once
   score      the game-window score of every line of tests/launcher/score_corpus.txt
   catalog    every user-visible string of the C++ launcher (catalog.txt) appears in the Rust sources
   perf       the Rust launcher's frame cost over every scene may be at most 1.10x the C++ launcher's: the
@@ -49,9 +55,14 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import sign_update
 
 REPO = Path(__file__).resolve().parents[2]
 SCENES = REPO / "tests" / "launcher" / "scenes.json"
@@ -297,13 +308,17 @@ def inst_render(t: Tools, a) -> None:
     else:
         print(f"  the frames of {renderer} are {'close' if code == 0 else 'NOT close'} to those drawn in memory")
     digests = {p.stem: sha(p.read_bytes()) for p in sorted(out.glob("*.rgba")) if not p.stem.endswith(".card")}
-    probes = (out / "probes.txt").read_bytes()
+    probes, pages = (out / "probes.txt").read_bytes(), (out / "pages.txt").read_bytes()
     if code == 0:
         shutil.rmtree(out, ignore_errors=True)  # the captures are large; their digests are kept
     if a.freeze:
         write_ref(t.refs, "probes.txt", probes)
     else:
         check_ref(t.refs, "probes.txt", probes, "render probes")
+    if a.record:
+        write_ref(t.refs, "pages.txt", pages)
+    else:
+        check_ref(t.refs, "pages.txt", pages, "buttons of the pages")
     if a.record:
         doc = {"scales": a.scales, "captures": digests}
         write_ref(t.refs, "render.json", (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode())
@@ -474,6 +489,397 @@ def inst_flows(t: Tools, a) -> None:
         check_ref(t.refs, "flows.txt", data, "flows")
 
 
+# ── background ──────────────────────────────────────────────────────────────────────────────
+
+class Waiting:
+    """The waiting Vigil in a folder of its own, its games, and what it says."""
+
+    def __init__(self, t: Tools, name: str, more: list[str] | None = None, memory: dict | None = None):
+        self.side = t.rust
+        self.more, self.note = more or [], "as expected"
+        self.work = t.scratch / "background" / name
+        shutil.rmtree(self.work, ignore_errors=True)
+        self.work.mkdir(parents=True)
+        self.name = f"Vigil-Background-test-{os.getpid()}-{name}"
+        self.pids, self.out, self.games = self.work / "pids.txt", self.work / "said.txt", []
+        self.dll = f"Vigil-{self.side.about()[0]}.dll"
+        if memory is not None:
+            (self.work / "data").mkdir()
+            (self.work / "data" / "launcher.json").write_text(json.dumps(memory), encoding="utf-8")
+        self.process = subprocess.Popen(self.command())
+
+    def command(self) -> list[str]:
+        return [*self.side.cmd, "--background", self.name, *self.more, "--work", str(self.work), "--embedded",
+                str(self.side.runtimes["runtime"]), "--pids", str(self.pids), "--out", str(self.out)]
+
+    def game(self, *args: str) -> subprocess.Popen:
+        signal = self.work / f"game{len(self.games)}.pid"
+        if "--on-load" in args:
+            args = ("--watch", self.dll, *args)
+        p = subprocess.Popen([str(self.side.probe), "--signal", str(signal), *args], stdout=subprocess.DEVNULL)
+        self.games.append(p)
+        self.wait_for(lambda: signal.exists() and signal.read_text().strip(), "the probe's window")
+        return p
+
+    def show(self, *games: subprocess.Popen) -> None:
+        """The windows of these games are what the waiting Vigil sees."""
+        new = self.pids.with_suffix(".new")
+        new.write_text(" ".join(str(g.pid) for g in games))
+        for _ in range(100):  # it may be reading the old list
+            try:
+                return void(os.replace(new, self.pids))
+            except PermissionError:
+                time.sleep(0.02)
+        raise RuntimeError("the list of games cannot be replaced")
+
+    def said(self) -> list[str]:
+        return self.out.read_text(encoding="utf-8").splitlines() if self.out.exists() else []
+
+    def starts(self) -> int:
+        log = self.work / "data" / "logs" / "launcher.log"
+        return sum(ln.rstrip().endswith(" starting") for ln in log.read_text(encoding="utf-8").splitlines()) if log.exists() else 0
+
+    @staticmethod
+    def wait_for(done, what: str, seconds: float = 20) -> None:
+        end = time.monotonic() + seconds
+        while not done():
+            if time.monotonic() > end:
+                raise RuntimeError(f"waited in vain for {what}")
+            time.sleep(0.02)
+
+    def expect(self, *lines: str) -> None:
+        """Exactly these lines so far, and none more for as long as ten looks take."""
+        try:
+            self.wait_for(lambda: len(self.said()) >= len(lines), "its lines")
+            time.sleep(1.2)
+        except RuntimeError:
+            pass
+        if self.said() != list(lines):
+            raise RuntimeError(f"said {self.said()}, expected {list(lines)}")
+
+    def close(self) -> None:
+        try:
+            if self.process.poll() is None:
+                r = run([*self.side.cmd, "--stop", self.name], timeout=20)
+                if r.returncode != 0 or self.process.wait(5) != 0:
+                    raise RuntimeError(f"--stop: exit {r.returncode}, the waiting Vigil: {self.process.poll()}")
+        finally:
+            for p in [*self.games, self.process]:
+                if p.poll() is None:
+                    p.kill()
+                    p.wait()
+
+
+def void(_: object) -> None:
+    return None
+
+
+WAITS, CONNECTS, RUNS = "status Waiting for Minecraft 1.8.9", "status Connecting to the game", "status Running in the game"
+
+
+def bg_one_after_the_other(w: Waiting) -> None:
+    w.expect(WAITS)
+    a = w.game("--on-load", "ready")
+    w.show(a)
+    w.expect(WAITS, CONNECTS, RUNS)
+    a.kill()
+    a.wait()
+    w.expect(WAITS, CONNECTS, RUNS, WAITS)
+    w.show(w.game("--on-load", "ready"))
+    w.expect(WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS)
+    if w.starts() != 2:
+        raise RuntimeError(f"{w.starts()} starts for two games")
+
+
+def bg_two_at_once(w: Waiting) -> None:
+    w.expect(WAITS)
+    w.show(w.game("--on-load", "ready"), w.game("--on-load", "ready"))
+    w.wait_for(lambda: w.starts() == 2 and w.said()[-1] == RUNS, "both games")
+    time.sleep(1.2)
+    if w.starts() != 2 or any(ln.startswith("note") for ln in w.said()):
+        raise RuntimeError(f"{w.starts()} starts; said {w.said()}")
+
+
+def bg_failure_told_once(w: Waiting) -> None:
+    w.expect(WAITS)
+    w.show(w.game("--on-load", "fail-reason:No Java here."))
+    w.expect(WAITS, CONNECTS, "note Vigil did not come online | No Java here.", "status Vigil did not come online")
+    if w.starts() != 1:
+        raise RuntimeError(f"{w.starts()} starts")
+
+
+def bg_old_vigil_in_the_game(w: Waiting) -> None:
+    w.expect(WAITS)
+    w.show(w.game("--claim", "1.0-dev.8|abc"))
+    w.expect(WAITS, CONNECTS, "note Restart Lunar Client to update | Vigil 1.0-dev.8 is running in this game. "
+             "Close Lunar Client and start it again. Vigil then connects by itself.", "status Restart Lunar Client to update")
+
+
+def bg_closed_while_connecting(w: Waiting) -> None:
+    w.expect(WAITS)
+    w.show(w.game("--on-load", "exit"))
+    w.expect(WAITS, CONNECTS, WAITS)
+
+
+def bg_other_programs(w: Waiting) -> None:
+    w.expect(WAITS)
+    # Without a version nobody can say that it is the right one; a page about the game is not the game.
+    w.show(w.game("--title", "Lunar Client"), w.game("--class", "Chrome_WidgetWin_1"), w.game("--class", "GLFW30", "--title", "A game"))
+    w.expect(WAITS)
+    w.show(w.game("--class", "GLFW30", "--title", "Minecraft 1.21.11"))
+    other = "status Minecraft {} is open. Vigil is for 1.8.9"
+    w.expect(WAITS, other.format("1.21.11"))
+    w.show(w.game("--class", "SDL_app", "--title", "Minecraft 26.3"))
+    w.expect(WAITS, other.format("1.21.11"), other.format("26.3"))
+    if w.starts():
+        raise RuntimeError(f"{w.starts()} starts")
+
+
+def bg_window_at_the_same_time(w: Waiting) -> None:
+    w.expect(WAITS)
+    game = w.game("--on-load", "ready")
+    out = w.work / "window.txt"
+    window = subprocess.Popen([*w.side.cmd, "--flow", "--work", str(w.work), "--embedded", str(w.side.runtimes["runtime"]),
+                               "--pid", str(game.pid), "--out", str(out)])
+    w.show(game)
+    w.expect(WAITS, CONNECTS, RUNS)
+    window.wait(20)
+    log = (w.work / "data" / "logs" / "launcher.log").read_text(encoding="utf-8")
+    if "success 1" not in out.read_text(encoding="utf-8") or log.count("already loaded") != 1:
+        raise RuntimeError(f"the window: {out.read_text(encoding='utf-8')}\n{log}")
+
+
+def bg_only_one(w: Waiting) -> None:
+    w.expect(WAITS)
+    second = run([*w.command()[:-1], str(w.work / "second.txt")], timeout=20)
+    if second.returncode != 3:
+        raise RuntimeError(f"a second one: exit {second.returncode}")
+    w.expect(WAITS)
+
+
+def used(p: subprocess.Popen) -> tuple[float, int]:
+    """Seconds of processor time and private bytes of a process of ours."""
+    times = [wintypes.FILETIME() for _ in range(4)]
+    ctypes.windll.kernel32.GetProcessTimes(wintypes.HANDLE(int(p._handle)), *map(ctypes.byref, times))
+    size_t = ctypes.c_size_t
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), *((n, size_t) for n in "abcdefgh"), ("private", size_t)]
+
+    c = Counters()
+    c.cb = ctypes.sizeof(c)
+    ctypes.windll.psapi.GetProcessMemoryInfo(wintypes.HANDLE(int(p._handle)), ctypes.byref(c), c.cb)
+    return sum((x.dwHighDateTime << 32 | x.dwLowDateTime) / 1e7 for x in times[2:]), c.private
+
+
+def bg_cost(w: Waiting) -> None:
+    """Without a game: what a look costs, and that thousands of them leave nothing behind."""
+    w.expect(WAITS)
+    w.process.kill()
+    w.process.wait()
+    w.process = subprocess.Popen([*w.command(), "--tick", "2"])
+    time.sleep(3)
+    cpu0, mem0 = used(w.process)
+    time.sleep(12)
+    cpu1, mem1 = used(w.process)
+    looks = 12 / 0.018  # a sleep takes up to 16 ms: this is fewer than there were
+    ms = (cpu1 - cpu0) / looks * 1000
+    w.note = f"at most {ms:.2f} ms a look (one every 2 s), {mem1 / 1e6:.1f} MB, {(mem1 - mem0) / 1024:+.0f} KB after about {looks:.0f} looks"
+    if ms > 5 or mem1 > 20e6 or mem1 - mem0 > 300e3:
+        raise RuntimeError(w.note)
+
+
+def inst_background(t: Tools, a) -> None:
+    print("background")
+    cases = [bg_one_after_the_other, bg_two_at_once, bg_failure_told_once, bg_old_vigil_in_the_game,
+             bg_closed_while_connecting, bg_other_programs, bg_window_at_the_same_time, bg_only_one, bg_cost]
+
+    def one(case) -> tuple[str, str]:
+        name = case.__name__[3:]
+        w = Waiting(t, name)
+        try:
+            case(w)
+            w.close()
+            return w.note, ""
+        except Exception as e:  # noqa: BLE001 - reported as the case's failure
+            return w.note, f"background {name}: {e}"
+        finally:
+            for p in [*w.games, w.process]:
+                if p.poll() is None:
+                    p.kill()
+                    p.wait()
+
+    with ThreadPoolExecutor(4) as pool:
+        for case, (note, error) in zip(cases, pool.map(one, cases)):
+            print(f"  {case.__name__[3:].replace('_', ' ')}: {'failed' if error else note}")
+            if error:
+                fail(error)
+
+
+# ── update ──────────────────────────────────────────────────────────────────────────────────
+
+class Releases:
+    """The release page, on this computer: `files` by address, and what was asked for. Like GitHub it sends every request on to another
+    address and wants to leave a cookie. `said` is what the requests told about the one who asks."""
+
+    def __init__(self):
+        self.files: dict[str, bytes] = {}
+        self.asked: list[str] = []
+        self.said: set[tuple[str, str]] = set()
+        self.cut = 0
+        page = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                page.said |= {(k, v) for k, v in self.headers.items() if k != "Host"}
+                if not self.path.startswith("/files/"):
+                    page.asked.append(self.path)
+                    self.send_response(302)
+                    self.send_header("Location", f"/files{self.path}")
+                    self.send_header("Set-Cookie", "who=you; Path=/")
+                    self.send_header("Content-Length", "0")
+                    return self.end_headers()
+                data = page.files.get(self.path.removeprefix("/files"))
+                if data is None:
+                    return self.send_error(404)
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data[:len(data) - page.cut] if self.path.endswith(".exe") else data)
+                self.close_connection = True
+
+            def log_message(self, *_args) -> None:
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.address = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def offer(self, version: str, exe: bytes, file: bytes) -> None:
+        self.files = {"/latest/download/Vigil.update": file, f"/download/{version}/Vigil-{version}.exe": exe}
+
+
+def inst_update(t: Tools, a) -> None:
+    print("update")
+    if sign_update.find_openssl() is None:
+        fail("update: openssl is needed to sign the offers")
+        return
+    work = t.scratch / "update"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    keys = [work / "key.pem", work / "another.pem"]
+    for k in keys:
+        sign_update.new_key(k)
+    version, _ = t.rust.about()
+    exe = t.rust.exe.read_bytes()
+    news = ["One thing", "Another \u00fc"]
+    good = sign_update.offer_line(exe, version, news)
+    damaged = exe[:-1000] + bytes(1000)
+    no_program = b"MZ" + bytes(5000)
+    crashes = bytearray(exe)
+    pe = int.from_bytes(exe[60:64], "little")
+    entry, sections = int.from_bytes(exe[pe + 40:pe + 44], "little"), pe + 24 + int.from_bytes(exe[pe + 20:pe + 22], "little")
+    for s in range(sections, sections + 40 * int.from_bytes(exe[pe + 6:pe + 8], "little"), 40):
+        size, at, _, raw = (int.from_bytes(exe[i:i + 4], "little") for i in range(s + 8, s + 24, 4))
+        if at <= entry < at + size:
+            crashes[raw + entry - at:raw + entry - at + 2] = b"\x0f\x0b"  # no such instruction
+    assert crashes != exe
+    crashes = bytes(crashes)
+    page = Releases()
+    bad_key, bad_download, bad_program = ("The offered version is not signed by Vigil's owner.",
+                                          "The download is not the version that was signed.",
+                                          "The new version does not work on this computer.")
+
+    def signed(line: bytes, key: int = 0) -> bytes:
+        return sign_update.signed(line, keys[key])
+
+    def offer_of(program: bytes, v: str = version) -> bytes:
+        return signed(sign_update.offer_line(program, v, news))
+
+    # Name, this Vigil's version, the program and the offer that are served, how much of the download is missing, exit code, what is said.
+    cases = [
+        ("a newer one", "1.0-dev.1", exe, signed(good), 0, 0, f"updated to {version}: One thing / Another \u00fc"),
+        ("the same version", version, exe, signed(good), 0, 3, "nothing newer"),
+        ("an older one, signed too", "99.0", exe, signed(good), 0, 3, "nothing newer"),
+        ("signed with another key", "1.0-dev.1", exe, signed(good, 1), 0, 1, bad_key),
+        ("changed after it was signed", "1.0-dev.1", exe, signed(good).replace(b"One thing", b"One thinG"), 0, 1, bad_key),
+        ("without a signature", "1.0-dev.1", exe, good + b"\n", 0, 1, bad_key),
+        ("a page instead of an offer", "1.0-dev.1", exe, b"<html>Sign in to the wireless network</html>", 0, 1, bad_key),
+        ("no offer at all", "1.0-dev.1", exe, None, 0, 1, "GitHub could not be asked: the server answered 404."),
+        ("another program than signed", "1.0-dev.1", damaged, signed(good), 0, 1, bad_download),
+        ("a longer program than signed", "1.0-dev.1", exe + b"x", signed(good), 0, 1, "The download failed: more than was announced."),
+        ("a download that breaks off", "1.0-dev.1", exe, signed(good), 5000, 1, None),
+        ("signed, but no program", "1.0-dev.1", no_program, offer_of(no_program), 0, 1, bad_program),
+        ("signed, but it crashes", "1.0-dev.1", crashes, offer_of(crashes), 0, 1, bad_program),
+        ("signed, but another version inside", "1.0-dev.1", exe, offer_of(exe, "2.0"), 0, 1, bad_program),
+        ("an address in the version", "1.0-dev.1", exe, offer_of(exe, "2.0/../../x"), 0, 1, "The offered version cannot be read by this Vigil."),
+    ]
+    old = b"the Vigil before"
+    for name, mine, program, file, cut, code, says in cases:
+        v = json.loads(file.split(b"\n")[0])["version"] if file and file.startswith(b"{") else version
+        page.offer(v, program, file or b"")
+        if file is None:
+            page.files.clear()
+        page.cut = cut
+        place = work / name.replace(" ", "-").replace(",", "")
+        place.mkdir()
+        (place / "Vigil.exe").write_bytes(old)
+        r = run([*t.rust.cmd, "--update", page.address, "--key", sign_update.public_key(keys[0]), "--version", mine, "--program", str(place)], timeout=90,
+                creationflags=0x04000000)  # Windows' message boxes are on (CREATE_DEFAULT_ERROR_MODE): none may appear and wait for a click.
+        said = r.stdout.decode().strip()
+        now = (place / "Vigil.exe").read_bytes()
+        wrong = []
+        if r.returncode != code or (says is not None and said != says):
+            wrong.append(f"exit {r.returncode}, said {said!r}")
+        if now != (exe if code == 0 else old):
+            wrong.append("another program is in its place")
+        kept = place / "Vigil.previous.exe"
+        if kept.exists() != (code == 0) or (code == 0 and kept.read_bytes() != old):
+            wrong.append("the previous program")
+        if (place / "Vigil.new.exe").exists():
+            wrong.append("the new file was left behind")
+        print(f"  {name}: {said if not wrong else 'failed'}")
+        for w in wrong:
+            fail(f"update, {name}: {w}")
+    page.cut = 0
+
+    # The waiting Vigil.
+    page.offer("99.0", exe, offer_of(exe, "99.0"))
+    more = ["--releases", page.address, "--key", sign_update.public_key(keys[0])]
+    told = "note Vigil 99.0 is available | Click to see what is new."
+    day = 24 * 3600
+    for name, memory, asks, tells in [
+        ("wanted, a day ago", {"looksForUpdates": True, "lookedAt": time.time() - day - 60}, True, True),
+        ("wanted, an hour ago", {"looksForUpdates": True, "lookedAt": time.time() - 3600}, False, False),
+        ("wanted, told already", {"looksForUpdates": True, "lookedAt": 0, "told": "99.0"}, True, False),
+        ("not wanted", {"looksForUpdates": False, "lookedAt": 0}, False, False),
+        ("never asked", None, False, False),
+    ]:
+        page.asked.clear()
+        w = Waiting(t, "look-" + name.replace(" ", "-").replace(",", ""), more, memory)
+        try:
+            w.expect(*([WAITS, told] if tells else [WAITS]))
+            w.close()
+            if page.asked != (["/latest/download/Vigil.update"] if asks else []):
+                raise RuntimeError(f"asked for {page.asked}")
+            kept = json.loads((w.work / "data" / "launcher.json").read_text(encoding="utf-8")) if memory else {}
+            if asks and (time.time() - kept["lookedAt"] > 60 or kept["told"] != "99.0" or not kept["looksForUpdates"]):
+                raise RuntimeError(f"remembers {kept}")
+            print(f"  waiting, {name}: {'tells of it once' if tells else 'says nothing'}{'' if asks else ', asks nobody'}")
+        except Exception as e:  # noqa: BLE001 - reported as the case's failure
+            fail(f"update, waiting, {name}: {e}")
+        finally:
+            if w.process.poll() is None:
+                w.process.kill()
+                w.process.wait()
+    page.server.shutdown()
+    # docs/PRIVACY.md: the requests say nothing about the player.
+    if tells := {f"{k}: {v}" for k, v in page.said} - {"User-Agent: Vigil", "Connection: Keep-Alive"}:
+        fail(f"update: the requests also say {sorted(tells)}")
+    else:
+        print("  the requests say nothing but \"Vigil\"")
+
+
 # ── score ───────────────────────────────────────────────────────────────────────────────────
 
 def inst_score(t: Tools, a) -> None:
@@ -527,7 +933,7 @@ def main() -> int:
     ap.add_argument("--rust-dir", required=True)
     ap.add_argument("--refs", default=str(REPO / "tests" / "fixtures" / "launcher-reference"))
     ap.add_argument("--scratch", required=True)
-    ap.add_argument("--only", default="about,selfcheck,render,flows,score,catalog")
+    ap.add_argument("--only", default="about,selfcheck,render,flows,background,update,score,catalog")
     ap.add_argument("--flow", default="", help="run only these flow scenarios (no reference check)")
     ap.add_argument("--cpp-dir", default="", help="a build with the C++ launcher (1.0-dev.31) to compare with")
     ap.add_argument("--freeze", action="store_true")
@@ -542,7 +948,7 @@ def main() -> int:
     t.scratch.mkdir(parents=True, exist_ok=True)
     only = a.only.split(",") + (["perf"] if (a.time or a.freeze_perf) and "perf" not in a.only else [])
     for name, fn in [("about", inst_about), ("selfcheck", inst_selfcheck), ("render", inst_render), ("flows", inst_flows),
-                     ("score", inst_score), ("catalog", inst_catalog), ("perf", inst_perf)]:
+                     ("background", inst_background), ("update", inst_update), ("score", inst_score), ("catalog", inst_catalog), ("perf", inst_perf)]:
         if name in only:
             fn(t, a)
     if failures:

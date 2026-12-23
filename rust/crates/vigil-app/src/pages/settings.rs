@@ -1,6 +1,6 @@
 //! `src/ui/page_settings.cpp`: everything outside individual checks and utilities — monitoring scope,
-//! alerts, keybinds, Suspect Highlight, exemptions, hit attribution, appearance (themes and the theme
-//! editor), accessibility, data and about.
+//! alerts, keybinds, Suspect Highlight, exemptions, appearance (themes and the theme editor), accessibility, data, the
+//! advanced settings and about.
 
 use vigil_detection::marks::MarkKind;
 use vigil_ui::anim::motion;
@@ -16,6 +16,7 @@ use vigil_ui::widgets::{
 
 use crate::common::{page_header, page_purpose};
 use crate::host;
+use crate::onboarding;
 use crate::rows::{setting_row, setting_row_height};
 use crate::settings::{Setting, SettingType};
 use crate::state::{Ctx, MarkEdit, Page, lh, s, tw, txt, txta};
@@ -31,8 +32,8 @@ const SECTIONS: [Section; 10] = [
     Section {
         name: "General",
         icon: Icon::Pulse,
-        groups: &["Monitoring", "Where checks run", "Calibration"],
-        blurb: "Where Vigil observes and how it calibrates.",
+        groups: &["Monitoring", "Where checks run"],
+        blurb: "Where Vigil observes.",
     },
     Section {
         name: "Alerts",
@@ -59,12 +60,6 @@ const SECTIONS: [Section; 10] = [
         blurb: "Players and situations Vigil deliberately does not judge, to avoid false positives.",
     },
     Section {
-        name: "Hit attribution",
-        icon: Icon::Combat,
-        groups: &["Hit attribution"],
-        blurb: "How Vigil decides who hit whom. These settings affect KillAura, Reach and Velocity.",
-    },
-    Section {
         name: "Appearance",
         icon: Icon::Palette,
         groups: &["Appearance"],
@@ -77,6 +72,12 @@ const SECTIONS: [Section; 10] = [
         blurb: "Keyboard navigation, readability, motion and sound. Everything in Vigil can be used without a mouse.",
     },
     Section { name: "Data", icon: Icon::Database, groups: &["Data"], blurb: "What Vigil keeps on disk." },
+    Section {
+        name: "Advanced",
+        icon: Icon::Settings,
+        groups: &[],
+        blurb: "Vigil works well without these. Change one when you know why.",
+    },
     Section { name: "About", icon: Icon::Info, groups: &[], blurb: "" },
 ];
 
@@ -107,6 +108,16 @@ pub fn section_for_group(group: &str) -> i32 {
     0
 }
 
+/// Whether the section "Advanced" has it: the settings a player need not know. The checks, the utilities and the keybinds have
+/// places of their own for theirs.
+fn in_advanced(st: &Setting) -> bool {
+    st.group == "Calibration"
+        || st.advanced
+            && st.ty != SettingType::Key
+            && !st.key.starts_with("checks.")
+            && !matches!(st.group.as_str(), "" | "Utilities" | "Identity")
+}
+
 /// Reveals a setting: navigates to the page that owns it and flashes its row.
 pub fn reveal_setting(ctx: &mut Ctx<'_>, key: &str) {
     let Some(st) = ctx.settings.find(key).cloned() else { return };
@@ -120,8 +131,13 @@ pub fn reveal_setting(ctx: &mut Ctx<'_>, key: &str) {
         ctx.navigate(Page::Utilities);
     } else {
         ctx.navigate(Page::Settings);
-        ctx.state.settings_section =
-            if st.ty == SettingType::Key { section_by_name("Keybinds") } else { section_for_group(&st.group) };
+        ctx.state.settings_section = if st.ty == SettingType::Key {
+            section_by_name("Keybinds")
+        } else if in_advanced(&st) {
+            section_by_name("Advanced")
+        } else {
+            section_for_group(&st.group)
+        };
         if st.group == "Theme editor" {
             ctx.settings.set_key(ctx.host, "ui.theme", themes().len() as f64);
         }
@@ -133,72 +149,66 @@ pub fn reveal_setting(ctx: &mut Ctx<'_>, key: &str) {
     ctx.state.focus_at = ctx.ui.time;
 }
 
-fn skip_in_list(s: &Setting) -> bool {
-    s.key == "ui.theme" || s.key == "ui.accent" || s.key.starts_with("checks.") || s.group.is_empty()
+/// The settings of a group that its card shows: the advanced ones, or the others.
+fn of_group(ctx: &Ctx<'_>, group: &str, advanced: bool) -> Vec<usize> {
+    let shown = |st: &Setting| {
+        st.group == group
+            && in_advanced(st) == advanced
+            && !matches!(st.key.as_str(), "ui.theme" | "ui.accent")
+            && !st.key.starts_with("checks.")
+    };
+    (0..ctx.settings.all().len()).filter(|&i| shown(ctx.settings.get(i))).collect()
 }
 
-fn group_rows(ctx: &mut Ctx<'_>, group: &str, x: f32, y: f32, w: f32, show_advanced: bool) -> f32 {
-    let mut h = 0f32;
-    for i in 0..ctx.settings.all().len() {
-        let st = ctx.settings.get(i);
-        if st.group != group || skip_in_list(st) {
-            continue;
-        }
-        if st.advanced && !show_advanced {
-            continue;
-        }
-        h += setting_row(ctx.ui, ctx.settings, ctx.host, i, x, y + h, w).0;
-    }
-    h
-}
-
-fn measure_group(ctx: &Ctx<'_>, group: &str, show_advanced: bool, has_advanced: &mut bool) -> f32 {
-    let mut h = 0f32;
-    for (i, st) in ctx.settings.all().iter().enumerate() {
-        if st.group != group || skip_in_list(st) {
-            continue;
-        }
-        if st.advanced {
-            *has_advanced = true;
-            if !show_advanced {
-                continue;
-            }
-        }
-        h += setting_row_height(ctx.settings, i);
-    }
-    h
-}
-
-/// Draws a group card; returns its height.
-pub fn group_card(ctx: &mut Ctx<'_>, g: &str, x: f32, y: f32, w: f32) -> f32 {
-    let mut has_adv = false;
-    let rows_h = measure_group(ctx, g, ctx.state.show_advanced, &mut has_adv);
-    if rows_h <= 0.0 && !has_adv {
+/// Draws a card with these settings; returns its height, 0 without any.
+fn rows_card(ctx: &mut Ctx<'_>, title: &str, note: &str, rows: &[usize], x: f32, y: f32, w: f32) -> f32 {
+    if rows.is_empty() {
         return 0.0;
     }
-    let h = 52.0 + rows_h + if has_adv { 36.0 } else { 0.0 };
-    let c = Rect::new(x, y, w, h);
+    let rows_h: f32 = rows.iter().map(|&i| setting_row_height(ctx.ui, ctx.settings, i, w - 34.0)).sum();
+    let c = Rect::new(x, y, w, 52.0 + rows_h);
     card(ctx.ui, c, false, -1.0);
-    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, &g.to_ascii_uppercase(), "");
+    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, &title.to_ascii_uppercase(), note);
     let mut gy = c.y + 44.0;
-    let adv = ctx.state.show_advanced;
-    gy += group_rows(ctx, g, c.x + 12.0, gy, c.w - 34.0, adv);
-    if has_adv {
-        let lbl = if ctx.state.show_advanced { "Hide advanced" } else { "Show advanced" };
-        let chev = if ctx.state.show_advanced { Icon::ChevronDown } else { Icon::ChevronRight };
-        let bw = button_width(ctx.ui, lbl, true);
-        if button(
-            ctx.ui,
-            hash_id_seed("set-adv", hash_id(g)),
-            Rect::new(c.x + 16.0, gy + 2.0, bw, 28.0),
-            lbl,
-            ButtonKind::Ghost,
-            Some(chev),
-        ) {
-            ctx.state.show_advanced = !ctx.state.show_advanced;
+    for &i in rows {
+        gy += setting_row(ctx.ui, ctx.settings, ctx.host, i, c.x + 12.0, gy, c.w - 34.0).0;
+    }
+    c.h + 14.0
+}
+
+fn group_card(ctx: &mut Ctx<'_>, g: &str, x: f32, y: f32, w: f32) -> f32 {
+    let rows = of_group(ctx, g, false);
+    rows_card(ctx, g, "", &rows, x, y, w)
+}
+
+/// The advanced settings of every group, one card each, in the order they are declared.
+fn advanced(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let all: Vec<usize> = (0..ctx.settings.all().len()).filter(|&i| in_advanced(ctx.settings.get(i))).collect();
+    let mut groups: Vec<String> = Vec::new();
+    for &i in &all {
+        let g = &ctx.settings.get(i).group;
+        if !groups.contains(g) {
+            groups.push(g.clone());
         }
     }
-    h + 14.0
+    let mut h = 0f32;
+    for g in &groups {
+        let note = if g == "Hit attribution" { "who hit whom: KillAura, Reach and Velocity use it" } else { "" };
+        let rows = of_group(ctx, g, true);
+        h += rows_card(ctx, g, note, &rows, x, y + h, w);
+    }
+    if all.iter().any(|&i| !ctx.settings.get(i).is_default()) {
+        let bw = button_width(ctx.ui, "Reset all advanced settings", true);
+        let rc = Rect::new(x + 4.0, y + h, bw, 30.0);
+        let id = hash_id("reset-advanced");
+        if button(ctx.ui, id, rc, "Reset all advanced settings", ButtonKind::Ghost, Some(Icon::Reset)) {
+            for &i in &all {
+                ctx.settings.reset(ctx.host, i);
+            }
+        }
+        h += 44.0;
+    }
+    h
 }
 
 fn hue_of(c: Color) -> f32 {
@@ -591,7 +601,7 @@ fn keybinds(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let t = ctx.ui.th();
     let keys: Vec<usize> =
         (0..ctx.settings.all().len()).filter(|&i| ctx.settings.get(i).ty == SettingType::Key).collect();
-    let rows_h: f32 = keys.iter().map(|&i| setting_row_height(ctx.settings, i)).sum();
+    let rows_h: f32 = keys.iter().map(|&i| setting_row_height(ctx.ui, ctx.settings, i, w - 34.0)).sum();
     let c = Rect::new(x, y, w, 52.0 + rows_h + 44.0);
     card(ctx.ui, c, false, -1.0);
     section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "BINDINGS", "");
@@ -673,9 +683,7 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
         ButtonKind::Secondary,
         Some(Icon::Play),
     ) {
-        ctx.state.onboarding_open = true;
-        ctx.state.onboarding_step = 0;
-        ctx.state.onboarding_step_at = ctx.ui.time;
+        onboarding::repeat(ctx);
     }
     yy += 54.0;
     let paras = [
@@ -760,6 +768,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
     for g in sec.groups {
         y += group_card(ctx, g, panel.x, y, w);
+    }
+    if name == "Advanced" {
+        y += advanced(ctx, panel.x, y, w);
     }
     if name == "Data" {
         y += records_card(ctx, panel.x, y, w);

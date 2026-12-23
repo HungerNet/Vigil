@@ -86,6 +86,9 @@ pub struct AppState {
     pub page: Page,
     pub nav_direction: i32,
 
+    // Overview: 0 the most suspicious first, 1 the latest.
+    pub overview_order: i32,
+
     // Players.
     pub selected_player: Text,
     pub profile_tab: ProfileTab,
@@ -157,6 +160,7 @@ impl Default for AppState {
         AppState {
             page: Page::Overview,
             nav_direction: 1,
+            overview_order: 0,
             selected_player: Text::new(),
             profile_tab: ProfileTab::Summary,
             profile_tab_shown: ProfileTab::Summary,

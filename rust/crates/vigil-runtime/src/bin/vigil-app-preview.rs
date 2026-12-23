@@ -22,7 +22,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use vigil_app::host::{ActivityKind, FaceTexture, LiveState, RuntimeStatus, SignalStatus, TraceInfo};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
-use vigil_runtime::declarations::{dump, register_engine_settings, register_interface_settings};
+use vigil_runtime::declarations::{
+    dump, register_engine_settings, register_interface_settings, register_runtime_settings,
+};
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
 use vigil_runtime::registry::{SettingType, Settings};
@@ -1020,9 +1022,13 @@ fn main() -> ExitCode {
         actions: Vec::new(),
     };
     p.engine.initialize();
-    // The registry in Vigil.dll's order: the engine's settings, then the interface's.
+    // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's. The declarations'
+    // reference is without the runtime's.
     let schema = p.engine.schema().clone();
     register_engine_settings(&mut p.settings, &schema);
+    if o.declarations.is_empty() {
+        register_runtime_settings(&mut p.settings);
+    }
     register_interface_settings(&mut p.settings);
     if !o.declarations.is_empty() {
         return ExitCode::from(u8::from(std::fs::write(&o.declarations, dump(&p.settings)).is_err()));
@@ -1042,6 +1048,7 @@ fn main() -> ExitCode {
     p.set("ui.theme", f64::from(o.theme));
     p.set("ui.accent", f64::from(o.accent));
     p.set("ui.onboarded", if o.onboarding.is_some() { 0.0 } else { 1.0 });
+    p.set("ui.hintsSeen", 127.0);
     p.set("ui.scale", o.scale);
     // The frozen seeds (tests/fixtures/preview), stamped at 1 700 000 000 000 ms.
     let seed_epoch = 1.7e12;

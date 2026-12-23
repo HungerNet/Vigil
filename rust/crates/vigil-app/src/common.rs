@@ -46,7 +46,7 @@ pub fn page_purpose(p: Page) -> &'static str {
         Page::Players => "Everyone Vigil has observed. Open a profile to investigate.",
         Page::Records => "Players you confirmed, watch or exempted, and saved profiles. Kept across sessions.",
         Page::Checks => "What Vigil looks for and how much evidence it needs before it speaks.",
-        Page::Utilities => "Optional helpers and identity tools. Each one is off until you turn it on.",
+        Page::Utilities => "Optional helpers and identity tools. Turn on what you like.",
         Page::Settings => "Alerts, scope, keybinds, appearance and data. Changes save automatically.",
         Page::Status => "Whether Vigil is running correctly, and what each part is doing.",
     }

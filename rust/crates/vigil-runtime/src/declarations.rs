@@ -15,7 +15,7 @@ use vigil_formats::json::format_g;
 
 const VK_RSHIFT: i32 = 0xA1;
 
-fn range(min: f64, max: f64, step: f64, decimals: i32, unit: &'static str) -> SettingRange {
+pub(crate) fn range(min: f64, max: f64, step: f64, decimals: i32, unit: &'static str) -> SettingRange {
     SettingRange { min, max, step, decimals, unit }
 }
 
@@ -300,13 +300,22 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Where detection notifications appear on screen.",
     );
     grp(s, i, "Alerts", false);
+    if crate::replay::has_settings_of(2) {
+        let i = s.add_choice(
+            "ui.toastSize",
+            "Notification size",
+            0,
+            names(&["Compact", "Detailed"]),
+            "Compact says who, which check and why in two lines. Detailed adds how the confidence changed in the last minute.",
+        );
+        grp(s, i, "Alerts", false);
+    }
     let i = s.add_choice(
         "alerts.briefing",
         "Match briefing",
         1,
         names(&["Off", "On screen", "Screen and chat"]),
-        "A few seconds into each match, lists the players worth knowing about: those you confirmed or watch, players \
-         detected before, and nicked players. Nothing is shown when nobody stands out.",
+        "At the start of a match, lists the players to look out for: confirmed, watched, detected before or nicked.",
     );
     grp(s, i, "Alerts", false);
     let i = s.add_key(
@@ -319,6 +328,16 @@ pub fn register_interface_settings(s: &mut Settings) {
     grp(s, i, "Keybinds", false);
     let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");
     s.meta(i).group = String::new();
+    if crate::replay::has_settings_of(2) {
+        let i = s.add_int(
+            "ui.hintsSeen",
+            "Hints seen",
+            0,
+            range(0.0, 127.0, 1.0, 0, ""),
+            "The pages whose hint was seen, one bit each.",
+        );
+        s.meta(i).group = String::new();
+    }
     let i = s.add_choice(
         "ui.custom.base",
         "Start from",
@@ -436,9 +455,9 @@ pub fn register_runtime_settings(s: &mut Settings) {
         range(1.0, 6.0, 1.0, 0, "px"),
         "Line width of the outline.",
     );
-    grp(s, i, h, true);
+    grp(s, i, h, false);
     let i = s.add_bool("highlight.fill", "Tinted volume", true, "Fill the outlined box with a faint tint.");
-    grp(s, i, h, true);
+    grp(s, i, h, false);
     let i = s.add_bool(
         "general.anyServer",
         "Run outside Hypixel",

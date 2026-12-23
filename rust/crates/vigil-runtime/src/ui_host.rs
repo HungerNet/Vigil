@@ -127,26 +127,30 @@ fn kind_of(k: i32) -> ActivityKind {
     }
 }
 
+/// Every setting's declaration.
+pub(crate) fn settings_list(s: &Settings) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.count(s.all().len());
+    for st in s.all() {
+        w.bytes(st.key.as_bytes()).bytes(st.label.as_bytes()).bytes(st.tooltip.as_bytes());
+        w.bytes(st.warning.as_bytes()).bytes(st.group.as_bytes()).i32(type_of(st.kind));
+        let g = &st.range;
+        w.f64(g.min).f64(g.max).f64(g.step).i32(g.decimals).bytes(g.unit.as_bytes());
+        w.count(st.choices.len());
+        for c in &st.choices {
+            w.bytes(c.as_bytes());
+        }
+        w.bool(st.advanced).bool(st.deferred).f64(st.def).bytes(&st.text_def);
+    }
+    w.finish()
+}
+
 /// `Impl::answer`: the record for a query (empty: none).
 pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
     let mut w = Writer::new();
     let mut r = Reader::new(arg);
     match kind {
-        1 => {
-            let s = h.settings();
-            w.count(s.all().len());
-            for st in s.all() {
-                w.bytes(st.key.as_bytes()).bytes(st.label.as_bytes()).bytes(st.tooltip.as_bytes());
-                w.bytes(st.warning.as_bytes()).bytes(st.group.as_bytes()).i32(type_of(st.kind));
-                let g = &st.range;
-                w.f64(g.min).f64(g.max).f64(g.step).i32(g.decimals).bytes(g.unit.as_bytes());
-                w.count(st.choices.len());
-                for c in &st.choices {
-                    w.bytes(c.as_bytes());
-                }
-                w.bool(st.advanced).bool(st.deferred).f64(st.def).bytes(&st.text_def);
-            }
-        }
+        1 => return settings_list(h.settings()),
         2 => {
             let s = h.settings();
             w.u64(s.revision()).count(s.all().len());

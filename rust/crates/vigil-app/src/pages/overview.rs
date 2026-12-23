@@ -1,10 +1,7 @@
-//! `src/ui/page_overview.cpp`: what is happening right now — health and context, session metrics,
-//! live activity grouped by player and check, and the watchlist.
+//! What is happening right now: whether Vigil is watching, and one list of who is worth a look, with the reason.
 
-use std::collections::BTreeMap;
-
+use vigil_detection::engine::Engine;
 use vigil_detection::evidence::Text;
-use vigil_detection::msvcsort;
 use vigil_detection::session::PlayerRecord;
 use vigil_ui::anim::{approach, ease, motion, motion_level};
 use vigil_ui::cpp::maxf;
@@ -12,44 +9,45 @@ use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon};
 use vigil_ui::widgets::{
-    Id, Ui, begin_scroll, card, chip_width, divider, empty_state, end_scroll, format_number, hash_bytes_seed, hash_id,
-    mix_id, section_header,
+    Id, Ui, begin_scroll, card, chip_width, empty_state, end_scroll, format_number, hash_bytes_seed, hash_id, mix_id,
+    section_header, segmented,
 };
 
 use crate::common::{
-    HealthLevel, ago_label, check_icon, compute_health, confidence_trend, health_color, page_header, page_purpose,
-    player_avatar, presence_label, sorted_players, sparkline, tick_cost_micros, trend_label,
+    HealthLevel, ago_label, check_icon, compute_health, health_color, page_header, page_purpose, player_avatar,
+    presence_label, sorted_players, sparkline,
 };
 use crate::state::{Ctx, Page, ProfileTab, lh, s, tw, txt, txta};
-use crate::suspicion::{suspicion_label, tier_name, tier_of};
+use crate::suspicion::{mark_chip, mark_chip_width, marks_of, suspicion_label};
 
-#[derive(Clone)]
-struct Group<'e> {
-    player: Option<&'e PlayerRecord>,
-    check: i32,
+/// Why a player is in the list: the last thing Vigil saw of their most suspicious check.
+#[derive(Debug, Default)]
+struct Reason {
+    text: Text,
+    /// How often in the last 15 minutes.
     count: i32,
-    detection: bool,
     last_ms: f64,
-    confidence: f32,
-    summary: Text,
-    evidence_id: u64,
-    detection_id: u64,
+    /// The checks that reported the player, the most suspicious first.
+    reported: Vec<usize>,
 }
 
-impl Default for Group<'_> {
-    fn default() -> Self {
-        Group {
-            player: None,
-            check: -1,
-            count: 0,
-            detection: false,
-            last_ms: 0.0,
-            confidence: 0.0,
-            summary: Text::new(),
-            evidence_id: 0,
-            detection_id: 0,
-        }
+fn reason(p: &PlayerRecord, now_ms: f64) -> Reason {
+    let mut out = Reason { last_ms: p.evidence.iter().map(|ev| ev.time_ms).fold(0.0, f64::max), ..Reason::default() };
+    let top = p.top_check();
+    let of_top = |check: i32| top < 0 || check == top;
+    if let Some(ev) = p.evidence.iter().rev().find(|ev| of_top(ev.check)).or(p.evidence.back()) {
+        out.text = ev.summary.clone();
+        let (check, since) = (ev.check, now_ms - 15.0 * 60e3);
+        out.count = p.evidence.iter().filter(|ev| ev.check == check && ev.time_ms >= since).count() as i32;
     }
+    out.reported = (0..p.checks.len()).filter(|&i| p.checks[i].detections > 0).collect();
+    out.reported.sort_by(|&a, &b| p.checks[b].model.value().total_cmp(&p.checks[a].model.value()));
+    out
+}
+
+/// Whether the player belongs in the list: marked by the user, or standing out in this game.
+fn worth_a_look(e: &Engine, p: &PlayerRecord) -> bool {
+    e.marks().watched(&p.key) || (e.in_this_game(p) && (p.suspicion >= 15.0 || p.peak_suspicion >= 40.0))
 }
 
 /// Entrance progress for list items: 0 on first sight, eases to 1.
@@ -76,13 +74,26 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let t = ctx.ui.th();
     let e = ctx.e;
     let session = e.session();
-    let checks = e.checks();
     let top = page_header(ctx.ui, area, "Overview", page_purpose(Page::Overview));
 
     // ── Hero: health + metrics ──
     let hl = compute_health(ctx);
     let hero = Rect::new(area.x, top, area.w, 116.0);
     card(ctx.ui, hero, false, -1.0);
+    // Everyone but the user.
+    let (mut open, mut decided, mut in_game, mut session_players) = (0, 0, 0, 0);
+    for r in session.players() {
+        if r.local {
+            continue;
+        }
+        session_players += 1;
+        let marked = e.marks().confirmed(&r.key) || e.marks().watched(&r.key) || e.marks().exempt(&r.key);
+        decided += i32::from(marked);
+        if e.in_this_game(r) {
+            in_game += 1;
+            open += i32::from(!marked && r.suspicion >= 40.0);
+        }
+    }
     {
         let ui = &mut *ctx.ui;
         let hc = health_color(&t, hl.level);
@@ -104,7 +115,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         };
         draw_icon(&mut ui.r, icon, badge.x + 11.0, badge.y + 11.0, 22.0, hc, 1.6);
         let title = if hl.level == HealthLevel::Active {
-            format!("Watching {} players", e.stats().tracked_players)
+            format!("Watching {in_game} {}", if in_game == 1 { "player" } else { "players" })
         } else {
             hl.title.clone()
         };
@@ -126,313 +137,146 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             ctx.navigate(Page::Status);
         }
     }
-    let (mut flagged, mut in_game, mut session_players) = (0, 0, 0);
-    for r in session.players() {
-        if r.local {
-            continue;
-        }
-        session_players += 1;
-        if !e.in_this_game(r) {
-            continue;
-        }
-        in_game += 1;
-        if r.suspicion >= 40.0 {
-            flagged += 1;
-        }
-    }
     {
         let ui = &mut *ctx.ui;
         let mx0 = hero.x + hero.w * 0.44;
-        let mw = (hero.r() - 22.0 - mx0) / 4.0;
+        let mw = (hero.r() - 22.0 - mx0) / 3.0;
         let my = hero.y + 24.0;
         ui.r.rect(Rect::new(mx0 - 22.0, hero.y + 20.0, 1.0, hero.h - 40.0), t.divider);
-        metric(
-            ui,
-            mx0,
-            my,
-            "THIS GAME",
-            f64::from(in_game),
-            &format!("{session_players} this session"),
-            t.chart[0],
-            hash_id("m-players"),
-        );
-        metric(
-            ui,
-            mx0 + mw,
-            my,
-            "EVIDENCE",
-            f64::from(session.total_evidence()),
-            &format!("{} checks", checks.len()),
-            t.chart[1],
-            hash_id("m-evidence"),
-        );
-        metric(
-            ui,
-            mx0 + mw * 2.0,
-            my,
-            "DETECTIONS",
-            f64::from(session.total_detections()),
-            if session.total_detections() != 0 { "evidence-gated" } else { "none this session" },
-            t.sev_alert,
-            hash_id("m-det"),
-        );
-        metric(
-            ui,
-            mx0 + mw * 3.0,
-            my,
-            "FLAGGED",
-            f64::from(flagged),
-            "elevated or higher",
-            t.sev_notice,
-            hash_id("m-watch"),
-        );
-    }
-
-    let gap = 14.0f32;
-    let by = hero.b() + gap;
-    let bh = area.b() - by;
-    let left_w = ((area.w - gap) * 0.6).floor();
-    let feed = Rect::new(area.x, by, left_w, bh);
-    let watch_card = Rect::new(area.x + left_w + gap, by, area.w - left_w - gap, bh);
-
-    // ── Live activity, grouped by player and check ──
-    card(ctx.ui, feed, false, -1.0);
-    section_header(ctx.ui, feed.x + 20.0, feed.y + 18.0, "LIVE ACTIVITY", "grouped by player and check");
-    let mut groups: BTreeMap<(Text, i32), Group<'_>> = BTreeMap::new();
-    let horizon = ctx.now_ms - 15.0 * 60e3;
-    for r in session.players() {
-        for ev in &r.evidence {
-            if ev.time_ms < horizon {
-                continue;
-            }
-            let g = groups.entry((r.key.clone(), ev.check)).or_default();
-            g.player = Some(r);
-            g.check = ev.check;
-            g.count += 1;
-            if ev.time_ms >= g.last_ms {
-                g.last_ms = ev.time_ms;
-                g.summary = ev.summary.clone();
-                g.evidence_id = ev.id;
-                g.confidence = maxf(g.confidence, ev.confidence_after);
-            }
-        }
-        for d in &r.detections {
-            if d.time_ms < horizon {
-                continue;
-            }
-            let g = groups.entry((r.key.clone(), d.check)).or_default();
-            g.player = Some(r);
-            g.check = d.check;
-            g.detection = true;
-            g.detection_id = d.id;
-            g.confidence = maxf(g.confidence, d.confidence);
-            if d.time_ms >= g.last_ms {
-                g.last_ms = d.time_ms;
-            }
+        let here = format!("{session_players} this session");
+        let figures = [
+            ("IN THIS GAME", in_game, here.as_str(), t.chart[0], "m-players"),
+            ("TO DECIDE", open, "clearly suspicious", if open > 0 { t.sev_alert } else { t.sev_clear }, "m-open"),
+            ("DECIDED", decided, "by you", t.verdict, "m-decided"),
+        ];
+        for (i, (name, value, sub, tint, id)) in figures.into_iter().enumerate() {
+            metric(ui, mx0 + mw * i as f32, my, name, f64::from(value), sub, tint, hash_id(id));
         }
     }
-    let mut items: Vec<Group<'_>> = groups.into_values().collect();
-    msvcsort::sort_by(&mut items, |a, b| a.last_ms > b.last_ms);
 
-    let feed_view = Rect::new(feed.x + 8.0, feed.y + 44.0, feed.w - 16.0, feed.h - 52.0);
-    if items.is_empty() {
-        empty_state(
-            ctx.ui,
-            feed_view,
-            Icon::Pulse,
-            "Watching quietly",
-            "Every player in view is analyzed during games. Observations appear here the moment behavior departs from what vanilla Minecraft allows.",
-        );
-    } else {
-        let sid = hash_id("overview-feed");
-        let off = begin_scroll(ctx.ui, sid, feed_view);
-        let mut y = feed_view.y + off;
-        for g in &items {
-            let p = g.player.expect("group player");
-            let iid = mix_id(hash_bytes_seed(&p.key, 31), (g.check + 1) as u64);
-            let en = entrance(ctx.ui, iid);
-            let row_h = 60.0f32;
-            let row = Rect::new(feed_view.x, y, feed_view.w, row_h);
-            if row.b() >= feed_view.y && row.y <= feed_view.b() {
-                ctx.ui.r.push_alpha(en);
-                ctx.ui.r.push_offset((1.0 - en) * -motion::travel(motion::LIST_TRAVEL), 0.0);
-                let (clicked, h, _) = ctx.ui.pressable(iid, &row);
-                if clicked {
-                    ctx.open_player(&p.key, ProfileTab::Evidence);
-                    ctx.state.selected_detection = if g.detection { g.detection_id } else { 0 };
-                    ctx.state.selected_evidence = if g.detection { 0 } else { g.evidence_id };
-                }
-                let ui = &mut *ctx.ui;
-                let hv = ui.anim(mix_id(iid, 1), if h { 1.0 } else { 0.0 }, motion::HOVER);
-                if g.detection {
-                    ui.r.round_rect(row.inset2(4.0, 3.0), 10.0, t.sev_alert.with_alpha(0.06 + 0.05 * hv));
-                } else if hv > 0.01 {
-                    ui.r.round_rect(row.inset2(4.0, 3.0), 10.0, t.surface_hover.alpha(hv));
-                }
-                let chk = &checks[g.check as usize];
-                let sev = t.severity(g.confidence);
-                player_avatar(
-                    ctx,
-                    p,
-                    Rect::new(row.x + 12.0, row.cy() - 18.0, 36.0, 36.0),
-                    Color::new(0.0, 0.0, 0.0, 0.0),
-                );
-                let ui = &mut *ctx.ui;
-                let nx = row.x + 62.0;
-                let nw = txta(ui, ty::BODY_STRONG, nx, row.y + 12.0, &s(&p.name), t.text, Align::Left, row.w * 0.4);
-                let tag = chk.base.name;
-                let cw = chip_width(ui, tag) + 16.0;
-                let chr = Rect::new(nx + nw + 8.0, row.y + 11.0, cw, 19.0);
-                ui.r.round_rect(
-                    chr,
-                    9.5,
-                    (if g.detection { sev } else { t.text_muted }).with_alpha(if t.light { 0.12 } else { 0.14 }),
-                );
-                draw_icon(
-                    &mut ui.r,
-                    if g.detection { Icon::Bolt } else { check_icon(chk.base.id) },
-                    chr.x + 6.0,
-                    chr.y + 3.0,
-                    13.0,
-                    if g.detection { sev } else { t.text_muted },
-                    1.6,
-                );
-                let l = lh(ui, ty::CAPTION);
-                txt(
-                    ui,
-                    ty::CAPTION,
-                    chr.x + 22.0,
-                    chr.cy() - l * 0.5,
-                    tag,
-                    if g.detection { if t.light { sev.darker(0.15) } else { sev.lighter(0.1) } } else { t.text_muted },
-                );
-                if g.count > 1 {
-                    txt(
-                        ui,
-                        ty::NUMERIC_CAPTION,
-                        chr.r() + 6.0,
-                        row.y + 14.0,
-                        &format!("\u{d7}{}", g.count),
-                        t.text_faint,
-                    );
-                }
-                txta(ui, ty::SMALL, nx, row.y + 34.0, &s(&g.summary), t.text_muted, Align::Left, row.w - 180.0);
-                txta(
-                    ui,
-                    ty::CAPTION,
-                    row.r() - 14.0,
-                    row.y + 13.0,
-                    &ago_label(ctx.now_ms, g.last_ms),
-                    t.text_faint,
-                    Align::Right,
-                    0.0,
-                );
-                suspicion_label(ui, row.r() - 14.0, row.y + 33.0, g.confidence, Align::Right, true);
-                ui.r.pop_offset();
-                ui.r.pop_alpha();
-            }
-            y += row_h;
-        }
-        end_scroll(ctx.ui, sid, feed_view, y - (feed_view.y + off) + 8.0);
+    // ── Who is worth a look ──
+    let list = Rect::new(area.x, hero.b() + 14.0, area.w, area.b() - hero.b() - 14.0);
+    card(ctx.ui, list, false, -1.0);
+    section_header(ctx.ui, list.x + 20.0, list.y + 20.0, "WORTH A LOOK", "who stands out, and whom you marked");
+    let order = Rect::new(list.r() - 18.0 - 230.0, list.y + 12.0, 230.0, 30.0);
+    let options = ["Most suspicious", "Latest"].map(String::from);
+    segmented(ctx.ui, hash_id("ov-order"), order, &options, &mut ctx.state.overview_order);
+
+    let mut players: Vec<(&PlayerRecord, Reason)> = sorted_players(e, 0, "", false)
+        .into_iter()
+        .filter(|p| worth_a_look(e, p))
+        .map(|p| (p, reason(p, ctx.now_ms)))
+        .collect();
+    if ctx.state.overview_order == 1 {
+        players.sort_by(|a, b| b.1.last_ms.total_cmp(&a.1.last_ms));
     }
-
-    // ── Watchlist: your marks first (from any game), then who stands out in this game ──
-    card(ctx.ui, watch_card, false, -1.0);
-    section_header(ctx.ui, watch_card.x + 20.0, watch_card.y + 18.0, "WATCHLIST", "marked and flagged");
-    let mut players = sorted_players(e, 0, "", false);
-    players.retain(|p| {
-        if e.marks().watched(&p.key) {
-            return true;
-        }
-        !(!e.in_this_game(p) || (p.suspicion < 15.0 && p.peak_suspicion < 40.0))
-    });
-    let wl = Rect::new(watch_card.x + 8.0, watch_card.y + 44.0, watch_card.w - 16.0, watch_card.h - 84.0);
+    let view = Rect::new(list.x + 8.0, list.y + 52.0, list.w - 16.0, list.h - 60.0);
     if players.is_empty() {
         empty_state(
             ctx.ui,
-            wl,
+            view,
             Icon::Target,
-            "No one stands out",
-            "Players in this game with rising suspicion appear here, with anyone you watch or have confirmed.",
+            "Nobody stands out",
+            "Vigil watches every player you can see during a game. Whoever does not play like vanilla Minecraft appears here, with the reason.",
         );
-    } else {
-        let mut y = wl.y;
-        let t1 = ctx.now_ms;
-        let t0 = t1 - 5.0 * 60.0 * 1000.0;
-        for p in players {
-            if y + 60.0 > wl.b() {
-                break;
-            }
-            let row = Rect::new(wl.x, y, wl.w, 60.0);
-            let rid = hash_bytes_seed(&p.key, 991);
-            let (clicked, h, _) = ctx.ui.pressable(rid, &row);
-            if clicked {
-                ctx.open_player(&p.key, ProfileTab::Summary);
-            }
-            let hv = ctx.ui.anim(mix_id(rid, 1), if h { 1.0 } else { 0.0 }, motion::HOVER);
-            if hv > 0.01 {
-                ctx.ui.r.round_rect(row.inset2(4.0, 3.0), 10.0, t.surface_hover.alpha(hv));
-            }
-            player_avatar(ctx, p, Rect::new(row.x + 12.0, row.cy() - 18.0, 36.0, 36.0), Color::new(0.0, 0.0, 0.0, 0.0));
-            let ui = &mut *ctx.ui;
-            let nx = row.x + 62.0;
-            txta(
-                ui,
-                ty::BODY_STRONG,
-                nx,
-                row.y + 12.0,
-                &s(&p.name),
-                if p.present { t.text } else { t.text_muted },
-                Align::Left,
-                row.w - 200.0,
-            );
-            let topc = p.top_check();
-            let mut detail = if e.marks().confirmed(&p.key) {
-                "Confirmed by you".to_string()
-            } else if topc >= 0 {
-                checks[topc as usize].base.name.to_string()
-            } else {
-                tier_name(tier_of(p.suspicion)).to_string()
-            };
-            detail += &format!(" \u{b7} {}", presence_label(e, ctx.now_ms, p));
-            txta(ui, ty::SMALL, nx, row.y + 33.0, &detail, t.text_faint, Align::Left, row.w - 220.0);
-            suspicion_label(ui, row.r() - 112.0, row.y + 12.0, p.suspicion, Align::Right, false);
-            trend_label(
-                ui,
-                row.r() - 112.0,
-                row.y + 33.0,
-                confidence_trend(&p.suspicion_history, p.suspicion, ctx.now_ms, 60e3),
-                true,
-            );
-            sparkline(
-                ui,
-                Rect::new(row.r() - 100.0, row.y + 14.0, 84.0, 32.0),
-                &p.suspicion_history,
-                t0,
-                t1,
-                t.severity(p.suspicion),
-                true,
-            );
-            y += 60.0;
-        }
+        return;
     }
+    let sid = hash_id("overview-list");
+    let off = begin_scroll(ctx.ui, sid, view);
+    let mut y = view.y + off;
+    for (p, why) in &players {
+        let row = Rect::new(view.x, y, view.w, ROW_H);
+        if row.b() >= view.y && row.y <= view.b() {
+            player_row(ctx, p, why, row);
+        }
+        y += ROW_H;
+    }
+    end_scroll(ctx.ui, sid, view, y - (view.y + off) + 8.0);
+}
+
+const ROW_H: f32 = 66.0;
+
+fn player_row(ctx: &mut Ctx<'_>, p: &PlayerRecord, why: &Reason, row: Rect) {
+    let t = ctx.ui.th();
+    let e = ctx.e;
+    let id = hash_bytes_seed(&p.key, 991);
+    let en = entrance(ctx.ui, id);
+    ctx.ui.r.push_alpha(en);
+    ctx.ui.r.push_offset((1.0 - en) * -motion::travel(motion::LIST_TRAVEL), 0.0);
+    let (clicked, h, _) = ctx.ui.pressable(id, &row);
+    if clicked {
+        ctx.open_player(&p.key, ProfileTab::Summary);
+    }
+    let marks = marks_of(e, ctx.host, &p.key);
+    let marked = marks.confirmed || marks.watched || marks.exempt;
+    let undecided = !marked && !why.reported.is_empty();
+    let sev = t.severity(p.suspicion);
+    let hv = ctx.ui.anim(mix_id(id, 1), if h { 1.0 } else { 0.0 }, motion::HOVER);
+    if undecided {
+        ctx.ui.r.round_rect(row.inset2(4.0, 3.0), 10.0, sev.with_alpha(0.05 + 0.05 * hv));
+    } else if hv > 0.01 {
+        ctx.ui.r.round_rect(row.inset2(4.0, 3.0), 10.0, t.surface_hover.alpha(hv));
+    }
+    player_avatar(ctx, p, Rect::new(row.x + 14.0, row.cy() - 20.0, 40.0, 40.0), Color::new(0.0, 0.0, 0.0, 0.0));
     let ui = &mut *ctx.ui;
-    let st = e.stats();
-    let diag = format!(
-        "{} ms per tick \u{b7} {} hits attributed",
-        format_number(tick_cost_micros(st.avg_tick_micros, st.peak_tick_micros).0 / 1000.0, 2),
-        st.combat_events
-    );
-    divider(ui, watch_card.x + 18.0, watch_card.r() - 18.0, watch_card.b() - 36.0);
-    draw_icon(&mut ui.r, Icon::Pulse, watch_card.x + 18.0, watch_card.b() - 26.0, 14.0, t.text_faint, 1.4);
-    txta(
-        ui,
-        ty::CAPTION,
-        watch_card.x + 38.0,
-        watch_card.b() - 25.0,
-        &diag,
-        t.text_faint,
-        Align::Left,
-        watch_card.w - 56.0,
-    );
+
+    // From the right: what the user decided or can do, how suspicious, the last minutes.
+    let mut rx = row.r() - 16.0;
+    if undecided {
+        let w = tw(ui, ty::SMALL_STRONG, "Decide") + 34.0;
+        let b = Rect::new(rx - w, row.cy() - 14.0, w, 28.0);
+        ui.r.round_rect(b, t.radius_control, t.accent.with_alpha(0.12 + 0.10 * hv));
+        let l = lh(ui, ty::SMALL_STRONG);
+        txt(ui, ty::SMALL_STRONG, b.x + 12.0, b.cy() - l * 0.5, "Decide", t.accent);
+        draw_icon(&mut ui.r, Icon::ChevronRight, b.r() - 19.0, b.cy() - 6.0, 12.0, t.accent, 1.8);
+    } else if marked {
+        let w = mark_chip_width(ui, &marks);
+        mark_chip(ui, rx - w, row.cy() - 10.0, &marks);
+    }
+    rx -= 138.0;
+    let label_w = suspicion_label(ui, rx, row.y + 15.0, p.suspicion, Align::Right, true);
+    let last = if e.in_this_game(p) && p.present && why.last_ms > 0.0 {
+        ago_label(ctx.now_ms, why.last_ms)
+    } else {
+        presence_label(e, ctx.now_ms, p)
+    };
+    let last_w = txta(ui, ty::CAPTION, rx, row.y + 36.0, &last, t.text_faint, Align::Right, 0.0);
+    rx -= maxf(96.0, maxf(label_w, last_w) + 16.0);
+    if row.w >= 760.0 {
+        let (chart, t1) = (Rect::new(rx - 120.0, row.y + 17.0, 120.0, 32.0), ctx.now_ms);
+        sparkline(ui, chart, &p.suspicion_history, t1 - 5.0 * 60e3, t1, sev, true);
+        rx -= 140.0;
+    }
+
+    // Who, which checks, and why.
+    let x = row.x + 68.0;
+    let name_c = if p.present { t.text } else { t.text_muted };
+    let mut cx = x + txta(ui, ty::BODY_STRONG, x, row.y + 13.0, &s(&p.name), name_c, Align::Left, rx - x) + 10.0;
+    let checks = e.checks();
+    for (n, &i) in why.reported.iter().enumerate() {
+        let name = checks[i].base.name;
+        let w = chip_width(ui, name) + 16.0;
+        if n == 3 || cx + w > rx {
+            let more = format!("+{}", why.reported.len() - n);
+            if cx + tw(ui, ty::CAPTION, &more) <= rx {
+                txt(ui, ty::CAPTION, cx, row.y + 15.0, &more, t.text_faint);
+            }
+            break;
+        }
+        let c = t.severity(p.checks[i].model.value());
+        let chip = Rect::new(cx, row.y + 12.0, w, 19.0);
+        ui.r.round_rect(chip, 9.5, c.with_alpha(if t.light { 0.12 } else { 0.14 }));
+        draw_icon(&mut ui.r, check_icon(checks[i].base.id), chip.x + 6.0, chip.y + 3.0, 13.0, c, 1.6);
+        let l = lh(ui, ty::CAPTION);
+        let text_c = if t.light { c.darker(0.15) } else { c.lighter(0.1) };
+        txt(ui, ty::CAPTION, chip.x + 22.0, chip.cy() - l * 0.5, name, text_c);
+        cx += w + 6.0;
+    }
+    let times = if why.count > 1 { format!("\u{d7}{}", why.count) } else { String::new() };
+    let times_w = if times.is_empty() { 0.0 } else { tw(ui, ty::NUMERIC, &times) + 8.0 };
+    let text = if why.text.is_empty() { "Nothing seen in this game".into() } else { s(&why.text) };
+    let w = txta(ui, ty::SMALL, x, row.y + 36.0, &text, t.text_muted, Align::Left, rx - times_w - x);
+    txt(ui, ty::NUMERIC, x + w + 8.0, row.y + 36.0, &times, t.text_faint);
+    ui.r.pop_offset();
+    ui.r.pop_alpha();
 }

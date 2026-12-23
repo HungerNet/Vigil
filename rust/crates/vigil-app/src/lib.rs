@@ -19,6 +19,7 @@ pub mod host;
 pub mod hud;
 pub mod onboarding;
 pub mod pages;
+pub mod plain;
 pub mod records;
 pub mod rows;
 pub mod search;

@@ -169,8 +169,8 @@ if(VIGIL_BUILD_TESTS)
     # (the Rust launcher, which every build with the DLL makes) against the frozen references recorded
     # from the C++ launcher (tests/fixtures/launcher-reference): --version, the self-check on intact and
     # damaged copies, the window's frames at five scales (drawn in memory, pixels at tolerance 0; the graphics
-    # card's close to them), 46 flow scenarios against the probe game (steps, outcome, files, log,
-    # shortcuts), the window score and the string catalog. Not under VIGIL_BUILD_RUST: it needs only this build.
+    # card's close to them), 48 flow scenarios against the probe game (steps, outcome, files, log,
+    # shortcuts), the Vigil that waits beside the clock, updates, the window score and the string catalog. Not under VIGIL_BUILD_RUST: it needs only this build.
     if(VIGIL_BUILD_DLL)
         add_test(NAME launcher_parity
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/launcher_parity.py"

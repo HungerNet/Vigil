@@ -16,6 +16,7 @@ use vigil_ui::widgets::{
 };
 
 use crate::common::{ago_label, sparkline};
+use crate::plain;
 use crate::state::{Ctx, s, tw, txt, txta};
 use crate::suspicion::{tier_color, tier_name, tier_of};
 
@@ -641,7 +642,9 @@ fn inspector(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
                 ui.r.round_rect(row, 8.0, t.surface_hover);
             }
             ui.r.circle(x + 4.0, y + 9.0, 3.5, t.severity(e.confidence_after));
-            txt(ui, ty::SMALL_STRONG, x + 16.0, y + 1.0, chk.base.indicators[e.indicator as usize].name, t.text);
+            let ind = &chk.base.indicators[e.indicator as usize];
+            let what = plain::what(chk.base.id, ind.id).unwrap_or(ind.name);
+            txta(ui, ty::SMALL_STRONG, x + 16.0, y + 1.0, what, t.text, Align::Left, w - 16.0);
             txta(ui, ty::SMALL, x + 16.0, y + 18.0, &s(&e.summary), t.text_muted, Align::Left, w - 16.0);
             y += 44.0;
         }

@@ -31,6 +31,7 @@ use crate::common::{
 use crate::host::{self, Lookup, SkinKind, lookup_name};
 use crate::pages::records::action_banner;
 use crate::pages::settings::reveal_setting;
+use crate::plain;
 use crate::state::{Ctx, MarkEdit, Overlay, Page, ProfileTab, lh, play, s, tw, txt, txta};
 use crate::suspicion::{
     HaloStyle, Tier, concern_label, mark_chip, mark_chip_width, marks_of, player_halo, suspicion_label, tier_color,
@@ -968,23 +969,37 @@ fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
 
     let mut ax = rc.r() - 16.0;
     let ay = rc.y + 16.0;
+    // Where the name would not fit beside the buttons, "Report" is its symbol (until it asks to be confirmed).
+    let name = s(&cat(&[&p.name, &p.display_suffix])).into_owned();
+    let nx = rc.x + 94.0;
+    let compact = {
+        let ui = &mut *ctx.ui;
+        let buttons = button_width(ui, "Report", true) + 10.0 + 34.0 + 3.0 * 40.0;
+        nx + ui.fonts.width(&ty::HEADING, &name) + 12.0 > ax - buttons
+    };
     if !p.local {
         let ui = &mut *ctx.ui;
         let armed_id = hash_id_seed("report-armed", kh);
         let armed_at = *ui.value(armed_id, -100.0);
         let armed = ui.time - f64::from(armed_at) < 3.0;
         let label = if armed { "Confirm /wdr" } else { "Report" };
-        let bw = button_width(ui, label, true);
+        let symbol = compact && !armed;
+        let bw = if symbol { 34.0 } else { button_width(ui, label, true) };
         ax -= bw;
         let br = Rect::new(ax, ay, bw, 34.0);
-        if button(
-            ui,
-            hash_id_seed("report", kh),
-            br,
-            label,
-            if armed { ButtonKind::Danger } else { ButtonKind::Secondary },
-            Some(Icon::Report),
-        ) {
+        let pressed = if symbol {
+            icon_button(ui, hash_id_seed("report", kh), br, Icon::Report, "", false)
+        } else {
+            button(
+                ui,
+                hash_id_seed("report", kh),
+                br,
+                label,
+                if armed { ButtonKind::Danger } else { ButtonKind::Secondary },
+                Some(Icon::Report),
+            )
+        };
+        if pressed {
             if armed {
                 host::report_player(ctx.host, &p.name);
                 *ctx.ui.value(armed_id, -100.0) = -100.0;
@@ -998,7 +1013,7 @@ fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
             &br,
             format!("Sends /wdr {} to Hypixel. Click twice to confirm.", s(&p.name)),
         );
-        ax -= 10.0;
+        ax -= if symbol { 6.0 } else { 10.0 };
     }
     ax -= 34.0;
     let more_r = Rect::new(ax, ay, 34.0, 34.0);
@@ -1088,12 +1103,10 @@ fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     }
     more_menu(ctx, p, more_r);
 
-    let nx = rc.x + 94.0;
-    let name_max = maxf(100.0, ax - 12.0 - nx);
+    let name_max = maxf(40.0, ax - 12.0 - nx);
     let ip = host::identity_find(ctx.host, &p.key);
     let ui = &mut *ctx.ui;
-    let nw =
-        txta(ui, ty::HEADING, nx, rc.y + 12.0, &s(&cat(&[&p.name, &p.display_suffix])), t.text, Align::Left, name_max);
+    let nw = txta(ui, ty::HEADING, nx, rc.y + 12.0, &name, t.text, Align::Left, name_max);
     let mut cx = nx + nw + 12.0;
     let chip_y = rc.y + 12.0 + ui.fonts.ascent(&ty::HEADING) - 15.0;
     if (marks.confirmed || marks.watched || marks.exempt) && cx + mark_chip_width(ui, &marks) <= ax - 8.0 {
@@ -1213,7 +1226,7 @@ fn milestones(ctx: &Ctx<'_>, t: &Theme, p: &PlayerRecord) -> Vec<Milestone> {
             icon: Icon::Bolt,
             color: t.sev_critical,
             text: format!(
-                "Detection \u{b7} {} at {}%",
+                "{} detected at {}%",
                 checks[d.check as usize].base.name,
                 format_number(f64::from(d.confidence), 0)
             ),
@@ -1308,7 +1321,9 @@ fn drivers(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     let checks = ctx.e.checks();
     let ui = &mut *ctx.ui;
     card(ui, rc, false, -1.0);
-    section_header(ui, rc.x + 20.0, rc.y + 18.0, "WHAT DRIVES SUSPICION", "");
+    let title = "WHAT DRIVES SUSPICION";
+    let fits = ui.fonts.width(&ty::OVERLINE, title) <= rc.w - 40.0;
+    section_header(ui, rc.x + 20.0, rc.y + 18.0, if fits { title } else { "BY CHECK" }, "");
     let mut rows: Vec<usize> = (0..p.checks.len()).filter(|&i| p.checks[i].evidence > 0).collect();
     let key = |i: usize| p.checks[i].model.value() + p.checks[i].peak * 0.1;
     msvcsort::sort_by(&mut rows, |&a, &b| key(a) > key(b));
@@ -1335,7 +1350,7 @@ fn drivers(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         let chk = &checks[ci];
         let v = cr.model.value();
         draw_icon(&mut ui.r, check_icon(chk.base.id), rc.x + 20.0, y + 2.0, 16.0, t.text_muted, 1.6);
-        txt(ui, ty::BODY_STRONG, rc.x + 44.0, y, chk.base.name, t.text);
+        let nw = txt(ui, ty::BODY_STRONG, rc.x + 44.0, y, chk.base.name, t.text);
         txta(
             ui,
             ty::SMALL_STRONG,
@@ -1346,7 +1361,9 @@ fn drivers(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
             Align::Right,
             0.0,
         );
-        trend_label(ui, rc.r() - 60.0, y + 1.0, confidence_trend(&cr.history, v, ctx.now_ms, 60e3), true);
+        if nw < rc.w - 156.0 {
+            trend_label(ui, rc.r() - 60.0, y + 1.0, confidence_trend(&cr.history, v, ctx.now_ms, 60e3), true);
+        }
         meter(ui, Rect::new(rc.x + 44.0, y + 21.0, rc.w - 64.0, 5.0), v / 100.0, t.severity(v));
         let px = rc.x + 44.0 + (rc.w - 64.0) * cr.peak / 100.0;
         ui.r.rect(Rect::new(px - 0.75, y + 18.0, 1.5, 11.0), t.text.alpha(0.45));
@@ -1385,17 +1402,10 @@ fn milestone_list(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         }
         ui.r.circle(rc.x + 30.0, y + 9.0, 10.0, m.color.with_alpha(0.14));
         draw_icon(&mut ui.r, m.icon, rc.x + 23.0, y + 2.0, 14.0, m.color, 1.6);
-        txta(ui, ty::SMALL, rc.x + 50.0, y + 1.0, &m.text, t.text, Align::Left, rc.w - 140.0);
-        txta(
-            ui,
-            ty::CAPTION,
-            rc.r() - 20.0,
-            y + 2.0,
-            &ago_label(ctx.now_ms, m.time_ms),
-            t.text_faint,
-            Align::Right,
-            0.0,
-        );
+        let ago = ago_label(ctx.now_ms, m.time_ms);
+        let room = rc.w - 80.0 - tw(ui, ty::CAPTION, &ago);
+        txta(ui, ty::SMALL, rc.x + 50.0, y + 1.0, &m.text, t.text, Align::Left, room);
+        txta(ui, ty::CAPTION, rc.r() - 20.0, y + 2.0, &ago, t.text_faint, Align::Right, 0.0);
         y += 32.0;
     }
 }
@@ -1423,11 +1433,22 @@ fn top_evidence(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         txt(ctx.ui, ty::SMALL, rc.x + 20.0, y + 4.0, "Nothing recorded yet.", t.text_faint);
         return;
     }
+    // What they did in plain words, then what was measured.
     for e in ev {
-        if y + 44.0 > rc.b() - 6.0 {
+        let base = &checks[e.check as usize].base;
+        let ind = &base.indicators[e.indicator as usize];
+        let what = plain::what(base.id, ind.id).unwrap_or(ind.name);
+        let summary = s(&e.summary);
+        let w = rc.w - 52.0;
+        let fonts = &mut ctx.ui.fonts;
+        let heads = fonts.wrap(&ty::SMALL_STRONG, what, w).len().clamp(1, 2) as f32;
+        let lines = fonts.wrap(&ty::SMALL, &summary, w).len().clamp(1, 2) as f32;
+        let line_h = lh(ctx.ui, ty::SMALL) + 1.0;
+        let row_h = 46.0 + (heads + lines - 2.0) * line_h;
+        if y + row_h > rc.b() - 6.0 {
             break;
         }
-        let row = Rect::new(rc.x + 8.0, y, rc.w - 16.0, 44.0);
+        let row = Rect::new(rc.x + 8.0, y, rc.w - 16.0, row_h);
         let rid = mix_id(hash_id("top-ev"), e.id);
         let (clicked, h, _) = ctx.ui.pressable(rid, &row);
         if clicked {
@@ -1439,31 +1460,13 @@ fn top_evidence(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         if h {
             ui.r.round_rect(row, 9.0, t.surface_hover);
         }
-        let c = t.severity(e.confidence_after);
-        ui.r.circle(row.x + 14.0, row.y + 14.0, 4.0, c);
-        let chk = &checks[e.check as usize];
-        txta(
-            ui,
-            ty::SMALL_STRONG,
-            row.x + 28.0,
-            row.y + 6.0,
-            chk.base.indicators[e.indicator as usize].name,
-            t.text,
-            Align::Left,
-            row.w - 130.0,
-        );
-        txta(ui, ty::SMALL, row.x + 28.0, row.y + 23.0, &s(&e.summary), t.text_muted, Align::Left, row.w - 36.0);
-        txta(
-            ui,
-            ty::CAPTION,
-            row.r() - 10.0,
-            row.y + 7.0,
-            &format!("strength {}", format_number(f64::from(e.weight * e.severity), 2)),
-            t.text_faint,
-            Align::Right,
-            0.0,
-        );
-        y += 46.0;
+        ui.r.circle(row.x + 14.0, row.y + 14.0, 4.0, t.severity(e.confidence_after));
+        let (r, x) = (&mut ui.r, row.x + 28.0);
+        ui.fonts.draw_wrapped(r, &ty::SMALL_STRONG, x, row.y + 6.0, w, what, t.text, 1.0, 2);
+        ui.fonts.draw_wrapped(r, &ty::SMALL, x, row.y + 8.0 + heads * line_h, w, &summary, t.text_muted, 1.0, 2);
+        let strength = format_number(f64::from(e.weight * e.severity), 2);
+        ui.tooltip(mix_id(rid, 1), &row, format!("{} \u{b7} {} \u{b7} strength {strength}", base.name, ind.name));
+        y += row_h + 2.0;
     }
 }
 

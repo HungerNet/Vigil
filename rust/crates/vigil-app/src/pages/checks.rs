@@ -5,7 +5,7 @@
 use vigil_detection::check::{Check, CheckCategory, category_name};
 use vigil_detection::config::ParamId;
 use vigil_detection::session::Session;
-use vigil_ui::cpp::{clampi, maxf};
+use vigil_ui::cpp::{clampi, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::Rect;
 use vigil_ui::icons::{Icon, draw_icon};
@@ -17,7 +17,7 @@ use vigil_ui::widgets::{
 
 use crate::common::{category_icon, check_icon, contains, page_header, page_purpose};
 use crate::host;
-use crate::rows::setting_row;
+use crate::rows::{setting_row, setting_row_height};
 use crate::state::{Ctx, Page, lh, s, tw, txt, txta};
 
 fn session_evidence(s: &Session, check: i32) -> i32 {
@@ -149,7 +149,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 txt(ui, ty::OVERLINE, lv.x + 31.0, y, &category_name(cat).to_ascii_uppercase(), t.text_faint);
                 y += 22.0;
             }
-            let row = Rect::new(lv.x, y, lv.w, 58.0);
+            let summary_w = lv.w - 116.0;
+            let lines = ui.fonts.wrap(&ty::SMALL, c.base.summary, summary_w).len().clamp(1, 2);
+            let row = Rect::new(lv.x, y, lv.w, 58.0 + (lines - 1) as f32 * (lh(ui, ty::SMALL) + 1.0));
             let rid = hash_id_seed(c.base.id, 4242);
             let sel = ctx.state.selected_check == c.base.index;
             let toggle_rect = Rect::new(row.r() - 50.0, row.cy() - 10.0, 36.0, 20.0);
@@ -244,14 +246,15 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 Align::Left,
                 name_w,
             );
-            txta(ui, ty::SMALL, row.x + 56.0, row.y + 31.0, c.base.summary, t.text_faint, Align::Left, row.w - 120.0);
+            let (r, x, at) = (&mut ui.r, row.x + 56.0, row.y + 31.0);
+            ui.fonts.draw_wrapped(r, &ty::SMALL, x, at, summary_w, c.base.summary, t.text_faint, 1.0, 2);
             if let Some(en) = ctx.settings.index_of(&format!("{}enabled", c.base.settings_prefix())) {
                 let b = ctx.settings.get(en).b();
                 if toggle(ctx.ui, mix_id(rid, 2), toggle_rect, b) {
                     ctx.settings.set(ctx.host, en, if b { 0.0 } else { 1.0 });
                 }
             }
-            y += 60.0;
+            y += row.h + 2.0;
         }
     }
     end_scroll(ctx.ui, lsid, lv, y - (lv.y + loff) + 8.0);
@@ -294,9 +297,12 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         chip(ui, Rect::new(ic.r() + 16.0, hc.y + 54.0, cw, 20.0), cat, t.accent, false);
         let ev = session_evidence(e.session(), ci);
         let det = session_detections(e.session(), ci);
-        let counts = format!("{ev} observations \u{b7} {det} detections this session");
-        let cw2 = chip_width(ui, cat);
-        txt(ui, ty::SMALL, ic.r() + 24.0 + cw2, hc.y + 56.0, &counts, t.text_muted);
+        let mut counts = format!("{ev} observations \u{b7} {det} detections this session");
+        let x = ic.r() + 24.0 + cw;
+        if tw(ui, ty::SMALL, &counts) > hc.r() - 16.0 - x {
+            counts = format!("{ev} observations \u{b7} {det} detections");
+        }
+        txta(ui, ty::SMALL, x, hc.y + 56.0, &counts, t.text_muted, Align::Left, hc.r() - 16.0 - x);
         if let Some(en) = ctx.settings.index_of(&format!("{prefix}enabled")) {
             let b = ctx.settings.get(en).b();
             let ui = &mut *ctx.ui;
@@ -366,26 +372,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     // Sensitivity.
     {
         let preset = setting_for(ctx, c.base.preset_param());
-        let sc = Rect::new(detail.x, dy, w, 120.0);
-        let cy = section_card(ctx.ui, sc, "SENSITIVITY", "");
         let pv = preset.map_or(1, |p| ctx.settings.get(p).i());
         let mut sel = pv.min(2);
         let custom = pv == 3;
-        let opts = vec!["Relaxed".to_string(), "Balanced".to_string(), "Strict".to_string()];
-        if segmented(
-            ctx.ui,
-            hash_id_seed("preset", ci as u64),
-            Rect::new(sc.x + 22.0, cy, 330.0, 32.0),
-            &opts,
-            &mut sel,
-        ) {
-            apply_preset(ctx, c, sel);
-        }
-        let ui = &mut *ctx.ui;
-        if custom {
-            let cw = chip_width(ui, "Custom");
-            chip(ui, Rect::new(sc.x + 364.0, cy + 6.0, cw, 20.0), "Custom", t.accent, false);
-        }
         let explain = if custom {
             "You have adjusted individual thresholds. Choose a preset to return to a tested combination."
         } else if sel == 0 {
@@ -395,25 +384,47 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         } else {
             "Reports earlier and on subtler evidence, with a higher risk of false positives."
         };
-        txta(
-            ui,
-            ty::SMALL,
-            sc.x + 22.0,
-            cy + 44.0,
-            explain,
-            if custom { t.accent } else { t.text_muted },
-            Align::Left,
-            sc.w - 44.0,
-        );
+        let lines = ctx.ui.fonts.wrap(&ty::SMALL, explain, w - 44.0).len().max(1);
+        let sc = Rect::new(detail.x, dy, w, 120.0 + (lines - 1) as f32 * (lh(ctx.ui, ty::SMALL) + 2.0));
+        let cy = section_card(ctx.ui, sc, "SENSITIVITY", "");
+        let opts = vec!["Relaxed".to_string(), "Balanced".to_string(), "Strict".to_string()];
+        if segmented(
+            ctx.ui,
+            hash_id_seed("preset", ci as u64),
+            Rect::new(sc.x + 22.0, cy, minf(330.0, sc.w - 120.0), 32.0),
+            &opts,
+            &mut sel,
+        ) {
+            apply_preset(ctx, c, sel);
+        }
+        let ui = &mut *ctx.ui;
+        if custom {
+            let cw = chip_width(ui, "Custom");
+            let x = sc.x + 34.0 + minf(330.0, sc.w - 120.0);
+            chip(ui, Rect::new(x, cy + 6.0, cw, 20.0), "Custom", t.accent, false);
+        }
+        let (r, c) = (&mut ui.r, if custom { t.accent } else { t.text_muted });
+        ui.fonts.draw_wrapped(r, &ty::SMALL, sc.x + 22.0, cy + 44.0, sc.w - 44.0, explain, c, 2.0, 0);
         dy += sc.h + 14.0;
     }
 
     // Indicators.
     {
         let inds = &c.base.indicators;
-        let row_h = 62.0f32;
-        let ic = Rect::new(detail.x, dy, w, 52.0 + row_h * inds.len() as f32);
-        let mut iy = section_card(ctx.ui, ic, "INDICATORS", "independent evidence sources");
+        let text_w = w - 94.0;
+        // On a narrow card the slider makes room for the names; the weight can be typed.
+        let narrow = w < 500.0;
+        let slider_w = if narrow { -8.0 } else { 120.0 };
+        let line = lh(ctx.ui, ty::SMALL) + 2.0;
+        let heights: Vec<f32> = inds
+            .iter()
+            .map(|ind| {
+                let lines = ctx.ui.fonts.wrap(&ty::SMALL, ind.description, text_w).len().max(1);
+                52.0 + lines as f32 * line
+            })
+            .collect();
+        let ic = Rect::new(detail.x, dy, w, 52.0 + heights.iter().sum::<f32>());
+        let mut iy = section_card(ctx.ui, ic, "INDICATORS", if narrow { "" } else { "independent evidence sources" });
         let mut counts = vec![0i32; inds.len()];
         for r in e.session().players() {
             let cr = &r.checks[ci as usize];
@@ -430,38 +441,41 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 ctx.settings.set(ctx.host, en, if on { 0.0 } else { 1.0 });
             }
             let ui = &mut *ctx.ui;
-            txt(ui, ty::BODY_STRONG, rx + 50.0, iy + 4.0, ind.name, if on { t.text } else { t.text_muted });
-            let text_w = ic.w - 50.0 - 22.0 - 300.0;
-            txta(ui, ty::SMALL, rx + 50.0, iy + 24.0, ind.description, t.text_faint, Align::Left, text_w);
-            ui.tooltip(mix_id(iid, 10), &Rect::new(rx + 50.0, iy + 22.0, text_w, 18.0), ind.description.to_string());
+            let c = if on { t.text } else { t.text_muted };
+            let name_w = ic.r() - 166.0 - slider_w - 12.0 - rx - 50.0;
+            txta(ui, ty::BODY_STRONG, rx + 50.0, iy + 4.0, ind.name, c, Align::Left, name_w);
+            let (r, at) = (&mut ui.r, iy + 31.0);
+            ui.fonts.draw_wrapped(r, &ty::SMALL, rx + 50.0, at, text_w, ind.description, t.text_muted, 2.0, 0);
             let wst = ctx.settings.get(ws).clone();
             let mut wv = wst.value;
-            let sx = ic.r() - 286.0;
+            let sx = ic.r() - 166.0 - slider_w;
             if i == 0 {
-                txt(ui, ty::OVERLINE, sx, iy - 20.0, "WEIGHT", t.text_faint);
+                txt(ui, ty::OVERLINE, sx, iy - 26.0, "WEIGHT", t.text_faint);
             }
-            if slider(
-                ui,
-                mix_id(iid, 7),
-                Rect::new(sx, iy + 10.0, 120.0, 14.0),
-                &mut wv,
-                wst.range.min,
-                wst.range.max,
-                wst.range.step,
-                wst.def,
-                true,
-            ) {
+            if !narrow
+                && slider(
+                    ui,
+                    mix_id(iid, 7),
+                    Rect::new(sx, iy + 10.0, slider_w, 14.0),
+                    &mut wv,
+                    wst.range.min,
+                    wst.range.max,
+                    wst.range.step,
+                    wst.def,
+                    true,
+                )
+            {
                 ctx.settings.set(ctx.host, ws, wv);
             }
             let wst = ctx.settings.get(ws).clone();
             let ui = &mut *ctx.ui;
-            ui.tooltip(mix_id(iid, 8), &Rect::new(sx, iy + 2.0, 120.0, 30.0), wst.tooltip.clone());
+            ui.tooltip(mix_id(iid, 8), &Rect::new(sx, iy + 2.0, slider_w, 30.0), wst.tooltip.clone());
             let mut typed = wst.value;
             if number_box(
                 ui,
                 mix_id(iid, 13),
                 mix_id(iid, 7),
-                Rect::new(sx + 128.0, iy + 4.0, 60.0, 24.0),
+                Rect::new(sx + slider_w + 8.0, iy + 4.0, 60.0, 24.0),
                 &mut typed,
                 wst.range.min,
                 wst.range.max,
@@ -473,7 +487,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             }
             let ui = &mut *ctx.ui;
             if i == 0 {
-                txta(ui, ty::OVERLINE, ic.r() - 22.0, iy - 20.0, "THIS SESSION", t.text_faint, Align::Right, 0.0);
+                txta(ui, ty::OVERLINE, ic.r() - 22.0, iy - 26.0, "THIS SESSION", t.text_faint, Align::Right, 0.0);
             }
             let cnt = counts[i].to_string();
             let cw = maxf(34.0, tw(ui, ty::SMALL_STRONG, &cnt) + 18.0);
@@ -497,9 +511,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 ui.tooltip(mix_id(iid, 9), &Rect::new(rx + 50.0 + nw + 4.0, iy, 22.0, 22.0), enst.warning.clone());
             }
             if i + 1 < inds.len() {
-                divider(ui, ic.x + 22.0, ic.r() - 22.0, iy + row_h - 7.0);
+                divider(ui, ic.x + 22.0, ic.r() - 22.0, iy + heights[i] - 7.0);
             }
-            iy += row_h;
+            iy += heights[i];
         }
         dy += ic.h + 14.0;
     }
@@ -533,7 +547,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         }
         let mut h = 52.0f32;
         for &i in &rows {
-            h += 54.0 + if ctx.settings.get(i).warning_active { 26.0 } else { 0.0 };
+            h += setting_row_height(ctx.ui, ctx.settings, i, w - 34.0);
         }
         if has_advanced {
             h += 36.0;

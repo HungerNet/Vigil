@@ -4,8 +4,9 @@
 #   validate   the full Validate workflow (workflow_call): lint, metadata, build, tests, self-check
 #   gate       decides whether to publish: version.yaml `run: true`, and the tag does not exist yet
 #              (a published version is never overwritten with different binaries)
-#   publish    re-verifies the downloaded artifact, names it, writes SHA256SUMS, publishes, and
-#              checks what GitHub now serves
+#   publish    re-verifies the downloaded artifact, names it, writes SHA256SUMS, signs the offer for installed
+#              copies (Vigil.update) with the key of the environment "release", publishes, and checks what GitHub
+#              now serves
 #
 # See docs/RELEASE_PROCESS.md.
 name: Release
@@ -64,6 +65,8 @@ jobs:
     if: needs.gate.outputs.publish == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
+    # Holds the key that signs updates; its rules (who must agree, which branch) are set on GitHub.
+    environment: release
     permissions:
       contents: write
     env:
@@ -102,15 +105,33 @@ jobs:
           "SHA256=$hash" >> $env:GITHUB_ENV
           Get-Content SHA256SUMS
 
+      - name: Sign the offer for installed copies
+        shell: pwsh
+        env:
+          UPDATE_KEY: ${{ secrets.VIGIL_UPDATE_KEY }}
+        run: |
+          if (-not $env:UPDATE_KEY) {
+            "### No Vigil.update: the environment has no key. Installed copies do not hear of this version." >> $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          $key = Join-Path $env:RUNNER_TEMP 'update-key.pem'
+          try {
+            [IO.File]::WriteAllText($key, $env:UPDATE_KEY.Trim() + "`n")
+            python tools/ci/sign_update.py sign --exe $env:ASSET --version $env:VERSION --key $key --out Vigil.update
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed." }
+          } finally {
+            Remove-Item $key -ErrorAction SilentlyContinue
+          }
+
       - name: Publish release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $files = @($env:ASSET, 'SHA256SUMS', 'Vigil.update') | Where-Object { Test-Path $_ }
           gh release create `
             "${env:VERSION}" `
-            "${env:ASSET}" `
-            "SHA256SUMS" `
+            @files `
             --target "${{ github.sha }}" `
             --title "Vigil ${env:VERSION}" `
             --notes-file release-body.md
@@ -122,7 +143,8 @@ jobs:
         run: |
           $rel = gh release view $env:VERSION --json assets | ConvertFrom-Json
           $names = $rel.assets | ForEach-Object { $_.name }
-          foreach ($want in @($env:ASSET, 'SHA256SUMS')) {
+          $wanted = @($env:ASSET, 'SHA256SUMS') + @('Vigil.update' | Where-Object { Test-Path $_ })
+          foreach ($want in $wanted) {
             if ($names -notcontains $want) { throw "Release is missing $want (has: $($names -join ', '))." }
           }
           $exe = $rel.assets | Where-Object { $_.name -eq $env:ASSET }

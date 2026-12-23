@@ -63,7 +63,7 @@ What follows from it:
 |---|---|---|---|
 | 1 | Drawing without old OpenGL | — | now |
 | 2 | First start and interface | — | now |
-| 3 | Installing, starting with the game, updating | — | now |
+| 3 | Installing, starting with the game, updating | — | built; to be tried by a person (L35); updates wait for a key |
 | 4 | Reorganization and clean-up | 1.0-dev.37 | after L33 |
 | 5 | Game profiles; Vanilla and Forge 1.8.9 | 4 | after 4 |
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | after 5 |
@@ -113,11 +113,15 @@ Proposal for the interface:
 * Wrap descriptions instead of cutting them; larger small text.
 * Overview answers one question, "who should I look at?": one list, each with the reason in plain words and what to do.
 * A plain verdict before the figures: "Hit from 3.9 blocks. 3.0 is the most vanilla allows."
-* Compact alerts (one line), at most N at once, and held back while the player is fighting.
+* Compact alerts, two lines each. (Holding them back during a fight was dropped: that is when it matters who you fight.)
 * Settings show the few that matter; the rest behind "Advanced". The search finds them all.
 * Checks and Status show what works in this version of the game, and why the rest does not (step 5).
 
 The page references change with this on purpose: each changed page is reviewed and recorded anew.
+
+**Done** (branch `next-start`): the first start, the page hints, wrapped descriptions, Overview, plain words for every kind of evidence,
+compact alerts, layouts for narrow windows, "Advanced" as one section of Settings, the menu key closes the menu
+([UI_UX.md](docs/UI_UX.md)). **Open**: what the version of the game supports (step 5).
 
 ### Step 3: installing, starting with the game, updating
 
@@ -251,8 +255,10 @@ something else:
 * **Reputation**: "we cannot sign binaries based on source code that nobody knows". Vigil is new; this is the likeliest reason for a no.
 * **"No hacking tools"**: nothing that gets around the protections of the system it runs on. Vigil does not, and the application says so
   first: what is loaded where, no other program touched, nothing hidden, how to remove it.
-* **To do before applying**: a licence (done), a way to uninstall (step 3), a privacy policy that names every service asked (Urchin,
-  Bordic, GitHub), a page "Code signing policy", two-factor sign-in for everyone with write access, and a release in the form to be signed.
+* **To do before applying**: a licence (done), a way to uninstall (step 3), a [privacy policy](docs/PRIVACY.md) that names every service asked
+  (Mojang, Bordic, GitHub; done), a page ["Code signing policy"](docs/CODE_SIGNING.md) (done; SignPath's own sentence is added when it says yes), a link to the
+  privacy policy in the window that installs Vigil (SignPath asks for the policy "during installation"), two-factor sign-in for everyone with write access,
+  and a release in the form to be signed.
 
 Apply after step 3 is released. If the answer is no: checksums as today, or Certum.
 

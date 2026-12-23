@@ -107,12 +107,21 @@ WORKFLOWS = {
     ),
     "settings-alerts": (
         ["--page", "settings", "--section", "alerts"],
-        click(6, 1341, 397)              # Notification position: Bottom left
-        + click(14, 1168, 456)           # Match briefing: Off
-        + click(22, 1250, 338)           # the duration slider
-        + click(30, 1342, 338)           # its value: typed
-        + ["36 key 8", "37 key 8", "38 key 8", "39 key 8", "40 key 8", "42 char 9.5", "46 key 13"],
-        [("settings.txt", "ui.toastPosition = 3")],
+        click(6, 1335, 699)              # Notification position: Bottom left
+        + click(14, 1081, 863)           # Match briefing: Off
+        + click(22, 1250, 612)           # the duration slider
+        + click(30, 1342, 612)           # its value: typed
+        + ["36 key 8", "37 key 8", "38 key 8", "39 key 8", "40 key 8", "42 char 9.5", "46 key 13"]
+        + click(50, 1328, 777),          # Notification size: Detailed
+        [("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "ui.toastSize = 1"), ("settings.txt", "alerts.briefing = 0"),
+         ("settings.txt", "ui.toastSeconds = 9.5")],
+    ),
+    "settings-advanced": (
+        ["--page", "settings", "--section", "advanced"],
+        ["2 set combat.range 8", "2 set exempt.iceTicks 10", "5 move 900 600", "20 wheel -40"]
+        + click(60, 815, 871)            # Reset all advanced settings
+        + ["66 key 49 ctrl", "74 search Settle", "84 key 13"],  # Overview; a setting from the search: opens the section
+        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 8 ")],
     ),
     "keybind-capture": (
         ["--page", "settings", "--section", "keybinds"],
@@ -123,12 +132,13 @@ WORKFLOWS = {
     ),
     "checks": (
         ["--page", "checks"],
-        click(6, 1113, 479)              # sensitivity preset: Strict
-        + click(14, 830, 831)            # an indicator off
-        + click(22, 1200, 627)           # an indicator weight
-        + click(30, 727, 595)            # AutoBlock off
+        click(6, 1113, 480)              # sensitivity preset: Strict
+        + click(14, 830, 853)            # an indicator off
+        + click(22, 1200, 628)           # an indicator weight
+        + click(30, 727, 655)            # AutoBlock off
         + click(38, 1358, 237),          # KillAura off
-        [],
+        [("settings.txt", "checks.killaura.enabled = 0"), ("settings.txt", "checks.killaura.preset = 2"),
+         ("settings.txt", "checks.autoblock.enabled = 0")],
     ),
     "import": (
         ["--page", "records", "--option", "records=3"],
@@ -152,11 +162,37 @@ WORKFLOWS = {
         + click(50, 1145, 254),          # Save report
         [("actions.txt", "open ")],
     ),
+    # The first start: the sample alert is opened with the menu key (released first: it opened the menu), every choice is
+    # made, Enter ends it.
     "onboarding": (
         ["--onboarding", "0"],
-        ["4 key 39", "6 key 39", "8 key 39", "10 key 39", "12 key 39", "16 key 13"],
-        [("settings.txt", "ui.onboarded = 1")],
+        ["2 key 161", "4 key 39", "40 key 161", "60 key 39"]
+        + click(80, 720, 407)            # alerts on the screen: off
+        + click(90, 879, 470)            # bottom left
+        + click(100, 1033, 537)          # Strict, for every check
+        + click(110, 967, 621)           # the theme Paper
+        + ["130 key 39"]
+        + click(150, 1087, 375)          # Auto Who
+        + click(160, 1087, 490)          # the party detectors
+        + ["180 key 13"],
+        [("settings.txt", "ui.onboarded = 1"), ("settings.txt", "alerts.toast = 0"),
+         ("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "checks.reach.preset = 2"),
+         ("settings.txt", "checks.killaura.preset = 2"), ("settings.txt", "ui.theme = 7"),
+         ("settings.txt", "utilities.autoWho = 1"), ("settings.txt", "utilities.partyChat = 1"),
+         ("settings.txt", "utilities.partyQueue = 1"), ("settings.txt", "utilities.fastBuy = 0"),
+         ("state", "open 1 "), ("state", " onboarding 0 ")],
     ),
+    # Escape ends it from the sample alert, by a click on the alert it goes on; the menu stays open.
+    "onboarding-escape": (
+        ["--onboarding", "0"],
+        ["4 key 39"] + click(40, 1400, 50) + ["60 key 37", "80 key 27"],
+        [("settings.txt", "ui.onboarded = 1"), ("state", "open 1 "), ("state", " onboarding 0 step 1 ")],
+    ),
+    # The menu key closes the menu, but not while the press that opened it lasts.
+    "menu-key-held": (["--page", "overview"], ["10 key 161"], [("state", "open 1 ")]),
+    "menu-key": (["--page", "overview"], ["10 key 161", "20 key 161"], [("state", "open 0 ")]),
+    "menu-key-typing": (["--page", "overview"], ["6 search Mor", "10 key 161", "20 key 161"],
+                        [("state", "open 1 "), ("state", " search 1 ")]),
 }
 
 FILES = ("marks.json", "settings.txt", "records.txt", "actions.txt")
@@ -260,6 +296,7 @@ def main():
     ap.add_argument("--reference", default=DEFAULT_REFERENCE)
     ap.add_argument("--soft", action="store_true", help="draw in memory, without the graphics card")
     ap.add_argument("--only", default="")
+    ap.add_argument("--record", action="store_true", help="write the references (after looking at what changed)")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = ap.parse_args()
     if not args.soft:
@@ -288,7 +325,18 @@ def check(args):
             results[name] = (rc, text, result, repairs)
 
     with open(args.reference, encoding="utf-8") as f:
-        ref = json.load(f)["workflows"]
+        document = json.load(f)
+    ref = document["workflows"]
+    if args.record:
+        for name, (rc, _, now, _) in results.items():
+            if rc == 0:
+                ref[name] = {f: stored(f, now[f]) for f in FILES + ("state",)}
+        for name in [n for n in ref if n != "untouched" and n not in WORKFLOWS]:
+            del ref[name]
+        with open(args.reference, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(document, f, indent=1, ensure_ascii=False)
+            f.write("\n")
+        print(f"ui workflows: recorded {len(results)} workflows")
     failures = differences = 0
     for name in ["untouched"] + names:
         rc, text, now, repairs = results[name]
@@ -303,8 +351,7 @@ def check(args):
         if want is None:
             print(f"ui workflows: {name}: not in the references")
             differences += 1
-            continue
-        for f in FILES + ("state",):
+        for f in FILES + ("state",) if want else ():
             if want[f] != stored(f, now[f]):
                 print(f"ui workflows: {name}: {f} differs: {first_difference(want[f], stored(f, now[f]))}")
                 differences += 1

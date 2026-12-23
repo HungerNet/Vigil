@@ -4,6 +4,7 @@
 use vigil_detection::clock::{stamp_compact, stamp_log};
 use vigil_detection::matchtracker::game_phase_name;
 use vigil_ui::anim::{ease, motion_level};
+use vigil_ui::cpp::maxf;
 use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::Rect;
 use vigil_ui::icons::{Icon, draw_icon, draw_logo};
@@ -17,7 +18,7 @@ use crate::host::{self, HostState, RuntimeStatus};
 use crate::records::crt_local_time;
 use crate::rows::format_setting_value;
 use crate::settings::SettingType;
-use crate::state::{Ctx, Page, txt, txta};
+use crate::state::{Ctx, Page, tw, txt, txta};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum State {
@@ -41,9 +42,10 @@ fn status_row(ui: &mut Ui, x: f32, y: f32, w: f32, s: State, label: &str, value:
         State::Warn => draw_icon(&mut ui.r, Icon::Warning, x + 1.0, y + 1.0, 12.0, c, 1.8),
         _ => ui.r.circle(x + 7.0, y + 8.0, 2.5, c),
     }
-    txta(ui, ty::SMALL, x + 22.0, y, label, t.text, Align::Left, w * 0.58);
+    let room = if value.is_empty() { w - 22.0 } else { maxf(w * 0.58, w - 32.0 - tw(ui, ty::SMALL, value)) };
+    let label_w = txta(ui, ty::SMALL, x + 22.0, y, label, t.text, Align::Left, room);
     if !value.is_empty() {
-        txta(ui, ty::SMALL, x + w, y, value, t.text_muted, Align::Right, w * 0.42);
+        txta(ui, ty::SMALL, x + w, y, value, t.text_muted, Align::Right, w - 32.0 - label_w);
     }
     y + 26.0
 }
@@ -741,12 +743,19 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         y += hero.h + 14.0;
     }
 
+    // Six cards: three beside each other, two in a narrow window.
     let gap = 14.0f32;
-    let cw = (w - gap * 2.0) / 3.0;
+    let columns = if (w - gap * 2.0) / 3.0 < 250.0 { 2 } else { 3 };
+    let cw = (w - gap * (columns - 1) as f32) / columns as f32;
     let ch = 246.0f32;
+    let cards_y = y;
+    let place = |i: i32| {
+        let (col, row) = ((i % columns) as f32, (i / columns) as f32);
+        Rect::new(area.x + (cw + gap) * col, cards_y + (ch + gap) * row, cw, ch)
+    };
     {
         let ui = &mut *ctx.ui;
-        let inr = system_card(ui, Rect::new(area.x, y, cw, ch), Icon::Plug, "INJECTION & HOOKS");
+        let inr = system_card(ui, place(0), Icon::Plug, "INJECTION & HOOKS");
         let mut ry = inr.y;
         if !rs.hosted {
             ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Preview harness", "simulated");
@@ -855,7 +864,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     {
         let cfg = ctx.live();
         let ui = &mut *ctx.ui;
-        let inr = system_card(ui, Rect::new(area.x + cw + gap, y, cw, ch), Icon::Chip, "DETECTION ENGINE");
+        let inr = system_card(ui, place(1), Icon::Chip, "DETECTION ENGINE");
         let enabled = e.checks().iter().filter(|c| c.base.enabled(&cfg)).count();
         let st = e.stats();
         let (tick_avg, tick_peak) = tick_cost_micros(st.avg_tick_micros, st.peak_tick_micros);
@@ -934,8 +943,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
     {
         let ui = &mut *ctx.ui;
-        let inr =
-            system_card(ui, Rect::new(area.x + (cw + gap) * 2.0, y, cw, ch), Icon::Pulse, "SIGNALS FROM THE GAME");
+        let inr = system_card(ui, place(2), Icon::Pulse, "SIGNALS FROM THE GAME");
         let mut ry = inr.y;
         if rs.signals.is_empty() {
             ry = status_row(
@@ -986,7 +994,6 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             }
         }
     }
-    y += ch + gap;
 
     {
         let live = host::live_state(ctx.host);
@@ -998,7 +1005,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             ("Party Queue Detector", on("utilities.partyQueue")),
         ];
         let ui = &mut *ctx.ui;
-        let inr = system_card(ui, Rect::new(area.x, y, cw, ch), Icon::Utilities, "UTILITIES");
+        let inr = system_card(ui, place(3), Icon::Utilities, "UTILITIES");
         let mut ry = inr.y;
         ry = status_row(
             ui,
@@ -1053,7 +1060,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         let nd = b("identity.numberDenick");
         let key = ctx.settings.find("identity.bordicKey").is_some_and(|s| !s.text.is_empty());
         let ui = &mut *ctx.ui;
-        let inr = system_card(ui, Rect::new(area.x + cw + gap, y, cw, ch), Icon::Globe, "IDENTITY & NETWORK");
+        let inr = system_card(ui, place(4), Icon::Globe, "IDENTITY & NETWORK");
         let mut ry = inr.y;
         ry = status_row(
             ui,
@@ -1118,7 +1125,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         let history = ctx.settings.get_bool("data.history", false);
         let journal = ctx.settings.get_bool("data.journal", false);
         let ui = &mut *ctx.ui;
-        let inr = system_card(ui, Rect::new(area.x + (cw + gap) * 2.0, y, cw, ch), Icon::Database, "DATA");
+        let inr = system_card(ui, place(5), Icon::Database, "DATA");
         let mut ry = inr.y;
         ry = status_row(ui, inr.x, ry, inr.w, State::Ok, "Settings", "auto-saved");
         ry = status_row(
@@ -1163,7 +1170,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             host::open_folder(ctx.host, &dir);
         }
     }
-    y += ch + gap;
+    y += (ch + gap) * (6 / columns) as f32;
 
     y += diagnostics_card(ctx, area.x, y, w) + gap;
 
