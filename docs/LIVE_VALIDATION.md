@@ -58,8 +58,8 @@ item without guessing.
 | L30 | The game runtime in Rust, beside the C++ one (P9 Stage 1). The C++ runtime drives; the Rust JNI adapter reads the game beside it, read-only, and reports any difference; the tape recorder is available. Three kinds of session: shadow, tape and preview (§6.11) | Rust P9 (1.0-dev.33) | ✅ 1.0-dev.33, 2026-12-22. **Shadow** on Lunar `v2.23.43-2651`: 33,433 pumps, 211,340 steps, no differences. **Tape** and **preview** on `b8fae84/dev`: both tapes replay strictly. One session of each, not two builds each, by the user's decision. Not seen live: §6.11, *Result* | The shadow off: `"diagnostics.jniShadow": false`. The preview: `"diagnostics.runtime"` |
 | L31 | The Rust runtime drives (the switch, P9 Stage 2): the L29 checklist and the runtime's surfaces (§6.12); `vigil.log` says "the Rust runtime drives", `runtime.log` never "the runtime failed"; one fallback session (`diagnostics.runtime: 1`, a switch of that release) | Rust P9 (1.0-dev.34) | ✅ 1.0-dev.34, 2026-12-22, on `b8fae84/dev`: no failure, nothing stuttered or missing; the fallback session showed no differences. Not seen live: Fast Buy, a party (§6.12, *Result*) | In that release `"diagnostics.runtime": 1`: the C++ runtime with its shadow (the 1.0-dev.33 configuration) |
 | L32 | The Rust runtime is Vigil's only runtime (the C++ one removed, the P9 completion): one session, everything as on 1.0-dev.34; the old switches in `config.json` change nothing; no log line about a shadow or a second runtime (§6.13) | Rust P9 completion (1.0-dev.35) | ✅ 1.0-dev.35, 2026-12-22: no failure, the old switch changed nothing, nothing looked wrong; a new taskbar pin reads "Vigil 1.0-dev.35" (§6.13, *Result*) | A failure: the runtime restarts once, then stops (the game keeps running). A runtime that cannot start: Vigil says so and stays off, and the game goes on; there is no other runtime to take over |
-| L33 | `Vigil.dll` is a Rust library (the platform: the start, the window search, the hooks): everything as on 1.0-dev.35, also with your own overlay (§6.14) | Rust P10 Stage 1 (1.0-dev.36) | Open; begun on 2026-12-23 | A hook that fails lets the game's own function run. A start that fails says so, and the game goes on |
-| L34 | Vigil saves what is unsaved when the game ends (§6.15) | Rust P10 Stage 2 (1.0-dev.38) | Open | The game waits for Vigil at most 2 s. `"diagnostics.shutdownHook": false` switches that part off |
+| L33 | `Vigil.dll` is a Rust library (the platform: the start, the window search, the hooks): everything as on 1.0-dev.35, also with your own overlay (§6.14) | Rust P10 Stage 1 (1.0-dev.36) | Passed on 2026-12-23, after three sessions: the user's decision | A hook that fails lets the game's own function run. A start that fails says so, and the game goes on |
+| L34 | Vigil saves what is unsaved when the game ends (§6.15) | Rust P10 Stage 2 (1.0-dev.38) | Passed on 2026-12-23 | The game waits for Vigil at most 2 s. `"diagnostics.shutdownHook": false` switches that part off |
 | L35 | Vigil installs itself, waits beside the clock, connects to each game, and can be removed (§6.16) | 1.0-dev.39 | Open | The tests use folders of their own and a registry in memory: the real registry, Start menu, icon and notifications are first used here |
 | L36 | The first start in four steps, the new Overview, plain evidence, compact alerts, and the new drawing (§6.17) | 1.0-dev.39 | Open | As L27: a failure starts the interface anew, a second one leaves it off until the game restarts; detection goes on |
 
@@ -622,6 +622,9 @@ with the overlay open). The four steps above are done; three ordinary sessions a
 1.0-dev.37 brings one more change to try once (open): turn *Click to report* off (Settings, Alerts) and click an alert. The chat closes and
 Vigil opens on the player. Up to 1.0-dev.36 the game sent `/vigil <name>` to the server instead.
 
+Third session, on 1.0-dev.38, the same day: the click on an alert works as it should. **Passed** by the user's decision after three
+sessions instead of five; there was no freeze, no lost input and no crash in them.
+
 ### 6.15 The game close (L34, RUST_PLAN P10 Stage 2)
 
 Up to 1.0-dev.37 a setting changed in the last second before the game closed was lost, and so was the player history of the last minute.
@@ -636,7 +639,9 @@ In 1.0-dev.38 Vigil saves both when the game's window closes and when Java ends.
 **Pass:** nothing is lost and nothing is slower. If closing hangs, set `"diagnostics.shutdownHook": false` in `config.json`, or
 go back to 1.0-dev.37.
 
-**Result:** not run yet.
+**Result: passed on 2026-12-23**, on 1.0-dev.38. The user: settings survive *Quit Game* and closing the window, and the game closes as
+fast as before. `vigil.log` ends with "Vigil stopped". What the logs cannot show: they hold one session, whose last saved setting is 46 s older
+than its end, so a change in the last second rests on the user's word and on the probe game's test (`runtime_ends`).
 
 ### 6.16 Installing (L35, docs/plans/INSTALLING.md)
 
