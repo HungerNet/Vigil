@@ -288,10 +288,8 @@ Each is measured before and after; a change that brings nothing measurable is dr
 
 Decided 2026-12-23: 1.21.11 before the 26 versions; Fabric and NeoForge too; self-updating; the first start in four steps with a sample
 alert; no certificate for hundreds of dollars; Vigil installs itself; "tested" and "should work" as levels of support; a program and a mod with the same library
-instead of AutoStart; the source under GPL-3.0.
+instead of AutoStart; the source under GPL-3.0, with an [additional permission](ADDITIONAL_PERMISSION.md) to combine Vigil with Minecraft.
 
 Open, for the user:
 
-1. Before the mod is published: an extra permission beside the GPL that allows others to combine Vigil with Minecraft, which is not free
-   software. Many GPL mods have one; without it, others may not be sure whether they can pass on a changed Vigil mod.
-2. Later: a Mac to test on.
+1. Later: a Mac to test on.
