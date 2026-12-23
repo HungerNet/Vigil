@@ -347,6 +347,16 @@ impl<J: Jni> Named<J> {
                     id => Found::Id(id),
                 }
             }
+            // A class of Vigil's own that is made from one of the game's (VigilPicture): no table has what only it declares.
+            None if classes.first().is_some_and(|(_, class)| class.starts_with("Vigil")) => {
+                match self.ask(how, cls, &CString::new(what.0).unwrap_or_default(), theirs) {
+                    0 => {
+                        self.0.exception_clear();
+                        Found::Missing
+                    }
+                    id => Found::Id(id),
+                }
+            }
             None if classes.iter().any(|(_, class)| names.is_the_games(class)) => Found::Missing,
             None => Found::Foreign,
         };
@@ -898,6 +908,7 @@ mod tests {
                     vec![],
                     vec![(Field, "field_145783_c", "I"), (Field, "entityId", "I")],
                 ),
+                ("VigilPicture", Some(4), vec![], vec![(StaticMethod, "bytes", "([I)Ljava/nio/ByteBuffer;")]),
             ],
             ..Java::default()
         }
@@ -955,6 +966,14 @@ mod tests {
         let copy = c"(Lnet/minecraft/client/renderer/RenderGlobal;Lnet/minecraft/client/renderer/RenderGlobal;)V";
         let id = named.get_static_method_id(class("VigilHitboxInstaller"), c"copyRenderGlobalFields", copy);
         assert_eq!(id, Mid(701));
+        // Also in a class of Vigil's that is made from one of the game's, whose members keep their names there.
+        let of_a_picture = |name| named.get_static_method_id(class("VigilPicture"), name, c"([I)Ljava/nio/ByteBuffer;");
+        assert_eq!(of_a_picture(c"bytes"), Mid(901));
+        assert_eq!(entity_id("VigilPicture"), Fid(301));
+        for _ in 0..2 {
+            assert!(of_a_picture(c"noSuchThing").is_null() && named.exception_check());
+            named.exception_clear();
+        }
 
         assert_eq!(named.find_class(c"net/minecraft/entity/Entity"), class("pk"));
         assert_eq!(named.find_class(c"java/lang/Object"), class("java.lang.Object"));
