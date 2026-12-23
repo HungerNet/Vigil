@@ -1,7 +1,7 @@
 # Game profiles: Vanilla and Forge 1.8.9
 
 Step 5 of the [roadmap](../../ROADMAP.md). Branch `next-profiles`. It changes how the runtime speaks to the game, so it is merged into `next` only after
-1.0-dev.37 is released.
+1.0-dev.38 is released.
 
 ## Why
 

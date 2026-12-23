@@ -53,7 +53,7 @@ struct Build {
     saves_at_close: bool,
     /// A world change ends the context the engine is told. Up to 1.0-dev.36 the old one stayed until the new world's sidebar was read.
     context_ends_with_world: bool,
-    /// It looks for the game under other names than Vigil's too (`names.rs`). Not up to 1.0-dev.37.
+    /// It looks for the game under other names than Vigil's too (`names.rs`). Not up to 1.0-dev.38.
     knows_other_names: bool,
     settings: u32,
 }
