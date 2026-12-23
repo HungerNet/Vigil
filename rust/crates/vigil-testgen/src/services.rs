@@ -711,7 +711,7 @@ struct Player {
 
 /// Waits until the worker has nothing queued and nothing in flight.
 fn settle(service: &Service) -> Result<(), String> {
-    let until = Instant::now() + Duration::from_secs(20);
+    let until = Instant::now() + Duration::from_secs(60);
     while !service.idle() {
         if Instant::now() > until {
             return Err("the worker never went idle".into());

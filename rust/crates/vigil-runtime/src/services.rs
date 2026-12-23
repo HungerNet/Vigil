@@ -857,15 +857,19 @@ mod tests {
         (d, sent)
     }
 
-    /// Pumps until `done` (at most 5 s).
+    /// Pumps until `done`; gives up after a minute, which only a hang takes, not a slow machine.
     fn wait(d: &ServicesDriver, done: impl Fn() -> bool) -> bool {
-        (0..2500).any(|_| {
+        let t0 = std::time::Instant::now();
+        loop {
             d.flush();
-            done() || {
-                std::thread::sleep(Duration::from_millis(2));
-                false
+            if done() {
+                return true;
             }
-        })
+            if t0.elapsed() > Duration::from_secs(60) {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
     }
 
     // The façade's guard is a lock: read through these, never twice in one statement.

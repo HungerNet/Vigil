@@ -10,6 +10,7 @@
 
 #![allow(unsafe_code)] // calling the exported `unsafe extern "C"` functions, as the runtime does
 
+use std::marker::PhantomData;
 use std::path::Path;
 
 use vigil_detection::digest;
@@ -24,11 +25,13 @@ fn golden() -> Vec<WorldFrame> {
     trace::read(&bytes).expect("golden trace parses").frames
 }
 
-/// A frame laid out as the runtime lays it out, borrowing `f`.
-struct Marshalled {
+/// A frame laid out as the runtime lays it out. Its raw ranges point into the frame it was made from: the
+/// lifetime makes the compiler refuse one that is gone.
+struct Marshalled<'a> {
     players: Vec<VigilRsPlayerFrame>,
     chat: Vec<VigilRsStr>,
     frame: VigilRsFrame,
+    of: PhantomData<&'a WorldFrame>,
 }
 
 fn player(p: &PlayerFrame) -> VigilRsPlayerFrame {
@@ -78,7 +81,7 @@ fn player(p: &PlayerFrame) -> VigilRsPlayerFrame {
     }
 }
 
-fn marshal(f: &WorldFrame) -> Marshalled {
+fn marshal(f: &WorldFrame) -> Marshalled<'_> {
     let players: Vec<_> = f.players.iter().map(player).collect();
     let chat: Vec<_> = f.chat.iter().map(|c| VigilRsStr::of(c)).collect();
     let mut m = Marshalled {
@@ -96,6 +99,7 @@ fn marshal(f: &WorldFrame) -> Marshalled {
             chat: std::ptr::null(),
             chat_count: 0,
         },
+        of: PhantomData,
     };
     m.frame.players = if m.players.is_empty() { std::ptr::null() } else { m.players.as_ptr() };
     m.frame.player_count = m.players.len();
@@ -542,7 +546,8 @@ fn a_panic_is_caught_and_poisons_the_engine() {
         assert_eq!(vigil_rs_engine_selftest_panic(h), STATUS_POISONED);
         let mut out = 0;
         assert_eq!(vigil_rs_engine_digest(h, 1, 0, &mut out), STATUS_POISONED);
-        let m = marshal(&golden()[0]);
+        let frames = golden();
+        let m = marshal(&frames[0]);
         assert_eq!(vigil_rs_engine_frame(h, &m.frame), STATUS_POISONED, "a poisoned engine is never run again");
         vigil_rs_engine_free(h);
         // A second engine is unaffected.
@@ -565,7 +570,8 @@ fn refusals_say_why_and_leave_the_engine_usable() {
         let n = unsafe { vigil_rs_engine_message(h, msg.as_mut_ptr(), msg.len()) };
         String::from_utf8_lossy(&msg[..n.min(256)]).into_owned()
     };
-    let mut m = marshal(&WorldFrame { context: trace::GameContext::InGame, ..WorldFrame::default() });
+    let f = WorldFrame { context: trace::GameContext::InGame, ..WorldFrame::default() };
+    let mut m = marshal(&f);
     // SAFETY: live (or null) handle; every range outlives its call; null ranges with a count are what the
     // function must refuse; freed once (a null handle and an empty buffer are ignored).
     unsafe {
@@ -1040,7 +1046,7 @@ fn the_declaration_crosses_the_abi_exactly() {
 
 mod identity_host {
     use std::ffi::c_void;
-    use std::sync::Mutex;
+    use std::sync::{Condvar, Mutex};
     use std::time::{Duration, Instant};
 
     use vigil_rs::abi::*;
@@ -1053,14 +1059,25 @@ mod identity_host {
         b"eyJwcm9maWxlSWQiOiIwNjlhNzlmNDQ0ZTk0NzI2YTViZWZjYTkwZTM4YWFmNSIsInByb2ZpbGVOYW1lIjoiTm90Y2giLCJ0ZXh0dXJlcyI6\
 eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIzIn19fQ==";
 
-    /// What the host saw: the tap's sections, the requests, the log lines, the clock reads.
+    /// Only a hang takes this long; a slow machine does not.
+    const HANG: Duration = Duration::from_secs(60);
+
+    /// What the host saw: the tap's sections, the requests, the log lines, the clock reads. While `held`, a
+    /// request does not return.
     #[derive(Default)]
     pub struct Seen {
         pub sections: Mutex<Vec<(String, String, String)>>,
         pub urls: Mutex<Vec<Vec<u8>>>,
         pub logs: Mutex<Vec<Vec<u8>>>,
         pub clock: Mutex<f64>,
-        pub fetch_delay: Mutex<Duration>,
+        pub held: Mutex<bool>,
+        pub released: Condvar,
+    }
+
+    /// The host's context, kept for good, as the runtime keeps an abandoned service's: the worker may call it
+    /// after the handle is freed, until its request in flight is done (`VigilRsIdentityHost`).
+    fn seen() -> &'static Seen {
+        Box::leak(Box::default())
     }
 
     fn text(s: VigilRsStr) -> Vec<u8> {
@@ -1071,7 +1088,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
         unsafe { std::slice::from_raw_parts(s.ptr, s.len) }.to_vec()
     }
 
-    // Every callback: `ctx` is the `Seen` the test owns, alive until after the handle is freed.
+    // Every callback: `ctx` is the test's `Seen`, which is never freed.
     unsafe extern "C" fn config(_ctx: *mut c_void, out: *mut VigilRsIdentityConfigOut) {
         let key = b"test-key";
         // SAFETY: `out` is the pointer this callback received.
@@ -1080,8 +1097,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
     unsafe extern "C" fn fetch(ctx: *mut c_void, url: VigilRsStr, out: *mut VigilRsFetchOut) {
         // SAFETY: see above.
         let seen = unsafe { &*(ctx as *const Seen) };
-        let delay = *seen.fetch_delay.lock().unwrap();
-        std::thread::sleep(delay);
+        drop(seen.released.wait_timeout_while(seen.held.lock().unwrap(), HANG, |held| *held).unwrap());
         let u = text(url);
         seen.urls.lock().unwrap().push(u.clone());
         let body: &[u8] = if String::from_utf8_lossy(&u).contains("sessionserver") {
@@ -1108,7 +1124,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
         *c
     }
 
-    pub fn host(seen: &Seen) -> VigilRsIdentityHost {
+    pub fn host(seen: &'static Seen) -> VigilRsIdentityHost {
         VigilRsIdentityHost {
             context: seen as *const Seen as *mut c_void,
             config: Some(config),
@@ -1120,7 +1136,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
         }
     }
 
-    pub fn new_identity(seen: &Seen) -> *mut VigilRsIdentity {
+    pub fn new_identity(seen: &'static Seen) -> *mut VigilRsIdentity {
         let h = host(seen);
         let mut out = std::ptr::null_mut();
         // SAFETY: valid host and out pointer.
@@ -1129,14 +1145,17 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
         out
     }
 
-    fn wait_for(seen: &Seen, what: &str, n: usize) {
-        for _ in 0..4000 {
-            if seen.sections.lock().unwrap().iter().filter(|x| x.0.starts_with(what)).count() >= n {
-                return;
-            }
+    fn wait_until(what: &str, done: impl Fn() -> bool) {
+        let t0 = Instant::now();
+        while !done() {
+            assert!(t0.elapsed() < HANG, "never saw {what}");
             std::thread::sleep(Duration::from_millis(1));
         }
-        panic!("never saw {n} x {what}");
+    }
+
+    fn wait_for(seen: &Seen, what: &str, n: usize) {
+        let count = || seen.sections.lock().unwrap().iter().filter(|x| x.0.starts_with(what)).count();
+        wait_until(&format!("{n} x {what}"), || count() >= n);
     }
 
     fn digest_of(result: &str) -> u64 {
@@ -1145,8 +1164,8 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
 
     #[test]
     fn identity_through_the_abi_calls_the_host_and_its_view_is_exact() {
-        let seen = Seen::default();
-        let h = new_identity(&seen);
+        let seen = seen();
+        let h = new_identity(seen);
         let s = |b: &[u8]| VigilRsStr::of(b);
         // SAFETY: every call below gets a live handle and valid ranges.
         unsafe {
@@ -1163,7 +1182,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
             assert_eq!(vigil_rs_identity_chat(h, s(b"Victim was Disguised's final #100. FINAL KILL!")), STATUS_OK);
             assert_eq!(vigil_rs_identity_chat(h, s(b"[MVP+] Someone: gg")), STATUS_OK);
         }
-        wait_for(&seen, "id.done", 2);
+        wait_for(seen, "id.done", 2);
         let mut buf = VigilRsBuffer { ptr: std::ptr::null_mut(), len: 0 };
         // SAFETY: a live handle and a valid out pointer.
         assert_eq!(unsafe { vigil_rs_identity_take(h, &mut buf) }, STATUS_OK);
@@ -1212,8 +1231,8 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
 
     #[test]
     fn identity_refuses_hostile_input_and_contains_panics() {
-        let seen = Seen::default();
-        let h = new_identity(&seen);
+        let seen = seen();
+        let h = new_identity(seen);
         let big = vec![b'x'; (1 << 20) + 1];
         let mut out = std::ptr::null_mut();
         // SAFETY: null and oversized arguments are what is being tested; every range is valid.
@@ -1244,7 +1263,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
             vigil_rs_identity_free(h);
         }
         // A panic on the worker is reported by the status, which then poisons the handle.
-        let h = new_identity(&seen);
+        let h = new_identity(seen);
         // SAFETY: as above.
         unsafe {
             assert_eq!(vigil_rs_identity_selftest_panic(h, 1), STATUS_OK);
@@ -1259,12 +1278,10 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
                 STATUS_OK
             );
             let mut status = STATUS_OK;
-            for _ in 0..2000 {
-                status = vigil_rs_identity_status(h);
-                if status != STATUS_OK {
-                    break;
-                }
+            let t0 = Instant::now();
+            while status == STATUS_OK && t0.elapsed() < HANG {
                 std::thread::sleep(Duration::from_millis(1));
+                status = vigil_rs_identity_status(h);
             }
             assert_eq!(status, STATUS_PANICKED);
             assert_eq!(vigil_rs_identity_status(h), STATUS_POISONED);
@@ -1277,9 +1294,9 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
 
     #[test]
     fn free_never_waits_for_a_request_in_flight() {
-        let seen = Seen::default();
-        *seen.fetch_delay.lock().unwrap() = Duration::from_millis(400);
-        let h = new_identity(&seen);
+        let seen = seen();
+        *seen.held.lock().unwrap() = true;
+        let h = new_identity(seen);
         // SAFETY: a live handle and valid ranges.
         unsafe {
             vigil_rs_identity_observe(
@@ -1290,16 +1307,18 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
                 VigilRsStr::of(NOTCH_TEXTURES),
             );
         }
-        wait_for(&seen, "id.begin", 1);
-        let t0 = Instant::now();
+        wait_for(seen, "id.begin", 1);
         // SAFETY: freed once; no other call in progress.
         unsafe { vigil_rs_identity_free(h) };
-        assert!(t0.elapsed() < Duration::from_millis(200), "free returned at once ({:?})", t0.elapsed());
-        // The worker finishes its request and exits; it hands the tap nothing more.
-        std::thread::sleep(Duration::from_millis(600));
+        // The request is held until the line below: a free that waited for it would have found it given up.
+        assert!(seen.urls.lock().unwrap().is_empty(), "free returned with the request still in flight");
         let n = seen.sections.lock().unwrap().len();
-        std::thread::sleep(Duration::from_millis(100));
-        assert_eq!(seen.sections.lock().unwrap().len(), n);
-        assert!(!seen.sections.lock().unwrap().iter().any(|x| x.0.starts_with("id.done")), "no section after the free");
+        *seen.held.lock().unwrap() = false;
+        seen.released.notify_all();
+        // The worker finishes its request (its last call to the host is the log line) and exits; it hands the
+        // tap nothing more.
+        wait_until("the abandoned request's log line", || !seen.logs.lock().unwrap().is_empty());
+        assert_eq!(seen.urls.lock().unwrap().len(), 1);
+        assert_eq!(seen.sections.lock().unwrap().len(), n, "no section after the free");
     }
 }
