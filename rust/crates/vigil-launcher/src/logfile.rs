@@ -2,18 +2,29 @@
 //! the file moved to `.old` once it is over 4 MiB, a message cut to 2047 bytes (`writef`'s buffer).
 
 use std::io::Write;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
 
 const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_MESSAGE: usize = 2047;
 
-static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+/// The folder. One writes at a time.
+#[cfg(not(test))]
+fn with_dir<T>(f: impl FnOnce(&mut Option<PathBuf>) -> T) -> T {
+    static DIR: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+    f(&mut DIR.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// The unit tests run beside each other in one process: each thread has a folder of its own.
+#[cfg(test)]
+fn with_dir<T>(f: impl FnOnce(&mut Option<PathBuf>) -> T) -> T {
+    thread_local!(static DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) });
+    DIR.with_borrow_mut(f)
+}
 
 /// `log::init`: the folder the channels are written to (created).
 pub fn init(dir: PathBuf) {
     let _ = std::fs::create_dir_all(&dir);
-    *DIR.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir);
+    with_dir(|d| *d = Some(dir));
 }
 
 fn timestamp() -> String {
@@ -27,8 +38,10 @@ fn timestamp() -> String {
 
 /// `log::writef(channel, …)`: one line in `<dir>\<channel>.log`.
 pub fn write(channel: &str, message: &str) {
-    let guard = DIR.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(dir) = guard.as_ref() else { return };
+    with_dir(|dir| dir.as_ref().map(|dir| write_in(dir, channel, message)));
+}
+
+fn write_in(dir: &Path, channel: &str, message: &str) {
     let mut bytes = message.as_bytes();
     if bytes.len() > MAX_MESSAGE {
         bytes = &bytes[..MAX_MESSAGE];
