@@ -51,6 +51,9 @@ impl Runtime for Joined {
     }
 
     fn swap(&self, hdc: usize) {
+        if !entries::draws_the_game() {
+            return;
+        }
         record::set_thread(thread::CLIENT);
         record::begin(tag::ENTRY, entry::SWAP_BUFFERS, vec![]);
         entries::swap(hdc);
