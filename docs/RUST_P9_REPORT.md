@@ -193,4 +193,4 @@ The C++ runtime, the live shadow, the C++ tools and suites and the two switches 
 removed, what replaced it, the validation (X1–X12) and the falsification against the frozen side alone are in
 [RUST_P9_COMPLETION_REPORT.md](RUST_P9_COMPLETION_REPORT.md). The preparation (the session generators in Rust, the last frozen
 references, the parity lines of the retired tests) was made on `dev` before it, up to `227451b`, the last commit with both
-runtimes. Released as 1.0-dev.35; L32 is open.
+runtimes. Released as 1.0-dev.35; L32 passed. P9 is complete.

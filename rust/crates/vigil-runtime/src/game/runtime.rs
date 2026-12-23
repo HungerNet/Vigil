@@ -662,6 +662,8 @@ impl Runtime {
     /// to be resolved again; the engine, services, interface and registry are kept.
     pub fn restart_adapter(&mut self) {
         let c = &mut self.core;
+        // The failed pump did not come to its end: without this every later one would return at once.
+        c.in_pump = false;
         c.sampler = Sampler::new();
         c.context = ContextDetector::default();
         c.chat = ChatReader::default();
@@ -823,6 +825,9 @@ impl Runtime {
             let observe = |k: &[u8], n: &[u8], u: &[u8], t: &[u8]| services.observe(k, n, u, t);
             c.sampler.sample(env, mc, &mut frame, &mut world_changed, &observe)
         };
+        if sampled {
+            crate::game::failure::plant_inside_pump();
+        }
         if world_changed {
             c.host.world_changed();
             c.follow_engine();

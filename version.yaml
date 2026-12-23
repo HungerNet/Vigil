@@ -1,9 +1,9 @@
 run: true
-version: '1.0-dev.35'
+version: '1.0-dev.36'
 description: |
-  - Rust rewrite Phase 9, Stage 3 (the last):
-    - The C++ game runtime is removed: Vigil's game runtime, detection engine, utilities, interface and launcher are Rust
-    - The hidden fallback of 1.0-dev.34 ("diagnostics.runtime" in config.json) is gone with it; the setting now does nothing
-    - Checked against the C++ runtime's recorded results, call for call
-    - No visible changes in game
-  - A new taskbar pin shows the full version number at once. In 1.0-dev.34 it still read "Vigil 1.0-dev" until Vigil was started from it again
+  - Rust rewrite Phase 10, first of two parts:
+    - The last C++ in Vigil is gone: the part that starts Vigil inside the game and connects it to the game's window and frames is Rust too
+    - Checked against the C++ version: same decisions, same messages to the game, also with another overlay in the game
+  - Fixed: the game could crash when another tool, such as an overlay, also listened to the game's input
+  - Fixed: letters from other alphabets and symbols typed in chat no longer arrive as "?"
+  - Fixed: after Vigil failed to start, starting it again in the same game said "already running". It now asks you to restart Lunar Client

@@ -834,12 +834,6 @@ fn set_profile_version(profile: &[u8], version: &str) -> Option<Vec<u8>> {
     Some([&text[..from], version, &text[to..]].concat().into_bytes())
 }
 
-/// `localStamp`: the records store's stamp of a saved profile's file name.
-fn local_stamp(epoch_ms: f64) -> String {
-    let t = clock::local_time((epoch_ms / 1000.0) as i64);
-    format!("{:04}{:02}{:02}-{:02}{:02}{:02}", t.year + 1900, t.mon + 1, t.mday, t.hour, t.min, t.sec)
-}
-
 fn run_script_line(ui: &mut UiDriver, p: &mut Preview, s: &ScriptLine, records: &Path) {
     match s.action.as_str() {
         "move" => ui.on_mouse_move(p, s.int(0), s.int(1)),
@@ -1073,8 +1067,9 @@ fn main() -> ExitCode {
     for _ in 0..WARM_TICKS {
         step(&mut p, &mut arena);
     }
-    // A saved profile for Records → Saved, as an earlier game start would have written it.
-    let profile = records.join("profiles").join(format!("Kestrel-{}.json", local_stamp(seed_epoch)));
+    // A saved profile for Records → Saved, as an earlier game start would have written it. Its name holds a local
+    // time, and the frozen references hold the name: the one where they were recorded (UTC−6), in every time zone.
+    let profile = records.join("profiles").join("Kestrel-20231114-161320.json");
     let _ = std::fs::create_dir_all(records.join("profiles"));
     let seeded = read_seed("seed-profile-kestrel.json")
         .and_then(|b| set_profile_version(&b, ui_host::version()))

@@ -5,10 +5,9 @@ after P9: the entry point, the bootstrap thread, the claim, the window search an
 becomes a Rust library. The phase ends with the one behaviour P9 kept back on purpose: what Vigil does when the
 game closes.
 
-**Status: the code of Stage 1 is done on the branch `p10`** ([report](docs/RUST_P10_REPORT.md)): `Vigil.dll` is Rust and the C++
-platform is removed. The branch merges into `dev` when P9 is complete: 1.0-dev.35 is released
-([report](docs/RUST_P9_COMPLETION_REPORT.md)), **L32** is open. Then the release of 1.0-dev.36, which needs the user's yes, and **L33**.
-**The code of Stage 2 is done on the branch `p10-close`**, which starts from `p10` and merges after L33.
+**Status: Stage 1 is done and on `dev`** ([report](docs/RUST_P10_REPORT.md)): `Vigil.dll` is Rust and the C++ platform is removed.
+P9 is complete (L32 passed on 2026-12-22). Open: the release of 1.0-dev.36, which needs the user's yes, and **L33**. The code of
+Stage 2 is done on the branch `p10-close`; it merges after L33.
 
 The facts in §1 were checked against the tree at commit `725c616`, after P9's last stage. *Measured* marks what an experiment
 showed on Windows 11 build 26300 with Rust 1.98.1. What the logs of the user's own sessions show is marked *logs* (20 sessions,
@@ -216,8 +215,8 @@ One planted fault per kind of comparison. Each must be caught by the instrument 
 
 | # | Question | State |
 |---|---|---|
-| O1 | Is the game's window a Unicode window (F11)? | **Answered: yes**, and characters are lost. Read from the game's `lwjgl64.dll` and measured on a window of the same kind. The watcher of O2 confirms it on the real window |
-| O2 | How does the client end its process? | Open. A watcher from outside during L32 (§3.2); I7 for the three ways |
+| O1 | Is the game's window a Unicode window (F11)? | **Answered: yes**, and characters are lost. Read from the game's `lwjgl64.dll` and measured on a window of the same kind. The watcher of O2 saw it on the real window during L32: Unicode until Vigil 1.0-dev.35 hooked it, and not after |
+| O2 | How does the client end its process? | **Seen from outside during L32**: the window goes, and the process ends 2.4 s later with exit code 0, as after `System.exit`. The window's end reaches Vigil in any case. Whether the shutdown hook runs shows with 1.0-dev.37 (L34) |
 | O3 | Does the game make a new window? | **Answered: yes**, in 8 of 20 sessions. I1 has the case either way, so the cause does not matter |
 | O4 | Do antivirus programs judge a DLL linked by Rust differently? | Not by Windows Defender: a scan of both stages' builds found nothing (2026-12-22). L33 on the user's machine |
 

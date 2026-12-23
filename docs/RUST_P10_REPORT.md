@@ -2,8 +2,8 @@
 
 The last phase of the migration ([RUST_PLAN.md](../RUST_PLAN.md) §7). Plan: [P10_PLAN.md](../P10_PLAN.md).
 
-**Stage 1, the port and the removal: the code is done, on the branch `p10`. It is not released.** It merges when P9's live item
-L32 has passed. Open after that: its own live item **L33**.
+**Stage 1, the port and the removal: done and on `dev`** since P9's live item L32 passed (2026-12-22). **It is not released.**
+Open: its own live item **L33**.
 
 **Stage 2, the game close: the code is done, on the branch `p10-close`. It is not released.** It merges after L33; §6.
 
