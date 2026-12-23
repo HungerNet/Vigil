@@ -29,7 +29,8 @@ const LOGS: &[(&str, &str, &str)] = &[
 /// Marks from a string given to the game.
 const STRINGS: &[(&str, &str)] = &[
     ("\"run_command\",\"value\":\"/wdr ", "an alert, click to report on"),
-    ("\"run_command\",\"value\":\"/vigil ", "an alert, click to report off"),
+    ("\"run_command\",\"value\":\"/vigil ", "an alert, click to report off"), // until 1.0-dev.36
+    ("\"suggest_command\",\"value\":\"/vigil ", "an alert, click to report off"),
     ("Match briefing", "the briefing in chat"),
     ("Party of ", "a party found"),
     ("(likely; see /vigil ", "a nick announced"),
