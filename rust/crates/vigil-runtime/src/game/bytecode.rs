@@ -8,6 +8,8 @@ macro_rules! class_bytes {
 }
 
 pub static VIGIL_MENU_SCREEN: &[u8] = class_bytes!("VigilMenuScreen.class");
+/// The menu's screen in 1.21.11.
+pub static VIGIL_MODERN_SCREEN: &[u8] = class_bytes!("VigilModernScreen.class");
 pub static VIGIL_CLIENT_PUMP: &[u8] = class_bytes!("VigilClientPump.class");
 pub static VIGIL_HITBOX_INSTALLER: &[u8] = class_bytes!("VigilHitboxInstaller.class");
 pub static VIGIL_SHUTDOWN: &[u8] = class_bytes!("VigilShutdown.class");
@@ -20,8 +22,14 @@ mod tests {
     /// Java 8 class files (version 52), the version Lunar's 1.8.9 loads.
     #[test]
     fn classes_are_java_8() {
-        for bytes in [VIGIL_MENU_SCREEN, VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_RENDER_GLOBAL, VIGIL_SHUTDOWN]
-        {
+        for bytes in [
+            VIGIL_MENU_SCREEN,
+            VIGIL_MODERN_SCREEN,
+            VIGIL_CLIENT_PUMP,
+            VIGIL_HITBOX_INSTALLER,
+            VIGIL_RENDER_GLOBAL,
+            VIGIL_SHUTDOWN,
+        ] {
             assert_eq!(&bytes[..8], &[0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 52]);
         }
     }

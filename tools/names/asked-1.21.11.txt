@@ -214,6 +214,8 @@ net/minecraft/network/chat/Style
   withHoverEvent (Lnet/minecraft/network/chat/HoverEvent;)Lnet/minecraft/network/chat/Style;
 net/minecraft/network/chat/ClickEvent$RunCommand
   <init> (Ljava/lang/String;)V
+net/minecraft/network/chat/ClickEvent$SuggestCommand
+  <init> (Ljava/lang/String;)V
 net/minecraft/network/chat/HoverEvent$ShowText
   <init> (Lnet/minecraft/network/chat/Component;)V
 net/minecraft/client/gui/screens/ChatScreen
@@ -241,6 +243,7 @@ net/minecraft/client/DeltaTracker
 net/minecraft/client/gui/screens/Screen
   <init> (Lnet/minecraft/network/chat/Component;)V
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
+  renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
   isPauseScreen ()Z
   removed ()V
 

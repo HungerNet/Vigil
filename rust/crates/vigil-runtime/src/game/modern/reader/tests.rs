@@ -160,7 +160,7 @@ fn alone(test: impl FnOnce()) {
     names::set(Naming::Readable);
 }
 
-const GAMES: [Naming; 3] = [Naming::Readable, Naming::Vanilla12111, Naming::Fabric12111];
+const GAMES: [Naming; 3] = [Naming::NeoForge12111, Naming::Vanilla12111, Naming::Fabric12111];
 
 #[test]
 fn a_frame_is_the_same_under_all_names() {
@@ -287,10 +287,14 @@ fn every_call_may_throw() {
     });
 }
 
-/// `tools/names/asked-1.21.11.txt` and the table made from it have everything that the reader asks for.
+/// `tools/names/asked-1.21.11.txt` and the table made from it have everything that the reader and the client ask for.
 #[test]
-fn the_table_has_what_the_reader_asks_for() {
-    for (class, members) in ASKED.iter().filter(|(c, _)| c.to_bytes().starts_with(b"net/minecraft/")) {
+fn the_table_has_what_is_asked_for() {
+    for (class, members) in ASKED
+        .iter()
+        .chain(crate::game::modern::client::ASKED)
+        .filter(|(c, _)| c.to_bytes().starts_with(b"net/minecraft/"))
+    {
         let class = class.to_str().unwrap();
         let theirs = names::in_the_game(Naming::Vanilla12111, class, "", "").0;
         assert!(!theirs.contains('/'), "{class}");

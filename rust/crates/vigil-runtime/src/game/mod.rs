@@ -13,6 +13,7 @@ pub mod jvm;
 pub mod mc;
 pub mod minecraft_util;
 pub mod modern;
+pub mod players;
 pub mod runtime;
 pub mod sampler;
 pub mod utilities_runtime;

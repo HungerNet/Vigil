@@ -52,6 +52,7 @@ net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
   isPauseScreen ()Z ba_ method_25421
   removed ()V aZ_ method_25432
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V a method_25394
+  renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V b method_25420
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen gti net/minecraft/class_465
   getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; F method_17577
   hoveredSlot Lnet/minecraft/world/inventory/Slot; y field_2787
@@ -108,6 +109,8 @@ net/minecraft/core/registries/BuiltInRegistries mi net/minecraft/class_7923
   ITEM Lnet/minecraft/core/DefaultedRegistry; h field_41178
 net/minecraft/network/chat/ClickEvent yf net/minecraft/class_2558
 net/minecraft/network/chat/ClickEvent$RunCommand yf$g net/minecraft/class_2558$class_10609
+  <init> (Ljava/lang/String;)V <init> <init>
+net/minecraft/network/chat/ClickEvent$SuggestCommand yf$i net/minecraft/class_2558$class_10610
   <init> (Ljava/lang/String;)V <init> <init>
 net/minecraft/network/chat/Component yh net/minecraft/class_2561
   getString ()Ljava/lang/String; getString getString

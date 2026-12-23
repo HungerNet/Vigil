@@ -1,9 +1,9 @@
 //! A Java with a small Minecraft 1.21.11 in it, for the tests: its classes have the names of the real game as Mojang ships it, with Fabric or
-//! with NeoForge, and everything it holds is told by the names of `reader::ASKED`.
+//! with NeoForge, and everything it holds is told by the names that `reader` and `client` ask for (`ASKED`).
 //!
 //! It is as strict as Java's checker (`-Xcheck:jni`): a call must fit the object and the type, and none may be made with an exception pending.
 
-use super::reader::ASKED;
+use super::{client, reader};
 use crate::names::{Naming, in_the_game};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -35,21 +35,34 @@ const ABOVE: &[(&str, &[&str])] = &[
     ),
     ("net/minecraft/core/DefaultedRegistry", &["net/minecraft/core/Registry"]),
     ("net/minecraft/world/item/BlockItem", &["net/minecraft/world/item/Item"]),
+    ("net/minecraft/network/chat/MutableComponent", &["net/minecraft/network/chat/Component"]),
     ("java/util/ArrayList", &["java/util/List"]),
     ("java/util/List", &["java/util/Collection"]),
 ];
-const PLAIN: &[&str] =
-    &["net/minecraft/world/item/Item", "net/minecraft/world/level/block/Block", "java/lang/String", "java/lang/Class"];
+const PLAIN: &[&str] = &[
+    "net/minecraft/world/item/Item",
+    "net/minecraft/world/level/block/Block",
+    "net/minecraft/client/gui/screens/Screen",
+    "java/lang/String",
+    "java/lang/Class",
+];
+
+/// What the checker knows of a member: whose it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Of {
+    Object,
+    Class,
+}
 
 #[derive(Debug)]
 struct Class {
     ours: String,
     theirs: String,
-    /// (Vigil's name, the game's name, the game's type)
-    members: Vec<(String, String, String)>,
+    /// (Vigil's name, the game's name, the game's type, whose it is)
+    members: Vec<(String, String, String, Of)>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Thing {
     class: usize,
     values: HashMap<String, V>,
@@ -68,6 +81,8 @@ pub struct Fake {
     /// Calls that answer with an exception, by Vigil's name of the member; not those to a class, which are the translator's.
     pub throws: RefCell<Vec<&'static str>>,
     pub calls: Cell<usize>,
+    /// Calls without an answer: Vigil's name of the method, and what it was given.
+    pub told: RefCell<Vec<(String, Obj)>>,
 }
 
 impl Fake {
@@ -78,21 +93,27 @@ impl Fake {
             ("getInterfaces", "()[Ljava/lang/Class;"),
         ];
         let mut classes: Vec<Class> = Vec::new();
-        let mut add = |ours: &str, members: Vec<(&str, &str)>| {
-            if !classes.iter().any(|c| c.ours == ours) {
-                let named = |(name, kind): &(&str, &str)| {
-                    let (_, theirs, kind) = in_the_game(naming, ours, name, kind);
-                    ((*name).to_owned(), theirs, kind)
-                };
+        let mut add = |ours: &str, members: Vec<(&str, &str, Of)>| {
+            let at = classes.iter().position(|c| c.ours == ours).unwrap_or_else(|| {
                 let theirs = in_the_game(naming, ours, "", "").0;
-                classes.push(Class { ours: ours.into(), theirs, members: members.iter().map(named).collect() });
+                classes.push(Class { ours: ours.into(), theirs, members: vec![] });
+                classes.len() - 1
+            });
+            for (name, kind, of) in members {
+                let (_, theirs, kind) = in_the_game(naming, ours, name, kind);
+                let member = (name.to_owned(), theirs, kind, of);
+                if !classes[at].members.contains(&member) {
+                    classes[at].members.push(member);
+                }
             }
         };
-        add("java/lang/Class", of_class.to_vec());
-        for (class, members) in ASKED {
-            let mut members: Vec<_> = members.iter().map(|m| (m.1.to_str().unwrap(), m.2.to_str().unwrap())).collect();
+        add("java/lang/Class", of_class.map(|(name, kind)| (name, kind, Of::Object)).to_vec());
+        for (class, members) in reader::ASKED.iter().chain(client::ASKED) {
+            let of = |kind: &str| if matches!(kind, "static_method" | "value") { Of::Class } else { Of::Object };
+            let mut members: Vec<_> =
+                members.iter().map(|m| (m.1.to_str().unwrap(), m.2.to_str().unwrap(), of(m.0))).collect();
             if *class == c"net/minecraft/resources/Identifier" {
-                members.push(("parse", "(Ljava/lang/String;)Lnet/minecraft/resources/Identifier;"));
+                members.push(("parse", "(Ljava/lang/String;)Lnet/minecraft/resources/Identifier;", Of::Class));
             }
             add(class.to_str().unwrap(), members);
         }
@@ -106,6 +127,7 @@ impl Fake {
             kept: Cell::default(),
             throws: RefCell::default(),
             calls: Cell::default(),
+            told: RefCell::default(),
         }
     }
 
@@ -139,13 +161,27 @@ impl Fake {
     pub fn vec3(&self, [x, y, z]: [f64; 3]) -> Obj {
         self.add("net/minecraft/world/phys/Vec3", &[("x", V::D(x)), ("y", V::D(y)), ("z", V::D(z))])
     }
+    /// A text of the game's own.
+    pub fn component(&self, text: &str) -> Obj {
+        self.add("net/minecraft/network/chat/MutableComponent", &[("getString", V::L(self.text(text)))])
+    }
     pub fn set(&self, thing: Obj, name: &str, value: V) {
         self.things.borrow_mut()[thing.0 - 1].values.insert(name.into(), value);
     }
     fn value(&self, thing: Obj, name: &str) -> Option<V> {
         self.things.borrow()[thing.0 - 1].values.get(name).cloned()
     }
-    fn text_of(&self, thing: Obj) -> String {
+    /// The object that a thing has there; it must have one.
+    pub fn of(&self, thing: Obj, name: &str) -> Obj {
+        match self.value(thing, name) {
+            Some(V::L(o)) if !o.is_null() => o,
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+    pub fn class_of(&self, thing: Obj) -> String {
+        self.classes[self.things.borrow()[thing.0 - 1].class].ours.clone()
+    }
+    pub fn text_of(&self, thing: Obj) -> String {
         match self.value(thing, "text") {
             Some(V::Text(t)) => t,
             other => panic!("{other:?} is no text"),
@@ -158,11 +194,11 @@ impl Fake {
         }
     }
 
-    fn id(&self, cls: Obj, name: &CStr, sig: &CStr) -> usize {
+    fn id(&self, of: Of, cls: Obj, name: &CStr, sig: &CStr) -> usize {
         assert!(!self.pending.get(), "{name:?}: a lookup with an exception pending");
         let (name, sig) = (name.to_str().unwrap(), sig.to_str().unwrap());
         for c in self.line(cls.0 - CLASS) {
-            if let Some(k) = self.classes[c].members.iter().position(|m| (&*m.1, &*m.2) == (name, sig)) {
+            if let Some(k) = self.classes[c].members.iter().position(|m| (&*m.1, &*m.2, m.3) == (name, sig, of)) {
                 return c * 1000 + k + 1;
             }
         }
@@ -176,18 +212,27 @@ impl Fake {
         assert!(id != 0 && !obj.is_null(), "a call without an object or a method");
         self.calls.set(self.calls.get() + 1);
         let (class, member) = (id / 1000, id % 1000 - 1);
-        let (ours, _, kind) = &self.classes[class].members[member];
-        let of = if obj.0 >= CLASS { self.class("java/lang/Class") } else { self.things.borrow()[obj.0 - 1].class };
-        let is_static = obj.0 >= CLASS && ours != "getName" && !ours.starts_with("getSuper") && ours != "getInterfaces";
-        assert!(is_static || self.line(of).contains(&class), "{} has no {ours}", self.classes[of].ours);
+        let (ours, _, kind, whose) = &self.classes[class].members[member];
+        if *whose == Of::Class {
+            assert_eq!(obj.0, class + CLASS, "{ours}: not that class's");
+        } else {
+            let of = if obj.0 >= CLASS { self.class("java/lang/Class") } else { self.things.borrow()[obj.0 - 1].class };
+            assert!(self.line(of).contains(&class), "{} has no {ours}", self.classes[of].ours);
+        }
         let kind = kind.rsplit(')').next().unwrap().chars().next().unwrap();
         assert_eq!(if kind == '[' { 'L' } else { kind }, gives, "{ours}");
         ours.clone()
     }
 
+    fn copy_of(&self, thing: Obj) -> Obj {
+        let copy = Thing { ..self.things.borrow()[thing.0 - 1].clone() };
+        self.things.borrow_mut().push(copy);
+        Obj(self.things.borrow().len())
+    }
+
     fn call(&self, obj: Obj, id: usize, args: &[Arg], gives: char) -> V {
         let name = self.member(obj, id, gives);
-        let of_a_class = obj.0 >= CLASS && name != "parse";
+        let of_a_class = obj.0 >= CLASS && !["parse", "literal", "forUI"].contains(&name.as_str());
         if !of_a_class && self.throws.borrow().contains(&name.as_str()) {
             self.pending.set(true);
             return V::L(Obj::NULL);
@@ -204,11 +249,36 @@ impl Fake {
                 "parse" => {
                     V::L(self.add("net/minecraft/resources/Identifier", &[("text", V::Text(self.text_of(given(0))))]))
                 }
+                "literal" => V::L(self.component(&self.text_of(given(0)))),
+                "forUI" => {
+                    let class = "net/minecraft/client/resources/sounds/SimpleSoundInstance";
+                    let Arg::F(pitch) = args[1] else { panic!("{:?}", args[1]) };
+                    V::L(self.add(class, &[("sound", V::L(given(0))), ("pitch", V::F(pitch))]))
+                }
                 other => panic!("{other}"),
             };
         }
+        // What changes a thing gives back a changed one, or itself.
+        let changed = |part: &str| {
+            let new = if part == "style" { obj } else { self.copy_of(obj) };
+            self.set(new, part, V::L(given(0)));
+            V::L(new)
+        };
         match (name.as_str(), self.value(obj, &name)) {
             (_, Some(value)) => value,
+            ("setStyle", _) => changed("style"),
+            ("withClickEvent", _) => changed("click"),
+            ("withHoverEvent", _) => changed("hover"),
+            ("play", _) => {
+                self.told.borrow_mut().push((name.clone(), given(0)));
+                V::L(Obj::NULL)
+            }
+            ("getDisplayObjective" | "listPlayerScores", _) => {
+                self.value(obj, &format!("{name} {}", given(0).0)).unwrap_or(V::L(Obj::NULL))
+            }
+            ("getPlayersTeam", _) => {
+                self.value(obj, &format!("team of {}", self.text_of(given(0)))).unwrap_or(V::L(Obj::NULL))
+            }
             ("toString", _) => V::L(self.text(&self.text_of(obj))),
             ("size", _) => V::I(self.items(obj).len() as i32),
             ("toArray", _) => V::L(obj),
@@ -267,10 +337,10 @@ impl Jni for Fake {
     fn get_object_class(&self, obj: Obj) -> Obj {
         Obj(CLASS + if obj.0 >= CLASS { self.class("java/lang/Class") } else { self.things.borrow()[obj.0 - 1].class })
     }
-    fn get_method_id(&self, c: Obj, n: &CStr, s: &CStr) -> Mid { Mid(self.id(c, n, s)) }
-    fn get_static_method_id(&self, c: Obj, n: &CStr, s: &CStr) -> Mid { Mid(self.id(c, n, s)) }
-    fn get_field_id(&self, c: Obj, n: &CStr, s: &CStr) -> Fid { Fid(self.id(c, n, s)) }
-    fn get_static_field_id(&self, c: Obj, n: &CStr, s: &CStr) -> Fid { Fid(self.id(c, n, s)) }
+    fn get_method_id(&self, c: Obj, n: &CStr, s: &CStr) -> Mid { Mid(self.id(Of::Object, c, n, s)) }
+    fn get_static_method_id(&self, c: Obj, n: &CStr, s: &CStr) -> Mid { Mid(self.id(Of::Class, c, n, s)) }
+    fn get_field_id(&self, c: Obj, n: &CStr, s: &CStr) -> Fid { Fid(self.id(Of::Object, c, n, s)) }
+    fn get_static_field_id(&self, c: Obj, n: &CStr, s: &CStr) -> Fid { Fid(self.id(Of::Class, c, n, s)) }
 
     fn call_object_method(&self, o: Obj, m: Mid, a: &[Arg]) -> Obj { give!(self o m.0, a, 'L' L) }
     fn call_boolean_method(&self, o: Obj, m: Mid, a: &[Arg]) -> bool { give!(self o m.0, a, 'Z' Z) }
@@ -292,9 +362,27 @@ impl Jni for Fake {
         known.map_or_else(|| self.add("java/lang/String", &[(&format!("static {name}"), V::Z(true))]), |k| Obj(k + 1))
     }
     fn new_object(&self, c: Obj, m: Mid, a: &[Arg]) -> Obj {
-        assert_eq!((self.classes[c.0 - CLASS].members[m.0 % 1000 - 1].0.as_str(), a.len()), ("<init>", 3));
-        let [x, y, z] = [0, 1, 2].map(|k| match a[k] { Arg::I(v) => V::I(v), other => panic!("{other:?}") });
-        self.add("net/minecraft/core/BlockPos", &[("x", x), ("y", y), ("z", z)])
+        assert!(!self.pending.get(), "a call with an exception pending");
+        let (class, constructor) = (&self.classes[c.0 - CLASS], &self.classes[m.0 / 1000].members[m.0 % 1000 - 1]);
+        assert_eq!((c.0 - CLASS, constructor.0.as_str()), (m.0 / 1000, "<init>"));
+        if self.throws.borrow().contains(&"<init>") {
+            self.pending.set(true);
+            return Obj::NULL;
+        }
+        match *a {
+            [Arg::I(x), Arg::I(y), Arg::I(z)] => self.add(&class.ours, &[("x", V::I(x)), ("y", V::I(y)), ("z", V::I(z))]),
+            [Arg::L(of)] => self.add(&class.ours, &[("of", V::L(of))]),
+            _ => panic!("{a:?}"),
+        }
+    }
+    fn call_void_method(&self, o: Obj, m: Mid, a: &[Arg]) {
+        let name = self.member(o, m.0, 'V');
+        if self.throws.borrow().contains(&name.as_str()) {
+            self.pending.set(true);
+            return;
+        }
+        let [Arg::L(of)] = *a else { panic!("{name}: {a:?}") };
+        self.told.borrow_mut().push((name, of));
     }
 
     fn new_global_ref(&self, o: Obj) -> Obj { self.kept.set(self.kept.get() + i32::from(!o.is_null())); o }
@@ -304,7 +392,7 @@ impl Jni for Fake {
     fn delete_local_ref(&self, _: Obj) {}
     fn new_local_ref(&self, o: Obj) -> Obj { o }
     fn push_local_frame(&self, _: i32) -> i32 { 0 }
-    fn pop_local_frame(&self, _: Obj) -> Obj { Obj::NULL }
+    fn pop_local_frame(&self, o: Obj) -> Obj { o }
     fn is_same_object(&self, a: Obj, b: Obj) -> bool { a == b }
     fn is_instance_of(&self, o: Obj, c: Obj) -> bool {
         assert!(!o.is_null() && !c.is_null());
@@ -318,7 +406,6 @@ impl Jni for Fake {
     fn get_array_length(&self, a: Obj) -> i32 { self.items(a).len() as i32 }
     fn get_object_array_element(&self, a: Obj, i: i32) -> Obj { self.items(a)[i as usize] }
 
-    fn call_void_method(&self, _: Obj, _: Mid, _: &[Arg]) { unreachable!() }
     fn call_static_int_method(&self, _: Obj, _: Mid, _: &[Arg]) -> i32 { unreachable!() }
     fn call_static_void_method(&self, _: Obj, _: Mid, _: &[Arg]) { unreachable!() }
     fn set_object_field(&self, _: Obj, _: Fid, _: Obj) { unreachable!() }

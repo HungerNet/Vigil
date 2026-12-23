@@ -28,7 +28,7 @@ pub mod fail {
     pub const MINECRAFT_CLASS: i32 = 2;
     /// The Minecraft class could not be retained (a global reference).
     pub const RETAIN: i32 = 3;
-    /// `Minecraft#getMinecraft` was not found.
+    /// `Minecraft#getMinecraft` was not found, or the game is a version that Vigil does not know.
     pub const GET_MINECRAFT: i32 = 4;
 }
 
@@ -59,6 +59,10 @@ fn pump() -> std::sync::MutexGuard<'static, Pump> {
 
 const MINECRAFT: &CStr = c"net/minecraft/client/Minecraft";
 const GET_MINECRAFT: (&CStr, &CStr) = (c"getMinecraft", c"()Lnet/minecraft/client/Minecraft;");
+/// The same in 1.21.11.
+const GET_INSTANCE: (&CStr, &CStr) = (c"getInstance", c"()Lnet/minecraft/client/Minecraft;");
+/// The modern version that Vigil knows, as the game itself says it.
+const MODERN: &str = "1.21.11";
 
 /// `Sleep(ms)`, except while replaying a tape.
 fn sleep(ms: u64) {
@@ -153,31 +157,63 @@ pub fn attach<J: Jni>(env_for: impl FnOnce(usize) -> J, pump_native: usize) -> R
     Ok(env)
 }
 
-/// The game's `Minecraft` class, a local reference, or null. Not found under Vigil's name, it is looked for under the one it has in the game
-/// as Mojang ships it (`names.rs`).
+/// The game's `Minecraft` class, a local reference, or null. Not found under Vigil's name, it is looked for under the ones it has in the games
+/// of `names.rs`.
 fn find_minecraft(env: &dyn Jni) -> Obj {
     let class = class_finder::find_class(env, MINECRAFT);
     if !class.is_null() || !replay::knows_other_names() {
         return class;
     }
-    names::set(Naming::Vanilla);
     // Where mods are loaded, Java's own loader may have the scrambled classes as well, and nobody uses those: only the loader of the game's
     // thread counts, and only a class that has the running game.
-    let class = class_finder::find_in_the_games_loader(env, MINECRAFT);
-    let runs = !class.is_null() && {
-        let get = env.get_static_method_id(class, GET_MINECRAFT.0, GET_MINECRAFT.1);
-        let game = if get.is_null() { Obj::NULL } else { env.call_static_object_method(class, get, &[]) };
-        env.exception_clear();
-        env.delete_local_ref(game);
-        !game.is_null()
-    };
-    if runs {
-        log::write(b"vigil", b"the game has the names Mojang gave it (Vanilla)");
-        return class;
+    for (naming, get) in
+        [(Naming::Vanilla, GET_MINECRAFT), (Naming::Vanilla12111, GET_INSTANCE), (Naming::Fabric12111, GET_INSTANCE)]
+    {
+        names::set(naming);
+        let class = class_finder::find_in_the_games_loader(env, MINECRAFT);
+        let runs = !class.is_null() && {
+            let get = env.get_static_method_id(class, get.0, get.1);
+            let game = if get.is_null() { Obj::NULL } else { env.call_static_object_method(class, get, &[]) };
+            env.exception_clear();
+            env.delete_local_ref(game);
+            !game.is_null()
+        };
+        if runs {
+            log::write(
+                b"vigil",
+                format!("the game has {}'s names", names::other_game().unwrap_or_default()).as_bytes(),
+            );
+            return class;
+        }
+        env.delete_local_ref(class);
     }
-    env.delete_local_ref(class);
     names::set(Naming::Readable);
     Obj::NULL
+}
+
+/// The version that a modern game says it is; empty when it does not say.
+fn modern_version(env: &dyn Jni) -> String {
+    let mut version = String::new();
+    if env.push_local_frame(16) == JNI_OK {
+        let constants = class_finder::find_class(env, c"net/minecraft/SharedConstants");
+        let kind = class_finder::find_class(env, c"net/minecraft/WorldVersion");
+        if !constants.is_null() && !kind.is_null() {
+            let current = env.get_static_method_id(constants, c"getCurrentVersion", c"()Lnet/minecraft/WorldVersion;");
+            let id = if jni_failed(env) { Mid::NULL } else { env.get_method_id(kind, c"id", c"()Ljava/lang/String;") };
+            if !jni_failed(env) && !current.is_null() && !id.is_null() {
+                let current = env.call_static_object_method(constants, current, &[]);
+                if !jni_failed(env) && !current.is_null() {
+                    let id = env.call_object_method(current, id, &[]);
+                    if !jni_failed(env) && !id.is_null() {
+                        version = String::from_utf8_lossy(&jvm::jstring_to_utf8(env, id)).into_owned();
+                    }
+                }
+            }
+        }
+        env.pop_local_frame(Obj::NULL);
+    }
+    jni_failed(env);
+    version
 }
 
 /// The Minecraft class, `getMinecraft`, the class loader and the pump class (`mainThread`).
@@ -207,15 +243,29 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
         log::write(b"vigil", b"startup failed: could not retain the Minecraft class");
         return Err(fail::RETAIN);
     }
-    let mut get_minecraft = env.get_static_method_id(mc_global, GET_MINECRAFT.0, GET_MINECRAFT.1);
+    let first = if names::is_modern() { GET_INSTANCE } else { GET_MINECRAFT };
+    let mut get_minecraft = env.get_static_method_id(mc_global, first.0, first.1);
     let mut missing = env.exception_check() || get_minecraft.is_null();
     if missing && replay::knows_other_names() {
-        env.exception_clear();
-        names::set(Naming::Forge);
-        get_minecraft = env.get_static_method_id(mc_global, GET_MINECRAFT.0, GET_MINECRAFT.1);
-        missing = env.exception_check() || get_minecraft.is_null();
-        if !missing {
-            log::write(b"vigil", b"the game has Forge's names");
+        for (naming, get) in [(Naming::Forge, GET_MINECRAFT), (Naming::NeoForge12111, GET_INSTANCE)] {
+            env.exception_clear();
+            names::set(naming);
+            get_minecraft = env.get_static_method_id(mc_global, get.0, get.1);
+            missing = env.exception_check() || get_minecraft.is_null();
+            if !missing {
+                log::write(
+                    b"vigil",
+                    format!("the game has {}'s names", names::other_game().unwrap_or_default()).as_bytes(),
+                );
+                break;
+            }
+        }
+    }
+    if !missing && names::is_modern() {
+        let version = modern_version(env);
+        if version != MODERN {
+            log::write(b"vigil", format!("the game says it is {version:?}; Vigil knows {MODERN}").as_bytes());
+            missing = true;
         }
     }
     if missing {
@@ -353,11 +403,12 @@ pub fn schedule_pump(env: &dyn Jni) {
     }
     if p.schedule.is_null() {
         let mc_class = jvm::globals().mc_class;
-        p.schedule = env.get_method_id(
-            mc_class,
-            c"addScheduledTask",
-            c"(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;",
-        );
+        let (name, kind) = if names::is_modern() {
+            (c"execute", c"(Ljava/lang/Runnable;)V")
+        } else {
+            (c"addScheduledTask", c"(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;")
+        };
+        p.schedule = env.get_method_id(mc_class, name, kind);
         p.ctor = env.get_method_id(p.class, c"<init>", c"()V");
         if env.exception_check() || p.schedule.is_null() || p.ctor.is_null() {
             env.exception_clear();
@@ -375,7 +426,12 @@ pub fn schedule_pump(env: &dyn Jni) {
     let task = env.new_object(p.class, p.ctor, &[]);
     if !task.is_null() && !env.exception_check() {
         PUMP_INFLIGHT.store(true, Ordering::SeqCst);
-        let future = env.call_object_method(mc, p.schedule, &[Arg::L(task)]);
+        let mut future = Obj::NULL;
+        if names::is_modern() {
+            env.call_void_method(mc, p.schedule, &[Arg::L(task)]);
+        } else {
+            future = env.call_object_method(mc, p.schedule, &[Arg::L(task)]);
+        }
         if env.exception_check() {
             env.exception_clear();
             PUMP_INFLIGHT.store(false, Ordering::SeqCst);

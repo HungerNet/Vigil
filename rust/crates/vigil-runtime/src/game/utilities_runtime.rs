@@ -366,7 +366,8 @@ impl UtilitiesRuntime {
         }
         let input = std::sync::Arc::clone(&self.input);
         let mut shop_open = false;
-        if on(s, "utilities.fastBuy") && hypixel && self.resolve_shop(env, mc) {
+        // Not yet in 1.21.11 (docs/plans/MC_1_21_11.md, order 7).
+        if on(s, "utilities.fastBuy") && hypixel && !crate::names::is_modern() && self.resolve_shop(env, mc) {
             let screen = current_screen(env, mc);
             if !screen.is_null() {
                 shop_open = self.quick_buy_visible(c, env, screen);

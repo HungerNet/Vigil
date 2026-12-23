@@ -22,7 +22,7 @@ use super::minecraft_util::{
     is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
     update_hypixel_server_whitelist,
 };
-use super::sampler::Sampler;
+use super::players::Players;
 use super::utilities_runtime::UtilitiesRuntime;
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
 use crate::declarations::{register_engine_settings, register_interface_settings, register_runtime_settings};
@@ -89,7 +89,7 @@ pub struct Core {
     trace: TraceWriter,
     last_trace_path: String,
     pending_world_change: bool,
-    sampler: Sampler,
+    sampler: Players,
     context: ContextDetector,
     chat: ChatReader,
     utilities: UtilitiesRuntime,
@@ -183,7 +183,7 @@ impl Core {
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
             pending_world_change: false,
-            sampler: Sampler::new(),
+            sampler: Players::default(),
             context: ContextDetector::default(),
             chat: ChatReader::default(),
             utilities: UtilitiesRuntime::default(),
@@ -334,7 +334,8 @@ impl Core {
 
     fn ensure_hooks(&mut self, env: &dyn Jni, mc: Obj) {
         let now = now_ms();
-        if !self.on("highlight.enabled") || is_render_global_hook_installed() {
+        // 1.21.11 has no such class; its highlight will be drawn with the interface (docs/plans/MC_1_21_11.md, order 6).
+        if !self.on("highlight.enabled") || is_render_global_hook_installed() || crate::names::is_modern() {
             return;
         }
         if !self.world_hook_needed {
@@ -671,7 +672,7 @@ impl Runtime {
         let c = &mut self.core;
         // The failed pump did not come to its end: without this every later one would return at once.
         c.in_pump = false;
-        c.sampler = Sampler::new();
+        c.sampler = Players::default();
         c.context = ContextDetector::default();
         c.chat = ChatReader::default();
         c.utilities = UtilitiesRuntime::default();

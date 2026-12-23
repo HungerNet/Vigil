@@ -744,6 +744,9 @@ pub fn read_minecraft_server_host(env: &dyn Jni, mc: Obj, mc_class: Obj) -> Opti
     if mc.is_null() || mc_class.is_null() {
         return None;
     }
+    if let Some(game) = super::mc::modern(env) {
+        return game.server_host(env, mc);
+    }
     let mut server_data = Obj::NULL;
     let mut mid =
         env.get_method_id(mc_class, c"getCurrentServerData", c"()Lnet/minecraft/client/multiplayer/ServerData;");

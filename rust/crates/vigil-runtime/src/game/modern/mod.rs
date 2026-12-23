@@ -2,7 +2,9 @@
 //!
 //! The checks see any version of the game through the same [`vigil_formats::trace::WorldFrame`]; here it is filled from a modern one.
 
+pub mod client;
 #[cfg(test)]
 mod fake;
+mod ids;
 pub mod reader;
 pub mod things;
