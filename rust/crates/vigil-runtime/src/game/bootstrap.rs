@@ -58,6 +58,11 @@ fn pump() -> std::sync::MutexGuard<'static, Pump> {
     PUMP.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Whether the game runs the pump that [`schedule_pump`] gives it.
+pub fn has_pump() -> bool {
+    !pump().class.is_null()
+}
+
 const MINECRAFT: &CStr = c"net/minecraft/client/Minecraft";
 const GET_MINECRAFT: (&CStr, &CStr) = (c"getMinecraft", c"()Lnet/minecraft/client/Minecraft;");
 /// The same since 1.21.11.

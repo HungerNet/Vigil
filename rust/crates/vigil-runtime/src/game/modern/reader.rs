@@ -543,7 +543,7 @@ impl Reader {
         id
     }
 
-    /// The color of the entity's team; empty without one.
+    /// The color of the entity's team; empty without a team, and for a team that has none.
     fn team(&self, env: &dyn Jni, entity: Obj) -> Vec<u8> {
         let team = object(env, entity, self.ids.team, &[]);
         let d = &self.ids;
@@ -558,7 +558,7 @@ impl Reader {
         let name = text(env, object(env, color, name, &[]));
         env.delete_local_ref(color);
         env.delete_local_ref(team);
-        name
+        if name == b"reset" { Vec::new() } else { name }
     }
 
     fn identify(

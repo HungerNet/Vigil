@@ -296,6 +296,25 @@ fn ticks_worlds_and_what_is_smoothed() {
     });
 }
 
+/// Only a color that both have makes teammates: many servers give everyone a team, for the order in the list of players.
+#[test]
+fn a_team_without_a_color_makes_no_teammates() {
+    alone(|| {
+        for (color, teammates) in [("gold", true), ("reset", false), ("white", false), ("red", false)] {
+            let w = world(Naming::Fabric12111);
+            let team = |color: &str| {
+                let color = w.java.0.add("net/minecraft/ChatFormatting", &[("getName", V::L(w.java.0.text(color)))]);
+                V::L(w.java.0.add("net/minecraft/world/scores/PlayerTeam", &[("getColor", V::L(color))]))
+            };
+            w.java.0.set(w.other, "getTeam", team(color));
+            w.java.0.set(w.me, "getTeam", team(if color == "red" { "blue" } else { color }));
+            let mut reader = new_reader();
+            assert_eq!(sample(&mut reader, &w).unwrap().0.players[1].is_teammate, teammates, "{color}");
+            reader.release(&w.java);
+        }
+    });
+}
+
 /// What moves somebody without their legs, what they use, how they stand.
 #[test]
 fn bodies_follow_what_a_player_does() {
