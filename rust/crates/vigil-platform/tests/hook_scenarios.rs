@@ -9,7 +9,7 @@
 
 mod common;
 
-use common::{GAME_CHARACTER, GAME_SAW, Game, MESSAGE, Tool, tool_hooks, tool_leaves};
+use common::{GAME_CHARACTER, GAME_SAW, Game, MESSAGE, Tool, tool_hooks, tool_is, tool_leaves};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
 use std::sync::{Mutex, mpsc};
@@ -249,6 +249,23 @@ const ALL: &[Scenario] = &[
         run_loop(&mut hook, Some(g), 50);
         message("50 ms later", a);
         println!("  Vigil is the first procedure: {}{}", is_first(), check(is_first()));
+    }),
+    // GitHub issue 7: while the tool's menu is open Vigil hooks again on top of it; when it closes, the tool calls
+    // Vigil's first procedure again.
+    ("tool-menu", |g| {
+        let a = g.window(TITLE);
+        let mut hook = install(a);
+        tool_hooks(a, Tool::Forwards);
+        for i in ["first", "second", "third"] {
+            tool_is(Tool::Swallows);
+            run_loop(&mut hook, Some(g), 6000);
+            message_of(&format!("the tool's menu is open, the {i} time"), a, 1, 0);
+            tool_is(Tool::Forwards);
+            message("it was closed just now", a);
+            run_loop(&mut hook, Some(g), 6000);
+            message("6 s later", a);
+        }
+        hooked_later(1);
     }),
     // P10_PLAN.md F11: a Unicode window stays one, and a character outside of the code page stays itself.
     ("characters", |g| {

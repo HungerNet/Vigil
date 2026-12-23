@@ -279,6 +279,8 @@ pub enum Tool {
     Forwards,
     /// The same, but not for messages it does not know.
     SwallowsUnknown,
+    /// Keeps every message, as a tool whose menu is open does.
+    Swallows,
     /// Calls the game's own procedure.
     Replaces,
 }
@@ -290,15 +292,21 @@ extern "system" fn tool_procedure(w: Hwnd, msg: u32, wparam: usize, lparam: isiz
     let kind = *TOOL_KIND.lock().unwrap();
     match kind {
         Tool::SwallowsUnknown if msg >= REGISTERED => 0,
+        Tool::Swallows => 0,
         Tool::Replaces => game_procedure(w, msg, wparam, lparam),
         // SAFETY: the procedure Windows gave for this window, with the message Windows gave.
         _ => unsafe { CallWindowProcW(TOOL_BEFORE.load(Ordering::SeqCst), w, msg, wparam, lparam) },
     }
 }
 
+/// The tool behaves like this from now on; its place in the chain stays.
+pub fn tool_is(kind: Tool) {
+    *TOOL_KIND.lock().unwrap() = kind;
+}
+
 /// The tool puts its procedure in front.
 pub fn tool_hooks(w: Hwnd, kind: Tool) {
-    *TOOL_KIND.lock().unwrap() = kind;
+    tool_is(kind);
     TOOL_BEFORE.store(GetWindowLongPtrW(w, GWLP_WNDPROC), Ordering::SeqCst);
     // SAFETY: a window procedure of this program.
     unsafe { SetWindowLongPtrW(w, GWLP_WNDPROC, tool_procedure as *const () as isize) };
