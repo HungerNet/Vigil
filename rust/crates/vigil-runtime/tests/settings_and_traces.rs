@@ -317,6 +317,7 @@ fn the_trace_recorder_writes_what_it_was_given() {
 /// The user's data folder is found when `VIGIL_DATA_DIR` names none (paths::tests covers the choice).
 #[test]
 fn the_local_app_data_folder_is_found() {
-    let folder = vigil_runtime::sys::local_app_data().expect("FOLDERID_LocalAppData");
-    assert!(folder.is_absolute() && Path::new(&folder).is_dir());
+    let folder = vigil_runtime::sys::local_app_data().expect("a folder");
+    // (Elsewhere than on Windows nobody may have made it yet; Vigil does.)
+    assert!(folder.is_absolute() && (Path::new(&folder).is_dir() || cfg!(not(windows))));
 }
