@@ -115,6 +115,7 @@ fn replay(
     sinks: Option<&Sinks>,
 ) -> Result<(Engine, Vec<Vec<u8>>, ShadowRun), String> {
     let mut e = Engine::new();
+    e.set_careful(false); // as the C++ engine, whose results these are compared with
     let mut flushes = Vec::new();
     let mut shadow = ShadowRun::default();
     match sinks {

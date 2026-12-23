@@ -222,9 +222,9 @@ impl CheckImpl for BHop {
             let lateral = cpp::max(0.0, v1.dot(&v1) - along * along).sqrt();
             let tol = cfg.value(self.tolerance);
             let max_lateral = control + tol;
-            let max_speed = v0 * decay + control + tol;
+            let max_speed = v0 * seg.start_doubt * decay + control + tol;
             let v1len = v1.horizontal_length();
-            if lateral > max_lateral && v1len >= 0.85 * v0 {
+            if lateral * seg.end_doubt > max_lateral && v1len >= 0.85 * v0 {
                 let turn = lateral.atan2(cpp::max(1e-6, along)) * 180.0 / std::f64::consts::PI;
                 ctx.emit(
                     t,
@@ -244,7 +244,7 @@ impl CheckImpl for BHop {
                     ],
                     none(),
                 );
-            } else if v1len > max_speed {
+            } else if v1len * seg.end_doubt > max_speed {
                 ctx.emit(
                     t,
                     self.i_accel,
