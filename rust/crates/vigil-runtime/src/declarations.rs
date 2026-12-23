@@ -390,6 +390,18 @@ pub fn register_interface_settings(s: &mut Settings) {
     register_identity_settings(s);
 }
 
+/// Only in a version in which checks are on trial ([`vigil_detection::rules`]); elsewhere the file keeps the value it has.
+pub fn register_trial_setting(s: &mut Settings) {
+    let i = s.add_bool(
+        "alerts.trial",
+        "Alerts from checks on trial",
+        false,
+        "In this version of Minecraft, checks collect evidence without alerting until their limits are confirmed. \
+         Turn this on to be alerted anyway; expect more false alarms.",
+    );
+    grp(s, i, "Alerts", false);
+}
+
 /// `Runtime::registerSettings` (with `diagnostics::registerSettings`): `Runtime::initialize` declares it after
 /// the engine's and before the interface's.
 pub fn register_runtime_settings(s: &mut Settings) {

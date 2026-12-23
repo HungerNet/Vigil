@@ -17,6 +17,7 @@ use crate::cpp;
 use crate::engine::Tracked;
 use crate::evidence::{ConfidenceParams, EvidenceValue, Text};
 use crate::hashorder::HashOrder;
+use crate::rules::Standing;
 use crate::track::PlayerTrack;
 use crate::types::Tick;
 
@@ -143,6 +144,8 @@ pub struct CheckBase {
     pub about: &'static str,
     pub category: CheckCategory,
     pub index: i32,
+    /// What the check may do in the version that is played ([`crate::rules`]).
+    pub standing: Standing,
     pub indicators: Vec<Indicator>,
     pub presets: Vec<PresetEntry>,
     // Defaults for the common confidence parameters (set by each check's constructor).
@@ -182,6 +185,7 @@ impl CheckBase {
             about,
             category,
             index: -1,
+            standing: Standing::On,
             indicators: Vec::new(),
             presets: Vec::new(),
             def_alert: 70.0,
@@ -206,8 +210,9 @@ impl CheckBase {
         }
     }
 
+    /// Whether the check runs: switched on by the user, and possible in this version.
     pub fn enabled(&self, c: &EngineConfig) -> bool {
-        self.enabled != NO_PARAM && c.b(self.enabled)
+        self.enabled != NO_PARAM && c.b(self.enabled) && !matches!(self.standing, Standing::Unavailable(_))
     }
     pub fn debug(&self, c: &EngineConfig) -> bool {
         self.debug != NO_PARAM && c.b(self.debug)

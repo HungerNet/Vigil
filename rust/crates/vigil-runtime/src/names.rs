@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
 
 const TABLE: &str = include_str!("names/1.8.9.txt");
@@ -67,6 +68,11 @@ pub fn set(naming: Naming) {
 
 fn naming_is(naming: Naming) -> bool {
     NAMING.load(Ordering::Acquire) == naming as u8
+}
+
+/// The version that is played, as far as the checks are concerned.
+pub fn game() -> Game {
+    if is_modern() { Game::V1_21_11 } else { Game::V1_8_9 }
 }
 
 /// Whether the game is a 1.21.11: other classes, read by `game::modern`.

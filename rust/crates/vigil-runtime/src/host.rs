@@ -8,6 +8,7 @@ use crate::declarations::engine_declaration;
 use crate::log;
 use crate::sys::engine::{LogLine, RustEngine};
 use std::path::PathBuf;
+use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::trace::WorldFrame;
 use vigil_rs::handle::{QUERY_ALERTS, QUERY_PLAYERS, QUERY_STATE};
@@ -292,6 +293,7 @@ pub struct EngineHost {
     schema: Schema,
     declaration: String,
     config: EngineConfig,
+    rules: Rules,
     revision: u64,
     state_rev: u64,
     players_rev: u64,
@@ -306,6 +308,7 @@ pub struct EngineHost {
     failure: String,
     config_pushed: bool,
     pushed_config: u64,
+    pushed_rules: Rules,
     frames: u64,
     timed_frames: u64,
     host_micros: f64,
@@ -337,6 +340,7 @@ impl EngineHost {
             schema,
             declaration: String::new(),
             config,
+            rules: Rules::default(),
             revision: 1,
             state_rev: 0,
             players_rev: 0,
@@ -351,6 +355,7 @@ impl EngineHost {
             failure: String::new(),
             config_pushed: false,
             pushed_config: 0,
+            pushed_rules: Rules::default(),
             frames: 0,
             timed_frames: 0,
             host_micros: 0.0,
@@ -392,6 +397,11 @@ impl EngineHost {
 
     pub fn config(&self) -> &EngineConfig {
         &self.config
+    }
+
+    /// The version that is played, and with it what each check may do; an engine that restarts gets it again.
+    pub fn set_rules(&mut self, rules: Rules) {
+        self.rules = rules;
     }
 
     pub fn start(&mut self, files: HostFiles, options: HostOptions, now_ms: f64) -> bool {
@@ -515,10 +525,10 @@ impl EngineHost {
 
     fn push_config(&mut self) -> bool {
         let cfg = config_digest(&self.config);
-        if self.config_pushed && cfg == self.pushed_config {
+        if self.config_pushed && cfg == self.pushed_config && self.rules == self.pushed_rules {
             return true;
         }
-        if !self.rust.set_config(&self.config, &self.schema) {
+        if !self.rust.set_config(&self.config, &self.schema, self.rules) {
             self.failure = self.rust.failure().to_string();
             return false;
         }
@@ -528,6 +538,7 @@ impl EngineHost {
             return false;
         }
         self.pushed_config = cfg;
+        self.pushed_rules = self.rules;
         self.config_pushed = true;
         true
     }
@@ -771,7 +782,7 @@ mod tests {
         let st = ten_frames(&[3], |r, schema, config| {
             let mut c = config.clone();
             c.values[schema.find(b"general.monitoring").unwrap()] = 0.0;
-            assert!(r.set_config(&c, schema));
+            assert!(r.set_config(&c, schema, Rules::default()));
         })
         .status();
         assert!(st.state == EngineState::Restarted && st.reason.contains("another configuration"), "{}", st.reason);

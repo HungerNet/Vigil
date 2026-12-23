@@ -19,7 +19,7 @@ use vigil_ui::widgets::{
     hash_id_seed, keybind, keycap, keycap_width, mix_id, segmented, toggle, vk,
 };
 
-use crate::common::{key_label, sparkline};
+use crate::common::{checks_running, key_label, sparkline};
 use crate::host::{self, NullHost};
 use crate::hud::{AlertCard, draw_alert_card, toast_rect};
 use crate::pages::checks::{apply_preset, setting_for};
@@ -258,7 +258,7 @@ fn welcome(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
     let step_at = ctx.state.onboarding_step_at;
     let status = host::runtime_status(ctx.host);
     let live = ctx.live();
-    let on = ctx.e.checks().iter().filter(|c| c.base.enabled(&live)).count();
+    let (on, trial) = checks_running(ctx.e, &live);
     let ui = &mut *ctx.ui;
     let t = ui.th();
     logo(ui, x + w - 46.0, y0 + 46.0, 84.0, step_at);
@@ -279,7 +279,11 @@ fn welcome(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
             (true, true) => format!("Connected to {}", status.game()),
             (true, false) => format!("Connected to {} (should work, not fully tested yet)", status.game()),
         },
-        format!("{on} checks are on"),
+        match trial {
+            0 => format!("{on} checks are on"),
+            n if n == on => format!("{on} checks are on trial: they collect evidence and do not alert yet"),
+            n => format!("{on} checks are on, {n} of them on trial"),
+        },
         "Watching starts by itself when you join a game".to_string(),
     ];
     for (i, fact) in facts.iter().enumerate() {

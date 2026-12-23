@@ -21,6 +21,7 @@ use vigil_detection::engine::Engine;
 use vigil_detection::evidence::Text;
 use vigil_detection::marks::MarkKind;
 use vigil_detection::parity::{Out, RecordsText, dump_engine, engine_line, records_text, summary_line};
+use vigil_detection::rules::Rules;
 use vigil_detection::sinks::LogSink;
 use vigil_formats::config::EngineConfig;
 use vigil_formats::trace::WorldFrame;
@@ -242,9 +243,12 @@ impl Handle {
                 report.missing.len()
             ));
         }
+        // The version that is played: only another one than 1.8.9 is named.
+        let rules = Rules::from_value(vigil_formats::json::parse(document).map_err(|e| e.0.to_string())?.get("rules"))?;
         if !self.engine.set_config(&config) {
             return Err("configuration does not fit the engine's schema".into());
         }
+        self.engine.set_rules(rules);
         Ok(())
     }
 

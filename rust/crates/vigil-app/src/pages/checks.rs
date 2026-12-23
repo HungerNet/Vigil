@@ -4,6 +4,7 @@
 
 use vigil_detection::check::{Check, CheckCategory, category_name};
 use vigil_detection::config::ParamId;
+use vigil_detection::rules::Standing;
 use vigil_detection::session::Session;
 use vigil_ui::cpp::{clampi, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
@@ -76,6 +77,41 @@ fn on_edited(ctx: &mut Ctx<'_>, c: &Check, key: &str) {
     if is_preset_controlled(ctx, c, key) && ctx.settings.get(p).i() != 3 {
         ctx.settings.set(ctx.host, p, 3.0);
     }
+}
+
+/// In a version that is not the one the checks were made for: what this check does there, and why. Returns the next card's y.
+fn standing_card(ctx: &mut Ctx<'_>, c: &Check, x: f32, y: f32, w: f32) -> f32 {
+    let version = ctx.e.rules().game.version();
+    let (title, body, choice) = match c.base.standing {
+        Standing::On => return y,
+        Standing::Unavailable(why) => {
+            ("NOT IN THIS VERSION", format!("{why} Your settings stay for the versions that have this check."), None)
+        }
+        Standing::Trial(why) => (
+            "ON TRIAL",
+            format!(
+                "{why} Until recordings of honest play confirm its limits in {version}, this check writes down what it finds, \
+                 but it does not alert and does not make a player look suspicious."
+            ),
+            ctx.settings.index_of("alerts.trial"),
+        ),
+    };
+    let t = ctx.ui.th();
+    let lines = ctx.ui.fonts.wrap(&ty::SMALL, &body, w - 44.0).len() as f32;
+    let text_h = lines * (lh(ctx.ui, ty::SMALL) + 2.0);
+    let rc = Rect::new(x, y, w, 62.0 + text_h + if choice.is_some() { 38.0 } else { 0.0 });
+    let cy = section_card(ctx.ui, rc, title, &format!("Minecraft {version}"));
+    let ui = &mut *ctx.ui;
+    ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 22.0, cy, rc.w - 44.0, &body, t.text_muted, 2.0, 0);
+    if let Some(i) = choice {
+        let on = ctx.settings.get(i).b();
+        let at = cy + text_h + 12.0;
+        txt(ctx.ui, ty::SMALL_STRONG, rc.x + 22.0, at + 2.0, "Alert me anyway, for all checks on trial", t.text);
+        if toggle(ctx.ui, hash_id("trial-alerts"), Rect::new(rc.r() - 62.0, at, 40.0, 22.0), on) {
+            ctx.settings.set(ctx.host, i, if on { 0.0 } else { 1.0 });
+        }
+    }
+    y + rc.h + 14.0
 }
 
 pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
@@ -196,6 +232,18 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             let ev = session_evidence(e.session(), c.base.index);
             let det = session_detections(e.session(), c.base.index);
             let mut name_w = row.w - 120.0;
+            let version = e.rules().game.version();
+            match c.base.standing {
+                Standing::On => {}
+                Standing::Trial(why) => {
+                    let cw = chip_width(ui, "Trial");
+                    let x = row.x + 56.0 + tw(ui, ty::BODY_STRONG, c.base.name) + 8.0;
+                    let at = Rect::new(x, row.y + 11.0, cw, 18.0);
+                    chip(ui, at, "Trial", t.text_muted, false);
+                    ui.tooltip(mix_id(rid, 7), &at, format!("On trial in {version}: it collects evidence. {why}"));
+                }
+                Standing::Unavailable(why) => ui.tooltip(mix_id(rid, 7), &row, format!("Not in {version}: {why}")),
+            }
             if ev > 0 {
                 let n = if ev > 999 { "999+".to_string() } else { ev.to_string() };
                 let bw = maxf(22.0, tw(ui, ty::NUMERIC_CAPTION, &n) + 12.0);
@@ -248,7 +296,10 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             );
             let (r, x, at) = (&mut ui.r, row.x + 56.0, row.y + 31.0);
             ui.fonts.draw_wrapped(r, &ty::SMALL, x, at, summary_w, c.base.summary, t.text_faint, 1.0, 2);
-            if let Some(en) = ctx.settings.index_of(&format!("{}enabled", c.base.settings_prefix())) {
+            if matches!(c.base.standing, Standing::Unavailable(_)) {
+                let l = lh(ui, ty::SMALL);
+                txta(ui, ty::SMALL, row.r() - 14.0, row.cy() - l * 0.5, "Not here", t.text_faint, Align::Right, 0.0);
+            } else if let Some(en) = ctx.settings.index_of(&format!("{}enabled", c.base.settings_prefix())) {
                 let b = ctx.settings.get(en).b();
                 if toggle(ctx.ui, mix_id(rid, 2), toggle_rect, b) {
                     ctx.settings.set(ctx.host, en, if b { 0.0 } else { 1.0 });
@@ -303,7 +354,10 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             counts = format!("{ev} observations \u{b7} {det} detections");
         }
         txta(ui, ty::SMALL, x, hc.y + 56.0, &counts, t.text_muted, Align::Left, hc.r() - 16.0 - x);
-        if let Some(en) = ctx.settings.index_of(&format!("{prefix}enabled")) {
+        if matches!(c.base.standing, Standing::Unavailable(_)) {
+            let ui = &mut *ctx.ui;
+            txta(ui, ty::SMALL_STRONG, hc.r() - 22.0, hc.y + 26.0, "Not available", t.text_muted, Align::Right, 0.0);
+        } else if let Some(en) = ctx.settings.index_of(&format!("{prefix}enabled")) {
             let b = ctx.settings.get(en).b();
             let ui = &mut *ctx.ui;
             txta(
@@ -368,6 +422,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         }
         dy += hh + 14.0;
     }
+
+    dy = standing_card(ctx, c, detail.x, dy, w);
 
     // Sensitivity.
     {

@@ -39,6 +39,7 @@ pub mod parity;
 pub mod printf;
 pub mod replay;
 pub mod roster;
+pub mod rules;
 pub mod session;
 pub mod sinks;
 pub mod snapshot;

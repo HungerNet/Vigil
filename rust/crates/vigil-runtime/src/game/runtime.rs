@@ -25,7 +25,9 @@ use super::minecraft_util::{
 use super::players::Players;
 use super::utilities_runtime::UtilitiesRuntime;
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
-use crate::declarations::{register_engine_settings, register_interface_settings, register_runtime_settings};
+use crate::declarations::{
+    register_engine_settings, register_interface_settings, register_runtime_settings, register_trial_setting,
+};
 use crate::env::{Env, Platform};
 use crate::game::failure;
 use crate::host::{EngineHost, EngineState, HostFiles, HostOptions};
@@ -45,6 +47,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use vigil_app::host::{
     EngineInfo, FaceTexture, HostState, InterfaceInfo, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
 };
+use vigil_detection::rules::Rules;
 use vigil_formats::trace::{GameContext, TraceHeader, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 use vigil_services::service::{Config, FetchResult};
@@ -241,6 +244,7 @@ impl Core {
 
     /// `syncSettings`: the registry to the engine host when it changed.
     fn sync_settings(&mut self) {
+        self.host.set_rules(Rules { game: crate::names::game(), trial_alerts: self.on("alerts.trial") });
         if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
             self.host.set_config(&config);
             *self.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = self.identity_config();
@@ -710,6 +714,9 @@ impl Runtime {
         let schema = c.host.schema().clone();
         register_engine_settings(&mut c.settings, &schema);
         register_runtime_settings(&mut c.settings);
+        if crate::names::is_modern() {
+            register_trial_setting(&mut c.settings);
+        }
         register_interface_settings(&mut c.settings);
         let s = &mut c.settings;
         s.set_path(&c.data_dir.join("config.json"));

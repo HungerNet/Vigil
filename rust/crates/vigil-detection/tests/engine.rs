@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use vigil_detection::engine::Engine;
 use vigil_detection::parity::{Out, dump_engine};
+use vigil_detection::rules::{Game, Rules};
 use vigil_formats::config::{EngineConfig, ParamType};
 use vigil_formats::trace::{self, GameContext, PlayerFrame, WorldFrame};
 
@@ -86,6 +87,44 @@ fn two_engines_share_nothing() {
     }
     assert_eq!(state(&a), solo_default);
     assert_eq!(state(&b), solo_strict);
+}
+
+/// The golden trace's cheaters, as if the game were a 1.21.11, where every check is on trial and AutoBlock cannot be judged.
+#[test]
+fn a_check_on_trial_collects_evidence_and_accuses_nobody() {
+    let frames = golden();
+    let run = |rules: Rules, without_autoblock: bool| {
+        let mut e = Engine::new();
+        let mut c = EngineConfig::defaults(e.schema());
+        if without_autoblock {
+            c.values[e.schema().find(b"checks.autoblock.enabled").unwrap()] = 0.0;
+        }
+        assert!(e.set_config(&c));
+        e.set_rules(rules);
+        e.reset_session(frames[0].time_ms);
+        for f in &frames {
+            e.on_frame(f);
+        }
+        e
+    };
+    let autoblock = Engine::new().check_by_id("autoblock").unwrap().base.index as usize;
+    let found = |e: &Engine| -> Vec<Vec<i32>> {
+        e.session().players().iter().map(|p| p.checks.iter().map(|c| c.evidence).collect()).collect()
+    };
+
+    let old = run(Rules::default(), true);
+    let trial = run(Rules { game: Game::V1_21_11, trial_alerts: false }, false);
+    assert_eq!(found(&trial), found(&old), "what the checks find is kept, AutoBlock looks for nothing");
+    assert!(found(&trial).iter().all(|p| p[autoblock] == 0) && found(&trial).iter().flatten().sum::<i32>() > 0);
+    assert_eq!((trial.session().total_detections(), trial.alert_seq()), (0, 0));
+    for p in trial.session().players() {
+        assert_eq!((p.suspicion, p.peak_suspicion, p.top_check()), (0.0, 0.0, -1));
+    }
+
+    // Who asks for these alerts gets what 1.8.9 gives.
+    let asked = run(Rules { game: Game::V1_21_11, trial_alerts: true }, true);
+    assert!(asked.session().total_detections() > 0);
+    assert_eq!(state(&asked), state(&old));
 }
 
 #[test]

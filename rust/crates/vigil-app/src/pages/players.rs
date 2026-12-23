@@ -1351,30 +1351,41 @@ fn drivers(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         let v = cr.model.value();
         draw_icon(&mut ui.r, check_icon(chk.base.id), rc.x + 20.0, y + 2.0, 16.0, t.text_muted, 1.6);
         let nw = txt(ui, ty::BODY_STRONG, rc.x + 44.0, y, chk.base.name, t.text);
+        // A check on trial says nothing about the player: no color, no trend.
+        let color = if cr.on_trial { t.text_faint } else { t.severity(v) };
         txta(
             ui,
             ty::SMALL_STRONG,
             rc.r() - 20.0,
             y,
             &format!("{}%", format_number(f64::from(v), 0)),
-            t.severity(v),
+            color,
             Align::Right,
             0.0,
         );
-        if nw < rc.w - 156.0 {
+        if cr.on_trial {
+            let cw = chip_width(ui, "Trial");
+            if nw + cw < rc.w - 120.0 {
+                chip(ui, Rect::new(rc.x + 52.0 + nw, y, cw, 18.0), "Trial", t.text_muted, false);
+            }
+        } else if nw < rc.w - 156.0 {
             trend_label(ui, rc.r() - 60.0, y + 1.0, confidence_trend(&cr.history, v, ctx.now_ms, 60e3), true);
         }
-        meter(ui, Rect::new(rc.x + 44.0, y + 21.0, rc.w - 64.0, 5.0), v / 100.0, t.severity(v));
+        meter(ui, Rect::new(rc.x + 44.0, y + 21.0, rc.w - 64.0, 5.0), v / 100.0, color);
         let px = rc.x + 44.0 + (rc.w - 64.0) * cr.peak / 100.0;
         ui.r.rect(Rect::new(px - 0.75, y + 18.0, 1.5, 11.0), t.text.alpha(0.45));
         ui.tooltip(
             hash_id_seed("drv", ci as u64),
             &Rect::new(rc.x + 20.0, y - 2.0, rc.w - 40.0, 34.0),
             format!(
-                "{} observations \u{b7} peak {}% (marker) \u{b7} {} detections",
+                "{} observations \u{b7} peak {}% (marker) \u{b7} {}",
                 cr.evidence,
                 format_number(f64::from(cr.peak), 0),
-                cr.detections
+                if cr.on_trial {
+                    "on trial: does not count".to_string()
+                } else {
+                    format!("{} detections", cr.detections)
+                }
             ),
         );
         y += 40.0;
@@ -1716,7 +1727,12 @@ pub fn draw_behavior_tab(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) {
                 ty::CAPTION,
                 c.x + 48.0,
                 ry + 21.0,
-                &format!("{} evidence \u{b7} peak {}%", cr.evidence, format_number(f64::from(cr.peak), 0)),
+                &format!(
+                    "{} evidence \u{b7} peak {}%{}",
+                    cr.evidence,
+                    format_number(f64::from(cr.peak), 0),
+                    if cr.on_trial { " \u{b7} on trial" } else { "" }
+                ),
                 t.text_faint,
             );
             let bx = c.x + 230.0;

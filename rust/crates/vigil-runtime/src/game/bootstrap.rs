@@ -14,6 +14,7 @@ use crate::{log, replay};
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
+use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::ops::vm as vop;
 use vigil_jni::record;
@@ -62,7 +63,7 @@ const GET_MINECRAFT: (&CStr, &CStr) = (c"getMinecraft", c"()Lnet/minecraft/clien
 /// The same in 1.21.11.
 const GET_INSTANCE: (&CStr, &CStr) = (c"getInstance", c"()Lnet/minecraft/client/Minecraft;");
 /// The modern version that Vigil knows, as the game itself says it.
-const MODERN: &str = "1.21.11";
+const MODERN: &str = Game::V1_21_11.version();
 
 /// `Sleep(ms)`, except while replaying a tape.
 fn sleep(ms: u64) {

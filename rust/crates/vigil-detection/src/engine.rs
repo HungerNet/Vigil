@@ -34,6 +34,7 @@ use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
 use crate::roster::{EntityKind, EntityObservation, EntityVerdict, UNLISTED_GRACE_TICKS, classify_entity};
+use crate::rules::{Rules, Standing};
 use crate::session::{Alert, ConfidencePoint, DebugLine, PlayerRecord, Session, TimelineEvent, TimelineKind};
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
@@ -149,6 +150,7 @@ pub struct Engine {
     history_path: Option<PathBuf>,
     journal_dir: Option<OsString>,
     log: LogSlot,
+    rules: Rules,
 }
 
 impl Default for Engine {
@@ -203,6 +205,7 @@ impl Engine {
             history_path: None,
             journal_dir: None,
             log: LogSlot::default(),
+            rules: Rules::default(),
         }
     }
 
@@ -225,6 +228,23 @@ impl Engine {
         }
         self.config = config.clone();
         true
+    }
+    /// The version that is played, and with it what each check may do; takes effect from the next frame.
+    pub fn set_rules(&mut self, rules: Rules) {
+        if rules == self.rules {
+            return;
+        }
+        self.rules = rules;
+        for c in &mut self.checks {
+            c.base.standing = rules.game.standing(c.base.id);
+        }
+    }
+    pub fn rules(&self) -> Rules {
+        self.rules
+    }
+    /// The check only collects evidence: it is on trial, and the user has not asked for alerts from such checks.
+    pub fn only_collects(&self, check: usize) -> bool {
+        matches!(self.checks[check].base.standing, Standing::Trial(_)) && !self.rules.trial_alerts
     }
     /// Replaces the user's marks (they take the engine's clock).
     pub fn set_marks(&mut self, mut marks: Marks) {
@@ -624,11 +644,7 @@ impl Engine {
     }
 
     fn refresh_suspicion(r: &mut PlayerRecord) {
-        let mut combined = 1.0f32;
-        for cr in &r.checks {
-            combined *= 1.0f32 - cr.model.value() / 100.0;
-        }
-        r.suspicion = 100.0f32 * (1.0f32 - combined);
+        r.suspicion = r.combined_confidence();
     }
 
     /// `recordFor`: the record of a tracked entity, with relevance and presence bookkeeping.
@@ -761,16 +777,16 @@ impl Engine {
         let (time_ms, tick) = (self.time_ms, self.tick);
         let half_lives: Vec<f32> =
             self.checks.iter().map(|c| c.base.confidence_params(&self.config).half_life_sec).collect();
+        let trial: Vec<bool> = (0..self.checks.len()).map(|i| self.only_collects(i)).collect();
         let r = self.session.player_mut(ri);
-        let mut combined = 1.0f32;
         for (i, cr) in r.checks.iter_mut().enumerate() {
+            cr.on_trial = trial[i];
             if observing {
                 cr.model.decay_to(time_ms, half_lives[i]);
             } else {
                 cr.model.resume(time_ms, 1.0);
             }
             let v = cr.model.value();
-            combined *= 1.0f32 - v / 100.0;
             if v > 0.0 || cr.last_sampled > 0.0 {
                 if (v - cr.last_sampled).abs() > 0.2f32 || tick % 40 == 0 {
                     Self::push_point(&mut cr.history, time_ms, v);
@@ -778,7 +794,7 @@ impl Engine {
                 }
             }
         }
-        r.suspicion = 100.0f32 * (1.0f32 - combined);
+        Self::refresh_suspicion(r);
         r.peak_suspicion = cpp::max(r.peak_suspicion, r.suspicion);
         if r.suspicion > 0.0 || !r.suspicion_history.is_empty() {
             let s = r.suspicion;
@@ -1143,9 +1159,11 @@ impl Engine {
         let ind_id = base.indicators[indicator as usize].id;
         let (c_name, c_summary) = (base.name, base.summary);
         let ev_id = self.session.next_evidence_id();
+        let on_trial = self.only_collects(check);
 
         let r = self.session.player_mut(ri);
         let cr = &mut r.checks[check];
+        cr.on_trial = on_trial;
         if cr.indicator_counts.len() < indicators {
             cr.indicator_counts.resize(indicators, 0);
         }
@@ -1224,7 +1242,7 @@ impl Engine {
         }
 
         let cr = &mut r.checks[check];
-        if cr.model.can_detect(time_ms, &params) {
+        if !on_trial && cr.model.can_detect(time_ms, &params) {
             cr.model.mark_detected(time_ms);
             let confidence = cr.model.value();
             let (count, distinct) = cr.model.gate(time_ms, &params);

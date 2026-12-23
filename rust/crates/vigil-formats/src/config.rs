@@ -241,6 +241,17 @@ impl EngineConfig {
 
     /// `configToJson`.
     pub fn to_json(&self, schema: &Schema, indent: i32) -> Vec<u8> {
+        json::write(&self.to_value(schema), indent)
+    }
+
+    /// The document with one more member, which a reader that does not know it passes over.
+    pub fn to_json_with(&self, schema: &Schema, indent: i32, key: &str, member: Value) -> Vec<u8> {
+        let mut root = self.to_value(schema);
+        root.set(key, member);
+        json::write(&root, indent)
+    }
+
+    fn to_value(&self, schema: &Schema) -> Value {
         let mut root = Value::object();
         root.set("kind", Value::from("vigil-engine-config"));
         root.set("format", Value::from(ENGINE_CONFIG_FORMAT));
@@ -249,7 +260,7 @@ impl EngineConfig {
             values.set(&p.key, if p.ty == ParamType::Bool { Value::Bool(v != 0.0) } else { Value::Number(v) });
         }
         root.set("values", values);
-        json::write(&root, indent)
+        root
     }
 }
 

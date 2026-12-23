@@ -4,6 +4,7 @@
 
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
+use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::trace::WorldFrame;
 use vigil_rs::abi::{
@@ -223,8 +224,11 @@ impl RustEngine {
         self.check(st, "the engine schema")
     }
 
-    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema) -> bool {
-        let doc = config.to_json(schema, -1);
+    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, rules: Rules) -> bool {
+        let doc = match rules.to_value() {
+            None => config.to_json(schema, -1),
+            Some(rules) => config.to_json_with(schema, -1, "rules", rules),
+        };
         // SAFETY: as above.
         let st = unsafe { ffi::vigil_rs_engine_set_config(self.h(), s(&doc)) };
         self.check(st, "a configuration document")
