@@ -1,0 +1,353 @@
+package driver;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+
+/** Starts a real Minecraft client and follows orders, one a line on the standard input (play.py). It answers with lines that begin with
+ *  "DRIVER ". For tests in worlds of one's own only. */
+public final class Driver {
+    private static final String CLIENT = "net.minecraft.client.";
+    private static Object mc;
+
+    private Driver() {}
+
+    interface Work {
+        void run() throws Exception;
+    }
+
+    static void say(String s) {
+        System.out.println("DRIVER " + s);
+        System.out.flush();
+    }
+
+    /** On the client's thread, and waits for it. */
+    static void onClient(Work work) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        Throwable[] thrown = {null};
+        ((Executor) mc).execute(() -> {
+            try {
+                work.run();
+            } catch (Throwable t) {
+                thrown[0] = t;
+            }
+            done.countDown();
+        });
+        if (!done.await(60, TimeUnit.SECONDS)) throw new IllegalStateException("the client did not answer");
+        if (thrown[0] != null) throw new Exception(thrown[0]);
+    }
+
+    static Object field(String name) throws Exception {
+        return Names.get(mc, name);
+    }
+
+    // ── A world ──────────────────────────────────────────────────────────────────────────────────
+
+    /** The client has started: a screen stays the same for a second and nothing lies over it. */
+    static void started() throws Exception {
+        Thread render = null;
+        while (render == null) {
+            Thread.sleep(200);
+            for (Thread t : Thread.getAllStackTraces().keySet()) if (t.getName().equals("Render thread")) render = t;
+        }
+        Names.loader = render.getContextClassLoader();
+        Thread.sleep(500);
+        while ((mc = Names.in(CLIENT + "Minecraft", "getInstance")) == null) Thread.sleep(200);
+        Object was = null;
+        for (int same = 0; same < 10; Thread.sleep(100)) {
+            Object now = field("screen");
+            same = now != null && now == was && field("overlay") == null ? same + 1 : 0;
+            was = now;
+        }
+    }
+
+    static void playing() throws Exception {
+        for (int same = 0; same < 10; Thread.sleep(100)) {
+            boolean in = field("player") != null && field("level") != null && field("screen") == null && field("overlay") == null;
+            same = in ? same + 1 : 0;
+        }
+    }
+
+    static Object server() throws Exception {
+        return Names.call(mc, "getSingleplayerServer");
+    }
+
+    static void command(String text) throws Exception {
+        Object server = server();
+        CountDownLatch done = new CountDownLatch(1);
+        ((Executor) server).execute(() -> {
+            try {
+                Object source = Names.call(server, "createCommandSourceStack");
+                Names.call(Names.call(server, "getCommands"), "performPrefixedCommand", source, text);
+            } catch (Throwable t) {
+                t.printStackTrace();
+                say("the command failed: " + text);
+            }
+            done.countDown();
+        });
+        done.await(30, TimeUnit.SECONDS);
+    }
+
+    static void screen(Object screen) throws Exception {
+        onClient(() -> Names.call(mc, "setScreen", screen == null ? new Names.Null(CLIENT + "gui.screens.Screen") : screen));
+    }
+
+    static void join(int port) throws Exception {
+        String at = "127.0.0.1:" + port, data = CLIENT + "multiplayer.ServerData";
+        onClient(() -> Names.in(CLIENT + "gui.screens.ConnectScreen", "startConnecting", field("screen"), mc,
+            Names.in(CLIENT + "multiplayer.resolver.ServerAddress", "parseString", at),
+            Names.make(data, "test", at, Names.of(data + "$Type", "LAN")), false, null));
+    }
+
+    // ── A player ─────────────────────────────────────────────────────────────────────────────────
+
+    private static final Map<String, String> KEYS = Map.of("up", "keyUp", "down", "keyDown", "left", "keyLeft", "right", "keyRight",
+        "jump", "keyJump", "sneak", "keyShift", "sprint", "keySprint", "use", "keyUse", "attack", "keyAttack");
+
+    static void key(String name, boolean down) throws Exception {
+        Names.call(Names.get(field("options"), KEYS.get(name)), "setDown", down);
+    }
+
+    static double turn(double a) {
+        a %= 360;
+        return a >= 180 ? a - 360 : a < -180 ? a + 360 : a;
+    }
+
+    /** Moves `me` along a wide circle at a speed no key gives, and says where that faces. */
+    static double glide(Object me, int tick, double speed, double up) throws Exception {
+        double a = tick * .02;
+        Names.call(me, "setDeltaMovement", Math.cos(a) * speed, up, Math.sin(a) * speed);
+        return Math.toDegrees(a) + 270;
+    }
+
+    /** bot MODE SECONDS [name=value]…: plays by itself, one step a tick on the client's thread.
+     *  "free" follows its values: turn (degrees a tick), pitch, hold (keys, with commas), pulse (key:ticks down:period, with commas), stab
+     *  (every so many ticks). "legit" fights the nearest player as a person does, from `near` blocks and up to `far`; stab: with the attack
+     *  key; block: raises the hand between two hits. "builder" bridges backwards. The rest are cheats, each named after what it does. */
+    static void bot(String[] w) throws Exception {
+        String mode = w[0];
+        int ticks = Integer.parseInt(w[1]) * 20;
+        Map<String, String> v = new java.util.HashMap<>();
+        for (int i = 2; i < w.length; i++) v.put(w[i].split("=")[0], w[i].split("=")[1]);
+        Random r = new Random(Long.parseLong(v.getOrDefault("seed", "1")));
+        double speed = Double.parseDouble(v.getOrDefault("turn", "0")), looks = Double.parseDouble(v.getOrDefault("pitch", "0"));
+        String[] hold = v.getOrDefault("hold", "").split(","), pulse = v.getOrDefault("pulse", "").split(",");
+        double close = Double.parseDouble(v.getOrDefault("near", "2.4")), far = Double.parseDouble(v.getOrDefault("far", "2.9"));
+        int stab = Integer.parseInt(v.getOrDefault("stab", "0"));
+        boolean block = v.containsKey("block");
+        Object hand = Names.of("net.minecraft.world.InteractionHand", "MAIN_HAND");
+        int[] next = {5}, hits = {0}, late = {0}, frames = {1000};
+        double[] error = {0, 0}, top = {0, 0, 0, 0}, fall = {0};
+        long began = System.nanoTime();
+        for (int t = 0; t < ticks; t++) {
+            int tick = t;
+            onClient(() -> {
+                Object me = field("player"), level = field("level"), you = null;
+                if (me == null || level == null) return;
+                if (tick % 20 == 10) frames[0] = Math.min(frames[0], (Integer) Names.call(mc, "getFps"));
+                double near = 1e9, x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
+                for (Object p : (List<?>) Names.call(level, "players")) {
+                    double d = Math.hypot(Names.number(p, "getX") - x, Names.number(p, "getZ") - z);
+                    if (p != me && d < near) {
+                        near = d;
+                        you = p;
+                    }
+                }
+                double yaw = Names.number(me, "getYRot"), pitch = looks;
+                if (tick > 0) top[2] = Math.max(top[2], Math.hypot(x - top[0], z - top[1]));
+                top[3] = Math.max(top[3], y);
+                top[0] = x;
+                top[1] = z;
+                boolean hit = false, swing = false, press = false;
+                if (mode.equals("free")) {
+                    yaw += speed;
+                    for (String k : hold) if (!k.isEmpty()) key(k, true);
+                    for (String p : pulse) {
+                        if (p.isEmpty()) continue;
+                        String[] q = p.split(":");
+                        key(q[0], tick % Integer.parseInt(q[2]) < Integer.parseInt(q[1]));
+                    }
+                    press = stab > 0 && tick % stab == stab / 2;
+                } else if (you != null) {
+                    double dx = Names.number(you, "getX") - x, dy = Names.number(you, "getY") - y, dz = Names.number(you, "getZ") - z;
+                    double want = Math.toDegrees(Math.atan2(dz, dx)) - 90;
+                    pitch = -Math.toDegrees(Math.atan2(dy, Math.max(near, .5)));
+                    switch (mode) {
+                        case "legit" -> {
+                            if (tick % 7 == 0) {
+                                error[0] = r.nextGaussian() * 5;
+                                error[1] = r.nextGaussian() * 3;
+                            }
+                            yaw += turn(want + error[0] - yaw) * (.25 + r.nextDouble() * .2);
+                            pitch += error[1];
+                            key("up", near > close);
+                            key("down", near < close - 1);
+                            key("sprint", true);
+                            key("left", tick / 23 % 3 == 0);
+                            key("right", tick / 23 % 3 == 1);
+                            key("jump", r.nextInt(40) == 0);
+                            if (block) key("use", tick < next[0] - 3 && tick > next[0] - 9);
+                            if (tick >= next[0]) {
+                                swing = stab == 0;
+                                hit = swing && Math.abs(turn(want - yaw)) < 20 && near < far;
+                                press = stab > 0;
+                                next[0] = tick + (stab > 0 ? stab : block ? 8 : 2) + r.nextInt(3);
+                            }
+                        }
+                        case "builder" -> {
+                            pitch = 77 + error[0];
+                            yaw += error[1];
+                            key("down", true);
+                            if (tick >= next[0]) {
+                                error[0] = r.nextGaussian() * 2;
+                                error[1] = r.nextGaussian() * .3;
+                                swing = true;
+                                next[0] = tick + 5 + r.nextInt(5);
+                            }
+                            key("sneak", tick > next[0] - 3 - r.nextInt(2));
+                        }
+                        case "autoblock" -> {
+                            key("use", true);
+                            yaw = want;
+                            hit = tick % 10 == 9 && near < 3;
+                        }
+                        case "aura" -> {
+                            yaw = want + 140 + tick / 20 % 2 * 60;
+                            hit = tick % 2 == 0 && near < 3;
+                        }
+                        case "snap" -> {
+                            yaw = tick % 14 < 7 ? want : want + 90;
+                            pitch = tick % 14 < 7 ? pitch : 20;
+                            hit = tick % 14 == tick / 14 % 2 && near < 3;
+                        }
+                        case "reach" -> {
+                            yaw = want + r.nextGaussian();
+                            key("up", near > 5.2);
+                            key("down", near < 4.6);
+                            if (tick >= next[0]) {
+                                hit = near < 5.8 && near > 4.2;
+                                next[0] = tick + 2 + r.nextInt(3);
+                            }
+                        }
+                        case "clicker" -> {
+                            yaw = want;
+                            swing = tick % 5 == 0;
+                        }
+                        case "speed" -> yaw = glide(me, tick, .55, -.1);
+                        case "noslow" -> {
+                            key("use", true);
+                            yaw = glide(me, tick, .28, -.1);
+                        }
+                        case "hop" -> {
+                            boolean ground = (Boolean) Names.call(me, "onGround");
+                            fall[0] = ground ? .25 : (fall[0] - .08) * .98;
+                            yaw = glide(me, tick, .45, fall[0]);
+                        }
+                        // The bridges: over ground that is there already, for what others see of a bridge is a hand that swings with a block.
+                        case "bridge" -> {
+                            yaw = glide(me, tick, .3, -.1);
+                            pitch = 80;
+                            swing = tick % 4 == 0;
+                        }
+                        case "jumpbridge" -> {
+                            yaw += 1.2;
+                            pitch = 75;
+                            key("up", true);
+                            key("sprint", true);
+                            key("jump", true);
+                            swing = tick % 3 == 0;
+                        }
+                        case "edges" -> {
+                            pitch = 80;
+                            key("down", true);
+                            key("sneak", tick % 8 < 2);
+                            swing = tick % 8 == 1;
+                        }
+                        default -> throw new IllegalArgumentException(mode);
+                    }
+                }
+                Names.call(me, "setYRot", (float) yaw);
+                Names.call(me, "setXRot", (float) Math.max(-90, Math.min(90, pitch)));
+                if (hit) {
+                    Names.call(field("gameMode"), "attack", me, you);
+                    hits[0]++;
+                }
+                if (hit || swing) Names.call(me, "swing", hand);
+                if (press) Names.call(mc, "startAttack");
+                if (tick == ticks - 1) for (String k : KEYS.keySet()) key(k, false);
+            });
+            long left = began + (t + 1) * 50_000_000L - System.nanoTime();
+            if (left > 0) TimeUnit.NANOSECONDS.sleep(left);
+            else if (left < -25_000_000L) late[0]++;
+        }
+        say(String.format(Locale.ROOT, "bot %s: %d attacks, fastest %.2f blocks a tick, highest %.1f; %d frames a second at the least, %d late steps",
+                          mode, hits[0], top[2], top[3], frames[0], late[0]));
+    }
+
+    // ── Orders ───────────────────────────────────────────────────────────────────────────────────
+
+    static void follow(String order) throws Exception {
+        String[] w = order.split(" ", 2);
+        switch (w[0]) {
+            case "world" -> {
+                String create = CLIENT + "gui.screens.worldselection.CreateWorldScreen";
+                onClient(() -> Names.in(create, "testWorld", mc, (Runnable) () -> say("the world was given up")));
+                while (!Names.shortName(field("screen")).equals("CreateWorldScreen")) Thread.sleep(100);
+                Object screen = field("screen");
+                onClient(() -> Names.call(screen, "onCreate"));
+            }
+            case "playing" -> playing();
+            case "publish" -> {
+                Names.call(server(), "setUsesAuthentication", false);
+                Object mode = new Names.Null("net.minecraft.world.level.GameType");
+                onClient(() -> say("published: " + Names.call(server(), "publishServer", mode, true, Integer.parseInt(w[1]))));
+            }
+            case "join" -> join(Integer.parseInt(w[1]));
+            case "command" -> command(w[1]);
+            case "load" -> System.load(w[1]);
+            case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
+            case "close" -> screen(null);
+            case "screen" -> say("screen " + Names.shortName(field("screen")));
+            case "slot" -> onClient(() -> Names.call(Names.call(field("player"), "getInventory"), "setSelectedSlot", Integer.parseInt(w[1])));
+            case "bot" -> bot(w[1].split(" "));
+            case "stop" -> onClient(() -> Names.call(mc, "stop"));
+            default -> throw new IllegalArgumentException(order);
+        }
+    }
+
+    static void drive() {
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+            started();
+            say("ready");
+            for (String line = in.readLine(); line != null; line = in.readLine()) {
+                try {
+                    follow(line);
+                    say("done: " + line);
+                } catch (Throwable t) {
+                    t.printStackTrace();
+                    say("failed: " + line + ": " + t);
+                }
+            }
+        } catch (Throwable t) {
+            t.printStackTrace();
+            say("the driver failed: " + t);
+        }
+    }
+
+    /** Driver NAMES FILE MAIN arguments of the game… */
+    public static void main(String[] args) throws Exception {
+        if (System.getenv("VIGIL_DATA_DIR") == null) throw new IllegalStateException("VIGIL_DATA_DIR is not set: this is started by play.py");
+        Names.read(args[0], args[1]);
+        Thread t = new Thread(Driver::drive, "driver");
+        t.setDaemon(true);
+        t.start();
+        Class.forName(args[2]).getMethod("main", String[].class).invoke(null, (Object) java.util.Arrays.copyOfRange(args, 3, args.length));
+    }
+}

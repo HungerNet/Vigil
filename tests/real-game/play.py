@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+"""Vigil in a real Minecraft, played by two clients that follow a script. By hand; not on GitHub.
+
+  play.py LAUNCH.json --dll Vigil.dll --harness vigil-runtime-harness.exe --work DIR [--java java.exe] [--only NAME …]
+
+get.py writes LAUNCH.json. Two clients start, one opens a world of its own to this computer, the other joins it. Vigil is loaded into
+the first and watches the second:
+
+  names    everything Vigil looks up in the game is found
+  menu     /vigil opens the menu, Escape closes it
+  honest   the ways an honest player moves, fights and builds give no evidence, but for a single piece of a check now and then: the
+           clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection
+  cheats   each check finds its cheat, and alerts appear in the chat
+  end      the game closes by itself, and the recording of it all replays exactly
+
+Nobody is signed in and nothing leaves the computer: Mojang's sign-in addresses point at this computer, where nobody answers. Windows
+open and the first may take the mouse, so it refuses to start while somebody uses the computer (--now: start anyway).
+"""
+import argparse
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import windows
+
+HERE = Path(__file__).resolve().parent
+PORT = 25599
+GROUND = "execute positioned {x} 0 {z} positioned over motion_blocking run "
+ARMOR = [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]
+OPTIONS = {
+    "pauseOnLostFocus": "false", "tutorialStep": "none", "skipMultiplayerWarning": "true", "joinedFirstServer": "true",
+    "onboardAccessibility": "false", "narrator": "0", "renderDistance": "5", "simulationDistance": "5", "maxFps": "60",
+    "enableVsync": "false", "guiScale": "2", "fullscreen": "false", "inactivityFpsLimit": '"minimized"',
+    "soundCategory_master": "0.0", "autoJump": "false", "entityShadows": "false", "particles": "2",
+    "renderClouds": '"false"', "biomeBlendRadius": "0", "mipmapLevels": "0",
+}
+
+
+class Client:
+    """One running game. An order returns when the driver has carried it out."""
+
+    def __init__(self, number: int, launch: dict, java: str, classes: Path, home: Path) -> None:
+        self.name, self.home = f"Dev{number}", home / str(number)
+        self.data = self.home / "vigil"
+        self.data.mkdir(parents=True)
+        (self.home / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items()), encoding="utf-8")
+        nobody = "http://127.0.0.1:9"
+        natives = self.home / "natives"
+        natives.mkdir()
+        command = [java, "-Xmx1500m", "--enable-native-access=ALL-UNNAMED"]
+        command += [f"-Dminecraft.api.{x}.host={nobody}" for x in ("auth", "account", "session", "services", "profiles")]
+        command += [f"-D{x}={natives}" for x in ("org.lwjgl.system.SharedLibraryExtractPath", "jna.tmpdir",
+                                                 "io.netty.native.workdir", "java.library.path")]
+        command += ["-cp", os.pathsep.join([str(classes), *launch["classpath"]]), "driver.Driver", launch["names"],
+                    launch["nameFile"] or "-", launch["main"], "--username", self.name, "--version", launch["version"],
+                    "--gameDir", str(self.home), "--assetsDir", launch["assets"], "--assetIndex", launch["assetIndex"],
+                    "--uuid", f"0000000000003000800000000000000{number}", "--accessToken", "0", "--versionType", "release",
+                    "--width", "960", "--height", "540"]
+        self.log = self.home / "game.log"
+        self.out = self.log.open("wb")
+        self.answers: queue.Queue = queue.Queue()
+        self.process = subprocess.Popen(command, cwd=self.home, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, env={**os.environ, "VIGIL_DATA_DIR": str(self.data)})
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        for line in self.process.stdout:
+            self.out.write(line)
+            self.out.flush()
+            at = line.find(b"DRIVER ")
+            if at >= 0:
+                self.answers.put(line[at + 7:].decode("utf-8", "replace").strip())
+        self.answers.put(None)
+
+    def wait_for(self, start: str, timeout: float) -> str:
+        end = time.monotonic() + timeout
+        while True:
+            try:
+                line = self.answers.get(timeout=max(0.1, end - time.monotonic()))
+            except queue.Empty:
+                raise RuntimeError(f"{self.name} did not say {start!r} in {timeout:.0f} s; see {self.log}") from None
+            if line is None:
+                raise RuntimeError(f"{self.name} ended; see {self.log}")
+            if line.startswith("failed") or line.startswith("the driver failed"):
+                raise RuntimeError(f"{self.name}: {line}; see {self.log}")
+            if line.startswith(start):
+                return line
+
+    def send(self, order: str) -> None:
+        self.process.stdin.write(order.encode() + b"\n")
+        self.process.stdin.flush()
+
+    def order(self, order: str, timeout: float = 60) -> None:
+        self.send(order)
+        self.wait_for("done: " + order.strip(), timeout)
+
+    def ask(self, order: str, start: str, timeout: float = 60) -> str:
+        self.send(order)
+        answer = self.wait_for(start, timeout)
+        self.wait_for("done: " + order.strip(), timeout)
+        return answer
+
+    def window(self) -> int:
+        return windows.game_window(self.process.pid)
+
+
+class Play:
+    def __init__(self, one: Client, two: Client, work: Path) -> None:
+        self.one, self.two, self.work = one, two, work
+        self.problems: list[str] = []
+        self.read = 0
+
+    def check(self, right: bool, what: str) -> None:
+        print(("  ok    " if right else "  WRONG ") + what, flush=True)
+        if not right:
+            self.problems.append(what)
+
+    def commands(self, *texts: str) -> None:
+        for text in texts:
+            self.one.order("command " + text)
+
+    def journal(self) -> list[dict]:
+        """What the checks wrote down since the last time."""
+        files = sorted((self.one.data / "sessions").glob("*.jsonl"))
+        lines = [json.loads(x) for f in files for x in f.read_text(encoding="utf-8").splitlines()]
+        new, self.read = lines[self.read:], len(lines)
+        return new
+
+    def log(self, name: str) -> str:
+        path = self.one.data / "logs" / name
+        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+    def shot(self, name: str) -> None:
+        windows.picture(self.one.window(), self.work / f"{name}.png")
+
+    # ── The world ────────────────────────────────────────────────────────────────────────────────
+
+    def prepare(self) -> None:
+        self.one.order("world", 120)
+        self.one.order("playing", 120)
+        self.one.order(f"publish {PORT}")
+        self.commands(
+            'scoreboard objectives add side dummy {"text":"BED WARS","color":"yellow","bold":true}',
+            "scoreboard objectives setdisplay sidebar side", "scoreboard players set a side 3",
+            'scoreboard players display name a side {"text":"Red: 3"}', "time set day", "gamerule advance_time false",
+            "gamerule send_command_feedback false", "difficulty peaceful")
+        self.two.order(f"join {PORT}")
+        self.two.order("playing", 60)
+        self.commands(
+            "gamemode survival @a", "effect give @a minecraft:regeneration infinite 10 true",
+            "effect give @a minecraft:resistance infinite 2 true", "effect give @a minecraft:saturation infinite 10 true",
+            "execute as @a run attribute @s minecraft:attack_speed base set 100", "give @a minecraft:iron_sword",
+            "item replace entity @a armor.chest with minecraft:iron_chestplate",
+            "attribute Dev1 minecraft:knockback_resistance base set 1")
+        self.place(3)
+
+    def place(self, apart: float, back: float = 0, up: int = 0) -> None:
+        """Both on the ground: Dev2 around the middle, Dev1 so far from it."""
+        self.commands(GROUND.format(x=-back, z=0) + "tp Dev1 ~ ~ ~ -90 0",
+                      GROUND.format(x=apart, z=0) + f"tp Dev2 ~ ~{up} ~")
+        time.sleep(0.7)
+
+    def floor(self, block: str, depth: int = 1) -> None:
+        self.commands(GROUND.format(x=0, z=0) + f"fill ~-24 ~-{depth} ~-24 ~24 ~-1 ~24 minecraft:{block}")
+
+    # ── What is played ───────────────────────────────────────────────────────────────────────────
+
+    def names(self, dll: Path) -> None:
+        self.one.order(f"load {dll.as_posix()}")
+        end = time.monotonic() + 20
+        while "Vigil ready" not in self.log("vigil.log") or "UI render path" not in self.log("runtime.log"):
+            if time.monotonic() > end:
+                break
+            time.sleep(0.2)
+        time.sleep(1)
+        log = self.log("vigil.log") + self.log("runtime.log")
+        self.check("Vigil ready" in log, "Vigil starts")
+        for what in ("client: ", "reader: "):
+            found = [x.split(what)[1] for x in log.splitlines() if what in x]
+            numbers = found[-1].split(", ")[-1].split(" of ") if found else ["", "?"]
+            self.check(numbers[0] == numbers[1], f"{what.strip(': ')} finds {found[-1] if found else 'nothing'}")
+        self.check("In game (BED WARS)" in log, "the sidebar says which game is played")
+        self.check("UI render path active" in log, "Vigil draws")
+
+    def menu(self) -> None:
+        window = self.one.window()
+        self.one.order("chat /vigil")
+        time.sleep(0.4)
+        windows.key(window, 0x0D)
+        time.sleep(1)
+        screen = self.one.ask("screen", "screen")
+        self.shot("menu")
+        self.check("Vigil" in screen, f"/vigil opens the menu ({screen})")
+        windows.key(window, 0x1B)  # the tour
+        time.sleep(0.6)
+        windows.key(window, 0x1B)
+        time.sleep(0.6)
+        screen = self.one.ask("screen", "screen")
+        self.check(screen == "screen none", f"Escape closes it ({screen})")
+
+    def honest(self, only: list[str]) -> None:
+        run = "bot free 7 turn=1.6 hold=up,sprint pulse=jump:24:48"
+        fast = "effect give Dev2 minecraft:speed 30 1 true"
+        for name, before, order, after in [
+            ("fight", [], "bot legit 18 seed=3", []),
+            ("run", [], run, []),
+            ("speed effect", [fast], run, ["effect clear Dev2 minecraft:speed"]),
+            ("jump effect", ["effect give Dev2 minecraft:jump_boost 30 3 true"], run, ["effect clear Dev2 minecraft:jump_boost"]),
+            ("ice", ["floor blue_ice"], run, ["floor sandstone"]),
+            ("slime", ["floor slime_block"], run, ["floor sandstone"]),
+            ("soul speed", ["floor soul_sand", 'item replace entity Dev2 armor.feet with minecraft:leather_boots[enchantments={soul_speed:3}]'],
+             run, ["floor sandstone", "item replace entity Dev2 armor.feet with minecraft:air"]),
+            ("swimming", ["pool"], "bot free 7 turn=1.6 pitch=8 hold=up,sprint", ["floor sandstone 5"]),
+            ("sneaking", ["item replace entity Dev2 armor.legs with minecraft:leather_leggings[enchantments={swift_sneak:3}]"],
+             "bot free 6 turn=1.6 hold=up,sneak", ["item replace entity Dev2 armor.legs with minecraft:air"]),
+            ("eating", ["item replace entity Dev2 weapon.mainhand with minecraft:golden_apple 64"],
+             "bot free 7 turn=1.6 hold=up,sprint pulse=use:36:40,jump:4:50", ["sword"]),
+            ("bow", ["item replace entity Dev2 weapon.mainhand with minecraft:bow", "give Dev2 minecraft:arrow 64"],
+             "bot free 7 turn=1.6 hold=up,sprint pulse=use:22:30", ["sword"]),
+            ("shield", ["item replace entity Dev2 weapon.offhand with minecraft:shield"],
+             "bot free 6 turn=1.6 hold=up,sprint pulse=use:30:40", ["item replace entity Dev2 weapon.offhand with minecraft:air"]),
+            ("gliding", ["item replace entity Dev2 armor.chest with minecraft:elytra", "up 45"],
+             "bot free 7 turn=2.5 pitch=12 hold=up pulse=jump:1:2", ["item replace entity Dev2 armor.chest with minecraft:iron_chestplate"]),
+            ("riptide", ["pool", "item replace entity Dev2 weapon.mainhand with minecraft:trident[enchantments={riptide:3}]"],
+             "bot free 7 turn=1 pitch=-25 hold=up pulse=use:14:24", ["floor sandstone 5", "sword"]),
+            ("wind charge", ["item replace entity Dev2 weapon.mainhand with minecraft:wind_charge 64"],
+             "bot free 7 turn=1.6 pitch=80 hold=up,sprint pulse=use:1:35,jump:3:35", ["sword"]),
+            ("horse", ["horse"], "bot free 7 turn=1.6 hold=up pulse=jump:12:50", ["ride Dev2 dismount", "kill @e[type=horse]"]),
+            ("knocked away", [], "bot legit 6 seed=9", []),
+            ("netherite", [f"item replace entity Dev2 armor.{a} with minecraft:netherite_{b}" for a, b in ARMOR], "bot legit 8 seed=5",
+             [f"item replace entity Dev2 armor.{a} with minecraft:air" for a, _ in ARMOR]),
+            ("spear", ["item replace entity Dev2 weapon.mainhand with minecraft:iron_spear"],
+             "bot legit 12 seed=7 near=3.8 far=4.3 stab=14", ["sword"]),
+            ("lunge", ["item replace entity Dev2 weapon.mainhand with minecraft:iron_spear[enchantments={lunge:3}]"], run + " stab=16",
+             ["sword"]),
+            ("sword block", ["item replace entity Dev2 weapon.mainhand with minecraft:iron_sword[consumable={consume_seconds:3600,"
+                             'animation:"block"}]'], "bot legit 12 seed=11 block=1", ["sword"]),
+            ("bridging", ["item replace entity Dev2 weapon.mainhand with minecraft:white_wool"], "bot builder 14 seed=4", ["sword"]),
+        ]:
+            if only and name not in only:
+                continue
+            up = next((int(b.split()[1]) for b in before if b.startswith("up ")), 0)
+            fights = "legit" in order
+            for step in before:
+                self.step(step)
+            self.place(4 if name == "spear" else 3 if fights else 8, 0 if fights else 14, up)
+            if name == "horse":
+                self.commands("execute at Dev2 run summon horse ~ ~ ~ {Tame:1b,equipment:{saddle:{id:saddle}},Tags:[own]}",
+                              "attribute @e[type=horse,limit=1] minecraft:movement_speed base set 0.3",
+                              "ride Dev2 mount @e[type=horse,limit=1]")
+            if name in ("knocked away", "netherite"):
+                self.commands("item replace entity Dev1 weapon.mainhand with minecraft:stick[enchantments={knockback:2}]")
+            self.journal()
+            if fights:
+                self.one.send(f"bot legit {order.split()[2]} seed=1")
+            answer = self.two.ask(order, "bot", 90)
+            if fights:
+                self.one.wait_for("done: bot", 30)
+                self.commands("item replace entity Dev1 weapon.mainhand with minecraft:iron_sword")
+            self.shot("honest-" + name.replace(" ", "-"))
+            self.commands("effect give @a minecraft:slow_falling 3 0 true")
+            for step in after:
+                self.step(step)
+            time.sleep(0.5)
+            self.report(name, answer, None)
+
+    def step(self, text: str) -> None:
+        word, _, rest = text.partition(" ")
+        if word == "floor":
+            block, _, depth = rest.partition(" ")
+            self.floor(block, int(depth or 1))
+        elif word == "pool":
+            self.floor("water", 5)
+        elif word == "sword":
+            self.commands("item replace entity Dev2 weapon.mainhand with minecraft:iron_sword")
+        elif word not in ("up", "horse"):
+            self.commands(text)
+
+    def report(self, name: str, answer: str, wanted: str | None) -> None:
+        found: dict[str, list[dict]] = {}
+        detected = False
+        for e in self.journal():
+            if e["player"] == "Dev2":
+                detected |= e["type"] == "detection"
+                if e["type"] == "evidence":
+                    found.setdefault(e["check"], []).append(e)
+        each = [f"{check} ({len(l)}, {l[-1]['confidence']:.0f} %; {l[0]['indicator']}: {l[0]['summary']})" for check, l in found.items()]
+        clean = not detected and all(len(l) == 1 for l in found.values())
+        self.check(clean if wanted is None else wanted in found, f"{name}: {'; '.join(each) or 'nothing found'}  [{answer}]")
+
+    def cheats(self) -> None:
+        self.commands("item replace entity Dev1 weapon.mainhand with minecraft:iron_sword")
+        hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
+        for name, bot, wanted, apart, seconds, before in [
+            ("aura", "aura", "killaura", 2, 6, []),
+            ("snap", "snap", "killaura", 2, 10, []),
+            ("clicker", "clicker", "autoclicker", 2, 14, []),
+            ("autoblock", "autoblock", "autoblock", 2, 8, ["item replace entity Dev2 weapon.offhand with minecraft:shield"]),
+            # (A client is not told that somebody resists knockback: what it sees is what it would see of the cheat.)
+            ("velocity", "legit", "velocity", 2, 10, ["item replace entity Dev2 weapon.offhand with minecraft:air",
+                                                       "attribute Dev2 minecraft:knockback_resistance base set 1"]),
+            ("speed", "speed", "speed", 6, 5, ["attribute Dev2 minecraft:knockback_resistance base set 0"]),
+            ("low hops", "hop", "bhop", 6, 8, []),
+            ("noslow", "noslow", "noslow", 6, 5, [hand + "golden_apple 64"]),
+            ("bridge", "bridge", "flatscaff", 6, 6, [hand + "white_wool"]),
+            # (Haste: the server passes on a swing every 3 ticks instead of 4.)
+            ("jump bridge", "jumpbridge", "keepy", 6, 10, ["effect give Dev2 minecraft:haste 15 1 true"]),
+            ("edges", "edges", "legitscaff", 6, 10, ["effect clear Dev2 minecraft:haste"]),
+            # (The server accepts 3 blocks more than a weapon has, for the sake of slow connections.)
+            ("reach", "reach", "reach", 5, 8, ["sword"]),
+        ]:
+            for step in before:
+                self.step(step)
+            self.place(apart)
+            self.journal()
+            if name == "velocity":
+                self.one.send(f"bot legit {seconds} seed=1")
+            answer = self.two.ask(f"bot {bot} {seconds}", "bot", 60)
+            if name == "velocity":
+                self.one.wait_for("done: bot", 30)
+            time.sleep(0.5)
+            self.report(name, answer, wanted)
+            if name == "speed":
+                self.place(4)
+                self.shot("highlight")
+        found = [x.split("highlight: ")[1] for x in self.log("runtime.log").splitlines() if "highlight: " in x]
+        numbers = found[-1].split(" of ") if found else ["", "?"]
+        self.check(numbers[0] == numbers[1], f"the highlight finds {found[-1] if found else 'nothing'} (highlight.png shows it)")
+        text = self.one.log.read_text(encoding="utf-8", errors="replace")
+        for shown in ("KillAura", "Reach", "Speed"):
+            self.check(any("Vigil" in x and shown in x for x in text.splitlines() if "[CHAT]" in x), f"{shown} alerts in the chat")
+        self.one.order("chat ")
+        time.sleep(0.5)
+        self.shot("alerts")
+        self.one.order("close")
+
+    def end(self, harness: Path) -> None:
+        for client in (self.two, self.one):
+            client.send("stop")
+            try:
+                client.process.wait(60)
+            except subprocess.TimeoutExpired:
+                self.check(False, f"{client.name} closes")
+                client.process.kill()
+        self.check("Vigil stopped" in self.log("vigil.log"), "Vigil stops with the game")
+        crashed = [p for c in (self.one, self.two) for p in [*c.home.glob("hs_err*"), *c.home.glob("crash-reports/*")]]
+        self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
+        tape = next((self.one.data / "tapes").glob("*.vtape"), None)
+        if tape is None:
+            return self.check(False, "there is a recording")
+        for job in (["check", tape], ["replay", tape, "--work", self.work / "replay"]):
+            p = subprocess.run([harness, *job], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            last = (p.stdout + p.stderr).strip().splitlines()
+            self.check(p.returncode == 0, f"{job[0]}: {last[0] if last else 'no answer'}")
+        return None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("launch", type=Path)
+    ap.add_argument("--dll", type=Path, required=True)
+    ap.add_argument("--harness", type=Path, required=True)
+    ap.add_argument("--work", type=Path, required=True)
+    ap.add_argument("--java", default="java")
+    ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
+    ap.add_argument("--now", action="store_true", help="also while somebody uses the computer")
+    args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if not args.now and windows.seconds_unused() < 120:
+        print("somebody uses the computer; not started (--now starts anyway)")
+        return 3
+    if windows.memory_free() < 8000:
+        print(f"only {windows.memory_free()} MB of memory are free; not started")
+        return 3
+    windows.limit_memory(3500, 8000)
+    launch = json.loads(args.launch.read_text(encoding="utf-8"))
+    work, mark = args.work.resolve(), args.work.resolve() / "made by play.py"
+    if work.exists():
+        if not mark.is_file():
+            print(f"{work} is not from an earlier run; choose another folder")
+            return 3
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    mark.touch()
+    javac = Path(args.java).with_name("javac.exe")
+    subprocess.run([javac if javac.is_file() else "javac", "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
+    clients = [Client(n, launch, args.java, work / "classes", work) for n in (1, 2)]
+    settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": True, "alerts.trial": True,
+                "highlight.enabled": True}
+    (clients[0].data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
+    play = Play(clients[0], clients[1], work)
+    stop = threading.Event()
+
+    def guard() -> None:
+        while not stop.wait(1):
+            if windows.memory_free() < 5000:
+                print("less than 5000 MB of memory are free: stopped", flush=True)
+                os._exit(4)
+
+    threading.Thread(target=guard, daemon=True).start()
+    began = time.monotonic()
+    try:
+        for c in clients:
+            c.wait_for("ready", 120)
+        play.prepare()
+        print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
+        play.names(args.dll.resolve())
+        play.menu()
+        play.honest(args.only)
+        if not args.only:
+            play.cheats()
+        play.end(args.harness.resolve())
+    except RuntimeError as e:
+        play.check(False, str(e))
+        for c in clients:
+            c.process.kill()
+    stop.set()
+    print("memory: %d MB the largest program, %d MB together" % windows.memory_used())
+    print(f"{len(play.problems)} problems, {time.monotonic() - began:.0f} s" if play.problems else f"all right, {time.monotonic() - began:.0f} s")
+    return 1 if play.problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
