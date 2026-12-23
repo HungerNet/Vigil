@@ -266,7 +266,7 @@ def child(scenario: str, dll: str) -> int:
     check(f"handles are left: {counts}", len(counts) < 2 or counts[-1] - counts[1] < len(counts) - 2)
     info, reason = shared("RuntimeInfo", 256) or b"", shared("FailReason", 512) or b""
     if scenario == "claimed":
-        check(f"the reason: {reason}", reason.startswith(b"Vigil 1.0-dev.8 is already running in this game. Restart Lunar"))
+        check(f"the reason: {reason}", reason.startswith(b"Vigil 1.0-dev.8 is already running in this game. Restart the game"))
         check(f"the other's claim: {info}", info == b"1.0-dev.8\nabc.1\n")
     else:
         check(f"the claim: {info}", info.count(b"\n") == 3 and info.endswith(b"\nfailed\n"))
