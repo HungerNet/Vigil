@@ -52,6 +52,18 @@ fn add(arr: &mut Value, text: &[u8], color: &str, bold: bool) {
     arr.push(v);
 }
 
+/// Ends the chat field's text after a click on an alert that opens Vigil: no one types it by chance.
+const CLICKED: &[u8] = b"  ";
+
+/// The player of a clicked alert ("Click to report" off), from the chat field's text.
+///
+/// Minecraft 1.8.9 sends what `run_command` holds to the server, `/vigil` too, and Vigil never sees it. So the click
+/// only writes the command into the chat field (`suggest_command`); Vigil reads the field every tick and opens.
+pub fn clicked_player(chat_input: &[u8]) -> Option<&[u8]> {
+    let name = chat_input.strip_prefix(b"/vigil ")?.strip_suffix(CLICKED)?;
+    (!name.is_empty() && !name.contains(&b' ')).then_some(name)
+}
+
 /// `buildAlertJson`.
 pub fn build_alert_json(alert: &RuntimeAlert, click_to_report: bool, marks: &ChatMarks) -> Vec<u8> {
     let check_name = &alert.check_name;
@@ -72,7 +84,7 @@ pub fn build_alert_json(alert: &RuntimeAlert, click_to_report: bool, marks: &Cha
     let tail = if click_to_report {
         cat(&[b"\nClick to report with /wdr ", &alert.name])
     } else {
-        b"\nOpen /vigil for the full evidence".to_vec()
+        b"\nClick to see the full evidence in Vigil".to_vec()
     };
     add(&mut hx, &tail, "dark_gray", false);
     let mut hover = Value::object();
@@ -103,9 +115,13 @@ pub fn build_alert_json(alert: &RuntimeAlert, click_to_report: bool, marks: &Cha
     he.set("value", hover);
     root.set("hoverEvent", he);
     let mut ce = Value::object();
-    ce.set("action", Value::str("run_command"));
-    let command: &[u8] = if click_to_report { b"/wdr " } else { b"/vigil " };
-    ce.set("value", Value::str(cat(&[command, &alert.name])));
+    if click_to_report {
+        ce.set("action", Value::str("run_command"));
+        ce.set("value", Value::str(cat(&[b"/wdr ", &alert.name])));
+    } else {
+        ce.set("action", Value::str("suggest_command"));
+        ce.set("value", Value::str(cat(&[b"/vigil ", &alert.name, CLICKED])));
+    }
     root.set("clickEvent", ce);
     json::write(&root, -1)
 }
@@ -131,4 +147,45 @@ pub fn build_alert_legacy(alert: &RuntimeAlert, marks: &ChatMarks) -> Vec<u8> {
         " \u{A7}e".as_bytes(),
         pct(alert.confidence).as_bytes(),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn click(report: bool) -> (Vec<u8>, Vec<u8>) {
+        let alert = RuntimeAlert {
+            seq: 1,
+            player_key: b"some_player".to_vec(),
+            name: b"Some_Player".to_vec(),
+            check: 0,
+            check_name: b"Reach".to_vec(),
+            confidence: 91.0,
+            reasons: vec![b"4.2 blocks".to_vec()],
+            confirmed: false,
+            watched: false,
+        };
+        let text = build_alert_json(&alert, report, &alert_marks(&alert));
+        let root = json::parse(&text).expect("an alert is JSON");
+        let click = root.find("clickEvent").expect("a click");
+        let part = |k| click.find(k).expect("text").as_bytes().to_vec();
+        (part("action"), part("value"))
+    }
+
+    /// A click reports, which is the server's command, or opens Vigil, which the server must never see.
+    #[test]
+    fn only_a_report_is_sent_to_the_server() {
+        assert_eq!(click(true), (b"run_command".to_vec(), b"/wdr Some_Player".to_vec()));
+        let (action, value) = click(false);
+        assert_eq!(action, b"suggest_command");
+        assert_eq!(clicked_player(&value), Some(&b"Some_Player"[..]));
+    }
+
+    #[test]
+    fn typing_is_no_click() {
+        for typed in ["", "/vigil", "/vigil ", "/vigil  ", "/vigil   ", "/vigil Some", "/vigil Some ", "/wdr Some  "] {
+            assert_eq!(clicked_player(typed.as_bytes()), None, "{typed:?}");
+        }
+        assert_eq!(clicked_player(b"/vigil search some one  "), None);
+    }
 }

@@ -559,6 +559,19 @@ fn style_text(s: Option<&HighlightStyle>) -> Vec<u8> {
     .into_bytes()
 }
 
+/// An alert that opens Vigil, as the C++ runtime wrote it when the reference was recorded: its click went to the
+/// server instead (fixed in 1.0-dev.37), and its last line named the command. Nothing else may differ.
+fn as_recorded(json: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(json);
+    let once = |text: &str, now: &str, then: &str| {
+        assert_eq!(text.matches(now).count(), 1, "{now:?} in {text}");
+        text.replacen(now, then, 1)
+    };
+    let text = once(&text, r#""action":"suggest_command""#, r#""action":"run_command""#);
+    let text = once(&text, r#"  "}}"#, r#""}}"#);
+    once(&text, "Click to see the full evidence in Vigil", "Open /vigil for the full evidence").into_bytes()
+}
+
 /// `RuntimeCheck`: after every frame, the runtime's decisions on the engine's answers, folded.
 #[derive(Debug, Default)]
 pub struct RuntimeCheck {
@@ -621,7 +634,7 @@ impl Observer for RuntimeCheck {
                     [
                         build_alert_json(&a, true, &cm),
                         b"\n".to_vec(),
-                        build_alert_json(&a, false, &cm),
+                        as_recorded(&build_alert_json(&a, false, &cm)),
                         b"\n".to_vec(),
                         build_alert_legacy(&a, &cm),
                     ]

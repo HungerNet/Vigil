@@ -256,7 +256,7 @@ user's edits.
 | Instrument | Where | Proves |
 |---|---|---|
 | The host's sessions | `host_parity.py --mode host` against `engine-reference/host-sessions.txt` | The golden trace, the corpus and 1 000 generated sessions with live-like host events (the user's marks edits between frames, configuration changes, world changes, session resets, a history file): every session's line — the pulse, the extras and the marks after every frame, every sweep slot and the full state at the end, the files written — equals the C++ engine's |
-| The runtime's decisions | `host_parity.py --mode runtime` against `runtime-outputs.txt` | On the same sessions, after every frame: the chat alerts in dispatch order (JSON with and without the report click, legacy), the briefing clock and line, the highlight style of every entity under five settings, `/vigil` lookups, the records note: 28.5 million outputs, folded per session |
+| The runtime's decisions | `host_parity.py --mode runtime` against `runtime-outputs.txt` | On the same sessions, after every frame: the chat alerts in dispatch order (JSON with and without the report click, legacy; the click that opens Vigil is compared as it was recorded, up to 1.0-dev.36 it went to the server), the briefing clock and line, the highlight style of every entity under five settings, `/vigil` lookups, the records note: 28.5 million outputs, folded per session |
 | Restart and stop | `cargo test -p vigil-runtime` (`host.rs`), `runtime_ui_switch` (§15) | A panic: a fresh engine takes over in the same frame; a second one stops it; a marks edit after that is saved by the standby store |
 | The boundary | `cargo test -p vigil-ffi` | A frame through it drives the engine exactly as the frame itself (NaN, −0, infinities, non-UTF-8 names); hostile frames, documents, paths and edit records refused; a panic caught and the handle poisoned |
 
@@ -458,7 +458,7 @@ field names, run in a real JVM under `-Xcheck:jni`. It loads the product's `Vigi
 | `bedwars` | A Bed Wars game: players, teams, blocks, inventory, Fast Buy, chat, the first-run introduction, the menu |
 | `lobby` | The 16 team colours, another server, single player, respawn, tick jumps, a host with a port and a dot |
 | `queue` | The party detectors by entity ids and by chat, a fresh server, replay and unknown places |
-| `commands` | Every `/vigil` command, the utilities' shortcuts, mouse, keys and typing in the menu, a forced close |
+| `commands` | Every `/vigil` command, a click on an alert, the utilities' shortcuts, mouse, keys and typing in the menu, a forced close |
 | `match` | A cheater and his alerts, a nicked player, the briefing, a report, the game's end, a world change with the menu open |
 
 Each script runs under ten **variants** of the game's names (as in MCP; obfuscated; one member class

@@ -6,7 +6,7 @@
 //! takes it without waiting (an entry that finds it held behaves as the C++ did before
 //! initialization). The interface's callbacks are answered by [`Core`], everything but the driver.
 
-use super::alerts::{alert_marks, build_alert_json, build_alert_legacy, chat_prefix};
+use super::alerts::{alert_marks, build_alert_json, build_alert_legacy, chat_prefix, clicked_player};
 use super::chat::ChatReader;
 use super::chat_language::{
     BriefingClock, HighlightSettings, HighlightStyle, NickInfo, briefing_line, build_briefing, highlight_style,
@@ -388,9 +388,14 @@ impl Core {
             self.open_request = 2;
             return;
         }
-        self.focus_request = resolve_player(self.host.query_players(), &lower);
+        self.open_player(&args);
+    }
+
+    /// Opens the menu on a player, or on a search for the name if the match has none like it.
+    fn open_player(&mut self, name: &[u8]) {
+        self.focus_request = resolve_player(self.host.query_players(), &lower_ascii(name));
         if self.focus_request.is_empty() {
-            self.search_request = args;
+            self.search_request = name.to_vec();
             self.search_requested = true;
         }
         self.open_request = 2;
@@ -922,8 +927,13 @@ impl Runtime {
         let c = &mut self.core;
         c.screen_open = !screen.is_null();
         c.chat_open = chat;
+        let mut clicked = None;
         if chat {
-            c.chat_input = chat_input_text(env, screen);
+            let before = std::mem::replace(&mut c.chat_input, chat_input_text(env, screen));
+            // Once a click: the game may refuse to close the chat.
+            if c.chat_input != before {
+                clicked = clicked_player(&c.chat_input).map(<[u8]>::to_vec);
+            }
         }
         c.menu_on_screen = !screen.is_null() && !c.menu_screen.is_null() && env.is_same_object(screen, c.menu_screen);
         let command = std::mem::take(&mut c.pending_command);
@@ -934,6 +944,10 @@ impl Runtime {
             }
             add_to_sent_history(env, mc, &command);
             c.run_command(env, mc, &command);
+        } else if let Some(name) = clicked {
+            log::write(b"runtime", b"a chat alert was clicked");
+            display_screen(env, mc, Obj::NULL);
+            c.open_player(&name);
         }
         for name in reports {
             send_chat_message(env, mc, &cat(&[b"/wdr ", &name]));
