@@ -23,6 +23,6 @@ addresses lead nowhere.
 | `windows.py` | Windows, pictures of them, and the memory limit |
 
 Leave the computer alone while it runs, and compile nothing: the clients and their server share it, and a step that comes late looks like
-a longer one to the checks. The answer to each order says how many steps came late.
+a longer one to the checks. The answer to each order says how many of its ticks a client left out, because it could not keep up.
 
 `run\1\vigil` holds Vigil's logs and the recording, `run\*.png` the pictures. The game's files belong to Mojang: never commit them.

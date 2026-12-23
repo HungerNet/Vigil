@@ -127,7 +127,8 @@ public final class Driver {
         return Math.toDegrees(a) + 270;
     }
 
-    /** bot MODE SECONDS [name=value]…: plays by itself, one step a tick on the client's thread.
+    /** bot MODE SECONDS [name=value]…: plays by itself, one step in each of the client's own ticks: a step by the clock would come twice in
+     *  one tick and not at all in the next.
      *  "free" follows its values: turn (degrees a tick), pitch, hold (keys, with commas), pulse (key:ticks down:period, with commas), stab
      *  (every so many ticks). "legit" fights the nearest player as a person does, from `near` blocks and up to `far`; stab: with the attack
      *  key; block: raises the hand between two hits. "builder" bridges backwards. The rest are cheats, each named after what it does. */
@@ -143,14 +144,22 @@ public final class Driver {
         int stab = Integer.parseInt(v.getOrDefault("stab", "0"));
         boolean block = v.containsKey("block");
         Object hand = Names.of("net.minecraft.world.InteractionHand", "MAIN_HAND");
-        int[] next = {5}, hits = {0}, late = {0}, frames = {1000};
+        int[] next = {5}, hits = {0}, late = {0}, frames = {1000}, last = {0};
+        boolean[] stepped = {false};
         double[] error = {0, 0}, top = {0, 0, 0, 0}, fall = {0};
-        long began = System.nanoTime();
-        for (int t = 0; t < ticks; t++) {
+        for (int t = 0; t < ticks; t += stepped[0] ? 1 : 0) {
             int tick = t;
             onClient(() -> {
                 Object me = field("player"), level = field("level"), you = null;
-                if (me == null || level == null) return;
+                stepped[0] = me == null || level == null || (Integer) Names.get(me, "tickCount") != last[0];
+                if (!stepped[0]) return;
+                if (me == null || level == null) {
+                    Thread.sleep(50);
+                    return;
+                }
+                int now = (Integer) Names.get(me, "tickCount");
+                if (tick > 0 && now > last[0] + 1) late[0] += now - last[0] - 1;
+                last[0] = now;
                 if (tick % 20 == 10) frames[0] = Math.min(frames[0], (Integer) Names.call(mc, "getFps"));
                 double near = 1e9, x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
                 for (Object p : (List<?>) Names.call(level, "players")) {
@@ -283,11 +292,9 @@ public final class Driver {
                 if (press) Names.call(mc, "startAttack");
                 if (tick == ticks - 1) for (String k : KEYS.keySet()) key(k, false);
             });
-            long left = began + (t + 1) * 50_000_000L - System.nanoTime();
-            if (left > 0) TimeUnit.NANOSECONDS.sleep(left);
-            else if (left < -25_000_000L) late[0]++;
+            Thread.sleep(1);
         }
-        say(String.format(Locale.ROOT, "bot %s: %d attacks, fastest %.2f blocks a tick, highest %.1f; %d frames a second at the least, %d late steps",
+        say(String.format(Locale.ROOT, "bot %s: %d attacks, fastest %.2f blocks a tick, highest %.1f; %d frames a second at the least, %d ticks without a step",
                           mode, hits[0], top[2], top[3], frames[0], late[0]));
     }
 
