@@ -14,7 +14,8 @@ the first and watches the second:
   end      the game closes by itself, and the recording of it all replays exactly
 
 Nobody is signed in and nothing leaves the computer: Mojang's sign-in addresses point at this computer, where nobody answers. Windows
-open and the first may take the mouse, so it refuses to start while somebody uses the computer (--now: start anyway).
+open and the first may take the mouse, so it refuses to start while somebody uses the computer, and stops when somebody comes back
+(--now: neither).
 """
 import argparse
 import json
@@ -57,11 +58,12 @@ class Client:
         command += [f"-Dminecraft.api.{x}.host={nobody}" for x in ("auth", "account", "session", "services", "profiles")]
         command += [f"-D{x}={natives}" for x in ("org.lwjgl.system.SharedLibraryExtractPath", "jna.tmpdir",
                                                  "io.netty.native.workdir", "java.library.path")]
+        command += launch.get("jvm", [])
         command += ["-cp", os.pathsep.join([str(classes), *launch["classpath"]]), "driver.Driver", launch["names"],
                     launch["nameFile"] or "-", launch["main"], "--username", self.name, "--version", launch["version"],
                     "--gameDir", str(self.home), "--assetsDir", launch["assets"], "--assetIndex", launch["assetIndex"],
                     "--uuid", f"0000000000003000800000000000000{number}", "--accessToken", "0", "--versionType", "release",
-                    "--width", "960", "--height", "540"]
+                    "--width", "960", "--height", "540", *launch.get("arguments", [])]
         self.log = self.home / "game.log"
         self.out = self.log.open("wb")
         self.answers: queue.Queue = queue.Queue()
@@ -369,7 +371,7 @@ def main() -> int:
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java", default="java")
     ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
-    ap.add_argument("--now", action="store_true", help="also while somebody uses the computer")
+    ap.add_argument("--now", action="store_true", help="start and go on also while somebody uses the computer")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.now and windows.seconds_unused() < 120:
@@ -398,7 +400,13 @@ def main() -> int:
     stop = threading.Event()
 
     def guard() -> None:
+        there = 0
         while not stop.wait(1):
+            # (The game itself moves the mouse once when it takes it.)
+            there = there + 1 if windows.seconds_unused() < 1 else 0
+            if there >= 3 and not args.now:
+                print("somebody is back at the computer: stopped", flush=True)
+                os._exit(5)
             if windows.memory_free() < 5000:
                 print("less than 5000 MB of memory are free: stopped", flush=True)
                 os._exit(4)
