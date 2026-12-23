@@ -49,6 +49,30 @@ pub fn narrow(w: &[u16]) -> String {
     String::from_utf16_lossy(&from_wide_buf(w))
 }
 
+/// As long as this lives, Windows shows no message boxes about programs that Vigil starts: neither that one is damaged (the start would
+/// wait for a click) nor that it crashed. Programs started meanwhile inherit it.
+#[derive(Debug)]
+pub struct NoErrorBoxes(u32);
+
+impl NoErrorBoxes {
+    pub fn new() -> NoErrorBoxes {
+        // SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SEM_NOOPENFILEERRORBOX
+        NoErrorBoxes(SetErrorMode(0x8003))
+    }
+}
+
+impl Default for NoErrorBoxes {
+    fn default() -> NoErrorBoxes {
+        NoErrorBoxes::new()
+    }
+}
+
+impl Drop for NoErrorBoxes {
+    fn drop(&mut self) {
+        SetErrorMode(self.0);
+    }
+}
+
 // ── kernel32 ─────────────────────────────────────────────────────────────────────────────────
 
 pub const PROCESS_CREATE_THREAD: u32 = 0x0002;
@@ -98,6 +122,7 @@ unsafe extern "system" {
     fn LockResource(data: Handle) -> *const c_void;
     pub safe fn GetCurrentProcessId() -> u32;
     pub safe fn GetLastError() -> u32;
+    safe fn SetErrorMode(mode: u32) -> u32;
     pub safe fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
     pub safe fn CloseHandle(h: Handle) -> i32;
     fn VirtualAllocEx(proc_: Handle, addr: *mut c_void, size: usize, kind: u32, protect: u32) -> *mut c_void;
