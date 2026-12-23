@@ -61,9 +61,7 @@ net/minecraft/world/entity/Entity
 net/minecraft/network/protocol/game/VecDeltaCodec
   getBase ()Lnet/minecraft/world/phys/Vec3;
 net/minecraft/world/entity/InterpolationHandler
-  yRot ()F
   xRot ()F
-  hasActiveInterpolation ()Z
 net/minecraft/world/phys/Vec3
   x D
   y D
@@ -82,6 +80,8 @@ net/minecraft/world/entity/LivingEntity
   swinging Z
   swingTime I
   yHeadRot F
+  lerpYHeadRot D
+  lerpHeadSteps I
   getHealth ()F
   getMaxHealth ()F
   onClimbable ()Z
@@ -123,6 +123,10 @@ net/minecraft/world/entity/ai/attributes/AttributeInstance
 net/minecraft/world/effect/MobEffectInstance
   getEffect ()Lnet/minecraft/core/Holder;
   getAmplifier ()I
+net/minecraft/world/effect/MobEffects
+  SPEED Lnet/minecraft/core/Holder;
+  SLOWNESS Lnet/minecraft/core/Holder;
+  JUMP_BOOST Lnet/minecraft/core/Holder;
 net/minecraft/core/Holder
   value ()Ljava/lang/Object;
   getRegisteredName ()Ljava/lang/String;
@@ -130,6 +134,7 @@ net/minecraft/core/Holder
 # Items and blocks: by the names the game registers them with ("minecraft:iron_sword")
 net/minecraft/world/item/ItemStack
   getItem ()Lnet/minecraft/world/item/Item;
+net/minecraft/world/item/BlockItem
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
   getBlock ()Lnet/minecraft/world/level/block/Block;
   blocksMotion ()Z
@@ -137,6 +142,7 @@ net/minecraft/core/registries/BuiltInRegistries
   ITEM Lnet/minecraft/core/DefaultedRegistry;
   BLOCK Lnet/minecraft/core/DefaultedRegistry;
 net/minecraft/core/Registry
+  getId (Ljava/lang/Object;)I
   getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier;
 net/minecraft/resources/Identifier
   parse (Ljava/lang/String;)Lnet/minecraft/resources/Identifier;

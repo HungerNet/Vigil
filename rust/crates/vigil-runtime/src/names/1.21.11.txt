@@ -96,6 +96,7 @@ net/minecraft/core/Holder jd net/minecraft/class_6880
 net/minecraft/core/Holder$Reference jd$c net/minecraft/class_6880$class_6883
 net/minecraft/core/NonNullList jm net/minecraft/class_2371
 net/minecraft/core/Registry jq net/minecraft/class_2378
+  getId (Ljava/lang/Object;)I a method_10206
   getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier; b method_10221
 net/minecraft/core/component/DataComponentGetter kd net/minecraft/class_9473
   get (Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object; a method_58694
@@ -136,6 +137,10 @@ net/minecraft/util/thread/BlockableEventLoop cbr net/minecraft/class_1255
 net/minecraft/world/effect/MobEffectInstance cfm net/minecraft/class_1293
   getAmplifier ()I e method_5578
   getEffect ()Lnet/minecraft/core/Holder; c method_5579
+net/minecraft/world/effect/MobEffects cfo net/minecraft/class_1294
+  JUMP_BOOST Lnet/minecraft/core/Holder; h field_5913
+  SLOWNESS Lnet/minecraft/core/Holder; b field_5909
+  SPEED Lnet/minecraft/core/Holder; a field_5904
 net/minecraft/world/entity/Entity cgk net/minecraft/class_1297
   getBoundingBox ()Lnet/minecraft/world/phys/AABB; dj method_5829
   getEntityData ()Lnet/minecraft/network/syncher/SynchedEntityData; aD method_5841
@@ -161,9 +166,7 @@ net/minecraft/world/entity/Entity cgk net/minecraft/class_1297
   stuckSpeedMultiplier Lnet/minecraft/world/phys/Vec3; ai field_17046
   tickCount I at field_6012
 net/minecraft/world/entity/InterpolationHandler chf net/minecraft/class_10584
-  hasActiveInterpolation ()Z d method_66270
   xRot ()F c method_66269
-  yRot ()F b method_66268
 net/minecraft/world/entity/LivingEntity chl net/minecraft/class_1309
   DATA_EFFECT_PARTICLES Lnet/minecraft/network/syncher/EntityDataAccessor; ce field_49792
   entityAttackRange ()Lnet/minecraft/world/item/component/AttackRange; fz method_76693
@@ -178,6 +181,8 @@ net/minecraft/world/entity/LivingEntity chl net/minecraft/class_1309
   isBlocking ()Z gg method_6039
   isFallFlying ()Z gj method_6128
   isUsingItem ()Z fZ method_6115
+  lerpHeadSteps I bS field_6265
+  lerpYHeadRot D bR field_45123
   onClimbable ()Z fl method_6101
   swingTime I br field_6279
   swinging Z bp field_6252
@@ -206,6 +211,7 @@ net/minecraft/world/inventory/ClickType dhu net/minecraft/class_1713
 net/minecraft/world/inventory/Slot dji net/minecraft/class_1735
   getItem ()Lnet/minecraft/world/item/ItemStack; g method_7677
   index I d field_7874
+net/minecraft/world/item/BlockItem dkb net/minecraft/class_1747
 net/minecraft/world/item/Item dlp net/minecraft/class_1792
 net/minecraft/world/item/ItemStack dlt net/minecraft/class_1799
   getItem ()Lnet/minecraft/world/item/Item; h method_7909

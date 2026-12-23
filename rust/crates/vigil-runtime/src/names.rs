@@ -80,6 +80,20 @@ fn names() -> Option<&'static Names> {
     Some(NAMES[k].get_or_init(|| Names::of(Naming::TABLES[k])))
 }
 
+/// A class, a member it declares and its type as that game has them; what the table does not have keeps its name.
+#[cfg(test)]
+pub(crate) fn in_the_game(naming: Naming, class: &str, member: &str, kind: &str) -> (String, String, String) {
+    let names = Names::of(naming);
+    let theirs = names.class(class);
+    (theirs.into(), names.member(theirs, member, kind).unwrap_or(member).into(), names.kind(kind))
+}
+
+#[cfg(test)]
+pub(crate) fn is_in_the_table(naming: Naming, class: &str, member: &str, kind: &str) -> bool {
+    let names = Names::of(naming);
+    names.member(names.class(class), member, kind).is_some()
+}
+
 /// One game's names. Classes are written with slashes.
 #[derive(Debug)]
 struct Names {
@@ -330,7 +344,8 @@ impl<J: Jni> Jni for Named<J> {
 
     /// A text that is the whole name of a class of the game (`net.minecraft.entity.Entity`) is for a class loader.
     fn new_string_utf(&self, bytes: &[u8]) -> Obj {
-        let theirs = names().filter(|_| bytes.starts_with(b"net.minecraft.")).and_then(|n| {
+        let is_a_class = bytes.starts_with(b"net.minecraft.") || bytes.starts_with(b"com.mojang.");
+        let theirs = names().filter(|_| is_a_class).and_then(|n| {
             let class = std::str::from_utf8(bytes).ok()?.replace('.', "/");
             Some(n.classes.get(class.as_str())?.replace('/', "."))
         });
@@ -862,13 +877,15 @@ mod tests {
         assert_eq!(entity_id("net.minecraft.entity.Entity"), Fid(802));
     }
 
-    /// The texts `c"…"` in the runtime's source, without its tests.
+    /// The texts `c"…"` in the runtime's source for 1.8.9, without its tests.
     fn literals() -> BTreeSet<String> {
         fn files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
             for entry in std::fs::read_dir(dir).unwrap().flatten() {
                 let path = entry.path();
                 if path.is_dir() {
-                    files(&path, out);
+                    if path.file_name().is_some_and(|n| n != "modern") {
+                        files(&path, out);
+                    }
                 } else if path.extension().is_some_and(|e| e == "rs") {
                     out.push(path);
                 }
@@ -914,7 +931,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (167, 167));
+        assert_eq!((count(&vanilla), count(&fabric)), (171, 171));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",

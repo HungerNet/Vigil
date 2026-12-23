@@ -12,6 +12,7 @@ pub mod failure;
 pub mod jvm;
 pub mod mc;
 pub mod minecraft_util;
+pub mod modern;
 pub mod runtime;
 pub mod sampler;
 pub mod utilities_runtime;
