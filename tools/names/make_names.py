@@ -24,6 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from classfile import read_jar  # noqa: E402
 
 ASKED = Path(__file__).with_name("asked-1.8.9.txt")
+# Lunar Client's names where MCP has others: (class, Lunar's name): MCP's.
+LUNARS = {("net/minecraft/scoreboard/ScorePlayerTeam", "getPrefix"): "getColorPrefix",
+          ("net/minecraft/scoreboard/ScorePlayerTeam", "getSuffix"): "getColorSuffix"}
 HEADER = """\
 # Minecraft 1.8.9: names as in Lunar Client (MCP), in the game as Mojang ships it, in Forge. Made by tools/names/make_names.py.
 # A class, its scrambled name; below it its members: name, type, scrambled name, Forge's name.
@@ -64,7 +67,9 @@ def main() -> int:
         for t in types:
             if len(types) > 1:  # Several fields of one short name, told apart by their types: the list does not say which.
                 forge = f"?{forge}"
-            known.setdefault((readable.get(forge, forge), translate(t, mcp)), []).append((owner_mcp, short, forge))
+            name = readable.get(forge, forge)
+            for n in [name] + [lunars for (c, lunars), m in LUNARS.items() if (c, m) == (owner_mcp, name)]:
+                known.setdefault((n, translate(t, mcp)), []).append((owner_mcp, short, forge))
 
     asked = [l.split() for l in ASKED.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
     bad, foreign, members, classes = [], [], {}, set()

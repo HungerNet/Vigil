@@ -9,7 +9,8 @@
 //! message to the platform ([`fail`]).
 
 use crate::game::{class_finder, failure, jvm, runtime};
-use crate::log;
+use crate::names::{self, Naming};
+use crate::{log, replay};
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -55,6 +56,9 @@ static PUMP: Mutex<Pump> = Mutex::new(Pump { class: Obj(0), schedule: Mid(0), ct
 fn pump() -> std::sync::MutexGuard<'static, Pump> {
     PUMP.lock().unwrap_or_else(PoisonError::into_inner)
 }
+
+const MINECRAFT: &CStr = c"net/minecraft/client/Minecraft";
+const GET_MINECRAFT: (&CStr, &CStr) = (c"getMinecraft", c"()Lnet/minecraft/client/Minecraft;");
 
 /// `Sleep(ms)`, except while replaying a tape.
 fn sleep(ms: u64) {
@@ -149,12 +153,39 @@ pub fn attach<J: Jni>(env_for: impl FnOnce(usize) -> J, pump_native: usize) -> R
     Ok(env)
 }
 
+/// The game's `Minecraft` class, a local reference, or null. Not found under Vigil's name, it is looked for under the one it has in the game
+/// as Mojang ships it (`names.rs`).
+fn find_minecraft(env: &dyn Jni) -> Obj {
+    let class = class_finder::find_class(env, MINECRAFT);
+    if !class.is_null() || !replay::knows_other_names() {
+        return class;
+    }
+    names::set(Naming::Vanilla);
+    // Where mods are loaded, Java's own loader may have the scrambled classes as well, and nobody uses those: only the loader of the game's
+    // thread counts, and only a class that has the running game.
+    let class = class_finder::find_in_the_games_loader(env, MINECRAFT);
+    let runs = !class.is_null() && {
+        let get = env.get_static_method_id(class, GET_MINECRAFT.0, GET_MINECRAFT.1);
+        let game = if get.is_null() { Obj::NULL } else { env.call_static_object_method(class, get, &[]) };
+        env.exception_clear();
+        env.delete_local_ref(game);
+        !game.is_null()
+    };
+    if runs {
+        log::write(b"vigil", b"the game has the names Mojang gave it (Vanilla)");
+        return class;
+    }
+    env.delete_local_ref(class);
+    names::set(Naming::Readable);
+    Obj::NULL
+}
+
 /// The Minecraft class, `getMinecraft`, the class loader and the pump class (`mainThread`).
 fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
     let mut mc_class = Obj::NULL;
     let mut attempt = 0;
     while attempt < ATTEMPTS && mc_class.is_null() {
-        mc_class = class_finder::find_class(env, c"net/minecraft/client/Minecraft");
+        mc_class = find_minecraft(env);
         if mc_class.is_null() {
             if attempt == 0 || (attempt + 1) % 25 == 0 {
                 log::write(b"vigil", format!("waiting for Minecraft class (attempt {}/225)", attempt + 1).as_bytes());
@@ -176,8 +207,18 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
         log::write(b"vigil", b"startup failed: could not retain the Minecraft class");
         return Err(fail::RETAIN);
     }
-    let get_minecraft = env.get_static_method_id(mc_global, c"getMinecraft", c"()Lnet/minecraft/client/Minecraft;");
-    if env.exception_check() || get_minecraft.is_null() {
+    let mut get_minecraft = env.get_static_method_id(mc_global, GET_MINECRAFT.0, GET_MINECRAFT.1);
+    let mut missing = env.exception_check() || get_minecraft.is_null();
+    if missing && replay::knows_other_names() {
+        env.exception_clear();
+        names::set(Naming::Forge);
+        get_minecraft = env.get_static_method_id(mc_global, GET_MINECRAFT.0, GET_MINECRAFT.1);
+        missing = env.exception_check() || get_minecraft.is_null();
+        if !missing {
+            log::write(b"vigil", b"the game has Forge's names");
+        }
+    }
+    if missing {
         env.exception_clear();
         env.delete_local_ref(mc_class);
         env.delete_global_ref(mc_global);

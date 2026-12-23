@@ -17,6 +17,7 @@ pub mod game;
 pub mod host;
 pub mod host_parity;
 pub mod log;
+pub mod names;
 pub mod paths;
 pub mod registry;
 pub mod replay;

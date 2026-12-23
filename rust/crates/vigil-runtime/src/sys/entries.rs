@@ -10,6 +10,7 @@
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::{bootstrap, runtime, world_render};
+use crate::names::Named;
 use crate::{log, start};
 use std::panic::catch_unwind;
 use std::path::Path;
@@ -54,11 +55,20 @@ impl Platform for Hooks {
     }
 }
 
+/// Java with the game's names (`names.rs`).
+///
+/// # Safety
+/// `env` is this thread's `JNIEnv*` or its recording proxy, valid while the result is used.
+unsafe fn game(env: usize) -> Named<RawJni> {
+    // SAFETY: the caller's promise.
+    Named(unsafe { RawJni::new(env) })
+}
+
 /// This thread's environment (or its recording proxy), when the JVM knows the thread.
-fn current_jni() -> Option<RawJni> {
+fn current_jni() -> Option<Named<RawJni>> {
     let env = bootstrap::current_env().filter(|&env| env != 0)?;
     // SAFETY: this thread's environment, valid while the native frame it was asked in lasts.
-    Some(unsafe { RawJni::new(tape_env(env)) })
+    Some(unsafe { game(tape_env(env)) })
 }
 
 /// Runs the entry `name`'s `f` with the environment under the failure policy, then clears what it left
@@ -144,7 +154,7 @@ extern "system" fn native_client_pump(env: usize, _cls: usize) {
     let env = tape_env(env);
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
-        let jni = unsafe { RawJni::new(env) };
+        let jni = unsafe { game(env) };
         // Exceptions are looked at only after a failure, as before the policy (the tape's calls).
         let ran = failure::contain(e::CLIENT_PUMP, false, || {
             bootstrap::client_pump(&jni);
@@ -166,7 +176,7 @@ fn hook_native(op: u16, name: &'static str, env: usize, f: impl FnOnce(&dyn Jni)
     let env = tape_env(env);
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
-        let jni = unsafe { RawJni::new(env) };
+        let jni = unsafe { game(env) };
         under_policy(name, &jni, f);
     }
     record::end(tag::ENTRY, vec![]);
@@ -194,7 +204,7 @@ pub fn attach() -> Result<(), i32> {
             let env = tape_env(real);
             BOOT_ENV.store(env, Ordering::Relaxed);
             // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).
-            unsafe { RawJni::new(env) }
+            unsafe { game(env) }
         };
         bootstrap::attach(make, native_client_pump as *const () as usize).map(|_| ())
     })
@@ -216,7 +226,7 @@ pub fn schedule_pump() {
         return;
     }
     // SAFETY: the bootstrap thread's environment, valid while it stays attached (the loop never ends).
-    let jni = unsafe { RawJni::new(env) };
+    let jni = unsafe { game(env) };
     let ran = failure::contain(e::SCHEDULE_PUMP, false, || {
         bootstrap::schedule_pump(&jni);
         true
@@ -237,7 +247,7 @@ pub fn add_shutdown_hook() {
         let (rc, env) = vigil_jni::sys::vm_get_env(bootstrap::vm());
         let added = if rc == 0 && env != 0 {
             // SAFETY: this thread's environment, as Java just gave it.
-            let jni = unsafe { RawJni::new(env) };
+            let jni = unsafe { game(env) };
             bootstrap::add_shutdown_hook(&jni, native_shutdown as *const () as usize)
         } else {
             Err("this thread is not Java's")

@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 
 public final class Probe {
     static final List<String> events = new ArrayList<String>();
@@ -234,6 +235,13 @@ public final class Probe {
         }
     }
 
+    /** Vigil draws at world coordinates where the game says the camera is at 0, and around the player where it does not say (cameraMoves). */
+    private static boolean beginWorld() {
+        EntityPlayerSP p = Minecraft.getMinecraft().thePlayer;
+        if (p == null || !Boolean.getBoolean("vigil.probe.cameraMoves")) return Host.glBeginWorld(0, 0, 0);
+        return Host.glBeginWorld((p.lastTickPosX + p.posX) / 2, (p.lastTickPosY + p.posY) / 2, (p.lastTickPosZ + p.posZ) / 2);
+    }
+
     /** One pass of the client loop: input, scheduled tasks, the world pass, swap. */
     static void frame(Minecraft mc) {
         long start = System.nanoTime();
@@ -244,7 +252,7 @@ public final class Probe {
         for (int i = 0; i + 1 < input.length; i += 2) event("input " + input[i] + " " + input[i + 1]);
         Faults.inFrame = true;
         mc.runScheduledTasks();
-        boolean gl = timing && glFile != null && !glMissing && Host.glBeginWorld();
+        boolean gl = timing && glFile != null && !glMissing && beginWorld();
         if (timing && glFile != null && !gl) glMissing = true;
         glDrawing = gl;
         long world = System.nanoTime();

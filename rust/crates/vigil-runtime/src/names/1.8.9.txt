@@ -334,6 +334,8 @@ net/minecraft/scoreboard/ScorePlayerTeam aul
   getChatFormat ()Lnet/minecraft/util/EnumChatFormatting; l func_178775_l
   getColorPrefix ()Ljava/lang/String; e func_96668_e
   getColorSuffix ()Ljava/lang/String; f func_96663_f
+  getPrefix ()Ljava/lang/String; e func_96668_e
+  getSuffix ()Ljava/lang/String; f func_96663_f
 net/minecraft/scoreboard/Scoreboard auo
   getObjectiveInDisplaySlot (I)Lnet/minecraft/scoreboard/ScoreObjective; a func_96539_a
   getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/scoreboard/ScorePlayerTeam; h func_96509_i

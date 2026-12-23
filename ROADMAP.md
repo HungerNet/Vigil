@@ -176,8 +176,9 @@ For example, AutoBlock means blocking with a sword, which left the game with 1.9
 know the weapon, since 1.21.11 has spears. New versions can also get checks of their own. A server can also change the rules
 (Hypixel's games were made for 1.8 combat), so it counts too: which rules hold for a new client there is measured, not assumed.
 
-**Vanilla 1.8.9 is the first new profile, Forge 1.8.9 the second**: the same renderer, window and rules as today, other names. The probe game already runs with
-Vanilla's names, so most of it is proven; it needs a live test.
+**Vanilla 1.8.9 is the first new profile, Forge 1.8.9 the second**: the same renderer, window and rules as today, other names. Vigil did not work in either:
+it knew second names for some fields and methods, but not for the classes. The names are translated on branch `next-profiles`, and the probe game behaves the same
+with all three sets of names; it needs a live test. Plan: [GAME_PROFILES.md](docs/plans/GAME_PROFILES.md).
 
 Adding a version is then: its name table (made by a tool from Mojang's files), its profile, its recordings, its live test.
 

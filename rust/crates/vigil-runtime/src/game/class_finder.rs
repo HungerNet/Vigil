@@ -284,6 +284,12 @@ pub fn static_method_id_flexible(env: &dyn Jni, cls: Obj, name: &CStr, sigs: &[&
     Mid::default()
 }
 
+/// A class as the loader of the game's thread has it, a local reference, or null; not kept.
+pub fn find_in_the_games_loader(env: &dyn Jni, slash_path: &CStr) -> Obj {
+    let loader = resolve_class_loader(env);
+    load_class_via_loader(env, loader, slash_path.to_bytes())
+}
+
 /// `LunarFindClass`: a local reference to the class (cached as a global one), or null.
 pub fn find_class(env: &dyn Jni, slash_path: &CStr) -> Obj {
     let key = slash_path.to_bytes();
