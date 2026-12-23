@@ -2,17 +2,25 @@
 //! (`flow::work`), the window draws its progress with `vigil-ui` until the runtime is online, then closes
 //! by itself; on a failure it stays with "Open logs" and "Close". Drag anywhere, Escape closes.
 //!
+//! A Vigil.exe that is not installed asks first whether it should be (`ask`).
+//!
+//!   Vigil.exe --background                  waits beside the clock and connects by itself (`background`)
+//!   Vigil.exe --uninstall                   asks whether to remove Vigil
+//!   Vigil.exe --update                      looks for a new version, and asks whether to take it
 //!   Vigil.exe --self-check <report.json>
 //!   Vigil.exe --version <out.txt>
 #![windows_subsystem = "windows"]
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+use vigil_launcher::ask::{Ask, BUTTON_DO, Next, Setting};
 use vigil_launcher::flow::{self, Env, Shared};
+use vigil_launcher::install::{self, Installed, Places};
 use vigil_launcher::view::{self, BUTTON_CLOSE, BUTTON_LOGS, ButtonHit};
-use vigil_launcher::{res, selfcheck, sys};
+use vigil_launcher::{background, res, selfcheck, sys, update};
 use vigil_ui::font::Fonts;
 use vigil_ui::gfx::Renderer;
 
@@ -25,6 +33,7 @@ struct Input {
     down: bool,
     clicked: bool,
     buttons: Vec<ButtonHit>,
+    enter: bool,
 }
 
 thread_local! {
@@ -77,8 +86,10 @@ extern "system" fn wnd_proc(hwnd: sys::Handle, msg: u32, wp: usize, lp: isize) -
             return 1;
         }
         sys::WM_KEYDOWN => {
-            if wp == sys::VK_ESCAPE {
-                sys::PostQuitMessage(0);
+            match wp {
+                sys::VK_ESCAPE => sys::PostQuitMessage(0),
+                sys::VK_RETURN => INPUT.with_borrow_mut(|i| i.enter = true),
+                _ => {}
             }
             return 0;
         }
@@ -99,14 +110,52 @@ fn main() {
     if args.len() >= 3 && args[1] == "--version" {
         std::process::exit(selfcheck::write_version(std::path::Path::new(&args[2])));
     }
-    // The window's panic boundary (P8_PLAN.md §3.5): a panic is logged and ends the process with exit
+    let is = |what: &str| args.get(1).is_some_and(|a| a == what);
+    // The panic boundary (P8_PLAN.md §3.5): a panic is logged and ends the process with exit
     // code 1 instead of unwinding out of main; the worker has its own (`flow::work_guarded`).
-    std::process::exit(flow::run_window_guarded(run_window));
+    std::process::exit(flow::run_window_guarded(|| {
+        sys::set_per_monitor_v2();
+        if is("--background") { background::run() } else { run_window(is("--uninstall"), is("--update")) }
+    }));
 }
 
-fn run_window() {
-    sys::set_per_monitor_v2();
+/// The worker that connects to the game.
+struct Work {
+    shared: Arc<Shared>,
+    quit: Arc<AtomicBool>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Work {
+    fn start(env: &Env, waits: bool) -> Work {
+        let (env, shared, quit) = (env.clone(), Arc::new(Shared::default()), Arc::new(AtomicBool::new(false)));
+        shared.lock().waits = waits;
+        let thread = {
+            let (shared, quit) = (Arc::clone(&shared), Arc::clone(&quit));
+            std::thread::spawn(move || flow::work_guarded(&env, &shared, &quit))
+        };
+        Work { shared, quit, thread }
+    }
+}
+
+fn run_window(removes: bool, updates: bool) {
     flow::start_clock();
+    let env = Env::product();
+    let exe = sys::exe_path().1;
+    let places = Places::product();
+    let installed = places.as_ref().map_or(Installed::Same, |p| install::installed(p, &exe, &env.version, &env.build));
+    // Without this window the Vigil beside the clock goes on.
+    let waits = installed == Installed::This && places.as_ref().is_some_and(install::starts_with_windows);
+    let mut ask = places.and_then(|places| {
+        let waiting = background::NAME.to_string();
+        let source = Some(update::Source::product());
+        let setting = Setting { places, exe: exe.clone(), version: env.version.clone(), waiting, source };
+        match (removes, updates) {
+            (true, _) => Some(Ask::removing(&setting)),
+            (_, true) => Ask::updating(&setting),
+            _ => Ask::at_start(&setting, &installed),
+        }
+    });
 
     let scale = sys::GetDpiForSystem() as f32 / 96.0;
     INPUT.with_borrow_mut(|i| i.scale = scale);
@@ -134,14 +183,9 @@ fn run_window() {
     let mut renderer = Renderer::new();
     let mut fonts = Fonts::new();
 
-    let env = Env::product();
     let logs = env.data_dir.join("logs");
-    let shared = Arc::new(Shared::default());
-    let quit = Arc::new(AtomicBool::new(false));
-    let worker = {
-        let (shared, quit) = (Arc::clone(&shared), Arc::clone(&quit));
-        std::thread::spawn(move || flow::work_guarded(&env, &shared, &quit))
-    };
+    let mut work = ask.is_none().then(|| Work::start(&env, waits));
+    let mut then = None;
     sys::show(hwnd);
     sys::SetForegroundWindow(hwnd);
 
@@ -152,7 +196,7 @@ fn run_window() {
             break;
         }
         let now = flow::now_sec();
-        let snap = shared.snapshot();
+        let snap = work.as_ref().map(|w| w.shared.snapshot()).unwrap_or_default();
         // Success closes on its own after a short moment.
         if snap.finished && snap.success && now - snap.finished_at > 3.2 {
             break;
@@ -166,15 +210,44 @@ fn run_window() {
         renderer.begin(pw, ph, scale, true);
         fonts.set_scale(scale);
         let (mx, my) = INPUT.with_borrow(|i| (i.mx, i.my));
-        let buttons =
-            view::draw_frame(&mut renderer, &mut fonts, &snap, now, opened_at, mx, my, vigil_launcher::VERSION);
+        let buttons = match &ask {
+            Some(a) => view::draw_page(&mut renderer, &mut fonts, &a.page, now, opened_at, (mx, my), &env.version),
+            None => view::draw_frame(&mut renderer, &mut fonts, &snap, now, opened_at, mx, my, &env.version),
+        };
         renderer.end();
         sys::SwapBuffers(dc);
 
-        let clicked = INPUT.with_borrow_mut(|i| {
+        let (clicked, enter) = INPUT.with_borrow_mut(|i| {
             i.buttons = buttons;
-            std::mem::take(&mut i.clicked).then(|| button_at(&i.buttons, i.mx, i.my)).flatten()
+            let clicked = std::mem::take(&mut i.clicked).then(|| button_at(&i.buttons, i.mx, i.my)).flatten();
+            (clicked, std::mem::take(&mut i.enter))
         });
+        if let Some(a) = &mut ask {
+            // Enter does what the page suggests, but never removes anything.
+            let id = clicked.or((enter && !a.page.removes).then_some(BUTTON_DO));
+            let next = match id {
+                Some(id) => a.clicked(id),
+                None => a.poll(),
+            };
+            match next {
+                Next::Stay => {}
+                Next::Close => break,
+                Next::Open(address) => {
+                    sys::shell_open(Path::new(&address));
+                    break;
+                }
+                Next::Start(program) => {
+                    then = Some((program, None));
+                    break;
+                }
+                Next::Connect => {
+                    ask = None;
+                    work = Some(Work::start(&env, waits));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(12));
+            continue;
+        }
         match clicked {
             Some(BUTTON_CLOSE) => break,
             Some(BUTTON_LOGS) => sys::shell_open(&logs),
@@ -182,16 +255,25 @@ fn run_window() {
         }
         std::thread::sleep(Duration::from_millis(if snap.finished { 16 } else { 12 }));
     }
-    quit.store(true, Ordering::SeqCst);
-    fonts.release_graphics();
+    if let Some(w) = &work {
+        w.quit.store(true, Ordering::SeqCst);
+        if waits && !background::is_waiting(background::NAME) {
+            then = Some((exe, Some("--background")));
+        }
+    }
+    fonts.release_graphics(&mut renderer);
     renderer.release_resources();
     sys::wglMakeCurrent(0, 0);
     sys::wglDeleteContext(rc);
     sys::ReleaseDC(hwnd, dc);
     sys::DestroyWindow(hwnd);
-    if shared.lock().finished {
-        let _ = worker.join();
-        std::process::exit(0);
+    if let Some((program, argument)) = then {
+        background::start(&program, argument);
+    }
+    if let Some(w) = work
+        && w.shared.lock().finished
+    {
+        let _ = w.thread.join();
     }
     // Closed while the worker is still waiting on the game: nothing left to clean up in this process, so
     // leave without waiting for those (up to two-minute) waits.

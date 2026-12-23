@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::Text;
-use vigil_detection::session::Alert;
+use vigil_detection::session::{Alert, ConfidencePoint};
 use vigil_detection::types::game_context_name;
 use vigil_ui::anim::{Spring, ease, motion, motion_level};
 use vigil_ui::cpp::{clampf, minf};
@@ -19,15 +19,17 @@ use crate::common::{sparkline, trend_label};
 use crate::host::{self, Host};
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{lh, s, tw, txt, txta};
-use crate::suspicion::{Briefing, HaloStyle, Tier, marks_of, player_halo, suspicion_label, tier_of};
+use crate::suspicion::{Briefing, HaloStyle, PlayerMarks, Tier, marks_of, player_halo, suspicion_label, tier_of};
 
 const ACTIVATION_LIFE: f32 = 7.5;
 const NOTICE_LIFE: f32 = 2.4;
 const BRIEFING_LIFE: f32 = 7.5;
 const BRIEFING_ROWS: i32 = 4;
 const MAX_TOASTS: i32 = 3;
-const TOAST_W: f32 = 364.0;
-const TOAST_H: f32 = 112.0;
+/// The two sizes of a notification (`ui.toastSize`): compact, two lines, and detailed.
+const TOAST_SIZE: [(f32, f32); 2] = [(304.0, 54.0), (364.0, 112.0)];
+const TOAST_MARGIN: f32 = 18.0;
+const TOAST_GAP: f32 = 10.0;
 
 #[derive(Clone, Debug, Default)]
 struct Toast {
@@ -63,6 +65,7 @@ pub struct HudCtx<'a> {
     pub now: f64,
     pub life_sec: f32,
     pub position: i32,
+    pub detailed: bool,
     pub menu_key: String,
     pub show_toasts: bool,
 }
@@ -88,6 +91,149 @@ impl Default for Hud {
             last_life: 6.0,
         }
     }
+}
+
+/// Where the notification in `slot` stands on the screen (`ui.toastPosition`: top right, top left, bottom right, bottom
+/// left).
+pub fn toast_rect(ui: &Ui, position: i32, detailed: bool, slot: i32) -> Rect {
+    let (w, h) = TOAST_SIZE[usize::from(detailed)];
+    let stack = TOAST_MARGIN + slot as f32 * (h + TOAST_GAP);
+    let right = position == 0 || position == 2;
+    Rect::new(
+        if right { ui.r.width() - w - TOAST_MARGIN } else { TOAST_MARGIN },
+        if position >= 2 { ui.r.height() - stack - h } else { stack },
+        w,
+        h,
+    )
+}
+
+/// What a notification says: a player's, or the sample of the first start.
+pub struct AlertCard<'a> {
+    pub key: &'a [u8],
+    pub name: &'a str,
+    /// The check that fired last, and how many others did.
+    pub check: &'a str,
+    pub others: usize,
+    pub summary: &'a str,
+    pub count: i32,
+    pub confidence: f32,
+    pub first_confidence: f32,
+    pub marks: PlayerMarks,
+    pub born: f64,
+    pub updated: f64,
+    /// The confidence so far and the engine's time now; the last minute is shown.
+    pub history: Option<(&'a [ConfidencePoint], f64)>,
+    pub menu_key: &'a str,
+    pub detailed: bool,
+    /// How much of the time on screen is left (1 to 0).
+    pub left: f32,
+}
+
+impl std::fmt::Debug for AlertCard<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "AlertCard({})", self.name)
+    }
+}
+
+/// Draws one notification.
+pub fn draw_alert_card(ui: &mut Ui, h: &mut dyn Host, bx: Rect, alpha: f32, a: &AlertCard<'_>) {
+    let t = ui.th();
+    let sev = t.severity(a.confidence);
+    let bump = motion::pulse(ui.time, a.updated) * if a.updated > a.born { 1.0 } else { 0.0 };
+    let check = if a.others > 0 { format!("{} +{}", a.check, a.others) } else { a.check.to_string() };
+    if !a.detailed {
+        return draw_compact_card(ui, h, bx, alpha, a, &check, bump);
+    }
+
+    ui.r.push_alpha(alpha);
+    ui.r.shadow(bx, 16.0, 30.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.18 } else { 0.55 }), 12.0, 0.0);
+    ui.r.round_rect_gradient(bx, 16.0, t.surface_raised.lighter(if t.light { 0.0 } else { 0.035 }), t.surface_raised);
+    ui.r.round_rect_stroke(bx, 16.0, 1.0, t.border_strong.mix(&sev, 0.25 + 0.5 * bump));
+
+    let hs = HaloStyle {
+        confidence: a.confidence,
+        marks: a.marks,
+        pulse_at: a.updated,
+        cutout: t.surface_raised,
+        ..HaloStyle::default()
+    };
+    player_halo(
+        ui,
+        h,
+        mix_id(hash_id("toast-halo"), hash_bytes(a.key)),
+        a.key,
+        a.name.as_bytes(),
+        Rect::new(bx.x + 14.0, bx.y + 16.0, 50.0, 50.0),
+        &hs,
+    );
+
+    let tx = bx.x + 76.0;
+    txta(ui, ty::OVERLINE, tx, bx.y + 15.0, &format!("DETECTION \u{b7} {check}"), sev, Align::Left, bx.w - 140.0);
+    if a.count > 1 {
+        let cnt = format!("\u{d7}{}", a.count);
+        let cw = chip_width(ui, &cnt);
+        chip(ui, Rect::new(bx.r() - cw - 14.0, bx.y + 11.0, cw, 19.0), &cnt, sev, false);
+    }
+    let nw = txta(ui, ty::TITLE, tx, bx.y + 31.0, a.name, t.text, Align::Left, bx.w - 180.0);
+    let mut lx = tx + nw + 8.0;
+    if a.marks.confirmed && lx + 20.0 < bx.r() - 14.0 {
+        draw_icon(&mut ui.r, Icon::ShieldCheck, lx, bx.y + 33.0, 16.0, t.verdict, 1.7);
+        lx += 22.0;
+    }
+    trend_label(ui, lx, bx.y + 35.0, a.confidence - a.first_confidence, false);
+    txta(ui, ty::SMALL, tx, bx.y + 56.0, a.summary, t.text_muted, Align::Left, bx.w - 90.0);
+
+    if let Some((history, t1)) = a.history {
+        let chart = Rect::new(bx.x + 16.0, bx.y + 78.0, 120.0, 18.0);
+        sparkline(ui, chart, history, t1 - 60e3, t1, sev.alpha(0.9), true);
+    }
+    let hint = "Investigate";
+    let hw = tw(ui, ty::CAPTION, hint);
+    let kw = keycap_width(ui, a.menu_key);
+    let hx = bx.r() - 16.0 - hw - kw - 8.0;
+    keycap(ui, Rect::new(hx, bx.y + 80.0, kw, 20.0), a.menu_key);
+    txt(ui, ty::CAPTION, hx + kw + 8.0, bx.y + 83.0, hint, t.text_muted);
+    if a.left > 0.01 {
+        ui.r.round_rect(Rect::new(bx.x + 18.0, bx.b() - 5.0, (bx.w - 36.0) * a.left, 2.0), 1.0, sev.alpha(0.45));
+    }
+    ui.r.pop_alpha();
+}
+
+/// Who, which check, and what they did: two lines.
+fn draw_compact_card(ui: &mut Ui, h: &mut dyn Host, bx: Rect, alpha: f32, a: &AlertCard<'_>, check: &str, bump: f32) {
+    let t = ui.th();
+    let sev = t.severity(a.confidence);
+    ui.r.push_alpha(alpha);
+    ui.r.shadow(bx, 14.0, 22.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.16 } else { 0.5 }), 8.0, 0.0);
+    ui.r.round_rect_gradient(bx, 14.0, t.surface_raised.lighter(if t.light { 0.0 } else { 0.035 }), t.surface_raised);
+    ui.r.round_rect_stroke(bx, 14.0, 1.0, t.border_strong.mix(&sev, 0.25 + 0.5 * bump));
+    let hs = HaloStyle {
+        confidence: a.confidence,
+        marks: a.marks,
+        pulse_at: a.updated,
+        cutout: t.surface_raised,
+        ..HaloStyle::default()
+    };
+    let id = mix_id(hash_id("toast-halo"), hash_bytes(a.key));
+    player_halo(ui, h, id, a.key, a.name.as_bytes(), Rect::new(bx.x + 9.0, bx.y + 8.0, 38.0, 38.0), &hs);
+
+    let (tx, right) = (bx.x + 57.0, bx.r() - 14.0);
+    let mut cx = right;
+    if a.count > 1 {
+        cx -= txta(ui, ty::SMALL, right, bx.y + 9.0, &format!("\u{d7}{}", a.count), t.text_faint, Align::Right, 0.0)
+            + 6.0;
+    }
+    cx -= txta(ui, ty::SMALL_STRONG, cx, bx.y + 9.0, check, sev, Align::Right, 0.0) + 10.0;
+    let mark = if a.marks.confirmed { 20.0 } else { 0.0 };
+    let nw = txta(ui, ty::BODY_STRONG, tx, bx.y + 8.0, a.name, t.text, Align::Left, cx - tx - mark);
+    if a.marks.confirmed {
+        draw_icon(&mut ui.r, Icon::ShieldCheck, tx + nw + 6.0, bx.y + 10.0, 14.0, t.verdict, 1.7);
+    }
+    txta(ui, ty::SMALL, tx, bx.y + 28.0, a.summary, t.text_muted, Align::Left, right - tx);
+    if a.left > 0.01 {
+        ui.r.round_rect(Rect::new(bx.x + 16.0, bx.b() - 4.0, (bx.w - 32.0) * a.left, 2.0), 1.0, sev.alpha(0.45));
+    }
+    ui.r.pop_alpha();
 }
 
 impl std::fmt::Debug for HudCtx<'_> {
@@ -208,7 +354,6 @@ impl Hud {
         let checks = c.e.checks();
         let right = c.position == 0 || c.position == 2;
         let bottom = c.position >= 2;
-        let (margin, gap) = (18.0f32, 10.0f32);
 
         for tt in &mut self.toasts {
             if tt.leaving < 0.0 && c.now - tt.updated > f64::from(Hud::life_of(tt, c.life_sec)) {
@@ -226,15 +371,13 @@ impl Hud {
                 }
                 continue;
             }
-            let ui = &mut *c.ui;
-            let stack_y = margin + slot as f32 * (TOAST_H + gap);
-            let target_y = if bottom { ui.r.height() - stack_y - TOAST_H } else { stack_y };
-            let dt = ui.dt;
+            let place = toast_rect(c.ui, c.position, c.detailed, slot);
+            let dt = c.ui.dt;
             let tt = &mut self.toasts[i];
             if !tt.y.initialized {
-                tt.y.snap(target_y);
+                tt.y.snap(place.y);
             }
-            let yy = tt.y.step(target_y, dt, motion::REFLOW.stiffness, motion::REFLOW.damping);
+            let yy = tt.y.step(place.y, dt, motion::REFLOW.stiffness, motion::REFLOW.damping);
             if !tt.x.initialized {
                 tt.x.snap(1.0);
             }
@@ -246,102 +389,66 @@ impl Hud {
                 slide = k * k * 0.35;
             }
             let tt = tt.clone();
-            let travel_x = (TOAST_W + margin + 12.0) * slide * if motion_level() > 0.99 { 1.0 } else { 0.0 };
-            let x = if right { ui.r.width() - TOAST_W - margin + travel_x } else { margin - travel_x };
-            let bx = Rect::new(x, yy, TOAST_W, TOAST_H);
-            let sev = t.severity(tt.confidence);
-            let bump = motion::pulse(c.now, tt.updated) * if tt.updated > tt.born { 1.0 } else { 0.0 };
-
-            ui.r.push_alpha(alpha);
-            ui.r.shadow(bx, 16.0, 30.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.18 } else { 0.55 }), 12.0, 0.0);
-            ui.r.round_rect_gradient(
-                bx,
-                16.0,
-                t.surface_raised.lighter(if t.light { 0.0 } else { 0.035 }),
-                t.surface_raised,
-            );
-            ui.r.round_rect_stroke(bx, 16.0, 1.0, t.border_strong.mix(&sev, 0.25 + 0.5 * bump));
-
-            let marks = marks_of(c.e, c.host, &tt.player_key);
-            let hs = HaloStyle {
-                confidence: tt.confidence,
-                marks,
-                pulse_at: tt.updated,
-                cutout: t.surface_raised,
-                ..HaloStyle::default()
-            };
-            player_halo(
-                c.ui,
-                c.host,
-                mix_id(hash_id("toast-halo"), hash_bytes(&tt.player_key)),
-                &tt.player_key,
-                &tt.name,
-                Rect::new(bx.x + 14.0, bx.y + 16.0, 50.0, 50.0),
-                &hs,
-            );
-            let ui = &mut *c.ui;
+            let travel_x = (place.w + TOAST_MARGIN + 12.0) * slide * if motion_level() > 0.99 { 1.0 } else { 0.0 };
+            let bx = Rect::new(place.x + if right { travel_x } else { -travel_x }, yy, place.w, place.h);
 
             let check_name = if tt.check >= 0 && (tt.check as usize) < checks.len() {
                 checks[tt.check as usize].base.name
             } else {
                 "Detection"
             };
-            let mut over = format!("DETECTION \u{b7} {check_name}");
-            if tt.checks.len() > 1 {
-                over += &format!(" +{}", tt.checks.len() - 1);
-            }
-            let tx = bx.x + 76.0;
-            txta(ui, ty::OVERLINE, tx, bx.y + 15.0, &over, sev, Align::Left, TOAST_W - 140.0);
-            if tt.count > 1 {
-                let cnt = format!("\u{d7}{}", tt.count);
-                let cw = chip_width(ui, &cnt);
-                chip(ui, Rect::new(bx.r() - cw - 14.0, bx.y + 11.0, cw, 19.0), &cnt, sev, false);
-            }
-            let nw = txta(ui, ty::TITLE, tx, bx.y + 31.0, &s(&tt.name), t.text, Align::Left, TOAST_W - 180.0);
-            let mut lx = tx + nw + 8.0;
-            if marks.confirmed && lx + 20.0 < bx.r() - 14.0 {
-                draw_icon(&mut ui.r, Icon::ShieldCheck, lx, bx.y + 33.0, 16.0, t.verdict, 1.7);
-                lx += 22.0;
-            }
-            trend_label(ui, lx, bx.y + 35.0, tt.confidence - tt.first_confidence, false);
-            txta(ui, ty::SMALL, tx, bx.y + 56.0, &s(&tt.summary), t.text_muted, Align::Left, TOAST_W - 90.0);
-
-            if let Some(ri) = c.e.session().find(&tt.player_key) {
+            let history = c.e.session().find(&tt.player_key).and_then(|ri| {
                 let rec = c.e.session().player(ri);
-                if tt.check >= 0 && (tt.check as usize) < rec.checks.len() {
-                    let t1 = c.e.last_time_ms();
-                    sparkline(
-                        ui,
-                        Rect::new(bx.x + 16.0, bx.y + 78.0, 120.0, 18.0),
-                        &rec.checks[tt.check as usize].history,
-                        t1 - 60e3,
-                        t1,
-                        sev.alpha(0.9),
-                        true,
-                    );
-                }
-            }
-            let hint = "Investigate";
-            let hw = tw(ui, ty::CAPTION, hint);
-            let kw = keycap_width(ui, &c.menu_key);
-            let hx = bx.r() - 16.0 - hw - kw - 8.0;
-            keycap(ui, Rect::new(hx, bx.y + 80.0, kw, 20.0), &c.menu_key);
-            txt(ui, ty::CAPTION, hx + kw + 8.0, bx.y + 83.0, hint, t.text_muted);
-            let f = clampf(1.0 - (c.now - tt.updated) as f32 / Hud::life_of(&tt, c.life_sec), 0.0, 1.0);
-            if f > 0.01 {
-                ui.r.round_rect(Rect::new(bx.x + 18.0, bx.b() - 5.0, (bx.w - 36.0) * f, 2.0), 1.0, sev.alpha(0.45));
-            }
-            ui.r.pop_alpha();
+                let check = usize::try_from(tt.check).ok().and_then(|n| rec.checks.get(n))?;
+                Some((&check.history[..], c.e.last_time_ms()))
+            });
+            let card = AlertCard {
+                key: &tt.player_key,
+                name: &s(&tt.name),
+                check: check_name,
+                others: tt.checks.len().saturating_sub(1),
+                summary: &s(&tt.summary),
+                count: tt.count,
+                confidence: tt.confidence,
+                first_confidence: tt.first_confidence,
+                marks: marks_of(c.e, c.host, &tt.player_key),
+                born: tt.born,
+                updated: tt.updated,
+                history,
+                menu_key: &c.menu_key,
+                detailed: c.detailed,
+                left: clampf(1.0 - (c.now - tt.updated) as f32 / Hud::life_of(&tt, c.life_sec), 0.0, 1.0),
+            };
+            draw_alert_card(c.ui, c.host, bx, alpha, &card);
             slot += 1;
         }
-        if hidden > 0 {
-            let ui = &mut *c.ui;
+        // Below them: how many more there are, and with compact ones the key that opens the newest.
+        let ui = &mut *c.ui;
+        let next = toast_rect(ui, c.position, c.detailed, slot);
+        let (y, shown) = (if bottom { next.b() - 24.0 } else { next.y }, self.toasts.iter().any(|tt| tt.leaving < 0.0));
+        let screen = ui.r.width();
+        let at = |w: f32| Rect::new(if right { screen - TOAST_MARGIN - w } else { TOAST_MARGIN }, y, w, 24.0);
+        if !c.detailed {
+            let id = hash_id("toast-key");
+            ui.value(id, 0.0);
+            let k = ui.anim(id, if shown { 1.0 } else { 0.0 }, motion::SELECT);
+            let newest = self.toasts.iter().find(|tt| tt.leaving < 0.0).or(self.toasts.front());
+            if let (Some(tt), true) = (newest, k > 0.01) {
+                let more = if hidden > 0 { format!(" \u{b7} {hidden} more") } else { String::new() };
+                let text = format!("opens {}{more}", s(&tt.name));
+                let kw = keycap_width(ui, &c.menu_key);
+                let pill = at(kw + tw(ui, ty::CAPTION, &text) + 21.0);
+                ui.r.push_alpha(k);
+                ui.r.round_rect(pill, 12.0, t.surface_raised);
+                ui.r.round_rect_stroke(pill, 12.0, 1.0, t.border_strong);
+                keycap(ui, Rect::new(pill.x + 4.0, pill.y + 2.0, kw, 20.0), &c.menu_key);
+                let l = lh(ui, ty::CAPTION);
+                txt(ui, ty::CAPTION, pill.x + kw + 11.0, pill.cy() - l * 0.5, &text, t.text_muted);
+                ui.r.pop_alpha();
+            }
+        } else if hidden > 0 {
             let more = format!("+{hidden} more \u{b7} open Vigil");
-            let w = tw(ui, ty::CAPTION, &more) + 22.0;
-            let stack_y = margin + slot as f32 * (TOAST_H + gap);
-            let y = if bottom { ui.r.height() - stack_y - 24.0 } else { stack_y };
-            let x = if right { ui.r.width() - margin - w } else { margin };
-            let pill = Rect::new(x, y, w, 24.0);
+            let pill = at(tw(ui, ty::CAPTION, &more) + 22.0);
             ui.r.round_rect(pill, 12.0, t.surface_raised);
             ui.r.round_rect_stroke(pill, 12.0, 1.0, t.border_strong);
             let l = lh(ui, ty::CAPTION);

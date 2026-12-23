@@ -14,7 +14,10 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Patches `SwapBuffers` import-table slots inside the game | Draws the interface inside the game's frame | **No** for an in-game overlay; it is an IAT patch, not inline code patching |
 | Subclasses the game window (`SetWindowLongPtr`) | Routes keyboard and mouse to the menu | **No** for an in-game menu |
 | Defines small Java classes in the game's JVM | Hosts the menu screen and schedules work on the game thread | **No** |
-| HTTPS requests (identity tools only) | Denickers | Yes — off by default (since 1.0-dev.37 the skin denicker too): the skin denicker asks Mojang, the number denicker Bordic; only for nicked players |
+| Starts with Windows (`HKCU\…\Run`), if the user ticks it when installing | To connect when the game starts | Yes — a box in the first window, a switch in the menu beside the clock and in Task Manager. Named, visible, no service, no scheduled task |
+| Copies its program to `%LOCALAPPDATA%\Programs\Vigil`, if the user installs it | One place, an entry in the Start menu and in Windows' list of apps | Yes — "Only this time" installs nothing |
+| Replaces its program with a downloaded one | Updates | Yes — asked before the first look and again before each update. Only a version that is newer, signed with Vigil's key and passes its own self-check is taken ([INSTALLING.md](plans/INSTALLING.md) I8–I11). A build without a key has no such function |
+| HTTPS requests (identity tools; the look for a new version) | Denickers | Yes — off by default (since 1.0-dev.37 the skin denicker too): the skin denicker asks Mojang, the number denicker Bordic; only for nicked players |
 
 ## Changes made in this pass
 
@@ -29,7 +32,7 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Success reporting | Message box as soon as `LoadLibrary` returned | Named event signaled by the DLL after its first rendered frame; failures signaled the same way | No OS popups; honest status |
 | Elevation | Unspecified | Application manifest: `asInvoker`, DPI-aware, Windows 10/11 | Never asks for administrator rights |
 | Metadata | Version info on both binaries | Full VERSIONINFO (company, product, description, original filename) on `Vigil.exe` and `Vigil.dll`, generated from `version.yaml` | Reputation systems can identify the product consistently |
-| Network | None | WinHTTP (a Windows component), HTTPS only, two documented endpoints, generic user agent, no cookies | No bundled network stack; traffic is explainable |
+| Network | None | WinHTTP (a Windows component), HTTPS only, three documented endpoints (Mojang, Bordic, this project's releases on GitHub), generic user agent, no cookies | No bundled network stack; traffic is explainable |
 | Logs | `vigil/logs` beside the DLL | `%LOCALAPPDATA%\Vigil\logs`, readable text | Every action is inspectable |
 | Release | Zip | `Vigil.exe` + published SHA-256 | Users can verify what they downloaded |
 
@@ -56,7 +59,9 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
    the release) so a submitted hash always matches what users download.
 4. **Never add**: packers, string encryption, anti-debugging, sandbox checks, self-deletion,
    randomized file names, `%TEMP%` drops, or process-hollowing techniques. Each of these trades a
-   short-term detection miss for a long-term reputation loss.
+   short-term detection miss for a long-term reputation loss. (Removing Vigil moves the running `Vigil.exe` to the Temp
+   folder, because Windows does not delete a running program; there it is never started, and no helper program or script
+   takes part.)
 5. **Explain it to users** (README → "Antivirus"): what Vigil does, where it writes, and how to
    verify the download.
 

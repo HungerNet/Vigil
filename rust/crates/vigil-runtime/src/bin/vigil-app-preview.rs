@@ -5,6 +5,9 @@
 //! command line and printed lines are those of the C++ preview that made their frozen references.
 //!
 //!   vigil-app-preview                       an interactive window (Esc closes and opens the interface)
+//!   vigil-app-preview --shot … --soft       in memory, without a graphics card
+//!   vigil-app-preview --shot … --both       in memory and on the graphics card: the first is written, the second must be close
+//!   vigil-app-preview … --core V            with modern OpenGL of version V (32 for 3.2), in a context that has only that
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
 //!   vigil-app-preview --declarations out.txt
 //!
@@ -19,7 +22,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use vigil_app::host::{ActivityKind, FaceTexture, LiveState, RuntimeStatus, SignalStatus, TraceInfo};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
-use vigil_runtime::declarations::{dump, register_engine_settings, register_interface_settings};
+use vigil_runtime::declarations::{
+    dump, register_engine_settings, register_interface_settings, register_runtime_settings,
+};
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
 use vigil_runtime::registry::{SettingType, Settings};
@@ -30,8 +35,12 @@ use vigil_runtime::ui_driver::{Cursor, EngineRef, UiDriver};
 use vigil_runtime::ui_host::{self, Host};
 use vigil_runtime::{clock, log, utilities};
 use vigil_services::service::{Config, FetchResult};
+use vigil_ui::draw::{Backend, DrawList, Frame, Shape, Texture, Vertex};
+use vigil_ui::gl::Gl;
+use vigil_ui::soft::Soft;
+use vigil_ui::stage::{Place, Stage};
 use vigil_ui::sys::*;
-use vigil_ui::{gfx, png, sys};
+use vigil_ui::{png, sys};
 
 // ── The simulated arena ──────────────────────────────────────────────────────────────────────────
 
@@ -387,7 +396,7 @@ impl Arena {
 // ── The host ─────────────────────────────────────────────────────────────────────────────────────
 
 /// `makeFaceTexture`: a deterministic pixel-art face (8×8 in the skin layout).
-fn make_face_texture(name: &[u8]) -> u32 {
+fn make_face_texture(name: &[u8], stage: Option<&mut Stage>) -> u32 {
     let h = name.iter().fold(2_166_136_261u32, |h, &c| (h ^ u32::from(c)).wrapping_mul(16_777_619));
     let pick = |shift: u32, n: u32| ((h >> shift) % n) as usize;
     const SKINS: [[u8; 3]; 5] = [[236, 188, 156], [214, 160, 120], [170, 120, 84], [120, 82, 58], [246, 210, 182]];
@@ -416,7 +425,10 @@ fn make_face_texture(name: &[u8]) -> u32 {
     let mouth = [(f64::from(sk[0]) * 0.6) as u8, (f64::from(sk[1]) * 0.45) as u8, (f64::from(sk[2]) * 0.45) as u8];
     put(11, 14, mouth);
     put(12, 14, mouth);
-    gfx::create_texture_rgba(64, 64, &px)
+    match stage {
+        Some(s) => s.texture(64, 64, &px),
+        None => vigil_ui::gl1::create_texture_rgba(64, 64, &px),
+    }
 }
 
 /// `PreviewHost`, with what the C++ preview keeps in singletons: the settings and the services.
@@ -426,6 +438,8 @@ struct Preview {
     engine: EngineHost,
     marks: PathBuf,
     faces: HashMap<Vec<u8>, u32>,
+    /// What is drawn on; None: the window.
+    stage: Option<Stage>,
     /// The host actions the workflows compare (report, folders, new session, trace).
     actions: Vec<Vec<u8>>,
 }
@@ -489,7 +503,7 @@ impl Host for Preview {
     }
     fn player_face(&mut self, key: &[u8]) -> Option<FaceTexture> {
         let name = self.engine.query_players().iter().find(|p| p.key == key)?.name.clone();
-        let texture = *self.faces.entry(key.to_vec()).or_insert_with(|| make_face_texture(&name));
+        let texture = *self.faces.entry(key.to_vec()).or_insert_with(|| make_face_texture(&name, self.stage.as_mut()));
         Some(FaceTexture { texture, ..FaceTexture::default() })
     }
     fn trace_info(&self) -> TraceInfo {
@@ -551,41 +565,21 @@ fn seed_demo_services(p: &Preview, config: &Arc<Mutex<Config>>) {
     });
 }
 
+/// Four corners with their colours.
+type Quad = [([f32; 2], [f32; 3]); 4];
+
 /// `drawWorld`: a procedural world behind the interface, so the backdrop blur has something to work with.
-fn draw_world(w: i32, h: i32, t_sec: f64, clear: bool) {
-    glViewport(0, 0, w, h);
-    if clear {
-        glClearColor(0.0, 0.0, 0.0, 1.0);
-        glClear(COLOR_BUFFER_BIT);
-    }
-    glMatrixMode(PROJECTION);
-    glLoadIdentity();
-    glOrtho(0.0, f64::from(w), f64::from(h), 0.0, -1.0, 1.0);
-    glMatrixMode(MODELVIEW);
-    glLoadIdentity();
-    glDisable(TEXTURE_2D);
-    glDisable(BLEND);
+fn world(w: i32, h: i32, t_sec: f64) -> Vec<Quad> {
     let (fw, fh) = (w as f32, h as f32);
-    let quad = |x0: f32, y0: f32, x1: f32, y1: f32| {
-        glBegin(QUADS);
-        glVertex2f(x0, y0);
-        glVertex2f(x1, y0);
-        glVertex2f(x1, y1);
-        glVertex2f(x0, y1);
-        glEnd();
+    let mut out = Vec::new();
+    let (above, below) = ([0.42, 0.62, 0.92], [0.75, 0.86, 0.98]);
+    out.push([([0.0, 0.0], above), ([fw, 0.0], above), ([fw, fh * 0.62], below), ([0.0, fh * 0.62], below)]);
+    let mut quad = |c: [f32; 3], x0: f32, y0: f32, x1: f32, y1: f32| {
+        out.push([([x0, y0], c), ([x1, y0], c), ([x1, y1], c), ([x0, y1], c)]);
     };
-    glBegin(QUADS);
-    glColor3f(0.42, 0.62, 0.92);
-    glVertex2f(0.0, 0.0);
-    glVertex2f(fw, 0.0);
-    glColor3f(0.75, 0.86, 0.98);
-    glVertex2f(fw, fh * 0.62);
-    glVertex2f(0.0, fh * 0.62);
-    glEnd();
     // The sun.
-    glColor3f(1.0, 0.96, 0.82);
     let (sx, sy, ss) = (fw * 0.72, fh * 0.18, fh * 0.06);
-    quad(sx - ss, sy - ss, sx + ss, sy + ss);
+    quad([1.0, 0.96, 0.82], sx - ss, sy - ss, sx + ss, sy + ss);
     // Blocky terrain.
     const COLS: i32 = 48;
     let bw = fw / COLS as f32;
@@ -593,18 +587,38 @@ fn draw_world(w: i32, h: i32, t_sec: f64, clear: bool) {
         let i = i as f32;
         let hh = fh * (0.22 + 0.08 * (i * 0.45).sin() + 0.05 * (i * 1.7 + 1.3).sin());
         let top = ((fh - hh) / bw).floor() * bw;
-        glColor3f(0.36, 0.62, 0.25);
-        quad(i * bw, top, (i + 1.0) * bw, top + bw);
-        glColor3f(0.48, 0.34, 0.22);
-        quad(i * bw, top + bw, (i + 1.0) * bw, fh);
+        quad([0.36, 0.62, 0.25], i * bw, top, (i + 1.0) * bw, top + bw);
+        quad([0.48, 0.34, 0.22], i * bw, top + bw, (i + 1.0) * bw, fh);
     }
     // A few "players".
     for i in 0..4 {
         let f = i as f32;
         let px = fw * (0.2 + 0.18 * f) + 20.0 * ((t_sec + f64::from(i)).sin() as f32);
         let py = fh * 0.58;
-        glColor3f(0.2 + 0.15 * f, 0.25, 0.55 - 0.1 * f);
-        quad(px, py, px + 18.0, py + 54.0);
+        quad([0.2 + 0.15 * f, 0.25, 0.55 - 0.1 * f], px, py, px + 18.0, py + 54.0);
+    }
+    out
+}
+
+fn draw_world(w: i32, h: i32, t_sec: f64, clear: bool, place: Place, soft: Option<&Soft>, card: &mut Gl) {
+    let mut list = DrawList::default();
+    for q in world(w, h, t_sec) {
+        list.open();
+        list.vertices.extend(q.map(|(pos, [r, g, b])| Vertex { pos, uv: [0.0; 2], color: [r, g, b, 1.0] }));
+        list.close(Shape::Quads, Texture::None, None);
+    }
+    let frame = Frame { width: w, height: h, to_window: false, list: &list, textures: &[] };
+    if let Some(s) = soft.filter(|_| place.memory()) {
+        let mut canvas = s.canvas();
+        canvas.clear([0, 0, 0, 255]);
+        canvas.draw(&frame);
+    }
+    if place.card() {
+        if clear {
+            glClearColor(0.0, 0.0, 0.0, 1.0);
+            glClear(COLOR_BUFFER_BIT);
+        }
+        card.draw(&frame);
     }
 }
 
@@ -728,7 +742,8 @@ struct Options {
     fixed_clock: bool,
     data: String,
     restart_at: i32,
-    require_fbo: bool,
+    place: Place,
+    core: Option<i32>,
     declarations: String,
     reference: bool,
 }
@@ -808,7 +823,9 @@ fn parse_options() -> Result<Options, u8> {
             "--fixed-clock" => o.fixed_clock = true,
             "--data" => o.data = next(),
             "--restart-at" => o.restart_at = atoi(&next()),
-            "--require-fbo" => o.require_fbo = true,
+            "--soft" => o.place = Place::Memory,
+            "--both" => o.place = Place::Both,
+            "--core" => o.core = Some(atoi(&next())),
             "--declarations" => o.declarations = next(),
             "--reference" => {
                 o.reference = true;
@@ -973,6 +990,7 @@ fn render_interface(ui: &mut UiDriver, p: &mut Preview, (w, h): (i32, i32), now:
 // ── Main ─────────────────────────────────────────────────────────────────────────────────────────
 
 fn main() -> ExitCode {
+    sys::limit_memory(1024);
     let o = match parse_options() {
         Ok(o) => o,
         Err(code) => return ExitCode::from(code),
@@ -1000,12 +1018,17 @@ fn main() -> ExitCode {
         engine: EngineHost::new(),
         marks: tmp.join("marks.json"),
         faces: HashMap::new(),
+        stage: None,
         actions: Vec::new(),
     };
     p.engine.initialize();
-    // The registry in Vigil.dll's order: the engine's settings, then the interface's.
+    // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's. The declarations'
+    // reference is without the runtime's.
     let schema = p.engine.schema().clone();
     register_engine_settings(&mut p.settings, &schema);
+    if o.declarations.is_empty() {
+        register_runtime_settings(&mut p.settings);
+    }
     register_interface_settings(&mut p.settings);
     if !o.declarations.is_empty() {
         return ExitCode::from(u8::from(std::fs::write(&o.declarations, dump(&p.settings)).is_err()));
@@ -1025,6 +1048,7 @@ fn main() -> ExitCode {
     p.set("ui.theme", f64::from(o.theme));
     p.set("ui.accent", f64::from(o.accent));
     p.set("ui.onboarded", if o.onboarding.is_some() { 0.0 } else { 1.0 });
+    p.set("ui.hintsSeen", 127.0);
     p.set("ui.scale", o.scale);
     // Off by default since 1.0-dev.37; the references were recorded with it on, and show its cards at work.
     p.set("identity.skinDenick", 1.0);
@@ -1037,12 +1061,27 @@ fn main() -> ExitCode {
     let _ = std::fs::remove_dir_all(&records);
 
     let (w, h) = o.size;
-    let Some(window) = GlWindow::create(w, h) else {
-        eprintln!("no OpenGL context");
-        return ExitCode::from(77);
-    };
-    ext_load();
-    println!("renderer {} | {} | {}", get_string(VENDOR), get_string(RENDERER), get_string(sys::VERSION));
+    let window = if o.place.card() { GlWindow::with_version(w, h, o.core) } else { None };
+    if o.place.card() {
+        if window.is_none() {
+            eprintln!("no OpenGL context");
+            return ExitCode::from(77);
+        }
+        ext_load();
+        println!("renderer {} | {} | {}", get_string(VENDOR), get_string(RENDERER), get_string(sys::VERSION));
+    }
+    let mut card = Gl::default();
+    if !o.shot.is_empty() {
+        p.stage = Stage::new(o.place, w, h);
+        let Some(stage) = &p.stage else {
+            eprintln!("no framebuffer objects");
+            return ExitCode::from(77);
+        };
+        // In memory only the last frame is drawn: it is the one that is looked at.
+        let (place, soft) = (o.place, stage.soft().clone());
+        soft.canvas().drawing = false;
+        vigil_ui::gfx::set_backend(move || Stage::backend(place, &soft));
+    }
 
     // Fast-forward the arena, so the session has history; its first minute is an earlier game.
     let mut arena = Arena::new();
@@ -1100,6 +1139,10 @@ fn main() -> ExitCode {
         ui.open(&mut p);
     }
     if o.shot.is_empty() {
+        let Some(window) = window else {
+            eprintln!("--soft and --both need --shot");
+            return ExitCode::from(2);
+        };
         // The interactive window: the simulation in real time, 20 ticks a second, until it is closed.
         ui.open_to(&mut p, o.page.as_bytes(), b"", b"", b"");
         window.show();
@@ -1124,7 +1167,7 @@ fn main() -> ExitCode {
                 next_tick += 50.0;
             }
             let size = window.size();
-            draw_world(size.0, size.1, now / 1000.0, false);
+            draw_world(size.0, size.1, now / 1000.0, false, Place::Card, None, &mut card);
             render_interface(&mut ui, &mut p, size, now);
             window.swap_buffers();
             p.settings.tick(now);
@@ -1136,12 +1179,6 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     ui.set_preview_mode(&mut p, true);
-    let (fbo, color_tex) = gfx::create_framebuffer(w, h);
-    if fbo == 0 && o.require_fbo {
-        eprintln!("no framebuffer objects");
-        p.services.shutdown();
-        return ExitCode::from(77);
-    }
     let now_start = if o.fixed_clock { 2.0e6 } else { qpc_ms() };
     let mut now = now_start;
     let epoch_start = if o.fixed_clock { seed_epoch + 90000.0 } else { clock::epoch_ms() };
@@ -1248,25 +1285,48 @@ fn main() -> ExitCode {
                 _ => {}
             }
         }
-        draw_world(w, h, now / 1000.0, o.reference);
-        let before = if failing { gl_state() } else { String::new() };
+        let soft = p.stage.as_ref().map(Stage::soft);
+        if let Some(s) = soft
+            && f == o.frames - 1
+        {
+            s.canvas().drawing = true;
+        }
+        draw_world(w, h, now / 1000.0, o.reference, o.place, soft, &mut card);
+        let before = if failing && o.place.card() { gl_state() } else { String::new() };
         render_interface(&mut ui, &mut p, (w, h), now);
         if failing {
-            let after = gl_state();
+            let after = if o.place.card() { gl_state() } else { String::new() };
             let equal = if before == after { "yes" } else { "no" };
             println!("glstate before {before}\nglstate after  {after}\nglstate equal {equal}");
         }
     }
-    let px = read_pixels_rgba(w, h);
-    println!("digest ui {:016x}", fnv(&px));
-    let ok = std::fs::write(&o.shot, png::encode(w as usize, h as usize, &px)).is_ok();
-    println!("{} {} ({w}x{h})", if ok { "wrote" } else { "FAILED" }, o.shot);
+    let Some(picture) = p.stage.as_ref().map(Stage::picture) else {
+        return ExitCode::from(2);
+    };
+    println!("digest ui {:016x}", fnv(&picture.rgba));
+    let write = |path: &str, px: &[u8]| {
+        let ok = std::fs::write(path, png::encode(w as usize, h as usize, px)).is_ok();
+        println!("{} {path} ({w}x{h})", if ok { "wrote" } else { "FAILED" });
+        ok
+    };
+    let mut ok = write(&o.shot, &picture.rgba);
+    if let (Some((close, how)), Some(card)) = (picture.verdict(), &picture.card) {
+        println!("{how}");
+        if !close {
+            write(&format!("{}.card.png", o.shot.trim_end_matches(".png")), card);
+            ok = false;
+        }
+    }
     let ii = ui.status();
     println!("interface: {}", ii.mode);
     if !ii.reason.is_empty() {
         println!("interface reason: {}", ii.reason);
     }
     println!("interface cost: avg {:.2} us, peak {:.2} us over {} frames", ii.avg_micros, ii.peak_micros, ii.frames);
+    if let Some(s) = p.stage.as_ref().filter(|_| o.place.memory()) {
+        println!("corners {}", s.soft().canvas().corners);
+    }
+    println!("memory {} MB at most", sys::peak_memory_mb());
     println!("interface open: {}", if ui.is_open(&mut p) { "yes" } else { "no" });
     for t in &o.traces {
         emit_trace(&mut ui, &mut p, t);
@@ -1287,7 +1347,9 @@ fn main() -> ExitCode {
     if !o.dump.is_empty() {
         dump_state(Path::new(&o.dump), &p, &records);
     }
-    gfx::delete_framebuffer_and_texture(fbo, color_tex);
+    if let Some(s) = &mut p.stage {
+        s.close();
+    }
     p.services.shutdown();
     ExitCode::from(u8::from(!ok))
 }

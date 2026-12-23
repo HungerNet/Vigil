@@ -38,8 +38,8 @@ C++ file each part was ported from; those files are in the git history (the last
 | `vigil-detection` | `vigil-formats` | std | Windows, JNI, OpenGL, the settings registry, mutable statics (`validate_repo.py engine-globals`) |
 | `vigil-services` | `vigil-formats`, `vigil-detection` | std, one worker thread | A transport of its own (the runtime injects it) |
 | `vigil-app` | `vigil-ui`, `vigil-detection`, `vigil-formats` | The host bridge's queries and actions | `unsafe`; JNI |
-| `vigil-ui` | `vigil-detection` (printf) | OpenGL 1.x, GDI, winmm, the clipboard | `unsafe` outside `sys.rs` |
-| `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats` | Win32, COM, version.dll | JNI; anything of the game's process; `unsafe` outside `sys.rs` |
+| `vigil-ui` | `vigil-detection` (printf) | OpenGL (`gl1.rs`, old, and `gl3.rs`, 3.2 core and newer, only: shapes and text write a list of triangles, a back end draws it), GDI, winmm, the clipboard | `unsafe` outside `sys.rs` and its part `sys/modern.rs` |
+| `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats` | Win32, COM, version.dll, WinHTTP and CNG (updates) | JNI; anything of the game's process; `unsafe` outside `sys.rs` and `sys/` |
 
 **The platform (`vigil-platform`).** It knows the runtime only as the trait `Runtime`: start, attach, detach,
 initialize, schedule the pump, swap, window message, the log line and the tape's marks. `vigil-dll/src/join.rs` implements it
@@ -97,7 +97,12 @@ interface; its version is on every tape and in the build text, so it stays 8 whi
 **The launcher (`vigil-launcher`).** Four steps over an `Env` (`flow.rs`): prepare (extraction with hash and
 version checks, cleanup), find the game (window search and score), start inside it
 (`CreateRemoteThread(LoadLibraryW)`), come online (the handshake in `guard.rs`). The worker and the window
-loop each run behind a panic boundary. The rest: the taskbar label (`taskbar.rs`), `launcher.log`, the 2.0
+loop each run behind a panic boundary. Before the game is touched its version is checked (`vigil_handshake::score`), and only
+one Vigil.exe at a time prepares files and loads into a game (named mutexes, `guard::take_turn`). `Vigil.exe --background`
+is the icon beside the clock (`sys/tray.rs`): every two seconds `background.rs` looks at the list of windows, `watch.rs` picks
+each supported game once, and `flow.rs` does the same work as for the window. `install.rs` puts the program, the shortcut and
+the registry's entries into their places and removes them, `ask.rs` is what the window asks before that, and `update.rs` looks for
+a signed newer version (`sys/http.rs`, `sys/crypto.rs`). The plan with its reasons: [INSTALLING.md](plans/INSTALLING.md). The rest: the taskbar label (`taskbar.rs`), `launcher.log`, the 2.0
 migration (`paths.rs`), `--self-check` and `--version` (`selfcheck.rs`), the frame on `vigil-ui` (`view.rs`).
 
 ## 2. Data flow (one client tick)
@@ -193,6 +198,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `shadow/services-difference-*.txt` | No longer written (the services' difference reports of the two-implementation releases, P6–P7A; old files are left alone) | plain text | Contain chat lines and names; the Bordic key is masked |
 | `logs/<channel>.log` | `log.rs` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
+| `launcher.json` | launcher | `{looksForUpdates, lookedAt, told}` | Only an installed Vigil that can update. The start with Windows is not here: the registry's entry is the switch |
 
 **When the game ends.** `config.json` is written a second after a change and the history once a minute. What is newer is
 written at two moments. When the game's window closes (`WM_CLOSE`, `WM_DESTROY`), the settings and the history are saved and

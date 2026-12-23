@@ -45,6 +45,8 @@ pub struct Progress {
     pub headline: String,
     pub message: String,
     pub finished_at: f64,
+    /// Without this window the Vigil beside the clock goes on.
+    pub waits: bool,
 }
 
 pub const STEP_TITLES: [&str; 4] =
@@ -60,6 +62,7 @@ impl Default for Progress {
             headline: "Starting Vigil".to_string(),
             message: String::new(),
             finished_at: 0.0,
+            waits: false,
         }
     }
 }
@@ -107,6 +110,8 @@ pub struct Env {
     pub only_pid: u32,
     pub inject_timeout_ms: u32,
     pub online_timeout_ms: u32,
+    /// The Vigil beside the clock works, which connects by itself after a restart of the game.
+    pub waits: bool,
 }
 
 impl Env {
@@ -123,6 +128,7 @@ impl Env {
             only_pid: 0,
             inject_timeout_ms: 20_000,
             online_timeout_ms: 120_000,
+            waits: false,
         }
     }
 }
@@ -148,8 +154,9 @@ pub fn now_sec() -> f64 {
     clock().lock().unwrap_or_else(|e| e.into_inner()).elapsed().as_secs_f64()
 }
 
-fn find_game_window(only_pid: u32) -> sys::Handle {
-    let (mut best, mut best_score) = (0, -1000);
+/// The game's window, 0 without one, and another version of Minecraft that is open instead.
+fn find_game_window(only_pid: u32) -> (sys::Handle, Option<String>) {
+    let (mut best, mut best_score, mut other) = (0, -1000, None);
     sys::enum_windows(|hwnd| {
         if sys::IsWindowVisible(hwnd) == 0 {
             return;
@@ -159,16 +166,37 @@ fn find_game_window(only_pid: u32) -> sys::Handle {
         }
         let class = sys::class_name_a(hwnd);
         // The class first: the title of a window of this process (the launcher's own) is never asked for.
-        if !score::is_game_class(&class) {
+        if !score::is_game_class(&class) && class != b"SDL_app" {
             return;
         }
-        let score = score::for_launcher(&class, &sys::window_text_a(hwnd));
-        if score > best_score {
+        let title = sys::window_text_a(hwnd);
+        // Another version is left alone. A title without one counts: the player started Vigil for it.
+        if let Some(version) = score::other_version(&class, &title) {
+            other = Some(version);
+            return;
+        }
+        let score = score::for_launcher(&class, &title);
+        // A GLFW window whose title says nothing of the game is another program's; LWJGL is Minecraft's own library.
+        if score > i32::from(class != b"LWJGL") && score > best_score {
             best_score = score;
             best = hwnd;
         }
     });
-    best
+    (best, other)
+}
+
+/// The log's line for a game of another version.
+pub fn left_alone(version: &str) -> String {
+    format!("Minecraft {version} is open: left alone, this Vigil is for {}", score::SUPPORTED)
+}
+
+/// What to do when only a new start of the game helps, after another sentence.
+fn restart(env: &Env) -> String {
+    if env.waits {
+        " Close Lunar Client and start it again. Vigil then connects by itself.".to_string()
+    } else {
+        format!(" Close Lunar Client, start it again, then run Vigil {}.", env.version)
+    }
 }
 
 /// The menu key's name from config.json (`settings."ui.menuKey"`, Right Shift by default).
@@ -277,8 +305,9 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     logfile::init(env.data_dir.join("logs"));
     logfile::launcher(&format!("Vigil.exe {} (build {}) starting", env.version, env.build));
     taskbar::update_pinned_label(env);
-    // 1. Prepare.
+    // 1. Prepare. One at a time, here and in step 3: the window and the Vigil beside the clock write the same files and see the same game.
     g.set_step(0, StepState::Active, "");
+    let Some(turn) = guard::take_turn(r"Local\Vigil-Preparing", quit) else { return };
     {
         // Carry over settings from a 2.0 folder layout next to the executable.
         let exe = if env.exe_path.as_os_str().is_empty() { sys::exe_path().1 } else { env.exe_path.clone() };
@@ -293,15 +322,28 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             return;
         }
     };
+    drop(turn);
     g.set_step(0, StepState::Done, &format!("Version {}", env.version));
 
     // 2. Find the game (wait for it).
     g.set_step(1, StepState::Active, "Start Minecraft 1.8.9 in Lunar Client");
-    let mut hwnd = 0;
+    let (mut hwnd, mut seen) = (0, None);
     while !quit.load(Ordering::SeqCst) {
-        hwnd = find_game_window(env.only_pid);
+        let other;
+        (hwnd, other) = find_game_window(env.only_pid);
         if hwnd != 0 {
             break;
+        }
+        if other != seen {
+            seen = other;
+            let detail = match &seen {
+                Some(v) => {
+                    logfile::launcher(&left_alone(v));
+                    format!("{v} is open. Vigil needs {}", score::SUPPORTED)
+                }
+                None => "Start Minecraft 1.8.9 in Lunar Client".to_string(),
+            };
+            g.set_step(1, StepState::Active, &detail);
         }
         std::thread::sleep(Duration::from_millis(500));
     }
@@ -310,6 +352,8 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     }
     let pid = sys::window_pid(hwnd);
     g.set_step(1, StepState::Done, "Found the game");
+
+    let Some(_turn) = guard::take_turn(&guard::object_name("Loading", pid), quit) else { return };
 
     // 3. Start inside the game — unless a Vigil runtime is already there (PLAN.md §10).
     if let Some(running) = guard::find_running_runtime(pid) {
@@ -326,10 +370,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             g.finish(
                 false,
                 "Restart Lunar Client",
-                &format!(
-                    "Vigil could not start in this game before. Close Lunar Client, start it again, then run Vigil {}.",
-                    env.version
-                ),
+                &format!("Vigil could not start in this game before.{}", restart(env)),
             );
             return;
         }
@@ -351,11 +392,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
         } else {
             format!("A different build of Vigil {} is running in this game.", running.version)
         };
-        g.finish(
-            false,
-            "Restart Lunar Client to update",
-            &format!("{what} Close Lunar Client, start it again, then run Vigil {}.", env.version),
-        );
+        g.finish(false, "Restart Lunar Client to update", &format!("{what}{}", restart(env)));
         return;
     }
     g.set_step(2, StepState::Active, "");

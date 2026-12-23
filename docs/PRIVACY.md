@@ -1,0 +1,47 @@
+# Privacy policy
+
+Vigil has no accounts, no analytics, no telemetry and no automatic reports. The people who make it receive nothing from your computer. What it sees in the game
+stays in one folder on your computer, and it asks the internet for three things only, listed here in full.
+
+## What leaves your computer
+
+| What | When | What is sent | To whom | How to switch it off |
+|---|---|---|---|---|
+| Skin denicker | A nicked player is in your game. Off until you turn it on | The account number that the player's skin names, normally once per player | Mojang (`sessionserver.mojang.com`), the service the game itself uses for skins | The first start and Utilities → Skin denicker |
+| Number denicker | A nicked player's final kill or bed is announced with its number. Off until you turn it on and enter your own Bordic key | That number, and your key | Bordic (`bordic.xyz`) | Utilities → Number denicker |
+| Look for a new version | Once a day, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. A click then opens the download page in your browser | GitHub (`github.com`) | The menu of the icon beside the clock |
+
+Every request goes over HTTPS, names itself "Vigil", carries no cookies and says nothing about you. As with every request on the internet, the other side sees your
+internet address; what it does with it is written in its own policy
+([Mojang, which is Microsoft](https://privacy.microsoft.com/privacystatement),
+[GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
+
+In the game, Auto /who and Fast Buy send the server the same command or click that you would. Both are off until you turn them on.
+
+Vigil does not read your password, your login or your launcher's account files.
+
+## What stays on your computer
+
+Everything is in `%LOCALAPPDATA%\Vigil`, as files you can open. Nobody but you gets them, unless you send them to someone.
+
+| Folder or file | What is in it |
+|---|---|
+| `config.json` | Your settings, and your Bordic key if you entered one |
+| `history` | Players with something against them: names, sessions, detections, the highest suspicion; and whom you marked, with your notes. The first part is on from the start: Settings → Data → Player history |
+| `profiles`, `exports`, `imports` | Player records that you saved, exported or were given |
+| `sessions` | Every detection and its evidence, with player names. On from the start: Settings → Data → Session journal |
+| `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |
+| `traces`, `tapes` | Recordings for finding faults, only when you start them. **They hold player names; tapes hold chat and server addresses too** |
+| `diagnostics` | Reports that you saved. They hold no player names |
+
+Look into a file before you attach it to a public bug report. The diagnostics report is made for that.
+
+## How to delete it
+
+Close the game and delete the folder. Or, if you installed Vigil: remove it in Windows' list of apps, or with the icon beside the clock, and tick
+"Delete settings, records and history too". Files that you put into `imports` yourself stay.
+
+## Changes
+
+Vigil gets no new reason to use the internet without being named here first, in the same release. This page's history is public, like all of
+[Vigil's source code](https://github.com/HungerNet/Vigil/commits/master/docs/PRIVACY.md).

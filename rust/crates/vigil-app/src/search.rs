@@ -19,6 +19,7 @@ use crate::common::{
     player_avatar, presence_label, sorted_players,
 };
 use crate::host::{self};
+use crate::onboarding;
 use crate::pages::settings::{reveal_setting, section_by_name, section_count, section_name};
 use crate::settings::SettingType;
 use crate::state::{Ctx, PAGE_COUNT, Page, ProfileTab, s, txt, txta};
@@ -535,9 +536,7 @@ pub fn run(ctx: &mut Ctx<'_>, act: Act) {
             host::open_folder(ctx.host, &d);
         }
         Act::ReplayIntro => {
-            ctx.state.onboarding_open = true;
-            ctx.state.onboarding_step = 0;
-            ctx.state.onboarding_step_at = ctx.ui.time;
+            onboarding::repeat(ctx);
         }
         Act::Monitoring(mon) => ctx.settings.set_key(ctx.host, "general.monitoring", if mon { 0.0 } else { 1.0 }),
         Act::AddByName => {

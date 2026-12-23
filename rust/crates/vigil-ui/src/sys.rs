@@ -1,6 +1,6 @@
 //! The platform the toolkit draws on: OpenGL 1.x, WGL and its extension entry points, GDI (fonts and
 //! glyph outlines), user32 (the preview's window, key names) and winmm (interface sounds) — hand-written
-//! bindings (P7B_PLAN.md D2), the only module of `vigil-ui` with `unsafe` code.
+//! bindings (P7B_PLAN.md D2), with its part `sys/modern.rs` the only module of `vigil-ui` with `unsafe` code.
 //!
 //! Functions that take only values are declared `safe` in their `unsafe extern` blocks: calling them
 //! cannot violate memory safety (without a current GL context a GL call is a no-op that sets an error).
@@ -8,9 +8,12 @@
 #![allow(unsafe_code)]
 #![allow(non_snake_case, clippy::too_many_arguments, missing_debug_implementations)]
 
+use crate::draw::Vertex;
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::sync::OnceLock;
+
+pub mod modern;
 
 /// A Win32 handle (`HWND`, `HDC`, `HGLRC`, `HFONT`, `HANDLE`, `HMODULE`); 0 = none.
 pub type Handle = isize;
@@ -88,6 +91,41 @@ pub const PIXEL_UNPACK_BUFFER_BINDING: u32 = 0x88EF;
 pub const ARRAY_BUFFER: u32 = 0x8892;
 pub const ARRAY_BUFFER_BINDING: u32 = 0x8894;
 pub const COLOR_ATTACHMENT0: u32 = 0x8CE0;
+pub const ELEMENT_ARRAY_BUFFER: u32 = 0x8893;
+pub const ELEMENT_ARRAY_BUFFER_BINDING: u32 = 0x8895;
+pub const VERTEX_ARRAY_BINDING: u32 = 0x85B5;
+pub const SAMPLER_BINDING: u32 = 0x8919;
+pub const FUNC_ADD: u32 = 0x8006;
+pub const TEXTURE_3D: u32 = 0x806F;
+pub const TEXTURE_CUBE_MAP: u32 = 0x8513;
+pub const TEXTURE_BINDING_2D: u32 = 0x8069;
+pub const DEPTH_WRITEMASK: u32 = 0x0B72;
+pub const COLOR_SUM: u32 = 0x8458;
+pub const POLYGON_STIPPLE: u32 = 0x0B42;
+pub const CLIP_PLANE0: u32 = 0x3000;
+pub const PRIMITIVE_RESTART: u32 = 0x8F9D;
+pub const RASTERIZER_DISCARD: u32 = 0x8C89;
+pub const FRAMEBUFFER_SRGB: u32 = 0x8DB9;
+pub const SAMPLE_ALPHA_TO_COVERAGE: u32 = 0x809E;
+pub const MAX_VERTEX_ATTRIBS: u32 = 0x8869;
+const VERTEX_ATTRIB_ARRAY_ENABLED: u32 = 0x8622;
+pub const VERTEX_ARRAY: u32 = 0x8074;
+pub const NORMAL_ARRAY: u32 = 0x8075;
+pub const COLOR_ARRAY: u32 = 0x8076;
+pub const INDEX_ARRAY: u32 = 0x8077;
+pub const TEXTURE_COORD_ARRAY: u32 = 0x8078;
+pub const EDGE_FLAG_ARRAY: u32 = 0x8079;
+pub const UNPACK_SKIP_ROWS: u32 = 0x0CF3;
+pub const UNPACK_SKIP_PIXELS: u32 = 0x0CF4;
+const FLOAT: u32 = 0x1406;
+const UNSIGNED_INT: u32 = 0x1405;
+const STREAM_DRAW: u32 = 0x88E0;
+/// GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_INVALIDATE_RANGE_BIT
+const MAP_WRITE_UNSYNCHRONIZED: u32 = 0x0002 | 0x0020 | 0x0004;
+const SYNC_GPU_COMMANDS_COMPLETE: u32 = 0x9117;
+const SYNC_FLUSH_COMMANDS_BIT: u32 = 1;
+const ALREADY_SIGNALED: u32 = 0x911A;
+const CONDITION_SATISFIED: u32 = 0x911C;
 
 // SAFETY: these are the documented opengl32.dll exports with their C signatures; the `safe` ones
 // take only values.
@@ -131,6 +169,13 @@ unsafe extern "system" {
     pub safe fn glClearColor(r: f32, g: f32, b: f32, a: f32);
     pub safe fn glClear(mask: u32);
     pub safe fn glFinish();
+    pub safe fn glFlush();
+    pub safe fn glEnableClientState(array: u32);
+    pub safe fn glDisableClientState(array: u32);
+    fn glVertexPointer(size: i32, ty: u32, stride: i32, data: *const c_void);
+    fn glTexCoordPointer(size: i32, ty: u32, stride: i32, data: *const c_void);
+    fn glColorPointer(size: i32, ty: u32, stride: i32, data: *const c_void);
+    fn glDrawElements(mode: u32, count: i32, ty: u32, indices: *const c_void);
     fn glGetIntegerv(pname: u32, out: *mut i32);
     fn glGetString(name: u32) -> *const u8;
     fn glGenTextures(n: i32, out: *mut u32);
@@ -212,10 +257,171 @@ pub fn tex_image_2d(ifmt: u32, w: i32, h: i32, fmt: u32, data: Option<&[u8]>) {
     unsafe { glTexImage2D(TEXTURE_2D, 0, ifmt as i32, w, h, 0, fmt, UNSIGNED_BYTE, p) };
 }
 
-pub fn tex_sub_image_2d_alpha(w: i32, h: i32, data: &[u8]) {
+/// `fmt`: `ALPHA`, in a core profile `RED`.
+pub fn tex_sub_image_2d_bytes(x: i32, y: i32, w: i32, h: i32, fmt: u32, data: &[u8]) {
+    assert!(fmt == ALPHA || fmt == modern::RED);
     assert!(data.len() >= (w.max(0) as usize) * (h.max(0) as usize));
     // SAFETY: `data` covers w*h single-byte pixels.
-    unsafe { glTexSubImage2D(TEXTURE_2D, 0, 0, 0, w, h, ALPHA, UNSIGNED_BYTE, data.as_ptr().cast::<c_void>()) };
+    unsafe { glTexSubImage2D(TEXTURE_2D, 0, x, y, w, h, fmt, UNSIGNED_BYTE, data.as_ptr().cast::<c_void>()) };
+}
+
+/// A frame's vertices and indices as `with_triangles` gave them to OpenGL.
+#[derive(Debug)]
+pub struct Triangles<'a> {
+    vertices: &'a [Vertex],
+    indices: &'a [u32],
+    buffers: bool,
+}
+
+impl Triangles<'_> {
+    /// Draws the triangles of `indices[first..first + count]`.
+    pub fn draw(&self, first: usize, count: usize) {
+        let part = &self.indices[first..first + count];
+        if !self.buffers {
+            glBegin(TRIANGLES);
+            for &i in part {
+                let v = &self.vertices[i as usize];
+                glColor4f(v.color[0], v.color[1], v.color[2], v.color[3]);
+                glTexCoord2f(v.uv[0], v.uv[1]);
+                glVertex2f(v.pos[0], v.pos[1]);
+            }
+            glEnd();
+            return;
+        }
+        let offset = std::ptr::without_provenance::<c_void>(first * size_of::<u32>());
+        // SAFETY: `with_triangles` put `indices` in the index buffer that is bound, so the offset and `count` stay inside it, and
+        // every index is of a vertex in the buffer the arrays read.
+        unsafe { glDrawElements(TRIANGLES, part.len() as i32, UNSIGNED_INT, offset) };
+    }
+}
+
+/// The buffers of OpenGL's that hold a frame's vertices and indices. Three pairs by turns: the graphics card may still read the ones of
+/// the frames before. Their memory is kept and refilled, once the card is done with it: refilled earlier, the driver would keep
+/// copies, more with every frame that the card is behind.
+#[derive(Debug, Default)]
+pub struct FrameBuffers {
+    names: [[u32; 2]; 3],
+    /// How many bytes each has room for.
+    room: [[usize; 2]; 3],
+    /// OpenGL's mark behind the last frame that used each pair; 0: none.
+    used: [isize; 3],
+    turn: usize,
+}
+
+/// Puts the frame's triangles into the next pair of `buffers` (made at the first use) and binds it. False: OpenGL has no buffers.
+fn upload(buffers: &mut FrameBuffers, vertices: &[Vertex], indices: &[u32]) -> bool {
+    let e = ext();
+    let (Some(generate), Some(bind), Some(data), Some(part)) =
+        (e.gen_buffers, e.bind_buffer, e.buffer_data, e.buffer_sub_data)
+    else {
+        return false;
+    };
+    assert!(indices.iter().fold(0, |m, &i| m.max(i as usize + 1)) <= vertices.len(), "an index without a vertex");
+    buffers.turn = (buffers.turn + 1) % 3;
+    let free = wait_for(std::mem::take(&mut buffers.used[buffers.turn])) && e.fence_sync.is_some();
+    let (names, room) = (&mut buffers.names[buffers.turn], &mut buffers.room[buffers.turn]);
+    if names[0] == 0 {
+        // SAFETY: two names written to `names`.
+        unsafe { generate(2, names.as_mut_ptr()) };
+    }
+    bind(ARRAY_BUFFER, names[0]);
+    bind(ELEMENT_ARRAY_BUFFER, names[1]);
+    // SAFETY: the data are `vertices` and `indices`, whole, copied by the call.
+    unsafe {
+        for (i, target, bytes, from) in [
+            (0, ARRAY_BUFFER, size_of_val(vertices), vertices.as_ptr().cast::<c_void>()),
+            (1, ELEMENT_ARRAY_BUFFER, size_of_val(indices), indices.as_ptr().cast::<c_void>()),
+        ] {
+            if room[i] < bytes {
+                room[i] = (bytes + bytes / 2).max(1 << 16);
+                data(target, room[i] as isize, std::ptr::null(), STREAM_DRAW);
+            }
+            // Straight into the buffer: the card is done with it, so the driver need not keep a copy.
+            let to = match (e.map_buffer_range, e.unmap_buffer) {
+                (Some(map), Some(_)) if bytes > 0 && free => map(target, 0, bytes as isize, MAP_WRITE_UNSYNCHRONIZED),
+                _ => std::ptr::null_mut(),
+            };
+            if to.is_null() {
+                part(target, 0, bytes as isize, from);
+            } else {
+                std::ptr::copy_nonoverlapping(from.cast::<u8>(), to.cast::<u8>(), bytes);
+                if let Some(unmap) = e.unmap_buffer {
+                    unmap(target);
+                }
+            }
+        }
+    }
+    true
+}
+
+/// Puts OpenGL's mark behind the frame that used the pair of `upload`.
+fn mark(buffers: &mut FrameBuffers) {
+    if let Some(fence) = ext().fence_sync {
+        buffers.used[buffers.turn] = fence(SYNC_GPU_COMMANDS_COMPLETE, 0);
+    }
+}
+
+/// Gives the frame's triangles to OpenGL in `buffers`, and lets the old kind of drawing read them while `f` runs. Without buffers
+/// (before OpenGL 1.5) every corner is sent by a call of its own. No other array may be on.
+///
+/// Buffers, not pointers into memory: with those the driver copies the vertices at every draw call, all of them on some.
+pub fn with_triangles(
+    buffers: &mut FrameBuffers,
+    vertices: &[Vertex],
+    indices: &[u32],
+    f: impl FnOnce(&Triangles<'_>),
+) {
+    if !upload(buffers, vertices, indices) {
+        return f(&Triangles { vertices, indices, buffers: false });
+    }
+    let stride = size_of::<Vertex>() as i32;
+    let at = std::ptr::without_provenance::<c_void>;
+    // SAFETY: offsets into the buffer that `upload` bound, as the layout of `Vertex` (`repr(C)`) has them.
+    unsafe {
+        glVertexPointer(2, FLOAT, stride, at(std::mem::offset_of!(Vertex, pos)));
+        glTexCoordPointer(2, FLOAT, stride, at(std::mem::offset_of!(Vertex, uv)));
+        glColorPointer(4, FLOAT, stride, at(std::mem::offset_of!(Vertex, color)));
+    }
+    const ARRAYS: [u32; 3] = [VERTEX_ARRAY, TEXTURE_COORD_ARRAY, COLOR_ARRAY];
+    struct Off;
+    impl Drop for Off {
+        fn drop(&mut self) {
+            for a in ARRAYS {
+                glDisableClientState(a);
+            }
+            bind_buffer(ARRAY_BUFFER, 0);
+            bind_buffer(ELEMENT_ARRAY_BUFFER, 0);
+        }
+    }
+    let _off = Off;
+    for a in ARRAYS {
+        glEnableClientState(a);
+    }
+    f(&Triangles { vertices, indices, buffers: true });
+    mark(buffers);
+}
+
+/// Waits until the graphics card has passed `mark`, a second at most, and gives the mark back. True: it has.
+fn wait_for(mark: isize) -> bool {
+    let e = ext();
+    let (Some(wait), Some(delete)) = (e.client_wait_sync, e.delete_sync) else { return false };
+    if mark == 0 {
+        return true;
+    }
+    let passed = matches!(wait(mark, SYNC_FLUSH_COMMANDS_BIT, 1_000_000_000), ALREADY_SIGNALED | CONDITION_SATISFIED);
+    delete(mark);
+    passed
+}
+
+pub fn delete_buffers(buffers: &mut FrameBuffers) {
+    for mark in buffers.used {
+        wait_for(mark);
+    }
+    if let Some(d) = ext().delete_buffers {
+        // SAFETY: six names read from `names`; those that are 0 are ignored.
+        unsafe { d(6, buffers.names.as_ptr().cast::<u32>()) };
+    }
+    *buffers = FrameBuffers::default();
 }
 
 /// The RGBA pixels of the current read framebuffer (bottom-up rows).
@@ -234,6 +440,14 @@ type FnUU = extern "system" fn(u32, u32);
 type FnGen = unsafe extern "system" fn(i32, *mut u32);
 type FnDel = unsafe extern "system" fn(i32, *const u32);
 type FnFbTex = extern "system" fn(u32, u32, u32, u32, i32);
+type FnData = unsafe extern "system" fn(u32, isize, *const c_void, u32);
+type FnSubData = unsafe extern "system" fn(u32, isize, isize, *const c_void);
+type FnFence = extern "system" fn(u32, u32) -> isize;
+type FnWait = extern "system" fn(isize, u32, u64) -> u32;
+type FnDelSync = extern "system" fn(isize);
+type FnMap = unsafe extern "system" fn(u32, isize, isize, u32) -> *mut c_void;
+type FnUnmap = extern "system" fn(u32) -> u8;
+type FnGetAttrib = unsafe extern "system" fn(u32, u32, *mut i32);
 
 #[derive(Clone, Copy, Default)]
 struct Ext {
@@ -244,6 +458,22 @@ struct Ext {
     gen_framebuffers: Option<FnGen>,
     delete_framebuffers: Option<FnDel>,
     framebuffer_texture_2d: Option<FnFbTex>,
+    gen_buffers: Option<FnGen>,
+    delete_buffers: Option<FnDel>,
+    buffer_data: Option<FnData>,
+    buffer_sub_data: Option<FnSubData>,
+    map_buffer_range: Option<FnMap>,
+    unmap_buffer: Option<FnUnmap>,
+    fence_sync: Option<FnFence>,
+    client_wait_sync: Option<FnWait>,
+    delete_sync: Option<FnDelSync>,
+    blend_equation: Option<FnU>,
+    bind_sampler: Option<FnUU>,
+    client_active_texture: Option<FnU>,
+    bind_vertex_array: Option<FnU>,
+    enable_vertex_attrib: Option<FnU>,
+    disable_vertex_attrib: Option<FnU>,
+    get_vertex_attrib: Option<FnGetAttrib>,
 }
 
 static EXT: OnceLock<Ext> = OnceLock::new();
@@ -284,6 +514,22 @@ pub fn ext_load() -> bool {
         let gf = f("glGenFramebuffers", "glGenFramebuffersEXT");
         let df = f("glDeleteFramebuffers", "glDeleteFramebuffersEXT");
         let ft = f("glFramebufferTexture2D", "glFramebufferTexture2DEXT");
+        let gb = f("glGenBuffers", "glGenBuffersARB");
+        let db = f("glDeleteBuffers", "glDeleteBuffersARB");
+        let bd = f("glBufferData", "glBufferDataARB");
+        let bs = f("glBufferSubData", "glBufferSubDataARB");
+        let mb = f("glMapBufferRange", "glMapBufferRange");
+        let ub = f("glUnmapBuffer", "glUnmapBufferARB");
+        let fs = f("glFenceSync", "glFenceSync");
+        let ws = f("glClientWaitSync", "glClientWaitSync");
+        let ds = f("glDeleteSync", "glDeleteSync");
+        let be = f("glBlendEquation", "glBlendEquationEXT");
+        let sa = f("glBindSampler", "glBindSampler");
+        let ct = f("glClientActiveTexture", "glClientActiveTextureARB");
+        let va = f("glBindVertexArray", "glBindVertexArrayAPPLE");
+        let ea = f("glEnableVertexAttribArray", "glEnableVertexAttribArrayARB");
+        let da = f("glDisableVertexAttribArray", "glDisableVertexAttribArrayARB");
+        let ga = f("glGetVertexAttribiv", "glGetVertexAttribivARB");
         Ext {
             use_program: (!u.is_null()).then(|| std::mem::transmute::<*const c_void, FnU>(u)),
             bind_framebuffer: (!bf.is_null()).then(|| std::mem::transmute::<*const c_void, FnUU>(bf)),
@@ -292,6 +538,22 @@ pub fn ext_load() -> bool {
             gen_framebuffers: (!gf.is_null()).then(|| std::mem::transmute::<*const c_void, FnGen>(gf)),
             delete_framebuffers: (!df.is_null()).then(|| std::mem::transmute::<*const c_void, FnDel>(df)),
             framebuffer_texture_2d: (!ft.is_null()).then(|| std::mem::transmute::<*const c_void, FnFbTex>(ft)),
+            gen_buffers: (!gb.is_null()).then(|| std::mem::transmute::<*const c_void, FnGen>(gb)),
+            delete_buffers: (!db.is_null()).then(|| std::mem::transmute::<*const c_void, FnDel>(db)),
+            buffer_data: (!bd.is_null()).then(|| std::mem::transmute::<*const c_void, FnData>(bd)),
+            buffer_sub_data: (!bs.is_null()).then(|| std::mem::transmute::<*const c_void, FnSubData>(bs)),
+            map_buffer_range: (!mb.is_null()).then(|| std::mem::transmute::<*const c_void, FnMap>(mb)),
+            unmap_buffer: (!ub.is_null()).then(|| std::mem::transmute::<*const c_void, FnUnmap>(ub)),
+            fence_sync: (!fs.is_null()).then(|| std::mem::transmute::<*const c_void, FnFence>(fs)),
+            client_wait_sync: (!ws.is_null()).then(|| std::mem::transmute::<*const c_void, FnWait>(ws)),
+            delete_sync: (!ds.is_null()).then(|| std::mem::transmute::<*const c_void, FnDelSync>(ds)),
+            blend_equation: (!be.is_null()).then(|| std::mem::transmute::<*const c_void, FnU>(be)),
+            bind_sampler: (!sa.is_null()).then(|| std::mem::transmute::<*const c_void, FnUU>(sa)),
+            client_active_texture: (!ct.is_null()).then(|| std::mem::transmute::<*const c_void, FnU>(ct)),
+            bind_vertex_array: (!va.is_null()).then(|| std::mem::transmute::<*const c_void, FnU>(va)),
+            enable_vertex_attrib: (!ea.is_null()).then(|| std::mem::transmute::<*const c_void, FnU>(ea)),
+            disable_vertex_attrib: (!da.is_null()).then(|| std::mem::transmute::<*const c_void, FnU>(da)),
+            get_vertex_attrib: (!ga.is_null()).then(|| std::mem::transmute::<*const c_void, FnGetAttrib>(ga)),
         }
     };
     let _ = EXT.set(ext);
@@ -320,6 +582,48 @@ pub fn active_texture(unit: u32) {
 pub fn bind_buffer(target: u32, buf: u32) {
     if let Some(f) = ext().bind_buffer {
         f(target, buf);
+    }
+}
+pub fn client_active_texture(unit: u32) {
+    if let Some(f) = ext().client_active_texture {
+        f(unit);
+    }
+}
+pub fn blend_equation(mode: u32) {
+    if let Some(f) = ext().blend_equation {
+        f(mode);
+    }
+}
+pub fn bind_sampler(unit: u32, sampler: u32) {
+    if let Some(f) = ext().bind_sampler {
+        f(unit, sampler);
+    }
+}
+pub fn bind_vertex_array(array: u32) {
+    if let Some(f) = ext().bind_vertex_array {
+        f(array);
+    }
+}
+/// How many generic vertex arrays there are (at most 32 are looked at).
+pub fn vertex_attribs() -> u32 {
+    let e = ext();
+    if e.get_vertex_attrib.is_none() || e.enable_vertex_attrib.is_none() || e.disable_vertex_attrib.is_none() {
+        return 0;
+    }
+    get_integer(MAX_VERTEX_ATTRIBS).clamp(0, 32) as u32
+}
+pub fn vertex_attrib_enabled(i: u32) -> bool {
+    let mut v = 0i32;
+    if let Some(f) = ext().get_vertex_attrib {
+        // SAFETY: one integer is written for this name.
+        unsafe { f(i, VERTEX_ATTRIB_ARRAY_ENABLED, &mut v) };
+    }
+    v != 0
+}
+pub fn enable_vertex_attrib(i: u32, on: bool) {
+    let e = ext();
+    if let Some(f) = if on { e.enable_vertex_attrib } else { e.disable_vertex_attrib } {
+        f(i);
     }
 }
 pub fn has_framebuffers() -> bool {
@@ -725,6 +1029,11 @@ pub struct GlWindow {
 
 impl GlWindow {
     pub fn create(w: i32, h: i32) -> Option<GlWindow> {
+        GlWindow::with_version(w, h, None)
+    }
+
+    /// `core`: only the modern functions, of this version (32 for OpenGL 3.2), as newer versions of Minecraft have them.
+    pub fn with_version(w: i32, h: i32, core: Option<i32>) -> Option<GlWindow> {
         // SAFETY: null asks for the executable's module.
         let inst = unsafe { GetModuleHandleA(std::ptr::null()) };
         let class = b"VigilPreviewRust\0";
@@ -780,9 +1089,12 @@ impl GlWindow {
             let fmt = ChoosePixelFormat(dc, &pfd);
             SetPixelFormat(dc, fmt, &pfd);
         }
-        let rc = wglCreateContext(dc);
+        let mut rc = wglCreateContext(dc);
         if rc == 0 || wglMakeCurrent(dc, rc) == 0 {
             return None;
+        }
+        if let Some(version) = core {
+            rc = modern::core_context(dc, rc, version)?;
         }
         Some(GlWindow { hwnd, dc, rc })
     }
@@ -1091,4 +1403,64 @@ pub fn stop_sound() {
 pub fn play_wav(wav: &'static [u8]) {
     // SAFETY: SND_MEMORY reads the WAV image at `wav`, which is 'static.
     unsafe { PlaySoundW(wav.as_ptr().cast::<u16>(), 0, SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+}
+
+// ── Memory (the test programs) ───────────────────────────────────────────────────────────────
+
+#[repr(C)]
+#[derive(Default)]
+struct JobLimits {
+    times: [i64; 2],
+    flags: u32,
+    sets: [usize; 2],
+    active: u32,
+    affinity: usize,
+    classes: [u32; 2],
+    io: [u64; 6],
+    process_memory: usize,
+    job_memory: usize,
+    peaks: [usize; 2],
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct MemoryCounters {
+    size: u32,
+    faults: u32,
+    sets: [usize; 6],
+    commit: usize,
+    commit_peak: usize,
+}
+
+// SAFETY: the documented kernel32.dll exports with their C signatures.
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn CreateJobObjectW(security: *const c_void, name: *const u16) -> Handle;
+    fn SetInformationJobObject(job: Handle, class: i32, info: *const c_void, size: u32) -> i32;
+    safe fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+    safe fn GetCurrentProcess() -> Handle;
+    fn K32GetProcessMemoryInfo(process: Handle, out: *mut MemoryCounters, size: u32) -> i32;
+}
+
+/// From now on Windows gives this program no more than `mb` of memory: a leak ends a test program, not the computer. Every
+/// test program that draws calls it first.
+pub fn limit_memory(mb: usize) {
+    const PROCESS_MEMORY: u32 = 0x100;
+    let limits = JobLimits { flags: PROCESS_MEMORY, process_memory: mb << 20, ..JobLimits::default() };
+    // SAFETY: a job without a name; `limits` is JOBOBJECT_EXTENDED_LIMIT_INFORMATION (class 9) with its size. The handle stays open:
+    // the limit lasts as long as the program.
+    let ok = unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        SetInformationJobObject(job, 9, (&raw const limits).cast(), size_of::<JobLimits>() as u32) != 0
+            && AssignProcessToJobObject(job, GetCurrentProcess()) != 0
+    };
+    assert!(ok, "the memory limit could not be set");
+}
+
+/// The most memory this program had at any time, in MB.
+pub fn peak_memory_mb() -> usize {
+    let mut m = MemoryCounters { size: size_of::<MemoryCounters>() as u32, ..MemoryCounters::default() };
+    // SAFETY: `m` is PROCESS_MEMORY_COUNTERS with its size.
+    unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut m, size_of::<MemoryCounters>() as u32) };
+    m.commit_peak >> 20
 }

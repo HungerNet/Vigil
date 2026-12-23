@@ -47,9 +47,8 @@ a deliberate, reviewed change measured against the frozen references.
 | Item | Why | When to revisit |
 |---|---|---|
 | **Every reference recorded from C++ is frozen**: nothing can record it again from C++. An intended change replaces the affected lines with the Rust side's, reviewed, and the reference says so | The C++ code is gone; `227451b` is the last commit that has it, and tag 1.0-dev.34 the last release | — |
-| **CI cannot run the instruments that draw**: hosted runners have only GDI's software OpenGL 1.1 (no framebuffer objects), so `toolkit_parity`, the page, workflow and switch references and the launcher's frames report skipped | The local gate before a release runs them on a GPU (VALIDATION §7) | A no-FBO path in the renderer, or a GPU runner |
-| The probe game and the UI smoke renders are informational in CI | The probe follows real-time timers and needs a window; the runner's OpenGL is software | Required after a stable streak |
-| Frame digests are **renderer-bound** (one AMD GPU and driver), and the two cost budgets **machine-bound** (`perf.json`) | Drivers rasterize the same calls differently. Probes, workflows and declarations are compared everywhere | `--anchor` for another renderer, from a build that matches on a known one |
+| The probe game is informational in CI | It follows real-time timers and needs a window | Required after a stable streak |
+| The two cost budgets are **machine-bound** (`perf.json`), and only a machine with a graphics card compares its frames with the ones drawn in memory | Hosted runners have no usable OpenGL | The development machine's gate |
 | A cost budget of 1.10 × catches a regression beyond it, but one near it only usually (P8's falsification K16: 3 of 4 runs) | Timing noise of a few per cent | — |
 | Strict replay does not compare the wall-clock stamps and addresses inside the Status page's log lines | Neither is on the tape, and the lines themselves are compared where they are written | — |
 | The probe game never presses *Copy report* or *Open folder*, nor switches the trace on; clipboard imports are proven by review | They would replace the clipboard and open Explorer on the machine that runs the tests | A clipboard seam in `vigil-ui::sys` |

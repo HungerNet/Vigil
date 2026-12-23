@@ -9,6 +9,7 @@ use vigil_detection::evidence::Text;
 use vigil_detection::session::PlayerRecord;
 use vigil_ui::anim::motion;
 use vigil_ui::cpp::{clampf, maxf, minf};
+use vigil_ui::draw::Texture;
 use vigil_ui::font::{Align, TextStyle, type_ as ty};
 use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon};
@@ -177,8 +178,8 @@ pub fn player_halo(ui: &mut Ui, h: &mut dyn Host, id: Id, key: &[u8], name: &[u8
     ui.r.circle(cx, cy, face_r, if t.light { Color::rgb(0xE4E8EF) } else { t.inset.lighter(0.05) });
     if let Some(f) = face {
         let tint = Color::new(1.0, 1.0, 1.0, alpha);
-        ui.r.image_disc(f.texture, cx, cy, face_r, f.u0, f.v0, f.u1, f.v1, tint);
-        ui.r.image_disc(f.texture, cx, cy, face_r, f.hu0, f.hv0, f.hu1, f.hv1, tint);
+        ui.r.image_disc(Texture::Host(f.texture), cx, cy, face_r, f.u0, f.v0, f.u1, f.v1, tint);
+        ui.r.image_disc(Texture::Host(f.texture), cx, cy, face_r, f.hu0, f.hv0, f.hu1, f.hv1, tint);
     } else {
         let ini: Vec<u8> = if name.is_empty() { b"?".to_vec() } else { vec![name[0].to_ascii_uppercase()] };
         let stl: TextStyle = if face_r * 2.0 >= 40.0 {

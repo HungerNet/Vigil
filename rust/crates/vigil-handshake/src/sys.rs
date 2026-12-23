@@ -30,7 +30,6 @@ unsafe extern "system" {
     fn CreateFileMappingW(file: Handle, attrs: *mut c_void, protect: u32, hi: u32, lo: u32, name: *const u16)
     -> Handle;
     fn OpenFileMappingW(access: u32, inherit: i32, name: *const u16) -> Handle;
-    #[cfg(test)]
     safe fn WaitForSingleObject(h: Handle, ms: u32) -> u32;
 }
 
@@ -129,7 +128,7 @@ pub fn write_mapping(mapping: Handle, bytes: &[u8]) -> bool {
     true
 }
 
-#[cfg(test)]
+/// Whether the event is set, without waiting.
 pub fn is_set(event: &OwnedHandle) -> bool {
     WaitForSingleObject(event.get(), 0) == 0
 }

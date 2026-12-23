@@ -3,6 +3,7 @@
 //! device-pixel sizes, so text stays crisp at every UI scale.
 
 use crate::cpp::{clampf, maxf};
+use crate::draw::{Format, TextureId};
 use crate::gfx::{Color, Renderer};
 use crate::sys::{self, Handle};
 use std::collections::{BTreeMap, HashMap};
@@ -124,12 +125,13 @@ struct Atlas {
     font: Handle,
     ascent: i32,
     descent: i32,
-    tex: u32,
+    tex: Option<TextureId>,
     pixels: Vec<u8>,
     pen_x: i32,
     pen_y: i32,
     row_h: i32,
-    dirty: bool,
+    /// What the texture does not have yet: x0, y0, x1, y1.
+    dirty: Option<[i32; 4]>,
     glyphs: FastMap<u32, Glyph>,
     kerning: FastMap<(u32, u32), i32>,
     digit_advance: f32,
@@ -201,9 +203,11 @@ impl Atlas {
                 g.v0 = self.pen_y as f32 / ATLAS as f32;
                 g.u1 = (self.pen_x + w) as f32 / ATLAS as f32;
                 g.v1 = (self.pen_y + h) as f32 / ATLAS as f32;
+                let (x, y) = (self.pen_x, self.pen_y);
+                let d = self.dirty.unwrap_or([x, y, x, y]);
+                self.dirty = Some([d[0].min(x), d[1].min(y), d[2].max(x + w), d[3].max(y + h)]);
                 self.pen_x += w + 1;
                 self.row_h = self.row_h.max(h);
-                self.dirty = true;
             }
         }
         sys::SelectObject(dc, old);
@@ -234,21 +238,19 @@ impl Atlas {
         self.kerning.get(&(prev, cp)).copied().unwrap_or(0)
     }
 
-    fn upload(&mut self) {
-        if self.tex == 0 {
-            self.tex = sys::gen_texture();
-            sys::glBindTexture(sys::TEXTURE_2D, self.tex);
-            sys::glTexParameteri(sys::TEXTURE_2D, sys::TEXTURE_MIN_FILTER, sys::NEAREST);
-            sys::glTexParameteri(sys::TEXTURE_2D, sys::TEXTURE_MAG_FILTER, sys::NEAREST);
-            sys::tex_image_2d(sys::ALPHA, ATLAS, ATLAS, sys::ALPHA, Some(&self.pixels));
-            self.dirty = false;
-            return;
+    /// The texture, with every glyph rasterized so far.
+    fn upload(&mut self, r: &mut Renderer) -> TextureId {
+        let dirty = self.dirty.take();
+        let Some(id) = self.tex else {
+            let id = r.create_texture(ATLAS, ATLAS, Format::Alpha, self.pixels.clone());
+            self.tex = Some(id);
+            return id;
+        };
+        if let Some([x0, y0, x1, y1]) = dirty {
+            let row = |y: i32| &self.pixels[(y * ATLAS + x0) as usize..(y * ATLAS + x1) as usize];
+            r.update_texture(id, x0, y0, x1 - x0, y1 - y0, (y0..y1).flat_map(row).copied().collect());
         }
-        if self.dirty {
-            sys::glBindTexture(sys::TEXTURE_2D, self.tex);
-            sys::tex_sub_image_2d_alpha(ATLAS, ATLAS, &self.pixels);
-            self.dirty = false;
-        }
+        id
     }
 }
 
@@ -412,12 +414,12 @@ impl Fonts {
                 font,
                 ascent: tm.tmAscent,
                 descent: tm.tmDescent,
-                tex: 0,
+                tex: None,
                 pixels: vec![0u8; (ATLAS * ATLAS) as usize],
                 pen_x: 1,
                 pen_y: 1,
                 row_h: 0,
-                dirty: false,
+                dirty: None,
                 glyphs: FastMap::default(),
                 kerning,
                 digit_advance: 0.0,
@@ -432,13 +434,12 @@ impl Fonts {
         (s.tracking * self.scale).round()
     }
 
-    pub fn release_graphics(&mut self) {
+    /// Gives the textures back; the next text makes new ones.
+    pub fn release_graphics(&mut self, r: &mut Renderer) {
         for a in self.atlases.values_mut() {
-            if a.tex != 0 {
-                sys::delete_texture(a.tex);
+            if let Some(id) = a.tex.take() {
+                r.delete_texture(id);
             }
-            a.tex = 0;
-            a.dirty = true;
         }
     }
 
@@ -449,14 +450,14 @@ impl Fonts {
         self.scale = scale;
     }
 
-    /// Frees atlases unused for ~10 s (once per frame with GL current).
-    pub fn collect(&mut self) {
+    /// Frees atlases unused for ~10 s (once per frame).
+    pub fn collect(&mut self, r: &mut Renderer) {
         self.frame += 1;
         let frame = self.frame;
         self.atlases.retain(|_, a| {
             if frame - a.last_used > 600 {
-                if a.tex != 0 {
-                    sys::delete_texture(a.tex);
+                if let Some(id) = a.tex {
+                    r.delete_texture(id);
                 }
                 if a.font != 0 {
                     sys::DeleteObject(a.font);
@@ -578,10 +579,10 @@ impl Fonts {
         if s.tabular {
             a.digit_advance(dc);
         }
-        a.upload();
+        let texture = a.upload(r);
         let mut pen = (x * sc).round();
         let baseline = (y * sc).round() + a.ascent as f32;
-        r.begin_glyphs(a.tex, c);
+        r.begin_glyphs(texture, c);
         let mut prev = 0u32;
         let mut i = 0usize;
         while i < bytes.len() {

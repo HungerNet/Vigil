@@ -1,0 +1,55 @@
+//! What a player did, in plain words: one short sentence for every kind of evidence (indicator). The interface shows it
+//! before the figures; the engine's own texts (what was measured, and why it matters) stay as they are.
+
+/// By the ids of the check and its indicator.
+pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
+    Some(match (check, indicator) {
+        ("killaura", "outside_view") => "Hits players they are not looking at",
+        ("killaura", "multi_target") => "Hits two players at once",
+        ("killaura", "snap") => "Aim jumps to a player and stops dead",
+        ("killaura", "tracking") => "Aim sticks to a moving player",
+        ("reach", "distance") => "Hits from too far away",
+        ("reach", "consistency") => "Hits a little too far, again and again",
+        ("autoclicker", "consistency") => "Clicks as evenly as a machine",
+        ("autoclicker", "streak") => "Same pause between clicks, over and over",
+        ("autoclicker", "rate") => "Clicks faster than a hand can keep up",
+        ("velocity", "vertical") => "Is not lifted when hit",
+        ("velocity", "horizontal") => "Is not pushed back when hit",
+        ("autoblock", "swing_block") => "Attacks without lowering the sword",
+        ("speed", "sustained") => "Moves faster than sprint-jumping",
+        ("speed", "ground") => "Runs faster than sprinting",
+        ("speed", "burst") => "Sudden burst of speed",
+        ("bhop", "short_air") => "Lands too early after a jump",
+        ("bhop", "hop_speed") => "Hops faster than sprint-jumping",
+        ("bhop", "air_strafe") => "Turns too sharply in the air",
+        ("bhop", "air_accel") => "Speeds up in the air",
+        ("noslow", "sprint") => "Sprints while using an item",
+        ("noslow", "speed") => "Is not slowed by using an item",
+        ("keepy", "flat_jump") => "Places several blocks in one jump",
+        ("flatscaff", "fast_bridge") => "Bridges faster than walking backward",
+        ("legitscaff", "edge_taps") => "Sneaks at every edge with perfect timing",
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vigil_detection::engine::Engine;
+
+    /// A new check or indicator needs its sentence.
+    #[test]
+    fn every_kind_of_evidence_has_its_sentence() {
+        let e = Engine::new();
+        let mut n = 0;
+        for c in e.checks() {
+            for i in &c.base.indicators {
+                let text = what(c.base.id, i.id);
+                assert!(text.is_some_and(|t| t.len() <= 42), "{}.{}: {text:?}", c.base.id, i.id);
+                n += 1;
+            }
+        }
+        assert_eq!(n, 24);
+        assert_eq!(what("reach", "none"), None);
+    }
+}

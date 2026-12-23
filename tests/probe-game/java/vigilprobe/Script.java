@@ -400,9 +400,9 @@ abstract class Script {
                     break;
                 case 340: type(mc, "/vigil ProbeCheat"); break;
                 case 344: enter(); break;
-                case 358: move(762, 138); break;
-                case 360: case 364: button(true, 762, 138); break; // Report asks first, and within 3 s runs /wdr
-                case 362: case 366: button(false, 762, 138); break;
+                case 358: move(784, 138); break;
+                case 360: case 364: button(true, 784, 138); break; // Report asks first, and within 3 s runs /wdr
+                case 362: case 366: button(false, 784, 138); break;
                 case 380: case 400: case 420: escape(mc); break;
                 case 430:
                     w.chat("\u00a7e\u00a7l1st Killer \u00a77- \u00a7cProbeSelf\u00a77 - 3");

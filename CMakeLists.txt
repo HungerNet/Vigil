@@ -168,16 +168,15 @@ if(VIGIL_BUILD_TESTS)
     # RUST_PLAN.md P8: the launcher instruments (tools/ci/launcher_parity.py, P8_PLAN.md §4). Vigil.exe
     # (the Rust launcher, which every build with the DLL makes) against the frozen references recorded
     # from the C++ launcher (tests/fixtures/launcher-reference): --version, the self-check on intact and
-    # damaged copies, the window's frames at five scales (pixels at tolerance 0, on every renderer the
-    # references hold), 46 flow scenarios against the probe game (steps, outcome, files, log,
-    # shortcuts), the window score and the string catalog. Without framebuffer objects the frames are
-    # skipped and the rest still runs. Not under VIGIL_BUILD_RUST: it needs only this build.
+    # damaged copies, the window's frames at five scales (drawn in memory, pixels at tolerance 0; the graphics
+    # card's close to them), 48 flow scenarios against the probe game (steps, outcome, files, log,
+    # shortcuts), the Vigil that waits beside the clock, updates, the window score and the string catalog. Not under VIGIL_BUILD_RUST: it needs only this build.
     if(VIGIL_BUILD_DLL)
         add_test(NAME launcher_parity
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/launcher_parity.py"
                          --build "${VIGIL_OUT}" --rust-dir "${VIGIL_CARGO_TARGET}/launcher"
                          --scratch "${CMAKE_BINARY_DIR}/launcher-parity")
-        set_tests_properties(launcher_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600)
+        set_tests_properties(launcher_parity PROPERTIES TIMEOUT 3600)
         # P10_PLAN.md §6, Vigil.dll by itself: the shape of the file (V10), and a start that is refused or fails in a
         # throwaway process (V5): the launcher is told, nothing is left behind, the process lives on.
         set(checks "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/platform_checks.py")
@@ -281,21 +280,33 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     add_test(NAME runtime_transport COMMAND "${Python3_EXECUTABLE}" "${tools}/transport_parity.py" --rust "${harness}")
 
     # The interface against its frozen references (§14, §15). toolkit_parity: every gallery scene x the 9
-    # built-in themes x scales 1 and 1.5 through the toolkit. Through the runtime's own host and drivers
-    # (vigil-app-preview): every page, tab, overlay and state x the 9 themes x scales 0.8, 1 and 1.4, frame
-    # digests and focus, navigation, label and search probes; every mutating workflow; the driver's failure
-    # handling; every setting's declaration. Frame digests are compared on the renderers they were recorded on
-    # (others: probes and files only, and a note). Without OpenGL framebuffer objects (hosted runners) the
-    # instruments exit 77 and CTest reports them skipped.
+    # built-in themes x scales 1 and 1.5 through the toolkit; where there is a graphics card, while OpenGL is as a game may
+    # leave it. Through the runtime's own host and drivers (vigil-app-preview): every page, tab, overlay and state x the 9
+    # themes x scales 0.8, 1 and 1.4, frame digests and focus, navigation, label and search probes; every mutating
+    # workflow; the driver's failure handling; every setting's declaration. The frames are drawn in memory, the same on
+    # every computer; a graphics card's must be close to them (docs/plans/DRAWING.md). runtime_ui_memory: the memory of a
+    # page does not grow with the number of its frames; that is about the graphics card's driver, so it exits 77 without one.
     add_test(NAME toolkit_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/toolkit_parity.py" --rust "${bin}/vigil-preview.exe"
                      --scenes "${fixtures}/ui/gallery" --work "${CMAKE_BINARY_DIR}/toolkit-parity")
-    set_tests_properties(toolkit_parity PROPERTIES SKIP_RETURN_CODE 77)
+    # The same scenes with modern OpenGL, oldest and newest: what newer versions of Minecraft draw with. Exits 77 without it.
+    add_test(NAME toolkit_parity_core
+             COMMAND "${Python3_EXECUTABLE}" "${tools}/toolkit_parity.py" --rust "${bin}/vigil-preview.exe" --core 32,46
+                     --themes 0,4 --scenes "${fixtures}/ui/gallery" --work "${CMAKE_BINARY_DIR}/toolkit-parity-core")
+    set_tests_properties(toolkit_parity toolkit_parity_core PROPERTIES PROCESSORS 4)
+    set_tests_properties(toolkit_parity_core PROPERTIES SKIP_RETURN_CODE 77)
+    add_test(NAME runtime_ui_memory
+             COMMAND "${Python3_EXECUTABLE}" "${tools}/ui_memory.py" --preview "${bin}/vigil-app-preview.exe"
+                     --work "${CMAKE_BINARY_DIR}/runtime-ui_memory")
+    add_test(NAME runtime_ui_memory_core
+             COMMAND "${Python3_EXECUTABLE}" "${tools}/ui_memory.py" --preview "${bin}/vigil-app-preview.exe" --core 32
+                     --pages overview,players --work "${CMAKE_BINARY_DIR}/runtime-ui_memory_core")
+    set_tests_properties(runtime_ui_memory runtime_ui_memory_core PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     foreach(t page_parity ui_workflows ui_switch ui_declarations)
         add_test(NAME runtime_${t}
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/${t}.py" --preview "${bin}/vigil-app-preview.exe"
                          --work "${CMAKE_BINARY_DIR}/runtime-${t}")
-        set_tests_properties(runtime_${t} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600)
+        set_tests_properties(runtime_${t} PROPERTIES TIMEOUT 3600)
     endforeach()
     set_tests_properties(runtime_page_parity PROPERTIES PROCESSORS 4)
 

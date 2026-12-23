@@ -648,3 +648,30 @@ message
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
+== another-minecraft
+step 0 done | Version <version>
+step 1 active | 1.21.11 is open. Vigil needs 1.8.9
+step 2 pending | 
+step 3 pending | 
+finished 0
+success 0
+alreadyRunning 0
+headline Starting Vigil
+message 
+file data/runtime/Vigil-<version>.dll <embedded>
+log Vigil.exe <version> (build <build>) starting
+log could not inspect pinned taskbar shortcuts (error 2)
+log Minecraft 1.21.11 is open: left alone, this Vigil is for 1.8.9
+== another-program
+step 0 done | Version <version>
+step 1 active | Start Minecraft 1.8.9 in Lunar Client
+step 2 pending | 
+step 3 pending | 
+finished 0
+success 0
+alreadyRunning 0
+headline Starting Vigil
+message 
+file data/runtime/Vigil-<version>.dll <embedded>
+log Vigil.exe <version> (build <build>) starting
+log could not inspect pinned taskbar shortcuts (error 2)

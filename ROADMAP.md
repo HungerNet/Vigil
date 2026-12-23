@@ -1,0 +1,297 @@
+# Vigil roadmap: after the Rust migration
+
+What comes after [RUST_PLAN.md](RUST_PLAN.md) (P1 to P10), in which order and why. Written 2026-12-22, while 1.0-dev.36 is being
+tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a plan of its own before its code.
+
+## 1. Goals
+
+1. A faster and simpler Vigil, now that nothing has to look like C++ any more.
+2. A better first start, and a clearer interface.
+3. Vanilla, Lunar Client, Fabric and NeoForge; on 1.8.9 Forge instead of the last two.
+4. Minecraft 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and new versions without a rebuild of everything.
+5. Windows, Linux and macOS.
+6. Vigil starts by itself with the game, installs itself and keeps itself up to date.
+7. **One Vigil program**: one file per operating system, from one source, with every supported version and client in it. One file
+   for all three systems does not exist: each has a program format of its own.
+
+## 2. What the versions need
+
+From Mojang's version files (read 2026-12-22):
+
+| Minecraft | Released | Java | Names in the game | Window library | Draws with |
+|---|---|---|---|---|---|
+| 1.8.9 | 2015-12 | 8 | scrambled | LWJGL 2 | old OpenGL |
+| 1.21.11 | 2025-12 | 21 | scrambled; Mojang publishes the list | GLFW | modern OpenGL |
+| 26.1.2 | 2026-04 | 25 | plain | GLFW | modern OpenGL |
+| 26.2 | 2026-06 | 25 | plain | GLFW | OpenGL; Vulkan as an option |
+| 26.3 | 2026-09 | 25 | plain | SDL 3 | OpenGL; Vulkan as an option |
+| 26.4, 26.4.1 | 2026-12 | 25 | plain | SDL 3 | **Vulkan**; OpenGL where Vulkan is missing |
+
+What follows from it:
+
+* **Drawing comes first.** `vigil-ui` draws with OpenGL 1.x (`glBegin`), which only 1.8.9 still accepts. Modern OpenGL refuses it,
+  Vulkan is something else, and on macOS OpenGL is going away. Mojang intends to remove OpenGL once Vulkan has proven itself, without a date.
+* **1.21.11 comes before the 26 versions.** Its shipped file has scrambled names (10 229 of 10 291 classes), but Mojang publishes the key,
+  so a tool can make the tables. Vigil would need 134 fields and methods there: every one was found; 129 are the same in 26.1.2, by
+  name and type, and 120 in 26.4.1. So what is written for 1.21.11 nearly works in 26.1.2, and 1.21.11 has neither Vulkan nor SDL.
+  Its price is a table for each way the names appear at run time: Vanilla's scrambled ones, Fabric's own ("intermediary", published
+  too), and what NeoForge and Lunar Client use, to be read in the running game. From 26.1 on there is one set of names for all.
+* **The surface is small.** Vigil uses 30 classes, 67 fields and 106 methods of the game (`docs/reference/mcp-obfuscation-map.json`).
+* The launcher and the runtime know a game window by the classes `LWJGL` and `GLFW…`; SDL's is a third one. Neither asks which
+  version runs before Vigil is loaded.
+
+## 3. Branches
+
+| Branch | What | Rule |
+|---|---|---|
+| `master` | Releases | A `1.0-dev.N` that passed all its checks (the user's standing yes, 2026-12-23); anything else is asked first |
+| `dev` | The current version | Fixes, and the finished steps from `next`: a release each |
+| `next` | This roadmap | Gets every fix from `dev` the same day |
+| `next-<step>` | One step at a time | Made from `next`, merged into it when green, then deleted |
+
+* **Fixes only flow up**: `dev` → `next` → the steps. Nothing flows down but a release.
+* **No moved or renamed files before 1.0-dev.39 is out and tried.** That is what makes merging hard. The reorganization (step 4) waits for it.
+* Finished steps go from `next` into `dev`, each release with what is ready. Steps 1 to 3 are the first: 1.0-dev.39.
+
+## 4. Steps
+
+| # | Step | Needs | Can start |
+|---|---|---|---|
+| 1 | Drawing without old OpenGL | — | 1.0-dev.39 |
+| 2 | First start and interface | — | 1.0-dev.39 |
+| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key |
+| 4 | Reorganization and clean-up | 1.0-dev.38 | after 1.0-dev.39 |
+| 5 | Game profiles; Vanilla and Forge 1.8.9 | 4 | after 4 |
+| 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | after 5 |
+| 7 | The Vigil mod | 6 | after 6 |
+| 8 | 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 | 6 | after 6 |
+| 9 | Linux, then macOS | 7, 8 | after 26.4 works on Windows |
+
+### Step 1: drawing
+
+The interface produces lists of triangles, text and clip rectangles instead of calling OpenGL. Small back ends draw them.
+
+* **Back ends**: old OpenGL (1.8.9) and modern OpenGL, both done, and one for Vulkan. The Vulkan one is decided by a trial in a running 26 version
+  (step 8), in this order: hand the triangles to the game's own renderer (one way for OpenGL, Vulkan and all three systems), else hook
+  Vulkan's present call.
+  A window of its own over the game is the last resort: it does not work over exclusive full screen or on Linux under Wayland,
+  which the game prefers since 26.3.
+* **A back end that draws in memory, for the tests**: hosted runners have no usable OpenGL, so no page was compared there.
+* **Speed**: each shape was a call of its own. A list is one call for many shapes.
+* **Proof**: the first version equal to every frozen frame, pixel for pixel. After that the frames drawn in memory are the reference:
+  equal on every computer, and what a graphics card draws must be close to them. Small differences in how things look are fine
+  (decided 2026-12-23); in what Vigil detects none are. No page gets slower. Results: [DRAWING.md](docs/plans/DRAWING.md).
+* The world highlight moves later (step 6, the first modern version): boxes projected onto the screen need no renderer of their own.
+
+### Step 2: first start and interface
+
+What the pages show today (rendered at 1280 × 720):
+
+* The introduction is five cards of text. It explains the arithmetic ("a share of the remaining headroom") and never shows an alert,
+  where the player will meet Vigil most. It appears only when the menu is opened for the first time.
+* Descriptions are cut off with "…" on most pages (Checks, Settings, Watchlist), beside free space.
+* Overview shows the same players twice (Live activity, Watchlist), and figures such as "2290 evidence" that call for no action.
+* Three alerts and the briefing cover the upper right of the game.
+
+The first start (agreed 2026-12-23): about a minute, skippable, and to be repeated from Settings:
+
+1. **Vigil is connected.** Which Minecraft, which client, how many checks work there, and which key opens Vigil.
+2. **Try an alert.** A sample alert appears where real ones do; the key opens the sample player's profile. The one thing to learn is
+   learned by doing it: alert, key, evidence, your decision.
+3. **Your choices.** How Vigil reports (on screen, in chat, sound), how sensitive it is, the key and the theme, with a live preview.
+4. **Extras.** Auto Who, Fast Buy, the party detectors: off until chosen here. And what Vigil sends over the network: nothing, unless
+   a denicker is on, and the check for updates (step 3), which can be switched off.
+
+After that, one short hint on each page the first time it is opened, instead of explaining everything at the start.
+
+Proposal for the interface:
+
+* Wrap descriptions instead of cutting them; larger small text.
+* Overview answers one question, "who should I look at?": one list, each with the reason in plain words and what to do.
+* A plain verdict before the figures: "Hit from 3.9 blocks. 3.0 is the most vanilla allows."
+* Compact alerts, two lines each. (Holding them back during a fight was dropped: that is when it matters who you fight.)
+* Settings show the few that matter; the rest behind "Advanced". The search finds them all.
+* Checks and Status show what works in this version of the game, and why the rest does not (step 5).
+
+The page references change with this on purpose: each changed page is reviewed and recorded anew.
+
+**Done** (branch `next-start`): the first start, the page hints, wrapped descriptions, Overview, plain words for every kind of evidence,
+compact alerts, layouts for narrow windows, "Advanced" as one section of Settings, the menu key closes the menu
+([UI_UX.md](docs/UI_UX.md)). **Open**: what the version of the game supports (step 5).
+
+### Step 3: installing, starting with the game, updating
+
+Today Vigil.exe waits for Minecraft as long as its window is open, connects once and closes. Missing: that it starts by itself, stays
+out of sight, and connects to the next game too.
+
+* **Installing.** No installer: Vigil installs itself. The first start asks "install" or "only run this time". Installing copies it to a fixed
+  folder of the user (no administrator rights), makes the Start menu entry and an entry in Windows' list of apps to remove it. The one
+  file that is downloaded stays the only one.
+* **Starting with the game.** An option: Vigil starts with Windows, waits as a tray icon, and connects to every supported game. One waiting Vigil per
+  user; several games at once; "not now" and "never for this one".
+* **Updating.** Vigil asks GitHub for the newest release, shows what is new, and replaces itself on a click; the old version stays for a way
+  back. A running game keeps its Vigil until it is restarted. An update is only accepted with a signature made with Vigil's own key
+  (free, not a Windows certificate): the checksum beside a download proves nothing if the release page itself was changed. The check can
+  be switched off; README's privacy promise and the first start say so.
+* The version of the game is checked **before** Vigil is loaded. An unsupported one gets a message and is left alone.
+
+### Step 4: reorganization and clean-up
+
+* `vigil-ffi` goes: 5 300 lines (with its tests) that pass Rust values to Rust through C shapes. The frozen tapes hold every call
+  across it, so new ones are recorded from the version before, and both are compared.
+* One wording of suspicion instead of two; one line-ending style; the finished plans and reports into `docs/history`.
+* The crates by what they are for:
+
+| Folder | Holds |
+|---|---|
+| `core` | detection, services, file formats: no game, no operating system |
+| `game` | what a version and a client look like: one profile each (step 5) |
+| `platform` | Windows, Linux, macOS: loading, window, input, files, network |
+| `ui` | the toolkit, its back ends, the pages |
+| `app` | the program, and what runs in the game |
+
+* C++ habits (its sorting order, its number formats) stay where they decide results, until a step has a reason to touch them.
+
+### Step 5: game profiles
+
+A profile says everything that depends on the version and the client, as data where possible:
+
+* how to recognize it; the names of the classes, fields and methods Vigil reads; the window library; the renderer; the input;
+* the game's rules: hitboxes, eye heights, reach, movement speeds, how exactly positions are sent;
+* **which checks it supports.**
+
+**Checks per version.** A check measures against the rules of one combat and movement system, so each profile states for each check:
+
+| State | Meaning |
+|---|---|
+| On | Measured in this version with recordings of honest play |
+| Trial | Works, but its limits are not proven yet: collects evidence, never alerts |
+| Not available | The version does not have it, or does not show it. The Checks page says why |
+
+For example, AutoBlock means blocking with a sword, which left the game with 1.9. AutoClicker means less where attacks have a cooldown. Reach must
+know the weapon, since 1.21.11 has spears. New versions can also get checks of their own. A server can also change the rules
+(Hypixel's games were made for 1.8 combat), so it counts too: which rules hold for a new client there is measured, not assumed.
+
+**Vanilla 1.8.9 is the first new profile, Forge 1.8.9 the second**: the same renderer, window and rules as today, other names. The probe game already runs with
+Vanilla's names, so most of it is proven; it needs a live test.
+
+Adding a version is then: its name table (made by a tool from Mojang's files), its profile, its recordings, its live test.
+
+### Step 6: 1.21.11
+
+The first modern version: new combat and movement, modern OpenGL, GLFW, Java 21, and the name tables of §2. Order: Vanilla, Fabric,
+NeoForge, Lunar Client. Checks start as "Trial".
+
+### Step 7: the Vigil mod
+
+See §5.
+
+### Step 8: the 26 versions
+
+| Order | Version | What is new with it |
+|---|---|---|
+| 1 | 26.1.2 | Plain names, Java 25; 5 of the 134 members changed |
+| 2 | 26.2 | Little; Vulkan can be tried as an option |
+| 3 | 26.3 | SDL 3: window and input |
+| 4 | 26.4, 26.4.1 | Vulkan; what is on the screen moved to other classes |
+
+**How much support.** Seven versions, four clients and three systems are more combinations than anyone can play through. So two levels:
+**tested** (played live for each release: 1.8.9, 1.21.11 and the newest 26) and **should work** (the automatic checks pass, nobody played it).
+Status shows which one it is.
+
+### Step 9: Linux and macOS
+
+* **Loading.** Windows' way does not exist there. The mod needs none, so it is the first way in. Without a mod loader, Java itself can load
+  Vigil into a running game (its "attach" interface); it warns about that since Java 21, and a later Java will forbid it unless the game
+  is started with a permission.
+* **Linux first**: Wayland and X11.
+* **macOS second**: Apple and Intel processors in one file, Apple's signing rules, Vulkan over Metal. It needs a Mac to test on.
+* To be replaced per system: fonts (GDI), sound (winmm), network (WinHTTP), clipboard, the launcher's window. Today the Windows
+  calls are almost all in the `sys` files, so the places are known.
+
+## 5. One Vigil, two ways in
+
+The first plan was *AutoStart*: a mod that finds and starts Vigil.exe, which then connects. Instead, Vigil's own background start (step 3)
+does the same for every client, with or without a mod loader, so such a mod would add nothing on Windows.
+
+| | Vigil (the program) | Vigil (the mod) |
+|---|---|---|
+| For | Every client, also without mods: Vanilla, Lunar Client 1.8.9 | Fabric, NeoForge, Forge |
+| Way in | Loads Vigil into the running game | The game loads it: nothing is injected |
+| Contains | The Vigil library | **The same** Vigil library, for each system, and a few lines of Java |
+| Needs the other one | No | No |
+| Updates | Itself (step 3) | As mods are updated |
+
+* **Not two versions of Vigil.** Both carry the same library, made by the same build of the same release. The mod only loads it.
+* What falls away with AutoStart: finding the program, starting it, talking to it, proving who is talking.
+* Both at once is no problem: Vigil already notices that it is running in a game and does not start twice.
+* **To prove first**, with a trial: a mod that loads the library under Java 8, 21 and 25 in each loader. Minecraft loads its own libraries the same
+  way, but Java 25 has started to restrict it.
+* **One file for all loaders** is a wish, not a promise: a loader finds a mod by its own description file. Forge 1.8.9 may need its own.
+* **Publishing.** Modrinth forbids mods that contain or download cheats, unfair advantages among them. Whether it counts Fast Buy, the
+  denickers or the highlight is to be asked first. Until then: GitHub.
+
+### Signing (Windows)
+
+Not worth 300 dollars, and not needed to go on. **SignPath Foundation is the way to try first.** A signature does not end the SmartScreen warning at once either: Windows builds up trust over
+time. What there is (read 2026-12-23):
+
+| Way | Price | Conditions |
+|---|---|---|
+| None, as today | 0 | Checksums on the release page; the warning stays |
+| SignPath Foundation | 0 | See below; the publisher shown is SignPath Foundation |
+| Certum, for open source | about 49 euros | Open source, not commercial; a person's name as publisher |
+| Azure Artifact Signing | 9.99 dollars a month | Persons only in the USA and Canada |
+
+**SignPath and programs that load themselves into others** (its [terms](https://signpath.org/terms) and [project list](https://signpath.org/projects), read
+2026-12-23). No case was found of a project refused, or a certificate withdrawn, for that. The list holds several that do it: me3 (loads mods into
+FromSoftware's games), OpenSpeedy (changes a game's speed), asdf-overlay (overlays in games), Pengu Loader (League of Legends). What stands in the way is
+something else:
+
+* **Reputation**: "we cannot sign binaries based on source code that nobody knows". Vigil is new; this is the likeliest reason for a no.
+* **"No hacking tools"**: nothing that gets around the protections of the system it runs on. Vigil does not, and the application says so
+  first: what is loaded where, no other program touched, nothing hidden, how to remove it.
+* **To do before applying**: a licence (done), a way to uninstall (step 3), a [privacy policy](docs/PRIVACY.md) that names every service asked
+  (Mojang, Bordic, GitHub; done), a page ["Code signing policy"](docs/CODE_SIGNING.md) (done; SignPath's own sentence is added when it says yes), a link to the
+  privacy policy in the window that installs Vigil (SignPath asks for the policy "during installation"), two-factor sign-in for everyone with write access,
+  and a release in the form to be signed.
+
+Apply after step 3 is released. If the answer is no: checksums as today, or Certum.
+
+The mod is not a program that Windows checks at its start, so it does not need one.
+
+## 6. Speed and simplicity: what is worth it
+
+| Where | Today | Gain |
+|---|---|---|
+| Drawing | One OpenGL call sequence per shape until 1.0-dev.36 | Step 1: Overview from 7.9 to 2.9 ms per frame (preview) |
+| Reading the game | One call into Java per value, for every player, 20 times a second | Read a player in one call, or skip what no active check needs: with step 5 |
+| `vigil-ffi` | Values are packed, checked, copied and unpacked between two Rust parts | Less code more than speed: step 4 |
+| The detection engine | 0.2 to 0.4 ms per game tick with 15 players (preview) | Little: leave it alone |
+| Program size | Four complete fonts, 1.6 MB | About 1 MB: any time |
+
+Each is measured before and after; a change that brings nothing measurable is dropped.
+
+## 7. Risks
+
+| Risk | Answer |
+|---|---|
+| No clean way to draw under Vulkan | A trial at the beginning of step 8, before anything is built on it |
+| More combinations than can be tested | Two levels of support (step 8) |
+| Mojang removes OpenGL, or renames things | Names and renderers are data and back ends; each new version has a check that lists what is missing |
+| False alerts in a new version | "Trial" never alerts; "On" needs recordings of honest play |
+| A step blocks a fix of the current version | §3: fixes only flow up, no renames before 1.0-dev.38 |
+| macOS refuses to load Vigil | A trial before the port; the mod as the way in |
+| Lunar Client changes from within | Vanilla first in each version, Lunar second; the live check of §17 (VALIDATION) for each build |
+
+## 8. Decisions
+
+Decided 2026-12-23: 1.21.11 before the 26 versions; Fabric and NeoForge too; self-updating; the first start in four steps with a sample
+alert; no certificate for hundreds of dollars; Vigil installs itself; "tested" and "should work" as levels of support; a program and a mod with the same library
+instead of AutoStart; the source under GPL-3.0.
+
+Open, for the user:
+
+1. Before the mod is published: an extra permission beside the GPL that allows others to combine Vigil with Minecraft, which is not free
+   software. Many GPL mods have one; without it, others may not be sure whether they can pass on a changed Vigil mod.
+2. Later: a Mac to test on.

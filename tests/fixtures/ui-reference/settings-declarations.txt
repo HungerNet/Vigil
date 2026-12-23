@@ -775,14 +775,20 @@ ui.toastSeconds	type=2	label=Notification duration	group=Alerts	advanced=0	defer
 ui.toastPosition	type=3	label=Notification position	group=Alerts	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Top right|Top left|Bottom right|Bottom left	warnWhen=0	warningAtDefault=0
 	tooltip=Where detection notifications appear on screen.
 	warning=
+ui.toastSize	type=3	label=Notification size	group=Alerts	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Compact|Detailed	warnWhen=0	warningAtDefault=0
+	tooltip=Compact says who, which check and why in two lines. Detailed adds how the confidence changed in the last minute.
+	warning=
 alerts.briefing	type=3	label=Match briefing	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Off|On screen|Screen and chat	warnWhen=0	warningAtDefault=0
-	tooltip=A few seconds into each match, lists the players worth knowing about: those you confirmed or watch, players detected before, and nicked players. Nothing is shown when nobody stands out.
+	tooltip=At the start of a match, lists the players to look out for: confirmed, watched, detected before or nicked.
 	warning=
 ui.menuKey	type=4	label=Open Vigil	group=Keybinds	advanced=0	deferred=0	def=161	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Opens Vigil while no other screen is open. Pressing it while a detection notification is visible opens that player. You can also type /vigil in chat.
 	warning=
 ui.onboarded	type=0	label=Introduction seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Whether the first-run introduction was shown.
+	warning=
+ui.hintsSeen	type=1	label=Hints seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,127,1,0,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=The pages whose hint was seen, one bit each.
 	warning=
 ui.custom.base	type=3	label=Start from	group=Theme editor	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Midnight|Vesper|Obsidian|Glacier|Aurora|Verdant|Dusk|Paper|Signal	warnWhen=0	warningAtDefault=0
 	tooltip=The built-in theme your custom theme is based on.
