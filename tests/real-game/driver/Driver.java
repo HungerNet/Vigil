@@ -54,7 +54,8 @@ public final class Driver {
     }
 
     static Object shown(String name) throws Exception {
-        return Names.get(shows(), name);
+        Object shows = shows();
+        return shows == null ? null : Names.get(shows, name); // (its interface comes late)
     }
 
     // ── A world ──────────────────────────────────────────────────────────────────────────────────
