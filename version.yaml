@@ -1,10 +1,12 @@
 run: true
-version: '1.0-dev.41'
+version: '1.0-dev.42'
 description: |
-  **Three corrections in how Vigil reads other players, in Lunar Client, Vanilla and Forge**
-  - Players who jump without a pause are now followed jump by jump. A server only passes on every second moment, and when each landing fell in between, Vigil saw one endless jump: BHop and Scaffold (Keep-Y) then found nothing
-  - A position that arrives a moment late no longer looks like speed, neither in the air (BHop) nor on the ground (Speed). Honest players collected weak evidence that way
-  - Players without a team no longer count as teammates of each other. Teammates are not judged, so in modes without teams some players were left out
+  **Vigil now also works in Minecraft 1.21.11: Vanilla, Fabric and NeoForge**
+  - `Vigil.exe` finds the game and connects by itself, as in 1.8.9. The menu, chat alerts, the highlight, records and Fast Buy are there
+  - The checks are **on trial** in 1.21.11: they collect evidence, but do not alert by themselves, because combat and movement changed since 1.8.9. Settings → Alerts → "Alerts from checks on trial" switches the alerts on
+  - The Checks page says for each check how far it is in the version you play, and why
+  - Status → Record a trace helps to decide the limits for 1.21.11. A recording stays on your computer
+  - Lunar Client's 1.21.11 has not been tried yet: if Vigil does not know that game's names, it says so and leaves the game alone
 
-  **Everything else is as in 1.0-dev.40**
-  - All other checks, the alert limits and your settings are unchanged
+  **In 1.8.9**
+  - Nothing changes: detection and the interface are the same as in 1.0-dev.41
