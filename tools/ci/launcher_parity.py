@@ -776,6 +776,15 @@ def inst_update(t: Tools, a) -> None:
     good = sign_update.offer_line(exe, version, news)
     damaged = exe[:-1000] + bytes(1000)
     no_program = b"MZ" + bytes(5000)
+    crashes = bytearray(exe)
+    pe = int.from_bytes(exe[60:64], "little")
+    entry, sections = int.from_bytes(exe[pe + 40:pe + 44], "little"), pe + 24 + int.from_bytes(exe[pe + 20:pe + 22], "little")
+    for s in range(sections, sections + 40 * int.from_bytes(exe[pe + 6:pe + 8], "little"), 40):
+        size, at, _, raw = (int.from_bytes(exe[i:i + 4], "little") for i in range(s + 8, s + 24, 4))
+        if at <= entry < at + size:
+            crashes[raw + entry - at:raw + entry - at + 2] = b"\x0f\x0b"  # no such instruction
+    assert crashes != exe
+    crashes = bytes(crashes)
     page = Releases()
     bad_key, bad_download, bad_program = ("The offered version is not signed by Vigil's owner.",
                                           "The download is not the version that was signed.",
@@ -801,6 +810,7 @@ def inst_update(t: Tools, a) -> None:
         ("a longer program than signed", "1.0-dev.1", exe + b"x", signed(good), 0, 1, "The download failed: more than was announced."),
         ("a download that breaks off", "1.0-dev.1", exe, signed(good), 5000, 1, None),
         ("signed, but no program", "1.0-dev.1", no_program, offer_of(no_program), 0, 1, bad_program),
+        ("signed, but it crashes", "1.0-dev.1", crashes, offer_of(crashes), 0, 1, bad_program),
         ("signed, but another version inside", "1.0-dev.1", exe, offer_of(exe, "2.0"), 0, 1, bad_program),
         ("an address in the version", "1.0-dev.1", exe, offer_of(exe, "2.0/../../x"), 0, 1, "The offered version cannot be read by this Vigil."),
     ]
@@ -814,7 +824,8 @@ def inst_update(t: Tools, a) -> None:
         place = work / name.replace(" ", "-").replace(",", "")
         place.mkdir()
         (place / "Vigil.exe").write_bytes(old)
-        r = run([*t.rust.cmd, "--update", page.address, "--key", sign_update.public_key(keys[0]), "--version", mine, "--program", str(place)], timeout=90)
+        r = run([*t.rust.cmd, "--update", page.address, "--key", sign_update.public_key(keys[0]), "--version", mine, "--program", str(place)], timeout=90,
+                creationflags=0x04000000)  # Windows' message boxes are on (CREATE_DEFAULT_ERROR_MODE): none may appear and wait for a click.
         said = r.stdout.decode().strip()
         now = (place / "Vigil.exe").read_bytes()
         wrong = []

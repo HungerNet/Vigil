@@ -82,7 +82,7 @@ fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
     header.set("runtime", Value::str("rust"));
     header.set("savesAtClose", Value::str("yes"));
     header.set("contextEndsWithWorld", Value::str("yes"));
-    header.set("settings", Value::str(&crate::replay::SETTINGS.to_string()));
+    header.set("settings", Value::str(crate::replay::SETTINGS.to_string()));
     header.set("os", Value::str(os));
     header.set("commandLine", Value::str(command_line));
     if let Some(text) = config {

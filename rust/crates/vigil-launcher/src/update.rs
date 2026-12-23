@@ -4,7 +4,7 @@
 //! exactly that line. Only the owner of the key can write one, and it names the program's bytes; so neither the page, nor the way
 //! here, nor a stolen login can put another program into Vigil's place.
 
-use crate::sys::{crypto, http};
+use crate::sys::{NoErrorBoxes, crypto, http};
 use crate::{install, logfile, sha256};
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
@@ -99,6 +99,7 @@ pub fn fetch(source: &Source, offer: &Offer, progress: &mut dyn FnMut(usize) -> 
 pub fn passes_its_own_check(file: &Path, version: &str) -> Result<(), String> {
     let failed = || "The new version does not work on this computer.".to_string();
     let report = std::env::temp_dir().join(format!("Vigil-update-check-{}.json", std::process::id()));
+    let _quiet = NoErrorBoxes::new();
     let mut child = std::process::Command::new(file).arg("--self-check").arg(&report).spawn().map_err(|_| failed())?;
     let start = Instant::now();
     let passed = loop {
