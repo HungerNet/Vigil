@@ -27,7 +27,7 @@ addresses lead nowhere.
 | `windows.py` | Windows, pictures of them, and the memory limit |
 
 Leave the computer alone while it runs, and compile nothing: the clients and their server share it, and a step that comes late looks like
-a longer one to the checks. The answer to each order says how many steps came late.
+a longer one to the checks. The answer to each order says how many of its ticks a client left out, because it could not keep up.
 
 From 26.4 on the game may draw with Vulkan, and then it draws Vigil's picture as well ([MC_26.md](../../docs/plans/MC_26.md), "Drawing
 without OpenGL"). `--game-draws` does the same in 26.1.2 and later where the game has OpenGL: run it once with and once without, and compare
