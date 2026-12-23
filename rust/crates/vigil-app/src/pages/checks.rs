@@ -415,8 +415,10 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         // On a narrow card the slider makes room for the names; the weight can be typed.
         let narrow = w < 500.0;
         let slider_w = if narrow { -8.0 } else { 120.0 };
-        // The heading's second half ends where the weights' heading may begin.
-        let beside = w >= 600.0;
+        // The heading's second half, where it ends before the weights' heading.
+        let sources = "independent evidence sources";
+        let heading_w = 22.0 + tw(ctx.ui, ty::OVERLINE, "INDICATORS") + 10.0 + tw(ctx.ui, ty::CAPTION, sources);
+        let subtitle = if !narrow && heading_w + 8.0 <= w - 166.0 - slider_w { sources } else { "" };
         let line = lh(ctx.ui, ty::SMALL) + 2.0;
         let heights: Vec<f32> = inds
             .iter()
@@ -426,7 +428,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             })
             .collect();
         let ic = Rect::new(detail.x, dy, w, 52.0 + heights.iter().sum::<f32>());
-        let mut iy = section_card(ctx.ui, ic, "INDICATORS", if beside { "independent evidence sources" } else { "" });
+        let mut iy = section_card(ctx.ui, ic, "INDICATORS", subtitle);
         let mut counts = vec![0i32; inds.len()];
         for r in e.session().players() {
             let cr = &r.checks[ci as usize];
