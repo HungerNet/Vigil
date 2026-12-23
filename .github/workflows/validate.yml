@@ -7,6 +7,7 @@
 #                  tests, the golden trace, and the engine, the services, the runtime, the interface and
 #                  the launcher against what the C++ code did on the same input, frozen before it was
 #                  removed; the Rust quality gates; self-check; embedded-runtime hash) ·
+#                  Linux (the library for it, its tests, the frozen recordings) · the Vigil mod's file ·
 #                  "Validation complete"
 #   Informational: the probe game (Vigil.dll in a real JVM), UI smoke renders, Java shim reproducibility
 #
@@ -27,8 +28,11 @@ on:
         description: The version.yaml release switch
         value: ${{ jobs.metadata.outputs.run }}
       asset:
-        description: Release file name (Vigil-<version>.exe)
+        description: Release file name of the Vigil injection (Vigil-<version>.exe)
         value: ${{ jobs.metadata.outputs.asset }}
+      mod_asset:
+        description: Release file name of the Vigil mod (Vigil-Mod-<version>.jar)
+        value: ${{ jobs.metadata.outputs.mod_asset }}
 
 permissions:
   contents: read
@@ -53,6 +57,7 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       run: ${{ steps.meta.outputs.run }}
       asset: ${{ steps.meta.outputs.asset }}
+      mod_asset: ${{ steps.meta.outputs.mod_asset }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -181,6 +186,100 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  linux:
+    name: Linux library and its tests
+    needs: metadata
+    # An older system on purpose: a library asks for at least the C library that it was built with.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      # What has nothing of Windows in it (docs/plans/LINUX_MACOS.md, X2).
+      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Rust toolchain (pinned by rust/rust-toolchain.toml)
+        working-directory: rust
+        run: rustup toolchain install
+      - name: Lints
+        working-directory: rust
+        run: |
+          # shellcheck disable=SC2086
+          cargo clippy --release $CRATES --lib -- -D warnings
+      - name: Tests
+        working-directory: rust
+        run: |
+          # shellcheck disable=SC2086
+          cargo test --release --no-fail-fast $CRATES --lib --test '*'
+      - name: The library, with this build's version
+        working-directory: rust
+        env:
+          VIGIL_VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          VIGIL_BUILD_ID="${GITHUB_SHA:0:10}.$(date -u +%Y%m%d%H%M%S)"
+          export VIGIL_BUILD_ID
+          cargo build --release -p vigil-dll
+          mkdir -p "$GITHUB_WORKSPACE/library/symbols"
+          cp target/release/libvigil_dll.so "$GITHUB_WORKSPACE/library/symbols/libvigil.so"
+          strip --strip-unneeded -o "$GITHUB_WORKSPACE/library/libvigil.so" target/release/libvigil_dll.so
+          cd "$GITHUB_WORKSPACE/library"
+          grep -qaF "$VIGIL_BUILD_ID" libvigil.so || { echo "The library does not carry its build ID."; exit 1; }
+          nm -D --defined-only libvigil.so | grep -q ' T JNI_OnLoad$' || { echo "The library has no JNI_OnLoad."; exit 1; }
+          newest=$(nm -D --undefined-only libvigil.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "The newest C library it asks for: $newest"
+          test "$(printf '%s\nGLIBC_2.35\n' "$newest" | sort -V | tail -1)" = GLIBC_2.35
+      - name: The frozen recordings of 1.8.9 replay without a difference
+        run: |
+          (cd rust && cargo build --release -p vigil-runtime --bin vigil-runtime-harness)
+          python3 tools/ci/runtime_parity.py replay --harness rust/target/release/vigil-runtime-harness --work "$RUNNER_TEMP/reference"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vigil-linux
+          path: library/libvigil.so
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vigil-linux-symbols
+          path: library/symbols/libvigil.so
+          if-no-files-found: error
+          retention-days: 90
+
+  mod:
+    name: Vigil mod
+    needs: [metadata, build, linux]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: vigil-harness
+          path: windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: vigil-linux
+          path: linux
+      - name: The mod's file, with the library for each system
+        run: python3 tools/make_mod.py --dll windows/Release/Vigil.dll --so linux/libvigil.so --out "${{ needs.metadata.outputs.mod_asset }}"
+      - name: What is in it, and a Java that starts it
+        run: |
+          python3 tools/ci/mod_checks.py file --dll windows/Release/Vigil.dll --so linux/libvigil.so --work "$RUNNER_TEMP/file"
+          python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vigil-mod
+          path: ${{ needs.metadata.outputs.mod_asset }}
+          if-no-files-found: error
+          retention-days: 14
+
   probe-game:
     name: Probe game (informational)
     needs: build
@@ -268,13 +367,15 @@ jobs:
     name: Validation complete
     # One status to require in branch protection: every required job succeeded.
     if: always()
-    needs: [lint, metadata, build]
+    needs: [lint, metadata, build, linux, mod]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Required checks
         run: |
-          echo "lint=${{ needs.lint.result }} metadata=${{ needs.metadata.result }} build=${{ needs.build.result }}"
+          echo "lint=${{ needs.lint.result }} metadata=${{ needs.metadata.result }} build=${{ needs.build.result }} linux=${{ needs.linux.result }} mod=${{ needs.mod.result }}"
           test "${{ needs.lint.result }}" = success
           test "${{ needs.metadata.result }}" = success
           test "${{ needs.build.result }}" = success
+          test "${{ needs.linux.result }}" = success
+          test "${{ needs.mod.result }}" = success

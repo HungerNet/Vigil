@@ -24,10 +24,11 @@ push to master
         │    lint ── metadata ── build (/WX, suites, golden replay, determinism, Rust gates,
         │                                frozen references, self-check, hash) ── complete
         │                         └─ artifact "vigil-validated": Vigil.exe + selfcheck.json
+        │              └─ linux (the library, its tests, the frozen tapes) ── mod: "vigil-mod", the jar with both libraries
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)
              download artifact → self-check again → same runtime hash and version
-             → Vigil-<version>.exe + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
+             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
 ```
 
 Pull requests and other branches run Validate only (read-only token). Releases are serialized
@@ -58,9 +59,13 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 
 | File | Purpose |
 |---|---|
-| `Vigil-<version>.exe` | The only file users run |
-| `SHA256SUMS` | `sha256  Vigil-<version>.exe`, verifiable with `Get-FileHash` or `sha256sum -c` |
+| `Vigil-<version>.exe` | **Vigil injection**: the only file its users run (Windows) |
+| `Vigil-Mod-<version>.jar` | **Vigil mod**: goes into the folder `mods` of Fabric, NeoForge or Forge 1.8.9 (Windows, Linux) |
+| `SHA256SUMS` | `sha256  <file>` for each of the two, verifiable with `Get-FileHash` or `sha256sum -c` |
 | `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
+
+**One version for both.** The injection and the mod carry the same library, and every release publishes both with one number, also when a change
+concerns only one of them. `Vigil-<version>.exe` keeps its name: installed copies look for exactly that in `SHA256SUMS`.
 
 **Why `Vigil-1.0-dev.9.exe`** (PLAN.md §10.2): GitHub replaces spaces in asset names with dots
 (`Vigil 1.0-dev.9.exe` would download as `Vigil.1.0-dev.9.exe`), spaces need quoting in shells and
