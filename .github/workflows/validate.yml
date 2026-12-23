@@ -251,7 +251,7 @@ jobs:
   mod:
     name: Vigil mod
     needs: [metadata, build, linux]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
