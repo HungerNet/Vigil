@@ -252,7 +252,8 @@ impl Picture {
         if std::mem::replace(&mut self.asked, true) || names::game() < Game::V26_1_2 {
             return;
         }
-        if sys::win::has_gl_context() && !wanted() {
+        // (What a recording is of was drawn with OpenGL, whatever this computer has.)
+        if record::replaying() || sys::win::has_gl_context() && !wanted() {
             return;
         }
         match self.replace_the_notes(env, find, mc) {
