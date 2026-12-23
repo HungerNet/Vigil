@@ -128,7 +128,7 @@ docs/            architecture, validation, release process, audits and reports
 
 ## Documentation
 
-**Current:** [Plan](PLAN.md) · [Final report](docs/FINAL_REPORT.md) ·
+**Current:** [Roadmap](ROADMAP.md) · [Plan](PLAN.md) · [Final report](docs/FINAL_REPORT.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Validation](docs/VALIDATION.md) ·
 [Live validation](docs/LIVE_VALIDATION.md) · [Release process](docs/RELEASE_PROCESS.md) ·
 [Rust plan](RUST_PLAN.md) ([P1](P1_PLAN.md), [P2](P2_PLAN.md), [report](docs/RUST_P1_P2_REPORT.md);
