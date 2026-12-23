@@ -18,6 +18,9 @@
 //! a world change the old world's context, until the next sidebar was read. Its replay does the same
 //! ([`context_ends_with_world`]).
 //!
+//! A tape of 1.0-dev.36 or before was recorded with a skin denicker that was on from the start, and says so where the interface was told
+//! of the settings. Its replay declares it so ([`skin_denicker_from_the_start`]).
+//!
 //! The game's end is not replayed: Vigil saves then on a thread of its own (`sys::entries`), and only the bootstrap's
 //! and the client's threads are.
 
@@ -59,9 +62,17 @@ pub(crate) fn context_ends_with_world() -> bool {
     !CONTEXT_STAYS.load(Ordering::Relaxed)
 }
 
-/// The builds that declared them: up to 1.0-dev.34.
-fn had_old_switches(vigil: Option<&str>) -> bool {
-    vigil.and_then(|v| v.strip_prefix("1.0-dev.")?.parse::<u32>().ok()).is_some_and(|n| n <= 34)
+/// The replayed tape's build had the skin denicker on from the start. Set by [`run`] only.
+static DENICKER_ON: AtomicBool = AtomicBool::new(false);
+
+/// Whether the skin denicker is on until the user turns it off: never outside the replay of an older tape.
+pub(crate) fn skin_denicker_from_the_start() -> bool {
+    DENICKER_ON.load(Ordering::Relaxed)
+}
+
+/// The builds up to 1.0-dev.`last`.
+fn up_to(last: u32, vigil: Option<&str>) -> bool {
+    vigil.and_then(|v| v.strip_prefix("1.0-dev.")?.parse::<u32>().ok()).is_some_and(|n| n <= last)
 }
 
 /// The tape's exchange on this thread (set for the whole replay).
@@ -282,7 +293,9 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
     if let (Some(v), Some(b)) = (tape.header_field("vigil"), tape.header_field("build")) {
         crate::ui_host::set_identity(&v, &b);
     }
-    OLD_SWITCHES.store(had_old_switches(tape.header_field("vigil").as_deref()), Ordering::Relaxed);
+    let vigil = tape.header_field("vigil");
+    OLD_SWITCHES.store(up_to(34, vigil.as_deref()), Ordering::Relaxed);
+    DENICKER_ON.store(up_to(36, vigil.as_deref()), Ordering::Relaxed);
     NO_SAVE_AT_CLOSE.store(tape.header_field("savesAtClose").is_none(), Ordering::Relaxed);
     CONTEXT_STAYS.store(tape.header_field("contextEndsWithWorld").is_none(), Ordering::Relaxed);
     paths::set_override(Some(data.clone()));
@@ -326,12 +339,13 @@ mod tests {
     }
 
     #[test]
-    fn only_tapes_up_to_dev_34_have_the_old_switches() {
-        for (v, had) in [("1.0-dev.33", true), ("1.0-dev.34", true), ("1.0-dev.35", false), ("1.0", false), ("", false)]
+    fn only_tapes_of_older_builds_have_their_old_settings() {
+        for (v, old) in [("1.0-dev.33", true), ("1.0-dev.34", true), ("1.0-dev.35", false), ("1.0", false), ("", false)]
         {
-            assert_eq!(had_old_switches(Some(v)), had, "{v}");
+            assert_eq!(up_to(34, Some(v)), old, "{v}");
         }
-        assert!(!had_old_switches(None) && !old_switches());
+        assert!(up_to(36, Some("1.0-dev.36")) && !up_to(36, Some("1.0-dev.37")) && !up_to(36, None));
+        assert!(!old_switches() && !skin_denicker_from_the_start());
     }
 
     fn rec(begin: bool, tag_: u8, op: u16, values: Vec<Value>) -> Record {
