@@ -221,7 +221,13 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
     let mut mc_class = Obj::NULL;
     let mut attempt = 0;
     while attempt < ATTEMPTS && mc_class.is_null() {
-        mc_class = find_minecraft(env);
+        // A mod can be there before the game's thread is (NeoForge 26). Java's own loader would then give a second copy of Minecraft that
+        // nobody runs, and start it. In a game that has its thread this asks nothing that the lookup would not ask.
+        let too_early =
+            replay::knows_other_names() && attempt + 1 < ATTEMPTS && class_finder::resolve_class_loader(env).is_null();
+        if !too_early {
+            mc_class = find_minecraft(env);
+        }
         if mc_class.is_null() {
             if attempt == 0 || (attempt + 1) % 25 == 0 {
                 log::write(b"vigil", format!("waiting for Minecraft class (attempt {}/225)", attempt + 1).as_bytes());
