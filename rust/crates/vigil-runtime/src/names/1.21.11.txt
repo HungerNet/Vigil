@@ -45,8 +45,10 @@ net/minecraft/client/gui/components/ChatComponent gjf net/minecraft/class_338
 net/minecraft/client/gui/components/EditBox gjn net/minecraft/class_342
   getValue ()Ljava/lang/String; a method_1882
 net/minecraft/client/gui/screens/ChatScreen gqy net/minecraft/class_408
+  <init> (Ljava/lang/String;Z)V <init> <init>
   input Lnet/minecraft/client/gui/components/EditBox; b field_2382
 net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
+  <init> (Lnet/minecraft/network/chat/Component;)V <init> <init>
   isPauseScreen ()Z ba_ method_25421
   removed ()V aZ_ method_25432
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V a method_25394
@@ -84,6 +86,7 @@ net/minecraft/client/sounds/SoundEngine$PlayResult iqo$b net/minecraft/class_114
 net/minecraft/client/sounds/SoundManager iqr net/minecraft/class_1144
   play (Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult; a method_4873
 net/minecraft/core/BlockPos is net/minecraft/class_2338
+  <init> (III)V <init> <init>
 net/minecraft/core/ClientAsset$Texture iu$c net/minecraft/class_12079$class_12081
   texturePath ()Lnet/minecraft/resources/Identifier; b comp_3627
 net/minecraft/core/DefaultedRegistry iy net/minecraft/class_7922
@@ -104,10 +107,13 @@ net/minecraft/core/registries/BuiltInRegistries mi net/minecraft/class_7923
   ITEM Lnet/minecraft/core/DefaultedRegistry; h field_41178
 net/minecraft/network/chat/ClickEvent yf net/minecraft/class_2558
 net/minecraft/network/chat/ClickEvent$RunCommand yf$g net/minecraft/class_2558$class_10609
+  <init> (Ljava/lang/String;)V <init> <init>
 net/minecraft/network/chat/Component yh net/minecraft/class_2561
+  getString ()Ljava/lang/String; getString getString
   literal (Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; b method_43470
 net/minecraft/network/chat/HoverEvent yo net/minecraft/class_2568
 net/minecraft/network/chat/HoverEvent$ShowText yo$e net/minecraft/class_2568$class_10613
+  <init> (Lnet/minecraft/network/chat/Component;)V <init> <init>
 net/minecraft/network/chat/MutableComponent yw net/minecraft/class_5250
   append (Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent; b method_10852
   setStyle (Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/MutableComponent; b method_10862
@@ -122,9 +128,11 @@ net/minecraft/network/syncher/SynchedEntityData ama net/minecraft/class_2945
   get (Lnet/minecraft/network/syncher/EntityDataAccessor;)Ljava/lang/Object; a method_12789
 net/minecraft/resources/Identifier amo net/minecraft/class_2960
   parse (Ljava/lang/String;)Lnet/minecraft/resources/Identifier; a method_60654
+  toString ()Ljava/lang/String; toString toString
 net/minecraft/sounds/SoundEvents bda net/minecraft/class_3417
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; uC field_14622
 net/minecraft/util/thread/BlockableEventLoop cbr net/minecraft/class_1255
+  execute (Ljava/lang/Runnable;)V execute execute
 net/minecraft/world/effect/MobEffectInstance cfm net/minecraft/class_1293
   getAmplifier ()I e method_5578
   getEffect ()Lnet/minecraft/core/Holder; c method_5579

@@ -109,7 +109,6 @@ def main() -> int:
         name, kind = line.split()
         classes |= {c for c in re.findall(r"L([^;]+);", kind) if c in scrambled}
         theirs, there, what = short.get((owner, name, kind)), scrambled.get(owner), "method" if kind[0] == "(" else "field"
-        # The list calls some records' and enumerations' members by the names they keep.
         if theirs is None or (what, theirs, translate(kind, scrambled)) not in jar[there][1]:
             bad.append(f"{owner}.{name} {kind}: the game has no {there}.{theirs}")
             continue
@@ -125,7 +124,7 @@ def main() -> int:
     out = [HEADER.format(a.version)]
     for c in sorted(classes & set(scrambled)):
         out.append(f"{c} {scrambled[c]} {fabrics.get(scrambled[c], scrambled[c])}\n")
-        out += [f"  {' '.join(m)}\n" for m in sorted(members.get(c, [])) if not m[0] == m[2] == m[3]]
+        out += [f"  {' '.join(m)}\n" for m in sorted(members.get(c, []))]
     text = "".join(out)
 
     print(f"{len(classes)} classes, {named} members")
