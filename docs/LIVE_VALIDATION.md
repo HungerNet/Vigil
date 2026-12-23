@@ -607,8 +607,10 @@ faults, both fixed for 1.0-dev.37:
 * After F11, Status said *Input hook* "missing" although every menu key arrived. The overlay hooks the new window after Vigil, and
   Status asked whether Vigil was *in front* instead of whether messages reach it. As old as the Status row.
 * The second start "doesn't work correctly". Both times `launcher.log` has the right decision ("a Vigil runtime is already loaded").
-  The message could stay behind a borderless fullscreen game, and closes by itself after 3 s; it now comes to the front. **To confirm
-  with the user**: what they saw is not known.
+  The message could stay behind a borderless fullscreen game, and closes by itself after 3 s; it now comes to the front.
 
-1.0-dev.37 brings one more change to try once: turn *Click to report* off (Settings, Alerts) and click an alert. The chat closes and
+Second session, on 1.0-dev.37, the same day: both are confirmed fixed (the second start shows "Vigil is already running"; F11 five times
+with the overlay open). The four steps above are done; three ordinary sessions are left, and:
+
+1.0-dev.37 brings one more change to try once (open): turn *Click to report* off (Settings, Alerts) and click an alert. The chat closes and
 Vigil opens on the player. Up to 1.0-dev.36 the game sent `/vigil <name>` to the server instead.
