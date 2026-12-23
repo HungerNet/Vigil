@@ -50,8 +50,8 @@ That's all — there are no other files to keep track of. Vigil stores its setti
   evidence timeline with an inspector that shows, for every observation, what vanilla play would
   have produced, what was observed and why the difference is suspicious; behavior; identity.
   Save a profile, export it to share, import one you received.
-- **Utilities:** Auto Who, Fast Buy, Party Detector, Party Queue Detector and the identity tools
-  (skin and number denickers) — off until you turn them on.
+- **Utilities:** Auto Who, Fast Buy, Party Detector, Party Queue Detector and the number denicker —
+  off until you turn them on. The skin denicker is on from the start; Utilities turns it off.
 - **Status:** a live view of every part of Vigil, plus a diagnostics report and trace recording for
   bug reports.
 - **Yours:** nine themes plus a theme editor, rebindable shortcuts, full keyboard navigation,
@@ -60,8 +60,9 @@ That's all — there are no other files to keep track of. Vigil stores its setti
 ## Privacy
 
 No analytics, telemetry, usage tracking or automatic reports. The network is used only by the
-denickers you enable, only for nicked players, and only with Mojang's public profile service and
-(with your key) Bordic. Everything else stays on your computer.
+denickers, and only for nicked players: the skin denicker (on by default) asks Mojang's public
+profile service who owns a skin, and the number denicker (off by default, needs your own key) asks
+Bordic. Utilities turns both off. Everything else stays on your computer.
 
 ## Antivirus
 
