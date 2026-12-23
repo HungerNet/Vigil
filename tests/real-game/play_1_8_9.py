@@ -240,6 +240,22 @@ class Test:
         return each, detected
 
 
+def closes(t: Test, args: argparse.Namespace, game: subprocess.Popen, window: int) -> None:
+    """The window's X, and the game has to end."""
+    began = time.monotonic()
+    windows.user.PostMessageW(window, WM_CLOSE, 0, 0)
+    try:
+        game.wait(30)
+    except subprocess.TimeoutExpired:
+        for name in ("still-1", "still-2"):
+            asked = subprocess.run([str(args.java.with_name("jstack.exe")), "-l", str(game.pid)], capture_output=True, timeout=60)
+            (t.work / f"{name}.log").write_bytes(asked.stdout + asked.stderr)
+            time.sleep(2)
+        t.check(False, f"the game ends (its window: {'there' if windows.user.IsWindow(window) else 'gone'}; still-1.log says where its threads are)")
+        return
+    t.check(game.returncode == 0, f"the game ends {time.monotonic() - began:.1f} s after its window was closed (exit {game.returncode})")
+
+
 def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Popen) -> None:
     wait("the game joins the server", server.joined.is_set, 400)
     server.idle(6)
@@ -247,6 +263,8 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     title = ctypes.create_unicode_buffer(100)
     windows.user.GetWindowTextW(window, title, 100)
     print(f"the game's window: {title.value!r}", flush=True)
+    if args.without:
+        return closes(t, args, game, window)
 
     env = {**os.environ, "VIGIL_DATA_DIR": str(t.data)}
     launcher = subprocess.Popen([str(args.exe.resolve())], env=env)
@@ -267,7 +285,8 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
         if window_of(launcher.pid):
             windows.picture(window_of(launcher.pid), t.work / "launcher.png")
     kind = "Forge" if args.forge else "Vanilla"
-    t.check(f"the game has {kind}'s names" in t.log("vigil.log"), f"Vigil.exe loads Vigil into {kind} 1.8.9, and it knows the game's names")
+    names = "the game has Forge's names" if args.forge else "the game has the names Mojang gave it (Vanilla)"
+    t.check(names in t.log("vigil.log"), f"Vigil.exe loads Vigil into {kind} 1.8.9, and it knows the game's names")
     launcher.wait(30)
     t.check(launcher.returncode == 0, "Vigil.exe closes by itself")
 
@@ -275,6 +294,8 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     time.sleep(3)
     windows.picture(window, t.work / "menu.png")
     t.check("menu opened successfully" in t.log("runtime.log"), "the menu opens with its key")
+    windows.key(window, 0x1B)  # the introduction
+    time.sleep(1)
     windows.key(window, 0x1B)
     time.sleep(2)
     t.check("menu render state changed: hidden" in t.log("runtime.log"), "Escape closes it")
@@ -295,8 +316,7 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     log = t.log("runtime.log")
     t.check("In game (BED WARS)" in log + t.log("vigil.log"), "the sidebar says which game is played")
     t.check("missing" not in "".join(x for x in log.splitlines() if "class " in x or "method " in x or "field " in x), "nothing that Vigil looks for is missing")
-    windows.user.PostMessageW(window, WM_CLOSE, 0, 0)
-    game.wait(60)
+    closes(t, args, game, window)
     t.check("Vigil stopped" in t.log("vigil.log"), "Vigil stops with the game")
 
 
@@ -305,6 +325,7 @@ def main() -> int:
     for a in ("--exe", "--to", "--work", "--java"):
         ap.add_argument(a, type=Path, required=True)
     ap.add_argument("--forge", action="store_true")
+    ap.add_argument("--without", action="store_true", help="only the game, without Vigil: does it end by itself?")
     ap.add_argument("--now", action="store_true", help="also while somebody uses the computer")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
