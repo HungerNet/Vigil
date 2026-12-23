@@ -248,8 +248,13 @@ impl PlayerTrack {
     }
 
     pub fn velocity_fresh(&self, k: i32, span: i32) -> Vec3 {
+        self.moved(k, span).map_or(Vec3::default(), |(way, ticks)| way * (1.0 / ticks as f64))
+    }
+
+    /// How far they came between two positions, and in how many ticks.
+    fn moved(&self, k: i32, span: i32) -> Option<(Vec3, Tick)> {
         if self.size() < 2 {
-            return Vec3::default();
+            return None;
         }
         let a = cpp::clamp(k, 0, self.size() - 1);
         let mut b = cpp::clamp(k + cpp::max(1, span), 0, self.size() - 1);
@@ -258,10 +263,15 @@ impl PlayerTrack {
             b += 1;
         }
         let ub = self.update_tick_at(b);
-        if ua <= ub {
-            return Vec3::default();
-        }
-        (pos(self.back(a)) - pos(self.back(b))) * (1.0 / (ua - ub) as f64)
+        (ua > ub).then(|| (pos(self.back(a)) - pos(self.back(b)), ua - ub))
+    }
+
+    /// A speed at one end of a jump. Positions come every second tick, and each can come a tick late, so over four ticks an even run can seem to
+    /// speed up by half. Where that counts, the start is as fast as it can have been (`late` = -1), and the end as slow (`late` = 1).
+    fn speed_in_the_air(&self, k: i32, late: Tick) -> Vec3 {
+        let late = if self.infers_touches { late } else { 0 };
+        let speed = self.moved(k, 4).map_or(Vec3::default(), |(way, ticks)| way * (1.0 / (ticks + late).max(1) as f64));
+        speed.horizontal()
     }
 
     pub fn max_update_gap(&self, window: i32) -> i32 {
@@ -543,7 +553,7 @@ impl PlayerTrack {
             let last_update = *self.update_ticks.back().expect("pushed");
             self.current_air.max_gap = cpp::max(self.current_air.max_gap, (tick - last_update) as i32);
             if self.current_air.air_ticks == 5 {
-                self.current_air.start_velocity = self.velocity_fresh(0, 4).horizontal();
+                self.current_air.start_velocity = self.speed_in_the_air(0, -1);
             }
             if f.potions.jump_boost > self.current_air.jump_boost {
                 self.current_air.jump_boost = f.potions.jump_boost;
@@ -561,11 +571,8 @@ impl PlayerTrack {
                 self.landed = true;
                 self.current_air.land_tick = tick;
                 self.current_air.land_y = touch.unwrap_or(fp.y);
-                self.current_air.end_velocity = if self.current_air.air_ticks >= 9 {
-                    self.velocity_fresh(1, 4).horizontal()
-                } else {
-                    Vec3::default()
-                };
+                self.current_air.end_velocity =
+                    if self.current_air.air_ticks >= 9 { self.speed_in_the_air(1, 1) } else { Vec3::default() };
                 if self.current_air.land_y > self.current_air.takeoff_y + 0.4 {
                     self.last_step_up_tick = tick;
                 }
@@ -639,9 +646,41 @@ mod tests {
     }
 
     #[test]
+    fn a_position_that_comes_a_tick_late_is_no_speed_gained() {
+        // Seen in 26.3: an even sprint-jump, whose second position in the air came a tick late.
+        let way = [0.0, 0.914, 0.914, 0.914, 1.62, 1.62, 2.3, 2.3, 2.96, 2.96, 3.6, 3.6, 4.23];
+        let high = [0.0, 0.42, 0.42, 0.42, 1.0, 1.0, 1.25, 1.25, 1.18, 1.18, 0.8, 0.8, 0.0];
+        let gained = |infers: bool| {
+            let mut t = PlayerTrack::default();
+            t.infer_touches(infers);
+            for tick in 0..way.len() {
+                let f = PlayerFrame {
+                    entity_id: 7,
+                    on_ground: high[tick] == 0.0,
+                    pos: [way[tick], 64.0 + high[tick], 0.0],
+                    ..PlayerFrame::default()
+                };
+                t.push(&f, body::of_1_8_9(&f), tick as Tick);
+            }
+            let jump = t.air_segments().back().expect("a jump").clone();
+            jump.end_velocity.horizontal_length() - jump.start_velocity.horizontal_length()
+        };
+        assert!(gained(true) < 0.0 && gained(false) > 0.08, "{} {}", gained(true), gained(false));
+    }
+
+    #[test]
     fn landings_that_are_shown_stay_as_they_are() {
-        let (with, without) = (hopping(0, true, |_, _| {}), hopping(0, false, |_, _| {}));
-        assert_eq!(with.air_segments(), without.air_segments());
+        // The speeds at both ends are more careful, see `speed_in_the_air`.
+        let shown = |infers: bool| {
+            let still = |s: &AirSegment| AirSegment {
+                start_velocity: Vec3::default(),
+                end_velocity: Vec3::default(),
+                ..s.clone()
+            };
+            hopping(0, infers, |_, _| {}).air_segments().iter().map(still).collect::<Vec<_>>()
+        };
+        assert_eq!(shown(true), shown(false));
+        let with = hopping(0, true, |_, _| {});
         assert!(with.air_segments().len() == 9 && with.air_segments().iter().all(|s| s.clean));
     }
 
