@@ -10,19 +10,24 @@ pub const PROGRAM: &str = "Vigil.exe";
 /// The version before the last update.
 pub const PREVIOUS: &str = "Vigil.previous.exe";
 const NEW: &str = "Vigil.new.exe";
-/// What Vigil keeps in its data folder. Removing the data deletes these and the folder, if nothing else is in it.
-const DATA: [&str; 10] = [
+/// What Vigil keeps in its data folder (docs/ARCHITECTURE.md §4). Removing the data deletes these and the folder, if nothing else is in it.
+const DATA: [&str; 13] = [
     "config.json",
-    "config.json.bak",
-    "launcher.json",
+    "config.json.tmp",
+    "diagnostics",
+    "exports",
     "history",
+    "launcher.json",
     "logs",
     "profiles",
     "runtime",
     "sessions",
+    "shadow",
     "tapes",
     "traces",
 ];
+/// Goes only when it is empty: what is in it, the player put there.
+const IMPORTS: &str = "imports";
 
 /// The user's part of the registry, below one key. Tests have one in memory and never touch the real one.
 #[derive(Clone, Debug)]
@@ -297,7 +302,9 @@ pub fn uninstall(places: &Places, exe: &Path, with_data: bool) -> Vec<PathBuf> {
         for name in DATA {
             remove(places.data.join(name));
         }
-        let _ = std::fs::remove_dir(&places.data); // Only when it is empty.
+        for folder in [places.data.join(IMPORTS), places.data.clone()] {
+            let _ = std::fs::remove_dir(folder); // Only when it is empty.
+        }
     } else {
         remove(places.data.join("runtime"));
     }
@@ -369,6 +376,23 @@ mod tests {
     }
 
     #[test]
+    fn everything_that_vigil_keeps_can_be_removed() {
+        let doc = include_str!("../../../../docs/ARCHITECTURE.md");
+        let table = doc.split("## 4. Persistence").nth(1).unwrap().split("\n## ").next().unwrap();
+        let mut named: Vec<&str> = table
+            .lines()
+            .filter_map(|l| l.strip_prefix("| ")?.split_once(" |"))
+            .flat_map(|(first, _)| first.split('`').skip(1).step_by(2))
+            .map(|path| path.split('/').next().unwrap())
+            .collect();
+        named.dedup();
+        assert!(named.len() > 10, "{named:?}");
+        for name in named {
+            assert!(name == IMPORTS || DATA.contains(&name), "{name} would stay after Vigil and its data are removed");
+        }
+    }
+
+    #[test]
     fn install_replace_remove() {
         let root = folder("whole");
         let p = &places(&root);
@@ -378,6 +402,8 @@ mod tests {
         file(&root, "Vigil/history/marks.json", b"{}");
         file(&root, "Vigil/runtime/Vigil-1.dll", b"dll");
         file(&root, "Vigil/something of the user.txt", b"mine");
+        file(&root, "Vigil/exports/a player.json", b"{}");
+        std::fs::create_dir_all(p.data.join(IMPORTS)).unwrap();
 
         install(p, &one, "1.0-dev.40", true).unwrap();
         assert_eq!(std::fs::read(p.exe()).unwrap(), b"the first Vigil");
@@ -397,7 +423,12 @@ mod tests {
         assert_eq!(app("DisplayVersion").as_deref(), Some("1.0-dev.41"));
 
         // Removed from the installed copy itself, without the data.
-        let mine = ["Vigil/config.json", "Vigil/history/marks.json", "Vigil/something of the user.txt"];
+        let mine = [
+            "Vigil/config.json",
+            "Vigil/exports/a player.json",
+            "Vigil/history/marks.json",
+            "Vigil/something of the user.txt",
+        ];
         let downloads = ["downloads/Vigil (1).exe", "downloads/Vigil.exe"];
         assert_eq!(uninstall(p, &p.exe(), false), Vec::<PathBuf>::new());
         assert_eq!(files(&root), [&mine[..], &downloads[..]].concat());
@@ -411,6 +442,7 @@ mod tests {
         install(p, &one, "1.0-dev.40", true).unwrap();
         assert_eq!(uninstall(p, &one, true), Vec::<PathBuf>::new());
         assert_eq!(files(&root), [&["Vigil/something of the user.txt"], &downloads[..]].concat());
+        assert!(!p.data.join(IMPORTS).exists());
         assert_eq!(p.registry.get(RUN, "Vigil"), None);
         // Once more: nothing there, nothing wrong.
         assert_eq!(uninstall(p, &one, true), Vec::<PathBuf>::new());

@@ -255,8 +255,10 @@ something else:
 * **Reputation**: "we cannot sign binaries based on source code that nobody knows". Vigil is new; this is the likeliest reason for a no.
 * **"No hacking tools"**: nothing that gets around the protections of the system it runs on. Vigil does not, and the application says so
   first: what is loaded where, no other program touched, nothing hidden, how to remove it.
-* **To do before applying**: a licence (done), a way to uninstall (step 3), a privacy policy that names every service asked (Urchin,
-  Bordic, GitHub), a page "Code signing policy", two-factor sign-in for everyone with write access, and a release in the form to be signed.
+* **To do before applying**: a licence (done), a way to uninstall (step 3), a [privacy policy](docs/PRIVACY.md) that names every service asked
+  (Mojang, Bordic, GitHub; done), a page ["Code signing policy"](docs/CODE_SIGNING.md) (done; SignPath's own sentence is added when it says yes), a link to the
+  privacy policy in the window that installs Vigil (SignPath asks for the policy "during installation"), two-factor sign-in for everyone with write access,
+  and a release in the form to be signed.
 
 Apply after step 3 is released. If the answer is no: checksums as today, or Certum.
 

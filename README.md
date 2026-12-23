@@ -69,6 +69,8 @@ An installed Vigil can look for a new version once a day: it fetches one small f
 and sends nothing about you. You are asked before, the menu beside the clock switches it off, and an update is only taken
 when it is signed with Vigil's own key. (Versions without such a key in them never look.)
 
+Everything in full, also what is stored where and how to delete it: [privacy policy](docs/PRIVACY.md).
+
 ## Antivirus
 
 Vigil loads itself into the game process — the same technique every in-game mod loader uses — so
@@ -77,7 +79,7 @@ one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, and its own progra
 administrator rights, and each release publishes `SHA256SUMS` so you can verify your download
 (`Get-FileHash Vigil-<version>.exe`). `Vigil-<version>.exe --self-check report.json` checks that
 the file and the runtime inside it belong together, without starting anything.
-See [docs/TRUST_AUDIT.md](docs/TRUST_AUDIT.md).
+See [docs/TRUST_AUDIT.md](docs/TRUST_AUDIT.md) and the [code signing policy](docs/CODE_SIGNING.md).
 
 ## Build
 

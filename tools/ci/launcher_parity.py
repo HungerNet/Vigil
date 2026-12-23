@@ -719,18 +719,27 @@ def inst_background(t: Tools, a) -> None:
 # ── update ──────────────────────────────────────────────────────────────────────────────────
 
 class Releases:
-    """The release page, on this computer: `files` by address, and what was asked for."""
+    """The release page, on this computer: `files` by address, and what was asked for. Like GitHub it sends every request on to another
+    address and wants to leave a cookie. `said` is what the requests told about the one who asks."""
 
     def __init__(self):
         self.files: dict[str, bytes] = {}
         self.asked: list[str] = []
+        self.said: set[tuple[str, str]] = set()
         self.cut = 0
         page = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
-                page.asked.append(self.path)
-                data = page.files.get(self.path)
+                page.said |= {(k, v) for k, v in self.headers.items() if k != "Host"}
+                if not self.path.startswith("/files/"):
+                    page.asked.append(self.path)
+                    self.send_response(302)
+                    self.send_header("Location", f"/files{self.path}")
+                    self.send_header("Set-Cookie", "who=you; Path=/")
+                    self.send_header("Content-Length", "0")
+                    return self.end_headers()
+                data = page.files.get(self.path.removeprefix("/files"))
                 if data is None:
                     return self.send_error(404)
                 self.send_response(200)
@@ -853,6 +862,11 @@ def inst_update(t: Tools, a) -> None:
                 w.process.kill()
                 w.process.wait()
     page.server.shutdown()
+    # docs/PRIVACY.md: the requests say nothing about the player.
+    if tells := {f"{k}: {v}" for k, v in page.said} - {"User-Agent: Vigil", "Connection: Keep-Alive"}:
+        fail(f"update: the requests also say {sorted(tells)}")
+    else:
+        print("  the requests say nothing but \"Vigil\"")
 
 
 # ── score ───────────────────────────────────────────────────────────────────────────────────

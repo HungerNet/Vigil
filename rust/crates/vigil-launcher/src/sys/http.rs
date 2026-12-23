@@ -6,6 +6,8 @@ use std::ffi::c_void;
 const AUTOMATIC_PROXY: u32 = 4;
 const FLAG_SECURE: u32 = 0x0080_0000;
 const QUERY_STATUS: u32 = 19 | 0x2000_0000; // as a number
+const DISABLE_FEATURE: u32 = 63;
+static COOKIES: u32 = 1;
 
 // SAFETY: the documented winhttp.dll exports with their C signatures.
 #[link(name = "winhttp")]
@@ -22,6 +24,7 @@ unsafe extern "system" {
         accept: *const *const u16,
         flags: u32,
     ) -> Handle;
+    fn WinHttpSetOption(h: Handle, option: u32, value: *const c_void, n: u32) -> i32;
     fn WinHttpSendRequest(
         request: Handle,
         headers: *const u16,
@@ -94,6 +97,10 @@ pub fn get(url: &str, limit: usize, progress: &mut dyn FnMut(usize) -> bool) -> 
         let request = opened(WinHttpOpenRequest(connection.0, verb.as_ptr(), path.as_ptr(), null, null, none, flags))?;
         (session, connection, request)
     };
+    // SAFETY: the open request; the value has the four bytes that are announced.
+    if unsafe { WinHttpSetOption(request.0, DISABLE_FEATURE, (&raw const COOKIES).cast(), 4) } == 0 {
+        return Err(failure());
+    }
     let (mut status, mut n) = (0u32, 4u32);
     // SAFETY: the open request without headers or a body; `status` takes the four bytes that `n` announces.
     unsafe {
