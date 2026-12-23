@@ -72,6 +72,7 @@ holds a network request fails the run. Without a JDK (javac and java) the instru
 """
 import argparse
 import ctypes
+import functools
 import probe_classes
 import hashlib
 import json
@@ -110,6 +111,9 @@ ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "
 # The runtime fails before it drives (V14): the start is refused, and vigil.log says why.
 REFUSED_STARTS = {"start": "startup failed: the runtime could not be started",
                   "initialize": "startup failed: the runtime could not initialize"}
+# A program Vigil cannot run in (Starts.java): what vigil.log says. Vigil waits 45 s first.
+IMPOSSIBLE_STARTS = {"no-window": "startup failed: game window was not found after retries",
+                     "not-minecraft": "startup failed: Minecraft class was not found after retries"}
 # V14: the entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
 EVERY_FRAME = {"pump", "render-entities", "swap-buffers", "window-message", "schedule-pump"}
 REFERENCE = ROOT / "tests" / "fixtures" / "runtime-reference"  # the C++ runtime's tapes and tapes.txt
@@ -117,8 +121,16 @@ HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # V
 PERF = ROOT / "tests" / "fixtures" / "runtime" / "perf.json"  # V15, the C++ runtime's cost by machine
 
 
+@functools.cache
 def jdk_tool(name):
+    """The JDK's own program: the java on the PATH may only start another one (Oracle's javapath), and what is
+    measured or ended here is the process that was started."""
     home = os.environ.get("JAVA_HOME")
+    if not home and (java := shutil.which("java")):
+        p = subprocess.run([java, "-XshowSettings:properties", "-version"], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        m = re.search(r"^\s*java\.home = (.+?)\s*$", p.stderr + p.stdout, re.M)
+        home = m and m.group(1)
     if home:
         p = Path(home) / "bin" / (name + ".exe")
         if p.exists():
@@ -686,10 +698,43 @@ def run_refused_start(args, print, classes, panic):
     return 0
 
 
+def run_impossible_start(args, print, classes, start):
+    """A program without a game window, or that is not Minecraft: Vigil says why, unloads, and the program ends."""
+    work = args.work / start
+    shutil.rmtree(work, ignore_errors=True)
+    (work / "data").mkdir(parents=True)
+    if start == "not-minecraft":
+        for name in ("Starts", "Host"):
+            (work / "classes" / "vigilprobe").mkdir(parents=True, exist_ok=True)
+            shutil.copy(classes / "vigilprobe" / f"{name}.class", work / "classes" / "vigilprobe")
+        classes = work / "classes"
+    env = dict(os.environ, VIGIL_DATA_DIR=str(work / "data"))
+    env.pop("VIGIL_PROBE_PANIC", None)
+    try:
+        p = subprocess.run([jdk_tool("java"), "-Xcheck:jni", "-cp", str(classes), "vigilprobe.Starts", str(args.host),
+                            str(args.dll)], env=env, cwd=str(work), capture_output=True, text=True, timeout=150,
+                           stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        code, out = p.returncode, p.stdout + p.stderr
+    except subprocess.TimeoutExpired as e:
+        code, out = "never", (e.stdout or b"").decode("utf-8", "replace")
+    (work / "java.out.txt").write_text(out, encoding="utf-8")
+    log = (work / "data" / "logs" / "vigil.log").read_text(encoding="utf-8", errors="replace")
+    if code != 0 or "signals 2:" not in out or "Vigil.dll is gone" not in out or log.count(IMPOSSIBLE_STARTS[start]) != 1:
+        print(f"FAIL {start}: exit {code}; {out.strip()[-300:]!r}; vigil.log: {log.strip().splitlines()[-2:]}")
+        return 1
+    args.update_events = False
+    if check_checkjni(args, print, start, work, "starts", "mcp"):
+        return 1
+    print(f"ok   {start}: the launcher told, Vigil.dll unloaded, the program ended by itself")
+    return 0
+
+
 def run_failure(args, print, classes, panic):
     """One planted failure (V14); returns 0, 1 or SKIP. print takes its lines."""
     if panic in REFUSED_STARTS:
         return run_refused_start(args, print, classes, panic)
+    if panic in IMPOSSIBLE_STARTS:
+        return run_impossible_start(args, print, classes, panic)
     code, events, _, data = run_probe(args, classes, "bedwars", "mcp", panic)
     tag = f"bedwars {panic}"
     if code == SKIP:
@@ -742,7 +787,7 @@ def cmd_failure(args):
 
     results = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for result, lines in pool.map(one, args.entry or ENTRIES + list(REFUSED_STARTS)):
+        for result, lines in pool.map(one, args.entry or [*IMPOSSIBLE_STARTS, *ENTRIES, *REFUSED_STARTS]):
             print("\n".join(lines), flush=True)
             results.append(result)
     if SKIP in results:
@@ -988,7 +1033,7 @@ def main():
     f = sub.add_parser("failure")
     for a in ("--dll", "--host", "--work"):
         f.add_argument(a, type=Path, required=True)
-    f.add_argument("--entry", action="append", choices=ENTRIES + list(REFUSED_STARTS))
+    f.add_argument("--entry", action="append", choices=[*ENTRIES, *REFUSED_STARTS, *IMPOSSIBLE_STARTS])
     f.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     q = sub.add_parser("perf")
     for a in ("--dll", "--host", "--work"):

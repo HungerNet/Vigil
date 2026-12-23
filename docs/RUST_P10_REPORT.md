@@ -54,7 +54,7 @@ only the characters 32 to 126, and the game gets both halves unchanged.
 | V2 | The game sees the same | `runtime_probe`, `runtime_probe_jni` | Pass. 74 runs with the expected events and no new CheckJNI warning; 24 more with failures planted in the calls into Java |
 | V3 | Behaviour call for call | `runtime_reference`; the probe's own tapes | Pass. 38 of 38 frozen tapes of the C++ runtime, and every probe run's own tape |
 | V4 | Handshake | `launcher_parity`; crossed: the new launcher with the C++ runtime half, and the reverse by the bytes of the block | Pass. 46 flows, 245 frames, self-check, score and strings equal to the frozen reference. The same launcher with the C++ runtime half: all equal. The block's bytes are the C++ ones, and a test holds them |
-| V5 | Refusal and failure unload cleanly | `platform_checks.py unload --runs 10` | Pass. 10 of 10 each: refused, no Java, a runtime that cannot start. The first two unload the DLL with no thread and no handle left |
+| V5 | Refusal and failure unload cleanly | `platform_checks.py unload --runs 10` | Pass. 10 of 10 each: refused, no Java, a runtime that cannot start. The first two unload the DLL with no thread and no handle left. In a Java game without a window, and in a Java program that is not Minecraft (`runtime_failure`), the launcher is told, the DLL is unloaded, and the program ends by itself |
 | V6 | Other tools in the chain | `runtime_probe_overlay`: another overlay in the probe game (`tests/probe-game/overlay`), hooking by rewriting `gdi32!SwapBuffers`, by import, by window procedure, or by all three; before or after Vigil; staying or leaving halfway | Pass, 20 runs. The overlay sees every frame and every message exactly once, no hook is nested in itself, the game's events are the expected ones, and every tape replays |
 | V7 | A panic stays inside | `runtime_failure`; the scenario "panic"; `unload`'s "panic" | Pass. Nine planted panics in the runtime: one restart, then a stop, or a refused start. In the window hook the game still gets its message |
 | V8 | OpenGL state around the swap | `runtime_probe_gl` | Pass. The world pass's pixels and the OpenGL state it leaves equal the frozen ones |
@@ -85,5 +85,3 @@ Not planted: `thread::sleep` for `Sleep` in the loop. The two differ by less tha
 * **V11, endurance.**
 * **CI** on the branch.
 * **L33**, the live item: a few days of normal use with the user's own overlay.
-* A start without a game window, and in a Java program that is not Minecraft: the code paths of the unload are those of "no
-  Java", but no test runs them.

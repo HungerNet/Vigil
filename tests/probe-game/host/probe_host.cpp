@@ -142,6 +142,21 @@ JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_prepareSignals(JNIEnv*, jclass) 
     return g_ready && g_failed && g_reason ? JNI_TRUE : JNI_FALSE;
 }
 
+// A DLL loaded as the launcher does it, and whether it still is.
+JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_load(JNIEnv* env, jclass, jstring dll) {
+    const jchar* p = env->GetStringChars(dll, nullptr);
+    const std::wstring path(reinterpret_cast<const wchar_t*>(p), static_cast<std::size_t>(env->GetStringLength(dll)));
+    env->ReleaseStringChars(dll, p);
+    return LoadLibraryW(path.c_str()) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_loaded(JNIEnv* env, jclass, jstring dll) {
+    const jchar* p = env->GetStringChars(dll, nullptr);
+    const std::wstring path(reinterpret_cast<const wchar_t*>(p), static_cast<std::size_t>(env->GetStringLength(dll)));
+    env->ReleaseStringChars(dll, p);
+    return GetModuleHandleW(path.c_str()) ? JNI_TRUE : JNI_FALSE;
+}
+
 // Bit 1: the runtime signalled Ready; bit 2: Failed.
 JNIEXPORT jint JNICALL Java_vigilprobe_Host_signals(JNIEnv*, jclass) {
     jint s = 0;

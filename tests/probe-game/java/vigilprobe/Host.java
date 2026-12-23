@@ -12,6 +12,11 @@ public final class Host {
 
     static native String failReason();
 
+    /** Loads a DLL as the launcher does: Java does not know it, and it may unload itself. */
+    static native boolean load(String dll);
+
+    static native boolean loaded(String dll);
+
     static native boolean open(String title, int width, int height);
 
     static native void pump();
