@@ -386,6 +386,7 @@ pub fn run_host(s: &Session, dir: &Path, schema: &Schema, obs: &mut dyn Observer
     let lo = epoch_ms() - 1.0;
 
     let mut host = EngineHost::new();
+    host.set_careful(false);
     host.initialize();
     let mut next = 0;
     let mut initial = Vec::new();

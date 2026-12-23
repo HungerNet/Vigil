@@ -35,7 +35,7 @@ use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
 use crate::roster::{EntityKind, EntityObservation, EntityVerdict, UNLISTED_GRACE_TICKS, classify_entity};
-use crate::rules::{Game, Rules, Standing};
+use crate::rules::{Rules, Standing};
 use crate::session::{Alert, ConfidencePoint, DebugLine, PlayerRecord, Session, TimelineEvent, TimelineKind};
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
@@ -154,6 +154,7 @@ pub struct Engine {
     rules: Rules,
     /// Of the next frame's players, where a newer version than 1.8.9 is played.
     bodies: FastMap<i32, Body>,
+    careful: bool,
 }
 
 impl Default for Engine {
@@ -210,6 +211,7 @@ impl Engine {
             log: LogSlot::default(),
             rules: Rules::default(),
             bodies: FastMap::default(),
+            careful: true,
         }
     }
 
@@ -256,6 +258,10 @@ impl Engine {
     /// The check only collects evidence: it is on trial, and the user has not asked for alerts from such checks.
     pub fn only_collects(&self, check: usize) -> bool {
         matches!(self.checks[check].base.standing, Standing::Trial(_)) && !self.rules.trial_alerts
+    }
+    /// Whether positions are read with what they leave out ([`PlayerTrack::set_careful`]). On; off where the engine is compared with the C++ one.
+    pub fn set_careful(&mut self, on: bool) {
+        self.careful = on;
     }
     /// Replaces the user's marks (they take the engine's clock).
     pub fn set_marks(&mut self, mut marks: Marks) {
@@ -890,9 +896,8 @@ impl Engine {
         // Update tracks (every entity in the player list; classification decides who is a player).
         self.local_id = -1;
         let mut local_name = Text::new();
-        let (tick, time_ms) = (self.tick, self.time_ms);
+        let (tick, time_ms, careful) = (self.tick, self.time_ms, self.careful);
         let bodies = std::mem::take(&mut self.bodies);
-        let infers_touches = self.rules.game != Game::V1_8_9;
         for pf in &frame.players {
             if pf.entity_id < 0 {
                 continue;
@@ -914,7 +919,7 @@ impl Engine {
                 t.first_pos = pos(pf);
             }
             let body = bodies.get(&pf.entity_id).copied().unwrap_or_else(|| body::of_1_8_9(pf));
-            t.track.infer_touches(infers_touches);
+            t.track.set_careful(careful);
             t.track.push(pf, body, tick);
             t.last_seen = tick;
             t.obs.ticks_tracked += 1;
