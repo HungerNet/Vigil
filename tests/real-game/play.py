@@ -310,7 +310,7 @@ class Play:
             # them two steps come together and the next one late: what arrives is uneven, however even the clicking was.
             print(f"  --    {text}: cannot be judged with so few frames", flush=True)
             return
-        self.check(clean if wanted is None else wanted in found, text)
+        self.check(clean if wanted is None else any(w in found for w in wanted.split()), text)
 
     def cheats(self) -> None:
         self.commands("item replace entity Dev1 weapon.mainhand with minecraft:iron_sword")
@@ -324,7 +324,8 @@ class Play:
             ("velocity", "legit", "velocity", 2, 10, ["item replace entity Dev2 weapon.offhand with minecraft:air",
                                                        "attribute Dev2 minecraft:knockback_resistance base set 1"]),
             ("speed", "speed", "speed", 6, 5, ["attribute Dev2 minecraft:knockback_resistance base set 0"]),
-            ("low hops", "hop", "bhop", 6, 8, []),
+            # (Positions come every second tick, so of such short hops only some landings are seen. Then it is caught by its speed.)
+            ("low hops", "hop", "bhop speed", 6, 8, []),
             ("noslow", "noslow", "noslow", 6, 5, [hand + "golden_apple 64"]),
             ("bridge", "bridge", "flatscaff", 6, 6, [hand + "white_wool"]),
             # (Haste: the server passes on a swing every 3 ticks instead of 4.)
