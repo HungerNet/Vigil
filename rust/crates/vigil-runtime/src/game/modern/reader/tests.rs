@@ -433,7 +433,7 @@ fn the_table_has_what_is_asked_for() {
         })
     {
         let class = class.to_str().unwrap();
-        for (_, name, kind, span) in *members {
+        for (_, name, kind, span) in members.iter().filter(|m| m.0 != "class") {
             let (name, kind) = (name.to_str().unwrap(), kind.to_str().unwrap());
             for naming in VERSIONS {
                 let known = names::is_in_the_table(naming, class, name, kind);

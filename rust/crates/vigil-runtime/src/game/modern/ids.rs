@@ -21,7 +21,7 @@ impl Span {
     }
 }
 
-/// One class, and what is asked of it: the kind, the name, the type, the versions.
+/// One class, and what is asked of it: the kind, the name, the type, the versions. (Name and type are empty for the class itself.)
 #[cfg(test)]
 pub type Asked = (&'static CStr, &'static [(&'static str, &'static CStr, &'static CStr, Span)]);
 
@@ -66,8 +66,15 @@ macro_rules! bindings {
         /// Every class, name and type that is asked for.
         #[cfg(test)]
         pub(in crate::game::modern) const ASKED: &[$crate::game::modern::ids::Asked] =
-            &[$(($class, &[$($((stringify!($kind), $name, $sig, bindings!(@when $($($when)+)?)),)?)*]),)*];
+            &[$(($class, &[$((
+                stringify!($kind),
+                bindings!(@or_none $($name)?),
+                bindings!(@or_none $($sig)?),
+                bindings!(@when $($($when)+)?),
+            ),)*]),)*];
     };
+    (@or_none) => { c"" };
+    (@or_none $text:literal) => { $text };
     (@when) => { $crate::game::modern::ids::Span { since: None, before: None } };
     (@when since $v:ident) => {
         $crate::game::modern::ids::Span { since: Some(vigil_detection::rules::Game::$v), before: None }

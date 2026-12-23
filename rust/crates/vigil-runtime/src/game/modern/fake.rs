@@ -157,12 +157,13 @@ impl Fake {
         let asked = reader::ASKED.iter().chain(client::ASKED).chain(highlight::ASKED).chain(shop::ASKED);
         for (class, members) in asked.chain(picture::ASKED) {
             let of = |kind: &str| if matches!(kind, "static_method" | "value") { Of::Class } else { Of::Object };
-            let there = members.iter().filter(|m| m.3.has(naming.game()));
-            let had = members.len();
-            let mut members: Vec<_> = there.map(|m| (m.1.to_str().unwrap(), m.2.to_str().unwrap(), of(m.0))).collect();
-            if had > 0 && members.is_empty() {
+            let there = || members.iter().filter(|m| m.3.has(naming.game()));
+            if there().next().is_none() {
                 continue;
             }
+            let members = there().filter(|m| m.0 != "class");
+            let mut members: Vec<_> =
+                members.map(|m| (m.1.to_str().unwrap(), m.2.to_str().unwrap(), of(m.0))).collect();
             if *class == c"net/minecraft/resources/Identifier" {
                 members.push(("parse", "(Ljava/lang/String;)Lnet/minecraft/resources/Identifier;", Of::Class));
             }
