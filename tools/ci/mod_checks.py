@@ -39,7 +39,7 @@ import make_mod  # noqa: E402
 
 WINDOWS = sys.platform == "win32"
 FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.so"
-FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "vigil/icon.png",
+FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png",
          *(f"vigil/mod/{c}.class" for c in ("Fabric", "Forge", "Library", "NeoForge"))}
 wrong: list[str] = []
 

@@ -74,8 +74,8 @@ those frames alone. That is needed with Vigil.exe too and is part of step 5.
 ## Before it is published
 
 1. **The licence.** Vigil is under the GPL-3.0, Minecraft is not free software, and a mod runs as one program with it. Whether the GPL allows passing
-   on such a combination is disputed. As the only holder of the rights, Vigil's author can end the question with an additional permission (GPL-3.0, section 7): "you may combine this with
-   Minecraft and its mod loaders". Many mods have one. **To be decided by the author.** It holds only as long as every contributor agrees to it.
+   on such a combination is disputed. An [additional permission](../../ADDITIONAL_PERMISSION.md) (GPL-3.0, section 7) allows it: **decided by the author on
+   2026-12-23**. It is in the mod's file beside the licence. It holds only as long as every contributor agrees to it.
 2. **Modrinth and CurseForge.** Modrinth forbids mods that give an unfair advantage. Whether Fast Buy, the denickers and the highlight count
    is to be asked first (ROADMAP.md §5).
 3. **Updates.** Mods are updated by hand or by the launcher that installed them. Vigil's own check for updates must not offer Vigil.exe to someone who uses the mod.

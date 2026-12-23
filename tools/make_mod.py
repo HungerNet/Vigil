@@ -62,7 +62,8 @@ def entries(dll: bytes | None, version: str, versions: list[str], so: bytes | No
         files[name] = text.encode()
     for path in sorted((MOD / "classes").rglob("*.class")):
         files[path.relative_to(MOD / "classes").as_posix()] = path.read_bytes()
-    files["LICENSE"] = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+    for name in ("LICENSE", "ADDITIONAL_PERMISSION.md"):
+        files[name] = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
     files["vigil/icon.png"] = (ROOT / "assets/brand/vigil-app-icon.png").read_bytes()
     files |= {name: library for name, library in ((WINDOWS, dll), (LINUX, so)) if library is not None}
     return files
