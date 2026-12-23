@@ -12,7 +12,8 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
   failure the D11 failure policy (V14): the bedwars script with a panic planted in one runtime entry
           at a time (VIGIL_PROBE_PANIC). The game must run to its end every time; the runtime restarts
           once (exactly), stops at the second failure (an entry the script reaches every frame must
-          stop), and then passes every window message to the game. A panic in the start or the
+          stop), and then passes every window message to the game. After one panic in the middle of
+          the pump (inside-pump) the game gets what it gets without one. A panic in the start or the
           initialization (start, initialize) is a refused start: the launcher is told, vigil.log says
           why, and the game goes on without Vigil.
 
@@ -111,6 +112,9 @@ ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "
 # The runtime fails before it drives (V14): the start is refused, and vigil.log says why.
 REFUSED_STARTS = {"start": "startup failed: the runtime could not be started",
                   "initialize": "startup failed: the runtime could not initialize"}
+# One panic in the middle of the pump (`-n`: in its nth frame). The restart must bring everything back: the game gets
+# what it gets without a panic (GitHub issue 5).
+INSIDE_PUMP = ["inside-pump", "inside-pump-60"]
 # A program Vigil cannot run in (Starts.java): what vigil.log says. Vigil waits 45 s first.
 IMPOSSIBLE_STARTS = {"no-window": "startup failed: game window was not found after retries",
                      "not-minecraft": "startup failed: Minecraft class was not found after retries"}
@@ -687,6 +691,9 @@ def run_refused_start(args, print, classes, panic):
     if sum(REFUSED_STARTS[panic] in l for l in log) != 1 or any("runtime initialized" in l for l in log):
         print(f"FAIL {tag}: vigil.log does not say once that the start failed: {log}")
         return 1
+    if sum(f"the runtime failed in {panic} (planted by the probe)" in l for l in log) != 1:
+        print(f"FAIL {tag}: vigil.log does not say why the start failed: {log}")
+        return 1
     if code != 0 or not any(e.startswith("startup failed") for e in events) or "done" not in events or "ready" in events:
         print(f"FAIL {tag}: exit {code}; the launcher was not told, or the game did not go on: {events[-3:]}")
         return 1
@@ -748,6 +755,13 @@ def run_failure(args, print, classes, panic):
         if (data / "logs" / "runtime.log").exists() else ""
     restarts = log.count("the runtime failed in ")
     stops = log.count("the runtime failed again in ")
+    if panic in INSIDE_PUMP:
+        expected = expected_lines("bedwars", "mcp", "events")
+        if (restarts, stops) != (1, 0) or events != expected:
+            print(f"FAIL {tag}: {restarts} restarts and {stops} stops, not one and none; events: {events}")
+            return 1
+        print(f"ok   {tag}: restarted once; the game got what it gets without a failure ({len(events)} events)")
+        return 0
     restarted = f"the runtime failed in {panic} " in log
     stopped = stops > 0
     if not restarted:
@@ -788,7 +802,7 @@ def cmd_failure(args):
 
     results = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for result, lines in pool.map(one, args.entry or [*IMPOSSIBLE_STARTS, *ENTRIES, *REFUSED_STARTS]):
+        for result, lines in pool.map(one, args.entry or [*IMPOSSIBLE_STARTS, *INSIDE_PUMP, *ENTRIES, *REFUSED_STARTS]):
             print("\n".join(lines), flush=True)
             results.append(result)
     if SKIP in results:
@@ -1034,7 +1048,7 @@ def main():
     f = sub.add_parser("failure")
     for a in ("--dll", "--host", "--work"):
         f.add_argument(a, type=Path, required=True)
-    f.add_argument("--entry", action="append", choices=[*ENTRIES, *REFUSED_STARTS, *IMPOSSIBLE_STARTS])
+    f.add_argument("--entry", action="append", choices=[*INSIDE_PUMP, *ENTRIES, *REFUSED_STARTS, *IMPOSSIBLE_STARTS])
     f.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     q = sub.add_parser("perf")
     for a in ("--dll", "--host", "--work"):
