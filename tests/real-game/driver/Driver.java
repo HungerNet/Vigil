@@ -79,7 +79,12 @@ public final class Driver {
     }
 
     static void playing() throws Exception {
+        int waits = 0;
         for (int same = 0; same < 10; Thread.sleep(100)) {
+            if (++waits % 200 == 0) {
+                say("waiting: screen " + Names.shortName(shown("screen")) + ", overlay " + Names.shortName(shown("overlay"))
+                    + ", player " + (field("player") != null) + ", server " + (server() != null));
+            }
             boolean in = field("player") != null && field("level") != null && shown("screen") == null && shown("overlay") == null;
             same = in ? same + 1 : 0;
         }
@@ -319,6 +324,13 @@ public final class Driver {
                 while (!Names.shortName(shown("screen")).equals("CreateWorldScreen")) Thread.sleep(100);
                 Object screen = shown("screen");
                 onClient(() -> Names.call(screen, "onCreate"));
+                // Since 26.2 this world is one of the "experimental" ones, which the game asks about.
+                for (int i = 0; i < 100 && server() == null; Thread.sleep(100), i++) {
+                    Object asks = shown("screen");
+                    if (!Names.shortName(asks).equals("ConfirmScreen")) continue;
+                    onClient(() -> Names.call(Names.get(asks, "callback"), "accept", true));
+                    break;
+                }
             }
             case "playing" -> playing();
             case "publish" -> {
