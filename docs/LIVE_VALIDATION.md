@@ -659,7 +659,8 @@ About ten minutes, with the game closed at first. If a step does not do what it 
 7. In Windows' settings, Apps, find Vigil with its version, and uninstall it, without the data. The V is gone, the entry in the Start menu too, and
    `%LOCALAPPDATA%\Vigil\config.json` is still there. Install it again if you like it.
 
-**Result:** not run yet.
+**Result:** in part, on 2026-12-23. The user: installing works. `launcher.log`: installed at 16:30, waiting from 16:31, and connected again to the
+next game (steps 1 to 3). Open: another version of Minecraft, signing in to Windows, the look for a new version, uninstalling (steps 4 to 7).
 
 ### 6.17 The first start and the interface (L36, docs/UI_UX.md)
 
@@ -670,3 +671,5 @@ About ten minutes, with the game closed at first. If a step does not do what it 
    the menu was open (colours, the hotbar, the hand).
 
 **Pass:** everything can be read, nothing flickers, and the game looks and runs as before.
+
+**Result:** in part, on 2026-12-23. The user: the introduction works, and it looks great. Open: a match (step 2).
