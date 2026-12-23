@@ -892,7 +892,7 @@ impl Engine {
         let mut local_name = Text::new();
         let (tick, time_ms) = (self.tick, self.time_ms);
         let bodies = std::mem::take(&mut self.bodies);
-        let infers_touches = self.rules.game >= Game::V1_21_11;
+        let infers_touches = self.rules.game != Game::V1_8_9;
         for pf in &frame.players {
             if pf.entity_id < 0 {
                 continue;
