@@ -11,44 +11,51 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
         Vigil.exe (launcher, Rust)                       Lunar Client (javaw.exe)
    ┌──────────────────────────┐            ┌──────────────────────────────────────────────┐
    │ self-check · extract     │ LoadLibrary│ Vigil-<ver>.dll                              │
-   │ runtime · find game ·    │───────────▶│  src/platform (C++)  dllmain · hooks · guard │
-   │ version handshake        │ events +   │      │ C ABI 10, both directions             │
-   └──────────────────────────┘ shared mem │  vigil_runtime.lib (Rust)                    │
-                                           │      vigil-runtime   the game runtime        │
-                                           │      vigil-jni       JNI, the runtime tape   │
-                                           │      vigil-ffi       component boundary (8)  │
-                                           │      vigil-detection · vigil-services        │
-                                           │      vigil-app · vigil-ui                    │
+   │ runtime · find game ·    │───────────▶│  vigil-dll        DllMain, the join          │
+   │ version handshake        │ events +   │  vigil-platform   entry thread · hooks       │
+   └──────────────────────────┘ shared mem │  vigil-runtime    the game runtime           │
+             vigil-handshake: both halves  │  vigil-jni        JNI, the runtime tape      │
+                                           │  vigil-ffi        component boundary (8)     │
+                                           │  vigil-detection · vigil-services            │
+                                           │  vigil-app · vigil-ui                        │
                                            └──────────────────────────────────────────────┘
 ```
 
-`Vigil.dll` is a C++ platform layer of about 700 lines and one Rust static library. `Vigil.exe` is Rust. The
-C++ runtime, engine, services and interface were replaced one after the other and removed
-([RUST_PLAN.md](../RUST_PLAN.md)); what they did is kept as frozen references that every build is compared
-with ([VALIDATION.md](VALIDATION.md)). The comments in the Rust code name the C++ file each part was ported
-from; those files are in the git history (the last commit with both sides is `227451b`).
+Both products are Rust, and cargo links both. The C++ engine, services, interface, launcher, runtime and platform
+were replaced one after the other and removed ([RUST_PLAN.md](../RUST_PLAN.md)); what they did is kept as frozen
+references that every build is compared with ([VALIDATION.md](VALIDATION.md)). The comments in the Rust code name the
+C++ file each part was ported from; those files are in the git history (the last commit with the C++ runtime is
+`227451b`, with the C++ platform `2d150be`).
 
 | Part | Depends on | May use | Must never use |
 |---|---|---|---|
-| `src/platform` (C++) | `vigil_runtime.lib` | Win32: the DLL's entry, the claim, the window search, the window procedure and the `SwapBuffers` hook | JNI; settings; files (its log lines go through `vigil_rs_log_write`) |
-| `vigil-runtime` | every crate below | JNI through `vigil-jni`, Win32, WinHTTP, legacy OpenGL for the world highlight | `unsafe` outside `src/sys` |
+| `vigil-dll` | `vigil-platform`, `vigil-runtime`, `vigil-handshake` | `DllMain`; the join of the platform with the runtime | Any decision of its own; anything but two system calls in `DllMain` |
+| `vigil-platform` | `vigil-handshake` | Win32: the entry thread, the claim, the window search, the window procedure and the `SwapBuffers` hook | The runtime, but through the trait `Runtime`; JNI; settings; files; `unsafe` outside `sys.rs` |
+| `vigil-handshake` | — | The kernel objects `Local\Vigil.*`, module and version lookups | Anything only one of the two sides needs; `unsafe` outside `sys.rs` |
+| `vigil-runtime` | every crate below but `vigil-launcher` | JNI through `vigil-jni`, Win32, WinHTTP, legacy OpenGL for the world highlight | `unsafe` outside `src/sys` |
 | `vigil-jni` | — | The JVM's function tables | Windows; `unsafe` outside `src/sys` |
 | `vigil-ffi` | the four crates below | — | Any decision of its own; `unsafe` outside `abi.rs` |
 | `vigil-detection` | `vigil-formats` | std | Windows, JNI, OpenGL, the settings registry, mutable statics (`validate_repo.py engine-globals`) |
 | `vigil-services` | `vigil-formats`, `vigil-detection` | std, one worker thread | A transport of its own (the runtime injects it) |
 | `vigil-app` | `vigil-ui`, `vigil-detection`, `vigil-formats` | The host bridge's queries and actions | `unsafe`; JNI |
 | `vigil-ui` | `vigil-detection` (printf) | OpenGL 1.x, GDI, winmm, the clipboard | `unsafe` outside `sys.rs` |
-| `vigil-launcher` | `vigil-ui`, `vigil-formats` | Win32, COM, version.dll | JNI; anything of the game's process; `unsafe` outside `sys.rs` |
+| `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats` | Win32, COM, version.dll | JNI; anything of the game's process; `unsafe` outside `sys.rs` |
 
-**The platform and C ABI 10.** `src/platform/vigil_runtime_abi.h` declares the whole interface: seven entries
-the platform calls (`vigil_rs_runtime_start`, `_initialize`, `_swap`, `_window_message`, `_attach`, `_detach`,
-`_schedule_pump`), the version (`_abi`), the log line, and the few functions the runtime calls back
-(`VigilRsPlatform`: signal the launcher, how many present-hook slots and whether the window hook is active).
-`vigil_rs_runtime_start` does everything before the platform claims the process: the data folder, the log,
-the tape. `vigil_rs_runtime_swap` is the whole present hook: the pump if
-one is due, then the frame. The platform's own calls that decide something for the runtime are recorded on
-the tape through `src/platform/vigil_tape.h`. `vigil_runtime.lib` exports nothing else, and `Vigil.dll`
-exports nothing.
+**The platform (`vigil-platform`).** It knows the runtime only as the trait `Runtime`: start, attach, detach,
+initialize, schedule the pump, swap, window message, the log line and the tape's marks. `vigil-dll/src/join.rs` implements it
+with `vigil_runtime::sys::entries` and gives the runtime three functions to call back: signal the launcher, how many
+present-hook slots, whether the window hook is active. `start` does everything before the claim (the data folder, the
+log, the tape); `swap` is the whole present hook, the pump if one is due and then the frame. `Vigil.dll` exports
+`DllMain` and nothing else.
+
+* **Input hook** (`input.rs`). Each time Vigil hooks it uses a window procedure of its own, with the original stored
+  before the hook is set, and only the newest one of a window tells the runtime. So a chain with Vigil in it twice cannot
+  go round in circles, whatever another tool forwards. When another tool replaces the procedure, a message with no
+  meaning to the game asks whether Vigil is still in the chain; only a clear no makes it hook again.
+* **Present hook** (`present.rs`, `imports.rs`). The import slots of `gdi32!SwapBuffers` in every loaded module but
+  known overlays. Every read of a module is checked against its size.
+* **Failure.** A panic never leaves a hook: the game's own function is called. A start that is refused or fails tells
+  the launcher why, and unloads the DLL only while nothing of it can be called any more.
 
 **The game runtime (`vigil-runtime`).** `game/` is the Minecraft adapter: member resolution by MCP and
 obfuscated names through the game's class loader (`class_finder`, `mc`), the sampler (one `WorldFrame` per
@@ -189,10 +196,10 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 
 | Module | Responsibility |
 |---|---|
-| `src/platform/dllmain.cpp` | The DLL's entry: the bootstrap thread, the claim, the window search, the pump's schedule |
-| `src/platform/hooks.*` | The `SwapBuffers` import slots and the window procedure; both only call the runtime's entries |
-| `src/platform/runtime_guard.*` | The runtime's half of the version handshake: the per-process claim, the info block, the failure reason, the launcher's events (the launcher's half: `vigil-launcher/src/guard.rs`) |
-| `src/platform/vigil_runtime_abi.h`, `vigil_tape.h` | C ABI 10 and the platform's records on the tape (twins: `vigil-runtime/src/sys/entries.rs`, `vigil-jni/src/sys/exports.rs`) |
+| `vigil-dll/src/lib.rs`, `join.rs` | `DllMain` and the thread it starts; the platform joined with the runtime, and its records on the tape |
+| `vigil-platform/src/bootstrap.rs` | That thread: the claim, the window search, the hooks, the pump's schedule |
+| `vigil-platform/src/{input,present,imports,window}.rs` | The window procedure; the `SwapBuffers` import slots; the choice of the game's window |
+| `vigil-handshake/src/lib.rs`, `score.rs` | Both halves of the version handshake: the per-process claim, the information block (a failed start says so in it), the failure reason, the events; how much a window looks like the game |
 | `vigil-runtime/src/game/runtime.rs` | Orchestration: initialization, the pump, chat commands, the menu's lifecycle, alerts, the briefing, window input, the frame, Status |
 | `vigil-runtime/src/game/sampler.rs` | JNI reads into `PlayerFrame`, and the report of what was found |
 | `vigil-runtime/src/game/world_render.rs` | The world highlight: outlines through the game, the tinted volume and marker in legacy OpenGL |
@@ -267,8 +274,7 @@ behavior change, reviewed as such.
 9. One implementation of each part, one transport, one log writer. Each network request is sent once.
 10. The components call the runtime only through the identity host's callbacks and the interface host's queries
     and actions, which never fail outward and never call the component back.
-11. The platform decides nothing about the game, and the runtime installs no hook: what crosses C ABI 10 is
-    data, and nothing is freed on the other side.
+11. The platform decides nothing about the game, and the runtime installs no hook: they meet in the trait `Runtime`.
 12. The launcher and the runtime meet only through named kernel objects (`Local\Vigil.<kind>.<pid>`:
     Ready, Failed, FailReason, RuntimeInfo, Runtime) and the runtime file; the names and
     block layouts never change meaning, so a launcher and a runtime of different releases understand each other.

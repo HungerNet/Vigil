@@ -53,108 +53,92 @@ if(MSVC)
 endif()
 
 set(VIGIL_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
-configure_file(src/platform/version.h.in "${VIGIL_GENERATED_DIR}/core/version.h" @ONLY)
+configure_file(assets/version.h.in "${VIGIL_GENERATED_DIR}/core/version.h" @ONLY)
 include_directories("${VIGIL_GENERATED_DIR}")
 
-# ── vigil_runtime.lib: the game runtime, all of it Rust (rust/crates/vigil-runtime) ───────────
-# Cargo builds it with the detection engine, the services, the interface and the JNI layer inside. The C++
-# code is the platform around it (src/platform; RUST_PLAN.md P10) and test hosts (docs/ARCHITECTURE.md).
+# Every program of a configuration goes to one folder, whatever the generator: build/<config>.
+set(VIGIL_OUT "${CMAKE_BINARY_DIR}/$<CONFIG>")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${VIGIL_OUT}")
+
+# ── The Rust workspace ───────────────────────────────────────────────────────────────────────
 find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
-# rust/.cargo/config.toml puts every Rust target on the static CRT the DLL uses (/MT). Without it cargo
-# silently builds against the dynamic CRT, and the CRT fixtures prove the wrong runtime library.
+# rust/.cargo/config.toml puts every Rust target on the static CRT (/MT): the products need no runtime library
+# installed. Without it cargo silently builds against the dynamic CRT.
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml")
     message(FATAL_ERROR "rust/.cargo/config.toml is missing (static CRT, RUST_PLAN.md §6.2). "
                         "It is part of the repository; restore it (git checkout -- rust/.cargo/config.toml).")
 endif()
 set(VIGIL_CARGO_TARGET "${CMAKE_BINARY_DIR}/cargo")
-set(VIGIL_RS_LIB "${VIGIL_CARGO_TARGET}/release/vigil_runtime.lib")
-file(GLOB VIGIL_JAVA_CLASSES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/java/classes/*.class")
-file(GLOB_RECURSE VIGIL_RS_SOURCES CONFIGURE_DEPENDS
-     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/src/*.rs"
-     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-jni/src/*.rs"
-     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-runtime/src/*.rs"
-     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/src/*.rs"
-     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/src/*.rs"
-     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/src/*.rs"
-     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/src/*.rs"
-     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/src/*.rs")
-add_custom_command(OUTPUT "${VIGIL_RS_LIB}"
-    # The version and build id the C++ side carries (core/version.h), for the Rust runtime's own
-    # (vigil-runtime ui_host.rs VERSION, BUILD_ID): the header is regenerated with each new build id.
-    COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
-            "VIGIL_VERSION=${VIGIL_VERSION_STRING}" "VIGIL_BUILD_ID=${VIGIL_BUILD_ID}"
-            "${CARGO}" build --release -p vigil-runtime --lib
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
-    DEPENDS ${VIGIL_RS_SOURCES} "${VIGIL_GENERATED_DIR}/core/version.h"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.lock"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ffi/Cargo.toml"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-jni/Cargo.toml"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-runtime/Cargo.toml"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/Cargo.toml"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/Cargo.toml"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-services/src/nick_skins.inc"
-            ${VIGIL_JAVA_CLASSES}
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/Cargo.toml"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/Cargo.toml"
-            "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-app/Cargo.toml"
-    COMMENT "cargo build -p vigil-runtime (vigil_runtime.lib, static CRT, panic = unwind)"
-    VERBATIM)
-add_custom_target(vigil_rs_build DEPENDS "${VIGIL_RS_LIB}")
-add_library(vigil_rs STATIC IMPORTED GLOBAL)
-# What Rust's std needs (`cargo rustc -p vigil-runtime --crate-type staticlib -- --print
-# native-static-libs`; the static CRT, libcmt, is already the C++ default with /MT).
-set_target_properties(vigil_rs PROPERTIES IMPORTED_LOCATION "${VIGIL_RS_LIB}"
-                      INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;opengl32;gdi32;user32;winmm;shell32;ole32;winhttp")
+file(GLOB_RECURSE VIGIL_RUST_SOURCES CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/*.rs" "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/*.inc"
+     "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/*/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/java/classes/*.class")
+list(APPEND VIGIL_RUST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.lock"
+     "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml")
 
-# ── Vigil.dll (runtime injected into the game) and Vigil.exe (the only file users run) ───────
+# One cargo command for a product, with this build's version and build ID; `copies` are "<cargo's file>|<our file>".
+# cargo decides itself what it must compile again; CMake runs it when a source changed. The products are built
+# under profiles with an output folder of their own (rust/Cargo.toml), so that a plain `cargo build` in the
+# workspace, which has neither resources nor version, never overwrites them.
+function(vigil_cargo_product target profile)
+    cmake_parse_arguments(P "" "COMMENT" "ENV;ARGS;COPIES;DEPENDS" ${ARGN})
+    set(stamp "${CMAKE_BINARY_DIR}/stamps/$<CONFIG>/${target}.stamp")
+    set(copies "")
+    foreach(copy ${P_COPIES})
+        string(REPLACE "|" ";" copy "${copy}")
+        list(GET copy 0 from)
+        list(GET copy 1 to)
+        list(APPEND copies COMMAND "${CMAKE_COMMAND}" -E copy "${VIGIL_CARGO_TARGET}/${profile}/${from}" "${VIGIL_OUT}/${to}")
+    endforeach()
+    add_custom_command(OUTPUT "${stamp}"
+        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
+                "VIGIL_VERSION=${VIGIL_VERSION_STRING}" "VIGIL_BUILD_ID=${VIGIL_BUILD_ID}" ${P_ENV}
+                "${CARGO}" build --profile ${profile} ${P_ARGS}
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${VIGIL_OUT}"
+        ${copies}
+        COMMAND "${CMAKE_COMMAND}" -E touch "${stamp}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
+        # The header is regenerated with each new build ID.
+        DEPENDS ${P_DEPENDS} ${VIGIL_RUST_SOURCES} "${VIGIL_GENERATED_DIR}/core/version.h"
+        COMMENT "${P_COMMENT}"
+        VERBATIM)
+    add_custom_target(${target} ALL DEPENDS "${stamp}")
+    set(${target}_STAMP "${stamp}" PARENT_SCOPE)
+endfunction()
+
+# ── Vigil.dll (the runtime, loaded into the game) and Vigil.exe (the only file users run) ────
+# Both are Rust (RUST_PLAN.md P8, P10). CMake compiles their resources as object libraries, and cargo links the .res
+# files into the binary (build.rs).
 if(VIGIL_BUILD_DLL)
-    # The C++ platform (the claim, the window search, the hooks; RUST_PLAN.md P10) around the Rust runtime.
-    add_library(Vigil SHARED src/platform/dllmain.cpp src/platform/hooks.cpp src/platform/runtime_guard.cpp assets/vigil.rc)
-    target_link_libraries(Vigil PRIVATE vigil_rs)
-    add_dependencies(Vigil vigil_rs_build)
+    # Fonts and version information.
+    add_library(vigil_dll_res OBJECT assets/vigil.rc)
+    vigil_cargo_product(Vigil dll
+        ENV "VIGIL_DLL_RES=$<JOIN:$<TARGET_OBJECTS:vigil_dll_res>,|>"
+        ARGS -p vigil-dll
+        COPIES "vigil_dll.dll|Vigil.dll"
+        DEPENDS vigil_dll_res $<TARGET_OBJECTS:vigil_dll_res>
+        COMMENT "cargo build -p vigil-dll (Vigil.dll; static CRT, panic = unwind)")
+    add_dependencies(Vigil vigil_dll_res)
 
     # Vigil.exe embeds Vigil.dll as a plain (uncompressed, unencrypted) resource and writes it to
     # a fixed, versioned path at run time. The embedding script is generated so it can name the
     # DLL's build location for any generator/configuration.
     set(VIGIL_EMBED_RC "${VIGIL_GENERATED_DIR}/launcher_embed_$<CONFIG>.rc")
     file(GENERATE OUTPUT "${VIGIL_EMBED_RC}"
-         CONTENT "// Generated: Vigil.dll as resource 301 (VIGIL_RES_EMBEDDED_DLL in assets/resources.h).\n301 RCDATA \"$<TARGET_FILE:Vigil>\"\n")
-    set_source_files_properties("${VIGIL_EMBED_RC}" PROPERTIES GENERATED TRUE OBJECT_DEPENDS "$<TARGET_FILE:Vigil>")
+         CONTENT "// Generated: Vigil.dll as resource 301 (VIGIL_RES_EMBEDDED_DLL in assets/resources.h).\n301 RCDATA \"${VIGIL_OUT}/Vigil.dll\"\n")
+    set_source_files_properties("${VIGIL_EMBED_RC}" PROPERTIES GENERATED TRUE OBJECT_DEPENDS "${Vigil_STAMP}")
 
-    # Vigil.exe is the Rust launcher (RUST_PLAN.md P8, P8_PLAN.md §3.2): rust/crates/vigil-launcher on
-    # vigil-ui. CMake compiles its resources — assets/launcher.rc (icon, fonts, manifest, version
-    # information) and the generated 301 RCDATA line — as an object library; cargo links the .res files
-    # into the binary (build.rs, VIGIL_LAUNCHER_RES) with this build's version and build ID, under the
-    # `launcher` profile (release settings, its own output folder: the workspace's --bins build never
-    # overwrites it). The binary is copied next to Vigil.dll as Vigil.exe; every script that names
-    # build/<config>/Vigil.exe is unchanged. The Rust harness (vigil-launcher-harness) is built by the
-    # same command, with the same version and build, for the launcher instruments.
+    # Icon, fonts, manifest, version information (assets/launcher.rc) and the embedded DLL. The harness
+    # (vigil-launcher-harness) is built by the same command, with the same version and build, for the launcher
+    # instruments.
     add_library(vigil_launcher_res OBJECT assets/launcher.rc "${VIGIL_EMBED_RC}")
     target_include_directories(vigil_launcher_res PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${VIGIL_GENERATED_DIR}")
     add_dependencies(vigil_launcher_res Vigil)
-    file(GLOB_RECURSE VIGIL_LAUNCHER_SOURCES CONFIGURE_DEPENDS
-         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-launcher/*.rs"
-         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/src/*.rs"
-         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-formats/src/*.rs"
-         "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-detection/src/*.rs")
-    set(VIGIL_LAUNCHER_STAMP "${CMAKE_BINARY_DIR}/launcher/$<CONFIG>/vigil-launcher.stamp")
-    add_custom_command(OUTPUT "${VIGIL_LAUNCHER_STAMP}"
-        COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
-                "VIGIL_VERSION=${VIGIL_VERSION_STRING}" "VIGIL_BUILD_ID=${VIGIL_BUILD_ID}"
-                "VIGIL_LAUNCHER_RES=$<JOIN:$<TARGET_OBJECTS:vigil_launcher_res>,|>"
-                "${CARGO}" build --profile launcher -p vigil-launcher --bins
-        COMMAND "${CMAKE_COMMAND}" -E copy "${VIGIL_CARGO_TARGET}/launcher/vigil-launcher.exe" "$<TARGET_FILE_DIR:Vigil>/Vigil.exe"
-        COMMAND "${CMAKE_COMMAND}" -E touch "${VIGIL_LAUNCHER_STAMP}"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust"
-        DEPENDS vigil_launcher_res $<TARGET_OBJECTS:vigil_launcher_res> ${VIGIL_LAUNCHER_SOURCES}
-                "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.lock"
-                "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml" "${CMAKE_CURRENT_SOURCE_DIR}/rust/rust-toolchain.toml"
-                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-launcher/Cargo.toml"
-                "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-ui/Cargo.toml"
-        COMMENT "cargo build -p vigil-launcher (Vigil.exe, the Rust launcher; static CRT, panic = unwind)"
-        VERBATIM)
-    add_custom_target(VigilApp ALL DEPENDS "${VIGIL_LAUNCHER_STAMP}")
+    vigil_cargo_product(VigilApp launcher
+        ENV "VIGIL_LAUNCHER_RES=$<JOIN:$<TARGET_OBJECTS:vigil_launcher_res>,|>"
+        ARGS -p vigil-launcher --bins
+        COPIES "vigil-launcher.exe|Vigil.exe"
+        DEPENDS vigil_launcher_res $<TARGET_OBJECTS:vigil_launcher_res>
+        COMMENT "cargo build -p vigil-launcher (Vigil.exe; static CRT, panic = unwind)")
     add_dependencies(VigilApp vigil_launcher_res Vigil)
 endif()
 
@@ -163,12 +147,16 @@ if(VIGIL_BUILD_TESTS)
     enable_testing()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
-    # RUST_PLAN.md P8: the launcher instruments' test programs (P8_PLAN.md §2.1). VigilLauncherProbe is the game
-    # as the launcher sees it, signalling with Vigil.dll's own handshake code (runtime_guard.cpp), and the
-    # test runtimes are what the instruments inject instead of Vigil.dll (both stay until the DLL side
-    # moves to Rust, P10).
-    add_executable(VigilLauncherProbe tests/launcher/launcher_probe.cpp src/platform/runtime_guard.cpp)
-    target_link_libraries(VigilLauncherProbe PRIVATE shell32 ole32 user32)
+    # The launcher instruments' test programs (P8_PLAN.md §2.1). VigilLauncherProbe is the game as the launcher sees it,
+    # signalling with Vigil.dll's own handshake code (vigil-handshake), and the test runtimes are what the
+    # instruments inject instead of Vigil.dll: empty, each with another version resource.
+    vigil_cargo_product(VigilLauncherProbe launcher
+        ARGS -p vigil-testgame
+        COPIES "vigil-testgame.exe|VigilLauncherProbe.exe"
+        COMMENT "cargo build -p vigil-testgame (VigilLauncherProbe.exe)")
+    if(VIGIL_BUILD_DLL)
+        add_dependencies(VigilLauncherProbe VigilApp)   # the same cargo folder: one after the other
+    endif()
     add_library(VigilTestRuntime SHARED tests/launcher/test_runtime.cpp tests/launcher/test_runtime.rc)
     add_library(VigilTestRuntimeBare SHARED tests/launcher/test_runtime.cpp)
     add_library(VigilTestRuntimeOld SHARED tests/launcher/test_runtime.cpp tests/launcher/test_runtime_old.rc)
@@ -181,15 +169,23 @@ if(VIGIL_BUILD_TESTS)
     # (the Rust launcher, which every build with the DLL makes) against the frozen references recorded
     # from the C++ launcher (tests/fixtures/launcher-reference): --version, the self-check on intact and
     # damaged copies, the window's frames at five scales (pixels at tolerance 0, on every renderer the
-    # references hold), 44 flow scenarios against the probe game (steps, outcome, files, log,
+    # references hold), 46 flow scenarios against the probe game (steps, outcome, files, log,
     # shortcuts), the window score and the string catalog. Without framebuffer objects the frames are
     # skipped and the rest still runs. Not under VIGIL_BUILD_RUST: it needs only this build.
     if(VIGIL_BUILD_DLL)
         add_test(NAME launcher_parity
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/launcher_parity.py"
-                         --build "$<TARGET_FILE_DIR:Vigil>" --rust-dir "${VIGIL_CARGO_TARGET}/launcher"
+                         --build "${VIGIL_OUT}" --rust-dir "${VIGIL_CARGO_TARGET}/launcher"
                          --scratch "${CMAKE_BINARY_DIR}/launcher-parity")
         set_tests_properties(launcher_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600)
+        # P10_PLAN.md §6, Vigil.dll by itself: the shape of the file (V10), and a start that is refused or fails in a
+        # throwaway process (V5): the launcher is told, nothing is left behind, the process lives on.
+        set(checks "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/platform_checks.py")
+        add_test(NAME platform_shape COMMAND "${Python3_EXECUTABLE}" "${checks}" shape --dll "${VIGIL_OUT}/Vigil.dll")
+        add_test(NAME platform_unload
+                 COMMAND "${Python3_EXECUTABLE}" "${checks}" unload --dll "${VIGIL_OUT}/Vigil.dll" --runs 3
+                         --work "${CMAKE_BINARY_DIR}/platform-unload")
+        set_tests_properties(platform_unload PROPERTIES TIMEOUT 600)
     endif()
 
     # RUST_PLAN.md P9 (P9_PLAN.md §4.1): the JNI function table's layout against the JDK's jni.h (V1),
@@ -223,6 +219,9 @@ if(VIGIL_BUILD_TESTS)
         add_library(VigilProbeHost SHARED tests/probe-game/host/probe_host.cpp)
         target_include_directories(VigilProbeHost PRIVATE ${JNI_INCLUDE_DIRS})
         target_link_libraries(VigilProbeHost PRIVATE opengl32 gdi32 user32)
+        # Another overlay for it (P10_PLAN.md §4, I4).
+        add_library(VigilTestOverlay SHARED tests/probe-game/overlay/overlay.cpp)
+        target_link_libraries(VigilTestOverlay PRIVATE user32)
     else()
         message(STATUS "No JDK found: the JNI layout and forwarding tests (P9 V1, V2) are not built.")
     endif()
@@ -309,6 +308,7 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     #   runtime_probe      every script: what reaches the game, as with the C++ runtime (V3), and the tape replays (V4)
     #   runtime_probe_jni  the runtime's error handling: calls into Java fail all over it (exceptions and nulls,
     #                      chosen by a seed, vigil-jni/src/plant.rs), and each tape replays
+    #   runtime_probe_overlay  another overlay in the game, before and after Vigil (P10_PLAN.md V6)
     #   runtime_failure    D11 (V14): a panic planted in each entry restarts the runtime once and stops it at the
     #                      second; the game runs to its end. A failing start is refused and leaves the game alone
     #   runtime_perf       V15: the frame's and the world pass's cost, at most 1.10 x the C++ runtime's, frozen by machine
@@ -316,7 +316,7 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     # Without a JDK or a GL window they exit 77 and CTest reports them skipped. Up to eight games run at once and
     # their events follow Vigil's real-time timers, or cost is measured: nothing else beside them.
     if(VIGIL_BUILD_DLL AND TARGET VigilProbeHost)
-        set(game --dll "$<TARGET_FILE:Vigil>" --host "$<TARGET_FILE:VigilProbeHost>")
+        set(game --dll "${VIGIL_OUT}/Vigil.dll" --host "$<TARGET_FILE:VigilProbeHost>")
         add_test(NAME runtime_probe
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" probe ${game} --harness "${harness}"
                          --work "${CMAKE_BINARY_DIR}/runtime_probe")
@@ -324,13 +324,16 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" probe ${game} --harness "${harness}"
                          --work "${CMAKE_BINARY_DIR}/runtime_probe_jni"
                          --variant jni-1 --variant jni-2 --variant jni-3 --variant jni-4)
+        add_test(NAME runtime_probe_overlay
+                 COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" probe ${game} --harness "${harness}"
+                         --overlay "$<TARGET_FILE:VigilTestOverlay>" --work "${CMAKE_BINARY_DIR}/runtime_probe_overlay")
         add_test(NAME runtime_failure
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" failure ${game} --work "${CMAKE_BINARY_DIR}/runtime_failure")
         add_test(NAME runtime_perf
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" perf ${game} --work "${CMAKE_BINARY_DIR}/runtime_perf")
         add_test(NAME runtime_probe_gl
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" gl ${game} --work "${CMAKE_BINARY_DIR}/runtime_probe_gl")
-        set_tests_properties(runtime_probe runtime_probe_jni runtime_failure runtime_perf PROPERTIES
+        set_tests_properties(runtime_probe runtime_probe_jni runtime_probe_overlay runtime_failure runtime_perf PROPERTIES
                              SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
         set_tests_properties(runtime_probe_gl PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     endif()

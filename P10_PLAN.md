@@ -5,9 +5,9 @@ after P9: the entry point, the bootstrap thread, the claim, the window search an
 becomes a Rust library. The phase ends with the one behaviour P9 kept back on purpose: what Vigil does when the
 game closes.
 
-**Status: planned.** Nothing here has started. It needs P9 complete: the C++ runtime is removed
-([report](docs/RUST_P9_COMPLETION_REPORT.md)), its release (1.0-dev.35) and **L32** are open. Stage 0 (§5) can be done
-earlier: it only adds instruments.
+**Status: Stage 1 is done and on `dev`** ([report](docs/RUST_P10_REPORT.md)): `Vigil.dll` is Rust and the C++ platform is removed.
+P9 is complete (L32 passed on 2026-12-22). Open: the release of 1.0-dev.36, which needs the user's yes, and **L33**. The code of
+Stage 2 is done on the branch `p10-close`; it merges after L33.
 
 The facts in §1 were checked against the tree at commit `725c616`, after P9's last stage. *Measured* marks what an experiment
 showed on Windows 11 build 26300 with Rust 1.98.1. What the logs of the user's own sessions show is marked *logs* (20 sessions,
@@ -44,8 +44,8 @@ make.
 | F2 | **A Rust DLL exports every `no_mangle` name of the crates it links** (*measured*). `vigil-ffi`, `vigil-jni` and `vigil-runtime` held about 90 before P9's last stage; ABI 10 leaves 13, and 8 more only with `vigil-jni`'s feature `cpp-tests` | In the product build none of them is `no_mangle`. What `tests/jni` needs stays behind the feature `cpp-tests`. `Vigil.dll` exports `DllMain` and nothing else (V10) |
 | F3 | **Thread-locals are safe** (*measured*). The Rust standard library uses fiber-local storage in a DLL: no TLS callback, as in today's `Vigil.dll`. Destructors run on the game's threads with thread notifications off, and 20 of 20 loads that unload themselves were clean. A thread that still holds a value when the DLL unloads leaks it and does not crash | RUST_P7C_COMPLETION_REPORT's open question is answered. V10 checks it in every gate, because a new Rust version could change it |
 | F4 | **The refusal and failure paths unload the DLL**, and nothing tests that. *Measured* once with 1.0-dev.33: the claim already held (10 of 10 clean on both runtimes) and no Java runtime (clean, about 45 s) | Permanent tests before the port (Stage 0). Rule: the DLL may unload only while no hook is installed and no native method of Vigil can be called |
-| F5 | **A window message can be lost while the input hook is installed.** The hook is set first and the original procedure stored after it. A message in between goes to `DefWindowProc` instead of the game | Store before setting (D6) |
-| F6 | **When the game makes a new window, the old one loses its procedure.** `ensureWindowHook` clears the stored procedure while the old window still points to Vigil. *Logs*: a new window in 8 of 20 sessions, up to four times in one | Keep the original per window (D6) |
+| F5 | **A window message could be lost while the input hook was installed.** The hook was set first and the original procedure stored after it. A message in between went to `DefWindowProc` instead of the game | Store before setting (D6). **Fixed in C++ together with F16** |
+| F6 | **When the game made a new window, the old one lost its procedure.** `ensureWindowHook` cleared the stored procedure while the old window still pointed to Vigil; back on the old window, the game got no input. *Logs*: a new window in 8 of 20 sessions, up to four times in one | Keep the original per window (D6). **Fixed in C++ together with F16**: it is a property of the window |
 | F7 | **An import table without names would crash the game.** Where a module has no `OriginalFirstThunk`, the walker reads the address table as if it held names. After loading it holds addresses | The Rust walker never follows it, and checks every offset against the module's size (D7) |
 | F8 | A module can unload while the walker reads it | Hold a reference to it (`GetModuleHandleExW`) during the patch |
 | F9 | The hook state (`g_origWndProc`, `g_origSwap`, `g_inSwap`) is written by one thread and read by another without synchronization | Atomics. This is also the only form Rust accepts without `static mut` |
@@ -55,8 +55,8 @@ make.
 | F13 | **Vigil can keep a finished game alive** (*measured* in the probe game). The bootstrap thread attaches to Java as an ordinary thread, not as a daemon. When `main` returns, Java waits for it: the process was still there after two minutes and no shutdown hook had run. With `System.exit` it ends at once, with `halt` too | Attach as a daemon (D12). It needs nothing from §3 |
 | F14 | `Sleep(50)` takes 50 to 63 ms, depending on the system timer. Rust's `thread::sleep` uses a high-resolution timer and would raise the pump's rate | The loop calls Win32 `Sleep` |
 | F15 | **A failed start looks like a running Vigil to the next `Vigil.exe`.** The claim's block outlives an unloaded DLL, and a DLL that stayed is found by its name: "Vigil is already running" | Decide with `vigil-handshake` (Stage 1): a failed runtime says so in its block, in a way older launchers can still read, and the launcher answers "Restart Lunar Client". A flow scenario for each failure |
-| F16 | **A new window can end in endless recursion, and with it the game** (*measured* on test windows with `ensureWindowHook`'s steps). The state of the chain probe belongs to no window. If the old window's probe is still unanswered when the game makes a new one, and another tool subclasses the new window after Vigil, Vigil takes the old silence for the new window's, hooks again on top of the tool, and the two call each other until the stack is full. *Logs*: one session has these four lines in this order within a second; it went on | The probe's state is kept per window (D6). **First case of I1.** Whether it is fixed before P10 is the user's decision (§14) |
-| F17 | At the game's end the log says "probe unanswered, Vigil left the chain; re-hooking" and "re-hook failed: error 1400" (*logs*: 9 and 15 times, also between two windows). Vigil probes and hooks a window that no longer exists | Ask `IsWindow` first. The log says that the window is gone, once |
+| F16 | **Vigil could hook on top of a tool that already forwards to it: endless recursion, and with it the end of the game.** *Measured* on real windows with 1.0-dev.35's code (`tests/platform/hook_scenarios.cpp`), always with another tool on top of Vigil, in three ways: the game makes a new window while the old one's probe is unanswered; the game takes no posted message for 2 s but still answers sent ones; the game goes back to a window it had before. A game that is frozen completely is safe: the search for the window waits for it. *Logs*: one session has the first way's lines in this order within a second; it went on | **Fixed in C++ after 1.0-dev.35** (§14, Q1): the probe is sent, not posted, and only a window that handled it without Vigil seeing it counts as left. One case stays: a tool that forwards the game's messages but not an unknown one. The port covers it by construction (D6) |
+| F17 | At the game's end the log said "probe unanswered, Vigil left the chain; re-hooking" and "re-hook failed: error 1400" (*logs*: 9 and 15 times, also between two windows). Vigil probed and hooked a window that no longer existed | Ask `IsWindow` first. **Fixed in C++ together with F16** |
 
 ### 1.3 What must not change
 
@@ -76,14 +76,14 @@ make.
 | D3 | **`unsafe` in one module per crate**: `sys.rs` in `vigil-handshake` and `vigil-platform`, and `vigil-dll/src/lib.rs`. Every block has a `SAFETY` comment | The rule since P7B. The three places are added to the written rule |
 | D4 | **Decisions are pure functions.** The score of a window, the slots of an import table and the next step of the input hook take plain values and return a value. `sys.rs` reads and writes | They run in tests over thousands of cases, and both implementations can be compared line by line |
 | D5 | **`DllMain`** calls `DisableThreadLibraryCalls` and `CreateThread` and returns 1. No standard library, no allocation, no lock, no log line, no possible panic | Loader lock |
-| D6 | **Input hook**: a small table with one entry per window: the original procedure, when the probe was sent, when it was answered. The original is read and stored before Vigil's is set. A window that is gone leaves the table | F5, F6, F16, F17 |
+| D6 | **Input hook**: one procedure per hook, not one for all. Each time Vigil hooks, it uses a procedure of its own (a slot) with the original it was put in front of, stored before the hook is set. Only the newest slot of a window tells the runtime; an older one that is still in the chain passes the message on. So a chain that holds Vigil twice cannot go round in circles, whatever the other tool forwards. A slot is free again when its window is gone and no message is in it | F5, F6, F16, F17. *(Changed: the first version had a table by window and trusted the probe alone)* |
 | D7 | **Import walker**: bounds-checked against the module's size. A slot is recognised by its name. Where there are no names, it is recognised by the address of `gdi32!SwapBuffers` | F7. A module without names is covered instead of skipped |
-| D8 | **A panic never leaves a hook.** Each entry catches it, runs the original function and reports it to the runtime's failure policy (one restart, then a stop) | A panic that leaves an `extern "system"` function ends the game |
+| D8 | **A panic never leaves a hook.** Each entry catches it and runs the original function. The runtime's own failure policy (one restart, then a stop) is inside its entries, so the platform's catch is the second one | A panic that leaves an `extern "system"` function ends the game |
 | D9 | **`Vigil.dll` is built by cargo** under its own profile (`dll`, from `release`), with the version, build ID and `assets/vigil.rc` passed by CMake as for `Vigil.exe`. CMake stays the entry point of the build | P8's pattern. A plain `cargo build` cannot overwrite the product |
 | D10 | **Symbols of each release are kept** as a build artifact, not published with the release | Java's crash log names a module and an offset. With the symbols the offset becomes a function (§6) |
-| D11 | **The W functions everywhere**: `SetWindowLongPtrW`, `CallWindowProcW`, `DefWindowProcW`, `GetClassNameW`, `GetWindowTextW`. The interface joins the two halves of a character above U+FFFF | F11. Windows itself converts for a tool that uses the A functions |
+| D11 | **The W functions everywhere**: `SetWindowLongPtrW`, `CallWindowProcW`, `DefWindowProcW`, `GetClassNameW`, `GetWindowTextW`. *(Changed: the interface does not join the two halves of a character above U+FFFF. Its text fields take only the characters 32 to 126, and the game gets both halves unchanged)* | F11. Windows itself converts for a tool that uses the A functions |
 | D12 | **The bootstrap thread attaches with `AttachCurrentThreadAsDaemon`** | F13. The frozen tapes hold "attached", not which of the two functions was called: the tape's record stays the same |
-| D13 | **ABI 10 ends.** The runtime's entries become Rust functions, the platform implements the runtime's `Platform` trait, and the platform's tape records are written through `vigil_jni::record`. The kinds, order and values of the records stay | The tapes of 1.0-dev.33 to 35 must replay on |
+| D13 | **ABI 10 ends.** The runtime's entries become Rust functions, `vigil-dll` implements the platform's trait `Runtime` with them, and writes the platform's tape records through `vigil_jni::record`. The kinds, order and values of the records stay | The tapes of 1.0-dev.33 to 35 must replay on |
 
 ## 3. When the game closes
 
@@ -121,10 +121,10 @@ out never to reach the shutdown hook, the flush of point 2 carries the data and 
 
 | # | Instrument | Compares |
 |---|---|---|
-| I1 | **Hook scenarios** (`vigil-platform-harness`, new). A window and a set of actions: another tool replaces the procedure and forwards; replaces it and does not forward; leaves in the wrong order; the window is destroyed, recreated, or joined by a second one, with a probe answered or still open (F16); characters inside and outside the code page (F11) | Every decision and every message received, C++ against Rust; then the frozen C++ lines |
+| I1 | **Hook scenarios** (`vigil-platform/tests/hook_scenarios.rs`; the C++ twin is in `2d150be`). A window and a set of actions: another tool replaces the procedure and forwards; replaces it and does not forward; leaves in the wrong order; the window is destroyed, recreated, or joined by a second one, with a probe answered or still open (F16); characters inside and outside the code page (F11) | Every decision and every message received, C++ against Rust; then the frozen C++ lines |
 | I2 | **Import corpus**. Every DLL in `System32` that imports `SwapBuffers`, and crafted modules: no names, by ordinal, several descriptors, cut short, offsets out of range | The slots found. For the crafted modules the C++ side would crash on, a written expectation |
 | I3 | **Window corpus**. Lines of class, title and size, as `tests/launcher/score_corpus.txt` | The score |
-| I4 | **A test overlay** (`VigilTestOverlay.dll`, C++). It hooks as real overlays do: by rewriting the first bytes of `gdi32!SwapBuffers`, by import, and by window procedure, each loaded before and after Vigil, and leaving again | The game's frames, input and Vigil's events, in the probe game |
+| I4 | **A test overlay** (`VigilTestOverlay.dll`, C++; `tests/probe-game/overlay`). It hooks as real overlays do: by rewriting the first bytes of `gdi32!SwapBuffers`, by import, and by window procedure, each loaded before and after Vigil, and leaving again | The game's frames, input and Vigil's events, in the probe game |
 | I5 | **Unload tests**. Claim held, no Java runtime, no window, each in a throwaway process: the DLL is gone, `Failed` was signalled, the process lives, threads and handles are back where they were | A fixed expectation |
 | I6 | **Handshake flows**. The launcher's flow scenarios, with the fake game and test runtimes on `vigil-handshake`. In Stage 1 also crossed: 1.0-dev.35's DLL with the new launcher and the reverse | The frozen launcher reference |
 | I7 | **The ways a game ends**. A first form exists (F13 was measured with it). The probe game ends by `System.exit`, by returning from `main`, by `halt`, by a closed window and by being killed, with unsaved settings, history and an open trace | The files on disk, and how long the exit took |
@@ -158,7 +158,7 @@ Exit: every instrument passes with the C++ platform, and each has caught one pla
 | 1.2 | `vigil-platform`, pure part: the table of D6 and its next step, the walker over a byte slice, the choice of a window | 0.3 | I1 to I3 equal, except the marked cases |
 | 1.3 | `vigil-platform/sys.rs` and the bootstrap over the trait | 1.1, 1.2 | I1 on real windows |
 | 1.4 | `vigil-dll`, linked by cargo with the profile `dll`; CMake copies it (as `VigilApp`) | 1.3 | V10; the launcher reads its version and build |
-| 1.5 | Interface: characters above U+FFFF from two halves (D11) | — | A unit test; the workflows unchanged |
+| 1.5 | *Dropped: not needed (D11)* | — | — |
 | 1.6 | **Comparison with both DLLs present**: the C++ one and the Rust one run the probe matrix, I1 to I6 and the cost | 1.4 | V1 to V11 |
 | 1.7 | Removal: `src/platform`, both headers, the C names of ABI 10; `tests/jni` keeps its own library (`cpp-tests`) | 1.6 | V13 |
 | 1.8 | Documents, report, falsification | 1.7 | §7 |
@@ -212,10 +212,10 @@ One planted fault per kind of comparison. Each must be caught by the instrument 
 
 | # | Question | State |
 |---|---|---|
-| O1 | Is the game's window a Unicode window (F11)? | **Answered: yes**, and characters are lost. Read from the game's `lwjgl64.dll` and measured on a window of the same kind. The watcher of O2 confirms it on the real window |
-| O2 | How does the client end its process? | Open. A watcher from outside during L32 (§3.2); I7 for the three ways |
+| O1 | Is the game's window a Unicode window (F11)? | **Answered: yes**, and characters are lost. Read from the game's `lwjgl64.dll` and measured on a window of the same kind. The watcher of O2 saw it on the real window during L32: Unicode until Vigil 1.0-dev.35 hooked it, and not after |
+| O2 | How does the client end its process? | **Seen from outside during L32**: the window goes, and the process ends 2.4 s later with exit code 0, as after `System.exit`. The window's end reaches Vigil in any case. Whether the shutdown hook runs shows with 1.0-dev.37 (L34) |
 | O3 | Does the game make a new window? | **Answered: yes**, in 8 of 20 sessions. I1 has the case either way, so the cause does not matter |
-| O4 | Do antivirus programs judge a DLL linked by Rust differently? | Open. A local Defender scan of each stage's build, and L33 on the user's machine |
+| O4 | Do antivirus programs judge a DLL linked by Rust differently? | Not by Windows Defender: a scan of both stages' builds found nothing (2026-12-22). L33 on the user's machine |
 
 ## 9. Live validation
 
@@ -268,6 +268,6 @@ of the C++ runtime has to replay any more. It is a separate decision.
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | Fix F16 (the possible crash) in the C++ code now, or with P10? | **With the first change after 1.0-dev.35 is out.** It is one line there (forget the old window's probe), it can crash the game, and it has been in Vigil for a long time. It does not belong in 1.0-dev.35, whose only purpose is to change nothing |
+| Q1 | Fix F16 (the possible crash) in the C++ code now, or with P10? | **Answered 2026-12-22: now.** Fixed on `dev` right after 1.0-dev.35. The test showed two more ways to the same crash, so the fix is larger than the one line planned |
 | Q2 | Two releases instead of three (D1)? | Two |
 | Q3 | L33 without a list of overlays to install? | Yes: the test overlay covers what is not normally used |

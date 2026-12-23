@@ -2,11 +2,15 @@
 //! proxy's forwarding, V2; P9_PLAN.md §4.1), declared in `tests/jni/vigil_jni_tests.h`. Built only with the feature
 //! `cpp-tests`, into `vigil_jni.lib`: `Vigil.dll` has none of it.
 
-use super::exports::guard;
 use super::{proxy, slots};
 use crate::{record, tape};
 use std::ffi::{CStr, c_char};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
+
+fn guard<R>(fallback: R, f: impl FnOnce() -> R) -> R {
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or(fallback)
+}
 
 /// A buffer this library owns (`VigilRsTapeBuffer`); freed with [`vigil_rs_tape_buffer_free`].
 #[repr(C)]

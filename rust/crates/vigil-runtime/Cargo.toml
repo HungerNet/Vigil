@@ -1,6 +1,6 @@
 [package]
 name = "vigil-runtime"
-description = "Vigil's game runtime in Rust (RUST_PLAN.md P9): the adapter, runtime, registry, log, drivers and transport; vigil_runtime.lib, the one Rust library linked into Vigil.dll"
+description = "Vigil's game runtime in Rust (RUST_PLAN.md P9): the adapter, runtime, registry, log, drivers and transport, inside Vigil.dll (vigil-dll)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,10 +17,7 @@ vigil-app = { path = "../vigil-app" }
 vigil-ui = { path = "../vigil-ui", default-features = false }
 
 [lib]
-# vigil_runtime.lib (P9_PLAN.md §3), linked into Vigil.dll: the C++ platform calls it through ABI 10
-# (src/platform/vigil_runtime_abi.h). The rlib lets the harness and tests call it in-process.
 name = "vigil_runtime"
-crate-type = ["staticlib", "rlib"]
 
 # Tape tools (P9_PLAN.md §4.2): `dump` and `check` a tape, `replay` it through this runtime; and the runtime's
 # own parts against the frozen references of the C++ code.
@@ -35,7 +32,7 @@ name = "vigil-app-preview"
 path = "src/bin/vigil-app-preview.rs"
 
 # The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so its one
-# module that calls Win32 and exports the ABI (src/sys/) can allow it. Every unsafe block there carries a
+# module that calls Win32 and has the JVM's entries (src/sys/) can allow it. Every unsafe block there carries a
 # SAFETY comment (clippy::undocumented_unsafe_blocks).
 [lints.rust]
 unsafe_code = "deny"

@@ -4,8 +4,8 @@ The last stage of P9 ([RUST_PLAN.md](../RUST_PLAN.md) §7). Plan: [P9_COMPLETION
 Before it: Stages 1 and 2 ([RUST_P9_REPORT.md](RUST_P9_REPORT.md), [P9_PLAN.md](../P9_PLAN.md)), shipped as 1.0-dev.33 and
 1.0-dev.34. **L31 passed** on 1.0-dev.34: the Rust runtime drove in Lunar Client and nothing was different.
 
-**Open: the release 1.0-dev.35 and its live item L32** ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.13). P9 is complete when L32
-passes. P10 was not started.
+**Released as 1.0-dev.35 on 2026-12-22** (`d525242`, the download checked). Its live item **L32 passed** the same day
+([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §6.13). **P9 is complete.**
 
 | | |
 |---|---|
@@ -141,7 +141,6 @@ are refused; a comment and a parameter that names one are not.
 
 ## 6. What stays open
 
-* **1.0-dev.35 and L32.**
 * **The platform is C++** until [P10](../P10_PLAN.md), which also owns what happens when the game closes.
 * **After a failed start, a second start of `Vigil.exe` in the same game says "already running".** The first start reports the
   failure correctly. Older than P9 for most failures; P10 owns the handshake (F15).

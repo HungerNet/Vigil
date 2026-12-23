@@ -21,6 +21,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vigil-dll"
+version = "0.1.0"
+dependencies = [
+ "vigil-handshake",
+ "vigil-jni",
+ "vigil-platform",
+ "vigil-runtime",
+]
+
+[[package]]
 name = "vigil-ffi"
 version = "0.1.0"
 dependencies = [
@@ -37,6 +47,10 @@ name = "vigil-formats"
 version = "0.1.0"
 
 [[package]]
+name = "vigil-handshake"
+version = "0.1.0"
+
+[[package]]
 name = "vigil-jni"
 version = "0.1.0"
 
@@ -45,7 +59,15 @@ name = "vigil-launcher"
 version = "0.1.0"
 dependencies = [
  "vigil-formats",
+ "vigil-handshake",
  "vigil-ui",
+]
+
+[[package]]
+name = "vigil-platform"
+version = "0.1.0"
+dependencies = [
+ "vigil-handshake",
 ]
 
 [[package]]
@@ -66,6 +88,13 @@ name = "vigil-services"
 version = "0.1.0"
 dependencies = [
  "vigil-formats",
+]
+
+[[package]]
+name = "vigil-testgame"
+version = "0.1.0"
+dependencies = [
+ "vigil-handshake",
 ]
 
 [[package]]

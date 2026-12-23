@@ -218,27 +218,6 @@ impl Value {
         }
     }
 
-    /// A value from a C++ tap's parts (`kind` is the encoded type byte; `bits` the number; `bytes` the
-    /// byte string). An unknown kind is `Void`.
-    pub fn from_parts(kind: u8, bits: u64, bytes: &[u8]) -> Value {
-        match kind {
-            1 => Value::Bool(bits != 0),
-            2 => Value::Byte(bits as u8 as i8),
-            3 => Value::Char(bits as u16),
-            4 => Value::Short(bits as u16 as i16),
-            5 => Value::Int(bits as u32 as i32),
-            6 => Value::Long(bits as i64),
-            7 => Value::Float(bits as u32),
-            8 => Value::Double(bits),
-            9 => Value::Obj(bits),
-            10 => Value::Mid(bits),
-            11 => Value::Fid(bits),
-            12 => Value::Bytes(bytes.to_vec()),
-            13 => Value::U64(bits),
-            _ => Value::Void,
-        }
-    }
-
     fn decode(r: &mut Reader<'_>) -> Option<Value> {
         Some(match r.u8()? {
             0 => Value::Void,

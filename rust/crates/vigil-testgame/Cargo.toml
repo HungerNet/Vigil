@@ -1,0 +1,21 @@
+[package]
+name = "vigil-testgame"
+description = "The game as the launcher instruments see it (tools/ci/launcher_parity.py): a window, and Vigil.dll's part of the handshake. Test code, part of no product"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+vigil-handshake = { path = "../vigil-handshake" }
+
+# The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one module
+# that binds Win32 (src/sys.rs) can allow it.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"

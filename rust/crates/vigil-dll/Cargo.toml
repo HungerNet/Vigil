@@ -1,0 +1,28 @@
+[package]
+name = "vigil-dll"
+description = "Vigil.dll (RUST_PLAN.md P10): DllMain, the thread it starts, and the join of the platform (hooks, bootstrap) with the game runtime. CMake builds it under the `dll` profile with the resources and the build's version"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+vigil-handshake = { path = "../vigil-handshake" }
+vigil-jni = { path = "../vigil-jni" }
+vigil-platform = { path = "../vigil-platform" }
+vigil-runtime = { path = "../vigil-runtime" }
+
+[lib]
+name = "vigil_dll"
+crate-type = ["cdylib"]
+
+# The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so that `lib.rs` can
+# have the entry point. Every unsafe block there carries a SAFETY note.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"

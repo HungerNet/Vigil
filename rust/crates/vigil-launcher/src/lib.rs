@@ -7,7 +7,7 @@
 //! (tests/fixtures/launcher-reference).
 //!
 //!   flow       the worker: the four steps, extraction, detection, injection, the handshake
-//!   guard      the launcher's half of the version handshake (runtime_guard.cpp)
+//!   guard      which runtime a game already has (the handshake itself: `vigil-handshake`)
 //!   selfcheck  `--self-check` and `--version`
 //!   view       one frame of the window
 //!   taskbar    the pinned-taskbar label

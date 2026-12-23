@@ -56,8 +56,6 @@ const MEM_COMMIT: u32 = 0x1000;
 const MEM_RESERVE: u32 = 0x2000;
 const MEM_RELEASE: u32 = 0x8000;
 const PAGE_READWRITE: u32 = 0x04;
-const FILE_MAP_WRITE: u32 = 0x0002;
-const FILE_MAP_READ: u32 = 0x0004;
 const TH32CS_SNAPMODULE: u32 = 0x0008;
 const TH32CS_SNAPMODULE32: u32 = 0x0010;
 pub const WAIT_OBJECT_0: u32 = 0;
@@ -113,12 +111,6 @@ unsafe extern "system" {
     pub safe fn WaitForSingleObject(h: Handle, ms: u32) -> u32;
     fn WaitForMultipleObjects(n: u32, handles: *const Handle, all: i32, ms: u32) -> u32;
     fn GetExitCodeThread(thread: Handle, code: *mut u32) -> i32;
-    fn CreateEventW(attrs: *mut c_void, manual: i32, initial: i32, name: *const u16) -> Handle;
-    fn CreateFileMappingW(file: Handle, attrs: *mut c_void, protect: u32, hi: u32, lo: u32, name: *const u16)
-    -> Handle;
-    fn OpenFileMappingW(access: u32, inherit: i32, name: *const u16) -> Handle;
-    pub safe fn MapViewOfFile(mapping: Handle, access: u32, hi: u32, lo: u32, n: usize) -> *mut c_void;
-    fn UnmapViewOfFile(view: *const c_void) -> i32;
     pub safe fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> Handle;
     fn Module32FirstW(snap: Handle, entry: *mut ModuleEntry32W) -> i32;
     fn Module32NextW(snap: Handle, entry: *mut ModuleEntry32W) -> i32;
@@ -126,26 +118,7 @@ unsafe extern "system" {
     fn CompareStringOrdinal(a: *const u16, na: i32, b: *const u16, nb: i32, ignore_case: i32) -> i32;
 }
 
-/// A handle closed when dropped.
-#[derive(Debug)]
-pub struct OwnedHandle(pub Handle);
-
-impl OwnedHandle {
-    pub fn get(&self) -> Handle {
-        self.0
-    }
-    pub fn is_valid(&self) -> bool {
-        self.0 != 0 && self.0 != INVALID_HANDLE_VALUE
-    }
-}
-
-impl Drop for OwnedHandle {
-    fn drop(&mut self) {
-        if self.is_valid() {
-            CloseHandle(self.0);
-        }
-    }
-}
+pub use vigil_handshake::sys::OwnedHandle;
 
 /// The module handle of this executable.
 pub fn exe_module() -> Handle {
@@ -202,56 +175,6 @@ pub fn rcdata_in(module: Handle, id: u16) -> Option<&'static [u8]> {
     }
     // SAFETY: `ptr` points to `size` bytes of the module image, read-only and never unmapped.
     Some(unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), size as usize) })
-}
-
-/// `CreateEventW(nullptr, TRUE, FALSE, name)`: a manual-reset event, 0 on failure.
-pub fn create_event(name: &str) -> OwnedHandle {
-    let w = wide(name);
-    // SAFETY: `w` is NUL-terminated and outlives the call.
-    OwnedHandle(unsafe { CreateEventW(std::ptr::null_mut(), 1, 0, w.as_ptr()) })
-}
-
-/// A pagefile-backed shared block of `size` bytes named `name` (`CreateFileMappingW`), 0 on failure.
-pub fn create_mapping(name: &str, size: u32) -> OwnedHandle {
-    let w = wide(name);
-    // SAFETY: `w` is NUL-terminated; INVALID_HANDLE_VALUE asks for the paging file.
-    OwnedHandle(unsafe {
-        CreateFileMappingW(INVALID_HANDLE_VALUE, std::ptr::null_mut(), PAGE_READWRITE, 0, size, w.as_ptr())
-    })
-}
-
-/// Opens an existing shared block for reading (`OpenFileMappingW(FILE_MAP_READ)`).
-pub fn open_mapping_read(name: &str) -> OwnedHandle {
-    let w = wide(name);
-    // SAFETY: `w` is NUL-terminated.
-    OwnedHandle(unsafe { OpenFileMappingW(FILE_MAP_READ, 0, w.as_ptr()) })
-}
-
-/// Copies the first `n` bytes of a mapping (`MapViewOfFile(FILE_MAP_READ)`); None when it cannot be mapped.
-pub fn read_mapping(mapping: Handle, n: usize) -> Option<Vec<u8>> {
-    let view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, n);
-    if view.is_null() {
-        return None;
-    }
-    // SAFETY: the view covers `n` readable bytes until it is unmapped below.
-    let out = unsafe { std::slice::from_raw_parts(view.cast::<u8>(), n) }.to_vec();
-    // SAFETY: `view` was returned by MapViewOfFile.
-    unsafe { UnmapViewOfFile(view) };
-    Some(out)
-}
-
-/// Writes `bytes` (at most the block's size) at the start of a mapping (`FILE_MAP_WRITE`).
-pub fn write_mapping(mapping: Handle, bytes: &[u8]) -> bool {
-    let view = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, bytes.len());
-    if view.is_null() {
-        return false;
-    }
-    // SAFETY: the view covers `bytes.len()` writable bytes; the regions do not overlap.
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), view.cast::<u8>(), bytes.len());
-        UnmapViewOfFile(view);
-    }
-    true
 }
 
 /// One module of another process: its name and full path.

@@ -33,6 +33,11 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py gl --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir>
 
+  endure  P10's V11, by hand: a script again and again for --minutes; what the process holds (memory, handles,
+          threads, GDI and USER objects) must not grow after the first quarter.
+
+  runtime_parity.py endure --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--minutes 30] [--script match]
+
   replay  V5 without a JVM or a window: the frozen C++ tapes (tests/fixtures/runtime-reference), each
           refused unless its SHA-256 and size are tapes.txt's, then checked and strictly replayed; the
           entries and calls compared must be the manifest's. A file without a line, or a line without a
@@ -53,7 +58,8 @@ fallback names, tools/ci/probe_classes.py) and missing-<member class>; fault-<po
 exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS);
 jni-<seed> (asked for by name) lets calls into Java fail all over the runtime, chosen by the seed
 (vigil-jni/src/plant.rs): what reaches the game then depends on the failures, so only the strict replay is
-compared. Each script has its expected events in tests/probe-game/expected, and a variant its own where they
+compared; overlay-<how>-<when> (with --overlay) has another overlay in the game (tests/probe-game/overlay), which
+must see every frame and every message once, while the game's events stay the same. Each script has its expected events in tests/probe-game/expected, and a variant its own where they
 differ; likewise the CheckJNI warning kinds (V9: no kind that the C++ runtime did not have). Where the
 runtime needed its RenderGlobal hook, its log must say that the hook is installed (the game sees no
 difference). The runs share nothing (each has its own process, window, handshake names and data folder), so
@@ -65,6 +71,8 @@ the real %LOCALAPPDATA%\\Vigil. Identity lookups are off in the probe's configur
 holds a network request fails the run. Without a JDK (javac and java) the instrument exits 77.
 """
 import argparse
+import ctypes
+import functools
 import probe_classes
 import hashlib
 import json
@@ -74,6 +82,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -89,6 +98,10 @@ FAULTS = {"health-throws": ["bedwars", "match"], "nethandler-null": ["bedwars", 
           "json-throws": ["match"], "sound-throws": ["match"]}
 VARIANTS = (["mcp", "obfuscated"] + [f"missing-{m}" for m in probe_classes.MISSING]
             + [f"fault-{f}" for f in FAULTS])
+# Another overlay in the game (P10_PLAN.md I4): how it hooks, and whether before or after Vigil and leaving halfway.
+OVERLAYS = {f"overlay-{how}-{when}": ["commands", "match"] if how == "all" else ["commands"]
+            for how in ("inline", "import", "window", "all")
+            for when in ("before", "after", "before-leaves", "after-leaves")}
 OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
 PERF_LIMIT = 1.10  # V15: at most 1.10 x the C++ runtime
 JOBS = max(1, min(8, (os.cpu_count() or 2) // 2))  # a probe run is a JVM drawing 60 frames a second, then a replay
@@ -98,6 +111,9 @@ ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "
 # The runtime fails before it drives (V14): the start is refused, and vigil.log says why.
 REFUSED_STARTS = {"start": "startup failed: the runtime could not be started",
                   "initialize": "startup failed: the runtime could not initialize"}
+# A program Vigil cannot run in (Starts.java): what vigil.log says. Vigil waits 45 s first.
+IMPOSSIBLE_STARTS = {"no-window": "startup failed: game window was not found after retries",
+                     "not-minecraft": "startup failed: Minecraft class was not found after retries"}
 # V14: the entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
 EVERY_FRAME = {"pump", "render-entities", "swap-buffers", "window-message", "schedule-pump"}
 REFERENCE = ROOT / "tests" / "fixtures" / "runtime-reference"  # the C++ runtime's tapes and tapes.txt
@@ -105,8 +121,16 @@ HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # V
 PERF = ROOT / "tests" / "fixtures" / "runtime" / "perf.json"  # V15, the C++ runtime's cost by machine
 
 
+@functools.cache
 def jdk_tool(name):
+    """The JDK's own program: the java on the PATH may only start another one (Oracle's javapath), and what is
+    measured or ended here is the process that was started."""
     home = os.environ.get("JAVA_HOME")
+    if not home and (java := shutil.which("java")):
+        p = subprocess.run([java, "-XshowSettings:properties", "-version"], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        m = re.search(r"^\s*java\.home = (.+?)\s*$", p.stderr + p.stdout, re.M)
+        home = m and m.group(1)
     if home:
         p = Path(home) / "bin" / (name + ".exe")
         if p.exists():
@@ -130,7 +154,7 @@ def compile_probe(work):
 
 def variant_classes(work, classes, variant):
     """The compiled stand-ins for a variant: a renamed copy for obfuscated and missing-*."""
-    if variant == "mcp" or variant.startswith(("fault-", "jni-")):
+    if variant == "mcp" or variant.startswith(("fault-", "jni-", "overlay-")):
         return classes, []
     out = work / f"classes-{variant}"
     if out.exists():
@@ -181,8 +205,8 @@ def probe_marks():
         "reasons": ["KillAura"], "note": "", "confidenceAtConfirm": -1.0, "origin": "probe"}}}
 
 
-def run_probe(args, classes, script, variant, panic=None):
-    """Runs one script (args.mode: record, failure, perf or gl); returns (exit code, events, tape path or None, data folder)."""
+def prepare_probe(args, classes, script, variant, panic=None):
+    """One script's run (args.mode: record, failure, perf, gl or endure): its folder made new, its command and environment."""
     attempt = getattr(args, "attempt", 1)  # a repeated run keeps the stalled one's files
     run_dir = args.work / (f"{script}.{variant}-{args.mode}{'.' + panic if panic else ''}"
                            f"{f'.attempt-{attempt}' if attempt > 1 else ''}")
@@ -205,6 +229,8 @@ def run_probe(args, classes, script, variant, panic=None):
     java = jdk_tool("java")
     fault = [f"-Dvigil.probe.fault={variant[len('fault-'):]}"] if variant.startswith("fault-") else []
     checkjni = ["-Xcheck:jni"] if args.mode in ("record", "failure") else []
+    if variant.startswith("overlay-"):
+        fault = ["-Dvigil.probe.overlay={}|{}|{}".format(args.overlay, *variant[len("overlay-"):].split("-", 1))]
     if getattr(args, "frame_ms", None):
         fault = fault + [f"-Dvigil.probe.frameMs={args.frame_ms}"]
     if getattr(args, "stall", None) and attempt == 1:
@@ -216,8 +242,18 @@ def run_probe(args, classes, script, variant, panic=None):
     # A runtime stopped before it signals ready (V14) leaves the game running: the script goes on.
     if args.mode == "failure" or variant.startswith("jni-"):
         fault += ["-Dvigil.probe.readyWait=15", "-Dvigil.probe.goOn=true"]
+    if args.mode == "endure":  # Java's own memory and threads all there from the start: what grows is not Java's
+        fault += [f"-Dvigil.probe.minutes={args.minutes}", "-Xms256m", "-Xmx256m", "-XX:+AlwaysPreTouch",
+                  "-XX:+UseSerialGC", "-XX:-UseDynamicNumberOfCompilerThreads"]
     cmd = [java, *checkjni, *fault, "-cp", str(classes), "vigilprobe.Probe",
            str(args.host), str(args.dll), script, str(out)]
+    return run_dir, cmd, env
+
+
+def run_probe(args, classes, script, variant, panic=None):
+    """Runs one script; returns (exit code, events, tape path or None, data folder)."""
+    run_dir, cmd, env = prepare_probe(args, classes, script, variant, panic)
+    data, out = run_dir / "data", run_dir / "events.txt"
     try:
         p = subprocess.run(cmd, env=env, cwd=str(run_dir), capture_output=True, text=True, timeout=180,
                            stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
@@ -341,6 +377,24 @@ def check_render_hook(say, tag, data):
     return 0
 
 
+def check_overlay(say, tag, variant, java_out):
+    """The other overlay saw every frame once, and every message once: the sent ones on top of Vigil, below it those that
+    Vigil let through. A hook nested in itself is a circle; Windows sends some messages while another is handled."""
+    m = re.search(r"^overlay \[(.*)\]", java_out.read_text(encoding="utf-8", errors="replace"), re.M)
+    how, when = variant[len("overlay-"):].split("-", 1)
+    if not m:
+        say(f"FAIL {tag}: the overlay did not report")
+        return 1
+    frames, sent, got, inline, by_import, messages, deepest = map(int, m[1].split(", "))
+    want = [frames if how in ("inline", "all") else 0, frames if how in ("import", "all") else 0,
+            0 if how not in ("window", "all") else got if when.startswith("before") else sent]
+    if [inline, by_import, messages] != want or not frames or (tag.startswith("commands") and not sent) or deepest > 3:
+        say(f"FAIL {tag}: the overlay saw {[inline, by_import, messages]} (frames inline, by import, messages), expected "
+            f"{want}; {deepest} deep")
+        return 1
+    return 0
+
+
 def check_jni_faults(args, say, tag, tape, run_dir):
     """A run with planted JNI failures: the runtime saw some, and its tape replays strictly."""
     if not tape:
@@ -402,6 +456,8 @@ def run_one(args, say, classes, script, variant):
         return 1
     if check_checkjni(args, say, tag, data.parent, script, variant) or check_render_hook(say, tag, data):
         return 1
+    if variant.startswith("overlay-") and check_overlay(say, tag, variant, data.parent / "java.out.txt"):
+        return 1
     if not tape:
         say(f"FAIL {tag}: no tape was recorded")
         return 1
@@ -426,7 +482,7 @@ def run_one(args, say, classes, script, variant):
 
 
 def probe_variant(name):
-    if name in VARIANTS or re.fullmatch(r"jni-\d+", name):
+    if name in VARIANTS or name in OVERLAYS or re.fullmatch(r"jni-\d+", name):
         return name
     raise argparse.ArgumentTypeError(f"no variant {name!r}")
 
@@ -435,7 +491,7 @@ def cmd_probe(args):
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
         return SKIP
-    for f in (args.dll, args.host, args.harness):
+    for f in filter(None, (args.dll, args.host, args.harness, args.overlay)):
         if not f.exists():
             print(f"FAIL: {f} does not exist")
             return 1
@@ -443,11 +499,11 @@ def cmd_probe(args):
     args.mode = "record"
     classes = compile_probe(args.work)
     runs = []
-    for variant in args.variant or VARIANTS:
+    for variant in args.variant or (OVERLAYS if args.overlay else VARIANTS):
         variant_dir, notes = variant_classes(args.work, classes, variant)
         for note in notes:
             print(f"     {variant}: {note}")
-        reached = FAULTS[variant[len("fault-"):]] if variant.startswith("fault-") else SCRIPTS
+        reached = FAULTS[variant[len("fault-"):]] if variant.startswith("fault-") else OVERLAYS.get(variant, SCRIPTS)
         runs += [(variant_dir, script, variant) for script in args.script or SCRIPTS if script in reached]
 
     def one(run):
@@ -643,10 +699,43 @@ def run_refused_start(args, print, classes, panic):
     return 0
 
 
+def run_impossible_start(args, print, classes, start):
+    """A program without a game window, or that is not Minecraft: Vigil says why, unloads, and the program ends."""
+    work = args.work / start
+    shutil.rmtree(work, ignore_errors=True)
+    (work / "data").mkdir(parents=True)
+    if start == "not-minecraft":
+        for name in ("Starts", "Host"):
+            (work / "classes" / "vigilprobe").mkdir(parents=True, exist_ok=True)
+            shutil.copy(classes / "vigilprobe" / f"{name}.class", work / "classes" / "vigilprobe")
+        classes = work / "classes"
+    env = dict(os.environ, VIGIL_DATA_DIR=str(work / "data"))
+    env.pop("VIGIL_PROBE_PANIC", None)
+    try:
+        p = subprocess.run([jdk_tool("java"), "-Xcheck:jni", "-cp", str(classes), "vigilprobe.Starts", str(args.host),
+                            str(args.dll)], env=env, cwd=str(work), capture_output=True, text=True, timeout=150,
+                           stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        code, out = p.returncode, p.stdout + p.stderr
+    except subprocess.TimeoutExpired as e:
+        code, out = "never", (e.stdout or b"").decode("utf-8", "replace")
+    (work / "java.out.txt").write_text(out, encoding="utf-8")
+    log = (work / "data" / "logs" / "vigil.log").read_text(encoding="utf-8", errors="replace")
+    if code != 0 or "signals 2:" not in out or "Vigil.dll is gone" not in out or log.count(IMPOSSIBLE_STARTS[start]) != 1:
+        print(f"FAIL {start}: exit {code}; {out.strip()[-300:]!r}; vigil.log: {log.strip().splitlines()[-2:]}")
+        return 1
+    args.update_events = False
+    if check_checkjni(args, print, start, work, "starts", "mcp"):
+        return 1
+    print(f"ok   {start}: the launcher told, Vigil.dll unloaded, the program ended by itself")
+    return 0
+
+
 def run_failure(args, print, classes, panic):
     """One planted failure (V14); returns 0, 1 or SKIP. print takes its lines."""
     if panic in REFUSED_STARTS:
         return run_refused_start(args, print, classes, panic)
+    if panic in IMPOSSIBLE_STARTS:
+        return run_impossible_start(args, print, classes, panic)
     code, events, _, data = run_probe(args, classes, "bedwars", "mcp", panic)
     tag = f"bedwars {panic}"
     if code == SKIP:
@@ -699,7 +788,7 @@ def cmd_failure(args):
 
     results = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for result, lines in pool.map(one, args.entry or ENTRIES + list(REFUSED_STARTS)):
+        for result, lines in pool.map(one, args.entry or [*IMPOSSIBLE_STARTS, *ENTRIES, *REFUSED_STARTS]):
             print("\n".join(lines), flush=True)
             results.append(result)
     if SKIP in results:
@@ -796,6 +885,82 @@ def cmd_perf(args):
     return 1 if failures else 0
 
 
+class Resources:
+    """What a running process holds: its own memory in KB, handles, threads, GDI and USER objects."""
+    NAMES = ("memory (KB)", "handles", "threads", "GDI objects", "USER objects")
+
+    class Memory(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint32), ("faults", ctypes.c_uint32), ("sizes", ctypes.c_size_t * 8),
+                    ("private", ctypes.c_size_t)]
+
+    class Thread(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint32), ("usage", ctypes.c_uint32), ("id", ctypes.c_uint32),
+                    ("owner", ctypes.c_uint32), ("rest", ctypes.c_uint32 * 3)]
+
+    def __init__(self, pid):
+        self.k, self.u = ctypes.WinDLL("kernel32"), ctypes.WinDLL("user32")
+        for f in (self.k.OpenProcess, self.k.CreateToolhelp32Snapshot):
+            f.restype = ctypes.c_void_p
+        self.pid, self.process = pid, ctypes.c_void_p(self.k.OpenProcess(0x1410, False, pid))
+
+    def read(self):
+        m, handles, t, threads = self.Memory(), ctypes.c_uint32(), self.Thread(), 0
+        m.size, t.size = ctypes.sizeof(m), ctypes.sizeof(t)
+        if not self.k.K32GetProcessMemoryInfo(self.process, ctypes.byref(m), m.size):
+            return None
+        self.k.GetProcessHandleCount(self.process, ctypes.byref(handles))
+        snapshot = ctypes.c_void_p(self.k.CreateToolhelp32Snapshot(4, 0))
+        more = self.k.Thread32First(snapshot, ctypes.byref(t))
+        while more:
+            threads += t.owner == self.pid
+            more = self.k.Thread32Next(snapshot, ctypes.byref(t))
+        self.k.CloseHandle(snapshot)
+        return (m.private // 1024, handles.value, threads, self.u.GetGuiResources(self.process, 0),
+                self.u.GetGuiResources(self.process, 1))
+
+
+# What may be added between the second and the last quarter of a run, whatever its length.
+GROWTH = (4096, 10, 3, 3, 3)
+
+
+def cmd_endure(args):
+    """V11 of P10: a script again and again; what the process holds does not grow after the first quarter."""
+    if not jdk_tool("java") or not jdk_tool("javac"):
+        print("SKIP: no JDK (javac and java)")
+        return SKIP
+    args.work.mkdir(parents=True, exist_ok=True)
+    args.mode = "endure"
+    run_dir, cmd, env = prepare_probe(args, compile_probe(args.work), args.script, "mcp")
+    samples, lines = [], []
+    with open(run_dir / "java.out.txt", "wb") as out:
+        p = subprocess.Popen(cmd, env=env, cwd=str(run_dir), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        resources, start = Resources(p.pid), time.time()
+        while p.poll() is None:
+            if (now := resources.read()) and time.time() - start < args.minutes * 60:
+                samples.append(now)
+                lines.append(f"{time.time() - start:.0f} " + " ".join(map(str, now)))
+                (run_dir / "samples.txt").write_text("\n".join(["s " + ", ".join(Resources.NAMES), *lines]), encoding="utf-8")
+            time.sleep(2)
+    if p.returncode == SKIP:
+        print("SKIP: no GL window")
+        return SKIP
+    if p.returncode or len(samples) < 40:
+        print(f"FAIL: the game ended with {p.returncode} after {len(samples)} samples (java.out.txt)")
+        return 1
+    quarter, bad = len(samples) // 4, 0
+    print(f"{args.script} for {args.minutes} minutes, {len(samples)} samples; the median of each quarter:")
+    for i, name in enumerate(Resources.NAMES):
+        q = [sorted(s[i] for s in samples[k * quarter:(k + 1) * quarter])[quarter // 2] for k in range(4)]
+        grew = q[3] - q[1]
+        bad += grew > GROWTH[i]
+        print(f"  {name}: {', '.join(map(str, q))}{'   GREW' if grew > GROWTH[i] else ''}")
+    log = (run_dir / "data" / "logs" / "runtime.log").read_text(encoding="utf-8", errors="replace")
+    if "the runtime failed" in log or "stopped" in log:
+        print("FAIL: the runtime failed (runtime.log)")
+        return 1
+    return 1 if bad else 0
+
+
 def cmd_gl(args):
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
@@ -857,7 +1022,8 @@ def main():
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--script", action="append")
     p.add_argument("--variant", action="append", type=probe_variant,
-                   help=f"one of {', '.join(VARIANTS)}, or jni-<seed>")
+                   help=f"one of {', '.join([*VARIANTS, *OVERLAYS])}, or jni-<seed>")
+    p.add_argument("--overlay", type=Path, help="VigilTestOverlay.dll: its variants instead of the others")
     p.add_argument("--update-events", action="store_true",
                    help="write each script's events to tests/probe-game/expected (review the change)")
     p.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
@@ -868,7 +1034,7 @@ def main():
     f = sub.add_parser("failure")
     for a in ("--dll", "--host", "--work"):
         f.add_argument(a, type=Path, required=True)
-    f.add_argument("--entry", action="append", choices=ENTRIES + list(REFUSED_STARTS))
+    f.add_argument("--entry", action="append", choices=[*ENTRIES, *REFUSED_STARTS, *IMPOSSIBLE_STARTS])
     f.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     q = sub.add_parser("perf")
     for a in ("--dll", "--host", "--work"):
@@ -877,6 +1043,11 @@ def main():
     g = sub.add_parser("gl")
     for a in ("--dll", "--host", "--work"):
         g.add_argument(a, type=Path, required=True)
+    n = sub.add_parser("endure")
+    for a in ("--dll", "--host", "--work"):
+        n.add_argument(a, type=Path, required=True)
+    n.add_argument("--script", default="match", choices=SCRIPTS)
+    n.add_argument("--minutes", type=int, default=30)
     r = sub.add_parser("replay")
     for a in ("--harness", "--work"):
         r.add_argument(a, type=Path, required=True)
@@ -891,7 +1062,7 @@ def main():
     for name, value in vars(args).items():
         if isinstance(value, Path):
             setattr(args, name, value.resolve())
-    return {"probe": cmd_probe, "failure": cmd_failure, "perf": cmd_perf, "gl": cmd_gl, "replay": cmd_replay,
+    return {"probe": cmd_probe, "failure": cmd_failure, "perf": cmd_perf, "gl": cmd_gl, "endure": cmd_endure, "replay": cmd_replay,
             "live": cmd_live}[args.cmd](args)
 
 

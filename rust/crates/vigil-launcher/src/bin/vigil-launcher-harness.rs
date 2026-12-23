@@ -378,7 +378,7 @@ fn score(corpus: &Path, out_path: &Path) -> i32 {
         };
         // C strings: the C++ twin stops at a NUL.
         let cut = |b: &[u8]| b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())].to_vec();
-        out.extend_from_slice(flow::score_game_window(&cut(class), &cut(title)).to_string().as_bytes());
+        out.extend_from_slice(vigil_handshake::score::for_launcher(&cut(class), &cut(title)).to_string().as_bytes());
         out.push(b'\t');
         out.extend_from_slice(line);
         out.push(b'\n');

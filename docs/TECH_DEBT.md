@@ -1,20 +1,15 @@
 # Technical debt report
 
-Last reviewed at the P9 completion (1.0-dev.35: the C++ game runtime, engine host, drivers and their test programs
-removed). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md). Entries that the removals of P1–P9 settled are in
+Last reviewed at P10's port (after 1.0-dev.35: the platform is Rust, no C++ is left in the product). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md). Entries that the removals of P1–P9 settled are in
 this file's git history (the last version with all of them is at `227451b`) and in the phase reports.
 
 ## Known defects
 
 | Item | Why it stays for now | When to revisit |
 |---|---|---|
-| **The name of a new taskbar pin is proven with Windows' own functions, not on a real pin.** Windows names a new pin after the program's description, without the spaces at its end and then without what follows the last dot: "Vigil 1.0-dev" up to 1.0-dev.34, until a later start corrected the shortcut. The description now ends with ".exe", which is what Windows removes; Task Manager may show it | No instrument may pin anything on the machine that runs it | L32: pin the new file before its first start, and read the name |
 | **"matches" in the diagnostics report counts too many.** Leaving a game counts one more match for every world change that follows within 500 ms: the change resets the match, but the context, read from the sidebar only every 500 ms, still says "in game" (`matchtracker`, `game/context`). On L30's C++ tape two SkyWars games count as 5; a lobby change made three world changes in 0.1 s | The C++ runtime counted the same, and the frozen tapes hold it. Only the number is wrong: the briefing waits 3 s and then asks again whether a match is running | A change of its own: forget the context when the world changes, with a test of its own |
 | **`Runtime::shutdown()` has no caller** (`vigil-runtime/src/game/runtime.rs` ports it; the platform has no such moment). At game close a recording trace is not stopped with its reason, the engine host does not flush the cross-session history or log "the Rust engine stopped with the game …", the registry gets no final save (its debounced save covers changes older than 1 s), and the services driver is not shut down (its destructor runs at process exit). L28/L29 listed that log line as expected (note added to LIVE_VALIDATION §2) | An orderly close needs DLL-detach or JVM-shutdown-hook handling, which is platform code | **P10**, Stage 2 ([P10_PLAN.md](../P10_PLAN.md) §3: what is lost is measured first; then a Java shutdown hook and a flush when the window closes) |
 | **After some failed calls into Java the runtime makes another one before it clears the exception** (found by the planted JNI failures, VALIDATION §17). For example `getPotionID` then `getAmplifier`, `List.get` then the next `List.get`, a block position's `NewObject` then the next, `getItem` then `getActivePotionEffects`. JNI does not allow it; CheckJNI warns, and the JVM in the probe went on every time | The C++ runtime did it, and the frozen tapes hold it. It needs a game method to throw, which no session has shown | A change of its own: the tapes that reach it are recorded again (VALIDATION §17) |
-| **A new game window can end in endless recursion and crash the game** (`src/platform/hooks.cpp`, `ensureWindowHook`; found and reproduced on test windows while planning P10). It takes three things at once: another tool subclasses the window after Vigil, a chain probe is unanswered, and the game makes a new window (fullscreen) that the tool subclasses too. Vigil then takes the old window's silence for the new one's and hooks again on top of the tool | In Vigil for a long time; no crash of this kind is known. One session's log shows the same steps without one | P10 F16. The user decides whether it is fixed before P10 (P10_PLAN §14) |
-| **Characters outside the system's code page reach the game as "?" while Vigil is hooked** (measured on a window like the game's). The hook uses the ANSI window functions on a Unicode window, and Windows converts | The hook has done so since it was written (`9a2cda9`, unchanged from the runtime before it); `é` and `€` survive on a Western system | P10 F11: the W functions |
-| **After a failed start, starting `Vigil.exe` again in the same game says "Vigil is already running"** (found by reading at the P9 completion). The first start reports the failure correctly. The second finds the claim's information block, which lives as long as the game, or the loaded DLL (`guard::find_running_runtime`), and neither says that the start failed | Older than P9 for the failures after the claim (no Java runtime, no Minecraft, no game window). New in 1.0-dev.35 for a runtime that cannot start or initialize, where the C++ runtime took over before. The way out is the same: restart Lunar Client | **P10**, with the handshake (F15): the block says that the start failed, and the launcher answers "Restart Lunar Client", with a flow scenario |
 | `reset` on a setting snaps to the step, but registration keeps the unsnapped default. Indicator weights are declared as `float` (`0.8f` = 0.80000001192…), so "Reset check" stores 0.8 and the row still counts as modified | The C++ registry's behavior, ported (`vigil-runtime/src/registry.rs`); detection is unaffected beyond a 1e-8 weight difference | Declare weights as exact doubles, or compare after snapping; a deliberate change with its own golden review |
 | A hand-edited `config.json` can put out-of-range or non-finite values in the registry: loading assigns a JSON boolean to any setting type without clamping, and the number parser accepts `nan` and `inf` | The same | Type-check booleans and refuse non-finite numbers on load |
 | `summarize` keys an outcome's players by name: of two records with one name, the later one wins | Outcome files of sessions with name collisions show one of the two players | Key by record key, with a `vigil-outcome` format bump |
@@ -22,11 +17,9 @@ this file's git history (the last version with all of them is at `227451b`) and 
 
 ## C++ that is left
 
-| Item | Why | When to revisit |
-|---|---|---|
-| `src/platform`: the DLL's entry, the claim, the window search, the two hooks (about 700 lines) | Two hooks cannot run side by side, so it moves in a phase of its own | **P10** ([P10_PLAN.md](../P10_PLAN.md)) |
-| `tests/jni`, `tests/launcher`, `tests/probe-game/host` | Test code: it checks Rust against the JDK's own `jni.h`, and against a window and an import table Rust did not make | `tests/launcher` moves with P10; the others stay C++ on purpose |
-| The C ABI headers are written by hand (no `cbindgen`: no third-party crates) | Two small files; the ABI version is checked at every start | P10 removes them |
+None in the product. The rest is test code, C++ on purpose: `tests/jni` checks Rust against the JDK's own `jni.h`, the probe game's
+host has a window and an import table that Rust did not make, and `tests/launcher/test_runtime.cpp` is an empty DLL whose
+version resources the launcher reads.
 
 ## Shapes kept from the C++ code
 

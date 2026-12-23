@@ -351,8 +351,8 @@ Stage 2's preparation does not depend on the user's L30 sessions, and is done (2
 replay strictly, nothing had to be fixed, and the default is Rust. Results: [report](docs/RUST_P9_REPORT.md) §6.
 **1.0-dev.34 was released the same day, and L31 passed on it** (docs/LIVE_VALIDATION.md §6.12).
 
-**Stage 3's removal is made** ([P9_COMPLETION_PLAN.md](P9_COMPLETION_PLAN.md), [report](docs/RUST_P9_COMPLETION_REPORT.md)). Its
-release, 1.0-dev.35, and L32 are open. §12 below was the first inventory; the report says what was removed.
+**Stage 3's removal is made** ([P9_COMPLETION_PLAN.md](P9_COMPLETION_PLAN.md), [report](docs/RUST_P9_COMPLETION_REPORT.md)). It
+was released as 1.0-dev.35 on 2026-12-22, and L32 passed the same day: **P9 is complete.** §12 below was the first inventory; the report says what was removed.
 
 ## 6. Validation
 

@@ -82,7 +82,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Before configuring: Vigil.dll links the Rust library (vigil_runtime.lib).
+      # Before configuring: cargo builds both products, Vigil.dll and Vigil.exe.
       - name: Rust toolchain (pinned by rust/rust-toolchain.toml)
         working-directory: rust
         run: rustup toolchain install
@@ -97,7 +97,7 @@ jobs:
       # without framebuffer objects (this runner has a software OpenGL 1.1); the probe game follows Vigil's
       # real-time timers and has a job of its own.
       - name: Tests and parity instruments (every CTest but the probe game)
-        run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|failure|perf|probe_gl)$"
+        run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|probe_overlay|failure|perf|probe_gl)$"
 
       - name: Name the failed tests
         if: failure()
@@ -157,6 +157,18 @@ jobs:
             selfcheck.json
           if-no-files-found: error
           retention-days: 14
+
+      # A crash log of Java names Vigil.dll and an offset; with the symbols of that build the offset is a function
+      # (docs/RELEASE_PROCESS.md). They are kept with the build, not published with the release.
+      - name: Keep the symbols of this build
+        uses: actions/upload-artifact@v4
+        with:
+          name: vigil-symbols
+          path: |
+            build/cargo/dll/vigil_dll.pdb
+            build/cargo/launcher/vigil_launcher.pdb
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Upload the programs of the informational jobs
         uses: actions/upload-artifact@v4

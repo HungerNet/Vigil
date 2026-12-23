@@ -12,11 +12,27 @@ public final class Host {
 
     static native String failReason();
 
+    /** Loads a DLL as the launcher does: Java does not know it, and it may unload itself. */
+    static native boolean load(String dll);
+
+    static native boolean loaded(String dll);
+
     static native boolean open(String title, int width, int height);
 
     static native void pump();
 
     static native void swap();
+
+    /** The test overlay (tests/probe-game/overlay) hooks this game: "inline", "import", "window" or "all". */
+    static native boolean overlayEnter(String dll, String how);
+
+    static native void overlayLeave();
+
+    /**
+     * While the overlay was in: {frames shown, messages sent, messages got}, and what it saw: {frames inline, frames by
+     * import, messages, the deepest nesting of a hook in itself}.
+     */
+    static native long[] overlayCounts();
 
     static native void send(int message, long wParam, long lParam);
 
