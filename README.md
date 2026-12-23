@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/vigil-app-icon.png" width="96" alt="Vigil"></p>
 
 <h1 align="center">Vigil</h1>
-<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9 (Lunar Client, Vanilla, Forge) and 1.21.11 (Vanilla, Fabric, NeoForge)</p>
+<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9 (Lunar Client, Vanilla, Forge), 1.21.11 and 26.1.2 to 26.4.1 (Vanilla, Fabric, NeoForge)</p>
 
 ![Evidence Explorer](docs/images/evidence.png)
 
@@ -14,7 +14,8 @@ the measured values, the limits they were compared against and the reasoning tha
 1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
-   1.8.9 (Lunar Client, Vanilla or Forge) or 1.21.11 (Vanilla, Fabric or NeoForge) starts (the V beside the clock). Or choose **Only this time**: Vigil waits in its
+   1.8.9 (Lunar Client, Vanilla or Forge) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric or NeoForge) starts (the V
+   beside the clock). Or choose **Only this time**: Vigil waits in its
    window for the game and leaves nothing installed. If an older Vigil is already running in the game, it asks you to restart the game instead of
    loading a second one.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
@@ -37,7 +38,7 @@ apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (S
   BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with independent
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
   player's real movement modifiers; measurements account for latency, lag catch-ups and server
-  stalls. In 1.21.11 the checks are on trial: they collect evidence, but alert only if you switch that on (Settings → Alerts).
+  stalls. In 1.21.11 and later the checks are on trial: they collect evidence, but alert only if you switch that on (Settings → Alerts).
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
   match briefing names the players worth knowing about.
