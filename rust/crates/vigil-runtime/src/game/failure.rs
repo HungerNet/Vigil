@@ -7,6 +7,8 @@
 //! The probe plants panics (V14) with `VIGIL_PROBE_PANIC=<entry>`: every call of that entry panics. It
 //! is read only with `VIGIL_DATA_DIR` set (a private data folder: a probe or a replay, G8). The two steps
 //! before the game is entered read it too (`start`, `initialize`): their failure is a failed start.
+//! `inside-<entry>[-n]` is one panic in the middle of the entry's work ([`plant_inside`]), the `n`th time it gets
+//! there: a real one leaves work half done, and the restart must still bring the runtime back.
 
 use crate::game::runtime;
 use crate::log;
@@ -28,6 +30,7 @@ pub mod entry {
     /// Before the game is entered: no restart, Vigil does not start.
     pub const START: &str = "start";
     pub const INITIALIZE: &str = "initialize";
+    pub const ATTACH: &str = "attach";
 }
 
 static FAILURES: AtomicU32 = AtomicU32::new(0);
@@ -49,6 +52,28 @@ pub fn planted() -> Option<&'static str> {
             std::env::var("VIGIL_PROBE_PANIC").ok().filter(|v| !v.is_empty())
         })
         .as_deref()
+}
+
+/// Plants `inside-<name>[-n]`, once; called in the middle of the entry `name`'s work.
+pub fn plant_inside(name: &str) {
+    static TIMES: AtomicU32 = AtomicU32::new(0);
+    let Some(at) = planted().and_then(|p| p.strip_prefix("inside-")?.strip_prefix(name)) else { return };
+    let at = at.strip_prefix('-').and_then(|n| n.parse().ok()).unwrap_or(1);
+    if TIMES.fetch_add(1, Ordering::Relaxed) + 1 == at {
+        panic!("planted by the probe");
+    }
+}
+
+/// Runs `f`, a step before the game is entered. None when it panics; vigil.log says why, for the step `name`.
+pub fn attempt<R>(name: &str, f: impl FnOnce() -> R) -> Option<R> {
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(r) => Some(r),
+        Err(payload) => {
+            let line = format!("the runtime failed in {name} ({})", message(payload.as_ref()));
+            let _ = catch_unwind(|| log::write(b"vigil", line.as_bytes()));
+            None
+        }
+    }
 }
 
 /// Runs the entry `name`'s body under the policy: `default` once stopped, or when the body panics.

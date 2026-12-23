@@ -17,7 +17,7 @@ pub struct Joined;
 const HOOKS: Hooks = Hooks {
     signal_launcher: || vigil_handshake::signal_launcher("Ready"),
     present_hook_slots: present::patched_slots,
-    window_hook_active: input::is_first,
+    window_hook_active: input::is_reached,
 };
 
 impl Runtime for Joined {

@@ -6,7 +6,7 @@
 //! takes it without waiting (an entry that finds it held behaves as the C++ did before
 //! initialization). The interface's callbacks are answered by [`Core`], everything but the driver.
 
-use super::alerts::{alert_marks, build_alert_json, build_alert_legacy, chat_prefix};
+use super::alerts::{alert_marks, build_alert_json, build_alert_legacy, chat_prefix, clicked_player};
 use super::chat::ChatReader;
 use super::chat_language::{
     BriefingClock, HighlightSettings, HighlightStyle, NickInfo, briefing_line, build_briefing, highlight_style,
@@ -27,6 +27,7 @@ use super::utilities_runtime::UtilitiesRuntime;
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
 use crate::declarations::{register_engine_settings, register_interface_settings, register_runtime_settings};
 use crate::env::{Env, Platform};
+use crate::game::failure;
 use crate::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use crate::registry::Settings;
 use crate::services::{DriverState, ServicesCaller, ServicesDriver};
@@ -387,9 +388,14 @@ impl Core {
             self.open_request = 2;
             return;
         }
-        self.focus_request = resolve_player(self.host.query_players(), &lower);
+        self.open_player(&args);
+    }
+
+    /// Opens the menu on a player, or on a search for the name if the match has none like it.
+    fn open_player(&mut self, name: &[u8]) {
+        self.focus_request = resolve_player(self.host.query_players(), &lower_ascii(name));
         if self.focus_request.is_empty() {
-            self.search_request = args;
+            self.search_request = name.to_vec();
             self.search_requested = true;
         }
         self.open_request = 2;
@@ -660,6 +666,8 @@ impl Runtime {
     /// to be resolved again; the engine, services, interface and registry are kept.
     pub fn restart_adapter(&mut self) {
         let c = &mut self.core;
+        // The failed pump did not come to its end: without this every later one would return at once.
+        c.in_pump = false;
         c.sampler = Sampler::new();
         c.context = ContextDetector::default();
         c.chat = ChatReader::default();
@@ -821,18 +829,22 @@ impl Runtime {
             let observe = |k: &[u8], n: &[u8], u: &[u8], t: &[u8]| services.observe(k, n, u, t);
             c.sampler.sample(env, mc, &mut frame, &mut world_changed, &observe)
         };
+        if sampled {
+            failure::plant_inside(failure::entry::PUMP);
+        }
         if world_changed {
             c.host.world_changed();
             c.follow_engine();
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
             c.utilities.on_world_changed(caller);
             c.services.reset_game();
+            c.context.world_changed();
             c.pending_world_change = true;
         }
         if sampled {
             frame.time_ms = now;
-            frame.context = if allowed { c.context.context() } else { GameContext::Unknown };
-            frame.context_detail = if allowed { c.context.detail().to_vec() } else { Vec::new() };
+            let (context, detail) = if allowed { c.context.of_this_world() } else { (GameContext::Unknown, &b""[..]) };
+            (frame.context, frame.context_detail) = (context, detail.to_vec());
             frame.chat = std::mem::take(&mut c.pending_chat);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
@@ -913,8 +925,13 @@ impl Runtime {
         let c = &mut self.core;
         c.screen_open = !screen.is_null();
         c.chat_open = chat;
+        let mut clicked = None;
         if chat {
-            c.chat_input = chat_input_text(env, screen);
+            let before = std::mem::replace(&mut c.chat_input, chat_input_text(env, screen));
+            // Once a click: the game may refuse to close the chat.
+            if c.chat_input != before {
+                clicked = clicked_player(&c.chat_input).map(<[u8]>::to_vec);
+            }
         }
         c.menu_on_screen = !screen.is_null() && !c.menu_screen.is_null() && env.is_same_object(screen, c.menu_screen);
         let command = std::mem::take(&mut c.pending_command);
@@ -925,6 +942,10 @@ impl Runtime {
             }
             add_to_sent_history(env, mc, &command);
             c.run_command(env, mc, &command);
+        } else if let Some(name) = clicked {
+            log::write(b"runtime", b"a chat alert was clicked");
+            display_screen(env, mc, Obj::NULL);
+            c.open_player(&name);
         }
         for name in reports {
             send_chat_message(env, mc, &cat(&[b"/wdr ", &name]));
@@ -1072,18 +1093,21 @@ impl Runtime {
         }
         c.frames_in_window += 1;
         if !c.launcher_signaled {
-            c.launcher_signaled = true;
             logf(b"runtime", format!("UI render path active (window={render_window:016X}, size={w}x{h})"));
             log::write(b"vigil", b"Vigil ready");
             app!(self, show_activation());
-            self.core.activation_chat_pending = true;
+            failure::plant_inside(failure::entry::SWAP_BUFFERS);
             self.core.env.signal_launcher();
+            // Last: after a failure on the way here the next frame does it.
+            self.core.launcher_signaled = true;
+            self.core.activation_chat_pending = true;
         }
         let hud = self.core.on("alerts.toast");
         let now = now_ms();
         let c = &mut self.core;
         let engine = EngineRef::of(&mut c.host);
         let available = self.ui.available();
+        failure::plant_inside(failure::entry::SWAP_BUFFERS);
         app!(self, render(engine, w, h, now, hud));
         if available {
             self.core.host.note_external_change();
@@ -1166,6 +1190,7 @@ impl Runtime {
                     return (true, 0);
                 }
                 let fast_buy = self.core.on("utilities.fastBuy");
+                failure::plant_inside(failure::entry::WINDOW_MESSAGE);
                 (self.core.utilities.input.on_mouse(fast_buy, msg), 0)
             }
             WM_MOUSEWHEEL => {

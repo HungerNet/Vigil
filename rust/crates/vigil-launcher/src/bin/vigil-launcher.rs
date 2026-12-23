@@ -146,6 +146,7 @@ fn run_window() {
     sys::SetForegroundWindow(hwnd);
 
     let opened_at = flow::now_sec();
+    let mut raised = false;
     loop {
         if !sys::pump_messages() {
             break;
@@ -155,6 +156,11 @@ fn run_window() {
         // Success closes on its own after a short moment.
         if snap.finished && snap.success && now - snap.finished_at > 3.2 {
             break;
+        }
+        // The game may be in front by now, and nothing in it says these two things. "Vigil is active" it says itself.
+        if snap.finished && !raised && (snap.already_running || !snap.success) {
+            raised = true;
+            sys::raise(hwnd, snap.success);
         }
 
         renderer.begin(pw, ph, scale, true);

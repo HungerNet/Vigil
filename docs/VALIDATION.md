@@ -258,7 +258,7 @@ user's edits.
 | Instrument | Where | Proves |
 |---|---|---|
 | The host's sessions | `host_parity.py --mode host` against `engine-reference/host-sessions.txt` | The golden trace, the corpus and 1 000 generated sessions with live-like host events (the user's marks edits between frames, configuration changes, world changes, session resets, a history file): every session's line — the pulse, the extras and the marks after every frame, every sweep slot and the full state at the end, the files written — equals the C++ engine's |
-| The runtime's decisions | `host_parity.py --mode runtime` against `runtime-outputs.txt` | On the same sessions, after every frame: the chat alerts in dispatch order (JSON with and without the report click, legacy), the briefing clock and line, the highlight style of every entity under five settings, `/vigil` lookups, the records note: 28.5 million outputs, folded per session |
+| The runtime's decisions | `host_parity.py --mode runtime` against `runtime-outputs.txt` | On the same sessions, after every frame: the chat alerts in dispatch order (JSON with and without the report click, legacy; the click that opens Vigil is compared as it was recorded, up to 1.0-dev.36 it went to the server), the briefing clock and line, the highlight style of every entity under five settings, `/vigil` lookups, the records note: 28.5 million outputs, folded per session |
 | Restart and stop | `cargo test -p vigil-runtime` (`host.rs`), `runtime_ui_switch` (§15) | A panic: a fresh engine takes over in the same frame; a second one stops it; a marks edit after that is saved by the standby store |
 | The boundary | `cargo test -p vigil-ffi` | A frame through it drives the engine exactly as the frame itself (NaN, −0, infinities, non-UTF-8 names); hostile frames, documents, paths and edit records refused; a panic caught and the handle poisoned |
 
@@ -458,7 +458,7 @@ field names, run in a real JVM under `-Xcheck:jni`. It loads the product's `Vigi
 | `bedwars` | A Bed Wars game: players, teams, blocks, inventory, Fast Buy, chat, the first-run introduction, the menu |
 | `lobby` | The 16 team colours, another server, single player, respawn, tick jumps, a host with a port and a dot |
 | `queue` | The party detectors by entity ids and by chat, a fresh server, replay and unknown places |
-| `commands` | Every `/vigil` command, the utilities' shortcuts, mouse, keys and typing in the menu, a forced close |
+| `commands` | Every `/vigil` command, a click on an alert, the utilities' shortcuts, mouse, keys and typing in the menu, a forced close |
 | `match` | A cheater and his alerts, a nicked player, the briefing, a report, the game's end, a world change with the menu open |
 
 Each script runs under ten **variants** of the game's names (as in MCP; obfuscated; one member class
@@ -474,8 +474,8 @@ is listed last: both depend on real time, and strict replay compares them exactl
 | `runtime_parity.py probe --variant jni-<seed>` | `runtime_probe_jni` | The error handling: calls into Java fail all over the runtime, and each tape replays strictly |
 | `runtime_parity.py probe --overlay <VigilTestOverlay.dll>` | `runtime_probe_overlay` | Another overlay in the game (`tests/probe-game/overlay`), hooking by rewriting `gdi32!SwapBuffers`, by import, by window procedure or by all three, before or after Vigil, and leaving halfway: it sees every frame and message once, and the game's events stay the same |
 | `runtime_parity.py endure` | by hand, before a release | A script again and again for half an hour: memory, handles, threads and window objects do not grow |
-| `runtime_parity.py failure` | `runtime_failure` | A panic planted at each entry: restart once, then stop; the game goes on. Planted in the start or the initialization: the start is refused and says why. A Java game without a window and a Java program that is not Minecraft (`Starts.java`): the launcher is told, the DLL unloads, the program ends by itself |
-| `runtime_parity.py gl` | `runtime_probe_gl` | The world pass's pixels and the GL state it leaves equal `highlight-gl.txt`, on the renderer it was recorded on |
+| `runtime_parity.py failure` | `runtime_failure` | A panic planted at each entry: restart once, then stop; the game goes on. One in the middle of an entry's work (the pump, the interface's frame, the first frame before the launcher is told, a window message, the scheduled pump): the game then gets what it gets without a failure, and a click in whose handling Vigil failed. Planted in the start or the initialization: the start is refused and says why. A Java game without a window and a Java program that is not Minecraft (`Starts.java`): the launcher is told, the DLL unloads, the program ends by itself |
+| `runtime_parity.py gl` | `runtime_probe_gl` | The world pass's pixels and the GL state it leaves equal `highlight-gl.txt`, on the renderer it was recorded on. With a panic in the middle of the highlight's drawing only that frame differs |
 | `runtime_parity.py perf` | `runtime_perf` | Frame and world-pass cost at most 1.10 × the C++ runtime's (`perf.json`, by renderer and processor; elsewhere the cost is only reported); the DLL's size, imports and exports |
 | `runtime_parity.py live --tapes <folder>` | by hand | Tapes of the real game (one folder per Lunar Client build): each replays strictly, twice with the same outcome, and every build finds the same game members. Prints no names or chat; its details stay outside the repository |
 | `host_parity.py` | `runtime_host_parity`, `runtime_services_parity` | §12, §13 |
@@ -513,7 +513,7 @@ the C++ code is `2d150be`.
 
 | Instrument | Where | Proves |
 |---|---|---|
-| Hook scenarios | `vigil-platform/tests/hook_scenarios.rs` (`rust_tests`; `--lines` prints them) | On real windows with other tools in the chain: every message reaches Vigil and the game exactly once. Tools that forward, do not forward, or leave; the game makes a new window or returns to an old one; it is busy; 200 windows; a panic in the runtime; characters outside the code page |
+| Hook scenarios | `vigil-platform/tests/hook_scenarios.rs` (`rust_tests`; `--lines` prints them) | On real windows with other tools in the chain: every message reaches Vigil and the game exactly once. Tools that forward, do not forward, keep everything while their menu is open, or leave; the game makes a new window or returns to an old one; it is busy; 200 windows; a panic in the runtime; characters outside the code page. What Status says about the hook is right in each |
 | Import tables | `vigil-platform/src/imports.rs`, unit tests | The slots of `SwapBuffers` in crafted modules: several libraries, no names, by number, cut short, offsets out of range |
 | The handshake | `vigil-handshake`, unit tests; §16's flows | Both halves understand each other, and the bytes are those the C++ runtime wrote |
 | `platform_checks.py shape` | CTest `platform_shape` | `Vigil.dll` exports `DllMain` alone, has no TLS callback, needs only the system libraries it always did, and carries four fonts, a version, a build and no path of the computer that built it |

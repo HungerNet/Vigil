@@ -21,15 +21,27 @@ pub struct ContextDetector {
     detail: Vec<u8>,
     mode: Vec<u8>,
     last_poll_ms: f64,
+    /// The sidebar read last was another world's.
+    left: bool,
 }
 
 impl ContextDetector {
-    pub fn context(&self) -> GameContext {
-        self.context
+    /// What the detection is told: the context and its detail (e.g. "BED WARS"), unknown from a world change until the
+    /// new world's sidebar is read. The old world's "in game" would start, and count, a match with each change.
+    pub fn of_this_world(&self) -> (GameContext, &[u8]) {
+        if self.left { (GameContext::Unknown, b"") } else { (self.context, &self.detail) }
     }
-    /// e.g. "BED WARS".
-    pub fn detail(&self) -> &[u8] {
-        &self.detail
+    pub fn world_changed(&mut self) {
+        self.left = crate::replay::context_ends_with_world();
+    }
+    /// Whether the sidebar is to be read now.
+    fn due(&mut self, now_ms: f64) -> bool {
+        if now_ms - self.last_poll_ms < 500.0 {
+            return false;
+        }
+        self.last_poll_ms = now_ms;
+        self.left = false;
+        true
     }
     pub fn mode(&self) -> &[u8] {
         &self.mode
@@ -68,11 +80,7 @@ impl ContextDetector {
     }
 
     pub fn poll(&mut self, env: &dyn Jni, mc: Obj, now_ms: f64) {
-        if now_ms - self.last_poll_ms < 500.0 {
-            return;
-        }
-        self.last_poll_ms = now_ms;
-        if mc.is_null() {
+        if !self.due(now_ms) || mc.is_null() {
             return;
         }
         let mc_class = env.get_object_class(mc);
@@ -267,5 +275,32 @@ mod tests {
         assert_eq!(ContextDetector::classify(b"x", b"lobby: 2\nred: 1\n", &mut d), GameContext::Lobby);
         assert_eq!(ContextDetector::classify(b"atlas", b"", &mut d), GameContext::Replay);
         assert_eq!(d, b"Atlas");
+    }
+
+    /// Two games with a lobby between them, 20 frames a second. Hypixel changes the world up to three times within a
+    /// tenth of a second, at any moment between two readings of the sidebar.
+    #[test]
+    fn a_game_left_is_not_counted_again() {
+        use GameContext::{InGame, Lobby};
+        use vigil_detection::matchtracker::MatchTracker;
+        for shift in 0..10 {
+            let (mut detector, mut tracker) = (ContextDetector::default(), MatchTracker::default());
+            let changes = [2000, 9000, 9050, 9100, 14_000, 21_000, 21_050, 21_100].map(|t| t + shift * 50);
+            let (mut started, mut ended) = (0, 0);
+            for now in (1000..26_000).step_by(50) {
+                if detector.due(f64::from(now)) {
+                    let worlds = changes.iter().filter(|&&t| t <= now).count();
+                    detector.context = if matches!(worlds, 1 | 5) { InGame } else { Lobby };
+                }
+                if changes.contains(&now) {
+                    detector.world_changed();
+                    tracker.on_world_changed();
+                }
+                let u = tracker.on_frame(detector.of_this_world().0, &[], f64::from(now));
+                started += u32::from(u.match_started);
+                ended += u32::from(u.match_ended);
+            }
+            assert_eq!((started, ended, tracker.match_count()), (2, 2, 2), "shifted by {} ms", shift * 50);
+        }
     }
 }

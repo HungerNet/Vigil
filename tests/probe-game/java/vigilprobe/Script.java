@@ -255,7 +255,7 @@ abstract class Script {
 
     /** The menu by its commands, keys and mouse, and the utilities' shortcuts, in a Bed Wars game. */
     static Script commands() {
-        return new Script(570) {
+        return new Script(640) {
             Worlds w;
 
             void tick(Minecraft mc, int tick) {
@@ -326,6 +326,8 @@ abstract class Script {
                     Host.send(WM_MOUSEWHEEL, 120L << 16, at(300, 200));
                     character('w');
                     break;
+                case 570: type(mc, "/vigil ProbeGreen  "); break; // what a click on an alert writes: opens without Enter
+                case 584: case 604: case 624: escape(mc); break;
                 default:
                 }
             }

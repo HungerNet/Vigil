@@ -832,7 +832,7 @@ utilities.partyQueue.key	type=4	label=Toggle Party Queue Detector	group=Utilitie
 utilities.announce	type=0	label=Announce in chat	group=Utilities	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Print utility results (parties found, /who sent) as a Vigil chat line. Results always appear on the Utilities page.
 	warning=
-identity.skinDenick	type=0	label=Skin denicker	group=Identity	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+identity.skinDenick	type=0	label=Skin denicker	group=Identity	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts Mojang's public profile service.
 	warning=
 identity.autoLookup	type=0	label=Look up automatically	group=Identity	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0

@@ -1,2 +1,5 @@
 # Cargo build output (rebuilt by cargo and by the CMake build; never committed)
 /rust/target/
+
+# Python's compiled files
+__pycache__/

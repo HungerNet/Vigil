@@ -86,6 +86,8 @@ input 260 18
 input 512 0
 input 522 7864320
 input 258 119
+screen net.minecraft.client.gui.GuiChat
+chat [Vigil] Vigil could not open its menu. See the runtime log.
 fault screen-throws fired
 done
 chat [Vigil] Match briefing · N players: ✖ ProbeBlue (Confirmed by you · KillAura)

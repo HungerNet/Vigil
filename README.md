@@ -50,8 +50,8 @@ That's all — there are no other files to keep track of. Vigil stores its setti
   evidence timeline with an inspector that shows, for every observation, what vanilla play would
   have produced, what was observed and why the difference is suspicious; behavior; identity.
   Save a profile, export it to share, import one you received.
-- **Utilities:** Auto Who, Fast Buy, Party Detector, Party Queue Detector and the identity tools
-  (skin and number denickers) — off until you turn them on.
+- **Utilities:** Auto Who, Fast Buy, Party Detector, Party Queue Detector and two denickers — all
+  off until you turn them on.
 - **Status:** a live view of every part of Vigil, plus a diagnostics report and trace recording for
   bug reports.
 - **Yours:** nine themes plus a theme editor, rebindable shortcuts, full keyboard navigation,
@@ -60,8 +60,9 @@ That's all — there are no other files to keep track of. Vigil stores its setti
 ## Privacy
 
 No analytics, telemetry, usage tracking or automatic reports. The network is used only by the
-denickers you enable, only for nicked players, and only with Mojang's public profile service and
-(with your key) Bordic. Everything else stays on your computer.
+denickers, only once you turn them on, and only for nicked players: the skin denicker asks Mojang's
+public profile service who owns a skin, and the number denicker (needs your own key) asks Bordic.
+Everything else stays on your computer.
 
 ## Antivirus
 
@@ -154,5 +155,12 @@ docs/            architecture, validation, release process, audits and reports
 [Detection framework](docs/DETECTION_FRAMEWORK.md) · [Detection redesign](docs/DETECTION_REDESIGN.md) ·
 [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md) · [Plans](docs/history/) ·
 [2.0 implementation summary](docs/IMPLEMENTATION_SUMMARY.md)
+
+## License
+
+Vigil is free software: you may use, study, change and share it under the [GNU General Public License, version 3](LICENSE)
+(`GPL-3.0-only`). Whoever passes on a changed version must pass on its source under the same license. It comes without any warranty.
+
+Copyright © 2026 the Vigil authors.
 
 Inter typeface © The Inter Project Authors, SIL Open Font License 1.1 (`assets/fonts/LICENSE-Inter.txt`).

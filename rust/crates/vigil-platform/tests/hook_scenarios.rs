@@ -9,12 +9,12 @@
 
 mod common;
 
-use common::{GAME_CHARACTER, GAME_SAW, Game, MESSAGE, Tool, tool_hooks, tool_leaves};
+use common::{GAME_CHARACTER, GAME_SAW, Game, MESSAGE, Tool, tool_hooks, tool_is, tool_leaves};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
 use std::sync::{Mutex, mpsc};
 use std::time::Duration;
-use vigil_platform::input::{InputHook, is_first};
+use vigil_platform::input::{InputHook, is_reached};
 use vigil_platform::sys::Hwnd;
 use vigil_platform::{Answer, Piece, Runtime, StartFailure};
 
@@ -118,6 +118,13 @@ fn message(when: &str, w: Hwnd) {
     message_of(when, w, 1, 1);
 }
 
+/// What the Status page says about the hook: nothing here when it is right.
+fn status(reached: bool) {
+    if is_reached() != reached {
+        println!("  Status calls the hook {}{}", if reached { "missing" } else { "active" }, check(false));
+    }
+}
+
 /// How often Vigil hooked a window after the first time. Once too often would do no harm to a message, but the chain
 /// would grow.
 fn hooked_later(times: usize) {
@@ -136,15 +143,19 @@ const ALL: &[Scenario] = &[
         let a = g.window(TITLE);
         let mut hook = install(a);
         message("hooked", a);
+        status(true);
         run_loop(&mut hook, Some(g), 6000);
         message("6 s later", a);
+        status(true);
     }),
     ("tool-on-top", |g| {
         let a = g.window(TITLE);
         let mut hook = install(a);
         tool_hooks(a, Tool::Forwards);
+        status(true);
         run_loop(&mut hook, Some(g), 6000);
         message("a tool on top that forwards", a);
+        status(true);
         hooked_later(0);
     }),
     ("tool-replaces", |g| {
@@ -153,17 +164,21 @@ const ALL: &[Scenario] = &[
         tool_hooks(a, Tool::Replaces);
         run_loop(&mut hook, Some(g), 6000);
         message("a tool that does not forward, 6 s later", a);
+        status(true);
     }),
     ("new-window", |g| {
         let a = g.window(TITLE);
         let mut hook = install(a);
         g.destroy(a);
+        status(false);
         let b = g.window(TITLE);
         run_loop(&mut hook, Some(g), 3000);
         message("a new window", b);
+        status(true);
         tool_hooks(b, Tool::Forwards);
         run_loop(&mut hook, Some(g), 6000);
         message("a tool on top of it", b);
+        status(true);
     }),
     // The old window ends before it reads the probe; its silence says nothing about the new one.
     ("new-window-open-probe", |g| {
@@ -221,6 +236,7 @@ const ALL: &[Scenario] = &[
         let quiet = LOG.lock().unwrap().len() == 1; // the first hook's line
         let answer = if quiet { "yes" } else { "no" };
         println!("  nothing to hook, and nothing said about it: {answer}{}", check(quiet));
+        status(false);
     }),
     ("back-to-the-first", |g| {
         let a = g.window("Minecraft 1.8.9 Lunar");
@@ -248,7 +264,24 @@ const ALL: &[Scenario] = &[
         message_of("it leaves, and takes Vigil's newer hook along", a, 0, 1);
         run_loop(&mut hook, Some(g), 50);
         message("50 ms later", a);
-        println!("  Vigil is the first procedure: {}{}", is_first(), check(is_first()));
+        status(true);
+    }),
+    // GitHub issue 7: while the tool's menu is open Vigil hooks again on top of it; when it closes, the tool calls
+    // Vigil's first procedure again.
+    ("tool-menu", |g| {
+        let a = g.window(TITLE);
+        let mut hook = install(a);
+        tool_hooks(a, Tool::Forwards);
+        for i in ["first", "second", "third"] {
+            tool_is(Tool::Swallows);
+            run_loop(&mut hook, Some(g), 6000);
+            message_of(&format!("the tool's menu is open, the {i} time"), a, 1, 0);
+            tool_is(Tool::Forwards);
+            message("it was closed just now", a);
+            run_loop(&mut hook, Some(g), 6000);
+            message("6 s later", a);
+        }
+        hooked_later(1);
     }),
     // P10_PLAN.md F11: a Unicode window stays one, and a character outside of the code page stays itself.
     ("characters", |g| {

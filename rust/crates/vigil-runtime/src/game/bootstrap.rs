@@ -8,7 +8,7 @@
 //! makes it (`src/platform/hooks.cpp`). The startup failures write the same log lines and leave the user's
 //! message to the platform ([`fail`]).
 
-use crate::game::{class_finder, jvm, runtime};
+use crate::game::{class_finder, failure, jvm, runtime};
 use crate::log;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -322,6 +322,7 @@ pub fn client_pump(env: &dyn Jni) {
     let mc = jvm::minecraft(env);
     if !mc.is_null() {
         runtime::note_pump_source(true);
+        failure::plant_inside(failure::entry::CLIENT_PUMP);
         runtime::with_runtime(|rt| rt.pump(env, mc));
         env.delete_local_ref(mc);
     }

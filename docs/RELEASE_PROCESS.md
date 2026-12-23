@@ -5,10 +5,10 @@ what protects each step.
 
 ## 1. Publishing a version
 
-1. Set `version` in `version.yaml` (`1.0-dev.N`), add the `Dev N:` changelog entry under
-   `description`, and keep `run: true`.
-2. Add the release details under the matching `Dev N:` entry in `version.yaml`; that entry becomes
-   the GitHub release body.
+1. On `dev`, set `version` in `version.yaml` (`1.0-dev.N`), replace `description` with what changed since the last
+   release, and keep `run: true`. `description` is the GitHub release body; it holds this release only.
+2. Push `dev` and wait for Validate; run the probe game's tests on a machine with a graphics card and a JDK
+   ([VALIDATION.md](VALIDATION.md) §7), which GitHub's machines can only report on.
 3. Merge to `master`. `release.yml` runs Validate, the release gate and Publish.
 4. After publishing, run the live checklist ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §4).
 
@@ -22,7 +22,7 @@ push to master
    └─ Release
         ├─ Validate (validate.yml via workflow_call)
         │    lint ── metadata ── build (/WX, suites, golden replay, determinism, Rust gates,
-        │                                C++ ↔ frozen references, self-check, hash) ── complete
+        │                                frozen references, self-check, hash) ── complete
         │                         └─ artifact "vigil-validated": Vigil.exe + selfcheck.json
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)

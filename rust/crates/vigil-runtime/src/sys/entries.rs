@@ -11,7 +11,7 @@ use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::{bootstrap, runtime, world_render};
 use crate::start;
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::panic::catch_unwind;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use vigil_jni::jni::{Jni, Obj};
@@ -70,9 +70,9 @@ fn under_policy(name: &'static str, jni: &dyn Jni, f: impl FnOnce(&dyn Jni)) {
 
 /// Everything the bootstrap thread does before the claim (`start.rs`): the data folder, the log, the tape's
 /// header and recording, and the installation over the platform. `dll` is the DLL's own path. False when it could not
-/// start (a panic, caught); the log and the tape may run then.
+/// start (a panic, caught and logged); the log and the tape may run then.
 pub fn start(dll: &Path, hooks: Hooks) -> bool {
-    catch_unwind(AssertUnwindSafe(|| start::start(dll, || install(hooks)))).unwrap_or(false)
+    failure::attempt(e::START, || start::start(dll, || install(hooks))).unwrap_or(false)
 }
 
 /// Puts the runtime over the platform (once).
@@ -87,7 +87,7 @@ fn install(hooks: Hooks) -> bool {
 
 /// The runtime over the found window, on the bootstrap thread. Whether it is initialized.
 pub fn initialize(window: usize) -> bool {
-    catch_unwind(AssertUnwindSafe(|| {
+    failure::attempt(e::INITIALIZE, || {
         if failure::planted() == Some(e::INITIALIZE) {
             panic!("planted by the probe");
         }
@@ -96,7 +96,7 @@ pub fn initialize(window: usize) -> bool {
             rt.initialize(&start::dll_dir(), window);
             rt.initialized()
         })
-    }))
+    })
     .unwrap_or(false)
 }
 
@@ -186,7 +186,7 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 /// The bootstrap's JNI up to the window search (`game/bootstrap.rs`), on the bootstrap thread inside its tape
 /// entry. Err: a startup failure ([`bootstrap::fail`]; its log line is written, the user's message is the platform's).
 pub fn attach() -> Result<(), i32> {
-    catch_unwind(|| {
+    failure::attempt(e::ATTACH, || {
         let make = |real: usize| {
             let env = tape_env(real);
             BOOT_ENV.store(env, Ordering::Relaxed);
