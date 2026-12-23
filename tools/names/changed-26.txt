@@ -115,6 +115,9 @@ com/mojang/blaze3d/platform/Window
   + getGuiScaledHeight ()I
 com/mojang/blaze3d/platform/InputConstants
   + isKeyDown (Lcom/mojang/blaze3d/platform/Window;I)Z
+net/minecraft/client/gui/screens/ChatScreen
+  + isDraft Z
+  + handleChatInput (Ljava/lang/String;Z)V
 
 version 26.2
 com/mojang/blaze3d/textures/TextureFormat = com/mojang/blaze3d/GpuFormat

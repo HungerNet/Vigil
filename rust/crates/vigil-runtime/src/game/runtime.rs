@@ -1003,6 +1003,13 @@ impl Runtime {
             }
         }
         c.menu_on_screen = !screen.is_null() && !c.menu_screen.is_null() && env.is_same_object(screen, c.menu_screen);
+        if chat && clicked.is_none() && input::from_the_game() {
+            let own = c.keyboard.own_chat(env, screen, &c.chat_input);
+            if !own.is_null() {
+                display_screen(env, mc, own);
+                env.delete_local_ref(own);
+            }
+        }
         let command = std::mem::take(&mut c.pending_command);
         let reports = std::mem::take(&mut c.pending_reports);
         if !command.is_empty() {
@@ -1454,14 +1461,20 @@ impl Runtime {
             if typed.is_empty() {
                 typed = self.core.chat_input.clone();
             }
-            let lower = lower_ascii(trim(&typed));
-            if lower == b"/vigil" || lower.starts_with(b"/vigil ") {
-                self.core.pending_command = trim(&typed).to_vec();
-                log::write(b"runtime", b"received /vigil command from chat");
-                return true;
-            }
+            return self.on_chat_entered(&typed);
         }
         false
+    }
+
+    /// Something was entered in the chat. Whether it is for Vigil: then no server is to see it.
+    pub fn on_chat_entered(&mut self, typed: &[u8]) -> bool {
+        let lower = lower_ascii(trim(typed));
+        let ours = lower == b"/vigil" || lower.starts_with(b"/vigil ");
+        if ours {
+            self.core.pending_command = trim(typed).to_vec();
+            log::write(b"runtime", b"received /vigil command from chat");
+        }
+        ours
     }
 
     /// Writes what is not on the disk yet: a setting changed in the last second, the history since its last minute. For

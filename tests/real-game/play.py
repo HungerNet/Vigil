@@ -236,6 +236,20 @@ class Play:
             if screen == "screen none":
                 break
         self.check(screen == "screen none", f"Escape closes it ({screen})")
+        if by_key:
+            # Entered in the chat, where Vigil has its own in place of the game's: no server sees it.
+            self.one.order("chat /vigil")
+            time.sleep(0.6)
+            chat = self.one.ask("screen", "screen")
+            windows.key(window, 0x0D)
+            time.sleep(1)
+            screen = self.one.ask("screen", "screen")
+            self.check("Vigil" in chat and "Input" in screen, f"/vigil opens the menu ({chat}, then {screen})")
+            for _ in range(3):
+                if self.one.ask("screen", "screen") == "screen none":
+                    break
+                windows.key(window, 0x1B)
+                time.sleep(0.6)
 
     def honest(self, only: list[str]) -> None:
         run = "bot free 7 turn=1.6 hold=up,sprint pulse=jump:24:48"

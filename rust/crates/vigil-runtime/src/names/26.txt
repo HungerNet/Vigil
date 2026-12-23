@@ -123,7 +123,9 @@ net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/Tex
   singleTexture (Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup; singleTexture singleTexture singleTexture singleTexture singleTexture
 net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen
   <init> (Ljava/lang/String;Z)V <init> <init> <init> <init> <init>
+  handleChatInput (Ljava/lang/String;Z)V handleChatInput handleChatInput handleChatInput handleChatInput handleChatInput
   input Lnet/minecraft/client/gui/components/EditBox; input input input input input
+  isDraft Z isDraft isDraft isDraft isDraft isDraft
 net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
   extractBackground (Lnet/minecraft/client/gui/GuiGraphics;)V - - - extractBackground extractBackground

@@ -3,14 +3,17 @@
 //!
 //! The game numbers keys as GLFW does, and since 26.3 as SDL does (by their place on a keyboard); Vigil's settings have Windows' numbers.
 
-use super::ids::{Find, bindings, int, object, static_yes};
+use super::ids::{Find, asked, bindings, int, object, static_yes};
+use crate::game::bootstrap::define_class;
+use crate::game::bytecode::VIGIL_CHAT_SCREEN;
+use crate::game::jvm::globals;
 use crate::game::sampler::BindingReport;
 use crate::log;
 use crate::names;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use vigil_detection::rules::Game;
-use vigil_jni::jni::{Arg, Jni, Mid, Obj, jni_failed};
+use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::record;
 
 bindings! {
@@ -33,13 +36,19 @@ bindings! {
         method start_text = c"startTextInput" c"(Ljava/lang/Object;)V" [since V26_3];
         method stop_text = c"stopTextInput" c"(Ljava/lang/Object;)V" [since V26_3];
     }
+    c"net/minecraft/client/gui/screens/ChatScreen" {
+        class chat [since V26_1_2];
+        field draft = c"isDraft" c"Z" [since V26_1_2];
+    }
 }
 
-/// `VigilInputScreen.nativeInput` (`sys/entries.rs`).
+/// `VigilInputScreen.nativeInput` and `VigilChatScreen.nativeChat` (`sys/entries.rs`).
 static NATIVE_INPUT: AtomicUsize = AtomicUsize::new(0);
+static NATIVE_CHAT: AtomicUsize = AtomicUsize::new(0);
 
-pub fn set_native(input: usize) {
+pub fn set_natives(input: usize, chat: usize) {
     NATIVE_INPUT.store(input, Ordering::Release);
+    NATIVE_CHAT.store(chat, Ordering::Release);
 }
 
 pub fn native() -> usize {
@@ -184,6 +193,8 @@ pub struct Keyboard {
     ready: bool,
     /// The game passes on text (since 26.3 only when asked to).
     takes_text: bool,
+    /// `VigilChatScreen`, once defined; null when the game did not take it.
+    own_chat: Option<Obj>,
 }
 
 impl Keyboard {
@@ -257,6 +268,44 @@ impl Keyboard {
             }
             env.delete_local_ref(manager);
         }
+    }
+
+    /// Vigil's own chat in place of the game's, with what is `typed` in it so far (a local reference). Null: this is Vigil's already, or one of
+    /// the game's or a mod's that is more than a chat.
+    pub fn own_chat(&mut self, env: &dyn Jni, screen: Obj, typed: &[u8]) -> Obj {
+        let (chat, draft) = (self.ids.chat, self.ids.draft);
+        if chat.is_null() || draft.is_null() || self.own_chat == Some(Obj::NULL) {
+            return Obj::NULL;
+        }
+        let class = env.get_object_class(screen);
+        let the_games = env.is_same_object(class, chat);
+        env.delete_local_ref(class);
+        if !the_games {
+            return Obj::NULL;
+        }
+        let own = *self.own_chat.get_or_insert_with(|| {
+            let native = NATIVE_CHAT.load(Ordering::Acquire);
+            let native = Native { name: c"nativeChat", sig: c"(Ljava/lang/String;)Z", fn_ptr: native };
+            let loader = globals().inject_class_loader;
+            let class = define_class(env, loader, c"VigilChatScreen", VIGIL_CHAT_SCREEN, &[native]);
+            if class.is_none() {
+                log::write(b"runtime", b"no chat of Vigil's: the server sees /vigil when it is typed");
+            }
+            class.unwrap_or(Obj::NULL)
+        });
+        if own.is_null() {
+            return Obj::NULL;
+        }
+        let make = asked(env, own, |env| env.get_method_id(own, c"<init>", c"(Ljava/lang/String;Z)V"));
+        let text = env.new_string_utf(typed);
+        let is_draft = env.get_boolean_field(screen, draft);
+        let new = if make.is_null() { Obj::NULL } else { env.new_object(own, make, &[Arg::L(text), Arg::Z(is_draft)]) };
+        env.delete_local_ref(text);
+        if jni_failed(env) || new.is_null() {
+            self.own_chat = Some(Obj::NULL); // and not again with every frame
+            return Obj::NULL;
+        }
+        new
     }
 
     /// What `VigilInputScreen.nativeInput` was told, one after the other.

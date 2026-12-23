@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
-use vigil_jni::jni::{Jni, Obj};
+use vigil_jni::jni::{Jni, Obj, jstring_to_utf8};
 use vigil_jni::record;
 use vigil_jni::sys::{RawJni, proxy};
 use vigil_jni::tape::mark::GAME_CLOSED;
@@ -96,7 +96,7 @@ fn install(hooks: Hooks) -> bool {
         install_render_global: native_install_render_global as *const () as usize,
     });
     picture::set_native(native_draw as *const () as usize);
-    input::set_native(native_input as *const () as usize);
+    input::set_natives(native_input as *const () as usize, native_chat as *const () as usize);
     vigil_ui::gfx::set_backend(picture::backend);
     #[cfg(not(windows))]
     sys::java::serve();
@@ -187,6 +187,21 @@ extern "system" fn native_input(env: usize, _cls: usize, what: i32, number: i32,
             runtime::with_runtime(|rt| rt.on_screen_input(what, number, modifiers, x, y));
         });
     });
+}
+
+/// `VigilChatScreen.nativeChat`, on the client thread: something was entered in the chat. Whether Vigil takes it. No tape runs then.
+extern "system" fn native_chat(env: usize, _cls: usize, text: usize) -> u8 {
+    let taken = catch_unwind(|| {
+        // SAFETY: the JVM's environment for this native call.
+        let jni = unsafe { game(env) };
+        let typed = jstring_to_utf8(&jni, Obj(text));
+        let taken = failure::contain(e::INPUT, false, || {
+            runtime::with_runtime(|rt| rt.on_chat_entered(&typed)).unwrap_or(false)
+        });
+        failure::release_after_stop(&jni);
+        taken
+    });
+    u8::from(taken.unwrap_or(false))
 }
 
 /// A message for the game's window, inside the platform's tape entry: its result when Vigil took it.
