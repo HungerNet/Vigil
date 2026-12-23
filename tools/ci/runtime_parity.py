@@ -155,6 +155,13 @@ def jdk_tool(name):
     return shutil.which(name)
 
 
+def overall(results):
+    """What several games together return: a failure counts more than a skip, which would hide it from CTest."""
+    if any(r not in (0, SKIP) for r in results):
+        return 1
+    return SKIP if SKIP in results else 0
+
+
 def compile_probe(work):
     javac = jdk_tool("javac")
     if not javac:
@@ -550,9 +557,7 @@ def cmd_probe(args):
                 again.append(run)
             else:
                 results.append(result)
-    if SKIP in results:
-        return SKIP
-    return 1 if any(results) else 0
+    return overall(results)
 
 
 MANIFEST = "tapes.txt"
@@ -822,9 +827,7 @@ def cmd_failure(args):
         for result, lines in pool.map(one, args.entry or [*IMPOSSIBLE_STARTS, *INSIDE, *ENTRIES, *REFUSED_STARTS]):
             print("\n".join(lines), flush=True)
             results.append(result)
-    if SKIP in results:
-        return SKIP
-    return 1 if any(results) else 0
+    return overall(results)
 
 
 def pe_summary(path):
@@ -1026,16 +1029,17 @@ def cmd_ends(args):
     ways = list(dict.fromkeys(["quit-off", *(args.end or ENDS)]))
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         ended = dict(zip(ways, pool.map(lambda way: check_end(args, classes, way), ways)))
-    if any(bad == SKIP for bad, _ in ended.values()):
-        print("SKIP: no GL window")
-        return SKIP
-    without, failed = ended["quit-off"][1], 0
+    without, results = ended["quit-off"][1], []
     for way, (bad, seconds) in ended.items():
-        if seconds > without + END_LIMIT and way != "other":  # there a hook of the game's own takes 2.5 s
+        if bad == SKIP:
+            print(f"SKIP {way}: no GL window")
+            results.append(SKIP)
+            continue
+        if without and seconds > without + END_LIMIT and way != "other":  # there a hook of the game's own takes 2.5 s
             bad.append(f"its end took {seconds - without:.1f} s longer than without the hook")
-        failed += bool(bad)
+        results.append(1 if bad else 0)
         print(f"{'FAIL' if bad else 'ok  '} {way}: {seconds * 1000:.0f} ms{''.join('; ' + b for b in bad)}", flush=True)
-    return 1 if failed else 0
+    return overall(results)
 
 
 class Resources:

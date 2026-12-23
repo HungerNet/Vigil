@@ -274,6 +274,8 @@ fn within(limit: Duration, work: impl FnOnce() + Send + 'static) -> bool {
 /// done in time.
 fn close(limit: Duration) -> bool {
     let in_time = within(limit, || {
+        // Before the runtime is taken: a game that draws on finds it busy and gets nothing from it, which a replay cannot know.
+        record::stop(GAME_CLOSED);
         let clean = catch_unwind(|| {
             let mut guard = runtime::lock();
             if failure::planted() == Some(e::SHUTDOWN) {
@@ -282,12 +284,9 @@ fn close(limit: Duration) -> bool {
             if let Some(rt) = guard.as_mut() {
                 rt.shutdown();
             }
-            // Before the game's thread can enter a runtime that has stopped.
-            record::stop(GAME_CLOSED);
         });
         if clean.is_err() {
             log::write(b"vigil", b"Vigil could not stop cleanly when the game closed");
-            record::stop(GAME_CLOSED);
         }
     });
     if !in_time {
