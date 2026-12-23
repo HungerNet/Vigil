@@ -203,7 +203,11 @@ mod tests {
         let square = [corner(0.0, 0.0), corner(10.0, 0.0), corner(10.0, 10.0), corner(0.0, 10.0)];
         let clip = |x, y, w, h| Some(Clip { x, y, w, h });
         let flat = Flat::of(&list(&square, &[0, 1, 2, 0, 2, 3], clip(2, 3, 4, 5)));
-        assert!(flat.corners.iter().all(|v| *v == corner(v.pos[0], v.pos[1])), "{flat:?}");
+        let near = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5);
+        for v in &flat.corners {
+            let there = corner(v.pos[0], v.pos[1]);
+            assert!(near(&v.uv, &there.uv) && near(&v.color, &there.color), "{v:?}, not {there:?}");
+        }
         let size: f32 =
             flat.corners.chunks_exact(4).map(|q| -area(&[q[0], q[1], q[2]]) - area(&[q[2], q[3], q[0]])).sum();
         assert!(

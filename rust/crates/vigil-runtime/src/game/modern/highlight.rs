@@ -17,7 +17,7 @@ bindings! {
         field player = c"player" c"Lnet/minecraft/client/player/LocalPlayer;";
         field level = c"level" c"Lnet/minecraft/client/multiplayer/ClientLevel;";
         field screen = c"screen" c"Lnet/minecraft/client/gui/screens/Screen;" [before V26_2];
-        field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;" [since V26_2];
+        field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;";
         field options = c"options" c"Lnet/minecraft/client/Options;";
         field renderer = c"gameRenderer" c"Lnet/minecraft/client/renderer/GameRenderer;";
         method delta = c"getDeltaTracker" c"()Lnet/minecraft/client/DeltaTracker;";

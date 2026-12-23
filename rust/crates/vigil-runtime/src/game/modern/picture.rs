@@ -28,7 +28,7 @@ bindings! {
     c"net/minecraft/client/Minecraft" {
         method window = c"getWindow" c"()Lcom/mojang/blaze3d/platform/Window;";
         field options = c"options" c"Lnet/minecraft/client/Options;";
-        field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;" [since V26_2];
+        field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;";
         field notes = c"toastManager" c"Lnet/minecraft/client/gui/components/toasts/ToastManager;" [since V26_1_2 before V26_2];
     }
     c"net/minecraft/client/gui/Gui" {
@@ -313,7 +313,7 @@ impl Picture {
         if jni_failed(env) || notes.is_null() {
             return Err("VigilToasts could not be made".into());
         }
-        if d.gui.is_null() {
+        if d.notes_of_gui.is_null() {
             env.set_object_field(mc, d.notes, notes);
         } else {
             let gui = env.get_object_field(mc, d.gui);
