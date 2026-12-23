@@ -258,7 +258,18 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
         }
     }
     if !missing && names::is_modern() {
-        let version = modern_version(env);
+        let mut version = modern_version(env);
+        for attempt in 1..ATTEMPTS {
+            if !version.is_empty() {
+                break;
+            }
+            // A mod can be there before the game has looked up its own version (NeoForge 26).
+            if attempt == 1 {
+                log::write(b"vigil", b"waiting for the game to know its version");
+            }
+            sleep(RETRY_MS);
+            version = modern_version(env);
+        }
         if !names::settle(&version) {
             let known: Vec<&str> = Game::ALL.iter().map(|g| g.version()).collect();
             log::write(
