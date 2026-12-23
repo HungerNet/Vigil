@@ -104,7 +104,10 @@ impl CheckImpl for Reach {
             return;
         }
 
-        let limit = cfg.value(self.threshold);
+        // The limits are for a reach of 3 blocks; a longer weapon moves them.
+        let longer = ev.allowed - mc::VANILLA_REACH;
+        let limit = cfg.value(self.threshold) + longer;
+        let consistent_limit = cfg.value(self.consistent_limit) + longer;
         if ctx.debug_enabled() {
             let line =
                 fmt!("hit %s reach=%.3f raw=%.3f aim=%.1f°", victim.name(), ev.reach, ev.reach_raw, ev.aim_outside);
@@ -118,12 +121,13 @@ impl CheckImpl for Reach {
                 sev,
                 fmt!("Hit %s from %.2f blocks", victim.name(), ev.reach),
                 fmt!(
-                    "Vanilla reach is 3.00 blocks. Even the most favorable reading across the latency window (eyes to the nearest point of the hitbox) is %.2f blocks beyond it.",
-                    ev.reach - mc::VANILLA_REACH
+                    "Vanilla reach is %.2f blocks. Even the most favorable reading across the latency window (eyes to the nearest point of the hitbox) is %.2f blocks beyond it.",
+                    ev.allowed,
+                    ev.reach - ev.allowed
                 ),
                 vec![
                     V::limited("Compensated reach", ev.reach, "blocks", limit),
-                    V::expected("Vanilla reach", mc::VANILLA_REACH, "blocks"),
+                    V::expected("Vanilla reach", ev.allowed, "blocks"),
                     V::plain("Uncompensated reach", ev.reach_raw, "blocks"),
                     V::plain("Aim outside hitbox", ev.aim_outside, "°"),
                 ],
@@ -141,24 +145,24 @@ impl CheckImpl for Reach {
             let mut sorted: Vec<f64> = st.recent.iter().copied().collect();
             sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
             for &r in &sorted {
-                if r > cfg.value(self.consistent_limit) {
+                if r > consistent_limit {
                     over += 1;
                 }
             }
             let share = f64::from(over) / 10.0;
             let median = (sorted[4] + sorted[5]) * 0.5;
-            if share >= cfg.value(self.consistent_share) && median > cfg.value(self.consistent_limit) {
+            if share >= cfg.value(self.consistent_share) && median > consistent_limit {
                 st.since_consistency = 0;
                 ctx.emit(
                     attacker,
                     self.i_consistent,
                     cpp::clamp(share, 0.5, 1.0) as f32,
-                    fmt!("%d of last 10 hits beyond %.2f blocks (median %.2f)", over, cfg.value(self.consistent_limit), median),
+                    fmt!("%d of last 10 hits beyond %.2f blocks (median %.2f)", over, consistent_limit, median),
                     text(
                         "Legitimate players land most hits well inside 3 blocks; a distribution centered just past vanilla range is characteristic of a small, constant reach extension.",
                     ),
                     vec![
-                        V::limited("Median reach", median, "blocks", cfg.value(self.consistent_limit)),
+                        V::limited("Median reach", median, "blocks", consistent_limit),
                         V::limited("Share beyond limit", share * 100.0, "%", cfg.value(self.consistent_share) * 100.0),
                     ],
                     none(),

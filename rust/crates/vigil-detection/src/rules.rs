@@ -20,7 +20,6 @@ pub enum Standing {
     #[default]
     On,
     Trial(&'static str),
-    Unavailable(&'static str),
 }
 
 impl Game {
@@ -43,7 +42,7 @@ impl Game {
             return Standing::On;
         }
         match id {
-            "autoblock" => Standing::Unavailable("Swords cannot block in this version."),
+            "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
             "autoclicker" => Standing::Trial("Attacks have a cooldown here, which changes how people click."),
             "killaura" => Standing::Trial("Turning and hitting work as in 1.8.9, but are not confirmed here yet."),
             "noslow" => Standing::Trial("Each item has a slowdown of its own here."),
@@ -52,6 +51,17 @@ impl Game {
             "speed" | "bhop" => Standing::Trial("There are new ways to be fast here."),
             "velocity" => Standing::Trial("Knockback has new rules here."),
             _ => Standing::Trial("Its limits are not confirmed in this version yet."),
+        }
+    }
+
+    /// Why an indicator of the check `id` has nothing to go by in this game, if so.
+    pub fn missing(self, id: &str, indicator: &str) -> Option<&'static str> {
+        match (self, id, indicator) {
+            // Only the start of a sprint asks for the hands since 1.21; who sprints already goes on.
+            (Game::V1_21_11, "noslow", "sprint") => {
+                Some("In this version players keep sprinting while they use an item.")
+            }
+            _ => None,
         }
     }
 }
@@ -96,7 +106,7 @@ mod tests {
             assert_eq!(Game::V1_8_9.standing(c.base.id), Standing::On);
             match Game::V1_21_11.standing(c.base.id) {
                 Standing::On => panic!("{} needs recordings of honest play before it is on in 1.21.11", c.base.id),
-                Standing::Trial(why) | Standing::Unavailable(why) => {
+                Standing::Trial(why) => {
                     assert!(
                         why.ends_with('.') && !why.contains("not confirmed in this version"),
                         "{}: {why}",

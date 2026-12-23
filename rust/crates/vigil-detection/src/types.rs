@@ -3,6 +3,7 @@
 
 use std::ops::{Add, Mul, Sub};
 
+use crate::body::Body;
 use crate::cpp;
 pub use vigil_formats::trace::{GameContext, PlayerFrame, Potions, WorldFrame};
 
@@ -248,11 +249,11 @@ pub struct BoxAabb {
 }
 
 impl BoxAabb {
-    pub fn player(feet: &Vec3, grow: f64) -> BoxAabb {
-        let h = mc::PLAYER_HALF_WIDTH + grow;
+    pub fn player(feet: &Vec3, body: &Body, grow: f64) -> BoxAabb {
+        let h = body.half_width + grow;
         BoxAabb {
             min: Vec3::new(feet.x - h, feet.y - grow, feet.z - h),
-            max: Vec3::new(feet.x + h, feet.y + mc::PLAYER_HEIGHT + grow, feet.z + h),
+            max: Vec3::new(feet.x + h, feet.y + body.height + grow, feet.z + h),
         }
     }
     pub fn center(&self) -> Vec3 {

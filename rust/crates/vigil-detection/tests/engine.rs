@@ -4,11 +4,13 @@
 
 use std::path::{Path, PathBuf};
 
+use vigil_detection::body::{self, Body};
 use vigil_detection::engine::Engine;
 use vigil_detection::parity::{Out, dump_engine};
+use vigil_detection::replay::replay_trace;
 use vigil_detection::rules::{Game, Rules};
 use vigil_formats::config::{EngineConfig, ParamType};
-use vigil_formats::trace::{self, GameContext, PlayerFrame, WorldFrame};
+use vigil_formats::trace::{self, GameContext, PlayerFrame, Trace, WorldFrame};
 
 fn tests_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests")
@@ -89,17 +91,12 @@ fn two_engines_share_nothing() {
     assert_eq!(state(&b), solo_strict);
 }
 
-/// The golden trace's cheaters, as if the game were a 1.21.11, where every check is on trial and AutoBlock cannot be judged.
+/// The golden trace's cheaters, as if the game were a 1.21.11, where every check is on trial.
 #[test]
 fn a_check_on_trial_collects_evidence_and_accuses_nobody() {
     let frames = golden();
-    let run = |rules: Rules, without_autoblock: bool| {
+    let run = |rules: Rules| {
         let mut e = Engine::new();
-        let mut c = EngineConfig::defaults(e.schema());
-        if without_autoblock {
-            c.values[e.schema().find(b"checks.autoblock.enabled").unwrap()] = 0.0;
-        }
-        assert!(e.set_config(&c));
         e.set_rules(rules);
         e.reset_session(frames[0].time_ms);
         for f in &frames {
@@ -107,24 +104,146 @@ fn a_check_on_trial_collects_evidence_and_accuses_nobody() {
         }
         e
     };
-    let autoblock = Engine::new().check_by_id("autoblock").unwrap().base.index as usize;
     let found = |e: &Engine| -> Vec<Vec<i32>> {
         e.session().players().iter().map(|p| p.checks.iter().map(|c| c.evidence).collect()).collect()
     };
 
-    let old = run(Rules::default(), true);
-    let trial = run(Rules { game: Game::V1_21_11, trial_alerts: false }, false);
-    assert_eq!(found(&trial), found(&old), "what the checks find is kept, AutoBlock looks for nothing");
-    assert!(found(&trial).iter().all(|p| p[autoblock] == 0) && found(&trial).iter().flatten().sum::<i32>() > 0);
+    let old = run(Rules::default());
+    let trial = run(Rules { game: Game::V1_21_11, trial_alerts: false });
+    assert_eq!(found(&trial), found(&old), "what the checks find is kept");
+    assert!(found(&trial).iter().flatten().sum::<i32>() > 0);
     assert_eq!((trial.session().total_detections(), trial.alert_seq()), (0, 0));
     for p in trial.session().players() {
         assert_eq!((p.suspicion, p.peak_suspicion, p.top_check()), (0.0, 0.0, -1));
     }
 
     // Who asks for these alerts gets what 1.8.9 gives.
-    let asked = run(Rules { game: Game::V1_21_11, trial_alerts: true }, true);
+    let asked = run(Rules { game: Game::V1_21_11, trial_alerts: true });
     assert!(asked.session().total_detections() > 0);
     assert_eq!(state(&asked), state(&old));
+}
+
+/// Two players on flat ground: `me` stands, `other` does what `play` says for each tick. The engine reads it from a trace file, as it
+/// would a user's recording.
+fn duel(game: Game, ticks: i64, play: impl Fn(i64, &mut PlayerFrame, &mut Body)) -> Engine {
+    let mut trace = Trace::default();
+    if game != Game::V1_8_9 {
+        trace.header.game = game.version().into();
+    }
+    let someone = |id: i32, name: &str| PlayerFrame {
+        entity_id: id,
+        uuid: format!("{id}{id}{id}{id}-uuid").into_bytes(),
+        name: name.into(),
+        on_ground: true,
+        server_position: true,
+        tab_known: true,
+        tab_listed: true,
+        health: 20.0,
+        block_below: 1,
+        ping_ms: 30,
+        move_speed_attribute: 0.1,
+        potions_known: true,
+        ..PlayerFrame::default()
+    };
+    for tick in 1..=ticks {
+        let me = PlayerFrame { is_local: true, ..someone(1, "Me") };
+        let mut other = PlayerFrame { pos: [0.0, 0.0, 10.0], ..someone(2, "Other") };
+        let mut body = body::of_1_8_9(&other);
+        play(tick, &mut other, &mut body);
+        let mut victim = PlayerFrame { pos: [0.0, 0.0, 0.0], ..someone(3, "Victim") };
+        // Hurt for a moment after every swing of the other one.
+        victim.hurt_time = if other.swing_in_progress { 10 - other.swing_progress } else { 0 };
+        trace.bodies.push(vec![(2, body)]);
+        trace.frames.push(WorldFrame {
+            tick,
+            time_ms: 1000.0 + tick as f64 * 50.0,
+            context: GameContext::InGame,
+            players: vec![me, other, victim],
+            ..WorldFrame::default()
+        });
+    }
+    let read = trace::read(&trace::write(&trace)).expect("it reads back");
+    assert_eq!(read, trace);
+    let mut e = Engine::new();
+    replay_trace(&mut e, &read, true).expect("a game it knows");
+    e
+}
+
+/// What a check has against `Other`: the evidence of each of its indicators.
+fn against_other(e: &Engine, check: &str) -> Vec<(&'static str, i32)> {
+    let c = e.check_by_id(check).unwrap();
+    let r = e.session().players().iter().find(|p| p.name == b"Other").expect("seen");
+    let counts = &r.checks[c.base.index as usize].indicator_counts;
+    let found = c.base.indicators.iter().zip(counts).filter(|(_, n)| **n > 0);
+    found.map(|(i, n)| (i.id, *n)).collect()
+}
+
+/// An elytra is faster than any legs, and carries on until its wearer has landed and slowed down.
+#[test]
+fn what_an_elytra_does_is_not_speed() {
+    let flight = |with_elytra: bool| {
+        duel(Game::V1_21_11, 140, |tick, p, body| {
+            // It glides down for five seconds at 1 block a tick, lands, and slides to a stop.
+            let t = tick as f64;
+            let gliding = tick <= 100;
+            p.pos = [0.0, if gliding { 40.0 - t * 0.3 } else { 10.0 }, 10.0 + if gliding { t } else { 100.0 }];
+            p.on_ground = !gliding;
+            body.launched = with_elytra && gliding;
+        })
+    };
+    assert_eq!(against_other(&flight(true), "speed"), []);
+    assert!(!against_other(&flight(false), "speed").is_empty(), "the same without an elytra is a cheat");
+}
+
+/// A sword's reach is 3 blocks; a longer weapon moves the check's limits with it.
+#[test]
+fn each_weapon_has_its_own_reach() {
+    let fight = |distance: f64, reach: f64| {
+        duel(Game::V1_21_11, 400, move |tick, p, body| {
+            // The eyes to the nearest point of the victim's box: `distance`.
+            p.pos[2] = distance + 0.3 + 0.1;
+            p.yaw = 180.0;
+            p.held_item = 276;
+            p.swing_in_progress = tick % 20 < 6 && tick > 40;
+            p.swing_progress = (tick % 20) as i32;
+            body.reach = reach;
+        })
+    };
+    let kinds = |e: &Engine| against_other(e, "reach").iter().map(|(id, _)| *id).collect::<Vec<_>>();
+    assert_eq!(kinds(&fight(2.9, 3.0)), Vec::<&str>::new());
+    assert_eq!(kinds(&fight(4.2, 3.0)), ["distance", "consistency"]);
+    assert_eq!(kinds(&fight(4.2, 4.5)), Vec::<&str>::new(), "a spear reaches that far");
+    assert_eq!(kinds(&fight(5.2, 4.5)), ["distance", "consistency"]);
+}
+
+/// In 1.21.11 players keep sprinting while they eat, some items hardly slow, and most still do.
+#[test]
+fn using_an_item_slows_as_much_as_the_item_says() {
+    let eat = |game: Game, speed: f64, use_speed: f64| {
+        let e = duel(game, 120, move |tick, p, body| {
+            p.pos[2] = 10.0 + (tick as f64) * speed;
+            p.using_item = tick > 20;
+            p.held_item = 322;
+            p.sprinting = true;
+            p.sprint_modifier = true;
+            p.move_speed_attribute = 0.13;
+            body.use_speed = use_speed;
+        });
+        against_other(&e, "noslow").iter().map(|(id, _)| *id).collect::<Vec<_>>()
+    };
+    assert_eq!(eat(Game::V1_8_9, 0.06, 0.2), ["sprint"]);
+    let run = |speed, use_speed| eat(Game::V1_21_11, speed, use_speed);
+    assert_eq!(run(0.06, 0.2), Vec::<&str>::new(), "sprinting while eating is allowed here");
+    assert_eq!(run(0.28, 0.2), ["speed"]);
+    assert_eq!(run(0.28, 1.0), Vec::<&str>::new(), "a spear is held at full speed");
+}
+
+#[test]
+fn a_trace_of_an_unknown_game_is_refused() {
+    let mut trace = Trace { frames: golden(), ..Trace::default() };
+    assert!(replay_trace(&mut Engine::new(), &trace, false).is_ok());
+    trace.header.game = b"1.99".to_vec();
+    assert!(replay_trace(&mut Engine::new(), &trace, false).is_err());
 }
 
 #[test]

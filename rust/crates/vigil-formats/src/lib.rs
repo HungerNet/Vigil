@@ -23,6 +23,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod body;
 pub mod canon;
 pub mod catalog;
 pub mod config;

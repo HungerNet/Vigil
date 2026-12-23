@@ -3,7 +3,7 @@
 //!
 //! It is as strict as Java's checker (`-Xcheck:jni`): a call must fit the object and the type, and none may be made with an exception pending.
 
-use super::{client, reader};
+use super::{client, highlight, reader, shop};
 use crate::names::{Naming, in_the_game};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -35,8 +35,13 @@ const ABOVE: &[(&str, &[&str])] = &[
     ),
     ("net/minecraft/core/DefaultedRegistry", &["net/minecraft/core/Registry"]),
     ("net/minecraft/world/item/BlockItem", &["net/minecraft/world/item/Item"]),
+    ("net/minecraft/world/item/ItemStack", &["net/minecraft/core/component/DataComponentGetter"]),
     ("net/minecraft/network/chat/MutableComponent", &["net/minecraft/network/chat/Component"]),
     ("java/util/ArrayList", &["java/util/List"]),
+    (
+        "net/minecraft/client/gui/screens/inventory/ContainerScreen",
+        &["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"],
+    ),
     ("java/util/List", &["java/util/Collection"]),
 ];
 const PLAIN: &[&str] = &[
@@ -108,7 +113,7 @@ impl Fake {
             }
         };
         add("java/lang/Class", of_class.map(|(name, kind)| (name, kind, Of::Object)).to_vec());
-        for (class, members) in reader::ASKED.iter().chain(client::ASKED) {
+        for (class, members) in reader::ASKED.iter().chain(client::ASKED).chain(highlight::ASKED).chain(shop::ASKED) {
             let of = |kind: &str| if matches!(kind, "static_method" | "value") { Of::Class } else { Of::Object };
             let mut members: Vec<_> =
                 members.iter().map(|m| (m.1.to_str().unwrap(), m.2.to_str().unwrap(), of(m.0))).collect();
@@ -372,6 +377,7 @@ impl Jni for Fake {
         match *a {
             [Arg::I(x), Arg::I(y), Arg::I(z)] => self.add(&class.ours, &[("x", V::I(x)), ("y", V::I(y)), ("z", V::I(z))]),
             [Arg::L(of)] => self.add(&class.ours, &[("of", V::L(of))]),
+            [] => self.add(&class.ours, &[]),
             _ => panic!("{a:?}"),
         }
     }
@@ -381,7 +387,12 @@ impl Jni for Fake {
             self.pending.set(true);
             return;
         }
-        let [Arg::L(of)] = *a else { panic!("{name}: {a:?}") };
+        // A click in a chest: the player last, and what is clicked before.
+        if let [Arg::I(menu), Arg::I(slot), Arg::I(button), Arg::L(_), Arg::L(player)] = *a {
+            self.told.borrow_mut().push((format!("{name} {menu} {slot} {button}"), player));
+            return;
+        }
+        let [Arg::L(of), ..] = *a else { panic!("{name}: {a:?}") };
         self.told.borrow_mut().push((name, of));
     }
 

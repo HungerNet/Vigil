@@ -4,6 +4,7 @@
 
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
+use vigil_detection::body::{self, Body};
 use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::trace::WorldFrame;
@@ -295,6 +296,17 @@ impl RustEngine {
         // SAFETY: as above.
         let st = unsafe { ffi::vigil_rs_engine_world_changed(self.h()) };
         self.check(st, "a world change")
+    }
+
+    /// The bodies of the next frame's players; without any (1.8.9) the engine is not asked.
+    pub fn bodies(&mut self, bodies: &[(i32, Body)]) -> bool {
+        if bodies.is_empty() {
+            return true;
+        }
+        let rec = body::encode(bodies);
+        // SAFETY: as above.
+        let st = unsafe { ffi::vigil_rs_engine_bodies(self.h(), s(&rec)) };
+        self.check(st, "the players' bodies")
     }
 
     pub fn frame(&mut self, f: &WorldFrame) -> bool {

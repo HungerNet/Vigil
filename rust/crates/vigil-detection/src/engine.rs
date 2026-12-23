@@ -20,6 +20,7 @@ use std::time::Instant;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::json::{self, Value};
 
+use crate::body::{self, Body};
 use crate::check::{Action, Check, Ctx, Exemptions};
 use crate::checks::create_all_checks;
 use crate::clock::Clock;
@@ -151,6 +152,8 @@ pub struct Engine {
     journal_dir: Option<OsString>,
     log: LogSlot,
     rules: Rules,
+    /// Of the next frame's players, where a newer version than 1.8.9 is played.
+    bodies: FastMap<i32, Body>,
 }
 
 impl Default for Engine {
@@ -206,6 +209,7 @@ impl Engine {
             journal_dir: None,
             log: LogSlot::default(),
             rules: Rules::default(),
+            bodies: FastMap::default(),
         }
     }
 
@@ -237,10 +241,17 @@ impl Engine {
         self.rules = rules;
         for c in &mut self.checks {
             c.base.standing = rules.game.standing(c.base.id);
+            for i in &mut c.base.indicators {
+                i.unavailable = rules.game.missing(c.base.id, i.id);
+            }
         }
     }
     pub fn rules(&self) -> Rules {
         self.rules
+    }
+    /// The bodies that belong to the players of the next frame; whoever is not among them is as everyone was in 1.8.9.
+    pub fn set_bodies(&mut self, bodies: Vec<(i32, Body)>) {
+        self.bodies = bodies.into_iter().collect();
     }
     /// The check only collects evidence: it is on trial, and the user has not asked for alerts from such checks.
     pub fn only_collects(&self, check: usize) -> bool {
@@ -470,6 +481,7 @@ impl Engine {
         e.knockback = tick - tr.last_hurt_tick() <= Tick::from(cfg.i(p.kb_ticks));
         e.teleport = tick - tr.last_teleport_tick() <= Tick::from(cfg.i(p.teleport_ticks));
         e.riding = tick - tr.last_ride_tick() <= 10;
+        e.launched = tick - tr.last_launch_tick() <= 20;
         e.liquid = tick - tr.last_liquid_tick() <= 10;
         e.climbing = tick - tr.last_climb_tick() <= 6;
         e.web = tick - tr.last_web_tick() <= 6;
@@ -879,6 +891,7 @@ impl Engine {
         self.local_id = -1;
         let mut local_name = Text::new();
         let (tick, time_ms) = (self.tick, self.time_ms);
+        let bodies = std::mem::take(&mut self.bodies);
         for pf in &frame.players {
             if pf.entity_id < 0 {
                 continue;
@@ -899,7 +912,8 @@ impl Engine {
             if t.track.is_empty() {
                 t.first_pos = pos(pf);
             }
-            t.track.push(pf, tick, time_ms);
+            let body = bodies.get(&pf.entity_id).copied().unwrap_or_else(|| body::of_1_8_9(pf));
+            t.track.push(pf, body, tick);
             t.last_seen = tick;
             t.obs.ticks_tracked += 1;
             if pf.tab_known {

@@ -396,8 +396,8 @@ pub fn register_trial_setting(s: &mut Settings) {
         "alerts.trial",
         "Alerts from checks on trial",
         false,
-        "In this version of Minecraft, checks collect evidence without alerting until their limits are confirmed. \
-         Turn this on to be alerted anyway; expect more false alarms.",
+        "In this version of Minecraft, checks collect evidence without alerts or highlights until their limits are \
+         confirmed. Turn this on to have both anyway; expect more false alarms.",
     );
     grp(s, i, "Alerts", false);
 }

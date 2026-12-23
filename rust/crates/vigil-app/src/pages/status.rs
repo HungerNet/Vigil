@@ -786,8 +786,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                     (true, true) => State::Ok,
                     (true, false) => State::Info,
                 },
-                "Attached to",
-                &if rs.jvm_attached { format!("{} \u{b7} {}", rs.game(), rs.support()) } else { "no game".into() },
+                if rs.jvm_attached { rs.game() } else { "Game" },
+                if rs.jvm_attached { rs.support() } else { "not attached" },
             );
             ry = status_row(
                 ui,

@@ -5,6 +5,8 @@
 pub mod client;
 #[cfg(test)]
 mod fake;
+pub mod highlight;
 mod ids;
 pub mod reader;
+pub mod shop;
 pub mod things;

@@ -109,11 +109,11 @@ pub fn int(env: &dyn Jni, obj: Obj, method: Mid, args: &[Arg]) -> Option<i32> {
     if jni_failed(env) { None } else { Some(value) }
 }
 
-pub fn float(env: &dyn Jni, obj: Obj, method: Mid) -> Option<f32> {
+pub fn float(env: &dyn Jni, obj: Obj, method: Mid, args: &[Arg]) -> Option<f32> {
     if obj.is_null() || method.is_null() {
         return None;
     }
-    let value = env.call_float_method(obj, method, &[]);
+    let value = env.call_float_method(obj, method, args);
     if jni_failed(env) { None } else { Some(value) }
 }
 

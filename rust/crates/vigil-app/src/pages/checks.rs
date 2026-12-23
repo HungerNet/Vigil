@@ -82,25 +82,17 @@ fn on_edited(ctx: &mut Ctx<'_>, c: &Check, key: &str) {
 /// In a version that is not the one the checks were made for: what this check does there, and why. Returns the next card's y.
 fn standing_card(ctx: &mut Ctx<'_>, c: &Check, x: f32, y: f32, w: f32) -> f32 {
     let version = ctx.e.rules().game.version();
-    let (title, body, choice) = match c.base.standing {
-        Standing::On => return y,
-        Standing::Unavailable(why) => {
-            ("NOT IN THIS VERSION", format!("{why} Your settings stay for the versions that have this check."), None)
-        }
-        Standing::Trial(why) => (
-            "ON TRIAL",
-            format!(
-                "{why} Until recordings of honest play confirm its limits in {version}, this check writes down what it finds, \
-                 but it does not alert and does not make a player look suspicious."
-            ),
-            ctx.settings.index_of("alerts.trial"),
-        ),
-    };
+    let Standing::Trial(why) = c.base.standing else { return y };
+    let body = format!(
+        "{why} Until recordings of honest play confirm its limits in {version}, this check writes down what it finds, but it does not \
+         alert and does not make a player look suspicious."
+    );
+    let choice = ctx.settings.index_of("alerts.trial");
     let t = ctx.ui.th();
     let lines = ctx.ui.fonts.wrap(&ty::SMALL, &body, w - 44.0).len() as f32;
     let text_h = lines * (lh(ctx.ui, ty::SMALL) + 2.0);
     let rc = Rect::new(x, y, w, 62.0 + text_h + if choice.is_some() { 38.0 } else { 0.0 });
-    let cy = section_card(ctx.ui, rc, title, &format!("Minecraft {version}"));
+    let cy = section_card(ctx.ui, rc, "ON TRIAL", &format!("Minecraft {version}"));
     let ui = &mut *ctx.ui;
     ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 22.0, cy, rc.w - 44.0, &body, t.text_muted, 2.0, 0);
     if let Some(i) = choice {
@@ -242,7 +234,6 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                     chip(ui, at, "Trial", t.text_muted, false);
                     ui.tooltip(mix_id(rid, 7), &at, format!("On trial in {version}: it collects evidence. {why}"));
                 }
-                Standing::Unavailable(why) => ui.tooltip(mix_id(rid, 7), &row, format!("Not in {version}: {why}")),
             }
             if ev > 0 {
                 let n = if ev > 999 { "999+".to_string() } else { ev.to_string() };
@@ -296,10 +287,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             );
             let (r, x, at) = (&mut ui.r, row.x + 56.0, row.y + 31.0);
             ui.fonts.draw_wrapped(r, &ty::SMALL, x, at, summary_w, c.base.summary, t.text_faint, 1.0, 2);
-            if matches!(c.base.standing, Standing::Unavailable(_)) {
-                let l = lh(ui, ty::SMALL);
-                txta(ui, ty::SMALL, row.r() - 14.0, row.cy() - l * 0.5, "Not here", t.text_faint, Align::Right, 0.0);
-            } else if let Some(en) = ctx.settings.index_of(&format!("{}enabled", c.base.settings_prefix())) {
+            if let Some(en) = ctx.settings.index_of(&format!("{}enabled", c.base.settings_prefix())) {
                 let b = ctx.settings.get(en).b();
                 if toggle(ctx.ui, mix_id(rid, 2), toggle_rect, b) {
                     ctx.settings.set(ctx.host, en, if b { 0.0 } else { 1.0 });
@@ -354,10 +342,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             counts = format!("{ev} observations \u{b7} {det} detections");
         }
         txta(ui, ty::SMALL, x, hc.y + 56.0, &counts, t.text_muted, Align::Left, hc.r() - 16.0 - x);
-        if matches!(c.base.standing, Standing::Unavailable(_)) {
-            let ui = &mut *ctx.ui;
-            txta(ui, ty::SMALL_STRONG, hc.r() - 22.0, hc.y + 26.0, "Not available", t.text_muted, Align::Right, 0.0);
-        } else if let Some(en) = ctx.settings.index_of(&format!("{prefix}enabled")) {
+        if let Some(en) = ctx.settings.index_of(&format!("{prefix}enabled")) {
             let b = ctx.settings.get(en).b();
             let ui = &mut *ctx.ui;
             txta(
@@ -475,7 +460,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         let heights: Vec<f32> = inds
             .iter()
             .map(|ind| {
-                let lines = ctx.ui.fonts.wrap(&ty::SMALL, ind.description, text_w).len().max(1);
+                let text = ind.unavailable.unwrap_or(ind.description);
+                let lines = ctx.ui.fonts.wrap(&ty::SMALL, text, text_w).len().max(1);
                 52.0 + lines as f32 * line
             })
             .collect();
@@ -492,6 +478,21 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             let (Some(en), Some(ws)) = (setting_for(ctx, ind.enabled), setting_for(ctx, ind.weight)) else { continue };
             let iid = hash_id(&ctx.settings.get(en).key);
             let rx = ic.x + 22.0;
+            let ends = |ui: &mut Ui| {
+                if i + 1 < inds.len() {
+                    divider(ui, ic.x + 22.0, ic.r() - 22.0, iy + heights[i] - 7.0);
+                }
+            };
+            if let Some(why) = ind.unavailable {
+                let ui = &mut *ctx.ui;
+                txt(ui, ty::BODY_STRONG, rx + 50.0, iy + 4.0, ind.name, t.text_faint);
+                ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rx + 50.0, iy + 31.0, text_w, why, t.text_faint, 2.0, 0);
+                let cw = chip_width(ui, "Not here");
+                chip(ui, Rect::new(ic.r() - 22.0 - cw, iy + 6.0, cw, 20.0), "Not here", t.text_faint, false);
+                ends(ui);
+                iy += heights[i];
+                continue;
+            }
             let on = ctx.settings.get(en).b();
             if toggle(ctx.ui, iid, Rect::new(rx, iy + 6.0, 36.0, 20.0), on) {
                 ctx.settings.set(ctx.host, en, if on { 0.0 } else { 1.0 });
@@ -566,9 +567,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 draw_icon(&mut ui.r, Icon::Warning, rx + 50.0 + nw + 8.0, iy + 4.0, 14.0, t.sev_notice, 1.5);
                 ui.tooltip(mix_id(iid, 9), &Rect::new(rx + 50.0 + nw + 4.0, iy, 22.0, 22.0), enst.warning.clone());
             }
-            if i + 1 < inds.len() {
-                divider(ui, ic.x + 22.0, ic.r() - 22.0, iy + heights[i] - 7.0);
-            }
+            ends(ui);
             iy += heights[i];
         }
         dy += ic.h + 14.0;

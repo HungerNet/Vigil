@@ -68,7 +68,7 @@ fn a_recording_keeps_every_file_written_and_never_the_key() {
     let header = TraceHeader { build: b"runtime tests".to_vec(), ..TraceHeader::default() };
     let mut w = TraceWriter::default();
     assert!(w.start(trace.to_str().unwrap(), &header));
-    frames[..5].iter().for_each(|f| w.write(f));
+    frames[..5].iter().for_each(|f| w.write(f, &[]));
     w.stop("stopped");
 
     let urls = a_number_lookup_with_the_key();

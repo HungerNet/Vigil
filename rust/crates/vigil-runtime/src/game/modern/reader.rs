@@ -9,6 +9,7 @@ use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::{BindingReport, Observe, SignalStatus};
 use crate::log;
 use std::collections::HashMap;
+use vigil_detection::body::{self, Body, USE_SPEED};
 use vigil_detection::types::mc as rules;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -45,6 +46,9 @@ bindings! {
         method burning = c"isOnFire" c"()Z";
         method entity_data = c"getEntityData" c"()Lnet/minecraft/network/syncher/SynchedEntityData;";
         method team = c"getTeam" c"()Lnet/minecraft/world/scores/PlayerTeam;";
+        method eye_height = c"getEyeHeight" c"()F";
+        method width = c"getBbWidth" c"()F";
+        method height = c"getBbHeight" c"()F";
     }
     c"net/minecraft/network/protocol/game/VecDeltaCodec" {
         method codec_base = c"getBase" c"()Lnet/minecraft/world/phys/Vec3;";
@@ -72,6 +76,10 @@ bindings! {
         method effects = c"getActiveEffects" c"()Ljava/util/Collection;";
         method attribute = c"getAttribute" c"(Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance;";
         value effect_particles = c"DATA_EFFECT_PARTICLES" c"Lnet/minecraft/network/syncher/EntityDataAccessor;";
+        method gliding = c"isFallFlying" c"()Z";
+        method spinning = c"isAutoSpinAttack" c"()Z";
+        method used_stack = c"getUseItem" c"()Lnet/minecraft/world/item/ItemStack;";
+        method attack_range = c"entityAttackRange" c"()Lnet/minecraft/world/item/component/AttackRange;";
     }
     c"net/minecraft/world/entity/player/Player" {
         method profile = c"getGameProfile" c"()Lcom/mojang/authlib/GameProfile;";
@@ -97,6 +105,20 @@ bindings! {
     }
     c"net/minecraft/world/item/ItemStack" {
         method stack_item = c"getItem" c"()Lnet/minecraft/world/item/Item;";
+    }
+    c"net/minecraft/world/item/component/AttackRange" {
+        method longest = c"effectiveMaxRange" c"(Lnet/minecraft/world/entity/Entity;)F";
+        method shortest = c"effectiveMinRange" c"(Lnet/minecraft/world/entity/Entity;)F";
+        method hit_margin = c"hitboxMargin" c"()F";
+    }
+    c"net/minecraft/core/component/DataComponents" {
+        value use_effects = c"USE_EFFECTS" c"Lnet/minecraft/core/component/DataComponentType;";
+    }
+    c"net/minecraft/core/component/DataComponentGetter" {
+        method component = c"get" c"(Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object;";
+    }
+    c"net/minecraft/world/item/component/UseEffects" {
+        method use_speed = c"speedMultiplier" c"()F";
     }
     c"net/minecraft/world/item/BlockItem" {
         class block_item;
@@ -236,6 +258,7 @@ pub struct Reader {
     faces: HashMap<Vec<u8>, u32>,
     seen: std::collections::HashSet<i32>,
     spawns: Vec<i32>,
+    bodies: Vec<(i32, Body)>,
     /// By the block's place: what is there, and since which tick that is known.
     around: HashMap<(i32, i32, i32), (i32, i64)>,
     /// By the registry's number: the number the checks know.
@@ -264,6 +287,7 @@ impl Reader {
             faces: HashMap::new(),
             seen: std::collections::HashSet::new(),
             spawns: Vec::new(),
+            bodies: Vec::new(),
             around: HashMap::new(),
             items: HashMap::new(),
             blocks: HashMap::new(),
@@ -286,6 +310,11 @@ impl Reader {
     /// The entity ids first seen since the last call.
     pub fn take_spawns(&mut self) -> Vec<i32> {
         std::mem::take(&mut self.spawns)
+    }
+
+    /// The bodies of the players of the last frame.
+    pub fn take_bodies(&mut self) -> Vec<(i32, Body)> {
+        std::mem::take(&mut self.bodies)
     }
 
     fn resolve(&mut self, env: &dyn Jni) -> bool {
@@ -438,9 +467,10 @@ impl Reader {
         name
     }
 
-    fn held_item(&mut self, env: &dyn Jni, entity: Obj) -> i32 {
+    /// What is in the hand: by `held_stack`, or by `used_stack` in the one that uses it.
+    fn item_of(&mut self, env: &dyn Jni, entity: Obj, stack: Mid) -> i32 {
         let d = &self.ids;
-        let stack = object(env, entity, d.held_stack, &[]);
+        let stack = object(env, entity, stack, &[]);
         let item = object(env, stack, d.stack_item, &[]);
         if item.is_null() {
             return things::NOTHING;
@@ -572,8 +602,8 @@ impl Reader {
         let d = &self.ids;
         let shown = self.vec3(env, env.get_object_field(e, d.position)).unwrap_or_default();
         f.pos = shown;
-        f.yaw = float(env, e, d.y_rot).unwrap_or(0.0);
-        f.pitch = float(env, e, d.x_rot).unwrap_or(0.0);
+        f.yaw = float(env, e, d.y_rot, &[]).unwrap_or(0.0);
+        f.pitch = float(env, e, d.x_rot, &[]).unwrap_or(0.0);
         if f.is_local {
             return;
         }
@@ -595,7 +625,7 @@ impl Reader {
             };
         }
         let smoothing = object(env, e, d.interpolation, &[]);
-        f.pitch = float(env, smoothing, d.target_x_rot).unwrap_or(f.pitch);
+        f.pitch = float(env, smoothing, d.target_x_rot, &[]).unwrap_or(f.pitch);
     }
 
     fn effects(&self, env: &dyn Jni, e: Obj, f: &mut PlayerFrame) {
@@ -706,7 +736,7 @@ impl Reader {
         f.on_ladder = yes(env, e, d.climbing);
         f.using_item = yes(env, e, d.using_item);
         f.blocking = yes(env, e, d.blocking);
-        f.health = float(env, e, d.health).unwrap_or(-1.0);
+        f.health = float(env, e, d.health, &[]).unwrap_or(-1.0);
         if self.signals.hurt {
             f.hurt_time = env.get_int_field(e, d.hurt_time);
         }
@@ -716,12 +746,42 @@ impl Reader {
         }
         self.effects(env, e, &mut f);
         if self.signals.held_item {
-            f.held_item = self.held_item(env, e);
+            f.held_item = self.item_of(env, e, self.ids.held_stack);
+            // Some servers give swords their block back, as an item that is used.
+            f.blocking |= f.using_item && rules::is_sword(self.item_of(env, e, self.ids.used_stack));
         }
         if self.signals.blocks {
             self.surroundings(env, level, &mut f);
         }
+        let body = self.body(env, e, &f);
+        self.bodies.push((f.entity_id, body));
         f
+    }
+
+    /// What 1.8.9 had alike for everyone. On a server that lets several versions in, somebody may play an older one than this: then the
+    /// larger box and the wider margin hold, so that nobody's hit looks longer than it was.
+    fn body(&self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> Body {
+        let d = &self.ids;
+        let usual = body::of_1_8_9(f);
+        let number = |of: Obj, method, args: &[Arg], usual: f64| {
+            float(env, of, method, args).map(f64::from).filter(|v| (0.0..=64.0).contains(v)).unwrap_or(usual)
+        };
+        let weapon = object(env, e, d.attack_range, &[]);
+        let used = if f.using_item { object(env, e, d.used_stack, &[]) } else { Obj::NULL };
+        let effects =
+            if d.use_effects.is_null() { Obj::NULL } else { object(env, used, d.component, &[Arg::L(d.use_effects)]) };
+        let height = number(e, d.height, &[], usual.height);
+        // Only a spear needs its victim at a distance, and its stab may throw who holds it forward.
+        let lunges = f.swing_in_progress && number(weapon, d.shortest, &[Arg::L(e)], 0.0) > 0.0;
+        Body {
+            eye: number(e, d.eye_height, &[], usual.eye),
+            half_width: number(e, d.width, &[], usual.half_width * 2.0) * 0.5,
+            height: if f.sneaking { height * 1.2 } else { height },
+            reach: number(weapon, d.longest, &[Arg::L(e)], usual.reach).max(usual.reach),
+            margin: number(weapon, d.hit_margin, &[], usual.margin).max(usual.margin),
+            use_speed: number(effects, d.use_speed, &[], USE_SPEED),
+            launched: yes(env, e, d.gliding) || yes(env, e, d.spinning) || lunges,
+        }
     }
 
     /// The frame of this tick into `out`, or false: no world, no player, or the same tick as before. `world_changed` reports a new world.
@@ -782,6 +842,7 @@ impl Reader {
         self.tick += i64::from(passed);
         (out.tick, out.skipped_ticks) = (self.tick, passed - 1);
         out.players.clear();
+        self.bodies.clear();
         if self.tick - self.local_team_at >= 40 {
             self.local_team_at = self.tick;
             self.local_team = self.team(env, me);

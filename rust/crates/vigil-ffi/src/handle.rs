@@ -284,6 +284,12 @@ impl Handle {
         self.engine.on_world_changed();
     }
 
+    /// The bodies of the next frame's players (`vigil_detection::body`).
+    pub fn set_bodies(&mut self, record: &[u8]) -> Result<(), String> {
+        self.engine.set_bodies(vigil_detection::body::decode(record)?);
+        Ok(())
+    }
+
     pub fn frame(&mut self, frame: &WorldFrame) {
         self.engine.on_frame(frame);
     }

@@ -65,6 +65,14 @@ fn world(naming: Naming) -> World {
         &[("number", V::I(900)), ("registered", V::Text("minecraft:netherite_sword".into()))],
     );
     let stack = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(sword))]);
+    // The hand holds a sword that reaches a little farther than it should; the other one uses something that hardly slows.
+    let range = java.add(
+        "net/minecraft/world/item/component/AttackRange",
+        &[("effectiveMaxRange", V::F(3.5)), ("hitboxMargin", V::F(0.0))],
+    );
+    let effects = java.add("net/minecraft/world/item/component/UseEffects", &[("speedMultiplier", V::F(0.75))]);
+    let kind = java.add("java/lang/String", &[("static USE_EFFECTS", V::Z(true))]);
+    let used = java.add("net/minecraft/world/item/ItemStack", &[(&kind.0.to_string(), V::L(effects))]);
     let codec = java
         .add("net/minecraft/network/protocol/game/VecDeltaCodec", &[("getBase", V::L(java.vec3([4.0, 65.0, 0.5])))]);
     let smoothing = java.add("net/minecraft/world/entity/InterpolationHandler", &[("xRot", V::F(-30.0))]);
@@ -85,6 +93,11 @@ fn world(naming: Naming) -> World {
         ("isSprinting", V::Z(true)),
         ("onGround", V::Z(true)),
         ("getTeam", V::L(team)),
+        ("getEyeHeight", V::F(1.25)),
+        ("getBbWidth", V::F(0.5)),
+        ("getBbHeight", V::F(1.5)),
+        ("entityAttackRange", V::L(range)),
+        ("getUseItem", V::L(used)),
     ] {
         java.set(other, name, value);
     }
@@ -213,6 +226,10 @@ fn a_frame_is_the_same_under_all_names() {
                 ..PlayerFrame::default()
             };
             assert_eq!(frame.players[1], quill, "{naming:?}");
+            let (bodies, usual) = (reader.take_bodies(), body::of_1_8_9(me));
+            assert_eq!(bodies.iter().map(|b| b.0).collect::<Vec<_>>(), [7, 42]);
+            let expected = Body { eye: 1.25, half_width: 0.25, height: 1.5, reach: 3.5, ..usual };
+            assert_eq!(bodies[1].1, expected, "{naming:?}");
             assert_eq!(*seen.borrow(), [["uuid-of-\u{a7}cQuill", "Quill", "uuid-of-\u{a7}cQuill", "the textures"]]);
             assert_eq!(reader.take_spawns(), [42]);
             assert_eq!(reader.face_texture("uuid-of-\u{a7}cQuill".as_bytes()), Some(77));
@@ -260,6 +277,56 @@ fn ticks_worlds_and_what_is_smoothed() {
     });
 }
 
+/// What moves somebody without their legs, what they use, how they stand.
+#[test]
+fn bodies_follow_what_a_player_does() {
+    alone(|| {
+        let w = world(Naming::Vanilla12111);
+        let mut reader = new_reader();
+        let mut tick = 1;
+        let mut quill = |changes: &[(&str, V)]| {
+            for (name, value) in changes {
+                w.java.0.set(w.other, name, value.clone());
+            }
+            tick += 1;
+            w.java.0.set(w.me, "tickCount", V::I(tick));
+            let (frame, _) = sample(&mut reader, &w).unwrap();
+            (reader.take_bodies()[1].1, frame.players[1].blocking)
+        };
+        assert!(!quill(&[]).0.launched);
+        assert!(quill(&[("isFallFlying", V::Z(true))]).0.launched);
+        assert!(quill(&[("isFallFlying", V::Z(false)), ("isAutoSpinAttack", V::Z(true))]).0.launched);
+        assert!(!quill(&[("isAutoSpinAttack", V::Z(false))]).0.launched);
+
+        let speed = |(body, blocking): (Body, bool)| (body.use_speed, blocking);
+        assert_eq!(speed(quill(&[])), (USE_SPEED, false), "nothing is used");
+        assert_eq!(speed(quill(&[("isUsingItem", V::Z(true))])), (0.75, false));
+        let bread = w.java.0.add("net/minecraft/world/item/ItemStack", &[]);
+        assert_eq!(speed(quill(&[("getUseItem", V::L(bread))])), (USE_SPEED, false), "without a speed of its own");
+        let sword = V::L(w.java.0.of(w.other, "getMainHandItem"));
+        assert_eq!(
+            speed(quill(&[("getUseItem", sword)])),
+            (USE_SPEED, true),
+            "a sword that is used is raised to block"
+        );
+
+        assert!(
+            (quill(&[("isShiftKeyDown", V::Z(true))]).0.height - 1.8).abs() < 1e-6,
+            "as tall as in an older version"
+        );
+
+        // A spear: it needs a distance, reaches far, and may throw who stabs with it.
+        let spear = w.java.0.add(
+            "net/minecraft/world/item/component/AttackRange",
+            &[("effectiveMaxRange", V::F(4.5)), ("effectiveMinRange", V::F(2.0)), ("hitboxMargin", V::F(0.125))],
+        );
+        let body = quill(&[("entityAttackRange", V::L(spear))]).0;
+        assert_eq!((body.reach, body.margin, body.launched), (4.5, 0.125, true));
+        assert!(!quill(&[("swinging", V::Z(false))]).0.launched, "held, not stabbed with");
+        reader.release(&w.java);
+    });
+}
+
 /// Whatever throws: no call with the exception pending (the stand-in checks), nothing kept, and the rest of the frame is there.
 #[test]
 fn every_call_may_throw() {
@@ -293,7 +360,9 @@ fn the_table_has_what_is_asked_for() {
     for (class, members) in ASKED
         .iter()
         .chain(crate::game::modern::client::ASKED)
-        .filter(|(c, _)| c.to_bytes().starts_with(b"net/minecraft/"))
+        .chain(crate::game::modern::highlight::ASKED)
+        .chain(crate::game::modern::shop::ASKED)
+        .filter(|(c, _)| [&b"net/minecraft/"[..], b"com/mojang/blaze3d/"].iter().any(|p| c.to_bytes().starts_with(p)))
     {
         let class = class.to_str().unwrap();
         let theirs = names::in_the_game(Naming::Vanilla12111, class, "", "").0;

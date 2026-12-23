@@ -8,6 +8,7 @@ use crate::declarations::engine_declaration;
 use crate::log;
 use crate::sys::engine::{LogLine, RustEngine};
 use std::path::PathBuf;
+use vigil_detection::body::Body;
 use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::trace::WorldFrame;
@@ -294,6 +295,7 @@ pub struct EngineHost {
     declaration: String,
     config: EngineConfig,
     rules: Rules,
+    bodies: Vec<(i32, Body)>,
     revision: u64,
     state_rev: u64,
     players_rev: u64,
@@ -341,6 +343,7 @@ impl EngineHost {
             declaration: String::new(),
             config,
             rules: Rules::default(),
+            bodies: Vec::new(),
             revision: 1,
             state_rev: 0,
             players_rev: 0,
@@ -402,6 +405,11 @@ impl EngineHost {
     /// The version that is played, and with it what each check may do; an engine that restarts gets it again.
     pub fn set_rules(&mut self, rules: Rules) {
         self.rules = rules;
+    }
+
+    /// The bodies of the next frame's players (none in 1.8.9).
+    pub fn set_bodies(&mut self, bodies: Vec<(i32, Body)>) {
+        self.bodies = bodies;
     }
 
     pub fn start(&mut self, files: HostFiles, options: HostOptions, now_ms: f64) -> bool {
@@ -489,7 +497,7 @@ impl EngineHost {
         }
         let r0 = steady_now();
         let ok = match (op, f) {
-            (Op::Frame, Some(f)) => self.rust.frame(f),
+            (Op::Frame, Some(f)) => self.rust.bodies(&self.bodies) && self.rust.frame(f),
             (Op::World, _) => self.rust.world_changed(),
             _ => self.rust.reset_session(now_ms),
         };

@@ -5,6 +5,7 @@ use super::class_finder::find_class;
 use super::modern::reader::Reader;
 use super::sampler::{BindingReport, Observe, Sampler, SignalStatus};
 use crate::names::is_modern;
+use vigil_detection::body::Body;
 use vigil_formats::trace::WorldFrame;
 use vigil_jni::jni::{Jni, Obj};
 
@@ -38,6 +39,10 @@ impl Players {
     /// The entity ids first seen since the last call.
     pub fn take_spawns(&mut self) -> Vec<i32> {
         if is_modern() { self.modern.take_spawns() } else { self.old.take_spawns() }
+    }
+    /// The bodies of the players of the last frame; in 1.8.9 they are all alike, and none are given.
+    pub fn take_bodies(&mut self) -> Vec<(i32, Body)> {
+        if is_modern() { self.modern.take_bodies() } else { Vec::new() }
     }
     /// The frame of this tick into `out`, or false: no world, no player, or the same tick as before.
     pub fn sample(

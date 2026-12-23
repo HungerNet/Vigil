@@ -8,6 +8,7 @@ use super::jvm::jstring_to_utf8;
 use super::mc::{
     current_screen, print_chat, resolve_field, resolve_field_flex, resolve_instance_method, send_chat_message,
 };
+use super::modern::shop::Shop;
 use crate::registry::Settings;
 use crate::services::{ServicesCaller, client};
 use crate::utilities::{self, ActivityKind, LiveState};
@@ -78,6 +79,8 @@ pub struct UtilitiesRuntime {
     m_stack_in_slot: Mid,
     m_display_name: Mid,
     m_window_click: Mid,
+    /// The same in 1.21.11.
+    modern_shop: Option<Shop>,
 }
 
 /// `utilities::settings()` member values (false when the setting is not declared).
@@ -151,6 +154,9 @@ impl UtilitiesRuntime {
     }
 
     fn resolve_shop(&mut self, env: &dyn Jni, mc: Obj) -> bool {
+        if crate::names::is_modern() {
+            return self.modern_shop.get_or_insert_with(|| Shop::look_up(env, find_class)).complete();
+        }
         if self.shop_resolved {
             return true;
         }
@@ -252,6 +258,9 @@ impl UtilitiesRuntime {
 
     /// `quickBuyVisible`: whether the shop on `screen` is the Quick Buy page, by its first slot's name.
     fn quick_buy_visible(&self, c: Caller<'_>, env: &dyn Jni, screen: Obj) -> bool {
+        if let Some(shop) = &self.modern_shop {
+            return shop.first_name(env, screen).is_some_and(|name| client::is_quick_buy_menu(c, &name));
+        }
         if screen.is_null() || !env.is_instance_of(screen, self.cls_chest) {
             return false;
         }
@@ -277,6 +286,9 @@ impl UtilitiesRuntime {
 
     /// `replayClick`: the queued click as the shop's middle-click purchase; the slot (-1: none).
     fn replay_click(&self, env: &dyn Jni, mc: Obj, screen: Obj) -> Option<i32> {
+        if let Some(shop) = &self.modern_shop {
+            return shop.buy(env, mc, screen);
+        }
         let mut ok = None;
         let slot = env.get_object_field(screen, self.f_the_slot);
         let container = env.get_object_field(screen, self.f_inv_slots);
@@ -366,8 +378,7 @@ impl UtilitiesRuntime {
         }
         let input = std::sync::Arc::clone(&self.input);
         let mut shop_open = false;
-        // Not yet in 1.21.11 (docs/plans/MC_1_21_11.md, order 7).
-        if on(s, "utilities.fastBuy") && hypixel && !crate::names::is_modern() && self.resolve_shop(env, mc) {
+        if on(s, "utilities.fastBuy") && hypixel && self.resolve_shop(env, mc) {
             let screen = current_screen(env, mc);
             if !screen.is_null() {
                 shop_open = self.quick_buy_visible(c, env, screen);

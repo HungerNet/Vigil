@@ -120,7 +120,10 @@ pub fn swap(hdc: usize) {
         let Some(jni) = current_jni() else { return };
         bootstrap::frame_pump(&jni, |jni, mc| {
             under_policy(e::PUMP, jni, |jni| {
-                runtime::with_runtime(|rt| rt.pump(jni, mc));
+                runtime::with_runtime(|rt| {
+                    rt.pump(jni, mc);
+                    rt.mark_suspects(jni, mc);
+                });
             });
         });
     });

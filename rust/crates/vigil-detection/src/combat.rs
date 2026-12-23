@@ -2,7 +2,7 @@
 
 use crate::cpp;
 use crate::track::PlayerTrack;
-use crate::types::{BoxAabb, PlayerFrame, Tick, Vec3, angle_outside_box, mc, pos, wrap_degrees, yaw_towards};
+use crate::types::{BoxAabb, Tick, Vec3, angle_outside_box, mc, pos, wrap_degrees, yaw_towards};
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct CombatEvent {
@@ -15,6 +15,8 @@ pub struct CombatEvent {
     pub certainty: f32,
     pub reach: f64,
     pub reach_raw: f64,
+    /// How far the attacker's weapon reaches.
+    pub allowed: f64,
     pub aim_outside: f64,
     pub yaw_error: f64,
     pub attacker_yaw: f32,
@@ -58,8 +60,14 @@ fn find_track<'a>(tracks: &[&'a PlayerTrack], id: i32) -> Option<&'a PlayerTrack
     tracks.iter().copied().find(|t| t.entity_id() == id)
 }
 
-fn eye_of(f: &PlayerFrame) -> Vec3 {
-    Vec3::new(f.pos[0], f.pos[1] + if f.sneaking { mc::EYE_HEIGHT_SNEAKING } else { mc::EYE_HEIGHT }, f.pos[2])
+fn eye_of(t: &PlayerTrack, k: i32) -> Vec3 {
+    let f = t.back(k);
+    Vec3::new(f.pos[0], f.pos[1] + t.body(k).eye, f.pos[2])
+}
+
+/// Where a hit by `attacker`'s weapon still counts as one on the victim.
+fn hittable(victim: &PlayerTrack, k: i32, attacker: &PlayerTrack, a: i32) -> BoxAabb {
+    BoxAabb::player(&pos(victim.back(k)), &victim.body(k), attacker.body(a).margin)
 }
 
 fn index_for_tick(t: &PlayerTrack, tick: Tick) -> i32 {
@@ -88,7 +96,6 @@ impl CombatResolver {
                 continue;
             }
             let vf = victim.cur();
-            let vbox = BoxAabb::player(&pos(vf), mc::HITBOX_BORDER);
             let mut best: Option<&PlayerTrack> = None;
             let mut best_angle = f64::MAX;
             let mut candidates = 0;
@@ -106,8 +113,9 @@ impl CombatResolver {
                 if mc::is_ranged(af.held_item) {
                     continue;
                 }
-                let eye = eye_of(af);
-                if vbox.distance_to(&eye) > s.candidate_range {
+                let eye = eye_of(att, 0);
+                let vbox = hittable(victim, 0, att, 0);
+                if vbox.distance_to(&eye) > s.candidate_range + (att.body(0).reach - mc::VANILLA_REACH) {
                     continue;
                 }
                 candidates += 1;
@@ -170,11 +178,13 @@ fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
 
     p.ev.attacker_yaw = af_hit.yaw;
     p.ev.attacker_pitch = af_hit.pitch;
-    p.ev.attacker_eye = eye_of(af_hit);
+    p.ev.attacker_eye = eye_of(att, a_hit);
     p.ev.victim_pos = pos(vf_hit);
-    p.ev.reach_raw = BoxAabb::player(&pos(vf_hit), mc::HITBOX_BORDER).distance_to(&p.ev.attacker_eye);
+    p.ev.reach_raw = hittable(vic, v_hit, att, a_hit).distance_to(&p.ev.attacker_eye);
+    p.ev.allowed = att.body(a_hit).reach;
     p.ev.yaw_error = wrap_degrees(
-        yaw_towards(&p.ev.attacker_eye, &BoxAabb::player(&pos(vf_hit), 0.0).center()) - f64::from(af_hit.yaw),
+        yaw_towards(&p.ev.attacker_eye, &BoxAabb::player(&pos(vf_hit), &vic.body(v_hit), 0.0).center())
+            - f64::from(af_hit.yaw),
     )
     .abs();
 
@@ -183,10 +193,11 @@ fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
     let mut ka = cpp::max(0, a_hit - s.settle_ticks);
     while ka <= cpp::min(att.size() - 1, a_hit + 1) {
         let af = att.back(ka);
-        let eye = eye_of(af);
+        let eye = eye_of(att, ka);
+        p.ev.allowed = cpp::max(p.ev.allowed, att.body(ka).reach);
         let mut kv = cpp::max(0, v_hit - 1);
         while kv <= cpp::min(vic.size() - 1, v_hit + s.compensation_ticks) {
-            let b = BoxAabb::player(&pos(vic.back(kv)), mc::HITBOX_BORDER);
+            let b = hittable(vic, kv, att, ka);
             min_reach = cpp::min(min_reach, b.distance_to(&eye));
             min_aim = cpp::min(min_aim, angle_outside_box(&eye, f64::from(af.yaw), f64::from(af.pitch), &b));
             kv += 1;

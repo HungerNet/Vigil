@@ -59,6 +59,7 @@ pub mod abi {
     pub const SCHEMA_WARNS: u16 = 49;
     pub const ENGINE_EDIT_MARKS: u16 = 50;
     pub const ENGINE_PARITY: u16 = 51;
+    pub const ENGINE_BODIES: u16 = 52;
 }
 
 /// `callback`: a component calling the runtime's host (inward).
@@ -222,6 +223,7 @@ pub const OPS: &[(u8, u16, &str)] = &[
     (tag::ABI, abi::SCHEMA_WARNS, "vigil_rs_schema_warns"),
     (tag::ABI, abi::ENGINE_EDIT_MARKS, "vigil_rs_engine_edit_marks"),
     (tag::ABI, abi::ENGINE_PARITY, "vigil_rs_engine_parity"),
+    (tag::ABI, abi::ENGINE_BODIES, "vigil_rs_engine_bodies"),
     (tag::CALLBACK, callback::UI_QUERY, "ui.query"),
     (tag::CALLBACK, callback::UI_ACTION, "ui.action"),
     (tag::CALLBACK, callback::IDENTITY_CONFIG, "identity.config"),

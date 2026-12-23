@@ -6,6 +6,7 @@ net/minecraft/client/Minecraft
   getInstance ()Lnet/minecraft/client/Minecraft;
   level Lnet/minecraft/client/multiplayer/ClientLevel;
   player Lnet/minecraft/client/player/LocalPlayer;
+  options Lnet/minecraft/client/Options;
   gui Lnet/minecraft/client/gui/Gui;
   screen Lnet/minecraft/client/gui/screens/Screen;
   setScreen (Lnet/minecraft/client/gui/screens/Screen;)V
@@ -34,10 +35,12 @@ net/minecraft/client/multiplayer/ClientLevel
   players ()Ljava/util/List;
 net/minecraft/world/level/Level
   getBlockState (Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;
+  getEntity (I)Lnet/minecraft/world/entity/Entity;
 net/minecraft/world/entity/Entity
   getId ()I
   tickCount I
   position Lnet/minecraft/world/phys/Vec3;
+  getPosition (F)Lnet/minecraft/world/phys/Vec3;
   getPositionCodec ()Lnet/minecraft/network/protocol/game/VecDeltaCodec;
   getInterpolation ()Lnet/minecraft/world/entity/InterpolationHandler;
   getYRot ()F
@@ -54,6 +57,8 @@ net/minecraft/world/entity/Entity
   isOnFire ()Z
   getPose ()Lnet/minecraft/world/entity/Pose;
   getEyeHeight ()F
+  getBbWidth ()F
+  getBbHeight ()F
   getBoundingBox ()Lnet/minecraft/world/phys/AABB;
   stuckSpeedMultiplier Lnet/minecraft/world/phys/Vec3;
   getEntityData ()Lnet/minecraft/network/syncher/SynchedEntityData;
@@ -85,6 +90,7 @@ net/minecraft/world/entity/LivingEntity
   getHealth ()F
   getMaxHealth ()F
   onClimbable ()Z
+  hasLineOfSight (Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/ClipContext$Block;Lnet/minecraft/world/level/ClipContext$Fluid;D)Z
   isFallFlying ()Z
   isAutoSpinAttack ()Z
   isUsingItem ()Z
@@ -101,6 +107,7 @@ net/minecraft/network/syncher/SynchedEntityData
   get (Lnet/minecraft/network/syncher/EntityDataAccessor;)Ljava/lang/Object;
 net/minecraft/world/item/component/AttackRange
   effectiveMaxRange (Lnet/minecraft/world/entity/Entity;)F
+  effectiveMinRange (Lnet/minecraft/world/entity/Entity;)F
   hitboxMargin ()F
 net/minecraft/world/item/component/UseEffects
   canSprint ()Z
@@ -134,6 +141,7 @@ net/minecraft/core/Holder
 # Items and blocks: by the names the game registers them with ("minecraft:iron_sword")
 net/minecraft/world/item/ItemStack
   getItem ()Lnet/minecraft/world/item/Item;
+  getHoverName ()Lnet/minecraft/network/chat/Component;
 net/minecraft/world/item/BlockItem
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
   getBlock ()Lnet/minecraft/world/level/block/Block;
@@ -233,11 +241,28 @@ net/minecraft/sounds/SoundEvents
 # The highlight: where a point of the world is on the screen
 net/minecraft/client/renderer/GameRenderer
   getMainCamera ()Lnet/minecraft/client/Camera;
-  projectPointToScreen (Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;
+  getFov (Lnet/minecraft/client/Camera;FZ)F
+  getProjectionMatrix (F)Lorg/joml/Matrix4f;
+  bobHurt (Lcom/mojang/blaze3d/vertex/PoseStack;F)V
+  bobView (Lcom/mojang/blaze3d/vertex/PoseStack;F)V
 net/minecraft/client/Camera
   position ()Lnet/minecraft/world/phys/Vec3;
+  rotation ()Lorg/joml/Quaternionf;
 net/minecraft/client/DeltaTracker
   getGameTimeDeltaPartialTick (Z)F
+com/mojang/blaze3d/vertex/PoseStack
+  <init> ()V
+  last ()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;
+com/mojang/blaze3d/vertex/PoseStack$Pose
+  pose ()Lorg/joml/Matrix4f;
+net/minecraft/client/Options
+  bobView ()Lnet/minecraft/client/OptionInstance;
+net/minecraft/client/OptionInstance
+  get ()Ljava/lang/Object;
+net/minecraft/world/level/ClipContext$Block
+  VISUAL Lnet/minecraft/world/level/ClipContext$Block;
+net/minecraft/world/level/ClipContext$Fluid
+  NONE Lnet/minecraft/world/level/ClipContext$Fluid;
 
 # The menu's own screen
 net/minecraft/client/gui/screens/Screen
@@ -260,3 +285,5 @@ net/minecraft/world/inventory/Slot
   getItem ()Lnet/minecraft/world/item/ItemStack;
 net/minecraft/client/multiplayer/MultiPlayerGameMode
   handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V
+net/minecraft/world/inventory/ClickType
+  CLONE Lnet/minecraft/world/inventory/ClickType;
