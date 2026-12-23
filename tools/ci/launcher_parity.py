@@ -58,7 +58,9 @@ REPO = Path(__file__).resolve().parents[2]
 SCENES = REPO / "tests" / "launcher" / "scenes.json"
 FLOWS = REPO / "tests" / "launcher" / "flows.json"
 CORPUS = REPO / "tests" / "launcher" / "score_corpus.txt"
-RUST_SOURCES = sorted((REPO / "rust" / "crates" / "vigil-launcher" / "src").rglob("*.rs"))
+# The launcher, and what it shares with Vigil.dll.
+RUST_SOURCES = sorted(p for crate in ("vigil-launcher", "vigil-handshake")
+                      for p in (REPO / "rust" / "crates" / crate / "src").rglob("*.rs"))
 
 failures: list[str] = []
 

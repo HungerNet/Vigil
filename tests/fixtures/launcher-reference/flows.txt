@@ -165,6 +165,36 @@ file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: <version> (build another.build)
+== failed-before
+step 0 done | Version <version>
+step 1 done | Found the game
+step 2 failed | An earlier start failed
+step 3 pending | 
+finished 1
+success 0
+alreadyRunning 0
+headline Restart Lunar Client
+message Vigil could not start in this game before. Close Lunar Client, start it again, then run Vigil <version>.
+file data/runtime/Vigil-<version>.dll <embedded>
+log Vigil.exe <version> (build <build>) starting
+log could not inspect pinned taskbar shortcuts (error 2)
+log a Vigil runtime is already loaded: <version> (build <build>)
+log that runtime could not start
+== failed-before-other-version
+step 0 done | Version <version>
+step 1 done | Found the game
+step 2 failed | An earlier start failed
+step 3 pending | 
+finished 1
+success 0
+alreadyRunning 0
+headline Restart Lunar Client
+message Vigil could not start in this game before. Close Lunar Client, start it again, then run Vigil <version>.
+file data/runtime/Vigil-<version>.dll <embedded>
+log Vigil.exe <version> (build <build>) starting
+log could not inspect pinned taskbar shortcuts (error 2)
+log a Vigil runtime is already loaded: 1.0-dev.99 (build abc)
+log that runtime could not start
 == pre-dev9-by-name
 step 0 done | Version <version>
 step 1 done | Found the game

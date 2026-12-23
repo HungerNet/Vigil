@@ -1,11 +1,9 @@
-//! The runtime's entries (ABI 10, P9_COMPLETION_PLAN.md §3), declared in `src/platform/vigil_runtime_abi.h`. The
-//! C++ platform (the claim, the window search, the window and present hooks; P10) hands everything else to
-//! these functions: what comes before the claim ([`vigil_rs_runtime_start`]: `start.rs`), the bootstrap's JNI
-//! ([`vigil_rs_runtime_attach`], [`vigil_rs_runtime_schedule_pump`]: `game/bootstrap.rs`), the frame
-//! ([`vigil_rs_runtime_swap`]) and the window's messages, the last two inside its own tape entries. The platform
-//! answers the runtime through [`VigilRsPlatform`]. The JVM enters through the natives the runtime binds itself.
+//! The runtime's entries: what `Vigil.dll`'s own part (the claim, the window search, the hooks: `vigil-platform`)
+//! hands to the runtime. What comes before the claim is [`start`], the bootstrap's JNI [`attach`] and
+//! [`schedule_pump`] (`game/bootstrap.rs`), the frame [`swap`], and the window's messages [`window_message`]. The
+//! runtime asks the platform through [`Hooks`]. The JVM enters through the natives the runtime binds itself.
 //!
-//! Every entry runs under `catch_unwind`, and the ones given a `JNIEnv*` clear a pending Java exception
+//! Every entry runs under `catch_unwind`, and the ones with a JNI environment clear a pending Java exception
 //! before returning to the JVM (a panic must never reach the game). The game entries follow the failure
 //! policy (`game::failure`, D11): restart once, then stop.
 
@@ -13,8 +11,8 @@ use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::{bootstrap, runtime, world_render};
 use crate::start;
-use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use vigil_jni::jni::{Jni, Obj};
 use vigil_jni::record;
@@ -22,38 +20,26 @@ use vigil_jni::sys::{RawJni, proxy};
 use vigil_jni::tape::{tag, thread};
 use vigil_jni::taps::entry;
 
-/// The platform's side (`VigilRsPlatform`). Every function pointer is required; `context` is passed back.
-#[repr(C)]
+/// What the runtime asks the platform (the answers go on the tape: `env.rs`).
 #[derive(Clone, Copy, Debug)]
-pub struct VigilRsPlatform {
-    pub context: *mut c_void,
-    pub signal_launcher: Option<unsafe extern "C" fn(*mut c_void) -> i32>,
-    pub present_hook_slots: Option<unsafe extern "C" fn(*mut c_void) -> i32>,
-    pub window_hook_active: Option<unsafe extern "C" fn(*mut c_void) -> i32>,
+pub struct Hooks {
+    /// Tells the launcher that Vigil runs; false when none waits.
+    pub signal_launcher: fn() -> bool,
+    /// How many import slots lead to the `SwapBuffers` hook.
+    pub present_hook_slots: fn() -> i32,
+    /// Whether Vigil's window procedure is the window's first one.
+    pub window_hook_active: fn() -> bool,
 }
 
-struct CallbackPlatform(VigilRsPlatform);
-
-// SAFETY: the platform's callbacks are thread-safe C functions (the C++ hooks' state is atomic) and
-// the context is the platform's, valid for the process.
-unsafe impl Send for CallbackPlatform {}
-
-impl CallbackPlatform {
-    fn int(&self, f: Option<unsafe extern "C" fn(*mut c_void) -> i32>) -> i32 {
-        // SAFETY: a function the platform gave, with its context.
-        f.map_or(0, |f| unsafe { f(self.0.context) })
-    }
-}
-
-impl Platform for CallbackPlatform {
+impl Platform for Hooks {
     fn signal_launcher(&self) -> bool {
-        self.int(self.0.signal_launcher) != 0
+        (self.signal_launcher)()
     }
     fn present_hook_slots(&self) -> i32 {
-        self.int(self.0.present_hook_slots)
+        (self.present_hook_slots)()
     }
     fn window_hook_active(&self) -> bool {
-        self.int(self.0.window_hook_active) != 0
+        (self.window_hook_active)()
     }
     fn jvm_attached(&self) -> bool {
         bootstrap::vm() != 0
@@ -82,74 +68,41 @@ fn under_policy(name: &'static str, jni: &dyn Jni, f: impl FnOnce(&dyn Jni)) {
     }
 }
 
-/// `VIGIL_RS_RUNTIME_ABI`: this interface's version, checked by the platform before anything else. The component ABI
-/// behind it (`vigil_ffi::ABI_VERSION`, 8) is checked by the engine's start and is on every tape.
-const RUNTIME_ABI: u32 = 10;
-
-#[unsafe(no_mangle)]
-pub extern "C" fn vigil_rs_runtime_abi() -> u32 {
-    RUNTIME_ABI
-}
-
 /// Everything the bootstrap thread does before the claim (`start.rs`): the data folder, the log, the tape's
-/// header and recording, and the installation over the platform. `dll_path` is the DLL's own path. 0, or -1
-/// when it could not start (an incomplete platform, or a panic, caught); the log and the tape may run then.
-///
-/// # Safety
-/// `dll_path` is null or valid for `len` UTF-16 units; `platform` is null or points to a `VigilRsPlatform` whose
-/// context and functions stay valid for the process.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vigil_rs_runtime_start(
-    dll_path: *const u16,
-    len: usize,
-    platform: *const VigilRsPlatform,
-) -> i32 {
-    // SAFETY: the caller's contract, passed on.
-    let path = unsafe { super::exports::wide_path(dll_path, len) };
-    // SAFETY: the caller's contract.
-    let platform = unsafe { platform.as_ref() }.copied();
-    let started = catch_unwind(AssertUnwindSafe(|| start::start(&path, || install(platform))));
-    if started.unwrap_or(false) { 0 } else { -1 }
+/// header and recording, and the installation over the platform. `dll` is the DLL's own path. False when it could not
+/// start (a panic, caught); the log and the tape may run then.
+pub fn start(dll: &Path, hooks: Hooks) -> bool {
+    catch_unwind(AssertUnwindSafe(|| start::start(dll, || install(hooks)))).unwrap_or(false)
 }
 
-/// Puts the runtime over the platform (once); false for a missing callback.
-fn install(platform: Option<VigilRsPlatform>) -> bool {
-    let Some(p) = platform
-        .filter(|p| p.signal_launcher.is_some() && p.present_hook_slots.is_some() && p.window_hook_active.is_some())
-    else {
-        return false;
-    };
+/// Puts the runtime over the platform (once).
+fn install(hooks: Hooks) -> bool {
     world_render::set_hook_natives(world_render::HookNatives {
         after_render_entities: native_after_render_entities as *const () as usize,
         install_render_global: native_install_render_global as *const () as usize,
     });
-    runtime::install(Box::new(CallbackPlatform(p)));
+    runtime::install(Box::new(hooks));
     true
 }
 
-/// The runtime over the found window, on the bootstrap thread. 0 when initialized.
-#[unsafe(no_mangle)]
-pub extern "C" fn vigil_rs_runtime_initialize(hwnd: u64) -> i32 {
+/// The runtime over the found window, on the bootstrap thread. Whether it is initialized.
+pub fn initialize(window: usize) -> bool {
     catch_unwind(AssertUnwindSafe(|| {
         if failure::planted() == Some(e::INITIALIZE) {
             panic!("planted by the probe");
         }
         let mut guard = runtime::lock();
-        match guard.as_mut() {
-            Some(rt) => {
-                rt.initialize(&start::dll_dir(), hwnd as usize);
-                if rt.initialized() { 0 } else { -1 }
-            }
-            None => -1,
-        }
+        guard.as_mut().is_some_and(|rt| {
+            rt.initialize(&start::dll_dir(), window);
+            rt.initialized()
+        })
     }))
-    .unwrap_or(-1)
+    .unwrap_or(false)
 }
 
 /// The present hook's frame, inside the platform's tape entry: the pump with this thread's environment, then the
 /// interface (`on_swap_buffers`). The platform makes no JNI call itself.
-#[unsafe(no_mangle)]
-pub extern "C" fn vigil_rs_runtime_swap(hdc: u64) {
+pub fn swap(hdc: usize) {
     let _ = catch_unwind(|| {
         let Some(jni) = current_jni() else { return };
         bootstrap::frame_pump(&jni, |jni, mc| {
@@ -159,28 +112,20 @@ pub extern "C" fn vigil_rs_runtime_swap(hdc: u64) {
         });
     });
     failure::contain(e::SWAP_BUFFERS, (), || {
-        runtime::with_runtime(|rt| rt.on_swap_buffers(hdc as usize));
+        runtime::with_runtime(|rt| rt.on_swap_buffers(hdc));
     });
 }
 
-/// `Runtime::onWindowMessage`: 1 when handled, with its result in `*result`.
-///
-/// # Safety
-/// `result` is null or writable.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vigil_rs_runtime_window_message(msg: u32, wparam: u64, lparam: i64, result: *mut i64) -> i32 {
+/// A message for the game's window, inside the platform's tape entry: its result when Vigil took it.
+pub fn window_message(msg: u32, wparam: usize, lparam: isize) -> Option<isize> {
     // Stopped (or failing), every message passes to the game.
-    let (handled, r) = failure::contain(e::WINDOW_MESSAGE, (false, 0), || {
-        runtime::with_runtime(|rt| rt.on_window_message(msg, wparam as usize, lparam as isize)).unwrap_or((false, 0))
+    let (handled, result) = failure::contain(e::WINDOW_MESSAGE, (false, 0), || {
+        runtime::with_runtime(|rt| rt.on_window_message(msg, wparam, lparam)).unwrap_or((false, 0))
     });
-    if !result.is_null() {
-        // SAFETY: the caller's contract.
-        unsafe { *result = r as i64 };
-    }
-    i32::from(handled)
+    handled.then_some(result)
 }
 
-/// The bootstrap thread's environment (`attachJvm`'s, as recorded), for [`vigil_rs_runtime_schedule_pump`].
+/// The bootstrap thread's environment (`attachJvm`'s, as recorded), for [`schedule_pump`].
 static BOOT_ENV: AtomicUsize = AtomicUsize::new(0);
 
 /// `tapeEnv`: the recording proxy for `env` while a tape records, else `env`.
@@ -188,7 +133,7 @@ fn tape_env(env: usize) -> usize {
     if record::active() { proxy::wrap(env) } else { env }
 }
 
-/// `VigilClientPump.nativeClientPump`, bound by [`vigil_rs_runtime_attach`]: the scheduled pump on the
+/// `VigilClientPump.nativeClientPump`, bound by [`attach`]: the scheduled pump on the
 /// client thread, in its tape entry.
 extern "system" fn native_client_pump(env: usize, _cls: usize) {
     record::set_thread(thread::CLIENT);
@@ -239,10 +184,8 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 }
 
 /// The bootstrap's JNI up to the window search (`game/bootstrap.rs`), on the bootstrap thread inside its tape
-/// entry. 0, or a startup failure (`bootstrap::fail`; its log line is written, the user's message is the
-/// platform's).
-#[unsafe(no_mangle)]
-pub extern "C" fn vigil_rs_runtime_attach() -> i32 {
+/// entry. Err: a startup failure ([`bootstrap::fail`]; its log line is written, the user's message is the platform's).
+pub fn attach() -> Result<(), i32> {
     catch_unwind(|| {
         let make = |real: usize| {
             let env = tape_env(real);
@@ -250,23 +193,21 @@ pub extern "C" fn vigil_rs_runtime_attach() -> i32 {
             // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).
             unsafe { RawJni::new(env) }
         };
-        bootstrap::attach(make, native_client_pump as *const () as usize).map_or_else(|code| code, |_| 0)
+        bootstrap::attach(make, native_client_pump as *const () as usize).map(|_| ())
     })
-    .unwrap_or(bootstrap::fail::JVM)
+    .unwrap_or(Err(bootstrap::fail::JVM))
 }
 
 /// Detaches the bootstrap thread, when the bootstrap ends after a successful attach.
-#[unsafe(no_mangle)]
-pub extern "C" fn vigil_rs_runtime_detach() {
+pub fn detach() {
     let _ = catch_unwind(|| {
         BOOT_ENV.store(0, Ordering::Relaxed);
         bootstrap::detach();
     });
 }
 
-/// `schedulePump`, from the bootstrap loop (every 50 ms) on the thread [`vigil_rs_runtime_attach`] attached.
-#[unsafe(no_mangle)]
-pub extern "C" fn vigil_rs_runtime_schedule_pump() {
+/// `schedulePump`, from the bootstrap loop (every 50 ms) on the thread [`attach`] attached.
+pub fn schedule_pump() {
     let env = BOOT_ENV.load(Ordering::Relaxed);
     if env == 0 {
         return;
@@ -333,7 +274,7 @@ mod tests {
         let before = *jvm::globals();
         let swap = || {
             CALLS.lock().unwrap().clear();
-            vigil_rs_runtime_swap(1);
+            super::swap(1);
             CALLS.lock().unwrap().clone()
         };
 
@@ -350,29 +291,5 @@ mod tests {
 
         bootstrap::set_vm_for_test(0);
         *jvm::globals() = before;
-    }
-
-    #[test]
-    fn a_start_without_a_platform_fails_and_the_old_switch_is_ignored() {
-        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let data = std::env::temp_dir().join(format!("vigil-start-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
-        std::fs::create_dir_all(&data).expect("a folder");
-        crate::paths::set_override(Some(data.clone()));
-        let dll: Vec<u16> = r"C:\x\Vigil.dll".encode_utf16().collect();
-        // SAFETY: a valid path; no platform.
-        let start = || unsafe { vigil_rs_runtime_start(dll.as_ptr(), dll.len(), std::ptr::null()) };
-
-        // 1.0-dev.34's switch to the C++ runtime, which is gone.
-        std::fs::write(data.join("config.json"), r#"{"settings":{"diagnostics.runtime":1}}"#).expect("written");
-        assert_eq!(start(), -1, "no platform");
-        let log = std::fs::read_to_string(data.join("logs").join("vigil.log")).expect("a log");
-        assert!(log.ends_with(") loaded from C:\\x\\Vigil.dll\n"), "{log}");
-        assert!(!log.contains("drives"), "{log}");
-        assert!(!data.join("tapes").exists());
-
-        crate::log::init(std::path::Path::new(""));
-        crate::paths::set_override(None);
-        let _ = std::fs::remove_dir_all(&data);
     }
 }

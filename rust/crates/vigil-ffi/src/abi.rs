@@ -312,8 +312,7 @@ unsafe fn wide(s: &VigilRsWStr, what: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// A Rust-owned buffer holding `v` (released by [`vigil_rs_buffer_free`]). Also used by the runtime's
-/// own exports (vigil-runtime, ABI 10), so every buffer of `vigil_runtime.lib` has one release function.
+/// A Rust-owned buffer holding `v` (released by [`vigil_rs_buffer_free`]).
 pub fn into_buffer(v: Vec<u8>) -> VigilRsBuffer {
     let boxed = v.into_boxed_slice();
     let len = boxed.len();

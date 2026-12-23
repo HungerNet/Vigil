@@ -1,0 +1,21 @@
+[package]
+name = "vigil-handshake"
+description = "What Vigil.exe and Vigil.dll agree on (RUST_PLAN.md P10, P10_PLAN.md D2): the claim on a game, the shared blocks and events, and how a window is recognised as the game's"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# No dependencies: the launcher must not link the runtime, nor the runtime the launcher.
+[dependencies]
+
+# The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one module
+# that binds Win32 (src/sys.rs) can allow it. Every unsafe block there carries a SAFETY note.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"

@@ -1,5 +1,5 @@
 {
- "about": "The launcher's flow scenarios (P8_PLAN.md §4, V4), run by tools/ci/launcher_parity.py with both launcher harnesses. Placeholders: <work> the scenario's folder, <version> this build's version, <build> its build ID, <dll> the runtime file the launcher writes (Vigil-<version>.dll). Runtimes: runtime (this build's version and build), bare (no version resource), old (1.0-dev.8, no build). A probe is the game window (tests/launcher/launcher_probe.cpp); pid 4 (System) has no windows.",
+ "about": "The launcher's flow scenarios (P8_PLAN.md §4, V4), run by tools/ci/launcher_parity.py with both launcher harnesses. Placeholders: <work> the scenario's folder, <version> this build's version, <build> its build ID, <dll> the runtime file the launcher writes (Vigil-<version>.dll). Runtimes: runtime (this build's version and build), bare (no version resource), old (1.0-dev.8, no build). A probe is the game window (rust/crates/vigil-testgame); pid 4 (System) has no windows.",
  "scenarios": [
   {"name": "fresh-ready", "embedded": "runtime", "probe": ["--watch", "<dll>", "--on-load", "ready"]},
   {"name": "menu-key-f6", "embedded": "runtime", "seed": [{"path": "data/config.json", "text": "{\"settings\": {\"ui.menuKey\": 117}}"}], "probe": ["--watch", "<dll>", "--on-load", "ready"]},
@@ -13,6 +13,8 @@
   {"name": "already-running-no-build", "embedded": "runtime", "probe": ["--claim", "<version>|"]},
   {"name": "other-version-running", "embedded": "runtime", "probe": ["--claim", "1.0-dev.8|abc"]},
   {"name": "other-build-running", "embedded": "runtime", "probe": ["--claim", "<version>|another.build"]},
+  {"name": "failed-before", "embedded": "runtime", "probe": ["--claim", "<version>|<build>", "--claim-failed"]},
+  {"name": "failed-before-other-version", "embedded": "runtime", "probe": ["--claim", "1.0-dev.99|abc", "--claim-failed"]},
   {"name": "pre-dev9-by-name", "embedded": "runtime", "seed": [{"path": "game/Vigil-1.0-dev.8.dll", "copy": "bare"}], "probe": ["--preload", "<work>\\game\\Vigil-1.0-dev.8.dll"]},
   {"name": "pre-dev9-by-resource", "embedded": "runtime", "seed": [{"path": "game/Vigil.dll", "copy": "old"}], "probe": ["--preload", "<work>\\game\\Vigil.dll"]},
   {"name": "other-build-module", "embedded": "runtime", "seed": [{"path": "game/Vigil.dll", "copy": "other-build"}], "probe": ["--preload", "<work>\\game\\Vigil.dll"]},

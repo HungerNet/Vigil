@@ -1,0 +1,27 @@
+[package]
+name = "vigil-platform"
+description = "Vigil.dll's own work in the game's process (RUST_PLAN.md P10): the bootstrap, the claim, the window search, the input hook and the SwapBuffers hook. It knows the runtime only through a trait"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Not the runtime: `vigil-dll` joins the two.
+[dependencies]
+vigil-handshake = { path = "../vigil-handshake" }
+
+# The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one module
+# that binds Win32 (src/sys.rs) can allow it. Every unsafe block there carries a SAFETY note.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+
+# Real windows, one process per scenario.
+[[test]]
+name = "hook_scenarios"
+harness = false

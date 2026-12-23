@@ -91,17 +91,16 @@ build\cargo\release\replay-check.exe tests\traces\golden-arena.vtrace tests\trac
 python tools\ci\runtime_parity.py probe --dll build\Release\Vigil.dll --host build\Release\VigilProbeHost.dll --harness build\cargo\release\vigil-runtime-harness.exe --work build\probe   # Vigil.dll in a real JVM over Java stand-ins of the game
 ```
 
-Vigil is a Rust program with a C++ platform layer. `Vigil.exe`, the launcher, is Rust. `Vigil.dll` is
-`src/platform` in C++ — the DLL's entry, the `SwapBuffers` and window hooks, the version guard — and one
-Rust library, `vigil_runtime.lib`, with everything else: the game runtime, the detection engine, the
-utilities and identity tools, and the interface. Each part replaced a C++ one that was removed
+Vigil is a Rust program: `Vigil.exe`, the launcher, and `Vigil.dll`, which runs in the game. The DLL is a small
+platform layer (its entry, the `SwapBuffers` and window hooks, the version handshake) and the game runtime over it, with
+the detection engine, the utilities and identity tools, and the interface. Each part replaced a C++ one that was removed
 ([RUST_PLAN.md](RUST_PLAN.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
 and `tests/probe-game/expected`, and CTest compares with it on every build
 ([docs/VALIDATION.md](docs/VALIDATION.md)). The tests that draw are skipped without OpenGL framebuffer
 objects, the probe game without a JDK.
 
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
-`Vigil.dll`. CMake builds it through cargo with the launcher's resources (`rust/crates/vigil-launcher`). The
+`Vigil.dll`. CMake builds both through cargo with their resources (`rust/crates/vigil-dll`, `vigil-launcher`). The
 version comes from `version.yaml`. The Java shims (`java/classes/`, embedded in the Rust runtime) are
 generated from `java/src` with `python tools/build_java.py`; brand assets with
 `python tools/make_brand_assets.py`. CI and releases: [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
@@ -109,16 +108,16 @@ generated from `java/src` with `python tools/build_java.py`; brand assets with
 ## Layout
 
 ```
-src/platform/    the C++ platform layer of Vigil.dll: entry, render and window hooks, the
-                 runtime's half of the version guard, the tape of its calls
 java/            the Java shims Vigil defines in the game (source and compiled classes)
-rust/            Cargo workspace (rust/README.md): vigil-runtime (the game runtime; the one Rust
-                 library linked into Vigil.dll, and its replay harness and preview), vigil-jni
+rust/            Cargo workspace (rust/README.md): vigil-dll (Vigil.dll), vigil-platform (its entry thread
+                 and hooks), vigil-handshake (what Vigil.exe and Vigil.dll agree on), vigil-runtime (the
+                 game runtime, its replay harness and preview), vigil-jni
                  (JNI bindings, the recording proxy, the runtime tape), vigil-detection (the engine),
                  vigil-services (utilities and identity tools), vigil-app (the interface),
                  vigil-ui (its toolkit), vigil-formats (every file format), vigil-ffi (the
                  boundary between the runtime and the engine, services and interface),
-                 vigil-launcher (Vigil.exe), vigil-testgen (generated test sessions)
+                 vigil-launcher (Vigil.exe); for tests vigil-testgen (generated test sessions) and
+                 vigil-testgame (a game for the launcher's tests)
 tests/           golden trace, fixtures and the C++ code's frozen results
                  (tests/fixtures/*-reference), the probe game (tests/probe-game), the JNI tests
                  (tests/jni), the launcher's test programs (tests/launcher)

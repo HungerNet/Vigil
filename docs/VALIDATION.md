@@ -25,7 +25,7 @@ the build it was recorded from.
 | Toolkit (§14), interface (§15) | The pixels, focus, labels, workflows and declarations of the C++ interface; its own failure handling | `toolkit_parity.py`, `page_parity.py`, `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py` | Every build with OpenGL framebuffer objects; CI: the declarations and the Rust tests |
 | Launcher (§16) | `Vigil.exe` does and draws what the C++ launcher did | `launcher_parity.py`, `cargo test -p vigil-launcher` | Every build, CI (frames skipped) |
 | Game runtime (§17) | The runtime makes the C++ runtime's calls to the game, call for call; `Vigil.dll` works in a real JVM; its failure policy and cost | `runtime_parity.py`, `runtime_fixtures.py`, `transport_parity.py`, `tests/jni` | Every build with a JDK and a window; CI: everything but the probe game, which is informational there |
-| Input hook (P10) | Every window message reaches Vigil and the game once: with other tools in the chain, on a new or an earlier window, while the game is busy | `tests/platform/hook_scenarios.cpp` (CTest `platform_hooks`) | Every build, CI |
+| Platform (§18) | Every window message reaches Vigil and the game once, whatever other tools do; a refused or failed start leaves nothing behind; the shape of `Vigil.dll` | `vigil-platform`'s tests, `platform_checks.py` (CTest `platform_shape`, `platform_unload`) | Every build, CI |
 | Self-check | `Vigil.exe` embeds the runtime of the same version and build | `Vigil.exe --self-check` | CI (build and publish) |
 | UI smoke | Every page renders | `vigil-app-preview --shot` | CI (informational) |
 | Preview review | Layout, language and motion look right | `vigil-app-preview` | Each UI change, by hand |
@@ -45,7 +45,8 @@ they check the Rust JNI layer against the JDK's own `jni.h` (§17).
 | `vigil-ffi` | `abi.rs`, `ui_abi.rs`, `tape.rs`: the component boundary: hostile input refused, a panic caught, every call on the tape |
 | `vigil-jni` | The tape's format, recorder, replay and hygiene rules |
 | `vigil-runtime` | The settings and `config.json`, the engine host and its restart and stop, the services' and the interface's drivers, the log, the data folder, the entries and the swap's order of calls, the shims' bytes |
-| `vigil-launcher` | §16 |
+| `vigil-launcher`, `vigil-handshake` | §16 |
+| `vigil-platform` | §18 |
 | `vigil-testgen` | None of its own. `vigil-detection`'s `foundations.rs` checks its random number generators; a session that changed no longer gives the frozen references' results (§9, §12, §13) |
 
 ```powershell
@@ -398,9 +399,9 @@ folders; the embedded runtime; version and build; whose windows count; the two t
 **harness** (`vigil-launcher-harness.exe`, the twin of the C++ `VigilLauncherHarness.exe` of 1.0-dev.31;
 the same command line) runs the real work in temporary folders and draws the real frame offscreen. The **probe game**
 (`VigilLauncherProbe.exe`) is a process with a game window that plays the runtime's part of the
-handshake with `Vigil.dll`'s own code (`runtime_guard.cpp`): it claims a runtime, signals Ready or
+handshake with `Vigil.dll`'s own code (`vigil-handshake`): it claims a runtime, signals Ready or
 Failed, publishes a failure reason, exits, or preloads modules — once it sees the launcher's runtime
-loaded. The **test runtimes** are what is injected instead of `Vigil.dll`: this build's version and build
+loaded (`rust/crates/vigil-testgame`). The **test runtimes** are what is injected instead of `Vigil.dll`: this build's version and build
 (`VigilTestRuntime.dll`), none (`…Bare`), an older version (`…Old`, 1.0-dev.8) and this version under
 another build (`…OtherBuild`); their `DllMain` refuses or delays loading on request.
 
@@ -409,9 +410,9 @@ another build (`…OtherBuild`); their `DllMain` refuses or delays loading on re
 | About | `about` | The harness and the executable (`--version`) report this build's version and build |
 | Self-check | `selfcheck` | `--self-check` on copies of the executable, intact and with its resources rewritten (`UpdateResourceW`): no runtime, this build's test runtime, a runtime without version, an older version, another build, a truncated file, a header only, an executable, no version resource of its own — exit codes and reports equal to `selfcheck.txt` (frozen from the C++ launcher, with which they were byte-identical; hashes, sizes, version and build masked) |
 | Frames | `render` | The 49 window states of `tests/launcher/scenes.json` (opening, every step state, spinner phases, the done animation, the success countdown, already running, every failure message, long, unbroken and non-Latin messages, hovers) × scales 1, 1.25, 1.5, 1.75, 2, the Rust harness drawing with the fonts `Vigil.exe` carries (its RCDATA through the product's reader, `--fonts-exe`): raw RGBA equal to `render.json` (the C++ launcher's frames, identical to the Rust ones at the freeze, tolerance 0) on every renderer it holds (per renderer; `--anchor` adds one); the probes (buttons, wrapped lines; renderer-independent) equal to `probes.txt` everywhere. Exit 77 inside: skipped without framebuffer objects, the rest still runs |
-| Flows | `flows` | The 44 scenarios of `tests/launcher/flows.json` with the probe game: a fresh start, menu keys from `config.json` (and broken ones), already running (same, unknown build), another version or build running (published or only loaded), failures with and without a reason, the game closing, the online and load timeouts, a refused load, no / damaged embedded runtimes, a blocked folder, reuse and replacement of runtime files (a copy of this version with other bytes is replaced) and the cleanup's name rules, runtime files in use, the 2.0 migration, pinned-taskbar labels (rename, collisions, already named, case, `./` in the target), waiting for the game, GLFW windows, other classes, hidden windows. Each transcript (steps and details, outcome, headline, message, every file with its hash, every log line without its time, every shortcut with its target and description) equal to `flows.txt` (the C++ launcher's, identical to the Rust ones at the freeze); scenarios that end by a timeout also within their time bounds |
+| Flows | `flows` | The 46 scenarios of `tests/launcher/flows.json` with the probe game: a fresh start, menu keys from `config.json` (and broken ones), already running (same, unknown build), another version or build running (published or only loaded), failures with and without a reason, an earlier start that failed in the same game (since P10), the game closing, the online and load timeouts, a refused load, no / damaged embedded runtimes, a blocked folder, reuse and replacement of runtime files (a copy of this version with other bytes is replaced) and the cleanup's name rules, runtime files in use, the 2.0 migration, pinned-taskbar labels (rename, collisions, already named, case, `./` in the target), waiting for the game, GLFW windows, other classes, hidden windows. Each transcript (steps and details, outcome, headline, message, every file with its hash, every log line without its time, every shortcut with its target and description) equal to `flows.txt` (the C++ launcher's, identical to the Rust ones at the freeze; the two failed-start scenarios are P10's, written by hand); scenarios that end by a timeout also within their time bounds |
 | Score | `score` | The game-window score of every line of `tests/launcher/score_corpus.txt` equal to `score.txt` |
-| Catalog | `catalog` | Every user-visible string of the C++ launcher (`catalog.txt`, 62) appears in the Rust launcher's sources |
+| Catalog | `catalog` | Every user-visible string of the C++ launcher (`catalog.txt`, 62) appears in the sources of `vigil-launcher` or `vigil-handshake` |
 | Cost | `perf` (`--time N`) | The Rust frame costs at most 10 % more than the C++ frame over every scene at scale 1 (best of five runs): against `perf.json`, the C++ launcher's cost frozen per machine (renderer and CPU; recorded on the development machine before the C++ launcher was removed), and with `--cpp-dir` against the C++ launcher measured in the same run. On a machine `perf.json` does not hold, without `--cpp-dir`, the cost is reported only |
 | Unit tests | `cargo test -p vigil-launcher` | SHA-256 vectors; `lexically_normal` against 27 pairs recorded from MSVC's `std::filesystem`; the MSVC `double`→`int` conversion; the window score; the shared block's parsing; module names; `compareRuntime`; the PE test; **the panic boundaries** (a planted panic in the worker ends the start with the internal-error failure, the steps as they were, the reason logged; in the window, exit code 1 and a log line, for `&str`, `String` and other payloads) |
 
@@ -471,7 +472,9 @@ is listed last: both depend on real time, and strict replay compares them exactl
 | `runtime_parity.py replay` | `runtime_reference` | The runtime still makes the C++ runtime's calls, on 38 of its tapes (6.8 million calls). No Java or window. These tapes hold two settings that left with the C++ runtime, so their replay declares them (`replay.rs`) |
 | `runtime_parity.py probe` | `runtime_probe` | Every script and variant: the C++ runtime's events, no new CheckJNI warning, the world hook installed where it was needed, and the run's own tape replays strictly |
 | `runtime_parity.py probe --variant jni-<seed>` | `runtime_probe_jni` | The error handling: calls into Java fail all over the runtime, and each tape replays strictly |
-| `runtime_parity.py failure` | `runtime_failure` | A panic planted at each entry: restart once, then stop; the game goes on. Planted in the start or the initialization: the start is refused and says why |
+| `runtime_parity.py probe --overlay <VigilTestOverlay.dll>` | `runtime_probe_overlay` | Another overlay in the game (`tests/probe-game/overlay`), hooking by rewriting `gdi32!SwapBuffers`, by import, by window procedure or by all three, before or after Vigil, and leaving halfway: it sees every frame and message once, and the game's events stay the same |
+| `runtime_parity.py endure` | by hand, before a release | A script again and again for half an hour: memory, handles, threads and window objects do not grow |
+| `runtime_parity.py failure` | `runtime_failure` | A panic planted at each entry: restart once, then stop; the game goes on. Planted in the start or the initialization: the start is refused and says why. A Java game without a window and a Java program that is not Minecraft (`Starts.java`): the launcher is told, the DLL unloads, the program ends by itself |
 | `runtime_parity.py gl` | `runtime_probe_gl` | The world pass's pixels and the GL state it leaves equal `highlight-gl.txt`, on the renderer it was recorded on |
 | `runtime_parity.py perf` | `runtime_perf` | Frame and world-pass cost at most 1.10 × the C++ runtime's (`perf.json`, by renderer and processor; elsewhere the cost is only reported); the DLL's size, imports and exports |
 | `runtime_parity.py live --tapes <folder>` | by hand | Tapes of the real game (one folder per Lunar Client build): each replays strictly, twice with the same outcome, and every build finds the same game members. Prints no names or chat; its details stay outside the repository |
@@ -501,3 +504,21 @@ C++ cannot be recorded again: record the same script with the changed runtime, s
 difference call by call.
 
 **When it fails**, strict replay prints the first difference with the last 200 records of both sides.
+
+## 18. The platform (RUST_PLAN P10)
+
+`rust/crates/vigil-platform` is what `Vigil.dll` does before and around the runtime: the thread `DllMain` starts, the window
+search and the two hooks. It is ported from C++ ([P10_PLAN.md](../P10_PLAN.md), [report](RUST_P10_REPORT.md)); the last commit with
+the C++ code is `2d150be`.
+
+| Instrument | Where | Proves |
+|---|---|---|
+| Hook scenarios | `vigil-platform/tests/hook_scenarios.rs` (`rust_tests`; `--lines` prints them) | On real windows with other tools in the chain: every message reaches Vigil and the game exactly once. Tools that forward, do not forward, or leave; the game makes a new window or returns to an old one; it is busy; 200 windows; a panic in the runtime; characters outside the code page |
+| Import tables | `vigil-platform/src/imports.rs`, unit tests | The slots of `SwapBuffers` in crafted modules: several libraries, no names, by number, cut short, offsets out of range |
+| The handshake | `vigil-handshake`, unit tests; §16's flows | Both halves understand each other, and the bytes are those the C++ runtime wrote |
+| `platform_checks.py shape` | CTest `platform_shape` | `Vigil.dll` exports `DllMain` alone, has no TLS callback, needs only the system libraries it always did, and carries four fonts, a version, a build and no path of the computer that built it |
+| `platform_checks.py unload` | CTest `platform_unload` | A start that is refused (another runtime holds the game) or fails (no Java; the runtime cannot start), each in a process of its own: the launcher hears it, nothing is left behind, the process lives on |
+| The probe game | §17 | The same DLL in a real JVM, with a window and an import table of its own, also with another overlay in it (`runtime_probe_overlay`) |
+
+**When a hook scenario fails** it prints what each message did, with "WRONG" at the line. A message that goes round in circles
+would end the game, so the test breaks the circle after 200 KB of stack and says so.

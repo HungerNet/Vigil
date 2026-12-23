@@ -75,9 +75,14 @@ harmless; the runtime is extracted under its version, not the exe's name).
 | …and it is locked by a running game | Reused only if it is this exact build; otherwise "Close Lunar Client and start Vigil again" |
 | The same version and build already runs in the game | "Vigil is already running" (nothing injected) |
 | Another version or build runs in the game | "Restart Lunar Client to update" (nothing injected) |
+| A Vigil of 1.0-dev.36 or later could not start in this game before | "Restart Lunar Client" (nothing injected) |
 | A second runtime is loaded into the same game anyway (manual injection) | It refuses to start (per-process claim) and tells the launcher why |
 | `config.json` written by another version | Unknown keys kept and written back |
 | `marks.json` / saved profiles written by a newer format | Read-only / refused with a message; never overwritten |
+
+**Reading a crash log.** Java's `hs_err_pid*.log` names the module and an offset, `Vigil-<version>.dll+0x…`. The symbols
+of each CI build are kept for 90 days as the artifact `vigil-symbols` of its run (`vigil_dll.pdb`); with them the offset
+is a function. They are not published with the release.
 
 ## 6. Version numbers
 
