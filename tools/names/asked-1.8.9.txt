@@ -1,0 +1,192 @@
+# What Vigil looks up in Minecraft 1.8.9, in the names that Lunar Client has (MCP): classes by name, then members with their type.
+# make_names.py finds the other names. The unit tests of vigil-runtime (names) say which line is missing here.
+net/minecraft/block/Block
+net/minecraft/block/state/IBlockState
+net/minecraft/client/Minecraft
+net/minecraft/client/audio/PositionedSoundRecord
+net/minecraft/client/entity/AbstractClientPlayer
+net/minecraft/client/entity/EntityOtherPlayerMP
+net/minecraft/client/gui/ChatLine
+net/minecraft/client/gui/GuiChat
+net/minecraft/client/gui/inventory/GuiChest
+net/minecraft/client/gui/inventory/GuiContainer
+net/minecraft/client/multiplayer/PlayerControllerMP
+net/minecraft/client/network/NetHandlerPlayClient
+net/minecraft/client/network/NetworkPlayerInfo
+net/minecraft/client/renderer/texture/ITextureObject
+net/minecraft/client/renderer/texture/TextureManager
+net/minecraft/entity/DataWatcher
+net/minecraft/entity/Entity
+net/minecraft/entity/EntityLivingBase
+net/minecraft/entity/SharedMonsterAttributes
+net/minecraft/entity/ai/attributes/IAttributeInstance
+net/minecraft/entity/player/EntityPlayer
+net/minecraft/inventory/Container
+net/minecraft/inventory/IInventory
+net/minecraft/inventory/Slot
+net/minecraft/item/Item
+net/minecraft/item/ItemStack
+net/minecraft/potion/PotionEffect
+net/minecraft/scoreboard/ScorePlayerTeam
+net/minecraft/util/AxisAlignedBB
+net/minecraft/util/BlockPos
+net/minecraft/util/ChatComponentText
+net/minecraft/util/EnumChatFormatting
+net/minecraft/util/IChatComponent
+net/minecraft/util/IChatComponent$Serializer
+net/minecraft/util/ResourceLocation
+net/minecraft/world/World
+
+addScheduledTask (Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;
+addToSentMessages (Ljava/lang/String;)V
+chatLines Ljava/util/List;
+create (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/audio/PositionedSoundRecord;
+create (Lnet/minecraft/util/ResourceLocation;F)Lnet/minecraft/client/audio/PositionedSoundRecord;
+currentScreen Lnet/minecraft/client/gui/GuiScreen;
+currentServerData Lnet/minecraft/client/multiplayer/ServerData;
+displayGuiScreen (Lnet/minecraft/client/gui/GuiScreen;)V
+displayHeight I
+displayWidth I
+drawOutlinedBoundingBox (Lnet/minecraft/util/AxisAlignedBB;IIII)V
+entityId I
+formatPlayerName (Lnet/minecraft/scoreboard/Team;Ljava/lang/String;)Ljava/lang/String;
+fromString (Ljava/lang/String;)Ljava/util/UUID;
+get (I)Ljava/lang/Object;
+get (Ljava/lang/Object;)Ljava/util/Collection;
+getActivePotionEffects ()Ljava/util/Collection;
+getAllStackTraces ()Ljava/util/Map;
+getAmplifier ()I
+getAttributeValue ()D
+getBlock ()Lnet/minecraft/block/Block;
+getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState;
+getChatComponent ()Lnet/minecraft/util/IChatComponent;
+getChatFormat ()Lnet/minecraft/util/EnumChatFormatting;
+getChatGUI ()Lnet/minecraft/client/gui/GuiNewChat;
+getClass ()Ljava/lang/Class;
+getClassLoader ()Ljava/lang/ClassLoader;
+getCollisionBorderSize ()F
+getCollisionBoundingBox ()Lnet/minecraft/util/AxisAlignedBB;
+getColorIndex ()I
+getColorPrefix ()Ljava/lang/String;
+getColorSuffix ()Ljava/lang/String;
+getContextClassLoader ()Ljava/lang/ClassLoader;
+getCurrentServerData ()Lnet/minecraft/client/multiplayer/ServerData;
+getDataWatcher ()Lnet/minecraft/entity/DataWatcher;
+getDisplayName ()Ljava/lang/String;
+getDisplayName ()Lnet/minecraft/util/IChatComponent;
+getEntityAttribute (Lnet/minecraft/entity/ai/attributes/IAttribute;)Lnet/minecraft/entity/ai/attributes/IAttributeInstance;
+getEntityBoundingBox ()Lnet/minecraft/util/AxisAlignedBB;
+getFormattedText ()Ljava/lang/String;
+getGameProfile ()Lcom/mojang/authlib/GameProfile;
+getGlTextureId ()I
+getHealth ()F
+getHeldItem ()Lnet/minecraft/item/ItemStack;
+getId ()Ljava/util/UUID;
+getIdFromBlock (Lnet/minecraft/block/Block;)I
+getIdFromItem (Lnet/minecraft/item/Item;)I
+getItem ()Lnet/minecraft/item/Item;
+getLocationSkin ()Lnet/minecraft/util/ResourceLocation;
+getMaxHealth ()F
+getMinecraft ()Lnet/minecraft/client/Minecraft;
+getModifier (Ljava/util/UUID;)Lnet/minecraft/entity/ai/attributes/AttributeModifier;
+getName ()Ljava/lang/String;
+getNetHandler ()Lnet/minecraft/client/network/NetHandlerPlayClient;
+getObjectiveInDisplaySlot (I)Lnet/minecraft/scoreboard/ScoreObjective;
+getPlayerInfo ()Lnet/minecraft/client/network/NetworkPlayerInfo;
+getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/network/NetworkPlayerInfo;
+getPlayerName ()Ljava/lang/String;
+getPlayerTeam ()Lnet/minecraft/scoreboard/ScorePlayerTeam;
+getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/scoreboard/ScorePlayerTeam;
+getPotionID ()I
+getPrefix ()Ljava/lang/String;
+getProperties ()Lcom/mojang/authlib/properties/PropertyMap;
+getRegisteredName ()Ljava/lang/String;
+getRenderManager ()Lnet/minecraft/client/renderer/entity/RenderManager;
+getResponseTime ()I
+getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard;
+getSortedScores (Lnet/minecraft/scoreboard/ScoreObjective;)Ljava/util/Collection;
+getSoundHandler ()Lnet/minecraft/client/audio/SoundHandler;
+getStackInSlot (I)Lnet/minecraft/item/ItemStack;
+getSuffix ()Ljava/lang/String;
+getTeam ()Lnet/minecraft/scoreboard/Team;
+getText ()Ljava/lang/String;
+getTexture (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/renderer/texture/ITextureObject;
+getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager;
+getUnformattedText ()Ljava/lang/String;
+getValue ()Ljava/lang/String;
+getWatchableObjectInt (I)I
+getWorldScoreboard ()Lnet/minecraft/scoreboard/Scoreboard;
+hasNext ()Z
+height F
+hurtTime I
+ingameGUI Lnet/minecraft/client/gui/GuiIngame;
+inputField Lnet/minecraft/client/gui/GuiTextField;
+inventorySlots Lnet/minecraft/inventory/Container;
+isBlocking ()Z
+isBurning ()Z
+isDead Z
+isInLava ()Z
+isInWater ()Z
+isInWeb Z
+isInvisible ()Z
+isInvisibleToPlayer (Lnet/minecraft/entity/player/EntityPlayer;)Z
+isOnLadder ()Z
+isRiding ()Z
+isSneaking ()Z
+isSprinting ()Z
+isSwingInProgress Z
+isUsingItem ()Z
+iterator ()Ljava/util/Iterator;
+jsonToComponent (Ljava/lang/String;)Lnet/minecraft/util/IChatComponent;
+keySet ()Ljava/util/Set;
+lastTickPosX D
+lastTickPosY D
+lastTickPosZ D
+loadClass (Ljava/lang/String;)Ljava/lang/Class;
+loadedEntityList Ljava/util/List;
+lowerChestInventory Lnet/minecraft/inventory/IInventory;
+maxX D
+maxY D
+maxZ D
+minX D
+minY D
+minZ D
+movementSpeed Lnet/minecraft/entity/ai/attributes/IAttribute;
+next ()Ljava/lang/Object;
+onGround Z
+otherPlayerMPPitch D
+playSound (Lnet/minecraft/client/audio/ISound;)V
+playerController Lnet/minecraft/client/multiplayer/PlayerControllerMP;
+playerEntities Ljava/util/List;
+playerViewX F
+playerViewY F
+posX D
+posY D
+posZ D
+printChatMessage (Lnet/minecraft/util/IChatComponent;)V
+renderDebugBoundingBox (Lnet/minecraft/entity/Entity;DDDFF)V
+renderEntities (Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V
+renderGlobal Lnet/minecraft/client/renderer/RenderGlobal;
+renderPartialTicks F
+rotationPitch F
+rotationYaw F
+rotationYawHead F
+sendChatMessage (Ljava/lang/String;)V
+serverIP Ljava/lang/String;
+serverPosX I
+serverPosY I
+serverPosZ I
+size ()I
+slotNumber I
+swingProgressInt I
+thePlayer Lnet/minecraft/client/entity/EntityPlayerSP;
+theSlot Lnet/minecraft/inventory/Slot;
+theWorld Lnet/minecraft/client/multiplayer/WorldClient;
+ticksExisted I
+timer Lnet/minecraft/util/Timer;
+toArray ()[Ljava/lang/Object;
+toString ()Ljava/lang/String;
+width F
+windowClick (IIIILnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack;
+windowId I
+worldObj Lnet/minecraft/world/World;
