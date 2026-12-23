@@ -3,6 +3,7 @@ version: '1.0-dev.37'
 description: |
   - Fixes for 1.0-dev.36:
     - Status no longer says "Input hook: missing" after switching fullscreen (F11) while another overlay is in the game. Vigil still received every key; only the line was wrong
+    - With "Click to report" off, a click on a chat alert opens the player in Vigil, as the setting says. Before, Minecraft sent "/vigil <name>" to the server instead and Vigil did not open
     - "Vigil is already running" and the reasons why Vigil could not start now come to the front. They could stay hidden behind a fullscreen game
     - After an internal error Vigil really goes on. Before, it could stay silent until the game was restarted, while its log said "restarted"
     - An error while Vigil highlights a player no longer disturbs how the game is drawn afterwards
