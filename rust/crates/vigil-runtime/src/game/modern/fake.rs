@@ -4,7 +4,7 @@
 //!
 //! It is as strict as Java's checker (`-Xcheck:jni`): a call must fit the object and the type, and none may be made with an exception pending.
 
-use super::{client, highlight, picture, reader, shop};
+use super::{client, highlight, input, picture, reader, shop};
 use crate::names::{Naming, in_the_game};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -129,6 +129,8 @@ pub struct Fake {
     pub calls: Cell<usize>,
     /// Calls without an answer: Vigil's name of the method, and what it was given.
     pub told: RefCell<Vec<(String, Obj)>>,
+    /// Keys that are down, with the game's numbers.
+    pub held: RefCell<Vec<i32>>,
 }
 
 impl Fake {
@@ -155,7 +157,7 @@ impl Fake {
         };
         add("java/lang/Class", of_class.map(|(name, kind)| (name, kind, Of::Object)).to_vec());
         let asked = reader::ASKED.iter().chain(client::ASKED).chain(highlight::ASKED).chain(shop::ASKED);
-        for (class, members) in asked.chain(picture::ASKED) {
+        for (class, members) in asked.chain(picture::ASKED).chain(input::ASKED) {
             let of = |kind: &str| if matches!(kind, "static_method" | "value") { Of::Class } else { Of::Object };
             let there = || members.iter().filter(|m| m.3.has(naming.game()));
             if there().next().is_none() {
@@ -183,6 +185,7 @@ impl Fake {
             throws: RefCell::default(),
             calls: Cell::default(),
             told: RefCell::default(),
+            held: RefCell::default(),
         }
     }
 
@@ -321,6 +324,10 @@ impl Fake {
                     let (Arg::F(pitch), None | Some(Arg::F(0.25))) = (args[1], args.get(2)) else { panic!("{args:?}") };
                     V::L(self.add(class, &[("sound", V::L(given(0))), ("pitch", V::F(pitch))]))
                 }
+                "isKeyDown" => {
+                    let Some(Arg::I(key)) = args.last() else { panic!("{args:?}") };
+                    V::Z(self.held.borrow().contains(key))
+                }
                 "getDevice" => V::L(self.the("com/mojang/blaze3d/systems/GpuDevice")),
                 "getSamplerCache" => V::L(self.the("com/mojang/blaze3d/systems/SamplerCache")),
                 "noTexture" => V::L(self.add("net/minecraft/client/gui/render/TextureSetup", &[])),
@@ -432,6 +439,7 @@ impl Jni for Fake {
     fn call_float_method(&self, o: Obj, m: Mid, a: &[Arg]) -> f32 { give!(self o m.0, a, 'F' F) }
     fn call_double_method(&self, o: Obj, m: Mid, a: &[Arg]) -> f64 { give!(self o m.0, a, 'D' D) }
     fn call_static_object_method(&self, c: Obj, m: Mid, a: &[Arg]) -> Obj { give!(self c m.0, a, 'L' L) }
+    fn call_static_boolean_method(&self, c: Obj, m: Mid, a: &[Arg]) -> bool { give!(self c m.0, a, 'Z' Z) }
     fn get_object_field(&self, o: Obj, f: Fid) -> Obj { give!(self o f.0, &[], 'L' L) }
     fn get_boolean_field(&self, o: Obj, f: Fid) -> bool { give!(self o f.0, &[], 'Z' Z) }
     fn get_int_field(&self, o: Obj, f: Fid) -> i32 { give!(self o f.0, &[], 'I' I) }

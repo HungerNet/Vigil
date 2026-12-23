@@ -94,9 +94,42 @@ pub fn stop_sound() {
     }
 }
 
-/// A key without a name of Vigil's own: nobody is asked.
-pub fn key_name_text(_vk: i32) -> Option<String> {
-    None
+/// The keys that `widgets::key_name` has no name for, as an American keyboard has them; Windows asks the user's own.
+pub fn key_name_text(vk: i32) -> Option<String> {
+    let name = match vk {
+        0x30..=0x39 | 0x41..=0x5A => return Some(char::from(vk as u8).to_string()),
+        0x60..=0x69 => return Some(format!("Num {}", vk - 0x60)),
+        0x08 => "Backspace",
+        0x09 => "Tab",
+        0x0D => "Enter",
+        0x13 => "Pause",
+        0x14 => "Caps Lock",
+        0x1B => "Esc",
+        0x20 => "Space",
+        0x2C => "Print Screen",
+        0x5B | 0x5C if cfg!(target_os = "macos") => "Command",
+        0x5B | 0x5C => "Super",
+        0x6A => "Num *",
+        0x6B => "Num +",
+        0x6D => "Num -",
+        0x6E => "Num .",
+        0x6F => "Num /",
+        0x90 => "Num Lock",
+        0x91 => "Scroll Lock",
+        0xBA => ";",
+        0xBB => "=",
+        0xBC => ",",
+        0xBD => "-",
+        0xBE => ".",
+        0xBF => "/",
+        0xC0 => "`",
+        0xDB => "[",
+        0xDC => "\\",
+        0xDD => "]",
+        0xDE => "'",
+        _ => return None,
+    };
+    Some(name.into())
 }
 
 /// Old OpenGL, with which the highlight of 1.8.9 is drawn (`vigil-runtime`'s `world_render`). That version stays with Windows; a recording of it

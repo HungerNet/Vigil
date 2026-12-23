@@ -153,6 +153,12 @@ impl Jni for RawJni {
         // SAFETY: see the impl note.
         unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) }
     }
+    fn call_static_boolean_method(&self, cls: Obj, mid: Mid, args: &[Arg]) -> bool {
+        let v = jvalues(args);
+        let f = jfn!(self.env, idx::CallStaticBooleanMethodA, fn(usize, usize, *const u64) -> u8);
+        // SAFETY: see the impl note.
+        unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) != 0 }
+    }
     fn call_static_void_method(&self, cls: Obj, mid: Mid, args: &[Arg]) {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallStaticVoidMethodA, fn(usize, usize, *const u64) -> ());

@@ -9,7 +9,7 @@
 
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
-use crate::game::modern::picture;
+use crate::game::modern::{input, picture};
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::{self, Named};
 use crate::{log, start, sys};
@@ -96,6 +96,7 @@ fn install(hooks: Hooks) -> bool {
         install_render_global: native_install_render_global as *const () as usize,
     });
     picture::set_native(native_draw as *const () as usize);
+    input::set_native(native_input as *const () as usize);
     vigil_ui::gfx::set_backend(picture::backend);
     runtime::install(Box::new(hooks));
     true
@@ -171,6 +172,17 @@ extern "system" fn native_draw(env: usize, _cls: usize, graphics: usize) {
             under_policy(e::DRAW, jni, |jni| {
                 runtime::with_runtime(|rt| rt.on_game_draws(jni, mc, Obj(graphics)));
             });
+        });
+    });
+}
+
+/// `VigilInputScreen.nativeInput`, on the client thread: a key, text or the mouse while the menu is the game's screen. No tape runs then.
+extern "system" fn native_input(env: usize, _cls: usize, what: i32, number: i32, modifiers: i32, x: f64, y: f64) {
+    let _ = catch_unwind(|| {
+        // SAFETY: the JVM's environment for this native call.
+        let jni = unsafe { game(env) };
+        under_policy(e::INPUT, &jni, |_| {
+            runtime::with_runtime(|rt| rt.on_screen_input(what, number, modifiers, x, y));
         });
     });
 }

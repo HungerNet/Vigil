@@ -91,6 +91,30 @@ net/minecraft/client/renderer/texture/AbstractTexture
   + getTextureView ()Lcom/mojang/blaze3d/textures/GpuTextureView;
 com/mojang/blaze3d/textures/GpuTextureView
   + isClosed ()Z
+# Keys, text and the mouse from the game (game/modern/input.rs), VigilInputScreen
+net/minecraft/client/gui/components/events/GuiEventListener
+  + keyPressed (Lnet/minecraft/client/input/KeyEvent;)Z
+  + keyReleased (Lnet/minecraft/client/input/KeyEvent;)Z
+  + charTyped (Lnet/minecraft/client/input/CharacterEvent;)Z
+  + mouseClicked (Lnet/minecraft/client/input/MouseButtonEvent;Z)Z
+  + mouseReleased (Lnet/minecraft/client/input/MouseButtonEvent;)Z
+  + mouseDragged (Lnet/minecraft/client/input/MouseButtonEvent;DD)Z
+  + mouseMoved (DD)V
+  + mouseScrolled (DDDD)Z
+net/minecraft/client/input/KeyEvent
+  + key ()I
+  + modifiers ()I
+net/minecraft/client/input/CharacterEvent
+  + codepoint ()I
+net/minecraft/client/input/MouseButtonEvent
+  + x ()D
+  + y ()D
+  + button ()I
+com/mojang/blaze3d/platform/Window
+  + getGuiScaledWidth ()I
+  + getGuiScaledHeight ()I
+com/mojang/blaze3d/platform/InputConstants
+  + isKeyDown (Lcom/mojang/blaze3d/platform/Window;I)Z
 
 version 26.2
 com/mojang/blaze3d/textures/TextureFormat = com/mojang/blaze3d/GpuFormat
@@ -125,6 +149,14 @@ net/minecraft/world/scores/TeamColor
   + getSerializedName ()Ljava/lang/String;
 
 version 26.3
+com/mojang/blaze3d/platform/InputConstants
+  - isKeyDown (Lcom/mojang/blaze3d/platform/Window;I)Z
+  + isKeyDown (I)Z
+net/minecraft/client/Minecraft
+  + textInputManager ()Lcom/mojang/blaze3d/platform/TextInputManager;
+com/mojang/blaze3d/platform/TextInputManager
+  + startTextInput (Ljava/lang/Object;)V
+  + stopTextInput (Ljava/lang/Object;)V
 com/mojang/blaze3d/textures/GpuTexture = com/mojang/renderpearl/api/textures/GpuTexture
 com/mojang/blaze3d/opengl/GlTexture = com/mojang/renderpearl/backend/opengl/GlTexture
 com/mojang/blaze3d/textures/GpuTextureView = com/mojang/renderpearl/api/textures/GpuTextureView

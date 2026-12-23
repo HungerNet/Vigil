@@ -369,6 +369,7 @@ pub struct Fonts {
     atlases: BTreeMap<(i32, i32), Atlas>,
     /// Made with the first text.
     faces: Option<Faces>,
+    #[cfg_attr(not(windows), allow(dead_code, reason = "no other fonts there"))]
     without_the_system: bool,
 }
 

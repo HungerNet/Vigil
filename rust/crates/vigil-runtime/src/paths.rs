@@ -83,10 +83,10 @@ mod tests {
         assert_eq!(data_directory_with(Some(r"E:\tmp\v".into()), local.clone(), fb), PathBuf::from(r"E:\tmp\v"));
         assert_eq!(
             data_directory_with(Some(OsString::new()), local.clone(), fb),
-            PathBuf::from(r"C:\Users\u\AppData\Local\Vigil")
+            Path::new(r"C:\Users\u\AppData\Local").join("Vigil")
         );
-        assert_eq!(data_directory_with(None, local, fb), PathBuf::from(r"C:\Users\u\AppData\Local\Vigil"));
-        assert_eq!(data_directory_with(None, None, fb), PathBuf::from(r"D:\dll\vigil"));
+        assert_eq!(data_directory_with(None, local, fb), Path::new(r"C:\Users\u\AppData\Local").join("Vigil"));
+        assert_eq!(data_directory_with(None, None, fb), fb.join("vigil"));
         let cwd = std::env::current_dir().unwrap();
         assert_eq!(data_directory_with(None, Some(PathBuf::new()), Path::new("")), cwd.join("vigil"));
     }

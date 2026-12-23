@@ -34,6 +34,7 @@ import windows
 
 HERE = Path(__file__).resolve().parent
 PORT = 25599
+MENU_KEY = 0x78  # F9: the game lets go of Shift by itself, if the real key is not down
 GROUND = "execute positioned {x} 0 {z} positioned over motion_blocking run "
 ARMOR = [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]
 OPTIONS = {
@@ -204,18 +205,30 @@ class Play:
 
     def menu(self) -> None:
         window = self.one.window()
-        self.one.order("chat /vigil")
-        time.sleep(0.4)
-        windows.key(window, 0x0D)
+        by_key = "input comes from the game" in self.log("runtime.log")
+        if by_key:
+            windows.key(window, MENU_KEY)
+        else:
+            self.one.order("chat /vigil")
+            time.sleep(0.4)
+            windows.key(window, 0x0D)
         time.sleep(1)
         screen = self.one.ask("screen", "screen")
         self.shot("menu")
-        self.check("Vigil" in screen, f"/vigil opens the menu ({screen})")
+        self.check("Vigil" in screen, f"{'its key' if by_key else '/vigil'} opens the menu ({screen})")
         windows.key(window, 0x1B)  # the tour
         time.sleep(0.6)
-        windows.key(window, 0x1B)
+        # The search field, at the window's size at the start; search.png shows what came of it.
+        windows.click(window, 732, 48)
+        windows.text(window, "reach")
         time.sleep(0.6)
-        screen = self.one.ask("screen", "screen")
+        self.shot("search")
+        for _ in range(3):
+            windows.key(window, 0x1B)
+            time.sleep(0.6)
+            screen = self.one.ask("screen", "screen")
+            if screen == "screen none":
+                break
         self.check(screen == "screen none", f"Escape closes it ({screen})")
 
     def honest(self, only: list[str]) -> None:
@@ -367,7 +380,7 @@ class Play:
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
         bad = [x for x in self.log("runtime.log").splitlines() if "took" in x or "texture of Vigil's" in x or "cannot be seen" in x]
         self.check(not bad, "\n".join(bad) or "nothing went wrong in drawing")
-        if self.game_draws():
+        if self.game_draws() or "input comes from the game" in self.log("runtime.log"):
             return None  # which no recording has room for
         tape = next((self.one.data / "tapes").glob("*.vtape"), None)
         if tape is None:
@@ -391,6 +404,7 @@ def main() -> int:
     ap.add_argument("--javac", default="javac", help="of Java 21 or later, not later than the one that runs the game")
     ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
     ap.add_argument("--game-draws", action="store_true", help="26 and later: the game draws Vigil's picture, also where it has OpenGL")
+    ap.add_argument("--game-input", action="store_true", help="26 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
     ap.add_argument("--now", action="store_true", help="start and go on also while somebody uses the computer")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -415,6 +429,9 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": True, "alerts.trial": True,
                 "highlight.enabled": True}
     extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
+    if args.game_input:
+        extra["VIGIL_INPUT_FROM_GAME"] = "1"
+        settings["ui.menuKey"] = MENU_KEY
     clients = [Client(n, launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra)
                for n in (1, 2)]
     play = Play(clients[0], clients[1], work)

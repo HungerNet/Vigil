@@ -144,6 +144,12 @@ def key(window: int, code: int) -> None:
     time.sleep(0.1)
 
 
+def text(window: int, typed: str) -> None:
+    for c in typed:
+        user.PostMessageW(window, 0x102, ord(c), 1)
+        time.sleep(0.03)
+
+
 def click(window: int, x: int, y: int) -> None:
     at = x | y << 16
     for message, held in ((0x200, 0), (0x201, 1), (0x202, 0)):

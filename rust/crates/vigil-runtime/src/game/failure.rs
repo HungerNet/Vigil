@@ -27,6 +27,8 @@ pub mod entry {
     /// Minecraft 26, where the game draws Vigil's picture.
     pub const DRAW: &str = "draw";
     pub const WINDOW_MESSAGE: &str = "window-message";
+    /// Minecraft 26, where its screen tells Vigil's menu of keys and the mouse.
+    pub const INPUT: &str = "input";
     pub const CLIENT_PUMP: &str = "client-pump";
     pub const SCHEDULE_PUMP: &str = "schedule-pump";
     /// Before the game is entered: no restart, Vigil does not start.

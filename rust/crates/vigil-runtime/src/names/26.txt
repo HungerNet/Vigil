@@ -3,10 +3,18 @@
 com/mojang/blaze3d/opengl/GlTexture com/mojang/blaze3d/opengl/GlTexture com/mojang/blaze3d/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture
   glId ()I glId glId glId glId glId
 com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/renderpearl/api/pipeline/RenderPipeline net/minecraft/client/gui/GuiPipeline net/minecraft/client/gui/GuiPipeline
+com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants
+  isKeyDown (I)Z - - isKeyDown isKeyDown isKeyDown
+  isKeyDown (Lcom/mojang/blaze3d/platform/Window;I)Z isKeyDown isKeyDown - - -
 com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format
   RGBA Lcom/mojang/blaze3d/platform/NativeImage$Format; RGBA - - - -
+com/mojang/blaze3d/platform/TextInputManager - - com/mojang/blaze3d/platform/TextInputManager com/mojang/blaze3d/platform/TextInputManager com/mojang/blaze3d/platform/TextInputManager
+  startTextInput (Ljava/lang/Object;)V - - startTextInput startTextInput startTextInput
+  stopTextInput (Ljava/lang/Object;)V - - stopTextInput stopTextInput stopTextInput
 com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window
   getGuiScale ()I getGuiScale getGuiScale getGuiScale getGuiScale getGuiScale
+  getGuiScaledHeight ()I getGuiScaledHeight getGuiScaledHeight getGuiScaledHeight getGuiScaledHeight getGuiScaledHeight
+  getGuiScaledWidth ()I getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth
   getHeight ()I getHeight getHeight getHeight getHeight getHeight
   getWidth ()I getWidth getWidth getWidth getWidth getWidth
 com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder
@@ -70,6 +78,7 @@ net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/clie
   player Lnet/minecraft/client/player/LocalPlayer; player player player player player
   screen Lnet/minecraft/client/gui/screens/Screen; screen - - - -
   setScreen (Lnet/minecraft/client/gui/screens/Screen;)V setScreen - - - -
+  textInputManager ()Lcom/mojang/blaze3d/platform/TextInputManager; - - textInputManager textInputManager textInputManager
   toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager; toastManager - - - -
 net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance
   get ()Ljava/lang/Object; get get get get get
@@ -93,6 +102,15 @@ net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/compo
   allMessages Ljava/util/List; allMessages allMessages allMessages allMessages allMessages
 net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox
   getValue ()Ljava/lang/String; getValue getValue getValue getValue getValue
+net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener
+  charTyped (Lnet/minecraft/client/input/CharacterEvent;)Z charTyped charTyped charTyped charTyped charTyped
+  keyPressed (Lnet/minecraft/client/input/KeyEvent;)Z keyPressed keyPressed keyPressed keyPressed keyPressed
+  keyReleased (Lnet/minecraft/client/input/KeyEvent;)Z keyReleased keyReleased keyReleased keyReleased keyReleased
+  mouseClicked (Lnet/minecraft/client/input/MouseButtonEvent;Z)Z mouseClicked mouseClicked mouseClicked mouseClicked mouseClicked
+  mouseDragged (Lnet/minecraft/client/input/MouseButtonEvent;DD)Z mouseDragged mouseDragged mouseDragged mouseDragged mouseDragged
+  mouseMoved (DD)V mouseMoved mouseMoved mouseMoved mouseMoved mouseMoved
+  mouseReleased (Lnet/minecraft/client/input/MouseButtonEvent;)Z mouseReleased mouseReleased mouseReleased mouseReleased mouseReleased
+  mouseScrolled (DDDD)Z mouseScrolled mouseScrolled mouseScrolled mouseScrolled mouseScrolled
 net/minecraft/client/gui/components/inventory/SlotWidget - - - net/minecraft/client/gui/components/inventory/SlotWidget net/minecraft/client/gui/components/inventory/SlotWidget
   slot ()Lnet/minecraft/world/inventory/Slot; - - - slot slot
 net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager
@@ -118,6 +136,15 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft
   getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; getMenu getMenu getMenu getMenu getMenu
   hoveredSlot Lnet/minecraft/world/inventory/Slot; hoveredSlot hoveredSlot hoveredSlot - -
 net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen
+net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent
+  codepoint ()I codepoint codepoint codepoint codepoint codepoint
+net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent
+  key ()I key key key key key
+  modifiers ()I modifiers modifiers modifiers modifiers modifiers
+net/minecraft/client/input/MouseButtonEvent net/minecraft/client/input/MouseButtonEvent net/minecraft/client/input/MouseButtonEvent net/minecraft/client/input/MouseButtonEvent net/minecraft/client/input/MouseButtonEvent net/minecraft/client/input/MouseButtonEvent
+  button ()I button button button button button
+  x ()D x x x x x
+  y ()D y y y y y
 net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel
   players ()Ljava/util/List; players players players players players
 net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener

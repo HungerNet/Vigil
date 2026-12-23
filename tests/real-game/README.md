@@ -36,4 +36,7 @@ From 26.4 on the game may draw with Vulkan, and then it draws Vigil's picture as
 without OpenGL"). `--game-draws` does the same in 26.1.2 and later where the game has OpenGL: run it once with and once without, and compare
 the pictures. Such a run leaves no recording.
 
+`--game-input` takes keys, text and the mouse from the game instead of the window ([LINUX_MACOS.md](../../docs/plans/LINUX_MACOS.md), X3), as it is where
+Vigil has no hook of the window; 26.1.2 and later. The menu opens with F9 then, for what is typed in the chat goes to the game alone. No recording either.
+
 `run\1\vigil` holds Vigil's logs and the recording, `run\*.png` the pictures. The game's files belong to Mojang: never commit them.

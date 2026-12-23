@@ -24,6 +24,7 @@ use super::minecraft_util::{
     update_hypixel_server_whitelist,
 };
 use super::modern::highlight::Highlight;
+use super::modern::input::{self, Input, Keyboard};
 use super::modern::picture::{self, Picture};
 use super::players::Players;
 use super::utilities_runtime::UtilitiesRuntime;
@@ -98,6 +99,7 @@ pub struct Core {
     sampler: Players,
     highlight: Highlight,
     picture: Picture,
+    keyboard: Keyboard,
     context: ContextDetector,
     chat: ChatReader,
     utilities: UtilitiesRuntime,
@@ -203,6 +205,7 @@ impl Core {
             sampler: Players::default(),
             highlight: Highlight::default(),
             picture: Picture::default(),
+            keyboard: Keyboard::default(),
             context: ContextDetector::default(),
             chat: ChatReader::default(),
             utilities: UtilitiesRuntime::default(),
@@ -839,6 +842,9 @@ impl Runtime {
         c.last_pump_ms = now;
         c.in_pump = true;
         c.picture.begin(env, find_class, mc);
+        if input::from_the_game() {
+            c.keyboard.begin(env, find_class);
+        }
         c.pumps_in_window += 1;
         c.update_rates(now);
         c.sync_settings();
@@ -939,11 +945,38 @@ impl Runtime {
         }
         c.dispatch_alerts(env, mc);
         self.handle_menu(env, mc);
+        if input::from_the_game() {
+            self.keys_of_the_game(env, mc);
+        }
         let c = &mut self.core;
         c.ensure_hooks(env, mc);
         c.settings.tick(now);
         jni_failed(env);
         c.in_pump = false;
+    }
+
+    /// Without a hook of the window: the keys that work outside the menu, asked for with every pump.
+    fn keys_of_the_game(&mut self, env: &dyn Jni, mc: Obj) {
+        const KEYS: [&str; 5] = [
+            "ui.menuKey",
+            "utilities.autoWho.key",
+            "utilities.fastBuy.key",
+            "utilities.partyChat.key",
+            "utilities.partyQueue.key",
+        ];
+        let c = &mut self.core;
+        c.keyboard.take_text(env, mc, c.menu_on_screen);
+        if c.menu_on_screen {
+            // For the places of the mouse.
+            c.keyboard.size(env, mc);
+        }
+        let keys = KEYS.map(|key| c.settings.find(key).map_or(0, |k| k.i()));
+        // (Also with the menu open: a key that is still down when it closes was not pressed then.)
+        for vk in c.keyboard.pressed(env, mc, &keys) {
+            if !self.core.menu_on_screen {
+                self.key_outside_the_menu(vk, false);
+            }
+        }
     }
 
     fn clear_open_requests(&mut self) {
@@ -1148,21 +1181,34 @@ impl Runtime {
         if c.hwnd == 0 {
             c.hwnd = render_window;
         }
-        self.frame(render_window);
+        self.frame_in(render_window);
     }
 
     /// A frame for which the game calls Vigil, where it draws Vigil's picture (`modern/picture.rs`).
     pub fn on_game_draws(&mut self, env: &dyn Jni, mc: Obj, graphics: Obj) {
-        if self.initialized && self.core.hwnd != 0 {
-            self.frame(self.core.hwnd);
-            self.core.picture.show(env, mc, graphics);
+        if !self.initialized {
+            return;
+        }
+        let window = self.core.hwnd;
+        if input::from_the_game() {
+            let Some((w, h)) = self.core.keyboard.size(env, mc) else { return };
+            self.frame(window, w, h);
+        } else if window != 0 {
+            self.frame_in(window);
+        } else {
+            return;
+        }
+        self.core.picture.show(env, mc, graphics);
+    }
+
+    fn frame_in(&mut self, window: usize) {
+        if let Some([l, t, r, b]) = self.core.env.client_rect(window) {
+            self.frame(window, r - l, b - t);
         }
     }
 
-    fn frame(&mut self, window: usize) {
+    fn frame(&mut self, window: usize, w: i32, h: i32) {
         let c = &mut self.core;
-        let Some([l, t, r, b]) = c.env.client_rect(window) else { return };
-        let (w, h) = (r - l, b - t);
         if w <= 0 || h <= 0 {
             return;
         }
@@ -1232,6 +1278,7 @@ impl Runtime {
                 }
                 (false, 0)
             }
+            _ if input::from_the_game() => (false, 0),
             WM_KEYDOWN | WM_SYSKEYDOWN => (self.on_key_down(visible, wparam, lparam), 0),
             WM_KEYUP | WM_SYSKEYUP => {
                 if visible {
@@ -1299,6 +1346,27 @@ impl Runtime {
         }
     }
 
+    /// What the menu's screen in the game was told (`VigilInputScreen`), as `window_message` has it from Windows.
+    pub fn on_screen_input(&mut self, what: i32, number: i32, modifiers: i32, x: f64, y: f64) {
+        if !self.initialized || !self.core.menu_visible {
+            return;
+        }
+        for happened in self.core.keyboard.told(what, number, modifiers, x, y).into_iter().flatten() {
+            match happened {
+                Input::Key { vk: VK_F2 | VK_F11, down: true, .. } => {}
+                Input::Key { vk: VK_ESCAPE, down: true, .. } if !app!(self, text_input_active()) => {
+                    app!(self, request_close());
+                    return;
+                }
+                Input::Key { vk, down, ctrl, shift } => app!(self, on_key(vk, down, ctrl, shift)),
+                Input::Char(c) => app!(self, on_char(c)),
+                Input::Button { button, down, x, y } => app!(self, on_mouse_button(button, down, x, y)),
+                Input::Move { x, y } => app!(self, on_mouse_move(x, y)),
+                Input::Wheel(turns) => app!(self, on_mouse_wheel(turns)),
+            }
+        }
+    }
+
     fn on_key_down(&mut self, visible: bool, wparam: usize, lparam: isize) -> bool {
         let vk = self.resolve_virtual_key(wparam, lparam);
         if visible {
@@ -1316,8 +1384,12 @@ impl Runtime {
             app!(self, on_key(vk, true, ctrl, shift));
             return true;
         }
+        self.key_outside_the_menu(vk, lparam & (1 << 30) != 0)
+    }
+
+    /// A key that went down while the menu is closed. Whether Vigil took it.
+    fn key_outside_the_menu(&mut self, vk: i32, repeat: bool) -> bool {
         let mut screen_open = self.core.screen_open;
-        let repeat = lparam & (1 << 30) != 0;
         let menu_key = self.core.settings.find("ui.menuKey").map(|k| k.i());
         if menu_key == Some(vk) {
             self.core.env.with_current_env(&mut |env: &dyn Jni| {

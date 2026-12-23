@@ -1,14 +1,15 @@
 //! `src/game/mc.{h,cpp}`: member resolution by MCP and obfuscated names, chat output, sounds and screens. In a 1.21.11 the calls that ask or
 //! tell the game something go to [`modern`].
 
-use super::bytecode::{VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN};
+use super::bytecode::{VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN};
 use super::class_finder::find_class;
 use super::jvm::{globals, jstring_to_utf8};
 use super::modern::client::Client;
+use super::modern::input;
 use crate::{log, names};
 use std::ffi::CStr;
 use std::sync::Mutex;
-use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
+use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
 
 fn rlog(m: &str) {
     log::write(b"runtime", m.as_bytes());
@@ -111,7 +112,9 @@ pub fn modern(env: &dyn Jni) -> Option<Client> {
 
 /// The menu's screen: its class's name, and the class as Java has it.
 fn menu_screen_class() -> (&'static CStr, &'static str, &'static [u8]) {
-    if names::is_modern() {
+    if input::from_the_game() {
+        (c"VigilInputScreen", "VigilInputScreen", VIGIL_INPUT_SCREEN)
+    } else if names::is_modern() {
         (c"VigilModernScreen", "VigilModernScreen", VIGIL_MODERN_SCREEN)
     } else {
         (c"VigilMenuScreen", "VigilMenuScreen", VIGIL_MENU_SCREEN)
@@ -204,6 +207,14 @@ fn load_vigil_menu_screen_class(env: &dyn Jni) -> Obj {
     if cls.is_null() {
         rlog(&format!("menu screen load failed: {called} was not defined or found"));
         return Obj::NULL;
+    }
+    if input::from_the_game() {
+        let native = Native { name: c"nativeInput", sig: c"(IIIDD)V", fn_ptr: input::native() };
+        if env.register_natives(cls, &[native]) != 0 || jni_failed(env) {
+            rlog(&format!("menu screen load failed: {called} takes no native method"));
+            env.delete_local_ref(cls);
+            return Obj::NULL;
+        }
     }
     let g = env.new_global_ref(cls);
     *MENU_SCREEN_CLASS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = g;

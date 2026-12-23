@@ -1,6 +1,7 @@
 # Linux and macOS (ROADMAP.md, step 9)
 
-Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**: a plan and its first piece, on branch `next-linux`.
+Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 is done; X2 compiles and its
+tests run on GitHub's Linux computer; X3 is written.
 
 ## The idea
 
@@ -66,6 +67,14 @@ the texts are equally wide up to rounding.
 | X4 | The library for Linux: `JNI_OnLoad`, the network, sounds and folders through Java | `play.py` in Fabric under Linux (Windows' own Linux, or GitHub's computer with a virtual screen) |
 | X5 | The mod's file with three libraries: Windows, Linux, macOS (both processors in one) | `mod_checks.py` on each system |
 | X6 | macOS | A person with a Mac. GitHub's Macs can compile it and run the tests, but not show the game |
+
+**X3 as it is written** ([input.rs](../../rust/crates/vigil-runtime/src/game/modern/input.rs), [VigilInputScreen.java](../../java/src/VigilInputScreen.java)): the menu's
+screen passes on keys, text, buttons, places and the wheel; the menu's key and the utilities' shortcuts are asked for with every pump; from 26.3 on the game has to be
+asked for text while the menu is open. On Windows the switch is the variable `VIGIL_INPUT_FROM_GAME`, only together with `VIGIL_DATA_DIR`. Still missing without a hook:
+
+* `/vigil` typed in the chat: the game sends it to the server. The mod can stop that (X4), at the place where the game sends a command.
+* Fast Buy, which hears clicks in the shop.
+* The pointer's shapes over text and buttons.
 
 X3 is worth having on Windows by itself: it needs no hook of the window, which other overlays also hook.
 **Not before** 26.4 works on Windows (step 8): the drawing is the same, and it has never run yet.
