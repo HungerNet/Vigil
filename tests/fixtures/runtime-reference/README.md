@@ -25,4 +25,10 @@ the manifest says fails.
 runtime did. An intended change of behaviour needs a review of what changes in the tapes, and a new recording
 that says in this file which runtime made it (docs/VALIDATION.md §17).
 
+**What Vigil does differently since**, by a line in the tape's header; a tape without the line is replayed as the
+C++ runtime did it:
+
+* `contextEndsWithWorld` (after 1.0-dev.36): a change of the world ends the game the sidebar showed. The C++ runtime
+  went on with it for up to 0.5 s, and its diagnostics report counted a match more for each world change in that time.
+
 **Not here**: tapes of a real game. Those hold names and chat, so they stay on the machine that recorded them.

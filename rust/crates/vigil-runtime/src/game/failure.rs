@@ -7,8 +7,8 @@
 //! The probe plants panics (V14) with `VIGIL_PROBE_PANIC=<entry>`: every call of that entry panics. It
 //! is read only with `VIGIL_DATA_DIR` set (a private data folder: a probe or a replay, G8). The two steps
 //! before the game is entered read it too (`start`, `initialize`): their failure is a failed start.
-//! `inside-pump[-n]` is one panic in the middle of the pump's `n`th frame: a real one leaves work half done, and
-//! the restart must still bring the runtime back.
+//! `inside-<entry>[-n]` is one panic in the middle of the entry's work ([`plant_inside`]), the `n`th time it gets
+//! there: a real one leaves work half done, and the restart must still bring the runtime back.
 
 use crate::game::runtime;
 use crate::log;
@@ -54,12 +54,12 @@ pub fn planted() -> Option<&'static str> {
         .as_deref()
 }
 
-/// Plants `inside-pump[-n]`, once; called in the middle of each of the pump's frames.
-pub fn plant_inside_pump() {
-    static FRAME: AtomicU32 = AtomicU32::new(0);
-    let Some(at) = planted().and_then(|p| p.strip_prefix("inside-pump")) else { return };
+/// Plants `inside-<name>[-n]`, once; called in the middle of the entry `name`'s work.
+pub fn plant_inside(name: &str) {
+    static TIMES: AtomicU32 = AtomicU32::new(0);
+    let Some(at) = planted().and_then(|p| p.strip_prefix("inside-")?.strip_prefix(name)) else { return };
     let at = at.strip_prefix('-').and_then(|n| n.parse().ok()).unwrap_or(1);
-    if FRAME.fetch_add(1, Ordering::Relaxed) + 1 == at {
+    if TIMES.fetch_add(1, Ordering::Relaxed) + 1 == at {
         panic!("planted by the probe");
     }
 }

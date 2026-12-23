@@ -13,6 +13,10 @@
 //! (`diagnostics.runtime`, `diagnostics.jniShadow`). They are in its counts, its saved settings and what the
 //! interface was told, so its replay declares them ([`old_switches`]); nothing reads them. Vigil itself never
 //! does: there they are unknown keys, kept and written back (`tests/settings_and_traces.rs`).
+//!
+//! A tape whose header does not say `contextEndsWithWorld` (up to 1.0-dev.36) holds what the engine was told then: after
+//! a world change the old world's context, until the next sidebar was read. Its replay does the same
+//! ([`context_ends_with_world`]).
 
 use crate::env::Platform;
 use crate::game::{bootstrap, runtime, world_render};
@@ -33,6 +37,15 @@ static OLD_SWITCHES: AtomicBool = AtomicBool::new(false);
 /// Whether the registry declares the two removed switches (module docs): never outside a replay.
 pub(crate) fn old_switches() -> bool {
     OLD_SWITCHES.load(Ordering::Relaxed)
+}
+
+/// The replayed tape's build told the engine the old world's context until the new world's sidebar was read (up to
+/// 1.0-dev.36). Set by [`run`] only.
+static CONTEXT_STAYS: AtomicBool = AtomicBool::new(false);
+
+/// Whether a world change ends the context the engine is told: always, but for the replay of an older tape.
+pub(crate) fn context_ends_with_world() -> bool {
+    !CONTEXT_STAYS.load(Ordering::Relaxed)
 }
 
 /// The builds that declared them: up to 1.0-dev.34.
@@ -256,6 +269,7 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
         crate::ui_host::set_identity(&v, &b);
     }
     OLD_SWITCHES.store(had_old_switches(tape.header_field("vigil").as_deref()), Ordering::Relaxed);
+    CONTEXT_STAYS.store(tape.header_field("contextEndsWithWorld").is_none(), Ordering::Relaxed);
     paths::set_override(Some(data.clone()));
     record::set_data_root(&data);
     // The replay's own stops unwind quietly; any other panic is reported as the runtime's.
