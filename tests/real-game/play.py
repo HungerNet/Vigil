@@ -367,8 +367,8 @@ class Play:
             return self.check(False, "there is a recording")
         for job in (["check", tape], ["replay", tape, "--work", self.work / "replay"]):
             p = subprocess.run([harness, *job], capture_output=True, text=True, encoding="utf-8", errors="replace")
-            last = (p.stdout + p.stderr).strip().splitlines()
-            self.check(p.returncode == 0, f"{job[0]}: {last[0] if last else 'no answer'}")
+            said = (p.stdout + p.stderr).strip().splitlines() or ["no answer"]
+            self.check(p.returncode == 0, f"{job[0]}: " + (said[0] if p.returncode == 0 else "\n".join(said[:40])))
         return None
 
 
@@ -406,7 +406,9 @@ def main() -> int:
     extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
     clients = [Client(n, launch, java, work / "classes", work, extra) for n in (1, 2)]
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": True, "alerts.trial": True,
-                "highlight.enabled": True}
+                "highlight.enabled": True,
+                # (What these checks measured is in detections.log then.)
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "velocity")}}
     (clients[0].data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
     play = Play(clients[0], clients[1], work)
     stop = threading.Event()
