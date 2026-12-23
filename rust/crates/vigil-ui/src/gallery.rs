@@ -16,6 +16,7 @@
 //! `A` `left|center|right`, `K` a button kind, `L` a string of `|`-separated options, `P` the rest of
 //! the line as x y pairs. Controls keep their value across frames under their id, as a page would.
 
+use crate::draw::Texture;
 use crate::font::{Align, TextStyle, type_};
 use crate::gfx::{Color, Point, Rect, pt};
 use crate::icons::{Icon, draw_icon, draw_logo};
@@ -632,7 +633,7 @@ pub fn run(
         }
         ui.end_frame();
         ui.r.end();
-        ui.fonts.collect();
+        ui.fonts.collect(&mut ui.r);
         if scene.captures.contains(&f) {
             capture(f, ui);
         }
@@ -706,8 +707,8 @@ fn call(ui: &mut Ui, st: &mut State, c: &Call, texture: u32) {
         "offset" => ui.r.push_offset(f(0), f(1)),
         "unoffset" => ui.r.pop_offset(),
         "backdrop" => ui.r.backdrop(f(0), f(1), col(2)),
-        "image" => ui.r.image(texture, rect(0), f(4), f(5), f(6), f(7), col(8)),
-        "disc" => ui.r.image_disc(texture, f(0), f(1), f(2), f(3), f(4), f(5), f(6), col(7)),
+        "image" => ui.r.image(Texture::Host(texture), rect(0), f(4), f(5), f(6), f(7), col(8)),
+        "disc" => ui.r.image_disc(Texture::Host(texture), f(0), f(1), f(2), f(3), f(4), f(5), f(6), col(7)),
         "text" => {
             let al = match a[3] {
                 Val::Align(v) => v,

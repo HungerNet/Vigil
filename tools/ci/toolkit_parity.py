@@ -1,28 +1,26 @@
 #!/usr/bin/env python3
 """Toolkit references (RUST_PLAN P7B, P7C completion; P7C_COMPLETION_PLAN.md §4.2): the Rust UI toolkit
-draws what the C++ toolkit drew, byte for byte.
+draws what it drew when the references were recorded, byte for byte.
 
 Every gallery scene (tests/fixtures/ui/gallery/*.scene, the language in rust/crates/vigil-ui/src/gallery.rs)
-is rendered by `vigil-preview --gallery` with the vigil-ui crate under every theme and at each scale into
-an offscreen framebuffer, and the SHA-1 of every raw RGBA capture must equal the frozen one in
-tests/fixtures/ui-reference/gallery.json. Until 1.0-dev.28 the C++ toolkit's gallery interpreter rendered
-every case beside it; P7C-1 removed that interpreter with the C++ widgets, and before it did, every C++
-capture was frozen (each identical to the Rust one). There is no
-tolerance; a difference is a failure (P7B_PLAN.md §2.2, V1). First, every hostile scene of
+is rendered by `vigil-preview --gallery` with the vigil-ui crate under every theme and at each scale. The
+captures are drawn in memory (vigil_ui::soft), the same on every computer, and the SHA-1 of each must equal
+the one in tests/fixtures/ui-reference/gallery.json. Where there is a graphics card (--both, the default) its
+captures must also be close to them; it draws while OpenGL is as a game may leave it (shaders, buffers, clip planes on ...),
+and every value must be as before afterwards (`--busy`, docs/plans/DRAWING.md D2). The preview checks both. Hosted runners
+have no graphics card (--soft). First, every hostile scene of
 tests/fixtures/ui/hostile-scenes.txt must be refused: exit 1 with a message and nothing written (V7).
-
-Digests are exact only on the renderer they were frozen on (the references name it). On another
-renderer the captures are only checked to exist with the frozen sizes, and --anchor records that
-renderer's digests (P7C_COMPLETION_PLAN.md §4.3).
 
   python tools/ci/toolkit_parity.py --rust build/cargo/release/vigil-preview.exe \\
       --scenes tests/fixtures/ui/gallery --work toolkit-parity
 
 --themes (default 0-8) and --scales (default 1,1.5) choose the matrix; --png also writes the renderings as PNGs for review. Exit 0
-identical, 1 a difference, 2 a tool or scene failed, 77 no OpenGL framebuffer objects (CTest skips).
+identical, 1 a difference, 2 a tool or scene failed. --record writes the references: after an intended change of
+the look, once the pictures (--png) were looked at.
 """
 
 import argparse
+import concurrent.futures
 import glob
 import hashlib
 import json
@@ -64,14 +62,9 @@ def hostile_scenes(path):
     return out[1:]  # out[0] is the notes before the first separator
 
 
-def renderer_of(text):
-    m = re.search(r"^renderer (.*?)\s*$", text, re.M)
-    return m.group(1) if m else None
-
-
-def render(exe, scene, theme, scale, d, png):
+def render(exe, scene, theme, scale, d, png, options):
     os.makedirs(d)
-    cmd = [exe, "--gallery", scene, "--theme", str(theme), "--scale", scale, "--raw", os.path.join(d, "out.rgba")]
+    cmd = [exe, "--gallery", scene, "--theme", str(theme), "--scale", scale, "--raw", os.path.join(d, "out.rgba")] + options
     if png:
         cmd += ["--png", os.path.join(d, "out.png")]
     rc, text = run(cmd)
@@ -90,18 +83,31 @@ def main():
     ap.add_argument("--scenes", required=True, help="directory of *.scene files")
     ap.add_argument("--work", required=True, help="output directory (recreated)")
     ap.add_argument("--reference", default=DEFAULT_REFERENCE)
-    ap.add_argument("--anchor", action="store_true", help="record this renderer's digests")
+    ap.add_argument("--record", action="store_true", help="write the references from this run")
     ap.add_argument("--themes", default="0-8")
     ap.add_argument("--scales", default="1,1.5")
+    ap.add_argument("--soft", action="store_true", help="in memory only, without the graphics card")
     ap.add_argument("--png", action="store_true", help="also write PNGs for review")
+    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 4))
     args = ap.parse_args()
+    if not args.soft:
+        rc = check(args)
+        if rc != 77:
+            return rc
+        print("toolkit parity: no graphics card with OpenGL framebuffers here: drawn in memory only")
+        args.soft = True
+    return check(args)
 
+
+def check(args):
     scenes = sorted(glob.glob(os.path.join(args.scenes, "*.scene")))
     if not scenes:
         print(f"toolkit parity: no scenes in {args.scenes}")
         return 2
     shutil.rmtree(args.work, ignore_errors=True)
     os.makedirs(args.work)
+
+    options = ["--soft"] if args.soft else ["--both", "--busy"]
 
     # V7: every hostile scene is refused — exit 1 with a message, nothing written.
     hostile = hostile_scenes(os.path.join(os.path.dirname(os.path.normpath(args.scenes)), "hostile-scenes.txt"))
@@ -112,9 +118,8 @@ def main():
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
         raw = os.path.join(hdir, f"{k:02d}-out.rgba")
-        rc, msg = run([args.rust, "--gallery", path, "--raw", raw])
+        rc, msg = run([args.rust, "--gallery", path, "--raw", raw] + options)
         if rc == 77:
-            print(f"toolkit parity: skipped — {msg or 'no framebuffer objects'}")
             return 77
         if rc != 1 or not msg or glob.glob(raw[: -len(".rgba")] + "*"):
             print(f"toolkit parity: hostile scene {k:02d} not refused (exit {rc}, {msg!r}):\n{text}")
@@ -123,26 +128,33 @@ def main():
 
     with open(args.reference, encoding="utf-8") as f:
         ref = json.load(f)
-    results, renderer = {}, None
-    differences = 0
-    for scene in scenes:
-        name = os.path.splitext(os.path.basename(scene))[0]
-        for theme in themes(args.themes):
-            for scale in [s.strip() for s in args.scales.split(",")]:
-                case = f"{name}-t{theme}-s{scale}"
-                rc, text, caps = render(args.rust, scene, theme, scale, os.path.join(args.work, case), args.png)
-                if rc == 77:
-                    print(f"toolkit parity: skipped — {text or 'no framebuffer objects'}")
-                    return 77
-                if rc != 0 or not caps:
-                    print(f"toolkit parity: {case}: failed (exit {rc}): {text}")
-                    return 2
-                renderer = renderer or renderer_of(text)
-                for f, (digest, size) in caps.items():
-                    results[f"{case}/{f}"] = (digest, size)
-    renderer = renderer or "?"
+    cases = [(scene, theme, scale) for scene in scenes for theme in themes(args.themes)
+             for scale in [s.strip() for s in args.scales.split(",")]]
 
-    digests = ref["renderers"].get(renderer)
+    def one(case):
+        scene, theme, scale = case
+        name = f"{os.path.splitext(os.path.basename(scene))[0]}-t{theme}-s{scale}"
+        return name, *render(args.rust, scene, theme, scale, os.path.join(args.work, name), args.png, options)
+
+    results, differences = {}, 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
+        for name, rc, text, caps in ex.map(one, cases):
+            if rc != 0 or not caps:
+                print(f"toolkit parity: {name}: failed (exit {rc}): {text}")
+                ex.shutdown(cancel_futures=True)
+                return 2
+            for f, capture in caps.items():
+                results[f"{name}/{f}"] = capture
+    if args.record:
+        for key, (digest, size) in results.items():
+            ref["captures"][key], ref["sizes"][key] = digest, size
+        for part in ("captures", "sizes"):
+            ref[part] = dict(sorted(ref[part].items()))
+        with open(args.reference, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(ref, f, indent=1)
+            f.write("\n")
+        print(f"toolkit parity: recorded {len(results)} captures")
+
     for key, (digest, size) in sorted(results.items()):
         if key not in ref["sizes"]:
             print(f"toolkit parity: {key}: not in the references")
@@ -150,27 +162,16 @@ def main():
         elif ref["sizes"][key] != size:
             print(f"toolkit parity: {key}: {size} bytes instead of {ref['sizes'][key]}")
             differences += 1
-        elif digests is not None and digests.get(key) != digest:
-            print(f"toolkit parity: {key}: the capture differs from the frozen C++ capture")
+        elif ref["captures"].get(key) != digest:
+            print(f"toolkit parity: {key}: the capture differs from the frozen one")
             differences += 1
     full = args.themes == "0-8" and args.scales == "1,1.5"
     missing = sorted(set(ref["sizes"]) - set(results)) if full else []
     for key in missing:
         print(f"toolkit parity: {key}: frozen but not rendered")
     differences += len(missing)
-    print(f"toolkit parity: {len(scenes)} scenes, {len(results)} captures on {renderer}"
-          + ("" if digests is not None else " (no frozen digests for this renderer: sizes only)")
-          + f"; {differences} differences")
-    if args.anchor:
-        if differences:
-            print("toolkit parity: not anchored")
-            return 1
-        ref["renderers"][renderer] = {k: v[0] for k, v in sorted(results.items())}
-        with open(args.reference, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(ref, f, indent=1)
-            f.write("\n")
-        print(f"toolkit parity: anchored {len(results)} digests for {renderer}")
-        return 0
+    print(f"toolkit parity: {len(scenes)} scenes, {len(results)} captures "
+          f"{'in memory only' if args.soft else 'in memory and on the graphics card'}; {differences} differences")
     return 1 if differences else 0
 
 

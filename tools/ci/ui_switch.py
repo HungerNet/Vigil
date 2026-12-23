@@ -24,7 +24,7 @@ driver, as Vigil.dll runs it (`vigil-app-preview`):
 
   python tools/ci/ui_switch.py --preview build/cargo/release/vigil-app-preview.exe --work ui-switch
 
-Exit 0 all hold, 1 one does not, 77 no OpenGL framebuffer objects (CTest skips).
+Exit 0 all hold, 1 one does not. Without a graphics card (hosted runners; --soft) it draws in memory.
 """
 
 import argparse
@@ -52,6 +52,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--preview", required=True)
     ap.add_argument("--work", required=True)
+    ap.add_argument("--soft", action="store_true", help="draw in memory, without the graphics card")
     args = ap.parse_args()
     shutil.rmtree(args.work, ignore_errors=True)
     os.makedirs(args.work)
@@ -60,15 +61,17 @@ def main():
     def preview(name, extra, shot=True):
         d = os.path.join(args.work, name)
         os.makedirs(d)
-        cmd = [args.preview, "--fixed-clock", "--require-fbo", "--data", os.path.join(d, "data")]
+        cmd = [args.preview, "--fixed-clock", *(["--soft"] if args.soft else []), "--data", os.path.join(d, "data")]
         if shot:
             cmd += ["--shot", os.path.join(d, "shot.png")]
         rc, out = run(cmd + extra)
         with open(os.path.join(d, "out.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write(out)
-        if rc == 77:
-            print("ui switch: skipped - no framebuffer objects")
-            sys.exit(77)
+        if rc == 77 and not args.soft:
+            print("ui switch: no graphics card with OpenGL framebuffers here: drawn in memory only")
+            args.soft = True
+            shutil.rmtree(d)
+            return preview(name, extra, shot)
         log = read(os.path.join(d, "data", "runtime.log")) + read(os.path.join(d, "data", "vigil.log"))
         return rc, out, log, os.path.join(d, "data")
 

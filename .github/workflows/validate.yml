@@ -93,9 +93,8 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      # CMakeLists.txt says what each test compares. The interface's and the launcher's frames are skipped
-      # without framebuffer objects (this runner has a software OpenGL 1.1); the probe game follows Vigil's
-      # real-time timers and has a job of its own.
+      # CMakeLists.txt says what each test compares. The interface's and the launcher's frames are drawn in memory
+      # (this runner has a software OpenGL 1.1); the probe game follows Vigil's real-time timers and has a job of its own.
       - name: Tests and parity instruments (every CTest but the probe game)
         run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|probe_overlay|ends|failure|perf|probe_gl)$"
 
@@ -225,8 +224,7 @@ jobs:
     needs: build
     runs-on: windows-latest
     timeout-minutes: 30
-    # Hosted runners have only a software OpenGL 1.1 driver; renders are recorded but cannot block
-    # a release until the job has proven stable (docs/VALIDATION.md §CI).
+    # For looking at: the pictures are compared by the CTests of the build job (docs/VALIDATION.md §14, §15).
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -239,7 +237,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
           foreach ($page in 'overview','players','records','checks','utilities','settings','status') {
-            $p = Start-Process -FilePath ./harness/cargo/release/vigil-app-preview.exe -ArgumentList '--shot', "shots/$page.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
+            $p = Start-Process -FilePath ./harness/cargo/release/vigil-app-preview.exe -ArgumentList '--soft', '--shot', "shots/$page.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
             if ($p.ExitCode -ne 0 -or -not (Test-Path "shots/$page.png")) { throw "Rendering $page failed (exit $($p.ExitCode))." }
           }
       - uses: actions/upload-artifact@v4

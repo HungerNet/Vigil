@@ -75,13 +75,16 @@ What follows from it:
 
 The interface produces lists of triangles, text and clip rectangles instead of calling OpenGL. Small back ends draw them.
 
-* **Back ends**: old OpenGL (1.8.9), modern OpenGL, and one for Vulkan. The Vulkan one is decided by a trial, in this order: hand the
-  triangles to the game's own renderer (one way for OpenGL, Vulkan and all three systems), else hook Vulkan's present call.
+* **Back ends**: old OpenGL (1.8.9), modern OpenGL, and one for Vulkan. The Vulkan one is decided by a trial in a running 26 version
+  (step 8), in this order: hand the triangles to the game's own renderer (one way for OpenGL, Vulkan and all three systems), else hook
+  Vulkan's present call.
   A window of its own over the game is the last resort: it does not work over exclusive full screen or on Linux under Wayland,
   which the game prefers since 26.3.
-* **A software back end for the tests**: hosted runners have no usable OpenGL, so today no page is compared there (TECH_DEBT).
-* **Speed**: each shape is a call of its own today. A list is one call for many shapes, and an unchanged one can be reused.
-* **Proof**: on 1.8.9 every frozen frame stays equal, pixel for pixel. `runtime_perf` gets faster, never slower.
+* **A back end that draws in memory, for the tests**: hosted runners have no usable OpenGL, so no page was compared there.
+* **Speed**: each shape was a call of its own. A list is one call for many shapes.
+* **Proof**: the first version equal to every frozen frame, pixel for pixel. After that the frames drawn in memory are the reference:
+  equal on every computer, and what a graphics card draws must be close to them. Small differences in how things look are fine
+  (decided 2026-12-23); in what Vigil detects none are. No page gets slower. Results: [DRAWING.md](docs/plans/DRAWING.md).
 * The world highlight moves later (step 6, the first modern version): boxes projected onto the screen need no renderer of their own.
 
 ### Step 2: first start and interface
@@ -259,7 +262,7 @@ The mod is not a program that Windows checks at its start, so it does not need o
 
 | Where | Today | Gain |
 |---|---|---|
-| Drawing | One OpenGL call sequence per shape; 0.9 ms per frame in the test game, its own drawing included | The largest: step 1 |
+| Drawing | One OpenGL call sequence per shape until 1.0-dev.36 | Step 1: Overview from 7.9 to 2.9 ms per frame (preview) |
 | Reading the game | One call into Java per value, for every player, 20 times a second | Read a player in one call, or skip what no active check needs: with step 5 |
 | `vigil-ffi` | Values are packed, checked, copied and unpacked between two Rust parts | Less code more than speed: step 4 |
 | The detection engine | 0.2 to 0.4 ms per game tick with 15 players (preview) | Little: leave it alone |
@@ -271,7 +274,7 @@ Each is measured before and after; a change that brings nothing measurable is dr
 
 | Risk | Answer |
 |---|---|
-| No clean way to draw under Vulkan | The trial is part of step 1, before anything is built on it |
+| No clean way to draw under Vulkan | A trial at the beginning of step 8, before anything is built on it |
 | More combinations than can be tested | Two levels of support (step 8) |
 | Mojang removes OpenGL, or renames things | Names and renderers are data and back ends; each new version has a check that lists what is missing |
 | False alerts in a new version | "Trial" never alerts; "On" needs recordings of honest play |

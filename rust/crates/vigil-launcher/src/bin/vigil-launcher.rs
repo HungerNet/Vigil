@@ -177,7 +177,7 @@ fn run_window() {
         std::thread::sleep(Duration::from_millis(if snap.finished { 16 } else { 12 }));
     }
     quit.store(true, Ordering::SeqCst);
-    fonts.release_graphics();
+    fonts.release_graphics(&mut renderer);
     renderer.release_resources();
     sys::wglMakeCurrent(0, 0);
     sys::wglDeleteContext(rc);

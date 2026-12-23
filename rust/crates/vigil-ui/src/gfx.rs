@@ -1,12 +1,15 @@
-//! `src/ui/gfx.*` (removed at the P8 completion): the immediate-mode 2D renderer on fixed-function OpenGL, ported expression for
-//! expression so that it issues the C++ renderer's GL calls with the same values (P7B_PLAN.md §2.2).
+//! The 2D renderer: shapes, clipping and images as anti-aliased triangles, written into a list (`draw`) that a back end draws
+//! when the frame ends (`gl1`; docs/plans/DRAWING.md). Ported expression for expression from the C++ `src/ui/gfx.*` (P7B_PLAN.md
+//! §2.2), so the triangles are the ones it drew.
 //!
 //! Coordinates are in density-independent units ("dp"); the renderer converts to device pixels with a
-//! global scale so every edge can be anti-aliased with an exact 1 px feather. It saves and restores all
-//! GL state it touches because it draws inside another application's frame.
+//! global scale so every edge can be anti-aliased with an exact 1 px feather.
 
 use crate::cpp::{clampf, clampi, maxf, minf};
-use crate::sys::*;
+use std::rc::Rc;
+use std::sync::Mutex;
+
+use crate::draw::{Backend, Clip, Command, DrawList, Format, Frame, Shape, Texture, TextureId, TextureOp, Vertex};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Color {
@@ -125,6 +128,8 @@ impl Rect {
     }
 }
 
+const PI: f32 = std::f32::consts::PI;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {
     pub x: f32,
@@ -135,8 +140,49 @@ pub const fn pt(x: f32, y: f32) -> Point {
     Point { x, y }
 }
 
-/// The renderer (`Renderer`).
+/// The sines and cosines of the points on arcs, kept by the number of points: a page asks for the same few thousands of times.
 #[derive(Debug, Default)]
+struct Arcs {
+    corners: Vec<Option<Rc<[[f32; 2]]>>>,
+    circles: Vec<Option<Rc<[[f32; 2]]>>>,
+}
+
+impl Arcs {
+    fn get(kept: &mut Vec<Option<Rc<[[f32; 2]]>>>, seg: i32, make: impl FnOnce() -> Vec<[f32; 2]>) -> Rc<[[f32; 2]]> {
+        let i = seg as usize;
+        if kept.len() <= i {
+            kept.resize(i + 1, None);
+        }
+        Rc::clone(kept[i].get_or_insert_with(|| make().into()))
+    }
+
+    /// The four corners of a rounded rectangle, `seg + 1` points each: cosine and sine.
+    fn corners(&mut self, seg: i32) -> Rc<[[f32; 2]]> {
+        Arcs::get(&mut self.corners, seg, || {
+            let starts = [3.141_592_65_f32, 4.712_388_98, 0.0, 1.570_796_33];
+            let angle = |c: usize, i: i32| starts[c] + 1.570_796_33_f32 * i as f32 / seg as f32;
+            (0..4).flat_map(|c| (0..=seg).map(move |i| angle(c, i))).map(|a| [a.cos(), a.sin()]).collect()
+        })
+    }
+
+    /// A circle, `seg + 1` points, the last on the first.
+    fn circle(&mut self, seg: i32) -> Rc<[[f32; 2]]> {
+        Arcs::get(&mut self.circles, seg, || {
+            (0..=seg).map(|i| 6.283_185_3_f32 * i as f32 / seg as f32).map(|a| [a.cos(), a.sin()]).collect()
+        })
+    }
+}
+
+type MakeBackend = Box<dyn Fn() -> Box<dyn Backend> + Send>;
+static MAKE_BACKEND: Mutex<Option<MakeBackend>> = Mutex::new(None);
+
+/// What every renderer made from now on draws with.
+pub fn set_backend(make: impl Fn() -> Box<dyn Backend> + Send + 'static) {
+    *MAKE_BACKEND.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(make));
+}
+
+/// The renderer (`Renderer`).
+#[derive(Debug)]
 pub struct Renderer {
     pixel_w: i32,
     pixel_h: i32,
@@ -148,20 +194,57 @@ pub struct Renderer {
     offsets: Vec<Point>,
     alpha: f32,
     active: bool,
-    saved_program: i32,
-    saved_draw_fbo: i32,
-    saved_read_fbo: i32,
-    saved_active_tex: i32,
-    saved_unpack_pbo: i32,
-    saved_array_buf: i32,
-    blur_tex: [u32; 3],
-    blur_w: i32,
-    blur_h: i32,
+    to_window: bool,
+    list: DrawList,
+    /// The colour of the corners to come, `alpha` applied.
+    current: [f32; 4],
+    /// The clip of the shapes to come.
+    clip_px: Option<Clip>,
+    glyphs: Texture,
+    textures: Vec<TextureOp>,
+    texture_ids: u32,
+    arcs: Arcs,
+    backend: Box<dyn Backend>,
+}
+
+impl Default for Renderer {
+    fn default() -> Renderer {
+        Renderer::new()
+    }
 }
 
 impl Renderer {
+    /// Draws with old OpenGL, or with what `set_backend` chose.
     pub fn new() -> Renderer {
-        Renderer { scale: 1.0, alpha: 1.0, ..Default::default() }
+        let make = MAKE_BACKEND.lock().unwrap_or_else(|e| e.into_inner());
+        Renderer::with_backend(match make.as_ref() {
+            Some(make) => make(),
+            None => Box::new(crate::gl1::Gl1::default()),
+        })
+    }
+
+    pub fn with_backend(backend: Box<dyn Backend>) -> Renderer {
+        Renderer {
+            pixel_w: 0,
+            pixel_h: 0,
+            scale: 1.0,
+            ox: 0.0,
+            oy: 0.0,
+            clips: Vec::new(),
+            alphas: Vec::new(),
+            offsets: Vec::new(),
+            alpha: 1.0,
+            active: false,
+            to_window: false,
+            list: DrawList::default(),
+            current: [0.0; 4],
+            clip_px: None,
+            glyphs: Texture::None,
+            textures: Vec::new(),
+            texture_ids: 0,
+            arcs: Arcs::default(),
+            backend,
+        }
     }
 
     pub fn scale(&self) -> f32 {
@@ -197,104 +280,41 @@ impl Renderer {
 
     // ── Frame lifecycle ──────────────────────────────────────────────────────────────────────
 
+    /// Starts a frame. Nothing is drawn, and nothing of the graphics state read or changed, before `end`.
     pub fn begin(&mut self, pixel_width: i32, pixel_height: i32, scale: f32, force_default_framebuffer: bool) {
-        ext_load();
         self.pixel_w = pixel_width.max(1);
         self.pixel_h = pixel_height.max(1);
         self.scale = maxf(0.25, scale);
+        self.to_window = force_default_framebuffer;
+        self.reset();
+        self.active = true;
+    }
+
+    fn reset(&mut self) {
         self.clips.clear();
         self.alphas.clear();
         self.offsets.clear();
         self.alpha = 1.0;
         self.ox = 0.0;
         self.oy = 0.0;
-
-        glPushAttrib(ALL_ATTRIB_BITS);
-        glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
-        self.saved_program = get_integer(CURRENT_PROGRAM);
-        self.saved_draw_fbo = get_integer(DRAW_FRAMEBUFFER_BINDING);
-        self.saved_read_fbo = get_integer(READ_FRAMEBUFFER_BINDING);
-        self.saved_active_tex = get_integer(ACTIVE_TEXTURE);
-        self.saved_unpack_pbo = get_integer(PIXEL_UNPACK_BUFFER_BINDING);
-        self.saved_array_buf = get_integer(ARRAY_BUFFER_BINDING);
-        while glGetError() != NO_ERROR {}
-
-        use_program(0);
-        if force_default_framebuffer {
-            bind_framebuffer(FRAMEBUFFER, 0);
-        }
-        bind_buffer(PIXEL_UNPACK_BUFFER, 0);
-        bind_buffer(ARRAY_BUFFER, 0);
-        for unit in (0..=3u32).rev() {
-            active_texture(TEXTURE0 + unit);
-            glDisable(TEXTURE_2D);
-            glMatrixMode(TEXTURE);
-            glPushMatrix();
-            glLoadIdentity();
-        }
-        glMatrixMode(PROJECTION);
-        glPushMatrix();
-        glLoadIdentity();
-        glOrtho(0.0, f64::from(self.pixel_w), f64::from(self.pixel_h), 0.0, -1.0, 1.0);
-        glMatrixMode(MODELVIEW);
-        glPushMatrix();
-        glLoadIdentity();
-
-        glViewport(0, 0, self.pixel_w, self.pixel_h);
-        for cap in [
-            DEPTH_TEST,
-            CULL_FACE,
-            LIGHTING,
-            FOG,
-            ALPHA_TEST,
-            STENCIL_TEST,
-            SCISSOR_TEST,
-            COLOR_LOGIC_OP,
-            POLYGON_OFFSET_FILL,
-            TEXTURE_GEN_S,
-            TEXTURE_GEN_T,
-            LINE_SMOOTH,
-            POLYGON_SMOOTH,
-            COLOR_MATERIAL,
-        ] {
-            glDisable(cap);
-        }
-        glDepthMask(FALSE);
-        glColorMask(TRUE, TRUE, TRUE, TRUE);
-        glShadeModel(SMOOTH);
-        glPolygonMode(FRONT_AND_BACK, FILL);
-        glEnable(BLEND);
-        glBlendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA);
-        glPixelStorei(UNPACK_ALIGNMENT, 1);
-        glPixelStorei(UNPACK_ROW_LENGTH, 0);
-        glTexEnvi(TEXTURE_ENV, TEXTURE_ENV_MODE, MODULATE as i32);
-        self.active = true;
+        self.clip_px = None;
+        self.list.clear();
     }
 
+    /// Draws the frame.
     pub fn end(&mut self) {
         if !self.active {
             return;
         }
-        glMatrixMode(MODELVIEW);
-        glPopMatrix();
-        glMatrixMode(PROJECTION);
-        glPopMatrix();
-        for unit in (0..=3u32).rev() {
-            active_texture(TEXTURE0 + unit);
-            glMatrixMode(TEXTURE);
-            glPopMatrix();
-        }
-        glMatrixMode(MODELVIEW);
-        active_texture(if self.saved_active_tex != 0 { self.saved_active_tex as u32 } else { TEXTURE0 });
-        bind_buffer(ARRAY_BUFFER, self.saved_array_buf as u32);
-        bind_buffer(PIXEL_UNPACK_BUFFER, self.saved_unpack_pbo as u32);
-        bind_framebuffer(DRAW_FRAMEBUFFER, self.saved_draw_fbo as u32);
-        bind_framebuffer(READ_FRAMEBUFFER, self.saved_read_fbo as u32);
-        use_program(self.saved_program);
-        glPopClientAttrib();
-        glPopAttrib();
-        while glGetError() != NO_ERROR {}
         self.active = false;
+        self.backend.draw(&Frame {
+            width: self.pixel_w,
+            height: self.pixel_h,
+            to_window: self.to_window,
+            list: &self.list,
+            textures: &self.textures,
+        });
+        self.textures.clear();
     }
 
     /// Whether a frame is open (`begin` ran, `end` has not).
@@ -302,45 +322,55 @@ impl Renderer {
         self.active
     }
 
-    /// The frame was abandoned part-way (P7C: a panic caught at the C ABI): ends a primitive that may
-    /// be open, then restores everything `begin` saved — the host's GL state is what it was before the
-    /// frame. Outside a frame it does nothing.
+    /// The frame was abandoned part-way (P7C: a panic caught at the C ABI): nothing of it is drawn. Its texture changes wait
+    /// for the next frame. Outside a frame it does nothing.
     pub fn abort_frame(&mut self) {
-        if !self.active {
-            return;
+        if self.active {
+            self.active = false;
+            self.reset();
         }
-        // Outside glBegin/glEnd this sets GL_INVALID_OPERATION, which `end` clears.
-        glEnd();
-        self.clips.clear();
-        self.alphas.clear();
-        self.offsets.clear();
-        self.end();
     }
 
+    /// Gives back what the back end holds (the graphics context is about to go).
     pub fn release_resources(&mut self) {
-        for t in &mut self.blur_tex {
-            if *t != 0 {
-                delete_texture(*t);
-            }
-            *t = 0;
-        }
-        self.blur_w = 0;
-        self.blur_h = 0;
+        self.backend.release(&self.textures);
+        self.textures.clear();
+    }
+
+    // ── Textures ─────────────────────────────────────────────────────────────────────────────
+
+    /// A texture of the toolkit's own, there from the next `end` on. `pixels` holds all of it.
+    pub fn create_texture(&mut self, w: i32, h: i32, format: Format, pixels: Vec<u8>) -> TextureId {
+        assert!(
+            pixels.len() == (w.max(0) as usize) * (h.max(0) as usize) * format.bytes(),
+            "texture data of the wrong size"
+        );
+        self.texture_ids += 1;
+        let id = TextureId(self.texture_ids);
+        self.textures.push(TextureOp::Create { id, w, h, format, pixels });
+        id
+    }
+
+    /// New contents for a part of a texture of `Format::Alpha`.
+    pub fn update_texture(&mut self, id: TextureId, x: i32, y: i32, w: i32, h: i32, pixels: Vec<u8>) {
+        assert!(pixels.len() == (w.max(0) as usize) * (h.max(0) as usize), "texture data of the wrong size");
+        self.textures.push(TextureOp::Update { id, x, y, w, h, pixels });
+    }
+
+    pub fn delete_texture(&mut self, id: TextureId) {
+        self.textures.push(TextureOp::Delete { id });
     }
 
     // ── State stacks ─────────────────────────────────────────────────────────────────────────
 
-    fn apply_clip(&self) {
-        let Some(c) = self.clips.last() else {
-            glDisable(SCISSOR_TEST);
-            return;
-        };
-        glEnable(SCISSOR_TEST);
-        let x0 = (c.x * self.scale).floor() as i32;
-        let y0 = (c.y * self.scale).floor() as i32;
-        let x1 = (c.r() * self.scale).ceil() as i32;
-        let y1 = (c.b() * self.scale).ceil() as i32;
-        glScissor(x0, self.pixel_h - y1, (x1 - x0).max(0), (y1 - y0).max(0));
+    fn apply_clip(&mut self) {
+        self.clip_px = self.clips.last().map(|c| {
+            let x0 = (c.x * self.scale).floor() as i32;
+            let y0 = (c.y * self.scale).floor() as i32;
+            let x1 = (c.r() * self.scale).ceil() as i32;
+            let y1 = (c.b() * self.scale).ceil() as i32;
+            Clip { x: x0, y: y0, w: (x1 - x0).max(0), h: (y1 - y0).max(0) }
+        });
     }
 
     pub fn push_clip(&mut self, r: Rect) {
@@ -383,58 +413,76 @@ impl Renderer {
 
     // ── Primitives ───────────────────────────────────────────────────────────────────────────
 
-    fn vertex(&self, x: f32, y: f32) {
-        glVertex2f((x + self.ox) * self.scale, (y + self.oy) * self.scale);
+    fn open(&mut self) {
+        self.list.open();
     }
 
-    fn color(&self, c: &Color) {
-        glColor4f(c.r, c.g, c.b, c.a * self.alpha);
+    fn close(&mut self, shape: Shape) {
+        self.list.close(shape, Texture::None, self.clip_px);
     }
 
-    fn contour(&self, r: &Rect, radius: f32, delta: f32, out: &mut Vec<Point>) {
+    fn vertex(&mut self, x: f32, y: f32) {
+        self.vertex_uv(x, y, 0.0, 0.0);
+    }
+
+    fn vertex_uv(&mut self, x: f32, y: f32, u: f32, v: f32) {
+        let pos = [(x + self.ox) * self.scale, (y + self.oy) * self.scale];
+        self.list.vertices.push(Vertex { pos, uv: [u, v], color: self.current });
+    }
+
+    fn color(&mut self, c: &Color) {
+        self.current = [c.r, c.g, c.b, c.a * self.alpha];
+    }
+
+    fn contour(&mut self, r: &Rect, radius: f32, delta: f32, out: &mut Vec<Point>) {
         out.clear();
         let rad = maxf(0.0, minf(radius, minf(r.w, r.h) * 0.5));
         let seg = clampi((rad * self.scale * 0.45) as i32 + 3, 3, 24);
         let rr = maxf(0.0, rad + delta);
         let (x0, x1, y0, y1) = (r.x + rad, r.r() - rad, r.y + rad, r.b() - rad);
         let centers = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-        let starts = [3.141_592_65_f32, 4.712_388_98, 0.0, 1.570_796_33];
-        for c in 0..4 {
-            for i in 0..=seg {
-                let a = starts[c] + 1.570_796_33_f32 * i as f32 / seg as f32;
-                out.push(pt(centers[c][0] + a.cos() * rr, centers[c][1] + a.sin() * rr));
-            }
+        let arcs = self.arcs.corners(seg);
+        for (c, points) in arcs.chunks_exact(seg as usize + 1).enumerate() {
+            out.extend(points.iter().map(|[cos, sin]| pt(centers[c][0] + cos * rr, centers[c][1] + sin * rr)));
         }
     }
 
-    fn fill_contour_aa(&self, inner: &[Point], outer: &[Point], r: &Rect, top: Color, bottom: Color, horizontal: bool) {
-        let color_at = |p: &Point, a: f32| {
+    fn fill_contour_aa(
+        &mut self,
+        inner: &[Point],
+        outer: &[Point],
+        r: &Rect,
+        top: Color,
+        bottom: Color,
+        horizontal: bool,
+    ) {
+        let color_at = |to: &mut Renderer, p: &Point, a: f32| {
             let mut t = if horizontal { (p.x - r.x) / maxf(1e-3, r.w) } else { (p.y - r.y) / maxf(1e-3, r.h) };
             t = clampf(t, 0.0, 1.0);
             let mut c = top.mix(&bottom, t);
             c.a *= a;
-            self.color(&c);
+            to.color(&c);
         };
-        glBegin(TRIANGLE_FAN);
-        color_at(&pt(r.cx(), r.cy()), 1.0);
+        self.open();
+        color_at(self, &pt(r.cx(), r.cy()), 1.0);
         self.vertex(r.cx(), r.cy());
         for p in inner {
-            color_at(p, 1.0);
+            color_at(self, p, 1.0);
             self.vertex(p.x, p.y);
         }
-        color_at(&inner[0], 1.0);
+        color_at(self, &inner[0], 1.0);
         self.vertex(inner[0].x, inner[0].y);
-        glEnd();
-        glBegin(TRIANGLE_STRIP);
+        self.close(Shape::Fan);
+        self.open();
         for i in 0..=inner.len() {
             let a = inner[i % inner.len()];
             let b = outer[i % outer.len()];
-            color_at(&a, 1.0);
+            color_at(self, &a, 1.0);
             self.vertex(a.x, a.y);
-            color_at(&b, 0.0);
+            color_at(self, &b, 0.0);
             self.vertex(b.x, b.y);
         }
-        glEnd();
+        self.close(Shape::Strip);
     }
 
     pub fn rect(&mut self, r: Rect, c: Color) {
@@ -442,12 +490,12 @@ impl Renderer {
             return;
         }
         self.color(&c);
-        glBegin(QUADS);
+        self.open();
         self.vertex(r.x, r.y);
         self.vertex(r.r(), r.y);
         self.vertex(r.r(), r.b());
         self.vertex(r.x, r.b());
-        glEnd();
+        self.close(Shape::Quads);
     }
 
     pub fn round_rect(&mut self, r: Rect, radius: f32, c: Color) {
@@ -480,32 +528,28 @@ impl Renderer {
         if r.w <= 0.0 || r.h <= 0.0 {
             return;
         }
-        let mut c = c;
-        let mut wpx = width * self.scale;
-        if wpx < 1.0 {
-            c.a *= wpx;
-            wpx = 1.0;
-        }
+        let (hw, _, _, c) = self.stroke(width, c);
         let f = 0.5 / self.scale;
-        let w = wpx / self.scale;
-        let (mut c0, mut c1, mut c2, mut c3) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        self.contour(&r, radius, -w - f, &mut c0);
-        self.contour(&r, radius, -w + f, &mut c1);
-        self.contour(&r, radius, -f, &mut c2);
-        self.contour(&r, radius, f, &mut c3);
-        let strip = |a: &[Point], aa: f32, b: &[Point], ab: f32| {
-            glBegin(TRIANGLE_STRIP);
-            for i in 0..=a.len() {
-                self.color(&c.alpha(aa));
-                self.vertex(a[i % a.len()].x, a[i % a.len()].y);
-                self.color(&c.alpha(ab));
-                self.vertex(b[i % b.len()].x, b[i % b.len()].y);
+        self.rings(&r, radius, [(-2.0 * hw - f, 0.0), (-2.0 * hw + f, 1.0), (-f, 1.0), (f, 0.0)], c);
+    }
+
+    /// Outlines around a rounded rectangle, one outside the other, the colour blending from each to the next: how far
+    /// each is from its edge, and how much of the colour it has.
+    fn rings<const N: usize>(&mut self, r: &Rect, radius: f32, rings: [(f32, f32); N], c: Color) {
+        let outlines = rings.map(|(delta, _)| {
+            let mut points = Vec::new();
+            self.contour(r, radius, delta, &mut points);
+            points
+        });
+        let n = outlines[0].len();
+        self.open();
+        for k in 0..=n {
+            for (outline, (_, a)) in outlines.iter().zip(rings) {
+                self.color(&c.alpha(a));
+                self.vertex(outline[k % n].x, outline[k % n].y);
             }
-            glEnd();
-        };
-        strip(&c0, 0.0, &c1, 1.0);
-        strip(&c1, 1.0, &c2, 1.0);
-        strip(&c2, 1.0, &c3, 0.0);
+        }
+        self.close(Shape::Rows(N as u32));
     }
 
     pub fn shadow(&mut self, r0: Rect, radius: f32, blur: f32, c: Color, offset_y: f32, spread: f32) {
@@ -514,67 +558,47 @@ impl Renderer {
             self.round_rect(r, radius, c);
             return;
         }
-        const STEPS: usize = 7;
-        let mut rings: Vec<Vec<Point>> = vec![Vec::new(); STEPS + 1];
-        let mut alphas = [0f32; STEPS + 1];
-        for i in 0..=STEPS {
-            let t = i as f32 / STEPS as f32;
-            self.contour(&r, radius + blur * 0.5, -blur * 0.5 + t * blur, &mut rings[i]);
-            let s = t * t * (3.0 - 2.0 * t);
-            alphas[i] = 1.0 - s;
+        let mut core = Vec::new();
+        self.contour(&r, radius + blur * 0.5, -blur * 0.5, &mut core);
+        self.open();
+        self.color(&c);
+        for p in &core {
+            self.vertex(p.x, p.y);
         }
-        {
-            let inn = &rings[0];
-            let core = r.inset(blur * 0.5);
-            glBegin(TRIANGLE_FAN);
-            self.color(&c);
-            self.vertex(core.cx(), core.cy());
-            for p in inn {
-                self.vertex(p.x, p.y);
-            }
-            self.vertex(inn[0].x, inn[0].y);
-            glEnd();
-        }
-        for i in 0..STEPS {
-            let a = &rings[i];
-            let b = &rings[i + 1];
-            glBegin(TRIANGLE_STRIP);
-            for k in 0..=a.len() {
-                self.color(&c.alpha(alphas[i]));
-                self.vertex(a[k % a.len()].x, a[k % a.len()].y);
-                self.color(&c.alpha(alphas[i + 1]));
-                self.vertex(b[k % b.len()].x, b[k % b.len()].y);
-            }
-            glEnd();
-        }
+        self.close(Shape::Fan);
+        let ring = |i: usize| {
+            let t = i as f32 / 7.0;
+            (-blur * 0.5 + t * blur, 1.0 - t * t * (3.0 - 2.0 * t))
+        };
+        self.rings(&r, radius + blur * 0.5, [0, 1, 2, 3, 4, 5, 6, 7].map(ring), c);
     }
 
     pub fn circle(&mut self, cx: f32, cy: f32, radius: f32, c: Color) {
         if radius <= 0.0 {
             return;
         }
-        let seg = clampi((radius * self.scale * 0.9) as i32 + 12, 12, 128);
+        // Eight corners are round enough for a dot of up to four pixels.
+        let rpx = radius * self.scale;
+        let seg = if rpx <= 2.0 { 8 } else { clampi((rpx * 0.9) as i32 + 12, 12, 128) };
         let f = 0.5 / self.scale;
         let ri = maxf(0.0, radius - f);
         let ro = radius + f;
-        glBegin(TRIANGLE_FAN);
+        self.open();
         self.color(&c);
         self.vertex(cx, cy);
-        for i in 0..=seg {
-            let a = 6.283_185_3_f32 * i as f32 / seg as f32;
-            self.vertex(cx + a.cos() * ri, cy + a.sin() * ri);
+        let arc = self.arcs.circle(seg);
+        for [ca, sa] in arc.iter() {
+            self.vertex(cx + ca * ri, cy + sa * ri);
         }
-        glEnd();
-        glBegin(TRIANGLE_STRIP);
-        for i in 0..=seg {
-            let a = 6.283_185_3_f32 * i as f32 / seg as f32;
-            let (ca, sa) = (a.cos(), a.sin());
+        self.close(Shape::Fan);
+        self.open();
+        for [ca, sa] in arc.iter() {
             self.color(&c);
             self.vertex(cx + ca * ri, cy + sa * ri);
             self.color(&c.alpha(0.0));
             self.vertex(cx + ca * ro, cy + sa * ro);
         }
-        glEnd();
+        self.close(Shape::Strip);
     }
 
     pub fn ring(&mut self, cx: f32, cy: f32, radius: f32, width: f32, c: Color) {
@@ -591,40 +615,53 @@ impl Renderer {
         let seg = clampi((radius * self.scale * span * 0.35) as i32 + 6, 6, 256);
         let f = 0.5 / self.scale;
         let hw = width * 0.5;
-        let (r0, r1, r2, r3) = (radius - hw - f, radius - hw + f, radius + hw - f, radius + hw + f);
+        // Thinner than a pixel: the full colour only on the middle line.
+        let full = maxf(0.0, hw - f);
+        let radii = [radius - hw - f, radius - full, radius + full, radius + hw + f];
         let p = |rr: f32, a: f32| pt(cx + a.sin() * rr, cy - a.cos() * rr);
-        let strip = |ra: f32, aa: f32, rb: f32, ab: f32| {
-            glBegin(TRIANGLE_STRIP);
-            for i in 0..=seg {
-                let a = a0 + span * i as f32 / seg as f32;
-                let (q0, q1) = (p(ra, a), p(rb, a));
-                self.color(&c.alpha(aa));
-                self.vertex(q0.x, q0.y);
-                self.color(&c.alpha(ab));
-                self.vertex(q1.x, q1.y);
-            }
-            glEnd();
-        };
-        strip(maxf(0.0, r0), 0.0, maxf(0.0, r1), 1.0);
-        if r2 > r1 {
-            strip(r1, 1.0, r2, 1.0);
+        self.open();
+        for i in 0..=seg {
+            let a = a0 + span * i as f32 / seg as f32;
+            self.row(radii.map(|r| p(maxf(0.0, r), a)), c);
         }
-        strip(r2, 1.0, r3, 0.0);
+        self.close(Shape::Rows(4));
         if round_caps && span < 6.28 {
-            let s = p(radius, a0);
-            let e = p(radius, a1);
-            self.circle(s.x, s.y, hw, c);
-            self.circle(e.x, e.y, hw, c);
+            let inward = pt(-a0.sin(), a0.cos());
+            self.sector(p(radius, a0), inward, PI, full, hw + f, c);
+            let outward = pt(a1.sin(), -a1.cos());
+            self.sector(p(radius, a1), outward, PI, full, hw + f, c);
         }
     }
 
-    pub fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, width: f32, c: Color, round_caps: bool) {
-        let (dx, dy) = (x1 - x0, y1 - y0);
-        let len = (dx * dx + dy * dy).sqrt();
-        if len < 1e-5 {
-            return;
+    /// A round end or joint of a line: from its middle `at` in the direction `from`, turned by `turn` (radians, clockwise
+    /// on the screen).
+    fn sector(&mut self, at: Point, from: Point, turn: f32, inn: f32, o: f32, c: Color) {
+        let around = if o * self.scale <= 2.5 { 8.0 } else { minf(o * self.scale * 0.9 + 12.0, 128.0) };
+        let steps = maxf(1.0, (around * turn.abs() / (2.0 * PI)).ceil()) as i32;
+        self.open();
+        for i in 0..=steps {
+            let a = turn * i as f32 / steps as f32;
+            let d = pt(from.x * a.cos() - from.y * a.sin(), from.x * a.sin() + from.y * a.cos());
+            self.color(&c);
+            self.vertex(at.x, at.y);
+            self.vertex(at.x + d.x * inn, at.y + d.y * inn);
+            self.color(&c.alpha(0.0));
+            self.vertex(at.x + d.x * o, at.y + d.y * o);
         }
-        let mut c = c;
+        self.close(Shape::Rows(3));
+    }
+
+    /// Four corners across a line: nothing, the full colour, the full colour, nothing.
+    fn row(&mut self, p: [Point; 4], c: Color) {
+        for (p, a) in p.iter().zip([0.0, 1.0, 1.0, 0.0]) {
+            self.color(&c.alpha(a));
+            self.vertex(p.x, p.y);
+        }
+    }
+
+    /// How a line of this width is drawn: half its width, where the full colour ends and where nothing is left (from
+    /// its middle, dp), and its colour. A line thinner than a pixel is a paler one of a pixel.
+    fn stroke(&self, width: f32, mut c: Color) -> (f32, f32, f32, Color) {
         let mut wpx = width * self.scale;
         if wpx < 1.0 {
             c.a *= wpx;
@@ -632,42 +669,89 @@ impl Renderer {
         }
         let hw = wpx * 0.5 / self.scale;
         let f = 0.5 / self.scale;
-        let (ux, uy) = (dx / len, dy / len);
-        let (nx, ny) = (-uy, ux);
-        let o = hw + f;
-        let inn = maxf(0.0, hw - f);
-        let ex = if round_caps { 0.0 } else { f };
-        let (ax, ay, bx, by) = (x0 - ux * ex, y0 - uy * ex, x1 + ux * ex, y1 + uy * ex);
-        glBegin(TRIANGLE_STRIP);
-        self.color(&c.alpha(0.0));
-        self.vertex(ax - nx * o, ay - ny * o);
-        self.vertex(bx - nx * o, by - ny * o);
-        self.color(&c);
-        self.vertex(ax - nx * inn, ay - ny * inn);
-        self.vertex(bx - nx * inn, by - ny * inn);
-        self.vertex(ax + nx * inn, ay + ny * inn);
-        self.vertex(bx + nx * inn, by + ny * inn);
-        self.color(&c.alpha(0.0));
-        self.vertex(ax + nx * o, ay + ny * o);
-        self.vertex(bx + nx * o, by + ny * o);
-        glEnd();
-        if round_caps {
-            self.circle(x0, y0, hw, c);
-            self.circle(x1, y1, hw, c);
-        }
+        (hw, maxf(0.0, hw - f), hw + f, c)
     }
 
-    pub fn polyline(&mut self, pts: &[Point], width: f32, c: Color, closed: bool) {
-        if pts.len() < 2 {
+    pub fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, width: f32, c: Color, round_caps: bool) {
+        if round_caps {
+            return self.polyline(&[pt(x0, y0), pt(x1, y1)], width, c, false);
+        }
+        let (dx, dy) = (x1 - x0, y1 - y0);
+        let len = (dx * dx + dy * dy).sqrt();
+        if len < 1e-5 {
             return;
         }
-        for i in 0..pts.len() - 1 {
-            self.line(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, width, c, true);
+        let (_, inn, o, c) = self.stroke(width, c);
+        let (ux, uy) = (dx / len, dy / len);
+        let ex = 0.5 / self.scale;
+        self.open();
+        for (x, y) in [(x0 - ux * ex, y0 - uy * ex), (x1 + ux * ex, y1 + uy * ex)] {
+            self.row([-o, -inn, inn, o].map(|d| pt(x - uy * d, y + ux * d)), c);
         }
-        if closed {
-            let (b, f) = (pts[pts.len() - 1], pts[0]);
-            self.line(b.x, b.y, f.x, f.y, width, c, true);
+        self.close(Shape::Rows(4));
+    }
+
+    /// Lines from point to point, with round ends. One band as long as it turns gently; a round joint at a sharp turn.
+    pub fn polyline(&mut self, pts: &[Point], width: f32, c: Color, closed: bool) {
+        let near = |a: &Point, b: &Point, d: f32| {
+            let (x, y) = (a.x - b.x, a.y - b.y);
+            (x * x + y * y).sqrt() * self.scale <= d
+        };
+        let mut p: Vec<Point> = Vec::with_capacity(pts.len());
+        for q in pts {
+            if p.last().is_none_or(|l| !near(l, q, 0.1)) {
+                p.push(*q);
+            }
         }
+        while closed && p.len() > 2 && near(&p[0], &p[p.len() - 1], 0.1) {
+            p.pop();
+        }
+        let n = p.len();
+        if n < 2 {
+            return;
+        }
+        let closed = closed && n > 2;
+        let (_, inn, o, c) = self.stroke(width, c);
+        let parts = if closed { n } else { n - 1 };
+        let direction = |i: usize| {
+            let (a, b) = (p[i], p[(i + 1) % n]);
+            let (x, y) = (b.x - a.x, b.y - a.y);
+            let len = (x * x + y * y).sqrt();
+            pt(x / len, y / len)
+        };
+        let d: Vec<Point> = (0..parts).map(direction).collect();
+        // Across the joint of two parts: the side both edges meet on. None: the turn is sharp (more than 37 degrees).
+        let joint = |a: Point, b: Point| {
+            let cos = a.x * b.x + a.y * b.y;
+            (cos > 0.8).then(|| pt(-(a.y + b.y) / (1.0 + cos), (a.x + b.x) / (1.0 + cos)))
+        };
+        let across = |at: Point, side: Point| [-o, -inn, inn, o].map(|k| pt(at.x + side.x * k, at.y + side.y * k));
+        let square = |i: usize| pt(-d[i].y, d[i].x);
+        let start = if closed { joint(d[parts - 1], d[0]) } else { None };
+        if !closed {
+            self.sector(p[0], square(0), PI, inn, o, c);
+        }
+        self.open();
+        self.row(across(p[0], start.unwrap_or(square(0))), c);
+        for i in 0..parts {
+            let end = p[(i + 1) % n];
+            let gentle = if closed || i + 1 < parts { joint(d[i], d[(i + 1) % parts]) } else { None };
+            self.row(across(end, gentle.unwrap_or(square(i))), c);
+            if gentle.is_none() {
+                self.close(Shape::Rows(4));
+                // The end of the line, or the outer side of the turn.
+                let (a, b) = (d[i], d[(i + 1) % parts]);
+                let last = !closed && i + 1 == parts;
+                let turn = if last { PI } else { (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y) };
+                let outer = if turn >= 0.0 { pt(a.y, -a.x) } else { square(i) };
+                self.sector(end, outer, turn, inn, o, c);
+                self.open();
+                if i + 1 < parts {
+                    self.row(across(end, square(i + 1)), c);
+                }
+            }
+        }
+        self.close(Shape::Rows(4));
     }
 
     /// A simple polygon, any winding.
@@ -685,7 +769,7 @@ impl Renderer {
         // Ear clipping.
         let mut idx: Vec<usize> = (0..n).collect();
         self.color(&c);
-        glBegin(TRIANGLES);
+        self.open();
         let mut guard = 0;
         while idx.len() > 3 && {
             let g = guard;
@@ -730,7 +814,7 @@ impl Renderer {
                 self.vertex(pts[k].x, pts[k].y);
             }
         }
-        glEnd();
+        self.close(Shape::Triangles);
 
         // Feathered outline using per-vertex miter normals.
         let f = 0.75 / self.scale;
@@ -757,59 +841,52 @@ impl Renderer {
             let len = minf(f / d, f * 3.0);
             outer[i] = pt(p1.x + m.x * len, p1.y + m.y * len);
         }
-        glBegin(TRIANGLE_STRIP);
+        self.open();
         for i in 0..=n {
             self.color(&c);
             self.vertex(pts[i % n].x, pts[i % n].y);
             self.color(&c.alpha(0.0));
             self.vertex(outer[i % n].x, outer[i % n].y);
         }
-        glEnd();
+        self.close(Shape::Strip);
     }
 
     pub fn area_under(&mut self, pts: &[Point], baseline: f32, top: Color, bottom: Color) {
         if pts.len() < 2 {
             return;
         }
-        glBegin(TRIANGLE_STRIP);
+        self.open();
         for p in pts {
             self.color(&top);
             self.vertex(p.x, p.y);
             self.color(&bottom);
             self.vertex(p.x, baseline);
         }
-        glEnd();
+        self.close(Shape::Strip);
     }
 
     pub fn diamond(&mut self, cx: f32, cy: f32, radius: f32, c: Color) {
         self.polygon(&[pt(cx, cy - radius), pt(cx + radius, cy), pt(cx, cy + radius), pt(cx - radius, cy)], c);
     }
 
-    /// An RGBA texture region drawn into `r` (dp); texture parameters are never modified.
-    pub fn image(&mut self, texture: u32, r: Rect, u0: f32, v0: f32, u1: f32, v1: f32, tint: Color) {
-        if texture == 0 {
+    /// A texture region drawn into `r` (dp).
+    pub fn image(&mut self, texture: Texture, r: Rect, u0: f32, v0: f32, u1: f32, v1: f32, tint: Color) {
+        if texture == Texture::Host(0) {
             return;
         }
-        glEnable(TEXTURE_2D);
-        glBindTexture(TEXTURE_2D, texture);
         self.color(&tint);
-        glBegin(QUADS);
-        glTexCoord2f(u0, v0);
-        self.vertex(r.x, r.y);
-        glTexCoord2f(u1, v0);
-        self.vertex(r.r(), r.y);
-        glTexCoord2f(u1, v1);
-        self.vertex(r.r(), r.b());
-        glTexCoord2f(u0, v1);
-        self.vertex(r.x, r.b());
-        glEnd();
-        glDisable(TEXTURE_2D);
+        self.open();
+        self.vertex_uv(r.x, r.y, u0, v0);
+        self.vertex_uv(r.r(), r.y, u1, v0);
+        self.vertex_uv(r.r(), r.b(), u1, v1);
+        self.vertex_uv(r.x, r.b(), u0, v1);
+        self.list.close(Shape::Quads, texture, self.clip_px);
     }
 
     /// The texture region mapped onto a disc.
     pub fn image_disc(
         &mut self,
-        texture: u32,
+        texture: Texture,
         cx: f32,
         cy: f32,
         radius: f32,
@@ -819,76 +896,46 @@ impl Renderer {
         v1: f32,
         tint: Color,
     ) {
-        if texture == 0 || radius <= 0.0 {
+        if texture == Texture::Host(0) || radius <= 0.0 {
             return;
         }
         let seg = clampi((radius * self.scale * 0.9) as i32 + 16, 16, 96);
         let (um, vm) = ((u0 + u1) * 0.5, (v0 + v1) * 0.5);
         let (uh, vh) = ((u1 - u0) * 0.5, (v1 - v0) * 0.5);
-        glEnable(TEXTURE_2D);
-        glBindTexture(TEXTURE_2D, texture);
         self.color(&tint);
-        glBegin(TRIANGLE_FAN);
-        glTexCoord2f(um, vm);
-        self.vertex(cx, cy);
+        self.open();
+        self.vertex_uv(cx, cy, um, vm);
         for i in 0..=seg {
             let a = 6.283_185_3_f32 * i as f32 / seg as f32;
             let (ca, sa) = (a.cos(), a.sin());
-            glTexCoord2f(um + ca * uh, vm + sa * vh);
-            self.vertex(cx + ca * radius, cy + sa * radius);
+            self.vertex_uv(cx + ca * radius, cy + sa * radius, um + ca * uh, vm + sa * vh);
         }
-        glEnd();
-        glDisable(TEXTURE_2D);
+        self.list.close(Shape::Fan, texture, self.clip_px);
     }
 
-    pub fn begin_glyphs(&mut self, texture: u32, c: Color) {
-        glEnable(TEXTURE_2D);
-        glBindTexture(TEXTURE_2D, texture);
+    pub fn begin_glyphs(&mut self, texture: TextureId, c: Color) {
+        self.glyphs = Texture::Own(texture);
         self.color(&c);
-        glBegin(QUADS);
+        self.open();
     }
 
     pub fn glyph(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, u0: f32, v0: f32, u1: f32, v1: f32) {
         let (ox, oy) = (self.ox * self.scale, self.oy * self.scale);
-        glTexCoord2f(u0, v0);
-        glVertex2f(x0 + ox, y0 + oy);
-        glTexCoord2f(u1, v0);
-        glVertex2f(x1 + ox, y0 + oy);
-        glTexCoord2f(u1, v1);
-        glVertex2f(x1 + ox, y1 + oy);
-        glTexCoord2f(u0, v1);
-        glVertex2f(x0 + ox, y1 + oy);
+        let (x0, y0, x1, y1) = (x0 + ox, y0 + oy, x1 + ox, y1 + oy);
+        let color = self.current;
+        self.list.vertices.extend([
+            Vertex { pos: [x0, y0], uv: [u0, v0], color },
+            Vertex { pos: [x1, y0], uv: [u1, v0], color },
+            Vertex { pos: [x1, y1], uv: [u1, v1], color },
+            Vertex { pos: [x0, y1], uv: [u0, v1], color },
+        ]);
     }
 
     pub fn end_glyphs(&mut self) {
-        glEnd();
-        glDisable(TEXTURE_2D);
+        self.list.close(Shape::Quads, self.glyphs, self.clip_px);
     }
 
     // ── Backdrop blur ────────────────────────────────────────────────────────────────────────
-
-    fn ensure_blur_targets(&mut self) {
-        if self.blur_tex[0] != 0 && self.blur_w == self.pixel_w && self.blur_h == self.pixel_h {
-            return;
-        }
-        self.release_resources();
-        self.blur_w = self.pixel_w;
-        self.blur_h = self.pixel_h;
-        self.blur_tex = gen_textures3();
-        let sizes = [
-            [self.pixel_w, self.pixel_h],
-            [(self.pixel_w / 4).max(1), (self.pixel_h / 4).max(1)],
-            [(self.pixel_w / 10).max(1), (self.pixel_h / 10).max(1)],
-        ];
-        for i in 0..3 {
-            glBindTexture(TEXTURE_2D, self.blur_tex[i]);
-            glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, LINEAR);
-            glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, LINEAR);
-            glTexParameteri(TEXTURE_2D, TEXTURE_WRAP_S, CLAMP_TO_EDGE);
-            glTexParameteri(TEXTURE_2D, TEXTURE_WRAP_T, CLAMP_TO_EDGE);
-            tex_image_2d(RGB, sizes[i][0], sizes[i][1], RGB, None);
-        }
-    }
 
     /// Frosted backdrop: blurs what is already on screen, then tints it.
     pub fn backdrop(&mut self, amount: f32, blur_strength: f32, tint: Color) {
@@ -897,52 +944,7 @@ impl Renderer {
             return;
         }
         if blur_strength > 0.01 {
-            self.ensure_blur_targets();
-            let (w0, h0) = (self.pixel_w, self.pixel_h);
-            let (w1, h1) = ((w0 / 4).max(1), (h0 / 4).max(1));
-            let (w2, h2) = ((w0 / 10).max(1), (h0 / 10).max(1));
-            glDisable(SCISSOR_TEST);
-            let ph = self.pixel_h;
-            let draw_into = |tex: u32, tex_w: i32, tex_h: i32, w: i32, h: i32, alpha: f32, off_u: f32, off_v: f32| {
-                glEnable(TEXTURE_2D);
-                glBindTexture(TEXTURE_2D, tex);
-                glColor4f(1.0, 1.0, 1.0, alpha);
-                let du = off_u / tex_w as f32;
-                let dv = off_v / tex_h as f32;
-                let y0 = (ph - h) as f32;
-                glBegin(QUADS);
-                glTexCoord2f(0.0 + du, 1.0 + dv);
-                glVertex2f(0.0, y0);
-                glTexCoord2f(1.0 + du, 1.0 + dv);
-                glVertex2f(w as f32, y0);
-                glTexCoord2f(1.0 + du, 0.0 + dv);
-                glVertex2f(w as f32, ph as f32);
-                glTexCoord2f(0.0 + du, 0.0 + dv);
-                glVertex2f(0.0, ph as f32);
-                glEnd();
-                glDisable(TEXTURE_2D);
-            };
-            let taps = [[-0.75f32, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]];
-            let bt = self.blur_tex;
-            glBindTexture(TEXTURE_2D, bt[0]);
-            glCopyTexSubImage2D(TEXTURE_2D, 0, 0, 0, 0, 0, w0, h0);
-            for (i, t) in taps.iter().enumerate() {
-                draw_into(bt[0], w0, h0, w1, h1, 1.0 / (i as f32 + 1.0), t[0] * 2.0, t[1] * 2.0);
-            }
-            glBindTexture(TEXTURE_2D, bt[1]);
-            glCopyTexSubImage2D(TEXTURE_2D, 0, 0, 0, 0, 0, w1, h1);
-            for (i, t) in taps.iter().enumerate() {
-                draw_into(bt[1], w1, h1, w2, h2, 1.0 / (i as f32 + 1.0), t[0], t[1]);
-            }
-            glBindTexture(TEXTURE_2D, bt[2]);
-            glCopyTexSubImage2D(TEXTURE_2D, 0, 0, 0, 0, 0, w2, h2);
-            draw_into(bt[0], w0, h0, w0, h0, 1.0, 0.0, 0.0);
-            let strength = clampf(blur_strength, 0.0, 1.0) * amount;
-            for (i, t) in taps.iter().enumerate() {
-                let a = (strength * 0.25) / maxf(1e-4, 1.0 - (3 - i as i32) as f32 * strength * 0.25);
-                draw_into(bt[2], w2, h2, w0, h0, a, t[0] * 0.5, t[1] * 0.5);
-            }
-            self.apply_clip();
+            self.list.commands.push(Command::Blur { strength: clampf(blur_strength, 0.0, 1.0) * amount });
         }
         let full = Rect::new(0.0, 0.0, self.width(), self.height());
         self.rect(full, tint.alpha(amount));
@@ -958,43 +960,4 @@ fn inside_triangle(p: &Point, a: &Point, b: &Point, c: &Point) -> bool {
     let neg = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
     let pos = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
     !(neg && pos)
-}
-
-/// `glx::createTextureRGBA`: nearest filtering, clamped (pixel art such as generated faces).
-pub fn create_texture_rgba(w: i32, h: i32, pixels: &[u8]) -> u32 {
-    let tex = gen_texture();
-    glBindTexture(TEXTURE_2D, tex);
-    glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-    glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
-    glTexParameteri(TEXTURE_2D, TEXTURE_WRAP_S, CLAMP_TO_EDGE);
-    glTexParameteri(TEXTURE_2D, TEXTURE_WRAP_T, CLAMP_TO_EDGE);
-    glPixelStorei(UNPACK_ALIGNMENT, 1);
-    tex_image_2d(RGBA, w, h, RGBA, Some(pixels));
-    tex
-}
-
-/// `glx::createFramebuffer`: an RGBA texture attached to a new framebuffer, bound; 0 without FBOs.
-pub fn create_framebuffer(w: i32, h: i32) -> (u32, u32) {
-    ext_load();
-    if !has_framebuffers() {
-        return (0, 0);
-    }
-    let color_tex = gen_texture();
-    glBindTexture(TEXTURE_2D, color_tex);
-    glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, LINEAR);
-    glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, LINEAR);
-    tex_image_2d(RGBA, w, h, RGBA, None);
-    let fbo = gen_framebuffer();
-    bind_framebuffer(FRAMEBUFFER, fbo);
-    framebuffer_texture_2d(FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, color_tex, 0);
-    (fbo, color_tex)
-}
-
-pub fn delete_framebuffer_and_texture(fbo: u32, color_tex: u32) {
-    if fbo != 0 {
-        delete_framebuffer(fbo);
-    }
-    if color_tex != 0 {
-        delete_texture(color_tex);
-    }
 }

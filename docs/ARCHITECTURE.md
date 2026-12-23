@@ -38,7 +38,7 @@ C++ file each part was ported from; those files are in the git history (the last
 | `vigil-detection` | `vigil-formats` | std | Windows, JNI, OpenGL, the settings registry, mutable statics (`validate_repo.py engine-globals`) |
 | `vigil-services` | `vigil-formats`, `vigil-detection` | std, one worker thread | A transport of its own (the runtime injects it) |
 | `vigil-app` | `vigil-ui`, `vigil-detection`, `vigil-formats` | The host bridge's queries and actions | `unsafe`; JNI |
-| `vigil-ui` | `vigil-detection` (printf) | OpenGL 1.x, GDI, winmm, the clipboard | `unsafe` outside `sys.rs` |
+| `vigil-ui` | `vigil-detection` (printf) | OpenGL 1.x (`gl1.rs` only: shapes and text write a list of triangles, a back end draws it), GDI, winmm, the clipboard | `unsafe` outside `sys.rs` |
 | `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats` | Win32, COM, version.dll | JNI; anything of the game's process; `unsafe` outside `sys.rs` |
 
 **The platform (`vigil-platform`).** It knows the runtime only as the trait `Runtime`: start, attach, detach,

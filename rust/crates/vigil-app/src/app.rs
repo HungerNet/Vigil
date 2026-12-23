@@ -475,7 +475,7 @@ impl App {
             play(&self.settings, snd);
         }
         self.ui.end_frame();
-        self.ui.fonts.collect();
+        self.ui.fonts.collect(&mut self.ui.r);
         self.ui.r.end();
     }
 
@@ -805,11 +805,11 @@ impl App {
 
     /// Release GL objects (the context is about to be destroyed).
     pub fn release_graphics(&mut self) {
-        self.ui.fonts.release_graphics();
+        self.ui.fonts.release_graphics(&mut self.ui.r);
         self.ui.r.release_resources();
     }
 
-    /// The frame was abandoned (a caught panic): restore the GL state `begin` saved.
+    /// The frame was abandoned (a caught panic): nothing of it is drawn.
     pub fn abort_frame(&mut self) {
         self.ui.r.abort_frame();
     }

@@ -23,7 +23,7 @@ result.
 
   python tools/ci/ui_workflows.py --preview build/cargo/release/vigil-app-preview.exe --work ui-workflows
 
-Exit 0 equal, 1 a difference, 2 a run failed, 77 no OpenGL framebuffer objects (CTest skips).
+Exit 0 equal, 1 a difference, 2 a run failed. Without a graphics card (hosted runners; --soft) it draws in memory.
 """
 
 import argparse
@@ -219,14 +219,14 @@ def read(path):
         return None
 
 
-def one(preview, work, name, args, script):
+def one(preview, work, soft, name, args, script):
     d = os.path.join(work, name)
     os.makedirs(d, exist_ok=True)
     sp = os.path.join(d, "script.txt")
     with open(sp, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(script) + "\n")
     last = max(int(s.split()[0]) for s in script)
-    cmd = [preview, "--fixed-clock", "--require-fbo", "--data", os.path.join(d, "data"), "--shot", os.path.join(d, "end.png"),
+    cmd = [preview, "--fixed-clock", *(["--soft"] if soft else []), "--data", os.path.join(d, "data"), "--shot", os.path.join(d, "end.png"),
            "--script", sp, "--frames", str(last + 20), "--dump", os.path.join(d, "dump"), "--trace", "state"] + args
     rc, text = run(cmd)
     with open(os.path.join(d, "out.txt"), "w", encoding="utf-8", newline="\n") as f:
@@ -258,9 +258,20 @@ def main():
     ap.add_argument("--preview", required=True)
     ap.add_argument("--work", required=True)
     ap.add_argument("--reference", default=DEFAULT_REFERENCE)
+    ap.add_argument("--soft", action="store_true", help="draw in memory, without the graphics card")
     ap.add_argument("--only", default="")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = ap.parse_args()
+    if not args.soft:
+        rc = check(args)
+        if rc != 77:
+            return rc
+        print("ui workflows: no graphics card with OpenGL framebuffers here: drawn in memory only")
+        args.soft = True
+    return check(args)
+
+
+def check(args):
     shutil.rmtree(args.work, ignore_errors=True)
     os.makedirs(args.work)
     only = [s for s in args.only.split(",") if s]
@@ -270,9 +281,9 @@ def main():
     jobs += [(n, WORKFLOWS[n][0], WORKFLOWS[n][1]) for n in names]
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        for name, rc, text, result, repairs in ex.map(lambda j: one(args.preview, args.work, *j), jobs):
+        for name, rc, text, result, repairs in ex.map(lambda j: one(args.preview, args.work, args.soft, *j), jobs):
             if rc == 77:
-                print("ui workflows: skipped - no framebuffer objects")
+                ex.shutdown(cancel_futures=True)
                 return 77
             results[name] = (rc, text, result, repairs)
 

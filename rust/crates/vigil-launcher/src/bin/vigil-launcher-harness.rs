@@ -5,10 +5,12 @@
 //! (tests/fixtures/launcher-reference), and with a 1.0-dev.31 build's C++ harness given `--cpp-dir`.
 //!
 //!   --about                                  "<version> <build>"
-//!   --render <scenes.json> --out <dir> (--fonts <dir> | --fonts-exe <Vigil.exe>) [--scales 1,1.5] [--time N]
+//!   --render <scenes.json> --out <dir> (--fonts <dir> | --fonts-exe <Vigil.exe>) [--scales 1,1.5] [--time N] [--soft|--both]
 //!        every scene at every scale, offscreen: <out>/<scene>@<scale>.rgba (bottom-up rows),
 //!        <out>/probes.txt (size, buttons, the message's wrapped lines); --time N draws each frame N more
 //!        times and writes <out>/timing.txt (microseconds per frame). Exit 77 without framebuffer objects.
+//!        --soft: in memory, without a graphics card; --both: in memory and on the graphics card, which must come close
+//!        (<out>/<scene>@<scale>.card.rgba where it does not; exit 1).
 //!        --fonts-exe takes the four faces from an executable's resources (RCDATA 201–204) with the
 //!        product's reader — the instruments pass Vigil.exe, so the frames use the fonts it ships;
 //!        --fonts names a folder of the four Inter files instead (assets/fonts).
@@ -26,6 +28,7 @@ use vigil_launcher::flow::{self, Env, Progress, Shared, StepState};
 use vigil_launcher::{sha256, sys, view};
 use vigil_ui::font::{Fonts, type_};
 use vigil_ui::gfx::Renderer;
+use vigil_ui::stage::{Place, Stage};
 
 fn text(v: &Value) -> String {
     String::from_utf8_lossy(v.as_bytes()).into_owned()
@@ -78,6 +81,7 @@ fn render(
     time_n: u32,
     fonts_dir: Option<&Path>,
     fonts_exe: Option<&Path>,
+    place: Place,
 ) -> i32 {
     let doc = match std::fs::read(scenes_path).ok().and_then(|b| json::parse(&b).ok()) {
         Some(d) if d.get("scenes").is_array() => d,
@@ -103,41 +107,44 @@ fn render(
         eprintln!("--render needs --fonts <dir> (assets/fonts) or --fonts-exe <Vigil.exe>");
         return 2;
     }
+    vigil_ui::sys::limit_memory(1024);
     let version = text(doc.get("version"));
     let scales: Vec<&str> = scales_arg.split(',').filter(|s| !s.is_empty()).collect();
-    let hwnd = sys::create_launcher_window(hidden_proc, 0, "Vigil launcher harness", 0, 0, 16, 16);
-    let dc = sys::GetDC(hwnd);
-    let rc = sys::gl_context(dc);
-    if rc == 0 {
-        eprintln!("no OpenGL context");
-        return 77;
+    // The window whose OpenGL context the graphics card draws with.
+    let window = place.card().then(|| {
+        let hwnd = sys::create_launcher_window(hidden_proc, 0, "Vigil launcher harness", 0, 0, 16, 16);
+        let dc = sys::GetDC(hwnd);
+        (hwnd, dc, sys::gl_context(dc))
+    });
+    if let Some((_, _, rc)) = window {
+        if rc == 0 {
+            eprintln!("no OpenGL context");
+            return 77;
+        }
+        vigil_ui::sys::ext_load();
+        println!(
+            "renderer {} | {} | {}",
+            vigil_ui::sys::get_string(vigil_ui::sys::VENDOR),
+            vigil_ui::sys::get_string(vigil_ui::sys::RENDERER),
+            vigil_ui::sys::get_string(vigil_ui::sys::VERSION)
+        );
     }
-    vigil_ui::sys::ext_load();
-    println!(
-        "renderer {} | {} | {}",
-        vigil_ui::sys::get_string(vigil_ui::sys::VENDOR),
-        vigil_ui::sys::get_string(vigil_ui::sys::RENDERER),
-        vigil_ui::sys::get_string(vigil_ui::sys::VERSION)
-    );
-    if !vigil_ui::sys::has_framebuffers() {
+    let Some(mut stage) = Stage::new(place, 16, 16) else {
         eprintln!("no framebuffer objects");
         return 77;
-    }
+    };
     vigil_ui::theme::set_theme(0, 0, &vigil_ui::theme::CustomTheme::default(), false);
-    let mut renderer = Renderer::new();
+    let mut renderer = Renderer::with_backend(Stage::backend(place, stage.soft()));
     let mut fonts = Fonts::new();
     let _ = std::fs::create_dir_all(out_dir);
     let mut probes = String::new();
     let mut timing = String::new();
+    let mut far = 0;
     for scale_text in &scales {
         let scale: f32 = scale_text.parse().unwrap_or(0.0);
         let pw = (view::W as f32 * scale) as i32;
         let ph = (view::H as f32 * scale) as i32;
-        let (fbo, color_tex) = vigil_ui::gfx::create_framebuffer(pw, ph);
-        if fbo == 0 {
-            eprintln!("no framebuffer objects");
-            return 77;
-        }
+        stage.resize(pw, ph);
         for sc in doc.get("scenes").items() {
             let mut snap = Progress::default();
             for (i, st) in sc.get("steps").items().iter().take(4).enumerate() {
@@ -155,8 +162,7 @@ fn render(
             let mx = sc.get("mouse").at(0).as_number_or(-1.0) as f32;
             let my = sc.get("mouse").at(1).as_number_or(-1.0) as f32;
             let frame = |renderer: &mut Renderer, fonts: &mut Fonts| {
-                vigil_ui::sys::glClearColor(0.0, 0.0, 0.0, 1.0);
-                vigil_ui::sys::glClear(vigil_ui::sys::COLOR_BUFFER_BIT);
+                stage.clear();
                 renderer.begin(pw, ph, scale, false);
                 fonts.set_scale(scale);
                 let b = view::draw_frame(renderer, fonts, &snap, now, opened_at, mx, my, &version);
@@ -164,10 +170,14 @@ fn render(
                 b
             };
             let buttons = frame(&mut renderer, &mut fonts);
-            vigil_ui::sys::glFinish();
-            let px = vigil_ui::sys::read_pixels_rgba(pw, ph);
+            let picture = stage.picture();
             let name = format!("{}@{}", text(sc.get("name")), scale_text);
-            let _ = std::fs::write(out_dir.join(format!("{name}.rgba")), &px);
+            let _ = std::fs::write(out_dir.join(format!("{name}.rgba")), &picture.rgba);
+            if let (Some((false, how)), Some(card)) = (picture.verdict(), &picture.card) {
+                eprintln!("{name}: {how}");
+                let _ = std::fs::write(out_dir.join(format!("{name}.card.rgba")), card);
+                far += 1;
+            }
             probes.push_str(&format!("scene {name} {pw}x{ph}\n"));
             for b in &buttons {
                 probes
@@ -183,24 +193,28 @@ fn render(
                 for _ in 0..time_n {
                     frame(&mut renderer, &mut fonts);
                 }
-                vigil_ui::sys::glFinish();
+                if place.card() {
+                    vigil_ui::sys::glFinish();
+                }
                 let us = a.elapsed().as_secs_f64() * 1e6 / f64::from(time_n);
                 timing.push_str(&format!("{name} {us:.2}\n"));
             }
         }
-        vigil_ui::gfx::delete_framebuffer_and_texture(fbo, color_tex);
     }
     let _ = std::fs::write(out_dir.join("probes.txt"), probes);
     if time_n > 0 {
         let _ = std::fs::write(out_dir.join("timing.txt"), timing);
     }
-    fonts.release_graphics();
+    fonts.release_graphics(&mut renderer);
     renderer.release_resources();
-    sys::wglMakeCurrent(0, 0);
-    sys::wglDeleteContext(rc);
-    sys::ReleaseDC(hwnd, dc);
-    sys::DestroyWindow(hwnd);
-    0
+    stage.close();
+    if let Some((hwnd, dc, rc)) = window {
+        sys::wglMakeCurrent(0, 0);
+        sys::wglDeleteContext(rc);
+        sys::ReleaseDC(hwnd, dc);
+        sys::DestroyWindow(hwnd);
+    }
+    i32::from(far > 0)
 }
 
 // ── --flow ───────────────────────────────────────────────────────────────────────────────────
@@ -403,6 +417,7 @@ fn main() {
             num("--time", 0),
             opt("--fonts").as_deref().map(Path::new),
             opt("--fonts-exe").as_deref().map(Path::new),
+            args.iter().find_map(|a| Place::of(a)).unwrap_or_default(),
         )
     } else if has("--flow") {
         run_flow(

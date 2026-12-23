@@ -4,7 +4,7 @@ against the frozen references in tests/fixtures/launcher-reference, recorded fro
 replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882a1ce).
 
     launcher_parity.py --build <dir> --rust-dir <dir> --scratch <dir> [--refs <dir>] [--cpp-dir <dir>]
-                       [--only about,selfcheck,render,flows,score,catalog,perf] [--freeze] [--anchor]
+                       [--only about,selfcheck,render,flows,score,catalog,perf] [--freeze] [--record]
                        [--scales 1,1.25,1.5,1.75,2] [--time N] [--freeze-perf]
 
   --build     the CMake output folder: Vigil.exe (the Rust launcher), Vigil.dll, VigilLauncherProbe.exe,
@@ -16,7 +16,7 @@ replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882
               one, each side with its own build's runtimes, version and build ID
   --freeze    write the references from the C++ launcher (needs --cpp-dir; an intended, reviewed change only).
               catalog.txt is never rewritten: it is the C++ launcher's strings, frozen for good
-  --anchor    on a renderer render.json does not know, record its frame digests (every probe must match)
+  --record    after an intended change of the window's look: write render.json from this run
   --time N    also run perf: N frames of every scene, best of 5 runs
   --freeze-perf  record the C++ launcher's frame cost on this machine into perf.json (needs --cpp-dir)
 
@@ -27,8 +27,8 @@ for byte, tolerance 0):
   selfcheck  --self-check on intact and damaged copies of the executable (resources rewritten with
              UpdateResourceW): exit codes and reports; references masked (version, build, hashes)
   render     every scene of tests/launcher/scenes.json at every scale: raw pixels and probes (buttons,
-             wrapped lines); pixel digests are compared on every renderer render.json holds
-             (docs/VALIDATION.md §16), probes everywhere
+             wrapped lines). The frames are drawn in memory, the same on every computer, and equal the
+             references (render.json); where there is a graphics card its frames must be close to them
   flows      every scenario of tests/launcher/flows.json: steps, outcome, files, log lines, shortcuts
   score      the game-window score of every line of tests/launcher/score_corpus.txt
   catalog    every user-visible string of the C++ launcher (catalog.txt) appears in the Rust sources
@@ -36,8 +36,7 @@ for byte, tolerance 0):
              one frozen for this machine (perf.json, keyed by renderer and CPU) and, with --cpp-dir, the
              one measured in the same run. On another machine without --cpp-dir it is reported only
 
-Exit status 0 when every instrument passes; 77 when the render instrument has no OpenGL framebuffers and
-nothing else ran.
+Exit status 0 when every instrument passes.
 """
 from __future__ import annotations
 
@@ -275,13 +274,11 @@ def inst_selfcheck(t: Tools, a) -> None:
 
 # ── render ──────────────────────────────────────────────────────────────────────────────────
 
-def render_with(cmd: list[str], out: Path, t: "Tools", scales: str, time_n: int = 0) -> tuple[int, str]:
+def render_with(cmd: list[str], out: Path, t: "Tools", scales: str, *more: str) -> tuple[int, str]:
     shutil.rmtree(out, ignore_errors=True)
     # The Rust harness draws with the fonts Vigil.exe carries (its RCDATA, read by the product's reader);
     # the C++ harness with its own resources (it ignores the option).
-    args = cmd + ["--render", str(SCENES), "--out", str(out), "--scales", scales, "--fonts-exe", str(t.rust.exe)]
-    if time_n:
-        args += ["--time", str(time_n)]
+    args = cmd + ["--render", str(SCENES), "--out", str(out), "--scales", scales, "--fonts-exe", str(t.rust.exe), *more]
     r = run(args, timeout=1800)
     line = r.stdout.decode("utf-8", "replace").strip().splitlines()
     renderer = line[0][len("renderer "):] if line and line[0].startswith("renderer ") else "?"
@@ -290,71 +287,33 @@ def render_with(cmd: list[str], out: Path, t: "Tools", scales: str, time_n: int 
     return r.returncode, renderer
 
 
-def inst_render(t: Tools, a) -> bool:
+def inst_render(t: Tools, a) -> None:
     print("render")
-    digests: dict[str, dict[str, str]] = {}
-    probes: dict[str, bytes] = {}
-    renderer = "?"
-    for side in t.sides():
-        name = side.name
-        out = t.scratch / "render" / name
-        code, renderer = render_with(side.cmd, out, t, a.scales)
-        if code == 77:
-            print("  no OpenGL framebuffers here: render skipped")
-            return False
-        digests[name] = {p.stem: sha(p.read_bytes()) for p in sorted(out.glob("*.rgba"))}
-        probes[name] = (out / "probes.txt").read_bytes()
-        shutil.rmtree(out, ignore_errors=True)  # the captures are large; their digests are kept
-    print(f"  renderer {renderer}: {len(digests['rust'])} captures")
-    if t.cpp:
-        diff = [k for k in digests["cpp"] if digests["cpp"][k] != digests["rust"].get(k)]
-        if diff or set(digests["cpp"]) != set(digests["rust"]):
-            fail(f"render: {len(diff)} of {len(digests['cpp'])} captures differ between C++ and Rust: {diff[:8]}")
-        else:
-            print(f"  C++ and Rust: {len(digests['cpp'])} captures identical (tolerance 0)")
-        if probes["cpp"] != probes["rust"]:
-            fail("render: probes differ between C++ and Rust")
-        else:
-            print("  C++ and Rust: probes identical")
-    src = t.recorded(a).name
-    entry = {"scales": a.scales, "captures": digests[src]}
-    ref_path = t.refs / "render.json"
-
-    def save(doc: dict) -> None:
-        write_ref(t.refs, "render.json", (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode())
-
-    if a.freeze:
-        save({"renderers": {renderer: entry}})
-        write_ref(t.refs, "probes.txt", probes[src])
-        return True
-    before = len(failures)
-    check_ref(t.refs, "probes.txt", probes["rust"], "render probes")
-    if not ref_path.exists():
-        fail("render: no render.json reference")
-        return True
-    doc = json.loads(ref_path.read_text(encoding="utf-8"))
-    ref = doc["renderers"].get(renderer)
-    if ref is None:
-        known = ", ".join(repr(k) for k in doc["renderers"])
-        if a.anchor and not failures and len(failures) == before:
-            # A renderer the references do not know: its digests are recorded from this run, provided every
-            # probe matched (and, with --cpp-dir, the C++ launcher drew the same pixels) — VALIDATION §16.
-            doc["renderers"][renderer] = entry
-            save(doc)
-            print(f"  anchored {renderer!r}: {len(entry['captures'])} captures")
-        else:
-            print(f"  pixel references are frozen on {known}, not this renderer: pixels not compared"
-                  " (--anchor records this renderer)")
-        return True
-    if ref.get("scales") != a.scales:
-        print(f"  pixel references were frozen at scales {ref.get('scales')}; comparing the captures both have")
-    common = [k for k in ref["captures"] if k in digests["rust"]]
-    diff = [k for k in common if ref["captures"][k] != digests["rust"][k]]
-    if diff:
-        fail(f"render: {len(diff)} of {len(common)} captures differ from the frozen references: {diff[:8]}")
+    out = t.scratch / "render"
+    code, renderer = render_with(t.rust.cmd, out, t, a.scales, "--both")
+    if code == 77:
+        print("  no graphics card with OpenGL framebuffers here: drawn in memory only")
+        code, renderer = render_with(t.rust.cmd, out, t, a.scales, "--soft")
     else:
-        print(f"  {len(common)} captures equal to the frozen references (same renderer)")
-    return True
+        print(f"  the frames of {renderer} are {'close' if code == 0 else 'NOT close'} to those drawn in memory")
+    digests = {p.stem: sha(p.read_bytes()) for p in sorted(out.glob("*.rgba")) if not p.stem.endswith(".card")}
+    probes = (out / "probes.txt").read_bytes()
+    if code == 0:
+        shutil.rmtree(out, ignore_errors=True)  # the captures are large; their digests are kept
+    if a.freeze:
+        write_ref(t.refs, "probes.txt", probes)
+    else:
+        check_ref(t.refs, "probes.txt", probes, "render probes")
+    if a.record:
+        doc = {"scales": a.scales, "captures": digests}
+        write_ref(t.refs, "render.json", (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode())
+    ref = json.loads((t.refs / "render.json").read_text(encoding="utf-8"))
+    want = {k: v for k, v in ref["captures"].items() if k.rsplit("@", 1)[1] in a.scales.split(",")}
+    diff = sorted(k for k in want.keys() | digests.keys() if want.get(k) != digests.get(k))
+    if diff:
+        fail(f"render: {len(diff)} of {len(want)} captures differ from the references: {diff[:8]}")
+    else:
+        print(f"  {len(want)} captures equal to the references")
 
 
 def machine_key(renderer: str) -> str:
@@ -376,7 +335,7 @@ def inst_perf(t: Tools, a) -> None:
     for _ in range(5):
         for side in t.sides():
             out = t.scratch / "perf" / side.name
-            code, renderer = render_with(side.cmd, out, t, "1", n)
+            code, renderer = render_with(side.cmd, out, t, "1", "--time", str(n))
             if code == 77:
                 print("  no OpenGL framebuffers here: perf skipped")
                 return
@@ -573,7 +532,7 @@ def main() -> int:
     ap.add_argument("--cpp-dir", default="", help="a build with the C++ launcher (1.0-dev.31) to compare with")
     ap.add_argument("--freeze", action="store_true")
     ap.add_argument("--freeze-perf", action="store_true")
-    ap.add_argument("--anchor", action="store_true", help="record the frame digests of a renderer render.json does not know")
+    ap.add_argument("--record", action="store_true", help="write render.json from this run (an intended change of the look)")
     ap.add_argument("--scales", default="1,1.25,1.5,1.75,2")
     ap.add_argument("--time", type=int, default=0)
     a = ap.parse_args()
@@ -582,18 +541,13 @@ def main() -> int:
     t = Tools(a)
     t.scratch.mkdir(parents=True, exist_ok=True)
     only = a.only.split(",") + (["perf"] if (a.time or a.freeze_perf) and "perf" not in a.only else [])
-    rendered = True
     for name, fn in [("about", inst_about), ("selfcheck", inst_selfcheck), ("render", inst_render), ("flows", inst_flows),
                      ("score", inst_score), ("catalog", inst_catalog), ("perf", inst_perf)]:
         if name in only:
-            r = fn(t, a)
-            if name == "render":
-                rendered = r
+            fn(t, a)
     if failures:
         print(f"\n{len(failures)} failure(s)")
         return 1
-    if not rendered and only == ["render"]:
-        return 77
     print("\nlauncher parity: every instrument passed")
     return 0
 

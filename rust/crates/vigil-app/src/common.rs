@@ -220,6 +220,22 @@ pub fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
+/// The points of a chart's line (from left to right) that can be seen: of those in the same column of pixels the first, the
+/// lowest, the highest and the last.
+pub fn visible_points(pts: &[Point], scale: f32) -> Vec<Point> {
+    let column = |p: &Point| (p.x * scale).floor();
+    let mut out = Vec::with_capacity(pts.len().min(1024));
+    for group in pts.chunk_by(|a, b| column(a) == column(b)) {
+        let by_y = |a: &usize, b: &usize| group[*a].y.total_cmp(&group[*b].y);
+        let low = (0..group.len()).min_by(by_y).unwrap_or(0);
+        let high = (0..group.len()).max_by(by_y).unwrap_or(0);
+        let mut keep = [0, low.min(high), low.max(high), group.len() - 1].to_vec();
+        keep.dedup();
+        out.extend(keep.iter().map(|&i| group[i]));
+    }
+    out
+}
+
 pub fn sparkline(ui: &mut Ui, rc: Rect, pts: &[ConfidencePoint], t0: f64, t1: f64, c: Color, fill: bool) {
     if pts.is_empty() || t1 <= t0 {
         return;
@@ -251,6 +267,7 @@ pub fn sparkline(ui: &mut Ui, rc: Rect, pts: &[ConfidencePoint], t0: f64, t1: f6
     }
     let lasty = line.last().expect("point").y;
     line.push(pt(rc.r(), lasty));
+    let line = visible_points(&line, ui.r.scale());
     if fill {
         ui.r.area_under(&line, rc.b(), c.with_alpha(0.22 * c.a), c.with_alpha(0.0));
     }
@@ -414,5 +431,26 @@ pub fn health_color(t: &Theme, l: HealthLevel) -> Color {
         HealthLevel::Standby => t.accent,
         HealthLevel::Degraded => t.sev_notice,
         HealthLevel::Paused => t.text_faint,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chart_keeps_what_can_be_seen() {
+        // 1000 points in 10 pixels, one spike in the seventh.
+        let spike = 655;
+        let y = |i: i32| if i == spike { 90.0 } else { (i % 3) as f32 };
+        let points: Vec<Point> = (0..1000).map(|i| pt(i as f32 * 0.01, y(i))).collect();
+        let kept = visible_points(&points, 1.0);
+        assert!(kept.len() <= 40, "{} points", kept.len());
+        assert!(kept.contains(&points[spike as usize]), "the spike");
+        assert_eq!((kept.first(), kept.last()), (points.first(), points.last()));
+        assert!(kept.is_sorted_by(|a, b| a.x < b.x), "from left to right, each once");
+        // Points further apart than a pixel all stay.
+        assert_eq!(visible_points(&points[..5], 1000.0), points[..5]);
+        assert!(visible_points(&[], 1.0).is_empty());
     }
 }
