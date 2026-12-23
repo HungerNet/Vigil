@@ -68,6 +68,12 @@ pub struct PlayerTrack {
     airborne: bool,
     ground_ticks: i32,
     air_ticks: i32,
+    /// See [`PlayerTrack::infer_touches`].
+    infers_touches: bool,
+    /// How far the last position that arrived was above the one before it.
+    last_rise: f64,
+    /// The ground was touched between the last two positions, at this height.
+    touched: Option<f64>,
     swing_started: bool,
     hurt_started: bool,
     took_off: bool,
@@ -105,6 +111,9 @@ impl Default for PlayerTrack {
             airborne: false,
             ground_ticks: 0,
             air_ticks: 0,
+            infers_touches: false,
+            last_rise: 0.0,
+            touched: None,
             swing_started: false,
             hurt_started: false,
             took_off: false,
@@ -374,6 +383,14 @@ impl PlayerTrack {
         self.air_ticks
     }
 
+    /// Whether a landing that no position showed is recognized all the same. A server passes on where somebody is every second tick, with
+    /// whether they stood on the ground at that moment. Who jumps without a pause does so for one tick of twelve: the server's rhythm either
+    /// shows every one of these ticks or none, and then ten jumps look like a single one of 120 ticks. Only since 1.21.11: the engine's results
+    /// in 1.8.9 are held to what they always were.
+    pub fn infer_touches(&mut self, on: bool) {
+        self.infers_touches = on;
+    }
+
     pub fn push(&mut self, f: &PlayerFrame, body: Body, tick: Tick) {
         let had_prev = !self.frames.is_empty();
         let prev_tick = self.ticks.back().copied().unwrap_or(tick);
@@ -476,6 +493,30 @@ impl PlayerTrack {
         self.update_air(f, prev, tick);
     }
 
+    /// The height of the ground that somebody touched between the last two positions, neither of which showed it: they were falling and now
+    /// they rise, and nothing but a jump explains it.
+    fn unseen_touch(&mut self, f: &PlayerFrame, low: Vec3, tick: Tick) -> Option<f64> {
+        if !self.position_updated {
+            return None;
+        }
+        let rise = pos(f).y - low.y;
+        let fell = std::mem::replace(&mut self.last_rise, rise);
+        let lately = |t: Tick| tick - t <= 10;
+        let otherwise = self.teleported
+            || lately(self.last_hurt_tick)
+            || lately(self.last_launch_tick)
+            || lately(self.last_ride_tick)
+            || lately(self.last_liquid_tick)
+            || lately(self.last_climb_tick)
+            || lately(self.last_web_tick);
+        if !self.airborne || f.on_ground || otherwise || fell > -0.15 || rise < 0.15 {
+            return None;
+        }
+        // The next tick of the fall would have been half a block at most. The ground they left lies in there: they are back on it.
+        let ground = self.current_air.takeoff_y;
+        Some(if (low.y - 0.5..=low.y + 0.001).contains(&ground) { ground } else { low.y })
+    }
+
     /// `prev`: the previous frame's position and block above the head.
     fn update_air(&mut self, f: &PlayerFrame, prev: Option<(Vec3, i32)>, tick: Tick) {
         self.took_off = false;
@@ -484,6 +525,8 @@ impl PlayerTrack {
             self.airborne = !f.on_ground;
             return;
         };
+        let touch = if self.infers_touches { self.unseen_touch(f, pp, tick) } else { None };
+        let touched = self.touched.take();
         if self.teleported || self.hurt_started || f.riding || f.in_water || f.in_lava || f.on_ladder || f.in_web {
             self.current_air.clean = false;
         }
@@ -508,11 +551,16 @@ impl PlayerTrack {
             if mc::is_solidish(f.block_above_head) && fp.y - self.current_air.takeoff_y < 0.6 {
                 self.current_air.ceiling_at_takeoff = true;
             }
-            if f.on_ground {
+            if f.on_ground || touch.is_some() {
+                if touch.is_some() {
+                    // The moment and the speeds at both ends are not known well enough to judge the jump itself.
+                    self.current_air.clean = false;
+                    self.touched = touch;
+                }
                 self.airborne = false;
                 self.landed = true;
                 self.current_air.land_tick = tick;
-                self.current_air.land_y = fp.y;
+                self.current_air.land_y = touch.unwrap_or(fp.y);
                 self.current_air.end_velocity = if self.current_air.air_ticks >= 9 {
                     self.velocity_fresh(1, 4).horizontal()
                 } else {
@@ -534,19 +582,74 @@ impl PlayerTrack {
             self.air_ticks = 1;
             self.current_air = AirSegment {
                 takeoff_tick: tick - 1,
-                takeoff_y: pp.y,
+                takeoff_y: touched.unwrap_or(pp.y),
                 apex_y: cpp::max(pp.y, fp.y),
                 ground_ticks_before: self.ground_ticks,
-                jumped: fp.y > pp.y + 0.1,
+                jumped: touched.is_some() || fp.y > pp.y + 0.1,
                 ceiling_at_takeoff: mc::is_solidish(prev_above),
                 jump_boost: f.potions.jump_boost,
                 speed_amp: f.potions.speed,
-                clean: !(self.hurt_started || self.teleported),
+                clean: !(self.hurt_started || self.teleported || touched.is_some()),
                 ..AirSegment::default()
             };
             self.ground_ticks = 0;
         } else {
             self.ground_ticks += 1;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How high each tick of a jump on flat ground is, from the ground to the ground.
+    const JUMP: [f64; 12] = [0.0, 0.42, 0.7532, 1.0013, 1.1661, 1.2492, 1.2522, 1.1768, 1.0244, 0.7967, 0.4952, 0.1213];
+
+    /// Somebody who jumps ten times without a pause, as others see it: every second tick, beginning with `phase`.
+    fn hopping(phase: usize, infers: bool, change: impl Fn(usize, &mut PlayerFrame)) -> PlayerTrack {
+        let mut t = PlayerTrack::default();
+        t.infer_touches(infers);
+        let mut f = PlayerFrame { entity_id: 7, on_ground: true, pos: [0.0, 64.0, 0.0], ..PlayerFrame::default() };
+        for tick in 0..120 {
+            if tick % 2 == phase {
+                f.pos = [0.3 * tick as f64, 64.0 + JUMP[tick % 12], 0.0];
+                f.on_ground = tick % 12 == 0;
+            }
+            f.hurt_time = 0;
+            change(tick, &mut f);
+            t.push(&f, body::of_1_8_9(&f), tick as Tick);
+        }
+        t
+    }
+
+    #[test]
+    fn jumps_whose_landings_nobody_shows_are_still_jumps() {
+        let unseen = hopping(1, true, |_, _| {});
+        let all = unseen.air_segments();
+        assert_eq!(all.len(), 9);
+        for jump in all {
+            assert!((11..=13).contains(&jump.air_ticks) && jump.jumped, "{jump:?}");
+            assert!(jump.land_y == jump.takeoff_y && !jump.clean, "{jump:?}");
+            let speed = jump.horizontal_distance / f64::from(jump.air_ticks);
+            assert!((speed - 0.3).abs() < 0.03, "{speed}");
+        }
+        assert!(unseen.air_ticks() < 12);
+        assert_eq!(hopping(1, false, |_, _| {}).air_segments().len(), 0, "as it always was in 1.8.9");
+    }
+
+    #[test]
+    fn landings_that_are_shown_stay_as_they_are() {
+        let (with, without) = (hopping(0, true, |_, _| {}), hopping(0, false, |_, _| {}));
+        assert_eq!(with.air_segments(), without.air_segments());
+        assert!(with.air_segments().len() == 9 && with.air_segments().iter().all(|s| s.clean));
+    }
+
+    #[test]
+    fn a_hit_or_a_ride_lifts_somebody_without_the_ground() {
+        let hit = hopping(1, true, |tick, f| f.hurt_time = if tick % 12 == 1 { 10 } else { 0 });
+        assert_eq!(hit.air_segments().len(), 0);
+        assert_eq!(hopping(1, true, |_, f| f.riding = true).air_segments().len(), 0);
+        assert_eq!(hopping(1, true, |_, f| f.in_water = true).air_segments().len(), 0);
     }
 }
