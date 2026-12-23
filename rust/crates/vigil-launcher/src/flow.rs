@@ -327,7 +327,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     g.set_step(0, StepState::Done, &format!("Version {}", env.version));
 
     // 2. Find the game (wait for it).
-    let start = format!("Start Minecraft {}", score::SUPPORTED_WORDS);
+    let start = format!("Start {}", score::SUPPORTED_WORDS);
     g.set_step(1, StepState::Active, &start);
     let (mut hwnd, mut seen) = (0, None);
     while !quit.load(Ordering::SeqCst) {
@@ -341,7 +341,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             let detail = match &seen {
                 Some(v) => {
                     logfile::launcher(&left_alone(v));
-                    format!("{v} is open. Vigil needs {}", score::SUPPORTED_WORDS)
+                    format!("{v} is open, which Vigil does not know")
                 }
                 None => start.clone(),
             };

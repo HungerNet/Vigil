@@ -28,6 +28,8 @@ scene found@1 480x340
   button 1 434.000 18.000 28.000 28.000
 scene loaded@1 480x340
   button 1 434.000 18.000 28.000 28.000
+scene every-version@1 480x340
+  button 1 434.000 18.000 28.000 28.000
 scene detail-elided@1 480x340
   button 1 434.000 18.000 28.000 28.000
 scene detail-unicode@1 480x340
@@ -229,6 +231,8 @@ scene finding-very-long-wait@1.25 600x425
 scene found@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
 scene loaded@1.25 600x425
+  button 1 434.000 18.000 28.000 28.000
+scene every-version@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
 scene detail-elided@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
@@ -432,6 +436,8 @@ scene found@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
 scene loaded@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
+scene every-version@1.5 720x510
+  button 1 434.000 18.000 28.000 28.000
 scene detail-elided@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
 scene detail-unicode@1.5 720x510
@@ -634,6 +640,8 @@ scene found@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
 scene loaded@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
+scene every-version@1.75 840x595
+  button 1 434.000 18.000 28.000 28.000
 scene detail-elided@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
 scene detail-unicode@1.75 840x595
@@ -835,6 +843,8 @@ scene finding-very-long-wait@2 960x680
 scene found@2 960x680
   button 1 434.000 18.000 28.000 28.000
 scene loaded@2 960x680
+  button 1 434.000 18.000 28.000 28.000
+scene every-version@2 960x680
   button 1 434.000 18.000 28.000 28.000
 scene detail-elided@2 960x680
   button 1 434.000 18.000 28.000 28.000

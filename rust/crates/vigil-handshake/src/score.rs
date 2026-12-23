@@ -31,10 +31,10 @@ pub fn for_runtime(class: &[u8], title: &[u8], width: i32, height: i32) -> i32 {
 }
 
 /// The versions of Minecraft that this Vigil works in.
-pub const SUPPORTED: [&str; 2] = ["1.8.9", "1.21.11"];
+pub const SUPPORTED: [&str; 7] = ["1.8.9", "1.21.11", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"];
 
 /// The same in a sentence.
-pub const SUPPORTED_WORDS: &str = "1.8.9 or 1.21.11";
+pub const SUPPORTED_WORDS: &str = "1.8.9, 1.21.11 or 26.1.2 to 26.4.1";
 
 /// The version of Minecraft a window's title names: the first word after "Minecraft" or "Lunar" that begins with a digit
 /// ("1.21.11", "26.3", "25w45a"). None: the title names no game, or no version.
@@ -98,7 +98,11 @@ mod tests {
             ("GLFW30", "Minecraft NeoForge* 1.21.11", true, None),
             ("GLFW30", "Minecraft 1.21.1", false, Some("1.21.1")),
             ("GLFW30", "Minecraft 1.21.110", false, Some("1.21.110")),
-            ("SDL_app", "Minecraft 26.4.1", false, Some("26.4.1")),
+            ("GLFW30", "Minecraft 26.1.2", true, None),
+            ("GLFW30", "Minecraft 26.1", false, Some("26.1")),
+            ("SDL_app", "Minecraft 26.4.1", true, None),
+            ("SDL_app", "Minecraft* 26.3 - Singleplayer", true, None),
+            ("SDL_app", "Minecraft 26.5", false, Some("26.5")),
             ("SDL_app", "Another game 2.0", false, None),
             ("LWJGL", "Lunar Client", false, None),
             ("LWJGL", "", false, None),
@@ -114,7 +118,10 @@ mod tests {
 
     #[test]
     fn the_sentence_names_every_supported_version() {
-        assert_eq!(SUPPORTED_WORDS, SUPPORTED.join(" or "));
+        let [first, second, from, .., to] = SUPPORTED;
+        assert_eq!(SUPPORTED_WORDS, format!("{first}, {second} or {from} to {to}"));
+        // "26.1.2 to 26.4.1" leaves none out that there is: Vigil knows the names of each.
+        assert!(SUPPORTED[2..].iter().all(|v| v.starts_with("26.")));
     }
 
     #[test]
@@ -136,7 +143,7 @@ mod tests {
         assert_eq!(for_runtime(b"LWJGL", b"Lunar Client 1.8.9 (abc)", 854, 480), 100 + 1000 + 200 + 10 + 4);
         assert_eq!(for_runtime(b"LWJGL", b"Minecraft 1.8.9", 1920, 1080), 100 + 500 + 200 + 10 + 20);
         assert_eq!(for_runtime(b"GLFW30", b"Minecraft NeoForge* 1.21.11", 1920, 1080), 100 + 500 + 200 + 10 + 20);
-        assert_eq!(for_runtime(b"SDL_app", b"Minecraft 26.3", 1920, 1080), 100 + 500 + 10 + 20);
+        assert_eq!(for_runtime(b"SDL_app", b"Minecraft 26.3", 1920, 1080), 100 + 500 + 200 + 10 + 20);
         assert_eq!(for_runtime(b"GLFW30", b"", 7680, 4320), 100 + 10 + 50, "the size counts up to 50");
         assert_eq!(for_runtime(b"LWJGL", b"", 0, 480), 100, "minimized");
         assert_eq!(for_runtime(b"LWJGL", b"", i32::MAX, i32::MAX), 160);

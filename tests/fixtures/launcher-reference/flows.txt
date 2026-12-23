@@ -433,7 +433,7 @@ log could not inspect pinned taskbar shortcuts (error 2)
 log embedded runtime mismatch: exe <version>/<build>, runtime <version>/another.build
 == replace-other-build
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -472,7 +472,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == reuse-identical
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -486,7 +486,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == replace-same-version-other-bytes
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -499,7 +499,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == replace-different
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -597,7 +597,7 @@ pinned Vigil <version>.lnk | <work>\EXE\Vigil.exe | Vigil <version>
 pinned readme.txt | unreadable
 == pinned-collision
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -613,7 +613,7 @@ pinned Vigil <version> (3).lnk | <work>\exe\Vigil.exe | Vigil <version>
 pinned Vigil <version>.lnk | <work>\exe\Elsewhere.exe | Someone else's
 == pinned-already-named
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -627,7 +627,7 @@ log updated a pinned taskbar label to Vigil <version>
 pinned vigil <version>.LNK | <work>\exe\Vigil.exe | Vigil <version>
 == waiting-for-game
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -653,7 +653,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == not-a-game-class
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -666,7 +666,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == hidden-window
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -679,7 +679,7 @@ log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 == another-minecraft
 step 0 done | Version <version>
-step 1 active | 1.20.4 is open. Vigil needs 1.8.9 or 1.21.11
+step 1 active | 1.20.4 is open, which Vigil does not know
 step 2 pending | 
 step 3 pending | 
 finished 0
@@ -690,10 +690,10 @@ message
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
-log Minecraft 1.20.4 is open: left alone, this Vigil is for 1.8.9 or 1.21.11
+log Minecraft 1.20.4 is open: left alone, this Vigil is for 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 == another-program
 step 0 done | Version <version>
-step 1 active | Start Minecraft 1.8.9 or 1.21.11
+step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 step 2 pending | 
 step 3 pending | 
 finished 0
