@@ -215,7 +215,7 @@ One planted fault per kind of comparison. Each must be caught by the instrument 
 | O1 | Is the game's window a Unicode window (F11)? | **Answered: yes**, and characters are lost. Read from the game's `lwjgl64.dll` and measured on a window of the same kind. The watcher of O2 confirms it on the real window |
 | O2 | How does the client end its process? | Open. A watcher from outside during L32 (§3.2); I7 for the three ways |
 | O3 | Does the game make a new window? | **Answered: yes**, in 8 of 20 sessions. I1 has the case either way, so the cause does not matter |
-| O4 | Do antivirus programs judge a DLL linked by Rust differently? | Open. A local Defender scan of each stage's build, and L33 on the user's machine |
+| O4 | Do antivirus programs judge a DLL linked by Rust differently? | Not by Windows Defender: a scan of both stages' builds found nothing (2026-12-22). L33 on the user's machine |
 
 ## 9. Live validation
 

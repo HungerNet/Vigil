@@ -60,8 +60,8 @@ only the characters 32 to 126, and the game gets both halves unchanged.
 | V8 | OpenGL state around the swap | `runtime_probe_gl` | Pass. The world pass's pixels and the OpenGL state it leaves equal the frozen ones |
 | V9 | Cost of a frame | `runtime_perf` | Pass, within the budget of 1.10 × the frozen C++ cost |
 | V10 | The DLL's shape | `platform_checks.py shape` | Pass. Exports `DllMain` alone; no TLS callback; the same 11 system libraries; four fonts; 5 277 184 bytes (5 308 928 with the C++ platform) |
-| V11 | Endurance | The probe game for a long time | Open, §5 |
-| V13 | Gates | A fresh copy in CI's configuration; CI itself | Local: every CTest, format and lints pass. CI: see §5 |
+| V11 | Endurance | `runtime_parity.py endure`: the match script again and again for 30 minutes | Pass. From the second quarter to the last: memory 452 to 452 MB, handles 1 039 to 1 040, threads 29, GDI objects 12, USER objects 10. The runtime never failed. Java's own threads and memory are fixed at the start, so what grows is not Java's. P10_PLAN asks for two hours: §5 |
+| V13 | Gates | A fresh copy in CI's configuration; CI itself | Pass: every CTest, format and lints; GitHub's Validate on `7074c1f`, with the probe game |
 
 ## 4. Falsification (P10_PLAN §7)
 
@@ -82,6 +82,5 @@ Not planted: `thread::sleep` for `Sleep` in the loop. The two differ by less tha
 
 ## 5. What is not proven yet
 
-* **V11, endurance.**
-* **CI** on the branch.
+* **V11 over two hours.** 30 minutes are proven.
 * **L33**, the live item: a few days of normal use with the user's own overlay.
