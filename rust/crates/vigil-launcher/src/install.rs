@@ -11,7 +11,7 @@ pub const PROGRAM: &str = "Vigil.exe";
 pub const PREVIOUS: &str = "Vigil.previous.exe";
 const NEW: &str = "Vigil.new.exe";
 /// What Vigil keeps in its data folder (docs/ARCHITECTURE.md §4). Removing the data deletes these and the folder, if nothing else is in it.
-const DATA: [&str; 13] = [
+const DATA: [&str; 14] = [
     "config.json",
     "config.json.tmp",
     "diagnostics",
@@ -19,6 +19,7 @@ const DATA: [&str; 13] = [
     "history",
     "launcher.json",
     "logs",
+    "mod",
     "profiles",
     "runtime",
     "sessions",

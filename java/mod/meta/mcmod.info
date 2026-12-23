@@ -1,0 +1,12 @@
+[
+  {
+    "modid": "vigil",
+    "name": "Vigil",
+    "description": "@DESCRIPTION@",
+    "version": "@VERSION@",
+    "mcversion": "1.8.9",
+    "url": "https://github.com/HungerNet/Vigil",
+    "authorList": ["HungerNet"],
+    "logoFile": "/vigil/icon.png"
+  }
+]

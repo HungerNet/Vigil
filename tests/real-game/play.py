@@ -2,9 +2,10 @@
 """Vigil in a real Minecraft, played by two clients that follow a script. By hand; not on GitHub.
 
   play.py LAUNCH.json --dll Vigil.dll --harness vigil-runtime-harness.exe --work DIR [--java java.exe] [--only NAME …]
+  play.py LAUNCH.json --mod Vigil-mod.jar …
 
 get.py writes LAUNCH.json. Two clients start, one opens a world of its own to this computer, the other joins it. Vigil is loaded into
-the first and watches the second:
+the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
 
   names    everything Vigil looks up in the game is found
   menu     /vigil opens the menu, Escape closes it
@@ -46,10 +47,14 @@ OPTIONS = {
 class Client:
     """One running game. An order returns when the driver has carried it out."""
 
-    def __init__(self, number: int, launch: dict, java: str, classes: Path, home: Path) -> None:
+    def __init__(self, number: int, launch: dict, java: str, classes: Path, home: Path, settings: dict, mod: Path | None) -> None:
         self.name, self.home = f"Dev{number}", home / str(number)
         self.data = self.home / "vigil"
         self.data.mkdir(parents=True)
+        (self.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
+        if mod:
+            (self.home / "mods").mkdir()
+            shutil.copy(mod, self.home / "mods")
         (self.home / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items()), encoding="utf-8")
         nobody = "http://127.0.0.1:9"
         natives = self.home / "natives"
@@ -173,8 +178,9 @@ class Play:
 
     # ── What is played ───────────────────────────────────────────────────────────────────────────
 
-    def names(self, dll: Path) -> None:
-        self.one.order(f"load {dll.as_posix()}")
+    def names(self, dll: Path | None) -> None:
+        if dll:
+            self.one.order(f"load {dll.as_posix()}")
         end = time.monotonic() + 20
         while "Vigil ready" not in self.log("vigil.log") or "UI render path" not in self.log("runtime.log"):
             if time.monotonic() > end:
@@ -366,7 +372,9 @@ class Play:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("launch", type=Path)
-    ap.add_argument("--dll", type=Path, required=True)
+    way = ap.add_mutually_exclusive_group(required=True)
+    way.add_argument("--dll", type=Path, help="loaded into the running game")
+    way.add_argument("--mod", type=Path, help="put into the game's folder of mods")
     ap.add_argument("--harness", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java", default="java")
@@ -392,10 +400,10 @@ def main() -> int:
     mark.touch()
     javac = Path(args.java).with_name("javac.exe")
     subprocess.run([javac if javac.is_file() else "javac", "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
-    clients = [Client(n, launch, args.java, work / "classes", work) for n in (1, 2)]
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": True, "alerts.trial": True,
                 "highlight.enabled": True}
-    (clients[0].data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
+    clients = [Client(n, launch, args.java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None)
+               for n in (1, 2)]
     play = Play(clients[0], clients[1], work)
     stop = threading.Event()
 
@@ -418,7 +426,7 @@ def main() -> int:
             c.wait_for("ready", 120)
         play.prepare()
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
-        play.names(args.dll.resolve())
+        play.names(args.dll and args.dll.resolve())
         play.menu()
         play.honest(args.only)
         if not args.only:

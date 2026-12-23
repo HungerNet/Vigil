@@ -13,6 +13,8 @@
   {"name": "already-running-no-build", "embedded": "runtime", "probe": ["--claim", "<version>|"]},
   {"name": "other-version-running", "embedded": "runtime", "probe": ["--claim", "1.0-dev.8|abc"]},
   {"name": "other-build-running", "embedded": "runtime", "probe": ["--claim", "<version>|another.build"]},
+  {"name": "mod-running", "embedded": "runtime", "probe": ["--claim", "1.0-dev.99|abc", "--claim-by-mod"]},
+  {"name": "mod-failed-before", "embedded": "runtime", "probe": ["--claim", "1.0-dev.99|abc", "--claim-by-mod", "--claim-failed"]},
   {"name": "failed-before", "embedded": "runtime", "probe": ["--claim", "<version>|<build>", "--claim-failed"]},
   {"name": "failed-before-other-version", "embedded": "runtime", "probe": ["--claim", "1.0-dev.99|abc", "--claim-failed"]},
   {"name": "pre-dev9-by-name", "embedded": "runtime", "seed": [{"path": "game/Vigil-1.0-dev.8.dll", "copy": "bare"}], "probe": ["--preload", "<work>\\game\\Vigil-1.0-dev.8.dll"]},

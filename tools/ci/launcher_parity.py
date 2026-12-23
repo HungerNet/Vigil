@@ -621,6 +621,15 @@ def bg_old_vigil_in_the_game(w: Waiting) -> None:
              "Close the game and start it again. Vigil then connects by itself.", "status Restart the game to update")
 
 
+def bg_the_mod_in_the_game(w: Waiting) -> None:
+    w.expect(WAITS)
+    w.show(w.game("--claim", "1.0-dev.99|abc", "--claim-by-mod"))
+    w.expect(WAITS, CONNECTS, RUNS)
+    time.sleep(1.2)
+    if any(ln.startswith("note") for ln in w.said()):
+        raise RuntimeError(f"said {w.said()}")
+
+
 def bg_closed_while_connecting(w: Waiting) -> None:
     w.expect(WAITS)
     w.show(w.game("--on-load", "exit"))
@@ -697,7 +706,7 @@ def bg_cost(w: Waiting) -> None:
 
 def inst_background(t: Tools, a) -> None:
     print("background")
-    cases = [bg_one_after_the_other, bg_two_at_once, bg_failure_told_once, bg_old_vigil_in_the_game,
+    cases = [bg_one_after_the_other, bg_two_at_once, bg_failure_told_once, bg_old_vigil_in_the_game, bg_the_mod_in_the_game,
              bg_closed_while_connecting, bg_other_programs, bg_window_at_the_same_time, bg_only_one, bg_cost]
 
     def one(case) -> tuple[str, str]:

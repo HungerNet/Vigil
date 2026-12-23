@@ -192,7 +192,8 @@ Plan: [MC_1_21_11.md](docs/plans/MC_1_21_11.md).
 
 ### Step 7: the Vigil mod
 
-See §5.
+See §5 for what it is and why. One file for Fabric, NeoForge and Forge 1.8.9 with the same library in it: written, on branch `next-mod`; the real
+games are next ([MOD.md](docs/plans/MOD.md)).
 
 ### Step 8: the 26 versions
 
@@ -235,7 +236,7 @@ does the same for every client, with or without a mod loader, so such a mod woul
 * Both at once is no problem: Vigil already notices that it is running in a game and does not start twice.
 * **To prove first**, with a trial: a mod that loads the library under Java 8, 21 and 25 in each loader. Minecraft loads its own libraries the same
   way, but Java 25 has started to restrict it.
-* **One file for all loaders** is a wish, not a promise: a loader finds a mod by its own description file. Forge 1.8.9 may need its own.
+* **One file for all loaders**: each looks for its own description file and leaves the others' alone.
 * **Publishing.** Modrinth forbids mods that contain or download cheats, unfair advantages among them. Whether it counts Fast Buy, the
   denickers or the highlight is to be asked first. Until then: GitHub.
 

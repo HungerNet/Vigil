@@ -110,7 +110,8 @@ objects, the probe game without a JDK.
 `build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
 `Vigil.dll`. CMake builds both through cargo with their resources (`rust/crates/vigil-dll`, `vigil-launcher`). The
 version comes from `version.yaml`. The Java shims (`java/classes/`, embedded in the Rust runtime) are
-generated from `java/src` with `python tools/build_java.py`; brand assets with
+generated from `java/src` with `python tools/build_java.py`, which builds the Vigil mod's classes (`java/mod`,
+[docs/plans/MOD.md](docs/plans/MOD.md)) too; brand assets with
 `python tools/make_brand_assets.py`. CI and releases: [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
 ## Layout

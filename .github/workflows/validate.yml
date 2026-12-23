@@ -262,7 +262,7 @@ jobs:
       - shell: pwsh
         run: |
           python tools/build_java.py --javac "$env:JAVA_HOME\bin\javac.exe"
-          git diff --exit-code -- java/classes
+          git diff --exit-code -- java/classes java/mod/classes
 
   complete:
     name: Validation complete

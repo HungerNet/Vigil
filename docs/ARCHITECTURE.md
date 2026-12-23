@@ -198,6 +198,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `shadow/services-difference-*.txt` | No longer written (the services' difference reports of the two-implementation releases, P6–P7A; old files are left alone) | plain text | Contain chat lines and names; the Bordic key is masked |
 | `logs/<channel>.log` | `log.rs` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
+| `mod/<hash>/Vigil-mod.dll` | the Vigil mod ([MOD.md](plans/MOD.md)) | the same runtime, for Java to load | Compared with the mod's own copy at every start; earlier versions' are removed |
 | `launcher.json` | launcher | `{looksForUpdates, lookedAt, told}` | Only an installed Vigil that can update. The start with Windows is not here: the registry's entry is the switch |
 
 **When the game ends.** `config.json` is written a second after a change and the history once a minute. What is newer is
