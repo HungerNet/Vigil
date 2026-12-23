@@ -56,7 +56,12 @@ final class Names {
             try (var in = Names.class.getResourceAsStream("/mappings/mappings.tiny")) {
                 for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
                     String[] w = line.strip().split("\t");
-                    if (line.startsWith("c\t")) {
+                    // The first format of these lists, which has the class in every line, and the second.
+                    if (w[0].equals("CLASS")) {
+                        fabric.put(w[1].replace('/', '.'), w[2].replace('/', '.'));
+                    } else if (w[0].equals("METHOD") || w[0].equals("FIELD")) {
+                        fabric.put(w[1].replace('/', '.') + " " + w[3] + " " + w[2], w[4]);
+                    } else if (line.startsWith("c\t")) {
                         owner = w[1].replace('/', '.');
                         fabric.put(owner, w[2].replace('/', '.'));
                     } else if (line.startsWith("\tm\t") || line.startsWith("\tf\t")) {
