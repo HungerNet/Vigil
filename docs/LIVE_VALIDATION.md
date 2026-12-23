@@ -601,4 +601,11 @@ Use Vigil as usual for a few days, at least five sessions. Once in them:
 **Pass:** no freeze, no lost input, no crash. A crash counts against Vigil when Java's crash log (`hs_err_pid*.log` in the game
 folder) names `Vigil.dll`, or when the same steps do not crash without Vigil. If it fails, 1.0-dev.35 reads the same files.
 
-**Result:** open; 1.0-dev.36 is released since 2026-12-22.
+**Result:** open; 1.0-dev.36 is released since 2026-12-22. First session 2026-12-23: the user's overlay, Ω and Fast Buy work. Two
+faults, both fixed for 1.0-dev.37:
+
+* After F11, Status said *Input hook* "missing" although every menu key arrived. The overlay hooks the new window after Vigil, and
+  Status asked whether Vigil was *in front* instead of whether messages reach it. As old as the Status row.
+* The second start "doesn't work correctly". Both times `launcher.log` has the right decision ("a Vigil runtime is already loaded").
+  The message could stay behind a borderless fullscreen game, and closes by itself after 3 s; it now comes to the front. **To confirm
+  with the user**: what they saw is not known.
