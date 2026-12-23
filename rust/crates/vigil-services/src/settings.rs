@@ -162,7 +162,7 @@ pub fn identity() -> Vec<SettingDecl> {
             boolean(
                 "identity.skinDenick",
                 "Skin denicker",
-                true,
+                false,
                 "Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts Mojang's public profile service.",
             ),
             false,

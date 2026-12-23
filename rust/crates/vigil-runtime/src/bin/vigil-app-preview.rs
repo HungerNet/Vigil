@@ -1050,6 +1050,8 @@ fn main() -> ExitCode {
     p.set("ui.onboarded", if o.onboarding.is_some() { 0.0 } else { 1.0 });
     p.set("ui.hintsSeen", 127.0);
     p.set("ui.scale", o.scale);
+    // Off by default since 1.0-dev.37; the references were recorded with it on, and show its cards at work.
+    p.set("identity.skinDenick", 1.0);
     // The frozen seeds (tests/fixtures/preview), stamped at 1 700 000 000 000 ms.
     let seed_epoch = 1.7e12;
     if read_seed("seed-marks.json").and_then(|m| std::fs::write(&p.marks, m).ok()).is_none() {

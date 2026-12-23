@@ -8,5 +8,6 @@ description: |
     - After an internal error Vigil really goes on. Before, it could stay silent until the game was restarted, while its log said "restarted"
     - An error while Vigil highlights a player no longer disturbs how the game is drawn afterwards
     - The diagnostics report counts each match once, not again at every change of the world
+  - The skin denicker is now off until you turn it on (Utilities). If you have used Vigil before, your saved setting stays as it is
   - Tested in more ways: overlays that keep the game's input to themselves while their menu is open
   - Vigil is open source under the GPL-3.0
