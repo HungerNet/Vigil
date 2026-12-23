@@ -10,6 +10,9 @@ macro_rules! class_bytes {
 pub static VIGIL_MENU_SCREEN: &[u8] = class_bytes!("VigilMenuScreen.class");
 /// The menu's screen in 1.21.11.
 pub static VIGIL_MODERN_SCREEN: &[u8] = class_bytes!("VigilModernScreen.class");
+/// Minecraft 26 and later, where the game draws Vigil's picture (`modern/picture.rs`).
+pub static VIGIL_PICTURE: &[u8] = class_bytes!("VigilPicture.class");
+pub static VIGIL_TOASTS: &[u8] = class_bytes!("VigilToasts.class");
 pub static VIGIL_CLIENT_PUMP: &[u8] = class_bytes!("VigilClientPump.class");
 pub static VIGIL_HITBOX_INSTALLER: &[u8] = class_bytes!("VigilHitboxInstaller.class");
 pub static VIGIL_SHUTDOWN: &[u8] = class_bytes!("VigilShutdown.class");
@@ -25,6 +28,8 @@ mod tests {
         for bytes in [
             VIGIL_MENU_SCREEN,
             VIGIL_MODERN_SCREEN,
+            VIGIL_PICTURE,
+            VIGIL_TOASTS,
             VIGIL_CLIENT_PUMP,
             VIGIL_HITBOX_INSTALLER,
             VIGIL_RENDER_GLOBAL,

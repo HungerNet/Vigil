@@ -121,6 +121,10 @@ pub trait Jni {
     fn release_string_utf_chars(&self, s: Obj, chars: &Utf);
     fn get_array_length(&self, arr: Obj) -> i32;
     fn get_object_array_element(&self, arr: Obj, index: i32) -> Obj;
+    /// An `int[]` with these numbers. Null from a tape: 1.8.9 needs none.
+    fn new_int_array(&self, _numbers: &[i32]) -> Obj {
+        Obj::NULL
+    }
 
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj;
     fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32;

@@ -9,6 +9,7 @@
 
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
+use crate::game::modern::picture;
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::Named;
 use crate::{log, start};
@@ -94,6 +95,8 @@ fn install(hooks: Hooks) -> bool {
         after_render_entities: native_after_render_entities as *const () as usize,
         install_render_global: native_install_render_global as *const () as usize,
     });
+    picture::set_native(native_draw as *const () as usize);
+    vigil_ui::gfx::set_backend(picture::backend);
     runtime::install(Box::new(hooks));
     true
 }
@@ -116,19 +119,43 @@ pub fn initialize(window: usize) -> bool {
 /// The present hook's frame, inside the platform's tape entry: the pump with this thread's environment, then the
 /// interface (`on_swap_buffers`). The platform makes no JNI call itself.
 pub fn swap(hdc: usize) {
+    if picture::draws() {
+        return; // the game has called Vigil for this frame (`native_draw`)
+    }
     let _ = catch_unwind(|| {
-        let Some(jni) = current_jni() else { return };
-        bootstrap::frame_pump(&jni, |jni, mc| {
-            under_policy(e::PUMP, jni, |jni| {
-                runtime::with_runtime(|rt| {
-                    rt.pump(jni, mc);
-                    rt.mark_suspects(jni, mc);
-                });
-            });
-        });
+        if let Some(jni) = current_jni() {
+            bootstrap::frame_pump(&jni, pump);
+        }
     });
+    if picture::draws() {
+        return; // since this very pump: the first frame of that kind comes next
+    }
     failure::contain(e::SWAP_BUFFERS, (), || {
         runtime::with_runtime(|rt| rt.on_swap_buffers(hdc));
+    });
+}
+
+/// The runtime's part in a frame before its picture.
+fn pump(jni: &dyn Jni, mc: Obj) {
+    under_policy(e::PUMP, jni, |jni| {
+        runtime::with_runtime(|rt| {
+            rt.pump(jni, mc);
+            rt.mark_suspects(jni, mc);
+        });
+    });
+}
+
+/// `VigilToasts.nativeDraw`, on the client thread: what [`swap`] is where the game draws Vigil's picture. No tape runs then.
+extern "system" fn native_draw(env: usize, _cls: usize, graphics: usize) {
+    let _ = catch_unwind(|| {
+        // SAFETY: the JVM's environment for this native call.
+        let jni = unsafe { game(env) };
+        bootstrap::frame_pump(&jni, |jni, mc| {
+            pump(jni, mc);
+            under_policy(e::DRAW, jni, |jni| {
+                runtime::with_runtime(|rt| rt.on_game_draws(jni, mc, Obj(graphics)));
+            });
+        });
     });
 }
 

@@ -290,6 +290,19 @@ impl Jni for RawJni {
         // SAFETY: see the impl note.
         Obj(unsafe { f(self.env, arr.0, index) })
     }
+    fn new_int_array(&self, numbers: &[i32]) -> Obj {
+        let Ok(count) = i32::try_from(numbers.len()) else { return Obj::NULL };
+        let new = jfn!(self.env, idx::NewIntArray, fn(i32) -> usize);
+        let set = jfn!(self.env, idx::SetIntArrayRegion, fn(usize, i32, i32, *const i32) -> ());
+        // SAFETY: see the impl note; the array has as many places as there are numbers, which outlive the call.
+        unsafe {
+            let array = new(self.env, count);
+            if array != 0 {
+                set(self.env, array, 0, count, numbers.as_ptr());
+            }
+            Obj(array)
+        }
+    }
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj {
         let f = jfn!(self.env, idx::DefineClass, fn(*const c_char, usize, *const u8, i32) -> usize);
         // SAFETY: see the impl note; the bytes outlive the call.

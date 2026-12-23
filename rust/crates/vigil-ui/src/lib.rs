@@ -11,6 +11,7 @@
 pub mod anim;
 pub mod cpp;
 pub mod draw;
+pub mod flat;
 pub mod font;
 pub mod gallery;
 pub mod gfx;

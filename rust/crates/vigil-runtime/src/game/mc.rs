@@ -565,10 +565,14 @@ pub fn display_screen(env: &dyn Jni, mc: Obj, screen: Obj) -> bool {
         rlog("displayGuiScreen failed: JNIEnv or Minecraft instance is null");
         return false;
     }
-    let mut mid = match modern(env) {
-        Some(game) => game.set_screen(),
-        None => *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
+    let (of, mut mid) = match modern(env) {
+        Some(game) => game.set_screen(env, mc),
+        None => (mc, *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner)),
     };
+    if of.is_null() {
+        rlog("displayGuiScreen failed: the game's interface was not found");
+        return false;
+    }
     if mid.is_null() {
         let mc_class = env.get_object_class(mc);
         mid = resolve_instance_method(
@@ -585,7 +589,10 @@ pub fn display_screen(env: &dyn Jni, mc: Obj, screen: Obj) -> bool {
         }
         *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = mid;
     }
-    env.call_void_method(mc, mid, &[Arg::L(screen)]);
+    env.call_void_method(of, mid, &[Arg::L(screen)]);
+    if of != mc {
+        env.delete_local_ref(of);
+    }
     if env.exception_check() {
         log_java_exception(env, if screen.is_null() { "displayGuiScreen(close)" } else { "displayGuiScreen(open)" });
         return false;

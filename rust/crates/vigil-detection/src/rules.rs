@@ -6,12 +6,17 @@
 
 use vigil_formats::json::Value;
 
-/// A version of Minecraft, as far as the checks are concerned.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// A version of Minecraft, the oldest first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Game {
     #[default]
     V1_8_9,
     V1_21_11,
+    V26_1_2,
+    V26_2,
+    V26_3,
+    V26_4,
+    V26_4_1,
 }
 
 /// What a check may do in a game. The text says why, for the user.
@@ -23,12 +28,18 @@ pub enum Standing {
 }
 
 impl Game {
-    const ALL: [Game; 2] = [Game::V1_8_9, Game::V1_21_11];
+    pub const ALL: [Game; 7] =
+        [Game::V1_8_9, Game::V1_21_11, Game::V26_1_2, Game::V26_2, Game::V26_3, Game::V26_4, Game::V26_4_1];
 
     pub const fn version(self) -> &'static str {
         match self {
             Game::V1_8_9 => "1.8.9",
             Game::V1_21_11 => "1.21.11",
+            Game::V26_1_2 => "26.1.2",
+            Game::V26_2 => "26.2",
+            Game::V26_3 => "26.3",
+            Game::V26_4 => "26.4",
+            Game::V26_4_1 => "26.4.1",
         }
     }
 
@@ -56,9 +67,9 @@ impl Game {
 
     /// Why an indicator of the check `id` has nothing to go by in this game, if so.
     pub fn missing(self, id: &str, indicator: &str) -> Option<&'static str> {
-        match (self, id, indicator) {
+        match (id, indicator) {
             // Only the start of a sprint asks for the hands since 1.21; who sprints already goes on.
-            (Game::V1_21_11, "noslow", "sprint") => {
+            ("noslow", "sprint") if self >= Game::V1_21_11 => {
                 Some("In this version players keep sprinting while they use an item.")
             }
             _ => None,
@@ -103,15 +114,15 @@ mod tests {
     #[test]
     fn every_check_is_on_in_1_8_9_and_has_a_reason_elsewhere() {
         for c in Engine::new().checks() {
-            assert_eq!(Game::V1_8_9.standing(c.base.id), Standing::On);
-            match Game::V1_21_11.standing(c.base.id) {
-                Standing::On => panic!("{} needs recordings of honest play before it is on in 1.21.11", c.base.id),
-                Standing::Trial(why) => {
-                    assert!(
-                        why.ends_with('.') && !why.contains("not confirmed in this version"),
-                        "{}: {why}",
-                        c.base.id
-                    );
+            let id = c.base.id;
+            assert_eq!(Game::V1_8_9.standing(id), Standing::On);
+            for game in &Game::ALL[1..] {
+                let version = game.version();
+                match game.standing(id) {
+                    Standing::On => panic!("{id} needs recordings of honest play before it is on in {version}"),
+                    Standing::Trial(why) => {
+                        assert!(why.ends_with('.') && !why.contains("not confirmed in this version"), "{id}: {why}");
+                    }
                 }
             }
         }
@@ -120,8 +131,8 @@ mod tests {
     #[test]
     fn the_rules_travel_with_the_configuration() {
         assert_eq!(Rules::default().to_value(), None);
-        for trial_alerts in [false, true] {
-            let rules = Rules { game: Game::V1_21_11, trial_alerts };
+        for (game, trial_alerts) in [(Game::V1_21_11, false), (Game::V1_21_11, true), (Game::V26_1_2, true)] {
+            let rules = Rules { game, trial_alerts };
             assert_eq!(Rules::from_value(&rules.to_value().unwrap()), Ok(rules));
         }
         let mut other = Value::object();

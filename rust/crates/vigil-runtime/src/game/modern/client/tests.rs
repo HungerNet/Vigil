@@ -1,10 +1,11 @@
-//! The client against a small 1.21.11 (`super::super::fake`).
+//! The client against a small modern game (`super::super::fake`).
 
 use super::*;
 use crate::game::alerts::{ChatMarks, build_alert_json, chat_prefix, clicked_player};
-use crate::game::modern::fake::{Fake, V};
+use crate::game::modern::fake::{Fake, GAMES, V, VERSIONS};
 use crate::host::RuntimeAlert;
 use crate::names::{self, Named, Naming};
+use vigil_detection::rules::Game as Version;
 
 struct Game {
     java: Named<Fake>,
@@ -54,10 +55,15 @@ fn game(naming: Naming) -> Game {
     let message = |text: &str| java.add("net/minecraft/client/GuiMessage", &[("content", V::L(java.component(text)))]);
     let messages = java.list(&[message("Quill: gg"), message("\u{a7}aWelcome")]);
     let chat = java.add("net/minecraft/client/gui/components/ChatComponent", &[("allMessages", V::L(messages))]);
+    // Since 26.2 the chat is the HUD's, and the open screen the interface's.
     let gui = java.add("net/minecraft/client/gui/Gui", &[("getChat", V::L(chat))]);
+    if naming.game() >= Version::V26_2 {
+        java.set(gui, "hud", V::L(java.add("net/minecraft/client/gui/Hud", &[("getChat", V::L(chat))])));
+    }
     let field =
         java.add("net/minecraft/client/gui/components/EditBox", &[("getValue", V::L(java.text("/vigil \u{e9}")))]);
     let screen = java.add("net/minecraft/client/gui/screens/ChatScreen", &[("input", V::L(field))]);
+    java.set(gui, "screen", V::L(screen));
     let sounds = java.add("net/minecraft/client/sounds/SoundManager", &[]);
     let me = java.add("net/minecraft/client/player/LocalPlayer", &[]);
     let mc = java.add(
@@ -85,8 +91,6 @@ fn alone(test: impl FnOnce()) {
     test();
     names::set(Naming::Readable);
 }
-
-const GAMES: [Naming; 3] = [Naming::NeoForge12111, Naming::Vanilla12111, Naming::Fabric12111];
 
 fn alert(click_to_report: bool) -> Vec<u8> {
     let alert = RuntimeAlert {
@@ -125,7 +129,7 @@ fn what_vigil_asks_is_the_same_under_all_names() {
             assert_eq!(text(java, words), b"Quill: gg");
 
             let screen = client.screen(java, mc);
-            assert!(client.is_chat(java, screen) && !client.set_screen().is_null());
+            assert!(client.is_chat(java, screen) && !client.set_screen(java, mc).1.is_null());
             assert_eq!(client.typed(java, screen), "/vigil \u{e9}".as_bytes());
             let other = java.0.add("net/minecraft/client/gui/screens/Screen", &[]);
             assert!(!client.is_chat(java, other));
@@ -197,8 +201,8 @@ fn every_call_may_throw() {
             .map(|m| m.1.to_str().unwrap())
             .collect();
         assert!(members.len() > 30);
-        for throws in members {
-            let g = game(Naming::Vanilla12111);
+        for (throws, naming) in members.iter().flat_map(|m| VERSIONS.map(|v| (*m, v))) {
+            let g = game(naming);
             let (java, mc, client) = (&g.java, g.mc, g.client);
             java.0.throws.borrow_mut().push(throws);
             client.server_host(java, mc);

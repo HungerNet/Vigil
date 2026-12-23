@@ -10,4 +10,7 @@ public abstract class Screen {
 
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }
+
+    public void extractBackground(GuiGraphics graphics) {
+    }
 }

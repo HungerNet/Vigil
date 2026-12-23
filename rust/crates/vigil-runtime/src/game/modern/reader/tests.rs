@@ -1,9 +1,10 @@
-//! The reader against a small 1.21.11 (`super::super::fake`).
+//! The reader against a small modern game (`super::super::fake`).
 
 use super::*;
-use crate::game::modern::fake::{Fake, V};
+use crate::game::modern::fake::{Fake, GAMES, V, VERSIONS};
 use crate::names::{self, Named, Naming};
 use std::cell::RefCell;
+use vigil_detection::rules::Game;
 
 const REMOTE: &str = "net/minecraft/client/player/RemotePlayer";
 
@@ -75,8 +76,22 @@ fn world(naming: Naming) -> World {
     let used = java.add("net/minecraft/world/item/ItemStack", &[(&kind.0.to_string(), V::L(effects))]);
     let codec = java
         .add("net/minecraft/network/protocol/game/VecDeltaCodec", &[("getBase", V::L(java.vec3([4.0, 65.0, 0.5])))]);
+    // Since 26.3 the turn it goes to is a thing of its own, and so is the swing.
+    let later = naming.game() >= Game::V26_3;
     let smoothing = java.add("net/minecraft/world/entity/InterpolationHandler", &[("xRot", V::F(-30.0))]);
-    let gold = java.add("net/minecraft/ChatFormatting", &[("getName", V::L(java.text("gold")))]);
+    if later {
+        let target = java.add("net/minecraft/core/PositionAndRotation", &[("xRot", V::F(-30.0))]);
+        java.set(smoothing, "target", V::L(target));
+        java.set(other, "isSwinging", V::Z(true));
+        let swing = java.add("net/minecraft/world/entity/LivingEntity$SwingState", &[("ticks", V::I(4))]);
+        java.set(other, "swingState", V::L(swing));
+    }
+    let gold = if naming.game() >= Game::V26_2 {
+        let gold = java.add("net/minecraft/world/scores/TeamColor", &[("getSerializedName", V::L(java.text("gold")))]);
+        java.add("java/util/Optional", &[("orElse", V::L(gold))])
+    } else {
+        java.add("net/minecraft/ChatFormatting", &[("getName", V::L(java.text("gold")))])
+    };
     let team = java.add("net/minecraft/world/scores/PlayerTeam", &[("getColor", V::L(gold))]);
     for (name, value) in [
         ("getPositionCodec", V::L(codec)),
@@ -97,6 +112,7 @@ fn world(naming: Naming) -> World {
         ("getBbWidth", V::F(0.5)),
         ("getBbHeight", V::F(1.5)),
         ("entityAttackRange", V::L(range)),
+        ("getActiveItem", V::L(java.add("net/minecraft/world/item/ItemStack", &[("range", V::L(range))]))),
         ("getUseItem", V::L(used)),
     ] {
         java.set(other, name, value);
@@ -140,7 +156,12 @@ fn world(naming: Naming) -> World {
     let connection =
         java.add("net/minecraft/client/multiplayer/ClientPacketListener", &[("uuid-of-\u{a7}cQuill", V::L(info))]);
     let gl = java.add("com/mojang/blaze3d/opengl/GlTexture", &[("glId", V::I(77))]);
-    let texture = java.add("net/minecraft/client/renderer/texture/AbstractTexture", &[("getTexture", V::L(gl))]);
+    let texture = if naming.game() >= Game::V26_4 {
+        let view = java.add("com/mojang/blaze3d/textures/GpuTextureView", &[("texture", V::L(gl))]);
+        java.add("net/minecraft/client/renderer/texture/TextureHandle", &[("textureView", V::L(view))])
+    } else {
+        java.add("net/minecraft/client/renderer/texture/AbstractTexture", &[("getTexture", V::L(gl))])
+    };
     let manager = java.add("net/minecraft/client/renderer/texture/TextureManager", &[("getTexture", V::L(texture))]);
     let mc = java.add(
         "net/minecraft/client/Minecraft",
@@ -172,8 +193,6 @@ fn alone(test: impl FnOnce()) {
     test();
     names::set(Naming::Readable);
 }
-
-const GAMES: [Naming; 3] = [Naming::NeoForge12111, Naming::Vanilla12111, Naming::Fabric12111];
 
 #[test]
 fn a_frame_is_the_same_under_all_names() {
@@ -327,6 +346,31 @@ fn bodies_follow_what_a_player_does() {
     });
 }
 
+/// Since 26.3 the arm and the turn are things of their own, which may be at rest.
+#[test]
+fn an_arm_at_rest_and_a_turn_that_has_arrived() {
+    alone(|| {
+        for naming in VERSIONS.into_iter().filter(|n| n.game() >= Game::V26_3) {
+            let w = world(naming);
+            let mut reader = new_reader();
+            let mut next = |tick: i32| {
+                w.java.0.set(w.me, "tickCount", V::I(tick));
+                let (frame, _) = sample(&mut reader, &w).unwrap();
+                let quill = &frame.players[1];
+                (quill.swing_in_progress, quill.swing_progress, quill.pitch)
+            };
+            assert_eq!(next(2), (true, 3, -30.0), "{naming:?}");
+            w.java.0.set(w.java.0.of(w.other, "swingState"), "ticks", V::I(0));
+            assert_eq!(next(3), (true, -1, -30.0), "the first tick, as `swingTime` had it");
+            w.java.0.set(w.other, "isSwinging", V::Z(false));
+            w.java.0.set(w.java.0.of(w.other, "getInterpolation"), "target", V::L(Obj::NULL));
+            assert_eq!(next(4), (false, 0, 20.0), "at rest, and looking where it is seen to look");
+            reader.release(&w.java);
+            assert_eq!(w.java.0.kept.get(), 0);
+        }
+    });
+}
+
 /// Whatever throws: no call with the exception pending (the stand-in checks), nothing kept, and the rest of the frame is there.
 #[test]
 fn every_call_may_throw() {
@@ -339,8 +383,8 @@ fn every_call_may_throw() {
             .chain(["parse"])
             .collect();
         assert!(members.len() > 50);
-        for throws in members {
-            let w = world(Naming::Vanilla12111);
+        for (throws, naming) in members.iter().flat_map(|m| VERSIONS.map(|v| (*m, v))) {
+            let w = world(naming);
             let mut reader = new_reader();
             w.java.0.throws.borrow_mut().push(throws);
             // (What the translator asks of classes does not throw: `Fake::throws`.)
@@ -354,7 +398,8 @@ fn every_call_may_throw() {
     });
 }
 
-/// `tools/names/asked-1.21.11.txt` and the table made from it have everything that the reader and the client ask for.
+/// `tools/names/asked-1.21.11.txt`, `changed-26.txt` and the tables made from them have everything that is asked for, in the versions in which
+/// it is asked for, and nothing that is said to be gone.
 #[test]
 fn the_table_has_what_is_asked_for() {
     for (class, members) in ASKED
@@ -362,15 +407,23 @@ fn the_table_has_what_is_asked_for() {
         .chain(crate::game::modern::client::ASKED)
         .chain(crate::game::modern::highlight::ASKED)
         .chain(crate::game::modern::shop::ASKED)
-        .filter(|(c, _)| [&b"net/minecraft/"[..], b"com/mojang/blaze3d/"].iter().any(|p| c.to_bytes().starts_with(p)))
+        .chain(crate::game::modern::picture::ASKED)
+        .filter(|(c, _)| {
+            let theirs = [&b"net/minecraft/"[..], b"com/mojang/blaze3d/", b"com/mojang/renderpearl/"];
+            theirs.iter().any(|p| c.to_bytes().starts_with(p))
+        })
     {
         let class = class.to_str().unwrap();
-        let theirs = names::in_the_game(Naming::Vanilla12111, class, "", "").0;
-        assert!(!theirs.contains('/'), "{class}");
-        for (_, name, kind) in *members {
+        for (_, name, kind, span) in *members {
             let (name, kind) = (name.to_str().unwrap(), kind.to_str().unwrap());
-            assert!(names::is_in_the_table(Naming::Vanilla12111, class, name, kind), "{class}.{name} {kind}");
-            assert!(!names::in_the_game(Naming::Vanilla12111, class, name, kind).2.contains("net/minecraft"), "{kind}");
+            for naming in VERSIONS {
+                let known = names::is_in_the_table(naming, class, name, kind);
+                assert_eq!(known, span.has(naming.game()), "{naming:?}: {class}.{name} {kind}");
+            }
+            if span.has(Naming::Vanilla12111.game()) {
+                let theirs = names::in_the_game(Naming::Vanilla12111, class, name, kind);
+                assert!(!theirs.0.contains('/') && !theirs.2.contains("net/minecraft"), "{class}.{name} {kind}");
+            }
         }
     }
 }

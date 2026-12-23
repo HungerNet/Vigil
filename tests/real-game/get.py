@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The files a real Minecraft client needs, for play.py.
 
-  get.py VERSION --to DIR [--fabric | --neoforge --java JAVA.EXE]
+  get.py VERSION --to DIR [--runtime] [--fabric | --neoforge --java JAVA.EXE]
 
-From Mojang's servers (and Fabric's or NeoForge's), each file checked against the publisher's SHA-1. Sounds and languages are left out. Nothing of it
-belongs in the repository, and nothing here signs in: play.py runs worlds of its own. Writes DIR/VERSION/launch-LOADER.json.
+From Mojang's servers (and Fabric's or NeoForge's), each file checked against the publisher's SHA-1. Sounds and languages are left out.
+--runtime: also the Java that Mojang's launcher runs this version with. Nothing of it belongs in the repository, and nothing here signs in:
+play.py runs worlds of its own. Writes DIR/VERSION/launch-LOADER.json.
 """
 import argparse
 import concurrent.futures
@@ -18,6 +19,7 @@ MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 ASSETS = "https://resources.download.minecraft.net"
 FABRIC = "https://meta.fabricmc.net/v2/versions/loader"
 NEOFORGE = "https://maven.neoforged.net/{}/net/neoforged/neoforge"
+RUNTIMES = "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"
 
 
 def read(url: str) -> bytes:
@@ -93,10 +95,26 @@ def neoforge(version: str, root: Path, java: str) -> tuple[list[Path], dict]:
     return jars, {"main": about["mainClass"], "jvm": jvm, "arguments": about["arguments"]["game"]}
 
 
+def runtime(component: str, to: Path) -> tuple[list, Path]:
+    """The files of Mojang's Java for Windows, and its java.exe."""
+    about = json.loads(read(RUNTIMES))["windows-x64"][component][0]
+    listed = read(about["manifest"]["url"])
+    if sha1(listed) != about["manifest"]["sha1"]:
+        raise SystemExit("the list of Java's files is not the one its publisher describes")
+    print("Java", about["version"]["name"])
+    home = to / component
+    raw = {name: f["downloads"]["raw"] for name, f in json.loads(listed)["files"].items() if f["type"] == "file"}
+    for name in raw:
+        if not (home / name).resolve().is_relative_to(home):
+            raise SystemExit(f"{name} would be written outside of {home}")
+    return [(f["url"], home / name, f["sha1"]) for name, f in raw.items()], home / "bin/java.exe"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("version")
     ap.add_argument("--to", type=Path, required=True)
+    ap.add_argument("--runtime", action="store_true")
     ap.add_argument("--fabric", action="store_true")
     ap.add_argument("--neoforge", action="store_true")
     ap.add_argument("--java", default="java", help="runs NeoForge's installer")
@@ -115,12 +133,13 @@ def main() -> None:
     if names:
         jobs.append((names["url"], root / "names.txt", names["sha1"]))
     index = game["assetIndex"]
-    listed = root / "assets/indexes" / f"{index['id']}.json"
+    assets = args.to.resolve() / "assets"
+    listed = assets / "indexes" / f"{index['id']}.json"
     fetch(index["url"], listed, index["sha1"])
     for name, a in json.loads(listed.read_text(encoding="utf-8"))["objects"].items():
         if not name.endswith(".ogg") and "/lang/" not in name:
             at = f"{a['hash'][:2]}/{a['hash']}"
-            jobs.append((f"{ASSETS}/{at}", root / "assets/objects" / at, a["hash"]))
+            jobs.append((f"{ASSETS}/{at}", assets / "objects" / at, a["hash"]))
 
     loader, start, first = "vanilla", game["mainClass"], []
     if args.fabric:
@@ -129,13 +148,16 @@ def main() -> None:
         # The loader brings its own ASM.
         own = {p.parent.parent for _, p, _ in first}
         jobs = [j for j in jobs if j[1].parent.parent not in own]
+    java, brings = "", []
+    if args.runtime:
+        brings, java = runtime(game["javaVersion"]["component"], args.to.resolve() / "java")
     with concurrent.futures.ThreadPoolExecutor(12) as pool:
-        size = sum(pool.map(lambda j: fetch(*j), first + jobs))
-    print(f"{len(first) + len(jobs)} files, {size / 1e6:.1f} MB downloaded")
+        size = sum(pool.map(lambda j: fetch(*j), first + jobs + brings))
+    print(f"{len(first) + len(jobs) + len(brings)} files, {size / 1e6:.1f} MB downloaded")
     jars, own_start = [p for _, p, _ in first + jobs if p.suffix == ".jar"], {}
     if args.neoforge:
         loader = "neoforge"
-        brought, own_start = neoforge(args.version, root, args.java)
+        brought, own_start = neoforge(args.version, root, str(java) or args.java)
         # A library that both have: NeoForge's.
         own = {p.parent.parent.relative_to(root / "neoforge/libraries") for p in brought}
         jars = brought + [p for p in jars if not p.is_relative_to(libs) or p.parent.parent.relative_to(libs) not in own]
@@ -143,9 +165,10 @@ def main() -> None:
         "version": args.version,
         "loader": loader,
         "java": game["javaVersion"]["majorVersion"],
+        "runtime": str(java),
         "main": start,
         "classpath": [str(p) for p in jars],
-        "assets": str(root / "assets"),
+        "assets": str(assets),
         "assetIndex": index["id"],
         # How the running game calls its classes: scrambled, by Fabric, or as Mojang does.
         "names": loader if names and not args.neoforge else "mojang",
