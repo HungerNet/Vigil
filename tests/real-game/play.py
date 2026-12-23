@@ -364,8 +364,8 @@ class Play:
             return self.check(False, "there is a recording")
         for job in (["check", tape], ["replay", tape, "--work", self.work / "replay"]):
             p = subprocess.run([harness, *job], capture_output=True, text=True, encoding="utf-8", errors="replace")
-            last = (p.stdout + p.stderr).strip().splitlines()
-            self.check(p.returncode == 0, f"{job[0]}: {last[0] if last else 'no answer'}")
+            said = (p.stdout + p.stderr).strip().splitlines() or ["no answer"]
+            self.check(p.returncode == 0, f"{job[0]}: " + (said[0] if p.returncode == 0 else "\n".join(said[:40])))
         return None
 
 
@@ -401,7 +401,9 @@ def main() -> int:
     javac = Path(args.java).with_name("javac.exe")
     subprocess.run([javac if javac.is_file() else "javac", "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": True, "alerts.trial": True,
-                "highlight.enabled": True}
+                "highlight.enabled": True,
+                # (What these checks measured is in detections.log then.)
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "velocity")}}
     clients = [Client(n, launch, args.java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None)
                for n in (1, 2)]
     play = Play(clients[0], clients[1], work)
