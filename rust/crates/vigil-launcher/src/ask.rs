@@ -423,6 +423,10 @@ mod tests {
             let mut ask = Ask { setting: s.clone(), kind: Kind::Update, page, job: None, offer: Some(offer) };
             assert_eq!(ask.clicked(BUTTON_DO), next);
             assert_eq!(ask.job.is_some(), key.is_some(), "only with a key something is fetched");
+            // (It writes its log into the folder that is removed below.)
+            if let Some(job) = ask.job {
+                let _ = job.join();
+            }
         }
         assert!(!s.places.program.exists());
         std::fs::remove_dir_all(root).unwrap();
