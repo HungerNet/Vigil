@@ -258,7 +258,7 @@ mod tests {
     #[test]
     fn the_mods_file_has_the_name_that_is_looked_for() {
         let java = include_str!("../../../../java/mod/src/vigil/mod/Library.java");
-        assert!(java.contains(&format!("FILE = \"{MOD_FILE}\";")));
+        assert!(java.contains(&format!("Vigil.dll\", \"{MOD_FILE}\"}},")));
         assert!(is_runtime_module(&w(MOD_FILE)), "an older launcher finds it among the game's modules");
         let is = |path: &str| is_the_mods(std::path::Path::new(path));
         assert!(is(r"C:\Users\x\AppData\Local\Vigil\mod\0123456789abcdef\vigil-MOD.dll"));
