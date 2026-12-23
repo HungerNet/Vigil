@@ -306,7 +306,7 @@ public final class Driver {
                             key("up", true);
                             key("sprint", true);
                             key("jump", true);
-                            swing = tick % 3 == 0;
+                            swing = tick % 4 == 0;  // (the game does not always show an earlier one)
                         }
                         case "edges" -> {
                             pitch = 80;
