@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The files a real Minecraft client needs, for play.py.
 
-  get.py VERSION --to DIR [--runtime] [--fabric | --neoforge --java JAVA.EXE]
+  get.py VERSION --to DIR [--runtime] [--fabric | --neoforge --java JAVA.EXE] [--beside sodium iris …]
 
 From Mojang's servers (and Fabric's or NeoForge's), each file checked against the publisher's SHA-1. Sounds and languages are left out.
 --runtime: also the Java that Mojang's launcher runs this version with. Nothing of it belongs in the repository, and nothing here signs in:
@@ -14,6 +14,7 @@ import json
 import platform
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -106,6 +107,30 @@ def neoforge(version: str, root: Path, java: str) -> tuple[list[Path], dict]:
     return jars, {"main": about["mainClass"], "jvm": jvm, "arguments": about["arguments"]["game"]}
 
 
+def others(names: list[str], loader: str, version: str, to: Path) -> list[Path]:
+    """The newest release of other people's mods for this version, and what they need, from Modrinth."""
+    api, found, left = "https://api.modrinth.com/v2/", {}, [(n, None) for n in names]
+    while left:
+        name, exact = left.pop(0)
+        project = json.loads(read(f"{api}project/{name}"))["id"]
+        if project in found:
+            continue
+        if exact:
+            choice = json.loads(read(f"{api}version/{exact}"))
+        else:
+            asked = urllib.parse.urlencode({"loaders": json.dumps([loader]), "game_versions": json.dumps([version])})
+            fitting = json.loads(read(f"{api}project/{project}/version?{asked}"))
+            choice = next((v for v in fitting if v["version_type"] == "release"), fitting[0] if fitting else None)
+        if choice is None:
+            raise SystemExit(f"{name} has no file for {loader} {version}")
+        file = next((f for f in choice["files"] if f["primary"]), choice["files"][0])
+        found[project] = to / Path(file["filename"]).name
+        fetch(file["url"], found[project], file["hashes"]["sha1"])
+        print("beside Vigil:", name, choice["version_number"])
+        left += [(d["project_id"], d.get("version_id")) for d in choice["dependencies"] if d["dependency_type"] == "required" and d.get("project_id")]
+    return list(found.values())
+
+
 def runtime(component: str, to: Path) -> tuple[list, Path]:
     """The files of Mojang's Java for this system, and its program."""
     about = json.loads(read(RUNTIMES))[JAVAS][component][0]
@@ -129,6 +154,7 @@ def main() -> None:
     ap.add_argument("--fabric", action="store_true")
     ap.add_argument("--neoforge", action="store_true")
     ap.add_argument("--java", default="java", help="runs NeoForge's installer")
+    ap.add_argument("--beside", nargs="+", default=[], help="other people's mods, by their names at Modrinth, for the game that Vigil is in")
     args = ap.parse_args()
     root = (args.to / args.version).resolve()
     entry = next(v for v in json.loads(read(MANIFEST))["versions"] if v["id"] == args.version)
@@ -188,6 +214,7 @@ def main() -> None:
         # How the running game calls its classes: scrambled, by Fabric, or as Mojang does.
         "names": loader if names and not args.neoforge else "mojang",
         "nameFile": str(root / "names.txt") if names and not args.neoforge else "",
+        "mods": [str(p) for p in others(args.beside, loader, args.version, root / f"mods-{loader}")],
         **own_start,
     }
     out = root / f"launch-{loader}.json"

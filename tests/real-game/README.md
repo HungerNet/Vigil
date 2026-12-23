@@ -18,6 +18,9 @@ NeoForge). Nothing is loaded from outside then.
 
 With `--exe build\Release\Vigil.exe` instead, `Vigil.exe` is started beside the first client and connects by itself, as for a player.
 
+`get.py … --beside sodium iris lithium` also brings other people's mods (from Modrinth, their newest release for that version). The first client has
+them then, beside Vigil.
+
 Two clients start. The first opens a world to this computer only and has Vigil in it, the second joins and does what the script says: the
 ways an honest player moves, fights and builds, then a cheat for each check. It takes seven minutes, refuses to start while somebody uses
 the computer or memory is short, and stops by itself when somebody comes back or memory gets short. Nobody is signed in; Mojang's sign-in

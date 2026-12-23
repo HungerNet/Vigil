@@ -61,9 +61,10 @@ class Client:
         self.data = self.home / "vigil"
         self.data.mkdir(parents=True)
         (self.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
-        if mod:
-            (self.home / "mods").mkdir()
-            shutil.copy(mod, self.home / "mods")
+        beside = launch.get("mods", []) if number == 1 else []
+        for file in [*beside, *([mod] if mod else [])]:
+            (self.home / "mods").mkdir(exist_ok=True)
+            shutil.copy(file, self.home / "mods")
         (self.home / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items()), encoding="utf-8")
         nobody = "http://127.0.0.1:9"
         natives = self.home / "natives"
