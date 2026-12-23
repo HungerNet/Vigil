@@ -6,7 +6,7 @@ becomes a Rust library. The phase ends with the one behaviour P9 kept back on pu
 game closes.
 
 **Status: Stage 1 is done and on `dev`** ([report](docs/RUST_P10_REPORT.md)): `Vigil.dll` is Rust and the C++ platform is removed.
-P9 is complete (L32 passed on 2026-12-22). Open: the release of 1.0-dev.36, which needs the user's yes, and **L33**. The code of
+P9 is complete (L32 passed on 2026-12-22). 1.0-dev.36 is released (2026-12-22, `f054a0e`). Open: **L33**. The code of
 Stage 2 is done on the branch `p10-close`; it merges after L33.
 
 The facts in §1 were checked against the tree at commit `725c616`, after P9's last stage. *Measured* marks what an experiment

@@ -2,7 +2,7 @@
 
 The last phase of the migration ([RUST_PLAN.md](../RUST_PLAN.md) §7). Plan: [P10_PLAN.md](../P10_PLAN.md).
 
-**Stage 1, the port and the removal: done and on `dev`** since P9's live item L32 passed (2026-12-22). **It is not released.**
+**Stage 1, the port and the removal: done, released as 1.0-dev.36 on 2026-12-22** (`f054a0e`, the download checked).
 Open: its own live item **L33**. Stage 2, the game close, is on the branch `p10-close`.
 
 | | |
