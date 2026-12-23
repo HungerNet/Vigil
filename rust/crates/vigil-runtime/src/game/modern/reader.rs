@@ -8,7 +8,7 @@ use super::things;
 use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::{BindingReport, Observe, SignalStatus};
 use crate::log;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use vigil_detection::body::{self, Body, USE_SPEED};
 use vigil_detection::types::mc as rules;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
@@ -254,7 +254,8 @@ pub struct Reader {
     last_player: Obj,
     local_team: Vec<u8>,
     local_team_at: i64,
-    identities: HashMap<i32, Identity>,
+    /// In order: they are given back one by one, and a recording must see the same order again.
+    identities: BTreeMap<i32, Identity>,
     faces: HashMap<Vec<u8>, u32>,
     seen: std::collections::HashSet<i32>,
     spawns: Vec<i32>,
@@ -283,7 +284,7 @@ impl Reader {
             last_player: Obj::NULL,
             local_team: Vec::new(),
             local_team_at: LONG_AGO,
-            identities: HashMap::new(),
+            identities: BTreeMap::new(),
             faces: HashMap::new(),
             seen: std::collections::HashSet::new(),
             spawns: Vec::new(),
@@ -439,7 +440,7 @@ impl Reader {
             }
         }
         self.last_tick_count = -1;
-        for (_, who) in self.identities.drain().filter(|(_, who)| !who.id.is_null()) {
+        for who in std::mem::take(&mut self.identities).into_values().filter(|who| !who.id.is_null()) {
             env.delete_global_ref(who.id);
         }
         self.faces.clear(); // the numbers of textures may be used again

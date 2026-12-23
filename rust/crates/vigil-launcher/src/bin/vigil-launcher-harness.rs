@@ -329,9 +329,11 @@ fn env_of(work: &Path, embedded: &str, pid: u32, inject: u32, online: u32) -> Op
     })
 }
 
-/// Where a test's updates come from.
+/// Where a test's updates come from; the key "none" for a Vigil without one.
 fn source_of(releases: Option<String>, key: Option<String>) -> Option<Source> {
-    Some(Source { releases: releases?, key: update::from_hex(&key?)? })
+    let (releases, key) = (releases?, key?);
+    let key = if key == "none" { None } else { Some(update::from_hex(&key)?) };
+    Some(Source { releases, key })
 }
 
 /// Exit 0: updated; 3: nothing newer; 1: refused or failed.
