@@ -199,10 +199,13 @@ games are next ([MOD.md](docs/plans/MOD.md)).
 
 | Order | Version | What is new with it |
 |---|---|---|
-| 1 | 26.1.2 | Plain names, Java 25; 5 of the 134 members changed |
+| 1 | 26.1.2 | Plain names, Java 25; 12 of the 193 members changed |
 | 2 | 26.2 | Little; Vulkan can be tried as an option |
 | 3 | 26.3 | SDL 3: window and input |
 | 4 | 26.4, 26.4.1 | Vulkan; what is on the screen moved to other classes |
+
+**Begun** (branch `next-26`): what is read and done in all five is written, and so is the third back end, which hands
+Vigil's picture to the game's own renderer (step 1). Not yet tried in the real game. Plan: [MC_26.md](docs/plans/MC_26.md).
 
 **How much support.** Seven versions, four clients and three systems are more combinations than anyone can play through. So two levels:
 **tested** (played live for each release: 1.8.9, 1.21.11 and the newest 26) and **should work** (the automatic checks pass, nobody played it).

@@ -244,6 +244,22 @@ final class Names {
         return field(on.getClass(), name).get(on);
     }
 
+    static boolean has(Object on, String name) {
+        try {
+            return field(on.getClass(), name) != null;
+        } catch (NoSuchFieldException e) {
+            return false;
+        }
+    }
+
+    static boolean exists(String type) {
+        try {
+            return type(type) != null;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
     /** A static field. */
     static Object of(String type, String name) throws Exception {
         return field(type(type), name).get(null);

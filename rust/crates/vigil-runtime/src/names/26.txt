@@ -1,0 +1,370 @@
+# Minecraft 26.1.2, 26.2, 26.3, 26.4, 26.4.1: names. Made by tools/names/make_readable_names.py.
+# A class as Vigil calls it (1.21.11's names), and its name in each version; below it its members: name, type, name in each version. -: not there.
+com/mojang/blaze3d/opengl/GlTexture com/mojang/blaze3d/opengl/GlTexture com/mojang/blaze3d/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture
+  glId ()I glId glId glId glId glId
+com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/renderpearl/api/pipeline/RenderPipeline net/minecraft/client/gui/GuiPipeline net/minecraft/client/gui/GuiPipeline
+com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format com/mojang/blaze3d/platform/NativeImage$Format
+  RGBA Lcom/mojang/blaze3d/platform/NativeImage$Format; RGBA - - - -
+com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window
+  getGuiScale ()I getGuiScale getGuiScale getGuiScale getGuiScale getGuiScale
+  getHeight ()I getHeight getHeight getHeight getHeight getHeight
+  getWidth ()I getWidth getWidth getWidth getWidth getWidth
+com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder
+  writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;IIIIII)V - writeToTexture writeToTexture writeToTexture writeToTexture
+  writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V writeToTexture - - - -
+com/mojang/blaze3d/systems/GpuDevice com/mojang/blaze3d/systems/GpuDevice com/mojang/blaze3d/systems/GpuDevice com/mojang/renderpearl/api/device/GpuDevice com/mojang/renderpearl/api/device/GpuDevice com/mojang/renderpearl/api/device/GpuDevice
+  createCommandEncoder ()Lcom/mojang/blaze3d/systems/CommandEncoder; createCommandEncoder createCommandEncoder createCommandEncoder createCommandEncoder createCommandEncoder
+  createTexture (Ljava/lang/String;ILcom/mojang/blaze3d/textures/TextureFormat;IIII)Lcom/mojang/blaze3d/textures/GpuTexture; createTexture createTexture createTexture createTexture createTexture
+  createTextureView (Lcom/mojang/blaze3d/textures/GpuTexture;)Lcom/mojang/blaze3d/textures/GpuTextureView; createTextureView createTextureView createTextureView createTextureView createTextureView
+com/mojang/blaze3d/systems/RenderSystem com/mojang/blaze3d/systems/RenderSystem com/mojang/blaze3d/systems/RenderSystem com/mojang/blaze3d/systems/RenderSystem com/mojang/blaze3d/systems/RenderSystem com/mojang/blaze3d/systems/RenderSystem
+  getDevice ()Lcom/mojang/blaze3d/systems/GpuDevice; getDevice getDevice getDevice getDevice getDevice
+  getSamplerCache ()Lcom/mojang/blaze3d/systems/SamplerCache; getSamplerCache getSamplerCache getSamplerCache getSamplerCache getSamplerCache
+com/mojang/blaze3d/systems/SamplerCache com/mojang/blaze3d/systems/SamplerCache com/mojang/blaze3d/systems/SamplerCache com/mojang/blaze3d/systems/SamplerCache com/mojang/blaze3d/systems/SamplerCache com/mojang/blaze3d/systems/SamplerCache
+  getClampToEdge (Lcom/mojang/blaze3d/textures/FilterMode;)Lcom/mojang/blaze3d/textures/GpuSampler; getClampToEdge getClampToEdge getClampToEdge getClampToEdge getClampToEdge
+com/mojang/blaze3d/textures/FilterMode com/mojang/blaze3d/textures/FilterMode com/mojang/blaze3d/textures/FilterMode com/mojang/renderpearl/api/textures/FilterMode com/mojang/renderpearl/api/textures/FilterMode com/mojang/renderpearl/api/textures/FilterMode
+  NEAREST Lcom/mojang/blaze3d/textures/FilterMode; NEAREST NEAREST NEAREST NEAREST NEAREST
+com/mojang/blaze3d/textures/GpuSampler com/mojang/blaze3d/textures/GpuSampler com/mojang/blaze3d/textures/GpuSampler com/mojang/renderpearl/api/textures/GpuSampler com/mojang/renderpearl/api/textures/GpuSampler com/mojang/renderpearl/api/textures/GpuSampler
+com/mojang/blaze3d/textures/GpuTexture com/mojang/blaze3d/textures/GpuTexture com/mojang/blaze3d/textures/GpuTexture com/mojang/renderpearl/api/textures/GpuTexture com/mojang/renderpearl/api/textures/GpuTexture com/mojang/renderpearl/api/textures/GpuTexture
+com/mojang/blaze3d/textures/GpuTextureView com/mojang/blaze3d/textures/GpuTextureView com/mojang/blaze3d/textures/GpuTextureView com/mojang/renderpearl/api/textures/GpuTextureView com/mojang/renderpearl/api/textures/GpuTextureView com/mojang/renderpearl/api/textures/GpuTextureView
+  isClosed ()Z isClosed isClosed isClosed isClosed isClosed
+  texture ()Lcom/mojang/blaze3d/textures/GpuTexture; - - - texture texture
+com/mojang/blaze3d/textures/TextureFormat com/mojang/blaze3d/textures/TextureFormat com/mojang/blaze3d/GpuFormat com/mojang/renderpearl/api/GpuFormat com/mojang/renderpearl/api/GpuFormat com/mojang/renderpearl/api/GpuFormat
+  RGBA8 Lcom/mojang/blaze3d/textures/TextureFormat; RGBA8 RGBA8_UNORM RGBA8_UNORM RGBA8_UNORM RGBA8_UNORM
+com/mojang/blaze3d/vertex/PoseStack com/mojang/blaze3d/vertex/PoseStack com/mojang/blaze3d/vertex/PoseStack com/mojang/blaze3d/vertex/PoseStack com/mojang/blaze3d/vertex/PoseStack com/mojang/blaze3d/vertex/PoseStack
+  <init> ()V <init> <init> <init> <init> <init>
+  last ()Lcom/mojang/blaze3d/vertex/PoseStack$Pose; last last last last last
+com/mojang/blaze3d/vertex/PoseStack$Pose com/mojang/blaze3d/vertex/PoseStack$Pose com/mojang/blaze3d/vertex/PoseStack$Pose com/mojang/blaze3d/vertex/PoseStack$Pose com/mojang/blaze3d/vertex/PoseStack$Pose com/mojang/blaze3d/vertex/PoseStack$Pose
+  pose ()Lorg/joml/Matrix4f; pose pose pose pose pose
+com/mojang/blaze3d/vertex/VertexConsumer com/mojang/blaze3d/vertex/VertexConsumer com/mojang/blaze3d/vertex/VertexConsumer com/mojang/blaze3d/vertex/VertexConsumer com/mojang/blaze3d/vertex/VertexConsumer com/mojang/blaze3d/vertex/VertexConsumer
+  addVertex (FFF)Lcom/mojang/blaze3d/vertex/VertexConsumer; addVertex addVertex addVertex addVertex addVertex
+  setColor (I)Lcom/mojang/blaze3d/vertex/VertexConsumer; setColor setColor setColor setColor setColor
+  setUv (FF)Lcom/mojang/blaze3d/vertex/VertexConsumer; setUv setUv setUv setUv setUv
+net/minecraft/ChatFormatting net/minecraft/ChatFormatting net/minecraft/ChatFormatting net/minecraft/ChatFormatting net/minecraft/ChatFormatting net/minecraft/ChatFormatting
+  getChar ()C getChar - - - -
+  getName ()Ljava/lang/String; getName - - - -
+net/minecraft/SharedConstants net/minecraft/SharedConstants net/minecraft/SharedConstants net/minecraft/SharedConstants net/minecraft/SharedConstants net/minecraft/SharedConstants
+  getCurrentVersion ()Lnet/minecraft/WorldVersion; getCurrentVersion getCurrentVersion getCurrentVersion getCurrentVersion getCurrentVersion
+net/minecraft/WorldVersion net/minecraft/WorldVersion net/minecraft/WorldVersion net/minecraft/WorldVersion net/minecraft/WorldVersion net/minecraft/WorldVersion
+  id ()Ljava/lang/String; id id id id id
+net/minecraft/client/Camera net/minecraft/client/Camera net/minecraft/client/Camera net/minecraft/client/Camera net/minecraft/client/Camera net/minecraft/client/Camera
+  position ()Lnet/minecraft/world/phys/Vec3; position position position position position
+  rotation ()Lorg/joml/Quaternionf; rotation rotation rotation rotation rotation
+net/minecraft/client/DeltaTracker net/minecraft/client/DeltaTracker net/minecraft/client/DeltaTracker net/minecraft/client/DeltaTracker net/minecraft/client/DeltaTracker net/minecraft/client/DeltaTracker
+  getGameTimeDeltaPartialTick (Z)F getGameTimeDeltaPartialTick getGameTimeDeltaPartialTick getGameTimeDeltaPartialTick getGameTimeDeltaPartialTick getGameTimeDeltaPartialTick
+net/minecraft/client/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage
+  addedTime ()I addedTime addedTime addedTime addedTime addedTime
+  content ()Lnet/minecraft/network/chat/Component; content content content content content
+net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/client/Minecraft
+  gameMode Lnet/minecraft/client/multiplayer/MultiPlayerGameMode; gameMode gameMode gameMode gameMode gameMode
+  gameRenderer Lnet/minecraft/client/renderer/GameRenderer; gameRenderer gameRenderer gameRenderer gameRenderer gameRenderer
+  getConnection ()Lnet/minecraft/client/multiplayer/ClientPacketListener; getConnection getConnection getConnection getConnection getConnection
+  getCurrentServer ()Lnet/minecraft/client/multiplayer/ServerData; getCurrentServer getCurrentServer getCurrentServer getCurrentServer getCurrentServer
+  getDeltaTracker ()Lnet/minecraft/client/DeltaTracker; getDeltaTracker getDeltaTracker getDeltaTracker getDeltaTracker getDeltaTracker
+  getInstance ()Lnet/minecraft/client/Minecraft; getInstance getInstance getInstance getInstance getInstance
+  getSoundManager ()Lnet/minecraft/client/sounds/SoundManager; getSoundManager getSoundManager getSoundManager getSoundManager getSoundManager
+  getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager; getTextureManager getTextureManager getTextureManager getTextureManager getTextureManager
+  getWindow ()Lcom/mojang/blaze3d/platform/Window; getWindow getWindow getWindow getWindow getWindow
+  gui Lnet/minecraft/client/gui/Gui; gui gui gui gui gui
+  level Lnet/minecraft/client/multiplayer/ClientLevel; level level level level level
+  options Lnet/minecraft/client/Options; options options options options options
+  player Lnet/minecraft/client/player/LocalPlayer; player player player player player
+  screen Lnet/minecraft/client/gui/screens/Screen; screen - - - -
+  setScreen (Lnet/minecraft/client/gui/screens/Screen;)V setScreen - - - -
+  toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager; toastManager - - - -
+net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance net/minecraft/client/OptionInstance
+  get ()Ljava/lang/Object; get get get get get
+net/minecraft/client/Options net/minecraft/client/Options net/minecraft/client/Options net/minecraft/client/Options net/minecraft/client/Options net/minecraft/client/Options
+  bobView ()Lnet/minecraft/client/OptionInstance; bobView bobView bobView bobView bobView
+net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui
+  getChat ()Lnet/minecraft/client/gui/components/ChatComponent; getChat - - - -
+  hud Lnet/minecraft/client/gui/Hud; - hud hud hud hud
+  screen ()Lnet/minecraft/client/gui/screens/Screen; - screen screen screen screen
+  setScreen (Lnet/minecraft/client/gui/screens/Screen;)V - setScreen setScreen setScreen setScreen
+  toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager; - toastManager toastManager toastManager toastManager
+net/minecraft/client/gui/GuiGraphics net/minecraft/client/gui/GuiGraphicsExtractor net/minecraft/client/gui/GuiGraphicsExtractor net/minecraft/client/gui/GuiGraphicsExtractor net/minecraft/client/gui/GuiGraphicsExtractor net/minecraft/client/gui/GuiGraphicsExtractor
+  blurBeforeThisStratum ()V blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum
+  guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState; guiRenderState guiRenderState guiRenderState guiRenderState guiRenderState
+  nextStratum ()V nextStratum nextStratum nextStratum nextStratum nextStratum
+net/minecraft/client/gui/Hud - net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud
+  getChat ()Lnet/minecraft/client/gui/components/ChatComponent; - getChat getChat getChat getChat
+net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent
+  addMessage (Lnet/minecraft/network/chat/Component;)V addClientSystemMessage addClientSystemMessage addClientSystemMessage addClientSystemMessage addClientSystemMessage
+  addRecentChat (Ljava/lang/String;)V addRecentChat addRecentChat addRecentChat addRecentChat addRecentChat
+  allMessages Ljava/util/List; allMessages allMessages allMessages allMessages allMessages
+net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox
+  getValue ()Ljava/lang/String; getValue getValue getValue getValue getValue
+net/minecraft/client/gui/components/inventory/SlotWidget - - - net/minecraft/client/gui/components/inventory/SlotWidget net/minecraft/client/gui/components/inventory/SlotWidget
+  slot ()Lnet/minecraft/world/inventory/Slot; - - - slot slot
+net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager
+  <init> (Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/Options;)V <init> <init> <init> <init> <init>
+  extractRenderState (Lnet/minecraft/client/gui/GuiGraphics;)V extractRenderState extractRenderState extractRenderState extractRenderState extractRenderState
+net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle
+  <init> (IIII)V <init> <init> <init> <init> <init>
+net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup
+  noTexture ()Lnet/minecraft/client/gui/render/TextureSetup; noTexture noTexture noTexture noTexture noTexture
+  singleTexture (Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup; singleTexture singleTexture singleTexture singleTexture singleTexture
+net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen
+  <init> (Ljava/lang/String;Z)V <init> <init> <init> <init> <init>
+  input Lnet/minecraft/client/gui/components/EditBox; input input input input input
+net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen
+  <init> (Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
+  extractBackground (Lnet/minecraft/client/gui/GuiGraphics;)V - - - extractBackground extractBackground
+  isPauseScreen ()Z isPauseScreen isPauseScreen isPauseScreen isPauseScreen isPauseScreen
+  removed ()V removed removed removed removed removed
+  render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractRenderState extractRenderState extractRenderState - -
+  renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractBackground extractBackground extractBackground - -
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
+  getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget; - - - getHoveredSlot getHoveredSlot
+  getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; getMenu getMenu getMenu getMenu getMenu
+  hoveredSlot Lnet/minecraft/world/inventory/Slot; hoveredSlot hoveredSlot hoveredSlot - -
+net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen
+net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel
+  players ()Ljava/util/List; players players players players players
+net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener
+  getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/multiplayer/PlayerInfo; getPlayerInfo getPlayerInfo getPlayerInfo getPlayerInfo getPlayerInfo
+  scoreboard ()Lnet/minecraft/world/scores/Scoreboard; scoreboard scoreboard scoreboard scoreboard scoreboard
+  sendChat (Ljava/lang/String;)V sendChat sendChat sendChat sendChat sendChat
+  sendCommand (Ljava/lang/String;)V sendCommand sendCommand sendCommand sendCommand sendCommand
+net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode
+  handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V handleContainerInput handleContainerInput handleContainerInput handleContainerInput handleContainerInput
+net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo
+  getLatency ()I getLatency getLatency getLatency getLatency getLatency
+  getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin; getSkin getSkin getSkin getSkin getSkin
+  getTabListDisplayName ()Lnet/minecraft/network/chat/Component; getTabListDisplayName getTabListDisplayName getTabListDisplayName getTabListDisplayName getTabListDisplayName
+net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData
+  ip Ljava/lang/String; ip ip ip ip ip
+net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer
+net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer
+  bobHurt (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V bobHurt bobHurt bobHurt bobHurt bobHurt
+  bobView (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V bobView bobView bobView bobView bobView
+  getGameRenderState ()Lnet/minecraft/client/renderer/state/GameRenderState; getGameRenderState gameRenderState gameRenderState gameRenderState gameRenderState
+  getMainCamera ()Lnet/minecraft/client/Camera; getMainCamera mainCamera mainCamera mainCamera mainCamera
+net/minecraft/client/renderer/RenderPipelines net/minecraft/client/renderer/RenderPipelines net/minecraft/client/renderer/RenderPipelines net/minecraft/client/renderer/RenderPipelines net/minecraft/client/gui/GuiPipeline net/minecraft/client/gui/GuiPipeline
+  GUI Lcom/mojang/blaze3d/pipeline/RenderPipeline; GUI GUI GUI DEFAULT DEFAULT
+  GUI_TEXTURED Lcom/mojang/blaze3d/pipeline/RenderPipeline; GUI_TEXTURED GUI_TEXTURED GUI_TEXTURED TEXTURED TEXTURED
+net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState
+  levelRenderState Lnet/minecraft/client/renderer/state/level/LevelRenderState; levelRenderState levelRenderState levelRenderState levelRenderState levelRenderState
+net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState
+  buildVertices (Lcom/mojang/blaze3d/vertex/VertexConsumer;)V buildVertices buildVertices buildVertices buildVertices buildVertices
+  pipeline ()Lcom/mojang/blaze3d/pipeline/RenderPipeline; pipeline pipeline pipeline pipeline pipeline
+  scissorArea ()Lnet/minecraft/client/gui/navigation/ScreenRectangle; scissorArea scissorArea scissorArea scissorArea scissorArea
+  textureSetup ()Lnet/minecraft/client/gui/render/TextureSetup; textureSetup textureSetup textureSetup textureSetup textureSetup
+net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState
+  addGuiElement (Lnet/minecraft/client/renderer/state/gui/GuiElementRenderState;)V addGuiElement addGuiElement addGuiElement addGuiElement addGuiElement
+net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea
+  bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle; bounds bounds bounds bounds bounds
+net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState
+  projectionMatrix Lorg/joml/Matrix4f; projectionMatrix projectionMatrix projectionMatrix projectionMatrix projectionMatrix
+net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState
+  cameraRenderState Lnet/minecraft/client/renderer/state/level/CameraRenderState; cameraRenderState cameraRenderState cameraRenderState cameraRenderState cameraRenderState
+net/minecraft/client/renderer/texture/AbstractTexture net/minecraft/client/renderer/texture/AbstractTexture net/minecraft/client/renderer/texture/AbstractTexture net/minecraft/client/renderer/texture/AbstractTexture - -
+  getTexture ()Lcom/mojang/blaze3d/textures/GpuTexture; getTexture getTexture getTexture - -
+  getTextureView ()Lcom/mojang/blaze3d/textures/GpuTextureView; getTextureView getTextureView getTextureView - -
+net/minecraft/client/renderer/texture/TextureHandle - - - net/minecraft/client/renderer/texture/TextureHandle net/minecraft/client/renderer/texture/TextureHandle
+  textureView ()Lcom/mojang/blaze3d/textures/GpuTextureView; - - - textureView textureView
+net/minecraft/client/renderer/texture/TextureManager net/minecraft/client/renderer/texture/TextureManager net/minecraft/client/renderer/texture/TextureManager net/minecraft/client/renderer/texture/TextureManager net/minecraft/client/renderer/texture/TextureManager net/minecraft/client/renderer/texture/TextureManager
+  getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture; getTexture getTexture getTexture - -
+  getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/TextureHandle; - - - getTexture getTexture
+net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance
+  forUI (Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance; forUI forUI forUI - -
+  forUI (Lnet/minecraft/core/Holder;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance; - - - forUI forUI
+net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance
+net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult
+net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager
+  play (Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult; play play play play play
+net/minecraft/core/BlockPos net/minecraft/core/BlockPos net/minecraft/core/BlockPos net/minecraft/core/BlockPos net/minecraft/core/BlockPos net/minecraft/core/BlockPos
+  <init> (III)V <init> <init> <init> <init> <init>
+net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture
+  texturePath ()Lnet/minecraft/resources/Identifier; texturePath texturePath texturePath texturePath texturePath
+net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry
+net/minecraft/core/Holder net/minecraft/core/Holder net/minecraft/core/Holder net/minecraft/core/Holder net/minecraft/core/Holder net/minecraft/core/Holder
+  getRegisteredName ()Ljava/lang/String; getRegisteredName getRegisteredName getRegisteredName getRegisteredName getRegisteredName
+  value ()Ljava/lang/Object; value value value value value
+net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference
+net/minecraft/core/NonNullList net/minecraft/core/NonNullList net/minecraft/core/NonNullList net/minecraft/core/NonNullList net/minecraft/core/NonNullList net/minecraft/core/NonNullList
+net/minecraft/core/PositionAndRotation - - net/minecraft/core/PositionAndRotation net/minecraft/core/PositionAndRotation net/minecraft/core/PositionAndRotation
+  xRot ()F - - xRot xRot xRot
+net/minecraft/core/Registry net/minecraft/core/Registry net/minecraft/core/Registry net/minecraft/core/Registry net/minecraft/core/Registry net/minecraft/core/Registry
+  getId (Ljava/lang/Object;)I getId getId getId getId getId
+  getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier; getKey getKey getKey getKey getKey
+net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter
+  get (Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object; get get get get get
+net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType
+net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents
+  USE_EFFECTS Lnet/minecraft/core/component/DataComponentType; USE_EFFECTS USE_EFFECTS USE_EFFECTS USE_EFFECTS USE_EFFECTS
+net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries
+  BLOCK Lnet/minecraft/core/DefaultedRegistry; BLOCK BLOCK BLOCK BLOCK BLOCK
+  ITEM Lnet/minecraft/core/DefaultedRegistry; ITEM ITEM ITEM ITEM ITEM
+net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent
+net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand
+  <init> (Ljava/lang/String;)V <init> <init> <init> <init> <init>
+net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand
+  <init> (Ljava/lang/String;)V <init> <init> <init> <init> <init>
+net/minecraft/network/chat/Component net/minecraft/network/chat/Component net/minecraft/network/chat/Component net/minecraft/network/chat/Component net/minecraft/network/chat/Component net/minecraft/network/chat/Component
+  getString ()Ljava/lang/String; getString getString getString getString getString
+  literal (Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; literal literal literal literal literal
+net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent
+net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText
+  <init> (Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
+net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent
+  append (Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent; append append append append append
+  setStyle (Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/MutableComponent; setStyle setStyle setStyle setStyle setStyle
+net/minecraft/network/chat/Style net/minecraft/network/chat/Style net/minecraft/network/chat/Style net/minecraft/network/chat/Style net/minecraft/network/chat/Style net/minecraft/network/chat/Style
+  EMPTY Lnet/minecraft/network/chat/Style; EMPTY EMPTY EMPTY EMPTY EMPTY
+  withClickEvent (Lnet/minecraft/network/chat/ClickEvent;)Lnet/minecraft/network/chat/Style; withClickEvent withClickEvent withClickEvent withClickEvent withClickEvent
+  withHoverEvent (Lnet/minecraft/network/chat/HoverEvent;)Lnet/minecraft/network/chat/Style; withHoverEvent withHoverEvent withHoverEvent withHoverEvent withHoverEvent
+net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec
+  getBase ()Lnet/minecraft/world/phys/Vec3; getBase getBase getBase getBase getBase
+net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor
+net/minecraft/network/syncher/SynchedEntityData net/minecraft/network/syncher/SynchedEntityData net/minecraft/network/syncher/SynchedEntityData net/minecraft/network/syncher/SynchedEntityData net/minecraft/network/syncher/SynchedEntityData net/minecraft/network/syncher/SynchedEntityData
+  get (Lnet/minecraft/network/syncher/EntityDataAccessor;)Ljava/lang/Object; get get get get get
+net/minecraft/resources/Identifier net/minecraft/resources/Identifier net/minecraft/resources/Identifier net/minecraft/resources/Identifier net/minecraft/resources/Identifier net/minecraft/resources/Identifier
+  parse (Ljava/lang/String;)Lnet/minecraft/resources/Identifier; parse parse parse parse parse
+  toString ()Ljava/lang/String; toString toString toString toString toString
+net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents
+  NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; NOTE_BLOCK_PLING NOTE_BLOCK_PLING NOTE_BLOCK_PLING - -
+  NOTE_BLOCK_PLING Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_PLING NOTE_BLOCK_PLING
+net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop
+  execute (Ljava/lang/Runnable;)V execute execute execute execute execute
+net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance
+  getAmplifier ()I getAmplifier getAmplifier getAmplifier getAmplifier getAmplifier
+  getEffect ()Lnet/minecraft/core/Holder; getEffect getEffect getEffect getEffect getEffect
+net/minecraft/world/effect/MobEffects net/minecraft/world/effect/MobEffects net/minecraft/world/effect/MobEffects net/minecraft/world/effect/MobEffects net/minecraft/world/effect/MobEffects net/minecraft/world/effect/MobEffects
+  JUMP_BOOST Lnet/minecraft/core/Holder; JUMP_BOOST JUMP_BOOST JUMP_BOOST JUMP_BOOST JUMP_BOOST
+  SLOWNESS Lnet/minecraft/core/Holder; SLOWNESS SLOWNESS SLOWNESS SLOWNESS SLOWNESS
+  SPEED Lnet/minecraft/core/Holder; SPEED SPEED SPEED SPEED SPEED
+net/minecraft/world/entity/Entity net/minecraft/world/entity/Entity net/minecraft/world/entity/Entity net/minecraft/world/entity/Entity net/minecraft/world/entity/Entity net/minecraft/world/entity/Entity
+  getBbHeight ()F getBbHeight getBbHeight getBbHeight getBbHeight getBbHeight
+  getBbWidth ()F getBbWidth getBbWidth getBbWidth getBbWidth getBbWidth
+  getBoundingBox ()Lnet/minecraft/world/phys/AABB; getBoundingBox getBoundingBox getBoundingBox getBoundingBox getBoundingBox
+  getEntityData ()Lnet/minecraft/network/syncher/SynchedEntityData; getEntityData getEntityData getEntityData getEntityData getEntityData
+  getEyeHeight ()F getEyeHeight getEyeHeight getEyeHeight getEyeHeight getEyeHeight
+  getId ()I getId getId getId getId getId
+  getInterpolation ()Lnet/minecraft/world/entity/InterpolationHandler; getInterpolation getInterpolation getInterpolation getInterpolation getInterpolation
+  getPose ()Lnet/minecraft/world/entity/Pose; getPose getPose getPose getPose getPose
+  getPosition (F)Lnet/minecraft/world/phys/Vec3; getPosition getPosition getPosition getPosition getPosition
+  getPositionCodec ()Lnet/minecraft/network/protocol/game/VecDeltaCodec; getPositionCodec getPositionCodec getPositionCodec getPositionCodec getPositionCodec
+  getTeam ()Lnet/minecraft/world/scores/PlayerTeam; getTeam getTeam getTeam getTeam getTeam
+  getXRot ()F getXRot getXRot getXRot getXRot getXRot
+  getYRot ()F getYRot getYRot getYRot getYRot getYRot
+  isInLava ()Z isInLava isInLava isInLava isInLava isInLava
+  isInWater ()Z isInWater isInWater isInWater isInWater isInWater
+  isInvisible ()Z isInvisible isInvisible isInvisible isInvisible isInvisible
+  isInvisibleTo (Lnet/minecraft/world/entity/player/Player;)Z isInvisibleTo isInvisibleTo isInvisibleTo isInvisibleTo isInvisibleTo
+  isOnFire ()Z isOnFire isOnFire isOnFire isOnFire isOnFire
+  isPassenger ()Z isPassenger isPassenger isPassenger isPassenger isPassenger
+  isRemoved ()Z isRemoved isRemoved isRemoved isRemoved isRemoved
+  isShiftKeyDown ()Z isShiftKeyDown isShiftKeyDown isShiftKeyDown isShiftKeyDown isShiftKeyDown
+  isSprinting ()Z isSprinting isSprinting isSprinting isSprinting isSprinting
+  onGround ()Z onGround onGround onGround onGround onGround
+  position Lnet/minecraft/world/phys/Vec3; position position position position position
+  stuckSpeedMultiplier Lnet/minecraft/world/phys/Vec3; stuckSpeedMultiplier stuckSpeedMultiplier stuckSpeedMultiplier stuckSpeedMultiplier stuckSpeedMultiplier
+  tickCount I tickCount tickCount tickCount tickCount tickCount
+net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler
+  target ()Lnet/minecraft/core/PositionAndRotation; - - target target target
+  xRot ()F xRot xRot - - -
+net/minecraft/world/entity/LivingEntity net/minecraft/world/entity/LivingEntity net/minecraft/world/entity/LivingEntity net/minecraft/world/entity/LivingEntity net/minecraft/world/entity/LivingEntity net/minecraft/world/entity/LivingEntity
+  DATA_EFFECT_PARTICLES Lnet/minecraft/network/syncher/EntityDataAccessor; DATA_EFFECT_PARTICLES DATA_EFFECT_PARTICLES DATA_EFFECT_PARTICLES DATA_EFFECT_PARTICLES DATA_EFFECT_PARTICLES
+  getActiveEffects ()Ljava/util/Collection; getActiveEffects getActiveEffects getActiveEffects getActiveEffects getActiveEffects
+  getActiveItem ()Lnet/minecraft/world/item/ItemStack; getActiveItem getActiveItem getActiveItem getActiveItem getActiveItem
+  getAttackRangeWith (Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/component/AttackRange; getAttackRangeWith getAttackRangeWith getAttackRangeWith getAttackRangeWith getAttackRangeWith
+  getAttribute (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance; getAttribute getAttribute getAttribute getAttribute getAttribute
+  getHealth ()F getHealth getHealth getHealth getHealth getHealth
+  getMainHandItem ()Lnet/minecraft/world/item/ItemStack; getMainHandItem getMainHandItem getMainHandItem getMainHandItem getMainHandItem
+  getMaxHealth ()F getMaxHealth getMaxHealth getMaxHealth getMaxHealth getMaxHealth
+  getUseItem ()Lnet/minecraft/world/item/ItemStack; getUseItem getUseItem getUseItem getUseItem getUseItem
+  hasLineOfSight (Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/ClipContext$Block;Lnet/minecraft/world/level/ClipContext$Fluid;D)Z hasLineOfSight hasLineOfSight hasLineOfSight hasLineOfSight hasLineOfSight
+  hurtTime I hurtTime hurtTime hurtTime hurtTime hurtTime
+  isAutoSpinAttack ()Z isAutoSpinAttack isAutoSpinAttack isAutoSpinAttack isAutoSpinAttack isAutoSpinAttack
+  isBlocking ()Z isBlocking isBlocking isBlocking isBlocking isBlocking
+  isFallFlying ()Z isFallFlying isFallFlying isFallFlying isFallFlying isFallFlying
+  isSwinging ()Z - - isSwinging isSwinging isSwinging
+  isUsingItem ()Z isUsingItem isUsingItem isUsingItem isUsingItem isUsingItem
+  lerpHeadSteps I lerpHeadSteps lerpHeadSteps lerpHeadSteps lerpHeadSteps lerpHeadSteps
+  lerpYHeadRot D lerpYHeadRot lerpYHeadRot lerpYHeadRot lerpYHeadRot lerpYHeadRot
+  onClimbable ()Z onClimbable onClimbable onClimbable onClimbable onClimbable
+  swingState Lnet/minecraft/world/entity/LivingEntity$SwingState; - - swingState swingState swingState
+  swingTime I swingTime swingTime - - -
+  swinging Z swinging swinging - - -
+  yHeadRot F yHeadRot yHeadRot yHeadRot yHeadRot yHeadRot
+net/minecraft/world/entity/LivingEntity$SwingState - - net/minecraft/world/entity/LivingEntity$SwingState net/minecraft/world/entity/LivingEntity$SwingState net/minecraft/world/entity/LivingEntity$SwingState
+  ticks I - - ticks ticks ticks
+net/minecraft/world/entity/Pose net/minecraft/world/entity/Pose net/minecraft/world/entity/Pose net/minecraft/world/entity/Pose net/minecraft/world/entity/Pose net/minecraft/world/entity/Pose
+  id ()I id id id id id
+net/minecraft/world/entity/ai/attributes/AttributeInstance net/minecraft/world/entity/ai/attributes/AttributeInstance net/minecraft/world/entity/ai/attributes/AttributeInstance net/minecraft/world/entity/ai/attributes/AttributeInstance net/minecraft/world/entity/ai/attributes/AttributeInstance net/minecraft/world/entity/ai/attributes/AttributeInstance
+  getValue ()D getValue getValue getValue getValue getValue
+  hasModifier (Lnet/minecraft/resources/Identifier;)Z hasModifier hasModifier hasModifier hasModifier hasModifier
+net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes
+  ENTITY_INTERACTION_RANGE Lnet/minecraft/core/Holder; ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE
+  GRAVITY Lnet/minecraft/core/Holder; GRAVITY GRAVITY GRAVITY GRAVITY GRAVITY
+  JUMP_STRENGTH Lnet/minecraft/core/Holder; JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH
+  MOVEMENT_SPEED Lnet/minecraft/core/Holder; MOVEMENT_SPEED MOVEMENT_SPEED MOVEMENT_SPEED MOVEMENT_SPEED MOVEMENT_SPEED
+  SCALE Lnet/minecraft/core/Holder; SCALE SCALE SCALE SCALE SCALE
+  SNEAKING_SPEED Lnet/minecraft/core/Holder; SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED
+  STEP_HEIGHT Lnet/minecraft/core/Holder; STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT
+net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player
+  getGameProfile ()Lcom/mojang/authlib/GameProfile; getGameProfile getGameProfile getGameProfile getGameProfile getGameProfile
+net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin
+  body ()Lnet/minecraft/core/ClientAsset$Texture; body body body body body
+net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu
+  containerId I containerId containerId containerId containerId containerId
+  slots Lnet/minecraft/core/NonNullList; slots slots slots slots slots
+net/minecraft/world/inventory/ClickType net/minecraft/world/inventory/ContainerInput net/minecraft/world/inventory/ContainerInput net/minecraft/world/inventory/ContainerInput net/minecraft/world/inventory/ContainerInput net/minecraft/world/inventory/ContainerInput
+  CLONE Lnet/minecraft/world/inventory/ClickType; CLONE CLONE CLONE CLONE CLONE
+net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot
+  getItem ()Lnet/minecraft/world/item/ItemStack; getItem getItem getItem getItem getItem
+  index I index index index index index
+net/minecraft/world/item/BlockItem net/minecraft/world/item/BlockItem net/minecraft/world/item/BlockItem net/minecraft/world/item/BlockItem net/minecraft/world/item/BlockItem net/minecraft/world/item/BlockItem
+net/minecraft/world/item/Item net/minecraft/world/item/Item net/minecraft/world/item/Item net/minecraft/world/item/Item net/minecraft/world/item/Item net/minecraft/world/item/Item
+net/minecraft/world/item/ItemStack net/minecraft/world/item/ItemStack net/minecraft/world/item/ItemStack net/minecraft/world/item/ItemStack net/minecraft/world/item/ItemStack net/minecraft/world/item/ItemStack
+  getHoverName ()Lnet/minecraft/network/chat/Component; getHoverName getHoverName getHoverName getHoverName getHoverName
+  getItem ()Lnet/minecraft/world/item/Item; getItem getItem getItem getItem getItem
+net/minecraft/world/item/component/AttackRange net/minecraft/world/item/component/AttackRange net/minecraft/world/item/component/AttackRange net/minecraft/world/item/component/AttackRange net/minecraft/world/item/component/AttackRange net/minecraft/world/item/component/AttackRange
+  effectiveMaxRange (Lnet/minecraft/world/entity/Entity;)F effectiveMaxRange effectiveMaxRange effectiveMaxRange effectiveMaxRange effectiveMaxRange
+  effectiveMinRange (Lnet/minecraft/world/entity/Entity;)F effectiveMinRange effectiveMinRange effectiveMinRange effectiveMinRange effectiveMinRange
+  hitboxMargin ()F hitboxMargin hitboxMargin hitboxMargin hitboxMargin hitboxMargin
+net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects
+  canSprint ()Z canSprint canSprint canSprint canSprint canSprint
+  speedMultiplier ()F speedMultiplier speedMultiplier speedMultiplier speedMultiplier speedMultiplier
+net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block
+  VISUAL Lnet/minecraft/world/level/ClipContext$Block; VISUAL VISUAL VISUAL VISUAL VISUAL
+net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid
+  NONE Lnet/minecraft/world/level/ClipContext$Fluid; NONE NONE NONE NONE NONE
+net/minecraft/world/level/Level net/minecraft/world/level/Level net/minecraft/world/level/Level net/minecraft/world/level/Level net/minecraft/world/level/Level net/minecraft/world/level/Level
+  getBlockState (Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState; getBlockState getBlockState getBlockState getBlockState getBlockState
+  getEntity (I)Lnet/minecraft/world/entity/Entity; getEntity getEntity getEntity getEntity getEntity
+net/minecraft/world/level/block/Block net/minecraft/world/level/block/Block net/minecraft/world/level/block/Block net/minecraft/world/level/block/Block net/minecraft/world/level/block/Block net/minecraft/world/level/block/Block
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
+  blocksMotion ()Z blocksMotion blocksMotion isSolid isSolid isSolid
+  getBlock ()Lnet/minecraft/world/level/block/Block; getBlock getBlock getBlock getBlock getBlock
+net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState
+net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB
+  maxX D maxX maxX maxX maxX maxX
+  maxY D maxY maxY maxY maxY maxY
+  maxZ D maxZ maxZ maxZ maxZ maxZ
+  minX D minX minX minX minX minX
+  minY D minY minY minY minY minY
+  minZ D minZ minZ minZ minZ minZ
+net/minecraft/world/phys/Vec3 net/minecraft/world/phys/Vec3 net/minecraft/world/phys/Vec3 net/minecraft/world/phys/Vec3 net/minecraft/world/phys/Vec3 net/minecraft/world/phys/Vec3
+  x D x x x x x
+  y D y y y y y
+  z D z z z z z
+net/minecraft/world/scores/DisplaySlot net/minecraft/world/scores/DisplaySlot net/minecraft/world/scores/DisplaySlot net/minecraft/world/scores/DisplaySlot net/minecraft/world/scores/DisplaySlot net/minecraft/world/scores/DisplaySlot
+  SIDEBAR Lnet/minecraft/world/scores/DisplaySlot; SIDEBAR SIDEBAR SIDEBAR SIDEBAR SIDEBAR
+net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective
+  getDisplayName ()Lnet/minecraft/network/chat/Component; getDisplayName getDisplayName getDisplayName getDisplayName getDisplayName
+net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry
+  display ()Lnet/minecraft/network/chat/Component; display display display display display
+  owner ()Ljava/lang/String; owner owner owner owner owner
+  value ()I value value value value value
+net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam
+  getColor ()Ljava/util/Optional; - getColor getColor getColor getColor
+  getColor ()Lnet/minecraft/ChatFormatting; getColor - - - -
+  getPlayerPrefix ()Lnet/minecraft/network/chat/Component; getPlayerPrefix getPlayerPrefix getPlayerPrefix getPlayerPrefix getPlayerPrefix
+  getPlayerSuffix ()Lnet/minecraft/network/chat/Component; getPlayerSuffix getPlayerSuffix getPlayerSuffix getPlayerSuffix getPlayerSuffix
+net/minecraft/world/scores/Scoreboard net/minecraft/world/scores/Scoreboard net/minecraft/world/scores/Scoreboard net/minecraft/world/scores/Scoreboard net/minecraft/world/scores/Scoreboard net/minecraft/world/scores/Scoreboard
+  getDisplayObjective (Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective; getDisplayObjective getDisplayObjective getDisplayObjective getDisplayObjective getDisplayObjective
+  getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/world/scores/PlayerTeam; getPlayersTeam getPlayersTeam getPlayersTeam getPlayersTeam getPlayersTeam
+  listPlayerScores (Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection; listPlayerScores listPlayerScores listPlayerScores listPlayerScores listPlayerScores
+net/minecraft/world/scores/TeamColor - net/minecraft/world/scores/TeamColor net/minecraft/world/scores/TeamColor net/minecraft/world/scores/TeamColor net/minecraft/world/scores/TeamColor
+  getSerializedName ()Ljava/lang/String; - getSerializedName getSerializedName getSerializedName getSerializedName

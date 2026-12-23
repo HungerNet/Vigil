@@ -95,7 +95,7 @@ def game_window(process: int) -> int:
         user.GetWindowThreadProcessId(window, ctypes.byref(owner))
         name = ctypes.create_unicode_buffer(100)
         user.GetClassNameW(window, name, 100)
-        if owner.value == process and name.value.startswith("GLFW") and user.IsWindowVisible(window):
+        if owner.value == process and name.value.startswith(("GLFW", "SDL")) and user.IsWindowVisible(window):
             found.append(window)
         return True
 

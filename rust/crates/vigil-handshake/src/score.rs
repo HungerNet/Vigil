@@ -2,9 +2,9 @@
 //! weights: `Vigil.exe` over the windows of every process, and `Vigil.dll` over those of its own, where the
 //! size tells the game's window from a helper's. Class and title as bytes.
 
-/// LWJGL 2's window class, or a GLFW one.
+/// LWJGL 2's window class, a GLFW one, or SDL's (26.3 and later). Many other programs have windows of the last two.
 pub fn is_game_class(class: &[u8]) -> bool {
-    class == b"LWJGL" || class.starts_with(b"GLFW")
+    class == b"LWJGL" || class.starts_with(b"GLFW") || class == b"SDL_app"
 }
 
 fn words(title: &[u8], lunar: i32, minecraft: i32, version: i32) -> i32 {
@@ -46,11 +46,9 @@ pub fn version_in(title: &[u8]) -> Option<String> {
     Some(word[..end].trim_end_matches('.').to_string())
 }
 
-/// A version of Minecraft that is not among the supported ones, in a window of any class the game has used (26.3 and later: SDL's).
-/// Vigil is not loaded into it.
+/// A version of Minecraft that is not among the supported ones. Vigil is not loaded into it.
 pub fn other_version(class: &[u8], title: &[u8]) -> Option<String> {
-    let class = is_game_class(class) || class == b"SDL_app";
-    version_in(title).filter(|v| class && !SUPPORTED.contains(&v.as_str()))
+    version_in(title).filter(|v| is_game_class(class) && !SUPPORTED.contains(&v.as_str()))
 }
 
 /// Whether Vigil may be loaded into it without anyone asking: the window must say that it is what Vigil was made for ("Lunar Client 1.8.9",
@@ -127,6 +125,7 @@ mod tests {
         assert_eq!(for_launcher(b"GLFW30", b"Minecraft 1.21.1"), 41);
         assert_eq!(for_launcher(b"LWJGL", b""), 1);
         assert_eq!(for_launcher(b"LWJGL", b"LUNAR minecraft 1.8.9"), 161);
+        assert_eq!(for_launcher(b"SDL_app", b"Another game"), 1, "no more than any window of GLFW's");
         assert_eq!(for_launcher(b"lwjgl", b"Lunar"), -1);
         assert_eq!(for_launcher(b"GLF", b"Lunar"), -1);
         assert_eq!(for_launcher(b"Chrome_WidgetWin_1", b"Lunar Client"), -1);
@@ -137,6 +136,7 @@ mod tests {
         assert_eq!(for_runtime(b"LWJGL", b"Lunar Client 1.8.9 (abc)", 854, 480), 100 + 1000 + 200 + 10 + 4);
         assert_eq!(for_runtime(b"LWJGL", b"Minecraft 1.8.9", 1920, 1080), 100 + 500 + 200 + 10 + 20);
         assert_eq!(for_runtime(b"GLFW30", b"Minecraft NeoForge* 1.21.11", 1920, 1080), 100 + 500 + 200 + 10 + 20);
+        assert_eq!(for_runtime(b"SDL_app", b"Minecraft 26.3", 1920, 1080), 100 + 500 + 10 + 20);
         assert_eq!(for_runtime(b"GLFW30", b"", 7680, 4320), 100 + 10 + 50, "the size counts up to 50");
         assert_eq!(for_runtime(b"LWJGL", b"", 0, 480), 100, "minimized");
         assert_eq!(for_runtime(b"LWJGL", b"", i32::MAX, i32::MAX), 160);

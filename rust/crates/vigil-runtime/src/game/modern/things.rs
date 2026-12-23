@@ -70,6 +70,8 @@ pub fn block(name: &str, solid: bool) -> i32 {
         | "weeping_vines_plant"
         | "twisting_vines"
         | "twisting_vines_plant" => 106,
+        // Solid as well since 26.3 asks for that word instead of for what stops somebody.
+        "bamboo_sapling" => PASSABLE,
         // The game counts these as solid, and nobody bumps into them.
         _ if ["_sign", "_banner", "_pressure_plate"].iter().any(|end| name.ends_with(end)) => PASSABLE,
         _ if !solid => PASSABLE,
@@ -118,6 +120,7 @@ mod tests {
         for passable in ["short_grass", "torch", "oak_wall_sign", "cobweb", "air", "water", "ladder", "powder_snow"] {
             assert!(!mc::is_solidish(block(passable, passable.ends_with("sign"))), "{passable}");
         }
+        assert!(!mc::is_solidish(block("bamboo_sapling", true)) && mc::is_solidish(block("bamboo", true)));
         assert!(
             mc::is_stair_or_slab(block("cut_copper_stairs", true))
                 && mc::is_stair_or_slab(block("mud_brick_slab", true))
