@@ -356,9 +356,13 @@ public final class Driver {
                             key("jump", jumps && tick % 30 == 10);
                             hit = tick % 30 == (jumps ? 19 : 10) && near < 3;
                             if (hit && !jumps) {
+                                // (A server accepts one place in each tick of the client, and is told when that is over.)
+                                String packet = "net.minecraft.network.protocol.game.Serverbound";
                                 for (double hop : new double[] {.0625, .001}) {
-                                    Names.call(Names.get(me, "connection"), "send",
-                                        Names.make("net.minecraft.network.protocol.game.ServerboundMovePlayerPacket$Pos", x, y + hop, z, false, false));
+                                    for (Object one : new Object[] {Names.make(packet + "MovePlayerPacket$Pos", x, y + hop, z, false, false),
+                                                                    Names.of(packet + "ClientTickEndPacket", "INSTANCE")}) {
+                                        Names.call(Names.get(me, "connection"), "send", one);
+                                    }
                                 }
                             }
                         }
