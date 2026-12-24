@@ -1095,7 +1095,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [248, 247, 252, 252, 252]);
+        assert_eq!(each.collect::<Vec<_>>(), [249, 248, 253, 254, 254]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";

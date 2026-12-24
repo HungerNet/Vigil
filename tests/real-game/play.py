@@ -274,7 +274,9 @@ class Play:
         # /vigil is among the commands that the chat suggests, with what it knows.
         some, parts = (self.one.ask(f"suggest {typed}", "suggested") for typed in ("vig", "vigil "))
         self.check("vigil" in some and "status" in parts, f"the chat suggests /vigil ({some}; {parts})")
-        self.one.order("chat /vig")
+        self.one.order("chat /vi")
+        time.sleep(0.4)
+        windows.text(window, "g")  # (The game shows its suggestions once something is typed.)
         time.sleep(0.6)
         self.shot("suggest")
         self.one.order("close")
@@ -306,6 +308,16 @@ class Play:
                     break
                 windows.key(window, 0x1B)
                 time.sleep(0.6)
+
+    def lost_task(self) -> None:
+        """The game throws Vigil's waiting task away, as when the player leaves a server. Vigil sends another one."""
+        self.one.order("drop")
+        end, line = time.monotonic() + 30, "it gets another one"
+        while line not in self.log("runtime.log") and time.monotonic() < end:
+            time.sleep(1)
+        time.sleep(12)
+        lines = self.log("runtime.log").count(line)
+        self.check(lines == 1, f"a task that the game threw away is sent again, and that one is run ({lines} sent again)")
 
     def honest(self, only: list[str]) -> None:
         run = "bot free 7 turn=1.6 hold=up,sprint pulse=jump:24:48"
@@ -623,6 +635,7 @@ def main() -> int:
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
         play.names(args.dll and args.dll.resolve(), args.game_draws)
         play.menu()
+        play.lost_task()
         if args.long:
             play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd.exe"))
         else:

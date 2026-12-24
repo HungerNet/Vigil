@@ -70,6 +70,7 @@ const ABOVE: &[(&str, &[&str])] = &[
         "net/minecraft/client/multiplayer/ClientPacketListener",
         &["net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl"],
     ),
+    ("net/minecraft/commands/SuggestionBox", &["net/minecraft/commands/CommandBox"]),
     ("com/mojang/brigadier/tree/RootCommandNode", &["com/mojang/brigadier/tree/CommandNode"]),
     ("com/mojang/brigadier/builder/LiteralArgumentBuilder", &["com/mojang/brigadier/builder/ArgumentBuilder"]),
     ("com/mojang/brigadier/builder/RequiredArgumentBuilder", &["com/mojang/brigadier/builder/ArgumentBuilder"]),

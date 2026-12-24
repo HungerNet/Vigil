@@ -389,6 +389,10 @@ public final class Driver {
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
             case "close" -> screen(null);
             case "screen" -> say("screen " + Names.shortName(shown("screen")));
+            // The game does this once when a player leaves a server; here for so long that no waiting task gets through.
+            case "drop" -> {
+                for (long end = System.nanoTime() + 2_000_000_000L; System.nanoTime() < end; ) Names.call(mc, "dropAllTasks");
+            }
             case "suggest" -> onClient(() -> say("suggested: " + suggested(w[1])));
             case "slot" -> onClient(() -> Names.call(Names.call(field("player"), "getInventory"), "setSelectedSlot", Integer.parseInt(w[1])));
             case "bot" -> bot(w[1].split(" "));
