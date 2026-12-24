@@ -1,6 +1,7 @@
 //! `src/detection/combat.{h,cpp}`: melee hit attribution.
 
 use crate::cpp;
+use crate::rules::Game;
 use crate::track::PlayerTrack;
 use crate::types::{BoxAabb, Tick, Vec3, angle_outside_box, mc, pos, wrap_degrees, yaw_towards};
 
@@ -35,6 +36,7 @@ pub struct CombatSettings {
     pub candidate_range: f64,
     pub settle_ticks: i32,
     pub compensation_ticks: i32,
+    pub game: Game,
 }
 
 #[derive(Clone, Debug)]
@@ -70,10 +72,8 @@ fn hittable(victim: &PlayerTrack, k: i32, attacker: &PlayerTrack, a: i32) -> Box
     BoxAabb::player(&pos(victim.back(k)), &victim.body(k), attacker.body(a).margin)
 }
 
-fn index_for_tick(t: &PlayerTrack, tick: Tick) -> i32 {
-    let now = t.tick_at(0);
-    let k = (now - tick) as i32;
-    cpp::clamp(k, 0, cpp::max(0, t.size() - 1))
+fn index_for_tick(t: &PlayerTrack, game: Game, tick: Tick) -> i32 {
+    cpp::clamp(t.back_to(game, tick), 0, cpp::max(0, t.size() - 1))
 }
 
 impl CombatResolver {
@@ -171,8 +171,8 @@ fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
         p.ev.attacker = -1;
         return;
     }
-    let a_hit = index_for_tick(att, p.ev.tick);
-    let v_hit = index_for_tick(vic, p.ev.tick);
+    let a_hit = index_for_tick(att, s.game, p.ev.tick);
+    let v_hit = index_for_tick(vic, s.game, p.ev.tick);
     let af_hit = att.back(a_hit);
     let vf_hit = vic.back(v_hit);
 

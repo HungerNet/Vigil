@@ -78,15 +78,22 @@ pub fn make() -> Check {
 }
 
 impl KillAura {
-    /// A rotation in the two ticks before tick `k` (counted back), ending `error` degrees from the victim, then a stop: evidence, and true. The yaw differences are float
-    /// subtractions, promoted afterwards (as in C++).
-    fn judge_snap(&self, ctx: &mut Ctx<'_>, attacker: &PlayerTrack, snap: &Snap, k: i32, error: f64) -> bool {
-        if !attacker.has(k + 2) || k < 2 {
+    /// A rotation in the two ticks before frame `k` (counted back; `sooner` and `later` are the frames two ticks away from it), ending `error`
+    /// degrees from the victim, then a stop: evidence, and true. The yaw differences are float subtractions, promoted afterwards (as in C++).
+    fn judge_snap(
+        &self,
+        ctx: &mut Ctx<'_>,
+        attacker: &PlayerTrack,
+        snap: &Snap,
+        (sooner, k, later): (i32, i32, i32),
+        error: f64,
+    ) -> bool {
+        if !attacker.has(sooner) || later < 0 {
             return false;
         }
         let cfg = ctx.config();
-        let before = wrap_degrees(f64::from(attacker.back(k).yaw - attacker.back(k + 2).yaw)).abs();
-        let after = wrap_degrees(f64::from(attacker.back(k - 2).yaw - attacker.back(k).yaw)).abs();
+        let before = wrap_degrees(f64::from(attacker.back(k).yaw - attacker.back(sooner).yaw)).abs();
+        let after = wrap_degrees(f64::from(attacker.back(later).yaw - attacker.back(k).yaw)).abs();
         if before < cfg.value(self.snap_angle) || error > cfg.value(self.snap_error) || after > 3.0 {
             return false;
         }
@@ -301,7 +308,8 @@ impl CheckImpl for KillAura {
         // 3) Snap to target. In the newer versions a turn that was made with the hit is seen after it.
         let snap = Snap { hit: ev.tick, bearing, victim: victim.name().to_vec() };
         if ctx.game() == Game::V1_8_9 {
-            self.judge_snap(ctx, attacker, &snap, (attacker.tick_at(0) - ev.tick) as i32, ev.yaw_error);
+            let k = (attacker.tick_at(0) - ev.tick) as i32;
+            self.judge_snap(ctx, attacker, &snap, (k + 2, k, k - 2), ev.yaw_error);
         } else {
             st.snaps.push_back(snap);
         }
@@ -321,14 +329,16 @@ impl CheckImpl for KillAura {
         let st = state::<KillAuraState>(s);
         let cfg = ctx.config();
         while let Some(snap) = st.snaps.front() {
-            let hit = (subject.tick_at(0) - snap.hit) as i32;
-            if hit < TURN_ARRIVES_WITHIN + 2 {
+            if subject.tick_at(0) - snap.hit < Tick::from(TURN_ARRIVES_WITHIN + 2) {
                 break;
             }
-            // A turn that is seen with the hit already was made some ticks before it, which a hand can do.
-            for k in (hit - TURN_ARRIVES_WITHIN..hit - 1).rev() {
+            // A turn that is seen with the hit already was made some ticks before it, which a hand can do. How fast a turn was is known only
+            // where Vigil saw the ticks it is measured between.
+            for tick in snap.hit + 2..=snap.hit + Tick::from(TURN_ARRIVES_WITHIN) {
+                let at = |tick| subject.exactly_at(tick);
+                let (Some(sooner), Some(k), Some(later)) = (at(tick - 2), at(tick), at(tick + 2)) else { continue };
                 let error = wrap_degrees(snap.bearing - f64::from(subject.back(k).yaw)).abs();
-                if self.judge_snap(ctx, subject, snap, k, error) {
+                if self.judge_snap(ctx, subject, snap, (sooner, k, later), error) {
                     break;
                 }
             }

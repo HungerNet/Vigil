@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 
 use crate::body::{self, Body};
 use crate::cpp;
+use crate::rules::Game;
 use crate::types::{PlayerFrame, Tick, Vec3, mc, pos, speed_multiplier};
 
 /// A completed (or in-progress) airborne segment between two ground contacts.
@@ -197,6 +198,21 @@ impl PlayerTrack {
         }
         self.ticks[self.at(k)]
     }
+    /// The `k` of `back(k)` for what was seen at `tick`, or last before it; `size()` when nothing is that old. A computer that is too slow shows
+    /// Vigil not every tick, so there are fewer frames than ticks. 1.8.9 counts one frame for each tick, as it always did.
+    pub fn back_to(&self, game: Game, tick: Tick) -> i32 {
+        if game == Game::V1_8_9 {
+            return (self.tick_at(0) - tick) as i32;
+        }
+        (0..self.size()).find(|&k| self.tick_at(k) <= tick).unwrap_or(self.size())
+    }
+
+    /// The same for exactly this tick.
+    pub fn exactly_at(&self, tick: Tick) -> Option<i32> {
+        let k = self.back_to(Game::V1_21_11, tick);
+        (self.has(k) && self.tick_at(k) == tick).then_some(k)
+    }
+
     pub fn update_tick_at(&self, k: i32) -> Tick {
         if self.update_ticks.is_empty() {
             return 0;
