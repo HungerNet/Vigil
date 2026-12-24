@@ -26,7 +26,7 @@ Vigil does not read your password, your login or your launcher's account files.
 
 ## What stays on your computer
 
-Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`), as files you can open. Nobody but you gets them, unless you send them to someone.
+Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on macOS: `~/Library/Application Support/Vigil`), as files you can open. Nobody but you gets them, unless you send them to someone.
 
 | Folder or file | What is in it |
 |---|---|

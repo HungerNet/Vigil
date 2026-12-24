@@ -69,7 +69,7 @@ the texts are equally wide up to rounding.
 | X3 | Input through Vigil's `Screen` and the size through `Window`, for 26 on Windows too, behind a switch | `play.py` with it: menu, search, scrolling, typing |
 | X4 | The library for Linux: `JNI_OnLoad`, the network, sounds and folders through Java | `play.py` in Fabric under Linux (Windows' own Linux, or GitHub's computer with a virtual screen) |
 | X5 | The mod's file with three libraries: Windows, Linux, macOS (both processors in one) | `mod_checks.py` on each system |
-| X6 | macOS | A person with a Mac. GitHub's Macs can compile it and run the tests, but not show the game |
+| X6 | macOS | GitHub's Macs build it for both processors, run the tests and replay the 38 frozen recordings (all right on 2026-12-23). Then a person with a Mac |
 
 **X3 as it is written** ([input.rs](../../rust/crates/vigil-runtime/src/game/modern/input.rs), [VigilInputScreen.java](../../java/src/VigilInputScreen.java)): the menu's
 screen passes on keys, text, buttons, places and the wheel; the menu's key and the utilities' shortcuts are asked for with every pump; from 26.3 on the game has to be

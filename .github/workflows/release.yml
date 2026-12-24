@@ -116,6 +116,7 @@ jobs:
             $inside = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($library)).Replace('-', '').ToLower()
             if ($inside -ne $after.runtimeSha256) { throw "The mod carries a different Vigil.dll than Vigil.exe." }
             if (-not $jar.GetEntry('vigil/linux-x64/libvigil.so')) { throw "The mod has no library for Linux." }
+            if (-not $jar.GetEntry('vigil/macos/libvigil.dylib')) { throw "The mod has no library for macOS." }
           } finally {
             $jar.Dispose()
           }

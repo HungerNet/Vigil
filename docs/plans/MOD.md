@@ -27,14 +27,14 @@ mod and leaves the others' alone, so one file serves all:
 ## What the Java part does
 
 [Library.java](../../java/mod/src/vigil/mod/Library.java), about 190 lines. It writes the library for this system to `%LOCALAPPDATA%\Vigil\mod\<hash>\Vigil-mod.dll`
-(Linux: `~/.local/share/Vigil/mod/<hash>/libVigil-mod.so`) and has Java load it (`System.load`). Nothing is injected, and no other program is touched.
+(Linux: `~/.local/share/Vigil/mod/<hash>/libVigil-mod.so`; macOS: `~/Library/Application Support/Vigil/mod/<hash>/libVigil-mod.dylib`) and has Java load it (`System.load`). Nothing is injected, and no other program is touched.
 
 * The folder is named after the file's contents. Windows does not let go of a library that another game still uses, so another version gets a
   folder of its own. Those of earlier versions are removed at the next start.
 * The file is compared with the mod's copy at every start and written again if it differs, first beside its place and then moved there: two
   games that start together cannot get half a file.
 * Whatever goes wrong is one line in the game's log, `[Vigil] …`, and the game starts without Vigil. So it is where the file has no library
-  for the system: macOS, and Linux until step 9 is released.
+  for the system or its processor.
 
 **Java 24 and later** warn when a program loads a library of its own ("restricted method … `System::load`"), and a later one is to refuse it, unless the
 program was started with `--enable-native-access`. Minecraft starts itself with `--enable-native-access=ALL-UNNAMED` since 26.1.2 (read in Mojang's version
