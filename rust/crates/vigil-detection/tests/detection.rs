@@ -20,6 +20,7 @@ use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
 use vigil_detection::marks::Marks;
 use vigil_detection::matchtracker::{GamePhase, MatchTracker, game_phase_name, matches_game_end};
+use vigil_detection::rules::{Game, Rules};
 use vigil_detection::session::TimelineKind;
 use vigil_detection::types::{GameContext, Vec3, mc};
 use vigil_formats::json::{self, Value};
@@ -739,6 +740,65 @@ fn velocity_waits_for_the_victims_latency() {
         cheat >= 5 && det >= 1,
         "anti-knockback behind 250 ms is still detected (evidence={cheat} detections={det})"
     );
+    x.finish();
+}
+
+/// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later.
+fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
+    let mut w = World::new();
+    w.engine.set_rules(Rules { game, trial_alerts: true });
+    observer(&mut w);
+    let a = w.add(Sim::new(2, "Hitter"));
+    let v = w.add(Sim::new(3, "Runner"));
+    for _ in 0..12 {
+        for t in 0..40 {
+            if t == 0 {
+                w[v].set_pos(v3(0.0, 64.0, 5.4));
+                w[a].set_pos(v3(0.0, 64.0, 0.0));
+            }
+            w.look_at(a, v);
+            if t == 10 {
+                w[a].swing();
+            }
+            w[a].tick_animations();
+            let vv = &mut w[v];
+            if t == 11 {
+                vv.hurt();
+            }
+            if t == 15 && pushed {
+                vv.motion.y = 0.4;
+                vv.motion.z = 0.4;
+                vv.f.on_ground = false;
+            }
+            if vv.f.on_ground {
+                vv.motion.z = if (1..36).contains(&t) { -0.28 } else { 0.0 };
+            }
+            vv.set_pos(vv.pos() + vv.motion);
+            if !vv.f.on_ground {
+                vv.motion.z = vv.motion.z * 0.91 - 0.026;
+                vv.motion.y = (vv.motion.y - 0.08) * 0.98;
+                if vv.f.pos[1] <= vv.ground_y {
+                    vv.f.pos[1] = vv.ground_y;
+                    vv.motion.y = 0.0;
+                    vv.f.on_ground = true;
+                }
+            }
+            if vv.f.hurt_time > 0 {
+                vv.f.hurt_time -= 1;
+            }
+            w.frame();
+        }
+    }
+    (w.indicator_count(v, "velocity", "horizontal"), w.indicator_count(v, "velocity", "vertical"))
+}
+
+#[test]
+fn a_push_counts_from_where_a_runner_turned_round() {
+    let mut x = Expect::new("a push counts from where a runner turned round");
+    let honest = run_into_hits(Game::V1_21_11, true);
+    expect!(x, honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
+    let cheat = run_into_hits(Game::V1_21_11, false);
+    expect!(x, cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
     x.finish();
 }
 
