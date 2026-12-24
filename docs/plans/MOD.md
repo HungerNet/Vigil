@@ -66,8 +66,8 @@ those frames alone. That is needed with Vigil.exe too and is part of step 5.
 | # | What | State |
 |---|---|---|
 | M1 | The file, the Java part, the library's differences, the tests above | written |
-| M2 | `play.py --mod` in Fabric and NeoForge 1.21.11 | runs on GitHub's computers |
-| M3 | `play_1_8_9.py --mod`: Forge 1.8.9 | runs on GitHub's computers |
+| M2 | `play.py --mod` in Fabric and NeoForge 1.21.11 | done, 2026-12-23; Fabric also beside Sodium, Iris and other mods |
+| M3 | `play_1_8_9.py --mod`: Forge 1.8.9 | done, 2026-12-23: 0 problems |
 | M4 | The 26 versions, when step 8 has added them to `SUPPORTED`: nothing to change here | |
 | M5 | Publishing | see below |
 
