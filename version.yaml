@@ -1,12 +1,13 @@
 run: true
-version: '1.0-dev.42'
+version: '1.0-dev.43'
 description: |
-  **Vigil now also works in Minecraft 1.21.11: Vanilla, Fabric and NeoForge**
-  - `Vigil.exe` finds the game and connects by itself, as in 1.8.9. The menu, chat alerts, the highlight, records and Fast Buy are there
-  - The checks are **on trial** in 1.21.11: they collect evidence, but do not alert by themselves, because combat and movement changed since 1.8.9. Settings → Alerts → "Alerts from checks on trial" switches the alerts on
-  - The Checks page says for each check how far it is in the version you play, and why
-  - Status → Record a trace helps to decide the limits for 1.21.11. A recording stays on your computer
-  - Lunar Client's 1.21.11 has not been tried yet: if Vigil does not know that game's names, it says so and leaves the game alone
+  **Vigil now also works in Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1: Vanilla, Fabric and NeoForge**
+  - `Vigil.exe` finds the game and connects by itself, as in 1.8.9 and 1.21.11
+  - Where the game draws with Vulkan (26.4), it draws Vigil's menu, alerts and highlight as well. This has not been tried on a real graphics card yet: please tell if something looks wrong
+  - The checks are **on trial**, as in 1.21.11: they collect evidence, but do not alert by themselves (Settings → Alerts → "Alerts from checks on trial")
 
-  **In 1.8.9**
-  - Nothing changes: detection and the interface are the same as in 1.0-dev.41
+  **For every version**
+  - A settings file that was changed by hand can no longer put impossible values into the settings
+
+  **In 1.8.9 and 1.21.11**
+  - Detection and the interface are the same as in 1.0-dev.42
