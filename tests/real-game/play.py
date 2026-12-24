@@ -252,6 +252,8 @@ class Play:
 
     def menu(self) -> None:
         window, by_key = self.one.window(), self.by_key()
+        if hasattr(windows, "front"):
+            print(f"  its window is {'' if windows.front(window) else 'not '}in front")
         screen = self.open_menu()
         self.shot("menu")
         self.check("Vigil" in screen, f"{'its key' if by_key else '/vigil'} opens the menu ({screen})")

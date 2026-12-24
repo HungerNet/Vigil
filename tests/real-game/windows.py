@@ -118,6 +118,20 @@ def game_window(process: int) -> int:
     return found[0]
 
 
+def front(window: int) -> bool:
+    """In front of the others: since 26.3 (SDL) a game takes no keys, not even sent ones, while another window has the keyboard."""
+    now, own = user.GetForegroundWindow(), ctypes.windll.kernel32.GetCurrentThreadId()
+    other = user.GetWindowThreadProcessId(w.HWND(now), None) if now else 0
+    if other and other != own:  # Windows lets nobody take the keyboard but who has it.
+        user.AttachThreadInput(own, other, True)
+    user.BringWindowToTop(w.HWND(window))
+    user.SetForegroundWindow(w.HWND(window))
+    if other and other != own:
+        user.AttachThreadInput(own, other, False)
+    time.sleep(0.3)
+    return user.GetForegroundWindow() == window
+
+
 def rename(window: int, title: str) -> None:
     user.SetWindowTextW(w.HWND(window), title)
 
