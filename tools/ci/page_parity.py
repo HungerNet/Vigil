@@ -75,6 +75,13 @@ VIEWS = [
     ("records-add", ["--page", "records", "--option", "add"], ["3 char Ves"]),
     ("checks", ["--page", "checks"], []),
     ("checks-scrolled", ["--page", "checks", "--mouse", "800,600", "--wheel", "-6", "--frames", "60"], []),
+    # The game in one half of the screen.
+    ("checks-half-screen", ["--page", "checks", "--size", "960x1080"], []),
+    ("status-half-screen", ["--page", "status", "--size", "960x1080"], []),
+    ("player-half-screen", ["--page", "players", "--player", "Kestrel", "--size", "960x1080"], []),
+    ("evidence-half-screen", [*"--page players --player Kestrel --tab evidence --size 960x1080".split()], []),
+    ("confirmed-half-screen", ["--page", "records", "--option", "records=0", "--size", "960x1080"], []),
+    ("saved-half-screen", ["--page", "records", "--option", "records=3", "--size", "960x1080"], []),
     ("utilities", ["--page", "utilities"], []),
     ("status", ["--page", "status"], []),
     ("status-diagnostics", ["--page", "status", "--mouse", "900,700", "--wheel", "-12", "--frames", "60"], []),

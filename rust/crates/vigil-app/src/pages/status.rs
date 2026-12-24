@@ -755,7 +755,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
 
     // Six cards: three beside each other, two in a narrow window.
     let gap = 14.0f32;
-    let columns = if (w - gap * 2.0) / 3.0 < 250.0 { 2 } else { 3 };
+    let columns = if (w - gap * 2.0) / 3.0 < 276.0 { 2 } else { 3 };
     let cw = (w - gap * (columns - 1) as f32) / columns as f32;
     let ch = 246.0f32;
     let cards_y = y;
@@ -990,8 +990,16 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 &format!("feeds {}", s.feeds),
             );
         }
+        // Two columns, each as wide as its longest name where both fit beside each other.
+        let mut widths = [0.0f32; 2];
+        for (n, s) in rs.signals.iter().filter(|s| s.available).enumerate() {
+            widths[n % 2] = maxf(widths[n % 2], tw(ui, ty::SMALL, &s.name) + 23.0);
+        }
+        let even = (inr.w - 12.0) * 0.5;
+        let spare = inr.w - 12.0 - widths[0] - widths[1];
+        let first = if widths[0] > even || widths[1] > even { widths[0] + maxf(spare, 0.0) * 0.5 } else { even };
+        let columns = [(inr.x, first), (inr.x + first + 12.0, inr.w - 12.0 - first)];
         let mut col = 0;
-        let col_w = (inr.w - 12.0) * 0.5;
         for s in &rs.signals {
             if !s.available {
                 continue;
@@ -999,11 +1007,12 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             if ry > inr.b() - 10.0 {
                 break;
             }
-            status_row(ui, inr.x + col as f32 * (col_w + 12.0), ry, col_w, State::Ok, &s.name, "");
+            let (cx, col_w) = columns[col];
+            status_row(ui, cx, ry, col_w, State::Ok, &s.name, "");
             if !s.feeds.is_empty() {
                 ui.tooltip(
                     hash_id_seed("sig", hash_id(&s.name)),
-                    &Rect::new(inr.x + col as f32 * (col_w + 12.0), ry - 4.0, col_w, 24.0),
+                    &Rect::new(cx, ry - 4.0, col_w, 24.0),
                     format!("Feeds {}", s.feeds),
                 );
             }

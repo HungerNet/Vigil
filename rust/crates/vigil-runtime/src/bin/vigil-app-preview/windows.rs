@@ -929,6 +929,7 @@ fn emit_trace(ui: &mut UiDriver, p: &mut Preview, probe: &[u8]) {
     let (kind, arg) = match probe {
         b"focus" => (1, &b""[..]),
         b"labels" => (4, &b""[..]),
+        b"cuts" => (5, &b""[..]),
         _ => probe.strip_prefix(b"search:").map_or((3, &b""[..]), |q| (2, q)),
     };
     let engine = EngineRef::of(&mut p.engine).handle;

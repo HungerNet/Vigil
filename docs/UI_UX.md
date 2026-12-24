@@ -19,7 +19,7 @@ through the window-procedure hook.
 | Layer | File | Notes |
 |---|---|---|
 | Renderer | `src/ui/gfx.*` | Anti-aliased rounded rects, gradients, soft shadows, rings, arcs, strokes, polygons; clip/alpha/offset stacks; frosted backdrop blur; full GL state save/restore |
-| Typography | `src/ui/font.*` | Embedded Inter (Regular, Medium, SemiBold, Display SemiBold) rasterized through GDI glyph outlines at exact pixel sizes; kerning; ellipsis and wrapping |
+| Typography | `src/ui/font.*` | Embedded Inter (Regular, Medium, SemiBold, Display SemiBold) rasterized through GDI glyph outlines at exact pixel sizes; kerning; ellipsis and wrapping. A text that had to be shortened is shown in full in a tooltip, under the mouse or with the keyboard's focus; `font.rs` notes it, so no page can forget it. `tools/ci/ui_cuts.py` lists such texts |
 | Icons & mark | `src/ui/icons.*` | 45 original stroke icons on a 20-unit grid; the Vigil mark |
 | Motion | `src/ui/anim.h` | Springs with sub-stepping, curated easing curves, Full/Reduced/Off |
 | Themes | `src/ui/theme.*` | Five complete themes + accent choices |
