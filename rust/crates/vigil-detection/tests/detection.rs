@@ -1273,6 +1273,32 @@ fn duplicates_and_name_collisions() {
 }
 
 #[test]
+fn a_summary_has_every_player_of_one_name() {
+    let mut w = World::new();
+    observer(&mut w);
+    let twins = [(2, "00000000-0000-4000-8000-000000000001", 0.0), (3, "00000000-0000-4000-8000-000000000002", 20.0)]
+        .map(|(id, uuid, x)| {
+            let mut twin = Sim::new(id, "Twin");
+            twin.f.uuid = uuid.as_bytes().to_vec();
+            (twin.f.tab_known, twin.f.tab_listed) = (true, true);
+            twin.f.pos = [x, 64.0, 0.0];
+            w.add(twin)
+        });
+    for _ in 0..200 {
+        for twin in twins {
+            w[twin].step(0.3, false);
+        }
+        w.frame();
+    }
+    let keys = twins.map(|twin| w.rec(twin).expect("a player of their own").key.clone());
+    let summary = vigil_detection::replay::summarize(&w.engine, 200);
+    let named: Vec<&Vec<u8>> = summary.players.keys().filter(|name| name.starts_with(b"Twin")).collect();
+    assert_eq!(named.len(), 2, "{named:?}");
+    assert_eq!(named[0], b"Twin");
+    assert!(keys.iter().any(|key| *named[1] == [b"Twin (", key.as_slice(), b")"].concat()), "{named:?}");
+}
+
+#[test]
 fn marks() {
     let mut x = Expect::new("marks");
     let tmp = TempFile::new("vigil_test_marks.json");
