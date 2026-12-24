@@ -682,6 +682,12 @@ fn y_of(lparam: isize) -> i32 {
     i32::from((lparam >> 16) as u16 as i16)
 }
 
+/// Alt, while the menu is open. The window of 26.3 and later (SDL) makes "close" of Alt+F4 itself, and only if it saw Alt go down.
+/// (1.8.9 leaves that to Windows; its recordings say that the menu keeps the key.)
+fn is_for_the_window_too(vk: i32) -> bool {
+    (vk == VK_LMENU || vk == VK_RMENU) && crate::names::is_modern()
+}
+
 impl Runtime {
     /// A runtime that is not initialized yet, over the platform.
     pub fn new(platform: Box<dyn Platform>) -> Runtime {
@@ -1240,7 +1246,7 @@ impl Runtime {
                 if visible {
                     let vk = self.resolve_virtual_key(wparam, lparam);
                     app!(self, on_key(vk, false, false, false));
-                    return (true, 0);
+                    return (!is_for_the_window_too(vk), 0);
                 }
                 (false, 0)
             }
@@ -1317,7 +1323,7 @@ impl Runtime {
             let shift = self.core.env.key_state(VK_SHIFT) as u16 & 0x8000 != 0;
             let ctrl = self.core.env.key_state(VK_CONTROL) as u16 & 0x8000 != 0;
             app!(self, on_key(vk, true, ctrl, shift));
-            return true;
+            return !is_for_the_window_too(vk);
         }
         let mut screen_open = self.core.screen_open;
         let repeat = lparam & (1 << 30) != 0;
