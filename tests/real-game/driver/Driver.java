@@ -274,7 +274,7 @@ public final class Driver {
         String[] lag = v.getOrDefault("lag", "").split(":");
         boolean block = v.containsKey("block");
         Object hand = Names.of("net.minecraft.world.InteractionHand", "MAIN_HAND");
-        int[] next = {5}, hits = {0}, late = {0}, frames = {1000}, last = {0};
+        int[] next = {5}, air = {0}, hits = {0}, late = {0}, frames = {1000}, last = {0};
         boolean[] stepped = {false};
         StringBuilder each = new StringBuilder();
         double[] error = {0, 0}, top = {0, 0, 0, 0}, fall = {0};
@@ -408,8 +408,12 @@ public final class Driver {
                             pitch = 75;
                             key("up", true);
                             key("sprint", true);
-                            key("jump", true);
-                            swing = tick % 4 == 0;  // (the game does not always show an earlier one)
+                            // Three blocks in each jump (the game does not always show a swing less than 4 ticks after another), and two ticks
+                            // on the ground after it: of a single one other players do not always hear, and see one long flight.
+                            boolean stands = (Boolean) Names.call(me, "onGround");
+                            key("jump", stands && air[0] == 0);
+                            air[0] = stands ? 0 : air[0] + 1;
+                            swing = air[0] % 4 == 2 && air[0] < 12;
                         }
                         case "edges" -> {
                             pitch = 80;

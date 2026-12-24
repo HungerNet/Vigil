@@ -142,8 +142,9 @@ class Play:
     one: Client
     two: Client
 
-    def __init__(self, work: Path) -> None:
+    def __init__(self, work: Path, version: str) -> None:
         self.work = work
+        self.version = version
         self.problems: list[str] = []
         self.read = 0
 
@@ -234,6 +235,8 @@ class Play:
         time.sleep(1)
         log = self.log("vigil.log") + self.log("runtime.log")
         self.check("Vigil ready" in log, "Vigil starts")
+        said = re.findall(r"the game has (.*)'s names", log)
+        self.check(bool(said) and said[-1].split()[-1] == self.version, f"the game is {self.version} (Vigil: {said[-1] if said else 'nothing'})")
         for what in ("client: ", "reader: "):
             found = [x.split(what)[1] for x in log.splitlines() if what in x]
             numbers = found[-1].split(", ")[-1].split(" of ") if found else ["", "?"]
@@ -783,7 +786,7 @@ def main() -> int:
 
     threading.Thread(target=guard, daemon=True).start()
     began = time.monotonic()
-    play = Play(work)
+    play = Play(work, launch["version"])
     try:
         one = play.one = start(1)
         if args.exe:  # which has one game to choose from
