@@ -117,6 +117,13 @@ pub fn offer_command(env: &dyn Jni, mc: Obj) {
     }
 }
 
+/// Tells the game that its player is there (1.21.11 and later; before that it always draws as often).
+pub fn somebody_is_there(env: &dyn Jni, mc: Obj) {
+    if let Some(game) = modern(env) {
+        game.somebody_is_there(env, mc);
+    }
+}
+
 /// The menu's screen: its class's name, and the class as Java has it.
 fn menu_screen_class() -> (&'static CStr, &'static str, &'static [u8]) {
     if input::from_the_game() && !names::is_modern() {

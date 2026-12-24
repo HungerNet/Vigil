@@ -17,7 +17,7 @@ use super::context::ContextDetector;
 use super::jvm::{globals, minecraft};
 use super::mc::{
     add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, menu_host_ready,
-    new_blank_screen, offer_command, play_sound, print_chat, print_json_chat, send_chat_message,
+    new_blank_screen, offer_command, play_sound, print_chat, print_json_chat, send_chat_message, somebody_is_there,
 };
 use super::minecraft_util::{
     is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
@@ -144,6 +144,10 @@ pub struct Core {
     new_session_requested: bool,
     world_hook_needed: bool,
     last_rendered_menu_state: bool,
+    /// A key, a click or a movement for the open menu since the last pump; where the mouse was; when the game was told.
+    menu_used: bool,
+    menu_mouse: isize,
+    menu_use_told: f64,
     /// The driver's status as of the interface call in progress (`uiDriver_.status()`).
     ui_status: InterfaceInfo,
 }
@@ -250,6 +254,9 @@ impl Core {
             new_session_requested: false,
             world_hook_needed: false,
             last_rendered_menu_state: false,
+            menu_used: false,
+            menu_mouse: 0,
+            menu_use_told: 0.0,
             ui_status: InterfaceInfo::default(),
         }
     }
@@ -281,6 +288,15 @@ impl Core {
         self.alert_seq = self.alert_seq.min(self.host.query_state().alert_seq);
         let reason = self.host.status().reason;
         logf(b"runtime", format!("the runtime follows the restarted Rust engine ({reason})"));
+    }
+
+    /// A key, a button, the wheel, or a mouse that really moved (Windows also sends "moved" when a window under it changes).
+    fn note_use_of_the_menu(&mut self, msg: u32, lparam: isize) {
+        self.menu_used |= match msg {
+            WM_MOUSEMOVE => std::mem::replace(&mut self.menu_mouse, lparam) != lparam,
+            WM_KEYDOWN..=WM_CHAR | WM_SYSKEYDOWN | WM_LBUTTONDOWN..=WM_MOUSEWHEEL => true,
+            _ => false,
+        };
     }
 
     fn update_rates(&mut self, now: f64) {
@@ -867,6 +883,10 @@ impl Runtime {
         if input::from_the_game() {
             c.keyboard.begin(env, find_class, mc);
         }
+        if c.menu_used && now - c.menu_use_told >= 1000.0 {
+            (c.menu_used, c.menu_use_told) = (false, now);
+            somebody_is_there(env, mc);
+        }
         c.pumps_in_window += 1;
         c.update_rates(now);
         c.sync_settings();
@@ -1308,6 +1328,9 @@ impl Runtime {
             return (false, 0);
         }
         let visible = self.core.menu_visible;
+        if visible {
+            self.core.note_use_of_the_menu(msg, lparam);
+        }
         match msg {
             WM_CLOSE | WM_DESTROY => {
                 if crate::replay::saves_at_close() {

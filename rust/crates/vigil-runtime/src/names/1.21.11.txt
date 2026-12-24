@@ -3,6 +3,8 @@
 com/mojang/blaze3d/opengl/GlTexture fxl net/minecraft/class_10868
   glId ()I a method_68427
 com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline
+com/mojang/blaze3d/platform/FramerateLimitTracker fya net/minecraft/class_9919
+  onInputReceived ()V d method_61939
 com/mojang/blaze3d/platform/InputConstants fyc net/minecraft/class_3675
   isKeyDown (Lcom/mojang/blaze3d/platform/Window;I)Z a method_15987
 com/mojang/blaze3d/platform/NativeImage$Format fyh$a net/minecraft/class_1011$class_1012
@@ -67,6 +69,7 @@ net/minecraft/client/Minecraft gfj net/minecraft/class_310
   getConnection ()Lnet/minecraft/client/multiplayer/ClientPacketListener; R method_1562
   getCurrentServer ()Lnet/minecraft/client/multiplayer/ServerData; X method_1558
   getDeltaTracker ()Lnet/minecraft/client/DeltaTracker; aD method_61966
+  getFramerateLimitTracker ()Lcom/mojang/blaze3d/platform/FramerateLimitTracker; aS method_61964
   getInstance ()Lnet/minecraft/client/Minecraft; V method_1551
   getSoundManager ()Lnet/minecraft/client/sounds/SoundManager; ap method_1483
   getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager; af method_1531

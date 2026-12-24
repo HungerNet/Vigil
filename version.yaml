@@ -1,12 +1,12 @@
 run: true
-version: '1.0-dev.48'
+version: '1.0-dev.49'
 description: |
-  **Lunar Client 1.8.9 with Forge is called by its name**
-  - Status said "Forge 1.8.9" there. It now says "Lunar + Forge 1.8.9", and what is known about just that combination
+  **Minecraft 26.3 and later stay smooth while you use Vigil's menu**
+  - After a minute in Vigil's menu the game thought that you were away and drew only 30 pictures a second, after ten minutes only 10. It now notices that you are there
 
-  **Fewer lost clicks on a busy computer**
-  - In Minecraft 1.21.11 and later, a click in Vigil's menu could still get lost while the computer was very busy
+  **Velocity in Minecraft 1.8.9 is fairer**
+  - An honest player who ran at you as you hit them could get evidence, because Vigil measured their knockback from the wrong place. It now measures from where they turned round, as it already does in newer versions
 
   **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.48.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.48.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
+  - **Vigil Inject**, `Vigil-1.0-dev.49.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.49.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux

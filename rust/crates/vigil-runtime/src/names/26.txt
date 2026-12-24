@@ -3,6 +3,8 @@
 com/mojang/blaze3d/opengl/GlTexture com/mojang/blaze3d/opengl/GlTexture com/mojang/blaze3d/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture com/mojang/renderpearl/backend/opengl/GlTexture
   glId ()I glId glId glId glId glId
 com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/renderpearl/api/pipeline/RenderPipeline net/minecraft/client/gui/GuiPipeline net/minecraft/client/gui/GuiPipeline
+com/mojang/blaze3d/platform/FramerateLimitTracker com/mojang/blaze3d/platform/FramerateLimitTracker com/mojang/blaze3d/platform/FramerateLimitTracker com/mojang/blaze3d/platform/FramerateLimitTracker com/mojang/blaze3d/platform/FramerateLimitTracker com/mojang/blaze3d/platform/FramerateLimitTracker
+  onInputReceived ()V onInputReceived onInputReceived onInputReceived onInputReceived onInputReceived
 com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants com/mojang/blaze3d/platform/InputConstants
   isKeyDown (I)Z - - isKeyDown isKeyDown isKeyDown
   isKeyDown (Lcom/mojang/blaze3d/platform/Window;I)Z isKeyDown isKeyDown - - -
@@ -73,6 +75,7 @@ net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/clie
   getConnection ()Lnet/minecraft/client/multiplayer/ClientPacketListener; getConnection getConnection getConnection getConnection getConnection
   getCurrentServer ()Lnet/minecraft/client/multiplayer/ServerData; getCurrentServer getCurrentServer getCurrentServer getCurrentServer getCurrentServer
   getDeltaTracker ()Lnet/minecraft/client/DeltaTracker; getDeltaTracker getDeltaTracker getDeltaTracker getDeltaTracker getDeltaTracker
+  getFramerateLimitTracker ()Lcom/mojang/blaze3d/platform/FramerateLimitTracker; getFramerateLimitTracker getFramerateLimitTracker getFramerateLimitTracker getFramerateLimitTracker getFramerateLimitTracker
   getInstance ()Lnet/minecraft/client/Minecraft; getInstance getInstance getInstance getInstance getInstance
   getSoundManager ()Lnet/minecraft/client/sounds/SoundManager; getSoundManager getSoundManager getSoundManager getSoundManager getSoundManager
   getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager; getTextureManager getTextureManager getTextureManager getTextureManager getTextureManager
