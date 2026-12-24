@@ -70,6 +70,8 @@ jobs:
         run: python tools/ci/validate_repo.py links
       - name: Golden trace files
         run: python tools/ci/validate_repo.py golden
+      - name: compatibility.json, and the check of it
+        run: python tools/ci/compatibility.py && python tools/ci/compatibility.py --test
       - name: Detection engine owns no globals
         run: python tools/ci/validate_repo.py engine-globals
 
