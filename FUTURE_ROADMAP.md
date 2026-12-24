@@ -10,6 +10,7 @@ own before it is.
 | 3 | Better evidence for the checks there are | 1 |
 | 4 | New checks for modern combat | 1, 3 |
 | 5 | New checks for 1.8 combat | 3 |
+| 6 | No text is cut off without a way to read it | nothing; can come earlier |
 
 ## 1. Combat rules
 
@@ -92,6 +93,18 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 | Blink, FakeLag | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same |
 | Backtrack | hits on where the opponent was, more often than the connection explains | **High**. Evidence only |
 | AimAssist | as above | **High**. Evidence only |
+
+## 6. No text is cut off
+
+In many places a text that does not fit ends in "…", and nothing shows the rest: no tooltip, no second line. Everywhere, one of these:
+
+1. **It fits.** A shorter wording, a second line, or a column that takes the room its neighbor leaves over. This comes first.
+2. **A tooltip shows it in full** wherever a text can be of any length: names, notes, evidence, paths, server addresses. The function that shortens a text adds
+   the tooltip itself, so that no page can forget it. With the keyboard it appears when the row has the focus.
+3. **Notices on the game's screen** have no mouse: there the text has to fit.
+
+To find them: the page comparison draws every page in several sizes already. It then also lists each text that was shortened, with its page, and fails for one
+without a tooltip. That list, at the smallest window and the largest text, is the first step. Seen so far: "Movement attributes" on Status.
 
 ## To decide when it begins
 

@@ -325,7 +325,7 @@ pub fn attach(game_starts: bool) -> Result<(), i32> {
         bootstrap::attach(make, native_client_pump as *const () as usize)?;
         // Not on the tape either: only Status says it.
         // SAFETY: the environment AttachCurrentThread gave this thread, which is still attached.
-        bootstrap::note_the_loader(&unsafe { game(real_env.get()) });
+        bootstrap::note_the_loader(&unsafe { RawJni::new(real_env.get()) });
         Ok(())
     })
     .unwrap_or(Err(bootstrap::fail::JVM))

@@ -172,8 +172,8 @@ WORKFLOWS = {
         + click(100, 1033, 537)          # Strict, for every check
         + click(110, 967, 621)           # the theme Paper
         + ["130 key 39"]
-        + click(150, 1087, 375)          # Auto Who
-        + click(160, 1087, 490)          # the party detectors
+        + click(150, 1087, 346)          # Auto Who
+        + click(160, 1087, 461)          # the party detectors
         + ["180 key 13"],
         [("settings.txt", "ui.onboarded = 1"), ("settings.txt", "alerts.toast = 0"),
          ("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "checks.reach.preset = 2"),
