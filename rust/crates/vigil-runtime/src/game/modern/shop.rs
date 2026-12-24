@@ -11,7 +11,6 @@ use crate::log;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
-use vigil_jni::record;
 
 bindings! {
     c"net/minecraft/client/Minecraft" {
@@ -64,11 +63,11 @@ pub fn set_native(shop: usize) {
     NATIVE_SHOP.store(shop, Ordering::Release);
 }
 
-/// Fast Buy on every server: only when a test with a real game asks for it (`tests/real-game`).
+/// Fast Buy on every server: only when a test with a real game asks for it (`tests/real-game`), and in the replay of its recording.
 pub fn anywhere() -> bool {
     static WANTED: OnceLock<bool> = OnceLock::new();
     let set = |name| std::env::var_os(name).is_some();
-    !record::replaying() && *WANTED.get_or_init(|| set("VIGIL_DATA_DIR") && set("VIGIL_SHOP_ANYWHERE"))
+    *WANTED.get_or_init(|| set("VIGIL_DATA_DIR") && set("VIGIL_SHOP_ANYWHERE"))
 }
 
 /// The shop's part of the game, looked up once.

@@ -14,7 +14,7 @@
 //! A scrambled name is looked up in the class that *declares* the member. `Entity.entityId` is `c`, and so is another field of its subclass
 //! `EntityCreeper`: whoever asks the subclass for `c` gets the wrong one.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
@@ -208,19 +208,24 @@ struct Names {
     naming: Naming,
     /// Vigil's name of a class → the game's.
     classes: HashMap<&'static str, &'static str>,
+    /// Classes that this version does not have, in Vigil's names.
+    absent: HashSet<&'static str>,
     /// (the game's name of the class that declares it, Vigil's name of the member) → each type, in Vigil's names, with the game's name.
     members: HashMap<(&'static str, &'static str), Vec<(&'static str, &'static str)>>,
 }
 
 impl Names {
     fn of(naming: Naming) -> Names {
-        let mut names = Names { naming, classes: HashMap::new(), members: HashMap::new() };
+        let mut names = Names { naming, classes: HashMap::new(), absent: HashSet::new(), members: HashMap::new() };
         let (table, of_class, of_member) = naming.table();
         let mut class = "";
         for line in table.lines().filter(|l| !l.starts_with('#')) {
             let words: Vec<&'static str> = line.split_whitespace().collect();
             if words.get(if line.starts_with(' ') { of_member } else { of_class }) == Some(&"-") {
                 // That version does not have it.
+                if !line.starts_with(' ') {
+                    names.absent.insert(words[0]);
+                }
             } else if line.starts_with(' ') {
                 names.members.entry((class, words[0])).or_default().push((words[1], words[of_member]));
             } else if !words.is_empty() {
@@ -237,12 +242,22 @@ impl Names {
 
     /// A field's or method's type with the game's names for the classes in it.
     fn kind(&self, kind: &str) -> String {
+        self.kind_with(kind, |class| self.class(class))
+    }
+
+    /// A class in one of Vigil's compiled ones. One that this version does not have is Java's `Object` there: a method with it is nobody's, and
+    /// whoever lists the methods (a mod, Java's own reflection) does not run into a class that is missing.
+    fn class_in_a_file<'a>(&self, name: &'a str) -> &'a str {
+        if self.absent.contains(name) { "java/lang/Object" } else { self.class(name) }
+    }
+
+    fn kind_with<'a>(&self, kind: &'a str, theirs: impl Fn(&'a str) -> &'a str) -> String {
         let (mut out, mut rest) = (String::with_capacity(kind.len()), kind);
         while let Some((before, (class, after))) = rest.split_once('L').and_then(|(b, r)| Some((b, r.split_once(';')?)))
         {
             out.push_str(before);
             out.push('L');
-            out.push_str(self.class(class));
+            out.push_str(theirs(class));
             out.push(';');
             rest = after;
         }
@@ -662,6 +677,7 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
         Some(Constant::Class(n)) => text(*n),
         _ => None,
     };
+    let kind_of = |kind: &str| names.kind_with(kind, |class| names.class_in_a_file(class));
     let member = |owner: &str, name: &str, kind: &str| names.member(names.class(owner), name, kind);
     let add = |pool: &mut Vec<Constant>, c: Constant| {
         let at = pool.iter().position(|p| *p == c).unwrap_or_else(|| {
@@ -674,7 +690,7 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
         match before[i] {
             Constant::Class(n) => {
                 let name = text(n)?;
-                let theirs = if name.starts_with('[') { names.kind(name) } else { names.class(name).to_owned() };
+                let theirs = if name.starts_with('[') { kind_of(name) } else { names.class_in_a_file(name).to_owned() };
                 pool[i] = Constant::Class(add(&mut pool, Constant::Text(theirs))?);
             }
             Constant::Member(tag, owner, at) => {
@@ -682,7 +698,7 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
                 let (name, kind) = (text(*n)?, text(*k)?);
                 let theirs = member(class(owner)?, name, kind).unwrap_or(name).to_owned();
                 let n = add(&mut pool, Constant::Text(theirs))?;
-                let k = add(&mut pool, Constant::Text(names.kind(kind)))?;
+                let k = add(&mut pool, Constant::Text(kind_of(kind)))?;
                 pool[i] = Constant::Member(tag, owner, add(&mut pool, Constant::NameAndType(n, k))?);
             }
             _ => {}
@@ -704,7 +720,7 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
             let (name, kind) = (text(r.u16()?)?, text(r.u16()?)?);
             let theirs = member(above, name, kind).unwrap_or(name).to_owned();
             body.extend_from_slice(&add(&mut pool, Constant::Text(theirs))?.to_be_bytes());
-            body.extend_from_slice(&add(&mut pool, Constant::Text(names.kind(kind)))?.to_be_bytes());
+            body.extend_from_slice(&add(&mut pool, Constant::Text(kind_of(kind)))?.to_be_bytes());
             let attributes = r.u16()?;
             body.extend_from_slice(&attributes.to_be_bytes());
             for _ in 0..attributes {
@@ -1156,6 +1172,9 @@ mod tests {
             let chest = "net/minecraft/client/gui/screens/inventory/ContainerScreen";
             assert!(methods.contains(&click), "{naming:?}: {methods:?}");
             assert!(uses.contains(&format!("{chest}.{click}")), "{naming:?}: {uses:?}");
+            // Nothing in it is missing in this version, or listing its methods would fail (as a mod may do).
+            let widgets = methods.iter().chain(&uses).filter(|m| m.contains("SlotWidget")).count();
+            assert_eq!(widgets == 0, naming.game() < Game::V26_4, "{naming:?}: {methods:?} {uses:?}");
             for heard in ["mouseClicked", "mouseReleased"] {
                 assert!(methods.iter().any(|m| m.starts_with(heard)), "{naming:?}: {methods:?}");
             }

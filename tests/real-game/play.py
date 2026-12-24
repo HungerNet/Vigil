@@ -579,7 +579,8 @@ class Play:
         if tape is None:
             return self.check(False, "there is a recording")
         for job in (["check", tape], ["replay", tape, "--work", self.work / "replay"]):
-            p = subprocess.run([harness, *job], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            p = subprocess.run([harness, *job], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               env={**os.environ, "VIGIL_DATA_DIR": str(self.work / "replay"), "VIGIL_SHOP_ANYWHERE": "1"})
             said = (p.stdout + p.stderr).strip().splitlines() or ["no answer"]
             self.check(p.returncode == 0, f"{job[0]}: " + (said[0] if p.returncode == 0 else "\n".join(said[:40])))
         return None
