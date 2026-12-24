@@ -93,6 +93,10 @@ hand: how long it stays empty after a totem saved somebody, less their latency. 
 AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
 Nuker compares the block that somebody breaks with where they look and with what is around it. It is of use with both sets of rules, most of all in
 Bed Wars; the same is known in 1.8.9, but nothing is added there without being asked for.
+Criticals looks whether the attacker's height changed at all around a critical hit, and stays silent where somebody else near the victim fell.
+FakeLag counts how often somebody on the move stands still and is then where they would have been: near opponents, and away from them. It speaks only
+where that comes in fights far more often than their own connection explains. In ten minutes of recorded play on Hypixel it happened three times, never
+near an opponent; that is little, so it is on trial like the rest.
 Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
 
 Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.
