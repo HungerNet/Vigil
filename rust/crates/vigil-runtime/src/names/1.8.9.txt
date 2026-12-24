@@ -1,432 +1,432 @@
-# Minecraft 1.8.9: names as in Lunar Client (MCP), in the game as Mojang ships it, in Forge. Made by tools/names/make_names.py.
-# A class, its scrambled name; below it its members: name, type, scrambled name, Forge's name.
-net/minecraft/block/Block afh
-  getIdFromBlock (Lnet/minecraft/block/Block;)I a func_149682_b
-  maxX D E field_149755_E
-  maxY D F field_149756_F
-  maxZ D G field_149757_G
-  minX D B field_149759_B
-  minY D C field_149760_C
-  minZ D D field_149754_D
-net/minecraft/block/BlockDoor agh
-  getItem ()Lnet/minecraft/item/Item; l func_176509_j
-net/minecraft/block/BlockEventData ade
-  getBlock ()Lnet/minecraft/block/Block; d func_151337_f
-net/minecraft/block/BlockSourceImpl cl
-  worldObj Lnet/minecraft/world/World; a field_82627_a
-net/minecraft/block/properties/IProperty amo
-  getName ()Ljava/lang/String; a func_177701_a
-net/minecraft/block/state/BlockState ama
-  getBlock ()Lnet/minecraft/block/Block; c func_177622_c
-net/minecraft/block/state/IBlockState alz
-  getBlock ()Lnet/minecraft/block/Block; c func_177230_c
-net/minecraft/client/Minecraft ave
-  currentScreen Lnet/minecraft/client/gui/GuiScreen; m field_71462_r
-  currentServerData Lnet/minecraft/client/multiplayer/ServerData; Q field_71422_O
-  displayGuiScreen (Lnet/minecraft/client/gui/GuiScreen;)V a func_147108_a
-  displayHeight I e field_71440_d
-  displayWidth I d field_71443_c
-  getCurrentServerData ()Lnet/minecraft/client/multiplayer/ServerData; D func_147104_D
-  getMinecraft ()Lnet/minecraft/client/Minecraft; A func_71410_x
-  getNetHandler ()Lnet/minecraft/client/network/NetHandlerPlayClient; u func_147114_u
-  getRenderManager ()Lnet/minecraft/client/renderer/entity/RenderManager; af func_175598_ae
-  getSoundHandler ()Lnet/minecraft/client/audio/SoundHandler; W func_147118_V
-  getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager; P func_110434_K
-  guiAchievement Lnet/minecraft/client/gui/achievement/GuiAchievement; p field_71458_u
-  ingameGUI Lnet/minecraft/client/gui/GuiIngame; q field_71456_v
-  playerController Lnet/minecraft/client/multiplayer/PlayerControllerMP; c field_71442_b
-  renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; g field_71438_f
-  thePlayer Lnet/minecraft/client/entity/EntityPlayerSP; h field_71439_g
-  theWorld Lnet/minecraft/client/multiplayer/WorldClient; f field_71441_e
-  timer Lnet/minecraft/util/Timer; Y field_71428_T
-net/minecraft/client/audio/ISound bpj
-net/minecraft/client/audio/PositionedSoundRecord bpf
-  create (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/audio/PositionedSoundRecord; a func_147673_a
-  create (Lnet/minecraft/util/ResourceLocation;F)Lnet/minecraft/client/audio/PositionedSoundRecord; a func_147674_a
-net/minecraft/client/audio/SoundHandler bpz
-  playSound (Lnet/minecraft/client/audio/ISound;)V a func_147682_a
-net/minecraft/client/audio/SoundManager bpx
-  playSound (Lnet/minecraft/client/audio/ISound;)V c func_148611_c
-net/minecraft/client/entity/AbstractClientPlayer bet
-  getLocationSkin ()Lnet/minecraft/util/ResourceLocation; i func_110306_p
-  getPlayerInfo ()Lnet/minecraft/client/network/NetworkPlayerInfo; b func_175155_b
-net/minecraft/client/entity/EntityOtherPlayerMP bex
-  otherPlayerMPPitch D g field_71181_g
-net/minecraft/client/entity/EntityPlayerSP bew
-  sendChatMessage (Ljava/lang/String;)V e func_71165_d
-net/minecraft/client/gui/ChatLine ava
-  getChatComponent ()Lnet/minecraft/util/IChatComponent; a func_151461_a
-net/minecraft/client/gui/GuiChat awv
-  inputField Lnet/minecraft/client/gui/GuiTextField; a field_146415_a
-net/minecraft/client/gui/GuiIngame avo
-  getChatGUI ()Lnet/minecraft/client/gui/GuiNewChat; d func_146158_b
-net/minecraft/client/gui/GuiNewChat avt
-  addToSentMessages (Ljava/lang/String;)V a func_146239_a
-  chatLines Ljava/util/List; h field_146252_h
-  printChatMessage (Lnet/minecraft/util/IChatComponent;)V a func_146227_a
-net/minecraft/client/gui/GuiScreen axu
-  handleKeyboardInput ()V l func_146282_l
-  handleMouseInput ()V k func_146274_d
-  initGui ()V b func_73866_w_
-  mouseClicked (III)V a func_73864_a
-  mouseReleased (III)V b func_146286_b
-  onGuiClosed ()V m func_146281_b
-  sendChatMessage (Ljava/lang/String;)V f func_175275_f
-  sendChatMessage (Ljava/lang/String;Z)V b func_175281_b
-net/minecraft/client/gui/GuiSlot awi
-  handleMouseInput ()V p func_178039_p
-net/minecraft/client/gui/GuiTextField avw
-  getText ()Ljava/lang/String; b func_146179_b
-  mouseClicked (III)V a func_146192_a
-net/minecraft/client/gui/achievement/GuiAchievement ayd
-  updateAchievementWindow ()V a func_146254_a
-net/minecraft/client/gui/inventory/GuiChest ayr
-  lowerChestInventory Lnet/minecraft/inventory/IInventory; w field_147015_w
-net/minecraft/client/gui/inventory/GuiContainer ayl
-  handleMouseClick (Lnet/minecraft/inventory/Slot;III)V a func_146984_a
-  inventorySlots Lnet/minecraft/inventory/Container; h field_147002_h
-  theSlot Lnet/minecraft/inventory/Slot; u field_147006_u
-net/minecraft/client/multiplayer/ChunkProviderClient bcz
-  worldObj Lnet/minecraft/world/World; e field_73235_d
-net/minecraft/client/multiplayer/PlayerControllerMP bda
-  windowClick (IIIILnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack; a func_78753_a
-net/minecraft/client/multiplayer/ServerData bde
-  serverIP Ljava/lang/String; b field_78845_b
-net/minecraft/client/multiplayer/WorldClient bdb
-net/minecraft/client/network/NetHandlerPlayClient bcy
-  getGameProfile ()Lcom/mojang/authlib/GameProfile; e func_175105_e
-  getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/network/NetworkPlayerInfo; a func_175102_a
-net/minecraft/client/network/NetworkPlayerInfo bdc
-  getDisplayName ()Lnet/minecraft/util/IChatComponent; k func_178854_k
-  getGameProfile ()Lcom/mojang/authlib/GameProfile; a func_178845_a
-  getLocationSkin ()Lnet/minecraft/util/ResourceLocation; g func_178837_g
-  getPlayerTeam ()Lnet/minecraft/scoreboard/ScorePlayerTeam; i func_178850_i
-  getResponseTime ()I c func_178853_c
-net/minecraft/client/particle/EffectRenderer bec
-  worldObj Lnet/minecraft/world/World; a field_78878_a
-net/minecraft/client/renderer/RenderGlobal bfr
-  drawOutlinedBoundingBox (Lnet/minecraft/util/AxisAlignedBB;IIII)V a func_181563_a
-  renderEntities (Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V a func_180446_a
-  theWorld Lnet/minecraft/client/multiplayer/WorldClient; k field_72769_h
-net/minecraft/client/renderer/ViewFrustum bga
-  renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; a field_178169_a
-net/minecraft/client/renderer/chunk/RenderChunk bht
-  renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; e field_178589_e
-net/minecraft/client/renderer/culling/ICamera bia
-net/minecraft/client/renderer/entity/Render biv
-  getRenderManager ()Lnet/minecraft/client/renderer/entity/RenderManager; d func_177068_d
-net/minecraft/client/renderer/entity/RenderManager biu
-  playerViewX F f field_78732_j
-  playerViewY F e field_78735_i
-  renderDebugBoundingBox (Lnet/minecraft/entity/Entity;DDDFF)V b func_85094_b
-  worldObj Lnet/minecraft/world/World; b field_78722_g
-net/minecraft/client/renderer/texture/ITextureObject bmk
-  getGlTextureId ()I b func_110552_b
-net/minecraft/client/renderer/texture/TextureManager bmj
-  getTexture (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/renderer/texture/ITextureObject; b func_110581_b
-net/minecraft/client/renderer/tileentity/TileEntityRendererDispatcher bhc
-  worldObj Lnet/minecraft/world/World; f field_147550_f
-net/minecraft/client/renderer/vertex/VertexFormatElement$EnumType bmv$a
-  getDisplayName ()Ljava/lang/String; b func_177396_b
-net/minecraft/client/renderer/vertex/VertexFormatElement$EnumUsage bmv$b
-  getDisplayName ()Ljava/lang/String; a func_177384_a
-net/minecraft/command/ICommandSender m
-  getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_
-  getName ()Ljava/lang/String; e_ func_70005_c_
-net/minecraft/command/server/CommandScoreboard bc
-  getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; d func_147192_d
-net/minecraft/crash/CrashReportCategory$Entry c$a
-  getValue ()Ljava/lang/String; b func_85090_b
-net/minecraft/enchantment/Enchantment aci
-  getName ()Ljava/lang/String; a func_77320_a
-net/minecraft/entity/DataWatcher pz
-  getWatchableObjectInt (I)I c func_75679_c
-net/minecraft/entity/Entity pk
-  entityId I c field_145783_c
-  getCollisionBorderSize ()F ao func_70111_Y
-  getCollisionBoundingBox ()Lnet/minecraft/util/AxisAlignedBB; S func_70046_E
-  getDataWatcher ()Lnet/minecraft/entity/DataWatcher; H func_70096_w
-  getEntityBoundingBox ()Lnet/minecraft/util/AxisAlignedBB; aR func_174813_aQ
-  height F K field_70131_O
-  isBurning ()Z at func_70027_ad
-  isDead Z I field_70128_L
-  isInLava ()Z ab func_180799_ab
-  isInWater ()Z V func_70090_H
-  isInWeb Z H field_70134_J
-  isInvisible ()Z ax func_82150_aj
-  isInvisibleToPlayer (Lnet/minecraft/entity/player/EntityPlayer;)Z f func_98034_c
-  isRiding ()Z au func_70115_ae
-  isSneaking ()Z av func_70093_af
-  isSprinting ()Z aw func_70051_ag
-  lastTickPosX D P field_70142_S
-  lastTickPosY D Q field_70137_T
-  lastTickPosZ D R field_70136_U
-  onGround Z C field_70122_E
-  posX D s field_70165_t
-  posY D t field_70163_u
-  posZ D u field_70161_v
-  rotationPitch F z field_70125_A
-  rotationYaw F y field_70177_z
-  serverPosX I bW field_70118_ct
-  serverPosY I bX field_70117_cu
-  serverPosZ I bY field_70116_cv
-  ticksExisted I W field_70173_aa
-  width F J field_70130_N
-  worldObj Lnet/minecraft/world/World; o field_70170_p
-net/minecraft/entity/EntityLivingBase pr
-  getActivePotionEffects ()Ljava/util/Collection; bl func_70651_bq
-  getEntityAttribute (Lnet/minecraft/entity/ai/attributes/IAttribute;)Lnet/minecraft/entity/ai/attributes/IAttributeInstance; a func_110148_a
-  getHealth ()F bn func_110143_aJ
-  getHeldItem ()Lnet/minecraft/item/ItemStack; bA func_70694_bm
-  getMaxHealth ()F bu func_110138_aP
-  getTeam ()Lnet/minecraft/scoreboard/Team; bO func_96124_cp
-  hurtTime I au field_70737_aN
-  isOnLadder ()Z k_ func_70617_f_
-  isSwingInProgress Z ar field_82175_bq
-  rotationYawHead F aK field_70759_as
-  swingProgressInt I as field_110158_av
-net/minecraft/entity/EntityTrackerEntry lh
-  onGround Z y field_180234_y
-net/minecraft/entity/IMerchant acy
-  getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_
-net/minecraft/entity/SharedMonsterAttributes vy
-  movementSpeed Lnet/minecraft/entity/ai/attributes/IAttribute; d field_111263_d
-net/minecraft/entity/ai/EntityAIAttackOnCollide rl
-  worldObj Lnet/minecraft/world/World; a field_75443_a
-net/minecraft/entity/ai/EntityAIVillagerMate rk
-  worldObj Lnet/minecraft/world/World; d field_75448_d
-net/minecraft/entity/ai/EntityLookHelper qp
-  posX D e field_75656_e
-  posY D f field_75653_f
-  posZ D g field_75654_g
-net/minecraft/entity/ai/EntityMoveHelper qq
-  posX D b field_75646_b
-  posY D c field_75647_c
-  posZ D d field_75644_d
-net/minecraft/entity/ai/attributes/AttributeModifier qd
-  getName ()Ljava/lang/String; b func_111166_b
-net/minecraft/entity/ai/attributes/IAttribute qb
-net/minecraft/entity/ai/attributes/IAttributeInstance qc
-  getAttributeValue ()D e func_111126_e
-  getModifier (Ljava/util/UUID;)Lnet/minecraft/entity/ai/attributes/AttributeModifier; a func_111127_a
-net/minecraft/entity/boss/IBossDisplayData uc
-  getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_
-  getHealth ()F bn func_110143_aJ
-  getMaxHealth ()F bu func_110138_aP
-net/minecraft/entity/item/EntityMinecart$EnumMinecartType va$a
-  getName ()Ljava/lang/String; b func_180040_b
-net/minecraft/entity/player/EntityPlayer wn
-  getGameProfile ()Lcom/mojang/authlib/GameProfile; cd func_146103_bH
-  getWorldScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; cp func_96123_co
-  inventory Lnet/minecraft/entity/player/InventoryPlayer; bi field_71071_by
-  isBlocking ()Z bW func_70632_aY
-  isUsingItem ()Z bS func_71039_bw
-net/minecraft/entity/player/InventoryPlayer wm
-net/minecraft/event/ClickEvent et
-  getValue ()Ljava/lang/String; b func_150668_b
-net/minecraft/inventory/Container xi
-  windowId I d field_75152_c
-net/minecraft/inventory/ContainerBrewingStand xm
-  theSlot Lnet/minecraft/inventory/Slot; f field_75186_f
-net/minecraft/inventory/ContainerChest xo
-  getLowerChestInventory ()Lnet/minecraft/inventory/IInventory; e func_85151_d
-  lowerChestInventory Lnet/minecraft/inventory/IInventory; a field_75155_e
-net/minecraft/inventory/ContainerWorkbench xq
-  worldObj Lnet/minecraft/world/World; g field_75161_g
-net/minecraft/inventory/IInventory og
-  getStackInSlot (I)Lnet/minecraft/item/ItemStack; a func_70301_a
-net/minecraft/inventory/Slot yg
-  slotNumber I e field_75222_d
-net/minecraft/item/Item zw
-  getIdFromItem (Lnet/minecraft/item/Item;)I b func_150891_b
-net/minecraft/item/ItemArmor$ArmorMaterial yj$a
-  getName ()Ljava/lang/String; c func_179242_c
-net/minecraft/item/ItemBlock yo
-  getBlock ()Lnet/minecraft/block/Block; d func_179223_d
-net/minecraft/item/ItemStack zx
-  getChatComponent ()Lnet/minecraft/util/IChatComponent; C func_151000_E
-  getDisplayName ()Ljava/lang/String; q func_82833_r
-  getItem ()Lnet/minecraft/item/Item; b func_77973_b
-net/minecraft/network/ServerStatusResponse$MinecraftProtocolVersionIdentifier js$c
-  getName ()Ljava/lang/String; a func_151303_a
-net/minecraft/network/play/client/C02PacketUseEntity in
-  entityId I a field_149567_a
-net/minecraft/network/play/client/C03PacketPlayer ip
-  onGround Z f field_149474_g
-net/minecraft/network/play/client/C0CPacketInput it
-  isSneaking ()Z d func_149617_f
-net/minecraft/network/play/client/C0DPacketCloseWindow il
-  windowId I a field_149556_a
-net/minecraft/network/play/client/C0EPacketClickWindow ik
-  windowId I a field_149554_a
-net/minecraft/network/play/client/C0FPacketConfirmTransaction ii
-  windowId I a field_149536_a
-net/minecraft/network/play/client/C11PacketEnchantItem ij
-  windowId I a field_149541_a
-net/minecraft/network/play/server/S01PacketJoinGame gt
-  entityId I a field_149206_a
-net/minecraft/network/play/server/S02PacketChat fy
-  getChatComponent ()Lnet/minecraft/util/IChatComponent; a func_148915_c
-net/minecraft/network/play/server/S06PacketUpdateHealth hp
-  getHealth ()F a func_149332_c
-net/minecraft/network/play/server/S0BPacketAnimation fq
-  entityId I a field_148981_a
-net/minecraft/network/play/server/S0CPacketSpawnPlayer fp
-  entityId I a field_148957_a
-net/minecraft/network/play/server/S0DPacketCollectItem hy
-  entityId I b field_149356_b
-net/minecraft/network/play/server/S0EPacketSpawnObject fk
-  entityId I a field_149018_a
-net/minecraft/network/play/server/S0FPacketSpawnMob fn
-  entityId I a field_149042_a
-net/minecraft/network/play/server/S14PacketEntity gv
-  entityId I a field_149074_a
-  onGround Z g field_179743_g
-net/minecraft/network/play/server/S18PacketEntityTeleport hz
-  entityId I a field_149458_a
-  onGround Z g field_179698_g
-net/minecraft/network/play/server/S19PacketEntityHeadLook hf
-  entityId I a field_149384_a
-net/minecraft/network/play/server/S19PacketEntityStatus gi
-  entityId I a field_149164_a
-net/minecraft/network/play/server/S1BPacketEntityAttach hl
-  entityId I b field_149406_b
-net/minecraft/network/play/server/S1CPacketEntityMetadata hk
-  entityId I a field_149379_a
-net/minecraft/network/play/server/S1DPacketEntityEffect ib
-  entityId I a field_149434_a
-net/minecraft/network/play/server/S1EPacketRemoveEntityEffect hc
-  entityId I a field_149079_a
-net/minecraft/network/play/server/S20PacketEntityProperties ia
-  entityId I a field_149445_a
-net/minecraft/network/play/server/S27PacketExplosion gk
-  posX D a field_149158_a
-  posY D b field_149156_b
-  posZ D c field_149157_c
-net/minecraft/network/play/server/S2CPacketSpawnGlobalEntity fm
-  entityId I a field_149059_a
-net/minecraft/network/play/server/S2DPacketOpenWindow gc
-  entityId I e field_148904_f
-  windowId I a field_148909_a
-net/minecraft/network/play/server/S2EPacketCloseWindow gb
-  windowId I a field_148896_a
-net/minecraft/network/play/server/S2FPacketSetSlot gf
-  windowId I a field_149179_a
-net/minecraft/network/play/server/S30PacketWindowItems gd
-  windowId I a field_148914_a
-net/minecraft/network/play/server/S31PacketWindowProperty ge
-  windowId I a field_149186_a
-net/minecraft/network/play/server/S32PacketConfirmTransaction ga
-  windowId I a field_148894_a
-net/minecraft/network/play/server/S38PacketPlayerListItem$AddPlayerData gz$b
-  getDisplayName ()Lnet/minecraft/util/IChatComponent; d func_179961_d
-net/minecraft/network/play/server/S3CPacketUpdateScore hs
-  getPlayerName ()Ljava/lang/String; a func_149324_c
-net/minecraft/network/play/server/S3EPacketTeams hr
-  getDisplayName ()Ljava/lang/String; b func_149306_d
-  getName ()Ljava/lang/String; a func_149312_c
-  getPrefix ()Ljava/lang/String; c func_149311_e
-  getSuffix ()Ljava/lang/String; d func_149309_f
-net/minecraft/network/play/server/S43PacketCamera hh
-  entityId I a field_179781_a
-net/minecraft/network/play/server/S49PacketUpdateEntityNBT gj
-  entityId I a field_179766_a
-net/minecraft/pathfinding/PathNavigate sw
-  worldObj Lnet/minecraft/world/World; c field_75513_b
-net/minecraft/potion/Potion pe
-  getName ()Ljava/lang/String; a func_76393_a
-net/minecraft/potion/PotionEffect pf
-  getAmplifier ()I c func_76458_c
-  getPotionID ()I a func_76456_a
-net/minecraft/scoreboard/IScoreObjectiveCriteria auu
-  getName ()Ljava/lang/String; a func_96636_a
-net/minecraft/scoreboard/Score aum
-  getPlayerName ()Ljava/lang/String; e func_96653_e
-net/minecraft/scoreboard/ScoreObjective auk
-  getDisplayName ()Ljava/lang/String; d func_96678_d
-  getName ()Ljava/lang/String; b func_96679_b
-  getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; a func_96682_a
-net/minecraft/scoreboard/ScorePlayerTeam aul
-  formatPlayerName (Lnet/minecraft/scoreboard/Team;Ljava/lang/String;)Ljava/lang/String; a func_96667_a
-  getChatFormat ()Lnet/minecraft/util/EnumChatFormatting; l func_178775_l
-  getColorPrefix ()Ljava/lang/String; e func_96668_e
-  getColorSuffix ()Ljava/lang/String; f func_96663_f
-  getPrefix ()Ljava/lang/String; e func_96668_e
-  getSuffix ()Ljava/lang/String; f func_96663_f
-net/minecraft/scoreboard/Scoreboard auo
-  getObjectiveInDisplaySlot (I)Lnet/minecraft/scoreboard/ScoreObjective; a func_96539_a
-  getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/scoreboard/ScorePlayerTeam; h func_96509_i
-  getSortedScores (Lnet/minecraft/scoreboard/ScoreObjective;)Ljava/util/Collection; i func_96534_i
-net/minecraft/scoreboard/Team auq
-  getRegisteredName ()Ljava/lang/String; b func_96661_b
-net/minecraft/server/management/PlayerProfileCache$ProfileEntry lt$a
-  getGameProfile ()Lcom/mojang/authlib/GameProfile; a func_152668_a
-net/minecraft/tileentity/TileEntity akw
-  worldObj Lnet/minecraft/world/World; b field_145850_b
-net/minecraft/tileentity/TileEntityFurnace alh
-  isBurning ()Z m func_145950_i
-net/minecraft/util/AxisAlignedBB aug
-  maxX D d field_72336_d
-  maxY D e field_72337_e
-  maxZ D f field_72334_f
-  minX D a field_72340_a
-  minY D b field_72338_b
-  minZ D c field_72339_c
-net/minecraft/util/BlockPos cj
-net/minecraft/util/ChatComponentScore ex
-  getName ()Ljava/lang/String; g func_179995_g
-net/minecraft/util/ChatComponentText fa
-net/minecraft/util/EnumChatFormatting a
-  getColorIndex ()I b func_175746_b
-net/minecraft/util/IChatComponent eu
-  getFormattedText ()Ljava/lang/String; d func_150254_d
-  getUnformattedText ()Ljava/lang/String; c func_150260_c
-net/minecraft/util/IChatComponent$Serializer eu$a
-  jsonToComponent (Ljava/lang/String;)Lnet/minecraft/util/IChatComponent; a func_150699_a
-net/minecraft/util/IStringSerializable nw
-  getName ()Ljava/lang/String; l func_176610_l
-net/minecraft/util/IThreadListener od
-  addScheduledTask (Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture; a func_152344_a
-net/minecraft/util/ResourceLocation jy
-net/minecraft/util/Timer avl
-  renderPartialTicks F c field_74281_c
-net/minecraft/village/Village tf
-  worldObj Lnet/minecraft/world/World; a field_75586_a
-net/minecraft/village/VillageCollection th
-  worldObj Lnet/minecraft/world/World; b field_75556_a
-net/minecraft/village/VillageSiege tg
-  worldObj Lnet/minecraft/world/World; a field_75537_a
-net/minecraft/world/ChunkCache adv
-  worldObj Lnet/minecraft/world/World; e field_72815_e
-net/minecraft/world/Explosion adi
-  worldObj Lnet/minecraft/world/World; d field_77287_j
-net/minecraft/world/IBlockAccess adq
-  getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState; p func_180495_p
-net/minecraft/world/IWorldNameable op
-  getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_
-  getName ()Ljava/lang/String; e_ func_70005_c_
-net/minecraft/world/NextTickListEntry adw
-  getBlock ()Lnet/minecraft/block/Block; a func_151351_a
-net/minecraft/world/World adm
-  getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; Z func_96441_U
-  loadedEntityList Ljava/util/List; f field_72996_f
-  playerEntities Ljava/util/List; j field_73010_i
-net/minecraft/world/WorldProvider anm
-  worldObj Lnet/minecraft/world/World; b field_76579_a
-net/minecraft/world/WorldSettings$GameType adp$a
-  getName ()Ljava/lang/String; b func_77149_b
-net/minecraft/world/chunk/Chunk amy
-  getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState; g func_177435_g
-  worldObj Lnet/minecraft/world/World; i field_76637_e
-net/minecraft/world/gen/ChunkProviderFlat anv
-  worldObj Lnet/minecraft/world/World; a field_73163_a
-net/minecraft/world/gen/ChunkProviderGenerate aoa
-  worldObj Lnet/minecraft/world/World; m field_73230_p
-net/minecraft/world/gen/ChunkProviderHell anw
-  worldObj Lnet/minecraft/world/World; h field_73175_o
-net/minecraft/world/gen/MapGenBase any
-  worldObj Lnet/minecraft/world/World; c field_75039_c
-net/minecraft/world/storage/ISaveFormat atr
-  getName ()Ljava/lang/String; a func_154333_a
-net/minecraft/world/storage/SaveFormatComparator ats
-  getDisplayName ()Ljava/lang/String; b func_75788_b
+# Minecraft 1.8.9: names as in Lunar Client (MCP), in the game as Mojang ships it, in Forge, in Legacy Fabric. Made by tools/names/make_names.py.
+# A class, its scrambled name, Fabric's; below it its members: name, type, scrambled name, Forge's name, Fabric's.
+net/minecraft/block/Block afh net/minecraft/class_197
+  getIdFromBlock (Lnet/minecraft/block/Block;)I a func_149682_b method_6445
+  maxX D E field_149755_E field_476
+  maxY D F field_149756_F field_477
+  maxZ D G field_149757_G field_478
+  minX D B field_149759_B field_473
+  minY D C field_149760_C field_474
+  minZ D D field_149754_D field_475
+net/minecraft/block/BlockDoor agh net/minecraft/class_129
+  getItem ()Lnet/minecraft/item/Item; l func_176509_j method_8751
+net/minecraft/block/BlockEventData ade net/minecraft/class_1166
+  getBlock ()Lnet/minecraft/block/Block; d func_151337_f method_3815
+net/minecraft/block/BlockSourceImpl cl net/minecraft/class_1337
+  worldObj Lnet/minecraft/world/World; a field_82627_a field_5138
+net/minecraft/block/properties/IProperty amo net/minecraft/class_2247
+  getName ()Ljava/lang/String; a func_177701_a method_9079
+net/minecraft/block/state/BlockState ama net/minecraft/class_2233
+  getBlock ()Lnet/minecraft/block/Block; c func_177622_c method_9031
+net/minecraft/block/state/IBlockState alz net/minecraft/class_2232
+  getBlock ()Lnet/minecraft/block/Block; c func_177230_c method_9028
+net/minecraft/client/Minecraft ave net/minecraft/class_1600
+  currentScreen Lnet/minecraft/client/gui/GuiScreen; m field_71462_r field_3816
+  currentServerData Lnet/minecraft/client/multiplayer/ServerData; Q field_71422_O field_3773
+  displayGuiScreen (Lnet/minecraft/client/gui/GuiScreen;)V a func_147108_a method_2928
+  displayHeight I e field_71440_d field_3802
+  displayWidth I d field_71443_c field_3801
+  getCurrentServerData ()Lnet/minecraft/client/multiplayer/ServerData; D func_147104_D method_6625
+  getMinecraft ()Lnet/minecraft/client/Minecraft; A func_71410_x method_2965
+  getNetHandler ()Lnet/minecraft/client/network/NetHandlerPlayClient; u func_147114_u method_2960
+  getRenderManager ()Lnet/minecraft/client/renderer/entity/RenderManager; af func_175598_ae method_9390
+  getSoundHandler ()Lnet/minecraft/client/audio/SoundHandler; W func_147118_V method_6630
+  getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager; P func_110434_K method_5570
+  guiAchievement Lnet/minecraft/client/gui/achievement/GuiAchievement; p field_71458_u field_3819
+  ingameGUI Lnet/minecraft/client/gui/GuiIngame; q field_71456_v field_3820
+  playerController Lnet/minecraft/client/multiplayer/PlayerControllerMP; c field_71442_b field_3800
+  renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; g field_71438_f field_3804
+  thePlayer Lnet/minecraft/client/entity/EntityPlayerSP; h field_71439_g field_10310
+  theWorld Lnet/minecraft/client/multiplayer/WorldClient; f field_71441_e field_3803
+  timer Lnet/minecraft/util/Timer; Y field_71428_T field_3778
+net/minecraft/client/audio/ISound bpj net/minecraft/class_1900
+net/minecraft/client/audio/PositionedSoundRecord bpf net/minecraft/class_1895
+  create (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/audio/PositionedSoundRecord; a func_147673_a method_7051
+  create (Lnet/minecraft/util/ResourceLocation;F)Lnet/minecraft/client/audio/PositionedSoundRecord; a func_147674_a method_7052
+net/minecraft/client/audio/SoundHandler bpz net/minecraft/class_1909
+  playSound (Lnet/minecraft/client/audio/ISound;)V a func_147682_a method_7121
+net/minecraft/client/audio/SoundManager bpx net/minecraft/class_622
+  playSound (Lnet/minecraft/client/audio/ISound;)V c func_148611_c method_7108
+net/minecraft/client/entity/AbstractClientPlayer bet net/minecraft/class_1631
+  getLocationSkin ()Lnet/minecraft/util/ResourceLocation; i func_110306_p method_5725
+  getPlayerInfo ()Lnet/minecraft/client/network/NetworkPlayerInfo; b func_175155_b method_9715
+net/minecraft/client/entity/EntityOtherPlayerMP bex net/minecraft/class_519
+  otherPlayerMPPitch D g field_71181_g field_1775
+net/minecraft/client/entity/EntityPlayerSP bew net/minecraft/class_518
+  sendChatMessage (Ljava/lang/String;)V e func_71165_d method_9720
+net/minecraft/client/gui/ChatLine ava net/minecraft/class_326
+  getChatComponent ()Lnet/minecraft/util/IChatComponent; a func_151461_a method_6615
+net/minecraft/client/gui/GuiChat awv net/minecraft/class_359
+  inputField Lnet/minecraft/client/gui/GuiTextField; a field_146415_a field_1066
+net/minecraft/client/gui/GuiIngame avo net/minecraft/class_371
+  getChatGUI ()Lnet/minecraft/client/gui/GuiNewChat; d func_146158_b method_983
+net/minecraft/client/gui/GuiNewChat avt net/minecraft/class_357
+  addToSentMessages (Ljava/lang/String;)V a func_146239_a method_903
+  chatLines Ljava/util/List; h field_146252_h field_1059
+  printChatMessage (Lnet/minecraft/util/IChatComponent;)V a func_146227_a method_6690
+net/minecraft/client/gui/GuiScreen axu net/minecraft/class_388
+  handleKeyboardInput ()V l func_146282_l method_6755
+  handleMouseInput ()V k func_146274_d method_1035
+  initGui ()V b func_73866_w_ method_1044
+  mouseClicked (III)V a func_73864_a method_1026
+  mouseReleased (III)V b func_146286_b method_1032
+  onGuiClosed ()V m func_146281_b method_1030
+  sendChatMessage (Ljava/lang/String;)V f func_175275_f method_9587
+  sendChatMessage (Ljava/lang/String;Z)V b func_175281_b method_9583
+net/minecraft/client/gui/GuiSlot awi net/minecraft/class_390
+  handleMouseInput ()V p func_178039_p method_9529
+net/minecraft/client/gui/GuiTextField avw net/minecraft/class_367
+  getText ()Ljava/lang/String; b func_146179_b method_924
+  mouseClicked (III)V a func_146192_a method_920
+net/minecraft/client/gui/achievement/GuiAchievement ayd net/minecraft/class_399
+  updateAchievementWindow ()V a func_146254_a method_1091
+net/minecraft/client/gui/inventory/GuiChest ayr net/minecraft/class_413
+  lowerChestInventory Lnet/minecraft/inventory/IInventory; w field_147015_w field_1373
+net/minecraft/client/gui/inventory/GuiContainer ayl net/minecraft/class_409
+  handleMouseClick (Lnet/minecraft/inventory/Slot;III)V a func_146984_a method_1131
+  inventorySlots Lnet/minecraft/inventory/Container; h field_147002_h field_1349
+  theSlot Lnet/minecraft/inventory/Slot; u field_147006_u field_5095
+net/minecraft/client/multiplayer/ChunkProviderClient bcz net/minecraft/class_476
+  worldObj Lnet/minecraft/world/World; e field_73235_d field_1645
+net/minecraft/client/multiplayer/PlayerControllerMP bda net/minecraft/class_477
+  windowClick (IIIILnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack; a func_78753_a method_1224
+net/minecraft/client/multiplayer/ServerData bde net/minecraft/class_485
+  serverIP Ljava/lang/String; b field_78845_b field_1687
+net/minecraft/client/multiplayer/WorldClient bdb net/minecraft/class_478
+net/minecraft/client/network/NetHandlerPlayClient bcy net/minecraft/class_1845
+  getGameProfile ()Lcom/mojang/authlib/GameProfile; e func_175105_e method_9657
+  getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/network/NetworkPlayerInfo; a func_175102_a method_9655
+net/minecraft/client/network/NetworkPlayerInfo bdc net/minecraft/class_2346
+  getDisplayName ()Lnet/minecraft/util/IChatComponent; k func_178854_k method_9692
+  getGameProfile ()Lcom/mojang/authlib/GameProfile; a func_178845_a method_9671
+  getLocationSkin ()Lnet/minecraft/util/ResourceLocation; g func_178837_g method_9688
+  getPlayerTeam ()Lnet/minecraft/scoreboard/ScorePlayerTeam; i func_178850_i method_9690
+  getResponseTime ()I c func_178853_c method_9683
+net/minecraft/client/particle/EffectRenderer bec net/minecraft/class_503
+  worldObj Lnet/minecraft/world/World; a field_78878_a field_1734
+net/minecraft/client/renderer/RenderGlobal bfr net/minecraft/class_530
+  drawOutlinedBoundingBox (Lnet/minecraft/util/AxisAlignedBB;IIII)V a func_181563_a method_9896
+  renderEntities (Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V a func_180446_a method_9908
+  theWorld Lnet/minecraft/client/multiplayer/WorldClient; k field_72769_h field_1909
+net/minecraft/client/renderer/ViewFrustum bga net/minecraft/class_2427
+  renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; a field_178169_a field_10838
+net/minecraft/client/renderer/chunk/RenderChunk bht net/minecraft/class_2481
+  renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; e field_178589_e field_11073
+net/minecraft/client/renderer/culling/ICamera bia net/minecraft/class_536
+net/minecraft/client/renderer/entity/Render biv net/minecraft/class_551
+  getRenderManager ()Lnet/minecraft/client/renderer/entity/RenderManager; d func_177068_d method_10213
+net/minecraft/client/renderer/entity/RenderManager biu net/minecraft/class_550
+  playerViewX F f field_78732_j field_2103
+  playerViewY F e field_78735_i field_2102
+  renderDebugBoundingBox (Lnet/minecraft/entity/Entity;DDDFF)V b func_85094_b method_4328
+  worldObj Lnet/minecraft/world/World; b field_78722_g field_2100
+net/minecraft/client/renderer/texture/ITextureObject bmk net/minecraft/class_319
+  getGlTextureId ()I b func_110552_b method_5855
+net/minecraft/client/renderer/texture/TextureManager bmj net/minecraft/class_1532
+  getTexture (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/renderer/texture/ITextureObject; b func_110581_b method_5852
+net/minecraft/client/renderer/tileentity/TileEntityRendererDispatcher bhc net/minecraft/class_598
+  worldObj Lnet/minecraft/world/World; f field_147550_f field_2193
+net/minecraft/client/renderer/vertex/VertexFormatElement$EnumType bmv$a net/minecraft/class_2523$class_2524
+  getDisplayName ()Ljava/lang/String; b func_177396_b method_10355
+net/minecraft/client/renderer/vertex/VertexFormatElement$EnumUsage bmv$b net/minecraft/class_2523$class_2525
+  getDisplayName ()Ljava/lang/String; a func_177384_a method_10357
+net/minecraft/command/ICommandSender m net/minecraft/class_1061
+  getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_ method_6344
+  getName ()Ljava/lang/String; e_ func_70005_c_ method_2518
+net/minecraft/command/server/CommandScoreboard bc net/minecraft/class_1546
+  getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; d func_147192_d method_5309
+net/minecraft/crash/CrashReportCategory$Entry c$a net/minecraft/class_1392$class_1403
+  getValue ()Ljava/lang/String; b func_85090_b method_4519
+net/minecraft/enchantment/Enchantment aci net/minecraft/class_1127
+  getName ()Ljava/lang/String; a func_77320_a method_3507
+net/minecraft/entity/DataWatcher pz net/minecraft/class_878
+  getWatchableObjectInt (I)I c func_75679_c method_2704
+net/minecraft/entity/Entity pk net/minecraft/class_864
+  entityId I c field_145783_c field_9080
+  getCollisionBorderSize ()F ao func_70111_Y method_2482
+  getCollisionBoundingBox ()Lnet/minecraft/util/AxisAlignedBB; S func_70046_E method_2464
+  getDataWatcher ()Lnet/minecraft/entity/DataWatcher; H func_70096_w method_2561
+  getEntityBoundingBox ()Lnet/minecraft/util/AxisAlignedBB; aR func_174813_aQ method_10945
+  height F K field_70131_O field_3207
+  isBurning ()Z at func_70027_ad method_2511
+  isDead Z I field_70128_L field_3204
+  isInLava ()Z ab func_180799_ab method_10950
+  isInWater ()Z V func_70090_H method_2467
+  isInWeb Z H field_70134_J field_3202
+  isInvisible ()Z ax func_82150_aj method_4446
+  isInvisibleToPlayer (Lnet/minecraft/entity/player/EntityPlayer;)Z f func_98034_c method_5383
+  isRiding ()Z au func_70115_ae method_2512
+  isSneaking ()Z av func_70093_af method_2513
+  isSprinting ()Z aw func_70051_ag method_2514
+  lastTickPosX D P field_70142_S field_3211
+  lastTickPosY D Q field_70137_T field_3212
+  lastTickPosZ D R field_70136_U field_3213
+  onGround Z C field_70122_E field_3197
+  posX D s field_70165_t field_3252
+  posY D t field_70163_u field_3253
+  posZ D u field_70161_v field_3254
+  rotationPitch F z field_70125_A field_3193
+  rotationYaw F y field_70177_z field_3258
+  serverPosX I bW field_70118_ct field_3237
+  serverPosY I bX field_70117_cu field_3238
+  serverPosZ I bY field_70116_cv field_3239
+  ticksExisted I W field_70173_aa field_3220
+  width F J field_70130_N field_3206
+  worldObj Lnet/minecraft/world/World; o field_70170_p field_3248
+net/minecraft/entity/EntityLivingBase pr net/minecraft/class_1699
+  getActivePotionEffects ()Ljava/util/Collection; bl func_70651_bq method_6120
+  getEntityAttribute (Lnet/minecraft/entity/ai/attributes/IAttribute;)Lnet/minecraft/entity/ai/attributes/IAttributeInstance; a func_110148_a method_6110
+  getHealth ()F bn func_110143_aJ method_6122
+  getHeldItem ()Lnet/minecraft/item/ItemStack; bA func_70694_bm method_2640
+  getMaxHealth ()F bu func_110138_aP method_6125
+  getTeam ()Lnet/minecraft/scoreboard/Team; bO func_96124_cp method_6135
+  hurtTime I au field_70737_aN field_6773
+  isOnLadder ()Z k_ func_70617_f_ method_2660
+  isSwingInProgress Z ar field_82175_bq field_6769
+  rotationYawHead F aK field_70759_as field_6758
+  swingProgressInt I as field_110158_av field_6770
+net/minecraft/entity/EntityTrackerEntry lh net/minecraft/class_800
+  onGround Z y field_180234_y field_11766
+net/minecraft/entity/IMerchant acy net/minecraft/class_1143
+  getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_ method_6344
+net/minecraft/entity/SharedMonsterAttributes vy net/minecraft/class_1715
+  movementSpeed Lnet/minecraft/entity/ai/attributes/IAttribute; d field_111263_d field_6920
+net/minecraft/entity/ai/EntityAIAttackOnCollide rl net/minecraft/class_905
+  worldObj Lnet/minecraft/world/World; a field_75443_a field_3531
+net/minecraft/entity/ai/EntityAIVillagerMate rk net/minecraft/class_904
+  worldObj Lnet/minecraft/world/World; d field_75448_d field_3529
+net/minecraft/entity/ai/EntityLookHelper qp net/minecraft/class_883
+  posX D e field_75656_e field_3437
+  posY D f field_75653_f field_3438
+  posZ D g field_75654_g field_3439
+net/minecraft/entity/ai/EntityMoveHelper qq net/minecraft/class_884
+  posX D b field_75646_b field_3441
+  posY D c field_75647_c field_3442
+  posZ D d field_75644_d field_3443
+net/minecraft/entity/ai/attributes/AttributeModifier qd net/minecraft/class_1704
+  getName ()Ljava/lang/String; b func_111166_b method_6199
+net/minecraft/entity/ai/attributes/IAttribute qb net/minecraft/class_1702
+net/minecraft/entity/ai/attributes/IAttributeInstance qc net/minecraft/class_1703
+  getAttributeValue ()D e func_111126_e method_6196
+  getModifier (Ljava/util/UUID;)Lnet/minecraft/entity/ai/attributes/AttributeModifier; a func_111127_a method_6190
+net/minecraft/entity/boss/IBossDisplayData uc net/minecraft/class_1408
+  getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_ method_6344
+  getHealth ()F bn func_110143_aJ method_6122
+  getMaxHealth ()F bu func_110138_aP method_6125
+net/minecraft/entity/item/EntityMinecart$EnumMinecartType va$a net/minecraft/class_965$class_2638
+  getName ()Ljava/lang/String; b func_180040_b method_11174
+net/minecraft/entity/player/EntityPlayer wn net/minecraft/class_988
+  getGameProfile ()Lcom/mojang/authlib/GameProfile; cd func_146103_bH method_8429
+  getWorldScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; cp func_96123_co method_5445
+  inventory Lnet/minecraft/entity/player/InventoryPlayer; bi field_71071_by field_3999
+  isBlocking ()Z bW func_70632_aY method_2611
+  isUsingItem ()Z bS func_71039_bw method_3193
+net/minecraft/entity/player/InventoryPlayer wm net/minecraft/class_987
+net/minecraft/event/ClickEvent et net/minecraft/class_1980
+  getValue ()Ljava/lang/String; b func_150668_b method_7462
+net/minecraft/inventory/Container xi net/minecraft/class_1002
+  windowId I d field_75152_c field_4088
+net/minecraft/inventory/ContainerBrewingStand xm net/minecraft/class_1003
+  theSlot Lnet/minecraft/inventory/Slot; f field_75186_f field_4093
+net/minecraft/inventory/ContainerChest xo net/minecraft/class_1008
+  getLowerChestInventory ()Lnet/minecraft/inventory/IInventory; e func_85151_d method_4591
+  lowerChestInventory Lnet/minecraft/inventory/IInventory; a field_75155_e field_4097
+net/minecraft/inventory/ContainerWorkbench xq net/minecraft/class_1012
+  worldObj Lnet/minecraft/world/World; g field_75161_g field_4108
+net/minecraft/inventory/IInventory og net/minecraft/class_849
+  getStackInSlot (I)Lnet/minecraft/item/ItemStack; a func_70301_a method_2381
+net/minecraft/inventory/Slot yg net/minecraft/class_1026
+  slotNumber I e field_75222_d field_4152
+net/minecraft/item/Item zw net/minecraft/class_1069
+  getIdFromItem (Lnet/minecraft/item/Item;)I b func_150891_b method_6364
+net/minecraft/item/ItemArmor$ArmorMaterial yj$a net/minecraft/class_1028$class_1029
+  getName ()Ljava/lang/String; c func_179242_c method_11266
+net/minecraft/item/ItemBlock yo net/minecraft/class_1096
+  getBlock ()Lnet/minecraft/block/Block; d func_179223_d method_11271
+net/minecraft/item/ItemStack zx net/minecraft/class_1071
+  getChatComponent ()Lnet/minecraft/util/IChatComponent; C func_151000_E method_6371
+  getDisplayName ()Ljava/lang/String; q func_82833_r method_4623
+  getItem ()Lnet/minecraft/item/Item; b func_77973_b method_3421
+net/minecraft/network/ServerStatusResponse$MinecraftProtocolVersionIdentifier js$c net/minecraft/class_2081$class_2085
+  getName ()Ljava/lang/String; a func_151303_a method_8085
+net/minecraft/network/play/client/C02PacketUseEntity in net/minecraft/class_2061
+  entityId I a field_149567_a field_8788
+net/minecraft/network/play/client/C03PacketPlayer ip net/minecraft/class_2064
+  onGround Z f field_149474_g field_8802
+net/minecraft/network/play/client/C0CPacketInput it net/minecraft/class_2067
+  isSneaking ()Z d func_149617_f method_8026
+net/minecraft/network/play/client/C0DPacketCloseWindow il net/minecraft/class_2060
+  windowId I a field_149556_a field_8787
+net/minecraft/network/play/client/C0EPacketClickWindow ik net/minecraft/class_2059
+  windowId I a field_149554_a field_8781
+net/minecraft/network/play/client/C0FPacketConfirmTransaction ii net/minecraft/class_2057
+  windowId I a field_149536_a field_8776
+net/minecraft/network/play/client/C11PacketEnchantItem ij net/minecraft/class_2058
+  windowId I a field_149541_a field_8779
+net/minecraft/network/play/server/S01PacketJoinGame gt net/minecraft/class_2025
+  entityId I a field_149206_a field_8672
+net/minecraft/network/play/server/S02PacketChat fy net/minecraft/class_2007
+  getChatComponent ()Lnet/minecraft/util/IChatComponent; a func_148915_c method_7703
+net/minecraft/network/play/server/S06PacketUpdateHealth hp net/minecraft/class_2042
+  getHealth ()F a func_149332_c method_7878
+net/minecraft/network/play/server/S0BPacketAnimation fq net/minecraft/class_2000
+  entityId I a field_148981_a field_8569
+net/minecraft/network/play/server/S0CPacketSpawnPlayer fp net/minecraft/class_1999
+  entityId I a field_148957_a field_8559
+net/minecraft/network/play/server/S0DPacketCollectItem hy net/minecraft/class_2047
+  entityId I b field_149356_b field_8748
+net/minecraft/network/play/server/S0EPacketSpawnObject fk net/minecraft/class_1994
+  entityId I a field_149018_a field_8519
+net/minecraft/network/play/server/S0FPacketSpawnMob fn net/minecraft/class_1997
+  entityId I a field_149042_a field_8540
+net/minecraft/network/play/server/S14PacketEntity gv net/minecraft/class_2027
+  entityId I a field_149074_a field_8681
+  onGround Z g field_179743_g field_11623
+net/minecraft/network/play/server/S18PacketEntityTeleport hz net/minecraft/class_2048
+  entityId I a field_149458_a field_8749
+  onGround Z g field_179698_g field_11694
+net/minecraft/network/play/server/S19PacketEntityHeadLook hf net/minecraft/class_2037
+  entityId I a field_149384_a field_8708
+net/minecraft/network/play/server/S19PacketEntityStatus gi net/minecraft/class_2017
+  entityId I a field_149164_a field_8621
+net/minecraft/network/play/server/S1BPacketEntityAttach hl net/minecraft/class_718
+  entityId I b field_149406_b field_8712
+net/minecraft/network/play/server/S1CPacketEntityMetadata hk net/minecraft/class_713
+  entityId I a field_149379_a field_2616
+net/minecraft/network/play/server/S1DPacketEntityEffect ib net/minecraft/class_2049
+  entityId I a field_149434_a field_8755
+net/minecraft/network/play/server/S1EPacketRemoveEntityEffect hc net/minecraft/class_2035
+  entityId I a field_149079_a field_8702
+net/minecraft/network/play/server/S20PacketEntityProperties ia net/minecraft/class_1691
+  entityId I a field_149445_a field_6719
+net/minecraft/network/play/server/S27PacketExplosion gk net/minecraft/class_2018
+  posX D a field_149158_a field_8623
+  posY D b field_149156_b field_8624
+  posZ D c field_149157_c field_8625
+net/minecraft/network/play/server/S2CPacketSpawnGlobalEntity fm net/minecraft/class_1996
+  entityId I a field_149059_a field_8535
+net/minecraft/network/play/server/S2DPacketOpenWindow gc net/minecraft/class_2011
+  entityId I e field_148904_f field_8609
+  windowId I a field_148909_a field_8604
+net/minecraft/network/play/server/S2EPacketCloseWindow gb net/minecraft/class_2010
+  windowId I a field_148896_a field_8603
+net/minecraft/network/play/server/S2FPacketSetSlot gf net/minecraft/class_2014
+  windowId I a field_149179_a field_8615
+net/minecraft/network/play/server/S30PacketWindowItems gd net/minecraft/class_2012
+  windowId I a field_148914_a field_8610
+net/minecraft/network/play/server/S31PacketWindowProperty ge net/minecraft/class_2013
+  windowId I a field_149186_a field_8612
+net/minecraft/network/play/server/S32PacketConfirmTransaction ga net/minecraft/class_2009
+  windowId I a field_148894_a field_8600
+net/minecraft/network/play/server/S38PacketPlayerListItem$AddPlayerData gz$b net/minecraft/class_705$class_2579
+  getDisplayName ()Lnet/minecraft/util/IChatComponent; d func_179961_d method_10674
+net/minecraft/network/play/server/S3CPacketUpdateScore hs net/minecraft/class_1540
+  getPlayerName ()Ljava/lang/String; a func_149324_c method_7894
+net/minecraft/network/play/server/S3EPacketTeams hr net/minecraft/class_2043
+  getDisplayName ()Ljava/lang/String; b func_149306_d method_7887
+  getName ()Ljava/lang/String; a func_149312_c method_7886
+  getPrefix ()Ljava/lang/String; c func_149311_e method_7888
+  getSuffix ()Ljava/lang/String; d func_149309_f method_7889
+net/minecraft/network/play/server/S43PacketCamera hh net/minecraft/class_2583
+  entityId I a field_179781_a field_11669
+net/minecraft/network/play/server/S49PacketUpdateEntityNBT gj net/minecraft/class_2574
+  entityId I a field_179766_a field_11607
+net/minecraft/pathfinding/PathNavigate sw net/minecraft/class_934
+  worldObj Lnet/minecraft/world/World; c field_75513_b field_3645
+net/minecraft/potion/Potion pe net/minecraft/class_860
+  getName ()Ljava/lang/String; a func_76393_a method_2433
+net/minecraft/potion/PotionEffect pf net/minecraft/class_861
+  getAmplifier ()I c func_76458_c method_2455
+  getPotionID ()I a func_76456_a method_2450
+net/minecraft/scoreboard/IScoreObjectiveCriteria auu net/minecraft/class_1475
+  getName ()Ljava/lang/String; a func_96636_a method_4917
+net/minecraft/scoreboard/Score aum net/minecraft/class_1469
+  getPlayerName ()Ljava/lang/String; e func_96653_e method_4872
+net/minecraft/scoreboard/ScoreObjective auk net/minecraft/class_1467
+  getDisplayName ()Ljava/lang/String; d func_96678_d method_4849
+  getName ()Ljava/lang/String; b func_96679_b method_4847
+  getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; a func_96682_a method_4845
+net/minecraft/scoreboard/ScorePlayerTeam aul net/minecraft/class_1468
+  formatPlayerName (Lnet/minecraft/scoreboard/Team;Ljava/lang/String;)Ljava/lang/String; a func_96667_a method_5565
+  getChatFormat ()Lnet/minecraft/util/EnumChatFormatting; l func_178775_l method_9355
+  getColorPrefix ()Ljava/lang/String; e func_96668_e method_4860
+  getColorSuffix ()Ljava/lang/String; f func_96663_f method_4861
+  getPrefix ()Ljava/lang/String; e func_96668_e method_4860
+  getSuffix ()Ljava/lang/String; f func_96663_f method_4861
+net/minecraft/scoreboard/Scoreboard auo net/minecraft/class_1471
+  getObjectiveInDisplaySlot (I)Lnet/minecraft/scoreboard/ScoreObjective; a func_96539_a method_4875
+  getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/scoreboard/ScorePlayerTeam; h func_96509_i method_4904
+  getSortedScores (Lnet/minecraft/scoreboard/ScoreObjective;)Ljava/util/Collection; i func_96534_i method_4903
+net/minecraft/scoreboard/Team auq net/minecraft/class_1599
+  getRegisteredName ()Ljava/lang/String; b func_96661_b method_4854
+net/minecraft/server/management/PlayerProfileCache$ProfileEntry lt$a net/minecraft/class_2116$class_2119
+  getGameProfile ()Lcom/mojang/authlib/GameProfile; a func_152668_a method_8192
+net/minecraft/tileentity/TileEntity akw net/minecraft/class_226
+  worldObj Lnet/minecraft/world/World; b field_145850_b field_565
+net/minecraft/tileentity/TileEntityFurnace alh net/minecraft/class_221
+  isBurning ()Z m func_145950_i method_523
+net/minecraft/util/AxisAlignedBB aug net/minecraft/class_231
+  maxX D d field_72336_d field_585
+  maxY D e field_72337_e field_586
+  maxZ D f field_72334_f field_587
+  minX D a field_72340_a field_582
+  minY D b field_72338_b field_583
+  minZ D c field_72339_c field_584
+net/minecraft/util/BlockPos cj net/minecraft/class_2552
+net/minecraft/util/ChatComponentScore ex net/minecraft/class_2567
+  getName ()Ljava/lang/String; g func_179995_g method_10615
+net/minecraft/util/ChatComponentText fa net/minecraft/class_1989
+net/minecraft/util/EnumChatFormatting a net/minecraft/class_1442
+  getColorIndex ()I b func_175746_b method_8434
+net/minecraft/util/IChatComponent eu net/minecraft/class_1982
+  getFormattedText ()Ljava/lang/String; d func_150254_d method_7472
+  getUnformattedText ()Ljava/lang/String; c func_150260_c method_7471
+net/minecraft/util/IChatComponent$Serializer eu$a net/minecraft/class_1982$class_1983
+  jsonToComponent (Ljava/lang/String;)Lnet/minecraft/util/IChatComponent; a func_150699_a method_7479
+net/minecraft/util/IStringSerializable nw net/minecraft/class_2604
+  getName ()Ljava/lang/String; l func_176610_l method_10853
+net/minecraft/util/IThreadListener od net/minecraft/class_2605
+  addScheduledTask (Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture; a func_152344_a method_6635
+net/minecraft/util/ResourceLocation jy net/minecraft/class_1653
+net/minecraft/util/Timer avl net/minecraft/class_354
+  renderPartialTicks F c field_74281_c field_1038
+net/minecraft/village/Village tf net/minecraft/class_938
+  worldObj Lnet/minecraft/world/World; a field_75586_a field_3669
+net/minecraft/village/VillageCollection th net/minecraft/class_941
+  worldObj Lnet/minecraft/world/World; b field_75556_a field_3691
+net/minecraft/village/VillageSiege tg net/minecraft/class_940
+  worldObj Lnet/minecraft/world/World; a field_75537_a field_3682
+net/minecraft/world/ChunkCache adv net/minecraft/class_1164
+  worldObj Lnet/minecraft/world/World; e field_72815_e field_4599
+net/minecraft/world/Explosion adi net/minecraft/class_1147
+  worldObj Lnet/minecraft/world/World; d field_77287_j field_4518
+net/minecraft/world/IBlockAccess adq net/minecraft/class_1158
+  getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState; p func_180495_p method_8580
+net/minecraft/world/IWorldNameable op net/minecraft/class_2611
+  getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_ method_6344
+  getName ()Ljava/lang/String; e_ func_70005_c_ method_2518
+net/minecraft/world/NextTickListEntry adw net/minecraft/class_1165
+  getBlock ()Lnet/minecraft/block/Block; a func_151351_a method_6417
+net/minecraft/world/World adm net/minecraft/class_1150
+  getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; Z func_96441_U method_4711
+  loadedEntityList Ljava/util/List; f field_72996_f field_4541
+  playerEntities Ljava/util/List; j field_73010_i field_4544
+net/minecraft/world/WorldProvider anm net/minecraft/class_1208
+  worldObj Lnet/minecraft/world/World; b field_76579_a field_4785
+net/minecraft/world/WorldSettings$GameType adp$a net/minecraft/class_1156$class_1157
+  getName ()Ljava/lang/String; b func_77149_b method_3767
+net/minecraft/world/chunk/Chunk amy net/minecraft/class_1196
+  getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState; g func_177435_g method_9154
+  worldObj Lnet/minecraft/world/World; i field_76637_e field_4728
+net/minecraft/world/gen/ChunkProviderFlat anv net/minecraft/class_1213
+  worldObj Lnet/minecraft/world/World; a field_73163_a field_4794
+net/minecraft/world/gen/ChunkProviderGenerate aoa net/minecraft/class_1218
+  worldObj Lnet/minecraft/world/World; m field_73230_p field_4836
+net/minecraft/world/gen/ChunkProviderHell anw net/minecraft/class_1214
+  worldObj Lnet/minecraft/world/World; h field_73175_o field_4812
+net/minecraft/world/gen/MapGenBase any net/minecraft/class_1216
+  worldObj Lnet/minecraft/world/World; c field_75039_c field_4820
+net/minecraft/world/storage/ISaveFormat atr net/minecraft/class_102
+  getName ()Ljava/lang/String; a func_154333_a method_6605
+net/minecraft/world/storage/SaveFormatComparator ats net/minecraft/class_103
+  getDisplayName ()Ljava/lang/String; b func_75788_b method_258

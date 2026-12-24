@@ -80,7 +80,7 @@ def file(libraries: dict[str, bytes], work: Path) -> None:
         check(all(c[:4] == b"\xca\xfe\xba\xbe" and c[4:8] == b"\0\0\0\x34" for c in classes.values()), "Java 8's bytecode")
         fabric = json.loads(jar.read("fabric.mod.json"))
         check((fabric["id"], fabric["version"], fabric["environment"]) == ("vigil", version, "client"), f"Fabric: Vigil {version}")
-        check(fabric["depends"]["minecraft"] == modern, f"Fabric: Minecraft {', '.join(fabric['depends']['minecraft'])}")
+        check(fabric["depends"]["minecraft"] == versions, f"Fabric: Minecraft {', '.join(fabric['depends']['minecraft'])}")
         check(all(c in classes for c in fabric["entrypoints"]["client"]), "Fabric: the class it starts is there")
         check(b"net/fabricmc/api/ClientModInitializer" in classes["vigil.mod.Fabric"], "Fabric: and is one that Fabric can start")
         neo, newer = (tomllib.loads(jar.read(f"META-INF/{name}mods.toml").decode()) for name in ("neoforge.", ""))

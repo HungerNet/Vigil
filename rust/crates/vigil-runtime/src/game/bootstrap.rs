@@ -273,9 +273,12 @@ fn find_minecraft(env: &dyn Jni) -> Obj {
     }
     // Where mods are loaded, Java's own loader may have the scrambled classes as well, and nobody uses those: only the loader of the game's
     // thread counts, and only a class that has the running game.
-    for (naming, get) in
-        [(Naming::Vanilla, GET_MINECRAFT), (Naming::Vanilla12111, GET_INSTANCE), (Naming::Fabric12111, GET_INSTANCE)]
-    {
+    for (naming, get) in [
+        (Naming::Vanilla, GET_MINECRAFT),
+        (Naming::Vanilla12111, GET_INSTANCE),
+        (Naming::Fabric12111, GET_INSTANCE),
+        (Naming::Fabric189, GET_MINECRAFT),
+    ] {
         names::set(naming);
         let class = class_finder::find_in_the_games_loader(env, MINECRAFT);
         let runs = !class.is_null() && {

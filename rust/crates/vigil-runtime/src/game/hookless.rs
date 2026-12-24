@@ -335,7 +335,7 @@ mod tests {
     #[test]
     fn vigils_screens_and_notes_take_the_games_places() {
         let _serial = log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for naming in [Naming::Readable, Naming::Vanilla, Naming::Forge] {
+        for naming in [Naming::Readable, Naming::Vanilla, Naming::Forge, Naming::Fabric189] {
             names::set(naming);
             let java = Named(Fake::new(naming));
             let f = &java.0;

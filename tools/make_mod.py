@@ -52,7 +52,7 @@ def entries(libraries: dict[str, bytes], version: str, versions: list[str]) -> d
     words = {
         "@VERSION@": version,
         "@DESCRIPTION@": DESCRIPTION,
-        "@FABRIC_MINECRAFT@": "[" + ", ".join(f'"{v}"' for v in modern) + "]",
+        "@FABRIC_MINECRAFT@": "[" + ", ".join(f'"{v}"' for v in versions) + "]",  # (1.8.9: Legacy Fabric)
         **dict.fromkeys(("@NEOFORGE_MINECRAFT@", "@FORGE_MINECRAFT@"), ",".join(f"[{v}]" for v in modern)),
     }
     files = {"META-INF/MANIFEST.MF":

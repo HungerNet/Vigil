@@ -1,6 +1,6 @@
 //! The game's names (docs/plans/GAME_PROFILES.md). Vigil speaks of Minecraft's classes, fields and methods in the names that Lunar Client
 //! has (MCP's). The game as Mojang ships it has short, scrambled ones, and Forge has the readable classes with members called `func_…` and
-//! `field_…`: there [`Named`], between the runtime and Java, says each name as the game has it. `names/1.8.9.txt` is the table, made by
+//! `field_…`, Fabric (Legacy Fabric) names of its own for everything: there [`Named`], between the runtime and Java, says each name as the game has it. `names/1.8.9.txt` is the table, made by
 //! `tools/names/make_names.py`.
 //!
 //! Of 1.21.11 Vigil speaks in the names that Mojang gave (docs/plans/MC_1_21_11.md). NeoForge has them in the running game; the game as Mojang
@@ -37,6 +37,8 @@ pub enum Naming {
     Vanilla,
     /// 1.8.9 with Forge.
     Forge,
+    /// 1.8.9 with Fabric, brought there by Legacy Fabric.
+    Fabric189,
     /// 1.21.11 as Mojang ships it.
     Vanilla12111,
     /// 1.21.11 with Fabric.
@@ -52,9 +54,10 @@ pub enum Naming {
 }
 
 impl Naming {
-    const TABLES: [Naming; 9] = [
+    const TABLES: [Naming; 10] = [
         Naming::Vanilla,
         Naming::Forge,
+        Naming::Fabric189,
         Naming::Vanilla12111,
         Naming::Fabric12111,
         Naming::Mojang2612,
@@ -75,7 +78,7 @@ impl Naming {
 
     pub(crate) fn game(self) -> Game {
         match self {
-            Naming::Readable | Naming::Vanilla | Naming::Forge => Game::V1_8_9,
+            Naming::Readable | Naming::Vanilla | Naming::Forge | Naming::Fabric189 => Game::V1_8_9,
             Naming::Vanilla12111 | Naming::Fabric12111 | Naming::NeoForge12111 => Game::V1_21_11,
             Naming::Mojang2612 => Game::V26_1_2,
             Naming::Mojang262 => Game::V26_2,
@@ -92,6 +95,7 @@ impl Naming {
             Naming::NeoForge12111 => (TABLE_1_21_11, 0, 0),
             Naming::Vanilla => (TABLE, 1, 2),
             Naming::Forge => (TABLE, 0, 3),
+            Naming::Fabric189 => (TABLE, 2, 4),
             Naming::Vanilla12111 => (TABLE_1_21_11, 1, 2),
             Naming::Fabric12111 => (TABLE_1_21_11, 2, 3),
             Naming::Mojang2612 => (TABLE_26, 1, 2),
@@ -181,7 +185,7 @@ pub fn place() -> Place {
     let loader = match naming {
         _ if untold => Loader::None,
         Naming::Forge => Loader::Forge,
-        Naming::Fabric12111 => Loader::Fabric,
+        Naming::Fabric189 | Naming::Fabric12111 => Loader::Fabric,
         _ => Loader::ALL[usize::from(LOADER.load(Ordering::Relaxed))],
     };
     Place { by_mod: !untold && BY_MOD.load(Ordering::Relaxed), lunar, loader, minecraft: game().version().into() }
@@ -193,6 +197,7 @@ pub fn other_game() -> Option<&'static str> {
         Naming::Readable => None,
         Naming::Vanilla => Some("Vanilla"),
         Naming::Forge => Some("Forge"),
+        Naming::Fabric189 => Some("Fabric 1.8.9"),
         Naming::Vanilla12111 => Some("Vanilla 1.21.11"),
         Naming::Fabric12111 => Some("Fabric 1.21.11"),
         Naming::NeoForge12111 => Some("Minecraft 1.21.11"), // NeoForge, Forge or Lunar Client
@@ -1311,7 +1316,11 @@ mod tests {
         note_mod(true);
         assert!(place().by_mod);
         note_mod(false);
-        for (naming, name) in [(Naming::Vanilla, "Minecraft 1.8.9"), (Naming::Forge, "Minecraft 1.8.9 with Forge")] {
+        for (naming, name) in [
+            (Naming::Vanilla, "Minecraft 1.8.9"),
+            (Naming::Forge, "Minecraft 1.8.9 with Forge"),
+            (Naming::Fabric189, "Minecraft 1.8.9 with Fabric"),
+        ] {
             set(naming);
             assert_eq!(place().game(), name);
         }
@@ -1443,6 +1452,24 @@ mod tests {
             has(&methods, v);
             has(&parts(&in_their_names(&forge, class).unwrap()).2, f);
         }
+        // Fabric has a name of its own for each of the game's.
+        let fabric = Names::of(Naming::Fabric189);
+        for class in [
+            VIGIL_RENDER_GLOBAL,
+            VIGIL_HITBOX_INSTALLER,
+            VIGIL_MENU_SCREEN,
+            VIGIL_NOTES,
+            VIGIL_OLD_INPUT_SCREEN,
+            VIGIL_OLD_CHAT_SCREEN,
+            VIGIL_OLD_SHOP_SCREEN,
+        ] {
+            let (classes, uses, methods) = parts(&in_their_names(&fabric, class).unwrap());
+            for text in classes.iter().chain(&uses).chain(&methods) {
+                assert!(text.split("net/minecraft/").skip(1).all(|t| t.starts_with("class_")), "{text}");
+            }
+        }
+        let (_, _, methods) = parts(&in_their_names(&fabric, VIGIL_OLD_SHOP_SCREEN).unwrap());
+        assert_eq!(methods.iter().filter(|m| m.starts_with("method_")).count(), 3, "{methods:?}");
 
         // The one for 1.21.11: it replaces a method of the game's, and calls one that an interface declares.
         for (naming, screen, component, literal, graphics, background) in [

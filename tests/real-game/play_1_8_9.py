@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Vigil in the real Minecraft 1.8.9: Vanilla and Forge on Windows (docs/plans/GAME_PROFILES.md, N8), its mod for Forge on Linux too.
+"""Vigil in the real Minecraft 1.8.9: Vanilla and Forge on Windows (docs/plans/GAME_PROFILES.md, N8), its mod for Forge and for Fabric (Legacy Fabric) on Linux too.
 
-  play_1_8_9.py --exe Vigil.exe --to DIR --work DIR --java java.exe [--forge]
-  play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR --java java.exe
+  play_1_8_9.py --exe Vigil.exe --to DIR --work DIR --java java.exe [--forge | --fabric]
+  play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR --java java.exe [--fabric]
 
 It brings the game (get.py: from Mojang and Forge, each file checked), starts it, lets it join a server of its own on this computer
-(server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
+(server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge or Fabric and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
 Java 8. In Linux it needs a screen (xvfb-run) and the program xrandr, without which LWJGL 2 does not start. The keys go to the game's and Vigil's windows only. Exit 0: as it should be; 1: not.
 """
 import argparse
@@ -33,6 +33,7 @@ VERSION = "1.8.9"
 FORGE = "1.8.9-11.15.1.2318-1.8.9"
 FORGES = "https://maven.minecraftforge.net/"
 LIBRARIES = "https://libraries.minecraft.net/"
+FABRICS = "https://meta.legacyfabric.net/v2/versions/loader/1.8.9"
 MENU_KEY = 0x78  # F9
 SYSTEM, LIBRARY = ("windows", ".dll") if sys.platform == "win32" else ("linux", ".so")  # as Mojang calls it; LWJGL's libraries
 WM_SYSCOMMAND, SC_CLOSE = 0x112, 0xF060  # what a window's X sends; LWJGL 2 takes no other
@@ -68,7 +69,25 @@ def forge(root: Path, game: dict, libs: Path) -> tuple[list, str, list]:
     return [own, *jobs], about["versionInfo"]["mainClass"], ["--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker"]
 
 
-def bring(to: Path, with_forge: bool) -> dict:
+def fabric(game: dict, libs: Path) -> tuple[list, list, str]:
+    """What Legacy Fabric's newest stable loader needs, the libraries with parts for this system, and what starts the game. It has an LWJGL of
+    its own, in place of the game's."""
+    newest = next(x["loader"]["version"] for x in json.loads(read(FABRICS)) if x["loader"]["stable"])
+    about = json.loads(read(f"{FABRICS}/{newest}/profile/json"))
+    print(f"Fabric loader {newest}", flush=True)
+    jobs, natives, new = [], [], set()
+    for e in about["libraries"]:
+        new.add(e["name"].rsplit(":", 1)[0])
+        path = maven_path(e["name"])
+        if "natives" in e:
+            path = f"{path.removesuffix('.jar')}-{e['natives'][SYSTEM]}.jar"
+            natives.append(libs / path)
+        jobs.append((e["url"] + path, libs / path, e.get("sha1") or read(e["url"] + path + ".sha1").decode().split()[0]))
+    game["libraries"] = [e for e in game["libraries"] if e["name"].rsplit(":", 1)[0] not in new]
+    return jobs, natives, about["mainClass"]
+
+
+def bring(to: Path, with_forge: bool, with_fabric: bool) -> dict:
     root = (to / VERSION).resolve()
     libs, assets = root / "libs", to.resolve() / "assets"
     entry = next(v for v in json.loads(read(MANIFEST))["versions"] if v["id"] == VERSION)
@@ -76,6 +95,10 @@ def bring(to: Path, with_forge: bool) -> dict:
     game = json.loads((root / "version.json").read_text(encoding="utf-8"))
     client, index = game["downloads"]["client"], game["assetIndex"]
     jobs, natives = [(client["url"], root / "client.jar", client["sha1"])], []
+    main, more, first = game["mainClass"], [], []
+    if with_fabric:
+        added, parts, main = fabric(game, libs)
+        jobs, natives = jobs + added, natives + parts
     for e in filter(allowed, game["libraries"]):
         files = e["downloads"]
         if "natives" in e:
@@ -89,7 +112,6 @@ def bring(to: Path, with_forge: bool) -> dict:
     for name, a in json.loads((assets / "indexes" / f"{index['id']}.json").read_text(encoding="utf-8"))["objects"].items():
         if not name.endswith(".ogg") and "/lang/" not in name:
             jobs.append((f"{ASSETS}/{a['hash'][:2]}/{a['hash']}", assets / "objects" / a["hash"][:2] / a["hash"], a["hash"]))
-    main, more, first = game["mainClass"], [], []
     if with_forge:
         added, main, more = forge(root, game, libs)
         first, jobs = [added[0]], added[1:] + jobs
@@ -317,8 +339,8 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
         wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
     else:
         connect(t, args)
-    kind = "Forge" if args.forge else "Vanilla"
-    names = "the game has Forge's names" if args.forge else "the game has Vanilla's names"
+    kind = "Forge" if args.forge else "Fabric" if args.fabric else "Vanilla"
+    names = "the game has Fabric 1.8.9's names" if args.fabric else f"the game has {kind}'s names"
     t.check(names in t.log("vigil.log"), f"Vigil is in {kind} 1.8.9, brought by {'its mod' if args.mod else 'Vigil.exe'}, and knows the game's names")
 
     windows.key(window, MENU_KEY)
@@ -385,12 +407,14 @@ def main() -> int:
         way.add_argument(a, type=Path)
     for a in ("--to", "--work", "--java"):
         ap.add_argument(a, type=Path, required=True)
-    ap.add_argument("--forge", action="store_true")
+    loader = ap.add_mutually_exclusive_group()
+    loader.add_argument("--forge", action="store_true")
+    loader.add_argument("--fabric", action="store_true")
     ap.add_argument("--time", action="store_true", help="how long Vigil works in each frame; no recording, which takes time itself")
     ap.add_argument("--without", action="store_true", help="only the game, without Vigil: does it end by itself?")
     ap.add_argument("--now", action="store_true", help="also while somebody uses the computer")
     args = ap.parse_args()
-    args.forge |= args.mod is not None
+    args.forge |= args.mod is not None and not args.fabric
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.now and windows.seconds_unused() < 120:
         print("somebody uses the computer; not started (--now starts anyway)")
@@ -411,7 +435,7 @@ def main() -> int:
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "noslow", "speed")}}
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
-    files = bring(args.to, args.forge)
+    files = bring(args.to, args.forge, args.fabric)
     if args.mod:
         (work / "game" / "mods").mkdir(parents=True)
         shutil.copy(args.mod, work / "game" / "mods")
