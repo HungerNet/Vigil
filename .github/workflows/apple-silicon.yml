@@ -26,8 +26,8 @@ jobs:
       CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'

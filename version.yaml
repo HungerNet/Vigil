@@ -6,8 +6,13 @@ description: |
   - The question does not take the keyboard from the game, waits as long as the game is open, and goes away with it. "Not this time" holds until that game ends
   - Off from the start: nothing changes for you if you leave it so
 
-  **Vigil Mod on Linux: Minecraft 1.21.11 too**
-  - With Fabric, NeoForge or Forge. So far only GitHub's computers have played it: tell us how it runs on yours
+  **Vigil Mod on Linux: Minecraft 1.21.11 and 1.8.9 too**
+  - 1.21.11 with Fabric, NeoForge or Forge, and 1.8.9 with Forge. So far only GitHub's computers have played them: tell us how it runs on yours
+  - Vigil's menu said "Needs attention: 1 issue" all the time on Linux, though nothing was wrong
+
+  **Smaller things**
+  - A setting that you reset no longer counts as changed
+  - Both files are smaller: Vigil's fonts carry only what Vigil draws
 
   **Two files, take one of them**
   - **Vigil Inject**, `Vigil-1.0-dev.47.exe`: for Windows
