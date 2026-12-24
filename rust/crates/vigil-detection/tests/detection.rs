@@ -1014,13 +1014,58 @@ fn criticals() {
     assert_eq!(critical_hits(still, still, true, 4), 0, "not enough was seen");
 }
 
+/// Somebody runs in a circle with nobody near for half a minute, and then as long around an opponent. `held` says of each tick in either half
+/// whether their position is held back; `all` whether everybody's is. With `rests` they really stand still meanwhile.
+fn lags(held: impl Fn(bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
+    observer(&mut w);
+    w.sees_one_in = sees_one_in;
+    let (who, other) = (w.add(Sim::new(2, "Runner")), w.add(Sim::new(3, "Opponent")));
+    for fights in [false, true] {
+        let mut rested = 0;
+        for t in 0..600 {
+            let hold = held(fights, t);
+            rested += i32::from(hold && rests);
+            let angle = |radius: f64| f64::from((t - rested) & !1) * 0.25 / radius;
+            if !hold {
+                let a = angle(4.0);
+                w[who].set_pos(v3(4.0 * a.cos(), 64.0, 4.0 * a.sin()));
+            }
+            if !(hold && all) {
+                let (a, far) = (angle(1.5), if fights { 0.0 } else { 30.0 });
+                w[other].set_pos(v3(far + 1.5 * a.cos(), 64.0, 1.5 * a.sin()));
+            }
+            w.frame();
+        }
+    }
+    w.evidence(who, "fakelag")
+}
+
+#[test]
+fn fakelag() {
+    let often = |t: i32| t % 25 < 7;
+    for seen in [1, 2] {
+        let found = lags(|fights, t| fights && often(t), false, false, seen);
+        assert!(found >= 10, "{found}");
+        assert_eq!(lags(|_, t| often(t), false, false, seen), 0, "a bad connection has it everywhere");
+        assert_eq!(lags(|_, _| false, false, false, seen), 0);
+        assert_eq!(lags(|fights, t| fights && t % 250 < 7, false, false, seen), 0, "now and then says nothing");
+        assert_eq!(lags(|fights, t| fights && often(t), true, false, seen), 0, "it was the server, or this computer");
+        assert_eq!(lags(|fights, t| fights && often(t), false, true, seen), 0, "they stop, and go on from there");
+    }
+}
+
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
     let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
     assert_eq!(old.len(), 11);
-    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem", "fly", "automace", "nuker", "criticals"][..]));
+    assert_eq!(
+        (&new[..11], &new[11..]),
+        (&old[..], &["autototem", "fly", "automace", "nuker", "criticals", "fakelag"][..])
+    );
 }
 
 #[test]

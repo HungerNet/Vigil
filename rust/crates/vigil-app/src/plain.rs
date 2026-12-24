@@ -19,6 +19,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("autototem", "refill") => "Has the next totem in hand at once",
         ("nuker", "elsewhere") => "Breaks blocks without looking at them",
         ("nuker", "through") => "Breaks blocks through others",
+        ("fakelag", "fights") => "Lags only in fights",
         ("criticals", "flat") => "Critical hits without jumping",
         ("automace", "swap") => "Holds the mace only for the hit",
         ("fly", "hover") => "Stays in the air without falling",
@@ -57,7 +58,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 32);
+        assert_eq!(n, 33);
         assert_eq!(what("reach", "none"), None);
     }
 }

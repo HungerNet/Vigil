@@ -543,6 +543,14 @@ class Play:
             answer = self.two.ask(f"bot {bot} 14", "bot", 60)
             time.sleep(0.5)
             self.report(name, answer, wanted)
+        for name, elsewhere, wanted in [("lag in fights", "", "fakelag"), ("a bad connection", " lag=7:20", None)]:
+            self.place(14)
+            self.two.ask("bot free 22 turn=1.6 hold=up,sprint" + elsewhere, "bot", 60)
+            self.place(3)
+            self.journal()
+            answer = self.two.ask("bot legit 16 seed=3 lag=7:20", "bot", 60)
+            time.sleep(0.5)
+            self.report(name, answer, wanted)
         for name, bot, wanted in [("digging", "digger", None), ("digging without looking", "nuker", "nuker"), ("digging through", "tunnel", "nuker")]:
             self.floor("dirt", 5)
             self.place(6)
@@ -692,7 +700,7 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

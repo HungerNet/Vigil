@@ -184,11 +184,59 @@ public final class Driver {
         return Math.toDegrees(a) + 270;
     }
 
+    /** What this client wanted to send and has not yet: only the connection's own thread knows it. */
+    private static final List<Runnable> KEPT = new java.util.ArrayList<>();
+    private static Object keeps;
+    private static boolean holds;
+
+    /** Keeps back whatever this client sends, or lets it go, all at once. */
+    static void hold(Object me, boolean on) throws Exception {
+        Object channel = Names.get(Names.get(Names.get(me, "connection"), "connection"), "channel");
+        ClassLoader from = channel.getClass().getClassLoader();
+        String netty = "io.netty.channel.Channel";
+        if (keeps != channel) {
+            keeps = channel;
+            Class<?> handler = Class.forName(netty + "Handler", true, from), context = Class.forName(netty + "HandlerContext", true, from);
+            Object keeper = java.lang.reflect.Proxy.newProxyInstance(from, new Class<?>[] {Class.forName(netty + "OutboundHandler", true, from)}, (self, method, args) -> {
+                String name = method.getName();
+                switch (name) {
+                    case "hashCode" -> { return System.identityHashCode(self); }
+                    case "equals" -> { return self == args[0]; }
+                    case "toString" -> { return "keeper"; }
+                    case "handlerAdded", "handlerRemoved" -> { return null; }
+                    default -> { }
+                }
+                // The context has the same methods, without itself in front, and hands on to the next one.
+                Class<?>[] types = method.getParameterTypes();
+                java.lang.reflect.Method next = context.getMethod(name.equals("exceptionCaught") ? "fireExceptionCaught" : name,
+                    java.util.Arrays.copyOfRange(types, 1, types.length));
+                Runnable go = () -> {
+                    try {
+                        next.invoke(args[0], java.util.Arrays.copyOfRange(args, 1, args.length));
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                };
+                if (holds && (name.equals("write") || name.equals("flush"))) KEPT.add(go);
+                else go.run();
+                return null;
+            });
+            Class.forName(netty + "Pipeline", true, from).getMethod("addLast", String.class, handler)
+                .invoke(Class.forName("io.netty.channel.Channel", true, from).getMethod("pipeline").invoke(channel), "keeper", keeper);
+        }
+        ((java.util.concurrent.Executor) Class.forName("io.netty.channel.Channel", true, from).getMethod("eventLoop").invoke(channel)).execute(() -> {
+            holds = on;
+            if (on) return;
+            KEPT.forEach(Runnable::run);
+            KEPT.clear();
+        });
+    }
+
     /** bot MODE SECONDS [name=value]…: plays by itself, one step in each of the client's own ticks: a step by the clock would come twice in
      *  one tick and not at all in the next.
      *  "free" follows its values: turn (degrees a tick), pitch, hold (keys, with commas), pulse (key:ticks down:period, with commas), stab
      *  (every so many ticks). "legit" fights the nearest player as a person does, from `near` blocks and up to `far`; stab: with the attack
-     *  key; block: raises the hand between two hits. "builder" bridges backwards. The rest are cheats, each named after what it does. */
+     *  key; block: raises the hand between two hits. lag (ticks:every so many): what it sends is kept back so long. "builder" bridges backwards. The rest are cheats, each named after what it does. */
     static void bot(String[] w) throws Exception {
         String mode = w[0];
         int ticks = Integer.parseInt(w[1]) * 20;
@@ -199,6 +247,7 @@ public final class Driver {
         String[] hold = v.getOrDefault("hold", "").split(","), pulse = v.getOrDefault("pulse", "").split(",");
         double close = Double.parseDouble(v.getOrDefault("near", "2.4")), far = Double.parseDouble(v.getOrDefault("far", "2.9"));
         int stab = Integer.parseInt(v.getOrDefault("stab", "0"));
+        String[] lag = v.getOrDefault("lag", "").split(":");
         boolean block = v.containsKey("block");
         Object hand = Names.of("net.minecraft.world.InteractionHand", "MAIN_HAND");
         int[] next = {5}, hits = {0}, late = {0}, frames = {1000}, last = {0};
@@ -218,6 +267,8 @@ public final class Driver {
                 int now = (Integer) Names.get(me, "tickCount");
                 if (tick > 0 && now > last[0] + 1) late[0] += now - last[0] - 1;
                 last[0] = now;
+                if (lag.length == 2 && tick % Integer.parseInt(lag[1]) == 0) hold(me, tick < ticks - 20);
+                if (lag.length == 2 && tick % Integer.parseInt(lag[1]) == Integer.parseInt(lag[0])) hold(me, false);
                 if (tick % 20 == 10) frames[0] = Math.min(frames[0], (Integer) Names.call(mc, "getFps"));
                 double near = 1e9, x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
                 for (Object p : (List<?>) Names.call(level, "players")) {

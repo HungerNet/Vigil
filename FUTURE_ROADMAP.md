@@ -103,7 +103,7 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 |---|---|---|
 | Criticals (**on `next-checks`**, for newer versions, on trial) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
 | Breaking beds through blocks (**Nuker, on `next-checks`**, for newer versions, on trial) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
-| Blink, FakeLag | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same |
+| Blink, FakeLag (**on `next-checks`**, for newer versions, on trial) | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
 | Backtrack | hits on where the opponent was, more often than the connection explains | **High**. Evidence only |
 | AimAssist | as above | **High**. Evidence only |
 
