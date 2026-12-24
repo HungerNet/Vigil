@@ -1,12 +1,12 @@
 run: true
-version: '1.0-dev.49'
+version: '1.0-dev.50'
 description: |
-  **Minecraft 26.3 and later stay smooth while you use Vigil's menu**
-  - After a minute in Vigil's menu the game thought that you were away and drew only 30 pictures a second, after ten minutes only 10. It now notices that you are there
+  **Vigil Mod with NeoForge starts reliably in Minecraft 26.4 and later**
+  - NeoForge shows a window of its own while it loads. When Vigil Mod met that one first, Vigil's menu and messages stayed invisible, and an open menu could not be closed. Vigil now follows the game to its real window
 
-  **Velocity in Minecraft 1.8.9 is fairer**
-  - An honest player who ran at you as you hit them could get evidence, because Vigil measured their knockback from the wrong place. It now measures from where they turned round, as it already does in newer versions
+  **Vigil's menu is easier on your processor in Minecraft 26.4 and later**
+  - A menu that stands still is no longer put together again for every picture: 1.2 ms instead of 5.9 ms on the computer it was measured on. What is left of the lower frame rate comes from the game's blurred background; "Backdrop blur" at 0 in Vigil's settings turns it off
 
   **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.49.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.49.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
+  - **Vigil Inject**, `Vigil-1.0-dev.50.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.50.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux

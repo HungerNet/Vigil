@@ -35,6 +35,10 @@ pub trait Platform: Send {
     fn signal_launcher(&self) -> bool;
     fn present_hook_slots(&self) -> i32;
     fn window_hook_active(&self) -> bool;
+    /// The game's window now, 0 where nobody follows it.
+    fn game_window(&self) -> usize {
+        0
+    }
     /// `g_jvm != nullptr`.
     fn jvm_attached(&self) -> bool;
     /// Runs `f` with the current thread's JNI environment (`currentEnv()`), if it has one.
@@ -114,6 +118,10 @@ impl Env {
         let ins =
             Env::ex(tag::PLATFORM, pop::WINDOW_HOOK_ACTIVE, vec![], || vec![Value::Bool(self.0.window_hook_active())]);
         ins.first().is_some_and(Value::as_bool)
+    }
+    /// Not on the tape: asked only where the game draws Vigil's picture, which leaves no recording that could be replayed.
+    pub fn game_window(&self) -> usize {
+        self.0.game_window()
     }
     pub fn jvm_attached(&self) -> bool {
         self.0.jvm_attached()

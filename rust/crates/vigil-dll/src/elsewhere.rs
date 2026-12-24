@@ -13,7 +13,8 @@ use vigil_runtime::{log, replay};
 const JNI_VERSION_1_6: i32 = 0x0001_0006;
 
 /// Nobody waits for an answer, and nothing is hooked.
-const HOOKS: Hooks = Hooks { signal_launcher: || false, present_hook_slots: || 0, window_hook_active: || false };
+const HOOKS: Hooks =
+    Hooks { signal_launcher: || false, present_hook_slots: || 0, window_hook_active: || false, game_window: || 0 };
 
 /// Java calls it once for each library that it loads.
 #[unsafe(no_mangle)]

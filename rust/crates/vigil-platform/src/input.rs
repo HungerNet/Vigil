@@ -253,6 +253,12 @@ impl InputHook {
     }
 }
 
+/// The game's window as the bootstrap loop knows it now, 0 before it found one. (With a mod that is not always the one it began with: NeoForge
+/// shows a window of its own while it loads, and closes it.)
+pub fn window() -> usize {
+    WINDOW.load(Ordering::Relaxed) as usize
+}
+
 /// Whether the messages of the game's window reach Vigil (Status page). Another tool in front of Vigil is no fault:
 /// every overlay that hooks a new window after Vigil is. When one takes Vigil out, the next probe tells.
 pub fn is_reached() -> bool {

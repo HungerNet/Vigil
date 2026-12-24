@@ -92,6 +92,19 @@ pub struct DrawList {
 }
 
 impl DrawList {
+    /// Whether both draw the same.
+    pub fn is_like(&self, other: &DrawList) -> bool {
+        self.commands == other.commands && self.indices == other.indices && self.vertices == other.vertices
+    }
+
+    /// Becomes a copy, in the memory it has.
+    pub fn copy_from(&mut self, other: &DrawList) {
+        self.vertices.clone_from(&other.vertices);
+        self.indices.clone_from(&other.indices);
+        self.commands.clone_from(&other.commands);
+        self.first = other.first;
+    }
+
     pub fn clear(&mut self) {
         self.vertices.clear();
         self.indices.clear();

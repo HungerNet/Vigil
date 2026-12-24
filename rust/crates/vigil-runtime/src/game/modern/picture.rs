@@ -16,10 +16,10 @@ use crate::{log, names, sys};
 use std::collections::{HashMap, VecDeque};
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::record;
-use vigil_ui::draw::{Backend, Format, Frame, Texture, TextureId, TextureOp};
+use vigil_ui::draw::{Backend, DrawList, Format, Frame, Texture, TextureId, TextureOp};
 use vigil_ui::flat::{Flat, Part};
 use vigil_ui::gfx::usual_backend;
 
@@ -131,7 +131,9 @@ enum Job {
         of: u32,
         /// In units of the window: pixels.
         size: [i32; 2],
-        flat: Flat,
+        flat: Arc<Flat>,
+        /// Another number: another picture than the last one of this renderer.
+        version: u64,
         textures: Vec<TextureOp>,
     },
     End {
@@ -141,26 +143,43 @@ enum Job {
 
 /// Keeps the frames of one renderer of the toolkit, whose textures have numbers of their own.
 #[derive(Debug)]
-struct Recorder(u32);
+struct Recorder {
+    of: u32,
+    /// The picture shown last. A menu that rests is the same picture in every frame, of ten thousand quads: it is taken apart once.
+    last: DrawList,
+    flat: Arc<Flat>,
+    version: u64,
+}
 
 impl Recorder {
     fn new() -> Recorder {
         static LAST: AtomicU32 = AtomicU32::new(0);
-        Recorder(LAST.fetch_add(1, Ordering::Relaxed) + 1)
+        let of = LAST.fetch_add(1, Ordering::Relaxed) + 1;
+        Recorder { of, last: DrawList::default(), flat: Arc::default(), version: 0 }
     }
 }
 
 impl Backend for Recorder {
     fn draw(&mut self, frame: &Frame<'_>) {
+        if !frame.list.is_like(&self.last) {
+            self.last.copy_from(frame.list);
+            // (Where the game has not been here since, the picture before this one is still wanted.)
+            match Arc::get_mut(&mut self.flat) {
+                Some(flat) => flat.fill(frame.list),
+                None => self.flat = Arc::new(Flat::of(frame.list)),
+            }
+            self.version += 1;
+        }
         lock(&JOBS).push(Job::Show {
-            of: self.0,
+            of: self.of,
             size: [frame.width, frame.height],
-            flat: Flat::of(frame.list),
+            flat: self.flat.clone(),
+            version: self.version,
             textures: frame.textures.to_vec(),
         });
     }
     fn release(&mut self, _: &[TextureOp]) {
-        lock(&JOBS).push(Job::End { of: self.0 });
+        lock(&JOBS).push(Job::End { of: self.of });
     }
 }
 
@@ -267,8 +286,10 @@ pub struct Picture {
     textures: HashMap<(u32, TextureId), Kept>,
     /// What is to be closed, and after which frame.
     closing: VecDeque<(u64, Kept)>,
-    /// The corners shown last, by renderer, and their `int[]` (a global reference): a picture that rests is made once.
-    corners: HashMap<u32, (Vec<i32>, Obj)>,
+    /// The corners shown last, by renderer: of which picture, at which size of the game's units, and their `int[]` (a global reference).
+    corners: HashMap<u32, ((u64, i32), Obj)>,
+    /// Memory for them.
+    numbers: Vec<i32>,
 }
 
 /// The game draws even though it has OpenGL: for a comparison, in the tests with a real game (`tests/real-game`).
@@ -391,10 +412,10 @@ impl Picture {
         let mut may_blur = true;
         for job in std::mem::take(&mut *lock(&JOBS)) {
             match job {
-                Job::Show { of, size, flat, textures } => {
+                Job::Show { of, size, flat, version, textures } => {
                     self.make(env, of, &textures);
                     if !to.is_null() {
-                        self.hand_over(env, (graphics, to), (of, size, &flat), scale, &mut may_blur);
+                        self.hand_over(env, (graphics, to), (of, size, &flat, version), scale, &mut may_blur);
                     }
                     for op in &textures {
                         if let TextureOp::Delete { id } = op
@@ -421,14 +442,14 @@ impl Picture {
         &mut self,
         env: &dyn Jni,
         (graphics, to): (Obj, Obj),
-        (of, [width, height], flat): (u32, [i32; 2], &Flat),
+        (of, [width, height], flat, version): (u32, [i32; 2], &Flat, u64),
         scale: i32,
         may_blur: &mut bool,
     ) {
         if flat.parts.is_empty() {
             return;
         }
-        let corners = self.corners(env, of, numbers(flat, scale as f32));
+        let corners = self.corners(env, of, flat, (version, scale));
         let d = &self.ids;
         // Rounded up: all of the window.
         let size = [width, height].map(|v| Arg::I((v + scale - 1) / scale));
@@ -497,14 +518,15 @@ impl Picture {
     }
 
     /// The `int[]` with these corners.
-    fn corners(&mut self, env: &dyn Jni, of: u32, numbers: Vec<i32>) -> Obj {
+    fn corners(&mut self, env: &dyn Jni, of: u32, flat: &Flat, which: (u64, i32)) -> Obj {
         if let Some((last, array)) = self.corners.get(&of)
-            && *last == numbers
+            && *last == which
         {
             return *array;
         }
-        let array = keep(env, env.new_int_array(&numbers));
-        let before = if array.is_null() { self.corners.remove(&of) } else { self.corners.insert(of, (numbers, array)) };
+        numbers(flat, which.1 as f32, &mut self.numbers);
+        let array = keep(env, env.new_int_array(&self.numbers));
+        let before = if array.is_null() { self.corners.remove(&of) } else { self.corners.insert(of, (which, array)) };
         if let Some((_, old)) = before {
             env.delete_global_ref(old);
         }
@@ -625,14 +647,14 @@ impl Picture {
 }
 
 /// The corners as `VigilPicture` takes them, in the units of the game's interface.
-fn numbers(flat: &Flat, scale: f32) -> Vec<i32> {
-    let mut out = Vec::with_capacity(flat.corners.len() * CORNER as usize);
+fn numbers(flat: &Flat, scale: f32, out: &mut Vec<i32>) {
+    out.clear();
+    out.reserve(flat.corners.len() * CORNER as usize);
     for c in &flat.corners {
         out.extend([c.pos[0] / scale, c.pos[1] / scale, c.uv[0], c.uv[1]].map(|v| v.to_bits() as i32));
         let [r, g, b, a] = c.color.map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u32);
         out.push((a << 24 | r << 16 | g << 8 | b) as i32);
     }
-    out
 }
 
 /// A texture's bytes, four to a pixel. How much of a letter is seen becomes the opacity of white, which the color is multiplied with.
