@@ -921,6 +921,54 @@ fn automace() {
     assert_eq!(maces(&[None; 6], modern, 2), 0);
 }
 
+/// Somebody takes another's shield down with an axe and hits them with a mace so many ticks later, each time as `after` says. `shape` changes
+/// what is seen of it.
+fn stun_slams(after: &[i32], shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let (who, other) = (w.add(Sim::new(2, "Smasher")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    for after in after {
+        for t in 0..60 {
+            let (since, axe) = (t - 35, t - 35 + after);
+            let (mut a, mut b) = (w[who].f.clone(), w[other].f.clone());
+            // (The mace stays for a while, so that this alone is what looks odd.)
+            a.held_item = if (0..12).contains(&since) { body::MACE } else { body::AXE };
+            b.blocking = (-20..0).contains(&axe);
+            b.yaw = 180.0;
+            b.hurt_time = if (0..10).contains(&since) { 10 - since } else { 0 };
+            shape(since, &mut a, &mut b);
+            (w[who].f, w[other].f) = (a, b);
+            let hurt_by = if (0..3).contains(&since) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+            let hit = Body { hurt_by, smashed: hurt_by != HurtBy::Unsaid, ..body::of_1_8_9(&w[other].f) };
+            w.engine.set_bodies(vec![(3, hit)]);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "automace", "stun")
+}
+
+#[test]
+fn stun_slam() {
+    let nothing = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
+    // Software: within the tick of the axe, or the next one.
+    assert_eq!(stun_slams(&[0; 6], &nothing), 4, "each one from the third on");
+    assert_eq!(stun_slams(&[1; 6], &nothing), 4);
+    // By hand, and a slow connection now and then.
+    assert_eq!(stun_slams(&[2; 6], &nothing), 0);
+    assert_eq!(stun_slams(&[3, 0, 4, 2, 1, 5], &nothing), 0);
+    // The shield did not stand between them, or was only being raised, or nobody saw an axe: somebody else's, or they lowered it themselves.
+    assert_eq!(stun_slams(&[0; 6], &|_, _, b| b.yaw = 0.0), 0, "they looked away");
+    assert_eq!(stun_slams(&[0; 6], &|since, _, b| b.blocking &= since > -4), 0);
+    assert_eq!(stun_slams(&[0; 6], &|_, a, _| a.held_item = body::MACE), 0);
+    assert_eq!(
+        stun_slams(&[0; 6], &|since, _, b| b.blocking |= since < 9),
+        0,
+        "the shield stayed up: hit from behind it"
+    );
+}
+
 /// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.
 fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
     let mut w = World::with(Engine::of(Game::V26_4_1));

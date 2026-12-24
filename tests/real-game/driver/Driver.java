@@ -119,13 +119,14 @@ public final class Driver {
         Names.call(Names.get(me, "connection"), "send", Names.of(punch, "INSTANCE"));
     }
 
+    /** Runs a command, or several with " && " between them within one tick of the server. */
     static void command(String text) throws Exception {
         Object server = server();
         CountDownLatch done = new CountDownLatch(1);
         ((Executor) server).execute(() -> {
             try {
                 Object source = Names.call(server, "createCommandSourceStack");
-                Names.call(Names.call(server, "getCommands"), "performPrefixedCommand", source, text);
+                for (String one : text.split(" && ")) Names.call(Names.call(server, "getCommands"), "performPrefixedCommand", source, one);
             } catch (Throwable t) {
                 t.printStackTrace();
                 say("the command failed: " + text);
@@ -507,6 +508,8 @@ public final class Driver {
             }
             case "join" -> join(Integer.parseInt(w[1]));
             case "command" -> command(w[1]);
+            case "press" -> onClient(() -> key(w[1], true));
+            case "release" -> onClient(() -> key(w[1], false));
             case "load" -> System.load(w[1]);
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
             case "close" -> screen(null);

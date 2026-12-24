@@ -1,7 +1,7 @@
 //! The mace is in the hand only for the hit. Only from 1.21.11 on: 1.8.9 has no mace.
 
 use super::prelude::*;
-use crate::body::MACE;
+use crate::body::{AXE, MACE};
 
 /// So long after a hit it is known when the mace left the hand.
 const SETTLED: Tick = 6;
@@ -11,6 +11,12 @@ const BESIDE: Tick = 2;
 const LONG: i32 = 12;
 /// Hits that are remembered.
 const REMEMBERED: usize = 6;
+/// A shield that was up for so long before the hit was not just being raised.
+const GUARDED: Tick = 6;
+/// The axe was in the attacker's hand within so many ticks before the mace hit: it was theirs that took the shield down.
+const AXE_BEFORE: Tick = 12;
+/// A mace that hits so soon after the shield went down was not taken by hand.
+const AT_ONCE: Tick = 1;
 
 #[derive(Default)]
 struct MaceState {
@@ -18,11 +24,14 @@ struct MaceState {
     waiting: VecDeque<Tick>,
     /// How long the mace was in the hand around the last hits (ticks).
     shown: VecDeque<i32>,
+    /// How long after the axe took the shield down the mace hit (ticks).
+    after_axe: VecDeque<Tick>,
 }
 
 #[derive(Debug, Default)]
 struct AutoMace {
     i_swap: i32,
+    i_stun: i32,
     longest: ParamId,
     share: ParamId,
 }
@@ -52,6 +61,27 @@ fn shown(t: &PlayerTrack, hit: Tick) -> Option<i32> {
     Some(1 + more(-1) + more(1))
 }
 
+/// How many ticks before the hit the attacker's axe took the victim's shield down; none when there was no shield against this
+/// attacker, when nobody saw the axe, or when not every tick there was seen.
+fn after_axe(attacker: &PlayerTrack, victim: &PlayerTrack, hit: Tick) -> Option<Tick> {
+    let up = |tick: Tick| victim.exactly_at(tick).map(|k| victim.back(k).blocking);
+    // (The news of the shield and of the hit come with the same tick, or one apart.)
+    let last = (1..=AXE_BEFORE).map(|n| hit - n).find(|tick| up(*tick) == Some(true))?;
+    if up(hit) == Some(true) || (last - GUARDED..hit).any(|tick| up(tick) != Some(tick <= last)) {
+        return None;
+    }
+    let k = victim.exactly_at(last)?;
+    let (from, to) = (victim.back(k), attacker.back(attacker.exactly_at(last)?));
+    let (dx, dz) = (to.pos[0] - from.pos[0], to.pos[2] - from.pos[2]);
+    let yaw = f64::from(from.yaw).to_radians();
+    // A shield covers what is in front. (Sixty degrees to each side, of ninety: turns are seen late.)
+    if -yaw.sin() * dx + yaw.cos() * dz < 0.5 * dx.hypot(dz) {
+        return None;
+    }
+    let axe = |tick: Tick| attacker.exactly_at(tick).is_some_and(|k| attacker.back(k).held_item == AXE);
+    (last - 1..=last + 1).any(axe).then_some(hit - last - 1)
+}
+
 impl CheckImpl for AutoMace {
     fn create_state(&self) -> Box<dyn Any> {
         Box::new(MaceState::default())
@@ -70,6 +100,12 @@ impl CheckImpl for AutoMace {
             "Again and again somebody was hit with a mace that its owner held for no longer than the hit.",
             1.0,
         );
+        self.i_stun = r.indicator(
+            "stun",
+            "Mace right after the axe",
+            "Again and again an axe took somebody's shield down, and the mace hit within the same moment.",
+            1.0,
+        );
         self.longest = r.int(
             "maxTicks",
             "Time in the hand",
@@ -86,7 +122,7 @@ impl CheckImpl for AutoMace {
             "Share of hits",
             0.75,
             range(0.5, 1.0, 0.05, 2, ""),
-            "How many of the last hits with a mace must have been like that. A slow connection can bring two changes at once, but not every time.",
+            "How many of the last hits with a mace, or attacks on a shield, must have been like that. A slow connection can bring two changes at once, but not every time.",
             "Detection",
             true,
         );
@@ -94,15 +130,51 @@ impl CheckImpl for AutoMace {
 
     fn on_combat(
         &self,
-        _ctx: &mut Ctx<'_>,
+        ctx: &mut Ctx<'_>,
         ev: &CombatEvent,
-        _attacker: &PlayerTrack,
-        _victim: &PlayerTrack,
+        attacker: &PlayerTrack,
+        victim: &PlayerTrack,
         s: &mut dyn Any,
     ) {
-        if ev.smash {
-            state::<MaceState>(s).waiting.push_back(ev.tick);
+        if !ev.smash {
+            return;
         }
+        let st = state::<MaceState>(s);
+        st.waiting.push_back(ev.tick);
+        let Some(after) = after_axe(attacker, victim, ev.tick) else { return };
+        if ctx.debug_enabled() {
+            ctx.debug(
+                attacker,
+                fmt!("a mace hit %d ticks after an axe on the shield (limit %d)", after as i32, AT_ONCE as i32),
+            );
+        }
+        st.after_axe.push_back(after);
+        while st.after_axe.len() > REMEMBERED {
+            st.after_axe.pop_front();
+        }
+        let at_once = st.after_axe.iter().filter(|n| **n <= AT_ONCE).count() as i32;
+        let all = st.after_axe.len() as i32;
+        let share = f64::from(at_once) / f64::from(all);
+        if after > AT_ONCE || all < 3 || share < ctx.config().value(self.share) {
+            return;
+        }
+        ctx.emit(
+            attacker,
+            self.i_stun,
+            0.85,
+            fmt!("Hit with a mace %d ms after their axe took the shield down", after as i32 * 50),
+            fmt!(
+                "At %d of the last %d such attacks the mace came within %d ms. To change from the axe to the mace and hit by hand takes longer.",
+                at_once,
+                all,
+                AT_ONCE as i32 * 50
+            ),
+            vec![
+                V::limited("After the axe", after as f64 * 50.0, "ms", AT_ONCE as f64 * 50.0),
+                V::limited("Attacks like this", share * 100.0, "%", ctx.config().value(self.share) * 100.0),
+            ],
+            none(),
+        );
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {

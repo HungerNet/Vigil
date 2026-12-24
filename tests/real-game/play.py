@@ -457,6 +457,31 @@ class Play:
         time.sleep(0.5)
         self.report(name, f"{times} hits with a mace {'that is in the hand for a while' if by_hand else 'that nobody sees'}", wanted)
 
+    def stun_slams(self, name: str, times: int, apart: float, wanted: str | None) -> None:
+        """Dev2 takes Dev1's raised shield down with an axe and hits with a mace so many seconds later. A shield rests after an axe, each kind
+        by itself: so each time it is another one."""
+        self.place(2.5)
+        self.commands("effect give @a minecraft:resistance infinite 3 true")
+        self.journal()
+        hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
+        shield = "item replace entity Dev1 weapon.offhand with minecraft:shield[minecraft:use_cooldown={seconds:0.1,cooldown_group:\"dev:%s\"}]"
+        self.one.order("press use")
+        for n in range(times):
+            self.commands(shield % f"{name.replace(' ', '_')}_{n}", hand + "iron_axe")
+            time.sleep(1.2)
+            blows = ["damage Dev1 4 minecraft:player_attack by Dev2", f"{hand}mace && damage Dev1 4 minecraft:mace_smash by Dev2"]
+            if apart:
+                self.commands(blows[0])
+                time.sleep(apart)
+                self.commands(blows[1])
+            else:
+                self.commands(" && ".join(blows))
+            time.sleep(0.8)
+        self.one.order("release use")
+        time.sleep(0.5)
+        self.report(name, f"{times} times an axe on the shield and the mace {apart} s later", wanted)
+        self.commands(hand + "iron_sword", "item replace entity Dev1 weapon.offhand with minecraft:air")
+
     def crystals(self) -> None:
         """Dev2 has end crystals, on ground that carries them and that they do not break; their explosions move nobody and kill nobody."""
         self.floor("obsidian", 2)
@@ -544,6 +569,8 @@ class Play:
         self.totems("totems by software", 14, 0.06, "autototem")
         self.maces("mace by hand", 7, True, None)
         self.maces("mace by software", 12, False, "automace")
+        self.stun_slams("stun slam by hand", 5, 0.2, None)
+        self.stun_slams("stun slam by software", 5, 0, "automace")
         for name, bot, wanted in [("critical hits", "jumpcrits", None), ("critical hits without a jump", "crits", "criticals")]:
             self.place(2)
             self.journal()

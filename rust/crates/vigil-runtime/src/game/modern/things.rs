@@ -18,6 +18,7 @@ const PASSABLE: i32 = 31;
 
 /// The same; the check for it knows the number.
 const MACE: i32 = vigil_detection::body::MACE;
+const AXE: i32 = vigil_detection::body::AXE;
 
 /// The part of a registered name behind "minecraft:".
 fn plain(name: &str) -> &str {
@@ -42,6 +43,7 @@ pub fn item(name: &str, is_block: bool) -> i32 {
         "totem_of_undying" => TOTEM,
         "mace" => MACE,
         "end_crystal" => CRYSTAL,
+        "wooden_axe" | "stone_axe" | "copper_axe" | "iron_axe" | "golden_axe" | "diamond_axe" | "netherite_axe" => AXE,
         "milk_bucket" => 335,
         "golden_apple" | "enchanted_golden_apple" => 322,
         "bread" => 297,
