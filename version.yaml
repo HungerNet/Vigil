@@ -10,6 +10,9 @@ description: |
   - 1.21.11 with Fabric, NeoForge or Forge, and 1.8.9 with Forge. So far only GitHub's computers have played them: tell us how it runs on yours
   - Vigil's menu said "Needs attention: 1 issue" all the time on Linux, though nothing was wrong
 
+  **Velocity in Minecraft 1.21.11 and later**
+  - An honest player who had just landed and ran at you again before your hit pushed them back could get evidence. Vigil now measures from where they turned round, and expects the push that newer versions really give
+
   **Smaller things**
   - A setting that you reset no longer counts as changed
   - Both files are smaller: Vigil's fonts carry only what Vigil draws

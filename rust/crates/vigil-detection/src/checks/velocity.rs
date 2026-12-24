@@ -33,12 +33,22 @@ fn response_delay(ping_ms: i32) -> i32 {
     cpp::clamp(cpp::to_int((f64::from(ping_ms) / 50.0).ceil()) + 3, 3, MAX_DELAY)
 }
 
-fn expected_push(along: f64, sprint_hit: bool, ticks: i32) -> f64 {
-    let mut v = 0.5 * along + 0.4 + if sprint_hit { 0.5 } else { 0.0 };
+fn expected_push(game: Game, along: f64, sprint_hit: bool, ticks: i32) -> f64 {
+    let mut v = if game == Game::V1_8_9 {
+        0.5 * along + 0.4 + if sprint_hit { 0.5 } else { 0.0 }
+    } else if sprint_hit {
+        // The server knows nothing of how the victim runs. It pushes them twice: by 0.4, then by 0.5 with half of the first left.
+        0.7
+    } else {
+        0.4
+    };
     let mut d = 0.0;
-    for _ in 0..ticks {
+    for n in 0..ticks {
         d += v;
-        v = v * mc::AIR_FRICTION - mc::AIR_CONTROL_SPRINT;
+        // They leave the ground with the first step, which still has the ground's friction.
+        let slows =
+            if n == 0 && game != Game::V1_8_9 { mc::AIR_FRICTION * mc::GROUND_SLIPPERINESS } else { mc::AIR_FRICTION };
+        v = v * slows - mc::AIR_CONTROL_SPRINT;
     }
     cpp::max(0.0, d)
 }
@@ -198,22 +208,23 @@ impl Velocity {
         let gap = t.max_update_gap(k_hit);
         let quality = t.data_quality(k_hit);
         let (mut max_rise, mut push) = (-1e9, -1e9);
-        // Who runs at the attacker still does so until the hit reaches them, and that way is not the push's: it counts from where they
-        // turned round. 1.8.9 measures from the hit, as it always did.
-        let runs_in = ctx.game() != Game::V1_8_9 && p.pre_velocity.dot(&p.dir) < -0.1;
+        // Who runs at the attacker, or begins to after the hit, does so until it reaches them, and that way is not the push's: it counts
+        // from where they turned round. 1.8.9 measures from the hit, as it always did.
+        let turns = ctx.game() != Game::V1_8_9;
         let mut nearest = 0.0;
         let mut k = k_hit - 1;
         while k >= 0 {
             let bp = pos(t.back(k));
             max_rise = cpp::max(max_rise, bp.y - p.pos0.y);
             let away = (bp - p.pos0).horizontal().dot(&p.dir);
-            if runs_in {
+            if turns {
                 nearest = cpp::min(nearest, away);
             }
             push = cpp::max(push, away - nearest);
             k -= 1;
         }
-        let expected = expected_push(p.pre_velocity.dot(&p.dir), p.sprint_hit, cpp::clamp(observed - p.delay, 1, 6));
+        let expected =
+            expected_push(ctx.game(), p.pre_velocity.dot(&p.dir), p.sprint_hit, cpp::clamp(observed - p.delay, 1, 6));
         let ping_text = if p.ping >= 0 { fmt!("%d ms", p.ping) } else { text("unknown") };
 
         if ctx.debug_enabled() {

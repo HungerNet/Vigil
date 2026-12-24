@@ -73,6 +73,8 @@ pub mod mc {
     pub const POSITION_QUANTUM: f64 = 1.0 / 32.0;
     pub const ROTATION_QUANTUM: f64 = 360.0 / 256.0;
     pub const AIR_FRICTION: f64 = 0.91;
+    /// Of almost every block, on top of the air's friction.
+    pub const GROUND_SLIPPERINESS: f64 = 0.6;
     pub const AIR_CONTROL_SPRINT: f64 = 0.026;
     pub const SPRINT_GROUND_SPEED: f64 = 0.2806;
     pub const SPRINT_JUMP_AVERAGE: f64 = 0.3563;

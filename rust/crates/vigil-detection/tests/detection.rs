@@ -743,20 +743,22 @@ fn velocity_waits_for_the_victims_latency() {
     x.finish();
 }
 
-/// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later.
-fn run_into_hits(game: Game, pushed: bool, sees_one_in: i64) -> (i32, i32) {
+/// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later. Before the hit
+/// they stand still for `stands` ticks.
+fn run_into_hits(game: Game, pushed: bool, stands: i32, sees_one_in: i64) -> (i32, i32) {
     let mut w = World::new();
     w.sees_one_in = sees_one_in;
     w.engine.set_rules(Rules { game, trial_alerts: true });
     observer(&mut w);
     let a = w.add(Sim::new(2, "Hitter"));
     let v = w.add(Sim::new(3, "Runner"));
-    w[a].set_pos(v3(0.0, 64.0, -5.4));
+    let near = 5.4 - 0.28 * f64::from(stands);
+    w[a].set_pos(v3(0.0, 64.0, -near));
     for _ in 0..12 {
         for t in 0..40 {
             // The attacker waits for the runner, and afterwards goes ahead of them again.
             if t >= 25 {
-                let (ahead, from) = (w[v].pos().z - 5.4, w[a].pos().z);
+                let (ahead, from) = (w[v].pos().z - near, w[a].pos().z);
                 w[a].set_pos(v3(0.0, 64.0, from + (ahead - from).clamp(-0.9, 0.9)));
             }
             w.look_at(a, v);
@@ -774,7 +776,7 @@ fn run_into_hits(game: Game, pushed: bool, sees_one_in: i64) -> (i32, i32) {
                 vv.f.on_ground = false;
             }
             if vv.f.on_ground {
-                vv.motion.z = -0.28;
+                vv.motion.z = if t < stands { 0.0 } else { -0.28 };
             }
             vv.set_pos(vv.pos() + vv.motion);
             if !vv.f.on_ground {
@@ -838,18 +840,23 @@ fn a_turn_that_is_seen_after_its_hit() {
 
 #[test]
 fn a_push_counts_from_where_a_runner_turned_round() {
-    let honest = run_into_hits(Game::V1_21_11, true, 1);
+    let honest = run_into_hits(Game::V1_21_11, true, 0, 1);
     assert!(honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
-    let cheat = run_into_hits(Game::V1_21_11, false, 1);
+    let cheat = run_into_hits(Game::V1_21_11, false, 0, 1);
     assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
+    // They have just landed, and run on before the hit reaches them.
+    let honest = run_into_hits(Game::V1_21_11, true, 11, 1);
+    assert!(honest == (0, 0), "somebody honest who begins to run after a hit: {honest:?}");
+    let cheat = run_into_hits(Game::V1_21_11, false, 11, 1);
+    assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves, and who stood before: {cheat:?}");
 }
 
 #[test]
 fn a_computer_that_is_too_slow_for_every_tick() {
     for one_in in [2, 3] {
-        let honest = run_into_hits(Game::V1_21_11, true, one_in);
+        let honest = run_into_hits(Game::V1_21_11, true, 0, one_in);
         assert!(honest == (0, 0), "one tick in {one_in}: somebody honest who runs into a hit: {honest:?}");
-        let cheat = run_into_hits(Game::V1_21_11, false, one_in);
+        let cheat = run_into_hits(Game::V1_21_11, false, 0, one_in);
         assert!(cheat.0 >= 5 && cheat.1 >= 5, "one tick in {one_in}: somebody whom no hit moves: {cheat:?}");
     }
     let slow_turn = snap_onto_hits(Game::V1_21_11, 3, 3);
