@@ -754,7 +754,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
 
     // Six cards: three beside each other, two in a narrow window.
     let gap = 14.0f32;
-    let columns = if (w - gap * 2.0) / 3.0 < 250.0 { 2 } else { 3 };
+    let columns = if (w - gap * 2.0) / 3.0 < 276.0 { 2 } else { 3 };
     let cw = (w - gap * (columns - 1) as f32) / columns as f32;
     let ch = 246.0f32;
     let cards_y = y;
