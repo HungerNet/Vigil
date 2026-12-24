@@ -17,19 +17,51 @@ pub struct Body {
     pub use_speed: f64,
     /// Something other than the legs moves this player: an elytra, a riptide trident, the lunge of a spear.
     pub launched: bool,
+    /// Who hurt this player last, as the server told it.
+    pub hurt_by: HurtBy,
 }
 
-/// One body in the record of [`encode`]: the entity's number, six numbers, a flag.
-const SIZE: usize = 4 + 6 * 8 + 1;
+/// What a server tells about a hit since 1.19.4. One that is itself older tells nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HurtBy {
+    #[default]
+    Unsaid,
+    /// A fall, fire, an arrow, an explosion; or somebody out of sight.
+    NoMelee,
+    /// Hit by hand or with what is in it, by the entity with this number.
+    Melee(i32),
+}
+
+impl HurtBy {
+    pub(crate) fn number(self) -> i32 {
+        match self {
+            HurtBy::Unsaid => -1,
+            HurtBy::NoMelee => -2,
+            HurtBy::Melee(id) => id,
+        }
+    }
+
+    pub(crate) fn of(number: i32) -> Result<HurtBy, String> {
+        match number {
+            -1 => Ok(HurtBy::Unsaid),
+            -2 => Ok(HurtBy::NoMelee),
+            0.. => Ok(HurtBy::Melee(number)),
+            _ => Err(format!("bodies: {number} is nobody")),
+        }
+    }
+}
+
+/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it.
+const SIZE: usize = 4 + 6 * 8 + 1 + 4;
 
 impl Body {
     /// From [`Body::numbers`]. Nothing of a player is negative or that large.
-    pub(crate) fn of(numbers: [f64; 6], launched: bool) -> Result<Body, String> {
+    pub(crate) fn of(numbers: [f64; 6], launched: bool, hurt_by: HurtBy) -> Result<Body, String> {
         if let Some(v) = numbers.iter().find(|v| !(0.0..=1000.0).contains(*v)) {
             return Err(format!("bodies: {v} is no size, reach or speed"));
         }
         let [eye, half_width, height, reach, margin, use_speed] = numbers;
-        Ok(Body { eye, half_width, height, reach, margin, use_speed, launched })
+        Ok(Body { eye, half_width, height, reach, margin, use_speed, launched, hurt_by })
     }
 
     pub(crate) fn numbers(&self) -> [f64; 6] {
@@ -46,6 +78,7 @@ pub fn encode(bodies: &[(i32, Body)]) -> Vec<u8> {
             out.extend_from_slice(&v.to_le_bytes());
         }
         out.push(u8::from(body.launched));
+        out.extend_from_slice(&body.hurt_by.number().to_le_bytes());
     }
     out
 }
@@ -55,15 +88,14 @@ pub fn decode(record: &[u8]) -> Result<Vec<(i32, Body)>, String> {
         return Err(format!("bodies: {} bytes are no whole number of bodies", record.len()));
     }
     let one = |b: &[u8]| {
-        let mut id = [0; 4];
-        id.copy_from_slice(&b[..4]);
+        let whole = |at: usize| i32::from_le_bytes(std::array::from_fn(|i| b[at + i]));
         let mut v = [0.0; 6];
         for (v, bytes) in v.iter_mut().zip(b[4..].chunks_exact(8)) {
             let mut raw = [0; 8];
             raw.copy_from_slice(bytes);
             *v = f64::from_le_bytes(raw);
         }
-        Ok((i32::from_le_bytes(id), Body::of(v, b[SIZE - 1] != 0)?))
+        Ok((whole(0), Body::of(v, b[SIZE - 5] != 0, HurtBy::of(whole(SIZE - 4))?)?))
     };
     record.chunks_exact(SIZE).map(one).collect()
 }
@@ -74,10 +106,26 @@ mod tests {
 
     #[test]
     fn bodies_cross_the_boundary() {
-        let usual =
-            Body { eye: 1.62, half_width: 0.3, height: 1.8, reach: 3.0, margin: 0.1, use_speed: 0.2, launched: false };
-        let gliding = Body { eye: 0.4, height: 0.6, reach: 4.5, use_speed: 1.0, launched: true, ..usual };
-        let bodies = vec![(42, usual), (-7, gliding)];
+        let usual = Body {
+            eye: 1.62,
+            half_width: 0.3,
+            height: 1.8,
+            reach: 3.0,
+            margin: 0.1,
+            use_speed: 0.2,
+            launched: false,
+            hurt_by: HurtBy::Unsaid,
+        };
+        let gliding = Body {
+            eye: 0.4,
+            height: 0.6,
+            reach: 4.5,
+            use_speed: 1.0,
+            launched: true,
+            hurt_by: HurtBy::Melee(42),
+            ..usual
+        };
+        let bodies = vec![(42, usual), (-7, gliding), (8, Body { hurt_by: HurtBy::NoMelee, ..usual })];
         assert_eq!(decode(&encode(&bodies)), Ok(bodies.clone()));
         assert_eq!(decode(&[]), Ok(vec![]));
         assert!(decode(&encode(&bodies)[1..]).is_err());

@@ -450,3 +450,46 @@ fn the_table_has_what_is_asked_for() {
         }
     }
 }
+
+/// Who hit whom: the server says it with each hit since 1.19.4.
+#[test]
+fn a_hit_says_who_it_was() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let java = &w.java.0;
+            let zombie = java.add("net/minecraft/world/entity/LivingEntity", &[("getId", V::I(99))]);
+            let mut reader = new_reader();
+            let mut tick = 1;
+            let mut hurt = |time: i32, kind: &str, by: Obj, with: Obj| {
+                let damage = java.add(
+                    "net/minecraft/world/damagesource/DamageSource",
+                    &[("getEntity", V::L(by)), ("getDirectEntity", V::L(with)), ("getMsgId", V::L(java.text(kind)))],
+                );
+                java.set(w.other, "getLastDamageSource", V::L(damage));
+                java.set(w.other, "hurtTime", V::I(time));
+                tick += 1;
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                reader.take_bodies()[1].1.hurt_by
+            };
+            for (kind, by, with, said) in [
+                ("player", w.me, w.me, HurtBy::Melee(7)),
+                ("mace_smash", w.me, w.me, HurtBy::Melee(7)),
+                ("spear", w.me, w.me, HurtBy::Melee(7)),
+                ("player", zombie, zombie, HurtBy::Melee(99)),
+                ("arrow", w.me, zombie, HurtBy::NoMelee),
+                ("thorns", w.me, w.me, HurtBy::NoMelee),
+                ("fall", Obj::NULL, Obj::NULL, HurtBy::NoMelee),
+                // Hit by somebody whom the game does not have.
+                ("player", Obj::NULL, Obj::NULL, HurtBy::NoMelee),
+                // What an older server's hits become on their way.
+                ("generic", Obj::NULL, Obj::NULL, HurtBy::Unsaid),
+            ] {
+                assert_eq!(hurt(9, kind, by, with), said, "{naming:?}: {kind}");
+            }
+            assert_eq!(hurt(4, "player", w.me, w.me), HurtBy::Unsaid, "{naming:?}: long ago");
+            java.set(w.other, "getLastDamageSource", V::L(Obj::NULL));
+        }
+    });
+}

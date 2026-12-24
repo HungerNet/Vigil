@@ -6,7 +6,7 @@
 //! Newer versions of Minecraft than 1.8.9 name themselves in the header (`game`), and their players have a [`Body`] each (`b`: eye, half
 //! width, height, reach, margin, speed while using an item, thrown or gliding). A reader that knows neither reads the rest.
 
-use crate::body::Body;
+use crate::body::{Body, HurtBy};
 use crate::json::{self, Text, Value};
 use crate::{to_f32, to_i32};
 
@@ -284,7 +284,11 @@ fn player_json(p: &PlayerFrame, body: Option<&Body>) -> Value {
     }
     if let Some(body) = body {
         let numbers = body.numbers().map(Value::Number);
-        j.set("b", Value::Array(numbers.into_iter().chain([Value::from(i32::from(body.launched))]).collect()));
+        let mut all: Vec<Value> = numbers.into_iter().chain([Value::from(i32::from(body.launched))]).collect();
+        if body.hurt_by != HurtBy::Unsaid {
+            all.push(Value::from(body.hurt_by.number()));
+        }
+        j.set("b", Value::Array(all));
     }
     j
 }
@@ -294,10 +298,12 @@ fn body_from(j: &Value) -> Result<Option<Body>, String> {
     if !b.is_array() {
         return Ok(None);
     }
-    if b.size() != 7 {
-        return Err("malformed body".into());
-    }
-    Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0).map(Some)
+    let hurt_by = match b.size() {
+        7 => HurtBy::Unsaid,
+        8 => HurtBy::of(to_i32(b.at(7).as_number_or(-9.0)))?,
+        _ => return Err("malformed body".into()),
+    };
+    Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0, hurt_by).map(Some)
 }
 
 fn player_from(j: &Value) -> Option<PlayerFrame> {
@@ -542,9 +548,14 @@ mod tests {
             margin: 0.125,
             use_speed: 1.0 / 3.0,
             launched: true,
+            hurt_by: HurtBy::Unsaid,
         };
-        let line = frame_line_with(&f, &[(9, body), (f.players[0].entity_id, body)]);
-        assert_eq!(parse_frame_with(&line).unwrap(), (f.clone(), vec![(f.players[0].entity_id, body)]));
+        for hurt_by in [HurtBy::Melee(9), HurtBy::NoMelee, HurtBy::Unsaid] {
+            let body = Body { hurt_by, ..body };
+            let line = frame_line_with(&f, &[(9, body), (f.players[0].entity_id, body)]);
+            assert_eq!(parse_frame_with(&line).unwrap(), (f.clone(), vec![(f.players[0].entity_id, body)]));
+        }
+        let line = frame_line_with(&f, &[(f.players[0].entity_id, body)]);
         assert_eq!(parse_frame(&line).unwrap(), f);
     }
 
@@ -553,7 +564,7 @@ mod tests {
         assert_eq!(parse_frame(br#"{"pl":[{"e":1}]}"#).unwrap_err(), "malformed player");
         assert_eq!(parse_header(br#"{"kind":"vigil-trace","format":99}"#).unwrap_err(), "unsupported trace format 99");
         assert_eq!(read(b"").unwrap_err(), "empty trace");
-        for wrong in ["1.6", "1.6,0.3,1.8,3,0.1,-1,0", "1.6,0.3,1.8,null,0.1,1,0"] {
+        for wrong in ["1.6", "1.6,0.3,1.8,3,0.1,-1,0", "1.6,0.3,1.8,null,0.1,1,0", "1.6,0.3,1.8,3,0.1,1,0,-3"] {
             let line = format!(r#"{{"pl":[{{"e":1,"p":[0,0,0],"b":[{wrong}]}}]}}"#);
             assert!(parse_frame(line.as_bytes()).is_err(), "{wrong}");
         }

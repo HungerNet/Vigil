@@ -82,6 +82,7 @@ net/minecraft/world/entity/Pose
   id ()I
 net/minecraft/world/entity/LivingEntity
   hurtTime I
+  getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource;
   swinging Z
   swingTime I
   yHeadRot F
@@ -390,3 +391,7 @@ net/minecraft/client/Minecraft
   getFramerateLimitTracker ()Lcom/mojang/blaze3d/platform/FramerateLimitTracker;
 com/mojang/blaze3d/platform/FramerateLimitTracker
   onInputReceived ()V
+net/minecraft/world/damagesource/DamageSource
+  getEntity ()Lnet/minecraft/world/entity/Entity;
+  getDirectEntity ()Lnet/minecraft/world/entity/Entity;
+  getMsgId ()Ljava/lang/String;

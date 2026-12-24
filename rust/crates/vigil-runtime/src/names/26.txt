@@ -274,6 +274,10 @@ net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_PLING NOTE_BLOCK_PLING
 net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop
   execute (Ljava/lang/Runnable;)V execute execute execute execute execute
+net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource
+  getDirectEntity ()Lnet/minecraft/world/entity/Entity; getDirectEntity getDirectEntity getDirectEntity getDirectEntity getDirectEntity
+  getEntity ()Lnet/minecraft/world/entity/Entity; getEntity getEntity getEntity getEntity getEntity
+  getMsgId ()Ljava/lang/String; getMsgId getMsgId getMsgId getMsgId getMsgId
 net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance net/minecraft/world/effect/MobEffectInstance
   getAmplifier ()I getAmplifier getAmplifier getAmplifier getAmplifier getAmplifier
   getEffect ()Lnet/minecraft/core/Holder; getEffect getEffect getEffect getEffect getEffect
@@ -318,6 +322,7 @@ net/minecraft/world/entity/LivingEntity net/minecraft/world/entity/LivingEntity 
   getAttackRangeWith (Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/component/AttackRange; getAttackRangeWith getAttackRangeWith getAttackRangeWith getAttackRangeWith getAttackRangeWith
   getAttribute (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance; getAttribute getAttribute getAttribute getAttribute getAttribute
   getHealth ()F getHealth getHealth getHealth getHealth getHealth
+  getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource; getLastDamageSource getLastDamageSource getLastDamageSource getLastDamageSource getLastDamageSource
   getMainHandItem ()Lnet/minecraft/world/item/ItemStack; getMainHandItem getMainHandItem getMainHandItem getMainHandItem getMainHandItem
   getMaxHealth ()F getMaxHealth getMaxHealth getMaxHealth getMaxHealth getMaxHealth
   getUseItem ()Lnet/minecraft/world/item/ItemStack; getUseItem getUseItem getUseItem getUseItem getUseItem

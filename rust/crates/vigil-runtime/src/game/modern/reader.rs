@@ -9,7 +9,7 @@ use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::{BindingReport, Observe, SignalStatus};
 use crate::log;
 use std::collections::{BTreeMap, HashMap};
-use vigil_detection::body::{self, Body, USE_SPEED};
+use vigil_detection::body::{self, Body, HurtBy, USE_SPEED};
 use vigil_detection::types::mc as rules;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -67,6 +67,7 @@ bindings! {
     }
     c"net/minecraft/world/entity/LivingEntity" {
         field hurt_time = c"hurtTime" c"I";
+        method last_damage = c"getLastDamageSource" c"()Lnet/minecraft/world/damagesource/DamageSource;";
         field swinging = c"swinging" c"Z" [before V26_3];
         field swing_time = c"swingTime" c"I" [before V26_3];
         method is_swinging = c"isSwinging" c"()Z" [since V26_3];
@@ -88,6 +89,11 @@ bindings! {
         method attack_range = c"entityAttackRange" c"()Lnet/minecraft/world/item/component/AttackRange;" [before V26_1_2];
         method attack_range_with = c"getAttackRangeWith" c"(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/component/AttackRange;" [since V26_1_2];
         method active_stack = c"getActiveItem" c"()Lnet/minecraft/world/item/ItemStack;" [since V26_1_2];
+    }
+    c"net/minecraft/world/damagesource/DamageSource" {
+        method damage_by = c"getEntity" c"()Lnet/minecraft/world/entity/Entity;";
+        method damage_with = c"getDirectEntity" c"()Lnet/minecraft/world/entity/Entity;";
+        method damage_kind = c"getMsgId" c"()Ljava/lang/String;";
     }
     c"net/minecraft/world/entity/LivingEntity$SwingState" {
         field swing_ticks = c"ticks" c"I" [since V26_3];
@@ -850,7 +856,36 @@ impl Reader {
             margin: number(weapon, d.hit_margin, &[], usual.margin).max(usual.margin),
             use_speed: number(effects, d.use_speed, &[], USE_SPEED),
             launched: yes(env, e, d.gliding) || yes(env, e, d.spinning) || lunges,
+            hurt_by: self.hurt_by(env, e, f),
         }
+    }
+
+    /// Who hit this player, as the server told it with the hit (since 1.19.4). The game keeps that for two seconds; here it counts only while
+    /// the hit is new. A server that is itself older says "generic" for every hit, and then it is worked out as in 1.8.9.
+    fn hurt_by(&self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> HurtBy {
+        let d = &self.ids;
+        if f.hurt_time < rules::HURT_TIME_MAX - 2 || d.damage_by.is_null() || d.damage_with.is_null() {
+            return HurtBy::Unsaid;
+        }
+        let damage = object(env, e, d.last_damage, &[]);
+        if damage.is_null() {
+            return HurtBy::Unsaid;
+        }
+        let by = object(env, damage, d.damage_by, &[]);
+        let with = object(env, damage, d.damage_with, &[]);
+        let kind = text(env, object(env, damage, d.damage_kind, &[]));
+        let hand = matches!(kind.as_slice(), b"player" | b"mace_smash" | b"spear");
+        let hurt_by = if kind.is_empty() || (kind == b"generic" && by.is_null()) {
+            HurtBy::Unsaid
+        } else if hand && !by.is_null() && env.is_same_object(by, with) {
+            int(env, by, d.entity_id, &[]).filter(|id| *id >= 0).map_or(HurtBy::Unsaid, HurtBy::Melee)
+        } else {
+            HurtBy::NoMelee
+        };
+        for local in [by, with, damage] {
+            env.delete_local_ref(local);
+        }
+        hurt_by
     }
 
     /// The frame of this tick into `out`, or false: no world, no player, or the same tick as before. `world_changed` reports a new world.

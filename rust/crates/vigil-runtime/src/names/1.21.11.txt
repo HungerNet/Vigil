@@ -239,6 +239,10 @@ net/minecraft/sounds/SoundEvents bda net/minecraft/class_3417
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; uC field_14622
 net/minecraft/util/thread/BlockableEventLoop cbr net/minecraft/class_1255
   execute (Ljava/lang/Runnable;)V execute execute
+net/minecraft/world/damagesource/DamageSource cex net/minecraft/class_1282
+  getDirectEntity ()Lnet/minecraft/world/entity/Entity; c method_5526
+  getEntity ()Lnet/minecraft/world/entity/Entity; d method_5529
+  getMsgId ()Ljava/lang/String; f method_5525
 net/minecraft/world/effect/MobEffectInstance cfm net/minecraft/class_1293
   getAmplifier ()I e method_5578
   getEffect ()Lnet/minecraft/core/Holder; c method_5579
@@ -281,6 +285,7 @@ net/minecraft/world/entity/LivingEntity chl net/minecraft/class_1309
   getActiveEffects ()Ljava/util/Collection; eW method_6026
   getAttribute (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance; h method_5996
   getHealth ()F eZ method_6032
+  getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource; fb method_6081
   getMainHandItem ()Lnet/minecraft/world/item/ItemStack; fx method_6047
   getMaxHealth ()F fq method_6063
   getUseItem ()Lnet/minecraft/world/item/ItemStack; gb method_6030
