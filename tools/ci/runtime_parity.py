@@ -63,7 +63,7 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
   runtime_parity.py live --harness <vigil-runtime-harness.exe> --work <dir> --tapes <dir>
 
 Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
-fallback names, tools/ci/probe_classes.py), vanilla and forge (every name as those games have it) and missing-<member class>; fault-<point> (a Java
+fallback names, tools/ci/probe_classes.py), vanilla, forge and fabric (every name as those games have it) and missing-<member class>; fault-<point> (a Java
 exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS);
 jni-<seed> (asked for by name) lets calls into Java fail all over the runtime, chosen by the seed
 (vigil-jni/src/plant.rs): what reaches the game then depends on the failures, so only the strict replay is
@@ -289,8 +289,8 @@ def run_probe(args, classes, script, variant, panic=None):
         code, stdout, stderr = -1, e.stdout or "", e.stderr or ""
     (run_dir / "java.out.txt").write_text(f"{stdout}\n--- stderr ---\n{stderr}", encoding="utf-8", errors="replace")
     events = out.read_text(encoding="utf-8").splitlines() if out.exists() else []
-    if variant == "vanilla":  # the stand-in says which screen it was given by its class's name
-        readable = {short: c.replace("/", ".") for c, short in probe_classes.read_names(variant)[0].items()}
+    if variant in probe_classes.RENAMES_CLASSES:  # the stand-in says which screen it was given by its class's name
+        readable = {short.replace("/", "."): c.replace("/", ".") for c, short in probe_classes.read_names(variant)[0].items()}
         events = [f"screen {readable.get(e[7:], e[7:])}" if e.startswith("screen ") else e for e in events]
     events = comparable(events)
     tapes = sorted((data / "tapes").glob("*.vtape")) if (data / "tapes").exists() else []
@@ -1174,7 +1174,7 @@ def cmd_gl(args):
 
 
 def gl_other_names(args, classes):
-    """The highlight in a game with other names (Vanilla, Forge): the same pixels and GL state as in Lunar Client."""
+    """The highlight in a game with other names (Vanilla, Forge, Fabric): the same pixels and GL state as in Lunar Client."""
     games = ["lunar", *probe_classes.GAMES]
     renamed = [variant_classes(args.work, classes, game)[0] for game in games]
     with ThreadPoolExecutor(len(games)) as pool:
