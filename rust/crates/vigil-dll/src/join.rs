@@ -18,6 +18,7 @@ const HOOKS: Hooks = Hooks {
     signal_launcher: || vigil_handshake::signal_launcher("Ready"),
     present_hook_slots: present::patched_slots,
     window_hook_active: input::is_reached,
+    game_window: input::window,
 };
 
 impl Runtime for Joined {
