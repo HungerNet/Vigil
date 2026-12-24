@@ -161,7 +161,9 @@ scene fail-reason-unbroken@1 480x340
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaaaaaaaa
 scene fail-reason-unicode@1 480x340
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -365,7 +367,9 @@ scene fail-reason-unbroken@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaa
 scene fail-reason-unicode@1.25 600x425
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -569,7 +573,9 @@ scene fail-reason-unbroken@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaaaa
 scene fail-reason-unicode@1.5 720x510
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -773,7 +779,9 @@ scene fail-reason-unbroken@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaaaaaa
 scene fail-reason-unicode@1.75 840x595
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
@@ -977,7 +985,9 @@ scene fail-reason-unbroken@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000
   button 1 386.000 282.000 64.000 32.000
-  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  wrap aaaaaa
 scene fail-reason-unicode@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 2 290.000 282.000 88.000 32.000

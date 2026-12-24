@@ -93,7 +93,7 @@ fn note_field(ctx: &mut Ctx<'_>, rc: Rect, owner: &str, stored: &[u8]) -> Option
         ctx.state.note_buffer = s(stored).into_owned();
     }
     let id = hash_id_seed("note-field", hash_id(owner));
-    text_field(ctx.ui, id, rc, &mut ctx.state.note_buffer, "Add a note (only you see it)", Icon::Edit, false, 300);
+    text_field(ctx.ui, id, rc, &mut ctx.state.note_buffer, "Add a note, only for you", Icon::Edit, false, 300);
     if ctx.ui.focus != id && ctx.state.note_buffer.as_bytes() != stored {
         return Some(ctx.state.note_buffer.as_bytes().to_vec());
     }
@@ -778,15 +778,17 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
         }
         cy += 30.0;
         if saved.is_empty() {
-            txta(
-                ctx.ui,
-                ty::CAPTION,
+            let ui = &mut *ctx.ui;
+            ui.fonts.draw_wrapped(
+                &mut ui.r,
+                &ty::CAPTION,
                 x,
                 cy,
+                iw,
                 "No saved profiles of this player. Save one from their profile's More menu.",
                 t.text_faint,
-                Align::Left,
-                iw,
+                2.0,
+                2,
             );
         } else {
             txt(ctx.ui, ty::OVERLINE, x, cy, "SAVED PROFILES", t.text_faint);

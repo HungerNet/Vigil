@@ -98,11 +98,11 @@ WORKFLOWS = {
     "settings-appearance": (
         ["--page", "settings", "--section", "appearance"],
         click(6, 910, 520)               # the Dusk theme
-        + click(14, 1067, 626)           # an accent
-        + click(22, 1200, 830)           # the blur slider
+        + click(14, 1067, 653)           # an accent
+        + click(22, 1200, 885)           # the blur slider
         + ["30 key 37", "32 key 37", "34 key 39 shift"]  # the focused slider by keyboard: steps away from
         #                                        # its ends (a step's size shows), then Shift: 10 steps
-        + click(40, 1230, 771),          # the interface scale (deferred until release)
+        + click(40, 1230, 807),          # the interface scale (deferred until release)
         [("settings.txt", "ui.theme = 6")],
     ),
     "settings-alerts": (

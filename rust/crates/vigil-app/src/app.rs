@@ -421,6 +421,7 @@ impl App {
         self.ui.flash_key = self.state.focus_setting.clone();
         self.ui.flash_at = self.state.focus_at;
         self.pull_alerts(e, h, in_game_hud);
+        self.ui.cut_text = self.shell.open;
         if self.shell.open {
             self.menu_key_at.get_or_insert(now_sec);
             self.draw_menu(h, e);
@@ -485,11 +486,11 @@ impl App {
                 overlays: &mut self.overlays,
                 version: &self.version,
             };
-            ctx.ui.drawing_overlay = true;
+            ctx.ui.draw_over(true);
             for o in overlays {
                 pages::draw_overlay(&mut ctx, o);
             }
-            ctx.ui.drawing_overlay = false;
+            ctx.ui.draw_over(false);
         }
         if let Some(snd) = self.records.pending_sound.take() {
             play(&self.settings, snd);
@@ -551,7 +552,7 @@ impl App {
             version: &self.version,
         };
         if ctx.state.onboarding_open && onboarding::window_away(ctx.state.onboarding_step) {
-            ctx.ui.modal = false;
+            ctx.ui.draw_behind(false);
             onboarding::draw_alert(&mut ctx, p * (1.0 - here));
         }
         handle_keys(&mut ctx);
@@ -589,7 +590,7 @@ impl App {
         ui.r.round_rect_stroke(win, t.radius_window, 1.0, t.border_strong);
 
         let overlay = self.state.search_open || self.state.onboarding_open;
-        self.ui.modal = overlay;
+        self.ui.draw_behind(overlay);
 
         let mut body = win;
         let rail = body.take_left(232.0);
@@ -672,7 +673,7 @@ impl App {
         ctx.ui.r.pop_alpha();
         ctx.ui.r.pop_clip();
 
-        ctx.ui.modal = false;
+        ctx.ui.draw_behind(false);
         if ctx.state.search_open {
             search::draw(&mut ctx, win);
         }
@@ -953,7 +954,7 @@ impl App {
 
     /// What the test harness compares between the two interfaces (`vigil_rs_ui_trace`; the C++ twin is
     /// `App::trace`): 1 the focus (the focused control and the focus order of the last frame), 2 the
-    /// search results for `arg`, 3 the navigation state, 4 the labels.
+    /// search results for `arg`, 3 the navigation state, 4 the labels, 5 the texts that did not fit (tools/ci/ui_cuts.py).
     pub fn trace(&mut self, h: &mut dyn Host, engine: Option<&Engine>, kind: u32, arg: &str) -> String {
         let mut out = String::new();
         match kind {
@@ -1004,6 +1005,20 @@ impl App {
                 out = self.labels(h, e);
                 if let Some(sb) = standby {
                     self.standby = Some(sb);
+                }
+            }
+            5 => {
+                for c in self.ui.fonts.cuts() {
+                    let r = c.rc;
+                    out += &format!(
+                        "{:?} {:.0} {:.0} {:.0} {:.0}|{}\n",
+                        c.layer,
+                        r.x,
+                        r.y,
+                        r.w,
+                        r.h,
+                        c.text.replace('\n', " / ")
+                    );
                 }
             }
             _ => {
