@@ -394,7 +394,8 @@ class Play:
             ("bridge", "bridge", "flatscaff", 6, 6, [hand + "white_wool"]),
             # (Haste: the server passes on a swing every 3 ticks instead of 4.)
             ("jump bridge", "jumpbridge", "keepy", 6, 10, ["effect give Dev2 minecraft:haste 15 1 true"]),
-            ("edges", "edges", "legitscaff", 6, 10, ["effect clear Dev2 minecraft:haste"]),
+            # (Six taps in a row must be seen as at most 2 ticks long. A tap of 2 that comes a tick late counts as 3, and the row begins anew: so more tries.)
+            ("edges", "edges", "legitscaff", 6, 20, ["effect clear Dev2 minecraft:haste"]),
             # (The server accepts 3 blocks more than a weapon has, for the sake of slow connections.)
             ("reach", "reach", "reach", 5, 8, ["sword"]),
         ]:
