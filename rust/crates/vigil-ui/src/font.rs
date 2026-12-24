@@ -9,7 +9,7 @@ mod tests;
 
 use crate::cpp::{clampf, maxf};
 use crate::draw::{Format, TextureId};
-use crate::gfx::{Color, Renderer};
+use crate::gfx::{Color, Rect, Renderer};
 use crate::truetype::{Shape, TrueType};
 use std::collections::{BTreeMap, HashMap};
 
@@ -360,10 +360,37 @@ fn font_data() -> Vec<&'static [u8]> {
     }
 }
 
+/// A text that did not fit where it was drawn, and was shortened with "…".
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cut {
+    /// All of it.
+    pub text: String,
+    /// Where the rest of it is on the screen, as far as it is to be seen.
+    pub rc: Rect,
+    pub layer: Layer,
+}
+
+/// What a text belongs to: whether the mouse reaches it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Layer {
+    #[default]
+    Page,
+    /// Behind the search or the introduction.
+    Behind,
+    /// An open list or window over the page.
+    Over,
+}
+
+/// More are not kept of one frame.
+const MOST_CUTS: usize = 200;
+
 /// The fonts (`Fonts`).
 #[derive(Debug)]
 pub struct Fonts {
     scale: f32,
+    /// This frame's shortened texts, for whoever asks with [`Fonts::note_cuts`].
+    cuts: Option<Vec<Cut>>,
+    pub layer: Layer,
     frame: u64,
     /// (Before `faces`: a font goes before what it was made with.)
     atlases: BTreeMap<(i32, i32), Atlas>,
@@ -381,7 +408,15 @@ impl Default for Fonts {
 
 impl Fonts {
     pub fn new() -> Fonts {
-        Fonts { scale: 1.0, frame: 1, atlases: BTreeMap::new(), faces: None, without_the_system: false }
+        Fonts {
+            scale: 1.0,
+            cuts: None,
+            layer: Layer::Page,
+            frame: 1,
+            atlases: BTreeMap::new(),
+            faces: None,
+            without_the_system: false,
+        }
     }
 
     /// Text as it looks on systems without GDI.
@@ -552,6 +587,7 @@ impl Fonts {
         if text.is_empty() || c.a <= 0.0 {
             return 0.0;
         }
+        let full = text;
         let clipped;
         let text = if max_width > 0.0 {
             clipped = self.ellipsize(s, text, max_width);
@@ -565,6 +601,10 @@ impl Fonts {
             x -= w * 0.5;
         } else if align == Align::Right {
             x -= w;
+        }
+        if text.len() != full.len() || text != full {
+            let h = self.line_height(s);
+            self.note_cut(r, Rect::new(x, y, w, h), full);
         }
         let k = self.atlas(s);
         let sc = self.scale;
@@ -604,6 +644,26 @@ impl Fonts {
         w
     }
 
+    /// Begins a new list of the texts that are shortened from now on.
+    pub fn note_cuts(&mut self) {
+        self.cuts.get_or_insert_default().clear();
+    }
+
+    pub fn cuts(&self) -> &[Cut] {
+        self.cuts.as_deref().unwrap_or_default()
+    }
+
+    fn note_cut(&mut self, r: &Renderer, rc: Rect, text: &str) {
+        let rc = rc.offset(r.offset_x(), r.offset_y()).intersect(&r.clip());
+        if let Some(cuts) = self.cuts.as_mut()
+            && cuts.len() < MOST_CUTS
+            && rc.w > 0.0
+            && rc.h > 0.0
+        {
+            cuts.push(Cut { text: text.to_string(), rc, layer: self.layer });
+        }
+    }
+
     /// Word-wraps into lines no wider than `max_w`.
     pub fn wrap(&mut self, s: &TextStyle, text: &str, max_w: f32) -> Vec<String> {
         let mut lines: Vec<Vec<u8>> = Vec::new();
@@ -613,6 +673,31 @@ impl Fonts {
         let flush_word = |fonts: &mut Fonts, line: &mut Vec<u8>, word: &mut Vec<u8>, lines: &mut Vec<Vec<u8>>| {
             if word.is_empty() {
                 return;
+            }
+            // A word that no line is wide enough for, such as a folder's path: broken, after a separator if there is one.
+            while word.len() > 1 && fonts.width(s, &str_of(word)) > max_w && max_w > 0.0 {
+                let whole = str_of(word);
+                let mut fits = 0;
+                let mut after_separator = 0;
+                for (at, ch) in whole.char_indices() {
+                    let end = at + ch.len_utf8();
+                    if at > 0 && fonts.width(s, &whole[..end]) > max_w {
+                        break;
+                    }
+                    fits = end;
+                    if matches!(ch, '\\' | '/' | '-' | '_' | '.' | ',') {
+                        after_separator = end;
+                    }
+                }
+                let end = if after_separator > 0 { after_separator } else { fits };
+                if end >= whole.len() {
+                    break;
+                }
+                if !line.is_empty() {
+                    lines.push(std::mem::take(line));
+                }
+                lines.push(whole.as_bytes()[..end].to_vec());
+                *word = whole.as_bytes()[end..].to_vec();
             }
             let candidate = if line.is_empty() {
                 word.clone()
@@ -665,8 +750,12 @@ impl Fonts {
         let mut yy = y;
         for (i, l) in lines.iter().enumerate() {
             if max_lines > 0 && i as i32 == max_lines - 1 && lines.len() > max_lines as usize {
+                // (One entry for all the lines, not one for the last.)
+                let cuts = self.cuts.take();
                 self.draw(r, s, x, yy, &format!("{l} \u{2026}"), c, Align::Left, w);
+                self.cuts = cuts;
                 yy += lh;
+                self.note_cut(r, Rect::new(x, y, w, yy - y - line_gap), text);
                 break;
             }
             self.draw(r, s, x, yy, l, c, Align::Left, 0.0);

@@ -622,7 +622,7 @@ fn choices(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
         0 => "Only the clearest cases: the fewest false alarms.",
         1 => "Recommended: tells you what is clear, with few false alarms.",
         2 => "Tells you sooner, with more false alarms.",
-        _ => "Your checks differ from each other. A choice here applies to all of them.",
+        _ => "Your checks differ. A choice here applies to all.",
     };
     txta(ui, ty::SMALL, cx, y + 42.0, words, t.text_muted, Align::Left, w - 150.0);
     y += 78.0;

@@ -180,7 +180,7 @@
       "step": 0,
       "decimals": 2,
       "unit": "",
-      "tooltip": "Uses the lifetime counters Bed Wars announces (\"final #23,835\", \"bed #21,362\") to find candidate accounts for nicked players. Requires your own Bordic API key.",
+      "tooltip": "Works on Hypixel only: uses the lifetime counters Bed Wars announces (\"final #23,835\", \"bed #21,362\") to find candidate accounts for nicked players. Requires your own Bordic API key.",
       "group": "Identity",
       "advanced": false
     },
@@ -194,7 +194,7 @@
       "step": 0,
       "decimals": 2,
       "unit": "",
-      "tooltip": "Your personal key for the number denicker. Stored only in Vigil's configuration file and sent only to Bordic.",
+      "tooltip": "Your personal key for the number denicker (Hypixel only). Stored only in Vigil's configuration file and sent only to Bordic.",
       "group": "Identity",
       "advanced": false
     },

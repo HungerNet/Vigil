@@ -233,6 +233,25 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_left_of_a_clip_outside_of_the_one_around_it() {
+        // At a size at which their edges lie between two pixels.
+        for inner in [Rect::new(10.0, 60.0, 20.0, 8.0), Rect::new(60.0, 10.0, 8.0, 20.0)] {
+            let soft = Soft::new(200, 200);
+            soft.canvas().clear([20, 30, 40, 255]);
+            let mut r = Renderer::with_backend(Box::new(soft.clone()));
+            r.begin(200, 200, 1.37, true);
+            r.push_clip(Rect::new(0.0, 0.0, 50.5, 50.5));
+            r.push_clip(inner);
+            r.rect(inner, Color::new(1.0, 0.0, 0.0, 1.0));
+            r.pop_clip();
+            r.pop_clip();
+            r.end();
+            let drawn = soft.canvas().read().chunks_exact(4).filter(|p| p[..3] != [20, 30, 40]).count();
+            assert_eq!(drawn, 0, "{inner:?}");
+        }
+    }
+
+    #[test]
     fn a_clip_cuts_places_colors_and_textures() {
         let square = [corner(0.0, 0.0), corner(10.0, 0.0), corner(10.0, 10.0), corner(0.0, 10.0)];
         let clip = |x, y, w, h| Some(Clip { x, y, w, h });

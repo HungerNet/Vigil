@@ -1,6 +1,6 @@
 # Built-in themes, higher contrast, blends, Custom themes, hsv, accents (bits; VigilUiFixtures generate)
 count 9
-theme builtin:0 "Midnight" "Ink graphite, iris accent, frosted backdrop" light 0
+theme builtin:0 "Midnight" "Graphite with an iris accent" light 0
 backdropTint 3ca0a0a1 3ce0e0e1 3d30b0b1 3f147ae1
 windowTop 3d989899 3db8b8b9 3e088889 3f800000
 windowBottom 3d60e0e1 3d888889 3db8b8b9 3f800000
@@ -48,7 +48,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme builtin:1 "Vesper" "Warm espresso and candle gold — the vigil light" light 0
+theme builtin:1 "Vesper" "Warm espresso and candle gold" light 0
 backdropTint 3d40c0c1 3d008081 3c808081 3f0f5c29
 windowTop 3dd0d0d1 3db0b0b1 3d909091 3f800000
 windowBottom 3d909091 3d70f0f1 3d40c0c1 3f800000
@@ -96,7 +96,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme builtin:2 "Obsidian" "True black, hairlines, no shadows — maximum contrast" light 0
+theme builtin:2 "Obsidian" "True black, no shadows" light 0
 backdropTint 00000000 00000000 00000000 3f3d70a4
 windowTop 3ca0a0a1 3ca0a0a1 3ca0a0a1 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -144,7 +144,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme builtin:3 "Glacier" "Cool paper tones and deep iris — a light workspace" light 1
+theme builtin:3 "Glacier" "Light: cool paper, deep iris" light 1
 backdropTint 3f69e9ea 3f6dedee 3f73f3f4 3f1eb852
 windowTop 3f7afafb 3f7bfbfc 3f7cfcfd 3f800000
 windowBottom 3f73f3f4 3f75f5f6 3f78f8f9 3f800000
@@ -192,7 +192,7 @@ sev:42aa0000 3f52d2d3 3ea2a2a3 3e7cfcfd 3f800000
 sev:42b90000 3f4e4e4e 3e818182 3e56d6d7 3f800000
 sev:42c80000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
 sev:42f00000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
-theme builtin:4 "Aurora" "Deep blue-violet depth with a cyan signal" light 0
+theme builtin:4 "Aurora" "Blue-violet, a cyan signal" light 0
 backdropTint 3d008081 3d008081 3dd0d0d1 3f0ccccd
 windowTop 3db8b8b9 3dd8d8d9 3e68e8e9 3f800000
 windowBottom 3d40c0c1 3d60e0e1 3e008081 3f800000
@@ -240,7 +240,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme builtin:5 "Verdant" "Forest floor and a fresh chartreuse signal" light 0
+theme builtin:5 "Verdant" "Forest green and chartreuse" light 0
 backdropTint 3ca0a0a1 3d20a0a1 3ce0e0e1 3f19999a
 windowTop 3d989899 3dd8d8d9 3db0b0b1 3f800000
 windowBottom 3d40c0c1 3d909091 3d70f0f1 3f800000
@@ -288,7 +288,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme builtin:6 "Dusk" "Twilight plum with a peach horizon" light 0
+theme builtin:6 "Dusk" "Plum with a peach horizon" light 0
 backdropTint 3d30b0b1 3cc0c0c1 3d40c0c1 3f147ae1
 windowTop 3df8f8f9 3db8b8b9 3e088889 3f800000
 windowBottom 3da8a8a9 3d70f0f1 3db8b8b9 3f800000
@@ -336,7 +336,7 @@ sev:42aa0000 3f800000 3ef8f8f9 3ef8f8f9 3f800000
 sev:42b90000 3f787878 3ec6c6c7 3edadadb 3f800000
 sev:42c80000 3f70f0f1 3e949495 3ebcbcbd 3f800000
 sev:42f00000 3f70f0f1 3e949495 3ebcbcbd 3f800000
-theme builtin:7 "Paper" "Warm editorial paper, ink and vermilion" light 1
+theme builtin:7 "Paper" "Light: warm paper, vermilion" light 1
 backdropTint 3f6feff0 3f69e9ea 3f5ededf 3f28f5c3
 windowTop 3f7bfbfc 3f78f8f9 3f72f2f3 3f800000
 windowBottom 3f75f5f6 3f70f0f1 3f67e7e8 3f800000
@@ -384,7 +384,7 @@ sev:42aa0000 3f44c4c5 3e8e8e8f 3e38b8b9 3f800000
 sev:42b90000 3f33b3b4 3e4eced0 3e1a9a9b 3f800000
 sev:42c80000 3f22a2a3 3e008081 3df8f8f9 3f800000
 sev:42f00000 3f22a2a3 3e008081 3df8f8f9 3f800000
-theme builtin:8 "Signal" "High contrast for clarity and accessibility" light 0
+theme builtin:8 "Signal" "High contrast, easy to read" light 0
 backdropTint 00000000 00000000 00000000 3f5c28f6
 windowTop 00000000 00000000 00000000 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -432,7 +432,7 @@ sev:42aa0000 3f800000 3f0a8a8b 00000000 3f800000
 sev:42b90000 3f800000 3eb7b7b8 3e2aaaab 3f800000
 sev:42c80000 3f800000 3e34b4b4 3eaaaaab 3f800000
 sev:42f00000 3f800000 3e34b4b4 3eaaaaab 3f800000
-theme contrast:0 "Midnight" "Ink graphite, iris accent, frosted backdrop" light 0
+theme contrast:0 "Midnight" "Graphite with an iris accent" light 0
 backdropTint 3ca0a0a1 3ce0e0e1 3d30b0b1 3f147ae1
 windowTop 3d989899 3db8b8b9 3e088889 3f800000
 windowBottom 3d60e0e1 3d888889 3db8b8b9 3f800000
@@ -480,7 +480,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme contrast:1 "Vesper" "Warm espresso and candle gold — the vigil light" light 0
+theme contrast:1 "Vesper" "Warm espresso and candle gold" light 0
 backdropTint 3d40c0c1 3d008081 3c808081 3f0f5c29
 windowTop 3dd0d0d1 3db0b0b1 3d909091 3f800000
 windowBottom 3d909091 3d70f0f1 3d40c0c1 3f800000
@@ -528,7 +528,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme contrast:2 "Obsidian" "True black, hairlines, no shadows — maximum contrast" light 0
+theme contrast:2 "Obsidian" "True black, no shadows" light 0
 backdropTint 00000000 00000000 00000000 3f3d70a4
 windowTop 3ca0a0a1 3ca0a0a1 3ca0a0a1 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -576,7 +576,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme contrast:3 "Glacier" "Cool paper tones and deep iris — a light workspace" light 1
+theme contrast:3 "Glacier" "Light: cool paper, deep iris" light 1
 backdropTint 3f69e9ea 3f6dedee 3f73f3f4 3f1eb852
 windowTop 3f7afafb 3f7bfbfc 3f7cfcfd 3f800000
 windowBottom 3f73f3f4 3f75f5f6 3f78f8f9 3f800000
@@ -624,7 +624,7 @@ sev:42aa0000 3f52d2d3 3ea2a2a3 3e7cfcfd 3f800000
 sev:42b90000 3f4e4e4e 3e818182 3e56d6d7 3f800000
 sev:42c80000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
 sev:42f00000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
-theme contrast:4 "Aurora" "Deep blue-violet depth with a cyan signal" light 0
+theme contrast:4 "Aurora" "Blue-violet, a cyan signal" light 0
 backdropTint 3d008081 3d008081 3dd0d0d1 3f0ccccd
 windowTop 3db8b8b9 3dd8d8d9 3e68e8e9 3f800000
 windowBottom 3d40c0c1 3d60e0e1 3e008081 3f800000
@@ -672,7 +672,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme contrast:5 "Verdant" "Forest floor and a fresh chartreuse signal" light 0
+theme contrast:5 "Verdant" "Forest green and chartreuse" light 0
 backdropTint 3ca0a0a1 3d20a0a1 3ce0e0e1 3f19999a
 windowTop 3d989899 3dd8d8d9 3db0b0b1 3f800000
 windowBottom 3d40c0c1 3d909091 3d70f0f1 3f800000
@@ -720,7 +720,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme contrast:6 "Dusk" "Twilight plum with a peach horizon" light 0
+theme contrast:6 "Dusk" "Plum with a peach horizon" light 0
 backdropTint 3d30b0b1 3cc0c0c1 3d40c0c1 3f147ae1
 windowTop 3df8f8f9 3db8b8b9 3e088889 3f800000
 windowBottom 3da8a8a9 3d70f0f1 3db8b8b9 3f800000
@@ -768,7 +768,7 @@ sev:42aa0000 3f800000 3ef8f8f9 3ef8f8f9 3f800000
 sev:42b90000 3f787878 3ec6c6c7 3edadadb 3f800000
 sev:42c80000 3f70f0f1 3e949495 3ebcbcbd 3f800000
 sev:42f00000 3f70f0f1 3e949495 3ebcbcbd 3f800000
-theme contrast:7 "Paper" "Warm editorial paper, ink and vermilion" light 1
+theme contrast:7 "Paper" "Light: warm paper, vermilion" light 1
 backdropTint 3f6feff0 3f69e9ea 3f5ededf 3f28f5c3
 windowTop 3f7bfbfc 3f78f8f9 3f72f2f3 3f800000
 windowBottom 3f75f5f6 3f70f0f1 3f67e7e8 3f800000
@@ -816,7 +816,7 @@ sev:42aa0000 3f44c4c5 3e8e8e8f 3e38b8b9 3f800000
 sev:42b90000 3f33b3b4 3e4eced0 3e1a9a9b 3f800000
 sev:42c80000 3f22a2a3 3e008081 3df8f8f9 3f800000
 sev:42f00000 3f22a2a3 3e008081 3df8f8f9 3f800000
-theme contrast:8 "Signal" "High contrast for clarity and accessibility" light 0
+theme contrast:8 "Signal" "High contrast, easy to read" light 0
 backdropTint 00000000 00000000 00000000 3f5c28f6
 windowTop 00000000 00000000 00000000 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -864,7 +864,7 @@ sev:42aa0000 3f800000 3f0a8a8b 00000000 3f800000
 sev:42b90000 3f800000 3eb7b7b8 3e2aaaab 3f800000
 sev:42c80000 3f800000 3e34b4b4 3eaaaaab 3f800000
 sev:42f00000 3f800000 3e34b4b4 3eaaaaab 3f800000
-theme blend:0:1:be4ccccd "Vesper" "Warm espresso and candle gold — the vigil light" light 0
+theme blend:0:1:be4ccccd "Vesper" "Warm espresso and candle gold" light 0
 backdropTint 3ca0a0a1 3ce0e0e1 3d30b0b1 3f147ae1
 windowTop 3d989899 3db8b8b9 3e088889 3f800000
 windowBottom 3d60e0e1 3d888889 3db8b8b9 3f800000
@@ -912,7 +912,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:0:1:00000000 "Vesper" "Warm espresso and candle gold — the vigil light" light 0
+theme blend:0:1:00000000 "Vesper" "Warm espresso and candle gold" light 0
 backdropTint 3ca0a0a1 3ce0e0e1 3d30b0b1 3f147ae1
 windowTop 3d989899 3db8b8b9 3e088889 3f800000
 windowBottom 3d60e0e1 3d888889 3db8b8b9 3f800000
@@ -960,7 +960,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:0:1:3ebd70a4 "Vesper" "Warm espresso and candle gold — the vigil light" light 0
+theme blend:0:1:3ebd70a4 "Vesper" "Warm espresso and candle gold" light 0
 backdropTint 3cf3d51e 3cecc3ce 3d071673 3f1295ea
 windowTop 3dad65b8 3db5bffe 3de1855d 3f800000
 windowBottom 3d78a6bc 3d829712 3d9808ad 3f800000
@@ -1008,7 +1008,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:0:1:3f000000 "Vesper" "Warm espresso and candle gold — the vigil light" light 0
+theme blend:0:1:3f000000 "Vesper" "Warm espresso and candle gold" light 0
 backdropTint 3d088889 3cf0f0f2 3cf0f0f2 3f11eb85
 windowTop 3db4b4b5 3db4b4b5 3dd0d0d2 3f800000
 windowBottom 3d808081 3d808081 3d8c8c8d 3f800000
@@ -1056,7 +1056,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:0:1:3f6b851f "Vesper" "Warm espresso and candle gold — the vigil light" light 0
+theme blend:0:1:3f6b851f "Vesper" "Warm espresso and candle gold" light 0
 backdropTint 3d37c200 3cfe6f14 3c927e03 3f0fc504
 windowTop 3dcc5170 3db1552c 3d9ad84a 3f800000
 windowBottom 3d8dfea3 3d7382df 3d4ee35e 3f800000
@@ -1104,7 +1104,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:0:1:3f800000 "Vesper" "Warm espresso and candle gold — the vigil light" light 0
+theme blend:0:1:3f800000 "Vesper" "Warm espresso and candle gold" light 0
 backdropTint 3d40c0c1 3d008081 3c808081 3f0f5c29
 windowTop 3dd0d0d1 3db0b0b1 3d909091 3f800000
 windowBottom 3d909091 3d70f0f1 3d40c0c1 3f800000
@@ -1152,7 +1152,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:1:2:be4ccccd "Obsidian" "True black, hairlines, no shadows — maximum contrast" light 0
+theme blend:1:2:be4ccccd "Obsidian" "True black, no shadows" light 0
 backdropTint 3d40c0c1 3d008081 3c808081 3f0f5c29
 windowTop 3dd0d0d1 3db0b0b1 3d909091 3f800000
 windowBottom 3d909091 3d70f0f1 3d40c0c1 3f800000
@@ -1200,7 +1200,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:1:2:00000000 "Obsidian" "True black, hairlines, no shadows — maximum contrast" light 0
+theme blend:1:2:00000000 "Obsidian" "True black, no shadows" light 0
 backdropTint 3d40c0c1 3d008081 3c808081 3f0f5c29
 windowTop 3dd0d0d1 3db0b0b1 3d909091 3f800000
 windowBottom 3d909091 3d70f0f1 3d40c0c1 3f800000
@@ -1248,7 +1248,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:1:2:3ebd70a4 "Obsidian" "True black, hairlines, no shadows — maximum contrast" light 0
+theme blend:1:2:3ebd70a4 "Obsidian" "True black, no shadows" light 0
 backdropTint 3cf2de64 3ca1e998 3c21e998 3f2068dc
 windowTop 3d926974 3d7c5882 3d53de1c 3f800000
 windowBottom 3d3626cb 3d17cafe 3cf2de64 3f800000
@@ -1296,7 +1296,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:1:2:3f000000 "Obsidian" "True black, hairlines, no shadows — maximum contrast" light 0
+theme blend:1:2:3f000000 "Obsidian" "True black, no shadows" light 0
 backdropTint 3cc0c0c1 3c808081 3c008081 3f266666
 windowTop 3d78f8f9 3d58d8d9 3d38b8b9 3f800000
 windowBottom 3d109091 3cf0f0f1 3cc0c0c1 3f800000
@@ -1344,7 +1344,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:1:2:3f6b851f "Obsidian" "True black, hairlines, no shadows — maximum contrast" light 0
+theme blend:1:2:3f6b851f "Obsidian" "True black, no shadows" light 0
 backdropTint 3b76b940 3b247b88 3aa47b88 3f39c0ec
 windowTop 3cd69928 3ccc5170 3cc209b6 3f800000
 windowBottom 3bb90af0 3b9a33c8 3b76b940 3f800000
@@ -1392,7 +1392,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:1:2:3f800000 "Obsidian" "True black, hairlines, no shadows — maximum contrast" light 0
+theme blend:1:2:3f800000 "Obsidian" "True black, no shadows" light 0
 backdropTint 00000000 00000000 00000000 3f3d70a4
 windowTop 3ca0a0a0 3ca0a0a0 3ca0a0a0 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -1440,7 +1440,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:2:3:be4ccccd "Glacier" "Cool paper tones and deep iris — a light workspace" light 0
+theme blend:2:3:be4ccccd "Glacier" "Light: cool paper, deep iris" light 0
 backdropTint 00000000 00000000 00000000 3f3d70a4
 windowTop 3ca0a0a1 3ca0a0a1 3ca0a0a1 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -1488,7 +1488,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:2:3:00000000 "Glacier" "Cool paper tones and deep iris — a light workspace" light 0
+theme blend:2:3:00000000 "Glacier" "Light: cool paper, deep iris" light 0
 backdropTint 00000000 00000000 00000000 3f3d70a4
 windowTop 3ca0a0a1 3ca0a0a1 3ca0a0a1 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -1536,7 +1536,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:2:3:3ebd70a4 "Glacier" "Cool paper tones and deep iris — a light workspace" light 0
+theme blend:2:3:3ebd70a4 "Glacier" "Light: cool paper, deep iris" light 0
 backdropTint 3ead189e 3eb01159 3eb48672 3f3212d8
 windowTop 3ec00cda 3ec0cb09 3ec18937 3f800000
 windowBottom 3eb48672 3eb602d0 3eb83d5c 3f800000
@@ -1584,7 +1584,7 @@ sev:42aa0000 3f65cc33 3ed17029 3eb4e2f8 3f800000
 sev:42b90000 3f60a5c4 3ea8162b 3e9b7cc5 3f800000
 sev:42c80000 3f5b7f56 3e7d785a 3e821692 3f800000
 sev:42f00000 3f5b7f56 3e7d785a 3e821692 3f800000
-theme blend:2:3:3f000000 "Glacier" "Cool paper tones and deep iris — a light workspace" light 1
+theme blend:2:3:3f000000 "Glacier" "Light: cool paper, deep iris" light 1
 backdropTint 3ee9e9ea 3eededee 3ef3f3f4 3f2e147b
 windowTop 3f000000 3f008081 3f010101 3f800000
 windowBottom 3ef3f3f4 3ef5f5f6 3ef8f8f9 3f800000
@@ -1632,7 +1632,7 @@ sev:42aa0000 3f61e1e2 3ec7c7c8 3ea9a9aa 3f800000
 sev:42b90000 3f5cdcdd 3ea02020 3e919192 3f800000
 sev:42c80000 3f57d7d8 3e70f0f2 3e72f2f4 3f800000
 sev:42f00000 3f57d7d8 3e70f0f2 3e72f2f4 3f800000
-theme blend:2:3:3f6b851f "Glacier" "Cool paper tones and deep iris — a light workspace" light 1
+theme blend:2:3:3f6b851f "Glacier" "Light: cool paper, deep iris" light 1
 backdropTint 3f57335d 3f5ae523 3f606fcc 3f212d77
 windowTop 3f674db4 3f683a26 3f692698 3f800000
 windowBottom 3f606fcc 3f6248af 3f650e04 3f800000
@@ -1680,7 +1680,7 @@ sev:42aa0000 3f553ba2 3ea8941a 3e8566ae 3f800000
 sev:42b90000 3f50a28e 3e8667b0 3e630c02 3f800000
 sev:42c80000 3f4c097a 3e48768b 3e3b4aa7 3f800000
 sev:42f00000 3f4c097a 3e48768b 3e3b4aa7 3f800000
-theme blend:2:3:3f800000 "Glacier" "Cool paper tones and deep iris — a light workspace" light 1
+theme blend:2:3:3f800000 "Glacier" "Light: cool paper, deep iris" light 1
 backdropTint 3f69e9ea 3f6dedee 3f73f3f4 3f1eb852
 windowTop 3f7afafb 3f7bfbfc 3f7cfcfd 3f800000
 windowBottom 3f73f3f4 3f75f5f6 3f78f8f9 3f800000
@@ -1728,7 +1728,7 @@ sev:42aa0000 3f52d2d3 3ea2a2a3 3e7cfcfd 3f800000
 sev:42b90000 3f4e4e4e 3e818182 3e56d6d7 3f800000
 sev:42c80000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
 sev:42f00000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
-theme blend:3:4:be4ccccd "Aurora" "Deep blue-violet depth with a cyan signal" light 1
+theme blend:3:4:be4ccccd "Aurora" "Blue-violet, a cyan signal" light 1
 backdropTint 3f69e9ea 3f6dedee 3f73f3f4 3f1eb852
 windowTop 3f7afafb 3f7bfbfc 3f7cfcfd 3f800000
 windowBottom 3f73f3f4 3f75f5f6 3f78f8f9 3f800000
@@ -1776,7 +1776,7 @@ sev:42aa0000 3f52d2d3 3ea2a2a3 3e7cfcfd 3f800000
 sev:42b90000 3f4e4e4e 3e818182 3e56d6d7 3f800000
 sev:42c80000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
 sev:42f00000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
-theme blend:3:4:00000000 "Aurora" "Deep blue-violet depth with a cyan signal" light 1
+theme blend:3:4:00000000 "Aurora" "Blue-violet, a cyan signal" light 1
 backdropTint 3f69e9ea 3f6dedee 3f73f3f4 3f1eb852
 windowTop 3f7afafb 3f7bfbfc 3f7cfcfd 3f800000
 windowBottom 3f73f3f4 3f75f5f6 3f78f8f9 3f800000
@@ -1824,7 +1824,7 @@ sev:42aa0000 3f52d2d3 3ea2a2a3 3e7cfcfd 3f800000
 sev:42b90000 3f4e4e4e 3e818182 3e56d6d7 3f800000
 sev:42c80000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
 sev:42f00000 3f49c9ca 3e40c0c1 3e30b0b1 3f800000
-theme blend:3:4:3ebd70a4 "Aurora" "Deep blue-violet depth with a cyan signal" light 1
+theme blend:3:4:3ebd70a4 "Aurora" "Blue-violet, a cyan signal" light 1
 backdropTint 3f165656 3f18ddfc 3f23591c 3f1816f0
 windowTop 3f26a938 3f28c780 3f34ed3f 3f800000
 windowBottom 3f1e25d4 3f2027d6 3f28bd38 3f800000
@@ -1872,7 +1872,7 @@ sev:42aa0000 3f5df791 3ebe1f67 3e9e705c 3f800000
 sev:42b90000 3f5913f6 3e982a16 3e87a65f 3f800000
 sev:42c80000 3f54305a 3e646989 3e61b8c4 3f800000
 sev:42f00000 3f54305a 3e646989 3e61b8c4 3f800000
-theme blend:3:4:3f000000 "Aurora" "Deep blue-violet depth with a cyan signal" light 0
+theme blend:3:4:3f000000 "Aurora" "Blue-violet, a cyan signal" light 0
 backdropTint 3ef1f1f2 3ef5f5f6 3f070707 3f15c290
 windowTop 3f090909 3f0b8b8c 3f1b9b9c 3f800000
 windowBottom 3f000000 3f020202 3f0c8c8c 3f800000
@@ -1920,7 +1920,7 @@ sev:42aa0000 3f61e1e2 3ec7c7c8 3ea9a9aa 3f800000
 sev:42b90000 3f5cdcdd 3ea02020 3e919192 3f800000
 sev:42c80000 3f57d7d8 3e70f0f2 3e72f2f4 3f800000
 sev:42f00000 3f57d7d8 3e70f0f2 3e72f2f4 3f800000
-theme blend:3:4:3f6b851f "Aurora" "Deep blue-violet depth with a cyan signal" light 0
+theme blend:3:4:3f6b851f "Aurora" "Blue-violet, a cyan signal" light 0
 backdropTint 3dd0d0d0 3dd362c0 3e2e1ec0 3f0e3bcd
 windowTop 3e254920 3e346274 3e939dda 3f800000
 windowBottom 3df4cbd0 3e026df0 3e45e49c 3f800000
@@ -1968,7 +1968,7 @@ sev:42aa0000 3f6e8822 3ee6fb76 3ecdeca5 3f800000
 sev:42b90000 3f69172c 3eb9d891 3eb19d22 3f800000
 sev:42c80000 3f63a636 3e8cb5ac 3e954da0 3f800000
 sev:42f00000 3f63a636 3e8cb5ac 3e954da0 3f800000
-theme blend:3:4:3f800000 "Aurora" "Deep blue-violet depth with a cyan signal" light 0
+theme blend:3:4:3f800000 "Aurora" "Blue-violet, a cyan signal" light 0
 backdropTint 3d008080 3d008080 3dd0d0d0 3f0ccccd
 windowTop 3db8b8b8 3dd8d8d8 3e68e8e8 3f800000
 windowBottom 3d40c0c0 3d60e0e0 3e008080 3f800000
@@ -2016,7 +2016,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:4:5:be4ccccd "Verdant" "Forest floor and a fresh chartreuse signal" light 0
+theme blend:4:5:be4ccccd "Verdant" "Forest green and chartreuse" light 0
 backdropTint 3d008081 3d008081 3dd0d0d1 3f0ccccd
 windowTop 3db8b8b9 3dd8d8d9 3e68e8e9 3f800000
 windowBottom 3d40c0c1 3d60e0e1 3e008081 3f800000
@@ -2064,7 +2064,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:4:5:00000000 "Verdant" "Forest floor and a fresh chartreuse signal" light 0
+theme blend:4:5:00000000 "Verdant" "Forest green and chartreuse" light 0
 backdropTint 3d008081 3d008081 3dd0d0d1 3f0ccccd
 windowTop 3db8b8b9 3dd8d8d9 3e68e8e9 3f800000
 windowBottom 3d40c0c1 3d60e0e1 3e008081 3f800000
@@ -2112,7 +2112,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:4:5:3ebd70a4 "Verdant" "Forest floor and a fresh chartreuse signal" light 0
+theme blend:4:5:3ebd70a4 "Verdant" "Forest green and chartreuse" light 0
 backdropTint 3cdd583a 3d0c636e 3d985aea 3f118938
 windowTop 3dacd5cc 3dd8d8d9 3e336bbe 3f800000
 windowBottom 3d40c0c1 3d78a6bc 3dce7c92 3f800000
@@ -2160,7 +2160,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:4:5:3f000000 "Verdant" "Forest floor and a fresh chartreuse signal" light 0
+theme blend:4:5:3f000000 "Verdant" "Forest green and chartreuse" light 0
 backdropTint 3cd0d0d2 3d109091 3d848484 3f133334
 windowTop 3da8a8a9 3dd8d8d9 3e20a0a1 3f800000
 windowBottom 3d40c0c1 3d808081 3dbcbcbd 3f800000
@@ -2208,7 +2208,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:4:5:3f6b851f "Verdant" "Forest floor and a fresh chartreuse signal" light 0
+theme blend:4:5:3f6b851f "Verdant" "Forest green and chartreuse" light 0
 backdropTint 3ca8566b 3d1e0eb3 3d08dac6 3f189375
 windowTop 3d9b2a87 3dd8d8d9 3dc7d210 3f800000
 windowBottom 3d40c0c1 3d8dfea3 3d8364ac 3f800000
@@ -2256,7 +2256,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:4:5:3f800000 "Verdant" "Forest floor and a fresh chartreuse signal" light 0
+theme blend:4:5:3f800000 "Verdant" "Forest green and chartreuse" light 0
 backdropTint 3ca0a0a1 3d20a0a1 3ce0e0e0 3f19999a
 windowTop 3d989899 3dd8d8d9 3db0b0b2 3f800000
 windowBottom 3d40c0c1 3d909091 3d70f0f0 3f800000
@@ -2304,7 +2304,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:5:6:be4ccccd "Dusk" "Twilight plum with a peach horizon" light 0
+theme blend:5:6:be4ccccd "Dusk" "Plum with a peach horizon" light 0
 backdropTint 3ca0a0a1 3d20a0a1 3ce0e0e1 3f19999a
 windowTop 3d989899 3dd8d8d9 3db0b0b1 3f800000
 windowBottom 3d40c0c1 3d909091 3d70f0f1 3f800000
@@ -2352,7 +2352,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:5:6:00000000 "Dusk" "Twilight plum with a peach horizon" light 0
+theme blend:5:6:00000000 "Dusk" "Plum with a peach horizon" light 0
 backdropTint 3ca0a0a1 3d20a0a1 3ce0e0e1 3f19999a
 windowTop 3d989899 3dd8d8d9 3db0b0b1 3f800000
 windowBottom 3d40c0c1 3d909091 3d70f0f1 3f800000
@@ -2400,7 +2400,7 @@ sev:42aa0000 3f70f0f1 3eececed 3ed4d4d5 3f800000
 sev:42b90000 3f6b6b6c 3ebebebf 3eb7b7b8 3f800000
 sev:42c80000 3f65e5e6 3e909091 3e9a9a9b 3f800000
 sev:42f00000 3f65e5e6 3e909091 3e9a9a9b 3f800000
-theme blend:5:6:3ebd70a4 "Dusk" "Twilight plum with a peach horizon" light 0
+theme blend:5:6:3ebd70a4 "Dusk" "Plum with a peach horizon" light 0
 backdropTint 3ce7f230 3d08dac6 3d0e27c2 3f17b4a2
 windowTop 3dbc4160 3dccf5ec 3dd45979 3f800000
 windowBottom 3d763dec 3d87a65f 3d903e53 3f800000
@@ -2448,7 +2448,7 @@ sev:42aa0000 3f768350 3ef16206 3ee23420 3f800000
 sev:42b90000 3f703f9c 3ec1b77a 3ec4b7ec 3f800000
 sev:42c80000 3f69fbe8 3e920cef 3ea73bb7 3f800000
 sev:42f00000 3f69fbe8 3e920cef 3ea73bb7 3f800000
-theme blend:5:6:3f000000 "Dusk" "Twilight plum with a peach horizon" light 0
+theme blend:5:6:3f000000 "Dusk" "Plum with a peach horizon" light 0
 backdropTint 3d008081 3d008081 3d189899 3f170a3e
 windowTop 3dc8c8c9 3dc8c8c9 3de0e0e2 3f800000
 windowBottom 3d848485 3d848485 3d989899 3f800000
@@ -2496,7 +2496,7 @@ sev:42aa0000 3f787878 3ef2f2f3 3ee6e6e7 3f800000
 sev:42b90000 3f71f1f2 3ec2c2c3 3ec9494a 3f800000
 sev:42c80000 3f6b6b6c 3e929293 3eababac 3f800000
 sev:42f00000 3f6b6b6c 3e929293 3eababac 3f800000
-theme blend:5:6:3f6b851f "Dusk" "Twilight plum with a peach horizon" light 0
+theme blend:5:6:3f6b851f "Dusk" "Plum with a peach horizon" light 0
 backdropTint 3d28fae7 3ccb087a 3d3a53ee 3f14e3bd
 windowTop 3df1432f 3dbb4aa7 3e04ada4 3f800000
 windowBottom 3da2e052 3d74cbd6 3db394dd 3f800000
@@ -2544,7 +2544,7 @@ sev:42aa0000 3f7ecb98 3ef80240 3ef614cd 3f800000
 sev:42b90000 3f776d30 3ec6224c 3ed80b3e 3f800000
 sev:42c80000 3f700ec7 3e944257 3eba01b0 3f800000
 sev:42f00000 3f700ec7 3e944257 3eba01b0 3f800000
-theme blend:5:6:3f800000 "Dusk" "Twilight plum with a peach horizon" light 0
+theme blend:5:6:3f800000 "Dusk" "Plum with a peach horizon" light 0
 backdropTint 3d30b0b1 3cc0c0c1 3d40c0c1 3f147ae1
 windowTop 3df8f8f9 3db8b8b9 3e088889 3f800000
 windowBottom 3da8a8a9 3d70f0f1 3db8b8b9 3f800000
@@ -2592,7 +2592,7 @@ sev:42aa0000 3f800000 3ef8f8f9 3ef8f8f9 3f800000
 sev:42b90000 3f787878 3ec6c6c7 3edadadb 3f800000
 sev:42c80000 3f70f0f1 3e949495 3ebcbcbd 3f800000
 sev:42f00000 3f70f0f1 3e949495 3ebcbcbd 3f800000
-theme blend:6:7:be4ccccd "Paper" "Warm editorial paper, ink and vermilion" light 0
+theme blend:6:7:be4ccccd "Paper" "Light: warm paper, vermilion" light 0
 backdropTint 3d30b0b1 3cc0c0c1 3d40c0c1 3f147ae1
 windowTop 3df8f8f9 3db8b8b9 3e088889 3f800000
 windowBottom 3da8a8a9 3d70f0f1 3db8b8b9 3f800000
@@ -2640,7 +2640,7 @@ sev:42aa0000 3f800000 3ef8f8f9 3ef8f8f9 3f800000
 sev:42b90000 3f787878 3ec6c6c7 3edadadb 3f800000
 sev:42c80000 3f70f0f1 3e949495 3ebcbcbd 3f800000
 sev:42f00000 3f70f0f1 3e949495 3ebcbcbd 3f800000
-theme blend:6:7:00000000 "Paper" "Warm editorial paper, ink and vermilion" light 0
+theme blend:6:7:00000000 "Paper" "Light: warm paper, vermilion" light 0
 backdropTint 3d30b0b1 3cc0c0c1 3d40c0c1 3f147ae1
 windowTop 3df8f8f9 3db8b8b9 3e088889 3f800000
 windowBottom 3da8a8a9 3d70f0f1 3db8b8b9 3f800000
@@ -2688,7 +2688,7 @@ sev:42aa0000 3f800000 3ef8f8f9 3ef8f8f9 3f800000
 sev:42b90000 3f787878 3ec6c6c7 3edadadb 3f800000
 sev:42c80000 3f70f0f1 3e949495 3ebcbcbd 3f800000
 sev:42f00000 3f70f0f1 3e949495 3ebcbcbd 3f800000
-theme blend:6:7:3ebd70a4 "Paper" "Warm editorial paper, ink and vermilion" light 0
+theme blend:6:7:3ebd70a4 "Paper" "Light: warm paper, vermilion" light 0
 backdropTint 3ebf77ca 3eb4af91 3eb41a81 3f1c0ebf
 windowTop 3ee1ae7b 3ed55555 3edeca50 3f800000
 windowBottom 3ed09323 3ec54545 3ec8b439 3f800000
@@ -2736,7 +2736,7 @@ sev:42aa0000 3f6a159b 3ed19948 3ebf06b5 3f800000
 sev:42b90000 3f5f06b5 3ea37d17 3ea67af6 3f800000
 sev:42c80000 3f53f7cf 3e6ac1cd 3e8def37 3f800000
 sev:42f00000 3f53f7cf 3e6ac1cd 3e8def37 3f800000
-theme blend:6:7:3f000000 "Paper" "Warm editorial paper, ink and vermilion" light 1
+theme blend:6:7:3f000000 "Paper" "Light: warm paper, vermilion" light 1
 backdropTint 3efafafb 3eefeff0 3eeaeaeb 3f1eb852
 windowTop 3f0d8d8e 3f080808 3f0a8a8b 3f800000
 windowBottom 3f058586 3f000000 3efefeff 3f800000
@@ -2784,7 +2784,7 @@ sev:42aa0000 3f626262 3ec3c3c4 3eaaaaab 3f800000
 sev:42b90000 3f561616 3e971718 3e941414 3f800000
 sev:42c80000 3f49c9ca 3e54d4d6 3e7afafb 3f800000
 sev:42f00000 3f49c9ca 3e54d4d6 3e7afafb 3f800000
-theme blend:6:7:3f6b851f "Paper" "Warm editorial paper, ink and vermilion" light 1
+theme blend:6:7:3f6b851f "Paper" "Light: warm paper, vermilion" light 1
 backdropTint 3f5da030 3f57aeb9 3f4e0135 3f275255
 windowTop 3f6a50b7 3f66e6e7 3f623e68 3f800000
 windowBottom 3f63f874 3f5ededf 3f57335d 3f800000
@@ -2832,7 +2832,7 @@ sev:42aa0000 3f4981d4 3e9711f4 3e51c78a 3f800000
 sev:42b90000 3f393416 3e5e1146 3e31409c 3f800000
 sev:42c80000 3f28e657 3e0dfea3 3e10b9af 3f800000
 sev:42f00000 3f28e657 3e0dfea3 3e10b9af 3f800000
-theme blend:6:7:3f800000 "Paper" "Warm editorial paper, ink and vermilion" light 1
+theme blend:6:7:3f800000 "Paper" "Light: warm paper, vermilion" light 1
 backdropTint 3f6feff0 3f69e9ea 3f5ededf 3f28f5c3
 windowTop 3f7bfbfc 3f78f8f9 3f72f2f3 3f800000
 windowBottom 3f75f5f6 3f70f0f1 3f67e7e8 3f800000
@@ -2880,7 +2880,7 @@ sev:42aa0000 3f44c4c5 3e8e8e8f 3e38b8ba 3f800000
 sev:42b90000 3f33b3b4 3e4eced0 3e1a9a9b 3f800000
 sev:42c80000 3f22a2a3 3e008081 3df8f8f8 3f800000
 sev:42f00000 3f22a2a3 3e008081 3df8f8f8 3f800000
-theme blend:7:8:be4ccccd "Signal" "High contrast for clarity and accessibility" light 1
+theme blend:7:8:be4ccccd "Signal" "High contrast, easy to read" light 1
 backdropTint 3f6feff0 3f69e9ea 3f5ededf 3f28f5c3
 windowTop 3f7bfbfc 3f78f8f9 3f72f2f3 3f800000
 windowBottom 3f75f5f6 3f70f0f1 3f67e7e8 3f800000
@@ -2928,7 +2928,7 @@ sev:42aa0000 3f44c4c5 3e8e8e8f 3e38b8b9 3f800000
 sev:42b90000 3f33b3b4 3e4eced0 3e1a9a9b 3f800000
 sev:42c80000 3f22a2a3 3e008081 3df8f8f9 3f800000
 sev:42f00000 3f22a2a3 3e008081 3df8f8f9 3f800000
-theme blend:7:8:00000000 "Signal" "High contrast for clarity and accessibility" light 1
+theme blend:7:8:00000000 "Signal" "High contrast, easy to read" light 1
 backdropTint 3f6feff0 3f69e9ea 3f5ededf 3f28f5c3
 windowTop 3f7bfbfc 3f78f8f9 3f72f2f3 3f800000
 windowBottom 3f75f5f6 3f70f0f1 3f67e7e8 3f800000
@@ -2976,7 +2976,7 @@ sev:42aa0000 3f44c4c5 3e8e8e8f 3e38b8b9 3f800000
 sev:42b90000 3f33b3b4 3e4eced0 3e1a9a9b 3f800000
 sev:42c80000 3f22a2a3 3e008081 3df8f8f9 3f800000
 sev:42f00000 3f22a2a3 3e008081 3df8f8f9 3f800000
-theme blend:7:8:3ebd70a4 "Signal" "High contrast for clarity and accessibility" light 1
+theme blend:7:8:3ebd70a4 "Signal" "High contrast, easy to read" light 1
 backdropTint 3f172914 3f135d9b 3f0c6892 3f3be76d
 windowTop 3f1ec008 3f1cda4b 3f190ed2 3f800000
 windowBottom 3f1af48e 3f17cafe 3f1219c8 3f800000
@@ -3024,7 +3024,7 @@ sev:42aa0000 3f5aaf2a 3ec054d0 3de8bfca 3f800000
 sev:42b90000 3f4feea7 3e851eb8 3e208c12 3f800000
 sev:42c80000 3f452e24 3e13d142 3e4cb83e 3f800000
 sev:42f00000 3f452e24 3e13d142 3e4cb83e 3f800000
-theme blend:7:8:3f000000 "Signal" "High contrast for clarity and accessibility" light 0
+theme blend:7:8:3f000000 "Signal" "High contrast, easy to read" light 0
 backdropTint 3eefeff0 3ee9e9ea 3edededf 3f428f5c
 windowTop 3efbfbfc 3ef8f8f9 3ef2f2f3 3f800000
 windowBottom 3ef5f5f6 3ef0f0f1 3ee7e7e8 3f800000
@@ -3072,7 +3072,7 @@ sev:42aa0000 3f626262 3ed1d1d2 3db8b8b9 3f800000
 sev:42b90000 3f59d9da 3e8f8f90 3e22a2a4 3f800000
 sev:42c80000 3f515152 3e1a9a9c 3e68e8ea 3f800000
 sev:42f00000 3f515152 3e1a9a9c 3e68e8ea 3f800000
-theme blend:7:8:3f6b851f "Signal" "High contrast for clarity and accessibility" light 0
+theme blend:7:8:3f6b851f "Signal" "High contrast, easy to read" light 0
 backdropTint 3d998f50 3d95b468 3d8ea320 3f581062
 windowTop 3da14518 3d9f57a8 3d9b7cc0 3f800000
 windowBottom 3d9d6a38 3d9a33c8 3d946b70 3f800000
@@ -3120,7 +3120,7 @@ sev:42aa0000 3f7b42f1 3f052900 3c6c7190 3f800000
 sev:42b90000 3f79e56a 3eb14ae4 3e2961b5 3f800000
 sev:42c80000 3f7887e4 3e308792 3ea1fe28 3f800000
 sev:42f00000 3f7887e4 3e308792 3ea1fe28 3f800000
-theme blend:7:8:3f800000 "Signal" "High contrast for clarity and accessibility" light 0
+theme blend:7:8:3f800000 "Signal" "High contrast, easy to read" light 0
 backdropTint 00000000 00000000 00000000 3f5c28f6
 windowTop 00000000 00000000 00000000 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -3168,7 +3168,7 @@ sev:42aa0000 3f800000 3f0a8a8b 00000000 3f800000
 sev:42b90000 3f800000 3eb7b7b8 3e2aaaab 3f800000
 sev:42c80000 3f800000 3e34b4b4 3eaaaaab 3f800000
 sev:42f00000 3f800000 3e34b4b4 3eaaaaab 3f800000
-theme blend:8:0:be4ccccd "Midnight" "Ink graphite, iris accent, frosted backdrop" light 0
+theme blend:8:0:be4ccccd "Midnight" "Graphite with an iris accent" light 0
 backdropTint 00000000 00000000 00000000 3f5c28f6
 windowTop 00000000 00000000 00000000 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -3216,7 +3216,7 @@ sev:42aa0000 3f800000 3f0a8a8b 00000000 3f800000
 sev:42b90000 3f800000 3eb7b7b8 3e2aaaab 3f800000
 sev:42c80000 3f800000 3e34b4b4 3eaaaaab 3f800000
 sev:42f00000 3f800000 3e34b4b4 3eaaaaab 3f800000
-theme blend:8:0:00000000 "Midnight" "Ink graphite, iris accent, frosted backdrop" light 0
+theme blend:8:0:00000000 "Midnight" "Graphite with an iris accent" light 0
 backdropTint 00000000 00000000 00000000 3f5c28f6
 windowTop 00000000 00000000 00000000 3f800000
 windowBottom 00000000 00000000 00000000 3f800000
@@ -3264,7 +3264,7 @@ sev:42aa0000 3f800000 3f0a8a8b 00000000 3f800000
 sev:42b90000 3f800000 3eb7b7b8 3e2aaaab 3f800000
 sev:42c80000 3f800000 3e34b4b4 3eaaaaab 3f800000
 sev:42f00000 3f800000 3e34b4b4 3eaaaaab 3f800000
-theme blend:8:0:3ebd70a4 "Midnight" "Ink graphite, iris accent, frosted backdrop" light 0
+theme blend:8:0:3ebd70a4 "Midnight" "Graphite with an iris accent" light 0
 backdropTint 3bedba88 3c2668f9 3c82c031 3f41a36e
 windowTop 3ce1d79b 3d08b1a8 3d4a11c1 3f800000
 windowBottom 3ca668f9 3cca11c1 3d08b1a8 3f800000
@@ -3312,7 +3312,7 @@ sev:42aa0000 3f7a6da1 3f031cb7 3e1d7ec7 3f800000
 sev:42b90000 3f7862a0 3eba515c 3e737898 3f800000
 sev:42c80000 3f76579f 3e5cd296 3ea4b934 3f800000
 sev:42f00000 3f76579f 3e5cd296 3ea4b934 3f800000
-theme blend:8:0:3f000000 "Midnight" "Ink graphite, iris accent, frosted backdrop" light 0
+theme blend:8:0:3f000000 "Midnight" "Graphite with an iris accent" light 0
 backdropTint 3c20a0a1 3c60e0e1 3cb0b0b1 3f3851ec
 windowTop 3d189899 3d38b8b9 3d888889 3f800000
 windowBottom 3ce0e0e1 3d088889 3d38b8b9 3f800000
@@ -3360,7 +3360,7 @@ sev:42aa0000 3f787878 3f008081 3e54d4d5 3f800000
 sev:42b90000 3f75b5b6 3ebb3b3c 3e868687 3f800000
 sev:42c80000 3f72f2f3 3e6aeaec 3ea2a2a3 3f800000
 sev:42f00000 3f72f2f3 3e6aeaec 3ea2a2a3 3f800000
-theme blend:8:0:3f6b851f "Midnight" "Ink graphite, iris accent, frosted backdrop" light 0
+theme blend:8:0:3f6b851f "Midnight" "Graphite with an iris accent" light 0
 backdropTint 3c93c6fb 3ccee35f 3d228e14 3f1a36e2
 windowTop 3d8c636e 3da9f1a0 3dfb38aa 3f800000
 windowBottom 3d4ee35f 3d7b38aa 3da9f1a0 3f800000
@@ -3408,7 +3408,7 @@ sev:42aa0000 3f722559 3ef02357 3ec3ce0c 3f800000
 sev:42b90000 3f6d10e8 3ebe2ed3 3eafd8cf 3f800000
 sev:42c80000 3f67fc77 3e8c3a4f 3e9be392 3f800000
 sev:42f00000 3f67fc77 3e8c3a4f 3e9be392 3f800000
-theme blend:8:0:3f800000 "Midnight" "Ink graphite, iris accent, frosted backdrop" light 0
+theme blend:8:0:3f800000 "Midnight" "Graphite with an iris accent" light 0
 backdropTint 3ca0a0a1 3ce0e0e1 3d30b0b1 3f147ae1
 windowTop 3d989899 3db8b8b9 3e088889 3f800000
 windowBottom 3d60e0e1 3d888889 3db8b8b9 3f800000

@@ -194,8 +194,7 @@ impl Theme {
 }
 
 fn midnight() -> Theme {
-    let mut t =
-        Theme { name: "Midnight", description: "Ink graphite, iris accent, frosted backdrop", ..Theme::default() };
+    let mut t = Theme { name: "Midnight", description: "Graphite with an iris accent", ..Theme::default() };
     t.backdrop_tint = ha(0x05070B, 0.58);
     t.window_top = h(0x131722);
     t.window_bottom = h(0x0E1117);
@@ -225,7 +224,7 @@ fn midnight() -> Theme {
 fn vesper() -> Theme {
     let mut t = midnight();
     t.name = "Vesper";
-    t.description = "Warm espresso and candle gold \u{2014} the vigil light";
+    t.description = "Warm espresso and candle gold";
     t.backdrop_tint = ha(0x0C0804, 0.56);
     t.window_top = h(0x1A1612);
     t.window_bottom = h(0x120F0C);
@@ -252,7 +251,7 @@ fn vesper() -> Theme {
 fn obsidian() -> Theme {
     let mut t = midnight();
     t.name = "Obsidian";
-    t.description = "True black, hairlines, no shadows \u{2014} maximum contrast";
+    t.description = "True black, no shadows";
     t.backdrop_tint = ha(0x000000, 0.74);
     t.backdrop_blur = 0.6;
     t.window_top = h(0x050505);
@@ -282,12 +281,7 @@ fn obsidian() -> Theme {
 }
 
 fn glacier() -> Theme {
-    let mut t = Theme {
-        name: "Glacier",
-        description: "Cool paper tones and deep iris \u{2014} a light workspace",
-        light: true,
-        ..Theme::default()
-    };
+    let mut t = Theme { name: "Glacier", description: "Light: cool paper, deep iris", light: true, ..Theme::default() };
     t.backdrop_tint = ha(0xE9EDF3, 0.62);
     t.window_top = h(0xFAFBFC);
     t.window_bottom = h(0xF3F5F8);
@@ -319,7 +313,7 @@ fn glacier() -> Theme {
 fn aurora() -> Theme {
     let mut t = midnight();
     t.name = "Aurora";
-    t.description = "Deep blue-violet depth with a cyan signal";
+    t.description = "Blue-violet, a cyan signal";
     t.backdrop_tint = ha(0x08081A, 0.55);
     t.window_top = h(0x171B3A);
     t.window_bottom = h(0x0C0E20);
@@ -346,7 +340,7 @@ fn aurora() -> Theme {
 fn verdant() -> Theme {
     let mut t = midnight();
     t.name = "Verdant";
-    t.description = "Forest floor and a fresh chartreuse signal";
+    t.description = "Forest green and chartreuse";
     t.backdrop_tint = ha(0x050A07, 0.6);
     t.window_top = h(0x131B16);
     t.window_bottom = h(0x0C120F);
@@ -376,7 +370,7 @@ fn verdant() -> Theme {
 fn dusk() -> Theme {
     let mut t = midnight();
     t.name = "Dusk";
-    t.description = "Twilight plum with a peach horizon";
+    t.description = "Plum with a peach horizon";
     t.backdrop_tint = ha(0x0B060C, 0.58);
     t.window_top = h(0x1F1722);
     t.window_bottom = h(0x150F17);
@@ -404,12 +398,7 @@ fn dusk() -> Theme {
 }
 
 fn paper() -> Theme {
-    let mut t = Theme {
-        name: "Paper",
-        description: "Warm editorial paper, ink and vermilion",
-        light: true,
-        ..Theme::default()
-    };
+    let mut t = Theme { name: "Paper", description: "Light: warm paper, vermilion", light: true, ..Theme::default() };
     t.backdrop_tint = ha(0xEFE9DE, 0.66);
     t.backdrop_blur = 0.9;
     t.window_top = h(0xFBF8F2);
@@ -445,7 +434,7 @@ fn paper() -> Theme {
 fn signal() -> Theme {
     let mut t = midnight();
     t.name = "Signal";
-    t.description = "High contrast for clarity and accessibility";
+    t.description = "High contrast, easy to read";
     t.backdrop_tint = ha(0x000000, 0.86);
     t.backdrop_blur = 0.4;
     t.window_top = h(0x000000);
