@@ -1,15 +1,11 @@
-//! `src/detection/snapshot.{h,cpp}`: saved profiles — capture from a live record, and the store
-//! the Records page saves to, exports from and imports into (P3B_PLAN.md §3.4).
+//! Saved profiles: capture from a live record, and the store the Records page saves to, exports from and imports into.
 //!
-//! The file format itself (`vigil-profile` 1, bounded parsing, checks by id) is
-//! `vigil_formats::profile` (P2). This module adds what the engine side does: the engine's check
-//! catalog, [`capture`] (a record frozen at the moment the user saves it, with the user's marks),
-//! and [`SnapshotStore`] with the C++ file operations, bounds and ordering.
+//! The file format itself (`vigil-profile` 1, bounded parsing, checks by id) is `vigil_formats::profile`. This module adds what the
+//! engine side does: the engine's check catalog, [`capture`] (a record frozen at the moment the user saves it, with the user's
+//! marks), and [`SnapshotStore`] with the file operations, bounds and ordering.
 //!
-//! **One deliberate difference** (P3B report §7): C++ names a saved profile after its save time with
-//! `localtime_s`, which terminates the process for a time it cannot represent (a hostile imported
-//! file with `"savedAt": 1e300`). Here such a time is treated like a missing one — the current time
-//! is used, as C++ already does for a time ≤ 0.
+//! A saved profile is named after its save time. A time that no calendar can show (a hostile imported file with
+//! `"savedAt": 1e300`) is treated like a missing one: the current time is used.
 
 use std::path::{Path, PathBuf};
 
@@ -324,7 +320,7 @@ impl SnapshotStore {
         let t = to_time_t(epoch_ms / 1000.0);
         let c = match self.local.at(t) {
             Some(c) => c,
-            // C++ terminates here (localtime_s); use the current time instead (module docs).
+            // A time no calendar can show: the current one instead (module docs).
             None => self.local.at(to_time_t(self.clock.now_ms() / 1000.0)).unwrap_or_default(),
         };
         stamp_compact(&c)

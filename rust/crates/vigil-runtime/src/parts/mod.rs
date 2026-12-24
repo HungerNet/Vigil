@@ -1,8 +1,8 @@
 //! The parts of Vigil that fail alone: the engine, the services, the interface. Each is called through a guard that catches a panic and never
 //! calls that part again, so the rest of Vigil and the game go on; whoever holds the part then makes a new one.
 //!
-//! Every call is on the tape, too ([`crossing`]). The operations, their numbers and the form of what they hold are those of the C interface that
-//! stood here while Vigil was C++ on one side: the frozen recordings have them.
+//! Every call is on the tape, too ([`crossing`]). The operations, their numbers and the form of what they hold are those of a C interface that
+//! stood here once: the frozen recordings have them.
 
 use crate::ui_host::UiHost;
 use std::panic::{AssertUnwindSafe, catch_unwind};

@@ -1,11 +1,10 @@
-//! The iteration order of MSVC's `std::unordered_map` (P3_PLAN.md H1, H2).
+//! The iteration order of MSVC's `std::unordered_map`.
 //!
-//! The C++ engine visits its entities in `std::unordered_map<int, Tracked>` order, which decides
-//! the order records are created, evidence and detection ids are assigned, alerts are queued and
-//! combat candidates are tie-broken. This container reproduces that order exactly:
+//! The engine visits its entities in this order, which decides the order records are created, evidence and detection ids are
+//! assigned, alerts are queued and combat candidates are tie-broken. The frozen references hold results in it, so this container
+//! reproduces it exactly:
 //!
-//! * hash: FNV-1a (64-bit) over the key's bytes (`std::hash<int>` hashes the 4 little-endian bytes,
-//!   `std::hash<std::string>` the characters);
+//! * hash: FNV-1a (64-bit) over the key's bytes (an integer's 4 little-endian bytes, a string's characters);
 //! * one doubly linked list of all elements plus, per bucket, the first and last node of the
 //!   bucket's contiguous range; bucket = hash & (buckets - 1);
 //! * a new key goes in front of its bucket's range, or at the end of the list when the bucket is

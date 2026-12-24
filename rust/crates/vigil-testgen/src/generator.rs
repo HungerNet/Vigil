@@ -1,7 +1,6 @@
-//! The C++ `tests/generator.h`: random sessions for differential testing. Each scenario is a pure function of
-//! (seed, index): a frame sequence built with the simulator, the configuration snapshots the engine
-//! receives and an optional marks file. Nothing here depends on the engine that later replays the
-//! frames.
+//! Random sessions for differential testing. Each scenario is a pure function of (seed, index): a frame sequence built with the
+//! simulator, the configuration snapshots the engine receives and an optional marks file. Nothing here depends on the engine that
+//! later replays the frames.
 //!
 //! A scenario mixes, per player and re-drawn every few seconds: legitimate movement, low hops, ground
 //! glides and bursts, air strafes and acceleration, item use (legit and NoSlow), block-hitting, machine,
@@ -12,8 +11,8 @@
 //! NPC UUIDs, missing UUIDs, duplicate entities, name collisions, unlisted entities, entity id reuse,
 //! players leaving and returning); phases, marks, and random configurations changed mid-session.
 //!
-//! Every draw keeps its place: where MSVC evaluates call arguments right to left, the later argument is
-//! drawn first here, and the comment says so.
+//! Every draw keeps its place, or every later value changes and the frozen references do not match. Where a comment says that the
+//! later argument is drawn first, the C++ generator that made them did so.
 
 use vigil_detection::types::{GameContext, Vec3, WorldFrame};
 use vigil_formats::config::{EngineConfig, ParamType, Schema};
@@ -126,9 +125,8 @@ struct Actor {
     angle: f64,
     /// Multi-aura: the second victim. Jitter clicker: its clicks.
     second: i32,
-    /// Rotations as a client sees them between packets (interpolated, not on the 360/256 grid).
-    /// Differences of grid values are exact in float; these are not, so they exercise every
-    /// float/double promotion of rotation arithmetic (P3A falsification F18).
+    /// Rotations as a client sees them between packets (interpolated, not on the 360/256 grid). Differences of grid values are
+    /// exact in float; these are not, so they exercise every float/double promotion of rotation arithmetic.
     raw_rotation: bool,
 }
 

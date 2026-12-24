@@ -1,4 +1,4 @@
-//! `src/ui/page_evidence.cpp`: the Evidence tab of a profile — the investigation workspace: the
+//! The Evidence tab of a profile — the investigation workspace: the
 //! timeline (suspicion curve, per-check evidence lanes, detections) → observations → the inspector
 //! (reasoning, how confidence formed, measured values against limits, debug output).
 

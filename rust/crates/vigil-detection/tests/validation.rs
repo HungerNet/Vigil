@@ -1,4 +1,4 @@
-//! The C++ suite `validation`, mirrored test for test (P3B_PLAN.md §3.1): properties that must hold
+//! The C++ suite `validation`, mirrored test for test: properties that must hold
 //! for every release — confidence invariants, the match lifecycle, the player-state table,
 //! envelopes, determinism, traces and the golden trace, and the engine configuration. Each test
 //! carries its C++ name and counts its expectations like `EXPECT` (tools/ci/test_parity.py).

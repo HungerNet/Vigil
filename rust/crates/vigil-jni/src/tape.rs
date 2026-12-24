@@ -1,4 +1,4 @@
-//! The runtime tape (`vigil-tape` format 1, P9_PLAN.md §4.2): a complete log of the runtime's boundary.
+//! The runtime tape (`vigil-tape` format 1): a complete log of the runtime's boundary.
 //!
 //! Every crossing of the boundary is one **call**: a `Begin` record (its channel, operation and values)
 //! and, after anything nested inside it, an `End` record (its values). Which side produced which values
@@ -61,7 +61,7 @@ pub mod tag {
     }
 }
 
-/// Threads (P9_PLAN.md §1.2): the bootstrap thread, Minecraft's client thread, and any other (the
+/// Threads: the bootstrap thread, Minecraft's client thread, and any other (the
 /// identity service's worker, a launcher thread). Only the first two are replayed.
 pub mod thread {
     pub const BOOTSTRAP: u8 = 0;

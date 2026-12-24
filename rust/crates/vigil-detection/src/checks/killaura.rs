@@ -78,8 +78,9 @@ pub fn make() -> Check {
 }
 
 impl KillAura {
-    /// A rotation in the two ticks before frame `k` (counted back; `sooner` and `later` are the frames two ticks away from it), ending `error`
-    /// degrees from the victim, then a stop: evidence, and true. The yaw differences are float subtractions, promoted afterwards (as in C++).
+    /// A rotation in the two ticks before frame `k` (counted back; `sooner` and `later` are the frames two ticks away from it),
+    /// ending `error` degrees from the victim, then a stop: evidence, and true. The yaw differences are float subtractions,
+    /// promoted afterwards.
     fn judge_snap(
         &self,
         ctx: &mut Ctx<'_>,

@@ -1,7 +1,6 @@
-//! The C++ standard library's `std::min`, `std::max` and `std::clamp` as the toolkit uses them: their
-//! results differ from Rust's `f32::min`/`max`/`clamp` on −0, +0 and NaN, so the port keeps the C++
-//! definitions (`max(a, b) = a < b ? b : a`, `min(a, b) = b < a ? b : a`,
-//! `clamp(v, lo, hi) = v < lo ? lo : hi < v ? hi : v`).
+//! Minimum, maximum and clamp by plain comparisons: `max(a, b) = a < b ? b : a`, `min(a, b) = b < a ? b : a`, `clamp(v, lo, hi)
+//! = v < lo ? lo : hi < v ? hi : v`. Their results differ from Rust's `f32::min`/`max`/`clamp` on −0, +0 and NaN, and the
+//! frozen pictures were made with these.
 
 #[inline]
 pub fn maxf(a: f32, b: f32) -> f32 {

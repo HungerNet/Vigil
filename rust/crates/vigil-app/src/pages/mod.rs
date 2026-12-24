@@ -1,4 +1,4 @@
-//! The pages (`src/ui/page_*.cpp`).
+//! The pages.
 
 pub mod checks;
 pub mod evidence;
@@ -11,7 +11,7 @@ pub mod utilities;
 
 use crate::state::{Ctx, Overlay};
 
-/// Draws one popover a page asked for this frame (the C++ `ui.addOverlay` closures).
+/// Draws one popover a page asked for this frame.
 pub fn draw_overlay(ctx: &mut Ctx<'_>, o: Overlay) {
     match o {
         Overlay::Confirm(c) => players::draw_confirm(ctx, c),

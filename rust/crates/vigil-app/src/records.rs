@@ -1,6 +1,5 @@
-//! `src/ui/records.{h,cpp}` (removed in P7C-1): the user's records outside the live session — saved profiles and the
-//! actions that create, share and bring them back — over `vigil_detection::snapshot::SnapshotStore`
-//! (P7C_PLAN.md D8), whose files are the C++ store's byte for byte (P3B).
+//! The user's records outside the live session — saved profiles and the actions that create, share and bring them back — over
+//! `vigil_detection::snapshot::SnapshotStore`.
 //!
 //! ```text
 //!   Save      Players → profile → ⋯ → Save profile            → Records → Saved
@@ -26,7 +25,7 @@ use vigil_ui::sound::Sound;
 
 use crate::host::{self, Host};
 
-/// The CRT's local time (`localtime_s`), as the C++ store names profiles.
+/// Local time as the C runtime tells it: saved profiles are named after it.
 pub fn crt_local_time() -> LocalTime {
     LocalTime::new(|t| match vigil_ui::sys::local_time(t) {
         Some((year, month, day, hour, minute, second)) => Civil {

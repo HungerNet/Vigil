@@ -1,8 +1,7 @@
-//! The settings registry as the interface sees it (P7C_PLAN.md D7). The registry stays C++
-//! (`core/settings`); this is its mirror behind the host: the declarations once, the values again
-//! whenever the registry's revision changes, and every write through the registry itself
-//! (`Setting::set` — clamping, snapping, the revision and the save stay C++), after which the values
-//! are read back, so the rest of the frame sees what C++ stored, as in C++.
+//! The settings registry as the interface sees it. The registry is the runtime's; this is its mirror behind the host: the
+//! declarations once, the values again whenever the registry's revision changes. Every write goes through the registry itself,
+//! which clamps, snaps, counts the revision and saves; then the values are read back, so the rest of the frame sees what was
+//! stored.
 
 use std::collections::HashMap;
 
@@ -49,7 +48,7 @@ pub struct Setting {
     pub def: f64,
     pub text: String,
     pub text_def: String,
-    /// `warningActive()` as C++ evaluated it for the current value.
+    /// Whether the setting's warning holds for the current value.
     pub warning_active: bool,
 }
 
@@ -211,7 +210,7 @@ impl Settings {
         self.refresh(h);
     }
 
-    /// `Setting::set` (C++ clamps and snaps; the stored value is read back).
+    /// Writes a value: the registry clamps and snaps it, and the stored one is read back.
     pub fn set(&mut self, h: &mut dyn Host, i: usize, v: f64) {
         if i >= self.list.len() {
             return;

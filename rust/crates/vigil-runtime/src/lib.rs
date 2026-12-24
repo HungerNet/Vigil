@@ -1,10 +1,9 @@
-//! `vigil_runtime`: Vigil's game runtime in Rust (RUST_PLAN.md P9, P9_PLAN.md §3).
+//! `vigil_runtime`: Vigil's game runtime.
 //!
 //! The runtime with the engine, the services and the interface (behind the guard of `parts`), the JNI layer and the tape
 //! (`vigil-jni`). `Vigil.dll`'s platform (`vigil-platform`, joined in `vigil-dll`) enters it through [`sys::entries`].
 //!
-//! The C++ files the module documents name are the originals each module was ported from. They were removed; git
-//! history has them up to commit 227451b.
+//! It was ported from C++, which is in git's history up to commit 227451b.
 
 pub use vigil_jni;
 

@@ -1,11 +1,9 @@
-//! The C++ `tests/sim.h`: a minimal vanilla 1.8.9 movement model ([`Sim`]) and the frames of a simulated
-//! world ([`FrameWorld`]), built exactly as the game adapter builds them (server relay delay, cadence
-//! and freezes included). Expression for expression, so a mirrored test or a generated session has the
-//! frames its C++ original has: the golden arena must equal the committed
-//! `tests/traces/golden-arena.vtrace` frame for frame.
+//! A minimal vanilla 1.8.9 movement model ([`Sim`]) and the frames of a simulated world ([`FrameWorld`]), built exactly as the game
+//! adapter builds them (server relay delay, cadence and freezes included). The arithmetic is fixed, expression for expression: the
+//! golden arena must equal the committed `tests/traces/golden-arena.vtrace` frame for frame, and the frozen references hold what the
+//! engine made of these frames.
 //!
-//! The C++ `FrameWorld` holds pointers to `Sim`s the caller mutates between frames; here the world owns
-//! its sims and a caller addresses them by the index `add` returns (`w[runner].step(…)`).
+//! The world owns its sims; a caller addresses them by the index `add` returns (`w[runner].step(…)`).
 
 use std::collections::VecDeque;
 use std::ops::{Index, IndexMut};

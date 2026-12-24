@@ -1,8 +1,6 @@
-//! `src/ui/widgets.*` (removed in P7C-1): the immediate-mode widget toolkit with retained animation state — input, hot and
-//! active controls, springs and values, tooltips, overlays, keyboard focus (order, ring, activation),
-//! numeric entry, drawing helpers, controls and scrolling. The registry-bound rows (`settingRow`,
-//! `settingRowHeight`, `keyConflict`, `formatSettingValue`) and `copyToClipboard` stay C++ until the
-//! pages move (P7B_PLAN.md D5).
+//! The immediate-mode widget toolkit with retained animation state: input, hot and active controls, springs and values,
+//! tooltips, overlays, keyboard focus (order, ring, activation) and numeric entry. What is drawn with it is in the parts:
+//! `shapes`, `controls`, `scroll`, and `text` for what they say.
 
 mod controls;
 mod scroll;
@@ -36,7 +34,7 @@ pub fn hash_id_seed(s: &str, seed: Id) -> Id {
     hash_bytes_seed(s.as_bytes(), seed)
 }
 
-/// `hashId` over bytes (player keys and names are bytes, as in C++).
+/// `hash_id` over bytes (player keys and names are bytes).
 pub fn hash_bytes(s: &[u8]) -> Id {
     hash_bytes_seed(s, 1_469_598_103_934_665_603)
 }

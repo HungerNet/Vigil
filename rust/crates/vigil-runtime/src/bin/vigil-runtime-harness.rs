@@ -1,31 +1,32 @@
-//! `vigil-runtime-harness`: the runtime's offline tools (P9_PLAN.md §4.2, §4.5).
+//! `vigil-runtime-harness`: the runtime's offline tools.
 //!
 //!   dump <tape> [--out FILE]   the tape as text: its header, then one line per record
 //!   check <tape>               the tape's structure (every call closed on every thread) and its JNI
-//!                              hygiene (vigil_jni::hygiene, V9)
+//!                              hygiene (vigil_jni::hygiene)
 //!   summary <tape>             what the tape holds, without names or chat (vigil_jni::summary)
-//!   replay <tape> [--work DIR] strict replay through this runtime (P9_PLAN.md §4.2): every outward call
+//!   replay <tape> [--work DIR] strict replay through this runtime: every outward call
 //!                              compared and answered from the tape; the first difference with its context.
 //!                              The runtime's data folder is DIR\data (default: a folder in the temp folder)
 //!
 //!   host <plans|-> [--expect host-sessions.txt] [--work DIR]
-//!                              every session of `vigil-testgen host` through this runtime's engine host
-//!                              (V11): its line must be the frozen reference's
-//!   text <text.txt>            the runtime's pure text helpers on the inputs of the frozen file
-//!                              (V10): every line must be the C++ runtime's
+//!                              every session of `vigil-testgen host` through this runtime's engine host:
+//!                              its line must be the frozen reference's
+//!   text <text.txt>            the runtime's pure text helpers on the inputs of the frozen file:
+//!                              every line must be the file's
 //!   config-scripts <config-scripts.txt> [--work DIR]
 //!   log <log.txt> [--work DIR]
-//!                              the registry's scripts (V12): every config.json must be the C++ registry's
+//!                              the registry's scripts and the log's writer: every config.json and every line
+//!                              must be the frozen ones
 //!   runtime <plans|-> [--expect runtime-outputs.txt] [--work DIR]
-//!                              the runtime's decisions on the engine's answers after every frame (V10),
+//!                              the runtime's decisions on the engine's answers after every frame,
 //!                              against the frozen outputs
 //!
 //!   services <plans|-> [--expect sessions-*.txt]
 //!                              every session of `vigil-testgen services` through this runtime's utility clients
-//!                              and services driver (V11): events, results and answers, against the frozen
+//!                              and services driver: events, results and answers, against the frozen
 //!                              reference (tests/fixtures/services-reference)
 //!
-//!   http <timeout ms> <url> ...  this runtime's HTTPS transport on each URL (V17), one line per URL
+//!   http <timeout ms> <url> ...  this runtime's HTTPS transport on each URL, one line per URL
 //!                              (tools/ci/transport_parity.py).
 //!                              The only command that uses the network
 //!
@@ -77,7 +78,7 @@ fn http(timeout: &str, urls: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `text`: every line of the C++ helpers' output recomputed by this runtime.
+/// `text`: every line of the frozen file recomputed by this runtime.
 fn text(path: &str) -> ExitCode {
     let content = match std::fs::read_to_string(path) {
         Ok(t) => t,
@@ -105,7 +106,7 @@ fn text(path: &str) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `config-scripts` (the registry's scripts) and `log` (the log writer's lines), against what C++ wrote.
+/// `config-scripts` (the registry's scripts) and `log` (the log writer's lines), against the frozen files.
 fn fixture_file(cmd: &str, path: &str, rest: &[String]) -> ExitCode {
     let work = match rest {
         [] => std::env::temp_dir().join(format!("vigil-{cmd}-{}", std::process::id())),
@@ -329,7 +330,7 @@ fn main() -> ExitCode {
                     calls[2],
                     if tape.truncated { "; the tape ends at its cap or with the process" } else { "" }
                 );
-                // The JNI invariants of P9_PLAN.md §4.2 on this tape by itself (V9).
+                // The JNI invariants on this tape by itself.
                 let h = vigil_runtime::vigil_jni::hygiene::check(&tape);
                 if h.violations.is_empty() {
                     println!(

@@ -1,8 +1,8 @@
-//! `vigil-outcome` format 1 and the outcome comparison — a mirror of `src/detection/replay.{h,cpp}`.
+//! `vigil-outcome` format 1 and the outcome comparison.
 //!
 //! An outcome is what an engine concluded from a frame sequence: per player and check, how many
 //! observations and detections, and the final and peak confidence. Two engines agree on a trace
-//! when [`compare`] finds no difference. This is the parity oracle the Rust engine (P3) answers to.
+//! when [`compare`] finds no difference.
 
 use std::collections::BTreeMap;
 
@@ -82,8 +82,8 @@ pub fn from_json(text: &[u8]) -> Result<Outcome, String> {
     Ok(out)
 }
 
-/// `compareOutcomes`: differences between an expected and an actual outcome (empty when they
-/// agree). Confidence compares within `tolerance` points, counts exactly. Same messages as C++.
+/// Differences between an expected and an actual outcome (empty when they agree). Confidence compares within `tolerance`
+/// points, counts exactly.
 pub fn compare(expected: &Outcome, actual: &Outcome, tolerance: f32) -> Vec<String> {
     let mut diffs = Vec::new();
     if expected.frames != actual.frames {

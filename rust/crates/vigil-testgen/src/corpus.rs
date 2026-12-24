@@ -1,7 +1,6 @@
-//! The C++ `tests/scenarios.h` and `tests/corpus.h`: deterministic frame sequences that together exercise every
-//! check, every game phase and every engine parameter. Frames depend only on the simulator
-//! ([`crate::sim`]), never on the engine that listens. Statement for statement: the order of the
-//! simulator's steps and of the random draws is part of the output.
+//! Deterministic frame sequences that together exercise every check, every game phase and every engine parameter. Frames depend
+//! only on the simulator ([`crate::sim`]), never on the engine that listens. The order of the simulator's steps and of the
+//! random draws is part of the output: the frozen references hold it.
 
 use vigil_detection::types::{GameContext, Vec3, WorldFrame};
 
@@ -64,10 +63,9 @@ pub fn calm(s: &mut Sim) {
     }
 }
 
-/// 30 seconds of a Bed Wars match seen by a stationary observer: a legitimate sprinter (quiet), a
-/// low hopper at 0.55 b/tick (Speed and BHop evidence), a walker hidden for 5 s, and a game-end
-/// announcement near the end. `tests/traces/golden-arena.vtrace` is this scenario as C++ generates
-/// it; the Rust simulator must produce the same frames.
+/// 30 seconds of a Bed Wars match seen by a stationary observer: a legitimate sprinter (quiet), a low hopper at 0.55 b/tick
+/// (Speed and BHop evidence), a walker hidden for 5 s, and a game-end announcement near the end.
+/// `tests/traces/golden-arena.vtrace` holds the same frames.
 pub fn golden_arena() -> Vec<WorldFrame> {
     let mut frames = Vec::new();
     let mut w = FrameWorld::new();

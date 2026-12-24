@@ -1,5 +1,5 @@
-//! The runtime's engine-side helpers from `src/detection`: `SettingsSync` (`config_binding.cpp`) and
-//! `TraceWriter` (`trace.cpp`), the diagnostic recording of world frames.
+//! The runtime's engine-side helpers from `src/detection`: `SettingsSync` and
+//! `TraceWriter`, the diagnostic recording of world frames.
 
 use crate::registry::{SettingType, Settings, file_appended, file_replaced};
 use std::fs::File;

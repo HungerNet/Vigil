@@ -1,6 +1,5 @@
-//! The two state queries of the services script (P7A completion, P7A_COMPLETION_PLAN.md §3.2):
-//! `aw.state` and `qp.state` answer the getters `UtilitiesRuntime` reads (`AutoWho::enabled` and
-//! `pending`, `QueuePartyDetector::active` and `max_party_size`) and change nothing.
+//! The two state queries of the services script: `aw.state` and `qp.state` answer what the runtime's clients read and change
+//! nothing.
 
 use vigil_services::script::{Event, Services, event_line, parse_event};
 

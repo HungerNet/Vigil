@@ -1,4 +1,4 @@
-//! The gallery's scene language (P7B_PLAN.md §3.2): one text description of frames, input and toolkit
+//! The gallery's scene language: one text description of frames, input and toolkit
 //! calls that `vigil-preview --gallery` interprets with this crate. The C++ toolkit had an interpreter of its own
 //! until P7C-1; its captures are frozen (tests/fixtures/ui-reference/gallery.json), so the pixels are compared byte
 //! for byte.
@@ -24,7 +24,7 @@ use crate::theme::Theme;
 use crate::widgets::{self as w, ButtonKind, Id, Key, Ui, hash_id};
 use std::collections::HashMap;
 
-/// Every call and its argument types (the C++ interpreter has the same table).
+/// Every call and its argument types.
 pub const SIGNATURES: &[(&str, &str)] = &[
     ("rect", "ffffC"),
     ("round", "fffffC"),
@@ -293,7 +293,7 @@ fn number(t: &str) -> Result<f64, String> {
         return Err(format!("not a number: {t}"));
     }
     let v = t.parse::<f64>().map_err(|_| format!("not a number: {t}"))?;
-    // Bounded, so every derived count and cast stays in range (the C++ interpreter has the same bound).
+    // Bounded, so every derived count and cast stays in range.
     if v.abs() > 100_000.0 {
         return Err(format!("not a number: {t}"));
     }

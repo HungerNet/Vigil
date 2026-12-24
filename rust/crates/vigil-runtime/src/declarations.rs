@@ -1,10 +1,8 @@
-//! The settings the runtime registers, in the C++ order, field for field (P9_PLAN.md D6):
+//! The settings the runtime registers, in the order the saved file and the frozen references have:
 //!
-//! * the engine's (`detection/config_binding.cpp` `registerEngineSettings`, from the Rust engine's own
-//!   declaration, which C++ read as a document);
-//! * the interface's, the utilities' and the identity tools' (`shadow/ui_settings.cpp`,
-//!   `utilities/utilities.cpp`, `identity/identity.cpp`);
-//! * the runtime's own (`game/runtime.cpp` `Runtime::registerSettings`, with `core/diagnostics`).
+//! * the engine's, from the engine's own declaration;
+//! * the interface's, the utilities' and the identity tools';
+//! * the runtime's own.
 //!
 //! [`dump`] writes the preview's `--declarations` text, so the first two are checked against the frozen
 //! reference `tests/fixtures/ui-reference/settings-declarations.txt`.
@@ -54,8 +52,8 @@ pub fn engine_declaration() -> Result<Schema, String> {
     Ok(schema)
 }
 
-/// `registerEngineSettings(registry, schema)`. A parameter the document marks `warns` asks the Rust library
-/// (`rustWarns`), as the C++ host's predicates do.
+/// The engine's settings from its declaration. A parameter that the document marks `warns` asks the engine whether a value is
+/// worth a warning.
 pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
     for (n, p) in schema.params.iter().enumerate() {
         let (key, label, tooltip) = (text(&p.key), text(&p.label), text(&p.tooltip));
@@ -87,7 +85,7 @@ fn names(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_string()).collect()
 }
 
-/// `registerSoundSettings` (src/ui/sound.cpp, then ui_settings.cpp).
+/// The interface's sounds: whether, and how loud.
 fn register_sound_settings(s: &mut Settings) {
     let mode = s.add_choice(
         "ui.sounds",

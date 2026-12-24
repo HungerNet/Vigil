@@ -191,7 +191,7 @@ impl RustEngine {
         .is_some()
     }
 
-    /// `careful`: on but in a comparison with the C++ engine, which knew 1.8.9 only.
+    /// `careful`: on but in a comparison with frozen results, which are older than the corrections.
     pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, rules: Rules, careful: bool) -> bool {
         let doc = match rules.to_value() {
             _ if !careful => config.to_json_with(schema, -1, "careful", Json::Bool(false)),

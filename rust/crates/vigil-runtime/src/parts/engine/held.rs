@@ -1,15 +1,11 @@
 //! The engine as the runtime holds it, with what goes with it: its message, its lines for the log, its files.
 //!
-//! The host ([`Handle::set_paths`]) makes the engine the only writer of the marks file, the
-//! cross-session history and the session journal, and takes its "detections" log messages from a
-//! queue ([`Handle::take_log`]) to write them with its own `core/log`. The runtime reads the engine
-//! through the queries ([`Handle::query`], ABI 7) and the Rust interface reads it directly (ABI 5).
+//! The host ([`Handle::set_paths`]) makes the engine the only writer of the marks file, the cross-session history and the session
+//! journal, and takes its "detections" log messages from a queue ([`Handle::take_log`]) to write them with its own log. The runtime
+//! reads the engine through the queries ([`Handle::query`]) and the interface reads it directly.
 //!
-//! ABI 8 (RUST_PLAN.md P7D completion, P7D_COMPLETION_PLAN.md §3.1): the C++ view and its feed
-//! (`vigil_detection::view`), the marks the C++ UI used to push whole, and the P4 shadow role (marks and
-//! history given as documents) were removed. Two functions for the offline host harness were added: one
-//! marks edit applied by the interface's own code ([`Handle::edit_marks`]) and the parity readouts the
-//! harness used to take from the C++ engine model ([`Handle::parity`]).
+//! Two functions are for the offline host harness: one marks edit applied by the interface's own code ([`Handle::edit_marks`]) and
+//! the parity readouts ([`Handle::parity`]).
 
 use std::collections::VecDeque;
 use std::path::Path;
@@ -61,7 +57,7 @@ impl LogQueue {
     }
 }
 
-/// ABI 7 query kinds (P7D_PLAN.md §3.1).
+/// ABI 7 query kinds.
 ///
 /// `QUERY_STATE` (the argument is ignored): `u64` alert sequence, `u64` match count, `f64` match start,
 /// `f64` last frame time, `u8` in match, `u8` marks read-only, text marks load note.
@@ -105,7 +101,7 @@ impl Record {
     }
 }
 
-/// ABI 8 marks edit operations (`vigil_rs_engine_edit_marks`; P7D_COMPLETION_PLAN.md §3.1): the
+/// ABI 8 marks edit operations (`vigil_rs_engine_edit_marks`): the
 /// interface's [`MarkEdit`]s, one per record.
 pub const EDIT_WATCH: u32 = 1;
 pub const EDIT_CONFIRM: u32 = 2;
@@ -217,8 +213,8 @@ impl Handle {
         &mut self.engine
     }
 
-    /// The C++ engine's schema document (`schemaToJson`, indent 2) must be this engine's, byte for
-    /// byte: otherwise the two builds declare different engines and comparing them means nothing.
+    /// A schema document must be this engine's, byte for byte: otherwise two builds declare different engines, and comparing
+    /// them means nothing.
     pub fn check_schema(&self, document: &[u8]) -> Result<(), String> {
         let ours = self.engine.schema().to_json();
         if ours == document {
@@ -232,9 +228,8 @@ impl Handle {
         ))
     }
 
-    /// A `vigil-engine-config` document (`configToJson`), parsed against this engine's schema. A
-    /// document that names a parameter the schema does not declare, or leaves one out, is refused:
-    /// the C++ host always writes all of them.
+    /// A `vigil-engine-config` document, parsed against this engine's schema. A document that names a parameter the schema does
+    /// not declare, or leaves one out, is refused: the host always writes all of them.
     pub fn set_config(&mut self, document: &[u8]) -> Result<(), String> {
         let (config, report) = EngineConfig::from_json(document, self.engine.schema())?;
         if !report.unknown.is_empty() || !report.missing.is_empty() {
@@ -247,7 +242,7 @@ impl Handle {
         let document = vigil_formats::json::parse(document).map_err(|e| e.0.to_string())?;
         // The version that is played: only another one than 1.8.9 is named.
         let rules = Rules::from_value(document.get("rules"))?;
-        // Only a comparison with the C++ engine names it, to switch it off.
+        // Only a comparison with frozen results names it, to switch it off.
         let careful = document.get("careful") != &Value::Bool(false);
         if !self.engine.set_config(&config) {
             return Err("configuration does not fit the engine's schema".into());
@@ -257,9 +252,8 @@ impl Handle {
         Ok(())
     }
 
-    /// This engine becomes the writer of the user's files. Loads the history and the
-    /// marks from their files (as the C++ engine's `setHistoryPath` / `setMarksPath` do), takes the
-    /// journal directory, and queues its log messages for the host from now on.
+    /// This engine becomes the writer of the user's files. Loads the history and the marks from their files, takes the journal
+    /// directory, and queues its log messages for the host from now on.
     pub fn set_paths(&mut self, history: &Path, marks: &Path, journal: &Path) {
         self.engine.set_history_path(history);
         self.engine.set_marks_path(marks);
@@ -334,7 +328,7 @@ impl Handle {
         }
     }
 
-    /// ABI 7 (P7D_PLAN.md §3.1): what the runtime reads of the engine, as a record (little-endian; text
+    /// ABI 7: what the runtime reads of the engine, as a record (little-endian; text
     /// as `u32` length + bytes); `None` for an unknown kind. See [`QUERY_STATE`], [`QUERY_ALERTS`],
     /// [`QUERY_PLAYERS`] for the fields.
     pub fn query(&self, kind: u32, arg: u64) -> Option<Vec<u8>> {

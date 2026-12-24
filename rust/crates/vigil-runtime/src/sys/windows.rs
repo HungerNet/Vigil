@@ -51,8 +51,7 @@ unsafe extern "system" {
     ) -> i32;
 }
 
-/// A path as the C++ runtime's `std::string` held it (`path::string()`: the ANSI code page), for log
-/// lines and tape records that must match its bytes.
+/// A path in the ANSI code page, for log lines and tape records: the frozen tapes hold it so.
 pub fn ansi(path: &std::path::Path) -> Vec<u8> {
     let wide = wide(path);
     if wide.is_empty() {
@@ -82,7 +81,7 @@ pub fn wide(path: &std::path::Path) -> Vec<u16> {
 /// `SHGetKnownFolderPath(FOLDERID_LocalAppData)`; None on failure.
 pub fn local_app_data() -> Option<PathBuf> {
     let mut p: *mut u16 = std::ptr::null_mut();
-    // SAFETY: `p` receives a CoTaskMem string (freed below, also on failure, as the C++ code did).
+    // SAFETY: `p` receives a CoTaskMem string (freed below, also on failure).
     let hr = unsafe { SHGetKnownFolderPath(&FOLDERID_LOCAL_APP_DATA, 0, std::ptr::null_mut(), &mut p) };
     let mut out = None;
     if hr >= 0 && !p.is_null() {
@@ -179,7 +178,7 @@ pub fn perf_frequency() -> i64 {
 /// `localtime_s(&tm, &t)`.
 pub fn local_tm(t: i64) -> Tm {
     let mut tm = Tm::default();
-    // SAFETY: valid pointers for the call; on failure `tm` stays zeroed, as C++'s `std::tm v{}` does.
+    // SAFETY: valid pointers for the call; on failure `tm` stays zeroed.
     unsafe { _localtime64_s(&mut tm, &t) };
     tm
 }

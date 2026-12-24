@@ -1,4 +1,4 @@
-//! Strict replay (P9_PLAN.md §4.2; `vigil-runtime-harness replay <tape>`): this runtime runs against a tape
+//! Strict replay (`vigil-runtime-harness replay <tape>`): this runtime runs against a tape
 //! instead of the game. Each top-level inward record (an entry from the game or Windows, a component's
 //! callback) enters the runtime here, and every outward call the runtime makes is compared with the tape
 //! and answered from it ([`vigil_jni::session`]).
@@ -9,7 +9,7 @@
 //! data folder is a work folder holding the tape's initial `config.json`; file paths on the tape are
 //! relative to it (`record::data_relative`).
 //!
-//! A tape of 1.0-dev.34 or before was recorded with two settings that left with the C++ runtime
+//! A tape of 1.0-dev.34 or before was recorded with two settings that are gone since
 //! (`diagnostics.runtime`, `diagnostics.jniShadow`). They are in its counts, its saved settings and what the
 //! interface was told, so its replay declares them ([`old_switches`]); nothing reads them. Vigil itself never
 //! does: there they are unknown keys, kept and written back (`tests/settings_and_traces.rs`).
@@ -52,7 +52,7 @@ pub(crate) const SETTINGS: u32 = 3;
 /// What the build that recorded a tape did differently from this one.
 #[derive(Clone, Copy, Debug)]
 struct Build {
-    /// It declared the two switches of the C++ runtime (module docs).
+    /// It declared the two switches that are gone since 1.0-dev.35 (module docs).
     old_switches: bool,
     /// It saves when the game's window closes. Not up to 1.0-dev.36.
     saves_at_close: bool,
@@ -199,8 +199,8 @@ impl Harness {
 }
 
 impl Harness {
-    /// The end of an export the platform calls with its `JNIEnv` (`sys::entries::with_env`) on a tape the
-    /// Rust runtime recorded: the pending exception cleared. The C++ runtime's entries have no such step.
+    /// The end of an export the platform calls with its `JNIEnv` (`sys::entries::with_env`): the pending exception cleared. On
+    /// tapes up to 1.0-dev.34 the entries have no such step.
     fn export_exit(&self, jni: &dyn Jni) {
         if self.rust_tape && jni.exception_check() {
             jni.exception_clear();
@@ -314,8 +314,7 @@ impl Inward for Harness {
                 vec![Value::Bool(handled), Value::Long(result as i64)]
             }
             (tag::ENTRY, entry::SWAP_BUFFERS) => {
-                // sys::entries::swap (the C++ hookedSwapBuffers) inside the entry: the pump on the game's
-                // thread, then the frame.
+                // sys::entries::swap inside the entry: the pump on the game's thread, then the frame.
                 if bootstrap::current_env().is_some() {
                     with_jni(|jni| {
                         bootstrap::frame_pump(jni, |jni, mc| {

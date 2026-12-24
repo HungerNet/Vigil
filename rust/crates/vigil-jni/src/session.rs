@@ -1,4 +1,4 @@
-//! Strict replay of a tape (P9_PLAN.md §4.2): the runtime under test runs against the tape instead of the
+//! Strict replay of a tape: the runtime under test runs against the tape instead of the
 //! game, and every one of its boundary calls is checked against what the recording runtime did.
 //!
 //! A tape is a sequence of BEGIN/END records per thread. On an **outward** channel (`jni`, `vm`, `abi`,

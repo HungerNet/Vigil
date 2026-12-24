@@ -1,7 +1,6 @@
-//! What a recording keeps of the files and the key: every file the runtime writes is on the tape once, with
-//! the size and digest of the bytes it now holds (replace) or gained (append), as the C++ suite
-//! `host` checked through the C++ observer ("files written are reported"); and the user's Bordic key never is. Its own
-//! test binary with one test: the recorder is process-wide.
+//! What a recording keeps of the files and the key: every file the runtime writes is on the tape once, with the size and digest
+//! of the bytes it now holds (replace) or gained (append); and the user's Bordic key never is. Its own test binary with one
+//! test: the recorder is process-wide.
 
 mod common;
 

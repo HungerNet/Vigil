@@ -1,5 +1,4 @@
-//! The game layer (`src/game/`): Minecraft through JNI, ported expression for expression over
-//! `vigil_jni::jni::Jni` so its calls match the C++ runtime's on the tape.
+//! The game layer: Minecraft through JNI, over `vigil_jni::jni::Jni`, so its calls can be recorded and replayed.
 
 pub mod alerts;
 pub mod bootstrap;

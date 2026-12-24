@@ -1,8 +1,6 @@
-//! The declaration side of `src/detection/config.{h,cpp}`: the engine declares its parameters
-//! into a [`SchemaBuilder`], which produces the same `vigil-engine-schema` document as the C++
-//! `ConfigSchema` (checked against tests/fixtures/engine-schema.json) plus the warning predicates.
-//! The engine reads values from a `vigil_formats::config::EngineConfig` with the conversions of
-//! C++ `Setting` / `EngineConfig` ([`ConfigRead`]).
+//! The declaration side of the engine's configuration: the engine declares its parameters into a [`SchemaBuilder`], which
+//! produces the `vigil-engine-schema` document (checked against tests/fixtures/engine-schema.json) and the warning predicates.
+//! The engine reads values from a `vigil_formats::config::EngineConfig` ([`ConfigRead`]).
 
 use std::collections::HashMap;
 
@@ -49,8 +47,7 @@ impl ParamView {
 
 pub type WarnFn = fn(ParamView) -> bool;
 
-/// Reads with the exact conversions of C++ `EngineConfig` (`!= 0.0`, `static_cast<int>`,
-/// `static_cast<float>`).
+/// Reads a value as a switch (`!= 0.0`), an integer (truncated) or a float.
 pub trait ConfigRead {
     fn value(&self, id: ParamId) -> f64;
     fn b(&self, id: ParamId) -> bool {
@@ -83,8 +80,8 @@ fn spec(key: &str, label: &str, tooltip: &str, group: &str, advanced: bool, ty: 
         key: key.into(),
         ty,
         default: 0.0,
-        // The C++ ParamRange defaults, which is also what a schema document implies for Bool and
-        // Choice parameters (it writes no range for them).
+        // The defaults of a range, which is also what a schema document implies for Bool and Choice parameters (it writes no
+        // range for them).
         min: 0.0,
         max: 1.0,
         step: 0.0,

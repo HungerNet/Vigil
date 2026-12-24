@@ -1,4 +1,4 @@
-//! `src/game/chat_language.{h,cpp}`: the tiers, the match briefing, the highlight's style and the name
+//! The tiers, the match briefing, the highlight's style and the name
 //! lookups the runtime's chat features share.
 
 use super::alerts::chat_prefix;
@@ -226,7 +226,7 @@ impl Default for HighlightSettings {
     }
 }
 
-/// `HighlightStyle` (src/game/highlight.h).
+/// `HighlightStyle`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HighlightStyle {
     /// Outline colour (0xRRGGBB).

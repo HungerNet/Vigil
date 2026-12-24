@@ -1,11 +1,11 @@
-//! The runtime's data folder (`src/core/paths.cpp`'s `dataDirectory`, P9_PLAN.md G8).
+//! The runtime's data folder.
 
 use crate::sys;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// The data-folder override every instrument that loads the product DLL sets to a temporary folder
-/// (P9_PLAN.md G8): the user's real data is on the development machine.
+/// The data-folder override every instrument that loads the product DLL sets to a temporary folder:
+/// the user's real data is on the development machine.
 pub const DATA_DIR_ENV: &str = "VIGIL_DATA_DIR";
 
 static OVERRIDE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);

@@ -1,10 +1,9 @@
-//! A byte-exact mirror of the `printf` subset the engine and the parity dump use
-//! (P3_PLAN.md H3): `vsnprintf` as the MSVC universal CRT implements it.
+//! The `printf` subset the engine's texts use, as the MSVC universal CRT implements it.
 //!
 //! Conversions `d i u x X f F e E g G s c %`; flags `- + space 0 #`; width; precision; the length
 //! modifiers `hh h l ll z j t L` are accepted and ignored (the caller passes the value already
 //! converted to the type C would read). Non-finite numbers print as the UCRT does: `inf`, `-inf`,
-//! `nan`, `-nan(ind)` (the default NaN of x64 arithmetic). Checked against a C++-generated table
+//! `nan`, `-nan(ind)` (the default NaN of x64 arithmetic). Checked against a table the CRT itself wrote
 //! (tests/fixtures/formats/printf.txt).
 
 use vigil_formats::json::format_g;

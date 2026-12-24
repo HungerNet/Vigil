@@ -1,4 +1,4 @@
-//! `src/ui/page_players.cpp`: the investigation experience — one roster, one profile per player:
+//! The investigation experience — one roster, one profile per player:
 //! Summary (confidence over the session, what drives it, milestones, strongest evidence), Evidence
 //! (`evidence.rs`), Behavior (how the player fights, clicks and moves) and Identity (account, nick
 //! status and the denickers).

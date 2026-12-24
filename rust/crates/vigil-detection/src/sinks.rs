@@ -1,11 +1,9 @@
-//! The "detections" log channel (P3B_PLAN.md §3.5).
+//! The "detections" log channel: one line per detection and one per debug line. A message is cut at 2 047 bytes; the file has
+//! `YYYY-MM-DD HH:MM:SS  <message>\n` (local time) in `<log dir>/detections.log`, moved to `detections.log.old` once it is larger
+//! than 4 MiB.
 //!
-//! The C++ engine writes one line per detection and one per debug line with
-//! `log::writef("detections", …)`: `vsnprintf` into a 2 048-byte buffer (so a message is cut at
-//! 2 047 bytes), then `log::write`, which appends `YYYY-MM-DD HH:MM:SS  <message>\n` (local time) to
-//! `<log dir>/detections.log`, moving the file to `detections.log.old` first once it is larger than
-//! 4 MiB. The engine here hands each message to an optional [`LogSink`]; [`LogFile`] writes it like
-//! `core/log`, and [`LogLines`] keeps it in memory (tests, the differential harness).
+//! The engine hands each message to an optional [`LogSink`]; [`LogFile`] writes it to the file, and [`LogLines`] keeps it in memory
+//! (tests, the differential harness).
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -47,9 +45,8 @@ impl LogSink for LogLines {
     }
 }
 
-/// `core/log`'s file half: `<dir>/<channel>.log`, one timestamped line per message, rotated to
-/// `.old` above 4 MiB. Timestamps are the injected clock in the injected local time
-/// (`std::time(nullptr)` + `localtime_s` in C++).
+/// One channel's file: `<dir>/<channel>.log`, one timestamped line per message, rotated to `.old` above 4 MiB. Timestamps are
+/// the injected clock in the injected local time.
 #[derive(Clone, Debug)]
 pub struct LogFile {
     dir: PathBuf,

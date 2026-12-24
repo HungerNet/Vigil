@@ -1,7 +1,5 @@
-//! The engine host (`src/shadow/host.cpp`, `engine_queries.cpp`): it starts the Rust engine, keeps its
-//! configuration pushed and verified, runs its frames, restarts it once after a failure, and answers the
-//! runtime's reads from the engine's query records. Calls go through `sys::engine` in the order and with the
-//! arguments the C++ host used, so the frozen tapes match.
+//! The engine host: it starts the engine, keeps its configuration pushed and verified, runs its frames, restarts it once after
+//! a failure, and answers the runtime's reads. The order and arguments of its calls (`parts::engine`) are the frozen tapes'.
 
 use crate::clock::{micros, steady_now};
 use crate::declarations::engine_declaration;
@@ -390,8 +388,7 @@ impl EngineHost {
         &self.schema
     }
 
-    /// `setConfig`: values for this host's schema. A configuration of another length (another schema) gives
-    /// the defaults, as a config of an incompatible schema does in C++.
+    /// Values for this host's schema. A configuration of another length (another schema) gives the defaults.
     pub fn set_config(&mut self, config: &EngineConfig) {
         self.config = if config.values.len() == self.schema.params.len() {
             config.clone()
@@ -400,7 +397,7 @@ impl EngineHost {
         };
     }
 
-    /// Before [`EngineHost::start`]: off where the engine is compared with the C++ one (`Engine::set_careful`).
+    /// Before [`EngineHost::start`]: off where the engine is compared with frozen results (`Engine::set_careful`).
     pub fn set_careful(&mut self, on: bool) {
         self.careful = on;
     }
@@ -776,8 +773,8 @@ mod tests {
         h
     }
 
-    // The C++ host suite's failure policy: "a failed engine restarts", "a second failure stops the
-    // engine", "a foreign configuration restarts the engine", "an engine that cannot start".
+    // The failure policy: a failed engine restarts, a second failure stops it, a foreign configuration restarts it, and an
+    // engine that cannot start.
     #[test]
     fn a_failed_engine_restarts_once_then_stops() {
         let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());

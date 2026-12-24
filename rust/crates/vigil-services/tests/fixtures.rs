@@ -86,7 +86,7 @@ fn text_functions_equal_the_cpp_functions() {
                     check("final", cpp(9), opt_pair(parse_final_kill(&input)));
                 }
                 if t[12] == b"!" {
-                    // std::regex threw error_complexity (P6_PLAN.md A10): Rust answers, without panicking.
+                    // std::regex threw error_complexity: Rust answers, without panicking.
                     divergences += 1;
                     let _ = parse_bed_break(&input);
                 } else {

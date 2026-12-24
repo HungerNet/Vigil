@@ -461,8 +461,8 @@ mod tests {
     static TEST_ENV: AtomicUsize = AtomicUsize::new(0);
     static TEST_RC: AtomicUsize = AtomicUsize::new(0);
 
-    /// The swap's JNI, call for call the C++ hook's: the environment, Minecraft, the pump (nothing to do before
-    /// the runtime is initialized; its entry's exception check), the reference released after it.
+    /// The swap's JNI, call for call: the environment, Minecraft, the pump (nothing to do before the runtime is initialized;
+    /// its entry's exception check), the reference released after it.
     #[test]
     fn the_swap_makes_the_hooks_calls_in_its_order() {
         let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());

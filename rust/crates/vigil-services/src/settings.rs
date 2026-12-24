@@ -1,6 +1,5 @@
-//! The settings the services declare (`utilities::registerSettings`, `identity::registerSettings`),
-//! as data. The runtime's registry declares them (vigil-runtime `declarations.rs`); this declaration is proven equal
-//! to what the C++ registry held by `tests/fixtures/services/settings.json`.
+//! The settings the services declare, as data. The runtime's registry declares them (vigil-runtime `declarations.rs`); this
+//! declaration is held to `tests/fixtures/services/settings.json`.
 
 use vigil_formats::json::{self, Value};
 
@@ -209,8 +208,7 @@ pub fn identity() -> Vec<SettingDecl> {
     ]
 }
 
-/// The fixture document: `{"kind":"vigil-services-settings","format":1,"settings":[…]}` (indent 2),
-/// the bytes the C++ side wrote from its registry.
+/// The fixture document: `{"kind":"vigil-services-settings","format":1,"settings":[…]}` (indent 2).
 pub fn document() -> Vec<u8> {
     let mut list = Value::array();
     for s in utilities().into_iter().chain(identity()) {

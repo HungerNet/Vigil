@@ -1,4 +1,4 @@
-//! The HTTPS transport (`src/net/http.cpp`, P9_PLAN.md D9), ported call for call: WinHTTP, HTTPS only,
+//! The HTTPS transport, ported call for call: WinHTTP, HTTPS only,
 //! no cookies, the agent `Vigil/<version>`, one timeout for every stage, at most 1 MB of body, and the
 //! same failure texts. Used by the identity tools on their worker thread.
 

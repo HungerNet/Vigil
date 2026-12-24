@@ -1,10 +1,9 @@
-//! `src/game/runtime.cpp`: the runtime: initialization, the client pump, chat commands, the menu's
-//! lifecycle, alerts, the match briefing, window input, the interface frame and Status.
+//! The runtime: initialization, the client pump, chat commands, the menu's lifecycle, alerts, the match briefing, window input, the
+//! interface frame and Status.
 //!
-//! The C++ runtime was one object on the client thread (with a bootstrap thread that initialized it).
-//! Here it is a [`Runtime`] behind one lock: initialization holds it, and every entry from the game
-//! takes it without waiting (an entry that finds it held behaves as the C++ did before
-//! initialization; in the newer versions it waits a moment for another thread). The interface's callbacks are answered by [`Core`], everything but the driver.
+//! It is one [`Runtime`] behind one lock: initialization holds it, and every entry from the game takes it without waiting. An entry
+//! that finds it held does what it does before initialization; in the newer versions it waits a moment for another thread. The
+//! interface's callbacks are answered by [`Core`], everything but the driver.
 
 /// Calls the interface driver with the core answering its callbacks.
 macro_rules! app {
@@ -74,7 +73,7 @@ fn cat(parts: &[&[u8]]) -> Vec<u8> {
     parts.concat()
 }
 
-/// `scheduledPumps_` (counted outside the lock, as the C++ atomic is).
+/// How many pumps are scheduled (counted outside the lock).
 static SCHEDULED_PUMPS: AtomicI32 = AtomicI32::new(0);
 
 /// `notePumpSource`.

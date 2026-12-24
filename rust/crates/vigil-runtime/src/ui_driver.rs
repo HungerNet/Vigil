@@ -377,7 +377,7 @@ impl UiDriver {
         self.finish_frame(t0);
     }
 
-    /// The frame timing after `noteExternalChange` (the C++ reads the clock after it).
+    /// The frame's timing: the clock is read last.
     fn finish_frame(&mut self, t0: i64) {
         let us = micros(t0, steady_now());
         self.frames += 1;

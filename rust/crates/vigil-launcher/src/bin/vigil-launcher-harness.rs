@@ -1,8 +1,6 @@
-//! vigil-launcher-harness — the Rust launcher's harness (P8_PLAN.md §2.1), twin of the C++
-//! `VigilLauncherHarness` (tools/launcher/launcher_harness.cpp, removed with the C++ launcher at the P8
-//! completion; last built in 1.0-dev.31): the same command line, the same outputs, byte for byte.
-//! tools/ci/launcher_parity.py compares its outputs with the frozen references
-//! (tests/fixtures/launcher-reference), and with a 1.0-dev.31 build's C++ harness given `--cpp-dir`.
+//! vigil-launcher-harness — the launcher's harness: its frames, its work and its judgements as files.
+//! tools/ci/launcher_parity.py compares them with the frozen references (tests/fixtures/launcher-reference), which the C++
+//! launcher's harness wrote; the command line and the outputs keep that form.
 //!
 //!   --about                                  "<version> <build>"
 //!   --render <scenes.json> --out <dir> (--fonts <dir> | --fonts-exe <Vigil.exe>) [--scales 1,1.5] [--time N] [--soft|--both]
@@ -17,7 +15,7 @@
 //!        --fonts names a folder of the four Inter files instead (assets/fonts).
 //!   --flow --work <dir> --embedded <file|none> --pid <n> [--inject-timeout ms] [--online-timeout ms]
 //!          [--quit-after ms] --out <transcript>
-//!        the launcher's real worker in <work>, looking only at <pid>'s windows (see the C++ twin)
+//!        the launcher's real worker in <work>, looking only at <pid>'s windows
 //!   --background <name> --work <dir> --embedded <file> --pids <file> --out <file> [--tick ms]
 //!        the Vigil that waits beside the clock, without its icon, looking only at the processes in <pids> (read again
 //!        and again): writes "status …" when it changes and "note <title> | <text>", until `--stop <name>`. Exit 3 when one
@@ -521,7 +519,7 @@ fn score(corpus: &Path, out_path: &Path) -> i32 {
             Some(tab) => (&line[..tab], &line[tab + 1..]),
             None => (line, &b""[..]),
         };
-        // C strings: the C++ twin stops at a NUL.
+        // The corpus is C strings: a line ends at a NUL.
         let cut = |b: &[u8]| b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())].to_vec();
         out.extend_from_slice(vigil_handshake::score::for_launcher(&cut(class), &cut(title)).to_string().as_bytes());
         out.push(b'\t');

@@ -1,4 +1,4 @@
-//! vigil-preview — the Rust preview harness (RUST_PLAN.md P7B, P7B_PLAN.md §3.3).
+//! vigil-preview — the Rust preview harness.
 //!
 //!   vigil-preview --gallery <scene> [--theme N] [--scale S] [--png out.png] [--raw out.rgba] [--busy] [--soft|--both] [--core V]
 //!

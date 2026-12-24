@@ -1,11 +1,9 @@
-//! The pure helpers of `src/identity/identity.{h,cpp}`: nick detection (UUID versions), the signed
-//! `textures` property, the pool of Hypixel's nick skins, and the Bed Wars lifetime counters.
+//! The identity tools' pure helpers: nick detection (UUID versions), the signed `textures` property, the pool of Hypixel's nick
+//! skins, and the Bed Wars lifetime counters.
 //!
-//! The two counter parsers replace `std::regex` (MSVC, ECMAScript, `icase`) with matchers that walk
-//! the line in the order MSVC's backtracking engine does for those two patterns (P6_PLAN.md §3.2).
-//! What the engine does for every byte value — `.` stops at `\n` and `\r`; `\w`, `\s`, `\d` and
-//! case folding are ASCII; `\s` includes `\v` — was measured on the C++ side and is checked by the
-//! parser fixture (tests/fixtures/services/parsers.txt).
+//! The two counter parsers walk the line as a backtracking `std::regex` (MSVC, ECMAScript, `icase`) does for their patterns, but in
+//! linear time. What that does for every byte value (`.` stops at `\n` and `\r`; `\w`, `\s`, `\d` and case folding are ASCII; `\s`
+//! includes `\v`) was measured, and the parser fixture checks it (tests/fixtures/services/parsers.txt).
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -45,8 +43,8 @@ pub fn uuid_version(uuid: &[u8]) -> i32 {
     if is_digit(v) { i32::from(v - b'0') } else { 0 }
 }
 
-/// `identity::base64Decode` (standard and URL alphabets; `=`, `\n`, `\r`, space skipped). `None`
-/// where C++ returns false: an invalid character, or nothing decoded.
+/// Base64 (standard and URL alphabets; `=`, `\n`, `\r`, space skipped). `None` for an invalid character, or when nothing was
+/// decoded.
 pub fn base64_decode(input: &[u8]) -> Option<Vec<u8>> {
     let val = |c: u8| -> Option<u32> {
         match c {
@@ -59,8 +57,7 @@ pub fn base64_decode(input: &[u8]) -> Option<Vec<u8>> {
         }
     };
     let mut out = Vec::new();
-    // C++ shifts a signed int left without bound; only its low 14 bits are ever read, which are
-    // the same in a wrapping u32.
+    // Only its low 14 bits are ever read; what is shifted out is gone.
     let mut buf: u32 = 0;
     let mut bits = 0;
     for &c in input {
@@ -90,8 +87,7 @@ pub struct Textures {
     pub profile_name: Vec<u8>,
 }
 
-/// `identity::decodeTextures`: the result C++ returns and what it leaves in `out` (reset first, so
-/// a failure leaves it empty).
+/// The `textures` property: whether it could be read, and what was found in it (nothing after a failure).
 pub fn decode_textures(base64_value: &[u8]) -> (bool, Textures) {
     let mut out = Textures::default();
     let Some(decoded) = base64_decode(base64_value) else { return (false, out) };
@@ -207,7 +203,7 @@ fn digits(n: &[u8]) -> Vec<u8> {
     n.iter().copied().filter(|&c| c != b',').collect()
 }
 
-/// Replaces every `pat` with `'`, scanning from the start each time (as the C++ loop does).
+/// Replaces every `pat` with `'`, scanning from the start each time.
 fn replace_all(line: &mut Vec<u8>, pat: &[u8]) {
     while let Some(p) = crate::text::find(line, pat) {
         line.splice(p..p + pat.len(), *b"'");
@@ -222,7 +218,7 @@ fn replace_all(line: &mut Vec<u8>, pat: &[u8]) {
 /// match is the greedy one and a sequential scan finds it.
 pub fn parse_final_kill(clean_line: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     let mut line = clean_line.to_vec();
-    // Typographic apostrophes, in the C++ order.
+    // Typographic apostrophes, one after the other.
     replace_all(&mut line, b"\xE2\x80\x99");
     replace_all(&mut line, b"\xC2\xB4");
     let mut c = Cursor { s: &line, i: 0 };
@@ -305,7 +301,7 @@ fn destroyed_by(s: &[u8], i: usize) -> Option<&[u8]> {
 /// The search is linear: "the first position a lazy `.*?` reaches from `p`" is precomputed from the
 /// right for both lazy steps, so a hostile line costs no more than its length. Unlike `std::regex`,
 /// it never throws: MSVC gives up with `error_complexity` on a line with about a thousand unmatched
-/// `bed #` candidates (P6_PLAN.md A10).
+/// `bed #` candidates.
 pub fn parse_bed_break(clean_line: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     let s = clean_line;
     let n = s.len();

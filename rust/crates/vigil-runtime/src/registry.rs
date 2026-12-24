@@ -1,7 +1,5 @@
-//! The settings registry (`src/core/settings.{h,cpp}`, P9_PLAN.md D6), ported expression for expression:
-//! the same declarations, clamping and snapping, revisions, unknown keys kept and written back, a
-//! byte-identical `config.json` (through `vigil-formats`' mirror of the C++ JSON layer), the debounced
-//! save and the legacy import. Strings are bytes, as in C++.
+//! The settings registry: declarations, clamping and snapping, revisions, unknown keys kept and written back, a `config.json` that is
+//! the same to the byte for the same settings (through `vigil-formats`), the debounced save and the legacy import. Strings are bytes.
 
 use crate::{log, sys};
 use std::path::{Path, PathBuf};

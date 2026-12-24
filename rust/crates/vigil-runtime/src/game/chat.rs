@@ -1,4 +1,4 @@
-//! `src/game/chat.{h,cpp}`: the new chat lines since the last poll, read from the chat GUI's line list
+//! The new chat lines since the last poll, read from the chat GUI's line list
 //! (newest first) up to the line seen last (held as a weak reference).
 
 use super::class_finder::find_class;

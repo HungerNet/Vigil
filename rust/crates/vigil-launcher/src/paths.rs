@@ -1,9 +1,7 @@
-//! Folders (the C++ `src/core/paths.cpp`'s launcher half): `%LOCALAPPDATA%\Vigil`, its runtime folder, the
-//! one-time carry-over from a 2.0 folder layout, and `std::filesystem::path::lexically_normal` as MSVC
-//! computes it (the pinned-shortcut comparison uses it).
+//! Folders: `%LOCALAPPDATA%\Vigil`, its runtime folder, the one-time carry-over from a 2.0 folder layout, and a path in its simplest
+//! form as MSVC's `lexically_normal` gives it (the pinned-shortcut comparison uses it).
 //!
-//! Paths are kept as UTF-16 (`PathBuf`) end to end: the C++ launcher narrowed them to the ANSI code page
-//! (`path::string()`), which fails for a profile folder outside it (P8_PLAN.md §1.4 A4).
+//! Paths are kept as UTF-16 (`PathBuf`) end to end, so a profile folder outside the ANSI code page works.
 
 use std::path::{Path, PathBuf};
 
@@ -15,7 +13,7 @@ pub fn data_directory() -> PathBuf {
     }
 }
 
-/// `paths::runtimeDirectory()` (C++, removed at the P8 completion: only the launcher wrote this folder).
+/// Where the runtime is written (only the launcher writes this folder).
 pub fn runtime_directory() -> PathBuf {
     data_directory().join("runtime")
 }
@@ -28,7 +26,7 @@ pub fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// `fs::copy(from, to, recursive | skip_existing)`, errors ignored as the C++ caller ignores them.
+/// Copies a folder with everything in it; what is there already stays, and errors are ignored.
 fn copy_recursive_skip_existing(from: &Path, to: &Path) {
     let Ok(meta) = std::fs::metadata(from) else { return };
     if meta.is_file() {
@@ -135,8 +133,7 @@ mod tests {
 
     #[test]
     fn lexically_normal_matches_msvc() {
-        // Every pair is what MSVC 19.52's std::filesystem::path::lexically_normal gives (recorded with a
-        // probe compiled by the toolchain that builds the C++ launcher, P8).
+        // Every pair is what MSVC 19.52's std::filesystem::path::lexically_normal gives (recorded with a probe).
         for (input, msvc) in [
             ("foo/./bar/..", "foo\\"),
             ("foo/.///bar/../", "foo\\"),

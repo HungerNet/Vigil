@@ -1,6 +1,6 @@
-//! The services driver (`src/shadow/services_driver.cpp`), the identity façade's state
-//! (`identity::Service`, `ServicesAccess::applyView`) and the utilities' script clients
-//! (`services_script.cpp`), ported call for call: the utilities run as services scripts, the identity tools
+//! The services driver, the identity façade's state
+//! (`identity::Service`, `ServicesAccess::applyView`) and the utilities' script clients,
+//! ported call for call: the utilities run as services scripts, the identity tools
 //! as the Rust identity service whose every section's view the façade applies and checks.
 
 use crate::clock::{micros, steady_now};
@@ -818,7 +818,7 @@ mod tests {
         assert!(read_poll(b"pc.poll 1 1 2 1 6869 d0000000000000000").is_some());
     }
 
-    // ── The C++ suite's (`services`) scenario and failure policy ─────────────────────────────────
+    // ── A scenario of the utilities and the services' failure policy ─────────────────────────────
 
     const TEXTURES: &[u8] = b"eyJwcm9maWxlSWQiOiIwNjlhNzlmNDQ0ZTk0NzI2YTViZWZjYTkwZTM4YWFmNSIsInByb2ZpbGVOYW1lIjoiTm90Y2giLCJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIzIn19fQ==";
     const NICK: &[u8] = b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b";

@@ -1,4 +1,4 @@
-//! Properties of the Rust engine itself (P3A_PLAN.md V9, V10): determinism, independence of two
+//! Properties of the Rust engine itself: determinism, independence of two
 //! engines, and robustness on hostile input. Parity with the C++ engine is proven separately and
 //! exhaustively by `tools/ci/engine_parity.py` (corpus × 416 configurations, generated scenarios).
 

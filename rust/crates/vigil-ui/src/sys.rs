@@ -1,6 +1,6 @@
 //! The platform the toolkit draws on: OpenGL (`sys/opengl.rs`, `sys/modern.rs`), WGL, GDI (fonts and
 //! glyph outlines), user32 (the preview's window, key names) and winmm (interface sounds) — hand-written
-//! bindings (P7B_PLAN.md D2), with its parts in `sys/` the only module of `vigil-ui` with `unsafe` code.
+//! bindings, with its parts in `sys/` the only module of `vigil-ui` with `unsafe` code.
 //!
 //! Functions that take only values are declared `safe` in their `unsafe extern` blocks: calling them
 //! cannot violate memory safety (without a current GL context a GL call is a no-op that sets an error).
@@ -399,8 +399,7 @@ extern "system" fn wnd_proc(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isi
     0
 }
 
-/// A hidden window with an OpenGL context current on this thread, made as the C++ preview made
-/// its own (the same pixel format request).
+/// A hidden window with an OpenGL context current on this thread, of its own pixel format.
 pub struct GlWindow {
     pub hwnd: Handle,
     pub dc: Handle,
@@ -581,7 +580,7 @@ pub fn clipboard_text() -> Option<Vec<u8>> {
     out
 }
 
-// ── The clipboard (P7C: copy, and import of files copied in Explorer) ───────────────────────
+// ── The clipboard: copy, and import of files copied in Explorer ────────────────────────────────
 
 const CF_UNICODETEXT: u32 = 13;
 const CF_HDROP: u32 = 15;
@@ -648,10 +647,8 @@ pub fn copy_to_clipboard(text: &[u8]) {
     CloseClipboard();
 }
 
-/// What the clipboard holds for an import (`readClipboardForImport`): up to 32 files copied in Explorer
-/// (`CF_HDROP`), or else its text as UTF-8 (under 9 MB). The C++ UI converted the file names to the ANSI
-/// code page (a file whose name the code page lacks then failed to open); here they stay wide paths, so
-/// such a file opens — the same files for every name the code page can spell.
+/// What the clipboard holds for an import: up to 32 files copied in Explorer (`CF_HDROP`), or else its text as UTF-8 (under 9
+/// MB). File names stay wide paths, so a file opens whatever its name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClipboardImport {
     pub files: Vec<std::path::PathBuf>,
@@ -725,7 +722,7 @@ pub fn read_clipboard_for_import() -> ClipboardImport {
     out
 }
 
-// ── Local time (the CRT's `localtime_s`, as the C++ UI reads it) ──────────────────────────────
+// ── Local time (the C runtime's `localtime_s`) ─────────────────────────────────────────────────
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]

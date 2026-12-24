@@ -1,14 +1,12 @@
-//! replay-check — reads a trace and an outcome and checks them against each other (RUST_PLAN P2);
-//! since P3A it can also replay the trace through the Rust engine (`--engine`).
+//! replay-check — reads a trace and an outcome and checks them against each other; with `--engine` the engine replays the trace.
 //!
 //!   replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--trial] [--write out.json]
 //!
 //! Always: both files parse; the outcome covers as many frames as the trace holds; every player the
-//! outcome names appears in the trace. `--strict`: both files are in canonical form (what the C++
-//! writers produce), byte for byte. `--engine`: the Rust engine replays the trace (under the
-//! default configuration, or `--config`) and its outcome must agree with the given one
-//! (`compareOutcomes`); with `--strict` its outcome file must also be byte-identical to the given
-//! one. `--trial`: checks on trial in the trace's version of Minecraft count as well. `--write` saves the Rust engine's outcome (as `VigilReplay --json` did until the P7D completion).
+//! outcome names appears in the trace. `--strict`: both files are in canonical form, byte for byte. `--engine`: the engine replays
+//! the trace (under the default configuration, or `--config`) and its outcome must agree with the given one; with `--strict` its
+//! outcome file must also be byte-identical to the given one. `--trial`: checks on trial in the trace's version of Minecraft count
+//! as well. `--write` saves the engine's outcome.
 //! Exit 0 consistent · 1 inconsistent · 2 usage or unreadable.
 
 use std::collections::BTreeSet;

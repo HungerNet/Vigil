@@ -1,7 +1,6 @@
-//! The engine host as the runtime drives it, over the golden trace: the user's files, one writer per file,
-//! the failure policy, the host's events and configuration, and the runtime's queries. The expectations are
-//! those of the C++ host's suite, `shadow`; tests/test-parity.json ("removed") names the
-//! tests that stand for each of its tests.
+//! The engine host as the runtime drives it, over the golden trace: the user's files, one writer per file, the failure policy,
+//! the host's events and configuration, and the runtime's queries. The expectations come from the C++ host's suite, `shadow`;
+//! tests/test-parity.json ("removed") names the tests that stand for each of its tests.
 
 mod common;
 
@@ -466,9 +465,9 @@ fn queries_on_a_failed_engine() {
 
 // ── The declaration ──────────────────────────────────────────────────────────────────────────
 
-/// The host declares the Rust engine's parameters exactly, and a document that is none is refused.
-/// `Schema::from_json` reads more leniently than the C++ reader did (a missing field has its default); what
-/// keeps a bad declaration out is `engine_declaration`, which requires the document to write back exactly.
+/// The host declares the engine's parameters exactly, and a document that is none is refused. `Schema::from_json` reads
+/// leniently (a missing field has its default); what keeps a bad declaration out is `engine_declaration`, which requires the
+/// document to write back exactly.
 #[test]
 fn the_declaration_comes_from_rust() {
     let document = rust_declaration().expect("the library gives its declaration");
@@ -493,7 +492,7 @@ fn the_declaration_comes_from_rust() {
     ] {
         assert!(Schema::from_json(refused.as_bytes()).is_err_and(|e| !e.is_empty()), "{refused}");
     }
-    // The documents only the C++ reader refused do not write back as they were: engine_declaration refuses them.
+    // Documents that a lenient reader takes do not write back as they were: engine_declaration refuses them.
     let int = r#""type":"int","default":1,"min":0,"max":1,"step":1"#;
     let rest = r#""label":"","group":"","advanced":false,"tooltip":"""#;
     for changed in [

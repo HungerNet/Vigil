@@ -1,10 +1,8 @@
-//! The random number generators of the C++ test suites, as MSVC implements them: `std::mt19937`,
-//! `std::uniform_real_distribution<double>` (through `std::generate_canonical`) and
-//! `std::discrete_distribution<int>`. Proven value for value by `tests/fixtures/formats/random.txt`
-//! (vigil-detection's `foundations.rs`), so a mirrored test draws exactly the numbers its C++ original
-//! draws. And the session generators' `std::mt19937_64` with `std::uniform_int_distribution<int>` and
-//! `std::uniform_real_distribution<double>`, proven by the sessions themselves: one draw read otherwise
-//! changes every byte after it.
+//! The random number generators of the C++ standard library, as MSVC implements them: `std::mt19937`,
+//! `std::uniform_real_distribution<double>` (through `std::generate_canonical`) and `std::discrete_distribution<int>`, proven
+//! value for value by `tests/fixtures/formats/random.txt` (vigil-detection's `foundations.rs`); and the session generators'
+//! `std::mt19937_64` with `std::uniform_int_distribution<int>` and `std::uniform_real_distribution<double>`, proven by the
+//! sessions themselves: one draw read otherwise changes every byte after it. The frozen references were drawn with these.
 
 /// `std::mt19937`.
 #[derive(Clone, Debug)]

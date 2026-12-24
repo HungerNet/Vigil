@@ -1,25 +1,20 @@
-//! Vigil's file formats in Rust, byte-for-byte compatible with the C++ implementation
-//! (RUST_PLAN.md P2, P2_PLAN.md).
+//! Vigil's file formats.
 //!
-//! | Module | Format | C++ counterpart |
-//! |---|---|---|
-//! | [`json`] | JSON values, parser, writer, number text | `src/core/json.*` |
-//! | [`trace`] | `vigil-trace` 1 (JSON lines of `WorldFrame`s) | `src/detection/trace.*` |
-//! | [`outcome`] | `vigil-outcome` 1 and the outcome comparison | `src/detection/replay.*` |
-//! | [`marks`] | `history/marks.json` 2 (1 readable) | `src/detection/marks.*` |
-//! | [`profile`] | `vigil-profile` 1 (saved profiles) | `src/detection/snapshot.*` |
-//! | [`config`] | `vigil-engine-schema` 1, `vigil-engine-config` 1 | `src/detection/config.*` |
-//! | [`catalog`] | check and indicator ids in index order | `CheckCatalog` |
+//! | Module | Format |
+//! |---|---|
+//! | [`json`] | JSON values, parser, writer, number text |
+//! | [`trace`] | `vigil-trace` 1 (JSON lines of `WorldFrame`s) |
+//! | [`outcome`] | `vigil-outcome` 1 and the outcome comparison |
+//! | [`marks`] | `history/marks.json` 2 (1 readable) |
+//! | [`profile`] | `vigil-profile` 1 (saved profiles) |
+//! | [`config`] | `vigil-engine-schema` 1, `vigil-engine-config` 1 |
+//! | [`catalog`] | check and indicator ids in index order |
 //!
-//! Every reader *normalizes* exactly like its C++ counterpart (defaults, clamps, bounds, unknown
-//! ids dropped), and every writer produces the C++ bytes. "Canonical form" = parse + write; the
-//! canonical forms of the two implementations are identical (tests/fixtures/formats).
+//! Every reader *normalizes* (defaults, clamps, bounds, unknown ids dropped). "Canonical form" = parse + write. The canonical forms
+//! of the committed files were written by the C++ code this was ported from (git history, commit 227451b), and tests/fixtures.rs
+//! holds every format to them: a file of an older Vigil means today what it meant then.
 //!
-//! The C++ files were removed (the engine model's after commit 30bde92, the rest after 1.0-dev.34, commit
-//! 227451b); the canonical files they wrote are frozen (tests/fixtures/formats, checked by tests/fixtures.rs).
-//!
-//! Casts from JSON numbers mirror C++ `static_cast` for every in-range value; out of range C++ is
-//! undefined and Rust saturates.
+//! A number out of an integer's range becomes the nearest integer that fits.
 
 #![forbid(unsafe_code)]
 
@@ -40,8 +35,7 @@ pub fn show(t: &[u8]) -> String {
     String::from_utf8_lossy(t).into_owned()
 }
 
-/// `static_cast<int>(double)` for in-range values (truncation toward zero; Rust saturates where
-/// C++ is undefined).
+/// Truncation toward zero; what does not fit becomes the nearest that does.
 pub(crate) fn to_i32(d: f64) -> i32 {
     d as i32
 }
@@ -51,7 +45,7 @@ pub(crate) fn to_f32(d: f64) -> f32 {
     d as f32
 }
 
-/// `std::clamp(v, lo, hi)` on doubles, NaN passing through as in C++.
+/// Clamp on doubles, NaN passing through.
 pub(crate) fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
     if v < lo {
         lo

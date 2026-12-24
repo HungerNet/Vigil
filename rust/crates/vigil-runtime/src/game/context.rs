@@ -1,4 +1,4 @@
-//! `src/game/context.{h,cpp}`: where the player is (lobby, pre-game, in a game, a replay), read from the
+//! Where the player is (lobby, pre-game, in a game, a replay), read from the
 //! sidebar scoreboard every 500 ms.
 
 use super::class_finder::find_class;

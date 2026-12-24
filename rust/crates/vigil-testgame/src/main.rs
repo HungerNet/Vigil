@@ -1,4 +1,4 @@
-//! `VigilLauncherProbe.exe`: the game, as the launcher instruments see it (RUST_PLAN P8, P8_PLAN.md §1.4 A3).
+//! `VigilLauncherProbe.exe`: the game, as the launcher instruments see it.
 //!
 //! A process with a visible game window (class LWJGL unless told otherwise) that plays `Vigil.dll`'s part of the
 //! handshake with **`Vigil.dll`'s own code** (`vigil-handshake`). It waits until the launcher has loaded the runtime it

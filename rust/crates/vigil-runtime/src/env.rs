@@ -1,6 +1,5 @@
-//! The runtime's boundary to the window and the platform (P9_PLAN.md §3, `RuntimeEnv`): the inputs
-//! of `src/game/win_taps.h`, each recorded on the tape as the C++ runtime's were. Production
-//! implements [`Platform`] with Win32 and the DLL's hooks; the replay implements it from the tape.
+//! The runtime's boundary to the window and the platform: every input is recorded on the tape. In the game [`Platform`] is
+//! Win32 and the DLL's hooks; in a replay it is the tape.
 
 use crate::sys;
 use vigil_jni::jni::Jni;

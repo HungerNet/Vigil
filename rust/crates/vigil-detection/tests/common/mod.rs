@@ -1,5 +1,5 @@
 //! Shared by the mirrored C++ suites (detection, validation, records), the property tests and the
-//! fixture tests (P3B_PLAN.md §3.1):
+//! fixture tests:
 //!
 //! * [`Expect`] / `expect!` — the C++ tests' `EXPECT`: every expectation is counted, a
 //!   failing one is reported with its message and the test continues; [`Expect::finish`] prints

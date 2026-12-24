@@ -1,5 +1,5 @@
-//! `src/ui/page_common.cpp` (removed in P7C-1; this is the implementation): what the pages share — titles and icons, health, "ago" labels, the page
-//! header, sorted players, sparklines, trends, the player avatar and presence.
+//! What the pages share: titles and icons, health, "ago" labels, the page header, sorted players, sparklines, trends, the
+//! player avatar and presence.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -115,8 +115,7 @@ pub fn ago_label(now_ms: f64, then_ms: f64) -> String {
     format!("{}h ago", trunc(s / 3600.0) as i32)
 }
 
-/// The wall clock the labels read: the preview harness sets one value for both interfaces per frame
-/// (P7C, command 15); 0 (the default, and always in the game) reads the system clock.
+/// The wall clock the labels read: the tests set one; 0 (the default, and always in the game) reads the system clock.
 static EPOCH_OVERRIDE: AtomicU64 = AtomicU64::new(0);
 
 pub fn set_epoch_override(epoch_ms: f64) {
@@ -128,9 +127,8 @@ pub fn epoch_now_ms() -> f64 {
     if v != 0.0 { v } else { vigil_detection::clock::system_epoch_ms() }
 }
 
-/// The tick cost the pages show (average, peak): the engine's measured cost, or 0 while the preview
-/// harness makes or checks the frozen interface references (P7C completion, command 16), because
-/// measured time differs from run to run. Never set in the game.
+/// The tick cost the pages show (average, peak): the engine's measured cost, or 0 while the preview harness makes or checks the
+/// page references, because measured time differs from run to run. Never set in the game.
 static FIXED_TICK_COST: AtomicBool = AtomicBool::new(false);
 
 pub fn set_fixed_tick_cost(fixed: bool) {
@@ -201,8 +199,8 @@ pub fn sorted_players<'e>(e: &'e Engine, sort_mode: i32, filter: &str, include_l
     out
 }
 
-/// `std::stable_sort` with a "less" predicate (a stable sort's result is unique for a strict weak
-/// order; the C++ predicates here can be inconsistent only for NaN, which records never hold).
+/// Sorts stably by a "less" predicate (the result is unique for a strict weak order; the predicates here can be inconsistent
+/// only for NaN, which records never hold).
 pub fn stable_sort_by_less<T>(v: &mut [T], less: impl Fn(&T, &T) -> bool) {
     v.sort_by(|a, b| {
         if less(a, b) {

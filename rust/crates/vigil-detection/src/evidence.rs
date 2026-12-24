@@ -1,6 +1,5 @@
-//! `src/detection/evidence.h` and `confidence.cpp`: evidence, the behavioral envelope, detections
-//! and the confidence model. Confidence, weights and severities are `f32` as in C++; every
-//! promotion to `f64` is written out where the C++ expression performs it.
+//! Evidence, the behavioral envelope, detections and the confidence model. Confidence, weights and severities are `f32`; every
+//! promotion to `f64` is written out where it happens, because the frozen results depend on it.
 
 use std::collections::{BTreeSet, VecDeque};
 

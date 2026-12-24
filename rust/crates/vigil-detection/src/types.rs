@@ -1,4 +1,4 @@
-//! `src/detection/types.h`: vectors, vanilla 1.8.9 constants, geometry and movement multipliers.
+//! Vectors, vanilla 1.8.9 constants, geometry and movement multipliers.
 //! Frames are `vigil_formats::trace` types (the same fields as `PlayerFrame` / `WorldFrame`).
 
 use std::ops::{Add, Mul, Sub};
@@ -9,7 +9,7 @@ pub use vigil_formats::trace::{GameContext, PlayerFrame, Potions, WorldFrame};
 
 pub type Tick = i64;
 
-/// `3.14159265358979323846` in the C++ source: the same double.
+/// The same double as 3.14159265358979323846.
 const PI: f64 = std::f64::consts::PI;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -270,7 +270,7 @@ impl BoxAabb {
 }
 
 /// Angular distance (degrees) from a view direction to the nearest part of a box.
-// The C++ source writes √2 as 1.41421356; the port keeps that exact value.
+// √2 written as 1.41421356: the frozen results were made with this value.
 #[allow(clippy::approx_constant)]
 pub fn angle_outside_box(eye: &Vec3, yaw_deg: f64, pitch_deg: f64, b: &BoxAabb) -> f64 {
     let c = b.center();

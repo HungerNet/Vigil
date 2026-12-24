@@ -15,7 +15,7 @@ pub mod win;
 
 pub use system::*;
 
-/// The local wall-clock time to the second (what `localtime_s(time(nullptr))` gave the C++ log).
+/// The local wall-clock time to the second.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LocalTime {
     pub year: u16,

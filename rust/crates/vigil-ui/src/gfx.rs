@@ -1,6 +1,5 @@
 //! The 2D renderer: shapes, clipping and images as anti-aliased triangles, written into a list (`draw`) that a back end draws
-//! when the frame ends (`gl1`; docs/plans/DRAWING.md). Ported expression for expression from the C++ `src/ui/gfx.*` (P7B_PLAN.md
-//! §2.2), so the triangles are the ones it drew.
+//! when the frame ends (`gl1`; docs/plans/DRAWING.md).
 //!
 //! Coordinates are in density-independent units ("dp"); the renderer converts to device pixels with a
 //! global scale so every edge can be anti-aliased with an exact 1 px feather.
@@ -327,8 +326,8 @@ impl Renderer {
         self.active
     }
 
-    /// The frame was abandoned part-way (P7C: a panic the runtime caught): nothing of it is drawn. Its texture changes wait
-    /// for the next frame. Outside a frame it does nothing.
+    /// The frame was abandoned part-way (a panic the runtime caught): nothing of it is drawn. Its texture changes wait for the
+    /// next frame. Outside a frame it does nothing.
     pub fn abort_frame(&mut self) {
         if self.active {
             self.active = false;

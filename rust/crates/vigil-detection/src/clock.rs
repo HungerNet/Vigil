@@ -1,13 +1,9 @@
-//! The wall clock and local time, injectable (P3B_PLAN.md §2.2, §3.7).
+//! The wall clock and local time, injectable.
 //!
-//! The C++ engine reads the wall clock in four places, none of which influences a decision
-//! (ARCHITECTURE §6, P3_PLAN H10): the journal file name (`Session::startEpochMs`), history
-//! `lastSeen`, mark times (`epochNowMs`) and a profile's `savedAt`. It reads local time
-//! (`localtime_s` + `strftime`) for profile ids and log lines. Here both are values a host passes
-//! in: [`Clock`] (default: the system clock, as C++) and [`LocalTime`] (default: UTC — `std` has no
-//! time zones, and the workspace allows neither `unsafe` nor dependencies; the host supplies its
-//! local-time conversion when the engine moves into the DLL in P4). Tests and the differential
-//! harness inject deterministic clocks.
+//! The engine reads the wall clock in four places, none of which influences a decision (ARCHITECTURE §6): the journal's file name,
+//! when a player was last seen, mark times and when a profile was saved. It reads local time for profile ids and log lines. Both are
+//! values a host passes in: [`Clock`] (default: the system clock) and [`LocalTime`] (default: UTC — `std` has no time zones; the
+//! runtime supplies its own conversion). Tests and the differential harness inject deterministic clocks.
 
 use std::fmt;
 use std::sync::Arc;
@@ -28,7 +24,7 @@ pub fn system_epoch_ms() -> f64 {
 pub struct Clock(Arc<dyn Fn() -> f64 + Send + Sync>);
 
 impl Clock {
-    /// The system clock (what the C++ code reads).
+    /// The system clock.
     pub fn system() -> Clock {
         Clock(Arc::new(system_epoch_ms))
     }

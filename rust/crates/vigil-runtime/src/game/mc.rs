@@ -1,4 +1,4 @@
-//! `src/game/mc.{h,cpp}`: member resolution by MCP and obfuscated names, chat output, sounds and screens. In a 1.21.11 the calls that ask or
+//! Member resolution by MCP and obfuscated names, chat output, sounds and screens. In a 1.21.11 the calls that ask or
 //! tell the game something go to [`modern`].
 
 use super::bytecode::{VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_OLD_INPUT_SCREEN};

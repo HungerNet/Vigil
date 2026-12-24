@@ -1,5 +1,5 @@
 //! The C++ ↔ Rust format contract, checked against fixtures the C++ side generated
-//! (tests/fixtures; P2_PLAN.md §2.3):
+//! (tests/fixtures):
 //!
 //! * every committed fixture parses;
 //! * for every input, Rust's canonical form equals the committed C++ canonical form byte for byte,

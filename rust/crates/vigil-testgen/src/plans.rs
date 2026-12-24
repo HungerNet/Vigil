@@ -1,12 +1,10 @@
-//! The plans vigil-parity replays (the C++ `VigilParity`'s). Every plan is a folder with
-//! `plan.jsonl` — a header line, then one run per line — and the files its runs name:
+//! The plans vigil-parity replays. Every plan is a folder with `plan.jsonl` — a header line, then one run per line — and the files
+//! its runs name:
 //!
-//! * [`corpus`] (`VigilParity --export`): every corpus scenario under every configuration — the
-//!   defaults, the Sensitivity presets, changes made while a session runs, and every engine parameter
-//!   moved up and down on its own;
-//! * [`generated`] (`--generate`): generated scenarios, with a history file and journal or history
-//!   switches for the persistence sinks;
-//! * [`marks`] (`--marks`): random action scripts over every operation of the user's marks.
+//! * [`corpus`]: every corpus scenario under every configuration — the defaults, the Sensitivity presets, changes made while a
+//!   session runs, and every engine parameter moved up and down on its own;
+//! * [`generated`]: generated scenarios, with a history file and journal or history switches for the persistence sinks;
+//! * [`marks`]: random action scripts over every operation of the user's marks.
 //!
 //! A configuration snapshot is written as its differences from the schema's defaults, with the frame
 //! before which it reaches the engine (-1 = before the session starts).

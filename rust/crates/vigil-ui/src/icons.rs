@@ -1,4 +1,4 @@
-//! `src/ui/icons.*` (removed at the P8 completion): vector iconography on a 20-unit grid with round-capped strokes, and the Vigil mark.
+//! Vector iconography on a 20-unit grid with round-capped strokes, and the Vigil mark.
 
 use crate::cpp::maxf;
 use crate::gfx::{Color, Point, Rect, Renderer, pt};

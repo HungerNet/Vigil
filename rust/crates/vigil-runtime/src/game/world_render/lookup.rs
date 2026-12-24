@@ -267,7 +267,7 @@ fn resolve_entity_fields(env: &dyn Jni, h: &mut Cache, cls: Obj) {
     h.mid_get_entity_bb = resolve_entity_bounding_box_method(env, cls);
 }
 
-/// The body of `TryResolveHitboxJni` after the cache reset; false where the C++ returns early.
+/// Looks everything up after the cache was reset; false where something needed is missing.
 fn resolve_hitbox(env: &dyn Jni, h: &mut Cache, mc: Obj) -> bool {
     let mc_class = env.get_object_class(mc);
     if mc_class.is_null() || env.exception_check() {

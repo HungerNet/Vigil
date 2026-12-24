@@ -1,7 +1,7 @@
-//! The services driver as the runtime uses it: the utilities' getters read the Rust state, the chat line the
-//! C++ regex gave up on, and the cost per pump. The expectations are those of the C++ suite `services`; the
-//! failure policy and the façade are tested beside the driver (src/services.rs). tests/test-parity.json
-//! ("removed") names what stands for each of the C++ suite's tests.
+//! The services driver as the runtime uses it: the utilities' getters read the services' state, a chat line that is too much
+//! for a naive pattern, and the cost per pump. The failure policy and the façade are tested beside the driver
+//! (src/services.rs). The expectations come from the C++ suite `services`; tests/test-parity.json ("removed") names what stands
+//! for each of its tests.
 
 mod common;
 

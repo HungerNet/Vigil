@@ -1,10 +1,9 @@
-//! `src/game/world_render.cpp`: the hitbox JNI cache, the suspect highlight pass (outlines through
-//! RenderGlobal.drawOutlinedBoundingBox, a tinted volume and a billboard marker in legacy GL) and the
-//! RenderGlobal hook (VigilRenderGlobal, installed on the client thread by VigilHitboxInstaller).
+//! The hitbox JNI cache, the suspect highlight pass (outlines through RenderGlobal.drawOutlinedBoundingBox, a tinted volume and a
+//! billboard marker in legacy GL) and the RenderGlobal hook (VigilRenderGlobal, installed on the client thread by
+//! VigilHitboxInstaller).
 //!
-//! The JNI calls follow the C++ order expression for expression, including where MSVC evaluates call
-//! arguments right to left (`Lerp(GetDoubleField(last), GetDoubleField(pos), t)` reads `pos` first).
-//! The GL calls are outputs that are not on the tape.
+//! The order of the JNI calls is the frozen tapes'; where two coordinates are read for one interpolation, the present position comes
+//! before the last one. The GL calls are outputs that are not on the tape.
 
 mod draw;
 mod hook;

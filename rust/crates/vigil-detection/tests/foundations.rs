@@ -1,5 +1,5 @@
 //! The C++ semantics the port stands on, checked against tables the C++ side generated
-//! (tests/fixtures/formats; P3A_PLAN.md V6, V7):
+//! (tests/fixtures/formats):
 //!
 //! * `hash-order.txt` — `std::unordered_map` iteration order after random insert/erase/clear
 //!   scripts over int and string keys (H1, H2);

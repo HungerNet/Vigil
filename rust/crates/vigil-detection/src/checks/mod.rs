@@ -1,4 +1,4 @@
-//! `src/detection/checks/*`: the eleven checks, one module per C++ file, and their registry.
+//! The eleven checks and their registry.
 
 pub mod autoblock;
 pub mod autoclicker;

@@ -1,6 +1,6 @@
-//! The C++ standard library and MSVC semantics the engine's arithmetic depends on
-//! (P3_PLAN.md §2.1, H4–H9). Every helper mirrors one C++ construct exactly, including the cases
-//! (NaN, signed zeros, out-of-range casts) where Rust's own functions behave differently.
+//! The arithmetic the engine's results depend on, as MSVC compiles C++: each helper is one construct exactly, including the
+//! cases (NaN, signed zeros, out-of-range casts) where Rust's own functions behave differently. The frozen references hold
+//! results that need them.
 
 /// `std::max(a, b)`: `(a < b) ? b : a`.
 #[inline]
@@ -38,8 +38,7 @@ pub fn fmax(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `static_cast<int>(double)` on MSVC x64 (`cvttsd2si`): truncation toward zero; NaN and values
-/// outside `int` give `INT_MIN` (C++ leaves them undefined; this is what the compiled code does).
+/// A double as an `int`, as x64 converts it (`cvttsd2si`): truncation toward zero; NaN and values outside `int` give `INT_MIN`.
 #[inline]
 pub fn to_int(d: f64) -> i32 {
     if d.is_nan() || d >= 2_147_483_648.0 || d <= -2_147_483_649.0 { i32::MIN } else { d as i32 }

@@ -1,4 +1,4 @@
-//! The launcher's work (the C++ `launcher_core.cpp`, removed at the P8 completion), on a worker thread while the window draws:
+//! The launcher's work, on a worker thread while the window draws:
 //!
 //!   1. Prepares Vigil: writes the embedded Vigil.dll to `%LOCALAPPDATA%\Vigil\runtime\` (once per
 //!      version, verified by content hash; never to Temp, never under a random name).
@@ -8,8 +8,7 @@
 //!      left to its work whatever its version: a restart would load the same one again.
 //!   4. Waits until Vigil reports that it is running (first frame rendered in game), then closes.
 //!
-//! Every message, log line, file and kernel object is the C++ launcher's; the launcher instruments
-//! compare the two on the same scenarios (P8_PLAN.md §4).
+//! Every message, log line, file and kernel object is compared with frozen scenarios by the launcher instruments.
 
 use crate::guard::{self, RuntimeInfo, RuntimeMatch};
 use crate::install::version_order;
@@ -119,7 +118,7 @@ impl Shared {
     }
 }
 
-/// What the work reads from its surroundings (the C++ `Env`): the product's, or a test's.
+/// What the work reads from its surroundings: the product's, or a test's.
 #[derive(Clone, Debug)]
 pub struct Env {
     pub data_dir: PathBuf,
@@ -337,8 +336,8 @@ fn extract_runtime(env: &Env) -> Result<PathBuf, String> {
                 .to_string(),
         );
     }
-    // Remove runtimes of older versions that are no longer in use (ignore files in use). The name test
-    // is the C++ one: case-sensitive "Vigil-" and ".dll".
+    // Remove runtimes of older versions that are no longer in use (ignore files in use). The name test is case-sensitive:
+    // "Vigil-" and ".dll".
     if let Ok(entries) = std::fs::read_dir(dir) {
         for e in entries.flatten() {
             let path = e.path();
@@ -554,16 +553,15 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     }
 }
 
-/// `work` behind the panic boundary (P8_PLAN.md §3.4): a panic in the worker ends the start with an
+/// `work` behind the panic boundary: a panic in the worker ends the start with an
 /// error the window shows, instead of a window that waits forever.
 pub fn work_guarded(env: &Env, g: &Shared, quit: &AtomicBool) {
     run_guarded(g, || work(env, g, quit));
 }
 
-/// The worker's panic boundary (P8_PLAN.md §3.5): a panic in `f` is logged ("internal error: …") and ends
-/// the start with "Vigil could not start" / "Vigil hit an internal error. The log explains why." — the
-/// window then shows the failure and its buttons instead of the process ending. (The C++ launcher had no
-/// boundary: an exception on its worker thread terminated the process.)
+/// The worker's panic boundary: a panic in `f` is logged ("internal error: …") and ends the start with "Vigil could not start"
+/// / "Vigil hit an internal error. The log explains why." The window then shows the failure and its buttons instead of the
+/// process ending.
 pub fn run_guarded(g: &Shared, f: impl FnOnce()) {
     if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         logfile::launcher(&format!("internal error: {}", panic_text(e.as_ref())));
@@ -595,7 +593,7 @@ pub fn panic_text(e: &(dyn std::any::Any + Send)) -> String {
 mod tests {
     use super::*;
 
-    /// Both panic boundaries (P8_COMPLETION_PLAN.md C6), in one test: they share the log folder.
+    /// Both panic boundaries, in one test: they share the log folder.
     #[test]
     fn panic_boundaries_contain_and_report() {
         let dir = std::env::temp_dir().join(format!("vigil-launcher-panic-test-{}", std::process::id()));

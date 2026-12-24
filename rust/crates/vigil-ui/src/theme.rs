@@ -1,7 +1,6 @@
-//! `src/ui/theme.*` (removed at the P8 completion): a theme is a complete design specification (surfaces, elevation strategy, radii,
-//! backdrop, accent, severity and chart palettes), not a color swap. The nine built-in themes, accent
-//! choices, the Custom theme, higher contrast, and crossfade transitions (the active theme is global,
-//! as in C++).
+//! A theme is a complete design specification (surfaces, elevation strategy, radii, backdrop, accent, severity and chart
+//! palettes), not a color swap. The nine built-in themes, accent choices, the Custom theme, higher contrast, and crossfade
+//! transitions (the active theme is global).
 
 use crate::anim::ease;
 use crate::cpp::clampf;
@@ -45,7 +44,7 @@ pub struct Theme {
 }
 
 impl Default for Theme {
-    /// The C++ member initializers (`Color()` is opaque black).
+    /// What a theme has before it is filled in (a color is opaque black).
     fn default() -> Theme {
         let k = Color::black();
         Theme {

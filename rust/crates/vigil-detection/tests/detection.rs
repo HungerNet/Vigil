@@ -1,4 +1,4 @@
-//! The C++ suite `detection`, mirrored test for test (P3B_PLAN.md §3.1): synthetic traces built
+//! The C++ suite `detection`, mirrored test for test: synthetic traces built
 //! from vanilla 1.8.9 movement physics drive the real engine exactly as the game adapter does;
 //! legitimate behavior stays quiet, cheating behavior produces detections. Each test carries its
 //! C++ name and counts its expectations like `EXPECT`; the scenarios draw the same random numbers

@@ -1,7 +1,6 @@
-//! The suspicion language (ported from the C++ `src/ui/suspicion.{h,cpp}`; the chat's shapes are vigil-runtime's
-//! `game/chat_language.rs`) — one representation of "how suspicious is this player" (Vigil's confidence: the halo)
-//! and "what have I concluded about them" (the user's verdict: a badge in the theme's verdict color), shared by
-//! every surface.
+//! The suspicion language (in chat: vigil-runtime's `game/chat_language.rs`): one representation of "how suspicious is this
+//! player" (Vigil's confidence: the halo) and "what have I concluded about them" (the user's verdict: a badge in the theme's
+//! verdict color), shared by every surface.
 
 use vigil_detection::check::CheckCategory;
 use vigil_detection::engine::Engine;

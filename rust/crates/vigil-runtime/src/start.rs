@@ -1,4 +1,4 @@
-//! What the bootstrap thread does before the claim (P9_COMPLETION_PLAN.md §3): the data folder, the log and its
+//! What the bootstrap thread does before the claim: the data folder, the log and its
 //! first line, the runtime tape.
 
 use crate::game::failure::{self, entry};
@@ -73,7 +73,7 @@ fn start_tape(data: &Path, config: Option<&[u8]>) {
     }
 }
 
-/// The header (P9_PLAN.md §4.2): the recording runtime and the initial config.json, which strict replay
+/// The header: the recording runtime and the initial config.json, which strict replay
 /// starts from.
 fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
     let mut header = Value::object();
@@ -96,7 +96,7 @@ fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
 /// What says who the user is: their folder, then their name.
 const USER: [&str; 2] = if cfg!(windows) { ["USERPROFILE", "USERNAME"] } else { ["HOME", "USER"] };
 
-/// `anonymousCommandLine`: the command line with the user's folder and name removed (P9_PLAN.md D15).
+/// `anonymousCommandLine`: the command line with the user's folder and name removed.
 fn anonymous(line: &[u16], var: impl Fn(&'static str) -> Option<OsString>) -> String {
     let mut line = line.to_vec();
     for name in USER {
@@ -189,7 +189,7 @@ mod tests {
         std::fs::create_dir_all(&data).expect("a folder");
         crate::paths::set_override(Some(data.clone()));
 
-        // 1.0-dev.34's switch to the C++ runtime, which is gone.
+        // A switch of 1.0-dev.34 that is gone.
         std::fs::write(data.join("config.json"), r#"{"settings":{"diagnostics.runtime":1}}"#).expect("written");
         assert!(!start(Path::new(r"C:\x\Vigil.dll"), || false), "the installation's answer");
         let log = std::fs::read_to_string(data.join("logs").join("vigil.log")).expect("a log");

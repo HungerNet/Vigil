@@ -1,9 +1,6 @@
-//! Vigil.exe in Rust (RUST_PLAN.md P8, P8_PLAN.md §3): the launcher that writes the embedded runtime to
-//! `%LOCALAPPDATA%\Vigil\runtime`, finds the game, loads Vigil.dll into it and waits for the
-//! runtime's handshake, with its window drawn by `vigil-ui`. A port of the C++ launcher
-//! (src/platform/launcher*.cpp and runtime_guard.cpp's launcher half, removed at the P8 completion; last
-//! built in 1.0-dev.31) that keeps every behaviour, message and frame; the launcher instruments
-//! (tools/ci/launcher_parity.py) prove it against the references frozen from the C++ launcher
+//! Vigil.exe: the launcher that writes the embedded runtime to `%LOCALAPPDATA%\Vigil\runtime`, finds the game, loads Vigil.dll into
+//! it and waits for the runtime's handshake, with its window drawn by `vigil-ui`. The launcher instruments
+//! (tools/ci/launcher_parity.py) compare every behaviour, message and frame with frozen references
 //! (tests/fixtures/launcher-reference).
 //!
 //!   ask        what the window asks before installing, replacing and removing
@@ -16,7 +13,7 @@
 //!   taskbar    the pinned-taskbar label
 //!   install    installing, replacing and removing Vigil (docs/plans/INSTALLING.md)
 //!   update     looking for a new version that is signed, and fetching it
-//!   logfile    `launcher.log` (core/log.cpp's file format and rotation)
+//!   logfile    `launcher.log`
 //!   paths      the data folder, the 2.0 migration, `lexically_normal`
 //!   sha256     the digest runtime files are compared by
 //!   sys        the platform bindings (the crate's only unsafe code)

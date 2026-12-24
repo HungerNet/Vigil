@@ -1,4 +1,4 @@
-//! `src/ui/page_utilities.cpp`: the optional Bed Wars helpers (Auto Who, Fast Buy, Party Detector,
+//! The optional Bed Wars helpers (Auto Who, Fast Buy, Party Detector,
 //! Party Queue Detector) and the identity tools. Each card says what the tool does, whether it is doing
 //! anything right now, how to toggle it from the game, and what it did recently.
 
@@ -389,8 +389,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         setting_row(ctx.ui, ctx.settings, ctx.host, a, c.x + 12.0, c.y + 44.0, c.w - 34.0);
         y += c.h + gap;
     }
-    // The card shows at most 12: `recent(12)` is the first 12 of the C++ page's `recent(40)` (the
-    // newest first), without carrying 28 more across the host bridge every frame.
+    // The card shows at most 12, the newest first, so no more are carried across the host bridge every frame.
     let log = host::activity(ctx.host, None, 12);
     let log_h = 52.0 + log.len().clamp(1, 12) as f32 * 34.0 + 8.0;
     let lc = Rect::new(area.x, y, area.w - 8.0, log_h);

@@ -1,9 +1,8 @@
-//! Check and indicator ids in index order — the C++ `CheckCatalog`, which profiles are resolved
-//! against.
+//! Check and indicator ids in index order, which profiles are resolved against.
 //!
 //! The catalog of an engine build is derived from its parameter declaration ([`Schema`]): every
 //! check declares `checks.<id>.enabled` first, then its parameters in order, among them
-//! `checks.<id>.ind.<indicator>.enabled` once per indicator in index order (check.cpp).
+//! `checks.<id>.ind.<indicator>.enabled` once per indicator in index order.
 
 use crate::config::Schema;
 use crate::json::Text;

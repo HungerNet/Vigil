@@ -1,4 +1,4 @@
-//! `src/detection/combat.{h,cpp}`: melee hit attribution.
+//! Melee hit attribution.
 
 use crate::cpp;
 use crate::rules::Game;
@@ -86,7 +86,7 @@ impl CombatResolver {
         self.ready.clear();
     }
 
-    /// Once per tick after all tracks were updated; `tracks` holds every player (C++ order).
+    /// Once per tick after all tracks were updated; `tracks` holds every player, in the engine's order ([`crate::hashorder`]).
     pub fn update(&mut self, tick: Tick, time_ms: f64, tracks: &[&PlayerTrack], s: &CombatSettings) {
         self.ready.clear();
 

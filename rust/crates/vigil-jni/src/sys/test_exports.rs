@@ -1,6 +1,6 @@
-//! What the C++ tests of the JNI layer call (`tests/jni`: the function table against `jni.h`, V1, and the recording
-//! proxy's forwarding, V2; P9_PLAN.md §4.1), declared in `tests/jni/vigil_jni_tests.h`. Built only with the feature
-//! `cpp-tests`, into `vigil_jni.lib`: `Vigil.dll` has none of it.
+//! What the C++ tests of the JNI layer call (`tests/jni`: the function table against `jni.h`, and the recording proxy's
+//! forwarding), declared in `tests/jni/vigil_jni_tests.h`. Built only with the feature `cpp-tests`, into `vigil_jni.lib`:
+//! `Vigil.dll` has none of it.
 
 use super::{proxy, slots};
 use crate::{record, tape};

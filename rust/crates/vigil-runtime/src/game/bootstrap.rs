@@ -1,12 +1,9 @@
-//! The bootstrap's JNI (the C++ `src/platform/dllmain.cpp` had it until 1.0-dev.34; P9_PLAN.md §3, G5): attaching
-//! to the JVM, the Minecraft class and its loader, the client pump class and its native, and scheduling the pump.
-//! The rest of the bootstrap is the platform's (`vigil-platform`): the claim, the window search, the hooks.
+//! The bootstrap's JNI: attaching to the JVM, the Minecraft class and its loader, the client pump class and its native, and scheduling the pump. The rest of the bootstrap is the platform's (`vigil-platform`): the claim, the window search, the hooks.
 //!
-//! Every boundary call is the C++ one, in the same order (strict replay compares them): the JVM's invoke
-//! interface through the `vm` taps, the pump's in-flight flag through the `platform` tap, and JNI through
-//! the caller's environment. [`current_env`] and [`frame_pump`] are the present hook's JNI, as the C++ hook
-//! makes it (`src/platform/hooks.cpp`). The startup failures write the same log lines and leave the user's
-//! message to the platform ([`fail`]).
+//! The order of the boundary calls is fixed: strict replay compares it with the frozen tapes, the JVM's invoke interface through the
+//! `vm` taps, the pump's in-flight flag through the `platform` tap, and JNI through the caller's environment. [`current_env`] and
+//! [`frame_pump`] are the present hook's JNI. A failed start writes its line to the log and leaves the user's message to the
+//! platform ([`fail`]).
 
 use crate::game::{class_finder, failure, jvm, runtime};
 use crate::names::{self, Naming};
@@ -523,7 +520,7 @@ pub fn schedule_pump(env: &dyn Jni) {
     if p.class.is_null() {
         return;
     }
-    // Set by the client thread: an input of the bootstrap thread (P9_PLAN.md §4.2).
+    // Set by the client thread: an input of the bootstrap thread.
     let ins = record::exchange(tag::PLATFORM, pop::PUMP_INFLIGHT, vec![], || vec![Value::Bool(pump_inflight())]);
     if flag(&ins, 0) {
         return;

@@ -1,4 +1,4 @@
-//! `src/game/alerts.{h,cpp}`: an alert as a chat line (JSON with hover and click, or legacy formatting).
+//! An alert as a chat line (JSON with hover and click, or legacy formatting).
 
 use super::chat_language::{tier_glyph, tier_of};
 use crate::host::RuntimeAlert;

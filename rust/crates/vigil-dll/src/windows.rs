@@ -28,7 +28,7 @@ unsafe extern "system" {
     fn FreeLibraryAndExitThread(module: isize, code: u32) -> !;
 }
 
-/// Runs under the loader lock: two system calls, no allocation, no lock, nothing that can panic (P10_PLAN.md D5).
+/// Runs under the loader lock: two system calls, no allocation, no lock, nothing that can panic.
 #[unsafe(no_mangle)]
 extern "system" fn DllMain(module: isize, reason: u32, _: *mut c_void) -> i32 {
     if reason == DLL_PROCESS_ATTACH {

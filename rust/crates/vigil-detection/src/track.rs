@@ -1,4 +1,4 @@
-//! `src/detection/track.{h,cpp}`: per-player history and derived signals.
+//! Per-player history and derived signals.
 
 use std::collections::VecDeque;
 use std::sync::OnceLock;
@@ -422,10 +422,11 @@ impl PlayerTrack {
         self.air_ticks
     }
 
-    /// Whether the track allows for what positions leave out. A server passes on where somebody is every second tick, with whether they stood
-    /// on the ground at that moment. Who jumps without a pause does so for one tick of twelve: the server's rhythm either shows every one of
-    /// these ticks or none, and then ten jumps look like a single one of 120 ticks. And a position can come a tick late, which looks like speed.
-    /// The C++ engine knew neither, and what it found is still compared without.
+    /// Whether the track allows for what positions leave out. A server passes on where somebody is every second tick, with
+    /// whether they stood on the ground at that moment. Who jumps without a pause does so for one tick of twelve: the server's
+    /// rhythm either shows every one of these ticks or none, and then ten jumps look like a single one of 120 ticks. And a
+    /// position can come a tick late, which looks like speed. The frozen results are older than this and are still compared
+    /// without it.
     pub fn set_careful(&mut self, on: bool) {
         self.careful = on;
     }
@@ -438,8 +439,7 @@ impl PlayerTrack {
         }
         self.entity_id = f.entity_id;
 
-        // `prev` is the previous frame; it stays valid in C++ across the push (deque references
-        // survive push_back and the front pop). Here the fields it is read for are copied first.
+        // The fields of the previous frame that are read below, copied before the push.
         let (prev_swing, prev_progress, prev_hurt, prev_pos, prev_blocking, prev_using) = match self.frames.back() {
             Some(p) => (p.swing_in_progress, p.swing_progress, p.hurt_time, pos(p), p.blocking, p.using_item),
             None => (false, 0, 0, Vec3::default(), false, false),

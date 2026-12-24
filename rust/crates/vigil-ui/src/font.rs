@@ -1,6 +1,5 @@
-//! `src/ui/font.*` (removed at the P8 completion): typography. Embedded Inter (SIL OFL, the same files the C++ build embeds as RCDATA)
-//! rasterized into grayscale atlases at exact device-pixel sizes, so text stays crisp at every UI scale: by GDI on Windows
-//! (`gdi`), elsewhere by Vigil itself (`truetype`).
+//! Typography. Embedded Inter (SIL OFL) rasterized into grayscale atlases at exact device-pixel sizes, so text stays crisp at
+//! every UI scale: by GDI on Windows (`gdi`), elsewhere by Vigil itself (`truetype`).
 
 #[cfg(windows)]
 mod gdi;
@@ -54,7 +53,7 @@ pub mod type_ {
     pub const NUMERIC_LARGE: TextStyle = ts(Face::SemiBold, 16.0, 0.0, true);
     pub const NUMERIC_CAPTION: TextStyle = ts(Face::Medium, 11.0, 0.0, true);
 
-    /// The styles by their C++ names (the gallery's scenes name them).
+    /// The styles by name (the gallery's scenes name them).
     pub fn by_name(n: &str) -> Option<TextStyle> {
         Some(match n {
             "Overline" => OVERLINE,
@@ -85,7 +84,7 @@ pub enum Align {
     Right,
 }
 
-/// Decodes the next UTF-8 code point at `*i`; advances `*i` (C++ `nextCodepoint`).
+/// Decodes the next UTF-8 code point at `*i`; advances `*i`.
 pub fn next_codepoint(s: &[u8], i: &mut usize) -> u32 {
     let c = s[*i];
     let mut cp = u32::from(c);
@@ -214,11 +213,10 @@ struct Atlas {
     last_used: u64,
 }
 
-/// The glyph and kerning tables are read for every character measured or drawn (a long elided line,
-/// a wrapped tooltip: thousands of lookups a frame). Their keys are small integers from this process,
-/// not attacker-chosen, so the standard map's DoS-resistant SipHash buys nothing here: a multiplicative
-/// hash (as the C++ `std::hash<unsigned>` tables are, in effect) keeps the measurement as cheap as
-/// C++'s (P7C_PLAN.md V11). Only lookups: iteration order never matters.
+/// The glyph and kerning tables are read for every character measured or drawn (a long elided line, a wrapped tooltip:
+/// thousands of lookups a frame). Their keys are small integers from this process, not attacker-chosen, so the standard map's
+/// DoS-resistant SipHash buys nothing here: a multiplicative hash keeps measuring cheap. Only lookups: iteration order never
+/// matters.
 #[derive(Debug, Default)]
 struct FastHasher(u64);
 
@@ -326,9 +324,8 @@ impl Atlas {
     }
 }
 
-// The four faces. In `Vigil.dll` they come from the host (the DLL's own resources, the copies the C++
-// toolkit registers: P7C_PLAN.md D11), so the library does not carry them a second time; the preview
-// harness and the tests embed them (feature `embedded-fonts`, on by default).
+// The four faces. In `Vigil.dll` they come from the host (the DLL's own resources), so the library does not carry them a second
+// time; the preview harness and the tests embed them (feature `embedded-fonts`, on by default).
 #[cfg(feature = "embedded-fonts")]
 static REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
 #[cfg(feature = "embedded-fonts")]
@@ -510,9 +507,9 @@ impl Fonts {
         }
         let dots = "\u{2026}";
         let dw = self.width(s, dots);
-        // C++ measures every prefix from scratch (quadratic). Each prefix's width is accumulated here
-        // from the same terms in the same order as `width` sums them, so every comparison — and the
-        // cut — is bit for bit the same, in linear time (P7C: long elided lines, the Status log).
+        // Measuring every prefix from scratch would be quadratic. Each prefix's width is accumulated here from the same terms
+        // in the same order as `width` sums them, so every comparison, and the cut, is bit for bit the same, in linear time
+        // (long elided lines, the Status log).
         let k = self.atlas(s);
         let tracking = self.tracking_px(s);
         let scale = self.scale;

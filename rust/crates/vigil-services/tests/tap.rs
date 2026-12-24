@@ -1,8 +1,7 @@
-//! The threaded identity service's tap (RUST_PLAN.md P7A, P7_PLAN.md §3.3, V3, V4): what the host of
-//! the services switch relies on.
+//! The threaded identity service's tap: what its host relies on.
 //!
-//! * The tapped events of a run are a services script whose results — replayed by the runner the
-//!   P6 shadow used — are exactly the tapped results (the tap is complete: every section, with
+//! * The tapped events of a run are a services script whose results, replayed by the runner,
+//!   are exactly the tapped results (the tap is complete: every section, with
 //!   everything it read).
 //! * A copy built only from the sections' views has, after every section, the digest the result line
 //!   carries (the view is exact), and at the end the service's full digest.

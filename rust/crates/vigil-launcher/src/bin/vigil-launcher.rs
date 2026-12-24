@@ -1,4 +1,4 @@
-//! Vigil.exe (RUST_PLAN.md P8): the launcher's window and its flags. The work runs on a worker thread
+//! Vigil.exe: the launcher's window and its flags. The work runs on a worker thread
 //! (`flow::work`), the window draws its progress with `vigil-ui` until the runtime is online, then closes
 //! by itself; on a failure it stays with "Open logs" and "Close". Drag anywhere, Escape closes.
 //!
@@ -25,7 +25,7 @@ use vigil_launcher::{background, res, selfcheck, sys, update};
 use vigil_ui::font::Fonts;
 use vigil_ui::gfx::Renderer;
 
-/// What the window procedure reads and writes (the C++ launcher's globals); UI thread only.
+/// What the window procedure reads and writes; UI thread only.
 #[derive(Default)]
 struct Input {
     scale: f32,
@@ -112,7 +112,7 @@ fn main() {
         std::process::exit(selfcheck::write_version(std::path::Path::new(&args[2])));
     }
     let is = |what: &str| args.get(1).is_some_and(|a| a == what);
-    // The panic boundary (P8_PLAN.md §3.5): a panic is logged and ends the process with exit
+    // The panic boundary: a panic is logged and ends the process with exit
     // code 1 instead of unwinding out of main; the worker has its own (`flow::work_guarded`).
     std::process::exit(flow::run_window_guarded(|| {
         sys::set_per_monitor_v2();

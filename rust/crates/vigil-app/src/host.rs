@@ -1,9 +1,8 @@
-//! What the interface needs from outside Rust (P7C_PLAN.md D7, D9, D10): the host answers queries and
-//! performs actions. In `Vigil.dll` the host is the runtime (vigil-runtime `ui_host.rs`), behind its `parts::interface`;
-//! its answers are `wire` records. Tests use their own hosts.
+//! What the interface needs from outside: the host answers queries and performs actions. In `Vigil.dll` the host is the
+//! runtime (vigil-runtime `ui_host.rs`), behind its `parts::interface`; its answers are `wire` records. Tests use their own hosts.
 //!
-//! The typed accessors below decode the records; a record that cannot be read gives the default (the
-//! C++ `ui::Host` defaults: nothing hosted, no face, no identity profile).
+//! The typed accessors below decode the records; a record that cannot be read gives the default: nothing hosted, no face, no
+//! identity profile.
 
 use crate::compatibility::{self, Loader, Place, Tested};
 use crate::wire::{Bad, Reader, Writer};
@@ -56,7 +55,7 @@ pub trait Host {
     fn action(&mut self, a: Action, arg: &[u8], number: f64) -> i32;
 }
 
-/// The host of one frame (P7C_PLAN.md V11): the pages ask the same questions several times a frame
+/// The host of one frame: the pages ask the same questions several times a frame
 /// (the health summary, each card), and every answer crosses the C ABI as a `wire` record. Within a
 /// frame a repeated query gets the answer the host gave first; any action clears what was kept, so a
 /// question asked after an action sees its effect. The settings queries are never kept (they have
@@ -96,7 +95,7 @@ impl Host for FrameCache<'_> {
     }
 }
 
-/// A host that has nothing (the C++ `Host` with every default; tests).
+/// A host that has nothing (tests).
 #[derive(Debug, Default)]
 pub struct NullHost;
 
@@ -177,8 +176,7 @@ pub struct EngineInfo {
     pub build_info: String,
     pub abi: u32,
     pub frames: u64,
-    /// The runtime's reads of the engine (chat alerts, the briefing, the highlight, `/vigil`), answered by
-    /// the Rust engine (the P7D completion: there is no view of it any more).
+    /// The runtime's reads of the engine (chat alerts, the briefing, the highlight, `/vigil`).
     pub queries: u64,
     pub host_avg_micros: f64,
     pub host_peak_micros: f64,
@@ -199,10 +197,10 @@ pub struct ServicesInfo {
     pub abi: u32,
 }
 
-/// The interface itself (P7C: the Diagnostics row *Interface*).
+/// The interface itself (the Diagnostics row *Interface*).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InterfaceInfo {
-    /// "Rust", "Rust · restarted", "Stopped", "Unavailable" (P7C-1).
+    /// "Rust", "Rust · restarted", "Stopped", "Unavailable".
     pub mode: String,
     pub reason: String,
     pub frames: u64,
@@ -713,7 +711,7 @@ pub fn identity_request(h: &mut dyn Host, key: &[u8]) {
     h.action(Action::IdentityRequest, key, 0.0);
 }
 
-/// `utilities::Activity::add(kind, text)` (the log stays with the runtime: P7C_PLAN.md D10).
+/// A line for the utilities' activity (the log stays with the runtime).
 pub fn activity_add(h: &mut dyn Host, kind: ActivityKind, text: &str) {
     let arg = Writer::new().i32(kind as i32).bytes(text.as_bytes()).finish();
     h.action(Action::ActivityAdd, &arg, 0.0);

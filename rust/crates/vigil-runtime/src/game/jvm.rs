@@ -1,4 +1,4 @@
-//! `src/game/jvm.{h,cpp}`: the process's Minecraft globals and the small JNI helpers.
+//! The process's Minecraft globals and the small JNI helpers.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use vigil_jni::jni::{Jni, Mid, Obj, jni_failed};

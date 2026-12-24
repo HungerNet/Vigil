@@ -288,7 +288,7 @@ pub fn try_install_render_global_hook(env: &dyn Jni, mc: Obj, class_loader: Obj)
         release(Obj::NULL);
         return false;
     }
-    // The returned future is a local reference the C++ never deletes.
+    // The returned future is a local reference that goes when the call from the game ends.
     env.call_object_method(mc, mid_schedule, &[Arg::L(installer)]);
     if env.exception_check() {
         release(installer);

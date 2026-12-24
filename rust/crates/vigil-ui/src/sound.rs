@@ -1,6 +1,5 @@
-//! `src/ui/sound.*` (removed in P7C-1): interface sounds, synthesized once (sine partials, gentle attack, exponential
-//! decay, no clipping) and played from memory. The settings (`ui.sounds`, `ui.soundVolume`) stay in the
-//! C++ registry until the pages move (P7C): playback takes their values.
+//! Interface sounds, synthesized once (sine partials, gentle attack, exponential decay, no clipping) and played from memory.
+//! The settings (`ui.sounds`, `ui.soundVolume`) are the registry's: playback takes their values.
 
 use crate::cpp::{clampf, maxf, minf};
 use std::sync::Mutex;

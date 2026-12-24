@@ -1,4 +1,4 @@
-//! The tape recorder (P9_PLAN.md §4.2): one per process, shared by every channel and both runtimes.
+//! The tape recorder: one per process, shared by every channel and both runtimes.
 //! JNI calls reach it through the recording proxy (`sys::proxy`), the components' C ABI calls from
 //! in the runtime's `parts`, everything else through the runtimes' taps. It makes no JNI call of its own.
 //!
@@ -98,9 +98,9 @@ fn substitute(units: &[u16], root: &[u16]) -> Option<Vec<u16>> {
     found.then_some(out)
 }
 
-/// `text` with every pointer printed as 16 hex digits (`%p`, `{:016X}`) that `name` knows as a JNI
-/// reference replaced by its tape identity `@N`. Reference addresses are the environment's (the C++
-/// runtime logs a real global reference, a replay its replay handle); the identity is the tape's.
+/// `text` with every pointer printed as 16 hex digits (`%p`, `{:016X}`) that `name` knows as a JNI reference replaced by its
+/// tape identity `@N`. Reference addresses are the environment's (a real global reference in the game, a handle in a replay);
+/// the identity is the tape's.
 pub fn pointer_names(text: &[u8], name: impl Fn(u64) -> Option<u64>) -> Vec<u8> {
     let hex = |b: u8| b.is_ascii_digit() || (b'A'..=b'F').contains(&b) || (b'a'..=b'f').contains(&b);
     let mut out = Vec::with_capacity(text.len());

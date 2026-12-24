@@ -1,4 +1,4 @@
-//! `src/ui/page_settings.cpp`: everything outside individual checks and utilities — monitoring scope,
+//! Everything outside individual checks and utilities — monitoring scope,
 //! alerts, keybinds, Suspect Highlight, exemptions, appearance (themes and the theme editor), accessibility, data, the
 //! advanced settings and about.
 

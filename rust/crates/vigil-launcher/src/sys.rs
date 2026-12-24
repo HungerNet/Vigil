@@ -1,5 +1,5 @@
 //! The platform the launcher works on — hand-written bindings, the only module of `vigil-launcher` with
-//! `unsafe` code (P8_PLAN.md §3.1): kernel32 (processes, remote memory and threads, events, shared memory,
+//! `unsafe` code: kernel32 (processes, remote memory and threads, events, shared memory,
 //! module snapshots, resources, files), version.dll (version resources), user32 (windows, messages,
 //! DPI), gdi32/opengl32 (the window's GL context), dwmapi, shell32 (known folders, ShellExecute,
 //! SHChangeNotify) and ole32 with the two COM interfaces of a shell shortcut (`IShellLinkW`,
@@ -44,7 +44,7 @@ pub fn path_of_wide(w: &[u16]) -> PathBuf {
     PathBuf::from(std::ffi::OsString::from_wide(w))
 }
 
-/// `WideCharToMultiByte(CP_UTF8)` of a UTF-16 string (lossy, as the C++ `narrow`).
+/// `WideCharToMultiByte(CP_UTF8)` of a UTF-16 string (lossy).
 pub fn narrow(w: &[u16]) -> String {
     String::from_utf16_lossy(&from_wide_buf(w))
 }
@@ -204,8 +204,8 @@ pub fn exe_module() -> Handle {
     unsafe { GetModuleHandleW(std::ptr::null()) }
 }
 
-/// `GetModuleFileNameW(nullptr)` into `MAX_PATH` characters, as the C++ launcher calls it: the length
-/// it returned (0 on failure, `MAX_PATH` when truncated) and the path.
+/// `GetModuleFileNameW(nullptr)` into `MAX_PATH` characters: the length it returned (0 on failure, `MAX_PATH` when truncated)
+/// and the path.
 pub fn exe_path() -> (u32, PathBuf) {
     let mut buf = [0u16; 260];
     // SAFETY: at most 260 characters are written to `buf`.
@@ -319,8 +319,8 @@ pub enum RemoteLoad {
     Waited { wait: u32, exit_code: u32 },
 }
 
-/// Writes `path` (UTF-16, NUL-terminated) into `process` and runs `LoadLibraryW` on it in a remote
-/// thread, waiting `timeout_ms`; the remote buffer is freed in every case, as in the C++ launcher.
+/// Writes `path` (UTF-16, NUL-terminated) into `process` and runs `LoadLibraryW` on it in a remote thread, waiting
+/// `timeout_ms`; the remote buffer is freed in every case.
 pub fn remote_load_library(process: Handle, path: &[u16], timeout_ms: u32) -> RemoteLoad {
     let bytes = path.len() * 2;
     // SAFETY: a new private allocation in another process; nothing is dereferenced here.
@@ -595,7 +595,7 @@ pub fn enum_windows(mut visit: impl FnMut(Handle)) {
     unsafe { EnumWindows(enum_proc, &mut ctx as *mut EnumCtx as isize) };
 }
 
-/// `GetClassNameA` into 64 bytes, as the C++ launcher reads it.
+/// `GetClassNameA` into 64 bytes.
 pub fn class_name_a(hwnd: Handle) -> Vec<u8> {
     let mut buf = [0u8; 64];
     // SAFETY: at most 64 bytes written.
@@ -603,7 +603,7 @@ pub fn class_name_a(hwnd: Handle) -> Vec<u8> {
     buf[..buf.iter().position(|&c| c == 0).unwrap_or(64)].to_vec()
 }
 
-/// `GetWindowTextA` into 256 bytes, as the C++ launcher reads it.
+/// `GetWindowTextA` into 256 bytes.
 pub fn window_text_a(hwnd: Handle) -> Vec<u8> {
     let mut buf = [0u8; 256];
     // SAFETY: at most 256 bytes written.
@@ -713,8 +713,7 @@ pub fn raise(hwnd: Handle, stays: bool) {
     }
 }
 
-/// Sets a 32-bit RGBA, double-buffered pixel format without depth (the C++ launcher's request) and
-/// creates a current OpenGL context. 0 on failure.
+/// Sets a 32-bit RGBA, double-buffered pixel format without depth and creates a current OpenGL context. 0 on failure.
 pub fn gl_context(dc: Handle) -> Handle {
     let pfd = PixelFormatDescriptor {
         n_size: std::mem::size_of::<PixelFormatDescriptor>() as u16,
@@ -736,8 +735,8 @@ pub fn gl_context(dc: Handle) -> Handle {
     rc
 }
 
-/// Pumps every pending message (`PeekMessageW(PM_REMOVE)`, translate, dispatch); false once WM_QUIT
-/// was among them (it is still dispatched, as the C++ loop does).
+/// Pumps every pending message (`PeekMessageW(PM_REMOVE)`, translate, dispatch); false once WM_QUIT was among them (it is still
+/// dispatched).
 pub fn pump_messages() -> bool {
     let mut running = true;
     // SAFETY: an all-zero MSG is valid.
@@ -809,7 +808,7 @@ unsafe extern "system" {
 /// `SHGetKnownFolderPath(FOLDERID_LocalAppData)`; None on failure.
 pub fn local_app_data() -> Option<PathBuf> {
     let mut p: *mut u16 = std::ptr::null_mut();
-    // SAFETY: `p` receives a CoTaskMem string (freed below, also on failure, as the C++ code does).
+    // SAFETY: `p` receives a CoTaskMem string (freed below, also on failure).
     let hr = unsafe { SHGetKnownFolderPath(&FOLDERID_LOCAL_APP_DATA, 0, 0, &mut p) };
     let mut out = None;
     if hr >= 0 && !p.is_null() {

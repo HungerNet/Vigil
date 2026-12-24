@@ -1,11 +1,10 @@
-//! `src/detection/engine.{h,cpp}`: the per-frame pipeline.
+//! The per-frame pipeline.
 //!
 //! Per frame: phase & scene → tracks → who is a player (NPCs, duplicates) → records (relevance,
 //! presence) → exemptions (incl. server stalls) → checks → combat → history. The engine reads
-//! nothing but its frames and its `EngineConfig`; entities are visited in MSVC
-//! `std::unordered_map` order (`HashOrder`), exactly as the C++ engine visits them.
+//! nothing but its frames and its `EngineConfig`; entities are visited in the order of [`HashOrder`], which decides ids and ties.
 //!
-//! Persistence sinks (P3B), set by the host as in C++: the user's marks file (`set_marks_path`),
+//! Persistence sinks, set by the host: the user's marks file (`set_marks_path`),
 //! the cross-session history (`set_history_path`, flushed at `reset_session` and every 60 s of
 //! engine time), the session journal (`set_journal_directory`) and the "detections" log channel
 //! (`set_log`). They never influence a decision. Wall-clock reads go through the injected
@@ -265,7 +264,8 @@ impl Engine {
         matches!(self.checks[check].base.standing, Standing::Trial(_)) && !self.rules.trial_alerts
     }
 
-    /// Whether positions are read with what they leave out ([`PlayerTrack::set_careful`]). On; off where the engine is compared with the C++ one.
+    /// Whether positions are read with what they leave out ([`PlayerTrack::set_careful`]). On; off where the engine is compared
+    /// with frozen results that are older.
     pub fn set_careful(&mut self, on: bool) {
         self.careful = on;
     }
@@ -307,9 +307,7 @@ impl Engine {
         self.session.load_history(std::fs::read(path).ok().as_deref());
     }
 
-    /// The history a file with these bytes holds (`None`: no file), without a path: nothing is
-    /// ever written back. What `setHistoryPath` loads; the shadow engine of P4 receives the bytes
-    /// the C++ engine read.
+    /// The history a file with these bytes holds (`None`: no file), without a path: nothing is ever written back.
     pub fn load_history(&mut self, bytes: Option<&[u8]>) {
         self.session.load_history(bytes);
     }
@@ -319,7 +317,7 @@ impl Engine {
         self.journal_dir = if dir.as_os_str().is_empty() { None } else { Some(dir.as_os_str().to_owned()) };
     }
 
-    /// Where the "detections" log lines go (`None`: nowhere, as C++ before `log::init`).
+    /// Where the "detections" log lines go (`None`: nowhere).
     pub fn set_log(&mut self, sink: Option<Box<dyn LogSink>>) {
         self.log = LogSlot(sink);
     }
