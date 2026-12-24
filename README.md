@@ -17,7 +17,7 @@ Vigil comes in two versions, which do the same in the game. Take one of them.
 |---|---|---|
 | File | `Vigil-<version>.exe` | `Vigil-Mod-<version>.jar` |
 | What it is | A program that connects to the game while it runs | A mod that the game loads when it starts |
-| For | Vanilla, Lunar Client, or any mod loader | Fabric or NeoForge (1.21.11 and later), Forge (1.8.9) |
+| For | Vanilla, Lunar Client, or any mod loader | Fabric or NeoForge (1.21.11 and later), Forge (1.8.9, and 1.21.11 and later) |
 | System | Windows | Windows; Linux with Minecraft 26.1.2 or later |
 
 Both have the same version number and are in the same [release](https://github.com/HungerNet/Vigil/releases). Having both does no harm: the injection leaves

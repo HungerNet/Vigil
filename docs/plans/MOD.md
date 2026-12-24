@@ -17,6 +17,7 @@ mod and leaves the others' alone, so one file serves all:
 | Fabric | 1.21.11 | `fabric.mod.json` | `vigil.mod.Fabric`, when it starts the client's mods |
 | NeoForge | 1.21.11 | `META-INF/neoforge.mods.toml` | `vigil.mod.NeoForge`, which has its annotation |
 | Forge | 1.8.9 | `mcmod.info` | `vigil.mod.Forge`, once all mods are loaded |
+| Forge | 1.21.11 | `META-INF/mods.toml` | the same class, which Forge makes an object of |
 
 * The versions of Minecraft come from vigil-handshake's `SUPPORTED`, the list that Vigil.exe goes by. A loader refuses the mod in any other.
 * The classes are Java 8 bytecode, which Java 8, 21 and 25 all load. They are compiled against stubs ([java/mod/stubs](../../java/mod/stubs)), as the
