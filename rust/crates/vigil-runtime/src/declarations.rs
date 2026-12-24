@@ -517,8 +517,13 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "general.anyServer",
         "Run outside Hypixel",
         false,
-        "Allow Vigil to observe on servers other than hypixel.net. Game-context detection is tuned for Hypixel's \
-         scoreboards.",
+        if crate::names::is_modern() {
+            "Observe on other servers too. There Vigil cannot know what is a match: the checks begin with the first hit between two players, and \
+             end when you change the world or the server."
+        } else {
+            "Allow Vigil to observe on servers other than hypixel.net. Game-context detection is tuned for Hypixel's \
+             scoreboards."
+        },
     );
     grp(s, i, "Where checks run", true);
     let m = s.meta(i);

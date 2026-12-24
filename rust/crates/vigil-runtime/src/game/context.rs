@@ -6,8 +6,10 @@ use super::jvm::jstring_to_utf8;
 use super::mc::{modern, resolve_field_flex};
 use super::minecraft_util::{lower_ascii, strip_minecraft_formatting, trim};
 use crate::log;
+use vigil_detection::body::{Body, HurtBy};
+use vigil_detection::roster::uuid_version_of;
 use vigil_detection::types::game_context_name;
-use vigil_formats::trace::GameContext;
+use vigil_formats::trace::{GameContext, WorldFrame};
 use vigil_jni::jni::{Arg, Jni, Mid, Obj, jni_failed};
 
 fn find(hay: &[u8], needle: &[u8]) -> bool {
@@ -23,6 +25,28 @@ pub struct ContextDetector {
     last_poll_ms: f64,
     /// The sidebar read last was another world's.
     left: bool,
+    /// On a server that Vigil does not know, somebody has hit somebody in this world: nobody can in a lobby.
+    fought: bool,
+}
+
+/// Whether a player has just hit another one, as the server told it with the hit, or as it looks where it does not say. Those whom a server's
+/// own software plays (their numbers say so: UUIDs of version 2) do not count.
+fn somebody_fights(frame: &WorldFrame, bodies: &[(i32, Body)]) -> bool {
+    let person = |id: i32| frame.players.iter().find(|p| p.entity_id == id && uuid_version_of(&p.uuid) != 2);
+    bodies.iter().any(|(id, body)| {
+        let Some(hurt) = person(*id).filter(|p| p.hurt_time > 0) else { return false };
+        match body.hurt_by {
+            HurtBy::Melee(by) => by != *id && person(by).is_some(),
+            HurtBy::NoMelee => false,
+            HurtBy::Unsaid => {
+                hurt.hurt_time >= 8
+                    && frame.players.iter().any(|p| {
+                        let away: f64 = (0..3).map(|i| (p.pos[i] - hurt.pos[i]).powi(2)).sum();
+                        p.entity_id != *id && person(p.entity_id).is_some() && p.swing_in_progress && away < 16.0
+                    })
+            }
+        }
+    })
 }
 
 impl ContextDetector {
@@ -31,7 +55,21 @@ impl ContextDetector {
     pub fn of_this_world(&self) -> (GameContext, &[u8]) {
         if self.left { (GameContext::Unknown, b"") } else { (self.context, &self.detail) }
     }
+    /// The same on a server that Vigil does not know, whose sidebar may say anything: there a match, for the checks, goes from the first hit
+    /// between two players to the change of the world.
+    pub fn anywhere(&mut self, frame: &WorldFrame, bodies: &[(i32, Body)]) -> (GameContext, &[u8]) {
+        if !self.fought && somebody_fights(frame, bodies) {
+            self.fought = true;
+            log::write(b"runtime", b"context: a fight between players, on a server that Vigil does not know");
+        }
+        let fought = self.fought;
+        match self.of_this_world() {
+            (GameContext::Unknown | GameContext::Lobby, detail) if fought => (GameContext::InGame, detail),
+            known => known,
+        }
+    }
     pub fn world_changed(&mut self) {
+        self.fought = false;
         self.left = crate::replay::context_ends_with_world();
     }
     /// Whether the sidebar is to be read now.
@@ -275,6 +313,52 @@ fn read_sidebar(env: &dyn Jni, mc: Obj) -> Option<(Vec<u8>, Vec<u8>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vigil_formats::trace::PlayerFrame;
+
+    #[test]
+    fn a_fight_says_where_checks_make_sense() {
+        let person = |id: i32, x: f64, uuid: &str| PlayerFrame {
+            entity_id: id,
+            uuid: uuid.into(),
+            pos: [x, 64.0, 0.0],
+            hurt_time: 0,
+            ..PlayerFrame::default()
+        };
+        const PERSON: &str = "00000000-0000-4000-8000-000000000001";
+        const NPC: &str = "00000000-0000-2000-8000-000000000002";
+        // Who is hurt, and what the server says about it; `other` stands beside them.
+        let after = |hurt_by: HurtBy, hurt: i32, other: &str, swings: bool, context: GameContext| {
+            let mut d = ContextDetector { context, detail: b"FACTIONS".to_vec(), ..ContextDetector::default() };
+            let mut frame =
+                WorldFrame { players: vec![person(1, 0.0, PERSON), person(2, 2.0, other)], ..WorldFrame::default() };
+            frame.players[0].hurt_time = hurt;
+            frame.players[1].swing_in_progress = swings;
+            let bodies: Vec<_> = frame
+                .players
+                .iter()
+                .map(|p| (p.entity_id, vigil_detection::body::of_1_8_9(p)))
+                .map(|(id, body)| (id, if id == 1 { Body { hurt_by, ..body } } else { body }))
+                .collect();
+            let first = d.anywhere(&frame, &bodies).0;
+            // It stays so while nobody fights, up to the next world.
+            frame.players[0].hurt_time = 0;
+            assert_eq!(d.anywhere(&frame, &[]), (first, &b"FACTIONS"[..]));
+            d.world_changed();
+            assert_ne!(d.anywhere(&frame, &[]).0, GameContext::InGame);
+            first
+        };
+        use GameContext::{InGame, Lobby, Pregame, Unknown};
+        assert_eq!(after(HurtBy::Melee(2), 9, PERSON, false, Unknown), InGame);
+        assert_eq!(after(HurtBy::Melee(2), 9, PERSON, false, Lobby), InGame, "its sidebar speaks of tokens, say");
+        assert_eq!(after(HurtBy::Melee(2), 9, PERSON, false, Pregame), Pregame);
+        assert_eq!(after(HurtBy::Unsaid, 9, PERSON, true, Unknown), InGame, "a server that is a 1.8");
+        // A fall, a mob, a server's own figure, somebody who only waves.
+        assert_eq!(after(HurtBy::NoMelee, 9, PERSON, true, Unknown), Unknown);
+        assert_eq!(after(HurtBy::Melee(77), 9, PERSON, true, Unknown), Unknown);
+        assert_eq!(after(HurtBy::Melee(2), 9, NPC, false, Unknown), Unknown);
+        assert_eq!(after(HurtBy::Unsaid, 9, PERSON, false, Unknown), Unknown);
+        assert_eq!(after(HurtBy::Unsaid, 0, PERSON, true, Unknown), Unknown);
+    }
 
     #[test]
     fn classify_as_cpp() {

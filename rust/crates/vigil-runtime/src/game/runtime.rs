@@ -988,12 +988,18 @@ impl Runtime {
         }
         if sampled {
             frame.time_ms = now;
-            let (context, detail) = if allowed { c.context.of_this_world() } else { (GameContext::Unknown, &b""[..]) };
+            let bodies = c.sampler.take_bodies();
+            let (context, detail) = if !allowed {
+                (GameContext::Unknown, &b""[..])
+            } else if c.hypixel || !crate::names::is_modern() {
+                c.context.of_this_world()
+            } else {
+                c.context.anywhere(&frame, &bodies)
+            };
             (frame.context, frame.context_detail) = (context, detail.to_vec());
             frame.chat = std::mem::take(&mut c.pending_chat);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
-            let bodies = c.sampler.take_bodies();
             if c.trace.active() {
                 c.trace.write(&frame, &bodies);
                 if !c.trace.active() {
