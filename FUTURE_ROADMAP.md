@@ -98,8 +98,8 @@ tells nobody of that blow, because the victim is protected for half a second the
 Nuker compares the block that somebody breaks with where they look and with what is around it. It is of use with both sets of rules, most of all in
 Bed Wars; the same is known in 1.8.9, but nothing is added there without being asked for.
 Criticals looks whether the attacker's height changed at all around a critical hit, and stays silent where somebody else near the victim fell.
-FakeLag counts how often somebody on the move stands still and is then where they would have been: near opponents, and away from them. It speaks only
-where that comes in fights far more often than their own connection explains. In ten minutes of recorded play on Hypixel it happened three times, never
+FakeLag counts how often somebody on the move stands still and is then where they would have been. It compares each fight with the time right before and
+after it, because a connection changes in the course of a match, and speaks from the second fight on that stands out. In ten minutes of recorded play on Hypixel it happened three times, never
 near an opponent; that is little, so it is on trial like the rest.
 CrystalAura takes the server's word for who hurt whom with an explosion, and finds the one crystal near them that went away with it. It compares that
 crystal with where they looked, and with their latency at its best in the last minutes: nobody hits what they have not been shown yet. How evenly somebody

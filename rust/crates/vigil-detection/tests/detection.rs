@@ -1061,24 +1061,25 @@ fn criticals() {
     assert_eq!(critical_hits(still, still, true, 4), 0, "not enough was seen");
 }
 
-/// Somebody runs in a circle with nobody near for half a minute, and then as long around an opponent. `held` says of each tick in either half
-/// whether their position is held back; `all` whether everybody's is. With `rests` they really stand still meanwhile.
-fn lags(held: impl Fn(bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
+/// Six times somebody runs in a circle with nobody near for a quarter of a minute, and then as long around an opponent; at the end once more
+/// alone. `held` says whether their position is held back, by which of the times it is, whether they fight, and the tick; `all` whether everybody's is. With `rests` they really stand still meanwhile.
+fn lags(held: impl Fn(i32, bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
     lags_among(2, held, all, rests, sees_one_in)
 }
 
 /// With so many players besides Vigil's own; it is the opponent itself with one.
-fn lags_among(others: i32, held: impl Fn(bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
+fn lags_among(others: i32, held: impl Fn(i32, bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
     let me = observer(&mut w);
     w.sees_one_in = sees_one_in;
     let who = w.add(Sim::new(2, "Runner"));
     let other = if others > 1 { w.add(Sim::new(3, "Opponent")) } else { me };
-    for fights in [false, true] {
+    for half in 0..13 {
+        let fights = half % 2 == 1;
         let mut rested = 0;
-        for t in 0..600 {
-            let hold = held(fights, t);
+        for t in 0..300 {
+            let hold = held(half / 2, fights, t);
             rested += i32::from(hold && rests);
             let angle = |radius: f64| f64::from((t - rested) & !1) * 0.25 / radius;
             if !hold {
@@ -1099,17 +1100,25 @@ fn lags_among(others: i32, held: impl Fn(bool, i32) -> bool, all: bool, rests: b
 fn fakelag() {
     let often = |t: i32| t % 25 < 7;
     for seen in [1, 2] {
-        let found = lags(|fights, t| fights && often(t), false, false, seen);
-        assert!(found >= 10, "{found}");
-        let duel = |held: fn(bool, i32) -> bool| lags_among(1, held, false, false, seen);
-        let found = duel(|fights, t| fights && t % 25 < 7);
-        assert!(found >= 10, "{found}: nobody else is there");
-        assert_eq!(duel(|_, t| t % 25 < 7), 0);
-        assert_eq!(lags(|_, t| often(t), false, false, seen), 0, "a bad connection has it everywhere");
-        assert_eq!(lags(|_, _| false, false, false, seen), 0);
-        assert_eq!(lags(|fights, t| fights && t % 250 < 7, false, false, seen), 0, "now and then says nothing");
-        assert_eq!(lags(|fights, t| fights && often(t), true, false, seen), 0, "it was the server, or this computer");
-        assert_eq!(lags(|fights, t| fights && often(t), false, true, seen), 0, "they stop, and go on from there");
+        let found = lags(|_, fights, t| fights && often(t), false, false, seen);
+        assert_eq!(found, 5, "every fight from the second on");
+        let duel = |held: fn(i32, bool, i32) -> bool| lags_among(1, held, false, false, seen);
+        assert_eq!(duel(|_, fights, t| fights && t % 25 < 7), 5, "nobody else is there");
+        assert_eq!(duel(|_, _, t| t % 25 < 7), 0);
+        assert_eq!(lags(|_, _, t| often(t), false, false, seen), 0, "a bad connection has it everywhere");
+        assert_eq!(lags(|_, _, _| false, false, false, seen), 0);
+        assert_eq!(lags(|_, fights, t| fights && t % 250 < 7, false, false, seen), 0, "now and then says nothing");
+        assert_eq!(
+            lags(|_, fights, t| fights && often(t), true, false, seen),
+            0,
+            "it was the server, or this computer"
+        );
+        assert_eq!(lags(|_, fights, t| fights && often(t), false, true, seen), 0, "they stop, and go on from there");
+        // A connection that gets bad, during a fight or between two, and one that is bad for a while.
+        assert_eq!(lags(|n, fights, t| (n > 2 || n == 2 && fights) && often(t), false, false, seen), 0);
+        assert_eq!(lags(|n, _, t| n > 2 && often(t), false, false, seen), 0);
+        assert_eq!(lags(|n, fights, t| (n == 1 && fights || n == 2 || n == 4) && often(t), false, false, seen), 0);
+        assert_eq!(lags(|n, fights, t| n == 3 && fights && often(t), false, false, seen), 0, "one fight");
     }
 }
 
