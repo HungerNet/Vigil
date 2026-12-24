@@ -274,10 +274,10 @@ fn welcome(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
     );
     y += 22.0;
     let facts = [
-        match (status.hosted, status.tested()) {
-            (false, _) => "Connected to the game".to_string(),
-            (true, true) => format!("Connected to {}", status.game()),
-            (true, false) => format!("Connected to {} (should work, not fully tested yet)", status.game()),
+        if status.hosted {
+            format!("{} is connected to {} ({})", status.place.edition(), status.game(), status.tested().name)
+        } else {
+            "Connected to the game".to_string()
         },
         match trial {
             0 => format!("{on} checks are on"),
@@ -664,7 +664,7 @@ struct Extra {
     text: &'static str,
 }
 
-const EXTRA: [Extra; 4] = [
+const EXTRA: [Extra; 5] = [
     Extra {
         icon: Icon::Chat,
         keys: &["utilities.autoWho"],
@@ -689,6 +689,12 @@ const EXTRA: [Extra; 4] = [
         name: "Skin denicker",
         text: "Finds who a nicked player is by their skin. It asks Mojang whose skin it is.",
     },
+    Extra {
+        icon: Icon::Database,
+        keys: &["general.compatibility"],
+        name: "What Vigil works with",
+        text: "Gets the newest list from GitHub, once a day. It sends nothing about you.",
+    },
 ];
 
 fn extras(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
@@ -701,12 +707,15 @@ fn extras(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
         w,
         "EXTRAS",
         "Turn on what you like",
-        "These helpers have nothing to do with the checks. You find them again under Utilities.",
+        "These helpers have nothing to do with the checks. You find them again under Utilities and Settings.",
     );
     y += 18.0;
     for x_ in &EXTRA {
         let list: Vec<usize> = x_.keys.iter().filter_map(|k| ctx.settings.index_of(k)).collect();
-        let on = !list.is_empty() && list.iter().all(|&i| ctx.settings.get(i).b());
+        if list.is_empty() {
+            continue;
+        }
+        let on = list.iter().all(|&i| ctx.settings.get(i).b());
         let ui = &mut *ctx.ui;
         let tile = Rect::new(x, y + 6.0, 36.0, 36.0);
         let k = ui.anim(hash_id_seed(x_.name, 7373), if on { 1.0 } else { 0.0 }, motion::SELECT);

@@ -10,6 +10,7 @@ pub use vigil_jni;
 pub use vigil_rs;
 
 pub mod clock;
+pub mod compatibility;
 pub mod cost;
 pub mod declarations;
 pub mod env;

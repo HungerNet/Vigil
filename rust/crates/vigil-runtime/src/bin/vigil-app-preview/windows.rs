@@ -9,7 +9,7 @@
 //!   vigil-app-preview --shot … --both       in memory and on the graphics card: the first is written, the second must be close
 //!   vigil-app-preview … --core V            with modern OpenGL of version V (32 for 3.2), in a context that has only that
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
-//!   vigil-app-preview … --game Vanilla      as in that game ("Lunar Client", "Vanilla", "Forge"), and not as a preview
+//!   vigil-app-preview … --game G            as in that game, and not as a preview: "inject lunar none 1.8.9", "mod vanilla fabric 26.4.1"
 //!   vigil-app-preview --declarations out.txt
 //!
 //! Exit codes: 0 written or closed, 1 an output error, 2 usage, 77 no OpenGL framebuffer objects (CTest skips).
@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use vigil_app::compatibility;
 use vigil_app::host::{ActivityKind, FaceTexture, LiveState, RuntimeStatus, SignalStatus, TraceInfo};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
@@ -507,7 +508,7 @@ impl Host for Preview {
             frames_per_second: if in_game { 144.0 } else { 0.0 },
             input_hook: in_game,
             menu_host: in_game,
-            other_game: Some(self.game.clone()).filter(|g| !g.is_empty() && g != "Lunar Client"),
+            place: place_of(&self.game),
             hypixel: true,
             server: "mc.hypixel.net".into(),
             sampler_resolved: true,
@@ -543,6 +544,14 @@ impl Preview {
 }
 
 /// `seedDemoServices`: the services with a fake transport, a nicked player and some activity.
+/// `--game`: edition, client, loader and version, by their names in compatibility.json.
+fn place_of(game: &str) -> compatibility::Place {
+    let words: Vec<&str> = game.split(' ').collect();
+    let [edition, client, loader, minecraft] = words[..] else { return compatibility::Place::default() };
+    let loader = compatibility::Loader::ALL.into_iter().find(|l| l.id() == loader).unwrap_or_default();
+    compatibility::Place { by_mod: edition == "mod", lunar: client == "lunar", loader, minecraft: minecraft.into() }
+}
+
 fn seed_demo_services(p: &Preview, config: &Arc<Mutex<Config>>) {
     let config = Arc::clone(config);
     let hooks = IdentityHooks {

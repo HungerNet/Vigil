@@ -1,7 +1,7 @@
 # Privacy policy
 
 Vigil has no accounts, no analytics, no telemetry and no automatic reports. The people who make it receive nothing from your computer. What it sees in the game
-stays in one folder on your computer, and it asks the internet for three things only, listed here in full.
+stays in one folder on your computer, and it asks the internet for four things only, listed here in full.
 
 ## What leaves your computer
 
@@ -9,6 +9,7 @@ stays in one folder on your computer, and it asks the internet for three things 
 |---|---|---|---|---|
 | Skin denicker | A nicked player is in your game. Off until you turn it on | The account number that the player's skin names, normally once per player | Mojang (`sessionserver.mojang.com`), the service the game itself uses for skins | The first start and Utilities → Skin denicker |
 | Number denicker | A nicked player's final kill or bed is announced with its number. Off until you turn it on and enter your own Bordic key | That number, and your key | Bordic (`bordic.xyz`) | Utilities → Number denicker |
+| What Vigil works with | Once a day while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches [one file](../compatibility.json) of this project, which says how far Vigil was tried in each version of the game | GitHub (`raw.githubusercontent.com`) | The last page of the introduction, or Settings → Data → Look up what Vigil works with. Vigil then shows the list it came with |
 | Look for a new version | Every few hours while it waits beside the clock, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. A click then opens the download page in your browser | GitHub (`github.com`) | The menu of the icon beside the clock |
 
 Every request goes over HTTPS, names itself "Vigil", carries no cookies and says nothing about you. As with every request on the internet, the other side sees your
@@ -34,6 +35,7 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on ma
 | `history` | Players with something against them: names, sessions, detections, the highest suspicion; and whom you marked, with your notes. The first part is on from the start: Settings → Data → Player history |
 | `profiles`, `exports`, `imports` | Player records that you saved, exported or were given |
 | `sessions` | Every detection and its evidence, with player names. On from the start: Settings → Data → Session journal |
+| `compatibility.json` | The newest list of what Vigil works with. Nothing about you |
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |
 | `traces`, `tapes` | Recordings for finding faults, only when you start them. **They hold player names; tapes hold chat and server addresses too** |
 | `mod` | The Vigil library that the mod loads into the game. Nothing about you |

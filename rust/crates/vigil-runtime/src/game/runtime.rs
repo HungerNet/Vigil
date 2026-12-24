@@ -266,6 +266,7 @@ impl Core {
     /// `syncSettings`: the registry to the engine host when it changed.
     fn sync_settings(&mut self) {
         self.host.set_rules(Rules { game: crate::names::game(), trial_alerts: self.on("alerts.trial") });
+        crate::compatibility::allow(self.on("general.compatibility") && self.on("ui.onboarded"));
         if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
             self.host.set_config(&config);
             *self.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = self.identity_config();
@@ -510,7 +511,7 @@ impl Host for Core {
             jvm_attached: self.env.jvm_attached(),
             client_pump: self.scheduled_rate > 0.5,
             pumps_per_second: self.pump_rate,
-            other_game: crate::names::game_for_the_user(),
+            place: crate::names::place(),
             ..RuntimeStatus::default()
         };
         // The game itself calls Vigil: one place.
@@ -843,6 +844,9 @@ impl Runtime {
             c.caller_set = true;
         }
         app!(self, start());
+        if !vigil_jni::record::replaying() {
+            crate::compatibility::start(&self.core.data_dir);
+        }
         self.initialized = true;
     }
 

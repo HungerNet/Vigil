@@ -180,6 +180,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | Render thread (Lunar: the same thread) | `UiDriver::render` → the interface; HUD, fonts, GL objects | The interface reads the engine between pumps (same thread) and mutates only marks (applied after its frame), settings (through the registry) and records. The driver is started on the injection thread before the first frame; its first call names the client thread, and a call from any other thread is logged once and counted |
 | Window procedure | input routing into `UiDriver::on_key`/`on_mouse_…` | Queues; never touches GL or JNI |
 | Identity worker | HTTPS lookups (Mojang, Bordic) | Spawned by the identity service; its requests go through the runtime's transport. Each section it runs, under the service's lock, hands the tap its view, applied to the façade under the façade's lock. Lock order: service → façade; nothing holding the façade's lock calls the service; a restart holds the driver's lock while freeing the old handle (which waits for a section in progress, then calls no tap) but never the façade's |
+| Compatibility list (`compatibility.rs`) | one HTTPS request a day for the project's `compatibility.json` | Not in a replay or with a private data folder. It shares only the list, which the interface reads for Status; off the tape |
 
 ## 4. Persistence (`%LOCALAPPDATA%\Vigil`)
 

@@ -71,7 +71,12 @@ const SECTIONS: [Section; 10] = [
         groups: &["Accessibility"],
         blurb: "Keyboard navigation, readability, motion and sound. Everything in Vigil can be used without a mouse.",
     },
-    Section { name: "Data", icon: Icon::Database, groups: &["Data"], blurb: "What Vigil keeps on disk." },
+    Section {
+        name: "Data",
+        icon: Icon::Database,
+        groups: &["Data", "Online"],
+        blurb: "What Vigil keeps on disk, and what it looks up.",
+    },
     Section {
         name: "Advanced",
         icon: Icon::Settings,

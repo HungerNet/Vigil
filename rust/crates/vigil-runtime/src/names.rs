@@ -18,6 +18,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use vigil_app::compatibility::{Loader, Place};
 use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
 
@@ -156,11 +157,29 @@ pub fn note_title(title: &[u8]) {
     LUNAR.store(title.starts_with(b"Lunar Client"), Ordering::Relaxed);
 }
 
-/// The game, for the user; None: Lunar Client 1.8.9.
-pub fn game_for_the_user() -> Option<String> {
-    let game = other_game()?;
-    let lunar = LUNAR.load(Ordering::Relaxed) && is_modern();
-    Some(if lunar { format!("Lunar Client {}", self::game().version()) } else { game.into() })
+/// Whether the mod brought Vigil.
+static BY_MOD: AtomicBool = AtomicBool::new(false);
+/// Which of [`Loader::ALL`] is in the game.
+static LOADER: AtomicU8 = AtomicU8::new(0);
+
+pub fn note_mod(by_mod: bool) {
+    BY_MOD.store(by_mod, Ordering::Relaxed);
+}
+
+pub fn note_loader(loader: Loader) {
+    LOADER.store(loader as u8, Ordering::Relaxed);
+}
+
+/// Which Vigil this is and the game it is in, for the user. In 1.8.9 the names say whether that is Lunar Client.
+pub fn place() -> Place {
+    let naming = naming();
+    let lunar = if is_modern() { LUNAR.load(Ordering::Relaxed) } else { naming == Naming::Readable };
+    let loader = match naming {
+        Naming::Forge => Loader::Forge,
+        Naming::Fabric12111 => Loader::Fabric,
+        _ => Loader::ALL[usize::from(LOADER.load(Ordering::Relaxed))],
+    };
+    Place { by_mod: BY_MOD.load(Ordering::Relaxed), lunar, loader, minecraft: game().version().into() }
 }
 
 /// The game by its names; None: Lunar Client 1.8.9.
@@ -1229,13 +1248,28 @@ mod tests {
             set(found);
             assert_eq!(settle(says).then(other_game).flatten(), then, "{found:?} {says}");
             assert!(then.is_none() || game().version() == says);
-            assert_eq!(game_for_the_user().as_deref(), other_game());
-            note_title(b"Lunar Client 1.21.11 (84735bf/canary)");
-            assert!(then.is_none() || game_for_the_user() == Some(format!("Lunar Client {says}")));
-            note_title(b"Minecraft 1.21.11");
+            if then.is_some() {
+                let fabric = found == Naming::Fabric12111;
+                note_loader(if fabric { Loader::None } else { Loader::NeoForge });
+                let with = if fabric { "Fabric" } else { "NeoForge" };
+                assert_eq!(place().game(), format!("Minecraft {says} with {with}"));
+                note_title(b"Lunar Client 1.21.11 (84735bf/canary)");
+                assert_eq!(place().game(), format!("Lunar Client {says} with {with}"));
+                note_title(b"Minecraft 1.21.11");
+                note_loader(Loader::None);
+            }
         }
         set(Naming::Readable);
         assert!(!settle("1.8.9") && !is_modern() && other_game().is_none());
+        assert_eq!(place(), Place::default(), "recordings know nothing else");
+        note_mod(true);
+        assert!(place().by_mod);
+        note_mod(false);
+        for (naming, name) in [(Naming::Vanilla, "Minecraft 1.8.9"), (Naming::Forge, "Minecraft 1.8.9 with Forge")] {
+            set(naming);
+            assert_eq!(place().game(), name);
+        }
+        set(Naming::Readable);
     }
 
     /// Java's, its libraries' and Vigil's own.

@@ -481,6 +481,16 @@ pub fn register_runtime_settings(s: &mut Settings) {
     let m = s.meta(i);
     m.warning = "Other servers use different scoreboards and mechanics; contexts may be misread.".into();
     m.warn_when = Some(Warn::new(|reg, i| reg.get(i).b()));
+    if crate::replay::has_settings_of(3) {
+        let i = s.add_bool(
+            "general.compatibility",
+            "Look up what Vigil works with",
+            true,
+            "Once a day, gets the newest list of the games and clients Vigil was tried in from its project on GitHub. Status shows what it \
+             says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.",
+        );
+        grp(s, i, "Online", false);
+    }
     if crate::replay::old_switches() {
         s.add_int(
             "diagnostics.runtime",
@@ -564,7 +574,7 @@ mod tests {
         // The runtime's own come after (Runtime::initialize's order) and are idempotent.
         let before = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 12);
+        assert_eq!(s.all().len(), before + 13);
         let any = s.index("general.anyServer").unwrap();
         assert!(!s.warning_active(any));
         s.set(any, 1.0);

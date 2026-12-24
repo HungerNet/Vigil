@@ -15,6 +15,7 @@
 
 pub mod app;
 pub mod common;
+pub mod compatibility;
 pub mod host;
 pub mod hud;
 pub mod marked;
