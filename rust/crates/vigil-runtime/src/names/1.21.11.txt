@@ -2,15 +2,50 @@
 # A class, its scrambled name, Fabric's; below it its members: name, type, scrambled name, Fabric's.
 com/mojang/blaze3d/opengl/GlTexture fxl net/minecraft/class_10868
   glId ()I a method_68427
+com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline com/mojang/blaze3d/pipeline/RenderPipeline
+com/mojang/blaze3d/platform/InputConstants fyc net/minecraft/class_3675
+  isKeyDown (Lcom/mojang/blaze3d/platform/Window;I)Z a method_15987
+com/mojang/blaze3d/platform/NativeImage$Format fyh$a net/minecraft/class_1011$class_1012
+  RGBA Lcom/mojang/blaze3d/platform/NativeImage$Format; a field_4997
 com/mojang/blaze3d/platform/Window fyk net/minecraft/class_1041
+  getGuiScale ()I s method_4495
+  getGuiScaledHeight ()I p method_4502
+  getGuiScaledWidth ()I o method_4486
   getHeight ()I l method_4506
   getWidth ()I k method_4489
+com/mojang/blaze3d/platform/cursor/CursorType fym net/minecraft/class_11875
+com/mojang/blaze3d/platform/cursor/CursorTypes fyn net/minecraft/class_11876
+  IBEAM Lcom/mojang/blaze3d/platform/cursor/CursorType; b field_62453
+  POINTING_HAND Lcom/mojang/blaze3d/platform/cursor/CursorType; d field_62455
+  RESIZE_EW Lcom/mojang/blaze3d/platform/cursor/CursorType; f field_62457
+com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder
+  writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V writeToTexture writeToTexture
+com/mojang/blaze3d/systems/GpuDevice com/mojang/blaze3d/systems/GpuDevice com/mojang/blaze3d/systems/GpuDevice
+  createCommandEncoder ()Lcom/mojang/blaze3d/systems/CommandEncoder; createCommandEncoder createCommandEncoder
+  createTexture (Ljava/lang/String;ILcom/mojang/blaze3d/textures/TextureFormat;IIII)Lcom/mojang/blaze3d/textures/GpuTexture; createTexture createTexture
+  createTextureView (Lcom/mojang/blaze3d/textures/GpuTexture;)Lcom/mojang/blaze3d/textures/GpuTextureView; createTextureView createTextureView
+com/mojang/blaze3d/systems/RenderSystem com/mojang/blaze3d/systems/RenderSystem com/mojang/blaze3d/systems/RenderSystem
+  getDevice ()Lcom/mojang/blaze3d/systems/GpuDevice; getDevice getDevice
+  getSamplerCache ()Lcom/mojang/blaze3d/systems/SamplerCache; getSamplerCache getSamplerCache
+com/mojang/blaze3d/systems/SamplerCache fzb net/minecraft/class_12136
+  getClampToEdge (Lcom/mojang/blaze3d/textures/FilterMode;)Lcom/mojang/blaze3d/textures/GpuSampler; a method_75294
+com/mojang/blaze3d/textures/FilterMode com/mojang/blaze3d/textures/FilterMode com/mojang/blaze3d/textures/FilterMode
+  NEAREST Lcom/mojang/blaze3d/textures/FilterMode; NEAREST NEAREST
+com/mojang/blaze3d/textures/GpuSampler fzf net/minecraft/class_12137
 com/mojang/blaze3d/textures/GpuTexture com/mojang/blaze3d/textures/GpuTexture com/mojang/blaze3d/textures/GpuTexture
+com/mojang/blaze3d/textures/GpuTextureView com/mojang/blaze3d/textures/GpuTextureView com/mojang/blaze3d/textures/GpuTextureView
+  isClosed ()Z isClosed isClosed
+com/mojang/blaze3d/textures/TextureFormat com/mojang/blaze3d/textures/TextureFormat com/mojang/blaze3d/textures/TextureFormat
+  RGBA8 Lcom/mojang/blaze3d/textures/TextureFormat; RGBA8 RGBA8
 com/mojang/blaze3d/vertex/PoseStack fzm net/minecraft/class_4587
   <init> ()V <init> <init>
   last ()Lcom/mojang/blaze3d/vertex/PoseStack$Pose; c method_23760
 com/mojang/blaze3d/vertex/PoseStack$Pose fzm$a net/minecraft/class_4587$class_4665
   pose ()Lorg/joml/Matrix4f; a method_23761
+com/mojang/blaze3d/vertex/VertexConsumer fzp net/minecraft/class_4588
+  addVertex (FFF)Lcom/mojang/blaze3d/vertex/VertexConsumer; a method_22912
+  setColor (I)Lcom/mojang/blaze3d/vertex/VertexConsumer; a method_39415
+  setUv (FF)Lcom/mojang/blaze3d/vertex/VertexConsumer; a method_22913
 net/minecraft/ChatFormatting l net/minecraft/class_124
   getChar ()C a method_36145
   getName ()Ljava/lang/String; g method_537
@@ -42,6 +77,7 @@ net/minecraft/client/Minecraft gfj net/minecraft/class_310
   player Lnet/minecraft/client/player/LocalPlayer; s field_1724
   screen Lnet/minecraft/client/gui/screens/Screen; x field_1755
   setScreen (Lnet/minecraft/client/gui/screens/Screen;)V a method_1507
+  toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager; aD field_1702
 net/minecraft/client/OptionInstance gfn net/minecraft/class_7172
   get ()Ljava/lang/Object; b method_41753
 net/minecraft/client/Options gfo net/minecraft/class_315
@@ -49,17 +85,50 @@ net/minecraft/client/Options gfo net/minecraft/class_315
 net/minecraft/client/gui/Gui giq net/minecraft/class_329
   getChat ()Lnet/minecraft/client/gui/components/ChatComponent; e method_1743
 net/minecraft/client/gui/GuiGraphics gir net/minecraft/class_332
+  blurBeforeThisStratum ()V d method_71278
+  guiRenderState Lnet/minecraft/client/gui/render/state/GuiRenderState; g field_59826
+  nextStratum ()V c method_71048
+  requestCursor (Lcom/mojang/blaze3d/platform/cursor/CursorType;)V a method_74037
 net/minecraft/client/gui/components/ChatComponent gjf net/minecraft/class_338
   addMessage (Lnet/minecraft/network/chat/Component;)V a method_1812
   addRecentChat (Ljava/lang/String;)V a method_1803
   allMessages Ljava/util/List; m field_2061
 net/minecraft/client/gui/components/EditBox gjn net/minecraft/class_342
   getValue ()Ljava/lang/String; a method_1882
+net/minecraft/client/gui/components/events/GuiEventListener gmm net/minecraft/class_364
+  charTyped (Lnet/minecraft/client/input/CharacterEvent;)Z a method_25400
+  keyPressed (Lnet/minecraft/client/input/KeyEvent;)Z a method_25404
+  keyReleased (Lnet/minecraft/client/input/KeyEvent;)Z b method_16803
+  mouseClicked (Lnet/minecraft/client/input/MouseButtonEvent;Z)Z a method_25402
+  mouseDragged (Lnet/minecraft/client/input/MouseButtonEvent;DD)Z a method_25403
+  mouseMoved (DD)V d method_16014
+  mouseReleased (Lnet/minecraft/client/input/MouseButtonEvent;)Z b method_25406
+  mouseScrolled (DDDD)Z a method_25401
+net/minecraft/client/gui/components/toasts/ToastManager gnc net/minecraft/class_374
+  <init> (Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/Options;)V <init> <init>
+  render (Lnet/minecraft/client/gui/GuiGraphics;)V a method_1996
+net/minecraft/client/gui/navigation/ScreenRectangle gpm net/minecraft/class_8030
+  <init> (IIII)V <init> <init>
+net/minecraft/client/gui/render/TextureSetup gpq net/minecraft/class_11231
+  noTexture ()Lnet/minecraft/client/gui/render/TextureSetup; a method_70899
+  singleTexture (Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup; a method_70900
+net/minecraft/client/gui/render/state/GuiElementRenderState gqe net/minecraft/class_11244
+  buildVertices (Lcom/mojang/blaze3d/vertex/VertexConsumer;)V a method_70917
+  pipeline ()Lcom/mojang/blaze3d/pipeline/RenderPipeline; a comp_4055
+  scissorArea ()Lnet/minecraft/client/gui/navigation/ScreenRectangle; m comp_4069
+  textureSetup ()Lnet/minecraft/client/gui/render/TextureSetup; b comp_4056
+net/minecraft/client/gui/render/state/GuiRenderState gqg net/minecraft/class_11246
+  submitGuiElement (Lnet/minecraft/client/gui/render/state/GuiElementRenderState;)V a method_70919
+net/minecraft/client/gui/render/state/ScreenArea gqi net/minecraft/class_11384
+  bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle; n comp_4274
 net/minecraft/client/gui/screens/ChatScreen gqy net/minecraft/class_408
   <init> (Ljava/lang/String;Z)V <init> <init>
+  handleChatInput (Ljava/lang/String;Z)V b method_44056
   input Lnet/minecraft/client/gui/components/EditBox; b field_2382
+  isDraft Z d field_62013
 net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init>
+  getTitle ()Lnet/minecraft/network/chat/Component; q method_25440
   isPauseScreen ()Z ba_ method_25421
   removed ()V aZ_ method_25432
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V a method_25394
@@ -67,7 +136,18 @@ net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen gti net/minecraft/class_465
   getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; F method_17577
   hoveredSlot Lnet/minecraft/world/inventory/Slot; y field_2787
+  slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V a method_2383
 net/minecraft/client/gui/screens/inventory/ContainerScreen gtw net/minecraft/class_476
+  <init> (Lnet/minecraft/world/inventory/ChestMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V <init> <init>
+net/minecraft/client/input/CharacterEvent gyy net/minecraft/class_11905
+  codepoint ()I c comp_4793
+net/minecraft/client/input/KeyEvent gzb net/minecraft/class_11908
+  key ()I t comp_4795
+  modifiers ()I b comp_4797
+net/minecraft/client/input/MouseButtonEvent gzc net/minecraft/class_11909
+  button ()I t method_74245
+  x ()D u comp_4798
+  y ()D v comp_4799
 net/minecraft/client/multiplayer/ClientLevel hif net/minecraft/class_638
   players ()Ljava/util/List; E method_18456
 net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_634
@@ -91,8 +171,12 @@ net/minecraft/client/renderer/GameRenderer hob net/minecraft/class_757
   getFov (Lnet/minecraft/client/Camera;FZ)F a method_3196
   getMainCamera ()Lnet/minecraft/client/Camera; p method_19418
   getProjectionMatrix (F)Lorg/joml/Matrix4f; b method_22973
+net/minecraft/client/renderer/RenderPipelines hpa net/minecraft/class_10799
+  GUI Lcom/mojang/blaze3d/pipeline/RenderPipeline; aq field_56879
+  GUI_TEXTURED Lcom/mojang/blaze3d/pipeline/RenderPipeline; at field_56883
 net/minecraft/client/renderer/texture/AbstractTexture ikz net/minecraft/class_1044
   getTexture ()Lcom/mojang/blaze3d/textures/GpuTexture; a method_68004
+  getTextureView ()Lcom/mojang/blaze3d/textures/GpuTextureView; b method_71659
 net/minecraft/client/renderer/texture/TextureManager ilr net/minecraft/class_1060
   getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture; b method_4619
 net/minecraft/client/resources/sounds/SimpleSoundInstance iph net/minecraft/class_1109
@@ -222,13 +306,16 @@ net/minecraft/world/entity/ai/attributes/Attributes cis net/minecraft/class_5134
   SCALE Lnet/minecraft/core/Holder; A field_47760
   SNEAKING_SPEED Lnet/minecraft/core/Holder; B field_51584
   STEP_HEIGHT Lnet/minecraft/core/Holder; D field_47761
+net/minecraft/world/entity/player/Inventory ddl net/minecraft/class_1661
 net/minecraft/world/entity/player/Player ddm net/minecraft/class_1657
   getGameProfile ()Lcom/mojang/authlib/GameProfile; gI method_7334
+  getInventory ()Lnet/minecraft/world/entity/player/Inventory; gK method_31548
 net/minecraft/world/entity/player/PlayerSkin ddq net/minecraft/class_8685
   body ()Lnet/minecraft/core/ClientAsset$Texture; a comp_1626
 net/minecraft/world/inventory/AbstractContainerMenu dhi net/minecraft/class_1703
   containerId I l field_7763
   slots Lnet/minecraft/core/NonNullList; k field_7761
+net/minecraft/world/inventory/ChestMenu dhs net/minecraft/class_1707
 net/minecraft/world/inventory/ClickType dhu net/minecraft/class_1713
   CLONE Lnet/minecraft/world/inventory/ClickType; d field_7796
 net/minecraft/world/inventory/Slot dji net/minecraft/class_1735

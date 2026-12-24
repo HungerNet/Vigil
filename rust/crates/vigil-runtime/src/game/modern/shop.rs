@@ -21,7 +21,7 @@ bindings! {
         class chest_screen;
     }
     c"net/minecraft/world/entity/player/Player" {
-        method inventory = c"getInventory" c"()Lnet/minecraft/world/entity/player/Inventory;" [since V26_1_2];
+        method inventory = c"getInventory" c"()Lnet/minecraft/world/entity/player/Inventory;";
     }
     c"net/minecraft/client/gui/screens/inventory/AbstractContainerScreen" {
         field hovered = c"hoveredSlot" c"Lnet/minecraft/world/inventory/Slot;" [before V26_4];

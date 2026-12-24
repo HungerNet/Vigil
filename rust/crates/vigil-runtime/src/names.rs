@@ -88,7 +88,8 @@ impl Naming {
     /// Its table, and which word of a class's line and of a member's line is the game's name.
     fn table(self) -> (&'static str, usize, usize) {
         match self {
-            Naming::Readable | Naming::NeoForge12111 => ("", 0, 0),
+            Naming::Readable => ("", 0, 0),
+            Naming::NeoForge12111 => (TABLE_1_21_11, 0, 0),
             Naming::Vanilla => (TABLE, 1, 2),
             Naming::Forge => (TABLE, 0, 3),
             Naming::Vanilla12111 => (TABLE_1_21_11, 1, 2),
@@ -211,6 +212,28 @@ fn names() -> Option<&'static Names> {
     Some(NAMES[k].get_or_init(|| Names::of(Naming::TABLES[k])))
 }
 
+/// The table for Vigil's own classes: also where the names are Vigil's own, a class may be missing (`Names::absent`).
+fn names_for_files() -> Option<&'static Names> {
+    static NEOFORGE: OnceLock<Names> = OnceLock::new();
+    if naming() == Naming::NeoForge12111 {
+        return Some(NEOFORGE.get_or_init(|| Names::of(Naming::NeoForge12111)));
+    }
+    names()
+}
+
+/// What stands above the game's classes that Vigil's own are made from, as far as they use what is declared there. A class of the game that
+/// Vigil asks Java about needs none of it: there Java says what is above it (`Named::above`).
+const ABOVE: &[(&str, &str)] = &[
+    (
+        "net/minecraft/client/gui/screens/inventory/ContainerScreen",
+        "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen",
+    ),
+    ("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "net/minecraft/client/gui/screens/Screen"),
+    ("net/minecraft/client/gui/screens/ChatScreen", "net/minecraft/client/gui/screens/Screen"),
+    ("net/minecraft/client/gui/screens/Screen", "net/minecraft/client/gui/components/events/GuiEventListener"),
+    ("net/minecraft/client/gui/render/state/GuiElementRenderState", "net/minecraft/client/gui/render/state/ScreenArea"),
+];
+
 /// A class, a member it declares and its type as that game has them; what the table does not have keeps its name.
 #[cfg(test)]
 pub(crate) fn in_the_game(naming: Naming, class: &str, member: &str, kind: &str) -> (String, String, String) {
@@ -255,6 +278,12 @@ impl Names {
                 class = words[of_class];
                 names.classes.insert(words[0], class);
             }
+        }
+        if naming.game() == Game::V1_21_11 {
+            // What only the later ones have is said in their table.
+            let later =
+                TABLE_26.lines().filter(|l| !l.starts_with(['#', ' '])).filter_map(|l| l.split_whitespace().next());
+            names.absent.extend(later.filter(|class| !names.classes.contains_key(class)));
         }
         names
     }
@@ -511,7 +540,7 @@ impl<J: Jni> Jni for Named<J> {
     }
 
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj {
-        let theirs = names().and_then(|n| in_their_names(n, bytes));
+        let theirs = names_for_files().and_then(|n| in_their_names(n, bytes));
         self.0.define_class(name, loader, theirs.as_deref().unwrap_or(bytes))
     }
 
@@ -701,7 +730,26 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
         _ => None,
     };
     let kind_of = |kind: &str| names.kind_with(kind, |class| names.class_in_a_file(class));
-    let member = |owner: &str, name: &str, kind: &str| names.member(names.class(owner), name, kind);
+    // Access, this class, the class above it, its interfaces; then its fields and its methods.
+    let start = r.take(6)?;
+    let interfaces = r.u16()?;
+    let interface_list = r.take(usize::from(interfaces) * 2)?;
+    let this = class(u16::from_be_bytes([start[2], start[3]]))?;
+    let above: Vec<&str> = std::iter::once(&start[4..6])
+        .chain(interface_list.chunks_exact(2))
+        .map(|i| class(u16::from_be_bytes([i[0], i[1]])))
+        .collect::<Option<_>>()?;
+    // The first class that declares it, from `owner` upwards.
+    let member = |owner: &str, name: &str, kind: &str| {
+        let mut todo = if owner == this { above.clone() } else { vec![owner] };
+        while let Some(class) = todo.pop() {
+            if let Some(theirs) = names.member(names.class(class), name, kind) {
+                return Some(theirs);
+            }
+            todo.extend(ABOVE.iter().filter(|(c, _)| *c == class).map(|(_, above)| *above));
+        }
+        None
+    };
     let add = |pool: &mut Vec<Constant>, c: Constant| {
         let at = pool.iter().position(|p| *p == c).unwrap_or_else(|| {
             pool.push(c);
@@ -727,21 +775,14 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
             _ => {}
         }
     }
-    // Access, this class, the class above it, its interfaces; then its fields and its methods.
-    let mut body = Vec::new();
-    let start = r.take(6)?;
-    body.extend_from_slice(start);
-    let above = class(u16::from_be_bytes([start[4], start[5]]))?;
-    let interfaces = r.u16()?;
-    body.extend_from_slice(&interfaces.to_be_bytes());
-    body.extend_from_slice(r.take(usize::from(interfaces) * 2)?);
+    let mut body = [start, &interfaces.to_be_bytes(), interface_list].concat();
     for _ in 0..2 {
         let members = r.u16()?;
         body.extend_from_slice(&members.to_be_bytes());
         for _ in 0..members {
             body.extend_from_slice(r.take(2)?);
             let (name, kind) = (text(r.u16()?)?, text(r.u16()?)?);
-            let theirs = member(above, name, kind).unwrap_or(name).to_owned();
+            let theirs = member(this, name, kind).unwrap_or(name).to_owned();
             body.extend_from_slice(&add(&mut pool, Constant::Text(theirs))?.to_be_bytes());
             body.extend_from_slice(&add(&mut pool, Constant::Text(kind_of(kind)))?.to_be_bytes());
             let attributes = r.u16()?;
@@ -1108,7 +1149,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (194, 194));
+        assert_eq!((count(&vanilla), count(&fabric)), (254, 254));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1160,10 +1201,7 @@ mod tests {
             (Naming::Mojang264, "net/minecraft/client/gui/GuiPipeline"),
         ] {
             let names = Names::of(naming);
-            // (In 26.1.2 everything it uses is called as Vigil calls it: nothing to translate.)
-            let theirs = in_their_names(&names, VIGIL_PICTURE);
-            assert_eq!(theirs.is_none(), naming == Naming::Mojang2612);
-            let (_, _, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_PICTURE));
+            let (_, _, methods) = parts(&in_their_names(&names, VIGIL_PICTURE).unwrap());
             assert!(methods.contains(&format!("pipeline ()L{pipeline};")), "{naming:?}: {methods:?}");
             assert!(methods.contains("bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"), "{methods:?}");
             let (classes, uses, methods) = parts(&in_their_names(&names, VIGIL_TOASTS).unwrap());
@@ -1177,7 +1215,7 @@ mod tests {
         }
 
         // Vigil's chat: what the game calls with a line that was entered.
-        for naming in Naming::READABLE[1..].iter().copied() {
+        for naming in Naming::READABLE {
             let theirs = in_their_names(&Names::of(naming), VIGIL_CHAT_SCREEN);
             let (_, uses, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_CHAT_SCREEN));
             let line = "handleChatInput (Ljava/lang/String;Z)V";
@@ -1388,6 +1426,32 @@ mod tests {
             has(&uses, &[&format!("{screen}.<init> (L{component};)V")]);
             let later = format!("extractBackground (L{graphics};)V"); // nobody calls it here
             assert_eq!(methods, ["<init> ()V".to_owned(), format!("{background} (L{graphics};IIF)V"), later].into());
+        }
+
+        // 1.21.11: whatever the table knows by that name and type has the game's name, wherever above it is declared. And no class that it does
+        // not have is in them, or listing the methods fails (as a mod may do).
+        for (naming, class) in
+            [Naming::Vanilla12111, Naming::Fabric12111, Naming::NeoForge12111].into_iter().flat_map(|n| {
+                [VIGIL_INPUT_SCREEN, VIGIL_CHAT_SCREEN, VIGIL_SHOP_SCREEN, VIGIL_PICTURE, VIGIL_TOASTS].map(|c| (n, c))
+            })
+        {
+            let (names, before) = (Names::of(naming), parts(class));
+            let theirs = in_their_names(&names, class);
+            let (classes, uses, methods) = parts(theirs.as_deref().unwrap_or(class));
+            assert!(classes.iter().all(|c| !names.absent.contains(c.as_str())), "{naming:?}: {classes:?}");
+            assert!(!methods.iter().chain(&uses).any(|m| m.contains("SlotWidget")), "{naming:?}: {methods:?} {uses:?}");
+            let mut translated = 0;
+            for ((_, name), kinds) in names.members.iter().filter(|((_, name), _)| *name != "<init>") {
+                for (kind, theirs) in kinds.iter().filter(|(_, theirs)| theirs != name) {
+                    let left = format!("{name} {}", names.kind(kind));
+                    assert!(!methods.contains(&left), "{naming:?}: {left} in {methods:?}");
+                    let left = format!(".{left}");
+                    assert!(!uses.iter().any(|u| u.ends_with(&left)), "{naming:?}: {left} in {uses:?}");
+                    let there = format!("{theirs} {}", names.kind(kind));
+                    translated += usize::from(methods.contains(&there) && before.2.contains(&format!("{name} {kind}")));
+                }
+            }
+            assert!(naming == Naming::NeoForge12111 || translated > 0, "{naming:?}: {methods:?}");
         }
 
         // Nothing of the game in them, or already in its names.

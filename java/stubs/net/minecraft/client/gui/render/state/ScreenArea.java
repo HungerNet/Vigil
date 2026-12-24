@@ -1,4 +1,4 @@
-package net.minecraft.client.renderer.state.gui;
+package net.minecraft.client.gui.render.state;
 
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 

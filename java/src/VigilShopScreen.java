@@ -6,7 +6,7 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 
-// The shop's chest in Minecraft 26 and later where Vigil has no hook of the window (vigil-runtime's game/modern/shop.rs): it is the game's,
+// The shop's chest in Minecraft 1.21.11 and later where Vigil has no hook of the window (vigil-runtime's game/modern/shop.rs): it is the game's,
 // but for what the left button does while Fast Buy has the Quick Buy page: a press buys, letting go does nothing.
 public final class VigilShopScreen extends ContainerScreen {
     private static final int LEFT = 0;

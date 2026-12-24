@@ -4,9 +4,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.gui.render.state.GuiElementRenderState;
 
-// Minecraft 26 and later: a part of Vigil's picture, as an element of the game's own interface. The game draws it with whatever
+// Minecraft 1.21.11 and later: a part of Vigil's picture, as an element of the game's own interface. The game draws it with whatever
 // it draws with. game/modern/picture.rs makes them.
 public final class VigilPicture implements GuiElementRenderState {
     private final RenderPipeline pipeline;
