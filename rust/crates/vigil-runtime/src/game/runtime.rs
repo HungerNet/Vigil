@@ -35,10 +35,10 @@ use crate::declarations::{
 use crate::env::{Env, Platform};
 use crate::game::failure;
 use crate::host::{EngineHost, EngineState, HostFiles, HostOptions};
+use crate::parts::services::IdentityHooks;
 use crate::registry::Settings;
 use crate::services::{DriverState, ServicesCaller, ServicesDriver};
 use crate::support::{SettingsSync, TraceWriter};
-use crate::sys::services::IdentityHooks;
 use crate::turns::Turns;
 use crate::ui_driver::{Cursor, EngineRef, UiDriver, UiState};
 use crate::ui_host::{Host, build_id, version};

@@ -8,7 +8,6 @@ pub mod engine;
 pub mod entries;
 pub mod http;
 pub mod java;
-pub mod services;
 #[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(not(windows), path = "elsewhere.rs")]
 mod system;

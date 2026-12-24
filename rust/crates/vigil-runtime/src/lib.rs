@@ -21,6 +21,7 @@ pub mod host_parity;
 pub mod java;
 pub mod log;
 pub mod names;
+pub mod parts;
 pub mod paths;
 pub mod registry;
 pub mod replay;

@@ -338,7 +338,7 @@ impl Inward for Harness {
                 let number = inputs.get(2).map_or(0.0, Value::as_f64);
                 vec![Value::Int(sys::ui::replay_action(u(0) as u32, bytes(1), number))]
             }
-            (tag::CALLBACK, _) => sys::services::replay_identity(op, inputs),
+            (tag::CALLBACK, _) => crate::parts::services::replay_identity(op, inputs),
             _ => panic!("strict replay: no inward call {t}/{op}"),
         }
     }

@@ -10,8 +10,8 @@
 //!   free-running one must replay to its own results. In both every view is applied and checked, the façade
 //!   ends as the Rust state and the transport is asked for the URLs of the sections.
 
+use crate::parts::services::IdentityHooks;
 use crate::services::{DriverState, ServicesCaller, ServicesDriver, client};
-use crate::sys::services::IdentityHooks;
 use std::collections::{HashMap, VecDeque};
 use std::io::BufRead;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -201,7 +201,7 @@ fn identity_session(session: usize, cpp: &[Line], t: &mut Totals) -> Result<Vec<
                 r
             }
         })),
-        clock: quiescent.then(|| -> crate::sys::services::ClockHook {
+        clock: quiescent.then(|| -> crate::parts::services::ClockHook {
             Arc::new(move || 1.7e12 + ticks.fetch_add(1, Ordering::SeqCst) as f64)
         }),
         tap: Some(Arc::new({

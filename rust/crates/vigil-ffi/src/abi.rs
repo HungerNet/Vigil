@@ -224,7 +224,7 @@ static LAST_PANIC: Mutex<String> = Mutex::new(String::new());
 
 /// Replaces the default panic hook (which prints to the game's stderr) with one that only records
 /// the message and location; installed once, before the first engine exists.
-fn install_hook() {
+pub fn install_hook() {
     HOOK.call_once(|| {
         panic::set_hook(Box::new(|info| {
             let mut last = LAST_PANIC.lock().unwrap_or_else(|e| e.into_inner());
@@ -233,7 +233,7 @@ fn install_hook() {
     });
 }
 
-fn panic_text() -> Vec<u8> {
+pub fn panic_text() -> Vec<u8> {
     let last = LAST_PANIC.lock().unwrap_or_else(|e| e.into_inner());
     let text = if last.is_empty() { "panic (no message)" } else { last.as_str() };
     text.as_bytes().to_vec()

@@ -7,8 +7,8 @@ mod common;
 
 use common::serial;
 use std::sync::Arc;
+use vigil_runtime::parts::services::IdentityHooks;
 use vigil_runtime::services::{DriverState, ServicesCaller, ServicesDriver, client};
-use vigil_runtime::sys::services::IdentityHooks;
 use vigil_services::identity::Lookup;
 use vigil_services::service::{Config, FetchResult};
 

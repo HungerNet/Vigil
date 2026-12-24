@@ -29,10 +29,10 @@ use vigil_runtime::declarations::{
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
+use vigil_runtime::parts::services::IdentityHooks;
 use vigil_runtime::registry::{SettingType, Settings};
 use vigil_runtime::services::{ServicesDriver, identity_config};
 use vigil_runtime::support::SettingsSync;
-use vigil_runtime::sys::services::IdentityHooks;
 use vigil_runtime::ui_driver::{Cursor, EngineRef, UiDriver};
 use vigil_runtime::ui_host::{self, Host};
 use vigil_runtime::{clock, log, utilities};
