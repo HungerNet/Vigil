@@ -9,7 +9,8 @@ description: |
   **In 1.21.11**
   - Vigil also works with Forge
   - Velocity counts a push from the place where a running player was turned round, so honest players collect less wrong evidence
-  - KillAura also finds a snap onto a player whose turn arrives just after the hit
+  - A hit is judged a little later, because other players' turns come into sight only after it: KillAura finds more snaps, and suspects
+    nobody who turned quickly and then hit
 
   **In 1.8.9**
   - Detection and the interface are the same as in 1.0-dev.42

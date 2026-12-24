@@ -794,17 +794,17 @@ fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
     (w.indicator_count(v, "velocity", "horizontal"), w.indicator_count(v, "velocity", "vertical"))
 }
 
-/// Somebody who turns by 90° onto their victim for every second hit, and away again. `late`: the turn arrives a tick after the hit.
-fn snap_onto_hits(game: Game, late: bool) -> i32 {
+/// Somebody who turns by 90° onto their victim with each hit, and away again; the turn is seen `late` ticks after the hit.
+fn snap_onto_hits(game: Game, late: i32) -> (i32, i32) {
     let (mut w, a, v) = duel_world("Snapper", "Victim", false);
     w.engine.set_rules(Rules { game, trial_alerts: true });
     let place = w[v].pos();
     w[a].set_pos(place + v3(0.0, 0.0, -2.5));
     for i in 0..14 * 12 {
         let t = i % 14;
-        if (t == 0 && !late) || t == 1 {
+        if t == late {
             w.look_at(a, v);
-        } else if t == 7 {
+        } else if t == 9 {
             w[a].f.yaw += 90.0;
         }
         if t == 0 {
@@ -818,17 +818,19 @@ fn snap_onto_hits(game: Game, late: bool) -> i32 {
         }
         w.frame();
     }
-    w.indicator_count(a, "killaura", "snap")
+    (w.indicator_count(a, "killaura", "snap"), w.indicator_count(a, "killaura", "outside_view"))
 }
 
 #[test]
-fn a_snap_that_arrives_after_its_hit() {
-    let mut x = Expect::new("a snap that arrives after its hit");
-    for (game, late, wanted) in
-        [(Game::V1_8_9, false, true), (Game::V1_21_11, false, true), (Game::V1_21_11, true, true)]
-    {
-        let found = snap_onto_hits(game, late);
-        expect!(x, (found >= 4) == wanted, "{game:?}, late: {late}: {found} snaps");
+fn a_turn_that_is_seen_after_its_hit() {
+    let mut x = Expect::new("a turn that is seen after its hit");
+    let old = snap_onto_hits(Game::V1_8_9, 0);
+    expect!(x, old.0 >= 4 && old.1 == 0, "1.8.9: {old:?}");
+    let before = snap_onto_hits(Game::V1_21_11, 0);
+    expect!(x, before == (0, 0), "seen with the hit, so made before it: {before:?}");
+    for late in 1..=4 {
+        let found = snap_onto_hits(Game::V1_21_11, late);
+        expect!(x, found.0 >= 4 && found.1 == 0, "{late} ticks late: {found:?}");
     }
     x.finish();
 }

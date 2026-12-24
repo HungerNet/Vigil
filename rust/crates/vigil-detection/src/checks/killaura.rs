@@ -1,7 +1,7 @@
 //! `checks/killaura.cpp` — automated aiming and target selection.
 
 use super::prelude::*;
-use crate::rules::Game;
+use crate::rules::{Game, TURN_ARRIVES_WITHIN};
 
 struct Hit {
     tick: Tick,
@@ -13,8 +13,6 @@ struct Hit {
 /// A hit whose attacker may have turned to its victim just before.
 struct Snap {
     hit: Tick,
-    /// Between the attacker's yaw then and the victim's middle, in degrees.
-    error: f64,
     bearing: f64,
     victim: Text,
 }
@@ -80,7 +78,7 @@ pub fn make() -> Check {
 }
 
 impl KillAura {
-    /// A rotation in the two ticks before tick `k` (counted back), then a stop: evidence, and true. The yaw differences are float
+    /// A rotation in the two ticks before tick `k` (counted back), ending `error` degrees from the victim, then a stop: evidence, and true. The yaw differences are float
     /// subtractions, promoted afterwards (as in C++).
     fn judge_snap(&self, ctx: &mut Ctx<'_>, attacker: &PlayerTrack, snap: &Snap, k: i32, error: f64) -> bool {
         if !attacker.has(k + 2) || k < 2 {
@@ -300,9 +298,8 @@ impl CheckImpl for KillAura {
             st.hits.pop_front();
         }
 
-        // 3) Snap to target. A server of 1.21.11 or later passes a turn on in every second tick only, but a swing at once: whether the turn
-        // came one tick after the hit is known a little later.
-        let snap = Snap { hit: ev.tick, error: ev.yaw_error, bearing, victim: victim.name().to_vec() };
+        // 3) Snap to target. In the newer versions a turn that was made with the hit is seen after it.
+        let snap = Snap { hit: ev.tick, bearing, victim: victim.name().to_vec() };
         if ctx.game() == Game::V1_8_9 {
             self.judge_snap(ctx, attacker, &snap, (attacker.tick_at(0) - ev.tick) as i32, ev.yaw_error);
         } else {
@@ -325,12 +322,15 @@ impl CheckImpl for KillAura {
         let cfg = ctx.config();
         while let Some(snap) = st.snaps.front() {
             let hit = (subject.tick_at(0) - snap.hit) as i32;
-            if hit < 3 {
+            if hit < TURN_ARRIVES_WITHIN + 2 {
                 break;
             }
-            if !self.judge_snap(ctx, subject, snap, hit, snap.error) {
-                let error = wrap_degrees(snap.bearing - f64::from(subject.back(hit - 1).yaw)).abs();
-                self.judge_snap(ctx, subject, snap, hit - 1, error);
+            // A turn that is seen with the hit already was made some ticks before it, which a hand can do.
+            for k in (hit - TURN_ARRIVES_WITHIN..hit - 1).rev() {
+                let error = wrap_degrees(snap.bearing - f64::from(subject.back(k).yaw)).abs();
+                if self.judge_snap(ctx, subject, snap, k, error) {
+                    break;
+                }
             }
             st.snaps.pop_front();
         }

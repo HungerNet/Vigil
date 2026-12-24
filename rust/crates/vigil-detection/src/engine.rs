@@ -35,7 +35,7 @@ use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
 use crate::roster::{EntityKind, EntityObservation, EntityVerdict, UNLISTED_GRACE_TICKS, classify_entity};
-use crate::rules::{Rules, Standing};
+use crate::rules::{Game, Rules, Standing, TURN_ARRIVES_WITHIN};
 use crate::session::{Alert, ConfidencePoint, DebugLine, PlayerRecord, Session, TimelineEvent, TimelineKind};
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
@@ -1044,9 +1044,10 @@ impl Engine {
         }
 
         // Combat events (players only: an NPC never attacks, and hits on NPCs are not evidence).
+        let settle = self.config.i(self.p.settle_ticks);
         let cs = CombatSettings {
             swing_window_ticks: self.config.i(self.p.swing_window),
-            settle_ticks: self.config.i(self.p.settle_ticks),
+            settle_ticks: if self.rules.game == Game::V1_8_9 { settle } else { settle.max(TURN_ARRIVES_WITHIN) },
             compensation_ticks: self.config.i(self.p.comp_ticks),
             candidate_range: self.config.value(self.p.combat_range),
         };
