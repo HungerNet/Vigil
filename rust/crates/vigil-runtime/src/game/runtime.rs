@@ -685,6 +685,14 @@ fn y_of(lparam: isize) -> i32 {
     i32::from((lparam >> 16) as u16 as i16)
 }
 
+/// Whether the window hears of a key or a button that is let go while the menu is open. The modern games' windows (GLFW, SDL) remember what is
+/// down: without its end, the F11 that they were left would be held for ever and the next one only a repetition, and a key held when the
+/// menu opened would still be held after it. An end without a beginning they leave alone. (1.8.9 does not mind; its recordings say that
+/// the menu keeps them.)
+fn window_hears_the_end() -> bool {
+    crate::names::is_modern()
+}
+
 /// Alt, while the menu is open. The window of 26.3 and later (SDL) makes "close" of Alt+F4 itself, and only if it saw Alt go down.
 /// (1.8.9 leaves that to Windows; its recordings say that the menu keeps the key.)
 fn is_for_the_window_too(vk: i32) -> bool {
@@ -1300,7 +1308,7 @@ impl Runtime {
                 if visible {
                     let vk = self.resolve_virtual_key(wparam, lparam);
                     app!(self, on_key(vk, false, false, false));
-                    return (!is_for_the_window_too(vk), 0);
+                    return (!window_hears_the_end(), 0);
                 }
                 (false, 0)
             }
@@ -1331,7 +1339,7 @@ impl Runtime {
                         WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDBLCLK
                     );
                     app!(self, on_mouse_button(button, down, x_of(lparam), y_of(lparam)));
-                    return (true, 0);
+                    return (down || !window_hears_the_end(), 0);
                 }
                 let fast_buy = self.core.on("utilities.fastBuy");
                 failure::plant_inside(failure::entry::WINDOW_MESSAGE);
