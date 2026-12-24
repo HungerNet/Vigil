@@ -11,7 +11,8 @@ loads   a Java program starts the mod as a loader does, with a private data fold
           again    a damaged file is repaired, an older version's is removed, what is not Vigil's stays
           two      two games at once, then a third with another version: every one loads its own
           broken   a library that cannot be loaded is one line in the log, and the program goes on
-          alone    Vigil itself without a Minecraft: it gives up after 45 s, says so in its log and in its claim, opens no
+          alone    Vigil itself without a Minecraft: it waits for the game's thread; when there is one, but no game, it gives
+                   up after 45 s and says so in its log and in its claim. It opens no
                    window, and the program goes on
         Needs a JDK (11 or newer); without one it ends with 77. Takes about 50 s.
 """
@@ -227,11 +228,20 @@ def alone(java: str, dll: Path, work: Path) -> None:
     file, log = place(p.data, library), p.data / "logs" / "vigil.log"
     check(p.started and not p.said() and is_loaded(p, file), "alone: Vigil is loaded")
     seen: set[str] = set()
-    until, text = time.monotonic() + 90, ""
-    while time.monotonic() < until and "startup failed" not in text:
-        seen |= set(windows(p.p.pid))
-        text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
-        time.sleep(0.25)
+
+    def read_until(words: str, seconds: float) -> str:
+        until, text = time.monotonic() + seconds, ""
+        while time.monotonic() < until and words not in text:
+            seen.update(windows(p.p.pid))
+            text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+            time.sleep(0.25)
+        return text
+
+    check("waiting for the game to start" in read_until("waiting for the game to start", 20), "alone: it waits for the game")
+    check("waiting for Minecraft class" not in read_until("waiting for Minecraft class", 3), "alone: and does nothing until then")
+    p.p.stdin.write("g")
+    p.p.stdin.flush()
+    text = read_until("startup failed", 90)
     for _ in range(8):  # a message box would come now
         seen |= set(windows(p.p.pid))
         time.sleep(0.25)
