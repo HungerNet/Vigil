@@ -242,17 +242,24 @@ const ABOVE: &[(&str, &str)] = &[
     ("net/minecraft/client/gui/render/state/GuiElementRenderState", "net/minecraft/client/gui/render/state/ScreenArea"),
 ];
 
+/// Any game's names for the tests, which ask for thousands: each table is read once.
+#[cfg(test)]
+fn names_of(naming: Naming) -> &'static Names {
+    static READ: [OnceLock<Names>; 16] = [const { OnceLock::new() }; 16];
+    READ[naming as usize].get_or_init(|| Names::of(naming))
+}
+
 /// A class, a member it declares and its type as that game has them; what the table does not have keeps its name.
 #[cfg(test)]
 pub(crate) fn in_the_game(naming: Naming, class: &str, member: &str, kind: &str) -> (String, String, String) {
-    let names = Names::of(naming);
+    let names = names_of(naming);
     let theirs = names.class(class);
     (theirs.into(), names.member(theirs, member, kind).unwrap_or(member).into(), names.kind(kind))
 }
 
 #[cfg(test)]
 pub(crate) fn is_in_the_table(naming: Naming, class: &str, member: &str, kind: &str) -> bool {
-    let names = Names::of(naming);
+    let names = names_of(naming);
     names.member(names.class(class), member, kind).is_some()
 }
 
