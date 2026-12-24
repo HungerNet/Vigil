@@ -184,6 +184,35 @@ pub fn wait_for_the_games_thread(env: &dyn Jni) {
     }
 }
 
+/// Mods change a game's class when it is loaded, and some look for their own classes with the class loader of the thread that asked for it
+/// (Sodium in NeoForge). Vigil's thread may be the first to ask, and a class that fails once stays broken for the game: so in a modern game
+/// the thread gets the loader that the game's thread has. 1.8.9 stays as it was.
+pub fn load_classes_as_the_game_does(env: &dyn Jni) {
+    if env.push_local_frame(32) != JNI_OK {
+        env.exception_clear();
+        return;
+    }
+    let thread = class_finder::find_client_thread(env);
+    let class = env.find_class(c"java/lang/Thread");
+    if !jni_failed(env) && !thread.is_null() && !class.is_null() {
+        let name = env.get_method_id(class, c"getName", c"()Ljava/lang/String;");
+        let current = env.get_static_method_id(class, c"currentThread", c"()Ljava/lang/Thread;");
+        let get = env.get_method_id(class, c"getContextClassLoader", c"()Ljava/lang/ClassLoader;");
+        let set = env.get_method_id(class, c"setContextClassLoader", c"(Ljava/lang/ClassLoader;)V");
+        let known = !jni_failed(env) && !name.is_null() && !current.is_null() && !get.is_null() && !set.is_null();
+        let name = if known { env.call_object_method(thread, name, &[]) } else { Obj::NULL };
+        if !jni_failed(env) && !name.is_null() && jvm::jstring_to_utf8(env, name) == b"Render thread" {
+            let loader = env.call_object_method(thread, get, &[]);
+            let this = if jni_failed(env) { Obj::NULL } else { env.call_static_object_method(class, current, &[]) };
+            if !jni_failed(env) && !loader.is_null() && !this.is_null() {
+                env.call_void_method(this, set, &[Arg::L(loader)]);
+            }
+        }
+    }
+    jni_failed(env);
+    env.pop_local_frame(Obj::NULL);
+}
+
 /// The game's `Minecraft` class, a local reference, or null. Not found under Vigil's name, it is looked for under the ones it has in the games
 /// of `names.rs`.
 fn find_minecraft(env: &dyn Jni) -> Obj {

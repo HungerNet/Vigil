@@ -226,6 +226,9 @@ pub fn attach(game_starts: bool) -> Result<(), i32> {
                 // SAFETY: the environment AttachCurrentThread gave this thread.
                 bootstrap::wait_for_the_games_thread(&unsafe { game(real) });
             }
+            // Not on the tape: it changes nothing that Vigil sees.
+            // SAFETY: the environment AttachCurrentThread gave this thread.
+            bootstrap::load_classes_as_the_game_does(&unsafe { game(real) });
             let env = tape_env(real);
             BOOT_ENV.store(env, Ordering::Relaxed);
             // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).
