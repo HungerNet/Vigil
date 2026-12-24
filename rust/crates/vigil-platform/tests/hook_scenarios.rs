@@ -63,7 +63,7 @@ impl Runtime for StandIn {
     fn start(&self, _: &std::path::Path) -> bool {
         unreachable!()
     }
-    fn attach(&self) -> Result<(), StartFailure> {
+    fn attach(&self, _: bool) -> Result<(), StartFailure> {
         unreachable!()
     }
     fn detach(&self) {}

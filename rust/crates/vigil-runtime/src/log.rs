@@ -116,7 +116,7 @@ fn keep(st: &mut State, stamp: &[u8], channel: &[u8], message: &[u8]) {
     }
 }
 
-fn write_line(channel: &[u8], message: &[u8]) {
+pub(crate) fn write_line(channel: &[u8], message: &[u8]) {
     let mut st = state();
     let now = sys::local_time();
     keep(&mut st, &clock_text(&now), channel, message);

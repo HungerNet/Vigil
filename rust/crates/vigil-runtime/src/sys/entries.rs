@@ -218,9 +218,14 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 
 /// The bootstrap's JNI up to the window search (`game/bootstrap.rs`), on the bootstrap thread inside its tape
 /// entry. Err: a startup failure ([`bootstrap::fail`]; its log line is written, the user's message is the platform's).
-pub fn attach() -> Result<(), i32> {
+/// `game_starts`: the game's thread may not be there yet (the mod); it is waited for, outside the tape.
+pub fn attach(game_starts: bool) -> Result<(), i32> {
     failure::attempt(e::ATTACH, || {
         let make = |real: usize| {
+            if game_starts {
+                // SAFETY: the environment AttachCurrentThread gave this thread.
+                bootstrap::wait_for_the_games_thread(&unsafe { game(real) });
+            }
             let env = tape_env(real);
             BOOT_ENV.store(env, Ordering::Relaxed);
             // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).
