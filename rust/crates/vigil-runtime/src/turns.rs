@@ -16,7 +16,7 @@ const PATIENCE: Duration = Duration::from_millis(20);
 const PATIENCE_WITH_A_STRANGER: Duration = Duration::from_millis(1);
 
 /// The thread whose turn it is; 0: none.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Turns(AtomicU64);
 
 /// What the thread has while it is inside.
