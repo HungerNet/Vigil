@@ -42,7 +42,8 @@ side the two halves can hand over the types themselves. What makes it more than 
 3. `vigil-ffi`, its tests and the C layouts go. The tests of behaviour among them (not of layout) move to the crate they test.
 4. The cost per frame is measured before and after (`runtime_perf`): it should fall a little. If it rises, something is wrong.
 
-Done: `vigil-runtime/src/parts/` holds one guard for all three, in safe Rust. All 38 tapes replay strictly (6 842 402 calls), so no new
+Done: `vigil-runtime/src/parts/` holds one guard for all three, in safe Rust. Any number may look at a part at once and nobody waits: while the interface
+reads the engine for a frame, what it asks for may ask the engine too. (The first version of the guard waited for itself there. The tapes did not show it, the pictures did.) All 38 tapes replay strictly (6 842 402 calls), so no new
 ones were needed. What was only about C shapes in the tests went with them; the rest is `vigil-runtime/tests/parts.rs`.
 
 ## What stays
