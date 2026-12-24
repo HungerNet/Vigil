@@ -2,6 +2,7 @@
 import ctypes
 import ctypes.wintypes as w
 import struct
+import subprocess
 import time
 import zlib
 from pathlib import Path
@@ -59,8 +60,9 @@ class _Used(ctypes.Structure):
     _fields_ = [("size", w.DWORD), ("faults", w.DWORD)] + [(f"other{i}", ctypes.c_size_t) for i in range(8)] + [("own", ctypes.c_size_t)]
 
 
-def used_by(process: int) -> tuple[int, int]:
-    """KB of memory that this program has to itself, and how many things of Windows it holds open. (By Popen's handle.)"""
+def used_by(game: subprocess.Popen) -> tuple[int, int]:
+    """KB of memory that this program has to itself, and how many things of Windows it holds open."""
+    process = int(game._handle)
     used, held = _Used(ctypes.sizeof(_Used)), w.DWORD()
     if not kernel.K32GetProcessMemoryInfo(w.HANDLE(process), ctypes.byref(used), used.size) or \
             not kernel.GetProcessHandleCount(w.HANDLE(process), ctypes.byref(held)):
