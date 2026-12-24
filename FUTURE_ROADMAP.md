@@ -5,12 +5,12 @@ comes after the current roadmap.
 
 | # | Part | Needs |
 |---|---|---|
-| 1 | Combat rules: Automatic, 1.8 or Modern | begun: branch `next-combat`; its limits need recorded matches (below) |
+| 1 | Combat rules: Automatic, 1.8 or Modern | begun, since 1.0-dev.53; its limits need recorded matches (below) |
 | 2 | Vigil for every server; Hypixel as one server profile | 1 |
-| 3 | Better evidence for the checks there are | 1; who hit whom is on `next-combat` |
-| 4 | New checks for modern combat | 1, 3; begun: branch `next-checks` |
+| 3 | Better evidence for the checks there are | 1; who hit whom: since 1.0-dev.53 |
+| 4 | New checks for modern combat | 1, 3; begun, since 1.0-dev.53 |
 | 5 | New checks for 1.8 combat | 3 |
-| 6 | No text is cut off without a way to read it | begun: branch `next-text` |
+| 6 | No text is cut off without a way to read it | since 1.0-dev.51 |
 
 ## 1. Combat rules
 
@@ -29,7 +29,7 @@ are two sets of rules instead of one for each version of Minecraft, and a settin
 * **Automatic** knows Hypixel. Elsewhere it goes by whether the server has taken away the pause between attacks, which 1.8-style servers usually do by
   a very high attack speed. **To be confirmed first**, in a recording from such a server.
 * Status says which rules are used and why.
-* **Built so far** (`next-combat`): the setting, Automatic, the line in Status, and that AutoClicker rests under modern rules. The setting is there from
+* **Built so far** (since 1.0-dev.53): the setting, Automatic, the line in Status, and that AutoClicker rests under modern rules. The setting is there from
   1.21.11 on; 1.8.9 judges as before. Velocity expects no more than the push of somebody who stands still there, because running adds to it only after the
   whole pause, which nobody else can see. More limits of their own, and what the older or newer version of an opponent changes, come next.
 * The same mixture exists in 1.8.9 today: opponents there may use a newer version. So this part improves 1.8.9 as well.
@@ -57,7 +57,7 @@ the server.
   Velocity, and gives several of the new checks their base. The largest gain here. (A server that is itself a 1.8 does not say it; what Hypixel sends to a newer
   game is to be looked up in a recording.)
 * **Compared with the others.** Servers change knockback and speed. If everyone on a server is pushed half as far, nobody there is cheating. Velocity and Speed
-  get a second look: is this player different from the rest? **Both do on `next-checks`**, for newer versions: Velocity once three others were hit there, Speed
+  get a second look: is this player different from the rest? **Both do since 1.0-dev.53**, for newer versions: Velocity once three others were hit there, Speed
   and BHop's hop speed once three others have run there. That only ever makes a check more lenient.
 * **Recorded positions counted by time, not by number.** Velocity went wrong with that on slow computers (found on 2026-12-24); this is corrected in the
   current roadmap. The others were looked through on the same day: they go by time already.
@@ -73,12 +73,12 @@ how evenly it happens.
 
 | Group | Check | What gives it away | Risk of accusing honest players |
 |---|---|---|---|
-| Blatant | Fly, Jesus, Spider (**one check on `next-checks`**, on trial); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
+| Blatant | Fly, Jesus, Spider (**one check since 1.0-dev.53**, on trial); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
 | | FastEat, FastBow | done before the item's time is over. A modern server counts that time by itself, so this only works on a server that is a 1.8 | Low |
-| Totems | AutoTotem (**on `next-checks`**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
-| Crystals | Crystal Aura (**on `next-checks`**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them | Low |
+| Totems | AutoTotem (**since 1.0-dev.53**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
+| Crystals | Crystal Aura (**since 1.0-dev.53**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them | Low |
 | | Anchor Aura | the same with respawn anchors | Medium |
-| Mace | AutoMace (**on `next-checks`**, on trial) | changes to the mace in the tick of the hit and back, at every fall | Medium |
+| Mace | AutoMace (**since 1.0-dev.53**, on trial) | changes to the mace in the tick of the hit and back, at every fall | Medium |
 | | — Stun Slam | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
 | Shields | Shield Drain | shields are disabled far faster than anyone could | Medium |
@@ -108,9 +108,9 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 
 | Check | What gives it away | Risk |
 |---|---|---|
-| Criticals (**on `next-checks`**, for newer versions, on trial) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
-| Breaking beds through blocks (**Nuker, on `next-checks`**, for newer versions, on trial) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
-| Blink, FakeLag (**on `next-checks`**, for newer versions, on trial) | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
+| Criticals (**since 1.0-dev.53**, for newer versions, on trial) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
+| Breaking beds through blocks (**Nuker, since 1.0-dev.53**, for newer versions, on trial) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
+| Blink, FakeLag (**since 1.0-dev.53**, for newer versions, on trial) | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
 | Backtrack | hits on where the opponent was, more often than the connection explains | **High**. Evidence only |
 | AimAssist | as above | **High**. Evidence only |
 
