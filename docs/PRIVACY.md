@@ -16,6 +16,10 @@ internet address; what it does with it is written in its own policy
 ([Mojang, which is Microsoft](https://privacy.microsoft.com/privacystatement),
 [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
 
+Vigil finds Minecraft by the title of its window. Where a mod has changed the title, `Vigil.exe` asks Windows how that Java program was started, to
+learn the version of the game. That line also holds the sign-in that the game's launcher passes on: Vigil keeps nothing but the version,
+erases the rest at once, and never writes it down or sends it.
+
 In the game, Auto /who and Fast Buy send the server the same command or click that you would. Both are off until you turn them on.
 
 Vigil does not read your password, your login or your launcher's account files.

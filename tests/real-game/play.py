@@ -199,9 +199,11 @@ class Play:
     def game_draws(self) -> bool:
         return "the game draws Vigil's picture" in self.log("runtime.log")
 
-    def connect(self, exe: Path) -> None:
-        """Vigil.exe is started beside the first game, which shows its first page."""
+    def connect(self, exe: Path, title: str | None) -> None:
+        """Vigil.exe is started beside the first game, which shows its first page. `title`: as mods change the window's."""
         import play_1_8_9 as old
+        if title:
+            windows.rename(self.one.window(), title)
         launcher = subprocess.Popen([str(exe)], env={**os.environ, "VIGIL_DATA_DIR": str(self.one.data)})
         old.wait("Vigil.exe shows its window", lambda: old.window_of(launcher.pid), 30)
         time.sleep(2)
@@ -536,6 +538,7 @@ def main() -> int:
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java", help="the one that get.py brought, or the one on the path")
     ap.add_argument("--javac", default="javac", help="of Java 21 or later, not later than the one that runs the game")
+    ap.add_argument("--title", help="with --exe: what the game's window is called when Vigil.exe looks for it")
     ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
     ap.add_argument("--game-draws", action="store_true", help="26 and later: the game draws Vigil's picture, also where it has OpenGL")
     ap.add_argument("--game-input", action="store_true", help="26 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
@@ -601,7 +604,7 @@ def main() -> int:
         one = play.one = start(1)
         if args.exe:  # which has one game to choose from
             one.wait_for("ready", 120)
-            play.connect(args.exe.resolve())
+            play.connect(args.exe.resolve(), args.title)
             play.two = start(2)
         else:
             play.two = start(2)

@@ -162,9 +162,10 @@ pub fn attach<J: Jni>(env_for: impl FnOnce(usize) -> J, pump_native: usize) -> R
 }
 
 /// A mod can be there before the game's thread is (NeoForge 26). Java's own loader would then give a second copy of Minecraft that nobody
-/// runs, and start it. So the mod waits for the thread, 10 minutes at the most: many mods take their time.
-pub fn wait_for_the_games_thread(env: &dyn Jni) {
-    for attempt in 0..3000 {
+/// runs, and start it. So Vigil waits for the thread: as a mod 10 minutes at the most, for many mods take their time; otherwise, where the
+/// game is nearly always there already, as long as for its class.
+pub fn wait_for_the_games_thread(env: &dyn Jni, by_mod: bool) {
+    for attempt in 0..if by_mod { 3000 } else { ATTEMPTS } {
         if env.push_local_frame(32) != JNI_OK {
             env.exception_clear();
             return;

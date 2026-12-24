@@ -46,6 +46,37 @@ pub fn version_in(title: &[u8]) -> Option<String> {
     Some(word[..end].trim_end_matches('.').to_string())
 }
 
+/// Whether a modern game may be behind this title all the same: mods and modpacks give the window names of their own ("OptiFine for Fabric | v5").
+/// A title with one of the two words is the game's, which may still be starting.
+pub fn hides_the_game(class: &[u8], title: &[u8]) -> bool {
+    let title = String::from_utf8_lossy(title).to_lowercase();
+    is_game_class(class) && class != b"LWJGL" && !title.contains("minecraft") && !title.contains("lunar")
+}
+
+/// The supported version that a game was started as, by its command line: the launcher's name for it ("26.4.1", "fabric-loader-0.20.1-26.4.1"),
+/// or else the name of the game's own file, for a modpack whose version is called after the pack.
+pub fn version_in_start(command: &str) -> Option<&'static str> {
+    let named = |word: &str| SUPPORTED.into_iter().find(|v| word.split(['-', '_', '+', ' ']).any(|part| part == *v));
+    let after = |option: &str| {
+        let rest = command.split_once(option)?.1.trim_start();
+        match rest.strip_prefix('"') {
+            Some(quoted) => quoted.split('"').next(),
+            None => rest.split_whitespace().next(),
+        }
+    };
+    let own_file = |word: &str| {
+        let name = word.strip_suffix(".jar")?;
+        let is_the_games =
+            name.starts_with("intermediary-") || name.starts_with("minecraft-") || SUPPORTED.contains(&name);
+        if is_the_games { named(name) } else { None }
+    };
+    [" --fml.mcVersion ", " --version "]
+        .into_iter()
+        .filter_map(after)
+        .find_map(named)
+        .or_else(|| command.split(['\\', '/', ';', '"', ' ']).find_map(own_file))
+}
+
 /// A version of Minecraft that is not among the supported ones. Vigil is not loaded into it.
 pub fn other_version(class: &[u8], title: &[u8]) -> Option<String> {
     version_in(title).filter(|v| is_game_class(class) && !SUPPORTED.contains(&v.as_str()))
@@ -83,6 +114,41 @@ mod tests {
             assert_eq!(version_in(title.as_bytes()).as_deref(), version, "{title}");
         }
         assert_eq!(version_in(b"Minecraft \xff\xfe 1.8.9"), Some("1.8.9".into()), "bytes that are not text");
+    }
+
+    #[test]
+    fn a_game_with_a_title_of_its_own() {
+        assert!(hides_the_game(b"SDL_app", b"OptiFine for Fabric | v5"));
+        assert!(hides_the_game(b"GLFW30", b""));
+        for (class, title) in [
+            ("SDL_app", "Minecraft* 26.4.1"),
+            ("GLFW30", "Minecraft: NeoForge Loading..."),
+            ("GLFW30", "Lunar Client"),
+            ("LWJGL", "My server"),
+            ("Chrome_WidgetWin_1", "OptiFine for Fabric"),
+        ] {
+            assert!(!hides_the_game(class.as_bytes(), title.as_bytes()), "{title}");
+        }
+        let main = "net.fabricmc.loader.impl.launch.knot.KnotClient --username A";
+        for (start, version) in [
+            (format!("javaw.exe -cp x.jar {main} --version 26.4.1 --gameDir C:\\x"), Some("26.4.1")),
+            (format!("javaw.exe {main} --version fabric-loader-0.20.1-26.4 --gameDir x"), Some("26.4")),
+            (
+                format!("javaw.exe {main} --version \"My pack 7\" -cp C:\\a b\\intermediary-26.3.jar;y.jar"),
+                Some("26.3"),
+            ),
+            ("java -cp C:\\v\\26.2\\26.2.jar;z.jar Main --version Pack --accessToken 26.1.2".into(), Some("26.2")),
+            (
+                "java Main --version neoforge-26.1.2.40 --fml.neoForgeVersion 26.1.2.40 --fml.mcVersion 26.1.2".into(),
+                Some("26.1.2"),
+            ),
+            (format!("javaw.exe {main} --version fabric-loader-0.20.1-1.20.1 -cp intermediary-1.20.1.jar"), None),
+            ("java -cp sodium-26.4.1.jar Main --version Pack".into(), None),
+            ("java -jar another-game.jar".into(), None),
+            (String::new(), None),
+        ] {
+            assert_eq!(version_in_start(&start), version, "{start}");
+        }
     }
 
     #[test]

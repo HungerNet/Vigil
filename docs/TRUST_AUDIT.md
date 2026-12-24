@@ -13,6 +13,7 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Writes a DLL to disk from an executable's resources | Single-file distribution (`Vigil.exe`) | Partly — see "Distribution" below |
 | Patches `SwapBuffers` import-table slots inside the game | Draws the interface inside the game's frame | **No** for an in-game overlay; it is an IAT patch, not inline code patching |
 | Subclasses the game window (`SetWindowLongPtr`) | Routes keyboard and mouse to the menu | **No** for an in-game menu |
+| Asks Windows how a Java program was started, if its window looks like a game's but its title does not say Minecraft (since 1.0-dev.45) | Mods and modpacks rename the window; the version is in that line | Partly — the line also holds the sign-in that the launcher passes to the game. Only `java.exe` and `javaw.exe`, once per window; only the version is kept, the buffers are erased, nothing is logged or sent |
 | Defines small Java classes in the game's JVM | Hosts the menu screen and schedules work on the game thread | **No** |
 | Starts with Windows (`HKCU\…\Run`), if the user ticks it when installing | To connect when the game starts | Yes — a box in the first window, a switch in the menu beside the clock and in Task Manager. Named, visible, no service, no scheduled task |
 | Copies its program to `%LOCALAPPDATA%\Programs\Vigil`, if the user installs it | One place, an entry in the Start menu and in Windows' list of apps | Yes — "Only this time" installs nothing |
