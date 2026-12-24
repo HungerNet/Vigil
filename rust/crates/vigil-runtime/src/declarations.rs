@@ -8,6 +8,9 @@
 //! reference `tests/fixtures/ui-reference/settings-declarations.txt`.
 
 use crate::registry::{SettingRange, SettingType, Settings, Warn};
+use vigil_detection::config::ParamView;
+use vigil_detection::engine::Engine;
+use vigil_detection::rules::Game;
 use vigil_formats::config::{ParamType, Schema};
 use vigil_formats::json::format_g;
 
@@ -42,8 +45,12 @@ fn intern(unit: &str) -> &'static str {
 
 /// `EngineHost::initialize`'s declaration: the Rust library's schema document (`rustDeclaration`), read and
 /// required to write back byte for byte. `Err` is the host's reason, after which no engine parameter is declared.
-pub fn engine_declaration() -> Result<Schema, String> {
-    let document = crate::parts::engine::rust_declaration()?;
+/// The library declares 1.8.9's engine. That of the newer versions has more checks, and says so itself.
+pub fn engine_declaration(game: Game) -> Result<Schema, String> {
+    let mut document = crate::parts::engine::rust_declaration()?;
+    if game != Game::V1_8_9 {
+        document = Engine::of(game).schema().to_json();
+    }
     let schema =
         Schema::from_json(&document).map_err(|why| format!("the Rust declaration could not be read: {why}"))?;
     if schema.to_json() != document {
@@ -55,6 +62,13 @@ pub fn engine_declaration() -> Result<Schema, String> {
 /// The engine's settings from its declaration. A parameter that the document marks `warns` asks the engine whether a value is
 /// worth a warning.
 pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
+    // The newer versions' checks come after 1.8.9's, which are all that the library knows.
+    let known = Engine::new().schema().params.len();
+    let newer = if schema.params.len() > known {
+        Engine::of(Game::V1_21_11).warn_predicates()[known..].to_vec()
+    } else {
+        Vec::new()
+    };
     for (n, p) in schema.params.iter().enumerate() {
         let (key, label, tooltip) = (text(&p.key), text(&p.label), text(&p.tooltip));
         let unit = intern(std::str::from_utf8(&p.unit).unwrap_or(""));
@@ -74,7 +88,10 @@ pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
             m.warning = text(&p.warning);
         }
         if p.warns {
-            m.warn_when = Some(Warn::new(move |reg, i| crate::parts::engine::rust_warns(n, reg.get(i).value)));
+            m.warn_when = Some(match n.checked_sub(known).and_then(|i| newer.get(i).copied().flatten()) {
+                Some(warns) => Warn::new(move |reg, i| warns(ParamView { value: reg.get(i).value })),
+                None => Warn::new(move |reg, i| crate::parts::engine::rust_warns(n, reg.get(i).value)),
+            });
         }
     }
 }
@@ -571,7 +588,7 @@ mod tests {
     #[test]
     fn engine_and_interface_declarations_are_the_frozen_reference() {
         let mut s = Settings::new(b"test");
-        register_engine_settings(&mut s, &engine_declaration().unwrap());
+        register_engine_settings(&mut s, &engine_declaration(Game::V1_8_9).unwrap());
         register_interface_settings(&mut s);
         let path =
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui-reference/settings-declarations.txt");

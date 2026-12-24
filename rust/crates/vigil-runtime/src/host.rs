@@ -368,9 +368,9 @@ impl EngineHost {
         }
     }
 
-    /// `initialize`: the Rust library's declaration, or none (with the reason logged).
+    /// `initialize`: the declaration for the version that [`EngineHost::set_rules`] named, or none (with the reason logged).
     pub fn initialize(&mut self) {
-        match engine_declaration() {
+        match engine_declaration(self.rules.game) {
             Ok(schema) => {
                 self.schema = schema;
                 self.declaration = "rust".into();

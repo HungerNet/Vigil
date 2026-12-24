@@ -28,7 +28,7 @@ use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
 use crate::roster::{EntityKind, EntityObservation, EntityVerdict};
-use crate::rules::{Game, Rules, Standing, is_newer_version_played};
+use crate::rules::{Game, Rules, Standing};
 use crate::session::{Alert, DebugLine, PlayerRecord, Session, TimelineEvent, TimelineKind};
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
@@ -169,9 +169,9 @@ impl Engine {
         Self::of(Game::V1_8_9)
     }
 
-    /// The engine for the version that is played.
-    pub fn here() -> Engine {
-        Self::of(if is_newer_version_played() { Game::V1_21_11 } else { Game::V1_8_9 })
+    /// The engine whose declaration (the bytes of its schema's document) this is: 1.8.9's or that of the newer versions.
+    pub fn declared_as(document: &[u8]) -> Option<Engine> {
+        [Game::V1_8_9, Game::V1_21_11].into_iter().map(Self::of).find(|e| e.schema().to_json() == document)
     }
 
     /// With the checks that this version of Minecraft has: 1.8.9's, and from 1.21.11 on those for what has come since. (How they judge is

@@ -201,7 +201,7 @@ pub struct Handle {
 
 impl Handle {
     pub fn new() -> Handle {
-        Handle { engine: Engine::here(), log: None }
+        Handle { engine: Engine::new(), log: None }
     }
 
     pub fn engine(&self) -> &Engine {
@@ -214,10 +214,15 @@ impl Handle {
     }
 
     /// A schema document must be this engine's, byte for byte: otherwise two builds declare different engines, and comparing
-    /// them means nothing.
-    pub fn check_schema(&self, document: &[u8]) -> Result<(), String> {
+    /// them means nothing. A host in a newer version of Minecraft names the declaration with the checks for it: then this becomes that
+    /// engine. (The host asks this first, before the engine holds anything.)
+    pub fn check_schema(&mut self, document: &[u8]) -> Result<(), String> {
         let ours = self.engine.schema().to_json();
         if ours == document {
+            return Ok(());
+        }
+        if let Some(engine) = Engine::declared_as(document) {
+            self.engine = engine;
             return Ok(());
         }
         let at = ours.iter().zip(document).position(|(a, b)| a != b).unwrap_or(ours.len().min(document.len()));
