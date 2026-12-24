@@ -74,7 +74,8 @@ MISSING = {
                "net/minecraft/util/Timer"],
 }
 MISSING_SUFFIX = "_missing"
-GAMES = ["vanilla", "forge"]
+GAMES = ["vanilla", "forge", "fabric"]
+RENAMES_CLASSES = ("vanilla", "fabric")  # (Forge keeps the classes' readable names.)
 # Where the stand-ins are simpler than the game: the interface that declares a class's members there.
 INTERFACES = {
     "net/minecraft/entity/Entity": "net/minecraft/command/ICommandSender",
@@ -312,11 +313,11 @@ def read_names(game):
         words = line.split()
         if line.startswith("#") or not words:
             continue
-        if len(words) == 2:
+        if not line.startswith(" "):
             current = words[0]
-            classes[current] = words[1] if game == "vanilla" else words[0]
+            classes[current] = words[{"vanilla": 1, "forge": 0, "fabric": 2}[game]]
         else:
-            members.setdefault(current, {})[(words[0], words[1])] = words[2 if game == "vanilla" else 3]
+            members.setdefault(current, {})[(words[0], words[1])] = words[{"vanilla": 2, "forge": 3, "fabric": 4}[game]]
     return classes, members
 
 
@@ -387,7 +388,7 @@ def rename_classes(folder, names):
 
 
 def apply_game(classes_dir, game):
-    """The stand-ins with the names of another game (vanilla, forge)."""
+    """The stand-ins with the names of another game (vanilla, forge, fabric)."""
     classes = Classes(classes_dir, game=True)
     class_names, members = read_names(game)
     for cls, interface in INTERFACES.items():
@@ -434,11 +435,12 @@ def apply_game(classes_dir, game):
     if unknown:
         raise ValueError(f"the game declares these elsewhere (INTERFACES): {unknown}")
     applied = classes.apply(renames)
-    if game == "vanilla":
+    if game in RENAMES_CLASSES:
         for path, fields in decoys.items():
             add_members(path, "field", fields)
         others = sorted(c for c in classes.files if c.startswith("net/minecraft/") and c not in class_names)
-        rename_classes(classes_dir, class_names | {c: f"zz{i}" for i, c in enumerate(others)})
+        package = "net/minecraft/" if game == "fabric" else ""  # (Where the game's own are: they use each other.)
+        rename_classes(classes_dir, class_names | {c: f"{package}zz{i}" for i, c in enumerate(others)})
     return [f"{len(applied)} members renamed"]
 
 
