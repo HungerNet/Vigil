@@ -48,6 +48,7 @@ HERE = Path(__file__).resolve().parent
 PORT = 25599
 MENU_KEY = 0x78  # F9: the game lets go of Shift by itself, if the real key is not down
 GROUND = "execute positioned {x} 0 {z} positioned over motion_blocking run "
+PROTECTION = [f"effect give @a minecraft:{e} true" for e in ("regeneration infinite 10", "resistance infinite 2", "saturation infinite 10")]
 ARMOR = [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]
 OPTIONS = {
     "pauseOnLostFocus": "false", "tutorialStep": "none", "skipMultiplayerWarning": "true", "joinedFirstServer": "true",
@@ -183,8 +184,7 @@ class Play:
         self.two.order(f"join {PORT}")
         self.two.order("playing", 60)
         self.commands(
-            "gamemode survival @a", "effect give @a minecraft:regeneration infinite 10 true",
-            "effect give @a minecraft:resistance infinite 2 true", "effect give @a minecraft:saturation infinite 10 true",
+            "gamemode survival @a", *PROTECTION,
             "execute as @a run attribute @s minecraft:attack_speed base set 100", "give @a minecraft:iron_sword",
             "item replace entity @a armor.chest with minecraft:iron_chestplate",
             "attribute Dev1 minecraft:knockback_resistance base set 1")
@@ -422,6 +422,22 @@ class Play:
             time.sleep(0.5)
             self.report(name, answer, None)
 
+    def totems(self, name: str, wait: float, wanted: str | None) -> None:
+        """Dev2 is saved by the totem in the other hand again and again, and has the next one after so many seconds."""
+        self.place(6)
+        totem = "item replace entity Dev2 weapon.offhand with minecraft:totem_of_undying"
+        self.commands(totem)
+        self.journal()
+        for _ in range(7):
+            time.sleep(1)
+            self.commands("damage Dev2 1000")
+            time.sleep(wait)
+            self.commands(totem)
+        time.sleep(0.5)
+        self.report(name, f"7 totems, each replaced after {wait} s", wanted)
+        # (A totem takes the effects away.)
+        self.commands("item replace entity Dev2 weapon.offhand with minecraft:air", *PROTECTION)
+
     def step(self, text: str) -> None:
         word, _, rest = text.partition(" ")
         if word == "floor":
@@ -497,6 +513,8 @@ class Play:
                 self.place(4)
                 self.shot("highlight")
         rules = [x.split("combat rules: ")[1].strip() for x in self.log("runtime.log").splitlines() if "combat rules: " in x]
+        self.totems("totems by hand", 0.5, None)
+        self.totems("totems by software", 0.06, "autototem")
         # (This world has no pause between attacks from the beginning; the clicker's turn ends with it back.)
         self.check([x.split()[0] for x in rules][-2:] == ["1.8", "Modern"], f"the combat rules follow the server: {'; '.join(rules)}")
         found = [x.split("highlight: ")[1] for x in self.log("runtime.log").splitlines() if "highlight: " in x]
@@ -637,7 +655,7 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

@@ -66,6 +66,11 @@ fn world(naming: Naming) -> World {
         &[("number", V::I(900)), ("registered", V::Text("minecraft:netherite_sword".into()))],
     );
     let stack = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(sword))]);
+    let totem = java.add(
+        "net/minecraft/world/item/Item",
+        &[("number", V::I(901)), ("registered", V::Text("minecraft:totem_of_undying".into()))],
+    );
+    let totem = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(totem))]);
     // The hand holds a sword that reaches a little farther than it should; the other one uses something that hardly slows.
     let range = java.add(
         "net/minecraft/world/item/component/AttackRange",
@@ -100,6 +105,7 @@ fn world(naming: Naming) -> World {
         ("lerpYHeadRot", V::D(135.0)),
         ("lerpHeadSteps", V::I(2)),
         ("getMainHandItem", V::L(stack)),
+        ("getOffhandItem", V::L(totem)),
         ("getActiveEffects", V::L(java.list(&[effect(speed, 1), effect(weakness, 0)]))),
         ("getAttribute", V::L(speed_value)),
         ("hurtTime", V::I(9)),
@@ -247,7 +253,9 @@ fn a_frame_is_the_same_under_all_names() {
             assert_eq!(frame.players[1], quill, "{naming:?}");
             let (bodies, usual) = (reader.take_bodies(), body::of_1_8_9(me));
             assert_eq!(bodies.iter().map(|b| b.0).collect::<Vec<_>>(), [7, 42]);
-            let expected = Body { eye: 1.25, half_width: 0.25, height: 1.5, reach: 3.5, ..usual };
+            let totems = Totems { off_hand: true, ..Totems::default() };
+            let expected = Body { eye: 1.25, half_width: 0.25, height: 1.5, reach: 3.5, totems, ..usual };
+            assert_eq!(bodies[0].1.totems, Totems { off_hand_empty: true, ..Totems::default() });
             assert_eq!(bodies[1].1, expected, "{naming:?}");
             assert_eq!(*seen.borrow(), [["uuid-of-\u{a7}cQuill", "Quill", "uuid-of-\u{a7}cQuill", "the textures"]]);
             assert_eq!(reader.take_spawns(), [42]);

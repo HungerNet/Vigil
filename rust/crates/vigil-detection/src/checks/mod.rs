@@ -1,7 +1,8 @@
-//! `src/detection/checks/*`: the eleven checks, one module per C++ file, and their registry.
+//! `src/detection/checks/*`: the eleven checks of 1.8.9, one module per C++ file, those of newer versions, and their registry.
 
 pub mod autoblock;
 pub mod autoclicker;
+pub mod autototem;
 pub mod bhop;
 pub mod killaura;
 pub mod noslow;
@@ -11,6 +12,11 @@ pub mod speed;
 pub mod velocity;
 
 use crate::check::Check;
+
+/// Those that need something which 1.8.9 does not have, behind the others: so a check keeps its number in every version.
+pub fn create_modern_checks() -> Vec<Check> {
+    vec![autototem::make()]
+}
 
 /// `createAllChecks` (checks/registry.cpp): every check, in display order.
 pub fn create_all_checks() -> Vec<Check> {

@@ -9,7 +9,7 @@ use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::{BindingReport, Observe, SignalStatus};
 use crate::log;
 use std::collections::{BTreeMap, HashMap};
-use vigil_detection::body::{self, Body, HurtBy, USE_SPEED};
+use vigil_detection::body::{self, Body, HurtBy, Totems, USE_SPEED};
 use vigil_detection::types::mc as rules;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -80,6 +80,7 @@ bindings! {
         method using_item = c"isUsingItem" c"()Z";
         method blocking = c"isBlocking" c"()Z";
         method held_stack = c"getMainHandItem" c"()Lnet/minecraft/world/item/ItemStack;";
+        method off_hand_stack = c"getOffhandItem" c"()Lnet/minecraft/world/item/ItemStack;";
         method effects = c"getActiveEffects" c"()Ljava/util/Collection;";
         method attribute = c"getAttribute" c"(Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance;";
         value effect_particles = c"DATA_EFFECT_PARTICLES" c"Lnet/minecraft/network/syncher/EntityDataAccessor;";
@@ -845,7 +846,8 @@ impl Reader {
         if self.signals.blocks {
             self.surroundings(env, level, &mut f);
         }
-        let body = self.body(env, e, &f);
+        let totems = self.totems(env, e, &f);
+        let body = Body { totems, ..self.body(env, e, &f) };
         self.bodies.push((f.entity_id, body));
         f
     }
@@ -879,6 +881,19 @@ impl Reader {
             use_speed: number(effects, d.use_speed, &[], USE_SPEED),
             launched: yes(env, e, d.gliding) || yes(env, e, d.spinning) || lunges,
             hurt_by: self.hurt_by(env, e, f),
+            totems: Totems::default(),
+        }
+    }
+
+    fn totems(&mut self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> Totems {
+        if !self.signals.held_item || self.ids.off_hand_stack.is_null() {
+            return Totems::default();
+        }
+        let other = self.item_of(env, e, self.ids.off_hand_stack);
+        Totems {
+            main_hand: f.held_item == things::TOTEM,
+            off_hand: other == things::TOTEM,
+            off_hand_empty: other == things::NOTHING,
         }
     }
 

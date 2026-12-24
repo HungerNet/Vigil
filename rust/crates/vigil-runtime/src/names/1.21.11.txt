@@ -288,6 +288,7 @@ net/minecraft/world/entity/LivingEntity chl net/minecraft/class_1309
   getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource; fb method_6081
   getMainHandItem ()Lnet/minecraft/world/item/ItemStack; fx method_6047
   getMaxHealth ()F fq method_6063
+  getOffhandItem ()Lnet/minecraft/world/item/ItemStack; fy method_6079
   getUseItem ()Lnet/minecraft/world/item/ItemStack; gb method_6030
   hasLineOfSight (Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/ClipContext$Block;Lnet/minecraft/world/level/ClipContext$Fluid;D)Z a method_64618
   hurtTime I bu field_6235

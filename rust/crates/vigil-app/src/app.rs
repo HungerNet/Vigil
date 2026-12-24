@@ -213,7 +213,7 @@ impl App {
         if let Some(e) = self.standby.take() {
             return e;
         }
-        let mut e = Engine::new();
+        let mut e = Engine::here();
         let path = host::marks_path(h);
         if !path.is_empty() {
             e.set_marks_path(std::path::Path::new(&path));

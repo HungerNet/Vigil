@@ -15,6 +15,7 @@ mod common;
 
 use common::sim::World;
 use common::{Expect, TempFile};
+use vigil_detection::body::{self, Body, Totems};
 use vigil_detection::cpp;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
@@ -664,6 +665,71 @@ fn autoclicker_goes_by_the_servers_combat() {
         assert_eq!(w.evidence(bot, "autoclicker") >= 3, runs, "{game:?} {combat:?}");
         assert_eq!(w.evidence(bot, "autoclicker") > 0, runs, "{game:?} {combat:?}");
     }
+}
+
+/// Somebody is saved by the totem in the other hand once every three seconds, and the next one is there `refill` ticks later. `health` is what
+/// they have then; `hurt`: they are, when the hand becomes empty.
+fn totems(refill: &[i32], ping: i32, health: f32, hurt: bool) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Saved"));
+    w[who].f.ping_ms = ping;
+    for refill in refill {
+        for t in 0..60 {
+            let gone = t - 30;
+            w[who].f.hurt_time = if hurt && (0..10).contains(&gone) { 10 - gone } else { 0 };
+            w[who].f.health = if gone < 0 { 20.0 } else { health };
+            let empty = (0..*refill).contains(&gone);
+            let totems = Totems { main_hand: false, off_hand: !empty, off_hand_empty: empty };
+            let body = Body { totems, ..body::of_1_8_9(&w[who].f) };
+            w.engine.set_bodies(vec![(2, body)]);
+            w.frame();
+        }
+    }
+    w.evidence(who, "autototem")
+}
+
+#[test]
+fn autototem() {
+    // Software: as soon as the connection allows, every time.
+    assert_eq!(totems(&[1, 2, 1, 1, 2, 1], 0, 1.0, true), 4, "each one from the third on");
+    assert!(totems(&[4, 5, 4, 5, 4, 5], 140, 1.0, true) >= 3, "a slow connection is no hiding place");
+    // People: slower, and seldom twice alike. Somebody who expects it is fast once.
+    assert_eq!(totems(&[6, 9, 7, 14, 8, 6], 0, 1.0, true), 0);
+    assert_eq!(totems(&[7, 1, 9, 6, 2, 8], 0, 1.0, true), 0);
+    assert_eq!(totems(&[9, 8, 10, 9, 8, 9], 140, 1.0, true), 0);
+    // A totem that is only put away and taken again saved nobody.
+    assert_eq!(totems(&[1; 6], 0, 1.0, false), 0, "not hurt");
+    assert_eq!(totems(&[1; 6], 0, 18.0, true), 0, "in good health");
+    assert_eq!(totems(&[1; 6], 0, -1.0, true), 0, "the health is hidden");
+}
+
+/// Swapped to the main hand and back while hurt: the other hand is empty in between.
+#[test]
+fn a_totem_that_changes_hands_is_not_used_up() {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Swapper"));
+    (w[who].f.health, w[who].f.hurt_time) = (1.0, 5);
+    for t in 0..200 {
+        let off = t % 4 < 2;
+        let totems = Totems { main_hand: !off, off_hand: off, off_hand_empty: !off };
+        let body = Body { totems, ..body::of_1_8_9(&w[who].f) };
+        w.engine.set_bodies(vec![(2, body)]);
+        w.frame();
+    }
+    assert_eq!(w.evidence(who, "autototem"), 0);
+}
+
+/// 1.8.9 has the checks that it always had, with the same numbers in both.
+#[test]
+fn newer_versions_have_checks_of_their_own_behind_the_others() {
+    let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
+    let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
+    assert_eq!(old.len(), 11);
+    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem"][..]));
 }
 
 #[test]

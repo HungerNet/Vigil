@@ -7,6 +7,8 @@ pub const NOTHING: i32 = -1;
 /// An item that is no block, no weapon and nothing to use (an iron shovel).
 const SOME_ITEM: i32 = 256;
 const STONE: i32 = 1;
+/// 1.8.9 has none. The number is that of an iron pickaxe, which means nothing to the checks.
+pub const TOTEM: i32 = 257;
 /// A plant that nobody bumps into.
 const PASSABLE: i32 = 31;
 
@@ -30,6 +32,7 @@ pub fn item(name: &str, is_block: bool) -> i32 {
         "egg" | "blue_egg" | "brown_egg" => 344,
         "ender_pearl" => 368,
         "potion" | "ominous_bottle" | "honey_bottle" => 373,
+        "totem_of_undying" => TOTEM,
         "milk_bucket" => 335,
         "golden_apple" | "enchanted_golden_apple" => 322,
         "bread" => 297,

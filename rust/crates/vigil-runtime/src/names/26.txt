@@ -325,6 +325,7 @@ net/minecraft/world/entity/LivingEntity net/minecraft/world/entity/LivingEntity 
   getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource; getLastDamageSource getLastDamageSource getLastDamageSource getLastDamageSource getLastDamageSource
   getMainHandItem ()Lnet/minecraft/world/item/ItemStack; getMainHandItem getMainHandItem getMainHandItem getMainHandItem getMainHandItem
   getMaxHealth ()F getMaxHealth getMaxHealth getMaxHealth getMaxHealth getMaxHealth
+  getOffhandItem ()Lnet/minecraft/world/item/ItemStack; getOffhandItem getOffhandItem getOffhandItem getOffhandItem getOffhandItem
   getUseItem ()Lnet/minecraft/world/item/ItemStack; getUseItem getUseItem getUseItem getUseItem getUseItem
   hasLineOfSight (Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/ClipContext$Block;Lnet/minecraft/world/level/ClipContext$Fluid;D)Z hasLineOfSight hasLineOfSight hasLineOfSight hasLineOfSight hasLineOfSight
   hurtTime I hurtTime hurtTime hurtTime hurtTime hurtTime

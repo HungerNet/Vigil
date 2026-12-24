@@ -4,6 +4,8 @@
 //! what it finds, but it alerts nobody and makes no player look suspicious. It goes to [`Standing::On`] when recordings of honest play in
 //! that version stay clean (docs/plans/MC_1_21_11.md).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use vigil_formats::json::Value;
 
 /// Newer than 1.8.9: so many ticks after a hit the turn that was made with it can still come into sight. The server tells of a hit at once, of
@@ -21,6 +23,18 @@ pub enum Game {
     V26_3,
     V26_4,
     V26_4_1,
+}
+
+static MODERN_PLAYED: AtomicBool = AtomicBool::new(false);
+
+/// Says once, before the first engine is made, that a newer version than 1.8.9 is played: its engines have checks that 1.8.9 has no use for
+/// ([`crate::engine::Engine::here`]).
+pub fn a_newer_version_is_played() {
+    MODERN_PLAYED.store(true, Ordering::Release);
+}
+
+pub(crate) fn is_newer_version_played() -> bool {
+    MODERN_PLAYED.load(Ordering::Acquire)
 }
 
 /// What a check may do in a game. The text says why, for the user.
@@ -78,6 +92,7 @@ impl Game {
             return Standing::On;
         }
         match id {
+            "autototem" => Standing::Trial("How fast honest players take the next totem is not measured yet."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
             "autoclicker" => Standing::Trial("Attacks have a cooldown here, which changes how people click."),
             "killaura" => Standing::Trial("Turning and hitting work as in 1.8.9, but are not confirmed here yet."),
@@ -152,7 +167,7 @@ mod tests {
 
     #[test]
     fn every_check_is_on_in_1_8_9_and_has_a_reason_elsewhere() {
-        for c in Engine::new().checks() {
+        for c in Engine::of(Game::V26_4_1).checks() {
             let id = c.base.id;
             assert_eq!(Game::V1_8_9.standing(id), Standing::On);
             assert_eq!(Game::V1_8_9.standing_with(id, Combat::Modern), Standing::On);

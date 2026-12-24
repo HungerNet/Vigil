@@ -22,7 +22,7 @@ use vigil_formats::json::{self, Value};
 
 use crate::body::{self, Body};
 use crate::check::{Action, Check, Ctx, Exemptions};
-use crate::checks::create_all_checks;
+use crate::checks::{create_all_checks, create_modern_checks};
 use crate::clock::Clock;
 use crate::combat::{CombatEvent, CombatResolver, CombatSettings};
 use crate::config::{ConfigRead, NO_PARAM, ParamId, SchemaBuilder, WarnFn, range};
@@ -35,7 +35,7 @@ use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
 use crate::roster::{EntityKind, EntityObservation, EntityVerdict, UNLISTED_GRACE_TICKS, classify_entity};
-use crate::rules::{Game, Rules, Standing, TURN_ARRIVES_WITHIN};
+use crate::rules::{Game, Rules, Standing, TURN_ARRIVES_WITHIN, is_newer_version_played};
 use crate::session::{Alert, ConfidencePoint, DebugLine, PlayerRecord, Session, TimelineEvent, TimelineKind};
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
@@ -167,9 +167,23 @@ impl Engine {
     /// `Engine()` + `initialize()`: creates the checks, declares every parameter, starts on the
     /// schema's defaults.
     pub fn new() -> Engine {
+        Self::of(Game::V1_8_9)
+    }
+
+    /// The engine for the version that is played.
+    pub fn here() -> Engine {
+        Self::of(if is_newer_version_played() { Game::V1_21_11 } else { Game::V1_8_9 })
+    }
+
+    /// With the checks that this version of Minecraft has: 1.8.9's, and from 1.21.11 on those for what has come since. (How they judge is
+    /// told by [`Engine::set_rules`].)
+    pub fn of(game: Game) -> Engine {
         let mut schema = SchemaBuilder::default();
         let p = register_global_params(&mut schema);
         let mut checks = create_all_checks();
+        if game != Game::V1_8_9 {
+            checks.extend(create_modern_checks());
+        }
         for (i, c) in checks.iter_mut().enumerate() {
             c.base.index = i as i32;
             c.register_all(&mut schema);

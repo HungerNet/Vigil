@@ -8,7 +8,7 @@ comes after the current roadmap.
 | 1 | Combat rules: Automatic, 1.8 or Modern | begun: branch `next-combat`; its limits need recorded matches (below) |
 | 2 | Vigil for every server; Hypixel as one server profile | 1 |
 | 3 | Better evidence for the checks there are | 1; who hit whom is on `next-combat` |
-| 4 | New checks for modern combat | 1, 3 |
+| 4 | New checks for modern combat | 1, 3; begun: branch `next-checks` |
 | 5 | New checks for 1.8 combat | 3 |
 | 6 | No text is cut off without a way to read it | begun: branch `next-text` |
 
@@ -73,7 +73,7 @@ how evenly it happens.
 |---|---|---|---|
 | Blatant | Fly, ElytraFly, Jesus, Spider, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
 | | FastEat, FastBow | done before the item's time is over | Low |
-| Totems | AutoTotem | the next totem is in the hand within a tick or two, every time | Low |
+| Totems | AutoTotem (**on `next-checks`**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
 | Crystals | Crystal Aura | placing and breaking within a tick or two, evenly, without looking there | Low to medium |
 | | Anchor Aura | the same with respawn anchors | Medium |
 | Mace | AutoMace | changes to the mace in the tick of the hit and back, at every fall | Medium |
@@ -85,6 +85,9 @@ how evenly it happens.
 | Aim | TriggerBot | each hit falls the same short time after the opponent is under the crosshair | **High**: turns arrive coarse and late. Evidence only |
 | | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
 | Spear | Lunge Swap | the swap always takes exactly as long | **High**: a legitimate technique. Evidence only, and only the evenness counts |
+
+How it is built: 1.8.9 keeps exactly the checks it has. From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
+hand: how long it stays empty after a totem saved somebody, less their latency. The main hand is left out, because changing the slot looks the same there.
 
 Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.
 

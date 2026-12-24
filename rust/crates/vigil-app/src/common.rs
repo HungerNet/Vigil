@@ -78,6 +78,7 @@ pub fn check_icon(id: &str) -> Icon {
         "autoclicker" => Icon::AutoClicker,
         "velocity" => Icon::Velocity,
         "autoblock" => Icon::AutoBlock,
+        "autototem" => Icon::Shield,
         "speed" => Icon::Speed,
         "bhop" => Icon::BHop,
         "noslow" => Icon::NoSlow,

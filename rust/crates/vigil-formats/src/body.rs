@@ -19,6 +19,25 @@ pub struct Body {
     pub launched: bool,
     /// Who hurt this player last, as the server told it.
     pub hurt_by: HurtBy,
+    pub totems: Totems,
+}
+
+/// In which hands somebody holds a totem of undying, and whether the other hand is empty.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Totems {
+    pub main_hand: bool,
+    pub off_hand: bool,
+    pub off_hand_empty: bool,
+}
+
+impl Totems {
+    pub(crate) fn bits(self) -> u8 {
+        u8::from(self.main_hand) | u8::from(self.off_hand) << 1 | u8::from(self.off_hand_empty) << 2
+    }
+
+    pub(crate) fn of(bits: u8) -> Totems {
+        Totems { main_hand: bits & 1 != 0, off_hand: bits & 2 != 0, off_hand_empty: bits & 4 != 0 }
+    }
 }
 
 /// What a server tells about a hit since 1.19.4. One that is itself older tells nothing.
@@ -51,17 +70,17 @@ impl HurtBy {
     }
 }
 
-/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it.
-const SIZE: usize = 4 + 6 * 8 + 1 + 4;
+/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it, its totems.
+const SIZE: usize = 4 + 6 * 8 + 1 + 4 + 1;
 
 impl Body {
     /// From [`Body::numbers`]. Nothing of a player is negative or that large.
-    pub(crate) fn of(numbers: [f64; 6], launched: bool, hurt_by: HurtBy) -> Result<Body, String> {
+    pub(crate) fn of(numbers: [f64; 6], launched: bool, hurt_by: HurtBy, totems: Totems) -> Result<Body, String> {
         if let Some(v) = numbers.iter().find(|v| !(0.0..=1000.0).contains(*v)) {
             return Err(format!("bodies: {v} is no size, reach or speed"));
         }
         let [eye, half_width, height, reach, margin, use_speed] = numbers;
-        Ok(Body { eye, half_width, height, reach, margin, use_speed, launched, hurt_by })
+        Ok(Body { eye, half_width, height, reach, margin, use_speed, launched, hurt_by, totems })
     }
 
     pub(crate) fn numbers(&self) -> [f64; 6] {
@@ -79,6 +98,7 @@ pub fn encode(bodies: &[(i32, Body)]) -> Vec<u8> {
         }
         out.push(u8::from(body.launched));
         out.extend_from_slice(&body.hurt_by.number().to_le_bytes());
+        out.push(body.totems.bits());
     }
     out
 }
@@ -95,7 +115,7 @@ pub fn decode(record: &[u8]) -> Result<Vec<(i32, Body)>, String> {
             raw.copy_from_slice(bytes);
             *v = f64::from_le_bytes(raw);
         }
-        Ok((whole(0), Body::of(v, b[SIZE - 5] != 0, HurtBy::of(whole(SIZE - 4))?)?))
+        Ok((whole(0), Body::of(v, b[SIZE - 6] != 0, HurtBy::of(whole(SIZE - 5))?, Totems::of(b[SIZE - 1]))?))
     };
     record.chunks_exact(SIZE).map(one).collect()
 }
@@ -115,6 +135,7 @@ mod tests {
             use_speed: 0.2,
             launched: false,
             hurt_by: HurtBy::Unsaid,
+            totems: Totems::default(),
         };
         let gliding = Body {
             eye: 0.4,
@@ -123,9 +144,13 @@ mod tests {
             use_speed: 1.0,
             launched: true,
             hurt_by: HurtBy::Melee(42),
+            totems: Totems { off_hand: true, ..Totems::default() },
             ..usual
         };
         let bodies = vec![(42, usual), (-7, gliding), (8, Body { hurt_by: HurtBy::NoMelee, ..usual })];
+        for bits in 0..8 {
+            assert_eq!(Totems::of(bits).bits(), bits);
+        }
         assert_eq!(decode(&encode(&bodies)), Ok(bodies.clone()));
         assert_eq!(decode(&[]), Ok(vec![]));
         assert!(decode(&encode(&bodies)[1..]).is_err());

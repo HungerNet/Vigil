@@ -1,7 +1,7 @@
 //! The body everyone had in 1.8.9, for whoever comes without one of their own ([`vigil_formats::body`]).
 
 use crate::types::{PlayerFrame, mc};
-pub use vigil_formats::body::{Body, HurtBy, decode, encode};
+pub use vigil_formats::body::{Body, HurtBy, Totems, decode, encode};
 
 /// The speed that is left while an item is used, in 1.8.9 and for most items since.
 pub const USE_SPEED: f64 = 0.2;
@@ -16,5 +16,6 @@ pub fn of_1_8_9(f: &PlayerFrame) -> Body {
         use_speed: USE_SPEED,
         launched: false,
         hurt_by: HurtBy::Unsaid,
+        totems: Totems::default(),
     }
 }
