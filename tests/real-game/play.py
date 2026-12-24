@@ -38,6 +38,8 @@ from pathlib import Path
 
 if sys.platform == "win32":
     import windows
+elif sys.platform == "darwin":
+    import mac as windows
 else:
     import linux as windows
 
@@ -79,6 +81,8 @@ class Client:
         command += [f"-D{x}={natives}" for x in ("org.lwjgl.system.SharedLibraryExtractPath", "jna.tmpdir",
                                                  "io.netty.native.workdir", "java.library.path")]
         command += launch.get("jvm", [])
+        if sys.platform == "darwin":
+            command.append("-XstartOnFirstThread")  # (macOS gives windows only to a program's first thread)
         command += ["-cp", os.pathsep.join([str(classes), *launch["classpath"]]), "driver.Driver", launch["names"],
                     launch["nameFile"] or "-", launch["main"], "--username", self.name, "--version", launch["version"],
                     "--gameDir", str(self.home), "--assetsDir", launch["assets"], "--assetIndex", launch["assetIndex"],
