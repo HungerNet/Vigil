@@ -24,7 +24,8 @@ Two ways, the same file and the same code behind both (decided on 2026-12-24):
 have. Before the signal it looks whether the program is a Java that waits for it: any other would end of it. If Java refuses, the program says which line to write into the
 launcher (below).
 
-It takes Vigil's file from its own folder. For a release the file would be inside the program, as `Vigil.dll` is inside `Vigil.exe`.
+Vigil's file is inside the program (`VIGIL_FILE` when it is built), as `Vigil.dll` is inside `Vigil.exe`; it puts it into Vigil's folder as `Vigil-Inject.jar`. A program built without it
+looks for one in its own folder.
 
 ## 2. The option
 
@@ -74,6 +75,6 @@ instructions on vigilclient.com. An update would then only replace the file, who
 | J5 | 1.8.9 without a loader on Linux: Vigil's own classes stand where the game calls them, as in the mod for Forge | `play_1_8_9.py --agent` | Done on 2026-12-24: Vanilla 1.8.9, all as it should be |
 | J5b | The program: the same three versions, each into the open game; Java 8 to 25 in `mod_checks.py` | `--inject` in all three scripts | being tried |
 | J6 | The words: instructions, `compatibility.json` (Inject on Linux and macOS is "not planned" there), the site, the introduction inside the game | | after the decision |
-| J7 | The file inside the program; the program's names for each system; what macOS says to a program from the internet | | |
+| J7 | The file inside the program (written); the program's names for each system; what macOS says to a program from the internet | | |
 
 **To decide before J6:** whether it is released at all, and whether the file has one name for both uses or a second one (`Vigil-Inject-<version>.jar`, the same content).
