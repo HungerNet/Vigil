@@ -1,0 +1,24 @@
+# compatibility.json is edited on master by itself (docs/COMPATIBILITY.md). Such a change is no release, so release.yml
+# leaves it alone and this checks it, in seconds.
+name: Compatibility
+
+on:
+  push:
+    branches: [main, master]
+    paths: [compatibility.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: compatibility.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/ci/compatibility.py
