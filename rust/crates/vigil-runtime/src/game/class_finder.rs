@@ -74,7 +74,7 @@ fn load_class_via_loader(env: &dyn Jni, loader: Obj, slash_path: &[u8]) -> Obj {
     cls
 }
 
-fn find_client_thread(env: &dyn Jni) -> Obj {
+pub(super) fn find_client_thread(env: &dyn Jni) -> Obj {
     let thread_cls = env.find_class(c"java/lang/Thread");
     if thread_cls.is_null() {
         return Obj::NULL;

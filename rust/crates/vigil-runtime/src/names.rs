@@ -1158,8 +1158,8 @@ mod tests {
     /// Java's, its libraries' and Vigil's own.
     #[rustfmt::skip]
     const NOT_THE_GAMES: &[&str] = &[
-        "addShutdownHook", "fromString", "get", "getAllStackTraces", "getClass", "getClassLoader", "getContextClassLoader", "getRuntime",
-        "hasNext", "iterator", "keySet", "loadClass", "next", "size", "toArray", "toString",
+        "addShutdownHook", "currentThread", "fromString", "get", "getAllStackTraces", "getClass", "getClassLoader", "getContextClassLoader", "getRuntime",
+        "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString",
         // authlib's GameProfile
         "getId", "getProperties",
         "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
