@@ -565,6 +565,22 @@ fn velocity() {
     x.finish();
 }
 
+/// Running adds to a push only after the whole pause between attacks, where there is one. Nobody sees whether it was over: then less is expected.
+#[test]
+fn velocity_expects_no_running_push_where_attacks_have_a_pause() {
+    let expected = |combat| {
+        let (mut w, a, v) = duel_world("Hitter", "NoKb", false);
+        w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat });
+        w[a].f.sprinting = true;
+        run_duel(&mut w, a, v, 2.6, 8, false, true, true);
+        let found = &w.rec(v).expect("known").evidence;
+        let value = found.iter().flat_map(|e| &e.values).find(|x| x.name == b"Vanilla push");
+        value.expect("not pushed").value
+    };
+    let (old, new) = (expected(Combat::OneEight), expected(Combat::Modern));
+    assert!((0.4..0.8 * old).contains(&new), "{old} {new}");
+}
+
 #[test]
 fn autoclicker() {
     let mut x = Expect::new("autoclicker");

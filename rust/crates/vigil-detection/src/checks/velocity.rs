@@ -1,7 +1,7 @@
 //! `checks/velocity.cpp` — players who do not move when hit (anti-knockback).
 
 use super::prelude::*;
-use crate::rules::Game;
+use crate::rules::{Combat, Game};
 use crate::types::octant_of;
 
 #[derive(Clone)]
@@ -156,7 +156,8 @@ impl CheckImpl for Velocity {
             ceiling: mc::is_solidish(at_hit.block_above_head),
             walls: at_hit.wall_mask,
             attacker: attacker.name().to_vec(),
-            sprint_hit: ev.attacker_sprinting,
+            // Where a pause follows each attack, running adds to the push only after the whole pause, which nobody else can see.
+            sprint_hit: ev.attacker_sprinting && ctx.combat() == Combat::OneEight,
             ping: at_hit.ping_ms,
             delay: response_delay(at_hit.ping_ms),
         });

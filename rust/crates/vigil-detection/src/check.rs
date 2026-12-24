@@ -17,7 +17,7 @@ use crate::cpp;
 use crate::engine::Tracked;
 use crate::evidence::{ConfidenceParams, EvidenceValue, Text};
 use crate::hashorder::HashOrder;
-use crate::rules::{Game, Standing};
+use crate::rules::{Combat, Game, Standing};
 use crate::track::PlayerTrack;
 use crate::types::Tick;
 
@@ -595,6 +595,7 @@ pub struct Ctx<'a> {
     pub(crate) relay_floor: i32,
     pub(crate) debug_on: bool,
     pub(crate) game: Game,
+    pub(crate) combat: Combat,
     pub(crate) careful: bool,
     pub(crate) actions: Vec<Action>,
 }
@@ -641,6 +642,10 @@ impl<'a> Ctx<'a> {
     /// The version that is played.
     pub fn game(&self) -> Game {
         self.game
+    }
+    /// How people fight on the server; always 1.8's in 1.8.9.
+    pub fn combat(&self) -> Combat {
+        self.combat
     }
     /// Off where the engine is compared with the C++ one (`Engine::set_careful`).
     pub fn careful(&self) -> bool {

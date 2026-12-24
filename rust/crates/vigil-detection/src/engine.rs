@@ -847,6 +847,7 @@ impl Engine {
                 relay_floor: self.relay_floor,
                 debug_on: c.base.debug(&self.config),
                 game: self.rules.game,
+                combat: self.rules.combat,
                 careful: self.careful,
                 actions: Vec::new(),
             };
