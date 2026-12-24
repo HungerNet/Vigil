@@ -14,6 +14,7 @@ use crate::{log, replay};
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::ops::vm as vop;
@@ -35,6 +36,10 @@ pub mod fail {
 
 const ATTEMPTS: i32 = 225;
 const RETRY_MS: u64 = 200;
+/// The attempts to find Minecraft's class after the game's thread has not come: both waits together are to end before Vigil.exe gives up (120 s).
+const ATTEMPTS_AFTER: i32 = 25;
+/// Set by [`wait_for_the_games_thread`].
+static THREAD_DID_NOT_COME: AtomicBool = AtomicBool::new(false);
 const JNI_OK: i32 = 0;
 const JNI_EDETACHED: i32 = -2;
 const JNI_VERSION_1_6: i32 = 0x0001_0006;
@@ -43,6 +48,25 @@ const JNI_VERSION_1_6: i32 = 0x0001_0006;
 static VM: AtomicUsize = AtomicUsize::new(0);
 /// `g_pumpInflight`: set when a pump is scheduled, cleared by the client thread when it ran.
 static PUMP_INFLIGHT: AtomicBool = AtomicBool::new(false);
+/// When it was scheduled.
+static PUMP_SENT: Mutex<Option<Instant>> = Mutex::new(None);
+/// After so long without having run, a pump counts as thrown away: newer games drop all waiting tasks when the player leaves a server.
+const PUMP_LOST: Duration = Duration::from_secs(10);
+
+/// Whether the last pump may still run, `since` it was scheduled. (1.8.9 drops none.)
+fn is_waited_for(inflight: bool, modern: bool, since: Duration) -> bool {
+    inflight && !(modern && since >= PUMP_LOST)
+}
+
+fn pump_inflight() -> bool {
+    let inflight = PUMP_INFLIGHT.load(Ordering::SeqCst);
+    let sent = *PUMP_SENT.lock().unwrap_or_else(PoisonError::into_inner);
+    let waited_for = is_waited_for(inflight, names::is_modern(), sent.map_or(Duration::ZERO, |t| t.elapsed()));
+    if inflight && !waited_for {
+        log::write_line(b"runtime", b"the game did not run Vigil's task; it gets another one"); // not on the tape: it is a matter of time
+    }
+    waited_for
+}
 
 /// `g_pumpClass` and `schedulePump`'s two cached method ids.
 #[derive(Clone, Copy, Debug)]
@@ -162,9 +186,10 @@ pub fn attach<J: Jni>(env_for: impl FnOnce(usize) -> J, pump_native: usize) -> R
 }
 
 /// A mod can be there before the game's thread is (NeoForge 26). Java's own loader would then give a second copy of Minecraft that nobody
-/// runs, and start it. So the mod waits for the thread, 10 minutes at the most: many mods take their time.
-pub fn wait_for_the_games_thread(env: &dyn Jni) {
-    for attempt in 0..3000 {
+/// runs, and start it. So Vigil waits for the thread: as a mod 10 minutes at the most, for many mods take their time; otherwise, where the
+/// game is nearly always there already, as long as for its class.
+pub fn wait_for_the_games_thread(env: &dyn Jni, by_mod: bool) {
+    for attempt in 0..if by_mod { 3000 } else { ATTEMPTS } {
         if env.push_local_frame(32) != JNI_OK {
             env.exception_clear();
             return;
@@ -180,6 +205,7 @@ pub fn wait_for_the_games_thread(env: &dyn Jni) {
         }
         std::thread::sleep(std::time::Duration::from_millis(RETRY_MS));
     }
+    THREAD_DID_NOT_COME.store(true, Ordering::Relaxed);
 }
 
 /// Mods change a game's class when it is loaded, and some look for their own classes with the class loader of the thread that asked for it
@@ -270,11 +296,15 @@ fn modern_version(env: &dyn Jni) -> String {
 fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
     let mut mc_class = Obj::NULL;
     let mut attempt = 0;
-    while attempt < ATTEMPTS && mc_class.is_null() {
+    let attempts = if THREAD_DID_NOT_COME.load(Ordering::Relaxed) { ATTEMPTS_AFTER } else { ATTEMPTS };
+    while attempt < attempts && mc_class.is_null() {
         mc_class = find_minecraft(env);
         if mc_class.is_null() {
             if attempt == 0 || (attempt + 1) % 25 == 0 {
-                log::write(b"vigil", format!("waiting for Minecraft class (attempt {}/225)", attempt + 1).as_bytes());
+                log::write(
+                    b"vigil",
+                    format!("waiting for Minecraft class (attempt {}/{attempts})", attempt + 1).as_bytes(),
+                );
             }
             sleep(RETRY_MS);
         }
@@ -464,9 +494,7 @@ pub fn schedule_pump(env: &dyn Jni) {
         return;
     }
     // Set by the client thread: an input of the bootstrap thread (P9_PLAN.md §4.2).
-    let ins = record::exchange(tag::PLATFORM, pop::PUMP_INFLIGHT, vec![], || {
-        vec![Value::Bool(PUMP_INFLIGHT.load(Ordering::SeqCst))]
-    });
+    let ins = record::exchange(tag::PLATFORM, pop::PUMP_INFLIGHT, vec![], || vec![Value::Bool(pump_inflight())]);
     if flag(&ins, 0) {
         return;
     }
@@ -494,6 +522,7 @@ pub fn schedule_pump(env: &dyn Jni) {
     }
     let task = env.new_object(p.class, p.ctor, &[]);
     if !task.is_null() && !env.exception_check() {
+        *PUMP_SENT.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
         PUMP_INFLIGHT.store(true, Ordering::SeqCst);
         let mut future = Obj::NULL;
         if names::is_modern() {
@@ -546,5 +575,20 @@ pub fn client_pump(env: &dyn Jni) {
     }
     if env.exception_check() {
         env.exception_clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The game threw a pump away as the player left a server, and Vigil waited for it until the game was closed.
+    #[test]
+    fn a_pump_that_the_game_threw_away_is_replaced() {
+        let ago = Duration::from_secs;
+        assert!(is_waited_for(true, true, ago(0)) && is_waited_for(true, true, ago(9)));
+        assert!(!is_waited_for(true, true, ago(10)));
+        assert!(is_waited_for(true, false, ago(1000)), "1.8.9 as ever");
+        assert!(!is_waited_for(false, true, ago(0)) && !is_waited_for(false, false, ago(0)), "it ran");
     }
 }

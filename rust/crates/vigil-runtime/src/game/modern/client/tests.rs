@@ -52,6 +52,17 @@ fn game(naming: Naming) -> Game {
         ],
     );
     let connection = java.add("net/minecraft/client/multiplayer/ClientPacketListener", &[("scoreboard", V::L(board))]);
+    let commands = java.add(
+        "com/mojang/brigadier/CommandDispatcher",
+        &[("getRoot", V::L(java.add("com/mojang/brigadier/tree/RootCommandNode", &[])))],
+    );
+    // Since 26.4 they are in a box.
+    if naming.game() >= Version::V26_4 {
+        let commands = java.add("net/minecraft/commands/SuggestionBox", &[("dispatcher", V::L(commands))]);
+        java.set(connection, "commandSuggestions", V::L(commands));
+    } else {
+        java.set(connection, "getCommands", V::L(commands));
+    }
     let message = |text: &str| java.add("net/minecraft/client/GuiMessage", &[("content", V::L(java.component(text)))]);
     let messages = java.list(&[message("Quill: gg"), message("\u{a7}aWelcome")]);
     let chat = java.add("net/minecraft/client/gui/components/ChatComponent", &[("allMessages", V::L(messages))]);
@@ -157,6 +168,13 @@ fn what_vigil_tells_is_the_same_under_all_names() {
             let sent = [of("sendCommand", "who"), of("sendChat", "gg \u{e9}"), of("addRecentChat", "/vigil Quill")];
             assert_eq!(texts(), sent, "{naming:?}");
 
+            // Among the commands that the chat suggests, once for each list of the server's.
+            client.offer_command(java, mc);
+            let offered = ["help", "reset", "search", "status", "<player>"].map(|part| of("then", part));
+            assert_eq!(texts(), [&offered[..], &[of("register", "vigil")]].concat(), "{naming:?}");
+            client.offer_command(java, mc);
+            assert_eq!(told(), []);
+
             assert!(client.print(java, mc, &[&chat_prefix()[..], b"Active."].concat()));
             let line = told();
             assert_eq!((line.len(), line[0].0.as_str()), (1, "addMessage"));
@@ -210,6 +228,7 @@ fn every_call_may_throw() {
             client.send(java, mc, b"/who");
             client.send(java, mc, b"gg");
             client.add_to_sent(java, mc, b"gg");
+            client.offer_command(java, mc);
             let printed = client.print(java, mc, b"gg");
             assert_eq!(printed, !["getChat", "literal", "addMessage"].contains(&throws), "{throws}");
             let alerted = client.print_alert(java, mc, &alert(true));

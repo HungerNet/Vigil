@@ -7,6 +7,7 @@
 //! before returning to the JVM (a panic must never reach the game). The game entries follow the failure
 //! policy (`game::failure`, D11): restart once, then stop.
 
+use crate::cost::{self, Part};
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::modern::{input, picture};
@@ -143,15 +144,18 @@ pub fn swap(hdc: usize) {
     }
     let _ = catch_unwind(|| {
         if let Some(jni) = current_jni() {
-            bootstrap::frame_pump(&jni, pump);
+            cost::during(Part::Game, || bootstrap::frame_pump(&jni, pump));
         }
     });
     if picture::draws() {
         return; // since this very pump: the first frame of that kind comes next
     }
-    failure::contain(e::SWAP_BUFFERS, (), || {
-        runtime::with_runtime(|rt| rt.on_swap_buffers(hdc));
+    cost::during(Part::Picture, || {
+        failure::contain(e::SWAP_BUFFERS, (), || {
+            runtime::with_runtime(|rt| rt.on_swap_buffers(hdc));
+        });
     });
+    cost::end_frame();
 }
 
 /// The runtime's part in a frame before its picture.
@@ -170,11 +174,14 @@ extern "system" fn native_draw(env: usize, _cls: usize, graphics: usize) {
         // SAFETY: the JVM's environment for this native call.
         let jni = unsafe { game(env) };
         bootstrap::frame_pump(&jni, |jni, mc| {
-            pump(jni, mc);
-            under_policy(e::DRAW, jni, |jni| {
-                runtime::with_runtime(|rt| rt.on_game_draws(jni, mc, Obj(graphics)));
+            cost::during(Part::Game, || pump(jni, mc));
+            cost::during(Part::Picture, || {
+                under_policy(e::DRAW, jni, |jni| {
+                    runtime::with_runtime(|rt| rt.on_game_draws(jni, mc, Obj(graphics)));
+                });
             });
         });
+        cost::end_frame();
     });
 }
 
@@ -232,9 +239,11 @@ extern "system" fn native_client_pump(env: usize, _cls: usize) {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
         let jni = unsafe { game(env) };
         // Exceptions are looked at only after a failure, as before the policy (the tape's calls).
-        let ran = failure::contain(e::CLIENT_PUMP, false, || {
-            bootstrap::client_pump(&jni);
-            true
+        let ran = cost::during(Part::Game, || {
+            failure::contain(e::CLIENT_PUMP, false, || {
+                bootstrap::client_pump(&jni);
+                true
+            })
         });
         failure::release_after_stop(&jni);
         if !ran && jni.exception_check() {
@@ -253,7 +262,7 @@ fn hook_native(op: u16, name: &'static str, env: usize, f: impl FnOnce(&dyn Jni)
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
         let jni = unsafe { game(env) };
-        under_policy(name, &jni, f);
+        cost::during(Part::World, || under_policy(name, &jni, f));
     }
     record::end(tag::ENTRY, vec![]);
 }
@@ -274,14 +283,12 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 
 /// The bootstrap's JNI up to the window search (`game/bootstrap.rs`), on the bootstrap thread inside its tape
 /// entry. Err: a startup failure ([`bootstrap::fail`]; its log line is written, the user's message is the platform's).
-/// `game_starts`: the game's thread may not be there yet (the mod); it is waited for, outside the tape.
+/// `game_starts`: the game may have only begun (the mod), so its thread is waited for longer. That is outside the tape.
 pub fn attach(game_starts: bool) -> Result<(), i32> {
     failure::attempt(e::ATTACH, || {
         let make = |real: usize| {
-            if game_starts {
-                // SAFETY: the environment AttachCurrentThread gave this thread.
-                bootstrap::wait_for_the_games_thread(&unsafe { game(real) });
-            }
+            // SAFETY: the environment AttachCurrentThread gave this thread.
+            bootstrap::wait_for_the_games_thread(&unsafe { game(real) }, game_starts);
             // Not on the tape: it changes nothing that Vigil sees.
             // SAFETY: the environment AttachCurrentThread gave this thread.
             bootstrap::load_classes_as_the_game_does(&unsafe { game(real) });

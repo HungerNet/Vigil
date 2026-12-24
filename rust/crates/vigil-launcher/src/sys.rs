@@ -147,6 +147,53 @@ unsafe extern "system" {
     fn Module32NextW(snap: Handle, entry: *mut ModuleEntry32W) -> i32;
     fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
     fn CompareStringOrdinal(a: *const u16, na: i32, b: *const u16, nb: i32, ignore_case: i32) -> i32;
+    fn QueryFullProcessImageNameW(proc_: Handle, flags: u32, out: *mut u16, n: *mut u32) -> i32;
+}
+
+// SAFETY: ntdll.dll's export with its C signature (winternl.h).
+#[link(name = "ntdll")]
+unsafe extern "system" {
+    fn NtQueryInformationProcess(proc_: Handle, class: u32, out: *mut c_void, n: u32, needed: *mut u32) -> i32;
+}
+
+/// Gives `look` the command line of a process, if its program is Java's; None for every other one, and where Windows says no. The line is
+/// erased afterwards: a game's has the player's sign-in.
+pub fn with_the_start_of_a_java_program<T>(pid: u32, look: impl FnOnce(&str) -> T) -> Option<T> {
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    const PROCESS_COMMAND_LINE_INFORMATION: u32 = 60;
+    let process = OwnedHandle(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid));
+    if !process.is_valid() {
+        return None;
+    }
+    let (mut path, mut n) = ([0u16; 1024], 1024u32);
+    // SAFETY: at most `n` characters are written, and `n` becomes their number.
+    if unsafe { QueryFullProcessImageNameW(process.get(), 0, path.as_mut_ptr(), &mut n) } == 0 {
+        return None;
+    }
+    let path = String::from_utf16_lossy(&path[..n as usize]).to_lowercase();
+    if !path.ends_with("\\javaw.exe") && !path.ends_with("\\java.exe") {
+        return None;
+    }
+    // A UNICODE_STRING (bytes used, bytes there, address), and behind it what it points to: 64 KB at most, and the 16 bytes before.
+    let mut answer = vec![0u64; (16 + 0x1_0000) / 8 + 1];
+    let (size, mut needed) = ((answer.len() * 8) as u32, 0u32);
+    let kind = PROCESS_COMMAND_LINE_INFORMATION;
+    // SAFETY: at most `size` bytes are written into `answer`.
+    let status =
+        unsafe { NtQueryInformationProcess(process.get(), kind, answer.as_mut_ptr().cast(), size, &mut needed) };
+    let mut units: Vec<u16> = Vec::new();
+    let there = status >= 0 && answer[1] as usize == answer.as_ptr() as usize + 16;
+    if there {
+        let used = (answer[0] & 0xFFFF) as usize / 2;
+        units = answer[2..].iter().flat_map(|w| [0, 16, 32, 48].map(|shift| (w >> shift) as u16)).take(used).collect();
+    }
+    let mut line = String::from_utf16_lossy(&units).into_bytes();
+    let found = there.then(|| look(std::str::from_utf8(&line).unwrap_or_default()));
+    answer.fill(0);
+    units.fill(0);
+    line.fill(0);
+    std::hint::black_box((&answer, &units, &line)); // or the compiler leaves the erasing out
+    found
 }
 
 pub use vigil_handshake::sys::OwnedHandle;

@@ -17,7 +17,7 @@ use super::context::ContextDetector;
 use super::jvm::{globals, minecraft};
 use super::mc::{
     add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, menu_host_ready,
-    new_blank_screen, play_sound, print_chat, print_json_chat, send_chat_message,
+    new_blank_screen, offer_command, play_sound, print_chat, print_json_chat, send_chat_message,
 };
 use super::minecraft_util::{
     is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
@@ -112,6 +112,7 @@ pub struct Core {
     last_pump_ms: f64,
     last_hook_try_ms: f64,
     last_chat_ms: f64,
+    last_offer_ms: f64,
     last_host_read: f64,
     started_ms: f64,
     in_pump: bool,
@@ -218,6 +219,7 @@ impl Core {
             last_pump_ms: 0.0,
             last_hook_try_ms: 0.0,
             last_chat_ms: 0.0,
+            last_offer_ms: 0.0,
             last_host_read: 0.0,
             started_ms: 0.0,
             in_pump: false,
@@ -508,7 +510,7 @@ impl Host for Core {
             jvm_attached: self.env.jvm_attached(),
             client_pump: self.scheduled_rate > 0.5,
             pumps_per_second: self.pump_rate,
-            other_game: crate::names::other_game().map(Into::into),
+            other_game: crate::names::game_for_the_user(),
             ..RuntimeStatus::default()
         };
         // The game itself calls Vigil: one place.
@@ -683,6 +685,14 @@ fn x_of(lparam: isize) -> i32 {
 
 fn y_of(lparam: isize) -> i32 {
     i32::from((lparam >> 16) as u16 as i16)
+}
+
+/// Whether the window hears of a key or a button that is let go while the menu is open. The modern games' windows (GLFW, SDL) remember what is
+/// down: without its end, the F11 that they were left would be held for ever and the next one only a repetition, and a key held when the
+/// menu opened would still be held after it. An end without a beginning they leave alone. (1.8.9 does not mind; its recordings say that
+/// the menu keeps them.)
+fn window_hears_the_end() -> bool {
+    crate::names::is_modern()
 }
 
 /// Alt, while the menu is open. The window of 26.3 and later (SDL) makes "close" of Alt+F4 itself, and only if it saw Alt go down.
@@ -951,6 +961,10 @@ impl Runtime {
             print_chat(env, mc, &line);
         }
         c.dispatch_alerts(env, mc);
+        if now - c.last_offer_ms >= 1000.0 {
+            c.last_offer_ms = now;
+            offer_command(env, mc);
+        }
         self.handle_menu(env, mc);
         if input::from_the_game() {
             self.keys_of_the_game(env, mc);
@@ -1300,7 +1314,7 @@ impl Runtime {
                 if visible {
                     let vk = self.resolve_virtual_key(wparam, lparam);
                     app!(self, on_key(vk, false, false, false));
-                    return (!is_for_the_window_too(vk), 0);
+                    return (!window_hears_the_end(), 0);
                 }
                 (false, 0)
             }
@@ -1331,7 +1345,7 @@ impl Runtime {
                         WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDBLCLK
                     );
                     app!(self, on_mouse_button(button, down, x_of(lparam), y_of(lparam)));
-                    return (true, 0);
+                    return (down || !window_hears_the_end(), 0);
                 }
                 let fast_buy = self.core.on("utilities.fastBuy");
                 failure::plant_inside(failure::entry::WINDOW_MESSAGE);

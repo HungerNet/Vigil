@@ -163,6 +163,7 @@ net/minecraft/client/multiplayer/ClientPacketListener
   getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/multiplayer/PlayerInfo;
   sendChat (Ljava/lang/String;)V
   sendCommand (Ljava/lang/String;)V
+  getCommands ()Lcom/mojang/brigadier/CommandDispatcher;
   scoreboard ()Lnet/minecraft/world/scores/Scoreboard;
 net/minecraft/client/multiplayer/PlayerInfo
   getLatency ()I

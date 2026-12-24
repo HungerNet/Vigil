@@ -71,6 +71,7 @@ net/minecraft/client/gui/screens/inventory/ContainerScreen gtw net/minecraft/cla
 net/minecraft/client/multiplayer/ClientLevel hif net/minecraft/class_638
   players ()Ljava/util/List; E method_18456
 net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_634
+  getCommands ()Lcom/mojang/brigadier/CommandDispatcher; t method_2886
   getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/multiplayer/PlayerInfo; a method_2871
   scoreboard ()Lnet/minecraft/world/scores/Scoreboard; C method_55823
   sendChat (Ljava/lang/String;)V c method_45729

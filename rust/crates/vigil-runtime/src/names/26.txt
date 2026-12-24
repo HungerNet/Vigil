@@ -147,9 +147,12 @@ net/minecraft/client/input/MouseButtonEvent net/minecraft/client/input/MouseButt
   button ()I button button button button button
   x ()D x x x x x
   y ()D y y y y y
+net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl - - - net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl
+  commandSuggestions ()Lnet/minecraft/commands/SuggestionBox; - - - commandSuggestions commandSuggestions
 net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel
   players ()Ljava/util/List; players players players players players
 net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener
+  getCommands ()Lcom/mojang/brigadier/CommandDispatcher; getCommands getCommands getCommands - -
   getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/multiplayer/PlayerInfo; getPlayerInfo getPlayerInfo getPlayerInfo getPlayerInfo getPlayerInfo
   scoreboard ()Lnet/minecraft/world/scores/Scoreboard; scoreboard scoreboard scoreboard scoreboard scoreboard
   sendChat (Ljava/lang/String;)V sendChat sendChat sendChat sendChat sendChat
@@ -201,6 +204,9 @@ net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resourc
 net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult
 net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager
   play (Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult; play play play play play
+net/minecraft/commands/CommandBox - - - net/minecraft/commands/CommandBox net/minecraft/commands/CommandBox
+  dispatcher Lcom/mojang/brigadier/CommandDispatcher; - - - dispatcher dispatcher
+net/minecraft/commands/SuggestionBox - - - net/minecraft/commands/SuggestionBox net/minecraft/commands/SuggestionBox
 net/minecraft/core/BlockPos net/minecraft/core/BlockPos net/minecraft/core/BlockPos net/minecraft/core/BlockPos net/minecraft/core/BlockPos net/minecraft/core/BlockPos
   <init> (III)V <init> <init> <init> <init> <init>
 net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture

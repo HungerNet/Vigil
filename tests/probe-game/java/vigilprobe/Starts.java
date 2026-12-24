@@ -18,7 +18,8 @@ public final class Starts {
             System.err.println("could not load Vigil.dll");
             System.exit(2);
         }
-        for (long until = System.currentTimeMillis() + 90000; Host.signals() == 0 && System.currentTimeMillis() < until;) {
+        // (Vigil waits 45 s for the game's thread and 45 s for its window; Vigil.exe gives it 120 s.)
+        for (long until = System.currentTimeMillis() + 110000; Host.signals() == 0 && System.currentTimeMillis() < until;) {
             Thread.sleep(20);
         }
         System.out.println("signals " + Host.signals() + ": " + Host.failReason().trim());

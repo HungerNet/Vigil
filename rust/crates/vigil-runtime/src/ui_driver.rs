@@ -514,8 +514,11 @@ mod tests {
         let mut pages = Pages(TestHost::new(Settings::new(b"test")));
         let lunar = RuntimeStatus { hosted: true, server: "mc.hypixel.net".into(), ..RuntimeStatus::default() };
         let forge = RuntimeStatus { other_game: Some("Forge".into()), ..lunar.clone() };
+        let new = RuntimeStatus { other_game: Some("Minecraft 26.2".into()), ..lunar.clone() };
         let mut answers = Vec::new();
-        for (status, game, support) in [(lunar, "Lunar Client", "tested"), (forge, "Forge", "should work")] {
+        for (status, game, support) in
+            [(lunar, "Lunar Client", "tested"), (forge, "Forge", "tested"), (new, "Minecraft 26.2", "should work")]
+        {
             pages.0.status = status.clone();
             let read = vigil_app::host::runtime_status(&mut pages);
             assert_eq!(read, status);

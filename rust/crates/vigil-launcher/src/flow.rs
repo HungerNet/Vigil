@@ -13,7 +13,7 @@
 
 use crate::guard::{self, RuntimeInfo, RuntimeMatch};
 use crate::install::version_order;
-use crate::{logfile, paths, sha256, sys, taskbar};
+use crate::{logfile, paths, sha256, sys, taskbar, watch};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -171,7 +171,7 @@ fn find_game_window(only_pid: u32) -> (sys::Handle, Option<String>) {
         if !score::is_game_class(&class) {
             return;
         }
-        let title = sys::window_text_a(hwnd);
+        let title = watch::title_of(hwnd, &class);
         // Another version is left alone. A title without one counts: the player started Vigil for it.
         if let Some(version) = score::other_version(&class, &title) {
             other = Some(version);

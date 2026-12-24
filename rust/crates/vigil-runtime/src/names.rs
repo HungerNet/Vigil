@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
@@ -39,7 +39,7 @@ pub enum Naming {
     Vanilla12111,
     /// 1.21.11 with Fabric.
     Fabric12111,
-    /// 1.21.11 with NeoForge: Vigil's own names.
+    /// 1.21.11 with NeoForge, Forge or Lunar Client: Vigil's own names.
     NeoForge12111,
     /// 26.1.2, with any loader or none.
     Mojang2612,
@@ -148,7 +148,22 @@ pub fn is_modern() -> bool {
     game() >= Game::V1_21_11
 }
 
-/// The game by its names, for the user; None: Lunar Client.
+/// Whether the window says that the game is Lunar Client. In 1.8.9 the names say it.
+static LUNAR: AtomicBool = AtomicBool::new(false);
+
+/// The game's window has this title.
+pub fn note_title(title: &[u8]) {
+    LUNAR.store(title.starts_with(b"Lunar Client"), Ordering::Relaxed);
+}
+
+/// The game, for the user; None: Lunar Client 1.8.9.
+pub fn game_for_the_user() -> Option<String> {
+    let game = other_game()?;
+    let lunar = LUNAR.load(Ordering::Relaxed) && is_modern();
+    Some(if lunar { format!("Lunar Client {}", self::game().version()) } else { game.into() })
+}
+
+/// The game by its names; None: Lunar Client 1.8.9.
 pub fn other_game() -> Option<&'static str> {
     match naming() {
         Naming::Readable => None,
@@ -156,7 +171,7 @@ pub fn other_game() -> Option<&'static str> {
         Naming::Forge => Some("Forge"),
         Naming::Vanilla12111 => Some("Vanilla 1.21.11"),
         Naming::Fabric12111 => Some("Fabric 1.21.11"),
-        Naming::NeoForge12111 => Some("NeoForge 1.21.11"),
+        Naming::NeoForge12111 => Some("Minecraft 1.21.11"), // NeoForge, Forge or Lunar Client
         Naming::Mojang2612 => Some("Minecraft 26.1.2"),
         Naming::Mojang262 => Some("Minecraft 26.2"),
         Naming::Mojang263 => Some("Minecraft 26.3"),
@@ -1054,7 +1069,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (193, 193));
+        assert_eq!((count(&vanilla), count(&fabric)), (194, 194));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1080,7 +1095,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [248, 247, 252, 252, 252]);
+        assert_eq!(each.collect::<Vec<_>>(), [249, 248, 253, 254, 254]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
@@ -1164,7 +1179,7 @@ mod tests {
     fn a_modern_game_says_which_version_it_is() {
         let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         for (found, says, then) in [
-            (Naming::NeoForge12111, "1.21.11", Some("NeoForge 1.21.11")),
+            (Naming::NeoForge12111, "1.21.11", Some("Minecraft 1.21.11")),
             (Naming::NeoForge12111, "26.1.2", Some("Minecraft 26.1.2")),
             (Naming::NeoForge12111, "26.2", Some("Minecraft 26.2")),
             (Naming::NeoForge12111, "26.3", Some("Minecraft 26.3")),
@@ -1181,6 +1196,10 @@ mod tests {
             set(found);
             assert_eq!(settle(says).then(other_game).flatten(), then, "{found:?} {says}");
             assert!(then.is_none() || game().version() == says);
+            assert_eq!(game_for_the_user().as_deref(), other_game());
+            note_title(b"Lunar Client 1.21.11 (84735bf/canary)");
+            assert!(then.is_none() || game_for_the_user() == Some(format!("Lunar Client {says}")));
+            note_title(b"Minecraft 1.21.11");
         }
         set(Naming::Readable);
         assert!(!settle("1.8.9") && !is_modern() && other_game().is_none());

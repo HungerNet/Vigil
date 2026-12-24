@@ -199,9 +199,11 @@ class Play:
     def game_draws(self) -> bool:
         return "the game draws Vigil's picture" in self.log("runtime.log")
 
-    def connect(self, exe: Path) -> None:
-        """Vigil.exe is started beside the first game, which shows its first page."""
+    def connect(self, exe: Path, title: str | None) -> None:
+        """Vigil.exe is started beside the first game, which shows its first page. `title`: as mods change the window's."""
         import play_1_8_9 as old
+        if title:
+            windows.rename(self.one.window(), title)
         launcher = subprocess.Popen([str(exe)], env={**os.environ, "VIGIL_DATA_DIR": str(self.one.data)})
         old.wait("Vigil.exe shows its window", lambda: old.window_of(launcher.pid), 30)
         time.sleep(2)
@@ -250,6 +252,8 @@ class Play:
 
     def menu(self) -> None:
         window, by_key = self.one.window(), self.by_key()
+        if hasattr(windows, "front"):
+            print(f"  its window is {'' if windows.front(window) else 'not '}in front")
         screen = self.open_menu()
         self.shot("menu")
         self.check("Vigil" in screen, f"{'its key' if by_key else '/vigil'} opens the menu ({screen})")
@@ -267,6 +271,29 @@ class Play:
             if screen == "screen none":
                 break
         self.check(screen == "screen none", f"Escape closes it ({screen})")
+        # /vigil is among the commands that the chat suggests, with what it knows.
+        some, parts = (self.one.ask(f"suggest {typed}", "suggested") for typed in ("vig", "vigil "))
+        self.check("vigil" in some and "status" in parts, f"the chat suggests /vigil ({some}; {parts})")
+        self.one.order("chat /vi")
+        time.sleep(0.4)
+        windows.text(window, "g")  # (The game shows its suggestions once something is typed.)
+        time.sleep(0.6)
+        self.shot("suggest")
+        self.one.order("close")
+        if hasattr(windows, "size"):
+            self.open_menu()
+            sizes = [windows.size(window)]
+            for _ in range(4):  # (Fullscreen and back, twice: the first time was never the hard one.)
+                windows.key(window, 0x7A)
+                time.sleep(2.5)
+                sizes.append(windows.size(self.one.window()))
+            right = sizes[0] == sizes[2] == sizes[4] and sizes[1] == sizes[3] != sizes[0]
+            self.check(right, f"F11 with the menu open changes the window each time ({', '.join(f'{x} x {y}' for x, y in sizes)})")
+            for _ in range(3):
+                windows.key(self.one.window(), 0x1B)
+                time.sleep(0.6)
+                if self.one.ask("screen", "screen") == "screen none":
+                    break
         if by_key:
             # Entered in the chat, where Vigil has its own in place of the game's: no server sees it.
             self.one.order("chat /vigil")
@@ -281,6 +308,16 @@ class Play:
                     break
                 windows.key(window, 0x1B)
                 time.sleep(0.6)
+
+    def lost_task(self) -> None:
+        """The game throws Vigil's waiting task away, as when the player leaves a server. Vigil sends another one."""
+        self.one.order("drop")
+        end, line = time.monotonic() + 30, "it gets another one"
+        while line not in self.log("runtime.log") and time.monotonic() < end:
+            time.sleep(1)
+        time.sleep(12)
+        lines = self.log("runtime.log").count(line)
+        self.check(lines == 1, f"a task that the game threw away is sent again, and that one is run ({lines} sent again)")
 
     def honest(self, only: list[str]) -> None:
         run = "bot free 7 turn=1.6 hold=up,sprint pulse=jump:24:48"
@@ -467,6 +504,9 @@ class Play:
             print(f"  {(time.monotonic() - began) / 60:5.1f} min  with Vigil {with_[0] / 1024:.1f} MB, {with_[1]} objects, {with_[2]} handles"
                   f"  |  without {without[0] / 1024:.1f} MB, {without[1]} objects, {without[2]} handles", flush=True)
         # (Whatever is made at the first use is there after a third of the time.)
+        for line in self.log("runtime.log").splitlines():
+            if "time per frame" in line:
+                print("  " + line)
         third = len(rows) // 3
         if not third:
             return self.check(False, "long enough to say something")
@@ -519,6 +559,7 @@ def main() -> int:
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java", help="the one that get.py brought, or the one on the path")
     ap.add_argument("--javac", default="javac", help="of Java 21 or later, not later than the one that runs the game")
+    ap.add_argument("--title", help="with --exe: what the game's window is called when Vigil.exe looks for it")
     ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
     ap.add_argument("--game-draws", action="store_true", help="26 and later: the game draws Vigil's picture, also where it has OpenGL")
     ap.add_argument("--game-input", action="store_true", help="26 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
@@ -551,6 +592,8 @@ def main() -> int:
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "velocity")}}
     extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
+    if args.long:
+        extra["VIGIL_TIME_FRAMES"] = "1"
     if args.game_input:
         extra["VIGIL_INPUT_FROM_GAME"] = "1"
     if args.game_input or sys.platform != "win32":
@@ -582,7 +625,7 @@ def main() -> int:
         one = play.one = start(1)
         if args.exe:  # which has one game to choose from
             one.wait_for("ready", 120)
-            play.connect(args.exe.resolve())
+            play.connect(args.exe.resolve(), args.title)
             play.two = start(2)
         else:
             play.two = start(2)
@@ -592,6 +635,7 @@ def main() -> int:
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
         play.names(args.dll and args.dll.resolve(), args.game_draws)
         play.menu()
+        play.lost_task()
         if args.long:
             play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd.exe"))
         else:

@@ -39,6 +39,7 @@ impl Runtime for Joined {
     }
 
     fn initialize(&self, window: usize) -> bool {
+        vigil_runtime::names::note_title(&vigil_platform::sys::window_text(window as _));
         entries::initialize(window)
     }
 

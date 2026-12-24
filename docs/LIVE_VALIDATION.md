@@ -65,8 +65,8 @@ item without guessing.
 | L37 | Vigil in Vanilla 1.8.9 and in Forge 1.8.9 (§6.18; N7 of docs/plans/GAME_PROFILES.md) | 1.0-dev.40 | Passed on 2026-12-23 (1.0-dev.41) | GitHub plays both by itself with a server of its own (`tests/real-game/play_1_8_9.py`); Hypixel and a real graphics card are first used here. Until it passes, Vigil says "should work" there |
 | L38 | Detection after the three corrections: players without a team, landings between two positions, positions that come late (§6.19) | 1.0-dev.41 | Passed on 2026-12-23 (1.0-dev.41) | Compared with the C++ engine's results only with the corrections switched off (`Engine::set_careful`); GitHub plays Vanilla and Forge 1.8.9 with cheating and honest bots. Hypixel's rhythm is first met here |
 | L39 | Vigil in Minecraft 1.21.11: Vanilla, Fabric, NeoForge (§6.20; M6 of docs/plans/MC_1_21_11.md) | 1.0-dev.42 | Open | GitHub plays all three by itself with two clients of its own (`tests/real-game/play.py`); Hypixel, Lunar Client's 1.21.11 and a real graphics card are first used here. The checks are on trial until recordings of honest play are clean |
-| L40 | Vigil in Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1: Vanilla, Fabric, NeoForge, Forge (§6.21; docs/plans/MC_26.md) | 1.0-dev.43 | Open | GitHub plays them by itself (`tests/real-game/play.py`), without a graphics card: a game that draws with Vulkan is first met here |
-| L41 | The Vigil mod (§6.22; docs/plans/MOD.md) | 1.0-dev.44 | Open | GitHub plays it in Fabric, NeoForge and Forge, on Windows and Linux (`tests/real-game/play.py --mod`), without a graphics card and without other mods |
+| L40 | Vigil in Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1: Vanilla, Fabric, NeoForge, Forge (§6.21; docs/plans/MC_26.md) | 1.0-dev.43 | Passed on 2026-12-23 in 26.4.1 (Fabric, Vulkan), but for F11 with the menu open: corrected in 1.0-dev.45 | GitHub plays them by itself (`tests/real-game/play.py`), without a graphics card: a game that draws with Vulkan is first met here |
+| L41 | The Vigil mod (§6.22; docs/plans/MOD.md) | 1.0-dev.44 | Passed on 2026-12-23 in Fabric 26.4.1, but for the match: open | GitHub plays it in Fabric, NeoForge and Forge, on Windows and Linux (`tests/real-game/play.py --mod`), without a graphics card and without other mods |
 
 **Note on L28 and L29 (found in the P9 audit, P9_PLAN G4).** The "at game close" `runtime.log` lines
 those items list ("engine host: runtime queries: …" and "the Rust engine stopped with the game …")
@@ -725,7 +725,8 @@ One match on Hypixel in Vanilla, Fabric or NeoForge 1.21.11, about ten minutes. 
 
 **Pass:** everything is there and in the right place, and honest players have little or no evidence.
 
-**Result:** not run yet.
+**Result:** open for Hypixel. On 2026-12-23 1.0-dev.45 ran in Lunar Client 1.21.11 (without Fabric, OpenGL, AMD), in a world of its own: named "Lunar Client 1.21.11", client pump 49 a second and again after leaving the world and joining it (the log says that the game threw Vigil's task away),
+no issues in Status, F11 both ways and Alt+F4 with the menu open, `/vigil` and its words suggested.
 
 ### 6.21 Minecraft 26 (L40, docs/plans/MC_26.md)
 
@@ -738,7 +739,9 @@ As §6.20, in 26.4.1 if possible. What is new there and was not seen on a real g
 
 **Pass:** as in 1.21.11, with Vulkan too.
 
-**Result:** not run yet.
+**Result:** 2026-12-23, 1.0-dev.43, 26.4.1 with Fabric and Vulkan, one full match on Hypixel: colours, sharpness, search field, highlight, resizing, Alt+F4
+and speed are right, and the evidence looked good. Two faults, corrected in 1.0-dev.45: with the menu open F11 worked only once, and a game whose window
+a mod had renamed was not found. **To try again there:** both of these.
 
 ### 6.22 The Vigil mod (L41, docs/plans/MOD.md)
 
@@ -753,4 +756,5 @@ In the game and with the loader that you would normally use, best with your usua
 
 **Pass:** each step does what it says.
 
-**Result:** not run yet.
+**Result:** on 2026-12-23 (1.0-dev.44, Fabric 26.4.1 with Sodium, Fabric API, Mod Menu and Placeholder API) everything but the match: no issues.
+The chat did not suggest `/vigil`: added in 1.0-dev.45. Open: step 3.

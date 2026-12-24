@@ -4,7 +4,7 @@
 //! What Vigil prints it still writes in the old way: a text with § codes, and an alert as the JSON of a 1.8.9 chat line. The game of today
 //! draws the codes as well; the JSON is taken apart here ([`Client::print_alert`]).
 
-use super::ids::{Find, bindings, int, object, text};
+use super::ids::{Find, bindings, int, object, static_object, text};
 use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::BindingReport;
 use crate::log;
@@ -28,6 +28,35 @@ bindings! {
         method send_chat = c"sendChat" c"(Ljava/lang/String;)V";
         method send_command = c"sendCommand" c"(Ljava/lang/String;)V";
         method scoreboard = c"scoreboard" c"()Lnet/minecraft/world/scores/Scoreboard;";
+        method commands = c"getCommands" c"()Lcom/mojang/brigadier/CommandDispatcher;" [before V26_4];
+    }
+    c"net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl" {
+        method command_box = c"commandSuggestions" c"()Lnet/minecraft/commands/SuggestionBox;" [since V26_4];
+    }
+    c"net/minecraft/commands/CommandBox" {
+        field boxed_commands = c"dispatcher" c"Lcom/mojang/brigadier/CommandDispatcher;" [since V26_4];
+    }
+    c"com/mojang/brigadier/CommandDispatcher" {
+        method root = c"getRoot" c"()Lcom/mojang/brigadier/tree/RootCommandNode;";
+        method register = c"register" c"(Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;)Lcom/mojang/brigadier/tree/LiteralCommandNode;";
+    }
+    c"com/mojang/brigadier/tree/CommandNode" {
+        method command_named = c"getChild" c"(Ljava/lang/String;)Lcom/mojang/brigadier/tree/CommandNode;";
+    }
+    c"com/mojang/brigadier/builder/LiteralArgumentBuilder" {
+        class word;
+        static_method new_word = c"literal" c"(Ljava/lang/String;)Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;";
+    }
+    c"com/mojang/brigadier/builder/RequiredArgumentBuilder" {
+        class value;
+        static_method new_value = c"argument" c"(Ljava/lang/String;Lcom/mojang/brigadier/arguments/ArgumentType;)Lcom/mojang/brigadier/builder/RequiredArgumentBuilder;";
+    }
+    c"com/mojang/brigadier/builder/ArgumentBuilder" {
+        method then = c"then" c"(Lcom/mojang/brigadier/builder/ArgumentBuilder;)Lcom/mojang/brigadier/builder/ArgumentBuilder;";
+    }
+    c"com/mojang/brigadier/arguments/StringArgumentType" {
+        class any_text;
+        static_method new_any_text = c"greedyString" c"()Lcom/mojang/brigadier/arguments/StringArgumentType;";
     }
     c"net/minecraft/world/scores/Scoreboard" {
         method displayed = c"getDisplayObjective" c"(Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective;";
@@ -350,6 +379,44 @@ impl Client {
             Obj::NULL
         });
         sent
+    }
+
+    /// Puts `/vigil` among the commands that the chat suggests, unless it is there: the server sends that list, and a new one replaces it. The
+    /// list is only for typing: nothing about it goes to the server.
+    pub fn offer_command(&self, env: &dyn Jni, mc: Obj) {
+        let d = &self.ids;
+        framed(env, 48, || {
+            let connection = object(env, mc, d.connection, &[]);
+            let commands = if d.commands.is_null() {
+                Client::field(env, object(env, connection, d.command_box, &[]), d.boxed_commands)
+            } else {
+                object(env, connection, d.commands, &[])
+            };
+            let root = object(env, commands, d.root, &[]);
+            if root.is_null() || d.command_named.is_null() {
+                return Obj::NULL;
+            }
+            let word =
+                |name: &str| static_object(env, d.word, d.new_word, &[Arg::L(env.new_string_utf(name.as_bytes()))]);
+            let there = env.call_object_method(root, d.command_named, &[Arg::L(env.new_string_utf(b"vigil"))]);
+            if jni_failed(env) || !there.is_null() {
+                return Obj::NULL;
+            }
+            let mut vigil = word("vigil");
+            let any_text = static_object(env, d.any_text, d.new_any_text, &[]);
+            let player = [Arg::L(env.new_string_utf(b"player")), Arg::L(any_text)];
+            let player = if any_text.is_null() { any_text } else { static_object(env, d.value, d.new_value, &player) };
+            // What `Core::run_command` knows, and a player's name, or the chat would show it in red.
+            for part in ["help", "reset", "search", "status"].map(word).into_iter().chain([player]) {
+                if !part.is_null() {
+                    vigil = object(env, vigil, d.then, &[Arg::L(part)]);
+                }
+            }
+            if !vigil.is_null() {
+                object(env, commands, d.register, &[Arg::L(vigil)]);
+            }
+            Obj::NULL
+        });
     }
 
     /// Into what the arrow keys bring back in the chat.

@@ -5,7 +5,7 @@ use crate::flow::{self, Env, Shared};
 use crate::install::{self, Installed, Places};
 use crate::sys::tray::{Item, Owner, TrayIcon};
 use crate::update::{Memory, Regular, Source};
-use crate::watch::{Process, Watch, Window};
+use crate::watch::{self, Process, Watch, Window};
 use crate::{logfile, sys};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -141,7 +141,8 @@ impl Background {
             }
             let pid = sys::window_pid(hwnd);
             if self.only.as_ref().is_none_or(|only| only.contains(&pid)) {
-                all.push(Window { pid, class, title: sys::window_text_a(hwnd) });
+                let title = watch::title_of(hwnd, &class);
+                all.push(Window { pid, class, title });
             }
         });
         all
