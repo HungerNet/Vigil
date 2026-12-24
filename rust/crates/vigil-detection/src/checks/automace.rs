@@ -64,14 +64,16 @@ fn shown(t: &PlayerTrack, hit: Tick) -> Option<i32> {
 }
 
 /// How long after `down`, the first tick without the shield, the mace of the one whose axe took it down hurt the victim. None when there was no
-/// shield against this attacker, when it was not their axe, when nothing followed, or when not every tick there was seen.
+/// shield against this attacker, when it was not their axe, when nothing followed, or when the ticks from there to the hit were not all seen.
 ///
 /// The game tells nobody of that hit: the blocked one begins the victim's half second of protection, in which a harder blow hurts without the
 /// news of a hit. What everybody sees is the shield, what is in the hands, and the victim's health.
 fn after_axe(attacker: &PlayerTrack, victim: &PlayerTrack, down: Tick) -> Option<Tick> {
     let seen = |t: &PlayerTrack, tick: Tick| t.exactly_at(tick);
     let up = |tick: Tick| seen(victim, tick).map(|k| victim.back(k).blocking);
-    if up(down) != Some(false) || (down - GUARDED..down).any(|tick| up(tick) != Some(true)) {
+    // (On a slow computer not every tick is seen. None of those before may show them without it.)
+    let guarded = up(down - 1) == Some(true) && (down - GUARDED..down).all(|tick| up(tick) != Some(false));
+    if up(down) != Some(false) || !guarded {
         return None;
     }
     let holds = |what: i32, tick: Tick| seen(attacker, tick).is_some_and(|k| attacker.back(k).held_item == what);
