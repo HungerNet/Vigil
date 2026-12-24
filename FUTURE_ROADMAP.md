@@ -57,9 +57,9 @@ the server.
   Velocity, and gives several of the new checks their base. The largest gain here. (A server that is itself a 1.8 does not say it; what Hypixel sends to a newer
   game is to be looked up in a recording.)
 * **Compared with the others.** Servers change knockback and speed. If everyone on a server is pushed half as far, nobody there is cheating. Velocity and Speed
-  get a second look: is this player different from the rest?
+  get a second look: is this player different from the rest? **Velocity does on `next-checks`**, for newer versions, once three others were hit there.
 * **Recorded positions counted by time, not by number.** Velocity went wrong with that on slow computers (found on 2026-12-24); this is corrected in the
-  current roadmap, and the others are looked through.
+  current roadmap. The others were looked through on the same day: they go by time already.
 * **AutoClicker** for modern combat: not clicks a second, but how exactly each hit falls on the end of the pause.
 * **NoSlow and FastEat** by the item's own times, which the modern game knows.
 * Recordings of honest play for each set of rules, replayed with every change.

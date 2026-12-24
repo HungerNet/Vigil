@@ -777,7 +777,20 @@ fn flies(
     below: Below,
     more: impl Fn(i32, &mut PlayerFrame, &mut Body),
 ) -> [i32; 3] {
+    // On a computer that is too slow as well, where Vigil sees every second tick.
+    let found = [1, 2].map(|sees_one_in| flies_seen(sees_one_in, ahead, &y, below, &more));
+    std::array::from_fn(|i| found[0][i] + found[1][i])
+}
+
+fn flies_seen(
+    sees_one_in: i64,
+    ahead: f64,
+    y: &impl Fn(i32) -> f64,
+    below: Below,
+    more: &impl Fn(i32, &mut PlayerFrame, &mut Body),
+) -> [i32; 3] {
     let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.sees_one_in = sees_one_in;
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
     observer(&mut w);
     let who = w.add(Sim::new(2, "Flier"));
