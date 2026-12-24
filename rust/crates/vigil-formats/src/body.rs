@@ -21,6 +21,8 @@ pub struct Body {
     pub hurt_by: HurtBy,
     /// That hit was the blow of a mace after a fall.
     pub smashed: bool,
+    /// The marks of a critical hit fly around this player (for three ticks after one).
+    pub critical: bool,
     pub totems: Totems,
     pub below: Below,
     /// The game says that this player may fly: neither in survival nor in adventure mode.
@@ -64,14 +66,19 @@ pub enum Below {
 }
 
 impl Body {
-    /// What is only said when there is something to say: the totems, what is below, who may fly, and the blow of a mace.
+    /// What is only said when there is something to say: the totems, what is below, who may fly, the blow of a mace, and a
+    /// critical hit.
     pub(crate) fn more(&self) -> u8 {
         let below = match self.below {
             Below::Something => 0,
             Below::Nothing => 1,
             Below::Liquid => 2,
         };
-        self.totems.bits() | below << 3 | u8::from(self.may_fly) << 5 | u8::from(self.smashed) << 6
+        self.totems.bits()
+            | below << 3
+            | u8::from(self.may_fly) << 5
+            | u8::from(self.smashed) << 6
+            | u8::from(self.critical) << 7
     }
 
     pub(crate) fn with_more(self, more: u8) -> Body {
@@ -80,7 +87,8 @@ impl Body {
             2 => Below::Liquid,
             _ => Below::Something,
         };
-        Body { totems: Totems::of(more), below, may_fly: more >> 5 & 1 != 0, smashed: more >> 6 & 1 != 0, ..self }
+        let has = |bit: u8| more >> bit & 1 != 0;
+        Body { totems: Totems::of(more), below, may_fly: has(5), smashed: has(6), critical: has(7), ..self }
     }
 }
 
@@ -153,6 +161,7 @@ impl Body {
             launched,
             hurt_by,
             smashed: false,
+            critical: false,
             totems: Totems::default(),
             below: Below::default(),
             may_fly: false,
@@ -222,6 +231,7 @@ mod tests {
             launched: false,
             hurt_by: HurtBy::Unsaid,
             smashed: false,
+            critical: false,
             totems: Totems::default(),
             below: Below::Something,
             may_fly: false,
@@ -243,7 +253,7 @@ mod tests {
         };
         let bodies =
             vec![(42, usual), (-7, gliding), (8, Body { hurt_by: HurtBy::NoMelee, below: Below::Liquid, ..usual })];
-        for more in (0..128).filter(|m| m >> 3 & 3 != 3) {
+        for more in (0..=255).filter(|m| m >> 3 & 3 != 3) {
             assert_eq!(usual.with_more(more).more(), more);
         }
         assert_eq!(decode(&encode(&bodies)), Ok(bodies.clone()));

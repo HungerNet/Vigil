@@ -29,6 +29,8 @@ pub struct Crowd {
     hits: VecDeque<(i32, Moved)>,
     /// How fast a player ran, as a part of what Minecraft allows them.
     runs: VecDeque<(i32, f64)>,
+    /// Critical hits, and whether their owner stayed on the ground.
+    criticals: VecDeque<(i32, bool)>,
 }
 
 fn remember<T>(all: &mut VecDeque<T>, one: T, most: usize) {
@@ -60,6 +62,7 @@ impl Crowd {
     pub fn clear(&mut self) {
         self.hits.clear();
         self.runs.clear();
+        self.criticals.clear();
     }
 
     pub fn add(&mut self, who: i32, moved: Moved) {
@@ -68,6 +71,17 @@ impl Crowd {
 
     pub fn ran(&mut self, who: i32, pace: f64) {
         remember(&mut self.runs, (who, pace), RUNS_REMEMBERED);
+    }
+
+    pub fn critical(&mut self, who: i32, flat: bool) {
+        remember(&mut self.criticals, (who, flat), REMEMBERED);
+    }
+
+    /// Whether most of the others than `who` land critical hits from the ground: then it is the server that makes them so.
+    pub fn criticals_from_the_ground(&self, who: i32) -> bool {
+        let each = of_each(&self.criticals, who, HITS_EACH, OFTEN);
+        let flat = each.iter().filter(|of| of.iter().filter(|flat| **flat).count() * 2 > of.len()).count();
+        each.len() >= OTHERS && flat * 2 > each.len()
     }
 
     /// How fast the others than `who` usually are when they are fast, as a part of what Minecraft allows; 1 while too few of them ran, and
@@ -124,6 +138,20 @@ mod tests {
         assert_eq!(c.others(5), None, "long ago");
         c.clear();
         assert_eq!(c.others(9), None);
+    }
+
+    #[test]
+    fn a_server_may_make_every_hit_critical() {
+        let mut c = Crowd::default();
+        let hits = |c: &mut Crowd, who: i32, flat: &[bool]| flat.iter().for_each(|f| c.critical(who, *f));
+        hits(&mut c, 1, &[true; 9]);
+        hits(&mut c, 2, &[true; 9]);
+        assert!(!c.criticals_from_the_ground(9), "two of them say nothing");
+        hits(&mut c, 3, &[false, true]);
+        assert!(c.criticals_from_the_ground(9));
+        assert!(!c.criticals_from_the_ground(1), "nobody is compared with themselves");
+        hits(&mut c, 4, &[false; 3]);
+        assert!(!c.criticals_from_the_ground(9), "half of them");
     }
 
     #[test]

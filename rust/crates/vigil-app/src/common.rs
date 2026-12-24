@@ -82,6 +82,7 @@ pub fn check_icon(id: &str) -> Icon {
         "fly" => Icon::TrendUp,
         "automace" => Icon::Bolt,
         "nuker" => Icon::Layers,
+        "criticals" => Icon::Spark,
         "speed" => Icon::Speed,
         "bhop" => Icon::BHop,
         "noslow" => Icon::NoSlow,

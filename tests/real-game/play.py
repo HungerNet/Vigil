@@ -537,6 +537,12 @@ class Play:
         self.totems("totems by software", 14, 0.06, "autototem")
         self.maces("mace by hand", 7, True, None)
         self.maces("mace by software", 12, False, "automace")
+        for name, bot, wanted in [("critical hits", "jumpcrits", None), ("critical hits without a jump", "crits", "criticals")]:
+            self.place(2)
+            self.journal()
+            answer = self.two.ask(f"bot {bot} 14", "bot", 60)
+            time.sleep(0.5)
+            self.report(name, answer, wanted)
         for name, bot, wanted in [("digging", "digger", None), ("digging without looking", "nuker", "nuker"), ("digging through", "tunnel", "nuker")]:
             self.floor("dirt", 5)
             self.place(6)
@@ -686,7 +692,7 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

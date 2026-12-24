@@ -20,6 +20,7 @@ bindings! {
         field player = c"player" c"Lnet/minecraft/client/player/LocalPlayer;";
         method connection = c"getConnection" c"()Lnet/minecraft/client/multiplayer/ClientPacketListener;";
         method texture_manager = c"getTextureManager" c"()Lnet/minecraft/client/renderer/texture/TextureManager;";
+        field particle_engine = c"particleEngine" c"Lnet/minecraft/client/particle/ParticleEngine;";
         field level_renderer = c"levelRenderer" c"Lnet/minecraft/client/renderer/LevelRenderer;";
     }
     c"net/minecraft/client/multiplayer/ClientLevel" {
@@ -28,6 +29,16 @@ bindings! {
     }
     c"net/minecraft/client/renderer/LevelRenderer" {
         field mined = c"destroyingBlocks" c"Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;" [before V26_2];
+    }
+    c"net/minecraft/client/particle/ParticleEngine" {
+        field emitters = c"trackingEmitters" c"Ljava/util/Queue;";
+    }
+    c"net/minecraft/client/particle/TrackingEmitter" {
+        field emits_around = c"entity" c"Lnet/minecraft/world/entity/Entity;";
+        field emits = c"particleType" c"Lnet/minecraft/core/particles/ParticleOptions;";
+    }
+    c"net/minecraft/core/particles/ParticleTypes" {
+        value critical = c"CRIT" c"Lnet/minecraft/core/particles/SimpleParticleType;";
     }
     c"net/minecraft/server/level/BlockDestructionProgress" {
         method miner = c"getId" c"()I";
@@ -322,6 +333,8 @@ pub struct Reader {
     bodies: Vec<(i32, Body)>,
     /// The blocks that are being broken, by who does it.
     mining: BTreeMap<i32, Mining>,
+    /// Around whom the marks of a critical hit fly.
+    critical: Vec<i32>,
     attack_speed: Option<f64>,
     /// By the block's place: what is there, and since which tick that is known.
     around: HashMap<(i32, i32, i32), (i32, i64)>,
@@ -353,6 +366,7 @@ impl Reader {
             spawns: Vec::new(),
             bodies: Vec::new(),
             mining: BTreeMap::new(),
+            critical: Vec::new(),
             attack_speed: None,
             around: HashMap::new(),
             items: HashMap::new(),
@@ -825,6 +839,38 @@ impl Reader {
         below
     }
 
+    /// Who was hit critically just now: the server tells it to everybody near, and the game lets marks fly around them for three ticks.
+    fn who_was_hit_critically(&mut self, env: &dyn Jni, mc: Obj) {
+        self.critical.clear();
+        let d = &self.ids;
+        if d.particle_engine.is_null() || d.emitters.is_null() || d.emits.is_null() || d.emits_around.is_null() {
+            return;
+        }
+        let engine = env.get_object_field(mc, d.particle_engine);
+        let emitters = if engine.is_null() { Obj::NULL } else { env.get_object_field(engine, d.emitters) };
+        if !emitters.is_null() && int(env, emitters, d.size, &[]).unwrap_or(0) > 0 && env.push_local_frame(64) == 0 {
+            let all = object(env, emitters, d.to_array, &[]);
+            for i in 0..if all.is_null() { 0 } else { env.get_array_length(all).min(256) } {
+                let one = env.get_object_array_element(all, i);
+                let emits = if one.is_null() { Obj::NULL } else { env.get_object_field(one, d.emits) };
+                if !emits.is_null() && env.is_same_object(emits, d.critical) {
+                    let who = env.get_object_field(one, d.emits_around);
+                    self.critical.extend(int(env, who, d.entity_id, &[]));
+                    env.delete_local_ref(who);
+                }
+                for local in [emits, one] {
+                    env.delete_local_ref(local);
+                }
+            }
+            jni_failed(env);
+            env.pop_local_frame(Obj::NULL);
+        }
+        jni_failed(env);
+        for local in [emitters, engine] {
+            env.delete_local_ref(local);
+        }
+    }
+
     /// Who breaks which block, as the server tells it to everybody else.
     fn who_mines(&mut self, env: &dyn Jni, mc: Obj, level: Obj) {
         let before = std::mem::take(&mut self.mining);
@@ -988,7 +1034,8 @@ impl Reader {
         let totems = self.totems(env, e, &f);
         let below = if self.signals.blocks { self.below(env, level, &f) } else { Below::Something };
         let mining = self.mining.get(&f.entity_id).copied();
-        let body = Body { totems, below, may_fly, mining, ..self.body(env, e, &f) };
+        let critical = self.critical.contains(&f.entity_id);
+        let body = Body { totems, below, may_fly, mining, critical, ..self.body(env, e, &f) };
         self.bodies.push((f.entity_id, body));
         f
     }
@@ -1024,6 +1071,7 @@ impl Reader {
             launched: yes(env, e, d.gliding) || yes(env, e, d.spinning) || lunges,
             hurt_by,
             smashed,
+            critical: false,
             totems: Totems::default(),
             below: Below::Something,
             may_fly: false,
@@ -1137,6 +1185,7 @@ impl Reader {
             self.local_team = self.team(env, me);
         }
         self.who_mines(env, mc, level);
+        self.who_was_hit_critically(env, mc);
         let connection = object(env, mc, self.ids.connection, &[]);
         let players = object(env, level, self.ids.players, &[]);
         for i in 0..int(env, players, self.ids.size, &[]).unwrap_or(0).min(256) {

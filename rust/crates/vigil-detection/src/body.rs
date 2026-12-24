@@ -19,6 +19,7 @@ pub fn of_1_8_9(f: &PlayerFrame) -> Body {
         launched: false,
         hurt_by: HurtBy::Unsaid,
         smashed: false,
+        critical: false,
         totems: Totems::default(),
         below: Below::Something,
         may_fly: false,

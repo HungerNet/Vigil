@@ -963,13 +963,64 @@ fn nuker() {
     assert_eq!(breaks(180.0, &|_, _, m, _| m.stage = 4), [0, 0]);
 }
 
+/// Somebody hits another every two seconds and is `height(tick since the hit)` above the ground around it; a third player stands or hops beside
+/// them in the same way as `other` says. Everybody whom somebody hits is hit critically, by `everybody` else as well.
+fn critical_hits(height: fn(i32) -> f64, other: fn(i32) -> f64, marks: bool, sees_one_in: i64) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
+    observer(&mut w);
+    w.sees_one_in = sees_one_in;
+    let (who, target) = (w.add(Sim::new(2, "Hitter")), w.add(Sim::new(3, "Target")));
+    let beside = w.add(Sim::new(4, "Beside"));
+    w[target].set_pos(v3(0.0, 64.0, 2.5));
+    (0..100).for_each(|_| w.frame());
+    for _ in 0..6 {
+        for t in 0..40 {
+            let since = t - 20;
+            // (The server tells of others every second tick.)
+            let told = since & !1;
+            w[who].set_pos(v3(0.0, 64.0 + height(told), 0.0));
+            w[beside].set_pos(v3(2.0, 64.0 + other(told), 2.5));
+            w[target].f.hurt_time = if (0..10).contains(&since) { 10 - since } else { 0 };
+            let hurt_by = if (0..3).contains(&since) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+            let critical = marks && (0..3).contains(&since);
+            w.engine.set_bodies(vec![(3, Body { hurt_by, critical, ..body::of_1_8_9(&w[target].f) })]);
+            w.frame();
+        }
+    }
+    w.evidence(who, "criticals")
+}
+
+#[test]
+fn criticals() {
+    let still = |_: i32| 0.0;
+    // A jump, whose fall begins two ticks before the hit.
+    let jump = |t: i32| {
+        [0.42, 0.75, 1.0, 1.17, 1.25, 1.25, 1.18, 1.02, 0.79, 0.49, 0.12].get((t + 8) as usize).copied().unwrap_or(0.0)
+    };
+    // Off a low step, and hit in the first tick of the fall.
+    let step = |t: i32| if t < 0 { 0.5 } else { 0.0 };
+    // Under a block right above the head.
+    let low = |t: i32| if (-2..0).contains(&t) { 0.12 } else { 0.0 };
+    assert_eq!(critical_hits(still, still, true, 1), 6, "software");
+    assert_eq!(critical_hits(|t| if t == 0 { 0.001 } else { 0.0 }, still, true, 1), 6, "a hop that nobody makes");
+    for seen in [1, 2] {
+        assert_eq!(critical_hits(jump, still, true, seen), 0);
+        assert_eq!(critical_hits(step, still, true, seen), 0);
+        assert_eq!(critical_hits(low, still, true, 1), 0);
+        assert_eq!(critical_hits(still, still, false, seen), 0, "not critical");
+        assert_eq!(critical_hits(still, jump, true, seen), 0, "it may have been the other one's");
+    }
+    assert_eq!(critical_hits(still, still, true, 4), 0, "not enough was seen");
+}
+
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
     let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
     assert_eq!(old.len(), 11);
-    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem", "fly", "automace", "nuker"][..]));
+    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem", "fly", "automace", "nuker", "criticals"][..]));
 }
 
 #[test]

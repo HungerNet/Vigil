@@ -867,6 +867,7 @@ impl Engine {
                 }
                 Action::Hit { who, moved } => self.crowd.add(who, moved),
                 Action::Ran { who, pace } => self.crowd.ran(who, pace),
+                Action::Critical { who, flat } => self.crowd.critical(who, flat),
                 Action::Debug { subject_name, line } => self.debug(i, &subject_name, line),
             }
         }

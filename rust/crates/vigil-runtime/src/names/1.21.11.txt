@@ -78,6 +78,7 @@ net/minecraft/client/Minecraft gfj net/minecraft/class_310
   level Lnet/minecraft/client/multiplayer/ClientLevel; r field_1687
   levelRenderer Lnet/minecraft/client/renderer/LevelRenderer; e field_1769
   options Lnet/minecraft/client/Options; k field_1690
+  particleEngine Lnet/minecraft/client/particle/ParticleEngine; f field_1713
   player Lnet/minecraft/client/player/LocalPlayer; s field_1724
   screen Lnet/minecraft/client/gui/screens/Screen; x field_1755
   setScreen (Lnet/minecraft/client/gui/screens/Screen;)V a method_1507
@@ -169,6 +170,11 @@ net/minecraft/client/multiplayer/PlayerInfo hiq net/minecraft/class_640
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component; i method_2971
 net/minecraft/client/multiplayer/ServerData hit net/minecraft/class_642
   ip Ljava/lang/String; b field_3761
+net/minecraft/client/particle/ParticleEngine hls net/minecraft/class_702
+  trackingEmitters Ljava/util/Queue; d field_3837
+net/minecraft/client/particle/TrackingEmitter hmu net/minecraft/class_733
+  entity Lnet/minecraft/world/entity/Entity; a field_3894
+  particleType Lnet/minecraft/core/particles/ParticleOptions; d field_3893
 net/minecraft/client/player/LocalPlayer hnh net/minecraft/class_746
 net/minecraft/client/renderer/GameRenderer hob net/minecraft/class_757
   bobHurt (Lcom/mojang/blaze3d/vertex/PoseStack;F)V a method_3198
@@ -214,6 +220,10 @@ net/minecraft/core/component/DataComponentGetter kd net/minecraft/class_9473
 net/minecraft/core/component/DataComponentType kh net/minecraft/class_9331
 net/minecraft/core/component/DataComponents ki net/minecraft/class_9334
   USE_EFFECTS Lnet/minecraft/core/component/DataComponentType; g field_63634
+net/minecraft/core/particles/ParticleOptions lw net/minecraft/class_2394
+net/minecraft/core/particles/ParticleTypes ly net/minecraft/class_2398
+  CRIT Lnet/minecraft/core/particles/SimpleParticleType; g field_11205
+net/minecraft/core/particles/SimpleParticleType md net/minecraft/class_2400
 net/minecraft/core/registries/BuiltInRegistries mi net/minecraft/class_7923
   BLOCK Lnet/minecraft/core/DefaultedRegistry; e field_41175
   ITEM Lnet/minecraft/core/DefaultedRegistry; h field_41178

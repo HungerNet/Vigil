@@ -348,6 +348,20 @@ public final class Driver {
                             yaw = mode.equals("nuker") ? at[0] + 170 : at[0];
                             pitch = mode.equals("nuker") ? -40 : at[1];
                         }
+                        // Critical hits: by a jump and a hit on the way down; and by telling the server of a hop that nobody makes.
+                        case "jumpcrits", "crits" -> {
+                            boolean jumps = mode.equals("jumpcrits");
+                            yaw = want;
+                            key("up", near > 2.2);
+                            key("jump", jumps && tick % 30 == 10);
+                            hit = tick % 30 == (jumps ? 19 : 10) && near < 3;
+                            if (hit && !jumps) {
+                                for (double hop : new double[] {.0625, .001}) {
+                                    Names.call(Names.get(me, "connection"), "send",
+                                        Names.make("net.minecraft.network.protocol.game.ServerboundMovePlayerPacket$Pos", x, y + hop, z, false, false));
+                                }
+                            }
+                        }
                         default -> throw new IllegalArgumentException(mode);
                     }
                 }

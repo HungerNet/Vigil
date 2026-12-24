@@ -414,3 +414,13 @@ net/minecraft/world/damagesource/DamageSource
   getEntity ()Lnet/minecraft/world/entity/Entity;
   getDirectEntity ()Lnet/minecraft/world/entity/Entity;
   getMsgId ()Ljava/lang/String;
+# Around whom the marks of a critical hit fly
+net/minecraft/client/Minecraft
+  particleEngine Lnet/minecraft/client/particle/ParticleEngine;
+net/minecraft/client/particle/ParticleEngine
+  trackingEmitters Ljava/util/Queue;
+net/minecraft/client/particle/TrackingEmitter
+  entity Lnet/minecraft/world/entity/Entity;
+  particleType Lnet/minecraft/core/particles/ParticleOptions;
+net/minecraft/core/particles/ParticleTypes
+  CRIT Lnet/minecraft/core/particles/SimpleParticleType;

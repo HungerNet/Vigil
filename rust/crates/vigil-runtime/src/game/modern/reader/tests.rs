@@ -468,6 +468,41 @@ fn the_table_has_what_is_asked_for() {
     }
 }
 
+/// Around whom the marks of a critical hit fly, and not those of anything else.
+#[test]
+fn a_critical_hit_is_seen_on_whom_it_struck() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let java = &w.java.0;
+            let kind = |field: &str| java.add("java/lang/String", &[(&format!("static {field}"), V::Z(true))]);
+            let (critical, enchanted) = (kind("CRIT"), kind("ENCHANTED_HIT"));
+            let mut reader = new_reader();
+            let mut tick = 1;
+            let mut struck = |all: &[(Obj, Obj)]| {
+                let all: Vec<Obj> = all
+                    .iter()
+                    .map(|(who, what)| {
+                        let values = [("entity", V::L(*who)), ("particleType", V::L(*what))];
+                        java.add("net/minecraft/client/particle/TrackingEmitter", &values)
+                    })
+                    .collect();
+                let queue = ("trackingEmitters", V::L(java.list(&all)));
+                let engine = java.add("net/minecraft/client/particle/ParticleEngine", &[queue]);
+                java.set(w.mc, "particleEngine", V::L(engine));
+                tick += 1;
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                reader.take_bodies().into_iter().map(|b| b.1.critical).collect::<Vec<_>>()
+            };
+            assert_eq!(struck(&[]), [false, false], "{naming:?}");
+            assert_eq!(struck(&[(w.other, critical)]), [false, true], "{naming:?}");
+            assert_eq!(struck(&[(w.other, enchanted), (w.me, critical)]), [true, false], "{naming:?}");
+            assert_eq!(struck(&[(w.other, enchanted)]), [false, false], "{naming:?}");
+        }
+    });
+}
+
 /// Who breaks which block, and whether anybody could see it: here a bed of two halves, with wool around it.
 #[test]
 fn a_block_that_is_broken_has_somebody_who_breaks_it() {

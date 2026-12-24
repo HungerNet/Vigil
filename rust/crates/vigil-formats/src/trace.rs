@@ -311,7 +311,7 @@ fn body_from(j: &Value) -> Result<Option<Body>, String> {
         8 | 9 | 13 => HurtBy::of(to_i32(b.at(7).as_number_or(-9.0)))?,
         _ => return Err("malformed body".into()),
     };
-    let more = if b.size() >= 9 { to_i32(b.at(8).as_number_or(0.0)).clamp(0, 127) as u8 } else { 0 };
+    let more = if b.size() >= 9 { to_i32(b.at(8).as_number_or(0.0)).clamp(0, 255) as u8 } else { 0 };
     let body = Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0, hurt_by)?;
     let mining = if b.size() == 13 {
         Some(Mining::of(std::array::from_fn(|i| to_i32(b.at(9 + i).as_number_or(-1.0))))?)
@@ -570,13 +570,14 @@ mod tests {
             launched: true,
             hurt_by: HurtBy::Unsaid,
             smashed: false,
+            critical: false,
             totems: Totems::default(),
             below: Below::Something,
             may_fly: false,
             mining: None,
         };
         for hurt_by in [HurtBy::Melee(9), HurtBy::NoMelee, HurtBy::Unsaid] {
-            for more in [0, 5, 0b10_1000, 0b100_0000] {
+            for more in [0, 5, 0b10_1000, 0b100_0000, 0b1000_0000] {
                 for mining in [None, Some(Mining { at: [-3, 64, 9], stage: 4, enclosed: true })] {
                     let body = Body { hurt_by, mining, ..body.with_more(more) };
                     let line = frame_line_with(&f, &[(9, body), (f.players[0].entity_id, body)]);

@@ -84,6 +84,7 @@ net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/clie
   level Lnet/minecraft/client/multiplayer/ClientLevel; level level level level level
   levelRenderer Lnet/minecraft/client/renderer/LevelRenderer; levelRenderer levelRenderer levelRenderer levelRenderer levelRenderer
   options Lnet/minecraft/client/Options; options options options options options
+  particleEngine Lnet/minecraft/client/particle/ParticleEngine; particleEngine particleEngine particleEngine particleEngine particleEngine
   player Lnet/minecraft/client/player/LocalPlayer; player player player player player
   screen Lnet/minecraft/client/gui/screens/Screen; screen - - - -
   setScreen (Lnet/minecraft/client/gui/screens/Screen;)V setScreen - - - -
@@ -190,6 +191,11 @@ net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/Pla
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component; getTabListDisplayName getTabListDisplayName getTabListDisplayName getTabListDisplayName getTabListDisplayName
 net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData
   ip Ljava/lang/String; ip ip ip ip ip
+net/minecraft/client/particle/ParticleEngine net/minecraft/client/particle/ParticleEngine net/minecraft/client/particle/ParticleEngine net/minecraft/client/particle/ParticleEngine net/minecraft/client/particle/ParticleEngine net/minecraft/client/particle/ParticleEngine
+  trackingEmitters Ljava/util/Queue; trackingEmitters trackingEmitters trackingEmitters trackingEmitters trackingEmitters
+net/minecraft/client/particle/TrackingEmitter net/minecraft/client/particle/TrackingEmitter net/minecraft/client/particle/TrackingEmitter net/minecraft/client/particle/TrackingEmitter net/minecraft/client/particle/TrackingEmitter net/minecraft/client/particle/TrackingEmitter
+  entity Lnet/minecraft/world/entity/Entity; entity entity entity entity entity
+  particleType Lnet/minecraft/core/particles/ParticleOptions; particleType particleType particleType particleType particleType
 net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer
 net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer
   bobHurt (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V bobHurt bobHurt bobHurt bobHurt bobHurt
@@ -249,6 +255,10 @@ net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/Da
 net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType
 net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents net/minecraft/core/component/DataComponents
   USE_EFFECTS Lnet/minecraft/core/component/DataComponentType; USE_EFFECTS USE_EFFECTS USE_EFFECTS USE_EFFECTS USE_EFFECTS
+net/minecraft/core/particles/ParticleOptions net/minecraft/core/particles/ParticleOptions net/minecraft/core/particles/ParticleOptions net/minecraft/core/particles/ParticleOptions net/minecraft/core/particles/ParticleOptions net/minecraft/core/particles/ParticleOptions
+net/minecraft/core/particles/ParticleTypes net/minecraft/core/particles/ParticleTypes net/minecraft/core/particles/ParticleTypes net/minecraft/core/particles/ParticleTypes net/minecraft/core/particles/ParticleTypes net/minecraft/core/particles/ParticleTypes
+  CRIT Lnet/minecraft/core/particles/SimpleParticleType; CRIT CRIT CRIT CRIT CRIT
+net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType
 net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries
   BLOCK Lnet/minecraft/core/DefaultedRegistry; BLOCK BLOCK BLOCK BLOCK BLOCK
   ITEM Lnet/minecraft/core/DefaultedRegistry; ITEM ITEM ITEM ITEM ITEM

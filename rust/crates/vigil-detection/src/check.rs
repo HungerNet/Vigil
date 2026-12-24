@@ -579,6 +579,11 @@ pub enum Action {
         who: i32,
         pace: f64,
     },
+    /// A critical hit of somebody, and whether they stayed on the ground for it.
+    Critical {
+        who: i32,
+        flat: bool,
+    },
     Emit {
         subject: i32,
         indicator: i32,
@@ -666,6 +671,15 @@ impl<'a> Ctx<'a> {
     /// Remembers how fast this player ran for a second, as a part of what Minecraft allows them.
     pub fn ran(&mut self, subject: &PlayerTrack, pace: f64) {
         self.actions.push(Action::Ran { who: subject.entity_id(), pace });
+    }
+    /// Remembers a critical hit of this player, and says whether those of the others here come from the ground as well.
+    pub fn criticals_from_the_ground(&mut self, subject: &PlayerTrack, flat: bool) -> bool {
+        self.actions.push(Action::Critical { who: subject.entity_id(), flat });
+        self.crowd.criticals_from_the_ground(subject.entity_id())
+    }
+    /// Everybody who is seen, this player among them, in no order.
+    pub fn everybody(&self) -> impl Iterator<Item = &'a PlayerTrack> + use<'a> {
+        self.tracked.iter().map(|(_, x)| &x.track)
     }
     /// How fast the others here usually are, as a part of what Minecraft allows; 1 in 1.8.9, and never less.
     pub fn usual_pace(&self, subject: &PlayerTrack) -> f64 {
