@@ -225,6 +225,7 @@ def with_a_harmless_library(java: str, work: Path, inject: Path | None) -> None:
     by_java(java, jar, work)
     if inject:
         by_program(java, jar, inject, work)
+        by_program(java, make(b"no library", work / "wrong.jar"), inject, work, works=False)
 
     p = Program(java, make(b"MZ, and nothing more", work / "broken.jar"), work / "broken")
     check(p.started and len(p.said()) == 1 and "could not be loaded" in p.said()[0], f"broken: {p.said()}")
@@ -253,16 +254,17 @@ def by_java(java: str, jar: Path, work: Path) -> None:
         check("agent" not in p.stderr.lower(), "by Java: no warning about agents")
 
 
-def by_program(java: str, jar: Path, inject: Path, work: Path) -> None:
+def by_program(java: str, jar: Path, inject: Path, work: Path, works: bool = True) -> None:
     """vigil-inject (Linux, macOS): brings Vigil into a program that runs."""
-    data, source = work / "by-program", work / "programs" / "Waits.java"
+    data, source = work / f"by-program-{works}", work / "programs" / "Waits.java"
     source.write_text("public class Waits { public static void main(String[] a) throws Exception { System.in.read(); } }", encoding="utf-8")
     with subprocess.Popen([java, "-Xmx128m", str(source)], stdin=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                           env={**os.environ, "VIGIL_DATA_DIR": str(data)}) as p:
         time.sleep(3)
         for turn in ("once", "twice"):  # (The second time there is nothing left to do.)
             asked = subprocess.run([str(inject), "--pid", str(p.pid), "--file", str(jar)], capture_output=True, text=True, timeout=90)
-            check(asked.returncode == 0, f"by program: {turn} ({(asked.stdout + asked.stderr).strip()})")
+            said = (asked.stdout + asked.stderr).strip()
+            check(asked.returncode == 0 and "is in the game" in said if works else "log says why" in said, f"by program: {turn} ({said})")
         found = [x.name for x in data.rglob("libVigil*")]
         check(found == [FILE.replace("libVigil-mod", "libVigil-start")], f"by program: {found}")
         check(p.poll() is None, "by program: the program goes on")

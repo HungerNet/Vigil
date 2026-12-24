@@ -40,14 +40,15 @@ final class Library {
         load(false);
     }
 
-    /** For Java, which starts Vigil before the game. By the library's name Vigil knows that it is no mod. */
-    static void loadWithJava() {
-        load(true);
+    /** For Java itself, without a mod loader. By the library's name Vigil knows that it is no mod. False: it could not be loaded. */
+    static boolean loadWithJava() {
+        return load(true);
     }
 
-    private static void load(boolean withJava) {
-        if (System.getProperties().putIfAbsent(ASKED, "yes") != null) {
-            return;
+    private static boolean load(boolean withJava) {
+        Object before = System.getProperties().putIfAbsent(ASKED, "yes");
+        if (before != null) {
+            return before.equals("yes");
         }
         try {
             String system = System.getProperty("os.name", ""), processor = System.getProperty("os.arch", "");
@@ -59,7 +60,8 @@ final class Library {
             }
             if (mine == null) {
                 say("this file of the mod does not work on " + system + " (" + processor + ")");
-                return;
+                System.setProperty(ASKED, "failed");
+                return false;
             }
             // (On Windows this is not offered: Vigil.exe connects to a game without a mod loader.)
             String name = withJava ? mine[3].replace("libVigil-mod", "libVigil-start") : mine[3];
@@ -69,8 +71,11 @@ final class Library {
             put(library, file);
             removeOthers(all, folder, name);
             System.load(file.toAbsolutePath().toString());
+            return true;
         } catch (Throwable problem) {
             say("Vigil could not be loaded: " + problem);
+            System.setProperty(ASKED, "failed");
+            return false;
         }
     }
 

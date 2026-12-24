@@ -14,27 +14,33 @@ public final class Agent {
     private Agent() {
     }
 
-    /** Java's own name for a start in a game that runs already: the program vigil-inject asks for it (rust/crates/vigil-attach). */
+    /**
+     * Java's own name for a start in a game that runs already: the program vigil-inject asks for it (rust/crates/vigil-attach), and learns
+     * from the exception that it did not work.
+     */
     public static void agentmain(String options) {
-        premain(options);
+        if (!start(options)) {
+            throw new IllegalStateException("Vigil did not start");
+        }
     }
 
-    /**
-     * Java's own name for it. Whatever happens in here, the game starts. {@code options}: what stands after {@code Vigil.jar=}; "always" is for a
-     * launcher that is not named above, and for the tests.
-     */
+    /** Java's own name for a start before the game. Whatever happens in here, the game starts. */
     public static void premain(String options) {
+        start(options);
+    }
+
+    /** {@code options}: what stands after {@code Vigil.jar=}; "always" is for a launcher that is not named above, and for the tests. */
+    private static boolean start(String options) {
         if ("always".equals(options)) {
-            Library.loadWithJava();
-            return;
+            return Library.loadWithJava();
         }
         // (Its first word only: the rest is the game's business, and has the player's sign-in.)
         String started = System.getProperty("sun.java.command", "").split(" ", 2)[0];
         for (String game : GAMES) {
             if (started.startsWith(game)) {
-                Library.loadWithJava();
-                return;
+                return Library.loadWithJava();
             }
         }
+        return false;
     }
 }

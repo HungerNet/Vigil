@@ -36,7 +36,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             file.display()
         )
     })?;
-    println!("Vigil starts in the game: Right Shift opens it, or /vigil in the chat.");
+    println!("Vigil is in the game: Right Shift opens it, or /vigil in the chat.");
     Ok(())
 }
 
