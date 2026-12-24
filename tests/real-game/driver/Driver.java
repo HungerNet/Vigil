@@ -316,9 +316,11 @@ public final class Driver {
                             pitch = 75;
                             key("up", true);
                             key("sprint", true);
-                            key("jump", true);
-                            // Three blocks in each jump. (The game does not always show a swing less than 4 ticks after another.)
-                            air[0] = (Boolean) Names.call(me, "onGround") ? 0 : air[0] + 1;
+                            // Three blocks in each jump (the game does not always show a swing less than 4 ticks after another), and two ticks
+                            // on the ground after it: of a single one other players do not always hear, and see one long flight.
+                            boolean stands = (Boolean) Names.call(me, "onGround");
+                            key("jump", stands && air[0] == 0);
+                            air[0] = stands ? 0 : air[0] + 1;
                             swing = air[0] % 4 == phase && air[0] > 0 && air[0] < 12;
                         }
                         case "edges" -> {
