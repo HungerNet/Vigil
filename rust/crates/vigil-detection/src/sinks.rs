@@ -23,7 +23,7 @@ pub fn writef_message(f: &str, args: &[crate::printf::Arg<'_>]) -> Text {
 }
 
 /// Where the engine's log lines go.
-pub trait LogSink: Send {
+pub trait LogSink: Send + Sync {
     fn write(&mut self, channel: &str, message: &[u8]);
 }
 

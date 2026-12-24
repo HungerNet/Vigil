@@ -6,7 +6,8 @@
 
 use crate::ui_host::UiHost;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError, TryLockError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError, RwLock, TryLockError, TryLockResult};
 use vigil_jni::record::{self, Handles};
 use vigil_jni::tape::{Value, tag};
 use vigil_jni::taps::abi as ops;
@@ -286,48 +287,62 @@ fn named_with(name: usize, more: impl Fn(&mut Handles) -> Vec<Value>) -> impl Fn
     }
 }
 
-/// A part that one thread at a time calls. While it is read ([`View::read`]), a call into it is refused.
+/// A part that one thread at a time calls. Any number may look at it at once: while the interface draws from the engine
+/// ([`View::read`]), what it asks for may ask the engine something too ([`Part::look`]). Nobody ever waits: a call that would change it
+/// while somebody looks is refused.
 #[derive(Debug)]
 pub struct Part<T> {
-    held: Option<Arc<Mutex<Held<T>>>>,
+    held: Option<Arc<Held<T>>>,
     /// Its name on the tape: where it is in memory, or what the replayed tape says.
     name: usize,
 }
 
 #[derive(Debug)]
 struct Held<T> {
-    part: T,
-    poisoned: bool,
-    message: Vec<u8>,
+    part: RwLock<T>,
+    /// A call panicked. The part may be half-way through something: it is never called again.
+    poisoned: AtomicBool,
+    /// Why the last call that failed did.
+    message: Mutex<Vec<u8>>,
 }
 
 impl<T> Held<T> {
-    /// Runs `f`. After a panic the part may be half-way through something: it is never called again.
-    fn enter<R>(&mut self, f: impl FnOnce(&mut T) -> Result<R, String>) -> Result<R, Failed> {
-        if self.poisoned {
+    fn works(&self) -> bool {
+        !self.poisoned.load(Ordering::SeqCst)
+    }
+
+    /// Runs `f` with the part as `taken` gives it.
+    fn run<G, R>(&self, taken: TryLockResult<G>, f: impl FnOnce(G) -> Result<R, String>) -> Result<R, Failed> {
+        if !self.works() {
             return Err(Failed::Poisoned);
         }
-        guarded(|| f(&mut self.part)).map_err(|(failed, message)| {
-            self.poisoned = failed.panicked();
-            self.message = message;
+        let answer = match taken {
+            Ok(part) => guarded(|| f(part)),
+            Err(TryLockError::Poisoned(part)) => guarded(|| f(part.into_inner())),
+            Err(TryLockError::WouldBlock) => Err((Failed::Refused, b"it is in use at this moment".to_vec())),
+        };
+        answer.map_err(|(failed, message)| {
+            if failed.panicked() {
+                self.poisoned.store(true, Ordering::SeqCst);
+            }
+            *lock(&self.message) = message;
             failed
         })
     }
-}
 
-/// `held`, unless this very moment something reads it.
-fn free<T>(held: &Mutex<Held<T>>) -> Option<MutexGuard<'_, Held<T>>> {
-    match held.try_lock() {
-        Ok(h) => Some(h),
-        Err(TryLockError::Poisoned(h)) => Some(h.into_inner()),
-        Err(TryLockError::WouldBlock) => None,
+    fn enter<R>(&self, f: impl FnOnce(&mut T) -> Result<R, String>) -> Result<R, Failed> {
+        self.run(self.part.try_write(), |mut part| f(&mut part))
+    }
+
+    fn look<R>(&self, f: impl FnOnce(&T) -> Result<R, String>) -> Result<R, Failed> {
+        self.run(self.part.try_read(), |part| f(&part))
     }
 }
 
 /// A part as another part sees it.
 #[derive(Debug)]
 pub struct View<T> {
-    held: Option<Arc<Mutex<Held<T>>>>,
+    held: Option<Arc<Held<T>>>,
     name: usize,
 }
 
@@ -344,13 +359,18 @@ impl<T> View<T> {
 
     /// Runs `f` with the part, or with none when there is none that works.
     fn read<R>(&self, f: impl FnOnce(Option<&T>) -> R) -> R {
-        let held = self.held.as_deref().and_then(free);
-        f(held.as_ref().filter(|h| !h.poisoned).map(|h| &h.part))
+        let held = self.held.as_deref().filter(|h| h.works());
+        let part = held.and_then(|h| match h.part.try_read() {
+            Ok(part) => Some(part),
+            Err(TryLockError::Poisoned(part)) => Some(part.into_inner()),
+            Err(TryLockError::WouldBlock) => None,
+        });
+        f(part.as_deref())
     }
 
     /// Changes the part, if it works. A panic is that part's own.
     fn change(&self, f: impl FnOnce(&mut T)) {
-        if let Some(mut held) = self.held.as_deref().and_then(free) {
+        if let Some(held) = self.held.as_deref() {
             // What went wrong is with the part: whoever holds it hears of it at the next call.
             let _ = held.enter(|part| {
                 f(part);
@@ -384,8 +404,9 @@ impl<T> Part<T> {
             || {
                 install_hook();
                 Made(guarded(|| Ok(make())).map_err(|(failed, _)| failed).map(|part| {
-                    let new = Held { part, poisoned: false, message: Vec::new() };
-                    Arc::as_ptr(held.insert(Arc::new(Mutex::new(new)))).addr()
+                    let new =
+                        Held { part: RwLock::new(part), poisoned: AtomicBool::new(false), message: Mutex::default() };
+                    Arc::as_ptr(held.insert(Arc::new(new))).addr()
                 }))
             },
         );
@@ -412,9 +433,19 @@ impl<T> Part<T> {
         crossing(op, named(self.name, more), || self.enter(f))
     }
 
+    /// The same for a call that changes nothing: it is answered while somebody else looks, too.
+    pub fn look<R: Given>(
+        &self,
+        op: u16,
+        more: impl Fn() -> Vec<Value>,
+        f: impl FnOnce(&T) -> Result<R, String>,
+    ) -> Result<R, Failed> {
+        crossing(op, named(self.name, more), || self.held.as_deref().ok_or(Failed::Refused)?.look(f))
+    }
+
     /// The call itself, without the tape.
     fn enter<R>(&self, f: impl FnOnce(&mut T) -> Result<R, String>) -> Result<R, Failed> {
-        self.held.as_deref().and_then(free).ok_or(Failed::Refused)?.enter(f)
+        self.held.as_deref().ok_or(Failed::Refused)?.enter(f)
     }
 
     /// Why the last call failed, in at most `room` bytes.
@@ -422,6 +453,6 @@ impl<T> Part<T> {
         if self.name == 0 {
             return Message(0, Vec::new());
         }
-        message(op, self.name, room, || self.held.as_deref().map(|h| lock(h).message.clone()).unwrap_or_default())
+        message(op, self.name, room, || self.held.as_deref().map(|h| lock(&h.message).clone()).unwrap_or_default())
     }
 }

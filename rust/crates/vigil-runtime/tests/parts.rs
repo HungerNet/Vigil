@@ -483,6 +483,44 @@ fn without_an_interface_nothing_is_asked() {
     assert!(!ui.selftest_panic(1) && ui.failure().is_empty());
 }
 
+/// While the interface reads the engine, what it asks its host for may ask the engine too: it is answered. What would change the engine is
+/// refused. Nobody waits: that would be for ever, as both are on one thread.
+#[test]
+fn the_host_may_ask_the_engine_while_the_interface_reads_it() {
+    struct Asks(RustEngine, Vec<(usize, bool, String)>);
+    impl UiHost for Asks {
+        fn answer(&mut self, _: u32, _: &[u8]) -> Vec<u8> {
+            let players = self.0.query(QUERY_PLAYERS, 0).map_or(0, |p| p.len());
+            let changed = self.0.world_changed();
+            self.1.push((players, changed, self.0.failure().to_owned()));
+            Vec::new()
+        }
+        fn perform(&mut self, _: u32, _: &[u8], _: f64) -> i32 {
+            0
+        }
+    }
+    let (done, wait) = std::sync::mpsc::channel();
+    let asked = std::thread::spawn(move || {
+        let _turn = serial();
+        let (mut ui, mut h) = (interface(), Asks(engine(), Vec::new()));
+        for f in golden().iter().take(200) {
+            assert!(h.0.frame(f));
+        }
+        let view = h.0.view();
+        let players = h.0.query(QUERY_PLAYERS, 0).unwrap().len();
+        let text = ui.trace(&mut h, &view, 4, b"");
+        assert!(text.starts_with(b"player ") && !h.1.is_empty(), "the interface asked its host");
+        for (seen, changed, why) in &h.1 {
+            assert!(*seen == players && !changed && why.contains("in use at this moment"), "{seen} {changed} {why}");
+        }
+        assert!(h.0.world_changed() && !h.0.panicked(), "and afterwards it can be changed again: {}", h.0.failure());
+        done.send(()).unwrap();
+    });
+    let in_time = wait.recv_timeout(std::time::Duration::from_secs(60));
+    assert!(in_time != Err(std::sync::mpsc::RecvTimeoutError::Timeout), "it waits for itself");
+    asked.join().unwrap();
+}
+
 #[test]
 fn odd_arguments_do_not_end_the_interface() {
     let _turn = serial();

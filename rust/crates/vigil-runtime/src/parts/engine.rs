@@ -160,6 +160,18 @@ impl RustEngine {
         self.check(answer, what)
     }
 
+    /// The same, of one that changes nothing.
+    fn look<R: Given>(
+        &mut self,
+        op: u16,
+        what: &str,
+        inputs: impl Fn() -> Vec<Value>,
+        f: impl FnOnce(&Handle) -> Result<R, String>,
+    ) -> Option<R> {
+        let answer = self.part.look(op, inputs, f);
+        self.check(answer, what)
+    }
+
     /// The same, of one that only does something.
     fn tell(&mut self, op: u16, what: &str, inputs: impl Fn() -> Vec<Value>, f: impl FnOnce(&mut Handle)) -> bool {
         self.ask(op, what, inputs, |e| {
@@ -240,7 +252,7 @@ impl RustEngine {
 
     pub fn parity(&mut self, kind: u32, arg: &[u8]) -> Option<Vec<u8>> {
         let inputs = || vec![Value::U64(u64::from(kind)), Value::bytes(arg)];
-        self.ask(ops::ENGINE_PARITY, "a parity readout", inputs, |e| {
+        self.look(ops::ENGINE_PARITY, "a parity readout", inputs, |e| {
             e.parity(kind, at_most(arg, RECORD, "parity argument")?)
                 .ok_or_else(|| format!("unknown parity kind {kind}"))
         })
@@ -289,7 +301,7 @@ impl RustEngine {
 
     pub fn digest(&mut self, kind: u32, slot: u64) -> Option<u64> {
         let inputs = || vec![Value::U64(u64::from(kind)), Value::U64(slot)];
-        self.ask(ops::ENGINE_DIGEST, "a digest", inputs, |e| {
+        self.look(ops::ENGINE_DIGEST, "a digest", inputs, |e| {
             e.digest(kind, slot).ok_or_else(|| format!("unknown digest kind {kind}"))
         })
     }
@@ -306,14 +318,14 @@ impl RustEngine {
 
     pub fn query(&mut self, kind: u32, arg: u64) -> Option<Vec<u8>> {
         let inputs = || vec![Value::U64(u64::from(kind)), Value::U64(arg)];
-        self.ask(ops::ENGINE_QUERY, "a runtime query", inputs, |e| {
+        self.look(ops::ENGINE_QUERY, "a runtime query", inputs, |e| {
             e.query(kind, arg).ok_or_else(|| format!("unknown query kind {kind}"))
         })
     }
 
     /// Everything the engine holds, as text; empty when it cannot say.
     pub fn dump(&mut self) -> Vec<u8> {
-        self.part.call(ops::ENGINE_DUMP, Vec::new, |e| Ok(e.dump())).unwrap_or_default()
+        self.part.look(ops::ENGINE_DUMP, Vec::new, |e| Ok(e.dump())).unwrap_or_default()
     }
 
     /// Tests: a panic inside the engine's guard. True: it did not panic.

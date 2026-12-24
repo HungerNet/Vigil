@@ -56,7 +56,7 @@ pub fn make() -> Check {
 }
 
 impl CheckImpl for NoSlow {
-    fn create_state(&self) -> Box<dyn Any + Send> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(NoSlowState::default())
     }
 

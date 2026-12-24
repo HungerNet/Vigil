@@ -4,7 +4,7 @@ use super::engine::Handle;
 use super::{Failed, Given, Part, View, at_most, crossing_with, library, named_with, once};
 use crate::ui_host::UiHost;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 use vigil_app::App;
 use vigil_app::host::{Action, Query};
 use vigil_jni::record::{self, Handles};
@@ -91,12 +91,16 @@ fn fonts() -> [&'static [u8]; 4] {
     FONTS.get().copied().unwrap_or_else(|| [201, 202, 203, 204].map(crate::sys::font_resource))
 }
 
-/// What the part holds.
+/// What the part holds. Nobody but its caller looks at it: the [`Mutex`] around it is never locked, it only says so to the compiler.
 struct Interface {
     app: App,
     frames: u64,
     /// Tests: 2 the next input panics, 3 the next command, 4 the next change of the marks.
     panic_next: u32,
+}
+
+fn the_only(ui: &mut Mutex<Interface>) -> &mut Interface {
+    ui.get_mut().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl std::fmt::Debug for Interface {
@@ -191,7 +195,7 @@ impl Interface {
 /// The interface that Vigil runs. The game's thread that draws calls it.
 #[derive(Debug, Default)]
 pub struct RustUi {
-    part: Part<Interface>,
+    part: Part<Mutex<Interface>>,
     failure: String,
     panicked: bool,
 }
@@ -247,7 +251,7 @@ impl RustUi {
         }
         let (part, inputs) = (&self.part, named_with(self.part.name, inputs));
         let answer = crossing_with(op, inputs, host, replayed, |host| {
-            part.enter(|ui| ui.careful(|ui| f(ui, &mut Answers(host))))
+            part.enter(|ui| the_only(ui).careful(|ui| f(ui, &mut Answers(host))))
         });
         self.check(answer, what)
     }
@@ -266,7 +270,7 @@ impl RustUi {
             if fonts.iter().all(|f| !f.is_empty()) {
                 vigil_ui::font::set_font_data(fonts);
             }
-            Interface { app: App::new(), frames: 0, panic_next: 0 }
+            Mutex::new(Interface { app: App::new(), frames: 0, panic_next: 0 })
         });
         let ready = self.check(made, "creating the interface").is_some() && self.command(host, 14, &[]);
         if !ready {
@@ -367,6 +371,7 @@ impl RustUi {
     pub fn selftest_panic(&mut self, place: u32) -> bool {
         let inputs = || vec![Value::U64(u64::from(place))];
         let answer = self.part.call(ops::UI_SELFTEST_PANIC, inputs, |ui| {
+            let ui = the_only(ui);
             match place {
                 1 => ui.app.test_panic_in_frame = true,
                 2..=4 => ui.panic_next = place,

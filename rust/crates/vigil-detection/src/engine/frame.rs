@@ -244,11 +244,11 @@ impl Engine {
         }
     }
 
-    fn take_states(&mut self, id: i32) -> Vec<Box<dyn Any + Send>> {
+    fn take_states(&mut self, id: i32) -> Vec<Box<dyn Any + Send + Sync>> {
         std::mem::take(&mut self.tracked.get_mut(&id).expect("tracked").states)
     }
 
-    fn put_states(&mut self, id: i32, states: Vec<Box<dyn Any + Send>>) {
+    fn put_states(&mut self, id: i32, states: Vec<Box<dyn Any + Send + Sync>>) {
         self.tracked.get_mut(&id).expect("tracked").states = states;
     }
 

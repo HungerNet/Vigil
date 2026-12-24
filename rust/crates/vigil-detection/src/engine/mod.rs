@@ -75,7 +75,7 @@ pub struct FilteredEntity {
 #[derive(Debug, Default)]
 pub struct Tracked {
     pub track: PlayerTrack,
-    pub(crate) states: Vec<Box<dyn Any + Send>>,
+    pub(crate) states: Vec<Box<dyn Any + Send + Sync>>,
     pub ex: Exemptions,
     pub last_seen: Tick,
     pub record_key: Text,

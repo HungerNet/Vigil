@@ -77,7 +77,7 @@ pub fn make() -> Check {
 }
 
 impl CheckImpl for Velocity {
-    fn create_state(&self) -> Box<dyn Any + Send> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(VelocityState::default())
     }
     fn supports_tick_sampling(&self) -> bool {
