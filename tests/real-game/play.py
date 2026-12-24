@@ -350,12 +350,13 @@ class Play:
 
     def lost_task(self) -> None:
         """The game throws Vigil's waiting task away, as when the player leaves a server. Vigil sends another one."""
-        self.one.order("drop")
         end, line = time.monotonic() + 30, "it gets another one"
-        while line not in self.log("runtime.log") and time.monotonic() < end:
+        before = self.log("runtime.log").count(line)  # a slow computer can take so long to start the game
+        self.one.order("drop")
+        while self.log("runtime.log").count(line) == before and time.monotonic() < end:
             time.sleep(1)
         time.sleep(12)
-        lines = self.log("runtime.log").count(line)
+        lines = self.log("runtime.log").count(line) - before
         self.check(lines == 1, f"a task that the game threw away is sent again, and that one is run ({lines} sent again)")
 
     def honest(self, only: list[str]) -> None:
@@ -511,11 +512,13 @@ class Play:
                 raise RuntimeError(f"jcmd {' '.join(what)}: {p.stdout}{p.stderr}")
             return p.stdout
         ask("GC.run")
-        java = re.search(r"Total: reserved=\d+KB, committed=(\d+)KB", ask("VM.native_memory", "summary"))
+        # (In Linux what C's `malloc` gave is looked at, of which Java knows its own share; memory that nobody has written to is not there yet.)
+        known = r"Total: reserved=\d+KB, committed=(\d+)KB" if sys.platform == "win32" else r"malloc[=:]\s*(\d+)KB"
+        java = re.search(known, ask("VM.native_memory", "summary"))
         refs = re.search(r"JNI global refs: (\d+)", ask("Thread.print"))
         if not java or not refs:
             raise RuntimeError("Java does not say what it uses")
-        own, held = windows.used_by(int(client.process._handle))
+        own, held = windows.used_by(client.process)
         return own - int(java[1]), int(refs[1]), held
 
     def long(self, minutes: float, jcmd: Path) -> None:
@@ -636,6 +639,7 @@ def main() -> int:
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"
+        extra["MALLOC_ARENA_MAX"] = "1"  # Linux: all of it in one place, where it can be counted
     if args.game_input:
         extra["VIGIL_INPUT_FROM_GAME"] = "1"
     if args.game_input or sys.platform != "win32":
@@ -689,7 +693,7 @@ def main() -> int:
         play.shop()
         play.lost_task()
         if args.long:
-            play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd.exe"))
+            play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd" + Path(args.javac).suffix))
         else:
             play.honest(args.only)
             if not args.only:

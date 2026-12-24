@@ -4,6 +4,7 @@ That screen has no window manager: the window that is to get a key or a click is
 """
 import ctypes
 import os
+import re
 import resource
 import subprocess
 import time
@@ -30,6 +31,18 @@ def limit_memory(each_mb: int, all_mb: int) -> None:
 def memory_used() -> tuple[int, int]:
     """MB at most: the largest program that has ended. All together is not known here."""
     return resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss >> 10, 0
+
+
+def used_by(game: subprocess.Popen) -> tuple[int, int]:
+    """KB that the program has written to in the memory that C's `malloc` gives (with MALLOC_ARENA_MAX=1 but for large pieces), and how many
+    files and the like it holds open."""
+    kb, inside = 0, False
+    for line in Path(f"/proc/{game.pid}/smaps").read_text(encoding="utf-8", errors="replace").splitlines():
+        if re.match(r"[0-9a-f]+-[0-9a-f]+ ", line):
+            inside = line.endswith("[heap]")
+        elif inside and line.startswith("Private_Dirty:"):
+            kb += int(line.split()[1])
+    return kb, len(list(Path(f"/proc/{game.pid}/fd").iterdir()))
 
 
 def memory_free() -> int:
