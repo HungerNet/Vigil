@@ -1,12 +1,14 @@
 run: true
-version: '1.0-dev.50'
+version: '1.0-dev.51'
 description: |
-  **Vigil Mod with NeoForge starts reliably in Minecraft 26.4 and later**
-  - NeoForge shows a window of its own while it loads. When Vigil Mod met that one first, Vigil's menu and messages stayed invisible, and an open menu could not be closed. Vigil now follows the game to its real window
+  **No text is cut off without a way to read it**
+  - Point at a text that ends in "…", or go to it with the keyboard: a tooltip shows all of it, on every page
+  - Theme descriptions, names of settings and signals, and long folder paths now fit or continue on the next line
+  - A very long word no longer runs out of its place, also in the window of Vigil Inject
 
-  **Vigil's menu is easier on your processor in Minecraft 26.4 and later**
-  - A menu that stands still is no longer put together again for every picture: 1.2 ms instead of 5.9 ms on the computer it was measured on. What is left of the lower frame rate comes from the game's blurred background; "Backdrop blur" at 0 in Vigil's settings turns it off
+  **Clearer settings**
+  - The number denicker and its Bordic key say that they work on Hypixel only
 
   **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.50.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.50.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
+  - **Vigil Inject**, `Vigil-1.0-dev.51.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.51.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
