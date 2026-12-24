@@ -137,6 +137,8 @@ out of sight, and connects to the next game too.
 
 ### Step 4: reorganization and clean-up
 
+In parts, with their order and proof: [docs/plans/REORGANIZATION.md](docs/plans/REORGANIZATION.md). In short:
+
 * `vigil-ffi` goes: 5 300 lines (with its tests) that pass Rust values to Rust through C shapes. The frozen tapes hold every call
   across it, so new ones are recorded from the version before, and both are compared.
 * One wording of suspicion instead of two; one line-ending style; the finished plans and reports into `docs/history`.
