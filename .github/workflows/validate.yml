@@ -200,7 +200,7 @@ jobs:
     timeout-minutes: 45
     env:
       # What has nothing of Windows in it (docs/plans/LINUX_MACOS.md, X2).
-      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll
+      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll -p vigil-attach
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -265,7 +265,7 @@ jobs:
       began: ${{ steps.began.outputs.began }}
     env:
       # As for Linux.
-      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll
+      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll -p vigil-attach
       # The oldest macOS for both processors.
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
@@ -287,7 +287,7 @@ jobs:
     timeout-minutes: 60
     env:
       # As for Linux.
-      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll
+      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll -p vigil-attach
       # The oldest macOS for both processors.
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
@@ -329,6 +329,30 @@ jobs:
         run: |
           python3 tools/ci/mod_checks.py file --dll windows/Release/Vigil.dll --so linux/libvigil.so --dylib mac/libvigil.dylib --work "$RUNNER_TEMP/file"
           python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
+      # docs/plans/INJECT_LINUX_MACOS.md; not in a release yet.
+      - name: Vigil Inject for Linux, which carries that file, and for macOS, with the file beside it
+        env:
+          VIGIL_VERSION: ${{ needs.metadata.outputs.version }}
+          FILE: ${{ needs.metadata.outputs.mod_asset }}
+        run: |
+          (cd rust && rustup toolchain install && rustup target add x86_64-unknown-linux-musl
+           VIGIL_FILE="$GITHUB_WORKSPACE/$FILE" cargo build --release -p vigil-attach --target x86_64-unknown-linux-musl)
+          mkdir -p inject/mac
+          cp rust/target/x86_64-unknown-linux-musl/release/vigil-inject inject/vigil-inject-linux
+          strip inject/vigil-inject-linux
+          test "$(inject/vigil-inject-linux --version)" = "Vigil Inject $VIGIL_VERSION"
+          python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --inject inject/vigil-inject-linux --work "$RUNNER_TEMP/inject" --java "$JAVA_HOME/bin/java"
+          cp mac/vigil-inject "$FILE" inject/mac
+          chmod +x inject/mac/vigil-inject
+          (cd inject/mac && zip -q ../vigil-inject-macos.zip ./*)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vigil-inject
+          path: |
+            inject/vigil-inject-linux
+            inject/vigil-inject-macos.zip
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: vigil-mod

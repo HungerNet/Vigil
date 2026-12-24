@@ -27,6 +27,11 @@ launcher (below).
 Vigil's file is inside the program (`VIGIL_FILE` when it is built), as `Vigil.dll` is inside `Vigil.exe`; it puts it into Vigil's folder as `Vigil-Inject.jar`. A program built without it
 looks for one in its own folder.
 
+For macOS the file lies beside the program, in one `.zip`: whatever is added to a finished program there breaks its signature, and only a Mac can link one. macOS also
+stops programs from the internet that Apple does not know, until the player allows them in the system's settings; there the second way may be the easier one.
+
+GitHub builds both with every push (`vigil-inject` among the results of `validate.yml`) and tries the Linux one in a Java.
+
 ## 2. The option
 
 The option names the mod's file, which is on the player's computer anyway:
