@@ -173,7 +173,7 @@ bindings! {
     }
     c"net/minecraft/client/renderer/texture/AbstractTexture" {
         method gpu_texture = c"getTexture" c"()Lcom/mojang/blaze3d/textures/GpuTexture;" [before V26_4];
-        method skin_view = c"getTextureView" c"()Lcom/mojang/blaze3d/textures/GpuTextureView;" [since V26_1_2 before V26_4];
+        method skin_view = c"getTextureView" c"()Lcom/mojang/blaze3d/textures/GpuTextureView;" [before V26_4];
     }
     c"net/minecraft/client/renderer/texture/TextureHandle" {
         method texture_view = c"textureView" c"()Lcom/mojang/blaze3d/textures/GpuTextureView;" [since V26_4];

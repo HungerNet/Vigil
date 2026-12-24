@@ -5,7 +5,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-// VigilModernScreen for Minecraft 26 and later where Vigil has no hook of the window (vigil-runtime's game/modern/input.rs): what the
+// VigilModernScreen for Minecraft 1.21.11 and later where Vigil has no hook of the window (vigil-runtime's game/modern/input.rs): what the
 // game tells its open screen of keys, text and the mouse goes to Vigil's menu. Nothing of it is the game's any more.
 public final class VigilInputScreen extends Screen {
     private static final int KEY_UP = 0;

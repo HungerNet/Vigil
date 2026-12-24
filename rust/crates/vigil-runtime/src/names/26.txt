@@ -97,7 +97,7 @@ net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/g
   toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager; - toastManager toastManager toastManager toastManager
 net/minecraft/client/gui/GuiGraphics net/minecraft/client/gui/GuiGraphicsExtractor net/minecraft/client/gui/GuiGraphicsExtractor net/minecraft/client/gui/GuiGraphicsExtractor net/minecraft/client/gui/GuiGraphicsExtractor net/minecraft/client/gui/GuiGraphicsExtractor
   blurBeforeThisStratum ()V blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum
-  guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState; guiRenderState guiRenderState guiRenderState guiRenderState guiRenderState
+  guiRenderState Lnet/minecraft/client/gui/render/state/GuiRenderState; guiRenderState guiRenderState guiRenderState guiRenderState guiRenderState
   nextStratum ()V nextStratum nextStratum nextStratum nextStratum nextStratum
   requestCursor (Lcom/mojang/blaze3d/platform/cursor/CursorType;)V requestCursor requestCursor requestCursor requestCursor requestCursor
 net/minecraft/client/gui/Hud - net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud
@@ -121,12 +121,21 @@ net/minecraft/client/gui/components/inventory/SlotWidget - - - net/minecraft/cli
   slot ()Lnet/minecraft/world/inventory/Slot; - - - slot slot
 net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager net/minecraft/client/gui/components/toasts/ToastManager
   <init> (Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/Options;)V <init> <init> <init> <init> <init>
-  extractRenderState (Lnet/minecraft/client/gui/GuiGraphics;)V extractRenderState extractRenderState extractRenderState extractRenderState extractRenderState
+  render (Lnet/minecraft/client/gui/GuiGraphics;)V extractRenderState extractRenderState extractRenderState extractRenderState extractRenderState
 net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle net/minecraft/client/gui/navigation/ScreenRectangle
   <init> (IIII)V <init> <init> <init> <init> <init>
 net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup net/minecraft/client/gui/render/TextureSetup
   noTexture ()Lnet/minecraft/client/gui/render/TextureSetup; noTexture noTexture noTexture noTexture noTexture
   singleTexture (Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup; singleTexture singleTexture singleTexture singleTexture singleTexture
+net/minecraft/client/gui/render/state/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState
+  buildVertices (Lcom/mojang/blaze3d/vertex/VertexConsumer;)V buildVertices buildVertices buildVertices buildVertices buildVertices
+  pipeline ()Lcom/mojang/blaze3d/pipeline/RenderPipeline; pipeline pipeline pipeline pipeline pipeline
+  scissorArea ()Lnet/minecraft/client/gui/navigation/ScreenRectangle; scissorArea scissorArea scissorArea scissorArea scissorArea
+  textureSetup ()Lnet/minecraft/client/gui/render/TextureSetup; textureSetup textureSetup textureSetup textureSetup textureSetup
+net/minecraft/client/gui/render/state/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState
+  submitGuiElement (Lnet/minecraft/client/gui/render/state/GuiElementRenderState;)V addGuiElement addGuiElement addGuiElement addGuiElement addGuiElement
+net/minecraft/client/gui/render/state/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea
+  bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle; bounds bounds bounds bounds bounds
 net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/ChatScreen
   <init> (Ljava/lang/String;Z)V <init> <init> <init> <init> <init>
   handleChatInput (Ljava/lang/String;Z)V handleChatInput handleChatInput handleChatInput handleChatInput handleChatInput
@@ -186,15 +195,6 @@ net/minecraft/client/renderer/RenderPipelines net/minecraft/client/renderer/Rend
   GUI_TEXTURED Lcom/mojang/blaze3d/pipeline/RenderPipeline; GUI_TEXTURED GUI_TEXTURED GUI_TEXTURED TEXTURED TEXTURED
 net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState net/minecraft/client/renderer/state/GameRenderState
   levelRenderState Lnet/minecraft/client/renderer/state/level/LevelRenderState; levelRenderState levelRenderState levelRenderState levelRenderState levelRenderState
-net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState net/minecraft/client/renderer/state/gui/GuiElementRenderState
-  buildVertices (Lcom/mojang/blaze3d/vertex/VertexConsumer;)V buildVertices buildVertices buildVertices buildVertices buildVertices
-  pipeline ()Lcom/mojang/blaze3d/pipeline/RenderPipeline; pipeline pipeline pipeline pipeline pipeline
-  scissorArea ()Lnet/minecraft/client/gui/navigation/ScreenRectangle; scissorArea scissorArea scissorArea scissorArea scissorArea
-  textureSetup ()Lnet/minecraft/client/gui/render/TextureSetup; textureSetup textureSetup textureSetup textureSetup textureSetup
-net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState net/minecraft/client/renderer/state/gui/GuiRenderState
-  addGuiElement (Lnet/minecraft/client/renderer/state/gui/GuiElementRenderState;)V addGuiElement addGuiElement addGuiElement addGuiElement addGuiElement
-net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea net/minecraft/client/renderer/state/gui/ScreenArea
-  bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle; bounds bounds bounds bounds bounds
 net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState net/minecraft/client/renderer/state/level/CameraRenderState
   projectionMatrix Lorg/joml/Matrix4f; projectionMatrix projectionMatrix projectionMatrix projectionMatrix projectionMatrix
 net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState net/minecraft/client/renderer/state/level/LevelRenderState

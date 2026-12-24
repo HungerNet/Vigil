@@ -17,7 +17,6 @@ use std::collections::{HashMap, VecDeque};
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::record;
 use vigil_ui::draw::{Backend, Format, Frame, Texture, TextureId, TextureOp};
@@ -29,63 +28,63 @@ bindings! {
         method window = c"getWindow" c"()Lcom/mojang/blaze3d/platform/Window;";
         field options = c"options" c"Lnet/minecraft/client/Options;";
         field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;";
-        field notes = c"toastManager" c"Lnet/minecraft/client/gui/components/toasts/ToastManager;" [since V26_1_2 before V26_2];
+        field notes = c"toastManager" c"Lnet/minecraft/client/gui/components/toasts/ToastManager;" [before V26_2];
     }
     c"net/minecraft/client/gui/Gui" {
         field notes_of_gui = c"toastManager" c"Lnet/minecraft/client/gui/components/toasts/ToastManager;" [since V26_2];
     }
     c"com/mojang/blaze3d/platform/Window" {
-        method gui_scale = c"getGuiScale" c"()I" [since V26_1_2];
+        method gui_scale = c"getGuiScale" c"()I";
     }
     c"net/minecraft/client/gui/GuiGraphics" {
-        field collected = c"guiRenderState" c"Lnet/minecraft/client/renderer/state/gui/GuiRenderState;" [since V26_1_2];
-        method next_layer = c"nextStratum" c"()V" [since V26_1_2];
-        method blur_below = c"blurBeforeThisStratum" c"()V" [since V26_1_2];
+        field collected = c"guiRenderState" c"Lnet/minecraft/client/gui/render/state/GuiRenderState;";
+        method next_layer = c"nextStratum" c"()V";
+        method blur_below = c"blurBeforeThisStratum" c"()V";
     }
-    c"net/minecraft/client/renderer/state/gui/GuiRenderState" {
-        method add_element = c"addGuiElement" c"(Lnet/minecraft/client/renderer/state/gui/GuiElementRenderState;)V" [since V26_1_2];
+    c"net/minecraft/client/gui/render/state/GuiRenderState" {
+        method add_element = c"submitGuiElement" c"(Lnet/minecraft/client/gui/render/state/GuiElementRenderState;)V";
     }
     c"net/minecraft/client/gui/navigation/ScreenRectangle" {
-        class rectangle [since V26_1_2];
-        method new_rectangle = c"<init>" c"(IIII)V" [since V26_1_2];
+        class rectangle;
+        method new_rectangle = c"<init>" c"(IIII)V";
     }
     c"net/minecraft/client/gui/render/TextureSetup" {
-        class setups [since V26_1_2];
-        static_method no_texture = c"noTexture" c"()Lnet/minecraft/client/gui/render/TextureSetup;" [since V26_1_2];
-        static_method one_texture = c"singleTexture" c"(Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup;" [since V26_1_2];
+        class setups;
+        static_method no_texture = c"noTexture" c"()Lnet/minecraft/client/gui/render/TextureSetup;";
+        static_method one_texture = c"singleTexture" c"(Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup;";
     }
     c"net/minecraft/client/renderer/RenderPipelines" {
-        value plain = c"GUI" c"Lcom/mojang/blaze3d/pipeline/RenderPipeline;" [since V26_1_2];
-        value textured = c"GUI_TEXTURED" c"Lcom/mojang/blaze3d/pipeline/RenderPipeline;" [since V26_1_2];
+        value plain = c"GUI" c"Lcom/mojang/blaze3d/pipeline/RenderPipeline;";
+        value textured = c"GUI_TEXTURED" c"Lcom/mojang/blaze3d/pipeline/RenderPipeline;";
     }
     c"com/mojang/blaze3d/systems/RenderSystem" {
-        class system [since V26_1_2];
-        static_method device = c"getDevice" c"()Lcom/mojang/blaze3d/systems/GpuDevice;" [since V26_1_2];
-        static_method samplers = c"getSamplerCache" c"()Lcom/mojang/blaze3d/systems/SamplerCache;" [since V26_1_2];
+        class system;
+        static_method device = c"getDevice" c"()Lcom/mojang/blaze3d/systems/GpuDevice;";
+        static_method samplers = c"getSamplerCache" c"()Lcom/mojang/blaze3d/systems/SamplerCache;";
     }
     c"com/mojang/blaze3d/systems/SamplerCache" {
-        method sampler = c"getClampToEdge" c"(Lcom/mojang/blaze3d/textures/FilterMode;)Lcom/mojang/blaze3d/textures/GpuSampler;" [since V26_1_2];
+        method sampler = c"getClampToEdge" c"(Lcom/mojang/blaze3d/textures/FilterMode;)Lcom/mojang/blaze3d/textures/GpuSampler;";
     }
     c"com/mojang/blaze3d/textures/FilterMode" {
-        value nearest = c"NEAREST" c"Lcom/mojang/blaze3d/textures/FilterMode;" [since V26_1_2];
+        value nearest = c"NEAREST" c"Lcom/mojang/blaze3d/textures/FilterMode;";
     }
     c"com/mojang/blaze3d/systems/GpuDevice" {
-        method new_texture = c"createTexture" c"(Ljava/lang/String;ILcom/mojang/blaze3d/textures/TextureFormat;IIII)Lcom/mojang/blaze3d/textures/GpuTexture;" [since V26_1_2];
-        method new_view = c"createTextureView" c"(Lcom/mojang/blaze3d/textures/GpuTexture;)Lcom/mojang/blaze3d/textures/GpuTextureView;" [since V26_1_2];
-        method commands = c"createCommandEncoder" c"()Lcom/mojang/blaze3d/systems/CommandEncoder;" [since V26_1_2];
+        method new_texture = c"createTexture" c"(Ljava/lang/String;ILcom/mojang/blaze3d/textures/TextureFormat;IIII)Lcom/mojang/blaze3d/textures/GpuTexture;";
+        method new_view = c"createTextureView" c"(Lcom/mojang/blaze3d/textures/GpuTexture;)Lcom/mojang/blaze3d/textures/GpuTextureView;";
+        method commands = c"createCommandEncoder" c"()Lcom/mojang/blaze3d/systems/CommandEncoder;";
     }
     c"com/mojang/blaze3d/systems/CommandEncoder" {
-        method write_of = c"writeToTexture" c"(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V" [since V26_1_2 before V26_2];
+        method write_of = c"writeToTexture" c"(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V" [before V26_2];
         method write = c"writeToTexture" c"(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;IIIIII)V" [since V26_2];
     }
     c"com/mojang/blaze3d/platform/NativeImage$Format" {
-        value rgba = c"RGBA" c"Lcom/mojang/blaze3d/platform/NativeImage$Format;" [since V26_1_2 before V26_2];
+        value rgba = c"RGBA" c"Lcom/mojang/blaze3d/platform/NativeImage$Format;" [before V26_2];
     }
     c"com/mojang/blaze3d/textures/TextureFormat" {
-        value rgba8 = c"RGBA8" c"Lcom/mojang/blaze3d/textures/TextureFormat;" [since V26_1_2];
+        value rgba8 = c"RGBA8" c"Lcom/mojang/blaze3d/textures/TextureFormat;";
     }
     c"com/mojang/blaze3d/textures/GpuTextureView" {
-        method is_closed = c"isClosed" c"()Z" [since V26_1_2];
+        method is_closed = c"isClosed" c"()Z";
     }
     c"java/lang/AutoCloseable" {
         method close = c"close" c"()V";
@@ -249,7 +248,7 @@ fn wanted() -> bool {
 impl Picture {
     /// On the game's thread, before the first frame: finds out who draws, once.
     pub fn begin(&mut self, env: &dyn Jni, find: Find, mc: Obj) {
-        if std::mem::replace(&mut self.asked, true) || names::game() < Game::V26_1_2 {
+        if std::mem::replace(&mut self.asked, true) || !names::is_modern() {
             return;
         }
         // (What a recording is of was drawn with OpenGL, whatever this computer has.)

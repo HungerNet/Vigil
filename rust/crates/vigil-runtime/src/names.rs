@@ -1108,7 +1108,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (194, 194));
+        assert_eq!((count(&vanilla), count(&fabric)), (254, 254));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1160,10 +1160,7 @@ mod tests {
             (Naming::Mojang264, "net/minecraft/client/gui/GuiPipeline"),
         ] {
             let names = Names::of(naming);
-            // (In 26.1.2 everything it uses is called as Vigil calls it: nothing to translate.)
-            let theirs = in_their_names(&names, VIGIL_PICTURE);
-            assert_eq!(theirs.is_none(), naming == Naming::Mojang2612);
-            let (_, _, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_PICTURE));
+            let (_, _, methods) = parts(&in_their_names(&names, VIGIL_PICTURE).unwrap());
             assert!(methods.contains(&format!("pipeline ()L{pipeline};")), "{naming:?}: {methods:?}");
             assert!(methods.contains("bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"), "{methods:?}");
             let (classes, uses, methods) = parts(&in_their_names(&names, VIGIL_TOASTS).unwrap());
@@ -1177,7 +1174,7 @@ mod tests {
         }
 
         // Vigil's chat: what the game calls with a line that was entered.
-        for naming in Naming::READABLE[1..].iter().copied() {
+        for naming in Naming::READABLE {
             let theirs = in_their_names(&Names::of(naming), VIGIL_CHAT_SCREEN);
             let (_, uses, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_CHAT_SCREEN));
             let line = "handleChatInput (Ljava/lang/String;Z)V";

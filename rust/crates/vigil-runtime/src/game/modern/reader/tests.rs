@@ -442,7 +442,10 @@ fn the_table_has_what_is_asked_for() {
             }
             if span.has(Naming::Vanilla12111.game()) {
                 let theirs = names::in_the_game(Naming::Vanilla12111, class, name, kind);
-                assert!(!theirs.0.contains('/') && !theirs.2.contains("net/minecraft"), "{class}.{name} {kind}");
+                // (Mojang leaves the names of some of the renderer's classes as they are.)
+                let scrambled =
+                    !theirs.0.contains('/') || theirs.0 == class && class.starts_with("com/mojang/blaze3d/");
+                assert!(scrambled && !theirs.2.contains("net/minecraft"), "{class}.{name} {kind}");
             }
         }
     }

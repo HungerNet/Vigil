@@ -1,4 +1,4 @@
-package net.minecraft.client.renderer.state.gui;
+package net.minecraft.client.gui.render.state;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;

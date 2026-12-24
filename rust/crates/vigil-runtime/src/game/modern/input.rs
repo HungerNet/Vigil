@@ -1,4 +1,4 @@
-//! Keys, text, the mouse and the window's size from the game itself, for 26.1.2 and later (docs/plans/LINUX_MACOS.md, X3): where Vigil has no hook of the
+//! Keys, text, the mouse and the window's size from the game itself, for 1.21.11 and later (docs/plans/LINUX_MACOS.md, X3): where Vigil has no hook of the
 //! window. While its menu is open, the game tells `VigilInputScreen` everything; the keys that work without the menu are asked for with every pump.
 //!
 //! The game numbers keys as GLFW does, and since 26.3 as SDL does (by their place on a keyboard); Vigil's settings have Windows' numbers.
@@ -25,12 +25,12 @@ bindings! {
     c"com/mojang/blaze3d/platform/Window" {
         method width = c"getWidth" c"()I";
         method height = c"getHeight" c"()I";
-        method units_across = c"getGuiScaledWidth" c"()I" [since V26_1_2];
-        method units_down = c"getGuiScaledHeight" c"()I" [since V26_1_2];
+        method units_across = c"getGuiScaledWidth" c"()I";
+        method units_down = c"getGuiScaledHeight" c"()I";
     }
     c"com/mojang/blaze3d/platform/InputConstants" {
-        class keyboard [since V26_1_2];
-        static_method is_down_in = c"isKeyDown" c"(Lcom/mojang/blaze3d/platform/Window;I)Z" [since V26_1_2 before V26_3];
+        class keyboard;
+        static_method is_down_in = c"isKeyDown" c"(Lcom/mojang/blaze3d/platform/Window;I)Z" [before V26_3];
         static_method is_down = c"isKeyDown" c"(I)Z" [since V26_3];
     }
     c"com/mojang/blaze3d/platform/TextInputManager" {
@@ -38,16 +38,16 @@ bindings! {
         method stop_text = c"stopTextInput" c"(Ljava/lang/Object;)V" [since V26_3];
     }
     c"net/minecraft/client/gui/GuiGraphics" {
-        method point = c"requestCursor" c"(Lcom/mojang/blaze3d/platform/cursor/CursorType;)V" [since V26_1_2];
+        method point = c"requestCursor" c"(Lcom/mojang/blaze3d/platform/cursor/CursorType;)V";
     }
     c"com/mojang/blaze3d/platform/cursor/CursorTypes" {
-        value hand = c"POINTING_HAND" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;" [since V26_1_2];
-        value text_bar = c"IBEAM" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;" [since V26_1_2];
-        value sideways = c"RESIZE_EW" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;" [since V26_1_2];
+        value hand = c"POINTING_HAND" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;";
+        value text_bar = c"IBEAM" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;";
+        value sideways = c"RESIZE_EW" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;";
     }
     c"net/minecraft/client/gui/screens/ChatScreen" {
-        class chat [since V26_1_2];
-        field draft = c"isDraft" c"Z" [since V26_1_2];
+        class chat;
+        field draft = c"isDraft" c"Z";
     }
 }
 
@@ -69,7 +69,7 @@ pub fn from_the_game() -> bool {
     static WANTED: OnceLock<bool> = OnceLock::new();
     let set = |name| std::env::var_os(name).is_some();
     // (A recording has the window's messages.)
-    names::game() >= Game::V26_1_2
+    names::is_modern()
         && !record::replaying()
         && *WANTED.get_or_init(|| cfg!(not(windows)) || set("VIGIL_DATA_DIR") && set("VIGIL_INPUT_FROM_GAME"))
 }
@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn every_key_has_one_number_on_each_side() {
-        for game in [Game::V26_1_2, Game::V26_3] {
+        for game in [Game::V1_21_11, Game::V26_3] {
             let mut seen = Vec::new();
             for &(vk, glfw, sdl, count) in KEYS {
                 for i in 0..count {
@@ -403,6 +403,7 @@ mod tests {
         let button = |button, down| Some(Input::Button { button, down, x: 30, y: 63 });
         // V, Escape, Ctrl and Shift; left, right and middle button.
         for (naming, [v, escape, ctrl, shift], buttons) in [
+            (Naming::Fabric12111, [86, 256, 2, 1], [0, 1, 2]),
             (Naming::Mojang2612, [86, 256, 2, 1], [0, 1, 2]),
             (Naming::Mojang263, [25, 41, 0x40, 2], [1, 3, 2]),
             (Naming::Mojang2641, [25, 41, 0x80, 1], [1, 3, 2]),
@@ -429,7 +430,7 @@ mod tests {
     #[test]
     fn a_key_counts_once_until_it_is_let_go() {
         let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for (naming, insert) in [(Naming::Mojang262, 260), (Naming::Mojang264, 73)] {
+        for (naming, insert) in [(Naming::NeoForge12111, 260), (Naming::Mojang262, 260), (Naming::Mojang264, 73)] {
             let (java, mut k, mc, _) = keyboard(naming);
             let mut next = |held: &[i32]| {
                 *java.0.held.borrow_mut() = held.to_vec();
@@ -447,7 +448,7 @@ mod tests {
     #[test]
     fn the_pointer_has_the_shape_the_menu_says() {
         let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for naming in Naming::READABLE[1..].iter().copied() {
+        for naming in Naming::READABLE {
             let (java, k, ..) = keyboard(naming);
             let graphics = java.0.add("net/minecraft/client/gui/GuiGraphics", &[]);
             for shape in [Cursor::Arrow, Cursor::Hand, Cursor::IBeam, Cursor::Resize] {

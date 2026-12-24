@@ -78,7 +78,7 @@ fn the_chest_that_hears_clicks_takes_the_games_place() {
     for naming in GAMES {
         let (java, mc, chest, player) = game(naming);
         let mut shop = Shop::look_up(&java, |env, name| env.find_class(name));
-        if naming.game() < Game::V26_1_2 {
+        if naming.game() < Game::V1_21_11 {
             assert!(shop.own_chest(&java, mc, chest).is_null(), "{naming:?} has a hook of the window");
             continue;
         }
