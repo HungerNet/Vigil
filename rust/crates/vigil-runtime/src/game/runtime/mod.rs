@@ -24,7 +24,7 @@ use super::chat_language::{BriefingClock, HighlightSettings, highlight_trigger};
 use super::class_finder::find_class;
 use super::context::ContextDetector;
 use super::jvm::globals;
-use super::mc::{offer_command, print_chat};
+use super::mc::{offer_command, print_chat, somebody_is_there};
 use super::minecraft_util::{is_hypixel_server_active, read_minecraft_server_host, update_hypixel_server_whitelist};
 use super::modern::highlight::Highlight;
 use super::modern::input::{self, Keyboard};
@@ -144,6 +144,10 @@ pub struct Core {
     new_session_requested: bool,
     world_hook_needed: bool,
     last_rendered_menu_state: bool,
+    /// A key, a click or a movement for the open menu since the last pump; where the mouse was; when the game was told.
+    menu_used: bool,
+    menu_mouse: isize,
+    menu_use_told: f64,
     /// The driver's status as of the interface call in progress (`uiDriver_.status()`).
     ui_status: InterfaceInfo,
 }
@@ -242,6 +246,9 @@ impl Core {
             new_session_requested: false,
             world_hook_needed: false,
             last_rendered_menu_state: false,
+            menu_used: false,
+            menu_mouse: 0,
+            menu_use_told: 0.0,
             ui_status: InterfaceInfo::default(),
         }
     }
@@ -469,6 +476,10 @@ impl Runtime {
         c.picture.begin(env, find_class, mc);
         if input::from_the_game() {
             c.keyboard.begin(env, find_class, mc);
+        }
+        if c.menu_used && now - c.menu_use_told >= 1000.0 {
+            (c.menu_used, c.menu_use_told) = (false, now);
+            somebody_is_there(env, mc);
         }
         c.pumps_in_window += 1;
         c.update_rates(now);

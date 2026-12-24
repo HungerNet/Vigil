@@ -76,6 +76,7 @@ fn game(naming: Naming) -> Game {
     let screen = java.add("net/minecraft/client/gui/screens/ChatScreen", &[("input", V::L(field))]);
     java.set(gui, "screen", V::L(screen));
     let sounds = java.add("net/minecraft/client/sounds/SoundManager", &[]);
+    let limit = java.add("com/mojang/blaze3d/platform/FramerateLimitTracker", &[]);
     let me = java.add("net/minecraft/client/player/LocalPlayer", &[]);
     let mc = java.add(
         "net/minecraft/client/Minecraft",
@@ -86,6 +87,7 @@ fn game(naming: Naming) -> Game {
             ("getConnection", V::L(connection)),
             ("getCurrentServer", V::L(server)),
             ("getSoundManager", V::L(sounds)),
+            ("getFramerateLimitTracker", V::L(limit)),
         ],
     );
     let java = Named(java);
@@ -174,6 +176,10 @@ fn what_vigil_tells_is_the_same_under_all_names() {
             assert_eq!(texts(), [&offered[..], &[of("register", "vigil")]].concat(), "{naming:?}");
             client.offer_command(java, mc);
             assert_eq!(told(), []);
+
+            client.somebody_is_there(java, mc);
+            let heard = told();
+            assert_eq!((heard.len(), heard[0].0.as_str()), (1, "onInputReceived"), "{naming:?}");
 
             assert!(client.print(java, mc, &[&chat_prefix()[..], b"Active."].concat()));
             let line = told();

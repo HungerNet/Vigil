@@ -746,7 +746,12 @@ fn velocity_waits_for_the_victims_latency() {
 /// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later. Before the hit
 /// they stand still for `stands` ticks.
 fn run_into_hits(game: Game, pushed: bool, stands: i32, sees_one_in: i64) -> (i32, i32) {
+    run_into_hits_as(game, pushed, stands, sees_one_in, true)
+}
+
+fn run_into_hits_as(game: Game, pushed: bool, stands: i32, sees_one_in: i64, careful: bool) -> (i32, i32) {
     let mut w = World::new();
+    w.engine.set_careful(careful);
     w.sees_one_in = sees_one_in;
     w.engine.set_rules(Rules { game, trial_alerts: true });
     observer(&mut w);
@@ -840,15 +845,19 @@ fn a_turn_that_is_seen_after_its_hit() {
 
 #[test]
 fn a_push_counts_from_where_a_runner_turned_round() {
-    let honest = run_into_hits(Game::V1_21_11, true, 0, 1);
-    assert!(honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
-    let cheat = run_into_hits(Game::V1_21_11, false, 0, 1);
-    assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
-    // They have just landed, and run on before the hit reaches them.
-    let honest = run_into_hits(Game::V1_21_11, true, 11, 1);
-    assert!(honest == (0, 0), "somebody honest who begins to run after a hit: {honest:?}");
-    let cheat = run_into_hits(Game::V1_21_11, false, 11, 1);
-    assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves, and who stood before: {cheat:?}");
+    for game in [Game::V1_8_9, Game::V1_21_11] {
+        let honest = run_into_hits(game, true, 0, 1);
+        assert!(honest == (0, 0), "{game:?}, somebody honest who runs into a hit: {honest:?}");
+        let cheat = run_into_hits(game, false, 0, 1);
+        assert!(cheat.0 >= 5 && cheat.1 >= 5, "{game:?}, somebody whom no hit moves: {cheat:?}");
+        // They have just landed, and run on before the hit reaches them.
+        let honest = run_into_hits(game, true, 11, 1);
+        assert!(honest == (0, 0), "{game:?}, somebody honest who begins to run after a hit: {honest:?}");
+        let cheat = run_into_hits(game, false, 11, 1);
+        assert!(cheat.0 >= 5 && cheat.1 >= 5, "{game:?}, somebody whom no hit moves, and who stood before: {cheat:?}");
+    }
+    let before = run_into_hits_as(Game::V1_8_9, true, 0, 1, false);
+    assert!(before.0 >= 5 && before.1 == 0, "measured from the hit, the honest one looked held back: {before:?}");
 }
 
 #[test]

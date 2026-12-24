@@ -760,6 +760,14 @@ client pump 55 to 57 a second, no issues in Status, F11 four times and Alt+F4 wi
 in Status, F11 four times and Alt+F4 with the menu open, the search field, `/vigil` suggested and run. **Clicks:** with the mod Ixeris, which gives the window
 a thread of its own, 27 of 60 clicks in Vigil's menu were lost in 1.0-dev.46 and none of 60 in 1.0-dev.47. Open: a match in each.
 
+**Long runs** (2026-12-24, 1.0-dev.48, the same computer): 13 minutes each in Lunar Client 1.8.9, 1.21.11 with Fabric and 26.4.1, the menu closed, open with
+420 clicks, and closed again. Neither the game's memory, nor the graphics card's, nor the handles grew, and no click was lost. In 26.4.1 the game drew only 30
+pictures a second after a minute in Vigil's menu: it thought that nobody was there. Corrected after 1.0-dev.48 (70 to 73 there with the menu open, about 150
+without; the game's own blur behind the menu is part of the difference). 1.21.11 did not have the fault: 204 with the menu open.
+
+**Alt+F4 and Replay Mod:** Lunar Client asks at the next start whether to recover a recording if the game was closed with Alt+F4 in a world. It does so without
+Vigil, too.
+
 **A crash that is not Vigil's:** Lunar Client 26.3 with Fabric once ended in the main menu with "Failed to complete GPU fence: 0", at the first F11, with Vigil Mod in it.
 Minecraft waited for the graphics driver there, and the driver answered with an error. The same report exists from games without Vigil in Mojang's tracker,
 and Lunar Client has a check of its own for it that names AMD's drivers. Six starts with Vigil and six without, each with F11 four times in the main menu:

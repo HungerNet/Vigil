@@ -5,7 +5,7 @@ use super::super::mc::{chat_input_text, current_screen, is_chat_screen};
 use super::super::minecraft_util::{lower_ascii, trim};
 use super::super::modern::input::{self, Input};
 use super::super::utilities_runtime::bought;
-use super::Runtime;
+use super::{Core, Runtime};
 use crate::game::failure;
 use crate::log;
 use crate::ui_driver::Cursor;
@@ -107,6 +107,17 @@ fn is_for_the_window_too(vk: i32) -> bool {
     (vk == VK_LMENU || vk == VK_RMENU) && crate::names::is_modern()
 }
 
+impl Core {
+    /// A key, a button, the wheel, or a mouse that really moved (Windows also sends "moved" when a window under it changes).
+    fn note_use_of_the_menu(&mut self, msg: u32, lparam: isize) {
+        self.menu_used |= match msg {
+            WM_MOUSEMOVE => std::mem::replace(&mut self.menu_mouse, lparam) != lparam,
+            WM_KEYDOWN..=WM_CHAR | WM_SYSKEYDOWN | WM_LBUTTONDOWN..=WM_MOUSEWHEEL => true,
+            _ => false,
+        };
+    }
+}
+
 impl Runtime {
     /// Without a hook of the window: the keys that work outside the menu, asked for with every pump.
     pub(super) fn keys_of_the_game(&mut self, env: &dyn Jni, mc: Obj) {
@@ -161,6 +172,9 @@ impl Runtime {
             return (false, 0);
         }
         let visible = self.core.menu_visible;
+        if visible {
+            self.core.note_use_of_the_menu(msg, lparam);
+        }
         match msg {
             WM_CLOSE | WM_DESTROY => {
                 if crate::replay::saves_at_close() {

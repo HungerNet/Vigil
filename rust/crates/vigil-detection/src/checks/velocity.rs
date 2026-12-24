@@ -209,8 +209,8 @@ impl Velocity {
         let quality = t.data_quality(k_hit);
         let (mut max_rise, mut push) = (-1e9, -1e9);
         // Who runs at the attacker, or begins to after the hit, does so until it reaches them, and that way is not the push's: it counts
-        // from where they turned round. 1.8.9 measures from the hit, as it always did.
-        let turns = ctx.game() != Game::V1_8_9;
+        // from where they turned round. (The C++ engine measured from the hit.)
+        let turns = ctx.careful();
         let mut nearest = 0.0;
         let mut k = k_hit - 1;
         while k >= 0 {

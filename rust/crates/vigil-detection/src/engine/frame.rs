@@ -229,6 +229,7 @@ impl Engine {
                 relay_floor: self.relay_floor,
                 debug_on: c.base.debug(&self.config),
                 game: self.rules.game,
+                careful: self.careful,
                 actions: Vec::new(),
             };
             call(c, &mut ctx, &self.tracked);
