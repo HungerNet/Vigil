@@ -28,8 +28,9 @@ pub mod window;
 pub trait Runtime: Sync {
     /// Everything before the claim: the data folder, the log, the tape. `dll` is the DLL's own path.
     fn start(&self, dll: &std::path::Path) -> bool;
-    /// The bootstrap thread's way into Java, up to the window search.
-    fn attach(&self) -> Result<(), StartFailure>;
+    /// The bootstrap thread's way into Java, up to the window search. `game_starts`: Vigil is there before the game may be (the mod), and
+    /// waits for it.
+    fn attach(&self, game_starts: bool) -> Result<(), StartFailure>;
     /// Out of Java again, when the bootstrap ends after a successful attach.
     fn detach(&self);
     /// The runtime over the found window.

@@ -85,7 +85,7 @@ pub fn run(rt: &'static dyn Runtime, dll: &std::path::Path, version: &str, build
     rt.end(Piece::Claim, Answer::Claimed(claim.is_ok()));
     let Ok(claim) = claim else { return ended(unload) };
 
-    if let Err(failure) = rt.attach() {
+    if let Err(failure) = rt.attach(by_mod) {
         claim.failed();
         tell(message(failure));
         return ended(unload);

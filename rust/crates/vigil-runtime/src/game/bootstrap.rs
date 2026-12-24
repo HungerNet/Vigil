@@ -161,6 +161,56 @@ pub fn attach<J: Jni>(env_for: impl FnOnce(usize) -> J, pump_native: usize) -> R
     Ok(env)
 }
 
+/// A mod can be there before the game's thread is (NeoForge 26). Java's own loader would then give a second copy of Minecraft that nobody
+/// runs, and start it. So the mod waits for the thread, 10 minutes at the most: many mods take their time.
+pub fn wait_for_the_games_thread(env: &dyn Jni) {
+    for attempt in 0..3000 {
+        if env.push_local_frame(32) != JNI_OK {
+            env.exception_clear();
+            return;
+        }
+        let found = !class_finder::find_client_thread(env).is_null();
+        env.exception_clear();
+        env.pop_local_frame(Obj::NULL);
+        if found {
+            return;
+        }
+        if attempt == 0 {
+            log::write_line(b"vigil", b"waiting for the game to start"); // not on the tape, as all of this wait
+        }
+        std::thread::sleep(std::time::Duration::from_millis(RETRY_MS));
+    }
+}
+
+/// Mods change a game's class when it is loaded, and some look for their own classes with the class loader of the thread that asked for it
+/// (Sodium in NeoForge). Vigil's thread may be the first to ask, and a class that fails once stays broken for the game: so in a modern game
+/// the thread gets the loader that the game's thread has. 1.8.9 stays as it was.
+pub fn load_classes_as_the_game_does(env: &dyn Jni) {
+    if env.push_local_frame(32) != JNI_OK {
+        env.exception_clear();
+        return;
+    }
+    let thread = class_finder::find_client_thread(env);
+    let class = env.find_class(c"java/lang/Thread");
+    if !jni_failed(env) && !thread.is_null() && !class.is_null() {
+        let name = env.get_method_id(class, c"getName", c"()Ljava/lang/String;");
+        let current = env.get_static_method_id(class, c"currentThread", c"()Ljava/lang/Thread;");
+        let get = env.get_method_id(class, c"getContextClassLoader", c"()Ljava/lang/ClassLoader;");
+        let set = env.get_method_id(class, c"setContextClassLoader", c"(Ljava/lang/ClassLoader;)V");
+        let known = !jni_failed(env) && !name.is_null() && !current.is_null() && !get.is_null() && !set.is_null();
+        let name = if known { env.call_object_method(thread, name, &[]) } else { Obj::NULL };
+        if !jni_failed(env) && !name.is_null() && jvm::jstring_to_utf8(env, name) == b"Render thread" {
+            let loader = env.call_object_method(thread, get, &[]);
+            let this = if jni_failed(env) { Obj::NULL } else { env.call_static_object_method(class, current, &[]) };
+            if !jni_failed(env) && !loader.is_null() && !this.is_null() {
+                env.call_void_method(this, set, &[Arg::L(loader)]);
+            }
+        }
+    }
+    jni_failed(env);
+    env.pop_local_frame(Obj::NULL);
+}
+
 /// The game's `Minecraft` class, a local reference, or null. Not found under Vigil's name, it is looked for under the ones it has in the games
 /// of `names.rs`.
 fn find_minecraft(env: &dyn Jni) -> Obj {
@@ -221,13 +271,7 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
     let mut mc_class = Obj::NULL;
     let mut attempt = 0;
     while attempt < ATTEMPTS && mc_class.is_null() {
-        // A mod can be there before the game's thread is (NeoForge 26). Java's own loader would then give a second copy of Minecraft that
-        // nobody runs, and start it. In a game that has its thread this asks nothing that the lookup would not ask.
-        let too_early =
-            replay::knows_other_names() && attempt + 1 < ATTEMPTS && class_finder::resolve_class_loader(env).is_null();
-        if !too_early {
-            mc_class = find_minecraft(env);
-        }
+        mc_class = find_minecraft(env);
         if mc_class.is_null() {
             if attempt == 0 || (attempt + 1) % 25 == 0 {
                 log::write(b"vigil", format!("waiting for Minecraft class (attempt {}/225)", attempt + 1).as_bytes());
