@@ -5,7 +5,7 @@ The probe game ([tests/probe-game](../probe-game)) is a stand-in: it has what we
 by hand on Windows, or on one of GitHub's computers, where it is slow (about 30 frames a second).
 
 ```powershell
-python tests\real-game\get.py 1.21.11 --to C:\games\test --runtime   # about 500 MB, once; --fabric or --neoforge for those
+python tests\real-game\get.py 1.21.11 --to C:\games\test --runtime   # about 500 MB, once; --fabric, --neoforge or --forge for those
 python tests\real-game\play.py C:\games\test\1.21.11\launch-vanilla.json --dll build\cargo\release\Vigil.dll `
     --harness build\cargo\release\vigil-runtime-harness.exe --work C:\games\test\run
 ```
@@ -28,7 +28,7 @@ addresses lead nowhere.
 
 | File | What it is |
 |---|---|
-| `get.py` | Downloads the game and its Java from Mojang (and Fabric's loader, or NeoForge with its own installer), each file checked against its publisher's SHA-1 |
+| `get.py` | Downloads the game and its Java from Mojang (and Fabric's loader, or NeoForge or Forge with its own installer), each file checked against its publisher's SHA-1 |
 | `play.py` | The script, and what must come of it |
 | `driver/Driver.java` | Runs inside each client and follows orders: presses keys, moves the mouse, plays the bots |
 | `driver/Names.java` | Calls the game by Mojang's names, whatever names it has |

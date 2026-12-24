@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The files a real Minecraft client needs, for play.py.
 
-  get.py VERSION --to DIR [--runtime] [--fabric | --neoforge --java JAVA.EXE] [--beside sodium iris …]
+  get.py VERSION --to DIR [--runtime] [--fabric | (--neoforge | --forge) --java JAVA.EXE] [--beside sodium iris …]
 
-From Mojang's servers (and Fabric's or NeoForge's), each file checked against the publisher's SHA-1. Sounds and languages are left out.
+From Mojang's servers (and Fabric's, NeoForge's or Forge's), each file checked against the publisher's SHA-1. Sounds and languages are left out.
 --runtime: also the Java that Mojang's launcher runs this version with. Nothing of it belongs in the repository, and nothing here signs in:
 play.py runs worlds of its own. Writes DIR/VERSION/launch-LOADER.json.
 """
@@ -22,6 +22,8 @@ MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 ASSETS = "https://resources.download.minecraft.net"
 FABRIC = "https://meta.fabricmc.net/v2/versions/loader"
 NEOFORGE = "https://maven.neoforged.net/{}/net/neoforged/neoforge"
+FORGE = "https://maven.minecraftforge.net/net/minecraftforge/forge"
+FORGE_NAMES = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"
 # This system, as Mojang names it: for libraries, for its Java, and the program in that.
 SYSTEM, JAVAS, JAVA = {
     "win32": ("windows", "windows-x64", "bin/java.exe"),
@@ -93,13 +95,28 @@ def neoforge(version: str, root: Path, java: str) -> tuple[list[Path], dict]:
     if build is None:
         raise SystemExit(f"NeoForge has no build for {version}")
     print("NeoForge", build)
-    home, url = root / "neoforge", NEOFORGE.format("releases") + f"/{build}/neoforge-{build}-installer.jar"
-    described = home / f"versions/neoforge-{build}/neoforge-{build}.json"
+    return installed(root / "neoforge", NEOFORGE.format("releases") + f"/{build}/neoforge-{build}-installer.jar", f"neoforge-{build}",
+                     "--install-client", java)
+
+
+def forge(version: str, root: Path, java: str) -> tuple[list[Path], dict]:
+    """The same with Forge's build for this version: the one it recommends, or else its newest."""
+    named = json.loads(read(FORGE_NAMES))["promos"]
+    build = named.get(f"{version}-recommended") or named.get(f"{version}-latest")
+    if build is None:
+        raise SystemExit(f"Forge has no build for {version}")
+    print("Forge", build)
+    both = f"{version}-{build}"
+    return installed(root / "forge", f"{FORGE}/{both}/forge-{both}-installer.jar", f"{version}-forge-{build}", "--installClient", java)
+
+
+def installed(home: Path, url: str, name: str, order: str, java: str) -> tuple[list[Path], dict]:
+    described = home / f"versions/{name}/{name}.json"
     if not described.is_file():
         installer = home / "installer.jar"
         fetch(url, installer, read(url + ".sha1").decode().split()[0])
         (home / "launcher_profiles.json").write_text('{"profiles": {}}', encoding="utf-8")  # it asks for a launcher's
-        subprocess.run([java, "-Xmx2g", "-jar", installer, "--install-client", home], cwd=home, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([java, "-Xmx2g", "-jar", installer, order, home], cwd=home, check=True, stdout=subprocess.DEVNULL)
     about = json.loads(described.read_text(encoding="utf-8"))
     libraries = home / "libraries"
     jvm = [a.replace("${library_directory}", str(libraries)) for a in about["arguments"]["jvm"]]
@@ -153,7 +170,8 @@ def main() -> None:
     ap.add_argument("--runtime", action="store_true")
     ap.add_argument("--fabric", action="store_true")
     ap.add_argument("--neoforge", action="store_true")
-    ap.add_argument("--java", default="java", help="runs NeoForge's installer")
+    ap.add_argument("--forge", action="store_true")
+    ap.add_argument("--java", default="java", help="runs NeoForge's and Forge's installer")
     ap.add_argument("--beside", nargs="+", default=[], help="other people's mods, by their names at Modrinth, for the game that Vigil is in")
     args = ap.parse_args()
     root = (args.to / args.version).resolve()
@@ -196,11 +214,12 @@ def main() -> None:
                 program.chmod(0o755)
     print(f"{len(first) + len(jobs) + len(brings)} files, {size / 1e6:.1f} MB downloaded")
     jars, own_start = [p for _, p, _ in first + jobs if p.suffix == ".jar"], {}
-    if args.neoforge:
-        loader = "neoforge"
-        brought, own_start = neoforge(args.version, root, str(java) or args.java)
-        # A library that both have: NeoForge's.
-        own = {p.parent.parent.relative_to(root / "neoforge/libraries") for p in brought}
+    installs = args.neoforge or args.forge
+    if installs:
+        loader = "neoforge" if args.neoforge else "forge"
+        brought, own_start = (neoforge if args.neoforge else forge)(args.version, root, str(java) or args.java)
+        # A library that both have: the loader's.
+        own = {p.parent.parent.relative_to(root / loader / "libraries") for p in brought}
         jars = brought + [p for p in jars if not p.is_relative_to(libs) or p.parent.parent.relative_to(libs) not in own]
     launch = {
         "version": args.version,
@@ -212,8 +231,8 @@ def main() -> None:
         "assets": str(assets),
         "assetIndex": index["id"],
         # How the running game calls its classes: scrambled, by Fabric, or as Mojang does.
-        "names": loader if names and not args.neoforge else "mojang",
-        "nameFile": str(root / "names.txt") if names and not args.neoforge else "",
+        "names": loader if names and not installs else "mojang",
+        "nameFile": str(root / "names.txt") if names and not installs else "",
         "mods": [str(p) for p in others(args.beside, loader, args.version, root / f"mods-{loader}")],
         **own_start,
     }
