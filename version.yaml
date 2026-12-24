@@ -8,5 +8,12 @@ description: |
   - Status → Record a trace helps to decide the limits for 1.21.11. A recording stays on your computer
   - Lunar Client's 1.21.11 has not been tried yet: if Vigil does not know that game's names, it says so and leaves the game alone
 
+  **Fixed**
+  - Alt + F4 closes the game while Vigil's menu is open
+  - The Vigil beside the clock no longer repeats the same message for one game after the other. It is also content with a game in which a
+    newer Vigil runs, instead of asking you to restart it
+  - A settings file that was changed by hand cannot put impossible values into the settings
+
   **In 1.8.9**
-  - Nothing changes: detection and the interface are the same as in 1.0-dev.41
+  - Detection is the same as in 1.0-dev.41
+  - An installed Vigil looks for a new version every four hours instead of once a day
