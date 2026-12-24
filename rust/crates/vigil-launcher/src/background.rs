@@ -76,6 +76,9 @@ struct Busy {
     thread: JoinHandle<()>,
 }
 
+/// The same text is not told again before this: whatever goes wrong in one game after the other, it is one piece of news.
+const SAME_AGAIN: Duration = Duration::from_secs(30 * 60);
+
 /// A text for Windows' notifications.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
@@ -94,6 +97,8 @@ pub struct Background {
     busy: Option<Busy>,
     /// The last game: its process, whether Vigil runs in it, and the headline.
     last: Option<(u32, bool, String)>,
+    /// What was told of a game, and when.
+    told: Vec<(Note, Instant)>,
     /// The other version that the log names.
     logged: Option<String>,
     regular: Option<Regular>,
@@ -106,7 +111,17 @@ impl Background {
         logfile::init(env.data_dir.join("logs"));
         logfile::launcher(&format!("Vigil.exe {} (build {}) waits for the game", env.version, env.build));
         let env = Env { waits: true, ..env };
-        Background { env, only, watch: Watch::default(), busy: None, last: None, logged: None, regular, paused: false }
+        Background {
+            env,
+            only,
+            watch: Watch::default(),
+            busy: None,
+            last: None,
+            told: Vec::new(),
+            logged: None,
+            regular,
+            paused: false,
+        }
     }
 
     /// Other processes to look at from now on: a test's games.
@@ -132,6 +147,16 @@ impl Background {
         all
     }
 
+    /// The note, unless it was told a short time ago.
+    fn news(&mut self, note: Note) -> Option<Note> {
+        self.told.retain(|(_, at)| at.elapsed() < SAME_AGAIN);
+        if self.told.iter().any(|(n, _)| *n == note) {
+            return None;
+        }
+        self.told.push((note.clone(), Instant::now()));
+        Some(note)
+    }
+
     /// Looks for a game and connects to it, on another thread. What comes back is to be shown to the player.
     pub fn tick(&mut self) -> Option<Note> {
         let mut note = None;
@@ -142,12 +167,12 @@ impl Background {
             if !b.thread.is_finished() {
                 return None;
             }
-            let end = b.shared.snapshot();
+            let (pid, end) = (b.pid, b.shared.snapshot());
             // Closed by the player meanwhile: nothing to tell.
-            if end.finished && !end.success && !self.watch.ended(b.pid) {
-                note = Some(Note { title: end.headline.clone(), text: end.message, update: false });
+            if end.finished && !end.success && !self.watch.ended(pid) {
+                note = self.news(Note { title: end.headline.clone(), text: end.message, update: false });
             }
-            self.last = end.finished.then_some((b.pid, end.success, end.headline));
+            self.last = end.finished.then_some((pid, end.success, end.headline));
             self.busy = None;
         }
         let windows = if self.paused { Vec::new() } else { self.windows() };

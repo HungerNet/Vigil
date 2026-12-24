@@ -11,6 +11,7 @@
 //! compare the two on the same scenarios (P8_PLAN.md §4).
 
 use crate::guard::{self, RuntimeInfo, RuntimeMatch};
+use crate::install::version_order;
 use crate::{logfile, paths, sha256, sys, taskbar};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -381,7 +382,17 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             );
             return;
         }
-        // Never load a second runtime next to another version: restarting the game is the update.
+        // Never load a second runtime next to another version. A newer one is as good as this one: nothing to do.
+        if m == RuntimeMatch::OtherVersion && version_order(&running.version) > version_order(&env.version) {
+            g.set_step(2, StepState::Done, &format!("Vigil {} is running", running.version));
+            g.set_step(3, StepState::Done, "");
+            g.lock().already_running = true;
+            let what = format!("Vigil {}, a newer version, runs in this game.", running.version);
+            let how = format!("Press {} in game, or type /vigil in chat.", menu_key_name(env));
+            g.finish(true, "Vigil is already running", &format!("{what} {how}"));
+            return;
+        }
+        // An older one: restarting the game is the update.
         g.set_step(2, StepState::Failed, &format!("Vigil {} is running", running.version));
         let what = if m == RuntimeMatch::OtherVersion {
             format!("Vigil {} is running in this game.", running.version)

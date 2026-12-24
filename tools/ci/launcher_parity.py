@@ -614,6 +614,21 @@ def bg_old_vigil_in_the_game(w: Waiting) -> None:
     w.show(w.game("--claim", "1.0-dev.8|abc"))
     w.expect(WAITS, CONNECTS, "note Restart the game to update | Vigil 1.0-dev.8 is running in this game. "
              "Close the game and start it again. Vigil then connects by itself.", "status Restart the game to update")
+    # Another game with the same trouble: the menu says it, but no notification a second time.
+    w.games[-1].kill()
+    w.games[-1].wait()
+    w.wait_for(lambda: w.said()[-1] == WAITS, "the end of the first game")
+    before = len(w.said())
+    w.show(w.game("--claim", "1.0-dev.8|abc"))
+    w.wait_for(lambda: w.starts() == 2 and w.said()[-1] == "status Restart the game to update", "the second game")
+    if any(ln.startswith("note") for ln in w.said()[before:]):
+        raise RuntimeError(f"told twice: {w.said()}")
+
+
+def bg_newer_vigil_in_the_game(w: Waiting) -> None:
+    w.expect(WAITS)
+    w.show(w.game("--claim", "999.0-dev.1|abc"))
+    w.expect(WAITS, CONNECTS, RUNS)
 
 
 def bg_closed_while_connecting(w: Waiting) -> None:
@@ -692,7 +707,7 @@ def bg_cost(w: Waiting) -> None:
 
 def inst_background(t: Tools, a) -> None:
     print("background")
-    cases = [bg_one_after_the_other, bg_two_at_once, bg_failure_told_once, bg_old_vigil_in_the_game,
+    cases = [bg_one_after_the_other, bg_two_at_once, bg_failure_told_once, bg_old_vigil_in_the_game, bg_newer_vigil_in_the_game,
              bg_closed_while_connecting, bg_other_programs, bg_window_at_the_same_time, bg_only_one, bg_cost]
 
     def one(case) -> tuple[str, str]:
