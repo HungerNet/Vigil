@@ -21,7 +21,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use vigil_jni::jni::{Jni, Obj, jstring_to_utf8};
 use vigil_jni::record;
-use vigil_jni::sys::{RawJni, proxy};
+use vigil_jni::sys::{RawJni, forget_exception, proxy};
 use vigil_jni::tape::mark::GAME_CLOSED;
 use vigil_jni::tape::{tag, thread};
 use vigil_jni::taps::entry;
@@ -142,6 +142,7 @@ pub fn swap(hdc: usize) {
     if picture::draws() {
         return; // the game has called Vigil for this frame (`native_draw`)
     }
+    forget_exception();
     let _ = catch_unwind(|| {
         if let Some(jni) = current_jni() {
             cost::during(Part::Game, || bootstrap::frame_pump(&jni, pump));
@@ -170,6 +171,7 @@ fn pump(jni: &dyn Jni, mc: Obj) {
 
 /// `VigilToasts.nativeDraw`, on the client thread: what [`swap`] is where the game draws Vigil's picture. No tape runs then.
 extern "system" fn native_draw(env: usize, _cls: usize, graphics: usize) {
+    forget_exception();
     let _ = catch_unwind(|| {
         // SAFETY: the JVM's environment for this native call.
         let jni = unsafe { game(env) };
@@ -187,6 +189,7 @@ extern "system" fn native_draw(env: usize, _cls: usize, graphics: usize) {
 
 /// `VigilInputScreen.nativeInput`, on the client thread: a key, text or the mouse while the menu is the game's screen. No tape runs then.
 extern "system" fn native_input(env: usize, _cls: usize, what: i32, number: i32, modifiers: i32, x: f64, y: f64) {
+    forget_exception();
     let _ = catch_unwind(|| {
         // SAFETY: the JVM's environment for this native call.
         let jni = unsafe { game(env) };
@@ -198,6 +201,7 @@ extern "system" fn native_input(env: usize, _cls: usize, what: i32, number: i32,
 
 /// `VigilChatScreen.nativeChat`, on the client thread: something was entered in the chat. Whether Vigil takes it. No tape runs then.
 extern "system" fn native_chat(env: usize, _cls: usize, text: usize) -> u8 {
+    forget_exception();
     let taken = catch_unwind(|| {
         // SAFETY: the JVM's environment for this native call.
         let jni = unsafe { game(env) };
@@ -234,6 +238,7 @@ extern "system" fn native_client_pump(env: usize, _cls: usize) {
     GAMES_THREAD.store(sys::current_thread_id(), Ordering::Relaxed);
     record::set_thread(thread::CLIENT);
     record::begin(tag::ENTRY, entry::CLIENT_PUMP, vec![]);
+    forget_exception();
     let env = tape_env(env);
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
@@ -258,6 +263,7 @@ extern "system" fn native_client_pump(env: usize, _cls: usize) {
 fn hook_native(op: u16, name: &'static str, env: usize, f: impl FnOnce(&dyn Jni)) {
     record::set_thread(thread::CLIENT);
     record::begin(tag::ENTRY, op, vec![]);
+    forget_exception();
     let env = tape_env(env);
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).

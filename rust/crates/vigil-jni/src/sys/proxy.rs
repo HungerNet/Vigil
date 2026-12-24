@@ -1,6 +1,6 @@
 //! The recording JNI proxy (P9_PLAN.md §3, §4.1, §4.2): a `JNIEnv` whose function table forwards every
 //! call to the real JVM unchanged and records it on the tape. Both runtimes use it while a recording
-//! runs (the C++ runtime's entries wrap their `JNIEnv*`; the Rust runtime calls through it), so one
+//! runs (the C++ runtime's entries wrapped their `JNIEnv*`; the Rust runtime calls through it), so one
 //! recorder writes both kinds of tapes. It makes no JNI call of its own.
 //!
 //! The C++ convenience calls arrive through the `…V` functions with a `va_list`. On x64 Windows a
@@ -13,7 +13,7 @@
 //! The 43 functions Vigil uses are recorded; every other slot forwards to the JVM's own function.
 //! The one exception to "unchanged" is the probe's planted failures (`plant`), off everywhere else.
 
-use super::{P, RawEnv, slots};
+use super::{P, RawEnv, held, slots};
 use crate::ops::jni as op;
 use crate::plant::{self, Fault};
 use crate::record::{self, Handles};
@@ -60,6 +60,7 @@ pub fn wrap(real: RawEnv) -> RawEnv {
         *slot = unsafe { *real_table.add(i) };
     }
     install(&mut table);
+    table[idx::reserved0] = MARK;
     let mut env = Box::new(ProxyEnv { functions: std::ptr::null(), real, table });
     env.functions = env.table.as_ptr();
     let p = Box::into_raw(env) as usize;
@@ -83,6 +84,22 @@ pub fn unwrap(env: RawEnv) -> RawEnv {
 fn real(env: RawEnv) -> RawEnv {
     // SAFETY: the JVM passes back the proxy pointer it was called with; proxies live for the process.
     unsafe { (*(env as *const ProxyEnv)).real }
+}
+
+/// What a proxy has in the first slot, which JNI reserves and JVMs leave null.
+const MARK: usize = 0x5649_4749;
+
+/// Whether `env` is a proxy: asked at every call, so without `PROXIES`.
+#[inline]
+pub fn is_one(env: RawEnv) -> bool {
+    // SAFETY: see `super::slot`.
+    unsafe { super::slot(env, idx::reserved0) as usize == MARK }
+}
+
+/// [`unwrap`] for every call.
+#[inline]
+pub fn behind(env: RawEnv) -> RawEnv {
+    if is_one(env) { real(env) } else { env }
 }
 
 /// The real function in slot `i` (the JVM's table, through the real environment).
@@ -158,9 +175,7 @@ fn ret_value(h: &mut Handles, t: u8, raw: u64) -> Value {
 /// raised here; the caller then returns 0 without calling the JVM.
 fn planted(env: RawEnv, code: u16, member: usize, nullable: bool) -> Option<Fault> {
     let fault = plant::next(code, member, nullable)?;
-    let pending = real!(env, idx::ExceptionCheck, fn() -> u8);
-    // SAFETY: slot ExceptionCheck, on the calling thread's real environment.
-    if unsafe { pending(real(env)) } != 0 {
+    if held::check(real(env)) {
         return None;
     }
     if fault == Fault::Throw {
@@ -177,11 +192,7 @@ fn planted(env: RawEnv, code: u16, member: usize, nullable: bool) -> Option<Faul
 
 /// A field read planted as null (it cannot throw: a planted `Throw` is ignored).
 fn planted_null(env: RawEnv, code: u16, member: usize) -> bool {
-    plant::next(code, member, true).is_some() && {
-        let pending = real!(env, idx::ExceptionCheck, fn() -> u8);
-        // SAFETY: slot ExceptionCheck, on the calling thread's real environment.
-        unsafe { pending(real(env)) == 0 }
-    }
+    plant::next(code, member, true).is_some() && !held::check(real(env))
 }
 
 /// Drops the object of a call planted as null: the runtime never sees the reference.
@@ -497,26 +508,20 @@ unsafe extern "system" fn is_instance_of(env: RawEnv, obj: usize, cls: usize) ->
 
 unsafe extern "system" fn exception_check(env: RawEnv) -> u8 {
     record::begin_with(tag::JNI, op::EXCEPTION_CHECK, |_| vec![]);
-    let r = real!(env, idx::ExceptionCheck, fn() -> u8);
-    // SAFETY: forwarded unchanged.
-    let out = unsafe { r(real(env)) };
-    record::end_with(tag::JNI, |_| vec![Value::Bool(out != 0)]);
-    out
+    let out = held::check(real(env));
+    record::end_with(tag::JNI, |_| vec![Value::Bool(out)]);
+    u8::from(out)
 }
 
 unsafe extern "system" fn exception_clear(env: RawEnv) {
     record::begin_with(tag::JNI, op::EXCEPTION_CLEAR, |_| vec![]);
-    let r = real!(env, idx::ExceptionClear, fn() -> ());
-    // SAFETY: forwarded unchanged.
-    unsafe { r(real(env)) };
+    held::clear(real(env));
     record::end_with(tag::JNI, |_| vec![]);
 }
 
 unsafe extern "system" fn exception_occurred(env: RawEnv) -> usize {
     record::begin_with(tag::JNI, op::EXCEPTION_OCCURRED, |_| vec![]);
-    let r = real!(env, idx::ExceptionOccurred, fn() -> usize);
-    // SAFETY: forwarded unchanged.
-    let out = unsafe { r(real(env)) };
+    let out = held::occurred(real(env));
     record::end_with(tag::JNI, |h| vec![h.obj_ret(out)]);
     out
 }
