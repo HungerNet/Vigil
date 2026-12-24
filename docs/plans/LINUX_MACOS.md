@@ -136,12 +136,22 @@ places, and the bot stands for two ticks: noticed in 54 of 54 rounds. A real pla
 * **Memory** (`--long`), outside of Java: 26.4.1 with NeoForge and OpenGL, 20 minutes: 325 MB after 11 and after 20. With Forge and Vulkan, 15 minutes: 288 MB from the 6th to the 9th,
   then one step to 298, which stayed. The game without Vigil has no such step. Nothing grows steadily; where the step comes from is not known.
 
+* **1.0-dev.53 with its seven new checks**, the whole of `play.py`: 1.21.11 with Fabric and Forge, 26.1.2, 26.2, 26.4 and 26.4.1 with NeoForge, 26.3 with Forge, 26.4.1 with Fabric, and
+  1.8.9 with Forge and Fabric had nothing wrong. 26.3 with Forge needed a second game: at 30 frames a second only half of the hits with a mace have every tick around
+  them seen, AutoMace needs five, and the test gave it 12 (now 24). 26.4.1 with Forge did not get to its end: Forge's own code for what a broken block drops failed
+  on the server's side, and the other game lost its connection (seen once).
+
 **X6, what GitHub's Macs can show** (2026-12-24, Apple silicon): Vigil starts, finds every class and member, draws through the game, suggests `/vigil`, notices a task that the
-game threw away, and stops with the game (26.4.1 with Fabric and NeoForge, 26.4 with NeoForge).
+game threw away, and stops with the game (26.4.1 with Fabric and NeoForge, 26.4 with NeoForge). One whole game of `play.py` had nothing wrong: 26.4.1 with Fabric and
+1.0-dev.52, drawn without a graphics card, before the seven new checks. Four whole games before it had 3 to 5 things wrong.
 
 * Their graphics card is a virtual one, and with it the game's own interface is torn as well as Vigil's. With a driver that needs no card (Mesa's lavapipe, from
   Homebrew) both are whole: the menu, the search, chests, the hotbar. So the tearing is that card's.
 * 1.21.11 does not start there: it asks for OpenGL, and that card has none. 26.1.2 knows no Vulkan either.
 * Typed text and Enter got lost in 4 of 5 games there. That was the test, not Vigil: it happened in the game without Vigil too. The way the test typed brought Finder to the
   front. It now presses the keys' own numbers and says when another program is in front (`tests/real-game/mac.py`).
+* The first click in a chest got lost after the search had been typed into. That was the test too, and happened without Vigil as well: macOS took the letters for
+  shortcuts with Fn, and Fn+C opened its Control Centre, which swallowed the next Escape and the next click. The keys now say that nothing else is held.
+* In the games before that, both slowed down to 7 to 10 frames a second after about 8 minutes, and bots were missed. In the one that passed they did not. It had the new
+  keys, and macOS's saving of timers was turned off as well; which of the two helped is not known.
 * A real graphics card of Apple's, and an Intel Mac, have not shown anything yet: the one game on an Intel Mac ended while it opened its window. A person with a Mac has to look.
