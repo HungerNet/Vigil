@@ -1,13 +1,13 @@
 run: true
-version: '1.0-dev.44'
+version: '1.0-dev.45'
 description: |
-  **The Vigil mod: Vigil without Vigil.exe, and for the first time on Linux**
-  Every release now has two files. Take one of them; both do the same in the game.
-  - **Vigil injection**, `Vigil-1.0-dev.44.exe`: the program as before, for Windows. The only one for Vanilla and Lunar Client
-  - **Vigil mod**, `Vigil-Mod-1.0-dev.44.jar`: put it into the folder `mods` of Fabric, NeoForge or Forge, and Vigil is there whenever the game starts
-    - Windows: Minecraft 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and Forge 1.8.9
-    - Linux: Minecraft 26.1.2 and later. Tried on GitHub's computers only: please tell how it works on yours
-    - To update it, replace the file: the mod does not update itself
+  **Fixes for Minecraft 1.21.11 and later**
+  - F11 works again and again while Vigil's menu is open; before, only the first time
+  - A game whose window has a name of its own is found (for example "OptiFine for Fabric"). For that, Vigil.exe asks Windows how such a Java program was started, keeps only the version of the game, and erases the rest at once ([Privacy](docs/PRIVACY.md))
+  - Status no longer says that the client pump is not running after you left a server
+  - Status calls Lunar Client 1.21.11 by its name, not "NeoForge"
+  - Vanilla 1.8.9, Forge 1.8.9 and Minecraft 26.4.1 are "tested" now: whole matches were played in them
 
-  **The Vigil injection**
-  - As in 1.0-dev.43. It leaves a game alone that already has the mod
+  **Two files, take one of them**
+  - **Vigil injection**, `Vigil-1.0-dev.45.exe`: for Windows
+  - **Vigil mod**, `Vigil-Mod-1.0-dev.45.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
