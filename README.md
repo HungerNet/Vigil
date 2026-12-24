@@ -39,7 +39,7 @@ apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (S
 
 ## Use the Vigil mod
 
-1. Install [Fabric](https://fabricmc.net/use/) or [NeoForge](https://neoforged.net/) for your Minecraft version. Vigil needs no other mod.
+1. Install [Fabric](https://fabricmc.net/use/), [NeoForge](https://neoforged.net/) or [Forge](https://files.minecraftforge.net/) for your Minecraft version. Vigil needs no other mod.
 2. Put **`Vigil-Mod-<version>.jar`** into the folder `mods` of your game, and start the game.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
