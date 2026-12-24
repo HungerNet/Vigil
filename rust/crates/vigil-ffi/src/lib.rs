@@ -42,7 +42,8 @@ pub mod handle;
 /// function, struct and meaning unchanged. 8: the P7D completion, the C++ view and engine model removed
 /// (`vigil_rs_engine_view`, `_set_user_marks`, `_set_marks` and `_load_history` removed;
 /// `vigil_rs_engine_edit_marks` and `vigil_rs_engine_parity` added for the offline host harness); every
-/// other function, every struct and every meaning unchanged.
+/// other function, every struct and every meaning unchanged. `vigil_rs_engine_bodies` (Minecraft 1.21.11) came later without a new
+/// number: only Vigil itself calls the library now, and the number is on every recording.
 pub const ABI_VERSION: u32 = 8;
 
 /// The library's build information, also the marker CI looks for in the shipped DLL.

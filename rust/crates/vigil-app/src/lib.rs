@@ -17,6 +17,7 @@ pub mod app;
 pub mod common;
 pub mod host;
 pub mod hud;
+pub mod marked;
 pub mod onboarding;
 pub mod pages;
 pub mod plain;

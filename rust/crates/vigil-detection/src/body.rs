@@ -1,0 +1,19 @@
+//! The body everyone had in 1.8.9, for whoever comes without one of their own ([`vigil_formats::body`]).
+
+use crate::types::{PlayerFrame, mc};
+pub use vigil_formats::body::{Body, decode, encode};
+
+/// The speed that is left while an item is used, in 1.8.9 and for most items since.
+pub const USE_SPEED: f64 = 0.2;
+
+pub fn of_1_8_9(f: &PlayerFrame) -> Body {
+    Body {
+        eye: if f.sneaking { mc::EYE_HEIGHT_SNEAKING } else { mc::EYE_HEIGHT },
+        half_width: mc::PLAYER_HALF_WIDTH,
+        height: mc::PLAYER_HEIGHT,
+        reach: mc::VANILLA_REACH,
+        margin: mc::HITBOX_BORDER,
+        use_speed: USE_SPEED,
+        launched: false,
+    }
+}

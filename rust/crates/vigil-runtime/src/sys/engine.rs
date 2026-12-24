@@ -4,6 +4,8 @@
 
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
+use vigil_detection::body::{self, Body};
+use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::json::Value;
 use vigil_formats::trace::WorldFrame;
@@ -224,11 +226,12 @@ impl RustEngine {
         self.check(st, "the engine schema")
     }
 
-    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, careful: bool) -> bool {
-        let doc = if careful {
-            config.to_json(schema, -1)
-        } else {
-            config.to_json_with(schema, -1, "careful", Value::Bool(false))
+    /// `careful`: on but in a comparison with the C++ engine, which knew 1.8.9 only.
+    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, rules: Rules, careful: bool) -> bool {
+        let doc = match rules.to_value() {
+            _ if !careful => config.to_json_with(schema, -1, "careful", Value::Bool(false)),
+            None => config.to_json(schema, -1),
+            Some(rules) => config.to_json_with(schema, -1, "rules", rules),
         };
         // SAFETY: as above.
         let st = unsafe { ffi::vigil_rs_engine_set_config(self.h(), s(&doc)) };
@@ -296,6 +299,17 @@ impl RustEngine {
         // SAFETY: as above.
         let st = unsafe { ffi::vigil_rs_engine_world_changed(self.h()) };
         self.check(st, "a world change")
+    }
+
+    /// The bodies of the next frame's players; without any (1.8.9) the engine is not asked.
+    pub fn bodies(&mut self, bodies: &[(i32, Body)]) -> bool {
+        if bodies.is_empty() {
+            return true;
+        }
+        let rec = body::encode(bodies);
+        // SAFETY: as above.
+        let st = unsafe { ffi::vigil_rs_engine_bodies(self.h(), s(&rec)) };
+        self.check(st, "the players' bodies")
     }
 
     pub fn frame(&mut self, f: &WorldFrame) -> bool {

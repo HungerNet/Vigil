@@ -3,7 +3,7 @@
 
 use super::class_finder::find_class;
 use super::jvm::jstring_to_utf8;
-use super::mc::{chat_gui_object, resolve_field, resolve_instance_method};
+use super::mc::{chat_gui_object, modern, resolve_field, resolve_instance_method};
 use super::minecraft_util::{strip_minecraft_formatting, trim};
 use crate::log;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -32,13 +32,8 @@ impl ChatReader {
         self.lines_read
     }
 
-    fn resolve(&mut self, env: &dyn Jni, chat_gui: Obj) -> bool {
-        if self.resolved {
-            return true;
-        }
-        if self.resolve_failed {
-            return false;
-        }
+    /// What a 1.8.9 calls them.
+    fn look_up(&mut self, env: &dyn Jni, chat_gui: Obj) {
         let gui_class = env.get_object_class(chat_gui);
         self.f_lines = resolve_field(env, gui_class, c"Ljava/util/List;", Some(c"chatLines"), Some(c"h"));
         env.delete_local_ref(gui_class);
@@ -65,6 +60,22 @@ impl ChatReader {
             self.m_text =
                 resolve_instance_method(env, comp, c"()Ljava/lang/String;", Some(c"getUnformattedText"), Some(c"c"));
             env.delete_local_ref(comp);
+        }
+    }
+
+    fn resolve(&mut self, env: &dyn Jni, chat_gui: Obj) -> bool {
+        if self.resolved {
+            return true;
+        }
+        if self.resolve_failed {
+            return false;
+        }
+        if let Some(game) = modern(env) {
+            let ids = game.chat_ids();
+            (self.f_lines, self.m_size, self.m_get) = (ids.lines, ids.size, ids.get);
+            (self.m_component, self.m_text) = (ids.component, ids.text);
+        } else {
+            self.look_up(env, chat_gui);
         }
         self.resolved = !self.f_lines.is_null()
             && !self.m_size.is_null()

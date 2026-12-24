@@ -12,6 +12,7 @@ use super::chat_language::{
     BriefingClock, HighlightSettings, HighlightStyle, NickInfo, briefing_line, build_briefing, highlight_style,
     highlight_trigger, resolve_player,
 };
+use super::class_finder::find_class;
 use super::context::ContextDetector;
 use super::jvm::{globals, minecraft};
 use super::mc::{
@@ -22,10 +23,13 @@ use super::minecraft_util::{
     is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
     update_hypixel_server_whitelist,
 };
-use super::sampler::Sampler;
+use super::modern::highlight::Highlight;
+use super::players::Players;
 use super::utilities_runtime::UtilitiesRuntime;
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
-use crate::declarations::{register_engine_settings, register_interface_settings, register_runtime_settings};
+use crate::declarations::{
+    register_engine_settings, register_interface_settings, register_runtime_settings, register_trial_setting,
+};
 use crate::env::{Env, Platform};
 use crate::game::failure;
 use crate::host::{EngineHost, EngineState, HostFiles, HostOptions};
@@ -45,6 +49,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use vigil_app::host::{
     EngineInfo, FaceTexture, HostState, InterfaceInfo, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
 };
+use vigil_detection::rules::{Game, Rules};
 use vigil_formats::trace::{GameContext, TraceHeader, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 use vigil_services::service::{Config, FetchResult};
@@ -89,7 +94,8 @@ pub struct Core {
     trace: TraceWriter,
     last_trace_path: String,
     pending_world_change: bool,
-    sampler: Sampler,
+    sampler: Players,
+    highlight: Highlight,
     context: ContextDetector,
     chat: ChatReader,
     utilities: UtilitiesRuntime,
@@ -170,6 +176,15 @@ macro_rules! app {
 }
 
 impl Core {
+    fn highlight_settings(&self) -> HighlightSettings {
+        HighlightSettings {
+            threshold: self.settings.find("highlight.threshold").map_or(0.0, |s| s.f()),
+            fill: self.on("highlight.fill"),
+            confirmed_too: self.on("highlight.confirmed"),
+            markers: self.on("highlight.markers"),
+        }
+    }
+
     fn new(platform: Box<dyn Platform>) -> Core {
         Core {
             env: Env(platform),
@@ -183,7 +198,8 @@ impl Core {
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
             pending_world_change: false,
-            sampler: Sampler::new(),
+            sampler: Players::default(),
+            highlight: Highlight::default(),
             context: ContextDetector::default(),
             chat: ChatReader::default(),
             utilities: UtilitiesRuntime::default(),
@@ -241,6 +257,7 @@ impl Core {
 
     /// `syncSettings`: the registry to the engine host when it changed.
     fn sync_settings(&mut self) {
+        self.host.set_rules(Rules { game: crate::names::game(), trial_alerts: self.on("alerts.trial") });
         if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
             self.host.set_config(&config);
             *self.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = self.identity_config();
@@ -334,7 +351,8 @@ impl Core {
 
     fn ensure_hooks(&mut self, env: &dyn Jni, mc: Obj) {
         let now = now_ms();
-        if !self.on("highlight.enabled") || is_render_global_hook_installed() {
+        // 1.21.11 has no such class; its highlight is drawn with the interface (`mark_suspects`).
+        if !self.on("highlight.enabled") || is_render_global_hook_installed() || crate::names::is_modern() {
             return;
         }
         if !self.world_hook_needed {
@@ -598,6 +616,10 @@ impl Host for Core {
             build: build_id().as_bytes().to_vec(),
             started_epoch_ms: clock::epoch_ms(),
             note: self.server_host.clone(),
+            game: match crate::names::game() {
+                Game::V1_8_9 => Vec::new(),
+                other => other.version().into(),
+            },
             ..TraceHeader::default()
         };
         if !self.trace.start(&path, &header) {
@@ -635,6 +657,7 @@ const VK_CONTROL: i32 = 0x11;
 const VK_MENU: i32 = 0x12;
 const VK_ESCAPE: i32 = 0x1B;
 const VK_F2: i32 = 0x71;
+const VK_F4: i32 = 0x73;
 const VK_F11: i32 = 0x7A;
 const VK_LCONTROL: i32 = 0xA2;
 const VK_RCONTROL: i32 = 0xA3;
@@ -671,10 +694,11 @@ impl Runtime {
         let c = &mut self.core;
         // The failed pump did not come to its end: without this every later one would return at once.
         c.in_pump = false;
-        c.sampler = Sampler::new();
+        c.sampler = Players::default();
         c.context = ContextDetector::default();
         c.chat = ChatReader::default();
         c.utilities = UtilitiesRuntime::default();
+        c.highlight = Highlight::default();
         crate::game::mc::drop_bindings();
         crate::game::world_render::drop_bindings();
     }
@@ -709,6 +733,9 @@ impl Runtime {
         let schema = c.host.schema().clone();
         register_engine_settings(&mut c.settings, &schema);
         register_runtime_settings(&mut c.settings);
+        if crate::names::is_modern() {
+            register_trial_setting(&mut c.settings);
+        }
         register_interface_settings(&mut c.settings);
         let s = &mut c.settings;
         s.set_path(&c.data_dir.join("config.json"));
@@ -851,12 +878,14 @@ impl Runtime {
             frame.chat = std::mem::take(&mut c.pending_chat);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
+            let bodies = c.sampler.take_bodies();
             if c.trace.active() {
-                c.trace.write(&frame);
+                c.trace.write(&frame, &bodies);
                 if !c.trace.active() {
                     logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
                 }
             }
+            c.host.set_bodies(bodies);
             c.host.frame(&frame);
             c.follow_engine();
             let spawns = c.sampler.take_spawns();
@@ -1051,12 +1080,7 @@ impl Runtime {
         if !self.initialized || !c.on("highlight.enabled") {
             return;
         }
-        let hs = HighlightSettings {
-            threshold: c.settings.find("highlight.threshold").map_or(0.0, |s| s.f()),
-            fill: c.on("highlight.fill"),
-            confirmed_too: c.on("highlight.confirmed"),
-            markers: c.on("highlight.markers"),
-        };
+        let hs = c.highlight_settings();
         let thickness = c.settings.get_number("highlight.thickness", 2.0);
         let ui = RefCell::new(&mut self.ui);
         let colors = |confidence: f32| {
@@ -1073,6 +1097,37 @@ impl Runtime {
             }
             None => false,
         });
+    }
+
+    /// The suspect highlight of a game without that pass (1.21.11), after it has drawn a frame: where the suspects are on the screen, for
+    /// the interface to draw. In 1.8.9 it does nothing.
+    pub fn mark_suspects(&mut self, env: &dyn Jni, mc: Obj) {
+        if !crate::names::is_modern() {
+            return;
+        }
+        let c = &mut self.core;
+        let mut suspects: Vec<(i32, HighlightStyle)> = Vec::new();
+        if c.on("highlight.enabled") && !c.menu_on_screen {
+            let mut hs = c.highlight_settings();
+            // What checks on trial find accuses nobody, unless the user wants that. Whom the user confirmed is shown.
+            if !c.on("alerts.trial") {
+                hs.threshold = f32::INFINITY;
+            }
+            let ui = RefCell::new(&mut self.ui);
+            let colors = |confidence: f32| {
+                let (sev, ver) = ui.borrow_mut().highlight_colors(confidence);
+                (sev as i32, ver as i32)
+            };
+            let players = c.host.query_players();
+            let style = |id: i32| Some((id, highlight_style(players, id, &hs, &colors)?));
+            suspects.extend(players.iter().filter(|p| p.present && !p.local).filter_map(|p| style(p.entity_id)));
+        }
+        let mut marked = Vec::new();
+        if !suspects.is_empty() {
+            let line = c.settings.get_number("highlight.thickness", 2.0) as f32;
+            marked = c.highlight.marked(env, mc, find_class, &suspects, line);
+        }
+        app!(self, set_marked(&marked));
     }
 
     /// `onSwapBuffers`: the interface frame.
@@ -1160,6 +1215,8 @@ impl Runtime {
                 }
                 (false, 0)
             }
+            // Alt+F4 is Windows' own, also while the menu is open: the game's window makes "close" of it.
+            WM_SYSKEYDOWN | WM_SYSKEYUP if wparam as i32 == VK_F4 => (false, 0),
             WM_KEYDOWN | WM_SYSKEYDOWN => (self.on_key_down(visible, wparam, lparam), 0),
             WM_KEYUP | WM_SYSKEYUP => {
                 if visible {

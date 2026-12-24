@@ -1,0 +1,395 @@
+//! The reader against a small 1.21.11 (`super::super::fake`).
+
+use super::*;
+use crate::game::modern::fake::{Fake, V};
+use crate::names::{self, Named, Naming};
+use std::cell::RefCell;
+
+const REMOTE: &str = "net/minecraft/client/player/RemotePlayer";
+
+struct World {
+    java: Named<Fake>,
+    mc: Obj,
+    level: Obj,
+    me: Obj,
+    other: Obj,
+}
+
+fn player(java: &Fake, class: &str, id: i32, name: &str, place: [f64; 3]) -> Obj {
+    let uuid = java.add("java/util/UUID", &[("text", V::Text(format!("uuid-of-{name}")))]);
+    let textures = java.add("com/mojang/authlib/properties/Property", &[("value", V::L(java.text("the textures")))]);
+    let properties =
+        java.add("com/mojang/authlib/properties/PropertyMap", &[("textures", V::L(java.list(&[textures])))]);
+    let profile = java.add(
+        "com/mojang/authlib/GameProfile",
+        &[("id", V::L(uuid)), ("name", V::L(java.text(name))), ("properties", V::L(properties))],
+    );
+    java.add(
+        class,
+        &[
+            ("getId", V::I(id)),
+            ("tickCount", V::I(1)),
+            ("position", V::L(java.vec3(place))),
+            ("getYRot", V::F(10.0)),
+            ("getXRot", V::F(20.0)),
+            ("getHealth", V::F(18.5)),
+            ("getGameProfile", V::L(profile)),
+        ],
+    )
+}
+
+/// Someone who fights beside the player: sword in the hand, speed II, hurt against a wall, a head that still turns.
+fn world(naming: Naming) -> World {
+    names::set(naming);
+    let java = Fake::new(naming);
+    let me = player(&java, "net/minecraft/client/player/LocalPlayer", 7, "Me", [0.5, 65.0, 0.5]);
+    let other = player(&java, REMOTE, 42, "\u{a7}cQuill", [3.9, 65.0, 0.5]);
+
+    let holder = |field: &str| java.add("java/lang/String", &[(&format!("static {field}"), V::Z(true))]);
+    let (speed, weakness) = (holder("SPEED"), holder("WEAKNESS"));
+    for registry in ["static BLOCK", "static ITEM"] {
+        java.add("net/minecraft/core/DefaultedRegistry", &[(registry, V::Z(true)), ("registry", V::Z(true))]);
+    }
+    let effect = |what: Obj, level: i32| {
+        java.add(
+            "net/minecraft/world/effect/MobEffectInstance",
+            &[("getEffect", V::L(what)), ("getAmplifier", V::I(level))],
+        )
+    };
+    let speed_value = java.add(
+        "net/minecraft/world/entity/ai/attributes/AttributeInstance",
+        &[("getValue", V::D(0.13)), ("minecraft:sprinting", V::Z(true))],
+    );
+    let sword = java.add(
+        "net/minecraft/world/item/Item",
+        &[("number", V::I(900)), ("registered", V::Text("minecraft:netherite_sword".into()))],
+    );
+    let stack = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(sword))]);
+    // The hand holds a sword that reaches a little farther than it should; the other one uses something that hardly slows.
+    let range = java.add(
+        "net/minecraft/world/item/component/AttackRange",
+        &[("effectiveMaxRange", V::F(3.5)), ("hitboxMargin", V::F(0.0))],
+    );
+    let effects = java.add("net/minecraft/world/item/component/UseEffects", &[("speedMultiplier", V::F(0.75))]);
+    let kind = java.add("java/lang/String", &[("static USE_EFFECTS", V::Z(true))]);
+    let used = java.add("net/minecraft/world/item/ItemStack", &[(&kind.0.to_string(), V::L(effects))]);
+    let codec = java
+        .add("net/minecraft/network/protocol/game/VecDeltaCodec", &[("getBase", V::L(java.vec3([4.0, 65.0, 0.5])))]);
+    let smoothing = java.add("net/minecraft/world/entity/InterpolationHandler", &[("xRot", V::F(-30.0))]);
+    let gold = java.add("net/minecraft/ChatFormatting", &[("getName", V::L(java.text("gold")))]);
+    let team = java.add("net/minecraft/world/scores/PlayerTeam", &[("getColor", V::L(gold))]);
+    for (name, value) in [
+        ("getPositionCodec", V::L(codec)),
+        ("getInterpolation", V::L(smoothing)),
+        ("yHeadRot", V::F(90.0)),
+        ("lerpYHeadRot", V::D(135.0)),
+        ("lerpHeadSteps", V::I(2)),
+        ("getMainHandItem", V::L(stack)),
+        ("getActiveEffects", V::L(java.list(&[effect(speed, 1), effect(weakness, 0)]))),
+        ("getAttribute", V::L(speed_value)),
+        ("hurtTime", V::I(9)),
+        ("swinging", V::Z(true)),
+        ("swingTime", V::I(3)),
+        ("isSprinting", V::Z(true)),
+        ("onGround", V::Z(true)),
+        ("getTeam", V::L(team)),
+        ("getEyeHeight", V::F(1.25)),
+        ("getBbWidth", V::F(0.5)),
+        ("getBbHeight", V::F(1.5)),
+        ("entityAttackRange", V::L(range)),
+        ("getUseItem", V::L(used)),
+    ] {
+        java.set(other, name, value);
+    }
+    java.set(me, "getTeam", V::L(team));
+
+    let block = |number: i32, name: &str, solid: bool| {
+        let block = java.add(
+            "net/minecraft/world/level/block/Block",
+            &[("number", V::I(number)), ("registered", V::Text(name.into()))],
+        );
+        java.add(
+            "net/minecraft/world/level/block/state/BlockState",
+            &[("getBlock", V::L(block)), ("blocksMotion", V::Z(solid))],
+        )
+    };
+    let (air, ice, wool) =
+        (block(0, "minecraft:air", false), block(1, "minecraft:blue_ice", true), block(2, "minecraft:red_wool", true));
+    let level = java.add(
+        "net/minecraft/client/multiplayer/ClientLevel",
+        &[
+            ("players", V::L(java.list(&[me, other]))),
+            ("elsewhere", V::L(air)),
+            (&format!("{:?} {:?} {:?}", Some(V::I(4)), Some(V::I(64)), Some(V::I(0))), V::L(ice)),
+            // At its back, where the turn is 0: z + 0.62.
+            (&format!("{:?} {:?} {:?}", Some(V::I(4)), Some(V::I(66)), Some(V::I(1))), V::L(wool)),
+        ],
+    );
+    let info = java.add(
+        "net/minecraft/client/multiplayer/PlayerInfo",
+        &[
+            ("getLatency", V::I(48)),
+            ("getSkin", {
+                let path =
+                    java.add("net/minecraft/resources/Identifier", &[("text", V::Text("minecraft:skins/1".into()))]);
+                let body = java.add("net/minecraft/core/ClientAsset$Texture", &[("texturePath", V::L(path))]);
+                V::L(java.add("net/minecraft/world/entity/player/PlayerSkin", &[("body", V::L(body))]))
+            }),
+        ],
+    );
+    let connection =
+        java.add("net/minecraft/client/multiplayer/ClientPacketListener", &[("uuid-of-\u{a7}cQuill", V::L(info))]);
+    let gl = java.add("com/mojang/blaze3d/opengl/GlTexture", &[("glId", V::I(77))]);
+    let texture = java.add("net/minecraft/client/renderer/texture/AbstractTexture", &[("getTexture", V::L(gl))]);
+    let manager = java.add("net/minecraft/client/renderer/texture/TextureManager", &[("getTexture", V::L(texture))]);
+    let mc = java.add(
+        "net/minecraft/client/Minecraft",
+        &[
+            ("level", V::L(level)),
+            ("player", V::L(me)),
+            ("getConnection", V::L(connection)),
+            ("getTextureManager", V::L(manager)),
+        ],
+    );
+    World { java: Named(java), mc, level, me, other }
+}
+
+fn new_reader() -> Reader {
+    Reader::new(|env, name| {
+        let class = env.find_class(name);
+        if jni_failed(env) { Obj::NULL } else { class }
+    })
+}
+
+fn sample(reader: &mut Reader, w: &World) -> Option<(WorldFrame, bool)> {
+    let (mut frame, mut changed) = (WorldFrame::default(), false);
+    reader.sample(&w.java, w.mc, &mut frame, &mut changed, &|_, _, _, _| {}).then_some((frame, changed))
+}
+
+/// The names in use are the process's: these tests run one after another, and leave Vigil's own.
+fn alone(test: impl FnOnce()) {
+    let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    test();
+    names::set(Naming::Readable);
+}
+
+const GAMES: [Naming; 3] = [Naming::NeoForge12111, Naming::Vanilla12111, Naming::Fabric12111];
+
+#[test]
+fn a_frame_is_the_same_under_all_names() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let mut reader = new_reader();
+            let seen = RefCell::new(Vec::new());
+            let (mut frame, mut changed) = (WorldFrame::default(), true);
+            let observe = |key: &[u8], name: &[u8], uuid: &[u8], textures: &[u8]| {
+                seen.borrow_mut().push([key, name, uuid, textures].map(|t| String::from_utf8_lossy(t).into_owned()));
+            };
+            assert!(reader.sample(&w.java, w.mc, &mut frame, &mut changed, &observe), "{naming:?}");
+            assert_eq!(reader.bindings().notes, Vec::<String>::new(), "{naming:?}");
+            assert!(!changed && frame.tick == 1 && frame.skipped_ticks == 0 && frame.players.len() == 2);
+
+            let me = &frame.players[0];
+            assert!(me.is_local && me.tab_listed && !me.server_position && me.name == b"Me");
+            assert_eq!((me.pos, me.yaw, me.pitch), ([0.5, 65.0, 0.5], 10.0, 20.0));
+            assert_eq!((me.held_item, me.block_below), (things::NOTHING, 0));
+
+            let quill = PlayerFrame {
+                entity_id: 42,
+                uuid: "uuid-of-\u{a7}cQuill".into(),
+                name: b"Quill".to_vec(),
+                is_teammate: true,
+                // Where the server put it, not where the game draws it; the head at the end of its turn.
+                pos: [4.0, 65.0, 0.5],
+                server_position: true,
+                yaw: 135.0,
+                pitch: -30.0,
+                on_ground: true,
+                sprinting: true,
+                sprint_modifier: true,
+                move_speed_attribute: 0.13,
+                held_item: 276,
+                swing_in_progress: true,
+                swing_progress: 3,
+                hurt_time: 9,
+                health: 18.5,
+                potions: vigil_detection::types::Potions { speed: 1, count: 2, ..Default::default() },
+                potions_known: true,
+                block_below: 174,
+                block_above_head: 0,
+                wall_near: true,
+                wall_mask: 0b1, // the wool at z 1 is 0.62 away, straight ahead of the turn 0
+                tab_known: true,
+                tab_listed: true,
+                ping_ms: 48,
+                ..PlayerFrame::default()
+            };
+            assert_eq!(frame.players[1], quill, "{naming:?}");
+            let (bodies, usual) = (reader.take_bodies(), body::of_1_8_9(me));
+            assert_eq!(bodies.iter().map(|b| b.0).collect::<Vec<_>>(), [7, 42]);
+            let expected = Body { eye: 1.25, half_width: 0.25, height: 1.5, reach: 3.5, ..usual };
+            assert_eq!(bodies[1].1, expected, "{naming:?}");
+            assert_eq!(*seen.borrow(), [["uuid-of-\u{a7}cQuill", "Quill", "uuid-of-\u{a7}cQuill", "the textures"]]);
+            assert_eq!(reader.take_spawns(), [42]);
+            assert_eq!(reader.face_texture("uuid-of-\u{a7}cQuill".as_bytes()), Some(77));
+
+            reader.release(&w.java);
+            assert_eq!(w.java.0.kept.get(), 0, "{naming:?}: references that nobody gives back");
+        }
+    });
+}
+
+#[test]
+fn ticks_worlds_and_what_is_smoothed() {
+    alone(|| {
+        let w = world(Naming::Fabric12111);
+        let mut reader = new_reader();
+        assert!(sample(&mut reader, &w).is_some());
+        assert!(sample(&mut reader, &w).is_none(), "the same tick");
+        w.java.0.set(w.me, "tickCount", V::I(5));
+        w.java.0.set(w.other, "lerpHeadSteps", V::I(0));
+        let (frame, _) = sample(&mut reader, &w).unwrap();
+        assert_eq!((frame.tick, frame.skipped_ticks, frame.players[1].yaw), (5, 3, 90.0), "the head has arrived");
+
+        // The last packet says something far from the player: a place it has left.
+        w.java.0.set(w.other, "position", V::L(w.java.0.vec3([90.0, 65.0, 0.5])));
+        w.java.0.set(w.me, "tickCount", V::I(6));
+        let (frame, _) = sample(&mut reader, &w).unwrap();
+        assert!(!frame.players[1].server_position && frame.players[1].pos == [90.0, 65.0, 0.5]);
+
+        let kept = w.java.0.kept.get();
+        let elsewhere = w.java.0.add(
+            "net/minecraft/client/multiplayer/ClientLevel",
+            &[("players", V::L(w.java.0.list(&[w.me]))), ("elsewhere", V::L(Obj::NULL))],
+        );
+        w.java.0.set(w.mc, "level", V::L(elsewhere));
+        let (frame, changed) = sample(&mut reader, &w).unwrap();
+        assert!(changed && frame.players.len() == 1 && frame.players[0].block_below == -1);
+        assert_eq!(w.java.0.kept.get(), kept - 1, "the other player's identity is given back");
+        w.java.0.set(w.mc, "level", V::L(Obj::NULL));
+        let (mut frame, mut changed) = (WorldFrame::default(), false);
+        assert!(!reader.sample(&w.java, w.mc, &mut frame, &mut changed, &|_, _, _, _| {}) && changed);
+        w.java.0.set(w.mc, "level", V::L(w.level));
+        assert!(sample(&mut reader, &w).is_some_and(|(_, changed)| !changed), "from no world into one");
+        reader.release(&w.java);
+        assert_eq!(w.java.0.kept.get(), 0);
+    });
+}
+
+/// Only a color that both have makes teammates: many servers give everyone a team, for the order in the list of players.
+#[test]
+fn a_team_without_a_color_makes_no_teammates() {
+    alone(|| {
+        for (color, teammates) in [("gold", true), ("reset", false), ("white", false), ("red", false)] {
+            let w = world(Naming::Fabric12111);
+            let team = |color: &str| {
+                let color = w.java.0.add("net/minecraft/ChatFormatting", &[("getName", V::L(w.java.0.text(color)))]);
+                V::L(w.java.0.add("net/minecraft/world/scores/PlayerTeam", &[("getColor", V::L(color))]))
+            };
+            w.java.0.set(w.other, "getTeam", team(color));
+            w.java.0.set(w.me, "getTeam", team(if color == "red" { "blue" } else { color }));
+            let mut reader = new_reader();
+            assert_eq!(sample(&mut reader, &w).unwrap().0.players[1].is_teammate, teammates, "{color}");
+            reader.release(&w.java);
+        }
+    });
+}
+
+/// What moves somebody without their legs, what they use, how they stand.
+#[test]
+fn bodies_follow_what_a_player_does() {
+    alone(|| {
+        let w = world(Naming::Vanilla12111);
+        let mut reader = new_reader();
+        let mut tick = 1;
+        let mut quill = |changes: &[(&str, V)]| {
+            for (name, value) in changes {
+                w.java.0.set(w.other, name, value.clone());
+            }
+            tick += 1;
+            w.java.0.set(w.me, "tickCount", V::I(tick));
+            let (frame, _) = sample(&mut reader, &w).unwrap();
+            (reader.take_bodies()[1].1, frame.players[1].blocking)
+        };
+        assert!(!quill(&[]).0.launched);
+        assert!(quill(&[("isFallFlying", V::Z(true))]).0.launched);
+        assert!(quill(&[("isFallFlying", V::Z(false)), ("isAutoSpinAttack", V::Z(true))]).0.launched);
+        assert!(!quill(&[("isAutoSpinAttack", V::Z(false))]).0.launched);
+
+        let speed = |(body, blocking): (Body, bool)| (body.use_speed, blocking);
+        assert_eq!(speed(quill(&[])), (USE_SPEED, false), "nothing is used");
+        assert_eq!(speed(quill(&[("isUsingItem", V::Z(true))])), (0.75, false));
+        let bread = w.java.0.add("net/minecraft/world/item/ItemStack", &[]);
+        assert_eq!(speed(quill(&[("getUseItem", V::L(bread))])), (USE_SPEED, false), "without a speed of its own");
+        let sword = V::L(w.java.0.of(w.other, "getMainHandItem"));
+        assert_eq!(
+            speed(quill(&[("getUseItem", sword)])),
+            (USE_SPEED, true),
+            "a sword that is used is raised to block"
+        );
+
+        assert!(
+            (quill(&[("isShiftKeyDown", V::Z(true))]).0.height - 1.8).abs() < 1e-6,
+            "as tall as in an older version"
+        );
+
+        // A spear: it needs a distance, reaches far, and may throw who stabs with it.
+        let spear = w.java.0.add(
+            "net/minecraft/world/item/component/AttackRange",
+            &[("effectiveMaxRange", V::F(4.5)), ("effectiveMinRange", V::F(2.0)), ("hitboxMargin", V::F(0.125))],
+        );
+        let body = quill(&[("entityAttackRange", V::L(spear))]).0;
+        assert_eq!((body.reach, body.margin, body.launched), (4.5, 0.125, true));
+        assert!(!quill(&[("swinging", V::Z(false))]).0.launched, "held, not stabbed with");
+        reader.release(&w.java);
+    });
+}
+
+/// Whatever throws: no call with the exception pending (the stand-in checks), nothing kept, and the rest of the frame is there.
+#[test]
+fn every_call_may_throw() {
+    alone(|| {
+        let members: Vec<&'static str> = ASKED
+            .iter()
+            .flat_map(|(_, m)| m.iter())
+            .filter(|m| m.0 == "method")
+            .map(|m| m.1.to_str().unwrap())
+            .chain(["parse"])
+            .collect();
+        assert!(members.len() > 50);
+        for throws in members {
+            let w = world(Naming::Vanilla12111);
+            let mut reader = new_reader();
+            w.java.0.throws.borrow_mut().push(throws);
+            // (What the translator asks of classes does not throw: `Fake::throws`.)
+            let frame = sample(&mut reader, &w);
+            let without_players = ["players", "size", "get"].contains(&throws);
+            assert_eq!(frame.map(|(f, _)| f.players.len()), Some(if without_players { 0 } else { 2 }), "{throws}");
+            assert!(!w.java.exception_check(), "{throws}");
+            reader.release(&w.java);
+            assert_eq!(w.java.0.kept.get(), 0, "{throws}");
+        }
+    });
+}
+
+/// `tools/names/asked-1.21.11.txt` and the table made from it have everything that the reader and the client ask for.
+#[test]
+fn the_table_has_what_is_asked_for() {
+    for (class, members) in ASKED
+        .iter()
+        .chain(crate::game::modern::client::ASKED)
+        .chain(crate::game::modern::highlight::ASKED)
+        .chain(crate::game::modern::shop::ASKED)
+        .filter(|(c, _)| [&b"net/minecraft/"[..], b"com/mojang/blaze3d/"].iter().any(|p| c.to_bytes().starts_with(p)))
+    {
+        let class = class.to_str().unwrap();
+        let theirs = names::in_the_game(Naming::Vanilla12111, class, "", "").0;
+        assert!(!theirs.contains('/'), "{class}");
+        for (_, name, kind) in *members {
+            let (name, kind) = (name.to_str().unwrap(), kind.to_str().unwrap());
+            assert!(names::is_in_the_table(Naming::Vanilla12111, class, name, kind), "{class}.{name} {kind}");
+            assert!(!names::in_the_game(Naming::Vanilla12111, class, name, kind).2.contains("net/minecraft"), "{kind}");
+        }
+    }
+}

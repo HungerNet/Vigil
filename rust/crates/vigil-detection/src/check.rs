@@ -17,6 +17,7 @@ use crate::cpp;
 use crate::engine::Tracked;
 use crate::evidence::{ConfidenceParams, EvidenceValue, Text};
 use crate::hashorder::HashOrder;
+use crate::rules::Standing;
 use crate::track::PlayerTrack;
 use crate::types::Tick;
 
@@ -43,6 +44,8 @@ pub struct Indicator {
     pub default_weight: f32,
     pub enabled: ParamId,
     pub weight: ParamId,
+    /// Why the version that is played gives this one nothing to go by ([`crate::rules`]).
+    pub unavailable: Option<&'static str>,
 }
 
 /// A parameter the Sensitivity presets set together.
@@ -60,6 +63,7 @@ pub struct Exemptions {
     pub knockback: bool,
     pub teleport: bool,
     pub riding: bool,
+    pub launched: bool,
     pub liquid: bool,
     pub climbing: bool,
     pub web: bool,
@@ -78,6 +82,7 @@ impl Default for Exemptions {
             knockback: false,
             teleport: false,
             riding: false,
+            launched: false,
             liquid: false,
             climbing: false,
             web: false,
@@ -97,6 +102,7 @@ impl Exemptions {
         self.knockback
             || self.teleport
             || self.riding
+            || self.launched
             || self.liquid
             || self.climbing
             || self.web
@@ -112,6 +118,7 @@ impl Exemptions {
             (self.knockback, "recent knockback"),
             (self.teleport, "teleport"),
             (self.riding, "riding"),
+            (self.launched, "gliding or launched"),
             (self.liquid, "in liquid"),
             (self.climbing, "climbing"),
             (self.web, "in cobweb"),
@@ -143,6 +150,8 @@ pub struct CheckBase {
     pub about: &'static str,
     pub category: CheckCategory,
     pub index: i32,
+    /// What the check may do in the version that is played ([`crate::rules`]).
+    pub standing: Standing,
     pub indicators: Vec<Indicator>,
     pub presets: Vec<PresetEntry>,
     // Defaults for the common confidence parameters (set by each check's constructor).
@@ -182,6 +191,7 @@ impl CheckBase {
             about,
             category,
             index: -1,
+            standing: Standing::On,
             indicators: Vec::new(),
             presets: Vec::new(),
             def_alert: 70.0,
@@ -206,6 +216,7 @@ impl CheckBase {
         }
     }
 
+    /// Whether the user has switched the check on.
     pub fn enabled(&self, c: &EngineConfig) -> bool {
         self.enabled != NO_PARAM && c.b(self.enabled)
     }
@@ -241,7 +252,10 @@ impl CheckBase {
     }
 
     pub fn indicator_on(&self, c: &EngineConfig, i: i32) -> bool {
-        i >= 0 && (i as usize) < self.indicators.len() && c.b(self.indicators[i as usize].enabled)
+        usize::try_from(i)
+            .ok()
+            .and_then(|i| self.indicators.get(i))
+            .is_some_and(|i| i.unavailable.is_none() && c.b(i.enabled))
     }
 
     pub fn indicator_weight(&self, c: &EngineConfig, i: i32) -> f32 {
@@ -333,7 +347,15 @@ impl Registrar<'_> {
             "Indicators",
             true,
         );
-        self.base.indicators.push(Indicator { id, name, description, default_weight: weight, enabled: en, weight: w });
+        self.base.indicators.push(Indicator {
+            id,
+            name,
+            description,
+            default_weight: weight,
+            enabled: en,
+            weight: w,
+            unavailable: None,
+        });
         self.base.indicators.len() as i32 - 1
     }
 }
@@ -575,6 +597,7 @@ static NO_EXEMPTIONS: Exemptions = Exemptions {
     knockback: false,
     teleport: false,
     riding: false,
+    launched: false,
     liquid: false,
     climbing: false,
     web: false,

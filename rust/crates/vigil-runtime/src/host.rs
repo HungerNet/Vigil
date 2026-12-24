@@ -8,6 +8,8 @@ use crate::declarations::engine_declaration;
 use crate::log;
 use crate::sys::engine::{LogLine, RustEngine};
 use std::path::PathBuf;
+use vigil_detection::body::Body;
+use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::trace::WorldFrame;
 use vigil_rs::handle::{QUERY_ALERTS, QUERY_PLAYERS, QUERY_STATE};
@@ -292,6 +294,8 @@ pub struct EngineHost {
     schema: Schema,
     declaration: String,
     config: EngineConfig,
+    rules: Rules,
+    bodies: Vec<(i32, Body)>,
     revision: u64,
     state_rev: u64,
     players_rev: u64,
@@ -306,6 +310,7 @@ pub struct EngineHost {
     failure: String,
     config_pushed: bool,
     pushed_config: u64,
+    pushed_rules: Rules,
     careful: bool,
     frames: u64,
     timed_frames: u64,
@@ -338,6 +343,8 @@ impl EngineHost {
             schema,
             declaration: String::new(),
             config,
+            rules: Rules::default(),
+            bodies: Vec::new(),
             revision: 1,
             state_rev: 0,
             players_rev: 0,
@@ -352,6 +359,7 @@ impl EngineHost {
             failure: String::new(),
             config_pushed: false,
             pushed_config: 0,
+            pushed_rules: Rules::default(),
             careful: true,
             frames: 0,
             timed_frames: 0,
@@ -399,6 +407,16 @@ impl EngineHost {
 
     pub fn config(&self) -> &EngineConfig {
         &self.config
+    }
+
+    /// The version that is played, and with it what each check may do; an engine that restarts gets it again.
+    pub fn set_rules(&mut self, rules: Rules) {
+        self.rules = rules;
+    }
+
+    /// The bodies of the next frame's players (none in 1.8.9).
+    pub fn set_bodies(&mut self, bodies: Vec<(i32, Body)>) {
+        self.bodies = bodies;
     }
 
     pub fn start(&mut self, files: HostFiles, options: HostOptions, now_ms: f64) -> bool {
@@ -486,7 +504,7 @@ impl EngineHost {
         }
         let r0 = steady_now();
         let ok = match (op, f) {
-            (Op::Frame, Some(f)) => self.rust.frame(f),
+            (Op::Frame, Some(f)) => self.rust.bodies(&self.bodies) && self.rust.frame(f),
             (Op::World, _) => self.rust.world_changed(),
             _ => self.rust.reset_session(now_ms),
         };
@@ -522,10 +540,10 @@ impl EngineHost {
 
     fn push_config(&mut self) -> bool {
         let cfg = config_digest(&self.config);
-        if self.config_pushed && cfg == self.pushed_config {
+        if self.config_pushed && cfg == self.pushed_config && self.rules == self.pushed_rules {
             return true;
         }
-        if !self.rust.set_config(&self.config, &self.schema, self.careful) {
+        if !self.rust.set_config(&self.config, &self.schema, self.rules, self.careful) {
             self.failure = self.rust.failure().to_string();
             return false;
         }
@@ -535,6 +553,7 @@ impl EngineHost {
             return false;
         }
         self.pushed_config = cfg;
+        self.pushed_rules = self.rules;
         self.config_pushed = true;
         true
     }
@@ -778,7 +797,7 @@ mod tests {
         let st = ten_frames(&[3], |r, schema, config| {
             let mut c = config.clone();
             c.values[schema.find(b"general.monitoring").unwrap()] = 0.0;
-            assert!(r.set_config(&c, schema, true));
+            assert!(r.set_config(&c, schema, Rules::default(), true));
         })
         .status();
         assert!(st.state == EngineState::Restarted && st.reason.contains("another configuration"), "{}", st.reason);

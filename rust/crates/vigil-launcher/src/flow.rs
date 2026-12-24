@@ -2,7 +2,7 @@
 //!
 //!   1. Prepares Vigil: writes the embedded Vigil.dll to `%LOCALAPPDATA%\Vigil\runtime\` (once per
 //!      version, verified by content hash; never to Temp, never under a random name).
-//!   2. Finds Minecraft 1.8.9, waiting politely if it is not running yet.
+//!   2. Finds Minecraft in a version that Vigil knows, waiting politely if it is not running yet.
 //!   3. Loads Vigil.dll into the game with the standard LoadLibrary technique — unless a Vigil runtime is
 //!      already there: the same build is "already running", another one means restarting the game.
 //!   4. Waits until Vigil reports that it is running (first frame rendered in game), then closes.
@@ -11,6 +11,7 @@
 //! compare the two on the same scenarios (P8_PLAN.md §4).
 
 use crate::guard::{self, RuntimeInfo, RuntimeMatch};
+use crate::install::version_order;
 use crate::{logfile, paths, sha256, sys, taskbar};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -187,7 +188,7 @@ fn find_game_window(only_pid: u32) -> (sys::Handle, Option<String>) {
 
 /// The log's line for a game of another version.
 pub fn left_alone(version: &str) -> String {
-    format!("Minecraft {version} is open: left alone, this Vigil is for {}", score::SUPPORTED)
+    format!("Minecraft {version} is open: left alone, this Vigil is for {}", score::SUPPORTED_WORDS)
 }
 
 /// What to do when only a new start of the game helps, after another sentence.
@@ -326,7 +327,8 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     g.set_step(0, StepState::Done, &format!("Version {}", env.version));
 
     // 2. Find the game (wait for it).
-    g.set_step(1, StepState::Active, "Start Minecraft 1.8.9");
+    let start = format!("Start Minecraft {}", score::SUPPORTED_WORDS);
+    g.set_step(1, StepState::Active, &start);
     let (mut hwnd, mut seen) = (0, None);
     while !quit.load(Ordering::SeqCst) {
         let other;
@@ -339,9 +341,9 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             let detail = match &seen {
                 Some(v) => {
                     logfile::launcher(&left_alone(v));
-                    format!("{v} is open. Vigil needs {}", score::SUPPORTED)
+                    format!("{v} is open. Vigil needs {}", score::SUPPORTED_WORDS)
                 }
-                None => "Start Minecraft 1.8.9".to_string(),
+                None => start.clone(),
             };
             g.set_step(1, StepState::Active, &detail);
         }
@@ -381,7 +383,17 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             );
             return;
         }
-        // Never load a second runtime next to another version: restarting the game is the update.
+        // Never load a second runtime next to another version. A newer one is as good as this one: nothing to do.
+        if m == RuntimeMatch::OtherVersion && version_order(&running.version) > version_order(&env.version) {
+            g.set_step(2, StepState::Done, &format!("Vigil {} is running", running.version));
+            g.set_step(3, StepState::Done, "");
+            g.lock().already_running = true;
+            let what = format!("Vigil {}, a newer version, runs in this game.", running.version);
+            let how = format!("Press {} in game, or type /vigil in chat.", menu_key_name(env));
+            g.finish(true, "Vigil is already running", &format!("{what} {how}"));
+            return;
+        }
+        // An older one: restarting the game is the update.
         g.set_step(2, StepState::Failed, &format!("Vigil {} is running", running.version));
         let what = if m == RuntimeMatch::OtherVersion {
             format!("Vigil {} is running in this game.", running.version)

@@ -4,6 +4,7 @@
 
 use vigil_detection::check::{Check, CheckCategory, category_name};
 use vigil_detection::config::ParamId;
+use vigil_detection::rules::Standing;
 use vigil_detection::session::Session;
 use vigil_ui::cpp::{clampi, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
@@ -76,6 +77,33 @@ fn on_edited(ctx: &mut Ctx<'_>, c: &Check, key: &str) {
     if is_preset_controlled(ctx, c, key) && ctx.settings.get(p).i() != 3 {
         ctx.settings.set(ctx.host, p, 3.0);
     }
+}
+
+/// In a version that is not the one the checks were made for: what this check does there, and why. Returns the next card's y.
+fn standing_card(ctx: &mut Ctx<'_>, c: &Check, x: f32, y: f32, w: f32) -> f32 {
+    let version = ctx.e.rules().game.version();
+    let Standing::Trial(why) = c.base.standing else { return y };
+    let body = format!(
+        "{why} Until recordings of honest play confirm its limits in {version}, this check writes down what it finds, but it does not \
+         alert and does not make a player look suspicious."
+    );
+    let choice = ctx.settings.index_of("alerts.trial");
+    let t = ctx.ui.th();
+    let lines = ctx.ui.fonts.wrap(&ty::SMALL, &body, w - 44.0).len() as f32;
+    let text_h = lines * (lh(ctx.ui, ty::SMALL) + 2.0);
+    let rc = Rect::new(x, y, w, 62.0 + text_h + if choice.is_some() { 38.0 } else { 0.0 });
+    let cy = section_card(ctx.ui, rc, "ON TRIAL", &format!("Minecraft {version}"));
+    let ui = &mut *ctx.ui;
+    ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 22.0, cy, rc.w - 44.0, &body, t.text_muted, 2.0, 0);
+    if let Some(i) = choice {
+        let on = ctx.settings.get(i).b();
+        let at = cy + text_h + 12.0;
+        txt(ctx.ui, ty::SMALL_STRONG, rc.x + 22.0, at + 2.0, "Alert me anyway, for all checks on trial", t.text);
+        if toggle(ctx.ui, hash_id("trial-alerts"), Rect::new(rc.r() - 62.0, at, 40.0, 22.0), on) {
+            ctx.settings.set(ctx.host, i, if on { 0.0 } else { 1.0 });
+        }
+    }
+    y + rc.h + 14.0
 }
 
 pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
@@ -196,6 +224,17 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             let ev = session_evidence(e.session(), c.base.index);
             let det = session_detections(e.session(), c.base.index);
             let mut name_w = row.w - 120.0;
+            let version = e.rules().game.version();
+            match c.base.standing {
+                Standing::On => {}
+                Standing::Trial(why) => {
+                    let cw = chip_width(ui, "Trial");
+                    let x = row.x + 56.0 + tw(ui, ty::BODY_STRONG, c.base.name) + 8.0;
+                    let at = Rect::new(x, row.y + 11.0, cw, 18.0);
+                    chip(ui, at, "Trial", t.text_muted, false);
+                    ui.tooltip(mix_id(rid, 7), &at, format!("On trial in {version}: it collects evidence. {why}"));
+                }
+            }
             if ev > 0 {
                 let n = if ev > 999 { "999+".to_string() } else { ev.to_string() };
                 let bw = maxf(22.0, tw(ui, ty::NUMERIC_CAPTION, &n) + 12.0);
@@ -369,6 +408,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         dy += hh + 14.0;
     }
 
+    dy = standing_card(ctx, c, detail.x, dy, w);
+
     // Sensitivity.
     {
         let preset = setting_for(ctx, c.base.preset_param());
@@ -423,7 +464,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         let heights: Vec<f32> = inds
             .iter()
             .map(|ind| {
-                let lines = ctx.ui.fonts.wrap(&ty::SMALL, ind.description, text_w).len().max(1);
+                let text = ind.unavailable.unwrap_or(ind.description);
+                let lines = ctx.ui.fonts.wrap(&ty::SMALL, text, text_w).len().max(1);
                 52.0 + lines as f32 * line
             })
             .collect();
@@ -440,6 +482,21 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             let (Some(en), Some(ws)) = (setting_for(ctx, ind.enabled), setting_for(ctx, ind.weight)) else { continue };
             let iid = hash_id(&ctx.settings.get(en).key);
             let rx = ic.x + 22.0;
+            let ends = |ui: &mut Ui| {
+                if i + 1 < inds.len() {
+                    divider(ui, ic.x + 22.0, ic.r() - 22.0, iy + heights[i] - 7.0);
+                }
+            };
+            if let Some(why) = ind.unavailable {
+                let ui = &mut *ctx.ui;
+                txt(ui, ty::BODY_STRONG, rx + 50.0, iy + 4.0, ind.name, t.text_faint);
+                ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rx + 50.0, iy + 31.0, text_w, why, t.text_faint, 2.0, 0);
+                let cw = chip_width(ui, "Not here");
+                chip(ui, Rect::new(ic.r() - 22.0 - cw, iy + 6.0, cw, 20.0), "Not here", t.text_faint, false);
+                ends(ui);
+                iy += heights[i];
+                continue;
+            }
             let on = ctx.settings.get(en).b();
             if toggle(ctx.ui, iid, Rect::new(rx, iy + 6.0, 36.0, 20.0), on) {
                 ctx.settings.set(ctx.host, en, if on { 0.0 } else { 1.0 });
@@ -514,9 +571,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 draw_icon(&mut ui.r, Icon::Warning, rx + 50.0 + nw + 8.0, iy + 4.0, 14.0, t.sev_notice, 1.5);
                 ui.tooltip(mix_id(iid, 9), &Rect::new(rx + 50.0 + nw + 4.0, iy, 22.0, 22.0), enst.warning.clone());
             }
-            if i + 1 < inds.len() {
-                divider(ui, ic.x + 22.0, ic.r() - 22.0, iy + heights[i] - 7.0);
-            }
+            ends(ui);
             iy += heights[i];
         }
         dy += ic.h + 14.0;

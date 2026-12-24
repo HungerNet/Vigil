@@ -13,7 +13,9 @@ use vigil_ui::widgets::{
     format_number, hash_id, hash_id_seed, icon_button,
 };
 
-use crate::common::{HealthLevel, compute_health, health_color, page_header, page_purpose, tick_cost_micros};
+use crate::common::{
+    HealthLevel, checks_running, compute_health, health_color, page_header, page_purpose, tick_cost_micros,
+};
 use crate::host::{self, HostState, RuntimeStatus};
 use crate::records::crt_local_time;
 use crate::rows::format_setting_value;
@@ -208,17 +210,18 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
     line("");
     line("[Engine]");
     let cfg = ctx.live();
-    let enabled = e.checks().iter().filter(|c| c.base.enabled(&cfg)).count();
+    let (enabled, trial) = checks_running(e, &cfg);
     let st = e.stats();
     let (tick_avg, tick_peak) = tick_cost_micros(st.avg_tick_micros, st.peak_tick_micros);
     let detail = e.context_detail();
     line(&format!(
-        "monitoring {} \u{b7} phase {}{} \u{b7} checks {}/{}",
+        "monitoring {} \u{b7} phase {}{} \u{b7} checks {}/{}{}",
         if e.monitoring_enabled_in(&cfg) { "on" } else { "paused" },
         game_phase_name(e.phase()),
         if detail.is_empty() { String::new() } else { format!(" ({})", String::from_utf8_lossy(detail)) },
         enabled,
-        e.checks().len()
+        e.checks().len(),
+        if trial > 0 { format!(" ({trial} on trial)") } else { String::new() }
     ));
     line(&format!(
         "tick {} ms avg, {} ms peak \u{b7} players {} \u{b7} NPCs ignored {} \u{b7} stalls {} \u{b7} skipped ticks {} \u{b7} combat events {}",
@@ -783,8 +786,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                     (true, true) => State::Ok,
                     (true, false) => State::Info,
                 },
-                "Attached to",
-                &if rs.jvm_attached { format!("{} \u{b7} {}", rs.game(), rs.support()) } else { "no game".into() },
+                if rs.jvm_attached { rs.game() } else { "Game" },
+                if rs.jvm_attached { rs.support() } else { "not attached" },
             );
             ry = status_row(
                 ui,
@@ -871,7 +874,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         let cfg = ctx.live();
         let ui = &mut *ctx.ui;
         let inr = system_card(ui, place(1), Icon::Chip, "DETECTION ENGINE");
-        let enabled = e.checks().iter().filter(|c| c.base.enabled(&cfg)).count();
+        let (enabled, trial) = checks_running(e, &cfg);
         let st = e.stats();
         let (tick_avg, tick_peak) = tick_cost_micros(st.avg_tick_micros, st.peak_tick_micros);
         let mut ry = inr.y;
@@ -916,7 +919,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.w,
             if enabled > 0 { State::Ok } else { State::Warn },
             "Checks enabled",
-            &format!("{enabled} of {}", e.checks().len()),
+            &format!("{enabled} of {}{}", e.checks().len(), if trial > 0 { " \u{b7} on trial" } else { "" }),
         );
         ry = status_row(
             ui,

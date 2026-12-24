@@ -71,7 +71,7 @@ pub struct Ask {
 const WAIT: Check =
     Check { label: "Connect by itself when the game starts", note: "Vigil then waits beside the clock.", on: true };
 const LOOK: Check = Check {
-    label: "Look for a new version once a day",
+    label: "Look for a new version every few hours",
     note: "Vigil asks GitHub. Nothing about you is sent.",
     on: true,
 };

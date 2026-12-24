@@ -183,6 +183,9 @@ Adding a version is then: its name table (made by a tool from Mojang's files), i
 The first modern version: new combat and movement, modern OpenGL, GLFW, Java 21, and the name tables of §2. Order: Vanilla, Fabric,
 NeoForge, Lunar Client. Checks start as "Trial".
 
+**Begun** (branch `next-1.21.11`): everything Vigil needs was found in the game's file, and the table of names is made.
+Plan: [MC_1_21_11.md](docs/plans/MC_1_21_11.md).
+
 ### Step 7: the Vigil mod
 
 See §5.

@@ -3,6 +3,9 @@
 //! `field_…`: there [`Named`], between the runtime and Java, says each name as the game has it. `names/1.8.9.txt` is the table, made by
 //! `tools/names/make_names.py`.
 //!
+//! Of 1.21.11 Vigil speaks in the names that Mojang gave (docs/plans/MC_1_21_11.md). NeoForge has them in the running game; the game as Mojang
+//! ships it has scrambled ones, and Fabric its own, for the classes too: `names/1.21.11.txt`, made by `tools/names/make_modern_names.py`.
+//!
 //! In a game with readable names it passes every call on as it is, so that Java sees the same calls with it and without it.
 //!
 //! A scrambled name is looked up in the class that *declares* the member. `Entity.entityId` is `c`, and so is another field of its subclass
@@ -12,19 +15,47 @@ use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
 
 const TABLE: &str = include_str!("names/1.8.9.txt");
+const TABLE_1_21_11: &str = include_str!("names/1.21.11.txt");
 
 /// Whose names the game has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Naming {
-    /// Vigil's own (Lunar Client).
+    /// Vigil's own: Lunar Client's in 1.8.9.
     Readable,
-    /// The game as Mojang ships it.
+    /// 1.8.9 as Mojang ships it.
     Vanilla,
+    /// 1.8.9 with Forge.
     Forge,
+    /// 1.21.11 as Mojang ships it.
+    Vanilla12111,
+    /// 1.21.11 with Fabric.
+    Fabric12111,
+    /// 1.21.11 with NeoForge: Vigil's own names.
+    NeoForge12111,
+}
+
+impl Naming {
+    const TABLES: [Naming; 4] = [Naming::Vanilla, Naming::Forge, Naming::Vanilla12111, Naming::Fabric12111];
+
+    /// Its table, and which word of a class's line and of a member's line is the game's name.
+    fn table(self) -> (&'static str, usize, usize) {
+        match self {
+            Naming::Readable | Naming::NeoForge12111 => ("", 0, 0),
+            Naming::Vanilla => (TABLE, 1, 2),
+            Naming::Forge => (TABLE, 0, 3),
+            Naming::Vanilla12111 => (TABLE_1_21_11, 1, 2),
+            Naming::Fabric12111 => (TABLE_1_21_11, 2, 3),
+        }
+    }
+
+    fn is_scrambled(self) -> bool {
+        matches!(self, Naming::Vanilla | Naming::Vanilla12111)
+    }
 }
 
 static NAMING: AtomicU8 = AtomicU8::new(Naming::Readable as u8);
@@ -35,23 +66,53 @@ pub fn set(naming: Naming) {
     NAMING.store(naming as u8, Ordering::Release);
 }
 
+fn naming_is(naming: Naming) -> bool {
+    NAMING.load(Ordering::Acquire) == naming as u8
+}
+
+/// The version that is played, as far as the checks are concerned.
+pub fn game() -> Game {
+    if is_modern() { Game::V1_21_11 } else { Game::V1_8_9 }
+}
+
+/// Whether the game is a 1.21.11: other classes, read by `game::modern`.
+pub fn is_modern() -> bool {
+    NAMING.load(Ordering::Acquire) >= Naming::Vanilla12111 as u8
+}
+
 /// The game by its names, for the user; None: Lunar Client.
 pub fn other_game() -> Option<&'static str> {
-    names().map(|n| if n.naming == Naming::Vanilla { "Vanilla" } else { "Forge" })
+    if naming_is(Naming::NeoForge12111) {
+        return Some("NeoForge 1.21.11");
+    }
+    names().map(|n| match n.naming {
+        Naming::Forge => "Forge",
+        Naming::Vanilla12111 => "Vanilla 1.21.11",
+        Naming::Fabric12111 => "Fabric 1.21.11",
+        _ => "Vanilla",
+    })
 }
 
 /// The table in use; None: the names are Vigil's own.
 fn names() -> Option<&'static Names> {
-    static VANILLA: OnceLock<Names> = OnceLock::new();
-    static FORGE: OnceLock<Names> = OnceLock::new();
+    static NAMES: [OnceLock<Names>; 4] = [const { OnceLock::new() }; 4];
     let naming = NAMING.load(Ordering::Acquire);
-    if naming == Naming::Vanilla as u8 {
-        Some(VANILLA.get_or_init(|| Names::of(Naming::Vanilla)))
-    } else if naming == Naming::Forge as u8 {
-        Some(FORGE.get_or_init(|| Names::of(Naming::Forge)))
-    } else {
-        None
-    }
+    let k = Naming::TABLES.iter().position(|n| *n as u8 == naming)?;
+    Some(NAMES[k].get_or_init(|| Names::of(Naming::TABLES[k])))
+}
+
+/// A class, a member it declares and its type as that game has them; what the table does not have keeps its name.
+#[cfg(test)]
+pub(crate) fn in_the_game(naming: Naming, class: &str, member: &str, kind: &str) -> (String, String, String) {
+    let names = Names::of(naming);
+    let theirs = names.class(class);
+    (theirs.into(), names.member(theirs, member, kind).unwrap_or(member).into(), names.kind(kind))
+}
+
+#[cfg(test)]
+pub(crate) fn is_in_the_table(naming: Naming, class: &str, member: &str, kind: &str) -> bool {
+    let names = Names::of(naming);
+    names.member(names.class(class), member, kind).is_some()
 }
 
 /// One game's names. Classes are written with slashes.
@@ -67,19 +128,15 @@ struct Names {
 impl Names {
     fn of(naming: Naming) -> Names {
         let mut names = Names { naming, classes: HashMap::new(), members: HashMap::new() };
+        let (table, of_class, of_member) = naming.table();
         let mut class = "";
-        for line in TABLE.lines().filter(|l| !l.starts_with('#')) {
+        for line in table.lines().filter(|l| !l.starts_with('#')) {
             let words: Vec<&'static str> = line.split_whitespace().collect();
-            match words[..] {
-                [readable, scrambled] => {
-                    class = if naming == Naming::Vanilla { scrambled } else { readable };
-                    names.classes.insert(readable, class);
-                }
-                [name, kind, scrambled, forge] => {
-                    let theirs = if naming == Naming::Vanilla { scrambled } else { forge };
-                    names.members.entry((class, name)).or_default().push((kind, theirs));
-                }
-                _ => {}
+            if line.starts_with(' ') {
+                names.members.entry((class, words[0])).or_default().push((words[1], words[of_member]));
+            } else if !words.is_empty() {
+                class = words[of_class];
+                names.classes.insert(words[0], class);
             }
         }
         names
@@ -111,7 +168,7 @@ impl Names {
     /// Whether a class is the game's own, by its name. The scrambled ones are in no package, as Vigil's are.
     fn is_the_games(&self, class: &str) -> bool {
         class.starts_with("net/minecraft/")
-            || (self.naming == Naming::Vanilla && !class.contains('/') && !class.starts_with("Vigil"))
+            || (self.naming.is_scrambled() && !class.contains('/') && !class.starts_with("Vigil"))
     }
 }
 
@@ -308,7 +365,8 @@ impl<J: Jni> Jni for Named<J> {
 
     /// A text that is the whole name of a class of the game (`net.minecraft.entity.Entity`) is for a class loader.
     fn new_string_utf(&self, bytes: &[u8]) -> Obj {
-        let theirs = names().filter(|_| bytes.starts_with(b"net.minecraft.")).and_then(|n| {
+        let is_a_class = bytes.starts_with(b"net.minecraft.") || bytes.starts_with(b"com.mojang.");
+        let theirs = names().filter(|_| is_a_class).and_then(|n| {
             let class = std::str::from_utf8(bytes).ok()?.replace('.', "/");
             Some(n.classes.get(class.as_str())?.replace('/', "."))
         });
@@ -590,7 +648,8 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
     use crate::game::bytecode::{
-        VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_MENU_SCREEN, VIGIL_RENDER_GLOBAL, VIGIL_SHUTDOWN,
+        VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_RENDER_GLOBAL,
+        VIGIL_SHUTDOWN,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeSet;
@@ -840,13 +899,15 @@ mod tests {
         assert_eq!(entity_id("net.minecraft.entity.Entity"), Fid(802));
     }
 
-    /// The texts `c"…"` in the runtime's source, without its tests.
+    /// The texts `c"…"` in the runtime's source for 1.8.9, without its tests.
     fn literals() -> BTreeSet<String> {
         fn files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
             for entry in std::fs::read_dir(dir).unwrap().flatten() {
                 let path = entry.path();
                 if path.is_dir() {
-                    files(&path, out);
+                    if path.file_name().is_some_and(|n| n != "modern") {
+                        files(&path, out);
+                    }
                 } else if path.extension().is_some_and(|e| e == "rs") {
                     out.push(path);
                 }
@@ -867,14 +928,16 @@ mod tests {
     }
 
     /// Whoever lets Vigil use another class or member of the game adds it to `tools/names/asked-1.8.9.txt` and makes the table again.
+    /// `bootstrap.rs` asks both versions; what belongs to 1.21.11 alone is in `game/modern`.
     #[test]
     fn the_table_has_every_name_vigil_uses() {
-        let names = Names::of(Naming::Vanilla);
-        let members: BTreeSet<&str> = names.members.keys().map(|(_, name)| *name).collect();
+        let (names, modern) = (Names::of(Naming::Vanilla), Names::of(Naming::Vanilla12111));
+        let members: BTreeSet<&str> =
+            names.members.keys().chain(modern.members.keys()).map(|(_, name)| *name).collect();
         let mut missing = Vec::new();
         for text in literals() {
             // A class's name, or a type: every class of the game in it becomes one without a package.
-            if names.kind(names.class(&text)).contains("net/minecraft/") {
+            if [&names, &modern].iter().all(|n| n.kind(n.class(&text)).contains("net/minecraft/")) {
                 missing.push(text);
                 continue;
             }
@@ -886,14 +949,40 @@ mod tests {
         assert!(missing.is_empty(), "{missing:?}");
     }
 
+    /// 1.21.11: the same things in Vanilla's and in Fabric's names, and what keeps its name is there too.
+    #[test]
+    fn the_names_of_1_21_11() {
+        let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
+        assert_eq!(vanilla.classes.len(), fabric.classes.len());
+        let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
+        assert_eq!((count(&vanilla), count(&fabric)), (193, 193));
+
+        let (entity, state) = (
+            "net/minecraft/world/entity/Entity",
+            "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase",
+        );
+        assert_eq!((vanilla.class(entity), fabric.class(entity)), ("cgk", "net/minecraft/class_1297"));
+        assert_eq!((vanilla.class(state), fabric.class(state)), ("eog$a", "net/minecraft/class_4970$class_4971"));
+        assert_eq!(vanilla.member("cgk", "getId", "()I"), Some("aA"));
+        assert_eq!(fabric.member("net/minecraft/class_1297", "getId", "()I"), Some("method_5628"));
+        for (names, component) in [(&vanilla, "yh"), (&fabric, "net/minecraft/class_2561")] {
+            assert_eq!(names.member(component, "getString", "()Ljava/lang/String;"), Some("getString"));
+            assert!(names.is_the_games(component));
+            assert!(!names.is_the_games("java/util/List") && !names.is_the_games("com/mojang/authlib/GameProfile"));
+        }
+        let kind = "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;";
+        assert_eq!(vanilla.kind(kind), "(Lis;)Leoh;");
+        assert_eq!(fabric.kind(kind), "(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;");
+    }
+
     /// Java's, its libraries' and Vigil's own.
     #[rustfmt::skip]
     const NOT_THE_GAMES: &[&str] = &[
-        "addShutdownHook", "fromString", "get", "getAllStackTraces", "getClass", "getClassLoader", "getContextClassLoader", "getRuntime",
-        "hasNext", "iterator", "keySet", "loadClass", "next", "size", "toArray", "toString",
+        "addShutdownHook", "currentThread", "fromString", "get", "getAllStackTraces", "getClass", "getClassLoader", "getContextClassLoader", "getRuntime",
+        "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString",
         // authlib's GameProfile
         "getId", "getProperties",
-        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
+        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
         "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeClientPump", "nativeInstallRenderGlobal", "nativeShutdown",
     ];
 
@@ -975,6 +1064,27 @@ mod tests {
         let (classes, uses, _) = parts(&in_their_names(&vanilla, VIGIL_MENU_SCREEN).unwrap());
         assert_eq!(classes, ["VigilMenuScreen", "axu"].map(String::from).into());
         assert_eq!(uses, ["axu.<init> ()V".to_owned()].into());
+
+        // The one for 1.21.11: it replaces a method of the game's, and calls one that an interface declares.
+        for (naming, screen, component, literal, graphics, background) in [
+            (Naming::Vanilla12111, "gsb", "yh", "b", "gir", "b"),
+            (
+                Naming::Fabric12111,
+                "net/minecraft/class_437",
+                "net/minecraft/class_2561",
+                "method_43470",
+                "net/minecraft/class_332",
+                "method_25420",
+            ),
+        ] {
+            let names = Names::of(naming);
+            let (classes, uses, methods) = parts(&in_their_names(&names, VIGIL_MODERN_SCREEN).unwrap());
+            assert_eq!(classes, ["VigilModernScreen", screen, component].map(String::from).into());
+            let text = names.class("net/minecraft/network/chat/MutableComponent");
+            has(&uses, &[&format!("{component}.{literal} (Ljava/lang/String;)L{text};")]);
+            has(&uses, &[&format!("{screen}.<init> (L{component};)V")]);
+            assert_eq!(methods, ["<init> ()V".to_owned(), format!("{background} (L{graphics};IIF)V")].into());
+        }
 
         // Nothing of the game in them, or already in its names.
         for (names, class) in [

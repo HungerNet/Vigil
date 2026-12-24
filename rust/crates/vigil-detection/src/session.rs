@@ -71,6 +71,8 @@ pub struct CheckRecord {
     pub indicator_counts: Vec<i32>,
     pub history: Series<ConfidencePoint>,
     pub last_sampled: f32,
+    /// The check is on trial in this version: what it finds is kept, but says nothing about the player.
+    pub on_trial: bool,
 }
 
 impl Default for CheckRecord {
@@ -84,6 +86,7 @@ impl Default for CheckRecord {
             indicator_counts: Vec::new(),
             history: Series::new(),
             last_sampled: -1.0,
+            on_trial: false,
         }
     }
 }
@@ -174,12 +177,21 @@ impl Default for PlayerRecord {
 }
 
 impl PlayerRecord {
+    /// How suspicious all checks together make the player; those on trial say nothing.
+    pub fn combined_confidence(&self) -> f32 {
+        let mut combined = 1.0f32;
+        for cr in self.checks.iter().filter(|cr| !cr.on_trial) {
+            combined *= 1.0f32 - cr.model.value() / 100.0;
+        }
+        100.0f32 * (1.0f32 - combined)
+    }
+
     /// Index of the highest-confidence check (above 0.5), -1 if none.
     pub fn top_check(&self) -> i32 {
         let mut best = -1;
         let mut best_value = 0.5f32;
         for (i, c) in self.checks.iter().enumerate() {
-            if c.model.value() > best_value {
+            if !c.on_trial && c.model.value() > best_value {
                 best_value = c.model.value();
                 best = i as i32;
             }

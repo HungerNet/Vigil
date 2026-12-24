@@ -20,6 +20,7 @@ use vigil_ui::widgets::{
 use crate::common::{HealthLevel, compute_health, health_color, page_icon, page_section, page_title};
 use crate::host::{self, Host};
 use crate::hud::{Hud, HudCtx};
+use crate::marked::Marked;
 use crate::records::RecordsService;
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, s, tw, txt, txta};
@@ -83,6 +84,8 @@ pub struct App {
     pub records: RecordsService,
     edits: Vec<MarkEdit>,
     overlays: Vec<Overlay>,
+    /// The suspects on the screen, where the game's world is not drawn into (command 18).
+    pub marked: Vec<Marked>,
     ready: bool,
     version: String,
     preview_framebuffer: bool,
@@ -146,6 +149,7 @@ impl App {
             records: RecordsService::default(),
             edits: Vec::new(),
             overlays: Vec::new(),
+            marked: Vec::new(),
             ready: false,
             version: String::new(),
             preview_framebuffer: false,
@@ -360,7 +364,7 @@ impl App {
             self.pending_activation = false;
             self.hud.show_activation(now_sec);
         }
-        if !self.shell.open && self.hud.idle(now_sec) {
+        if !self.shell.open && self.marked.is_empty() && self.hud.idle(now_sec) {
             // Normal play with nothing to show: collect new alerts without touching any GL state.
             self.ui.time = now_sec;
             self.pull_alerts(e, h, in_game_hud);
@@ -421,6 +425,7 @@ impl App {
             self.menu_key_at.get_or_insert(now_sec);
             self.draw_menu(h, e);
         } else {
+            crate::marked::draw(&mut self.ui.r, &self.marked);
             let life = self.f("ui.toastSeconds", 6.0);
             let position = self.i("ui.toastPosition");
             let detailed = self.i("ui.toastSize") == 1;

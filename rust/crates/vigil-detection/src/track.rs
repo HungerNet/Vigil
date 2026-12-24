@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 use std::sync::OnceLock;
 
+use crate::body::{self, Body};
 use crate::cpp;
 use crate::types::{PlayerFrame, Tick, Vec3, mc, pos, speed_multiplier};
 
@@ -63,6 +64,7 @@ pub const CAPACITY: usize = 200;
 pub struct PlayerTrack {
     entity_id: i32,
     frames: VecDeque<PlayerFrame>,
+    bodies: VecDeque<Body>,
     ticks: VecDeque<Tick>,
     update_ticks: VecDeque<Tick>,
     swing_ticks: VecDeque<Tick>,
@@ -93,6 +95,7 @@ pub struct PlayerTrack {
     last_climb_tick: Tick,
     last_web_tick: Tick,
     last_ride_tick: Tick,
+    last_launch_tick: Tick,
     last_ceiling_tick: Tick,
     last_step_up_tick: Tick,
     block_start_tick: Tick,
@@ -104,6 +107,7 @@ impl Default for PlayerTrack {
         PlayerTrack {
             entity_id: -1,
             frames: VecDeque::new(),
+            bodies: VecDeque::new(),
             ticks: VecDeque::new(),
             update_ticks: VecDeque::new(),
             swing_ticks: VecDeque::new(),
@@ -131,6 +135,7 @@ impl Default for PlayerTrack {
             last_climb_tick: -1000,
             last_web_tick: -1000,
             last_ride_tick: -1000,
+            last_launch_tick: -1000,
             last_ceiling_tick: -1000,
             last_step_up_tick: -1000,
             block_start_tick: -1000,
@@ -178,6 +183,13 @@ impl PlayerTrack {
     }
     pub fn cur(&self) -> &PlayerFrame {
         self.back(0)
+    }
+    /// The body that belongs to `back(k)`.
+    pub fn body(&self, k: i32) -> Body {
+        if self.bodies.is_empty() {
+            return body::of_1_8_9(empty_frame());
+        }
+        self.bodies[self.at(k)]
     }
     pub fn tick_at(&self, k: i32) -> Tick {
         if self.ticks.is_empty() {
@@ -359,6 +371,10 @@ impl PlayerTrack {
     pub fn last_ride_tick(&self) -> Tick {
         self.last_ride_tick
     }
+    /// The last tick in which something other than the legs moved the player, or in which they had not landed since.
+    pub fn last_launch_tick(&self) -> Tick {
+        self.last_launch_tick
+    }
     pub fn last_ceiling_tick(&self) -> Tick {
         self.last_ceiling_tick
     }
@@ -398,7 +414,7 @@ impl PlayerTrack {
         self.careful = on;
     }
 
-    pub fn push(&mut self, f: &PlayerFrame, tick: Tick, _time_ms: f64) {
+    pub fn push(&mut self, f: &PlayerFrame, body: Body, tick: Tick) {
         let had_prev = !self.frames.is_empty();
         let prev_tick = self.ticks.back().copied().unwrap_or(tick);
         if self.frames.is_empty() {
@@ -466,6 +482,9 @@ impl PlayerTrack {
         if f.riding {
             self.last_ride_tick = tick;
         }
+        if body.launched || (self.last_launch_tick == prev_tick && !f.on_ground) {
+            self.last_launch_tick = tick;
+        }
         if mc::is_solidish(f.block_above_head) {
             self.last_ceiling_tick = tick;
         }
@@ -484,10 +503,12 @@ impl PlayerTrack {
         // updateAir reads only prev->pos and prev->blockAboveHead.
         let prev = self.frames.back().map(|p| (pos(p), p.block_above_head));
         self.frames.push_back(f.clone());
+        self.bodies.push_back(body);
         self.ticks.push_back(tick);
         self.update_ticks.push_back(received);
         while self.frames.len() > CAPACITY {
             self.frames.pop_front();
+            self.bodies.pop_front();
             self.ticks.pop_front();
             self.update_ticks.pop_front();
         }
@@ -506,6 +527,7 @@ impl PlayerTrack {
         let lately = |t: Tick| tick - t <= 10;
         let otherwise = self.teleported
             || lately(self.last_hurt_tick)
+            || lately(self.last_launch_tick)
             || lately(self.last_ride_tick)
             || lately(self.last_liquid_tick)
             || lately(self.last_climb_tick)
@@ -616,7 +638,7 @@ mod tests {
             }
             f.hurt_time = 0;
             change(tick, &mut f);
-            t.push(&f, tick as Tick, 0.0);
+            t.push(&f, body::of_1_8_9(&f), tick as Tick);
         }
         t
     }
@@ -651,7 +673,7 @@ mod tests {
                     pos: [way[tick], 64.0 + high[tick], 0.0],
                     ..PlayerFrame::default()
                 };
-                t.push(&f, tick as Tick, 0.0);
+                t.push(&f, body::of_1_8_9(&f), tick as Tick);
             }
             let jump = t.air_segments().back().expect("a jump").clone();
             jump.end_velocity.horizontal_length() * jump.end_doubt
@@ -693,7 +715,7 @@ mod tests {
                 if sent % 2 == 0 && tick != 30 {
                     f.pos[0] = speed * f64::from(sent);
                 }
-                t.push(&f, Tick::from(tick), 0.0);
+                t.push(&f, body::of_1_8_9(&f), Tick::from(tick));
                 fastest = fastest.max(t.ground_speed(12).unwrap_or(0.0));
             }
             fastest

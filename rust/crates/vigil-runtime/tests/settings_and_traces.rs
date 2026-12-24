@@ -302,9 +302,9 @@ fn the_trace_recorder_writes_what_it_was_given() {
     let path = dir.0.join("traces").join("t.vtrace"); // the folder is made
     let mut w = TraceWriter::default();
     assert!(!w.active() && w.start(path.to_str().unwrap(), &header) && w.active());
-    frames[..50].iter().for_each(|f| w.write(f));
+    frames[..50].iter().for_each(|f| w.write(f, &[]));
     w.stop("stopped");
-    w.write(&frames[50]); // after the stop: nothing
+    w.write(&frames[50], &[]); // after the stop: nothing
     assert!(!w.active() && w.frames() == 50 && w.stop_reason() == "stopped");
     let bytes = std::fs::read(&path).unwrap();
     assert_eq!(w.bytes(), bytes.len() as u64);

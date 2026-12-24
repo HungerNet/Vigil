@@ -305,7 +305,7 @@ impl CheckImpl for KillAura {
         };
         let a = subject.cur();
         let eye = Vec3::new(a.pos[0], a.pos[1] + mc::EYE_HEIGHT, a.pos[2]);
-        let center = BoxAabb::player(&pos(victim.cur()), 0.0).center();
+        let center = BoxAabb::player(&pos(victim.cur()), &victim.body(0), 0.0).center();
         let dist = (center - eye).horizontal_length();
         if dist < 1.5 || dist > 6.0 {
             return;

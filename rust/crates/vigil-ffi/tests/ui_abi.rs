@@ -215,13 +215,15 @@ fn highlight_refuses_null_outputs_and_non_finite_confidence() {
 }
 
 #[test]
-fn commands_16_and_17_are_accepted() {
+fn commands_16_to_18_are_accepted() {
     let _turn = serial();
     let ui = new_ui();
     assert_eq!(command(ui, 16, s(b"1")), STATUS_OK);
     assert_eq!(command(ui, 16, s(b"0")), STATUS_OK);
     assert_eq!(command(ui, 17, s(b"")), STATUS_OK);
-    assert_eq!(command(ui, 18, s(b"")), STATUS_REFUSED, "18 is not a command");
+    assert_eq!(command(ui, 18, s(&vigil_app::marked::encode(&[]))), STATUS_OK);
+    assert_eq!(command(ui, 18, s(b"x")), STATUS_REFUSED, "a record of marked players that is none");
+    assert_eq!(command(ui, 19, s(b"")), STATUS_REFUSED, "19 is not a command");
     // SAFETY: freed once.
     unsafe { vigil_rs_ui_free(ui) };
 }

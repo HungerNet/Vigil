@@ -1,8 +1,10 @@
 //! `src/detection/replay.cpp`: an engine's state reduced to an outcome, and replaying frames.
 
 use vigil_formats::outcome::{Outcome, PlayerOutcome};
+use vigil_formats::trace::Trace;
 
 use crate::engine::Engine;
+use crate::rules::{Game, Rules};
 use crate::types::WorldFrame;
 
 /// `summarize`: per player (keyed by name; a later record with the same name wins, as in C++).
@@ -39,4 +41,23 @@ pub fn replay_frames(engine: &mut Engine, frames: &[WorldFrame]) -> Outcome {
         engine.on_frame(f);
     }
     summarize(engine, frames.len() as i32)
+}
+
+/// A trace file, in the version of Minecraft that it was recorded in.
+pub fn replay_trace(engine: &mut Engine, trace: &Trace, trial_alerts: bool) -> Result<Outcome, String> {
+    let game = match trace.header.game.as_slice() {
+        [] => Game::default(),
+        version => {
+            Game::of_version(version).ok_or("recorded in a version of Minecraft that this Vigil does not know")?
+        }
+    };
+    engine.set_rules(Rules { game, trial_alerts });
+    if let Some(first) = trace.frames.first() {
+        engine.reset_session(first.time_ms);
+    }
+    for (i, f) in trace.frames.iter().enumerate() {
+        engine.set_bodies(trace.bodies_of(i).to_vec());
+        engine.on_frame(f);
+    }
+    Ok(summarize(engine, trace.frames.len() as i32))
 }

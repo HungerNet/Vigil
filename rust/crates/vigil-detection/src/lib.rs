@@ -21,6 +21,7 @@
 // Expression-for-expression port (P3_PLAN.md §6.1): keep the C++ shapes until after P5.
 #![allow(clippy::collapsible_if, clippy::collapsible_else_if, clippy::needless_range_loop)]
 
+pub mod body;
 pub mod check;
 pub mod checks;
 pub mod clock;
@@ -39,6 +40,7 @@ pub mod parity;
 pub mod printf;
 pub mod replay;
 pub mod roster;
+pub mod rules;
 pub mod session;
 pub mod sinks;
 pub mod snapshot;

@@ -7,6 +7,7 @@ use vigil_detection::check::CheckCategory;
 use vigil_detection::engine::Engine;
 use vigil_detection::matchtracker::{GamePhase, game_phase_name};
 use vigil_detection::session::{ConfidencePoint, PlayerRecord};
+use vigil_formats::config::EngineConfig;
 use vigil_ui::cpp::{clampf, maxd, maxf};
 use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::{Color, Point, Rect, pt};
@@ -62,6 +63,12 @@ pub fn page_icon(p: Page) -> Icon {
         Page::Settings => Icon::Settings,
         Page::Status => Icon::Status,
     }
+}
+
+/// How many checks run, and how many of those only collect evidence because they are on trial in this version.
+pub fn checks_running(e: &Engine, c: &EngineConfig) -> (usize, usize) {
+    let on = (0..e.checks().len()).filter(|&i| e.checks()[i].base.enabled(c));
+    on.fold((0, 0), |(on, trial), i| (on + 1, trial + usize::from(e.only_collects(i))))
 }
 
 pub fn check_icon(id: &str) -> Icon {

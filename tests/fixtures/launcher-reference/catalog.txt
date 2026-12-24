@@ -15,7 +15,7 @@
 "Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar"
 "Open logs"
 "Restart the game to update"
-"Start Minecraft 1.8.9"
+"Start Minecraft "
 "The game closed"
 "The game could not load Vigil. Make sure that it runs in 64-bit Java and that your antivirus allows Vigil."
 "The game did not accept Vigil. Your antivirus may have blocked it; see the help page for how to allow Vigil."

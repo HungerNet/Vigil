@@ -8,6 +8,7 @@ use crate::log;
 use crate::sys::ui::{EngineHandle, RustUi};
 use crate::ui_host::UiHost;
 use vigil_app::host::InterfaceInfo;
+use vigil_app::marked::Marked;
 
 /// `UiDriver::State`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -59,6 +60,8 @@ pub struct UiDriver {
     thread: u64,
     other_thread_calls: u64,
     highlight_refused_logged: bool,
+    /// The interface was told of suspects on the screen.
+    marked: bool,
     frames: u64,
     timed_frames: u64,
     micros: f64,
@@ -284,6 +287,13 @@ impl UiDriver {
     }
     pub fn notify(&mut self, host: &mut dyn UiHost, title: &[u8], body: &[u8]) {
         self.command(host, 10, &[title, body]);
+    }
+    /// The suspects on the screen, for the next frame (`vigil_app::marked`). Nothing is said while there are none.
+    pub fn set_marked(&mut self, host: &mut dyn UiHost, marked: &[Marked]) {
+        if !marked.is_empty() || self.marked {
+            self.marked = !marked.is_empty();
+            self.command(host, 18, &[&vigil_app::marked::encode(marked)]);
+        }
     }
     pub fn on_mouse_move(&mut self, host: &mut dyn UiHost, x: i32, y: i32) {
         self.input(host, 1, [x, y, 0, 0], 0.0);

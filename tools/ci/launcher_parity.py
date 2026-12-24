@@ -35,7 +35,7 @@ for byte, tolerance 0):
              and the waiting Vigil never load into the same game twice; a second waiting Vigil ends, and `--stop` ends the first
   update     a server on this computer offers versions: only one that is newer, signed with the right key, complete and able to
              run takes the program's place; after everything else the old program is there, unchanged; the waiting Vigil
-             looks once a day, only if the player wants it, and tells of a version once. Without a key it tells of one all the
+             looks every few hours, only if the player wants it, and tells of a version once. Without a key it tells of one all the
              same and installs nothing
   score      the game-window score of every line of tests/launcher/score_corpus.txt
   catalog    every user-visible string of the C++ launcher (catalog.txt) appears in the Rust sources
@@ -575,7 +575,7 @@ def void(_: object) -> None:
     return None
 
 
-WAITS, CONNECTS, RUNS = "status Waiting for Minecraft 1.8.9", "status Connecting to the game", "status Running in the game"
+WAITS, CONNECTS, RUNS = "status Waiting for Minecraft 1.8.9 or 1.21.11", "status Connecting to the game", "status Running in the game"
 
 
 def bg_one_after_the_other(w: Waiting) -> None:
@@ -586,10 +586,16 @@ def bg_one_after_the_other(w: Waiting) -> None:
     a.kill()
     a.wait()
     w.expect(WAITS, CONNECTS, RUNS, WAITS)
-    w.show(w.game("--on-load", "ready", "--title", "Minecraft 1.8.9"))  # Vanilla's, or Forge's
+    a = w.game("--on-load", "ready", "--title", "Minecraft 1.8.9")  # Vanilla's, or Forge's
+    w.show(a)
     w.expect(WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS)
-    if w.starts() != 2:
-        raise RuntimeError(f"{w.starts()} starts for two games")
+    a.kill()
+    a.wait()
+    w.expect(WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS, WAITS)
+    w.show(w.game("--on-load", "ready", "--class", "GLFW30", "--title", "Minecraft* 1.21.11"))  # Fabric's
+    w.expect(WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS)
+    if w.starts() != 3:
+        raise RuntimeError(f"{w.starts()} starts for three games")
 
 
 def bg_two_at_once(w: Waiting) -> None:
@@ -614,6 +620,21 @@ def bg_old_vigil_in_the_game(w: Waiting) -> None:
     w.show(w.game("--claim", "1.0-dev.8|abc"))
     w.expect(WAITS, CONNECTS, "note Restart the game to update | Vigil 1.0-dev.8 is running in this game. "
              "Close the game and start it again. Vigil then connects by itself.", "status Restart the game to update")
+    # Another game with the same trouble: the menu says it, but no notification a second time.
+    w.games[-1].kill()
+    w.games[-1].wait()
+    w.wait_for(lambda: w.said()[-1] == WAITS, "the end of the first game")
+    before = len(w.said())
+    w.show(w.game("--claim", "1.0-dev.8|abc"))
+    w.wait_for(lambda: w.starts() == 2 and w.said()[-1] == "status Restart the game to update", "the second game")
+    if any(ln.startswith("note") for ln in w.said()[before:]):
+        raise RuntimeError(f"told twice: {w.said()}")
+
+
+def bg_newer_vigil_in_the_game(w: Waiting) -> None:
+    w.expect(WAITS)
+    w.show(w.game("--claim", "999.0-dev.1|abc"))
+    w.expect(WAITS, CONNECTS, RUNS)
 
 
 def bg_closed_while_connecting(w: Waiting) -> None:
@@ -627,11 +648,11 @@ def bg_other_programs(w: Waiting) -> None:
     # Without a version nobody can say that it is the right one; a page about the game is not the game.
     w.show(w.game("--title", "Lunar Client"), w.game("--class", "Chrome_WidgetWin_1"), w.game("--class", "GLFW30", "--title", "A game"))
     w.expect(WAITS)
-    w.show(w.game("--class", "GLFW30", "--title", "Minecraft 1.21.11"))
-    other = "status Minecraft {} is open. Vigil is for 1.8.9"
-    w.expect(WAITS, other.format("1.21.11"))
+    w.show(w.game("--class", "GLFW30", "--title", "Minecraft 1.20.4"))
+    other = "status Minecraft {} is open. Vigil is for 1.8.9 or 1.21.11"
+    w.expect(WAITS, other.format("1.20.4"))
     w.show(w.game("--class", "SDL_app", "--title", "Minecraft 26.3"))
-    w.expect(WAITS, other.format("1.21.11"), other.format("26.3"))
+    w.expect(WAITS, other.format("1.20.4"), other.format("26.3"))
     if w.starts():
         raise RuntimeError(f"{w.starts()} starts")
 
@@ -692,7 +713,7 @@ def bg_cost(w: Waiting) -> None:
 
 def inst_background(t: Tools, a) -> None:
     print("background")
-    cases = [bg_one_after_the_other, bg_two_at_once, bg_failure_told_once, bg_old_vigil_in_the_game,
+    cases = [bg_one_after_the_other, bg_two_at_once, bg_failure_told_once, bg_old_vigil_in_the_game, bg_newer_vigil_in_the_game,
              bg_closed_while_connecting, bg_other_programs, bg_window_at_the_same_time, bg_only_one, bg_cost]
 
     def one(case) -> tuple[str, str]:
@@ -869,10 +890,10 @@ def inst_update(t: Tools, a) -> None:
     page.offer("99.0", exe, offer_of(exe, "99.0"))
     key = sign_update.public_key(keys[0])
     told = "note Vigil 99.0 is available | Click to see what is new."
-    day = 24 * 3600
+    hours = 4 * 3600
     for name, memory, asks, tells in [
-        ("wanted, a day ago", {"looksForUpdates": True, "lookedAt": time.time() - day - 60}, True, True),
-        ("without a key, a day ago", {"looksForUpdates": True, "lookedAt": time.time() - day - 60}, True, True),
+        ("wanted, hours ago", {"looksForUpdates": True, "lookedAt": time.time() - hours - 60}, True, True),
+        ("without a key, hours ago", {"looksForUpdates": True, "lookedAt": time.time() - hours - 60}, True, True),
         ("wanted, an hour ago", {"looksForUpdates": True, "lookedAt": time.time() - 3600}, False, False),
         ("wanted, told already", {"looksForUpdates": True, "lookedAt": 0, "told": "99.0"}, True, False),
         ("not wanted", {"looksForUpdates": False, "lookedAt": 0}, False, False),

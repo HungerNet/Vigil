@@ -32,3 +32,7 @@ LWJGL	Lunar Client 1.8.9 — Hypixel ✓
 LWJGL	Lünar Client 1.8.9
 LWJGL	LUNAR	CLIENT
 LWJGL	Minecraft 1.8.9 - Lunar Client 1.8.9 - Minecraft
+GLFW30	Minecraft* 1.21.11 - Singleplayer
+GLFW30	Minecraft NeoForge* 1.21.11
+GLFW30	Lunar Client 1.21.11 (v2.23.23-2648)
+GLFW30	Minecraft 1.21.1

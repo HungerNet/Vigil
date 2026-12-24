@@ -2494,6 +2494,9 @@ unsafe fn vigil_rs_ui_command_body(
                 15 => vigil_app::common::set_epoch_override(text(&s1)?.parse::<f64>().map_err(|e| e.to_string())?),
                 16 => vigil_app::common::set_fixed_tick_cost(text(&s1)? == "1"),
                 17 => u.app.resume(),
+                18 => {
+                    u.app.marked = vigil_app::marked::decode(&raw(&s1)?).map_err(|_| "a bad record of the suspects")?
+                }
                 _ => return Err(format!("unknown command {kind}")),
             }
             Ok(())
@@ -2921,6 +2924,38 @@ unsafe fn vigil_rs_engine_edit_marks_body(handle: *mut VigilRsEngine, edit: Vigi
         call(handle, |h| {
             let record = bytes(&edit, MAX_STRING, "marks edit")?;
             h.edit_marks(record)
+        })
+    }
+}
+
+/// The bodies of the next frame's players (the record of `vigil_detection::body::encode`), from a game newer than 1.8.9. A malformed
+/// record is refused (the next frame's players are then as everyone was in 1.8.9).
+///
+/// # Safety
+/// `handle` is null or live; `bodies` satisfies the range contract.
+pub unsafe extern "C" fn vigil_rs_engine_bodies(handle: *mut VigilRsEngine, bodies: VigilRsStr) -> i32 {
+    if let Some(ins) =
+        record::replayed(tag::ABI, ops::ENGINE_BODIES, |h| vec![h.obj_arg(handle as usize), tv_str(&bodies)])
+    {
+        return rp_i32(&ins);
+    }
+    record::begin_with(tag::ABI, ops::ENGINE_BODIES, |h| vec![h.obj_arg(handle as usize), tv_str(&bodies)]);
+    // SAFETY: the caller's contract, passed on unchanged.
+    let r = unsafe { vigil_rs_engine_bodies_body(handle, bodies) };
+    record::end_with(tag::ABI, |_| vec![Value::Int(r)]);
+    r
+}
+
+/// The body of [`vigil_rs_engine_bodies`] (the export records it on the tape).
+///
+/// # Safety
+/// As for the export.
+unsafe fn vigil_rs_engine_bodies_body(handle: *mut VigilRsEngine, bodies: VigilRsStr) -> i32 {
+    // SAFETY: the caller's contract for `handle` and `bodies`.
+    unsafe {
+        call(handle, |h| {
+            let record = bytes(&bodies, MAX_STRING, "bodies")?;
+            h.set_bodies(record)
         })
     }
 }

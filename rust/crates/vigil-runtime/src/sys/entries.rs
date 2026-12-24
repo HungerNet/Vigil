@@ -136,7 +136,10 @@ pub fn swap(hdc: usize) {
         let Some(jni) = current_jni() else { return };
         bootstrap::frame_pump(&jni, |jni, mc| {
             under_policy(e::PUMP, jni, |jni| {
-                runtime::with_runtime(|rt| rt.pump(jni, mc));
+                runtime::with_runtime(|rt| {
+                    rt.pump(jni, mc);
+                    rt.mark_suspects(jni, mc);
+                });
             });
         });
     });
@@ -218,6 +221,9 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 pub fn attach() -> Result<(), i32> {
     failure::attempt(e::ATTACH, || {
         let make = |real: usize| {
+            // Not on the tape: it changes nothing that Vigil sees.
+            // SAFETY: the environment AttachCurrentThread gave this thread.
+            bootstrap::load_classes_as_the_game_does(&unsafe { game(real) });
             let env = tape_env(real);
             BOOT_ENV.store(env, Ordering::Relaxed);
             // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).

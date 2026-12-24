@@ -21,6 +21,7 @@ use vigil_detection::engine::Engine;
 use vigil_detection::evidence::Text;
 use vigil_detection::marks::MarkKind;
 use vigil_detection::parity::{Out, RecordsText, dump_engine, engine_line, records_text, summary_line};
+use vigil_detection::rules::Rules;
 use vigil_detection::sinks::LogSink;
 use vigil_formats::config::EngineConfig;
 use vigil_formats::json::Value;
@@ -243,12 +244,15 @@ impl Handle {
                 report.missing.len()
             ));
         }
+        let document = vigil_formats::json::parse(document).map_err(|e| e.0.to_string())?;
+        // The version that is played: only another one than 1.8.9 is named.
+        let rules = Rules::from_value(document.get("rules"))?;
         // Only a comparison with the C++ engine names it, to switch it off.
-        let careful =
-            vigil_formats::json::parse(document).map_err(|e| e.0.to_string())?.get("careful") != &Value::Bool(false);
+        let careful = document.get("careful") != &Value::Bool(false);
         if !self.engine.set_config(&config) {
             return Err("configuration does not fit the engine's schema".into());
         }
+        self.engine.set_rules(rules);
         self.engine.set_careful(careful);
         Ok(())
     }
@@ -283,6 +287,12 @@ impl Handle {
 
     pub fn world_changed(&mut self) {
         self.engine.on_world_changed();
+    }
+
+    /// The bodies of the next frame's players (`vigil_detection::body`).
+    pub fn set_bodies(&mut self, record: &[u8]) -> Result<(), String> {
+        self.engine.set_bodies(vigil_detection::body::decode(record)?);
+        Ok(())
     }
 
     pub fn frame(&mut self, frame: &WorldFrame) {

@@ -2,7 +2,11 @@
 //!
 //! JSON lines: line 1 is the header, each further line one `WorldFrame`. Player fields use short
 //! keys and are omitted at their default value; the 23 boolean fields travel as bits of `f`.
+//!
+//! Newer versions of Minecraft than 1.8.9 name themselves in the header (`game`), and their players have a [`Body`] each (`b`: eye, half
+//! width, height, reach, margin, speed while using an item, thrown or gliding). A reader that knows neither reads the rest.
 
+use crate::body::Body;
 use crate::json::{self, Text, Value};
 use crate::{to_f32, to_i32};
 
@@ -15,6 +19,8 @@ pub struct TraceHeader {
     pub build: Text,
     pub started_epoch_ms: f64,
     pub note: Text,
+    /// The version of Minecraft, unless it is 1.8.9.
+    pub game: Text,
 }
 
 impl Default for TraceHeader {
@@ -25,6 +31,7 @@ impl Default for TraceHeader {
             build: Text::new(),
             started_epoch_ms: 0.0,
             note: Text::new(),
+            game: Text::new(),
         }
     }
 }
@@ -230,7 +237,7 @@ fn apply_flags(p: &mut PlayerFrame, f: u32) {
     p.is_teammate = bit(22);
 }
 
-fn player_json(p: &PlayerFrame) -> Value {
+fn player_json(p: &PlayerFrame, body: Option<&Body>) -> Value {
     let d = PlayerFrame::default();
     let mut j = Value::object();
     j.set("e", Value::from(p.entity_id));
@@ -275,7 +282,22 @@ fn player_json(p: &PlayerFrame) -> Value {
     if p.ping_ms != d.ping_ms {
         j.set("pg", Value::from(p.ping_ms));
     }
+    if let Some(body) = body {
+        let numbers = body.numbers().map(Value::Number);
+        j.set("b", Value::Array(numbers.into_iter().chain([Value::from(i32::from(body.launched))]).collect()));
+    }
     j
+}
+
+fn body_from(j: &Value) -> Result<Option<Body>, String> {
+    let b = j.get("b");
+    if !b.is_array() {
+        return Ok(None);
+    }
+    if b.size() != 7 {
+        return Err("malformed body".into());
+    }
+    Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0).map(Some)
 }
 
 fn player_from(j: &Value) -> Option<PlayerFrame> {
@@ -324,6 +346,9 @@ pub fn header_line(h: &TraceHeader) -> Vec<u8> {
     if !h.note.is_empty() {
         j.set("note", Value::from(&h.note));
     }
+    if !h.game.is_empty() {
+        j.set("game", Value::from(&h.game));
+    }
     json::write(&j, -1)
 }
 
@@ -343,11 +368,18 @@ pub fn parse_header(line: &[u8]) -> Result<TraceHeader, String> {
         build: j.get("build").as_text(),
         started_epoch_ms: j.get("started").as_number(),
         note: j.get("note").as_text(),
+        game: j.get("game").as_text(),
     })
 }
 
 /// `traceFrameLine` (without the newline).
 pub fn frame_line(f: &WorldFrame) -> Vec<u8> {
+    frame_line_with(f, &[])
+}
+
+/// The line of a frame whose players have these bodies, by the entities' numbers.
+pub fn frame_line_with(f: &WorldFrame, bodies: &[(i32, Body)]) -> Vec<u8> {
+    let body_of = |p: &PlayerFrame| bodies.iter().find(|b| b.0 == p.entity_id).map(|b| &b.1);
     let mut j = Value::object();
     j.set("t", Value::Number(f.tick as f64));
     j.set("ms", Value::Number(f.time_ms));
@@ -364,12 +396,17 @@ pub fn frame_line(f: &WorldFrame) -> Vec<u8> {
     if !f.chat.is_empty() {
         j.set("chat", Value::Array(f.chat.iter().map(Value::from).collect()));
     }
-    j.set("pl", Value::Array(f.players.iter().map(player_json).collect()));
+    j.set("pl", Value::Array(f.players.iter().map(|p| player_json(p, body_of(p))).collect()));
     json::write(&j, -1)
 }
 
 /// `parseTraceFrame`.
 pub fn parse_frame(line: &[u8]) -> Result<WorldFrame, String> {
+    parse_frame_with(line).map(|(frame, _)| frame)
+}
+
+/// A frame and the bodies of its players, by the entities' numbers.
+pub fn parse_frame_with(line: &[u8]) -> Result<(WorldFrame, Vec<(i32, Body)>), String> {
     let j = json::parse(line).map_err(|e| e.0.to_string())?;
     if !j.is_object() {
         return Err("malformed frame".into());
@@ -384,10 +421,15 @@ pub fn parse_frame(line: &[u8]) -> Result<WorldFrame, String> {
         ..WorldFrame::default()
     };
     f.chat = j.get("chat").items().iter().map(Value::as_text).collect();
+    let mut bodies = Vec::new();
     for pj in j.get("pl").items() {
-        f.players.push(player_from(pj).ok_or_else(|| "malformed player".to_string())?);
+        let player = player_from(pj).ok_or_else(|| "malformed player".to_string())?;
+        if let Some(body) = body_from(pj)? {
+            bodies.push((player.entity_id, body));
+        }
+        f.players.push(player);
     }
-    Ok(f)
+    Ok((f, bodies))
 }
 
 /// A whole trace file.
@@ -395,6 +437,14 @@ pub fn parse_frame(line: &[u8]) -> Result<WorldFrame, String> {
 pub struct Trace {
     pub header: TraceHeader,
     pub frames: Vec<WorldFrame>,
+    /// The bodies of each frame's players. Empty for a trace of 1.8.9.
+    pub bodies: Vec<Vec<(i32, Body)>>,
+}
+
+impl Trace {
+    pub fn bodies_of(&self, frame: usize) -> &[(i32, Body)] {
+        self.bodies.get(frame).map_or(&[], Vec::as_slice)
+    }
 }
 
 /// Lines as `std::getline` yields them: split on `\n`, no empty line after a final `\n`.
@@ -415,23 +465,28 @@ pub fn read(bytes: &[u8]) -> Result<Trace, String> {
     let mut lines = getlines(bytes);
     let first = lines.next().ok_or_else(|| "empty trace".to_string())?;
     let header = parse_header(strip_cr(first))?;
-    let mut frames = Vec::new();
+    let (mut frames, mut bodies) = (Vec::new(), Vec::new());
     for (n, line) in (2..).zip(lines) {
         let line = strip_cr(line);
         if line.is_empty() {
             continue;
         }
-        frames.push(parse_frame(line).map_err(|e| format!("line {n}: {e}"))?);
+        let (frame, of_frame) = parse_frame_with(line).map_err(|e| format!("line {n}: {e}"))?;
+        frames.push(frame);
+        bodies.push(of_frame);
     }
-    Ok(Trace { header, frames })
+    if bodies.iter().all(Vec::is_empty) {
+        bodies.clear();
+    }
+    Ok(Trace { header, frames, bodies })
 }
 
 /// The file a trace recorder writes for these frames.
 pub fn write(t: &Trace) -> Vec<u8> {
     let mut out = header_line(&t.header);
     out.push(b'\n');
-    for f in &t.frames {
-        out.extend(frame_line(f));
+    for (i, f) in t.frames.iter().enumerate() {
+        out.extend(frame_line_with(f, t.bodies_of(i)));
         out.push(b'\n');
     }
     out
@@ -477,6 +532,20 @@ mod tests {
         };
         let line = frame_line(&f);
         assert_eq!(parse_frame(&line).unwrap(), f);
+
+        // A newer game's: the same, and the players' bodies.
+        let body = Body {
+            eye: 1.27,
+            half_width: 0.3,
+            height: 1.5,
+            reach: 4.5,
+            margin: 0.125,
+            use_speed: 1.0 / 3.0,
+            launched: true,
+        };
+        let line = frame_line_with(&f, &[(9, body), (f.players[0].entity_id, body)]);
+        assert_eq!(parse_frame_with(&line).unwrap(), (f.clone(), vec![(f.players[0].entity_id, body)]));
+        assert_eq!(parse_frame(&line).unwrap(), f);
     }
 
     #[test]
@@ -484,5 +553,9 @@ mod tests {
         assert_eq!(parse_frame(br#"{"pl":[{"e":1}]}"#).unwrap_err(), "malformed player");
         assert_eq!(parse_header(br#"{"kind":"vigil-trace","format":99}"#).unwrap_err(), "unsupported trace format 99");
         assert_eq!(read(b"").unwrap_err(), "empty trace");
+        for wrong in ["1.6", "1.6,0.3,1.8,3,0.1,-1,0", "1.6,0.3,1.8,null,0.1,1,0"] {
+            let line = format!(r#"{{"pl":[{{"e":1,"p":[0,0,0],"b":[{wrong}]}}]}}"#);
+            assert!(parse_frame(line.as_bytes()).is_err(), "{wrong}");
+        }
     }
 }

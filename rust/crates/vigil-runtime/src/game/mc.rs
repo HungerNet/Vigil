@@ -1,9 +1,11 @@
-//! `src/game/mc.{h,cpp}`: member resolution by MCP and obfuscated names, chat output, sounds and screens.
+//! `src/game/mc.{h,cpp}`: member resolution by MCP and obfuscated names, chat output, sounds and screens. In a 1.21.11 the calls that ask or
+//! tell the game something go to [`modern`].
 
-use super::bytecode::VIGIL_MENU_SCREEN;
+use super::bytecode::{VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN};
 use super::class_finder::find_class;
 use super::jvm::{globals, jstring_to_utf8};
-use crate::log;
+use super::modern::client::Client;
+use crate::{log, names};
 use std::ffi::CStr;
 use std::sync::Mutex;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -91,6 +93,31 @@ pub fn resolve_instance_method_any(env: &dyn Jni, cls: Obj, candidates: &[(&CStr
     Mid::default()
 }
 
+static MODERN: Mutex<Option<Client>> = Mutex::new(None);
+
+/// The game, if it is a 1.21.11; looked up the first time.
+pub fn modern(env: &dyn Jni) -> Option<Client> {
+    if !names::is_modern() {
+        return None;
+    }
+    let kept = || MODERN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let known = *kept();
+    known.or_else(|| {
+        let client = Client::look_up(env, find_class);
+        *kept() = Some(client);
+        Some(client)
+    })
+}
+
+/// The menu's screen: its class's name, and the class as Java has it.
+fn menu_screen_class() -> (&'static CStr, &'static str, &'static [u8]) {
+    if names::is_modern() {
+        (c"VigilModernScreen", "VigilModernScreen", VIGIL_MODERN_SCREEN)
+    } else {
+        (c"VigilMenuScreen", "VigilMenuScreen", VIGIL_MENU_SCREEN)
+    }
+}
+
 /// The `VigilMenuScreen` class (a global reference) once defined.
 static MENU_SCREEN_CLASS: Mutex<Obj> = Mutex::new(Obj(0));
 
@@ -141,13 +168,14 @@ fn load_vigil_menu_screen_class(env: &dyn Jni) -> Obj {
         rlog("menu screen load failed: Minecraft class loader is unavailable");
         return Obj::NULL;
     }
-    rlog(&format!("defining VigilMenuScreen with loader={}", pointer_text(loader)));
-    let mut cls = env.define_class(c"VigilMenuScreen", loader, VIGIL_MENU_SCREEN);
+    let (class, called, bytes) = menu_screen_class();
+    rlog(&format!("defining {called} with loader={}", pointer_text(loader)));
+    let mut cls = env.define_class(class, loader, bytes);
     if env.exception_check() || cls.is_null() {
         if env.exception_check() {
-            log_java_exception(env, "DefineClass(VigilMenuScreen)");
+            log_java_exception(env, &format!("DefineClass({called})"));
         }
-        rlog("trying ClassLoader.loadClass(VigilMenuScreen) fallback");
+        rlog(&format!("trying ClassLoader.loadClass({called}) fallback"));
         let loader_class = env.get_object_class(loader);
         let mut load_class = if loader_class.is_null() {
             Mid::default()
@@ -158,11 +186,11 @@ fn load_vigil_menu_screen_class(env: &dyn Jni) -> Obj {
             log_java_exception(env, "ClassLoader.loadClass lookup");
             load_class = Mid::default();
         }
-        let name = env.new_string_utf(b"VigilMenuScreen");
+        let name = env.new_string_utf(called.as_bytes());
         if !load_class.is_null() && !name.is_null() {
             cls = env.call_object_method(loader, load_class, &[Arg::L(name)]);
             if env.exception_check() {
-                log_java_exception(env, "ClassLoader.loadClass(VigilMenuScreen)");
+                log_java_exception(env, &format!("ClassLoader.loadClass({called})"));
                 cls = Obj::NULL;
             }
         }
@@ -174,7 +202,7 @@ fn load_vigil_menu_screen_class(env: &dyn Jni) -> Obj {
         }
     }
     if cls.is_null() {
-        rlog("menu screen load failed: VigilMenuScreen was not defined or found");
+        rlog(&format!("menu screen load failed: {called} was not defined or found"));
         return Obj::NULL;
     }
     let g = env.new_global_ref(cls);
@@ -182,13 +210,13 @@ fn load_vigil_menu_screen_class(env: &dyn Jni) -> Obj {
     env.delete_local_ref(cls);
     if g.is_null() || env.exception_check() {
         if env.exception_check() {
-            log_java_exception(env, "NewGlobalRef(VigilMenuScreen)");
+            log_java_exception(env, &format!("NewGlobalRef({called})"));
         } else {
             rlog("menu screen load failed: NewGlobalRef returned null");
         }
         return Obj::NULL;
     }
-    rlog("VigilMenuScreen class loaded and retained");
+    rlog(&format!("{called} class loaded and retained"));
     g
 }
 
@@ -250,7 +278,10 @@ fn print_component(env: &dyn Jni, mc: Obj, component: Obj) -> bool {
 
 /// `chatGuiObject`.
 pub fn chat_gui_object(env: &dyn Jni, mc: Obj) -> Obj {
-    chat_gui(env, mc)
+    match modern(env) {
+        Some(game) => game.chat(env, mc),
+        None => chat_gui(env, mc),
+    }
 }
 
 /// `menuHostReady`.
@@ -262,6 +293,9 @@ pub fn menu_host_ready() -> bool {
 pub fn print_chat(env: &dyn Jni, mc: Obj, legacy: &[u8]) -> bool {
     if mc.is_null() || legacy.is_empty() {
         return false;
+    }
+    if let Some(game) = modern(env) {
+        return game.print(env, mc, legacy);
     }
     let cct = find_class(env, c"net/minecraft/util/ChatComponentText");
     if cct.is_null() {
@@ -290,6 +324,9 @@ pub fn print_chat(env: &dyn Jni, mc: Obj, legacy: &[u8]) -> bool {
 pub fn print_json_chat(env: &dyn Jni, mc: Obj, json: &[u8]) -> bool {
     if mc.is_null() || json.is_empty() {
         return false;
+    }
+    if let Some(game) = modern(env) {
+        return game.print_alert(env, mc, json);
     }
     let ser = find_class(env, c"net/minecraft/util/IChatComponent$Serializer");
     if ser.is_null() {
@@ -327,6 +364,9 @@ pub fn send_chat_message(env: &dyn Jni, mc: Obj, text: &[u8]) -> bool {
     if mc.is_null() || text.is_empty() {
         return false;
     }
+    if let Some(game) = modern(env) {
+        return game.send(env, mc, text);
+    }
     let mc_class = env.get_object_class(mc);
     let fid_self = resolve_field_flex(
         env,
@@ -359,6 +399,9 @@ pub fn send_chat_message(env: &dyn Jni, mc: Obj, text: &[u8]) -> bool {
 
 /// `addToSentHistory`.
 pub fn add_to_sent_history(env: &dyn Jni, mc: Obj, text: &[u8]) {
+    if let Some(game) = modern(env) {
+        return game.add_to_sent(env, mc, text);
+    }
     let chat = chat_gui(env, mc);
     if chat.is_null() {
         return;
@@ -377,10 +420,13 @@ pub fn add_to_sent_history(env: &dyn Jni, mc: Obj, text: &[u8]) {
     env.delete_local_ref(chat);
 }
 
-/// `playSound`.
+/// `playSound`: `note.pling`, the only one Vigil plays.
 pub fn play_sound(env: &dyn Jni, mc: Obj, sound_name: &CStr, pitch: f32) {
     if mc.is_null() {
         return;
+    }
+    if let Some(game) = modern(env) {
+        return game.play_pling(env, mc, pitch);
     }
     let mc_class = env.get_object_class(mc);
     let mid_sh = resolve_instance_method(
@@ -477,6 +523,7 @@ static DISPLAY_SCREEN_MID: Mutex<Mid> = Mutex::new(Mid(0));
 
 /// The runtime's restart (D11): the screen member IDs are resolved again.
 pub fn drop_bindings() {
+    *MODERN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     *CURRENT_SCREEN_FID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Fid(0);
     *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Mid(0);
 }
@@ -485,6 +532,9 @@ pub fn drop_bindings() {
 pub fn current_screen(env: &dyn Jni, mc: Obj) -> Obj {
     if mc.is_null() {
         return Obj::NULL;
+    }
+    if let Some(game) = modern(env) {
+        return game.screen(env, mc);
     }
     let mut fid = *CURRENT_SCREEN_FID.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if fid.is_null() {
@@ -515,7 +565,10 @@ pub fn display_screen(env: &dyn Jni, mc: Obj, screen: Obj) -> bool {
         rlog("displayGuiScreen failed: JNIEnv or Minecraft instance is null");
         return false;
     }
-    let mut mid = *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut mid = match modern(env) {
+        Some(game) => game.set_screen(),
+        None => *DISPLAY_SCREEN_MID.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
+    };
     if mid.is_null() {
         let mc_class = env.get_object_class(mc);
         mid = resolve_instance_method(
@@ -550,23 +603,24 @@ pub fn new_blank_screen(env: &dyn Jni) -> Obj {
     if cls.is_null() {
         return Obj::NULL;
     }
+    let called = menu_screen_class().1;
     let ctor = env.get_method_id(cls, c"<init>", c"()V");
     if ctor.is_null() || env.exception_check() {
         if env.exception_check() {
-            log_java_exception(env, "VigilMenuScreen constructor lookup");
+            log_java_exception(env, &format!("{called} constructor lookup"));
         } else {
-            rlog("VigilMenuScreen constructor lookup returned null");
+            rlog(&format!("{called} constructor lookup returned null"));
         }
         return Obj::NULL;
     }
-    rlog("VigilMenuScreen constructor resolved");
+    rlog(&format!("{called} constructor resolved"));
     let screen = env.new_object(cls, ctor, &[]);
     if env.exception_check() {
-        log_java_exception(env, "VigilMenuScreen construction");
+        log_java_exception(env, &format!("{called} construction"));
         return Obj::NULL;
     }
     if screen.is_null() {
-        rlog("VigilMenuScreen construction returned null");
+        rlog(&format!("{called} construction returned null"));
     }
     screen
 }
@@ -575,6 +629,9 @@ pub fn new_blank_screen(env: &dyn Jni) -> Obj {
 pub fn is_chat_screen(env: &dyn Jni, screen: Obj) -> bool {
     if screen.is_null() {
         return false;
+    }
+    if let Some(game) = modern(env) {
+        return game.is_chat(env, screen);
     }
     let chat = find_class(env, c"net/minecraft/client/gui/GuiChat");
     if chat.is_null() {
@@ -589,6 +646,9 @@ pub fn is_chat_screen(env: &dyn Jni, screen: Obj) -> bool {
 pub fn chat_input_text(env: &dyn Jni, chat_screen: Obj) -> Vec<u8> {
     if chat_screen.is_null() {
         return Vec::new();
+    }
+    if let Some(game) = modern(env) {
+        return game.typed(env, chat_screen);
     }
     let chat = find_class(env, c"net/minecraft/client/gui/GuiChat");
     if chat.is_null() {

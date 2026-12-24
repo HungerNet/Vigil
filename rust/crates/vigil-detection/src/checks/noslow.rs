@@ -1,6 +1,7 @@
 //! `checks/noslow.cpp` — moving at full speed while using an item.
 
 use super::prelude::*;
+use crate::body::USE_SPEED;
 use crate::types::PlayerFrame;
 
 struct NoSlowState {
@@ -87,7 +88,8 @@ impl CheckImpl for NoSlow {
         let cfg = ctx.config();
         let f = t.cur();
         let ex = ctx.exemptions(t);
-        if !slowing_item_in_use(f) || f.riding || ex.movement() || ex.ice || ex.slime {
+        let use_speed = t.body(0).use_speed;
+        if !slowing_item_in_use(f) || use_speed >= 1.0 || f.riding || ex.movement() || ex.ice || ex.slime {
             st.sprint_using_ticks = 0;
             return;
         }
@@ -134,7 +136,7 @@ impl CheckImpl for NoSlow {
             let mult = t.max_speed_multiplier(cpp::min::<Tick>(using_for, 30) as i32);
             // Momentum from before the use decays by ground friction each tick (4-tick window).
             let carry = st.speed_at_use_start * GROUND_FRICTION.powf(cpp::max::<Tick>(0, using_for - 4) as f64);
-            let limit = cpp::max(cfg.value(self.speed_limit) * mult, carry);
+            let limit = cpp::max(cfg.value(self.speed_limit) * mult * (use_speed / USE_SPEED), carry);
             if q >= 0.6 && sp > limit {
                 st.last_speed_evidence = now;
                 ctx.emit(

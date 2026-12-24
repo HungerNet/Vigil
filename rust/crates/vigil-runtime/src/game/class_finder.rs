@@ -74,7 +74,7 @@ fn load_class_via_loader(env: &dyn Jni, loader: Obj, slash_path: &[u8]) -> Obj {
     cls
 }
 
-fn find_client_thread(env: &dyn Jni) -> Obj {
+pub(super) fn find_client_thread(env: &dyn Jni) -> Obj {
     let thread_cls = env.find_class(c"java/lang/Thread");
     if thread_cls.is_null() {
         return Obj::NULL;
@@ -141,7 +141,10 @@ fn find_client_thread(env: &dyn Jni) -> Obj {
                 let chars = env.get_string_utf_chars(jn);
                 let matched = chars.as_ref().is_some_and(|c| {
                     let name = c.bytes.split(|&b| b == 0).next().unwrap_or_default();
-                    name == b"Client thread" || name == b"Render thread" || name.windows(6).any(|w| w == b"Client")
+                    // Not Java's own "HttpClient-…", which a modern game has as well.
+                    name == b"Client thread"
+                        || name == b"Render thread"
+                        || (name.windows(6).any(|w| w == b"Client") && !name.starts_with(b"HttpClient"))
                 });
                 if let Some(c) = chars {
                     env.release_string_utf_chars(jn, &c);

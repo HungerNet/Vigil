@@ -1,4 +1,4 @@
-//! How much a window looks like the game (Minecraft 1.8.9). Vigil looks twice, with different
+//! How much a window looks like the game, in a version that Vigil knows ([`SUPPORTED`]). Vigil looks twice, with different
 //! weights: `Vigil.exe` over the windows of every process, and `Vigil.dll` over those of its own, where the
 //! size tells the game's window from a helper's. Class and title as bytes.
 
@@ -10,7 +10,8 @@ pub fn is_game_class(class: &[u8]) -> bool {
 fn words(title: &[u8], lunar: i32, minecraft: i32, version: i32) -> i32 {
     let t = title.to_ascii_lowercase();
     let has = |needle: &[u8], score| if t.windows(needle.len()).any(|w| w == needle) { score } else { 0 };
-    has(b"lunar", lunar) + has(b"minecraft", minecraft) + has(b"1.8.9", version)
+    let known = version_in(title).is_some_and(|v| SUPPORTED.contains(&v.as_str()));
+    has(b"lunar", lunar) + has(b"minecraft", minecraft) + if known { version } else { has(b"1.8.9", version) }
 }
 
 /// `Vigil.exe`'s: negative for a class that is not a game window's.
@@ -29,8 +30,11 @@ pub fn for_runtime(class: &[u8], title: &[u8], width: i32, height: i32) -> i32 {
     100 + words(title, 1000, 500, 200) + size
 }
 
-/// The version of Minecraft that this Vigil works in.
-pub const SUPPORTED: &str = "1.8.9";
+/// The versions of Minecraft that this Vigil works in.
+pub const SUPPORTED: [&str; 2] = ["1.8.9", "1.21.11"];
+
+/// The same in a sentence.
+pub const SUPPORTED_WORDS: &str = "1.8.9 or 1.21.11";
 
 /// The version of Minecraft a window's title names: the first word after "Minecraft" or "Lunar" that begins with a digit
 /// ("1.21.11", "26.3", "25w45a"). None: the title names no game, or no version.
@@ -42,17 +46,17 @@ pub fn version_in(title: &[u8]) -> Option<String> {
     Some(word[..end].trim_end_matches('.').to_string())
 }
 
-/// Another version of Minecraft than the supported one, in a window of any class the game has used (26.3 and later: SDL's).
+/// A version of Minecraft that is not among the supported ones, in a window of any class the game has used (26.3 and later: SDL's).
 /// Vigil is not loaded into it.
 pub fn other_version(class: &[u8], title: &[u8]) -> Option<String> {
     let class = is_game_class(class) || class == b"SDL_app";
-    version_in(title).filter(|v| class && v != SUPPORTED)
+    version_in(title).filter(|v| class && !SUPPORTED.contains(&v.as_str()))
 }
 
 /// Whether Vigil may be loaded into it without anyone asking: the window must say that it is what Vigil was made for ("Lunar Client 1.8.9",
-/// or "Minecraft 1.8.9", which Vanilla and Forge both say).
+/// or "Minecraft 1.8.9", which Vanilla and Forge both say; "Minecraft* 1.21.11" is Fabric's).
 pub fn is_supported(class: &[u8], title: &[u8]) -> bool {
-    is_game_class(class) && version_in(title).as_deref() == Some(SUPPORTED)
+    is_game_class(class) && version_in(title).is_some_and(|v| SUPPORTED.contains(&v.as_str()))
 }
 
 #[cfg(test)]
@@ -84,14 +88,18 @@ mod tests {
     }
 
     #[test]
-    fn only_the_supported_version_is_taken() {
+    fn only_supported_versions_are_taken() {
         for (class, title, supported, other) in [
             ("LWJGL", "Lunar Client 1.8.9 (v2.23.23-2648)", true, None),
             ("GLFW30", "Lunar Client 1.8.9 (x)", true, None),
             ("LWJGL", "Minecraft 1.8.9", true, None),
             ("LWJGL", "Some other client 1.8.9", false, None),
-            ("GLFW30", "Lunar Client 1.21.11 (v2.23.23-2648)", false, Some("1.21.11")),
-            ("GLFW30", "Minecraft 1.21.11", false, Some("1.21.11")),
+            ("GLFW30", "Lunar Client 1.21.11 (v2.23.23-2648)", true, None),
+            ("GLFW30", "Minecraft 1.21.11", true, None),
+            ("GLFW30", "Minecraft* 1.21.11 - Multiplayer (3rd-party Server)", true, None),
+            ("GLFW30", "Minecraft NeoForge* 1.21.11", true, None),
+            ("GLFW30", "Minecraft 1.21.1", false, Some("1.21.1")),
+            ("GLFW30", "Minecraft 1.21.110", false, Some("1.21.110")),
             ("SDL_app", "Minecraft 26.4.1", false, Some("26.4.1")),
             ("SDL_app", "Another game 2.0", false, None),
             ("LWJGL", "Lunar Client", false, None),
@@ -107,9 +115,16 @@ mod tests {
     }
 
     #[test]
+    fn the_sentence_names_every_supported_version() {
+        assert_eq!(SUPPORTED_WORDS, SUPPORTED.join(" or "));
+    }
+
+    #[test]
     fn the_launchers_score() {
         assert_eq!(for_launcher(b"LWJGL", b"Lunar Client 1.8.9 (abc)"), 121);
         assert_eq!(for_launcher(b"GLFW30", b"Minecraft 1.8.9"), 61);
+        assert_eq!(for_launcher(b"GLFW30", b"Minecraft* 1.21.11 - Singleplayer"), 61);
+        assert_eq!(for_launcher(b"GLFW30", b"Minecraft 1.21.1"), 41);
         assert_eq!(for_launcher(b"LWJGL", b""), 1);
         assert_eq!(for_launcher(b"LWJGL", b"LUNAR minecraft 1.8.9"), 161);
         assert_eq!(for_launcher(b"lwjgl", b"Lunar"), -1);
@@ -121,6 +136,7 @@ mod tests {
     fn the_runtimes_score() {
         assert_eq!(for_runtime(b"LWJGL", b"Lunar Client 1.8.9 (abc)", 854, 480), 100 + 1000 + 200 + 10 + 4);
         assert_eq!(for_runtime(b"LWJGL", b"Minecraft 1.8.9", 1920, 1080), 100 + 500 + 200 + 10 + 20);
+        assert_eq!(for_runtime(b"GLFW30", b"Minecraft NeoForge* 1.21.11", 1920, 1080), 100 + 500 + 200 + 10 + 20);
         assert_eq!(for_runtime(b"GLFW30", b"", 7680, 4320), 100 + 10 + 50, "the size counts up to 50");
         assert_eq!(for_runtime(b"LWJGL", b"", 0, 480), 100, "minimized");
         assert_eq!(for_runtime(b"LWJGL", b"", i32::MAX, i32::MAX), 160);

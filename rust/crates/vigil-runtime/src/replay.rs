@@ -318,7 +318,10 @@ impl Inward for Harness {
                 if bootstrap::current_env().is_some() {
                     with_jni(|jni| {
                         bootstrap::frame_pump(jni, |jni, mc| {
-                            runtime::with_runtime(|rt| rt.pump(jni, mc));
+                            runtime::with_runtime(|rt| {
+                                rt.pump(jni, mc);
+                                rt.mark_suspects(jni, mc);
+                            });
                             self.export_exit(jni);
                         });
                     });

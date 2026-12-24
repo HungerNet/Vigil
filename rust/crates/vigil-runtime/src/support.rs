@@ -5,8 +5,9 @@ use crate::registry::{SettingType, Settings, file_appended, file_replaced};
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
+use vigil_formats::body::Body;
 use vigil_formats::config::{EngineConfig, Schema};
-use vigil_formats::trace::{TraceHeader, WorldFrame, frame_line, header_line};
+use vigil_formats::trace::{TraceHeader, WorldFrame, frame_line_with, header_line};
 
 /// `configFromSettings`: the schema's defaults, then every non-text setting the schema declares.
 pub fn config_from_settings(registry: &Settings, schema: &Schema) -> EngineConfig {
@@ -80,9 +81,10 @@ impl TraceWriter {
         true
     }
 
-    pub fn write(&mut self, f: &WorldFrame) {
+    /// `bodies` by the entities' numbers; none in 1.8.9.
+    pub fn write(&mut self, f: &WorldFrame, bodies: &[(i32, Body)]) {
         let Some(out) = self.out.as_mut() else { return };
-        let mut line = frame_line(f);
+        let mut line = frame_line_with(f, bodies);
         line.push(b'\n');
         let _ = out.write_all(&line);
         file_appended(self.path.as_bytes(), &line);

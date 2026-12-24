@@ -1,0 +1,289 @@
+# What Vigil needs in Minecraft 1.21.11, in the names that Mojang gave (docs/plans/MC_1_21_11.md): a class, below it what it declares.
+# NeoForge has these names in the running game. make_modern_names.py finds the scrambled ones and Fabric's.
+
+# The game
+net/minecraft/client/Minecraft
+  getInstance ()Lnet/minecraft/client/Minecraft;
+  level Lnet/minecraft/client/multiplayer/ClientLevel;
+  player Lnet/minecraft/client/player/LocalPlayer;
+  options Lnet/minecraft/client/Options;
+  gui Lnet/minecraft/client/gui/Gui;
+  screen Lnet/minecraft/client/gui/screens/Screen;
+  setScreen (Lnet/minecraft/client/gui/screens/Screen;)V
+  gameMode Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;
+  gameRenderer Lnet/minecraft/client/renderer/GameRenderer;
+  getConnection ()Lnet/minecraft/client/multiplayer/ClientPacketListener;
+  getCurrentServer ()Lnet/minecraft/client/multiplayer/ServerData;
+  getDeltaTracker ()Lnet/minecraft/client/DeltaTracker;
+  getSoundManager ()Lnet/minecraft/client/sounds/SoundManager;
+  getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager;
+  getWindow ()Lcom/mojang/blaze3d/platform/Window;
+net/minecraft/util/thread/BlockableEventLoop
+  execute (Ljava/lang/Runnable;)V
+net/minecraft/SharedConstants
+  getCurrentVersion ()Lnet/minecraft/WorldVersion;
+net/minecraft/WorldVersion
+  id ()Ljava/lang/String;
+com/mojang/blaze3d/platform/Window
+  getWidth ()I
+  getHeight ()I
+net/minecraft/client/multiplayer/ServerData
+  ip Ljava/lang/String;
+
+# A frame: every player, every tick
+net/minecraft/client/multiplayer/ClientLevel
+  players ()Ljava/util/List;
+net/minecraft/world/level/Level
+  getBlockState (Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;
+  getEntity (I)Lnet/minecraft/world/entity/Entity;
+net/minecraft/world/entity/Entity
+  getId ()I
+  tickCount I
+  position Lnet/minecraft/world/phys/Vec3;
+  getPosition (F)Lnet/minecraft/world/phys/Vec3;
+  getPositionCodec ()Lnet/minecraft/network/protocol/game/VecDeltaCodec;
+  getInterpolation ()Lnet/minecraft/world/entity/InterpolationHandler;
+  getYRot ()F
+  getXRot ()F
+  onGround ()Z
+  isRemoved ()Z
+  isSprinting ()Z
+  isShiftKeyDown ()Z
+  isInvisible ()Z
+  isInvisibleTo (Lnet/minecraft/world/entity/player/Player;)Z
+  isPassenger ()Z
+  isInWater ()Z
+  isInLava ()Z
+  isOnFire ()Z
+  getPose ()Lnet/minecraft/world/entity/Pose;
+  getEyeHeight ()F
+  getBbWidth ()F
+  getBbHeight ()F
+  getBoundingBox ()Lnet/minecraft/world/phys/AABB;
+  stuckSpeedMultiplier Lnet/minecraft/world/phys/Vec3;
+  getEntityData ()Lnet/minecraft/network/syncher/SynchedEntityData;
+  getTeam ()Lnet/minecraft/world/scores/PlayerTeam;
+net/minecraft/network/protocol/game/VecDeltaCodec
+  getBase ()Lnet/minecraft/world/phys/Vec3;
+net/minecraft/world/entity/InterpolationHandler
+  xRot ()F
+net/minecraft/world/phys/Vec3
+  x D
+  y D
+  z D
+net/minecraft/world/phys/AABB
+  minX D
+  minY D
+  minZ D
+  maxX D
+  maxY D
+  maxZ D
+net/minecraft/world/entity/Pose
+  id ()I
+net/minecraft/world/entity/LivingEntity
+  hurtTime I
+  swinging Z
+  swingTime I
+  yHeadRot F
+  lerpYHeadRot D
+  lerpHeadSteps I
+  getHealth ()F
+  getMaxHealth ()F
+  onClimbable ()Z
+  hasLineOfSight (Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/ClipContext$Block;Lnet/minecraft/world/level/ClipContext$Fluid;D)Z
+  isFallFlying ()Z
+  isAutoSpinAttack ()Z
+  isUsingItem ()Z
+  isBlocking ()Z
+  getUseItem ()Lnet/minecraft/world/item/ItemStack;
+  getMainHandItem ()Lnet/minecraft/world/item/ItemStack;
+  entityAttackRange ()Lnet/minecraft/world/item/component/AttackRange;
+  getActiveEffects ()Ljava/util/Collection;
+  getAttribute (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance;
+  DATA_EFFECT_PARTICLES Lnet/minecraft/network/syncher/EntityDataAccessor;
+net/minecraft/world/entity/player/Player
+  getGameProfile ()Lcom/mojang/authlib/GameProfile;
+net/minecraft/network/syncher/SynchedEntityData
+  get (Lnet/minecraft/network/syncher/EntityDataAccessor;)Ljava/lang/Object;
+net/minecraft/world/item/component/AttackRange
+  effectiveMaxRange (Lnet/minecraft/world/entity/Entity;)F
+  effectiveMinRange (Lnet/minecraft/world/entity/Entity;)F
+  hitboxMargin ()F
+net/minecraft/world/item/component/UseEffects
+  canSprint ()Z
+  speedMultiplier ()F
+net/minecraft/core/component/DataComponents
+  USE_EFFECTS Lnet/minecraft/core/component/DataComponentType;
+net/minecraft/core/component/DataComponentGetter
+  get (Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object;
+net/minecraft/world/entity/ai/attributes/Attributes
+  MOVEMENT_SPEED Lnet/minecraft/core/Holder;
+  JUMP_STRENGTH Lnet/minecraft/core/Holder;
+  GRAVITY Lnet/minecraft/core/Holder;
+  STEP_HEIGHT Lnet/minecraft/core/Holder;
+  SCALE Lnet/minecraft/core/Holder;
+  SNEAKING_SPEED Lnet/minecraft/core/Holder;
+  ENTITY_INTERACTION_RANGE Lnet/minecraft/core/Holder;
+net/minecraft/world/entity/ai/attributes/AttributeInstance
+  getValue ()D
+  hasModifier (Lnet/minecraft/resources/Identifier;)Z
+net/minecraft/world/effect/MobEffectInstance
+  getEffect ()Lnet/minecraft/core/Holder;
+  getAmplifier ()I
+net/minecraft/world/effect/MobEffects
+  SPEED Lnet/minecraft/core/Holder;
+  SLOWNESS Lnet/minecraft/core/Holder;
+  JUMP_BOOST Lnet/minecraft/core/Holder;
+net/minecraft/core/Holder
+  value ()Ljava/lang/Object;
+  getRegisteredName ()Ljava/lang/String;
+
+# Items and blocks: by the names the game registers them with ("minecraft:iron_sword")
+net/minecraft/world/item/ItemStack
+  getItem ()Lnet/minecraft/world/item/Item;
+  getHoverName ()Lnet/minecraft/network/chat/Component;
+net/minecraft/world/item/BlockItem
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
+  getBlock ()Lnet/minecraft/world/level/block/Block;
+  blocksMotion ()Z
+net/minecraft/core/registries/BuiltInRegistries
+  ITEM Lnet/minecraft/core/DefaultedRegistry;
+  BLOCK Lnet/minecraft/core/DefaultedRegistry;
+net/minecraft/core/Registry
+  getId (Ljava/lang/Object;)I
+  getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier;
+net/minecraft/resources/Identifier
+  parse (Ljava/lang/String;)Lnet/minecraft/resources/Identifier;
+  toString ()Ljava/lang/String;
+net/minecraft/core/BlockPos
+  <init> (III)V
+
+# The player list and faces
+net/minecraft/client/multiplayer/ClientPacketListener
+  getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/multiplayer/PlayerInfo;
+  sendChat (Ljava/lang/String;)V
+  sendCommand (Ljava/lang/String;)V
+  scoreboard ()Lnet/minecraft/world/scores/Scoreboard;
+net/minecraft/client/multiplayer/PlayerInfo
+  getLatency ()I
+  getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin;
+  getTabListDisplayName ()Lnet/minecraft/network/chat/Component;
+net/minecraft/world/entity/player/PlayerSkin
+  body ()Lnet/minecraft/core/ClientAsset$Texture;
+net/minecraft/core/ClientAsset$Texture
+  texturePath ()Lnet/minecraft/resources/Identifier;
+net/minecraft/client/renderer/texture/TextureManager
+  getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;
+net/minecraft/client/renderer/texture/AbstractTexture
+  getTexture ()Lcom/mojang/blaze3d/textures/GpuTexture;
+com/mojang/blaze3d/opengl/GlTexture
+  glId ()I
+
+# Which game: the scoreboard beside the screen, and the teams
+net/minecraft/world/scores/Scoreboard
+  getDisplayObjective (Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective;
+  listPlayerScores (Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection;
+  getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/world/scores/PlayerTeam;
+net/minecraft/world/scores/DisplaySlot
+  SIDEBAR Lnet/minecraft/world/scores/DisplaySlot;
+net/minecraft/world/scores/Objective
+  getDisplayName ()Lnet/minecraft/network/chat/Component;
+net/minecraft/world/scores/PlayerScoreEntry
+  owner ()Ljava/lang/String;
+  value ()I
+  display ()Lnet/minecraft/network/chat/Component;
+net/minecraft/world/scores/PlayerTeam
+  getColor ()Lnet/minecraft/ChatFormatting;
+  getPlayerPrefix ()Lnet/minecraft/network/chat/Component;
+  getPlayerSuffix ()Lnet/minecraft/network/chat/Component;
+net/minecraft/ChatFormatting
+  getName ()Ljava/lang/String;
+  getChar ()C
+
+# Chat, and what Vigil says in it
+net/minecraft/client/gui/Gui
+  getChat ()Lnet/minecraft/client/gui/components/ChatComponent;
+net/minecraft/client/gui/components/ChatComponent
+  allMessages Ljava/util/List;
+  addMessage (Lnet/minecraft/network/chat/Component;)V
+  addRecentChat (Ljava/lang/String;)V
+net/minecraft/client/GuiMessage
+  addedTime ()I
+  content ()Lnet/minecraft/network/chat/Component;
+net/minecraft/network/chat/Component
+  getString ()Ljava/lang/String;
+  literal (Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;
+net/minecraft/network/chat/MutableComponent
+  append (Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent;
+  setStyle (Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/MutableComponent;
+net/minecraft/network/chat/Style
+  EMPTY Lnet/minecraft/network/chat/Style;
+  withClickEvent (Lnet/minecraft/network/chat/ClickEvent;)Lnet/minecraft/network/chat/Style;
+  withHoverEvent (Lnet/minecraft/network/chat/HoverEvent;)Lnet/minecraft/network/chat/Style;
+net/minecraft/network/chat/ClickEvent$RunCommand
+  <init> (Ljava/lang/String;)V
+net/minecraft/network/chat/ClickEvent$SuggestCommand
+  <init> (Ljava/lang/String;)V
+net/minecraft/network/chat/HoverEvent$ShowText
+  <init> (Lnet/minecraft/network/chat/Component;)V
+net/minecraft/client/gui/screens/ChatScreen
+  <init> (Ljava/lang/String;Z)V
+  input Lnet/minecraft/client/gui/components/EditBox;
+net/minecraft/client/gui/components/EditBox
+  getValue ()Ljava/lang/String;
+net/minecraft/client/sounds/SoundManager
+  play (Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;
+net/minecraft/client/resources/sounds/SimpleSoundInstance
+  forUI (Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;
+net/minecraft/sounds/SoundEvents
+  NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference;
+
+# The highlight: where a point of the world is on the screen
+net/minecraft/client/renderer/GameRenderer
+  getMainCamera ()Lnet/minecraft/client/Camera;
+  getFov (Lnet/minecraft/client/Camera;FZ)F
+  getProjectionMatrix (F)Lorg/joml/Matrix4f;
+  bobHurt (Lcom/mojang/blaze3d/vertex/PoseStack;F)V
+  bobView (Lcom/mojang/blaze3d/vertex/PoseStack;F)V
+net/minecraft/client/Camera
+  position ()Lnet/minecraft/world/phys/Vec3;
+  rotation ()Lorg/joml/Quaternionf;
+net/minecraft/client/DeltaTracker
+  getGameTimeDeltaPartialTick (Z)F
+com/mojang/blaze3d/vertex/PoseStack
+  <init> ()V
+  last ()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;
+com/mojang/blaze3d/vertex/PoseStack$Pose
+  pose ()Lorg/joml/Matrix4f;
+net/minecraft/client/Options
+  bobView ()Lnet/minecraft/client/OptionInstance;
+net/minecraft/client/OptionInstance
+  get ()Ljava/lang/Object;
+net/minecraft/world/level/ClipContext$Block
+  VISUAL Lnet/minecraft/world/level/ClipContext$Block;
+net/minecraft/world/level/ClipContext$Fluid
+  NONE Lnet/minecraft/world/level/ClipContext$Fluid;
+
+# The menu's own screen
+net/minecraft/client/gui/screens/Screen
+  <init> (Lnet/minecraft/network/chat/Component;)V
+  render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
+  renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
+  isPauseScreen ()Z
+  removed ()V
+
+# Fast Buy
+net/minecraft/client/gui/screens/inventory/ContainerScreen
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
+  hoveredSlot Lnet/minecraft/world/inventory/Slot;
+  getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu;
+net/minecraft/world/inventory/AbstractContainerMenu
+  slots Lnet/minecraft/core/NonNullList;
+  containerId I
+net/minecraft/world/inventory/Slot
+  index I
+  getItem ()Lnet/minecraft/world/item/ItemStack;
+net/minecraft/client/multiplayer/MultiPlayerGameMode
+  handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V
+net/minecraft/world/inventory/ClickType
+  CLONE Lnet/minecraft/world/inventory/ClickType;

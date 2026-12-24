@@ -1,21 +1,21 @@
 //! replay-check — reads a trace and an outcome and checks them against each other (RUST_PLAN P2);
 //! since P3A it can also replay the trace through the Rust engine (`--engine`).
 //!
-//!   replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--write out.json]
+//!   replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--trial] [--write out.json]
 //!
 //! Always: both files parse; the outcome covers as many frames as the trace holds; every player the
 //! outcome names appears in the trace. `--strict`: both files are in canonical form (what the C++
 //! writers produce), byte for byte. `--engine`: the Rust engine replays the trace (under the
 //! default configuration, or `--config`) and its outcome must agree with the given one
 //! (`compareOutcomes`); with `--strict` its outcome file must also be byte-identical to the given
-//! one. `--write` saves the Rust engine's outcome (as `VigilReplay --json` did until the P7D completion).
+//! one. `--trial`: checks on trial in the trace's version of Minecraft count as well. `--write` saves the Rust engine's outcome (as `VigilReplay --json` did until the P7D completion).
 //! Exit 0 consistent · 1 inconsistent · 2 usage or unreadable.
 
 use std::collections::BTreeSet;
 use std::process::ExitCode;
 
 use vigil_detection::engine::Engine;
-use vigil_detection::replay::replay_frames;
+use vigil_detection::replay::replay_trace;
 use vigil_formats::config::EngineConfig;
 use vigil_formats::json::Text;
 use vigil_formats::{outcome, show, trace};
@@ -49,7 +49,7 @@ fn main() -> ExitCode {
     }
     if files.len() != 2 {
         eprintln!(
-            "usage: replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--write out.json]"
+            "usage: replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--trial] [--write out.json]"
         );
         return ExitCode::from(2);
     }
@@ -144,7 +144,13 @@ fn main() -> ExitCode {
                 }
             }
         }
-        let actual = replay_frames(&mut e, &t.frames);
+        let actual = match replay_trace(&mut e, &t, args.iter().any(|a| a == "--trial")) {
+            Ok(o) => o,
+            Err(err) => {
+                eprintln!("cannot replay the trace: {err}");
+                return ExitCode::from(2);
+            }
+        };
         let text = outcome::to_json(&actual);
         if let Some(path) = &write_path {
             if let Err(err) = std::fs::write(path, &text) {
