@@ -221,6 +221,9 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 pub fn attach() -> Result<(), i32> {
     failure::attempt(e::ATTACH, || {
         let make = |real: usize| {
+            // Not on the tape: it changes nothing that Vigil sees.
+            // SAFETY: the environment AttachCurrentThread gave this thread.
+            bootstrap::load_classes_as_the_game_does(&unsafe { game(real) });
             let env = tape_env(real);
             BOOT_ENV.store(env, Ordering::Relaxed);
             // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).

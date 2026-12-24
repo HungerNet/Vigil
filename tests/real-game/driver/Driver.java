@@ -58,6 +58,8 @@ public final class Driver {
             for (Thread t : Thread.getAllStackTraces().keySet()) if (t.getName().equals("Render thread")) render = t;
         }
         Names.loader = render.getContextClassLoader();
+        // Some mods look for their classes with the loader of the thread that has a game's class loaded.
+        Thread.currentThread().setContextClassLoader(Names.loader);
         Thread.sleep(500);
         while ((mc = Names.in(CLIENT + "Minecraft", "getInstance")) == null) Thread.sleep(200);
         Object was = null;
