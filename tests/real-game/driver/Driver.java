@@ -159,7 +159,7 @@ public final class Driver {
 
     /** Moves `me` along a wide circle at a speed no key gives, and says where that faces. */
     static double glide(Object me, int tick, double speed, double up) throws Exception {
-        double a = tick * .02;
+        double a = tick * speed / 11;  // a circle that stays in sight: a bot that sees nobody stands still
         Names.call(me, "setDeltaMovement", Math.cos(a) * speed, up, Math.sin(a) * speed);
         return Math.toDegrees(a) + 270;
     }
