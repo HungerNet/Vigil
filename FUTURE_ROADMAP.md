@@ -6,7 +6,7 @@ comes after the current roadmap.
 | # | Part | Needs |
 |---|---|---|
 | 1 | Combat rules: Automatic, 1.8 or Modern | begun, since 1.0-dev.53; its limits need recorded matches (below) |
-| 2 | Vigil for every server; Hypixel as one server profile | 1; begun |
+| 2 | Vigil for every server; Hypixel as one server profile | 1; begun, since 1.0-dev.54 |
 | 3 | Better evidence for the checks there are | 1; who hit whom: since 1.0-dev.53 |
 | 4 | New checks for modern combat | 1, 3; begun, since 1.0-dev.53 |
 | 5 | New checks for 1.8 combat | 3 |
@@ -51,7 +51,7 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
 **Settled:** some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
 the server, and a fight does that: nobody can hit anybody in a lobby. In newer versions, with "Run outside Hypixel" on, the checks begin with the first hit between two
 players and end with the change of the world or the server. A server's own figures, mobs and falls do not count, and neither does what the sidebar says, unless it names a
-match by itself. (Coded; 1.8.9 stays as it was.)
+match by itself. (Since 1.0-dev.54; 1.8.9 stays as it was.)
 
 ## 3. Better evidence for the checks there are
 
@@ -81,7 +81,7 @@ how evenly it happens.
 | Crystals | Crystal Aura (**since 1.0-dev.53**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them | Low |
 | | Anchor Aura | the same with respawn anchors | Medium |
 | Mace | AutoMace (**since 1.0-dev.53**, on trial) | changes to the mace in the tick of the hit and back, at every fall | Medium |
-| | — Stun Slam (**coded**, part of AutoMace, on trial) | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
+| | — Stun Slam (**since 1.0-dev.54**, part of AutoMace, on trial) | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
 | Shields | Shield Drain | shields are disabled far faster than anyone could | Medium |
 | | AutoShield, instant axe swaps | the axe is there the moment a shield goes up, every time | Medium |

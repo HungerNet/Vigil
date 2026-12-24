@@ -1,20 +1,21 @@
 run: true
-version: '1.0-dev.53'
+version: '1.0-dev.54'
 description: |
-  **Seven new checks for Minecraft 1.21.11 and later**
-  - Fly, AutoTotem, AutoMace, CrystalAura, Criticals, Nuker (blocks and beds broken without looking, or through others) and FakeLag (lags only in fights)
-  - They are on trial like the others there: they write down what they find, and do not alert unless you switch that on. A match recorded with "Record a trace" helps to set them right
+  **Other servers, in Minecraft 1.21.11 and later**
+  - With "Run outside Hypixel" on, Vigil no longer needs to know a server's scoreboard: the checks begin with the first hit between two players, and end when you change the world or the server
 
-  **Combat rules, in 1.21.11 and later**
-  - A server fights as in 1.8 or as in newer versions. Vigil finds out which, and checks that do not fit rest: AutoClicker where attacks have a pause, AutoMace and CrystalAura with 1.8's combat
-  - Status says which rules are used and why. In the settings you can choose them yourself: Automatic, 1.8 or Modern
+  **Record my matches, in 1.21.11 and later**
+  - A new setting, off by default: Vigil records each match by itself, and stops when it is over. The files stay on your computer; the oldest are deleted when all of them take more than 512 MB
+  - Recordings of honest play are what the checks on trial need to become real alerts
 
-  **Fairer evidence in 1.21.11 and later**
-  - Who hit whom is what the server says, where it says so, instead of worked out from positions
-  - Velocity, Speed and BHop compare a player with the others: who is moved or pushed like everybody else on that server is not suspicious
+  **AutoMace sees the stun slam**
+  - An axe that takes the shield down and a mace that hits within the same moment, again and again. On trial like the rest
+
+  **Smaller things**
+  - The first picture after Vigil starts can no longer be left out
 
   **Minecraft 1.8.9** is judged exactly as before
 
   **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.53.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.53.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
+  - **Vigil Inject**, `Vigil-1.0-dev.54.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.54.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
