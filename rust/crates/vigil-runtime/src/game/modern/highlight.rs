@@ -1,5 +1,5 @@
 //! Where the suspects are on the screen in a modern Minecraft. 1.8.9 calls Vigil while it draws the world, and Vigil draws the highlight into
-//! it (`game/world_render.rs`). 1.21.11 has no such place, and other mods change how it draws; so when a frame is done, the places
+//! it (`game/world_render/`). 1.21.11 has no such place, and other mods change how it draws; so when a frame is done, the places
 //! are worked out from the camera that it was drawn with, and the interface draws on top (`vigil_app::marked`).
 //!
 //! What stands in the way would not hide such a drawing. So a suspect has one only while the player can see them: the game is asked for a

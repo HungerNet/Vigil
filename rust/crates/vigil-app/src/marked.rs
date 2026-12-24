@@ -84,7 +84,7 @@ pub fn draw(r: &mut Renderer, all: &[Marked]) {
     }
 }
 
-/// The marker above the head, as 1.8.9 has it in the world (`game/world_render.rs`, `draw_marker`), in its units.
+/// The marker above the head, as 1.8.9 has it in the world (`game/world_render/draw.rs`, `draw_marker`), in its units.
 fn marker(r: &mut Renderer, c: Point, u: f32, m: &Marked, ring: Color, verdict: Color) {
     const WHOLE: f32 = std::f32::consts::TAU;
     let at = |x: f32, y: f32| Point { x: c.x + x * u, y: c.y + y * u };

@@ -215,9 +215,9 @@ killed keeps what was written before. `"diagnostics.shutdownHook": false` in `co
 | `vigil-platform/src/bootstrap.rs` | That thread: the claim, the window search, the hooks, the pump's schedule |
 | `vigil-platform/src/{input,present,imports,window}.rs` | The window procedure; the `SwapBuffers` import slots; the choice of the game's window |
 | `vigil-handshake/src/lib.rs`, `score.rs` | Both halves of the version handshake: the per-process claim, the information block (a failed start says so in it), the failure reason, the events; how much a window looks like the game |
-| `vigil-runtime/src/game/runtime.rs` | Orchestration: initialization, the pump, chat commands, the menu's lifecycle, alerts, the briefing, window input, the frame, Status |
+| `vigil-runtime/src/game/runtime/` (`mod`, `talk`, `keys`, `pictures`, `answers`) | Orchestration: initialization, the pump, chat commands, the menu's lifecycle, alerts, the briefing, window input, the frame, Status |
 | `vigil-runtime/src/game/sampler.rs` | JNI reads into `PlayerFrame`, and the report of what was found |
-| `vigil-runtime/src/game/world_render.rs` | The world highlight: outlines through the game, the tinted volume and marker in legacy OpenGL |
+| `vigil-runtime/src/game/world_render/` (`mod`, `lookup`, `hook`, `draw`) | The world highlight: outlines through the game, the tinted volume and marker in legacy OpenGL |
 | `vigil-runtime/src/game/{alerts,chat_language}.rs` | The chat lines, the briefing, the highlight's style, `/vigil` lookups: pure functions of the query answers |
 | `vigil-runtime/src/game/bytecode.rs`, `java/` | The Java classes Vigil defines in the game, embedded from `java/classes` (built from `java/src` by `tools/build_java.py`) |
 | `vigil-runtime/src/{host,services,ui_driver,ui_host}.rs` | The engine host, the services driver, the interface's driver and host bridge |
