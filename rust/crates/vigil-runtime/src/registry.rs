@@ -319,9 +319,14 @@ impl Settings {
                     applied += 1;
                 }
             } else if v.is_bool() {
-                self.settings[i].value = if v.as_bool() { 1.0 } else { 0.0 };
+                let v = if v.as_bool() { 1.0 } else { 0.0 };
+                if self.settings[i].kind == SettingType::Bool {
+                    self.settings[i].value = v;
+                } else {
+                    self.set(i, v); // written by hand: into the setting's range
+                }
                 applied += 1;
-            } else if v.is_number() {
+            } else if v.is_number() && v.as_number().is_finite() {
                 self.set(i, v.as_number());
                 applied += 1;
             }
@@ -506,6 +511,19 @@ mod tests {
                       \"t.float\": 10,\n    \"t.int\": 6,\n    \"t.choice\": 1,\n    \"t.bool\": false,\n    \"t.text\": \"y\",\n    \
                       \"future.key\": {\n      \"a\": [\n        1,\n        true\n      ]\n    }\n  }\n}";
         assert_eq!(String::from_utf8(std::fs::read(&path).unwrap()).unwrap(), expect);
+
+        // Written by hand: what no setting can be is left out, and the rest comes into its range.
+        for (text, int, float) in [
+            ("{\"settings\":{\"t.int\":false,\"t.float\":nan}}", 1.0, 10.0),
+            ("{\"settings\":{\"t.int\":inf,\"t.float\":-3}}", 1.0, 0.0),
+        ] {
+            std::fs::write(&path, text).unwrap();
+            assert!(s.load());
+            assert_eq!((s.get(i).value, s.get(f).value), (int, float), "{text}");
+        }
+        s.set(i, 6.0);
+        s.set(f, 10.0);
+        assert!(s.save());
 
         s.touch();
         s.tick(5000.0);

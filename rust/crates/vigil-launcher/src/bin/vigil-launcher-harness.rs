@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 use vigil_formats::json::{self, Value};
 use vigil_launcher::flow::{self, Env, Progress, Shared, StepState};
 use vigil_launcher::install::{self, Places, Registry};
-use vigil_launcher::update::{self, Daily, Source};
+use vigil_launcher::update::{self, Regular, Source};
 use vigil_launcher::{background, sha256, sys, view};
 use vigil_ui::font::{Fonts, type_};
 use vigil_ui::gfx::Renderer;
@@ -358,11 +358,11 @@ fn run_update(source: &Source, version: &str, program: &Path) -> i32 {
     code
 }
 
-fn run_background(name: &str, env: Env, daily: Option<Daily>, pids: &Path, tick: u32, out_path: &Path) -> i32 {
+fn run_background(name: &str, env: Env, regular: Option<Regular>, pids: &Path, tick: u32, out_path: &Path) -> i32 {
     use std::io::Write;
     let Some(claim) = background::claim(name) else { return 3 };
     let Ok(mut out) = std::fs::File::create(out_path) else { return 2 };
-    let mut background = background::Background::new(env, Some(Vec::new()), daily);
+    let mut background = background::Background::new(env, Some(Vec::new()), regular);
     let mut said = String::new();
     while !claim.is_over() {
         let text = std::fs::read_to_string(pids).unwrap_or_default();
@@ -523,11 +523,11 @@ fn main() {
             (Some(env), None) => run_flow(&work, env, num("--quit-after", 0), &out),
             (Some(env), Some(name)) => {
                 let source = source_of(opt("--releases"), opt("--key"));
-                let daily = source.map(|s| Daily::new(s, &env.version, &env.data_dir, Duration::from_millis(300)));
+                let regular = source.map(|s| Regular::new(s, &env.version, &env.data_dir, Duration::from_millis(300)));
                 run_background(
                     &name,
                     env,
-                    daily,
+                    regular,
                     Path::new(&opt("--pids").unwrap_or_default()),
                     num("--tick", 100),
                     &out,
