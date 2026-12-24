@@ -8,6 +8,7 @@ pub mod client;
 mod fake;
 pub mod highlight;
 mod ids;
+pub mod input;
 pub mod picture;
 pub mod reader;
 pub mod shop;

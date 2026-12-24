@@ -207,6 +207,14 @@ pub struct Renderer {
     backend: Box<dyn Backend>,
 }
 
+/// OpenGL, on Windows. Elsewhere the program that Vigil runs in draws (`set_backend`), and without one nobody does.
+pub fn usual_backend() -> Box<dyn Backend> {
+    #[cfg(windows)]
+    return Box::new(crate::gl::Gl::default());
+    #[cfg(not(windows))]
+    Box::new(())
+}
+
 impl Default for Renderer {
     fn default() -> Renderer {
         Renderer::new()
@@ -214,12 +222,12 @@ impl Default for Renderer {
 }
 
 impl Renderer {
-    /// Draws with OpenGL, or with what `set_backend` chose.
+    /// Draws with what `set_backend` chose, or with the usual one.
     pub fn new() -> Renderer {
         let make = MAKE_BACKEND.lock().unwrap_or_else(|e| e.into_inner());
         Renderer::with_backend(match make.as_ref() {
             Some(make) => make(),
-            None => Box::new(crate::gl::Gl::default()),
+            None => usual_backend(),
         })
     }
 

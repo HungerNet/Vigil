@@ -22,7 +22,7 @@ Vigil does not read your password, your login or your launcher's account files.
 
 ## What stays on your computer
 
-Everything is in `%LOCALAPPDATA%\Vigil`, as files you can open. Nobody but you gets them, unless you send them to someone.
+Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`), as files you can open. Nobody but you gets them, unless you send them to someone.
 
 | Folder or file | What is in it |
 |---|---|
@@ -32,6 +32,7 @@ Everything is in `%LOCALAPPDATA%\Vigil`, as files you can open. Nobody but you g
 | `sessions` | Every detection and its evidence, with player names. On from the start: Settings → Data → Session journal |
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |
 | `traces`, `tapes` | Recordings for finding faults, only when you start them. **They hold player names; tapes hold chat and server addresses too** |
+| `mod` | The Vigil library that the mod loads into the game. Nothing about you |
 | `diagnostics` | Reports that you saved. They hold no player names |
 
 Look into a file before you attach it to a public bug report. The diagnostics report is made for that.
@@ -39,7 +40,7 @@ Look into a file before you attach it to a public bug report. The diagnostics re
 ## How to delete it
 
 Close the game and delete the folder. Or, if you installed Vigil: remove it in Windows' list of apps, or with the icon beside the clock, and tick
-"Delete settings, records and history too". Files that you put into `imports` yourself stay.
+"Delete settings, records and history too". The Vigil mod is removed by deleting its file from the folder `mods`. Files that you put into `imports` yourself stay.
 
 ## Changes
 

@@ -161,6 +161,27 @@ pub fn attach<J: Jni>(env_for: impl FnOnce(usize) -> J, pump_native: usize) -> R
     Ok(env)
 }
 
+/// A mod can be there before the game's thread is (NeoForge 26). Java's own loader would then give a second copy of Minecraft that nobody
+/// runs, and start it. So the mod waits for the thread, 10 minutes at the most: many mods take their time.
+pub fn wait_for_the_games_thread(env: &dyn Jni) {
+    for attempt in 0..3000 {
+        if env.push_local_frame(32) != JNI_OK {
+            env.exception_clear();
+            return;
+        }
+        let found = !class_finder::find_client_thread(env).is_null();
+        env.exception_clear();
+        env.pop_local_frame(Obj::NULL);
+        if found {
+            return;
+        }
+        if attempt == 0 {
+            log::write_line(b"vigil", b"waiting for the game to start"); // not on the tape, as all of this wait
+        }
+        std::thread::sleep(std::time::Duration::from_millis(RETRY_MS));
+    }
+}
+
 /// Mods change a game's class when it is loaded, and some look for their own classes with the class loader of the thread that asked for it
 /// (Sodium in NeoForge). Vigil's thread may be the first to ask, and a class that fails once stays broken for the game: so in a modern game
 /// the thread gets the loader that the game's thread has. 1.8.9 stays as it was.
@@ -307,6 +328,11 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
             );
             missing = true;
         }
+    }
+    if cfg!(not(windows)) && !missing && !record::replaying() && names::game() < Game::V26_1_2 {
+        // Before that the game cannot draw Vigil's picture, and there is no other way here (docs/plans/LINUX_MACOS.md).
+        log::write(b"vigil", b"on this system Vigil needs Minecraft 26.1.2 or later");
+        missing = true;
     }
     if let Some(game) = names::other_game().filter(|_| !missing) {
         log::write(b"vigil", format!("the game has {game}'s names").as_bytes());

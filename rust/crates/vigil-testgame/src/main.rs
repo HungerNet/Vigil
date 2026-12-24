@@ -12,12 +12,12 @@
 //! none               nothing (the launcher's online timeout)
 //!
 //! VigilLauncherProbe --signal <file> [--title T] [--class C] [--hidden] [--claim <version>|<build>] [--claim-failed]
-//!                    [--preload <dll>]... [--env NAME=VALUE]... [--watch <module>] [--on-load <action>]
+//!                    [--claim-by-mod] [--preload <dll>]... [--env NAME=VALUE]... [--watch <module>] [--on-load <action>]
 //!                    [--lifetime <ms>]
 //! ```
 //!
 //! `--claim` plays a runtime that is already in the game (another launch, another version), and `--claim-failed`
-//! says that it could not start; `--preload` loads DLLs before the window exists (a runtime from before 1.0-dev.9, a
+//! says that it could not start, `--claim-by-mod` that the Vigil mod loaded it; `--preload` loads DLLs before the window exists (a runtime from before 1.0-dev.9, a
 //! runtime file in use); `--env` sets this process's environment before anything (the test runtime reads it in
 //! `DllMain`). Once the window is up and the preloads are done, the probe writes its process id to the `--signal` file.
 
@@ -43,6 +43,7 @@ struct Options {
     hidden: bool,
     claim: Option<String>,
     claim_failed: bool,
+    claim_by_mod: bool,
     preload: Vec<String>,
     watch: Option<String>,
     on_load: String,
@@ -57,6 +58,7 @@ fn options() -> Result<Options, String> {
         hidden: false,
         claim: None,
         claim_failed: false,
+        claim_by_mod: false,
         preload: vec![],
         watch: None,
         on_load: "none".into(),
@@ -72,6 +74,7 @@ fn options() -> Result<Options, String> {
             "--hidden" => o.hidden = true,
             "--claim" => o.claim = Some(next()),
             "--claim-failed" => o.claim_failed = true,
+            "--claim-by-mod" => o.claim_by_mod = true,
             "--preload" => o.preload.push(next()),
             "--watch" => o.watch = Some(next()),
             "--on-load" => o.on_load = next(),
@@ -90,7 +93,7 @@ fn options() -> Result<Options, String> {
 fn act(on_load: &str) {
     match on_load {
         "ready" => {
-            let _ = Claim::take(VERSION, BUILD_ID);
+            let _ = Claim::take(VERSION, BUILD_ID, false);
             signal_launcher("Ready");
         }
         "fail" => {
@@ -115,7 +118,7 @@ fn play(o: &Options) -> Result<(), String> {
     // A runtime already in this game: what its claim published.
     if let Some(claim) = &o.claim {
         let (version, build) = claim.split_once('|').unwrap_or((claim, ""));
-        let claim = Claim::take(version, build).map_err(|_| "the claim was refused")?;
+        let claim = Claim::take(version, build, o.claim_by_mod).map_err(|_| "the claim was refused")?;
         if o.claim_failed {
             claim.failed();
         }

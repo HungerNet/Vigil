@@ -8,7 +8,7 @@
 //! | Kind | Made by | What |
 //! |---|---|---|
 //! | `Runtime` | the runtime | A mutex, held as long as the game lives: one Vigil runtime per game |
-//! | `RuntimeInfo` | the runtime | A block of 256 bytes: "version\nbuild\n", and "failed\n" when it gave up |
+//! | `RuntimeInfo` | the runtime | A block of 256 bytes: "version\nbuild\n", "failed" or an empty line, "mod" when Java loaded it |
 //! | `FailReason` | the launcher | A block of 512 bytes: the runtime writes why it could not start |
 //! | `Ready`, `Failed` | the launcher | Events the runtime sets |
 //!
@@ -21,6 +21,13 @@ use sys::OwnedHandle;
 
 pub const INFO_SIZE: usize = 256;
 pub const REASON_SIZE: usize = 512;
+/// The library's file name when the Vigil mod had Java load it (java/mod/src/vigil/mod/Library.java).
+pub const MOD_FILE: &str = "Vigil-mod.dll";
+
+/// Whether this is the library as the mod loads it.
+pub fn is_the_mods(dll: &std::path::Path) -> bool {
+    dll.file_name().is_some_and(|name| name.eq_ignore_ascii_case(MOD_FILE))
+}
 
 pub fn object_name(kind: &str, pid: u32) -> String {
     format!("Local\\Vigil.{kind}.{pid}")
@@ -37,6 +44,8 @@ pub struct RuntimeInfo {
     pub path: String,
     /// It claimed the game and then could not start (since 1.0-dev.36).
     pub failed: bool,
+    /// The Vigil mod loaded it (docs/plans/MOD.md).
+    pub by_mod: bool,
 }
 
 impl RuntimeInfo {
@@ -84,9 +93,15 @@ fn block<const N: usize>(parts: &[&[u8]]) -> [u8; N] {
     out
 }
 
-/// The `RuntimeInfo` block. Launchers up to 1.0-dev.35 read its first two lines and nothing after them.
-pub fn info_block(version: &str, build: &str, failed: bool) -> [u8; INFO_SIZE] {
-    let state: &[u8] = if failed { b"failed\n" } else { b"" };
+/// The `RuntimeInfo` block. Launchers up to 1.0-dev.35 read its first two lines and nothing after them, those before the mod
+/// the first three.
+pub fn info_block(version: &str, build: &str, failed: bool, by_mod: bool) -> [u8; INFO_SIZE] {
+    let state: &[u8] = match (failed, by_mod) {
+        (false, false) => b"",
+        (true, false) => b"failed\n",
+        (false, true) => b"\nmod\n",
+        (true, true) => b"failed\nmod\n",
+    };
     block(&[version.as_bytes(), b"\n", build.as_bytes(), b"\n", state])
 }
 
@@ -99,6 +114,7 @@ pub fn parse_info(block: &[u8], out: &mut RuntimeInfo) -> bool {
     out.version = text(first);
     out.build = text(build);
     out.failed = lines.next() == Some(b"failed");
+    out.by_mod = lines.next() == Some(b"mod");
     out.known()
 }
 
@@ -152,14 +168,16 @@ pub struct Claim {
     info: OwnedHandle,
     version: String,
     build: String,
+    by_mod: bool,
 }
 
 impl Claim {
-    /// Claims this process and publishes `version` and `build`. When another runtime holds it: what that one
-    /// published, if anything. When Windows gives no mutex, nothing can be told, and that never blocks a start.
-    pub fn take(version: &str, build: &str) -> Result<Claim, RuntimeInfo> {
+    /// Claims this process and publishes `version` and `build`, and whether the mod loaded this runtime. When another
+    /// runtime holds it: what that one published, if anything. When Windows gives no mutex, nothing can be told, and that
+    /// never blocks a start.
+    pub fn take(version: &str, build: &str, by_mod: bool) -> Result<Claim, RuntimeInfo> {
         let pid = sys::GetCurrentProcessId();
-        let claim = |info| Claim { info, version: version.into(), build: build.into() };
+        let claim = |info| Claim { info, version: version.into(), build: build.into(), by_mod };
         let (mutex, existed) = sys::create_mutex(&object_name("Runtime", pid));
         if !mutex.is_valid() {
             return Ok(claim(OwnedHandle(0)));
@@ -175,7 +193,7 @@ impl Claim {
 
     fn publish(&self, failed: bool) {
         if self.info.is_valid() {
-            sys::write_mapping(self.info.get(), &info_block(&self.version, &self.build, failed));
+            sys::write_mapping(self.info.get(), &info_block(&self.version, &self.build, failed, self.by_mod));
         }
     }
 
@@ -228,21 +246,35 @@ mod tests {
         for no in [&b"no newline"[..], b"\nbuild\n", b"\0\n", b""] {
             assert!(!parse_info(no, &mut RuntimeInfo::default()), "{no:?}");
         }
-        for failed in [false, true] {
+        for (failed, by_mod) in [(false, false), (true, false), (false, true), (true, true)] {
             let mut i = RuntimeInfo::default();
-            assert!(parse_info(&info_block("1.0-dev.36", "abc.1", failed), &mut i));
-            assert_eq!((i.version.as_str(), i.build.as_str(), i.failed), ("1.0-dev.36", "abc.1", failed));
+            assert!(parse_info(&info_block("1.0-dev.36", "abc.1", failed, by_mod), &mut i));
+            assert_eq!((i.version.as_str(), i.build.as_str()), ("1.0-dev.36", "abc.1"));
+            assert_eq!((i.failed, i.by_mod), (failed, by_mod));
         }
+    }
+
+    /// The mod's Java part gives the file the name by which the library knows it.
+    #[test]
+    fn the_mods_file_has_the_name_that_is_looked_for() {
+        let java = include_str!("../../../../java/mod/src/vigil/mod/Library.java");
+        assert!(java.contains(&format!("Vigil.dll\", \"{MOD_FILE}\"}},")));
+        assert!(is_runtime_module(&w(MOD_FILE)), "an older launcher finds it among the game's modules");
+        let is = |path: &str| is_the_mods(std::path::Path::new(path));
+        assert!(is(r"C:\Users\x\AppData\Local\Vigil\mod\0123456789abcdef\vigil-MOD.dll"));
+        assert!(
+            !is(r"C:\Users\x\AppData\Local\Vigil\runtime\Vigil.dll") && !is(r"C:\Vigil-mod.dll\Vigil.dll") && !is("")
+        );
     }
 
     /// The bytes C++'s `snprintf(view, 256, "%s\n%s\n", version, build)` left, which older launchers read.
     #[test]
     fn a_block_is_what_the_cpp_runtime_wrote() {
-        let b = info_block("1.0-dev.35", "d525242afb.20261223011500", false);
+        let b = info_block("1.0-dev.35", "d525242afb.20261223011500", false, false);
         let wrote = b"1.0-dev.35\nd525242afb.20261223011500\n";
         assert_eq!(&b[..wrote.len()], wrote);
         assert!(b[wrote.len()..].iter().all(|&c| c == 0));
-        let long = info_block(&"v".repeat(300), "b", true);
+        let long = info_block(&"v".repeat(300), "b", true, true);
         assert!(long[..255].iter().all(|&c| c == b'v') && long[255] == 0, "cut, and still ended");
         let reason = block::<REASON_SIZE>(&["r".repeat(600).as_bytes()]);
         assert_eq!(until_nul(&reason).len(), 511);
@@ -279,10 +311,11 @@ mod tests {
         let ready = sys::create_event(&object_name("Ready", pid));
         assert!(signal_launcher("Ready") && sys::is_set(&ready));
 
-        let claim = Claim::take("1.0-dev.36", "abc.1").expect("the first claim");
+        let claim = Claim::take("1.0-dev.36", "abc.1", true).expect("the first claim");
         let running = published_by(pid).expect("published");
+        assert!(running.by_mod);
         assert_eq!((running.version.as_str(), running.build.as_str(), running.failed), ("1.0-dev.36", "abc.1", false));
-        assert_eq!(Claim::take("1.0-dev.37", "def.2").expect_err("refused"), running);
+        assert_eq!(Claim::take("1.0-dev.37", "def.2", false).expect_err("refused"), running);
 
         publish_failure_reason(pid, "nobody reads this");
         let channel = create_failure_channel(pid);
@@ -291,8 +324,11 @@ mod tests {
         assert_eq!(read_failure_reason(&channel), "Vigil 1.0-dev.36 is already running");
 
         claim.failed();
-        assert!(published_by(pid).expect("still published").failed);
+        assert!(published_by(pid).is_some_and(|r| r.failed && r.by_mod), "still published");
         drop(claim);
-        assert!(Claim::take("1.0-dev.36", "abc.1").is_err_and(|r| r.failed), "held as long as the process lives");
+        assert!(
+            Claim::take("1.0-dev.36", "abc.1", false).is_err_and(|r| r.failed),
+            "held as long as the process lives"
+        );
     }
 }

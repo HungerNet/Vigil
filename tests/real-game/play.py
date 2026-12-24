@@ -3,15 +3,20 @@
 
   play.py LAUNCH.json --dll Vigil.dll --harness vigil-runtime-harness.exe --work DIR [--java java.exe] [--javac javac.exe] [--only NAME …]
           [--game-draws]
+  play.py LAUNCH.json --mod Vigil-mod.jar …
+  play.py LAUNCH.json --exe Vigil.exe …                       Vigil.exe finds the game and connects, as for a player
+  xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (26 and later), on a screen of its own
 
 get.py writes LAUNCH.json. Two clients start, one opens a world of its own to this computer, the other joins it. Vigil is loaded into
-the first and watches the second:
+the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
 
   names    everything Vigil looks up in the game is found
   menu     /vigil opens the menu, Escape closes it
   honest   the ways an honest player moves, fights and builds give no evidence, but for a single piece of a check now and then: the
            clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection
   cheats   each check finds its cheat, and alerts appear in the chat
+  long     (--long MINUTES, instead of honest and cheats; Windows) the same minute of play again and again: neither the memory outside of Java
+           nor what Vigil holds of Java's objects grows, beside a game without Vigil
   end      the game closes by itself, with Alt+F4 while the menu is open, and the recording of it all replays exactly
 
 Nobody is signed in and nothing leaves the computer: Mojang's sign-in addresses point at this computer, where nobody answers. Windows
@@ -24,16 +29,21 @@ import os
 import queue
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
 
-import windows
+if sys.platform == "win32":
+    import windows
+else:
+    import linux as windows
 
 HERE = Path(__file__).resolve().parent
 PORT = 25599
+MENU_KEY = 0x78  # F9: the game lets go of Shift by itself, if the real key is not down
 GROUND = "execute positioned {x} 0 {z} positioned over motion_blocking run "
 ARMOR = [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]
 OPTIONS = {
@@ -48,17 +58,23 @@ OPTIONS = {
 class Client:
     """One running game. An order returns when the driver has carried it out."""
 
-    def __init__(self, number: int, launch: dict, java: str, classes: Path, home: Path, extra: dict) -> None:
+    def __init__(self, number: int, launch: dict, java: str, classes: Path, home: Path, settings: dict, mod: Path | None,
+                 extra: dict) -> None:
         self.name, self.home = f"Dev{number}", home / str(number)
         self.data = self.home / "vigil"
         self.data.mkdir(parents=True)
+        (self.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
+        beside = launch.get("mods", [])  # in both games: some add something to the world, and a player without them may not join
+        for file in [*beside, *([mod] if mod else [])]:
+            (self.home / "mods").mkdir(exist_ok=True)
+            shutil.copy(file, self.home / "mods")
         (self.home / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items()), encoding="utf-8")
         nobody = "http://127.0.0.1:9"
         natives = self.home / "natives"
         natives.mkdir()
         # (The first is the one that pictures are taken of. The second only plays: a small window leaves the computer more time.)
         size = ("--width", "960", "--height", "540") if number == 1 else ("--width", "480", "--height", "270")
-        command = [java, "-Xmx1500m", "--enable-native-access=ALL-UNNAMED"]
+        command = [java, "-Xmx1500m", "--enable-native-access=ALL-UNNAMED", *launch.get("measure", [])]
         command += [f"-Dminecraft.api.{x}.host={nobody}" for x in ("auth", "account", "session", "services", "profiles")]
         command += [f"-D{x}={natives}" for x in ("org.lwjgl.system.SharedLibraryExtractPath", "jna.tmpdir",
                                                  "io.netty.native.workdir", "java.library.path")]
@@ -117,8 +133,11 @@ class Client:
 
 
 class Play:
-    def __init__(self, one: Client, two: Client, work: Path) -> None:
-        self.one, self.two, self.work = one, two, work
+    one: Client
+    two: Client
+
+    def __init__(self, work: Path) -> None:
+        self.work = work
         self.problems: list[str] = []
         self.read = 0
 
@@ -180,8 +199,26 @@ class Play:
     def game_draws(self) -> bool:
         return "the game draws Vigil's picture" in self.log("runtime.log")
 
-    def names(self, dll: Path, asked_to_draw: bool) -> None:
-        self.one.order(f"load {dll.as_posix()}")
+    def connect(self, exe: Path) -> None:
+        """Vigil.exe is started beside the first game, which shows its first page."""
+        import play_1_8_9 as old
+        launcher = subprocess.Popen([str(exe)], env={**os.environ, "VIGIL_DATA_DIR": str(self.one.data)})
+        old.wait("Vigil.exe shows its window", lambda: old.window_of(launcher.pid), 30)
+        time.sleep(2)
+        windows.picture(old.window_of(launcher.pid), self.work / "launcher-asks.png")
+        old.click(old.window_of(launcher.pid), 314, 298)  # Only this time
+        try:
+            old.wait("Vigil is ready", lambda: "Vigil ready" in self.log("vigil.log"), 60)
+            launcher.wait(30)
+        finally:
+            if launcher.poll() is None:
+                windows.picture(old.window_of(launcher.pid), self.work / "launcher.png")
+                launcher.kill()
+        self.check(launcher.returncode == 0, "Vigil.exe finds the game, loads Vigil into it, and closes by itself")
+
+    def names(self, dll: Path | None, asked_to_draw: bool) -> None:
+        if dll:
+            self.one.order(f"load {dll.as_posix()}")
         end = time.monotonic() + 20
         while "Vigil ready" not in self.log("vigil.log") or "UI render path" not in self.log("runtime.log"):
             if time.monotonic() > end:
@@ -198,24 +235,52 @@ class Play:
         how = "through the game" if self.game_draws() else "with OpenGL"
         self.check("UI render path active" in log and (self.game_draws() or not asked_to_draw), f"Vigil draws, {how}")
 
+    def by_key(self) -> bool:
+        return "input comes from the game" in self.log("runtime.log")
+
     def open_menu(self) -> str:
-        self.one.order("chat /vigil")
-        time.sleep(0.4)
-        windows.key(self.one.window(), 0x0D)
+        if self.by_key():
+            windows.key(self.one.window(), MENU_KEY)
+        else:
+            self.one.order("chat /vigil")
+            time.sleep(0.4)
+            windows.key(self.one.window(), 0x0D)
         time.sleep(1)
         return self.one.ask("screen", "screen")
 
     def menu(self) -> None:
-        window = self.one.window()
+        window, by_key = self.one.window(), self.by_key()
         screen = self.open_menu()
         self.shot("menu")
-        self.check("Vigil" in screen, f"/vigil opens the menu ({screen})")
+        self.check("Vigil" in screen, f"{'its key' if by_key else '/vigil'} opens the menu ({screen})")
         windows.key(window, 0x1B)  # the tour
         time.sleep(0.6)
-        windows.key(window, 0x1B)
+        # The search field, at the window's size at the start; search.png shows what came of it.
+        windows.click(window, 732, 48)
+        windows.text(window, "reach")
         time.sleep(0.6)
-        screen = self.one.ask("screen", "screen")
+        self.shot("search")
+        for _ in range(3):
+            windows.key(window, 0x1B)
+            time.sleep(0.6)
+            screen = self.one.ask("screen", "screen")
+            if screen == "screen none":
+                break
         self.check(screen == "screen none", f"Escape closes it ({screen})")
+        if by_key:
+            # Entered in the chat, where Vigil has its own in place of the game's: no server sees it.
+            self.one.order("chat /vigil")
+            time.sleep(0.6)
+            chat = self.one.ask("screen", "screen")
+            windows.key(window, 0x0D)
+            time.sleep(1)
+            screen = self.one.ask("screen", "screen")
+            self.check("Vigil" in chat and "Input" in screen, f"/vigil opens the menu ({chat}, then {screen})")
+            for _ in range(3):
+                if self.one.ask("screen", "screen") == "screen none":
+                    break
+                windows.key(window, 0x1B)
+                time.sleep(0.6)
 
     def honest(self, only: list[str]) -> None:
         run = "bot free 7 turn=1.6 hold=up,sprint pulse=jump:24:48"
@@ -332,7 +397,8 @@ class Play:
             ("bridge", "bridge", "flatscaff", 6, 6, [hand + "white_wool"]),
             # (Haste: the server passes on a swing every 3 ticks instead of 4.)
             ("jump bridge", "jumpbridge", "keepy", 6, 10, ["effect give Dev2 minecraft:haste 15 1 true"]),
-            ("edges", "edges", "legitscaff", 6, 10, ["effect clear Dev2 minecraft:haste"]),
+            # (Six taps in a row must be seen as at most 2 ticks long. A tap of 2 that comes a tick late counts as 3, and the row begins anew: so more tries.)
+            ("edges", "edges", "legitscaff", 6, 20, ["effect clear Dev2 minecraft:haste"]),
             # (The server accepts 3 blocks more than a weapon has, for the sake of slow connections.)
             ("reach", "reach", "reach", 5, 8, ["sword"]),
         ]:
@@ -361,16 +427,66 @@ class Play:
         self.shot("alerts")
         self.one.order("close")
 
-    def end(self, harness: Path) -> None:
+    def outside_of_java(self, client: Client, jcmd: Path) -> tuple[int, int, int]:
+        """KB of memory that Java knows nothing of, the objects that are held for native code, and the things of Windows that are open."""
+        def ask(*what: str) -> str:
+            p = subprocess.run([jcmd, str(client.process.pid), *what], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if p.returncode:
+                raise RuntimeError(f"jcmd {' '.join(what)}: {p.stdout}{p.stderr}")
+            return p.stdout
+        ask("GC.run")
+        java = re.search(r"Total: reserved=\d+KB, committed=(\d+)KB", ask("VM.native_memory", "summary"))
+        refs = re.search(r"JNI global refs: (\d+)", ask("Thread.print"))
+        if not java or not refs:
+            raise RuntimeError("Java does not say what it uses")
+        own, held = windows.used_by(int(client.process._handle))
+        return own - int(java[1]), int(refs[1]), held
+
+    def long(self, minutes: float, jcmd: Path) -> None:
+        window, rows, began = self.one.window(), [], time.monotonic()
+        while time.monotonic() - began < minutes * 60:
+            self.place(3)
+            self.one.send("bot legit 12 seed=1")
+            self.two.ask(f"bot legit 12 seed={len(rows)}", "bot", 60)
+            self.one.wait_for("done: bot", 30)
+            self.place(8, 14)
+            self.two.ask("bot free 10 turn=1.6 hold=up,sprint pulse=jump:24:48", "bot", 60)
+            self.place(6)
+            self.two.ask("bot speed 8", "bot", 60)
+            self.open_menu()
+            windows.click(window, 732, 48)
+            windows.text(window, "reach")
+            time.sleep(3)
+            for _ in range(4):
+                if self.one.ask("screen", "screen") == "screen none":
+                    break
+                windows.key(window, 0x1B)
+                time.sleep(0.6)
+            rows.append([self.outside_of_java(c, jcmd) for c in (self.one, self.two)])
+            with_, without = rows[-1]
+            print(f"  {(time.monotonic() - began) / 60:5.1f} min  with Vigil {with_[0] / 1024:.1f} MB, {with_[1]} objects, {with_[2]} handles"
+                  f"  |  without {without[0] / 1024:.1f} MB, {without[1]} objects, {without[2]} handles", flush=True)
+        # (Whatever is made at the first use is there after a third of the time.)
+        third = len(rows) // 3
+        if not third:
+            return self.check(False, "long enough to say something")
+        for at, (what, most) in enumerate([("KB of memory outside of Java", 16 << 10), ("objects held", 40), ("handles", 60)]):
+            grown = [statistics.median(r[c][at] for r in rows[-third:]) - statistics.median(r[c][at] for r in rows[third:2 * third])
+                     for c in (0, 1)]
+            self.check(grown[0] - max(0, grown[1]) <= most, f"{what}: {grown[0]:+.0f} with Vigil, {grown[1]:+.0f} without, from the middle to the end")
+        return None
+
+    def end(self, harness: Path | None) -> None:
         screen = self.open_menu()
         for client in (self.two, self.one):
-            if client is self.two:
-                client.send("stop")
-            else:
+            keys = client is self.one and hasattr(windows, "alt_f4")  # (in Linux the desktop makes "close" of it, and the test has none)
+            if keys:
                 windows.alt_f4(client.window())
+            else:
+                client.send("stop")
             try:
                 client.process.wait(60)
-                self.check(True, f"{client.name} closes" + (f" by Alt+F4 with the menu open ({screen})" if client is self.one else ""))
+                self.check(True, f"{client.name} closes" + (f" by Alt+F4 with the menu open ({screen})" if keys else ""))
             except subprocess.TimeoutExpired:
                 self.check(False, f"{client.name} closes")
                 client.process.kill()
@@ -380,7 +496,7 @@ class Play:
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
         bad = [x for x in self.log("runtime.log").splitlines() if "took" in x or "texture of Vigil's" in x or "cannot be seen" in x]
         self.check(not bad, "\n".join(bad) or "nothing went wrong in drawing")
-        if self.game_draws():
+        if harness is None or self.game_draws() or "input comes from the game" in self.log("runtime.log"):
             return None  # which no recording has room for
         tape = next((self.one.data / "tapes").glob("*.vtape"), None)
         if tape is None:
@@ -395,13 +511,18 @@ class Play:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("launch", type=Path)
-    ap.add_argument("--dll", type=Path, required=True)
+    way = ap.add_mutually_exclusive_group(required=True)
+    way.add_argument("--dll", type=Path, help="loaded into the running game")
+    way.add_argument("--mod", type=Path, help="put into the game's folder of mods")
+    way.add_argument("--exe", type=Path, help="Vigil.exe, started beside the game")
     ap.add_argument("--harness", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java", help="the one that get.py brought, or the one on the path")
     ap.add_argument("--javac", default="javac", help="of Java 21 or later, not later than the one that runs the game")
     ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
     ap.add_argument("--game-draws", action="store_true", help="26 and later: the game draws Vigil's picture, also where it has OpenGL")
+    ap.add_argument("--game-input", action="store_true", help="26 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
+    ap.add_argument("--long", type=float, metavar="MINUTES", help="whether the memory grows, instead of the honest ways to play and the cheats")
     ap.add_argument("--now", action="store_true", help="start and go on also while somebody uses the computer")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -413,6 +534,8 @@ def main() -> int:
         return 3
     windows.limit_memory(3500, 8000)
     launch = json.loads(args.launch.read_text(encoding="utf-8"))
+    if args.long:
+        launch["measure"] = ["-XX:NativeMemoryTracking=summary"]
     java = args.java or launch.get("runtime") or "java"
     work, mark = args.work.resolve(), args.work.resolve() / "made by play.py"
     if work.exists():
@@ -423,14 +546,21 @@ def main() -> int:
     work.mkdir(parents=True)
     mark.touch()
     subprocess.run([args.javac, "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
-    extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
-    clients = [Client(n, launch, java, work / "classes", work, extra) for n in (1, 2)]
-    settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": True, "alerts.trial": True,
+    settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True,
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "velocity")}}
-    (clients[0].data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
-    play = Play(clients[0], clients[1], work)
+    extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
+    if args.game_input:
+        extra["VIGIL_INPUT_FROM_GAME"] = "1"
+    if args.game_input or sys.platform != "win32":
+        settings["ui.menuKey"] = MENU_KEY
+    clients: list[Client] = []
+
+    def start(n: int) -> Client:
+        clients.append(Client(n, launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra))
+        return clients[-1]
+
     stop = threading.Event()
 
     def guard() -> None:
@@ -447,17 +577,28 @@ def main() -> int:
 
     threading.Thread(target=guard, daemon=True).start()
     began = time.monotonic()
+    play = Play(work)
     try:
-        for c in clients:
-            c.wait_for("ready", 120)
+        one = play.one = start(1)
+        if args.exe:  # which has one game to choose from
+            one.wait_for("ready", 120)
+            play.connect(args.exe.resolve())
+            play.two = start(2)
+        else:
+            play.two = start(2)
+            one.wait_for("ready", 120)
+        play.two.wait_for("ready", 120)
         play.prepare()
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
-        play.names(args.dll.resolve(), args.game_draws)
+        play.names(args.dll and args.dll.resolve(), args.game_draws)
         play.menu()
-        play.honest(args.only)
-        if not args.only:
-            play.cheats()
-        play.end(args.harness.resolve())
+        if args.long:
+            play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd.exe"))
+        else:
+            play.honest(args.only)
+            if not args.only:
+                play.cheats()
+        play.end(None if args.long else args.harness.resolve())
     except RuntimeError as e:
         play.check(False, str(e))
         for c in clients:

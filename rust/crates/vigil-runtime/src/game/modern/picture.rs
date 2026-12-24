@@ -22,7 +22,7 @@ use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::record;
 use vigil_ui::draw::{Backend, Format, Frame, Texture, TextureId, TextureOp};
 use vigil_ui::flat::{Flat, Part};
-use vigil_ui::gl::Gl;
+use vigil_ui::gfx::usual_backend;
 
 bindings! {
     c"net/minecraft/client/Minecraft" {
@@ -165,7 +165,7 @@ struct Chosen(Option<Box<dyn Backend>>);
 
 impl Backend for Chosen {
     fn draw(&mut self, frame: &Frame<'_>) {
-        let choose = || -> Box<dyn Backend> { if draws() { Box::new(Recorder::new()) } else { Box::<Gl>::default() } };
+        let choose = || -> Box<dyn Backend> { if draws() { Box::new(Recorder::new()) } else { usual_backend() } };
         self.0.get_or_insert_with(choose).draw(frame);
     }
     fn release(&mut self, textures: &[TextureOp]) {

@@ -39,7 +39,7 @@ pub fn set_data_root(dir: &Path) {
 }
 
 /// `text` as the tape keeps it: every occurrence of the data folder (followed by a separator or the end)
-/// written `<data>` (ASCII case and the separator ignored in the comparison).
+/// written `<data>` (ASCII case and the separator ignored in the comparison). A tape has Windows' separators, on every system.
 pub fn data_relative(text: &[u8]) -> Vec<u8> {
     let root = DATA_ROOT.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let units: Vec<u16> = text.iter().map(|&b| u16::from(b)).collect();
@@ -85,6 +85,11 @@ fn substitute(units: &[u16], root: &[u16]) -> Option<Vec<u16>> {
             out.extend(b"<data>".iter().map(|&b| u16::from(b)));
             found = true;
             i += n;
+            // The path within the folder: its names are Vigil's own, without spaces.
+            while cfg!(not(windows)) && i < units.len() && !matches!(units[i], 0..=0x20 | 0x22) {
+                out.push(if sep(units[i]) { u16::from(b'\\') } else { units[i] });
+                i += 1;
+            }
         } else {
             out.push(units[i]);
             i += 1;

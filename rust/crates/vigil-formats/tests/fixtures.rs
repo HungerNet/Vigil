@@ -231,7 +231,12 @@ fn math_functions_match_the_msvc_crt() {
         };
         let e = per_fn.entry(f[0].to_string()).or_default();
         e.0 += 1;
-        if got.to_bits() != expected.to_bits() {
+        // Another system's C library rounds the last digit of some differently.
+        let apart = match f[0] {
+            "powf" => u64::from((got as f32).to_bits().abs_diff((expected as f32).to_bits())),
+            _ => got.to_bits().abs_diff(expected.to_bits()),
+        };
+        if apart > u64::from(cfg!(not(windows))) {
             e.1 += 1;
             if examples.len() < 10 {
                 examples.push(format!("{}({a:e}, {b:e}): CRT {expected:e}, Rust {got:e}", f[0]));

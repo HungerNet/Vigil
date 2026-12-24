@@ -179,6 +179,35 @@ file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
 log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: <version> (build another.build)
+== mod-running
+step 0 done | Version <version>
+step 1 done | Found the game
+step 2 done | Already running
+step 3 done | 
+finished 1
+success 1
+alreadyRunning 1
+headline Vigil is already running
+message The mod, Vigil 1.0-dev.99, runs in this game. Press Right Shift in game, or type /vigil in chat.
+file data/runtime/Vigil-<version>.dll <embedded>
+log Vigil.exe <version> (build <build>) starting
+log could not inspect pinned taskbar shortcuts (error 2)
+log a Vigil runtime is already loaded: 1.0-dev.99 (build abc)
+== mod-failed-before
+step 0 done | Version <version>
+step 1 done | Found the game
+step 2 failed | An earlier start failed
+step 3 pending | 
+finished 1
+success 0
+alreadyRunning 0
+headline Restart the game
+message Vigil could not start in this game before. Close the game, start it again, then run Vigil <version>.
+file data/runtime/Vigil-<version>.dll <embedded>
+log Vigil.exe <version> (build <build>) starting
+log could not inspect pinned taskbar shortcuts (error 2)
+log a Vigil runtime is already loaded: 1.0-dev.99 (build abc)
+log that runtime could not start
 == failed-before
 step 0 done | Version <version>
 step 1 done | Found the game

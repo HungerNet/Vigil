@@ -2,7 +2,7 @@
 //! `vigil_rs_*` functions the C++ runtime called, with the same arguments, so the tape has the same `abi` records
 //! (P9_PLAN.md §4.2) and the engine's failure semantics stay at the same boundary (G15; P9_COMPLETION_PLAN.md C3).
 
-use std::os::windows::ffi::OsStrExt;
+use super::wide;
 use std::path::Path;
 use vigil_detection::body::{self, Body};
 use vigil_detection::rules::Rules;
@@ -239,8 +239,7 @@ impl RustEngine {
     }
 
     pub fn set_paths(&mut self, history: &Path, marks: &Path, journal: &Path) -> bool {
-        let w = |p: &Path| -> Vec<u16> { p.as_os_str().encode_wide().collect() };
-        let (h, m, j) = (w(history), w(marks), w(journal));
+        let (h, m, j) = (wide(history), wide(marks), wide(journal));
         let ws =
             |v: &[u16]| VigilRsWStr { ptr: if v.is_empty() { std::ptr::null() } else { v.as_ptr() }, len: v.len() };
         // SAFETY: the three ranges outlive the call.

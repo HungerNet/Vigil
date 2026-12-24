@@ -427,6 +427,7 @@ fn the_table_has_what_is_asked_for() {
         .chain(crate::game::modern::highlight::ASKED)
         .chain(crate::game::modern::shop::ASKED)
         .chain(crate::game::modern::picture::ASKED)
+        .chain(crate::game::modern::input::ASKED)
         .filter(|(c, _)| {
             let theirs = [&b"net/minecraft/"[..], b"com/mojang/blaze3d/", b"com/mojang/renderpearl/"];
             theirs.iter().any(|p| c.to_bytes().starts_with(p))

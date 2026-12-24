@@ -169,7 +169,7 @@ if(VIGIL_BUILD_TESTS)
     # (the Rust launcher, which every build with the DLL makes) against the frozen references recorded
     # from the C++ launcher (tests/fixtures/launcher-reference): --version, the self-check on intact and
     # damaged copies, the window's frames at five scales (drawn in memory, pixels at tolerance 0; the graphics
-    # card's close to them), 49 flow scenarios against the probe game (steps, outcome, files, log,
+    # card's close to them), 51 flow scenarios against the probe game (steps, outcome, files, log,
     # shortcuts), the Vigil that waits beside the clock, updates, the window score and the string catalog. Not under VIGIL_BUILD_RUST: it needs only this build.
     if(VIGIL_BUILD_DLL)
         add_test(NAME launcher_parity
@@ -185,6 +185,26 @@ if(VIGIL_BUILD_TESTS)
                  COMMAND "${Python3_EXECUTABLE}" "${checks}" unload --dll "${VIGIL_OUT}/Vigil.dll" --runs 3
                          --work "${CMAKE_BINARY_DIR}/platform-unload")
         set_tests_properties(platform_unload PROPERTIES TIMEOUT 600)
+
+        # The Vigil mod (docs/plans/MOD.md): one file for Fabric, NeoForge and Forge 1.8.9 with this Vigil.dll in it. Its
+        # tests: the file, and what it does in a Java program (skipped without a JDK).
+        file(GLOB_RECURSE VIGIL_MOD_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/java/mod/meta/*"
+             "${CMAKE_CURRENT_SOURCE_DIR}/java/mod/classes/*.class")
+        set(VIGIL_MOD "${VIGIL_OUT}/Vigil-mod.jar")
+        add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/vigil-mod.stamp"
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_mod.py" --dll "${VIGIL_OUT}/Vigil.dll" --out "${VIGIL_MOD}"
+            COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_BINARY_DIR}/vigil-mod.stamp"
+            DEPENDS "${Vigil_STAMP}" ${VIGIL_MOD_SOURCES} "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_mod.py" "${CMAKE_CURRENT_SOURCE_DIR}/version.yaml"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/rust/crates/vigil-handshake/src/score.rs"
+            VERBATIM)
+        add_custom_target(VigilMod ALL DEPENDS "${CMAKE_BINARY_DIR}/vigil-mod.stamp")
+        add_dependencies(VigilMod Vigil)
+        set(checks "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/mod_checks.py")
+        foreach(t file loads)
+            add_test(NAME mod_${t} COMMAND "${Python3_EXECUTABLE}" -B "${checks}" ${t} --dll "${VIGIL_OUT}/Vigil.dll"
+                                           --work "${CMAKE_BINARY_DIR}/mod-${t}")
+        endforeach()
+        set_tests_properties(mod_loads PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
     endif()
 
     # RUST_PLAN.md P9 (P9_PLAN.md §4.1): the JNI function table's layout against the JDK's jni.h (V1),

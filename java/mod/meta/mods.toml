@@ -1,0 +1,22 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "GPL-3.0-only"
+issueTrackerURL = "https://github.com/HungerNet/Vigil/issues"
+clientSideOnly = true
+
+[[mods]]
+modId = "vigil"
+version = "@VERSION@"
+displayName = "Vigil"
+displayURL = "https://github.com/HungerNet/Vigil"
+displayTest = "IGNORE_ALL_VERSION"
+logoFile = "vigil/icon.png"
+authors = "HungerNet"
+description = "@DESCRIPTION@"
+
+[[dependencies.vigil]]
+modId = "minecraft"
+mandatory = true
+versionRange = "@FORGE_MINECRAFT@"
+ordering = "NONE"
+side = "CLIENT"

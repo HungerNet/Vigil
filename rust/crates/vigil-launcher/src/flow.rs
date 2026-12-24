@@ -4,7 +4,8 @@
 //!      version, verified by content hash; never to Temp, never under a random name).
 //!   2. Finds Minecraft in a version that Vigil knows, waiting politely if it is not running yet.
 //!   3. Loads Vigil.dll into the game with the standard LoadLibrary technique — unless a Vigil runtime is
-//!      already there: the same build is "already running", another one means restarting the game.
+//!      already there: the same build is "already running", another one means restarting the game. The Vigil mod's is
+//!      left to its work whatever its version: a restart would load the same one again.
 //!   4. Waits until Vigil reports that it is running (first frame rendered in game), then closes.
 //!
 //! Every message, log line, file and kernel object is the C++ launcher's; the launcher instruments
@@ -372,14 +373,19 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             g.finish(false, "Restart the game", &format!("Vigil could not start in this game before.{}", restart(env)));
             return;
         }
-        if m == RuntimeMatch::Same || m == RuntimeMatch::Unknown {
+        if m == RuntimeMatch::Same || m == RuntimeMatch::Unknown || running.by_mod {
             g.set_step(2, StepState::Done, "Already running");
             g.set_step(3, StepState::Done, "");
             g.lock().already_running = true;
+            let mod_says = if running.by_mod {
+                format!("The mod, Vigil {}, runs in this game. ", running.version)
+            } else {
+                String::new()
+            };
             g.finish(
                 true,
                 "Vigil is already running",
-                &format!("Press {} in game, or type /vigil in chat.", menu_key_name(env)),
+                &format!("{mod_says}Press {} in game, or type /vigil in chat.", menu_key_name(env)),
             );
             return;
         }

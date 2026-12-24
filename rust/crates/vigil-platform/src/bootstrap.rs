@@ -7,11 +7,15 @@
 //! 5. Java is asked to say when the game ends.
 //! 6. Every 50 ms the hooks are checked and the runtime schedules its client pump, so that Vigil runs on the client
 //!    thread even when no frame is shown (menus, minimized).
+//!
+//! The Vigil mod has Java load the DLL while the game still starts (docs/plans/MOD.md). Then nobody waits for an answer, the
+//! game's window may take its time, and a failure is a line in the log: no message box stands in the way of a game that
+//! starts, and the DLL stays, because Java holds on to it.
 
 use crate::input::InputHook;
 use crate::present::PresentHook;
 use crate::{Answer, Piece, Runtime, StartFailure, sys, window};
-use vigil_handshake::{Claim, publish_failure_reason, signal_launcher};
+use vigil_handshake::{Claim, is_the_mods, publish_failure_reason, signal_launcher};
 
 /// What the thread does when [`run`] returns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +25,10 @@ pub enum End {
     /// The runtime may have begun and its threads may run: the DLL stays. No hook is installed, the game goes on.
     Stay,
 }
+
+/// How often the window is looked for, every 100 ms: 45 s in a running game, 10 minutes in one that still loads its mods.
+const LOOKS: u32 = 450;
+const LOOKS_BY_MOD: u32 = 6000;
 
 const COULD_NOT_START: &str = "Vigil could not start inside Minecraft.";
 
@@ -36,23 +44,24 @@ fn message(failure: StartFailure) -> &'static str {
     }
 }
 
-/// When `Vigil.exe` is waiting, it shows why in its own window; otherwise (the DLL loaded by hand) a message box is the
-/// only way to tell the user.
-fn tell(user: &str) {
-    if !signal_launcher("Failed") {
-        sys::message_box(user);
-    }
-}
-
 /// `version` and `build` are this build's.
 pub fn run(rt: &'static dyn Runtime, dll: &std::path::Path, version: &str, build: &str) -> End {
+    let by_mod = is_the_mods(dll);
+    let unload = if by_mod { End::Stay } else { End::Unload };
+    // When `Vigil.exe` is waiting, it shows why in its own window; otherwise (the DLL loaded by hand) a message box is the
+    // only way to tell the user.
+    let tell = |user: &str| {
+        if !by_mod && !signal_launcher("Failed") {
+            sys::message_box(user);
+        }
+    };
     let report = |line: &str, user: &str| {
         rt.log("vigil", line);
         tell(user);
     };
     if !rt.start(dll) {
         // The DLL stays loaded: a later launch must not take it for a running Vigil.
-        if let Ok(claim) = Claim::take(version, build) {
+        if let Ok(claim) = Claim::take(version, build, by_mod) {
             claim.failed();
         }
         report("startup failed: the runtime could not be started", COULD_NOT_START);
@@ -66,7 +75,7 @@ pub fn run(rt: &'static dyn Runtime, dll: &std::path::Path, version: &str, build
     };
 
     rt.begin(Piece::Claim);
-    let claim = Claim::take(version, build);
+    let claim = Claim::take(version, build, by_mod);
     if let Err(holder) = &claim {
         let running = if holder.known() { format!("Vigil {}", holder.version) } else { "Another Vigil runtime".into() };
         let why = format!("{running} is already running in this game. Restart the game to use Vigil {version}.");
@@ -74,23 +83,24 @@ pub fn run(rt: &'static dyn Runtime, dll: &std::path::Path, version: &str, build
         report(&format!("startup refused: {why}"), &why);
     }
     rt.end(Piece::Claim, Answer::Claimed(claim.is_ok()));
-    let Ok(claim) = claim else { return ended(End::Unload) };
+    let Ok(claim) = claim else { return ended(unload) };
 
-    if let Err(failure) = rt.attach() {
+    if let Err(failure) = rt.attach(by_mod) {
         claim.failed();
         tell(message(failure));
-        return ended(End::Unload);
+        return ended(unload);
     }
 
     rt.begin(Piece::FindWindow);
     let mut found = None;
-    for i in 1..=450 {
+    let looks = if by_mod { LOOKS_BY_MOD } else { LOOKS };
+    for i in 1..=looks {
         found = window::find();
         if found.is_some() {
             break;
         }
         if i == 1 || i % 50 == 0 {
-            rt.log("vigil", &format!("waiting for game window (attempt {i}/450)"));
+            rt.log("vigil", &format!("waiting for game window (attempt {i}/{looks})"));
         }
         sys::sleep(100);
     }
@@ -102,7 +112,7 @@ pub fn run(rt: &'static dyn Runtime, dll: &std::path::Path, version: &str, build
             "startup failed: game window was not found after retries",
             "Vigil could not find the game window. Logs are in %LOCALAPPDATA%\\Vigil\\logs.",
         );
-        return ended(End::Unload);
+        return ended(unload);
     };
     if !rt.initialize(w as usize) {
         rt.detach();

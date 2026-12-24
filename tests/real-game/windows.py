@@ -55,6 +55,19 @@ def memory_used() -> tuple[int, int]:
     return got.process_peak >> 20, got.job_peak >> 20
 
 
+class _Used(ctypes.Structure):
+    _fields_ = [("size", w.DWORD), ("faults", w.DWORD)] + [(f"other{i}", ctypes.c_size_t) for i in range(8)] + [("own", ctypes.c_size_t)]
+
+
+def used_by(process: int) -> tuple[int, int]:
+    """KB of memory that this program has to itself, and how many things of Windows it holds open. (By Popen's handle.)"""
+    used, held = _Used(ctypes.sizeof(_Used)), w.DWORD()
+    if not kernel.K32GetProcessMemoryInfo(w.HANDLE(process), ctypes.byref(used), used.size) or \
+            not kernel.GetProcessHandleCount(w.HANDLE(process), ctypes.byref(held)):
+        raise OSError(ctypes.get_last_error(), "Windows does not say how much memory the game uses")
+    return used.own >> 10, held.value
+
+
 def memory_free() -> int:
     """MB the computer has left."""
     m = _Memory()
@@ -142,6 +155,12 @@ def key(window: int, code: int) -> None:
     time.sleep(0.06)
     user.PostMessageW(window, 0x101, code, ctypes.c_long(0xC0000001 | scan << 16).value)
     time.sleep(0.1)
+
+
+def text(window: int, typed: str) -> None:
+    for c in typed:
+        user.PostMessageW(window, 0x102, ord(c), 1)
+        time.sleep(0.03)
 
 
 def alt_f4(window: int) -> None:

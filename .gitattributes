@@ -10,5 +10,6 @@ tests/fixtures/preview/** -text
 tests/fixtures/runtime/** -text
 # The compiled Java shims vigil-runtime embeds (tools/build_java.py).
 java/classes/** binary
+java/mod/classes/** binary
 # The C++ runtime's frozen tapes and their digests (P9_PLAN.md 4.2).
 tests/fixtures/runtime-reference/** -text

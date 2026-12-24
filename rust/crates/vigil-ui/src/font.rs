@@ -1,11 +1,16 @@
 //! `src/ui/font.*` (removed at the P8 completion): typography. Embedded Inter (SIL OFL, the same files the C++ build embeds as RCDATA)
-//! registered from memory and rasterized through GDI glyph outlines into grayscale atlases at exact
-//! device-pixel sizes, so text stays crisp at every UI scale.
+//! rasterized into grayscale atlases at exact device-pixel sizes, so text stays crisp at every UI scale: by GDI on Windows
+//! (`gdi`), elsewhere by Vigil itself (`truetype`).
+
+#[cfg(windows)]
+mod gdi;
+#[cfg(all(test, windows, feature = "embedded-fonts"))]
+mod tests;
 
 use crate::cpp::{clampf, maxf};
 use crate::draw::{Format, TextureId};
 use crate::gfx::{Color, Renderer};
-use crate::sys::{self, Handle};
+use crate::truetype::{Shape, TrueType};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -120,9 +125,80 @@ struct Glyph {
 
 const ATLAS: i32 = 1024;
 
+/// Who draws the characters.
+#[derive(Debug)]
+enum Faces {
+    #[cfg(windows)]
+    Gdi(gdi::Gdi),
+    /// Regular, Medium, SemiBold, Display.
+    Own(Vec<TrueType<'static>>),
+}
+
+/// A face at one size.
+#[derive(Debug)]
+enum Font {
+    #[cfg(windows)]
+    Gdi(gdi::Font),
+    /// None: there is no such font, and no text.
+    Own(Option<TrueType<'static>>, i32),
+}
+
+impl Faces {
+    fn has_fonts(&self) -> bool {
+        match self {
+            #[cfg(windows)]
+            Faces::Gdi(all) => all.has_fonts(),
+            Faces::Own(all) => !all.is_empty(),
+        }
+    }
+
+    fn font(&self, face: Face, px: i32) -> Font {
+        match self {
+            #[cfg(windows)]
+            Faces::Gdi(all) => Font::Gdi(all.font(face, px)),
+            Faces::Own(all) => {
+                let i = match face {
+                    // (Vigil brings no face of its own with letters of one width.)
+                    Face::Regular | Face::Mono => 0,
+                    Face::Medium => 1,
+                    Face::SemiBold => 2,
+                    Face::Display => 3,
+                };
+                Font::Own(all.get(i).copied(), px)
+            }
+        }
+    }
+}
+
+impl Font {
+    fn line(&self) -> (i32, i32) {
+        match self {
+            #[cfg(windows)]
+            Font::Gdi(font) => font.line(),
+            Font::Own(font, px) => font.map_or((*px, 0), |f| f.line(*px)),
+        }
+    }
+
+    fn kerning(&self) -> FastMap<(u32, u32), i32> {
+        match self {
+            #[cfg(windows)]
+            Font::Gdi(font) => font.kerning().collect(),
+            Font::Own(..) => FastMap::default(),
+        }
+    }
+
+    fn shape(&self, character: u32) -> Shape {
+        match self {
+            #[cfg(windows)]
+            Font::Gdi(font) => font.shape(character),
+            Font::Own(font, px) => font.map(|f| f.shape(*px, character)).unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Debug)]
 struct Atlas {
-    font: Handle,
+    font: Font,
     ascent: i32,
     descent: i32,
     tex: Option<TextureId>,
@@ -170,17 +246,14 @@ fn is_digit(cp: u32) -> bool {
 }
 
 impl Atlas {
-    fn glyph(&mut self, dc: Handle, cp: u32) -> Glyph {
+    fn glyph(&mut self, cp: u32) -> Glyph {
         if let Some(g) = self.glyphs.get(&cp) {
             return *g;
         }
-        let mut g = Glyph::default();
-        let old = sys::SelectObject(dc, self.font);
-        let (gm, bits) = sys::glyph_gray8(dc, cp);
-        g.advance = f32::from(gm.cell_inc_x);
-        if let Some(buf) = bits {
-            let (w, h) = (gm.black_box_x as i32, gm.black_box_y as i32);
-            let pitch = (w + 3) & !3;
+        let shape = self.font.shape(cp);
+        let mut g = Glyph { advance: shape.advance as f32, ..Glyph::default() };
+        if !shape.coverage.is_empty() {
+            let (w, h) = (shape.width, shape.height);
             if self.pen_x + w + 1 >= ATLAS {
                 self.pen_x = 1;
                 self.pen_y += self.row_h + 1;
@@ -189,7 +262,7 @@ impl Atlas {
             if self.pen_y + h + 1 < ATLAS {
                 for y in 0..h {
                     for x in 0..w {
-                        let cov = f32::from(buf[(y * pitch + x) as usize]) / 64.0;
+                        let cov = shape.coverage[(y * w + x) as usize];
                         // Slight gamma lift keeps light-on-dark text from looking thin.
                         let v = clampf(cov, 0.0, 1.0).powf(0.85);
                         self.pixels[((self.pen_y + y) * ATLAS + self.pen_x + x) as usize] = (v * 255.0 + 0.5) as u8;
@@ -197,8 +270,8 @@ impl Atlas {
                 }
                 g.w = w;
                 g.h = h;
-                g.bx = gm.origin_x;
-                g.by = gm.origin_y;
+                g.bx = shape.left;
+                g.by = shape.top;
                 g.u0 = self.pen_x as f32 / ATLAS as f32;
                 g.v0 = self.pen_y as f32 / ATLAS as f32;
                 g.u1 = (self.pen_x + w) as f32 / ATLAS as f32;
@@ -210,25 +283,24 @@ impl Atlas {
                 self.row_h = self.row_h.max(h);
             }
         }
-        sys::SelectObject(dc, old);
         self.glyphs.insert(cp, g);
         g
     }
 
-    fn digit_advance(&mut self, dc: Handle) -> f32 {
+    fn digit_advance(&mut self) -> f32 {
         if self.digit_advance <= 0.0 {
             for d in u32::from(b'0')..=u32::from(b'9') {
-                self.digit_advance = maxf(self.digit_advance, self.glyph(dc, d).advance);
+                self.digit_advance = maxf(self.digit_advance, self.glyph(d).advance);
             }
         }
         self.digit_advance
     }
 
-    fn advance(&mut self, dc: Handle, s: &TextStyle, cp: u32) -> f32 {
+    fn advance(&mut self, s: &TextStyle, cp: u32) -> f32 {
         if s.tabular && is_digit(cp) {
-            return self.digit_advance(dc);
+            return self.digit_advance();
         }
-        self.glyph(dc, cp).advance
+        self.glyph(cp).advance
     }
 
     fn kern(&self, s: &TextStyle, prev: u32, cp: u32) -> i32 {
@@ -293,10 +365,12 @@ fn font_data() -> Vec<&'static [u8]> {
 pub struct Fonts {
     scale: f32,
     frame: u64,
-    registered: bool,
-    mem_fonts: Vec<Handle>,
+    /// (Before `faces`: a font goes before what it was made with.)
     atlases: BTreeMap<(i32, i32), Atlas>,
-    dc: Handle,
+    /// Made with the first text.
+    faces: Option<Faces>,
+    #[cfg_attr(not(windows), allow(dead_code, reason = "no other fonts there"))]
+    without_the_system: bool,
 }
 
 impl Default for Fonts {
@@ -305,115 +379,48 @@ impl Default for Fonts {
     }
 }
 
-impl Drop for Fonts {
-    fn drop(&mut self) {
-        for a in self.atlases.values() {
-            if a.font != 0 {
-                sys::DeleteObject(a.font);
-            }
-        }
-        for &h in &self.mem_fonts {
-            sys::RemoveFontMemResourceEx(h);
-        }
-        if self.dc != 0 {
-            sys::DeleteDC(self.dc);
-        }
-    }
-}
-
-fn eq_ignore_case(a: &[u16], b: &str) -> bool {
-    let b: Vec<u16> = b.encode_utf16().collect();
-    a.len() == b.len()
-        && a.iter().zip(&b).all(|(&x, &y)| {
-            let l = |c: u16| if (u16::from(b'A')..=u16::from(b'Z')).contains(&c) { c + 32 } else { c };
-            l(x) == l(y)
-        })
-}
-
 impl Fonts {
     pub fn new() -> Fonts {
-        Fonts { scale: 1.0, frame: 1, registered: false, mem_fonts: Vec::new(), atlases: BTreeMap::new(), dc: 0 }
+        Fonts { scale: 1.0, frame: 1, atlases: BTreeMap::new(), faces: None, without_the_system: false }
     }
 
-    fn register_fonts(&mut self) {
-        if self.registered {
-            return;
-        }
-        self.registered = true;
-        for data in font_data() {
-            let h = sys::add_font_mem(data);
-            if h != 0 {
-                self.mem_fonts.push(h);
+    /// Text as it looks on systems without GDI.
+    pub fn without_the_system() -> Fonts {
+        Fonts { without_the_system: true, ..Fonts::new() }
+    }
+
+    fn faces(&mut self) -> &Faces {
+        self.faces.get_or_insert_with(|| {
+            let files = font_data();
+            #[cfg(windows)]
+            if !self.without_the_system {
+                return Faces::Gdi(gdi::Gdi::new(&files));
             }
-        }
-        self.dc = sys::CreateCompatibleDC(0);
+            Faces::Own(files.into_iter().filter_map(TrueType::read).collect())
+        })
     }
 
-    /// Registers the embedded faces; safe to call repeatedly.
+    /// Reads the embedded faces; safe to call repeatedly.
     pub fn initialize(&mut self) -> bool {
-        self.register_fonts();
-        !self.mem_fonts.is_empty()
-    }
-
-    fn create_font(&self, face: Face, px: i32) -> Handle {
-        let c: &[(&str, i32)] = match face {
-            Face::Regular => &[("Inter", sys::FW_NORMAL), ("Segoe UI", sys::FW_NORMAL)],
-            Face::Medium => &[
-                ("Inter Medium", sys::FW_DONTCARE),
-                ("Inter", sys::FW_MEDIUM),
-                ("Segoe UI Semibold", sys::FW_DONTCARE),
-            ],
-            Face::SemiBold => &[
-                ("Inter SemiBold", sys::FW_DONTCARE),
-                ("Inter", sys::FW_SEMIBOLD),
-                ("Segoe UI Semibold", sys::FW_DONTCARE),
-            ],
-            Face::Display => &[
-                ("Inter Display SemiBold", sys::FW_DONTCARE),
-                ("Inter Display", sys::FW_SEMIBOLD),
-                ("Inter SemiBold", sys::FW_DONTCARE),
-                ("Segoe UI Semibold", sys::FW_DONTCARE),
-            ],
-            Face::Mono => &[("Cascadia Mono", sys::FW_NORMAL), ("Consolas", sys::FW_NORMAL)],
-        };
-        for &(name, weight) in c {
-            let f = sys::create_font(px, weight, sys::OUT_TT_ONLY_PRECIS, name);
-            if f == 0 {
-                continue;
-            }
-            let old = sys::SelectObject(self.dc, f);
-            let got = sys::text_face(self.dc);
-            sys::SelectObject(self.dc, old);
-            if eq_ignore_case(&got, name) {
-                return f;
-            }
-            sys::DeleteObject(f);
-        }
-        sys::create_font(px, sys::FW_NORMAL, sys::OUT_DEFAULT_PRECIS, "Segoe UI")
+        self.faces().has_fonts()
     }
 
     fn atlas(&mut self, s: &TextStyle) -> (i32, i32) {
-        self.register_fonts();
         let px = 6.max((s.size * self.scale).round() as i32);
         let key = (s.face as i32, px);
         if let Some(a) = self.atlases.get_mut(&key) {
             a.last_used = self.frame;
             return key;
         }
-        let font = self.create_font(s.face, px);
-        let old = sys::SelectObject(self.dc, font);
-        let tm = sys::text_metrics(self.dc);
-        let mut kerning = FastMap::default();
-        for p in sys::kerning_pairs(self.dc) {
-            kerning.insert((u32::from(p.first), u32::from(p.second)), p.amount);
-        }
-        sys::SelectObject(self.dc, old);
+        let font = self.faces().font(s.face, px);
+        let (ascent, descent) = font.line();
+        let kerning = font.kerning();
         self.atlases.insert(
             key,
             Atlas {
                 font,
-                ascent: tm.tmAscent,
-                descent: tm.tmDescent,
+                ascent,
+                descent,
                 tex: None,
                 pixels: vec![0u8; (ATLAS * ATLAS) as usize],
                 pen_x: 1,
@@ -459,9 +466,6 @@ impl Fonts {
                 if let Some(id) = a.tex {
                     r.delete_texture(id);
                 }
-                if a.font != 0 {
-                    sys::DeleteObject(a.font);
-                }
                 false
             } else {
                 true
@@ -483,7 +487,6 @@ impl Fonts {
     pub fn width(&mut self, s: &TextStyle, text: &str) -> f32 {
         let k = self.atlas(s);
         let tracking = self.tracking_px(s);
-        let dc = self.dc;
         let a = self.atlases.get_mut(&k).expect("atlas");
         let bytes = text.as_bytes();
         let mut w = 0f32;
@@ -492,7 +495,7 @@ impl Fonts {
         while i < bytes.len() {
             let cp = next_codepoint(bytes, &mut i);
             w += a.kern(s, prev, cp) as f32;
-            w += a.advance(dc, s, cp) + tracking;
+            w += a.advance(s, cp) + tracking;
             prev = cp;
         }
         if !text.is_empty() {
@@ -513,7 +516,6 @@ impl Fonts {
         let k = self.atlas(s);
         let tracking = self.tracking_px(s);
         let scale = self.scale;
-        let dc = self.dc;
         let a = self.atlases.get_mut(&k).expect("atlas");
         let bytes = text.as_bytes();
         let mut acc = 0f32;
@@ -523,7 +525,7 @@ impl Fonts {
         while i < bytes.len() {
             let cp = next_codepoint(bytes, &mut i);
             acc += a.kern(s, prev, cp) as f32;
-            acc += a.advance(dc, s, cp) + tracking;
+            acc += a.advance(s, cp) + tracking;
             prev = cp;
             // `width` of the prefix: the sum, less the last tracking, in dp.
             if (acc - tracking) / scale + dw > max_width {
@@ -565,7 +567,6 @@ impl Fonts {
             x -= w;
         }
         let k = self.atlas(s);
-        let dc = self.dc;
         let sc = self.scale;
         let tracking = self.tracking_px(s);
         let a = self.atlases.get_mut(&k).expect("atlas");
@@ -574,10 +575,10 @@ impl Fonts {
         let mut i = 0usize;
         while i < bytes.len() {
             let cp = next_codepoint(bytes, &mut i);
-            a.glyph(dc, cp);
+            a.glyph(cp);
         }
         if s.tabular {
-            a.digit_advance(dc);
+            a.digit_advance();
         }
         let texture = a.upload(r);
         let mut pen = (x * sc).round();
@@ -587,9 +588,9 @@ impl Fonts {
         let mut i = 0usize;
         while i < bytes.len() {
             let cp = next_codepoint(bytes, &mut i);
-            let g = a.glyph(dc, cp);
+            let g = a.glyph(cp);
             pen += a.kern(s, prev, cp) as f32;
-            let adv = a.advance(dc, s, cp);
+            let adv = a.advance(s, cp);
             if g.w > 0 {
                 let cell = if s.tabular && is_digit(cp) { ((adv - g.advance) * 0.5).round() } else { 0.0 };
                 let gx = pen.round() + cell + g.bx as f32;

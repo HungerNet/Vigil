@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "vigil",
+  "version": "@VERSION@",
+  "name": "Vigil",
+  "description": "@DESCRIPTION@",
+  "authors": ["HungerNet"],
+  "contact": {
+    "homepage": "https://github.com/HungerNet/Vigil",
+    "sources": "https://github.com/HungerNet/Vigil",
+    "issues": "https://github.com/HungerNet/Vigil/issues"
+  },
+  "license": "GPL-3.0-only",
+  "icon": "vigil/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["vigil.mod.Fabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": @FABRIC_MINECRAFT@
+  }
+}

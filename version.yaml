@@ -1,16 +1,13 @@
 run: true
-version: '1.0-dev.43'
+version: '1.0-dev.44'
 description: |
-  **Vigil now also works in Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1: Vanilla, Fabric, NeoForge and Forge**
-  - `Vigil.exe` finds the game and connects by itself, as in 1.8.9 and 1.21.11
-  - Where the game draws with Vulkan (26.4), it draws Vigil's menu, alerts and highlight as well. This has not been tried on a real graphics card yet: please tell if something looks wrong
-  - The checks are **on trial**, as in 1.21.11: they collect evidence, but do not alert by themselves (Settings → Alerts → "Alerts from checks on trial")
+  **The Vigil mod: Vigil without Vigil.exe, and for the first time on Linux**
+  Every release now has two files. Take one of them; both do the same in the game.
+  - **Vigil injection**, `Vigil-1.0-dev.44.exe`: the program as before, for Windows. The only one for Vanilla and Lunar Client
+  - **Vigil mod**, `Vigil-Mod-1.0-dev.44.jar`: put it into the folder `mods` of Fabric, NeoForge or Forge, and Vigil is there whenever the game starts
+    - Windows: Minecraft 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and Forge 1.8.9
+    - Linux: Minecraft 26.1.2 and later. Tried on GitHub's computers only: please tell how it works on yours
+    - To update it, replace the file: the mod does not update itself
 
-  **In 1.21.11**
-  - Vigil also works with Forge
-  - Velocity counts a push from the place where a running player was turned round, so honest players collect less wrong evidence
-  - A hit is judged a little later, because other players' turns come into sight only after it: KillAura finds more snaps, and suspects
-    nobody who turned quickly and then hit
-
-  **In 1.8.9**
-  - Detection and the interface are the same as in 1.0-dev.42
+  **The Vigil injection**
+  - As in 1.0-dev.43. It leaves a game alone that already has the mod

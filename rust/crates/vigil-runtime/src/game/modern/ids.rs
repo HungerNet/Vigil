@@ -174,6 +174,11 @@ pub fn float(env: &dyn Jni, obj: Obj, method: Mid, args: &[Arg]) -> Option<f32> 
     if jni_failed(env) { None } else { Some(value) }
 }
 
+/// Whether `class.method(args)` says yes.
+pub fn static_yes(env: &dyn Jni, class: Obj, method: Mid, args: &[Arg]) -> bool {
+    !class.is_null() && !method.is_null() && env.call_static_boolean_method(class, method, args) & !jni_failed(env)
+}
+
 /// The text of a Java string, which is given back.
 pub fn text(env: &dyn Jni, string: Obj) -> Vec<u8> {
     let bytes = jstring_to_utf8(env, string);

@@ -25,8 +25,8 @@ impl Runtime for Joined {
         entries::start(dll, HOOKS)
     }
 
-    fn attach(&self) -> Result<(), StartFailure> {
-        entries::attach().map_err(|code| match code {
+    fn attach(&self, game_starts: bool) -> Result<(), StartFailure> {
+        entries::attach(game_starts).map_err(|code| match code {
             fail::JVM => StartFailure::NoJvm,
             fail::MINECRAFT_CLASS => StartFailure::NoMinecraftClass,
             fail::GET_MINECRAFT => StartFailure::NoGetMinecraft,

@@ -1,0 +1,83 @@
+"""What play.py asks of Linux: `windows.py` for a screen that nobody sees (xvfb-run). It needs xdotool and ImageMagick.
+
+That screen has no window manager: the window that is to get a key or a click is put on top first, and is given the keyboard.
+"""
+import os
+import resource
+import subprocess
+import time
+from pathlib import Path
+
+if "DISPLAY" not in os.environ or not os.environ["DISPLAY"]:
+    raise SystemExit("no screen: run play.py with xvfb-run")
+
+KEYS = {0x0D: "Return", 0x1B: "Escape", 0x78: "F9"}
+
+
+def do(*command: object) -> str:
+    done = subprocess.run([str(c) for c in command], capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(f"{' '.join(map(str, command))}: {done.stderr.strip()}")
+    return done.stdout
+
+
+# ── Memory ───────────────────────────────────────────────────────────────────────────────────────
+def limit_memory(each_mb: int, all_mb: int) -> None:
+    """Java has its own limit (-Xmx); play.py stops when the computer runs short."""
+
+
+def memory_used() -> tuple[int, int]:
+    """MB at most: the largest program that has ended. All together is not known here."""
+    return resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss >> 10, 0
+
+
+def memory_free() -> int:
+    """MB the computer has left."""
+    lines = dict(x.split(":", 1) for x in Path("/proc/meminfo").read_text().splitlines())
+    return int(lines["MemAvailable"].split()[0]) >> 10
+
+
+def seconds_unused() -> int:
+    """Nobody sits at this screen."""
+    return 1 << 20
+
+
+# ── A game's window ──────────────────────────────────────────────────────────────────────────────
+def game_window(process: int) -> int:
+    found = do("xdotool", "search", "--onlyvisible", "--pid", process).split()
+    if not found:
+        raise RuntimeError("the game has no window")
+    return int(found[-1])
+
+
+def on_top(window: int) -> None:
+    do("xdotool", "windowraise", window, "windowfocus", "--sync", window)
+    time.sleep(0.1)
+
+
+def picture(window: int, path: Path) -> None:
+    on_top(window)
+    do("import", "-window", window, path)
+
+
+def key(window: int, code: int) -> None:
+    on_top(window)
+    do("xdotool", "keydown", KEYS[code])
+    time.sleep(0.06)
+    do("xdotool", "keyup", KEYS[code])
+    time.sleep(0.1)
+
+
+def text(window: int, typed: str) -> None:
+    on_top(window)
+    do("xdotool", "type", "--delay", 30, typed)
+
+
+def click(window: int, x: int, y: int) -> None:
+    on_top(window)
+    do("xdotool", "mousemove", "--window", window, x, y)
+    time.sleep(0.08)
+    do("xdotool", "mousedown", 1)
+    time.sleep(0.08)
+    do("xdotool", "mouseup", 1)
+    time.sleep(0.08)

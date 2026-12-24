@@ -170,6 +170,12 @@ pub trait Backend: Debug + Send {
     fn release(&mut self, textures: &[TextureOp]);
 }
 
+/// Draws nothing.
+impl Backend for () {
+    fn draw(&mut self, _frame: &Frame<'_>) {}
+    fn release(&mut self, _textures: &[TextureOp]) {}
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

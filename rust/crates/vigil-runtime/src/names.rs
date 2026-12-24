@@ -561,6 +561,9 @@ impl<J: Jni> Jni for Named<J> {
     fn get_object_array_element(&self, arr: Obj, index: i32) -> Obj {
         self.0.get_object_array_element(arr, index)
     }
+    fn call_static_boolean_method(&self, cls: Obj, mid: Mid, args: &[Arg]) -> bool {
+        self.0.call_static_boolean_method(cls, mid, args)
+    }
     fn new_int_array(&self, numbers: &[i32]) -> Obj {
         self.0.new_int_array(numbers)
     }
@@ -735,8 +738,8 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
     use crate::game::bytecode::{
-        VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_PICTURE,
-        VIGIL_RENDER_GLOBAL, VIGIL_SHUTDOWN, VIGIL_TOASTS,
+        VIGIL_CHAT_SCREEN, VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN,
+        VIGIL_MODERN_SCREEN, VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHUTDOWN, VIGIL_TOASTS,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeSet;
@@ -1077,7 +1080,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [229, 228, 230, 230, 230]);
+        assert_eq!(each.collect::<Vec<_>>(), [248, 247, 252, 252, 252]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
@@ -1117,6 +1120,34 @@ mod tests {
             assert_eq!(classes, ["VigilToasts", theirs].map(String::from).into());
             assert!(uses.contains(&format!("{theirs}.extractRenderState {kind}")), "{uses:?}");
             assert!(methods.contains(&format!("extractRenderState {kind}")), "{methods:?}");
+        }
+
+        // Vigil's chat: what the game calls with a line that was entered.
+        for naming in Naming::READABLE[1..].iter().copied() {
+            let theirs = in_their_names(&Names::of(naming), VIGIL_CHAT_SCREEN);
+            let (_, uses, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_CHAT_SCREEN));
+            let line = "handleChatInput (Ljava/lang/String;Z)V";
+            assert!(
+                methods.contains(line) && uses.contains(&format!("net/minecraft/client/gui/screens/ChatScreen.{line}"))
+            );
+        }
+
+        // The screen that hears keys and the mouse: every method stands in for one of the game's, under its name.
+        for naming in Naming::READABLE[1..].iter().copied() {
+            let theirs = in_their_names(&Names::of(naming), VIGIL_INPUT_SCREEN);
+            let (_, _, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_INPUT_SCREEN));
+            for heard in [
+                "keyPressed (Lnet/minecraft/client/input/KeyEvent;)Z",
+                "keyReleased (Lnet/minecraft/client/input/KeyEvent;)Z",
+                "charTyped (Lnet/minecraft/client/input/CharacterEvent;)Z",
+                "mouseClicked (Lnet/minecraft/client/input/MouseButtonEvent;Z)Z",
+                "mouseReleased (Lnet/minecraft/client/input/MouseButtonEvent;)Z",
+                "mouseMoved (DD)V",
+                "mouseScrolled (DDDD)Z",
+                "nativeInput (IIIDD)V",
+            ] {
+                assert!(methods.contains(heard), "{naming:?}: {heard} in {methods:?}");
+            }
         }
 
         // The renderer has moved; what it is made with has too.
@@ -1162,8 +1193,8 @@ mod tests {
         "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString",
         // authlib's GameProfile
         "getId", "getProperties",
-        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
-        "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeClientPump", "nativeInstallRenderGlobal", "nativeShutdown",
+        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
+        "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeChat", "nativeClientPump", "nativeInput", "nativeInstallRenderGlobal", "nativeShutdown",
     ];
 
     /// The texts of a compiled class that something refers to: (its classes, "class.name type" of its uses, "name type" of its methods).

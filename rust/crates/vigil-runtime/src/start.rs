@@ -5,7 +5,6 @@ use crate::game::failure::{self, entry};
 use crate::ui_host::{BUILD_ID, VERSION};
 use crate::{log, paths, sys};
 use std::ffi::OsString;
-use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use vigil_formats::json::{self, Value};
@@ -45,7 +44,8 @@ pub fn start(dll_path: &Path, install: impl FnOnce() -> bool) -> bool {
     let mut line = format!("runtime {VERSION} (build {BUILD_ID}) loaded from ").into_bytes();
     line.extend_from_slice(&sys::ansi(dll_path));
     log::write(b"vigil", &line);
-    if config.as_deref().is_some_and(record_tape) {
+    // Without Windows the game itself brings keys and frames, which no tape can hold.
+    if cfg!(windows) && config.as_deref().is_some_and(record_tape) {
         start_tape(&data, config.as_deref());
     }
     if failure::planted() == Some(entry::START) {
@@ -93,11 +93,14 @@ fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
     json::write_string(&header, -1)
 }
 
+/// What says who the user is: their folder, then their name.
+const USER: [&str; 2] = if cfg!(windows) { ["USERPROFILE", "USERNAME"] } else { ["HOME", "USER"] };
+
 /// `anonymousCommandLine`: the command line with the user's folder and name removed (P9_PLAN.md D15).
 fn anonymous(line: &[u16], var: impl Fn(&'static str) -> Option<OsString>) -> String {
     let mut line = line.to_vec();
-    for name in ["USERPROFILE", "USERNAME"] {
-        let value: Vec<u16> = var(name).map_or_else(Vec::new, |v| v.encode_wide().collect());
+    for name in USER {
+        let value: Vec<u16> = var(name).map_or_else(Vec::new, |v| sys::wide(Path::new(&v)));
         if value.len() >= 2 {
             let with: Vec<u16> = format!("%{name}%").encode_utf16().collect();
             line = replace_ignoring_case(&line, &value, &with);
@@ -163,14 +166,15 @@ mod tests {
 
     #[test]
     fn the_command_line_loses_the_user() {
-        let var = |name: &str| match name {
-            "USERPROFILE" => Some(OsString::from(r"C:\Users\Some.One")),
-            "USERNAME" => Some(OsString::from("Some.One")),
-            _ => None,
+        let var = |name: &str| {
+            let i = USER.iter().position(|n| *n == name)?;
+            Some(OsString::from([r"C:\Users\Some.One", "Some.One"][i]))
         };
         let wide = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
         let line = r#""c:\users\SOME.one\java.exe" --user some.one -Dé=C:\USERS\some.one\x"#;
-        assert_eq!(anonymous(&wide(line), var), r#""%USERPROFILE%\java.exe" --user %USERNAME% -Dé=%USERPROFILE%\x"#);
+        let [folder, name] = USER;
+        let without = format!(r#""%{folder}%\java.exe" --user %{name}% -Dé=%{folder}%\x"#);
+        assert_eq!(anonymous(&wide(line), var), without);
         // A name of one character, or none, is not looked for.
         assert_eq!(anonymous(&wide("a b"), |_| Some(OsString::from("a"))), "a b");
         assert_eq!(anonymous(&wide("a b"), |_| None), "a b");

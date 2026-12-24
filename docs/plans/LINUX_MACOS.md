@@ -1,0 +1,102 @@
+# Linux and macOS (ROADMAP.md, step 9)
+
+Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 to X4 are done, and X5 for Linux: Vigil
+plays in the real 26.1.2 and 26.4.1 on Linux (GitHub's computer, a virtual screen, no graphics card), loaded by the test's Java. As a mod it plays there with Fabric too.
+
+**Decided on 2026-12-23: on Linux and macOS there is only the Vigil mod, no injection** for now. Java's own attach mechanism would be a way to injection
+there, if that changes.
+
+## The idea
+
+**Ask the game, not the system.** On Windows, Vigil takes everything from the system: the call that shows a frame, the window's messages, the clipboard. Written
+again for X11, Wayland and macOS, each of those is three more programs. The game has solved all of it already, and Java's code is the same on every
+system. What is written for step 8 (the game draws Vigil's picture) and step 7 (a mod loads Vigil) is the hard half:
+
+| | Windows today | Linux and macOS |
+|---|---|---|
+| Loaded by | Vigil.exe, or the mod | the mod: Fabric or NeoForge |
+| Starts in | `DllMain`, a thread | `JNI_OnLoad`, which Java calls: it brings the virtual machine along, nothing has to be found |
+| A frame | hook of `SwapBuffers`; since 26 the game's interface where there is no OpenGL | the game's interface, always (`VigilToasts`) |
+| Drawing | OpenGL, or the game's renderer | the game's renderer, always (`VigilPicture`): OpenGL, Vulkan and Metal are its business |
+| Input for the menu | hook of the window's procedure | Vigil's own `Screen`: the game calls `keyPressed`, `charTyped`, `mouseClicked` … on it |
+| The menu's key, clicks for Fast Buy | the same hook | asked once a tick: `InputConstants.isKeyDown`, `MouseHandler` |
+| Size, pointer | `GetClientRect`, `SetCursor` | `Window.getWidth`; the pointer stays an arrow at first |
+| Clipboard | user32 | `KeyboardHandler.getClipboard`, `setClipboard` |
+| "Open folder" | `ShellExecute` | `Util.OS.openPath`; since 26.3 `Blaze3D.openPath` |
+| Network | WinHTTP | Java's `HttpURLConnection`, on Vigil's own threads |
+| Sounds | `PlaySound` | Java's `javax.sound.sampled` with the same tones; if the game's Java lacks it, a sound of the game |
+| Text | GDI | Vigil's own reader of its four fonts (below) |
+| Clock, files, threads | Windows, Rust | Rust; the local time from the C library |
+| Data folder | `%LOCALAPPDATA%\Vigil` | `$XDG_DATA_HOME/Vigil` or `~/.local/share/Vigil`; `~/Library/Application Support/Vigil` |
+
+`GuiEventListener`'s eight methods for keys and the mouse are the same, name and type, in 1.21.11 and in all five 26 versions.
+
+**So the versions are those the game can draw in**: 26.1.2 and later. 1.21.11 has the same kind of renderer (`GuiRenderState`) and may follow; 1.8.9 stays with Windows.
+
+## What it does not give
+
+* **No Lunar Client, no Vanilla**: nothing can be loaded into them without a mod loader. Java's "attach" interface could, and a later Java forbids it.
+* **No Vigil.exe**: nothing to install. The mod is the whole program.
+
+## How big it is
+
+Every call into Windows in the parts that run in the game (counted in the source):
+
+| Crate | Lines | Calls into Windows | On other systems |
+|---|---|---|---|
+| vigil-detection, -formats, -services, -app | 32 000 | **none** | as they are |
+| vigil-ui | 10 600 | OpenGL 57, GDI 14, window 17, clipboard 5, sound 1, others | the lists of triangles, the drawing in memory and `flat.rs` as they are; `sys.rs` gets a twin |
+| vigil-jni | 4 900 | finding Java 2 | as it is; Java hands itself over |
+| vigil-runtime | 24 700 | network 12, window 8, clock 4, folders 2, resources 5, others | `sys/` gets a twin |
+| vigil-platform, -handshake | 1 800 | all of it | left out: no hooks, no launcher to agree with |
+| vigil-launcher | 5 800 | all of it | left out |
+
+## The text
+
+GDI draws Vigil's text from four fonts that Vigil brings along (Inter). Elsewhere Vigil reads them itself: [truetype.rs](../../rust/crates/vigil-ui/src/truetype.rs), without a
+library. The four files need little: characters to shapes (`cmap`), shapes as curves (`glyf`), widths (`hmtx`). They have no kerning table that GDI would use either, so
+the texts are equally wide up to rounding.
+
+* Windows keeps GDI: its text is sharper at small sizes (it runs the font's own instructions for whole pixels), and nothing changes for anyone.
+* The fixed-width face, which Vigil takes from Windows (Cascadia Mono, Consolas), is Inter elsewhere.
+
+## Steps
+
+| # | What | Proof |
+|---|---|---|
+| X1 | The font reader | On Windows, beside GDI: every character of the interface's texts at the sizes used, as wide within a pixel and in the same place |
+| X2 | All crates but the platform, the handshake and the launcher compile for Linux; their tests run there | GitHub's Linux computer, with every push |
+| X3 | Input through Vigil's `Screen` and the size through `Window`, for 26 on Windows too, behind a switch | `play.py` with it: menu, search, scrolling, typing |
+| X4 | The library for Linux: `JNI_OnLoad`, the network, sounds and folders through Java | `play.py` in Fabric under Linux (Windows' own Linux, or GitHub's computer with a virtual screen) |
+| X5 | The mod's file with three libraries: Windows, Linux, macOS (both processors in one) | `mod_checks.py` on each system |
+| X6 | macOS | A person with a Mac. GitHub's Macs can compile it and run the tests, but not show the game |
+
+**X3 as it is written** ([input.rs](../../rust/crates/vigil-runtime/src/game/modern/input.rs), [VigilInputScreen.java](../../java/src/VigilInputScreen.java)): the menu's
+screen passes on keys, text, buttons, places and the wheel; the menu's key and the utilities' shortcuts are asked for with every pump; from 26.3 on the game has to be
+asked for text while the menu is open. On Windows the switch is the variable `VIGIL_INPUT_FROM_GAME`, only together with `VIGIL_DATA_DIR`. Still missing without a hook:
+
+* Fast Buy, which hears clicks in the shop.
+* The pointer's shapes over text and buttons.
+
+X3 is worth having on Windows by itself: it needs no hook of the window, which other overlays also hook.
+
+**X4 as it is written**:
+
+* The library (`libvigil_dll.so`) has one entry, `JNI_OnLoad` ([elsewhere.rs](../../rust/crates/vigil-dll/src/elsewhere.rs)): a thread waits for the game and starts
+  Vigil. No hook, no launcher, no look at other processes.
+* The network, the clipboard, sounds and what opens a folder ([java.rs](../../rust/crates/vigil-runtime/src/java.rs)): Java's own classes, on Vigil's threads. The
+  tests run them in a real Java ([tests/java.rs](../../rust/crates/vigil-runtime/tests/java.rs)).
+* `/vigil` in the chat: Vigil shows a chat screen of its own ([VigilChatScreen.java](../../java/src/VigilChatScreen.java)), made from the game's, which keeps that
+  command from the server.
+* The 38 frozen recordings of 1.8.9 replay on Linux without a difference. Two things are looked at with other eyes there: `/` in the names of files,
+  and the last digit of some of the C library's functions, which only the tests of the interface's curves ask for.
+
+What the script finds in the real game (2026-12-23, Vanilla): 26.1.2 one of 49 wrong, 26.4.1 three of 49: the bots that snap, click evenly and
+bridge with jumps were not always noticed. The same happens now and then on Windows with 30 frames a second ([MC_26.md](MC_26.md)).
+
+**X5 as it is written**: the mod's file can carry the library for Linux beside the one for Windows (`make_mod.py --so`), and its Java part takes the one for the
+system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil needs Minecraft 26.1.2 or later: before that the game cannot draw its picture. In an
+earlier one it says so in its log and does not start. On 2026-12-23 it was tried with Fabric in the real 26.1.2 and 26.4.1: 47 of 48 as expected in each; the bot that
+bridges with jumps was not noticed, at 30 frames a second.
+
+Before it is given to anyone: a library built on an older Linux. Built on GitHub's newest it asks for a C library (GLIBC 2.43) that most computers do not have yet.

@@ -2,9 +2,10 @@
 """Vigil in the real Minecraft 1.8.9, Vanilla and Forge, on Windows (docs/plans/GAME_PROFILES.md, N8).
 
   play_1_8_9.py --exe Vigil.exe --to DIR --work DIR --java java.exe [--forge]
+  play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR --java java.exe
 
 It brings the game (get.py: from Mojang and Forge, each file checked), starts it, lets it join a server of its own on this computer
-(server_1_8_9.py) and starts Vigil.exe beside it, as a player does. Then honest and cheating players run past, one after the other. java.exe: of
+(server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
 Java 8. The keys go to the game's and Vigil's windows only. Exit 0: as it should be; 1: not.
 """
 import argparse
@@ -266,6 +267,22 @@ def closes(t: Test, args: argparse.Namespace, game: subprocess.Popen, window: in
     t.check(game.returncode == 0, f"the game ends {time.monotonic() - began:.1f} s after its window was closed (exit {game.returncode})")
 
 
+def connect(t: Test, args: argparse.Namespace) -> None:
+    """Vigil.exe, as a player uses it."""
+    launcher = subprocess.Popen([str(args.exe.resolve())], env={**os.environ, "VIGIL_DATA_DIR": str(t.data)})
+    wait("Vigil.exe shows its window", lambda: window_of(launcher.pid), 30)
+    time.sleep(2)
+    windows.picture(window_of(launcher.pid), t.work / "launcher-asks.png")
+    click(window_of(launcher.pid), 314, 298)  # Only this time
+    try:
+        wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
+    finally:
+        if window_of(launcher.pid):
+            windows.picture(window_of(launcher.pid), t.work / "launcher.png")
+    launcher.wait(30)
+    t.check(launcher.returncode == 0, "Vigil.exe closes by itself")
+
+
 def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Popen) -> None:
     wait("the game joins the server", server.joined.is_set, 400)
     server.idle(6)
@@ -276,8 +293,6 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     if args.without:
         return closes(t, args, game, window)
 
-    env = {**os.environ, "VIGIL_DATA_DIR": str(t.data)}
-    launcher = subprocess.Popen([str(args.exe.resolve())], env=env)
     stop = threading.Event()
 
     def alive() -> None:
@@ -285,20 +300,13 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
             server.send(0x00, b"\x07")
 
     threading.Thread(target=alive, daemon=True).start()
-    wait("Vigil.exe shows its window", lambda: window_of(launcher.pid), 30)
-    time.sleep(2)
-    windows.picture(window_of(launcher.pid), t.work / "launcher-asks.png")
-    click(window_of(launcher.pid), 314, 298)  # Only this time
-    try:
+    if args.mod:
         wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
-    finally:
-        if window_of(launcher.pid):
-            windows.picture(window_of(launcher.pid), t.work / "launcher.png")
+    else:
+        connect(t, args)
     kind = "Forge" if args.forge else "Vanilla"
     names = "the game has Forge's names" if args.forge else "the game has Vanilla's names"
-    t.check(names in t.log("vigil.log"), f"Vigil.exe loads Vigil into {kind} 1.8.9, and it knows the game's names")
-    launcher.wait(30)
-    t.check(launcher.returncode == 0, "Vigil.exe closes by itself")
+    t.check(names in t.log("vigil.log"), f"Vigil is in {kind} 1.8.9, brought by {'its mod' if args.mod else 'Vigil.exe'}, and knows the game's names")
 
     windows.key(window, MENU_KEY)
     time.sleep(3)
@@ -339,12 +347,16 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for a in ("--exe", "--to", "--work", "--java"):
+    way = ap.add_mutually_exclusive_group(required=True)
+    for a in ("--exe", "--mod"):
+        way.add_argument(a, type=Path)
+    for a in ("--to", "--work", "--java"):
         ap.add_argument(a, type=Path, required=True)
     ap.add_argument("--forge", action="store_true")
     ap.add_argument("--without", action="store_true", help="only the game, without Vigil: does it end by itself?")
     ap.add_argument("--now", action="store_true", help="also while somebody uses the computer")
     args = ap.parse_args()
+    args.forge |= args.mod is not None
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.now and windows.seconds_unused() < 120:
         print("somebody uses the computer; not started (--now starts anyway)")
@@ -366,6 +378,9 @@ def main() -> int:
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "noslow", "speed")}}
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
     files = bring(args.to, args.forge)
+    if args.mod:
+        (work / "game" / "mods").mkdir(parents=True)
+        shutil.copy(args.mod, work / "game" / "mods")
     server = Server()
     game = start_game(files, args.java, work / "game", server.port, t.data)
     try:

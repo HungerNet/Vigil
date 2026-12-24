@@ -9,7 +9,7 @@
 
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
-use crate::game::modern::picture;
+use crate::game::modern::{input, picture};
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::{self, Named};
 use crate::{log, start, sys};
@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
-use vigil_jni::jni::{Jni, Obj};
+use vigil_jni::jni::{Jni, Obj, jstring_to_utf8};
 use vigil_jni::record;
 use vigil_jni::sys::{RawJni, proxy};
 use vigil_jni::tape::mark::GAME_CLOSED;
@@ -96,7 +96,10 @@ fn install(hooks: Hooks) -> bool {
         install_render_global: native_install_render_global as *const () as usize,
     });
     picture::set_native(native_draw as *const () as usize);
+    input::set_natives(native_input as *const () as usize, native_chat as *const () as usize);
     vigil_ui::gfx::set_backend(picture::backend);
+    #[cfg(not(windows))]
+    sys::java::serve();
     runtime::install(Box::new(hooks));
     true
 }
@@ -175,6 +178,32 @@ extern "system" fn native_draw(env: usize, _cls: usize, graphics: usize) {
     });
 }
 
+/// `VigilInputScreen.nativeInput`, on the client thread: a key, text or the mouse while the menu is the game's screen. No tape runs then.
+extern "system" fn native_input(env: usize, _cls: usize, what: i32, number: i32, modifiers: i32, x: f64, y: f64) {
+    let _ = catch_unwind(|| {
+        // SAFETY: the JVM's environment for this native call.
+        let jni = unsafe { game(env) };
+        under_policy(e::INPUT, &jni, |_| {
+            runtime::with_runtime(|rt| rt.on_screen_input(what, number, modifiers, x, y));
+        });
+    });
+}
+
+/// `VigilChatScreen.nativeChat`, on the client thread: something was entered in the chat. Whether Vigil takes it. No tape runs then.
+extern "system" fn native_chat(env: usize, _cls: usize, text: usize) -> u8 {
+    let taken = catch_unwind(|| {
+        // SAFETY: the JVM's environment for this native call.
+        let jni = unsafe { game(env) };
+        let typed = jstring_to_utf8(&jni, Obj(text));
+        let taken = failure::contain(e::INPUT, false, || {
+            runtime::with_runtime(|rt| rt.on_chat_entered(&typed)).unwrap_or(false)
+        });
+        failure::release_after_stop(&jni);
+        taken
+    });
+    u8::from(taken.unwrap_or(false))
+}
+
 /// A message for the game's window, inside the platform's tape entry: its result when Vigil took it.
 pub fn window_message(msg: u32, wparam: usize, lparam: isize) -> Option<isize> {
     // Stopped (or failing), every message passes to the game.
@@ -245,9 +274,14 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 
 /// The bootstrap's JNI up to the window search (`game/bootstrap.rs`), on the bootstrap thread inside its tape
 /// entry. Err: a startup failure ([`bootstrap::fail`]; its log line is written, the user's message is the platform's).
-pub fn attach() -> Result<(), i32> {
+/// `game_starts`: the game's thread may not be there yet (the mod); it is waited for, outside the tape.
+pub fn attach(game_starts: bool) -> Result<(), i32> {
     failure::attempt(e::ATTACH, || {
         let make = |real: usize| {
+            if game_starts {
+                // SAFETY: the environment AttachCurrentThread gave this thread.
+                bootstrap::wait_for_the_games_thread(&unsafe { game(real) });
+            }
             // Not on the tape: it changes nothing that Vigil sees.
             // SAFETY: the environment AttachCurrentThread gave this thread.
             bootstrap::load_classes_as_the_game_does(&unsafe { game(real) });

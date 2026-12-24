@@ -15,14 +15,20 @@ pub mod flat;
 pub mod font;
 pub mod gallery;
 pub mod gfx;
+#[cfg(windows)]
 pub mod gl;
+#[cfg(windows)]
 pub mod gl1;
+#[cfg(windows)]
 pub mod gl3;
 pub mod icons;
 pub mod png;
 pub mod soft;
 pub mod sound;
+#[cfg(windows)]
 pub mod stage;
+#[cfg_attr(not(windows), path = "elsewhere.rs")]
 pub mod sys;
 pub mod theme;
+pub mod truetype;
 pub mod widgets;
