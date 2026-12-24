@@ -125,8 +125,10 @@ computers do not have yet.
 
 **Linux, tried on 2026-12-24** on GitHub's computers with the code of 1.0-dev.49 and 50, as a mod, the whole of `play.py`: Fabric, NeoForge and Forge with 1.21.11,
 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and 1.8.9 with Forge and Fabric (`play_1_8_9.py`). The only thing that was wrong is the bot that bridges with jumps: in 5 of 24 games
-it was not noticed at all, in the others clearly. Each combination but 26.4 with NeoForge has noticed it at least once. That was the bot: its hand
-swung every 4 ticks without regard to the jump, and in one of four cases Vigil saw 2 blocks in every jump of a game instead of 3. Now it swings at the same places of each jump.
+it was not noticed at all, in the others clearly. Each combination but 26.4 with NeoForge has noticed it at least once. That was the bot, in two
+ways. Its hand swung every 4 ticks without regard to the jump, and in one of four cases Vigil saw 2 blocks in every jump instead of 3 (2 games). And it stood for a single
+tick between two jumps, which the other client sometimes never hears of: it then sees one flight of 120 ticks (3 games). Now each jump has its three swings at the same
+places, and the bot stands for two ticks: noticed in 54 of 54 rounds. A real player who jumps on without a pause can still look like one long flight; the checks were not changed.
 
 * **Vulkan**: 26.4 with NeoForge and 26.4.1 with all three loaders, drawn by a driver without a graphics card (`tests/real-game/README.md`). The menu, the alerts and the highlight look
   as with OpenGL. 26.2 and 26.3 do not take such a driver.

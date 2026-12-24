@@ -183,7 +183,6 @@ public final class Driver {
         double close = Double.parseDouble(v.getOrDefault("near", "2.4")), far = Double.parseDouble(v.getOrDefault("far", "2.9"));
         int stab = Integer.parseInt(v.getOrDefault("stab", "0"));
         boolean block = v.containsKey("block");
-        int phase = Integer.parseInt(v.getOrDefault("phase", "2"));
         Object hand = Names.of("net.minecraft.world.InteractionHand", "MAIN_HAND");
         int[] next = {5}, air = {0}, hits = {0}, late = {0}, frames = {1000}, last = {0};
         boolean[] stepped = {false};
@@ -321,7 +320,7 @@ public final class Driver {
                             boolean stands = (Boolean) Names.call(me, "onGround");
                             key("jump", stands && air[0] == 0);
                             air[0] = stands ? 0 : air[0] + 1;
-                            swing = air[0] % 4 == phase && air[0] > 0 && air[0] < 12;
+                            swing = air[0] % 4 == 2 && air[0] < 12;
                         }
                         case "edges" -> {
                             pitch = 80;
