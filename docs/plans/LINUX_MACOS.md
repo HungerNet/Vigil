@@ -123,7 +123,23 @@ bridges with jumps was not noticed, at 30 frames a second.
 The library is built on Ubuntu 22.04 and asks for nothing newer than GLIBC 2.35; Validate checks that. Built on GitHub's newest it would ask for 2.43, which most
 computers do not have yet.
 
-**X6, what GitHub's Macs can show** (2026-12-24, 26.4.1 with Fabric on Apple silicon): Vigil starts, finds every class and member, draws through the game, suggests
-`/vigil`, notices a task that the game threw away, and stops with the game. They cannot show how it looks. Their graphics card is a virtual one, and there the
-game does not draw its own interface right either: without Vigil an open chest, the hotbar and the crosshair are missing from the picture. With Vigil there are torn triangles
-instead. So nothing is said about real Macs until a person with one has looked.
+**Linux, tried on 2026-12-24** on GitHub's computers with the code of 1.0-dev.49 and 50, as a mod, the whole of `play.py`: Fabric, NeoForge and Forge with 1.21.11,
+26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and 1.8.9 with Forge and Fabric (`play_1_8_9.py`). The only thing that was wrong is the bot that bridges with jumps: in 5 of 24 games
+it was not noticed at all, in the others clearly. Each combination but 26.4 with NeoForge has noticed it at least once. Its hand swings every 4 ticks and a jump
+is about 12 long, so perhaps one game counts 3 blocks in every jump and another 2; nobody has looked closer.
+
+* **Vulkan**: 26.4 with NeoForge and 26.4.1 with all three loaders, drawn by a driver without a graphics card (`tests/real-game/README.md`). The menu, the alerts and the highlight look
+  as with OpenGL. 26.2 and 26.3 do not take such a driver.
+* **Wayland**, in the compositor sway: 1.21.11, 26.3 and 26.4.1 in a window of Wayland's own; keys, text and clicks arrive. 26.2 took X11 there.
+* **Memory** (`--long`), outside of Java: 26.4.1 with NeoForge and OpenGL, 20 minutes: 325 MB after 11 and after 20. With Forge and Vulkan, 15 minutes: 288 MB from the 6th to the 9th,
+  then one step to 298, which stayed. The game without Vigil has no such step. Nothing grows steadily; where the step comes from is not known.
+
+**X6, what GitHub's Macs can show** (2026-12-24, Apple silicon): Vigil starts, finds every class and member, draws through the game, suggests `/vigil`, notices a task that the
+game threw away, and stops with the game (26.4.1 with Fabric and NeoForge, 26.4 with NeoForge).
+
+* Their graphics card is a virtual one, and with it the game's own interface is torn as well as Vigil's. With a driver that needs no card (Mesa's lavapipe, from
+  Homebrew) both are whole: the menu, the search, chests, the hotbar. So the tearing is that card's.
+* 1.21.11 does not start there: it asks for OpenGL, and that card has none. 26.1.2 knows no Vulkan either.
+* **Open**: after Vigil's menu was open, typed text and Enter did not arrive in 4 of 5 games, neither in the menu's search nor in the chat, so `/vigil` did not open it.
+  Before the menu was open they arrived. Whether the same happens in a game without Vigil is not known yet.
+* A real graphics card of Apple's, and an Intel Mac, have not shown anything yet: the one game on an Intel Mac ended while it opened its window. A person with a Mac has to look.

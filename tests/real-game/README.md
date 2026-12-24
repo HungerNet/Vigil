@@ -46,6 +46,10 @@ its alerts, the menu. After each round it asks both games for the memory outside
 handles; the second game, without Vigil, shows what the game itself does. From the middle to the end none of the three may grow.
 (2026-12-23, drawn with OpenGL: at most 0.5 MB in 1.21.11, 26.1.2, 26.4 and 26.4.1, and not one object. The world stays the same all the time.)
 
+Vulkan without a graphics card (26.4 and later; 26.2 and 26.3 have Vulkan, but no such switch): `preferredGraphicsBackend:"vulkan"` in the game's options, a software driver such as Mesa's lavapipe
+(`VK_DRIVER_FILES`), and `JAVA_TOOL_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=1`: without that the game passes over such a driver and quietly takes
+OpenGL. The game's log says which it took ("Using graphics backend").
+
 `--game-input` takes keys, text and the mouse from the game instead of the window ([LINUX_MACOS.md](../../docs/plans/LINUX_MACOS.md), X3), as it is where
 Vigil has no hook of the window; 1.21.11 and later. The menu opens with F9 then, for what is typed in the chat goes to the game alone. No recording either.
 

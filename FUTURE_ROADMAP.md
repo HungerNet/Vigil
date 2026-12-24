@@ -40,6 +40,8 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
 * **A server profile** adds what one server has: how to tell a lobby, a match and its end; teams; chat; commands; extras. The first one is Hypixel's, with
   everything there is today: match briefing, `/who`, `/wdr`, nicks and the denickers, party detectors, Fast Buy.
 * A page or setting that only works with a profile is shown only while it is active. No feature is lost.
+* Until then such settings say what they need. The number denicker and its Bordic key work only on Hypixel (its nicks, its Bed Wars messages, its lifetime
+  counters), in every version of Minecraft; the settings do not say so today.
 * "Run outside Hypixel" goes away: Vigil runs everywhere.
 * Which servers get a profile next is decided by what is played.
 
