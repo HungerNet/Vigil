@@ -7,7 +7,7 @@ use vigil_formats::trace::Trace;
 
 use crate::engine::Engine;
 use crate::evidence::Text;
-use crate::rules::{Game, Rules};
+use crate::rules::{Combat, Game, Rules};
 use crate::types::WorldFrame;
 
 /// `summarize`: per player, keyed by name. Of several records with one name the last keeps it; the others get their record's key beside it.
@@ -59,7 +59,8 @@ pub fn replay_trace(engine: &mut Engine, trace: &Trace, trial_alerts: bool) -> R
             Game::of_version(version).ok_or("recorded in a version of Minecraft that this Vigil does not know")?
         }
     };
-    engine.set_rules(Rules { game, trial_alerts });
+    let combat = if trace.header.modern_combat { Combat::Modern } else { Combat::OneEight };
+    engine.set_rules(Rules { game, trial_alerts, combat });
     if let Some(first) = trace.frames.first() {
         engine.reset_session(first.time_ms);
     }

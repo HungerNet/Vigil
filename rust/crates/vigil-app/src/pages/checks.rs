@@ -82,7 +82,22 @@ fn on_edited(ctx: &mut Ctx<'_>, c: &Check, key: &str) {
 /// In a version that is not the one the checks were made for: what this check does there, and why. Returns the next card's y.
 fn standing_card(ctx: &mut Ctx<'_>, c: &Check, x: f32, y: f32, w: f32) -> f32 {
     let version = ctx.e.rules().game.version();
-    let Standing::Trial(why) = c.base.standing else { return y };
+    let why = match c.base.standing {
+        Standing::On => return y,
+        Standing::Off(why) => {
+            let body = format!(
+                "{why} So this check does not run with modern combat rules. Settings \u{203a} General says which rules are used."
+            );
+            let t = ctx.ui.th();
+            let lines = ctx.ui.fonts.wrap(&ty::SMALL, &body, w - 44.0).len() as f32;
+            let rc = Rect::new(x, y, w, 62.0 + lines * (lh(ctx.ui, ty::SMALL) + 2.0));
+            let cy = section_card(ctx.ui, rc, "NOT USED HERE", &format!("Minecraft {version}"));
+            let ui = &mut *ctx.ui;
+            ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 22.0, cy, rc.w - 44.0, &body, t.text_muted, 2.0, 0);
+            return y + rc.h + 14.0;
+        }
+        Standing::Trial(why) => why,
+    };
     let body = format!(
         "{why} Until recordings of honest play confirm its limits in {version}, this check writes down what it finds, but it does not \
          alert and does not make a player look suspicious."
@@ -225,15 +240,17 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             let det = session_detections(e.session(), c.base.index);
             let mut name_w = row.w - 120.0;
             let version = e.rules().game.version();
-            match c.base.standing {
-                Standing::On => {}
-                Standing::Trial(why) => {
-                    let cw = chip_width(ui, "Trial");
-                    let x = row.x + 56.0 + tw(ui, ty::BODY_STRONG, c.base.name) + 8.0;
-                    let at = Rect::new(x, row.y + 11.0, cw, 18.0);
-                    chip(ui, at, "Trial", t.text_muted, false);
-                    ui.tooltip(mix_id(rid, 7), &at, format!("On trial in {version}: it collects evidence. {why}"));
-                }
+            let mark = match c.base.standing {
+                Standing::On => None,
+                Standing::Trial(why) => Some(("Trial", format!("On trial in {version}: it collects evidence. {why}"))),
+                Standing::Off(why) => Some(("Not used", format!("It does not run with modern combat rules. {why}"))),
+            };
+            if let Some((label, tip)) = mark {
+                let cw = chip_width(ui, label);
+                let x = row.x + 56.0 + tw(ui, ty::BODY_STRONG, c.base.name) + 8.0;
+                let at = Rect::new(x, row.y + 11.0, cw, 18.0);
+                chip(ui, at, label, t.text_muted, false);
+                ui.tooltip(mix_id(rid, 7), &at, tip);
             }
             if ev > 0 {
                 let n = if ev > 999 { "999+".to_string() } else { ev.to_string() };

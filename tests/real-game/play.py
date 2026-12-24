@@ -463,8 +463,10 @@ class Play:
         for name, bot, wanted, apart, seconds, before in [
             ("aura", "aura", "killaura", 2, 6, []),
             ("snap", "snap", "killaura", 2, 10, []),
-            ("clicker", "clicker", "autoclicker", 2, 14, []),
-            ("autoblock", "autoblock", "autoblock", 2, 8, ["item replace entity Dev2 weapon.offhand with minecraft:shield"]),
+            # (Clicking is judged only where there is no pause between attacks, as on a server with 1.8's combat.)
+            ("clicker", "clicker", "autoclicker", 2, 14, ["attribute Dev1 minecraft:attack_speed base set 1024"]),
+            ("autoblock", "autoblock", "autoblock", 2, 8, ["attribute Dev1 minecraft:attack_speed base set 4",
+                                                          "item replace entity Dev2 weapon.offhand with minecraft:shield"]),
             # (A client is not told that somebody resists knockback: what it sees is what it would see of the cheat.)
             ("velocity", "legit", "velocity", 2, 10, ["item replace entity Dev2 weapon.offhand with minecraft:air",
                                                        "attribute Dev2 minecraft:knockback_resistance base set 1"]),
@@ -494,6 +496,8 @@ class Play:
             if name == "speed":
                 self.place(4)
                 self.shot("highlight")
+        rules = [x.split("combat rules: ")[1].strip() for x in self.log("runtime.log").splitlines() if "combat rules: " in x]
+        self.check([x.split()[0] for x in rules] == ["Modern", "1.8", "Modern"], f"the combat rules follow the server: {'; '.join(rules)}")
         found = [x.split("highlight: ")[1] for x in self.log("runtime.log").splitlines() if "highlight: " in x]
         numbers = found[-1].split(" of ") if found else ["", "?"]
         self.check(numbers[0] == numbers[1], f"the highlight finds {found[-1] if found else 'nothing'} (highlight.png shows it)")

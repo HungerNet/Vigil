@@ -1,13 +1,13 @@
 # After the current roadmap
 
-What comes once the steps of [ROADMAP.md](ROADMAP.md) are done. Agreed in outline on 2026-12-24. Nothing here is built yet, and each part gets a plan of its
-own before it is.
+What comes once the steps of [ROADMAP.md](ROADMAP.md) are done. Agreed in outline on 2026-12-24. What is begun is on a branch of its own and
+comes after the current roadmap.
 
 | # | Part | Needs |
 |---|---|---|
-| 1 | Combat rules: Automatic, 1.8 or Modern | recorded matches (below) |
+| 1 | Combat rules: Automatic, 1.8 or Modern | begun: branch `next-combat`; its limits need recorded matches (below) |
 | 2 | Vigil for every server; Hypixel as one server profile | 1 |
-| 3 | Better evidence for the checks there are | 1 |
+| 3 | Better evidence for the checks there are | 1; who hit whom is on `next-combat` |
 | 4 | New checks for modern combat | 1, 3 |
 | 5 | New checks for 1.8 combat | 3 |
 | 6 | No text is cut off without a way to read it | begun: branch `next-text` |
@@ -29,6 +29,8 @@ are two sets of rules instead of one for each version of Minecraft, and a settin
 * **Automatic** knows Hypixel. Elsewhere it goes by whether the server has taken away the pause between attacks, which 1.8-style servers usually do by
   a very high attack speed. **To be confirmed first**, in a recording from such a server.
 * Status says which rules are used and why.
+* **Built so far** (`next-combat`): the setting, Automatic, the line in Status, and that AutoClicker rests under modern rules. The setting is there from
+  1.21.11 on; 1.8.9 judges as before. Limits of their own, and what the older or newer version of an opponent changes, come next.
 * The same mixture exists in 1.8.9 today: opponents there may use a newer version. So this part improves 1.8.9 as well.
 
 **Modern Hypixel stays, on trial.** In that mode the checks collect evidence and do not alert. Three to five recorded matches decide: if honest players stay

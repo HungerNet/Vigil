@@ -307,6 +307,7 @@ net/minecraft/world/entity/ai/attributes/AttributeInstance cio net/minecraft/cla
   getValue ()D g method_6194
   hasModifier (Lnet/minecraft/resources/Identifier;)Z b method_6196
 net/minecraft/world/entity/ai/attributes/Attributes cis net/minecraft/class_5134
+  ATTACK_SPEED Lnet/minecraft/core/Holder; f field_23723
   ENTITY_INTERACTION_RANGE Lnet/minecraft/core/Holder; l field_47759
   GRAVITY Lnet/minecraft/core/Holder; p field_49078
   JUMP_STRENGTH Lnet/minecraft/core/Holder; q field_23728

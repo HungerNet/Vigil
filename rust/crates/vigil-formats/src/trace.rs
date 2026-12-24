@@ -21,6 +21,8 @@ pub struct TraceHeader {
     pub note: Text,
     /// The version of Minecraft, unless it is 1.8.9.
     pub game: Text,
+    /// Attacks were followed by a pause on that server, when the recording began.
+    pub modern_combat: bool,
 }
 
 impl Default for TraceHeader {
@@ -30,6 +32,7 @@ impl Default for TraceHeader {
             vigil: Text::new(),
             build: Text::new(),
             started_epoch_ms: 0.0,
+            modern_combat: false,
             note: Text::new(),
             game: Text::new(),
         }
@@ -355,6 +358,9 @@ pub fn header_line(h: &TraceHeader) -> Vec<u8> {
     if !h.game.is_empty() {
         j.set("game", Value::from(&h.game));
     }
+    if h.modern_combat {
+        j.set("modernCombat", Value::Bool(true));
+    }
     json::write(&j, -1)
 }
 
@@ -375,6 +381,7 @@ pub fn parse_header(line: &[u8]) -> Result<TraceHeader, String> {
         started_epoch_ms: j.get("started").as_number(),
         note: j.get("note").as_text(),
         game: j.get("game").as_text(),
+        modern_combat: j.get("modernCombat").as_bool(),
     })
 }
 
@@ -562,6 +569,10 @@ mod tests {
     #[test]
     fn refusals() {
         assert_eq!(parse_frame(br#"{"pl":[{"e":1}]}"#).unwrap_err(), "malformed player");
+        let modern = TraceHeader { game: b"26.4.1".to_vec(), modern_combat: true, ..TraceHeader::default() };
+        for header in [TraceHeader::default(), modern] {
+            assert_eq!(parse_header(&header_line(&header)), Ok(header));
+        }
         assert_eq!(parse_header(br#"{"kind":"vigil-trace","format":99}"#).unwrap_err(), "unsupported trace format 99");
         assert_eq!(read(b"").unwrap_err(), "empty trace");
         for wrong in ["1.6", "1.6,0.3,1.8,3,0.1,-1,0", "1.6,0.3,1.8,null,0.1,1,0", "1.6,0.3,1.8,3,0.1,1,0,-3"] {

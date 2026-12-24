@@ -106,6 +106,7 @@ bindings! {
     }
     c"net/minecraft/world/entity/ai/attributes/Attributes" {
         value movement_speed = c"MOVEMENT_SPEED" c"Lnet/minecraft/core/Holder;";
+        value attack_speed = c"ATTACK_SPEED" c"Lnet/minecraft/core/Holder;";
     }
     c"net/minecraft/world/entity/ai/attributes/AttributeInstance" {
         method attribute_value = c"getValue" c"()D";
@@ -292,6 +293,7 @@ pub struct Reader {
     seen: std::collections::HashSet<i32>,
     spawns: Vec<i32>,
     bodies: Vec<(i32, Body)>,
+    attack_speed: Option<f64>,
     /// By the block's place: what is there, and since which tick that is known.
     around: HashMap<(i32, i32, i32), (i32, i64)>,
     /// By the registry's number: the number the checks know.
@@ -321,6 +323,7 @@ impl Reader {
             seen: std::collections::HashSet::new(),
             spawns: Vec::new(),
             bodies: Vec::new(),
+            attack_speed: None,
             around: HashMap::new(),
             items: HashMap::new(),
             blocks: HashMap::new(),
@@ -348,6 +351,11 @@ impl Reader {
     /// The bodies of the players of the last frame.
     pub fn take_bodies(&mut self) -> Vec<(i32, Body)> {
         std::mem::take(&mut self.bodies)
+    }
+
+    /// Of this player, with what they hold, as of the last frame; nothing if the game did not say.
+    pub fn attack_speed(&self) -> Option<f64> {
+        self.attack_speed
     }
 
     fn resolve(&mut self, env: &dyn Jni) -> bool {
@@ -742,6 +750,20 @@ impl Reader {
         }
     }
 
+    fn attack_speed_of(&self, env: &dyn Jni, e: Obj) -> Option<f64> {
+        let d = &self.ids;
+        if [d.attack_speed.is_null(), d.attribute.is_null(), d.attribute_value.is_null()].contains(&true) {
+            return None;
+        }
+        let speed = object(env, e, d.attribute, &[Arg::L(d.attack_speed)]);
+        if speed.is_null() {
+            return None;
+        }
+        let value = env.call_double_method(speed, d.attribute_value, &[]);
+        env.delete_local_ref(speed);
+        (!jni_failed(env) && value > 0.0).then_some(value)
+    }
+
     fn surroundings(&mut self, env: &dyn Jni, level: Obj, f: &mut PlayerFrame) {
         let [x, y, z] = f.pos;
         f.in_web = rules::is_web(self.block_at(env, level, [x, y, z]));
@@ -947,6 +969,7 @@ impl Reader {
         (out.tick, out.skipped_ticks) = (self.tick, passed - 1);
         out.players.clear();
         self.bodies.clear();
+        self.attack_speed = self.attack_speed_of(env, me);
         if self.tick - self.local_team_at >= 40 {
             self.local_team_at = self.tick;
             self.local_team = self.team(env, me);

@@ -225,6 +225,9 @@ pub struct RuntimeStatus {
     pub menu_host: bool,
     pub world_hook: bool,
     pub world_hook_wanted: bool,
+    /// Which combat rules are used, and why; empty in 1.8.9, where there is no choice.
+    pub combat: String,
+    pub combat_why: String,
     pub sampler_resolved: bool,
     pub signals: Vec<SignalStatus>,
     pub hypixel: bool,
@@ -468,6 +471,9 @@ fn read_status(r: &mut Reader<'_>) -> Result<RuntimeStatus, Bad> {
         let loader = r.i32()?;
         s.place.loader = *Loader::ALL.get(usize::try_from(loader).map_err(|_| Bad)?).ok_or(Bad)?;
         s.place.minecraft = r.string()?;
+        if !r.done() {
+            (s.combat, s.combat_why) = (r.string()?, r.string()?);
+        }
     }
     Ok(s)
 }

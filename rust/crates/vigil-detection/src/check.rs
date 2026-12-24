@@ -220,6 +220,10 @@ impl CheckBase {
     pub fn enabled(&self, c: &EngineConfig) -> bool {
         self.enabled != NO_PARAM && c.b(self.enabled)
     }
+    /// Whether it judges anyone: switched on, and of use where people fight like here.
+    pub fn runs(&self, c: &EngineConfig) -> bool {
+        self.enabled(c) && !matches!(self.standing, Standing::Off(_))
+    }
     pub fn debug(&self, c: &EngineConfig) -> bool {
         self.debug != NO_PARAM && c.b(self.debug)
     }

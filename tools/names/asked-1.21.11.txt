@@ -119,6 +119,7 @@ net/minecraft/core/component/DataComponentGetter
   get (Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object;
 net/minecraft/world/entity/ai/attributes/Attributes
   MOVEMENT_SPEED Lnet/minecraft/core/Holder;
+  ATTACK_SPEED Lnet/minecraft/core/Holder;
   JUMP_STRENGTH Lnet/minecraft/core/Holder;
   GRAVITY Lnet/minecraft/core/Holder;
   STEP_HEIGHT Lnet/minecraft/core/Holder;

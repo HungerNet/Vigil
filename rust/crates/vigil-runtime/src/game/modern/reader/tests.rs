@@ -266,10 +266,17 @@ fn ticks_worlds_and_what_is_smoothed() {
         let mut reader = new_reader();
         assert!(sample(&mut reader, &w).is_some());
         assert!(sample(&mut reader, &w).is_none(), "the same tick");
+        assert_eq!(reader.attack_speed(), None, "this one says nothing about it");
+        let attacks = w.java.0.add(
+            "net/minecraft/world/entity/ai/attributes/AttributeInstance",
+            &[("getValue", V::D(1.6)), ("minecraft:sprinting", V::Z(false))],
+        );
+        w.java.0.set(w.me, "getAttribute", V::L(attacks));
         w.java.0.set(w.me, "tickCount", V::I(5));
         w.java.0.set(w.other, "lerpHeadSteps", V::I(0));
         let (frame, _) = sample(&mut reader, &w).unwrap();
         assert_eq!((frame.tick, frame.skipped_ticks, frame.players[1].yaw), (5, 3, 90.0), "the head has arrived");
+        assert_eq!(reader.attack_speed(), Some(1.6));
 
         // The last packet says something far from the player: a place it has left.
         w.java.0.set(w.other, "position", V::L(w.java.0.vec3([90.0, 65.0, 0.5])));

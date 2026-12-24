@@ -20,7 +20,7 @@ use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
 use vigil_detection::marks::Marks;
 use vigil_detection::matchtracker::{GamePhase, MatchTracker, game_phase_name, matches_game_end};
-use vigil_detection::rules::{Game, Rules};
+use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::session::TimelineKind;
 use vigil_detection::types::{GameContext, Vec3, mc};
 use vigil_formats::json::{self, Value};
@@ -635,6 +635,37 @@ fn autoclicker() {
     x.finish();
 }
 
+/// Even clicking is judged where every click hits fully, and not where each attack is followed by a pause.
+#[test]
+fn autoclicker_goes_by_the_servers_combat() {
+    for (game, combat, runs) in [
+        (Game::V1_8_9, Combat::OneEight, true),
+        (Game::V26_4_1, Combat::OneEight, true),
+        (Game::V26_4_1, Combat::Modern, false),
+    ] {
+        let mut w = World::new();
+        w.engine.set_rules(Rules { game, trial_alerts: true, combat });
+        observer(&mut w);
+        let bot = w.add(Sim::new(2, "Clicker"));
+        let (other, quick) = (w.add(Sim::new(3, "Dummy")), w.add(Sim::new(4, "Quick")));
+        w[other].set_pos(v3(0.0, 64.0, 3.0));
+        w[quick].set_pos(v3(100.0, 64.0, 0.0));
+        for i in 0..20 * 30 {
+            if i % 4 == 0 {
+                w[bot].swing();
+            }
+            if i % 3 == 0 && i < 60 {
+                w[quick].swing(); // the server passes on a swing every 3 ticks
+            }
+            w.frame();
+            w[bot].tick_animations();
+            w[quick].tick_animations();
+        }
+        assert_eq!(w.evidence(bot, "autoclicker") >= 3, runs, "{game:?} {combat:?}");
+        assert_eq!(w.evidence(bot, "autoclicker") > 0, runs, "{game:?} {combat:?}");
+    }
+}
+
 #[test]
 fn noslow() {
     let mut x = Expect::new("noslow");
@@ -753,7 +784,7 @@ fn run_into_hits_as(game: Game, pushed: bool, stands: i32, sees_one_in: i64, car
     let mut w = World::new();
     w.engine.set_careful(careful);
     w.sees_one_in = sees_one_in;
-    w.engine.set_rules(Rules { game, trial_alerts: true });
+    w.engine.set_rules(Rules { game, trial_alerts: true, ..Rules::default() });
     observer(&mut w);
     let a = w.add(Sim::new(2, "Hitter"));
     let v = w.add(Sim::new(3, "Runner"));
@@ -806,7 +837,7 @@ fn run_into_hits_as(game: Game, pushed: bool, stands: i32, sees_one_in: i64, car
 fn snap_onto_hits(game: Game, late: i32, sees_one_in: i64) -> (i32, i32) {
     let (mut w, a, v) = duel_world("Snapper", "Victim", false);
     w.sees_one_in = sees_one_in;
-    w.engine.set_rules(Rules { game, trial_alerts: true });
+    w.engine.set_rules(Rules { game, trial_alerts: true, ..Rules::default() });
     let place = w[v].pos();
     w[a].set_pos(place + v3(0.0, 0.0, -2.5));
     for i in 0..14 * 12 {

@@ -348,6 +348,7 @@ net/minecraft/world/entity/ai/attributes/AttributeInstance net/minecraft/world/e
   getValue ()D getValue getValue getValue getValue getValue
   hasModifier (Lnet/minecraft/resources/Identifier;)Z hasModifier hasModifier hasModifier hasModifier hasModifier
 net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/ai/attributes/Attributes
+  ATTACK_SPEED Lnet/minecraft/core/Holder; ATTACK_SPEED ATTACK_SPEED ATTACK_SPEED ATTACK_SPEED ATTACK_SPEED
   ENTITY_INTERACTION_RANGE Lnet/minecraft/core/Holder; ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE
   GRAVITY Lnet/minecraft/core/Holder; GRAVITY GRAVITY GRAVITY GRAVITY GRAVITY
   JUMP_STRENGTH Lnet/minecraft/core/Holder; JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH

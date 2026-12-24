@@ -242,7 +242,7 @@ impl Engine {
         }
         self.rules = rules;
         for c in &mut self.checks {
-            c.base.standing = rules.game.standing(c.base.id);
+            c.base.standing = rules.game.standing_with(c.base.id, rules.combat);
             for i in &mut c.base.indicators {
                 i.unavailable = rules.game.missing(c.base.id, i.id);
             }
@@ -1017,7 +1017,7 @@ impl Engine {
                 let mut states = self.take_states(id);
                 for i in 0..self.checks.len() {
                     let c = &self.checks[i];
-                    if !c.base.enabled(&self.config) {
+                    if !c.base.runs(&self.config) {
                         continue;
                     }
                     if c.base.sampling_on(&self.config) && c.imp.supports_tick_sampling() {
@@ -1110,7 +1110,7 @@ impl Engine {
             let mut att_states = self.take_states(ev.attacker);
             let mut vic_states = self.take_states(ev.victim);
             for i in 0..self.checks.len() {
-                if !self.checks[i].base.enabled(&self.config) {
+                if !self.checks[i].base.runs(&self.config) {
                     continue;
                 }
                 if judge_attacker {
