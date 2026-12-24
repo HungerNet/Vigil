@@ -57,7 +57,6 @@ a deliberate, reviewed change measured against the frozen references.
 | Diagnostics keeps the row label *Engine view* ("direct · N reads") | The label is in every frozen page capture | The next deliberate refresh of the page references |
 | `--self-check` passes a runtime with this build's version and build but other bytes | CI compares the hash with the DLL it built, and the extraction verifies the hash at run time | — |
 | Rust's `std` adds imports to `Vigil.dll` (`bcryptprimitives.dll`, `api-ms-win-core-synch-l1-2-0.dll`, a few of `ntdll`) | What any Rust code in a DLL brings; recorded by `runtime_perf` | — |
-| Files are stored with mixed line endings | Every reader strips `\r` | `* text=auto` and one renormalizing commit |
 | Immediate-mode layout uses hand-tuned constants per page; focus order follows drawing order | Matches reading order on every page today | Row/column helpers if pages keep growing |
 | Fonts embedded as four static faces (~1.6 MB) | GDI renders static faces reliably. Tried on 2026-12-24: files without what Vigil never reads save 0.6 MB, but GDI then draws text a little differently (295 of 300 captures), and the frozen tapes hold the files' sizes | — |
 | No code signing | No certificate | Sign releases when one is available; SHA256SUMS meanwhile |

@@ -23,7 +23,7 @@ sees changes in any of them.
 | T2 | **Done 2026-12-24**: comments that name a plan's paragraph or "the C++ engine" say today's reason itself. C++ is named where its results are the contract: orders, arithmetic, number texts, frozen references | A script takes the comments out of every file before and after: the same code in all 189 | none |
 | T3 | **Done 2026-12-24**: `vigil-ffi` goes (below) | Tapes, old and new | the largest |
 | T4 | **Done 2026-12-24**: the five large files by what they do: a page's parts, a widget's kinds | Pictures of every page, the tapes | small |
-| T5 | One wording of suspicion instead of two; one style of line ends (`.gitattributes`) | Pictures reviewed; a commit of only line ends, named in `.git-blame-ignore-revs` | small |
+| T5 | **Done 2026-12-24**: one wording of suspicion for the chat and the menu (`vigil-app/src/language.rs`); one style of line ends (`.gitattributes`). A branch from before merges with `git merge -X renormalize` | Pictures of every page, the tapes, the frozen chat lines; a commit of only line ends, named in `.git-blame-ignore-revs` | small |
 | T6 | The crates into folders `core`, `game`, `platform`, `ui`, `app` | The tests | merges |
 
 **T6 is a question, not a plan.** The crates have good names already, and moving 200 files breaks every open branch and the history of
