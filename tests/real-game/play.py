@@ -467,6 +467,9 @@ class Play:
             print(f"  {(time.monotonic() - began) / 60:5.1f} min  with Vigil {with_[0] / 1024:.1f} MB, {with_[1]} objects, {with_[2]} handles"
                   f"  |  without {without[0] / 1024:.1f} MB, {without[1]} objects, {without[2]} handles", flush=True)
         # (Whatever is made at the first use is there after a third of the time.)
+        for line in self.log("runtime.log").splitlines():
+            if "time per frame" in line:
+                print("  " + line)
         third = len(rows) // 3
         if not third:
             return self.check(False, "long enough to say something")
@@ -551,6 +554,8 @@ def main() -> int:
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "velocity")}}
     extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
+    if args.long:
+        extra["VIGIL_TIME_FRAMES"] = "1"
     if args.game_input:
         extra["VIGIL_INPUT_FROM_GAME"] = "1"
     if args.game_input or sys.platform != "win32":

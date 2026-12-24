@@ -353,6 +353,7 @@ def main() -> int:
     for a in ("--to", "--work", "--java"):
         ap.add_argument(a, type=Path, required=True)
     ap.add_argument("--forge", action="store_true")
+    ap.add_argument("--time", action="store_true", help="how long Vigil works in each frame; no recording, which takes time itself")
     ap.add_argument("--without", action="store_true", help="only the game, without Vigil: does it end by itself?")
     ap.add_argument("--now", action="store_true", help="also while somebody uses the computer")
     args = ap.parse_args()
@@ -373,7 +374,7 @@ def main() -> int:
     t = Test(work)
     t.data.mkdir()
     settings = {"general.anyServer": True, "identity.skinDenick": False, "ui.menuKey": MENU_KEY, "highlight.enabled": True,
-                "data.journal": True, "diagnostics.recordTape": True,
+                "data.journal": True, "diagnostics.recordTape": not args.time,
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "noslow", "speed")}}
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
@@ -381,6 +382,8 @@ def main() -> int:
     if args.mod:
         (work / "game" / "mods").mkdir(parents=True)
         shutil.copy(args.mod, work / "game" / "mods")
+    if args.time:
+        os.environ["VIGIL_TIME_FRAMES"] = "1"
     server = Server()
     game = start_game(files, args.java, work / "game", server.port, t.data)
     try:
@@ -392,6 +395,9 @@ def main() -> int:
             windows.picture(window, work / "failed.png")
     finally:
         game.kill()
+    for line in t.log("runtime.log").splitlines():
+        if "time per frame" in line:
+            print(line)
     print(f"{t.wrong} problems; {windows.memory_used()} MB at most (one program, all)")
     return 1 if t.wrong else 0
 
