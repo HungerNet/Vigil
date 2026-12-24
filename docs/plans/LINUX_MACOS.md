@@ -33,7 +33,23 @@ system. What is written for step 8 (the game draws Vigil's picture) and step 7 (
 `GuiEventListener`'s eight methods for keys and the mouse are the same, name and type, in 1.21.11 and in all five 26 versions.
 
 **So the versions are those the game can draw in**: 1.21.11 and later. 1.21.11 has the same kind of renderer as 26.1.2, only that some of its classes are called otherwise
-(`tools/names/changed-26.txt`). 1.8.9 draws with OpenGL alone and gives no input of its own; it is planned, with a plan of its own.
+(`tools/names/changed-26.txt`). 1.8.9 goes its own way (below).
+
+## Minecraft 1.8.9
+
+It draws with OpenGL and knows nothing of pictures that others hand it, and the window belongs to LWJGL 2. So here Vigil's own classes stand where the
+game calls them anyway (`game/hookless.rs`), for its mod with Forge:
+
+| What | How |
+|---|---|
+| The picture | `VigilNotes` takes the place of the game's notes about achievements, the last thing that the game draws in a frame. Vigil draws after them with OpenGL, into the framebuffer that the game has bound; its functions come from the library that the game has loaded (`vigil-ui/src/sys/opengl.rs`) |
+| Keys while no menu is open | `Keyboard.isKeyDown` of LWJGL 2, once in each client step |
+| Input of the menu | `VigilOldInputScreen`: the game asks its open screen to look at each thing that the keyboard and the mouse did |
+| `/vigil` | `VigilOldChatScreen`, instead of the game's chat |
+| Fast Buy | `VigilOldShopScreen`, instead of the shop's chest |
+
+A screen of the game's is replaced only if it is just that one, never one of another mod's. On Windows nothing changes: there Vigil has its hooks.
+On macOS nobody has tried 1.8.9; Vigil says there that it needs a later version.
 
 ## What it does not give
 

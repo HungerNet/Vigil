@@ -1,7 +1,7 @@
 //! `src/game/mc.{h,cpp}`: member resolution by MCP and obfuscated names, chat output, sounds and screens. In a 1.21.11 the calls that ask or
 //! tell the game something go to [`modern`].
 
-use super::bytecode::{VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN};
+use super::bytecode::{VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_OLD_INPUT_SCREEN};
 use super::class_finder::find_class;
 use super::jvm::{globals, jstring_to_utf8};
 use super::modern::client::Client;
@@ -119,7 +119,9 @@ pub fn offer_command(env: &dyn Jni, mc: Obj) {
 
 /// The menu's screen: its class's name, and the class as Java has it.
 fn menu_screen_class() -> (&'static CStr, &'static str, &'static [u8]) {
-    if input::from_the_game() {
+    if input::from_the_game() && !names::is_modern() {
+        (c"VigilOldInputScreen", "VigilOldInputScreen", VIGIL_OLD_INPUT_SCREEN)
+    } else if input::from_the_game() {
         (c"VigilInputScreen", "VigilInputScreen", VIGIL_INPUT_SCREEN)
     } else if names::is_modern() {
         (c"VigilModernScreen", "VigilModernScreen", VIGIL_MODERN_SCREEN)

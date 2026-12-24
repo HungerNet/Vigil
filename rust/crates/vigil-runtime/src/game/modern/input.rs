@@ -6,6 +6,7 @@
 use super::ids::{Find, asked, bindings, int, object, static_yes};
 use crate::game::bootstrap::define_class;
 use crate::game::bytecode::VIGIL_CHAT_SCREEN;
+use crate::game::hookless::{self, Lwjgl};
 use crate::game::jvm::globals;
 use crate::game::sampler::BindingReport;
 use crate::log;
@@ -69,8 +70,7 @@ pub fn from_the_game() -> bool {
     static WANTED: OnceLock<bool> = OnceLock::new();
     let set = |name| std::env::var_os(name).is_some();
     // (A recording has the window's messages.)
-    names::is_modern()
-        && !record::replaying()
+    !record::replaying()
         && *WANTED.get_or_init(|| cfg!(not(windows)) || set("VIGIL_DATA_DIR") && set("VIGIL_INPUT_FROM_GAME"))
 }
 
@@ -163,12 +163,18 @@ fn has_sdl(game: Game) -> bool {
 
 /// Windows' number of the game's key; 0: one that Vigil does not know.
 fn windows_key(game: Game, key: i32) -> i32 {
+    if game == Game::V1_8_9 {
+        return hookless::windows_key(key);
+    }
     let first = |k: &(i32, i32, i32, i32)| if has_sdl(game) { k.2 } else { k.1 };
     KEYS.iter().find(|k| (first(k)..first(k) + k.3).contains(&key)).map_or(0, |k| k.0 + key - first(k))
 }
 
 /// The game's number of the key that has this one on Windows.
 fn games_key(game: Game, vk: i32) -> Option<i32> {
+    if game == Game::V1_8_9 {
+        return hookless::lwjgl_key(vk);
+    }
     let known = KEYS.iter().find(|k| (k.0..k.0 + k.3).contains(&vk))?;
     Some(vk - known.0 + if has_sdl(game) { known.2 } else { known.1 })
 }
@@ -193,6 +199,9 @@ fn character(vk: i32, ctrl: bool) -> Option<u32> {
 #[derive(Debug, Default)]
 pub struct Keyboard {
     ids: Ids,
+    /// In 1.8.9, instead of the ids.
+    old: Option<Lwjgl>,
+    old_chat: Option<hookless::Chat>,
     looked_up: bool,
     /// Windows' numbers of the keys that were down.
     down: Vec<i32>,
@@ -208,14 +217,22 @@ pub struct Keyboard {
 
 impl Keyboard {
     /// On the game's thread, before the first frame.
-    pub fn begin(&mut self, env: &dyn Jni, find: Find) {
+    pub fn begin(&mut self, env: &dyn Jni, find: Find, mc: Obj) {
         if std::mem::replace(&mut self.looked_up, true) {
             self.ready = true;
             return;
         }
-        let mut report = BindingReport::default();
-        self.ids = Ids::find(env, find, &mut report);
-        for note in &report.notes {
+        let notes: Vec<String> = if names::is_modern() {
+            let mut report = BindingReport::default();
+            self.ids = Ids::find(env, find, &mut report);
+            report.notes
+        } else {
+            let (old, missing) = Lwjgl::find(env, find, mc);
+            self.old = Some(old);
+            self.old_chat = Some(hookless::Chat::new(env, find, NATIVE_CHAT.load(Ordering::Acquire)));
+            missing.into_iter().map(String::from).collect()
+        };
+        for note in &notes {
             log::write(b"runtime", format!("input from the game: {note}").as_bytes());
         }
         record::stop("Vigil's input comes from the game");
@@ -224,6 +241,10 @@ impl Keyboard {
 
     /// The window's width and height in pixels.
     pub fn size(&mut self, env: &dyn Jni, mc: Obj) -> Option<(i32, i32)> {
+        if let Some(old) = &self.old {
+            self.unit = [1.0; 2]; // its screen tells pixels
+            return old.size(env, mc);
+        }
         let d = &self.ids;
         let window = object(env, mc, d.window, &[]);
         let ask = |m: Mid| int(env, window, m, &[]).filter(|v| *v > 0);
@@ -243,9 +264,12 @@ impl Keyboard {
             return Vec::new();
         }
         let d = &self.ids;
-        let window = if d.is_down.is_null() { object(env, mc, d.window, &[]) } else { Obj::NULL };
+        let window = if d.is_down.is_null() && self.old.is_none() { object(env, mc, d.window, &[]) } else { Obj::NULL };
         let is_down = |vk: &i32| {
             let Some(key) = games_key(names::game(), *vk) else { return false };
+            if let Some(old) = &self.old {
+                return old.is_down(env, key);
+            }
             if d.is_down.is_null() {
                 !window.is_null() && static_yes(env, d.keyboard, d.is_down_in, &[Arg::L(window), Arg::I(key)])
             } else {
@@ -297,6 +321,9 @@ impl Keyboard {
     /// Vigil's own chat in place of the game's, with what is `typed` in it so far (a local reference). Null: this is Vigil's already, or one of
     /// the game's or a mod's that is more than a chat.
     pub fn own_chat(&mut self, env: &dyn Jni, screen: Obj, typed: &[u8]) -> Obj {
+        if let Some(chat) = &mut self.old_chat {
+            return chat.own(env, screen, typed);
+        }
         let (chat, draft) = (self.ids.chat, self.ids.draft);
         if chat.is_null() || draft.is_null() || self.own_chat == Some(Obj::NULL) {
             return Obj::NULL;
@@ -372,7 +399,7 @@ mod tests {
         let mc = java.0.add("net/minecraft/client/Minecraft", &[("getWindow", V::L(window))]);
         let mut keyboard = Keyboard::default();
         for _ in 0..2 {
-            keyboard.begin(&java, |env, name| env.find_class(name));
+            keyboard.begin(&java, |env, name| env.find_class(name), mc);
         }
         assert_eq!(keyboard.size(&java, mc), Some((1920, 1080)));
         (java, keyboard, mc, window)

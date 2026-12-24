@@ -11,7 +11,7 @@
 
 use super::ids::{Find, bindings, int, keep, object, static_object, yes};
 use crate::game::sampler::BindingReport;
-use crate::game::{bootstrap, bytecode, jvm};
+use crate::game::{bootstrap, bytecode, hookless, jvm};
 use crate::{log, names, sys};
 use std::collections::{HashMap, VecDeque};
 use std::ffi::CStr;
@@ -100,7 +100,9 @@ const FRAMES_OPEN: u64 = 8;
 
 /// Whether the game draws Vigil's picture.
 static DRAWS: AtomicBool = AtomicBool::new(false);
-/// `VigilToasts.nativeDraw` (`sys/entries.rs`).
+/// Whether the game calls Vigil for every frame: it draws Vigil's picture, or is 1.8.9 and lets Vigil draw into its own.
+static CALLS: AtomicBool = AtomicBool::new(false);
+/// `VigilToasts.nativeDraw` and `VigilNotes.nativeDraw` (`sys/entries.rs`).
 static NATIVE_DRAW: AtomicUsize = AtomicUsize::new(0);
 static JOBS: Mutex<Vec<Job>> = Mutex::new(Vec::new());
 /// The game's own textures that Vigil shows (faces): their numbers, and their views as weak references. The game throws them away as it likes.
@@ -112,6 +114,10 @@ fn lock<T>(of: &'static Mutex<T>) -> MutexGuard<'static, T> {
 
 pub fn draws() -> bool {
     DRAWS.load(Ordering::Acquire)
+}
+
+pub fn calls() -> bool {
+    CALLS.load(Ordering::Acquire)
 }
 
 pub fn set_native(address: usize) {
@@ -158,13 +164,38 @@ impl Backend for Recorder {
     }
 }
 
+/// OpenGL into the picture that the game is making, which it shows in the window only later (1.8.9).
+struct IntoTheGames(Box<dyn Backend>);
+
+impl std::fmt::Debug for IntoTheGames {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("IntoTheGames")
+    }
+}
+
+impl Backend for IntoTheGames {
+    fn draw(&mut self, frame: &Frame<'_>) {
+        let Frame { width, height, list, textures, .. } = *frame;
+        self.0.draw(&Frame { width, height, to_window: false, list, textures });
+    }
+    fn release(&mut self, textures: &[TextureOp]) {
+        self.0.release(textures);
+    }
+}
+
 /// OpenGL or the game: known only once the game is there, and so chosen at the first frame.
 #[derive(Debug, Default)]
 struct Chosen(Option<Box<dyn Backend>>);
 
 impl Backend for Chosen {
     fn draw(&mut self, frame: &Frame<'_>) {
-        let choose = || -> Box<dyn Backend> { if draws() { Box::new(Recorder::new()) } else { usual_backend() } };
+        let choose = || -> Box<dyn Backend> {
+            match (draws(), calls()) {
+                (true, _) => Box::new(Recorder::new()),
+                (false, true) => Box::new(IntoTheGames(usual_backend())),
+                (false, false) => usual_backend(),
+            }
+        };
         self.0.get_or_insert_with(choose).draw(frame);
     }
     fn release(&mut self, textures: &[TextureOp]) {
@@ -248,7 +279,22 @@ fn wanted() -> bool {
 impl Picture {
     /// On the game's thread, before the first frame: finds out who draws, once.
     pub fn begin(&mut self, env: &dyn Jni, find: Find, mc: Obj) {
-        if std::mem::replace(&mut self.asked, true) || !names::is_modern() {
+        if std::mem::replace(&mut self.asked, true) {
+            return;
+        }
+        if !names::is_modern() {
+            if !record::replaying() && (cfg!(not(windows)) || wanted()) {
+                match hookless::draw_after_the_game(env, mc, NATIVE_DRAW.load(Ordering::Acquire)) {
+                    Ok(()) => {
+                        record::stop("the game calls Vigil for its picture");
+                        CALLS.store(true, Ordering::Release);
+                        log::write(b"runtime", b"Vigil draws into the game's picture, when the game has drawn its own");
+                    }
+                    Err(what) => {
+                        log::write(b"runtime", format!("Vigil cannot be seen in this game: {what}").as_bytes());
+                    }
+                }
+            }
             return;
         }
         // (What a recording is of was drawn with OpenGL, whatever this computer has.)
@@ -260,6 +306,7 @@ impl Picture {
                 // A tape has no place for it.
                 record::stop("the game draws Vigil's picture");
                 DRAWS.store(true, Ordering::Release);
+                CALLS.store(true, Ordering::Release);
                 log::write(b"runtime", b"the game draws Vigil's picture, together with its own interface");
             }
             Err(what) => {

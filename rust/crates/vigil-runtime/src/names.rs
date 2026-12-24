@@ -230,6 +230,9 @@ const ABOVE: &[(&str, &str)] = &[
     ),
     ("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "net/minecraft/client/gui/screens/Screen"),
     ("net/minecraft/client/gui/screens/ChatScreen", "net/minecraft/client/gui/screens/Screen"),
+    ("net/minecraft/client/gui/inventory/GuiChest", "net/minecraft/client/gui/inventory/GuiContainer"),
+    ("net/minecraft/client/gui/inventory/GuiContainer", "net/minecraft/client/gui/GuiScreen"),
+    ("net/minecraft/client/gui/GuiChat", "net/minecraft/client/gui/GuiScreen"),
     ("net/minecraft/client/gui/screens/Screen", "net/minecraft/client/gui/components/events/GuiEventListener"),
     ("net/minecraft/client/gui/render/state/GuiElementRenderState", "net/minecraft/client/gui/render/state/ScreenArea"),
 ];
@@ -834,7 +837,8 @@ mod tests {
     use super::*;
     use crate::game::bytecode::{
         VIGIL_CHAT_SCREEN, VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN,
-        VIGIL_MODERN_SCREEN, VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHOP_SCREEN, VIGIL_SHUTDOWN, VIGIL_TOASTS,
+        VIGIL_MODERN_SCREEN, VIGIL_NOTES, VIGIL_OLD_CHAT_SCREEN, VIGIL_OLD_INPUT_SCREEN, VIGIL_OLD_SHOP_SCREEN,
+        VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHOP_SCREEN, VIGIL_SHUTDOWN, VIGIL_TOASTS,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeSet;
@@ -1322,6 +1326,7 @@ mod tests {
         // authlib's GameProfile
         "getId", "getProperties",
         "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilShopScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
+        "VigilNotes", "VigilOldInputScreen", "VigilOldChatScreen", "VigilOldShopScreen", "nativeDraw",
         "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeChat", "nativeClientPump", "nativeInput", "nativeInstallRenderGlobal", "nativeShop", "nativeShutdown",
     ];
 
@@ -1333,6 +1338,10 @@ mod tests {
             offsets.push(at);
             at += match bytes[at] {
                 1 => 3 + u16_at(at + 1),
+                5 | 6 => {
+                    offsets.push(0); // these take two places
+                    9
+                }
                 7 | 8 => 3,
                 3 | 4 | 9..=12 => 5,
                 tag => panic!("{tag}"),
@@ -1405,6 +1414,35 @@ mod tests {
         let (classes, uses, _) = parts(&in_their_names(&vanilla, VIGIL_MENU_SCREEN).unwrap());
         assert_eq!(classes, ["VigilMenuScreen", "axu"].map(String::from).into());
         assert_eq!(uses, ["axu.<init> ()V".to_owned()].into());
+
+        // Where Vigil has no hook: each of them overrides methods, some of a class further up.
+        for (class, (v, f)) in [
+            (VIGIL_NOTES, (&["a ()V"][..], &["func_146254_a ()V"][..])),
+            (
+                VIGIL_OLD_INPUT_SCREEN,
+                (
+                    &["b ()V", "l ()V", "k ()V", "m ()V"],
+                    &["func_73866_w_ ()V", "func_146282_l ()V", "func_146274_d ()V", "func_146281_b ()V"],
+                ),
+            ),
+            (VIGIL_OLD_CHAT_SCREEN, (&["b (Ljava/lang/String;Z)V"], &["func_175281_b (Ljava/lang/String;Z)V"])),
+            (
+                VIGIL_OLD_SHOP_SCREEN,
+                (
+                    &["a (Lyg;III)V", "a (III)V", "b (III)V"],
+                    &[
+                        "func_146984_a (Lnet/minecraft/inventory/Slot;III)V",
+                        "func_73864_a (III)V",
+                        "func_146286_b (III)V",
+                    ],
+                ),
+            ),
+        ] {
+            let (classes, uses, methods) = parts(&in_their_names(&vanilla, class).unwrap());
+            assert!(classes.iter().chain(&uses).all(|t| !t.contains("net/minecraft")), "{classes:?} {uses:?}");
+            has(&methods, v);
+            has(&parts(&in_their_names(&forge, class).unwrap()).2, f);
+        }
 
         // The one for 1.21.11: it replaces a method of the game's, and calls one that an interface declares.
         for (naming, screen, component, literal, graphics, background) in [

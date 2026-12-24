@@ -2,6 +2,7 @@
 
 That screen has no window manager: the window that is to get a key or a click is put on top first, and is given the keyboard.
 """
+import ctypes
 import os
 import resource
 import subprocess
@@ -48,6 +49,27 @@ def game_window(process: int) -> int:
     if not found:
         raise RuntimeError("the game has no window")
     return int(found[-1])
+
+
+def window_called(name: str) -> int:
+    """0: none."""
+    found = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", name], capture_output=True, text=True).stdout.split()
+    return int(found[-1]) if found else 0
+
+
+def close(window: int) -> None:
+    """What a desktop sends for the X of a window (WM_DELETE_WINDOW)."""
+    x = ctypes.CDLL("libX11.so.6")
+    x.XOpenDisplay.restype = ctypes.c_void_p
+    x.XInternAtom.restype = ctypes.c_ulong
+    x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+    x.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.c_void_p]
+    x.XCloseDisplay.argtypes = [ctypes.c_void_p]
+    screen = x.XOpenDisplay(None)
+    # XClientMessageEvent: type, serial, send_event, display, window, message_type, format, five longs; an XEvent has 24.
+    event = (ctypes.c_long * 24)(33, 0, 1, 0, window, x.XInternAtom(screen, b"WM_PROTOCOLS", 0), 32, x.XInternAtom(screen, b"WM_DELETE_WINDOW", 0))
+    x.XSendEvent(screen, window, 0, 0, event)
+    x.XCloseDisplay(screen)
 
 
 def on_top(window: int) -> None:

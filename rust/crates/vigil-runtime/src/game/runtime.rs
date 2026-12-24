@@ -515,7 +515,7 @@ impl Host for Core {
             ..RuntimeStatus::default()
         };
         // The game itself calls Vigil: one place.
-        st.present_slots = if picture::draws() { 1 } else { self.env.present_hook_slots() };
+        st.present_slots = if picture::calls() { 1 } else { self.env.present_hook_slots() };
         st.present_hook = st.present_slots > 0;
         st.frames_per_second = self.frame_rate;
         st.input_hook = self.env.window_hook_active();
@@ -864,7 +864,7 @@ impl Runtime {
         c.in_pump = true;
         c.picture.begin(env, find_class, mc);
         if input::from_the_game() {
-            c.keyboard.begin(env, find_class);
+            c.keyboard.begin(env, find_class, mc);
         }
         c.pumps_in_window += 1;
         c.update_rates(now);

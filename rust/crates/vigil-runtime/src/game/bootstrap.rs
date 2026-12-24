@@ -386,9 +386,9 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
             missing = true;
         }
     }
-    if cfg!(not(windows)) && !missing && !record::replaying() && !names::is_modern() {
-        // Before that the game cannot draw Vigil's picture, and there is no other way here (docs/plans/LINUX_MACOS.md).
-        log::write(b"vigil", b"on this system Vigil needs Minecraft 1.21.11 or later");
+    if cfg!(target_os = "macos") && !missing && !record::replaying() && !names::is_modern() {
+        // Nobody has tried 1.8.9 there (docs/plans/LINUX_MACOS.md).
+        log::write(b"vigil", b"on macOS Vigil needs Minecraft 1.21.11 or later");
         missing = true;
     }
     if let Some(game) = names::other_game().filter(|_| !missing) {
