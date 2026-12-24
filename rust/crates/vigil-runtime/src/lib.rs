@@ -29,6 +29,7 @@ pub mod services_parity;
 pub mod start;
 pub mod support;
 pub mod sys;
+pub mod turns;
 pub mod ui_driver;
 pub mod ui_host;
 pub mod utilities;

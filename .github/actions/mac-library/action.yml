@@ -1,0 +1,69 @@
+name: macOS library and its tests
+description: What a Mac does for validate.yml, on either kind of Mac. The caller has checked out the repository and sets CRATES and MACOSX_DEPLOYMENT_TARGET.
+inputs:
+  version:
+    description: This build's version
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Rust toolchain (pinned by rust/rust-toolchain.toml)
+      working-directory: rust
+      shell: bash -e {0}
+      run: |
+        rustup toolchain install
+        rustup target add aarch64-apple-darwin x86_64-apple-darwin
+    - name: Tests
+      working-directory: rust
+      shell: bash -e {0}
+      run: |
+        # shellcheck disable=SC2086
+        cargo test --release --no-fail-fast $CRATES --lib --test '*'
+    - name: The library for both processors, with this build's version
+      working-directory: rust
+      env:
+        VIGIL_VERSION: ${{ inputs.version }}
+      shell: bash -e {0}
+      run: |
+        VIGIL_BUILD_ID="${GITHUB_SHA:0:10}.$(date -u +%Y%m%d%H%M%S)"
+        export VIGIL_BUILD_ID
+        for target in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release -p vigil-dll --target "$target"; done
+        mkdir -p "$GITHUB_WORKSPACE/library/symbols"
+        cd "$GITHUB_WORKSPACE/library"
+        lipo -create -output symbols/libvigil.dylib "$GITHUB_WORKSPACE"/rust/target/{aarch64,x86_64}-apple-darwin/release/libvigil_dll.dylib
+        strip -x -o libvigil.dylib symbols/libvigil.dylib
+        install_name_tool -id libVigil-mod.dylib libvigil.dylib
+        # Signed by nobody: Apple's processors load nothing that has no signature at all.
+        codesign --force --sign - libvigil.dylib
+        codesign --verify --strict libvigil.dylib
+        for processor in arm64 x86_64; do
+          lipo -thin "$processor" -output "$RUNNER_TEMP/one.dylib" libvigil.dylib
+          grep -qaF "$VIGIL_BUILD_ID" "$RUNNER_TEMP/one.dylib" || { echo "$processor: no build ID."; exit 1; }
+          nm -gU "$RUNNER_TEMP/one.dylib" | grep -q ' T _JNI_OnLoad$' || { echo "$processor: no JNI_OnLoad."; exit 1; }
+          others=$(otool -L "$RUNNER_TEMP/one.dylib" | tail -n +2 | grep -v -e libVigil-mod -e /usr/lib/ -e /System/Library/ || true)
+          test -z "$others" || { echo "$processor asks for: $others"; exit 1; }
+        done
+    - name: A Java that starts it
+      shell: bash -e {0}
+      run: python3 tools/ci/mod_checks.py loads --dylib library/libvigil.dylib --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
+    - name: The frozen recordings of 1.8.9 replay without a difference
+      shell: bash -e {0}
+      run: |
+        (cd rust && cargo build --release -p vigil-runtime --bin vigil-runtime-harness)
+        python3 tools/ci/runtime_parity.py replay --harness rust/target/release/vigil-runtime-harness --work "$RUNNER_TEMP/reference"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: vigil-mac
+        path: library/libvigil.dylib
+        if-no-files-found: error
+        retention-days: 14
+    - uses: actions/upload-artifact@v7
+      with:
+        name: vigil-mac-symbols
+        path: library/symbols/libvigil.dylib
+        if-no-files-found: error
+        retention-days: 90

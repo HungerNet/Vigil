@@ -4,7 +4,7 @@
 //! The C++ runtime was one object on the client thread (with a bootstrap thread that initialized it).
 //! Here it is a [`Runtime`] behind one lock: initialization holds it, and every entry from the game
 //! takes it without waiting (an entry that finds it held behaves as the C++ did before
-//! initialization). The interface's callbacks are answered by [`Core`], everything but the driver.
+//! initialization; in the newer versions it waits a moment for another thread). The interface's callbacks are answered by [`Core`], everything but the driver.
 
 use super::alerts::{alert_marks, build_alert_json, build_alert_legacy, chat_prefix, clicked_player};
 use super::chat::ChatReader;
@@ -39,6 +39,7 @@ use crate::registry::Settings;
 use crate::services::{DriverState, ServicesCaller, ServicesDriver};
 use crate::support::{SettingsSync, TraceWriter};
 use crate::sys::services::IdentityHooks;
+use crate::turns::Turns;
 use crate::ui_driver::{Cursor, EngineRef, UiDriver, UiState};
 use crate::ui_host::{Host, build_id, version};
 use crate::utilities::{self, ActivityKind};
@@ -47,7 +48,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use vigil_app::host::{
     EngineInfo, FaceTexture, HostState, InterfaceInfo, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
 };
@@ -162,13 +163,12 @@ pub fn lock() -> MutexGuard<'static, Option<Runtime>> {
     RUNTIME.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Runs `f` on the initialized runtime if it is free now (a game entry); None otherwise.
+static TURNS: Turns = Turns::new();
+
+/// Runs `f` on the initialized runtime if it is free now (a game entry); None otherwise. In the newer versions it waits a moment for another
+/// thread (`turns.rs`).
 pub fn with_runtime<R>(f: impl FnOnce(&mut Runtime) -> R) -> Option<R> {
-    let mut guard = match RUNTIME.try_lock() {
-        Ok(g) => g,
-        Err(TryLockError::Poisoned(p)) => p.into_inner(),
-        Err(TryLockError::WouldBlock) => return None,
-    };
+    let mut guard = TURNS.take(&RUNTIME, crate::sys::current_thread_id(), crate::names::is_modern())?;
     guard.as_mut().filter(|r| r.initialized).map(f)
 }
 
