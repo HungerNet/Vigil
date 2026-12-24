@@ -36,6 +36,10 @@ pub mod fail {
 
 const ATTEMPTS: i32 = 225;
 const RETRY_MS: u64 = 200;
+/// The attempts to find Minecraft's class after the game's thread has not come: both waits together are to end before Vigil.exe gives up (120 s).
+const ATTEMPTS_AFTER: i32 = 25;
+/// Set by [`wait_for_the_games_thread`].
+static THREAD_DID_NOT_COME: AtomicBool = AtomicBool::new(false);
 const JNI_OK: i32 = 0;
 const JNI_EDETACHED: i32 = -2;
 const JNI_VERSION_1_6: i32 = 0x0001_0006;
@@ -201,6 +205,7 @@ pub fn wait_for_the_games_thread(env: &dyn Jni, by_mod: bool) {
         }
         std::thread::sleep(std::time::Duration::from_millis(RETRY_MS));
     }
+    THREAD_DID_NOT_COME.store(true, Ordering::Relaxed);
 }
 
 /// Mods change a game's class when it is loaded, and some look for their own classes with the class loader of the thread that asked for it
@@ -291,11 +296,15 @@ fn modern_version(env: &dyn Jni) -> String {
 fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
     let mut mc_class = Obj::NULL;
     let mut attempt = 0;
-    while attempt < ATTEMPTS && mc_class.is_null() {
+    let attempts = if THREAD_DID_NOT_COME.load(Ordering::Relaxed) { ATTEMPTS_AFTER } else { ATTEMPTS };
+    while attempt < attempts && mc_class.is_null() {
         mc_class = find_minecraft(env);
         if mc_class.is_null() {
             if attempt == 0 || (attempt + 1) % 25 == 0 {
-                log::write(b"vigil", format!("waiting for Minecraft class (attempt {}/225)", attempt + 1).as_bytes());
+                log::write(
+                    b"vigil",
+                    format!("waiting for Minecraft class (attempt {}/{attempts})", attempt + 1).as_bytes(),
+                );
             }
             sleep(RETRY_MS);
         }
