@@ -292,7 +292,9 @@ def connect(t: Test, args: argparse.Namespace) -> None:
 
 
 def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Popen) -> None:
-    wait("the game joins the server", server.joined.is_set, 400)
+    wait("the game joins the server", lambda: server.joined.is_set() or game.poll() is not None, 400)
+    if game.poll() is not None:
+        raise RuntimeError(f"the game ended by itself (exit {game.returncode}); game.log says why")
     server.idle(6)
     window = window_of(game.pid, "LWJGL")
     if SYSTEM == "windows":
