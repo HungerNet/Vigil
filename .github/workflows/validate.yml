@@ -261,12 +261,16 @@ jobs:
     # processors; apple-silicon.yml runs the same tests on the other one.
     runs-on: macos-15-intel
     timeout-minutes: 60
+    outputs:
+      began: ${{ steps.began.outputs.began }}
     env:
       # As for Linux.
       CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-runtime -p vigil-dll
       # The oldest macOS for both processors.
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
+      - id: began
+        run: echo "began=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
       - uses: ./.github/actions/mac-library
         timeout-minutes: 55
@@ -276,8 +280,9 @@ jobs:
   mac-other:
     name: macOS library and its tests, on the other kind of Mac
     needs: [metadata, mac]
-    # Only when GitHub had no Intel Mac. A test that failed there, or took too long (the step's own limit), stays failed.
-    if: ${{ !cancelled() && needs.mac.result == 'cancelled' }}
+    # Only when GitHub had no Intel Mac: then that job never began. A test that failed there, or took too long, stays failed.
+    # (always(): GitHub counts a job that got no computer as cancelled, and with it everything that comes after it.)
+    if: ${{ always() && needs.metadata.result == 'success' && needs.mac.outputs.began != 'yes' }}
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -296,7 +301,7 @@ jobs:
     name: Vigil mod
     needs: [metadata, build, linux, mac, mac-other]
     if: >-
-      ${{ !cancelled() && needs.metadata.result == 'success' && needs.build.result == 'success' && needs.linux.result == 'success'
+      ${{ always() && needs.metadata.result == 'success' && needs.build.result == 'success' && needs.linux.result == 'success'
       && (needs.mac.result == 'success' || needs.mac-other.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -433,6 +438,6 @@ jobs:
           test "${{ needs.build.result }}" = success
           test "${{ needs.linux.result }}" = success
           # Either Mac's: the other one runs only when GitHub had no Mac of the first kind.
-          case "${{ needs.mac.result }} ${{ needs.mac-other.result }}" in 'success skipped' | 'cancelled success') ;; *) exit 1 ;; esac
+          case "${{ needs.mac.result }} ${{ needs.mac.outputs.began }} ${{ needs.mac-other.result }}" in 'success yes skipped' | *'  success') ;; *) exit 1 ;; esac
           test "${{ needs.mod.result }}" = success
           echo "ok=true" >> "$GITHUB_OUTPUT"
