@@ -516,7 +516,7 @@ fn read_or_empty(p: &std::path::Path) -> Vec<u8> {
 /// What a generated run's records hold beyond the engine state the digests cover (P3B_PLAN.md §3.6): the
 /// profiles captured from them as the Records page saves them (each through its own round trip) and
 /// their cross-session history fields. Part of [`sinks_text`]; since ABI 8 also what the engine host's
-/// harness reads through `vigil_rs_engine_parity` (the C++ engine model it used to read was removed).
+/// harness reads through the runtime's engine part (the C++ engine model it used to read was removed).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct RecordsText {
     pub profiles: Vec<u8>,

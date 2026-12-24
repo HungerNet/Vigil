@@ -1,10 +1,11 @@
 //! The operation codes of the tape's channels other than `jni` and `vm` (P9_PLAN.md §4.2): one code per
-//! boundary call of the runtime. Records of the `abi` and `callback` channels are made inside vigil-ffi's
-//! functions and host bridges; the platform's are made in `vigil-dll` (`join.rs`).
+//! boundary call of the runtime. Records of the `abi` and `callback` channels are made in the
+//! runtime's `parts`; the platform's are made in `vigil-dll` (`join.rs`).
 
 use crate::tape::tag;
 
-/// `abi`: the component C ABI (`vigil_rs_*`, ABI 1-8), one code per export, in the order of `abi.rs`.
+/// `abi`: the calls into the engine, the services and the interface, one code each. The names are those of the C interface
+/// (`vigil_rs_*`, version 8) these calls went through when the frozen tapes were recorded.
 /// The memory and answer helpers (`buffer_free`, `out_put`, `identity_config_put`, `fetch_put`) are not
 /// recorded: they carry nothing the runtime decides.
 pub mod abi {

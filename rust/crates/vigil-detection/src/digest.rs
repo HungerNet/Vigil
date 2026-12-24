@@ -413,7 +413,7 @@ pub fn extras(e: &Engine) -> u64 {
     d.value()
 }
 
-/// One digest by kind (the ABI's `vigil_rs_engine_digest`); `None` for an unknown kind.
+/// One digest by kind (the tape's numbers for them); `None` for an unknown kind.
 pub fn of(e: &Engine, kind: u32, slot: u64) -> Option<u64> {
     match kind {
         KIND_PULSE => Some(pulse(e)),

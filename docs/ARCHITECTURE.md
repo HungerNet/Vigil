@@ -15,7 +15,6 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
    │ version handshake        │ events +   │  vigil-platform   entry thread · hooks       │
    └──────────────────────────┘ shared mem │  vigil-runtime    the game runtime           │
              vigil-handshake: both halves  │  vigil-jni        JNI, the runtime tape      │
-                                           │  vigil-ffi        component boundary (8)     │
                                            │  vigil-detection · vigil-services            │
                                            │  vigil-app · vigil-ui                        │
                                            └──────────────────────────────────────────────┘
@@ -34,7 +33,6 @@ C++ file each part was ported from; those files are in the git history (the last
 | `vigil-handshake` | — | The kernel objects `Local\Vigil.*`, module and version lookups | Anything only one of the two sides needs; `unsafe` outside `sys.rs` |
 | `vigil-runtime` | every crate below but `vigil-launcher` | JNI through `vigil-jni`, Win32, WinHTTP, legacy OpenGL for the world highlight | `unsafe` outside `src/sys` |
 | `vigil-jni` | — | The JVM's function tables | Windows; `unsafe` outside `src/sys` |
-| `vigil-ffi` | the four crates below | — | Any decision of its own; `unsafe` outside `abi.rs` |
 | `vigil-detection` | `vigil-formats` | std | Windows, JNI, OpenGL, the settings registry, mutable statics (`validate_repo.py engine-globals`) |
 | `vigil-services` | `vigil-formats`, `vigil-detection` | std, one worker thread | A transport of its own (the runtime injects it) |
 | `vigil-app` | `vigil-ui`, `vigil-detection`, `vigil-formats` | The host bridge's queries and actions | `unsafe`; JNI |
@@ -74,10 +72,11 @@ tools, `ui_driver.rs` and `ui_host.rs` the interface; `registry.rs` and `declara
   (`tapes/*.vtape`; it holds names and chat, is off by default, and stops after 10 minutes). `vigil-runtime-harness replay`
   runs the same runtime against the tape and compares every call (VALIDATION.md §17).
 
-**The component boundary (`vigil-ffi`, version 8).** The runtime reaches the engine, the services and the
-interface through `vigil-ffi`'s functions, as the C++ runtime did: every call validates its input, catches
-panics and poisons its handle, and is recorded on the tape. It is an internal Rust boundary now, no exported C
-interface; its version is on every tape and in the build text, so it stays 8 while the frozen tapes are used.
+**The parts (`vigil-runtime/src/parts/`).** The runtime holds the engine, the services and the interface each in a `Part`:
+every call goes through one place that catches a panic, refuses every later call of a part that had one, and writes the
+call on the tape while one is recorded. The parts are Rust values called with Rust types; there is no `unsafe` between them.
+The tape's records keep the form they had when this was a C interface (version 8, `vigil_rs_*` in a tape's dump), so the frozen tapes of the
+C++ runtime are still replayed strictly.
 
 * **Engine.** `host.rs` keeps the configuration (`EngineConfig`) pushed and checked, answers the runtime's
   queries — the state, the alerts after a sequence, the players in session order — and replaces a failed
@@ -118,7 +117,7 @@ migration (`paths.rs`), `--self-check` and `--version` (`selfcheck.rs`), the fra
         ▼
      host.frame(WorldFrame) ───── vigil-runtime/src/host.rs
         inputs ──────── the configuration, if it changed → the Rust engine (its digest checked)
-        Rust engine ─── vigil_rs_engine_frame (vigil-ffi), the pipeline:
+        Rust engine ─── RustEngine::frame (parts/engine.rs), the pipeline:
         match tracker ─ phase & scene (Lobby · Queue · Match · Post-game · Replay)
         tracks ──────── per entity history (positions, swings, air segments, data quality)
         classify ────── Player / NPC / Duplicate (roster.rs)
@@ -128,7 +127,7 @@ migration (`paths.rs`), `--self-check` and `--version` (`selfcheck.rs`), the fra
         combat ──────── attributed hits → onCombat / onHitTaken
         log ─────────── the Rust engine's queued "detections" lines → log.rs
         check ───────── the configuration the Rust engine runs = the one it was given
-        queries ─────── vigil_rs_engine_query: state, players, new alerts (cached per call)
+        queries ─────── RustEngine's readouts: state, players, new alerts (cached per call)
         failure ─────── a fresh Rust engine with a new session (once per game start); a second
                         failure stops detection until the game restarts
      utilities.update ─ Auto Who, party detectors, Fast Buy: each call answered by the Rust services
@@ -142,7 +141,7 @@ migration (`paths.rs`), `--self-check` and `--version` (`selfcheck.rs`), the fra
    UiDriver::render ── the Rust interface: menu (pages) or HUD (notifications, briefing, notices);
                        a failure: a fresh interface (once per game start), then none
    onRenderEntities ── the world highlight: query_players → highlight_style; colors
-                       from the Rust theme (vigil_rs_theme_highlight)
+                       from the Rust theme (parts::interface::theme_highlight)
 ```
 
 **The engine host (`vigil-runtime/src/host.rs`).** It owns the engine. Edits reach the engine only as inputs:
@@ -224,7 +223,7 @@ killed keeps what was written before. `"diagnostics.shutdownHook": false` in `co
 | `vigil-runtime/src/{host,services,ui_driver,ui_host}.rs` | The engine host, the services driver, the interface's driver and host bridge |
 | `vigil-runtime/src/{registry,declarations,support}.rs` | The settings registry and `config.json`, every declaration, the engine's snapshot, the trace writer |
 | `vigil-runtime/src/replay.rs`, `vigil-jni/src/{tape,record,session,replay,hygiene}.rs` | The runtime tape: recording, strict replay, the JNI rules checked on a tape |
-| `vigil-ffi/src/{abi,handle}.rs` | The component boundary (§1) |
+| `vigil-runtime/src/parts/` | The guard around the engine, the services and the interface (§1) |
 | `rust/crates/vigil-app` | The interface: pages, HUD, onboarding, shell, records, search; the host bridge (`host.rs`, `wire.rs`), the marks edits |
 | `rust/crates/vigil-launcher` | `Vigil.exe`; `vigil-launcher-harness` |
 | `assets/resources.h` | Resource ids shared by the `.rc` scripts and their readers: the fonts, the icon, the embedded runtime (twin: `vigil-launcher/src/lib.rs` `res`) |

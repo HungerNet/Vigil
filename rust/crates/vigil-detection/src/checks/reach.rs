@@ -32,7 +32,7 @@ pub fn make() -> Check {
 }
 
 impl CheckImpl for Reach {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send> {
         Box::new(ReachState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

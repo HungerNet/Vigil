@@ -6,13 +6,13 @@
 use crate::clock::{micros, steady_now};
 use crate::declarations::engine_declaration;
 use crate::log;
-use crate::sys::engine::{LogLine, RustEngine};
+use crate::parts::engine::{LogLine, RustEngine};
+use crate::parts::engine::{QUERY_ALERTS, QUERY_PLAYERS, QUERY_STATE};
 use std::path::PathBuf;
 use vigil_detection::body::Body;
 use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::trace::WorldFrame;
-use vigil_rs::handle::{QUERY_ALERTS, QUERY_PLAYERS, QUERY_STATE};
 
 /// `VIGIL_RS_DIGEST_CONFIG`.
 const DIGEST_CONFIG: u32 = 5;

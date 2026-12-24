@@ -225,3 +225,36 @@ unsafe extern "system" {
 pub fn current_thread_id() -> u64 {
     u64::from(GetCurrentThreadId())
 }
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetModuleHandleExA(flags: u32, name: *const u8, module: *mut *mut c_void) -> i32;
+    fn FindResourceA(module: *mut c_void, name: *const u8, kind: *const u8) -> *mut c_void;
+    fn LoadResource(module: *mut c_void, res: *mut c_void) -> *mut c_void;
+    fn SizeofResource(module: *mut c_void, res: *mut c_void) -> u32;
+    fn LockResource(data: *mut c_void) -> *const c_void;
+}
+
+/// The font `id` (201-204) that the program this code is in holds as a resource; empty when it has none.
+pub fn font_resource(id: u16) -> &'static [u8] {
+    const FROM_ADDRESS: u32 = 0x4;
+    const UNCHANGED_REFCOUNT: u32 = 0x2;
+    const RT_RCDATA: usize = 10;
+    let mut module = std::ptr::null_mut();
+    let anchor = font_resource as *const u8;
+    // SAFETY: the documented calls; MAKEINTRESOURCE ids are passed as integer pointers, and a resource
+    // stays mapped, and as it is, for the life of the module, which is that of this code.
+    unsafe {
+        if GetModuleHandleExA(FROM_ADDRESS | UNCHANGED_REFCOUNT, anchor, &mut module) == 0 {
+            return &[];
+        }
+        let res = FindResourceA(module, usize::from(id) as *const u8, RT_RCDATA as *const u8);
+        if res.is_null() {
+            return &[];
+        }
+        let data = LoadResource(module, res);
+        let size = SizeofResource(module, res) as usize;
+        let ptr = if data.is_null() { std::ptr::null() } else { LockResource(data) };
+        if ptr.is_null() { &[] } else { std::slice::from_raw_parts(ptr.cast::<u8>(), size) }
+    }
+}

@@ -12,9 +12,9 @@ use vigil_formats::json;
 use vigil_formats::trace::{TraceHeader, WorldFrame, frame_line};
 use vigil_runtime::declarations::{register_engine_settings, register_runtime_settings};
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions, config_digest};
+use vigil_runtime::parts::engine::rust_warns;
 use vigil_runtime::registry::Settings;
 use vigil_runtime::support::{SettingsSync, TraceWriter, config_from_settings};
-use vigil_runtime::sys::engine::rust_warns;
 
 const DIGEST_CONFIG: u32 = 5;
 

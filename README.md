@@ -152,8 +152,7 @@ rust/            Cargo workspace (rust/README.md): vigil-dll (Vigil.dll), vigil-
                  game runtime, its replay harness and preview), vigil-jni
                  (JNI bindings, the recording proxy, the runtime tape), vigil-detection (the engine),
                  vigil-services (utilities and identity tools), vigil-app (the interface),
-                 vigil-ui (its toolkit), vigil-formats (every file format), vigil-ffi (the
-                 boundary between the runtime and the engine, services and interface),
+                 vigil-ui (its toolkit), vigil-formats (every file format),
                  vigil-launcher (Vigil.exe); for tests vigil-testgen (generated test sessions) and
                  vigil-testgame (a game for the launcher's tests)
 tests/           golden trace, fixtures and the C++ code's frozen results

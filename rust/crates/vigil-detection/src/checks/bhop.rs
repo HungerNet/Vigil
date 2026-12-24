@@ -39,7 +39,7 @@ fn axis_stopped(a0: f64, a1: f64) -> bool {
 }
 
 impl CheckImpl for BHop {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send> {
         Box::new(BHopState { last_chain_evidence: -10000, ..BHopState::default() })
     }
     fn supports_tick_sampling(&self) -> bool {

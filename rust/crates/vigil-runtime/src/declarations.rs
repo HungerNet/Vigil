@@ -1,7 +1,7 @@
 //! The settings the runtime registers, in the C++ order, field for field (P9_PLAN.md D6):
 //!
 //! * the engine's (`detection/config_binding.cpp` `registerEngineSettings`, from the Rust engine's own
-//!   declaration, which C++ read through `vigil_rs_schema_document`);
+//!   declaration, which C++ read as a document);
 //! * the interface's, the utilities' and the identity tools' (`shadow/ui_settings.cpp`,
 //!   `utilities/utilities.cpp`, `identity/identity.cpp`);
 //! * the runtime's own (`game/runtime.cpp` `Runtime::registerSettings`, with `core/diagnostics`).
@@ -45,7 +45,7 @@ fn intern(unit: &str) -> &'static str {
 /// `EngineHost::initialize`'s declaration: the Rust library's schema document (`rustDeclaration`), read and
 /// required to write back byte for byte. `Err` is the host's reason, after which no engine parameter is declared.
 pub fn engine_declaration() -> Result<Schema, String> {
-    let document = crate::sys::engine::rust_declaration()?;
+    let document = crate::parts::engine::rust_declaration()?;
     let schema =
         Schema::from_json(&document).map_err(|why| format!("the Rust declaration could not be read: {why}"))?;
     if schema.to_json() != document {
@@ -76,7 +76,7 @@ pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
             m.warning = text(&p.warning);
         }
         if p.warns {
-            m.warn_when = Some(Warn::new(move |reg, i| crate::sys::engine::rust_warns(n, reg.get(i).value)));
+            m.warn_when = Some(Warn::new(move |reg, i| crate::parts::engine::rust_warns(n, reg.get(i).value)));
         }
     }
 }

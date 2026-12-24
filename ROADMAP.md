@@ -139,8 +139,7 @@ out of sight, and connects to the next game too.
 
 In parts, with their order and proof: [docs/plans/REORGANIZATION.md](docs/plans/REORGANIZATION.md). In short:
 
-* `vigil-ffi` goes: 5 300 lines (with its tests) that pass Rust values to Rust through C shapes. The frozen tapes hold every call
-  across it, so new ones are recorded from the version before, and both are compared.
+* Done on `next-tidy`: `vigil-ffi` is gone, the part that passed Rust values to Rust through C shapes. Every frozen tape still replays.
 * One wording of suspicion instead of two; one line-ending style; the finished plans and reports into `docs/history`.
 * The crates by what they are for:
 
@@ -276,7 +275,6 @@ The mod is not a program that Windows checks at its start, so it does not need o
 |---|---|---|
 | Drawing | One OpenGL call sequence per shape until 1.0-dev.36 | Step 1: Overview from 7.9 to 2.9 ms per frame (preview) |
 | Reading the game | One call into Java per value, for every player, 20 times a second | Measured 2026-12-24 (26.4.1 with Fabric, a match against test players): 0.24 ms per frame in the middle, 0.43 ms in 95 of 100. Little while few players are near; to be measured in a full Hypixel lobby before anything is changed |
-| `vigil-ffi` | Values are packed, checked, copied and unpacked between two Rust parts | Less code more than speed: step 4 |
 | The detection engine | 0.2 to 0.4 ms per game tick with 15 players (preview) | Little: leave it alone |
 | Program size | Four complete fonts, 1.6 MB | None: tried 2026-12-24 and dropped. Windows draws text differently with cut-down font files, so nearly every page changed |
 

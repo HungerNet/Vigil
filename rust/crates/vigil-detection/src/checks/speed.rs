@@ -45,7 +45,7 @@ pub fn make() -> Check {
 }
 
 impl CheckImpl for Speed {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send> {
         Box::new(SpeedState::default())
     }
     fn requirements(&self) -> Vec<&'static str> {

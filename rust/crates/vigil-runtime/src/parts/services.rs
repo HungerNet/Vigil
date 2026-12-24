@@ -1,10 +1,9 @@
 //! The services: the utilities, one script at a time, and the identity tools, which have a thread of their own.
 
-use super::{Failed, Given, Made, Part, at_most, crossing, guarded, message, named};
-use crate::sys::engine::check_rust_library;
+use super::{Failed, Given, Made, Part, at_most, crossing, guarded, install_hook, library, lock, message, named};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use vigil_jni::record;
 use vigil_jni::tape::{Value, tag};
@@ -17,10 +16,6 @@ const TEXT: usize = 1 << 20;
 const DOCUMENT: usize = 64 << 20;
 /// How much of a part's message is asked for.
 const ROOM: usize = 512;
-
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 /// The utilities.
 #[derive(Debug, Default)]
@@ -64,7 +59,7 @@ impl Utilities {
             Ok(r) => return Some(r),
             Err(f) => f,
         };
-        let why = self.part.message(ops::SERVICES_MESSAGE, ROOM);
+        let why = self.part.message(ops::SERVICES_MESSAGE, ROOM).text();
         self.panicked |= failed.panicked();
         self.failure = if failed.panicked() {
             format!("the Rust services panicked in {what} (caught; the game is unaffected): {why}")
@@ -78,14 +73,8 @@ impl Utilities {
         self.destroy();
         self.failure.clear();
         self.panicked = false;
-        match check_rust_library() {
-            Ok((abi, info)) => (self.abi, self.build_info) = (abi, info),
-            Err((why, (abi, info))) => {
-                (self.failure, self.abi, self.build_info) = (why, abi, info);
-                return false;
-            }
-        }
-        let made = self.part.make(ops::SERVICES_NEW, Services::default);
+        (self.abi, self.build_info) = library();
+        let made = self.part.make(ops::SERVICES_NEW, Vec::new, Services::default);
         self.check(made, "their creation").is_some()
     }
 
@@ -331,7 +320,7 @@ impl Identity {
             let mut why = String::new();
             if self.name != 0 {
                 let text = || self.held.as_ref().map(|h| lock(&h.message).clone()).unwrap_or_default();
-                why = message(ops::IDENTITY_MESSAGE, self.name, ROOM, text);
+                why = message(ops::IDENTITY_MESSAGE, self.name, ROOM, text).text();
             }
             *lock(&self.failure) = if failed.panicked() {
                 format!("the Rust identity service panicked in {what} (caught; the game is unaffected): {why}")
@@ -350,7 +339,7 @@ impl Identity {
             ops::IDENTITY_NEW,
             |_| vec![hooks.value()],
             || {
-                vigil_rs::abi::install_hook();
+                install_hook();
                 Made(guarded(|| Ok(hooks.clone().service())).map_err(|(failed, _)| failed).map(|service| {
                     let new = Shared { service, poisoned: AtomicBool::new(false), message: Mutex::default() };
                     std::ptr::from_ref::<Shared>(held.insert(Box::new(new))).addr()

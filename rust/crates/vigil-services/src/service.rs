@@ -9,7 +9,7 @@
 //! * [`Service`] — the same steps on a worker thread, with an injectable fetcher (the transport) and
 //!   clock, the same 150 ms pause between jobs, and the same stop semantics. Since the services switch
 //!   (RUST_PLAN.md P7A, P7_PLAN.md §3.3) it **drives** `Vigil.dll`'s identity tools through
-//!   `vigil-ffi` (the runtime's transport injected as the fetcher); a [`Tap`] hands the host every section as
+//!   the runtime's `parts::services` (the runtime's transport injected as the fetcher); a [`Tap`] hands the host every section as
 //!   a services-script event with its result and the view of what it touched, so the interface can show
 //!   the state (a checked view) and the offline harness can replay it.
 //!

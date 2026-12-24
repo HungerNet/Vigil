@@ -20,7 +20,7 @@ a deliberate, reviewed change measured against the frozen references.
 
 | Item | Why it is there |
 |---|---|
-| **The component boundary (`vigil-ffi`)**: the runtime reaches the engine, services and interface through C-shaped functions, records and handles, all inside one Rust library | The frozen tapes hold every call across it (P9_COMPLETION_PLAN C3). Removing it means recording them again |
+| The tape's records of the calls into the engine, the services and the interface keep the form of the C interface that is gone (`parts/`): packed records, an interface version of 8, a layout's number | The frozen tapes hold them. They can change only with new tapes, which the C++ runtime can no longer record |
 | `identity::Service`'s façade, its views and digests, and the services script as the utilities' calling convention | The same; the tapes hold the script's events |
 | The engine reproduces MSVC's `std::unordered_map` order (`hashorder`) and `std::sort` (`msvcsort`), and UCRT's `printf` | The order decides record order, ids, alert order and ties; the texts are compared byte for byte |
 | Expression-for-expression shapes in the ported crates (C++-style `max`/`min`/`clamp`, explicit promotions, index loops; a few clippy lints allowed for them) | They are what the parity proofs compare |

@@ -12,11 +12,11 @@ use vigil_detection::engine::Engine;
 use vigil_detection::rules::Rules;
 use vigil_formats::config::Schema;
 use vigil_formats::json;
-use vigil_rs::handle::{EDIT_ADD_BY_NAME, EDIT_CONFIRM, EDIT_EXEMPT, EDIT_WATCH};
 use vigil_runtime::declarations::engine_declaration;
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions, HostStatus, config_digest};
 use vigil_runtime::log;
-use vigil_runtime::sys::engine::{MarkEdit, RustEngine, rust_declaration, rust_warns};
+use vigil_runtime::parts::engine::{EDIT_ADD_BY_NAME, EDIT_CONFIRM, EDIT_EXEMPT, EDIT_WATCH};
+use vigil_runtime::parts::engine::{MarkEdit, RustEngine, rust_declaration, rust_warns};
 
 const DIGEST_MARKS: u32 = 4;
 const DIGEST_CONFIG: u32 = 5;

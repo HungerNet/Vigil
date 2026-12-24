@@ -14,7 +14,7 @@ use crate::game::chat_language::{
 };
 use crate::host::{EngineHost, EngineState, HostFiles, HostOptions, HostStatus, RuntimePlayer};
 use crate::log;
-use crate::sys::engine::{MarkEdit, RustEngine};
+use crate::parts::engine::{MarkEdit, RustEngine};
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::path::Path;

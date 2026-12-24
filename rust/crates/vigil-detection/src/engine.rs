@@ -78,7 +78,7 @@ pub struct FilteredEntity {
 #[derive(Debug, Default)]
 pub struct Tracked {
     pub track: PlayerTrack,
-    pub(crate) states: Vec<Box<dyn Any>>,
+    pub(crate) states: Vec<Box<dyn Any + Send>>,
     pub ex: Exemptions,
     pub last_seen: Tick,
     pub record_key: Text,
@@ -848,11 +848,11 @@ impl Engine {
         }
     }
 
-    fn take_states(&mut self, id: i32) -> Vec<Box<dyn Any>> {
+    fn take_states(&mut self, id: i32) -> Vec<Box<dyn Any + Send>> {
         std::mem::take(&mut self.tracked.get_mut(&id).expect("tracked").states)
     }
 
-    fn put_states(&mut self, id: i32, states: Vec<Box<dyn Any>>) {
+    fn put_states(&mut self, id: i32, states: Vec<Box<dyn Any + Send>>) {
         self.tracked.get_mut(&id).expect("tracked").states = states;
     }
 

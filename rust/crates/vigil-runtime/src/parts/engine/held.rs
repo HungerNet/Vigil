@@ -1,4 +1,4 @@
-//! The engine behind one ABI handle (safe code only; `abi.rs` turns C arguments into these calls).
+//! The engine as the runtime holds it, with what goes with it: its message, its lines for the log, its files.
 //!
 //! The host ([`Handle::set_paths`]) makes the engine the only writer of the marks file, the
 //! cross-session history and the session journal, and takes its "detections" log messages from a
@@ -116,7 +116,7 @@ pub const EDIT_REASONS: u32 = 6;
 pub const EDIT_REMOVE: u32 = 7;
 pub const EDIT_ADD_BY_NAME: u32 = 8;
 
-/// ABI 8 parity readouts (`vigil_rs_engine_parity`): `PARITY_SUMMARY` — `summary_line(engine, arg)`, the
+/// Parity readouts: `PARITY_SUMMARY` — `summary_line(engine, arg)`, the
 /// generated runs' summary line; `PARITY_RECORDS` — `i32` captured, `i32` round-trip failures, text
 /// profiles, `i32` with history, text prior (`parity::records_text`); `PARITY_ENGINE` — the dump's first
 /// line (`parity::engine_line`: the engine's flags, `recording` among them), cheap enough for every frame.
@@ -415,5 +415,23 @@ impl Handle {
             b.extend_from_slice(message);
         }
         b
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A host that stops taking the lines does not make the engine grow.
+    #[test]
+    fn the_queue_of_lines_is_bounded() {
+        let mut q = LogQueue::default();
+        for i in 0..MAX_QUEUED_LOG_LINES + 25 {
+            q.write("detections", format!("line {i}").as_bytes());
+        }
+        let (lines, dropped) = q.take();
+        assert_eq!((lines.len(), dropped), (MAX_QUEUED_LOG_LINES, 25));
+        assert_eq!(lines[0].1, b"line 25", "the oldest are gone");
+        assert_eq!(q.take(), (Vec::new(), 0), "taken once");
     }
 }

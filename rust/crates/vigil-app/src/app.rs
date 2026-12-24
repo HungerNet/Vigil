@@ -118,7 +118,7 @@ pub struct App {
     pending_edit: bool,
     /// The marks and an empty session when no engine runs (P7C_PLAN.md D5).
     standby: Option<Engine>,
-    /// Fault injection (`vigil_rs_ui_selftest_panic`): the next menu frame panics after GL `begin`.
+    /// Fault injection (the runtime's failure tests): the next menu frame panics after GL `begin`.
     pub test_panic_in_frame: bool,
     /// A fresh interface that replaced a failed one (command 17, P7C-1): its first frame adopts the
     /// engine's alert sequence and match, so nothing already announced is announced again.
@@ -369,7 +369,7 @@ impl App {
             self.ui.time = now_sec;
             self.pull_alerts(e, h, in_game_hud);
             if self.hud.idle(now_sec) {
-                // The world highlight reads the theme (vigil_rs_theme_highlight, ABI 6; until P7C-1 the
+                // The world highlight reads the theme (`theme_highlight` of the runtime; until P7C-1 the
                 // C++ App followed for it): the settings' theme from the first frame, and a crossfade
                 // started in the menu completes while it is closed. No GL state is touched.
                 self.apply_settings(now_sec);
@@ -885,7 +885,7 @@ impl App {
         self.ui.r.abort_frame();
     }
 
-    /// Search results for a query as the palette lists them (tests, `vigil_rs_ui_trace`).
+    /// Search results for a query as the palette lists them (tests, `RustUi::trace`).
     pub fn search_results(&mut self, h: &mut dyn Host, e: &Engine, query: &str) -> Vec<search::Result> {
         let mut ctx = Ctx {
             ui: &mut self.ui,
@@ -951,7 +951,7 @@ impl App {
         out
     }
 
-    /// What the test harness compares between the two interfaces (`vigil_rs_ui_trace`; the C++ twin is
+    /// What the test harness compares between the two interfaces (`RustUi::trace`; the C++ twin is
     /// `App::trace`): 1 the focus (the focused control and the focus order of the last frame), 2 the
     /// search results for `arg`, 3 the navigation state, 4 the labels.
     pub fn trace(&mut self, h: &mut dyn Host, engine: Option<&Engine>, kind: u32, arg: &str) -> String {

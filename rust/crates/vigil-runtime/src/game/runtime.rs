@@ -1266,7 +1266,7 @@ impl Runtime {
         let engine = EngineRef::of(&mut c.host);
         let available = self.ui.available();
         failure::plant_inside(failure::entry::SWAP_BUFFERS);
-        app!(self, render(engine, w, h, now, hud));
+        app!(self, render(&engine, w, h, now, hud));
         if available {
             self.core.host.note_external_change();
         }

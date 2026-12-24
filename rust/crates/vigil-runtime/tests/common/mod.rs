@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, Once};
 use vigil_formats::trace::{self, WorldFrame};
-use vigil_runtime::sys::engine::RustEngine;
+use vigil_runtime::parts::engine::RustEngine;
 
 /// A file of the repository.
 pub fn repo(path: &str) -> PathBuf {

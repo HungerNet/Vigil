@@ -4,14 +4,12 @@
 
 #![allow(unsafe_code)]
 
-pub mod engine;
 pub mod entries;
 pub mod http;
 pub mod java;
 #[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(not(windows), path = "elsewhere.rs")]
 mod system;
-pub mod ui;
 #[cfg_attr(not(windows), path = "win_elsewhere.rs")]
 pub mod win;
 

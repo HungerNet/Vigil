@@ -1,6 +1,6 @@
 //! What the interface needs from outside Rust (P7C_PLAN.md D7, D9, D10): the host answers queries and
-//! performs actions. In `Vigil.dll` the host is the runtime (vigil-runtime `ui_host.rs`), behind vigil-ffi's
-//! `vigil_rs_ui_*`; its answers are `wire` records. Tests use their own hosts.
+//! performs actions. In `Vigil.dll` the host is the runtime (vigil-runtime `ui_host.rs`), behind its `parts::interface`;
+//! its answers are `wire` records. Tests use their own hosts.
 //!
 //! The typed accessors below decode the records; a record that cannot be read gives the default (the
 //! C++ `ui::Host` defaults: nothing hosted, no face, no identity profile).

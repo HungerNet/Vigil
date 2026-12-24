@@ -691,7 +691,7 @@
         "cpp": {"expectations": 3, "frames": ["14650fb0739d0383", 0]},
         "rust": [
           "vigil-runtime engine_host one_writer_per_file",
-          "vigil-ffi abi primary_role_owns_the_files"
+          "vigil-runtime parts the_engine_owns_its_files"
         ],
         "instruments": ["runtime_host_parity"],
         "why": "The same expectations on the Rust host."
@@ -770,7 +770,7 @@
         "cpp": {"expectations": 4, "frames": ["14650fb0739d0383", 0]},
         "rust": [
           "vigil-runtime engine_host the_runtimes_reads_are_the_engines",
-          "vigil-ffi abi queries_through_the_abi_read_the_engine"
+          "vigil-runtime parts queries_read_the_engine"
         ],
         "instruments": ["runtime_host_parity"],
         "why": "After every frame, every field. The Rust test compares with an engine read directly, not with a second host's decoder, and edits three players' marks instead of one name's."
@@ -790,7 +790,7 @@
         "cpp": {"expectations": 2, "frames": ["14650fb0739d0383", 0]},
         "rust": [
           "vigil-runtime engine_host queries_on_a_failed_engine",
-          "vigil-ffi abi queries_refuse_what_they_must"
+          "vigil-runtime parts a_panic_stays_in_the_engine"
         ],
         "why": "The same expectations on the Rust host."
       },
@@ -801,7 +801,7 @@
         "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
         "rust": [
           "vigil-runtime engine_host the_declaration_comes_from_rust",
-          "vigil-ffi abi the_declaration_crosses_the_abi_exactly",
+          "vigil-runtime parts the_declaration_is_the_engines",
           "vigil-runtime settings_and_traces the_registry_declares_the_engines_defaults"
         ],
         "why": "The declaration, its round trip and the predicates. Of the ten malformed documents the Rust reader refuses six; it reads the other four (a number for a switch's default, fractional decimals, a choice that is no text, an unknown unit). What keeps such a document out is declarations::engine_declaration, which requires the document to write back exactly: the first three do not, and any unit is kept for the process, so an unknown one is no fault in Rust."
@@ -812,10 +812,9 @@
         "class": "twin",
         "cpp": {"expectations": 5, "frames": ["14650fb0739d0383", 0]},
         "rust": [
-          "vigil-ffi abi boundary_layout_is_stable",
           "vigil-runtime engine_host the_host_runs_the_rust_engine"
         ],
-        "why": "The version, the layout and the build text; every Rust host start runs the same start checks (sys::engine::check_rust_library)."
+        "why": "The version, the layout and the build text are constants of the tape's records now (parts::library); every start of the host writes them."
       },
       {
         "suite": "shadow",
@@ -823,8 +822,8 @@
         "class": "twin",
         "cpp": {"expectations": 14, "frames": ["14650fb0739d0383", 0]},
         "rust": [
-          "vigil-ffi abi abi8_what_each_marks_edit_means_in_the_saved_file",
-          "vigil-ffi abi abi8_marks_edits_are_the_interfaces_edits"
+          "vigil-runtime parts what_each_edit_means_in_the_file",
+          "vigil-runtime parts edits_of_the_marks_are_the_interfaces"
         ],
         "why": "The same eleven edits and what each means in the saved file; the refusals in the second test."
       },
@@ -833,7 +832,7 @@
         "name": "parity readouts",
         "class": "twin",
         "cpp": {"expectations": 6, "frames": ["14650fb0739d0383", 0]},
-        "rust": ["vigil-ffi abi abi8_parity_readouts_are_vigil_paritys"],
+        "rust": ["vigil-runtime parts parity_readouts_are_vigil_paritys"],
         "why": "Every readout against the engine's own text, and the refusals."
       },
       {
@@ -842,9 +841,8 @@
         "class": "twin",
         "cpp": {"expectations": 12, "frames": ["14650fb0739d0383", 0]},
         "rust": [
-          "vigil-ffi abi refusals_say_why_and_leave_the_engine_usable",
-          "vigil-ffi abi hostile_inputs_are_refused_never_panic",
-          "vigil-ffi abi abi2_hostile_inputs_are_refused"
+          "vigil-runtime parts refusals_say_why_and_change_nothing",
+          "vigil-runtime parts no_frame_panics"
         ],
         "why": "The same refusals, each with its message, then a valid frame."
       },
@@ -854,9 +852,9 @@
         "class": "twin",
         "cpp": {"expectations": 7, "frames": ["14650fb0739d0383", 0]},
         "rust": [
-          "vigil-ffi abi a_panic_is_caught_and_poisons_the_engine",
-          "vigil-ffi abi abi8_marks_edits_are_the_interfaces_edits",
-          "vigil-ffi abi abi8_parity_readouts_are_vigil_paritys"
+          "vigil-runtime parts a_panic_stays_in_the_engine",
+          "vigil-runtime parts edits_of_the_marks_are_the_interfaces",
+          "vigil-runtime parts parity_readouts_are_vigil_paritys"
         ],
         "why": "The panic, the message, the poisoned frame and digest and the second engine; the poisoned edit and readout in the two others."
       },

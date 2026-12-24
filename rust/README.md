@@ -31,16 +31,20 @@ test for test (same names, same expectation counts, same frames — `tools/ci/te
 port of the simulator (`vigil-testgen`: `sim.rs`, `corpus.rs`, the C++ tests' random number
 generators in `rng.rs`; `tests/common` adds the engine to it); `properties.rs` property-tests the invariants of docs/VALIDATION.md §5;
 `sinks.rs` checks the sinks against committed C++ files; `foundations.rs`, `declaration.rs`,
-`engine.rs`, `replay_check.rs` are the P3A checks. `vigil-ffi/tests/abi.rs`: the boundary layout,
-a frame through the boundary drives the engine exactly as the frame itself (NaN, −0, non-UTF-8
-included), hostile inputs are refused and never panic, a panic is caught and poisons; ABI 2: the
-engine writes the files, hostile paths are refused, the log queue is bounded; ABI 3: a services script through the ABI equals the native runner, hostile scripts are refused atomically, a services panic is caught and poisons; ABI 4: the identity handle calls the host's callbacks, its views are exact, hostile input is refused, a panic in a call poisons it, a worker panic is reported, a free never waits for a request in flight; ABI 7: the runtime's queries read the engine (decoded and checked field by field against the engine over the golden trace, marks set halfway, the extras digest), a fresh and a poisoned engine, refused kinds and null outputs, and the declaration crosses the ABI exactly (the document and every warning predicate); ABI 8: every marks edit through `vigil_rs_engine_edit_marks` is the interface's own edit (same marks, same file), malformed records refused; the parity readouts are `vigil-parity`'s (summary, records, the engine line), unknown kinds refused; both refused on a poisoned engine.
+`engine.rs`, `replay_check.rs` are the P3A checks.
+
+Tests of the runtime's guard around the engine, the services and the interface (`vigil-runtime/tests/parts.rs`): a frame, a
+script and an edit through it do what the part itself does; odd frames never panic and refusals change nothing; the engine writes
+its files; the runtime's readouts are the engine's, field by field over the golden trace; the declaration and its warnings are the
+engine's; the parity readouts are `vigil-parity`'s; the identity tools ask the host's hooks, their views are exact, and letting go never waits
+for a request in flight; the highlight's colors are the themes' (`../tests/fixtures/ui/highlight.txt`); a panic in any of them is caught, and
+every later call of that part refused.
 
 Tests of `vigil-services`: `features.rs` mirrors the C++ `features` suite test for test (in the test parity matrix), `fixtures.rs` checks every text function, the settings declaration and the nick pool against `../tests/fixtures/services` (written by the C++ services before they were removed; frozen), `robustness.rs` feeds every parser and the script runner hostile input, `tap.rs` (P7A) proves the threaded service's tap complete (its events replay to its results) and its views exact (a copy rebuilt from them has every section's digest), and that a worker panic is caught and reported; `queries.rs` (P7A completion) the two state queries.
 
 Tests of `vigil-ui` (P7B; no window, no OpenGL): `fixtures.rs` checks the CRT math the toolkit calls, every theme, sound and motion curve against `../tests/fixtures/ui` (written by the C++ toolkit's own tool; frozen since the P8 completion removed both, `sounds.txt` since P7C-1), `gallery.rs` parses every committed scene, refuses every hostile one and decodes the PNG writer's output. The pixels themselves are compared with the C++ toolkit's frozen gallery by `tools/ci/toolkit_parity.py` (needs OpenGL framebuffer objects; docs/VALIDATION.md §14).
 
-Tests of `vigil-app` (P7C; no window, no OpenGL): `ui_logic.rs` mirrors the C++ `ui_logic` suite in full (moved here from `vigil-ui`: the toolkit tests and the pages' *uncertain finding language*; the C++ suite is retired since P7C-1 and the test parity matrix holds its record), `hostile_host.rs` feeds hostile host records to every decoder and checks the frame cache. `vigil-ffi/tests/ui_abi.rs`: ABI 5 with null and hostile arguments, a panic poisons the interface; ABI 6: the highlight colors equal the C++ theme's (`tests/fixtures/ui/highlight.txt`) and do not depend on the accent or higher contrast, commands 16 and 17. The interface itself is compared with the C++ interface's frozen references by `tools/ci/page_parity.py`, `ui_workflows.py` and `ui_declarations.py`, and its failure handling checked by `ui_switch.py` (docs/VALIDATION.md §15).
+Tests of `vigil-app` (P7C; no window, no OpenGL): `ui_logic.rs` mirrors the C++ `ui_logic` suite in full (moved here from `vigil-ui`: the toolkit tests and the pages' *uncertain finding language*; the C++ suite is retired since P7C-1 and the test parity matrix holds its record), `hostile_host.rs` feeds hostile host records to every decoder and checks the frame cache. The interface itself is compared with the C++ interface's frozen references by `tools/ci/page_parity.py`, `ui_workflows.py` and `ui_declarations.py`, and its failure handling checked by `ui_switch.py` (docs/VALIDATION.md §15).
 
 ```powershell
 cargo fmt --check
@@ -61,7 +65,7 @@ cargo test --release -p vigil-platform --test hook_scenarios -- --lines
 ```
 
 Rules (RUST_PLAN §5, §11): the toolchain is pinned (`rust-toolchain.toml`); `unsafe` is forbidden
-in `vigil-formats`, `vigil-detection`, `vigil-services` and `vigil-app`, in `vigil-ffi` denied everywhere but `abi.rs`, in `vigil-jni` and `vigil-runtime` denied everywhere but `sys/`, in `vigil-dll` it is its `lib.rs`, and in
+in `vigil-formats`, `vigil-detection`, `vigil-services` and `vigil-app`, in `vigil-jni` and `vigil-runtime` denied everywhere but `sys/`, in `vigil-dll` it is its `lib.rs`, and in
 `vigil-ui`, `vigil-launcher`, `vigil-handshake`, `vigil-platform` and `vigil-testgame` denied everywhere but `sys.rs` (the platform bindings); every block carries a `SAFETY:` comment (`clippy::undocumented_unsafe_blocks`); no third-party
 crates without a reason recorded in the plan; parsers return errors and never panic; release
 builds unwind (`panic = "unwind"`, checked before the engine starts) so the component boundary and the

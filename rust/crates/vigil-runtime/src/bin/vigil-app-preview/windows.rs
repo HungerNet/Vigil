@@ -931,8 +931,8 @@ fn emit_trace(ui: &mut UiDriver, p: &mut Preview, probe: &[u8]) {
         b"labels" => (4, &b""[..]),
         _ => probe.strip_prefix(b"search:").map_or((3, &b""[..]), |q| (2, q)),
     };
-    let engine = EngineRef::of(&mut p.engine).handle;
-    let body = ui.trace(p, engine, kind, arg);
+    let engine = EngineRef::of(&mut p.engine).engine;
+    let body = ui.trace(p, &engine, kind, arg);
     let _ = std::io::stdout().lock().write_all(&[b"trace rust ", probe, b"\n", &body, b"end trace\n"].concat());
 }
 
@@ -1007,7 +1007,7 @@ fn window_event(ui: &mut UiDriver, p: &mut Preview, event: WindowEvent) {
 fn render_interface(ui: &mut UiDriver, p: &mut Preview, (w, h): (i32, i32), now: f64) {
     let engine = EngineRef::of(&mut p.engine);
     let available = ui.available();
-    ui.render(p, engine, w, h, now, true);
+    ui.render(p, &engine, w, h, now, true);
     if available {
         p.engine.note_external_change();
     }

@@ -30,15 +30,15 @@
 use crate::env::Platform;
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::Named;
-use crate::{log, paths, sys};
-use std::cell::Cell;
+use crate::{log, paths};
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use vigil_app::wire::{Bad, Reader, Writer};
 use vigil_jni::jni::Jni;
 use vigil_jni::record;
 use vigil_jni::replay::ReplayJni;
-use vigil_jni::session::{Exchange, Inward, Outcome, Session, Stop};
+use vigil_jni::session::{Answers, Exchange, Inward, Outcome, Session, Stop};
 use vigil_jni::tape::{Tape, Value, tag};
 use vigil_jni::taps::{callback as cb, entry, platform as pop};
 
@@ -281,7 +281,6 @@ impl Inward for Harness {
 
     fn enter(&self, _session: &Session, t: u8, op: u16, inputs: &[Value]) -> Vec<Value> {
         let u = |k: usize| inputs.get(k).map_or(0, Value::as_u64);
-        let bytes = |k: usize| inputs.get(k).map_or(&[][..], Value::as_bytes);
         match (t, op) {
             (tag::ENTRY, entry::BOOTSTRAP) => {
                 self.bootstrap();
@@ -333,11 +332,6 @@ impl Inward for Harness {
                 runtime::with_runtime(|rt| rt.on_swap_buffers(1));
                 vec![]
             }
-            (tag::CALLBACK, cb::UI_QUERY) => vec![Value::bytes(&sys::ui::replay_query(u(0) as u32, bytes(1)))],
-            (tag::CALLBACK, cb::UI_ACTION) => {
-                let number = inputs.get(2).map_or(0.0, Value::as_f64);
-                vec![Value::Int(sys::ui::replay_action(u(0) as u32, bytes(1), number))]
-            }
             (tag::CALLBACK, _) => crate::parts::services::replay_identity(op, inputs),
             _ => panic!("strict replay: no inward call {t}/{op}"),
         }
@@ -354,11 +348,30 @@ impl Exchange for Owned {
     fn call(&self, t: u8, op: u16, outs: Vec<Value>) -> Vec<Value> {
         self.session.outward(&*self.harness, t, op, outs)
     }
+    fn call_answering(&self, t: u8, op: u16, outs: Vec<Value>, answers: Answers<'_>) -> Vec<Value> {
+        self.session.outward(&Answering(&self.harness, RefCell::new(answers)), t, op, outs)
+    }
+}
+
+/// The runtime while it waits for a call that asks it back.
+struct Answering<'a>(&'a Harness, RefCell<Answers<'a>>);
+
+impl Inward for Answering<'_> {
+    fn environment(&self, t: u8, op: u16, outs: &[Value]) {
+        self.0.environment(t, op, outs);
+    }
+    fn comparable(&self, t: u8, op: u16, inputs: &[Value], answer: Vec<Value>) -> Vec<Value> {
+        self.0.comparable(t, op, inputs, answer)
+    }
+    fn enter(&self, session: &Session, t: u8, op: u16, inputs: &[Value]) -> Vec<Value> {
+        let answer = if t == tag::CALLBACK { (self.1.borrow_mut())(op, inputs) } else { None };
+        answer.unwrap_or_else(|| self.0.enter(session, t, op, inputs))
+    }
 }
 
 /// The interface's fonts (Vigil.dll's resources 201-204), for a replay outside Vigil.dll.
 pub fn set_fonts(fonts: [&'static [u8]; 4]) {
-    crate::sys::ui::set_fonts(fonts);
+    crate::parts::interface::set_fonts(fonts);
 }
 
 /// Replays `tape` through this runtime, in `work` (its data folder `work\data`, with the tape's initial

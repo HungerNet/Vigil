@@ -139,7 +139,7 @@ pub struct ScrollState {
     pub view: f32,
 }
 
-type Overlay = Box<dyn FnOnce(&mut Ui)>;
+type Overlay = Box<dyn FnOnce(&mut Ui) + Send>;
 
 /// The toolkit's context (`Ui`).
 pub struct Ui {
@@ -288,7 +288,7 @@ impl Ui {
         self.input.keys.clear();
     }
 
-    pub fn add_overlay(&mut self, f: impl FnOnce(&mut Ui) + 'static) {
+    pub fn add_overlay(&mut self, f: impl FnOnce(&mut Ui) + Send + 'static) {
         self.overlays.push(Box::new(f));
     }
 

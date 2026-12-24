@@ -125,3 +125,8 @@ mod tests {
         assert!(mine != 0 && other != 0 && mine != other && mine == current_thread_id());
     }
 }
+
+/// Without Windows' resources the library brings its fonts (`parts::interface::set_fonts`).
+pub fn font_resource(_id: u16) -> &'static [u8] {
+    &[]
+}
