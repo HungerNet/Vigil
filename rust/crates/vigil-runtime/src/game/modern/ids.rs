@@ -1,29 +1,57 @@
-//! What the modules of 1.21.11 look up in the game once and keep (`bindings!`), and calls that take a null or an exception for "nothing".
+//! What the modules of a modern game look up in it once and keep (`bindings!`), and calls that take a null or an exception for "nothing".
 
 use crate::game::sampler::BindingReport;
 use std::ffi::CStr;
+use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Jni, Mid, Obj, jni_failed, jstring_to_utf8};
 
 /// How a class is found: `class_finder::find_class`, or a test's.
 pub type Find = fn(&dyn Jni, &CStr) -> Obj;
 
+/// The versions that have a member.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Span {
+    pub since: Option<Game>,
+    pub before: Option<Game>,
+}
+
+impl Span {
+    pub fn has(self, game: Game) -> bool {
+        self.since.is_none_or(|v| game >= v) && self.before.is_none_or(|v| game < v)
+    }
+}
+
+/// One class, and what is asked of it: the kind, the name, the type, the versions. (Name and type are empty for the class itself.)
+#[cfg(test)]
+pub type Asked = (&'static CStr, &'static [(&'static str, &'static CStr, &'static CStr, Span)]);
+
 /// What is looked up once: classes and what they declare. `class` keeps the class itself, `value` a static field's value, both as global
-/// references.
+/// references. Not every version has everything: `[since V26_1_2]`, `[before V26_1_2]`, `[since V26_1_2 before V26_4]`. What the game's version does not have stays null and
+/// does not count as missing.
 macro_rules! bindings {
-    ($($class:literal { $($kind:ident $id:ident $(= $name:literal $sig:literal)?;)* })*) => {
+    ($($class:literal { $($kind:ident $id:ident $(= $name:literal $sig:literal)? $([$($when:tt)+])?;)* })*) => {
         #[derive(Clone, Copy, Debug, Default)]
         struct Ids { $($($id: bindings!(@type $kind),)*)* }
 
         impl Ids {
             fn find(env: &dyn Jni, find: $crate::game::modern::ids::Find, report: &mut BindingReport) -> Ids {
                 let mut ids = Ids::default();
+                let game = $crate::names::game();
                 $({
-                    let class = find(env, $class);
+                    let mut class = Obj::NULL;
+                    let mut asked = false;
                     $(
-                        ids.$id = bindings!(@find $kind env class $($name $sig)?);
-                        $crate::game::modern::ids::note(report, ids.$id.is_null(), stringify!($id));
+                        if bindings!(@when $($($when)+)?).has(game) {
+                            if !std::mem::replace(&mut asked, true) {
+                                class = find(env, $class);
+                            }
+                            ids.$id = bindings!(@find $kind env class $($name $sig)?);
+                            $crate::game::modern::ids::note(report, ids.$id.is_null(), stringify!($id));
+                        }
                     )*
-                    env.delete_local_ref(class);
+                    if !class.is_null() {
+                        env.delete_local_ref(class);
+                    }
                 })*
                 ids
             }
@@ -37,8 +65,28 @@ macro_rules! bindings {
 
         /// Every class, name and type that is asked for.
         #[cfg(test)]
-        pub(in crate::game::modern) const ASKED: &[(&std::ffi::CStr, &[(&str, &std::ffi::CStr, &std::ffi::CStr)])] =
-            &[$(($class, &[$($((stringify!($kind), $name, $sig),)?)*]),)*];
+        pub(in crate::game::modern) const ASKED: &[$crate::game::modern::ids::Asked] =
+            &[$(($class, &[$((
+                stringify!($kind),
+                bindings!(@or_none $($name)?),
+                bindings!(@or_none $($sig)?),
+                bindings!(@when $($($when)+)?),
+            ),)*]),)*];
+    };
+    (@or_none) => { c"" };
+    (@or_none $text:literal) => { $text };
+    (@when) => { $crate::game::modern::ids::Span { since: None, before: None } };
+    (@when since $v:ident) => {
+        $crate::game::modern::ids::Span { since: Some(vigil_detection::rules::Game::$v), before: None }
+    };
+    (@when since $v:ident before $w:ident) => {
+        $crate::game::modern::ids::Span {
+            since: Some(vigil_detection::rules::Game::$v),
+            before: Some(vigil_detection::rules::Game::$w),
+        }
+    };
+    (@when before $v:ident) => {
+        $crate::game::modern::ids::Span { since: None, before: Some(vigil_detection::rules::Game::$v) }
     };
     (@type field) => { Fid };
     (@type method) => { Mid };
@@ -94,6 +142,15 @@ pub fn object(env: &dyn Jni, obj: Obj, method: Mid, args: &[Arg]) -> Obj {
         return Obj::NULL;
     }
     let value = env.call_object_method(obj, method, args);
+    if jni_failed(env) { Obj::NULL } else { value }
+}
+
+/// As [`object`], of a class.
+pub fn static_object(env: &dyn Jni, class: Obj, method: Mid, args: &[Arg]) -> Obj {
+    if class.is_null() || method.is_null() {
+        return Obj::NULL;
+    }
+    let value = env.call_static_object_method(class, method, args);
     if jni_failed(env) { Obj::NULL } else { value }
 }
 

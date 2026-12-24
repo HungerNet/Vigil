@@ -136,7 +136,7 @@ impl Background {
                 return;
             }
             let class = sys::class_name_a(hwnd);
-            if !score::is_game_class(&class) && class != b"SDL_app" {
+            if !score::is_game_class(&class) {
                 return;
             }
             let pid = sys::window_pid(hwnd);

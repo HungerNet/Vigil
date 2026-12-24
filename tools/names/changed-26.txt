@@ -1,0 +1,183 @@
+# What Vigil needs of Minecraft 26 that is not as in 1.21.11 (asked-1.21.11.txt; docs/plans/MC_26.md). Each version stands for the step from
+# the one before it. From 26.1 on the running game has the names that Mojang gave, with every loader; make_readable_names.py makes the table.
+#
+#   version 26.1.2
+#   a/Class = b/Class          it has a new name; Vigil goes on saying a/Class
+#   a/Class                    below it, of its members:
+#     = name type theirs       this one has a new name
+#     - name type              this one is gone
+#     + name type              this one is new, and needed
+
+version 26.1.2
+net/minecraft/client/GuiMessage = net/minecraft/client/multiplayer/chat/GuiMessage
+net/minecraft/client/gui/GuiGraphics = net/minecraft/client/gui/GuiGraphicsExtractor
+net/minecraft/world/inventory/ClickType = net/minecraft/world/inventory/ContainerInput
+net/minecraft/client/gui/components/ChatComponent
+  = addMessage (Lnet/minecraft/network/chat/Component;)V addClientSystemMessage
+net/minecraft/client/gui/screens/Screen
+  = render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractRenderState
+  = renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractBackground
+net/minecraft/client/multiplayer/MultiPlayerGameMode
+  = handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V handleContainerInput
+net/minecraft/world/entity/LivingEntity
+  - entityAttackRange ()Lnet/minecraft/world/item/component/AttackRange;
+  + getActiveItem ()Lnet/minecraft/world/item/ItemStack;
+  + getAttackRangeWith (Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/component/AttackRange;
+net/minecraft/client/renderer/GameRenderer
+  - getFov (Lnet/minecraft/client/Camera;FZ)F
+  - getProjectionMatrix (F)Lorg/joml/Matrix4f;
+  - bobHurt (Lcom/mojang/blaze3d/vertex/PoseStack;F)V
+  - bobView (Lcom/mojang/blaze3d/vertex/PoseStack;F)V
+  + getGameRenderState ()Lnet/minecraft/client/renderer/state/GameRenderState;
+  + bobHurt (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V
+  + bobView (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V
+net/minecraft/client/renderer/state/GameRenderState
+  + levelRenderState Lnet/minecraft/client/renderer/state/level/LevelRenderState;
+net/minecraft/client/renderer/state/level/LevelRenderState
+  + cameraRenderState Lnet/minecraft/client/renderer/state/level/CameraRenderState;
+net/minecraft/client/renderer/state/level/CameraRenderState
+  + projectionMatrix Lorg/joml/Matrix4f;
+# Vigil's picture through the game's interface (game/modern/picture.rs), VigilPicture and VigilToasts
+net/minecraft/client/Minecraft
+  + toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager;
+com/mojang/blaze3d/platform/Window
+  + getGuiScale ()I
+net/minecraft/client/gui/components/toasts/ToastManager
+  + <init> (Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/Options;)V
+  + extractRenderState (Lnet/minecraft/client/gui/GuiGraphics;)V
+net/minecraft/client/gui/GuiGraphics
+  + guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
+  + nextStratum ()V
+  + blurBeforeThisStratum ()V
+net/minecraft/client/renderer/state/gui/GuiRenderState
+  + addGuiElement (Lnet/minecraft/client/renderer/state/gui/GuiElementRenderState;)V
+net/minecraft/client/renderer/state/gui/GuiElementRenderState
+  + buildVertices (Lcom/mojang/blaze3d/vertex/VertexConsumer;)V
+  + pipeline ()Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+  + textureSetup ()Lnet/minecraft/client/gui/render/TextureSetup;
+  + scissorArea ()Lnet/minecraft/client/gui/navigation/ScreenRectangle;
+net/minecraft/client/renderer/state/gui/ScreenArea
+  + bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle;
+com/mojang/blaze3d/vertex/VertexConsumer
+  + addVertex (FFF)Lcom/mojang/blaze3d/vertex/VertexConsumer;
+  + setUv (FF)Lcom/mojang/blaze3d/vertex/VertexConsumer;
+  + setColor (I)Lcom/mojang/blaze3d/vertex/VertexConsumer;
+net/minecraft/client/gui/navigation/ScreenRectangle
+  + <init> (IIII)V
+net/minecraft/client/gui/render/TextureSetup
+  + noTexture ()Lnet/minecraft/client/gui/render/TextureSetup;
+  + singleTexture (Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup;
+net/minecraft/client/renderer/RenderPipelines
+  + GUI Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+  + GUI_TEXTURED Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+com/mojang/blaze3d/systems/RenderSystem
+  + getDevice ()Lcom/mojang/blaze3d/systems/GpuDevice;
+  + getSamplerCache ()Lcom/mojang/blaze3d/systems/SamplerCache;
+com/mojang/blaze3d/systems/SamplerCache
+  + getClampToEdge (Lcom/mojang/blaze3d/textures/FilterMode;)Lcom/mojang/blaze3d/textures/GpuSampler;
+com/mojang/blaze3d/textures/FilterMode
+  + NEAREST Lcom/mojang/blaze3d/textures/FilterMode;
+com/mojang/blaze3d/systems/GpuDevice
+  + createTexture (Ljava/lang/String;ILcom/mojang/blaze3d/textures/TextureFormat;IIII)Lcom/mojang/blaze3d/textures/GpuTexture;
+  + createTextureView (Lcom/mojang/blaze3d/textures/GpuTexture;)Lcom/mojang/blaze3d/textures/GpuTextureView;
+  + createCommandEncoder ()Lcom/mojang/blaze3d/systems/CommandEncoder;
+com/mojang/blaze3d/systems/CommandEncoder
+  + writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V
+com/mojang/blaze3d/platform/NativeImage$Format
+  + RGBA Lcom/mojang/blaze3d/platform/NativeImage$Format;
+com/mojang/blaze3d/textures/TextureFormat
+  + RGBA8 Lcom/mojang/blaze3d/textures/TextureFormat;
+net/minecraft/client/renderer/texture/AbstractTexture
+  + getTextureView ()Lcom/mojang/blaze3d/textures/GpuTextureView;
+com/mojang/blaze3d/textures/GpuTextureView
+  + isClosed ()Z
+
+version 26.2
+com/mojang/blaze3d/textures/TextureFormat = com/mojang/blaze3d/GpuFormat
+  = RGBA8 Lcom/mojang/blaze3d/textures/TextureFormat; RGBA8_UNORM
+com/mojang/blaze3d/systems/CommandEncoder
+  - writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V
+  + writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;IIIIII)V
+com/mojang/blaze3d/platform/NativeImage$Format
+  - RGBA Lcom/mojang/blaze3d/platform/NativeImage$Format;
+net/minecraft/client/Minecraft
+  - screen Lnet/minecraft/client/gui/screens/Screen;
+  - setScreen (Lnet/minecraft/client/gui/screens/Screen;)V
+  - toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager;
+net/minecraft/client/gui/Gui
+  - getChat ()Lnet/minecraft/client/gui/components/ChatComponent;
+  + hud Lnet/minecraft/client/gui/Hud;
+  + screen ()Lnet/minecraft/client/gui/screens/Screen;
+  + setScreen (Lnet/minecraft/client/gui/screens/Screen;)V
+  + toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager;
+net/minecraft/client/gui/Hud
+  + getChat ()Lnet/minecraft/client/gui/components/ChatComponent;
+net/minecraft/client/renderer/GameRenderer
+  = getMainCamera ()Lnet/minecraft/client/Camera; mainCamera
+  = getGameRenderState ()Lnet/minecraft/client/renderer/state/GameRenderState; gameRenderState
+net/minecraft/world/scores/PlayerTeam
+  - getColor ()Lnet/minecraft/ChatFormatting;
+  + getColor ()Ljava/util/Optional;
+net/minecraft/ChatFormatting
+  - getName ()Ljava/lang/String;
+  - getChar ()C
+net/minecraft/world/scores/TeamColor
+  + getSerializedName ()Ljava/lang/String;
+
+version 26.3
+com/mojang/blaze3d/textures/GpuTexture = com/mojang/renderpearl/api/textures/GpuTexture
+com/mojang/blaze3d/opengl/GlTexture = com/mojang/renderpearl/backend/opengl/GlTexture
+com/mojang/blaze3d/textures/GpuTextureView = com/mojang/renderpearl/api/textures/GpuTextureView
+com/mojang/blaze3d/textures/GpuSampler = com/mojang/renderpearl/api/textures/GpuSampler
+com/mojang/blaze3d/textures/FilterMode = com/mojang/renderpearl/api/textures/FilterMode
+com/mojang/blaze3d/textures/TextureFormat = com/mojang/renderpearl/api/GpuFormat
+com/mojang/blaze3d/systems/GpuDevice = com/mojang/renderpearl/api/device/GpuDevice
+com/mojang/blaze3d/systems/CommandEncoder = com/mojang/renderpearl/api/commands/CommandEncoder
+com/mojang/blaze3d/pipeline/RenderPipeline = com/mojang/renderpearl/api/pipeline/RenderPipeline
+net/minecraft/world/entity/InterpolationHandler
+  - xRot ()F
+  + target ()Lnet/minecraft/core/PositionAndRotation;
+net/minecraft/core/PositionAndRotation
+  + xRot ()F
+net/minecraft/world/entity/LivingEntity
+  - swinging Z
+  - swingTime I
+  + isSwinging ()Z
+  + swingState Lnet/minecraft/world/entity/LivingEntity$SwingState;
+net/minecraft/world/entity/LivingEntity$SwingState
+  + ticks I
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
+  = blocksMotion ()Z isSolid
+
+version 26.4
+com/mojang/blaze3d/pipeline/RenderPipeline = net/minecraft/client/gui/GuiPipeline
+net/minecraft/client/renderer/RenderPipelines = net/minecraft/client/gui/GuiPipeline
+  = GUI Lcom/mojang/blaze3d/pipeline/RenderPipeline; DEFAULT
+  = GUI_TEXTURED Lcom/mojang/blaze3d/pipeline/RenderPipeline; TEXTURED
+net/minecraft/client/renderer/texture/AbstractTexture
+  - getTexture ()Lcom/mojang/blaze3d/textures/GpuTexture;
+  - getTextureView ()Lcom/mojang/blaze3d/textures/GpuTextureView;
+net/minecraft/client/renderer/texture/TextureManager
+  - getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;
+  + getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/TextureHandle;
+net/minecraft/client/renderer/texture/TextureHandle
+  + textureView ()Lcom/mojang/blaze3d/textures/GpuTextureView;
+com/mojang/blaze3d/textures/GpuTextureView
+  + texture ()Lcom/mojang/blaze3d/textures/GpuTexture;
+net/minecraft/client/resources/sounds/SimpleSoundInstance
+  - forUI (Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;
+  + forUI (Lnet/minecraft/core/Holder;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;
+net/minecraft/sounds/SoundEvents
+  - NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference;
+  + NOTE_BLOCK_PLING Lnet/minecraft/core/Holder;
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
+  - hoveredSlot Lnet/minecraft/world/inventory/Slot;
+  + getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget;
+net/minecraft/client/gui/components/inventory/SlotWidget
+  + slot ()Lnet/minecraft/world/inventory/Slot;
+net/minecraft/client/gui/screens/Screen
+  - render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
+  - renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
+  + extractBackground (Lnet/minecraft/client/gui/GuiGraphics;)V
+
+version 26.4.1

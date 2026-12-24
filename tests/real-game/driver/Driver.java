@@ -48,6 +48,16 @@ public final class Driver {
         return Names.get(mc, name);
     }
 
+    /** Who has the open screen and what lies over it: the client, and since 26.2 its interface. */
+    static Object shows() throws Exception {
+        return Names.has(mc, "screen") ? mc : field("gui");
+    }
+
+    static Object shown(String name) throws Exception {
+        Object shows = shows();
+        return shows == null ? null : Names.get(shows, name); // (its interface comes late)
+    }
+
     // ── A world ──────────────────────────────────────────────────────────────────────────────────
 
     /** The client has started: a screen stays the same for a second and nothing lies over it. */
@@ -64,21 +74,46 @@ public final class Driver {
         while ((mc = Names.in(CLIENT + "Minecraft", "getInstance")) == null) Thread.sleep(200);
         Object was = null;
         for (int same = 0; same < 10; Thread.sleep(100)) {
-            Object now = field("screen");
-            same = now != null && now == was && field("overlay") == null ? same + 1 : 0;
+            Object now = shown("screen");
+            same = now != null && now == was && shown("overlay") == null ? same + 1 : 0;
             was = now;
         }
     }
 
     static void playing() throws Exception {
+        int waits = 0;
         for (int same = 0; same < 10; Thread.sleep(100)) {
-            boolean in = field("player") != null && field("level") != null && field("screen") == null && field("overlay") == null;
+            if (++waits % 200 == 0) {
+                say("waiting: screen " + Names.shortName(shown("screen")) + ", overlay " + Names.shortName(shown("overlay"))
+                    + ", player " + (field("player") != null) + ", server " + (server() != null));
+            }
+            boolean in = field("player") != null && field("level") != null && shown("screen") == null && shown("overlay") == null;
             same = in ? same + 1 : 0;
         }
     }
 
     static Object server() throws Exception {
         return Names.call(mc, "getSingleplayerServer");
+    }
+
+    /** With the players' mode in 26.2, without it since 26.3. */
+    static Object publish(Object scope, Object mode, int port) throws Exception {
+        try {
+            return Names.call(server(), "publishServer", scope, true, port);
+        } catch (NoSuchMethodException before) {
+            return Names.call(server(), "publishServer", scope, mode, true, port);
+        }
+    }
+
+    /** As the client does it when somebody clicks. Since 26.3 the server hears of it in a message of its own. */
+    static void swing(Object me, Object hand) throws Exception {
+        String punch = "net.minecraft.network.protocol.game.ServerboundPunchPacket";
+        if (!Names.exists(punch)) {
+            Names.call(me, "swing", hand);
+            return;
+        }
+        Names.call(me, "swing", hand, Names.of("net.minecraft.world.item.component.SwingAnimation", "DEFAULT"), false);
+        Names.call(Names.get(me, "connection"), "send", Names.of(punch, "INSTANCE"));
     }
 
     static void command(String text) throws Exception {
@@ -98,12 +133,12 @@ public final class Driver {
     }
 
     static void screen(Object screen) throws Exception {
-        onClient(() -> Names.call(mc, "setScreen", screen == null ? new Names.Null(CLIENT + "gui.screens.Screen") : screen));
+        onClient(() -> Names.call(shows(), "setScreen", screen == null ? new Names.Null(CLIENT + "gui.screens.Screen") : screen));
     }
 
     static void join(int port) throws Exception {
         String at = "127.0.0.1:" + port, data = CLIENT + "multiplayer.ServerData";
-        onClient(() -> Names.in(CLIENT + "gui.screens.ConnectScreen", "startConnecting", field("screen"), mc,
+        onClient(() -> Names.in(CLIENT + "gui.screens.ConnectScreen", "startConnecting", shown("screen"), mc,
             Names.in(CLIENT + "multiplayer.resolver.ServerAddress", "parseString", at),
             Names.make(data, "test", at, Names.of(data + "$Type", "LAN")), false, null));
     }
@@ -290,7 +325,7 @@ public final class Driver {
                     Names.call(field("gameMode"), "attack", me, you);
                     hits[0]++;
                 }
-                if (hit || swing) Names.call(me, "swing", hand);
+                if (hit || swing) swing(me, hand);
                 if (press) Names.call(mc, "startAttack");
                 if (tick == ticks - 1) for (String k : KEYS.keySet()) key(k, false);
             });
@@ -308,22 +343,32 @@ public final class Driver {
             case "world" -> {
                 String create = CLIENT + "gui.screens.worldselection.CreateWorldScreen";
                 onClient(() -> Names.in(create, "testWorld", mc, (Runnable) () -> say("the world was given up")));
-                while (!Names.shortName(field("screen")).equals("CreateWorldScreen")) Thread.sleep(100);
-                Object screen = field("screen");
+                while (!Names.shortName(shown("screen")).equals("CreateWorldScreen")) Thread.sleep(100);
+                Object screen = shown("screen");
                 onClient(() -> Names.call(screen, "onCreate"));
+                // Since 26.2 this world is one of the "experimental" ones, which the game asks about.
+                for (int i = 0; i < 100 && server() == null; Thread.sleep(100), i++) {
+                    Object asks = shown("screen");
+                    if (!Names.shortName(asks).equals("ConfirmScreen")) continue;
+                    onClient(() -> Names.call(Names.get(asks, "callback"), "accept", true));
+                    break;
+                }
             }
             case "playing" -> playing();
             case "publish" -> {
                 Names.call(server(), "setUsesAuthentication", false);
                 Object mode = new Names.Null("net.minecraft.world.level.GameType");
-                onClient(() -> say("published: " + Names.call(server(), "publishServer", mode, true, Integer.parseInt(w[1]))));
+                int port = Integer.parseInt(w[1]);
+                String scope = "net.minecraft.server.MinecraftServer$MultiplayerScope";
+                onClient(() -> say("published: " + (Names.exists(scope)
+                    ? publish(Names.of(scope, "LAN"), mode, port) : Names.call(server(), "publishServer", mode, true, port))));
             }
             case "join" -> join(Integer.parseInt(w[1]));
             case "command" -> command(w[1]);
             case "load" -> System.load(w[1]);
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
             case "close" -> screen(null);
-            case "screen" -> say("screen " + Names.shortName(field("screen")));
+            case "screen" -> say("screen " + Names.shortName(shown("screen")));
             case "slot" -> onClient(() -> Names.call(Names.call(field("player"), "getInventory"), "setSelectedSlot", Integer.parseInt(w[1])));
             case "bot" -> bot(w[1].split(" "));
             case "stop" -> onClient(() -> Names.call(mc, "stop"));

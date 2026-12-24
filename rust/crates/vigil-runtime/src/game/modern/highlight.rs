@@ -1,5 +1,5 @@
-//! Where the suspects are on the screen in Minecraft 1.21.11. 1.8.9 calls Vigil while it draws the world, and Vigil draws the highlight into it
-//! (`game/world_render.rs`). This version has no such place, and other mods change how it draws; so when a frame is done, the places
+//! Where the suspects are on the screen in a modern Minecraft. 1.8.9 calls Vigil while it draws the world, and Vigil draws the highlight into
+//! it (`game/world_render.rs`). 1.21.11 has no such place, and other mods change how it draws; so when a frame is done, the places
 //! are worked out from the camera that it was drawn with, and the interface draws on top (`vigil_app::marked`).
 //!
 //! What stands in the way would not hide such a drawing. So a suspect has one only while the player can see them: the game is asked for a
@@ -16,10 +16,14 @@ bindings! {
     c"net/minecraft/client/Minecraft" {
         field player = c"player" c"Lnet/minecraft/client/player/LocalPlayer;";
         field level = c"level" c"Lnet/minecraft/client/multiplayer/ClientLevel;";
-        field screen = c"screen" c"Lnet/minecraft/client/gui/screens/Screen;";
+        field screen = c"screen" c"Lnet/minecraft/client/gui/screens/Screen;" [before V26_2];
+        field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;";
         field options = c"options" c"Lnet/minecraft/client/Options;";
         field renderer = c"gameRenderer" c"Lnet/minecraft/client/renderer/GameRenderer;";
         method delta = c"getDeltaTracker" c"()Lnet/minecraft/client/DeltaTracker;";
+    }
+    c"net/minecraft/client/gui/Gui" {
+        method gui_screen = c"screen" c"()Lnet/minecraft/client/gui/screens/Screen;" [since V26_2];
     }
     c"net/minecraft/client/DeltaTracker" {
         method part_of_tick = c"getGameTimeDeltaPartialTick" c"(Z)F";
@@ -35,10 +39,22 @@ bindings! {
     }
     c"net/minecraft/client/renderer/GameRenderer" {
         method camera = c"getMainCamera" c"()Lnet/minecraft/client/Camera;";
-        method field_of_view = c"getFov" c"(Lnet/minecraft/client/Camera;FZ)F";
-        method projection = c"getProjectionMatrix" c"(F)Lorg/joml/Matrix4f;";
-        method shake = c"bobHurt" c"(Lcom/mojang/blaze3d/vertex/PoseStack;F)V";
-        method bob = c"bobView" c"(Lcom/mojang/blaze3d/vertex/PoseStack;F)V";
+        method field_of_view = c"getFov" c"(Lnet/minecraft/client/Camera;FZ)F" [before V26_1_2];
+        method projection = c"getProjectionMatrix" c"(F)Lorg/joml/Matrix4f;" [before V26_1_2];
+        method shake = c"bobHurt" c"(Lcom/mojang/blaze3d/vertex/PoseStack;F)V" [before V26_1_2];
+        method bob = c"bobView" c"(Lcom/mojang/blaze3d/vertex/PoseStack;F)V" [before V26_1_2];
+        method frame = c"getGameRenderState" c"()Lnet/minecraft/client/renderer/state/GameRenderState;" [since V26_1_2];
+        method shake_frame = c"bobHurt" c"(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V" [since V26_1_2];
+        method bob_frame = c"bobView" c"(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V" [since V26_1_2];
+    }
+    c"net/minecraft/client/renderer/state/GameRenderState" {
+        field frame_level = c"levelRenderState" c"Lnet/minecraft/client/renderer/state/level/LevelRenderState;" [since V26_1_2];
+    }
+    c"net/minecraft/client/renderer/state/level/LevelRenderState" {
+        field frame_camera = c"cameraRenderState" c"Lnet/minecraft/client/renderer/state/level/CameraRenderState;" [since V26_1_2];
+    }
+    c"net/minecraft/client/renderer/state/level/CameraRenderState" {
+        field frame_projection = c"projectionMatrix" c"Lorg/joml/Matrix4f;" [since V26_1_2];
     }
     c"com/mojang/blaze3d/vertex/PoseStack" {
         class poses;
@@ -49,6 +65,8 @@ bindings! {
         method pose_matrix = c"pose" c"()Lorg/joml/Matrix4f;";
     }
     c"org/joml/Matrix4f" {
+        class matrix [since V26_1_2];
+        method new_copy = c"<init>" c"(Lorg/joml/Matrix4fc;)V" [since V26_1_2];
         method times = c"mul" c"(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;";
         method m00 = c"m00" c"()F";
         method m01 = c"m01" c"()F";
@@ -266,6 +284,15 @@ impl Highlight {
     }
 }
 
+/// What a thing has in a field, or null.
+fn part(env: &dyn Jni, of: Obj, id: Fid) -> Obj {
+    if of.is_null() || id.is_null() {
+        return Obj::NULL;
+    }
+    let value = env.get_object_field(of, id);
+    if jni_failed(env) { Obj::NULL } else { value }
+}
+
 /// The game at the end of a frame.
 struct Scene<'a> {
     env: &'a dyn Jni,
@@ -279,14 +306,10 @@ struct Scene<'a> {
 impl Scene<'_> {
     /// None: no world is shown, or a screen covers it (the chat does not).
     fn now(env: &dyn Jni, mc: Obj, d: Ids) -> Option<Scene<'_>> {
-        let field = |id: Fid| {
-            if id.is_null() {
-                return Obj::NULL;
-            }
-            let value = env.get_object_field(mc, id);
-            if jni_failed(env) { Obj::NULL } else { value }
-        };
-        let (player, level, screen) = (field(d.player), field(d.level), field(d.screen));
+        let field = |id: Fid| part(env, mc, id);
+        let (player, level) = (field(d.player), field(d.level));
+        let screen =
+            if d.gui_screen.is_null() { field(d.screen) } else { object(env, field(d.gui), d.gui_screen, &[]) };
         if player.is_null() || level.is_null() || d.chat_screen.is_null() {
             return None;
         }
@@ -301,22 +324,43 @@ impl Scene<'_> {
     /// The game's own projection of this frame, asked for in the way it asks itself (`GameRenderer.renderLevel`).
     fn lens(env: &dyn Jni, d: &Ids, renderer: Obj, options: Obj, part: f32) -> Option<Lens> {
         let camera = object(env, renderer, d.camera, &[]);
-        if camera.is_null() || d.poses.is_null() || d.new_poses.is_null() || d.shake.is_null() || d.bob.is_null() {
+        let since_26 = !d.frame.is_null();
+        let (shake, bob) = if since_26 { (d.shake_frame, d.bob_frame) } else { (d.shake, d.bob) };
+        if camera.is_null() || d.poses.is_null() || d.new_poses.is_null() || shake.is_null() || bob.is_null() {
             return None;
         }
-        let angle = float(env, renderer, d.field_of_view, &[Arg::L(camera), Arg::F(part), Arg::Z(true)])?;
-        let matrix = object(env, renderer, d.projection, &[Arg::F(angle)]);
+        // Since 26.1 the game works a frame out before it draws it, and keeps that. The matrix is needed changed, so in a copy.
+        let frame = if since_26 {
+            let level = self::part(env, object(env, renderer, d.frame, &[]), d.frame_level);
+            self::part(env, level, d.frame_camera)
+        } else {
+            Obj::NULL
+        };
+        let matrix = if since_26 {
+            let kept = self::part(env, frame, d.frame_projection);
+            if kept.is_null() || d.matrix.is_null() || d.new_copy.is_null() {
+                return None;
+            }
+            env.new_object(d.matrix, d.new_copy, &[Arg::L(kept)])
+        } else {
+            let angle = float(env, renderer, d.field_of_view, &[Arg::L(camera), Arg::F(part), Arg::Z(true)])?;
+            object(env, renderer, d.projection, &[Arg::F(angle)])
+        };
+        if jni_failed(env) || matrix.is_null() {
+            return None;
+        }
         let poses = env.new_object(d.poses, d.new_poses, &[]);
-        if jni_failed(env) || poses.is_null() || matrix.is_null() {
+        if jni_failed(env) || poses.is_null() {
             return None;
         }
-        env.call_void_method(renderer, d.shake, &[Arg::L(poses), Arg::F(part)]);
+        let args = if since_26 { [Arg::L(frame), Arg::L(poses)] } else { [Arg::L(poses), Arg::F(part)] };
+        env.call_void_method(renderer, shake, &args);
         if jni_failed(env) {
             return None;
         }
         let bobbing = object(env, object(env, options, d.view_bobbing, &[]), d.option_value, &[]);
         if !bobbing.is_null() && yes(env, bobbing, d.is_on) {
-            env.call_void_method(renderer, d.bob, &[Arg::L(poses), Arg::F(part)]);
+            env.call_void_method(renderer, bob, &args);
             if jni_failed(env) {
                 return None;
             }

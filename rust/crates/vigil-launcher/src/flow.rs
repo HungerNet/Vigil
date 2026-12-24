@@ -167,7 +167,7 @@ fn find_game_window(only_pid: u32) -> (sys::Handle, Option<String>) {
         }
         let class = sys::class_name_a(hwnd);
         // The class first: the title of a window of this process (the launcher's own) is never asked for.
-        if !score::is_game_class(&class) && class != b"SDL_app" {
+        if !score::is_game_class(&class) {
             return;
         }
         let title = sys::window_text_a(hwnd);
@@ -177,7 +177,7 @@ fn find_game_window(only_pid: u32) -> (sys::Handle, Option<String>) {
             return;
         }
         let score = score::for_launcher(&class, &title);
-        // A GLFW window whose title says nothing of the game is another program's; LWJGL is Minecraft's own library.
+        // A GLFW or SDL window whose title says nothing of the game is another program's; LWJGL is Minecraft's own library.
         if score > i32::from(class != b"LWJGL") && score > best_score {
             best_score = score;
             best = hwnd;
@@ -327,7 +327,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     g.set_step(0, StepState::Done, &format!("Version {}", env.version));
 
     // 2. Find the game (wait for it).
-    let start = format!("Start Minecraft {}", score::SUPPORTED_WORDS);
+    let start = format!("Start {}", score::SUPPORTED_WORDS);
     g.set_step(1, StepState::Active, &start);
     let (mut hwnd, mut seen) = (0, None);
     while !quit.load(Ordering::SeqCst) {
@@ -341,7 +341,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
             let detail = match &seen {
                 Some(v) => {
                     logfile::launcher(&left_alone(v));
-                    format!("{v} is open. Vigil needs {}", score::SUPPORTED_WORDS)
+                    format!("{v} is open, which Vigil does not know")
                 }
                 None => start.clone(),
             };

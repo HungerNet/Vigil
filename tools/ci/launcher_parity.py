@@ -575,7 +575,7 @@ def void(_: object) -> None:
     return None
 
 
-WAITS, CONNECTS, RUNS = "status Waiting for Minecraft 1.8.9 or 1.21.11", "status Connecting to the game", "status Running in the game"
+WAITS, CONNECTS, RUNS = "status Waiting for Minecraft 1.8.9, 1.21.11 or 26.1.2 to 26.4.1", "status Connecting to the game", "status Running in the game"
 
 
 def bg_one_after_the_other(w: Waiting) -> None:
@@ -592,10 +592,16 @@ def bg_one_after_the_other(w: Waiting) -> None:
     a.kill()
     a.wait()
     w.expect(WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS, WAITS)
-    w.show(w.game("--on-load", "ready", "--class", "GLFW30", "--title", "Minecraft* 1.21.11"))  # Fabric's
-    w.expect(WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS, WAITS, CONNECTS, RUNS)
-    if w.starts() != 3:
-        raise RuntimeError(f"{w.starts()} starts for three games")
+    a = w.game("--on-load", "ready", "--class", "GLFW30", "--title", "Minecraft* 1.21.11")  # Fabric's
+    w.show(a)
+    w.expect(*[WAITS, CONNECTS, RUNS] * 3)
+    a.kill()
+    a.wait()
+    w.expect(*[WAITS, CONNECTS, RUNS] * 3, WAITS)
+    w.show(w.game("--on-load", "ready", "--class", "SDL_app", "--title", "Minecraft 26.4.1"))
+    w.expect(*[WAITS, CONNECTS, RUNS] * 4)
+    if w.starts() != 4:
+        raise RuntimeError(f"{w.starts()} starts for four games")
 
 
 def bg_two_at_once(w: Waiting) -> None:
@@ -649,10 +655,10 @@ def bg_other_programs(w: Waiting) -> None:
     w.show(w.game("--title", "Lunar Client"), w.game("--class", "Chrome_WidgetWin_1"), w.game("--class", "GLFW30", "--title", "A game"))
     w.expect(WAITS)
     w.show(w.game("--class", "GLFW30", "--title", "Minecraft 1.20.4"))
-    other = "status Minecraft {} is open. Vigil is for 1.8.9 or 1.21.11"
+    other = "status Minecraft {} is open. Vigil is for 1.8.9, 1.21.11 or 26.1.2 to 26.4.1"
     w.expect(WAITS, other.format("1.20.4"))
-    w.show(w.game("--class", "SDL_app", "--title", "Minecraft 26.3"))
-    w.expect(WAITS, other.format("1.20.4"), other.format("26.3"))
+    w.show(w.game("--class", "SDL_app", "--title", "Minecraft 26.5"))
+    w.expect(WAITS, other.format("1.20.4"), other.format("26.5"))
     if w.starts():
         raise RuntimeError(f"{w.starts()} starts")
 

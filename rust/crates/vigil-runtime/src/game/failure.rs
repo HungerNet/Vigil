@@ -24,6 +24,8 @@ pub mod entry {
     pub const RENDER_ENTITIES: &str = "render-entities";
     pub const INSTALL_RENDER_GLOBAL: &str = "install-render-global";
     pub const SWAP_BUFFERS: &str = "swap-buffers";
+    /// Minecraft 26, where the game draws Vigil's picture.
+    pub const DRAW: &str = "draw";
     pub const WINDOW_MESSAGE: &str = "window-message";
     pub const CLIENT_PUMP: &str = "client-pump";
     pub const SCHEDULE_PUMP: &str = "schedule-pump";

@@ -24,6 +24,7 @@ use super::minecraft_util::{
     update_hypixel_server_whitelist,
 };
 use super::modern::highlight::Highlight;
+use super::modern::picture::{self, Picture};
 use super::players::Players;
 use super::utilities_runtime::UtilitiesRuntime;
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
@@ -96,6 +97,7 @@ pub struct Core {
     pending_world_change: bool,
     sampler: Players,
     highlight: Highlight,
+    picture: Picture,
     context: ContextDetector,
     chat: ChatReader,
     utilities: UtilitiesRuntime,
@@ -200,6 +202,7 @@ impl Core {
             pending_world_change: false,
             sampler: Players::default(),
             highlight: Highlight::default(),
+            picture: Picture::default(),
             context: ContextDetector::default(),
             chat: ChatReader::default(),
             utilities: UtilitiesRuntime::default(),
@@ -505,7 +508,8 @@ impl Host for Core {
             other_game: crate::names::other_game().map(Into::into),
             ..RuntimeStatus::default()
         };
-        st.present_slots = self.env.present_hook_slots();
+        // The game itself calls Vigil: one place.
+        st.present_slots = if picture::draws() { 1 } else { self.env.present_hook_slots() };
         st.present_hook = st.present_slots > 0;
         st.frames_per_second = self.frame_rate;
         st.input_hook = self.env.window_hook_active();
@@ -678,6 +682,12 @@ fn y_of(lparam: isize) -> i32 {
     i32::from((lparam >> 16) as u16 as i16)
 }
 
+/// Alt, while the menu is open. The window of 26.3 and later (SDL) makes "close" of Alt+F4 itself, and only if it saw Alt go down.
+/// (1.8.9 leaves that to Windows; its recordings say that the menu keeps the key.)
+fn is_for_the_window_too(vk: i32) -> bool {
+    (vk == VK_LMENU || vk == VK_RMENU) && crate::names::is_modern()
+}
+
 impl Runtime {
     /// A runtime that is not initialized yet, over the platform.
     pub fn new(platform: Box<dyn Platform>) -> Runtime {
@@ -835,6 +845,7 @@ impl Runtime {
         }
         c.last_pump_ms = now;
         c.in_pump = true;
+        c.picture.begin(env, find_class, mc);
         c.pumps_in_window += 1;
         c.update_rates(now);
         c.sync_settings();
@@ -1144,14 +1155,27 @@ impl Runtime {
         if c.hwnd == 0 {
             c.hwnd = render_window;
         }
-        let Some([l, t, r, b]) = c.env.client_rect(render_window) else { return };
+        self.frame(render_window);
+    }
+
+    /// A frame for which the game calls Vigil, where it draws Vigil's picture (`modern/picture.rs`).
+    pub fn on_game_draws(&mut self, env: &dyn Jni, mc: Obj, graphics: Obj) {
+        if self.initialized && self.core.hwnd != 0 {
+            self.frame(self.core.hwnd);
+            self.core.picture.show(env, mc, graphics);
+        }
+    }
+
+    fn frame(&mut self, window: usize) {
+        let c = &mut self.core;
+        let Some([l, t, r, b]) = c.env.client_rect(window) else { return };
         let (w, h) = (r - l, b - t);
         if w <= 0 || h <= 0 {
             return;
         }
         c.frames_in_window += 1;
         if !c.launcher_signaled {
-            logf(b"runtime", format!("UI render path active (window={render_window:016X}, size={w}x{h})"));
+            logf(b"runtime", format!("UI render path active (window={window:016X}, size={w}x{h})"));
             log::write(b"vigil", b"Vigil ready");
             app!(self, show_activation());
             failure::plant_inside(failure::entry::SWAP_BUFFERS);
@@ -1222,7 +1246,7 @@ impl Runtime {
                 if visible {
                     let vk = self.resolve_virtual_key(wparam, lparam);
                     app!(self, on_key(vk, false, false, false));
-                    return (true, 0);
+                    return (!is_for_the_window_too(vk), 0);
                 }
                 (false, 0)
             }
@@ -1299,7 +1323,7 @@ impl Runtime {
             let shift = self.core.env.key_state(VK_SHIFT) as u16 & 0x8000 != 0;
             let ctrl = self.core.env.key_state(VK_CONTROL) as u16 & 0x8000 != 0;
             app!(self, on_key(vk, true, ctrl, shift));
-            return true;
+            return !is_for_the_window_too(vk);
         }
         let mut screen_open = self.core.screen_open;
         let repeat = lparam & (1 << 30) != 0;

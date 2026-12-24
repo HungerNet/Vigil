@@ -65,10 +65,8 @@ pub fn has_pump() -> bool {
 
 const MINECRAFT: &CStr = c"net/minecraft/client/Minecraft";
 const GET_MINECRAFT: (&CStr, &CStr) = (c"getMinecraft", c"()Lnet/minecraft/client/Minecraft;");
-/// The same in 1.21.11.
+/// The same since 1.21.11.
 const GET_INSTANCE: (&CStr, &CStr) = (c"getInstance", c"()Lnet/minecraft/client/Minecraft;");
-/// The modern version that Vigil knows, as the game itself says it.
-const MODERN: &str = Game::V1_21_11.version();
 
 /// `Sleep(ms)`, except while replaying a tape.
 fn sleep(ms: u64) {
@@ -214,10 +212,6 @@ fn find_minecraft(env: &dyn Jni) -> Obj {
             !game.is_null()
         };
         if runs {
-            log::write(
-                b"vigil",
-                format!("the game has {}'s names", names::other_game().unwrap_or_default()).as_bytes(),
-            );
             return class;
         }
         env.delete_local_ref(class);
@@ -288,10 +282,6 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
             get_minecraft = env.get_static_method_id(mc_global, get.0, get.1);
             missing = env.exception_check() || get_minecraft.is_null();
             if !missing {
-                log::write(
-                    b"vigil",
-                    format!("the game has {}'s names", names::other_game().unwrap_or_default()).as_bytes(),
-                );
                 break;
             }
         }
@@ -309,10 +299,17 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
             sleep(RETRY_MS);
             version = modern_version(env);
         }
-        if version != MODERN {
-            log::write(b"vigil", format!("the game says it is {version:?}; Vigil knows {MODERN}").as_bytes());
+        if !names::settle(&version) {
+            let known: Vec<&str> = Game::ALL.iter().map(|g| g.version()).collect();
+            log::write(
+                b"vigil",
+                format!("the game says it is {version:?}; Vigil knows {}", known.join(", ")).as_bytes(),
+            );
             missing = true;
         }
+    }
+    if let Some(game) = names::other_game().filter(|_| !missing) {
+        log::write(b"vigil", format!("the game has {game}'s names").as_bytes());
     }
     if missing {
         env.exception_clear();
@@ -352,14 +349,14 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
 /// `definePumpClass`: `VigilClientPump` with its native bound to `native`.
 fn define_pump_class(env: &dyn Jni, loader: Obj, native: usize) -> bool {
     let native = Native { name: c"nativeClientPump", sig: c"()V", fn_ptr: native };
-    let class = define_class(env, loader, c"VigilClientPump", super::bytecode::VIGIL_CLIENT_PUMP, native);
+    let class = define_class(env, loader, c"VigilClientPump", super::bytecode::VIGIL_CLIENT_PUMP, &[native]);
     pump().class = class.unwrap_or(Obj::NULL);
     class.is_some()
 }
 
-/// A class of Vigil's in Minecraft's loader (or the one a previous injection defined) with its native bound, as a global
+/// A class of Vigil's in Minecraft's loader (or the one a previous injection defined) with its natives bound, as a global
 /// reference.
-fn define_class(env: &dyn Jni, loader: Obj, name: &CStr, bytes: &[u8], native: Native) -> Option<Obj> {
+pub fn define_class(env: &dyn Jni, loader: Obj, name: &CStr, bytes: &[u8], natives: &[Native]) -> Option<Obj> {
     let mut cls = env.define_class(name, loader, bytes);
     if env.exception_check() || cls.is_null() {
         env.exception_clear();
@@ -378,7 +375,7 @@ fn define_class(env: &dyn Jni, loader: Obj, name: &CStr, bytes: &[u8], native: N
     if cls.is_null() {
         return None;
     }
-    if env.register_natives(cls, &[native]) != JNI_OK {
+    if !natives.is_empty() && env.register_natives(cls, natives) != JNI_OK {
         env.exception_clear();
         env.delete_local_ref(cls);
         return None;
@@ -396,7 +393,7 @@ pub fn add_shutdown_hook(env: &dyn Jni, native: usize) -> Result<(), &'static st
         return Err("no class loader");
     }
     let native = Native { name: c"nativeShutdown", sig: c"()V", fn_ptr: native };
-    let class = define_class(env, loader, c"VigilShutdown", super::bytecode::VIGIL_SHUTDOWN, native)
+    let class = define_class(env, loader, c"VigilShutdown", super::bytecode::VIGIL_SHUTDOWN, &[native])
         .ok_or("its class could not be defined")?;
     let added = env.push_local_frame(8) == JNI_OK && {
         let missing = |id: Mid| jni_failed(env) || id.is_null();

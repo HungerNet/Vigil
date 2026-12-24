@@ -1,5 +1,5 @@
-//! The game around the players in Minecraft 1.21.11: the server, the sidebar, the chat, sounds and screens. What `game/mc.rs` is for 1.8.9,
-//! which passes its calls on to this one.
+//! The game around the players in Minecraft 1.21.11 and later: the server, the sidebar, the chat, sounds and screens. What `game/mc.rs` is
+//! for 1.8.9, which passes its calls on to this one.
 //!
 //! What Vigil prints it still writes in the old way: a text with § codes, and an alert as the JSON of a 1.8.9 chat line. The game of today
 //! draws the codes as well; the JSON is taken apart here ([`Client::print_alert`]).
@@ -15,8 +15,8 @@ bindings! {
     c"net/minecraft/client/Minecraft" {
         field player = c"player" c"Lnet/minecraft/client/player/LocalPlayer;";
         field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;";
-        field screen = c"screen" c"Lnet/minecraft/client/gui/screens/Screen;";
-        method set_screen = c"setScreen" c"(Lnet/minecraft/client/gui/screens/Screen;)V";
+        field screen = c"screen" c"Lnet/minecraft/client/gui/screens/Screen;" [before V26_2];
+        method set_screen = c"setScreen" c"(Lnet/minecraft/client/gui/screens/Screen;)V" [before V26_2];
         method connection = c"getConnection" c"()Lnet/minecraft/client/multiplayer/ClientPacketListener;";
         method server = c"getCurrentServer" c"()Lnet/minecraft/client/multiplayer/ServerData;";
         method sounds = c"getSoundManager" c"()Lnet/minecraft/client/sounds/SoundManager;";
@@ -50,7 +50,13 @@ bindings! {
         method suffix = c"getPlayerSuffix" c"()Lnet/minecraft/network/chat/Component;";
     }
     c"net/minecraft/client/gui/Gui" {
-        method chat = c"getChat" c"()Lnet/minecraft/client/gui/components/ChatComponent;";
+        method chat = c"getChat" c"()Lnet/minecraft/client/gui/components/ChatComponent;" [before V26_2];
+        field hud = c"hud" c"Lnet/minecraft/client/gui/Hud;" [since V26_2];
+        method gui_screen = c"screen" c"()Lnet/minecraft/client/gui/screens/Screen;" [since V26_2];
+        method gui_set_screen = c"setScreen" c"(Lnet/minecraft/client/gui/screens/Screen;)V" [since V26_2];
+    }
+    c"net/minecraft/client/gui/Hud" {
+        method hud_chat = c"getChat" c"()Lnet/minecraft/client/gui/components/ChatComponent;" [since V26_2];
     }
     c"net/minecraft/client/gui/components/ChatComponent" {
         field messages = c"allMessages" c"Ljava/util/List;";
@@ -97,10 +103,12 @@ bindings! {
     }
     c"net/minecraft/client/resources/sounds/SimpleSoundInstance" {
         class ui_sound;
-        static_method new_ui_sound = c"forUI" c"(Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;";
+        static_method new_ui_sound = c"forUI" c"(Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;" [before V26_4];
+        static_method new_ui_sound_at = c"forUI" c"(Lnet/minecraft/core/Holder;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;" [since V26_4];
     }
     c"net/minecraft/sounds/SoundEvents" {
-        value pling = c"NOTE_BLOCK_PLING" c"Lnet/minecraft/core/Holder$Reference;";
+        value pling = c"NOTE_BLOCK_PLING" c"Lnet/minecraft/core/Holder$Reference;" [before V26_4];
+        value pling_holder = c"NOTE_BLOCK_PLING" c"Lnet/minecraft/core/Holder;" [since V26_4];
     }
     c"java/util/Collection" {
         method to_array = c"toArray" c"()[Ljava/lang/Object;";
@@ -245,7 +253,15 @@ impl Client {
 
     /// The chat (a local reference), or null.
     pub fn chat(&self, env: &dyn Jni, mc: Obj) -> Obj {
-        framed(env, 4, || object(env, Client::field(env, mc, self.ids.gui), self.ids.chat, &[]))
+        let d = &self.ids;
+        framed(env, 4, || {
+            let gui = Client::field(env, mc, d.gui);
+            if d.hud.is_null() {
+                object(env, gui, d.chat, &[])
+            } else {
+                object(env, Client::field(env, gui, d.hud), d.hud_chat, &[])
+            }
+        })
     }
 
     pub fn chat_ids(&self) -> ChatIds {
@@ -347,11 +363,17 @@ impl Client {
     /// The sound of an alert.
     pub fn play_pling(&self, env: &dyn Jni, mc: Obj, pitch: f32) {
         let d = &self.ids;
-        if d.ui_sound.is_null() || d.new_ui_sound.is_null() || d.pling.is_null() {
+        // Since 26.4 it is told how loud: as loud as the game's own were until then.
+        let (new, given) = if d.new_ui_sound_at.is_null() {
+            (d.new_ui_sound, &[Arg::L(d.pling), Arg::F(pitch)][..])
+        } else {
+            (d.new_ui_sound_at, &[Arg::L(d.pling_holder), Arg::F(pitch), Arg::F(0.25)][..])
+        };
+        if d.ui_sound.is_null() || new.is_null() || (d.pling.is_null() && d.pling_holder.is_null()) {
             return;
         }
         framed(env, 8, || {
-            let sound = env.call_static_object_method(d.ui_sound, d.new_ui_sound, &[Arg::L(d.pling), Arg::F(pitch)]);
+            let sound = env.call_static_object_method(d.ui_sound, new, given);
             if !jni_failed(env) && !sound.is_null() {
                 object(env, object(env, mc, d.sounds, &[]), d.play, &[Arg::L(sound)]);
             }
@@ -361,12 +383,17 @@ impl Client {
 
     /// The open screen (a local reference), or null.
     pub fn screen(&self, env: &dyn Jni, mc: Obj) -> Obj {
-        Client::field(env, mc, self.ids.screen)
+        let d = &self.ids;
+        if d.gui_screen.is_null() {
+            return Client::field(env, mc, d.screen);
+        }
+        framed(env, 4, || object(env, Client::field(env, mc, d.gui), d.gui_screen, &[]))
     }
 
-    /// `Minecraft.setScreen`, for `mc::display_screen`; null when it was not found.
-    pub fn set_screen(&self) -> Mid {
-        self.ids.set_screen
+    /// Who shows a screen, and with what (`setScreen`), for `mc::display_screen`; null when it was not found.
+    pub fn set_screen(&self, env: &dyn Jni, mc: Obj) -> (Obj, Mid) {
+        let d = &self.ids;
+        if d.gui_set_screen.is_null() { (mc, d.set_screen) } else { (Client::field(env, mc, d.gui), d.gui_set_screen) }
     }
 
     pub fn is_chat(&self, env: &dyn Jni, screen: Obj) -> bool {

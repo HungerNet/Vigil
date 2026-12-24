@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Vigil in a real Minecraft, played by two clients that follow a script. By hand; not on GitHub.
 
-  play.py LAUNCH.json --dll Vigil.dll --harness vigil-runtime-harness.exe --work DIR [--java java.exe] [--only NAME …]
+  play.py LAUNCH.json --dll Vigil.dll --harness vigil-runtime-harness.exe --work DIR [--java java.exe] [--javac javac.exe] [--only NAME …]
+          [--game-draws]
 
 get.py writes LAUNCH.json. Two clients start, one opens a world of its own to this computer, the other joins it. Vigil is loaded into
 the first and watches the second:
@@ -47,7 +48,7 @@ OPTIONS = {
 class Client:
     """One running game. An order returns when the driver has carried it out."""
 
-    def __init__(self, number: int, launch: dict, java: str, classes: Path, home: Path) -> None:
+    def __init__(self, number: int, launch: dict, java: str, classes: Path, home: Path, extra: dict) -> None:
         self.name, self.home = f"Dev{number}", home / str(number)
         self.data = self.home / "vigil"
         self.data.mkdir(parents=True)
@@ -71,7 +72,7 @@ class Client:
         self.out = self.log.open("wb")
         self.answers: queue.Queue = queue.Queue()
         self.process = subprocess.Popen(command, cwd=self.home, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT, env={**os.environ, "VIGIL_DATA_DIR": str(self.data)})
+                                        stderr=subprocess.STDOUT, env={**os.environ, "VIGIL_DATA_DIR": str(self.data), **extra})
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self) -> None:
@@ -176,7 +177,10 @@ class Play:
 
     # ── What is played ───────────────────────────────────────────────────────────────────────────
 
-    def names(self, dll: Path) -> None:
+    def game_draws(self) -> bool:
+        return "the game draws Vigil's picture" in self.log("runtime.log")
+
+    def names(self, dll: Path, asked_to_draw: bool) -> None:
         self.one.order(f"load {dll.as_posix()}")
         end = time.monotonic() + 20
         while "Vigil ready" not in self.log("vigil.log") or "UI render path" not in self.log("runtime.log"):
@@ -191,7 +195,8 @@ class Play:
             numbers = found[-1].split(", ")[-1].split(" of ") if found else ["", "?"]
             self.check(numbers[0] == numbers[1], f"{what.strip(': ')} finds {found[-1] if found else 'nothing'}")
         self.check("In game (BED WARS)" in log, "the sidebar says which game is played")
-        self.check("UI render path active" in log, "Vigil draws")
+        how = "through the game" if self.game_draws() else "with OpenGL"
+        self.check("UI render path active" in log and (self.game_draws() or not asked_to_draw), f"Vigil draws, {how}")
 
     def open_menu(self) -> str:
         self.one.order("chat /vigil")
@@ -320,7 +325,7 @@ class Play:
             # (A client is not told that somebody resists knockback: what it sees is what it would see of the cheat.)
             ("velocity", "legit", "velocity", 2, 10, ["item replace entity Dev2 weapon.offhand with minecraft:air",
                                                        "attribute Dev2 minecraft:knockback_resistance base set 1"]),
-            ("speed", "speed", "speed", 6, 5, ["attribute Dev2 minecraft:knockback_resistance base set 0"]),
+            ("speed", "speed", "speed", 6, 10, ["attribute Dev2 minecraft:knockback_resistance base set 0"]),
             # (Positions come every second tick, so of such short hops only some landings are seen. Then it is caught by its speed.)
             ("low hops", "hop", "bhop speed", 6, 8, []),
             ("noslow", "noslow", "noslow", 6, 5, [hand + "golden_apple 64"]),
@@ -373,6 +378,10 @@ class Play:
         self.check("Vigil stopped" in self.log("vigil.log"), "Vigil stops with the game")
         crashed = [p for c in (self.one, self.two) for p in [*c.home.glob("hs_err*"), *c.home.glob("crash-reports/*")]]
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
+        bad = [x for x in self.log("runtime.log").splitlines() if "took" in x or "texture of Vigil's" in x or "cannot be seen" in x]
+        self.check(not bad, "\n".join(bad) or "nothing went wrong in drawing")
+        if self.game_draws():
+            return None  # which no recording has room for
         tape = next((self.one.data / "tapes").glob("*.vtape"), None)
         if tape is None:
             return self.check(False, "there is a recording")
@@ -389,8 +398,10 @@ def main() -> int:
     ap.add_argument("--dll", type=Path, required=True)
     ap.add_argument("--harness", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
-    ap.add_argument("--java", default="java")
+    ap.add_argument("--java", help="the one that get.py brought, or the one on the path")
+    ap.add_argument("--javac", default="javac", help="of Java 21 or later, not later than the one that runs the game")
     ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
+    ap.add_argument("--game-draws", action="store_true", help="26 and later: the game draws Vigil's picture, also where it has OpenGL")
     ap.add_argument("--now", action="store_true", help="start and go on also while somebody uses the computer")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -402,6 +413,7 @@ def main() -> int:
         return 3
     windows.limit_memory(3500, 8000)
     launch = json.loads(args.launch.read_text(encoding="utf-8"))
+    java = args.java or launch.get("runtime") or "java"
     work, mark = args.work.resolve(), args.work.resolve() / "made by play.py"
     if work.exists():
         if not mark.is_file():
@@ -410,9 +422,9 @@ def main() -> int:
         shutil.rmtree(work)
     work.mkdir(parents=True)
     mark.touch()
-    javac = Path(args.java).with_name("javac.exe")
-    subprocess.run([javac if javac.is_file() else "javac", "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
-    clients = [Client(n, launch, args.java, work / "classes", work) for n in (1, 2)]
+    subprocess.run([args.javac, "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
+    extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
+    clients = [Client(n, launch, java, work / "classes", work, extra) for n in (1, 2)]
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": True, "alerts.trial": True,
                 "highlight.enabled": True,
                 # (What these checks measured is in detections.log then.)
@@ -440,7 +452,7 @@ def main() -> int:
             c.wait_for("ready", 120)
         play.prepare()
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
-        play.names(args.dll.resolve())
+        play.names(args.dll.resolve(), args.game_draws)
         play.menu()
         play.honest(args.only)
         if not args.only:

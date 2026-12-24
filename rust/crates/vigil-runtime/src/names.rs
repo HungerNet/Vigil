@@ -6,6 +6,9 @@
 //! Of 1.21.11 Vigil speaks in the names that Mojang gave (docs/plans/MC_1_21_11.md). NeoForge has them in the running game; the game as Mojang
 //! ships it has scrambled ones, and Fabric its own, for the classes too: `names/1.21.11.txt`, made by `tools/names/make_modern_names.py`.
 //!
+//! From 26.1 on every loader has the names that Mojang gave (docs/plans/MC_26.md). Vigil still says those of 1.21.11, and where a version has
+//! renamed something, `names/26.txt` tells its name there; made by `tools/names/make_readable_names.py`.
+//!
 //! In a game with readable names it passes every call on as it is, so that Java sees the same calls with it and without it.
 //!
 //! A scrambled name is looked up in the class that *declares* the member. `Entity.entityId` is `c`, and so is another field of its subclass
@@ -20,6 +23,7 @@ use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
 
 const TABLE: &str = include_str!("names/1.8.9.txt");
 const TABLE_1_21_11: &str = include_str!("names/1.21.11.txt");
+const TABLE_26: &str = include_str!("names/26.txt");
 
 /// Whose names the game has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,10 +41,47 @@ pub enum Naming {
     Fabric12111,
     /// 1.21.11 with NeoForge: Vigil's own names.
     NeoForge12111,
+    /// 26.1.2, with any loader or none.
+    Mojang2612,
+    Mojang262,
+    Mojang263,
+    Mojang264,
+    Mojang2641,
 }
 
 impl Naming {
-    const TABLES: [Naming; 4] = [Naming::Vanilla, Naming::Forge, Naming::Vanilla12111, Naming::Fabric12111];
+    const TABLES: [Naming; 9] = [
+        Naming::Vanilla,
+        Naming::Forge,
+        Naming::Vanilla12111,
+        Naming::Fabric12111,
+        Naming::Mojang2612,
+        Naming::Mojang262,
+        Naming::Mojang263,
+        Naming::Mojang264,
+        Naming::Mojang2641,
+    ];
+    /// The versions whose running game has the names that Mojang gave, with every loader.
+    const READABLE: [Naming; 6] = [
+        Naming::NeoForge12111,
+        Naming::Mojang2612,
+        Naming::Mojang262,
+        Naming::Mojang263,
+        Naming::Mojang264,
+        Naming::Mojang2641,
+    ];
+
+    pub(crate) fn game(self) -> Game {
+        match self {
+            Naming::Readable | Naming::Vanilla | Naming::Forge => Game::V1_8_9,
+            Naming::Vanilla12111 | Naming::Fabric12111 | Naming::NeoForge12111 => Game::V1_21_11,
+            Naming::Mojang2612 => Game::V26_1_2,
+            Naming::Mojang262 => Game::V26_2,
+            Naming::Mojang263 => Game::V26_3,
+            Naming::Mojang264 => Game::V26_4,
+            Naming::Mojang2641 => Game::V26_4_1,
+        }
+    }
 
     /// Its table, and which word of a class's line and of a member's line is the game's name.
     fn table(self) -> (&'static str, usize, usize) {
@@ -50,6 +91,11 @@ impl Naming {
             Naming::Forge => (TABLE, 0, 3),
             Naming::Vanilla12111 => (TABLE_1_21_11, 1, 2),
             Naming::Fabric12111 => (TABLE_1_21_11, 2, 3),
+            Naming::Mojang2612 => (TABLE_26, 1, 2),
+            Naming::Mojang262 => (TABLE_26, 2, 3),
+            Naming::Mojang263 => (TABLE_26, 3, 4),
+            Naming::Mojang264 => (TABLE_26, 4, 5),
+            Naming::Mojang2641 => (TABLE_26, 5, 6),
         }
     }
 
@@ -66,36 +112,62 @@ pub fn set(naming: Naming) {
     NAMING.store(naming as u8, Ordering::Release);
 }
 
-fn naming_is(naming: Naming) -> bool {
-    NAMING.load(Ordering::Acquire) == naming as u8
+fn naming() -> Naming {
+    let now = NAMING.load(Ordering::Acquire);
+    [Naming::Readable, Naming::NeoForge12111]
+        .into_iter()
+        .chain(Naming::TABLES)
+        .find(|n| *n as u8 == now)
+        .unwrap_or(Naming::Readable)
 }
 
-/// The version that is played, as far as the checks are concerned.
+/// The modern game that was found says which version it is. False: Vigil does not know that one.
+pub fn settle(version: &str) -> bool {
+    let naming = naming();
+    if is_modern() && naming.game().version() == version {
+        return true;
+    }
+    // Found as a readable 1.21.11, but it is a later one.
+    let theirs = Naming::READABLE.into_iter().find(|n| n.game().version() == version);
+    match theirs.filter(|_| naming == Naming::NeoForge12111) {
+        Some(theirs) => {
+            set(theirs);
+            true
+        }
+        None => false,
+    }
+}
+
+/// The version that is played.
 pub fn game() -> Game {
-    if is_modern() { Game::V1_21_11 } else { Game::V1_8_9 }
+    naming().game()
 }
 
-/// Whether the game is a 1.21.11: other classes, read by `game::modern`.
+/// Whether the game is a 1.21.11 or later: other classes, read by `game::modern`.
 pub fn is_modern() -> bool {
-    NAMING.load(Ordering::Acquire) >= Naming::Vanilla12111 as u8
+    game() >= Game::V1_21_11
 }
 
 /// The game by its names, for the user; None: Lunar Client.
 pub fn other_game() -> Option<&'static str> {
-    if naming_is(Naming::NeoForge12111) {
-        return Some("NeoForge 1.21.11");
+    match naming() {
+        Naming::Readable => None,
+        Naming::Vanilla => Some("Vanilla"),
+        Naming::Forge => Some("Forge"),
+        Naming::Vanilla12111 => Some("Vanilla 1.21.11"),
+        Naming::Fabric12111 => Some("Fabric 1.21.11"),
+        Naming::NeoForge12111 => Some("NeoForge 1.21.11"),
+        Naming::Mojang2612 => Some("Minecraft 26.1.2"),
+        Naming::Mojang262 => Some("Minecraft 26.2"),
+        Naming::Mojang263 => Some("Minecraft 26.3"),
+        Naming::Mojang264 => Some("Minecraft 26.4"),
+        Naming::Mojang2641 => Some("Minecraft 26.4.1"),
     }
-    names().map(|n| match n.naming {
-        Naming::Forge => "Forge",
-        Naming::Vanilla12111 => "Vanilla 1.21.11",
-        Naming::Fabric12111 => "Fabric 1.21.11",
-        _ => "Vanilla",
-    })
 }
 
 /// The table in use; None: the names are Vigil's own.
 fn names() -> Option<&'static Names> {
-    static NAMES: [OnceLock<Names>; 4] = [const { OnceLock::new() }; 4];
+    static NAMES: [OnceLock<Names>; Naming::TABLES.len()] = [const { OnceLock::new() }; Naming::TABLES.len()];
     let naming = NAMING.load(Ordering::Acquire);
     let k = Naming::TABLES.iter().position(|n| *n as u8 == naming)?;
     Some(NAMES[k].get_or_init(|| Names::of(Naming::TABLES[k])))
@@ -132,7 +204,9 @@ impl Names {
         let mut class = "";
         for line in table.lines().filter(|l| !l.starts_with('#')) {
             let words: Vec<&'static str> = line.split_whitespace().collect();
-            if line.starts_with(' ') {
+            if words.get(if line.starts_with(' ') { of_member } else { of_class }) == Some(&"-") {
+                // That version does not have it.
+            } else if line.starts_with(' ') {
                 names.members.entry((class, words[0])).or_default().push((words[1], words[of_member]));
             } else if !words.is_empty() {
                 class = words[of_class];
@@ -266,6 +340,16 @@ impl<J: Jni> Named<J> {
             Some((c, name)) => {
                 let name = CString::new(name).unwrap_or_default();
                 match self.ask(how, c, &name, theirs) {
+                    0 => {
+                        self.0.exception_clear();
+                        Found::Missing
+                    }
+                    id => Found::Id(id),
+                }
+            }
+            // A class of Vigil's own that is made from one of the game's (VigilPicture): no table has what only it declares.
+            None if classes.first().is_some_and(|(_, class)| class.starts_with("Vigil")) => {
+                match self.ask(how, cls, &CString::new(what.0).unwrap_or_default(), theirs) {
                     0 => {
                         self.0.exception_clear();
                         Found::Missing
@@ -477,6 +561,9 @@ impl<J: Jni> Jni for Named<J> {
     fn get_object_array_element(&self, arr: Obj, index: i32) -> Obj {
         self.0.get_object_array_element(arr, index)
     }
+    fn new_int_array(&self, numbers: &[i32]) -> Obj {
+        self.0.new_int_array(numbers)
+    }
     fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32 {
         self.0.register_natives(cls, methods)
     }
@@ -648,8 +735,8 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
     use crate::game::bytecode::{
-        VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_RENDER_GLOBAL,
-        VIGIL_SHUTDOWN,
+        VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_PICTURE,
+        VIGIL_RENDER_GLOBAL, VIGIL_SHUTDOWN, VIGIL_TOASTS,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeSet;
@@ -821,6 +908,7 @@ mod tests {
                     vec![],
                     vec![(Field, "field_145783_c", "I"), (Field, "entityId", "I")],
                 ),
+                ("VigilPicture", Some(4), vec![], vec![(StaticMethod, "bytes", "([I)Ljava/nio/ByteBuffer;")]),
             ],
             ..Java::default()
         }
@@ -878,6 +966,14 @@ mod tests {
         let copy = c"(Lnet/minecraft/client/renderer/RenderGlobal;Lnet/minecraft/client/renderer/RenderGlobal;)V";
         let id = named.get_static_method_id(class("VigilHitboxInstaller"), c"copyRenderGlobalFields", copy);
         assert_eq!(id, Mid(701));
+        // Also in a class of Vigil's that is made from one of the game's, whose members keep their names there.
+        let of_a_picture = |name| named.get_static_method_id(class("VigilPicture"), name, c"([I)Ljava/nio/ByteBuffer;");
+        assert_eq!(of_a_picture(c"bytes"), Mid(901));
+        assert_eq!(entity_id("VigilPicture"), Fid(301));
+        for _ in 0..2 {
+            assert!(of_a_picture(c"noSuchThing").is_null() && named.exception_check());
+            named.exception_clear();
+        }
 
         assert_eq!(named.find_class(c"net/minecraft/entity/Entity"), class("pk"));
         assert_eq!(named.find_class(c"java/lang/Object"), class("java.lang.Object"));
@@ -975,6 +1071,90 @@ mod tests {
         assert_eq!(fabric.kind(kind), "(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;");
     }
 
+    /// 26.1.2: its own names; what it calls otherwise than 1.21.11; and what it does not have.
+    #[test]
+    fn the_names_of_26() {
+        let names = Names::of(Naming::Mojang2612);
+        let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
+        let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
+        assert_eq!(each.collect::<Vec<_>>(), [229, 228, 230, 230, 230]);
+        let entity = "net/minecraft/world/entity/Entity";
+        assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
+        let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
+        assert_eq!(names.kind(graphics), "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V");
+        let screen = "net/minecraft/client/gui/screens/Screen";
+        assert_eq!(names.member(screen, "renderBackground", graphics), Some("extractBackground"));
+        assert_eq!(
+            names.member("net/minecraft/client/renderer/GameRenderer", "getProjectionMatrix", "(F)Lorg/joml/Matrix4f;"),
+            None
+        );
+        let (_, _, methods) = parts(&in_their_names(&names, VIGIL_MODERN_SCREEN).unwrap());
+        // Each version calls one of the two; the other one is nobody's there.
+        let background = "extractBackground (Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V";
+        let since_26_4 = "extractBackground (Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V";
+        assert_eq!(methods, ["<init> ()V", background, since_26_4].map(String::from).into());
+        let (_, _, methods) = parts(&in_their_names(&Names::of(Naming::Mojang264), VIGIL_MODERN_SCREEN).unwrap());
+        assert!(methods.contains(since_26_4), "{methods:?}");
+
+        // Vigil's picture as the game's interface takes it: whatever the pipeline is called.
+        for (naming, pipeline) in [
+            (Naming::Mojang2612, "com/mojang/blaze3d/pipeline/RenderPipeline"),
+            (Naming::Mojang263, "com/mojang/renderpearl/api/pipeline/RenderPipeline"),
+            (Naming::Mojang264, "net/minecraft/client/gui/GuiPipeline"),
+        ] {
+            let names = Names::of(naming);
+            // (In 26.1.2 everything it uses is called as Vigil calls it: nothing to translate.)
+            let theirs = in_their_names(&names, VIGIL_PICTURE);
+            assert_eq!(theirs.is_none(), naming == Naming::Mojang2612);
+            let (_, _, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_PICTURE));
+            assert!(methods.contains(&format!("pipeline ()L{pipeline};")), "{naming:?}: {methods:?}");
+            assert!(methods.contains("bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"), "{methods:?}");
+            let (classes, uses, methods) = parts(&in_their_names(&names, VIGIL_TOASTS).unwrap());
+            let (theirs, kind) = (
+                "net/minecraft/client/gui/components/toasts/ToastManager",
+                "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+            );
+            assert_eq!(classes, ["VigilToasts", theirs].map(String::from).into());
+            assert!(uses.contains(&format!("{theirs}.extractRenderState {kind}")), "{uses:?}");
+            assert!(methods.contains(&format!("extractRenderState {kind}")), "{methods:?}");
+        }
+
+        // The renderer has moved; what it is made with has too.
+        let (names, texture) = (Names::of(Naming::Mojang263), "com/mojang/blaze3d/textures/GpuTexture");
+        assert_eq!(names.class(texture), "com/mojang/renderpearl/api/textures/GpuTexture");
+        assert_eq!(
+            names.class("com/mojang/blaze3d/opengl/GlTexture"),
+            "com/mojang/renderpearl/backend/opengl/GlTexture"
+        );
+    }
+
+    /// The version that the game says it is decides, and only one that Vigil knows with the names it was found with.
+    #[test]
+    fn a_modern_game_says_which_version_it_is() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+        for (found, says, then) in [
+            (Naming::NeoForge12111, "1.21.11", Some("NeoForge 1.21.11")),
+            (Naming::NeoForge12111, "26.1.2", Some("Minecraft 26.1.2")),
+            (Naming::NeoForge12111, "26.2", Some("Minecraft 26.2")),
+            (Naming::NeoForge12111, "26.3", Some("Minecraft 26.3")),
+            (Naming::NeoForge12111, "26.4", Some("Minecraft 26.4")),
+            (Naming::NeoForge12111, "26.4.1", Some("Minecraft 26.4.1")),
+            (Naming::NeoForge12111, "26.5", None),
+            (Naming::NeoForge12111, "26.1.1", None),
+            (Naming::NeoForge12111, "1.8.9", None),
+            (Naming::NeoForge12111, "", None),
+            (Naming::Fabric12111, "1.21.11", Some("Fabric 1.21.11")),
+            (Naming::Fabric12111, "26.1.2", None),
+            (Naming::Vanilla12111, "1.21.10", None),
+        ] {
+            set(found);
+            assert_eq!(settle(says).then(other_game).flatten(), then, "{found:?} {says}");
+            assert!(then.is_none() || game().version() == says);
+        }
+        set(Naming::Readable);
+        assert!(!settle("1.8.9") && !is_modern() && other_game().is_none());
+    }
+
     /// Java's, its libraries' and Vigil's own.
     #[rustfmt::skip]
     const NOT_THE_GAMES: &[&str] = &[
@@ -1020,16 +1200,18 @@ mod tests {
         }
         at += 6;
         at += 2 + 2 * u16_at(at);
-        assert_eq!(u16_at(at), 0, "fields");
-        at += 2;
-        let count = u16_at(at);
-        at += 2;
-        for _ in 0..count {
-            methods.insert(format!("{} {}", text(u16_at(at + 2)), text(u16_at(at + 4))));
-            let attributes = u16_at(at + 6);
-            at += 8;
-            for _ in 0..attributes {
-                at += 6 + (u16_at(at + 2) << 16) + u16_at(at + 4);
+        for are_methods in [false, true] {
+            let count = u16_at(at);
+            at += 2;
+            for _ in 0..count {
+                if are_methods {
+                    methods.insert(format!("{} {}", text(u16_at(at + 2)), text(u16_at(at + 4))));
+                }
+                let attributes = u16_at(at + 6);
+                at += 8;
+                for _ in 0..attributes {
+                    at += 6 + (u16_at(at + 2) << 16) + u16_at(at + 4);
+                }
             }
         }
         assert_eq!((u16_at(at), at + 2), (0, bytes.len()), "its own attributes");
@@ -1083,7 +1265,8 @@ mod tests {
             let text = names.class("net/minecraft/network/chat/MutableComponent");
             has(&uses, &[&format!("{component}.{literal} (Ljava/lang/String;)L{text};")]);
             has(&uses, &[&format!("{screen}.<init> (L{component};)V")]);
-            assert_eq!(methods, ["<init> ()V".to_owned(), format!("{background} (L{graphics};IIF)V")].into());
+            let later = format!("extractBackground (L{graphics};)V"); // nobody calls it here
+            assert_eq!(methods, ["<init> ()V".to_owned(), format!("{background} (L{graphics};IIF)V"), later].into());
         }
 
         // Nothing of the game in them, or already in its names.

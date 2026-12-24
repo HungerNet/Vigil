@@ -11,7 +11,7 @@ struct Rect {
     bottom: i32,
 }
 
-// SAFETY: the documented user32/shell32 exports with their C signatures; the `safe` ones take values.
+// SAFETY: the documented user32/opengl32/shell32 exports with their C signatures; the `safe` ones take values.
 #[link(name = "user32")]
 unsafe extern "system" {
     safe fn WindowFromDC(hdc: usize) -> usize;
@@ -20,6 +20,11 @@ unsafe extern "system" {
     safe fn GetKeyState(vk: i32) -> i16;
     safe fn LoadCursorA(instance: usize, id: usize) -> usize;
     safe fn SetCursor(cursor: usize) -> usize;
+}
+
+#[link(name = "opengl32")]
+unsafe extern "system" {
+    safe fn wglGetCurrentContext() -> usize;
 }
 
 #[link(name = "shell32")]
@@ -32,6 +37,11 @@ unsafe extern "system" {
         dir: *const u8,
         show: i32,
     ) -> *mut c_void;
+}
+
+/// Whether this thread draws with OpenGL.
+pub fn has_gl_context() -> bool {
+    wglGetCurrentContext() != 0
 }
 
 pub fn window_from_dc(hdc: usize) -> usize {

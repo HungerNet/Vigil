@@ -1,14 +1,36 @@
-//! A Java with a small Minecraft 1.21.11 in it, for the tests: its classes have the names of the real game as Mojang ships it, with Fabric or
-//! with NeoForge, and everything it holds is told by the names that `reader` and `client` ask for (`ASKED`).
+//! A Java with a small modern Minecraft in it, for the tests: its classes have the names of the real game (1.21.11 as Mojang ships it, with
+//! Fabric or with NeoForge, or a later one), and everything it holds is told by the names that `reader` and `client` ask for (`ASKED`). What
+//! the version does not have, this one does not have either.
 //!
 //! It is as strict as Java's checker (`-Xcheck:jni`): a call must fit the object and the type, and none may be made with an exception pending.
 
-use super::{client, highlight, reader, shop};
+use super::{client, highlight, picture, reader, shop};
 use crate::names::{Naming, in_the_game};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ffi::CStr;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
+
+/// Every modern game that Vigil knows.
+pub const GAMES: [Naming; 8] = [
+    Naming::NeoForge12111,
+    Naming::Vanilla12111,
+    Naming::Fabric12111,
+    Naming::Mojang2612,
+    Naming::Mojang262,
+    Naming::Mojang263,
+    Naming::Mojang264,
+    Naming::Mojang2641,
+];
+/// One of each version.
+pub const VERSIONS: [Naming; 6] = [
+    Naming::Vanilla12111,
+    Naming::Mojang2612,
+    Naming::Mojang262,
+    Naming::Mojang263,
+    Naming::Mojang264,
+    Naming::Mojang2641,
+];
 
 #[derive(Clone, Debug)]
 pub enum V {
@@ -19,6 +41,7 @@ pub enum V {
     L(Obj),
     Text(String),
     List(Vec<Obj>),
+    Numbers(Vec<i32>),
 }
 
 /// What is above a class, for those where it matters: Vigil's names.
@@ -43,6 +66,9 @@ const ABOVE: &[(&str, &[&str])] = &[
         &["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"],
     ),
     ("java/util/List", &["java/util/Collection"]),
+    ("com/mojang/blaze3d/textures/GpuTexture", &["java/lang/AutoCloseable"]),
+    ("com/mojang/blaze3d/textures/GpuTextureView", &["java/lang/AutoCloseable"]),
+    ("VigilToasts", &["net/minecraft/client/gui/components/toasts/ToastManager"]),
 ];
 const PLAIN: &[&str] = &[
     "net/minecraft/world/item/Item",
@@ -50,6 +76,21 @@ const PLAIN: &[&str] = &[
     "net/minecraft/client/gui/screens/Screen",
     "java/lang/String",
     "java/lang/Class",
+    "java/nio/ByteBuffer",
+    "int[]",
+    "net/minecraft/client/gui/components/toasts/ToastManager",
+    "com/mojang/blaze3d/textures/GpuSampler",
+];
+/// Vigil's own.
+const VIGILS: &[(&str, &str, &str, Of)] = &[
+    (
+        "VigilPicture",
+        "<init>",
+        "(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lnet/minecraft/client/gui/navigation/ScreenRectangle;[IIIZ)V",
+        Of::Object,
+    ),
+    ("VigilPicture", "bytes", "([I)Ljava/nio/ByteBuffer;", Of::Class),
+    ("VigilToasts", "<init>", "(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/Options;)V", Of::Object),
 ];
 
 /// What the checker knows of a member: whose it is.
@@ -113,10 +154,16 @@ impl Fake {
             }
         };
         add("java/lang/Class", of_class.map(|(name, kind)| (name, kind, Of::Object)).to_vec());
-        for (class, members) in reader::ASKED.iter().chain(client::ASKED).chain(highlight::ASKED).chain(shop::ASKED) {
+        let asked = reader::ASKED.iter().chain(client::ASKED).chain(highlight::ASKED).chain(shop::ASKED);
+        for (class, members) in asked.chain(picture::ASKED) {
             let of = |kind: &str| if matches!(kind, "static_method" | "value") { Of::Class } else { Of::Object };
+            let there = || members.iter().filter(|m| m.3.has(naming.game()));
+            if there().next().is_none() {
+                continue;
+            }
+            let members = there().filter(|m| m.0 != "class");
             let mut members: Vec<_> =
-                members.iter().map(|m| (m.1.to_str().unwrap(), m.2.to_str().unwrap(), of(m.0))).collect();
+                members.map(|m| (m.1.to_str().unwrap(), m.2.to_str().unwrap(), of(m.0))).collect();
             if *class == c"net/minecraft/resources/Identifier" {
                 members.push(("parse", "(Ljava/lang/String;)Lnet/minecraft/resources/Identifier;", Of::Class));
             }
@@ -124,6 +171,9 @@ impl Fake {
         }
         for class in ABOVE.iter().map(|(class, _)| class).chain(PLAIN) {
             add(class, vec![]);
+        }
+        for (class, name, kind, of) in VIGILS {
+            add(class, vec![(name, kind, *of)]);
         }
         Fake {
             classes,
@@ -192,6 +242,17 @@ impl Fake {
             other => panic!("{other:?} is no text"),
         }
     }
+    pub fn numbers_of(&self, thing: Obj) -> Vec<i32> {
+        match self.value(thing, "numbers") {
+            Some(V::Numbers(n)) => n,
+            other => panic!("{other:?} are no numbers"),
+        }
+    }
+    /// The only thing of its class.
+    fn the(&self, class: &str) -> Obj {
+        let known = self.things.borrow().iter().position(|t| self.classes[t.class].ours == class);
+        known.map_or_else(|| self.add(class, &[]), |k| Obj(k + 1))
+    }
     fn items(&self, list: Obj) -> Vec<Obj> {
         match self.value(list, "list") {
             Some(V::List(l)) => l,
@@ -237,7 +298,7 @@ impl Fake {
 
     fn call(&self, obj: Obj, id: usize, args: &[Arg], gives: char) -> V {
         let name = self.member(obj, id, gives);
-        let of_a_class = obj.0 >= CLASS && !["parse", "literal", "forUI"].contains(&name.as_str());
+        let of_a_class = obj.0 >= CLASS && ["getName", "getSuperclass", "getInterfaces"].contains(&name.as_str());
         if !of_a_class && self.throws.borrow().contains(&name.as_str()) {
             self.pending.set(true);
             return V::L(Obj::NULL);
@@ -257,8 +318,19 @@ impl Fake {
                 "literal" => V::L(self.component(&self.text_of(given(0)))),
                 "forUI" => {
                     let class = "net/minecraft/client/resources/sounds/SimpleSoundInstance";
-                    let Arg::F(pitch) = args[1] else { panic!("{:?}", args[1]) };
+                    let (Arg::F(pitch), None | Some(Arg::F(0.25))) = (args[1], args.get(2)) else { panic!("{args:?}") };
                     V::L(self.add(class, &[("sound", V::L(given(0))), ("pitch", V::F(pitch))]))
+                }
+                "getDevice" => V::L(self.the("com/mojang/blaze3d/systems/GpuDevice")),
+                "getSamplerCache" => V::L(self.the("com/mojang/blaze3d/systems/SamplerCache")),
+                "noTexture" => V::L(self.add("net/minecraft/client/gui/render/TextureSetup", &[])),
+                "singleTexture" => {
+                    assert_eq!(self.class_of(given(1)), "com/mojang/blaze3d/textures/GpuSampler");
+                    V::L(self.add("net/minecraft/client/gui/render/TextureSetup", &[("view", V::L(given(0)))]))
+                }
+                "bytes" => {
+                    let numbers = V::Numbers(self.numbers_of(given(0)));
+                    V::L(self.add("java/nio/ByteBuffer", &[("numbers", numbers)]))
                 }
                 other => panic!("{other}"),
             };
@@ -270,6 +342,13 @@ impl Fake {
             V::L(new)
         };
         match (name.as_str(), self.value(obj, &name)) {
+            ("getAttackRangeWith", _) => self.value(given(0), "range").unwrap_or(V::L(Obj::NULL)),
+            ("createTexture", _) => V::L(self.add("com/mojang/blaze3d/textures/GpuTexture", &[])),
+            ("createTextureView", _) => {
+                V::L(self.add("com/mojang/blaze3d/textures/GpuTextureView", &[("texture", V::L(given(0)))]))
+            }
+            ("createCommandEncoder", _) => V::L(self.the("com/mojang/blaze3d/systems/CommandEncoder")),
+            ("getClampToEdge", _) => V::L(self.the("com/mojang/blaze3d/textures/GpuSampler")),
             (_, Some(value)) => value,
             ("setStyle", _) => changed("style"),
             ("withClickEvent", _) => changed("click"),
@@ -376,7 +455,16 @@ impl Jni for Fake {
         }
         match *a {
             [Arg::I(x), Arg::I(y), Arg::I(z)] => self.add(&class.ours, &[("x", V::I(x)), ("y", V::I(y)), ("z", V::I(z))]),
+            [Arg::L(of)] if class.ours == "org/joml/Matrix4f" => self.copy_of(of),
             [Arg::L(of)] => self.add(&class.ours, &[("of", V::L(of))]),
+            [Arg::L(mc), Arg::L(options)] => self.add(&class.ours, &[("mc", V::L(mc)), ("options", V::L(options))]),
+            [Arg::I(x), Arg::I(y), Arg::I(w), Arg::I(h)] => {
+                self.add(&class.ours, &[("numbers", V::Numbers(vec![x, y, w, h]))])
+            }
+            [Arg::L(_), Arg::L(_), Arg::L(area), Arg::L(corners), Arg::I(from), Arg::I(to), Arg::Z(textured)] => {
+                let numbers = V::Numbers(vec![from, to, i32::from(textured)]);
+                self.add(&class.ours, &[("area", V::L(area)), ("corners", V::L(corners)), ("numbers", numbers)])
+            }
             [] => self.add(&class.ours, &[]),
             _ => panic!("{a:?}"),
         }
@@ -392,7 +480,17 @@ impl Jni for Fake {
             self.told.borrow_mut().push((format!("{name} {menu} {slot} {button}"), player));
             return;
         }
-        let [Arg::L(of), ..] = *a else { panic!("{name}: {a:?}") };
+        // A texture and the bytes for a part of it.
+        if let [Arg::L(texture), Arg::L(bytes), .., Arg::I(0), Arg::I(0), Arg::I(x), Arg::I(y), Arg::I(w), Arg::I(h)] = *a {
+            let numbers = self.numbers_of(bytes);
+            self.told.borrow_mut().push((format!("{name} {x} {y} {w} {h}: {numbers:?}"), texture));
+            return;
+        }
+        let of = match *a {
+            [Arg::L(of), ..] => of,
+            [] => o,
+            _ => panic!("{name}: {a:?}"),
+        };
         self.told.borrow_mut().push((name, of));
     }
 
@@ -419,8 +517,18 @@ impl Jni for Fake {
 
     fn call_static_int_method(&self, _: Obj, _: Mid, _: &[Arg]) -> i32 { unreachable!() }
     fn call_static_void_method(&self, _: Obj, _: Mid, _: &[Arg]) { unreachable!() }
-    fn set_object_field(&self, _: Obj, _: Fid, _: Obj) { unreachable!() }
+    fn set_object_field(&self, o: Obj, f: Fid, value: Obj) {
+        let name = self.member(o, f.0, 'L');
+        self.set(o, &name, V::L(value));
+    }
+    fn new_int_array(&self, numbers: &[i32]) -> Obj { self.add("int[]", &[("numbers", V::Numbers(numbers.to_vec()))]) }
     fn exception_occurred(&self) -> Obj { unreachable!() }
-    fn define_class(&self, _: &CStr, _: Obj, _: &[u8]) -> Obj { unreachable!() }
-    fn register_natives(&self, _: Obj, _: &[Native]) -> i32 { unreachable!() }
+    fn define_class(&self, name: &CStr, _: Obj, bytes: &[u8]) -> Obj {
+        assert_eq!(bytes[..4], [0xCA, 0xFE, 0xBA, 0xBE]);
+        Obj(CLASS + self.class(name.to_str().unwrap()))
+    }
+    fn register_natives(&self, _: Obj, natives: &[Native]) -> i32 {
+        assert!(matches!(natives, [Native { name, .. }] if *name == c"nativeDraw"));
+        0
+    }
 }

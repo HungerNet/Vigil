@@ -52,7 +52,7 @@ fn draw_step(r: &mut Renderer, f: &mut Fonts, t: &Theme, x: f32, y: f32, s: &Ste
     f.draw(r, &type_::BODY_STRONG, x + 30.0, y + 1.0, s.title, tc, Align::Left, 0.0);
     if !s.detail.is_empty() && s.state != StepState::Pending {
         let dx = x + 30.0 + f.width(&type_::BODY_STRONG, s.title) + 10.0;
-        f.draw(r, &type_::SMALL, dx, y + 2.0, &s.detail, t.text_muted, Align::Left, 220.0);
+        f.draw(r, &type_::SMALL, dx, y + 2.0, &s.detail, t.text_muted, Align::Left, W as f32 - 30.0 - dx);
     }
 }
 

@@ -20,6 +20,7 @@ use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
 use vigil_detection::marks::Marks;
 use vigil_detection::matchtracker::{GamePhase, MatchTracker, game_phase_name, matches_game_end};
+use vigil_detection::rules::{Game, Rules};
 use vigil_detection::session::TimelineKind;
 use vigil_detection::types::{GameContext, Vec3, mc};
 use vigil_formats::json::{self, Value};
@@ -740,6 +741,105 @@ fn velocity_waits_for_the_victims_latency() {
         "anti-knockback behind 250 ms is still detected (evidence={cheat} detections={det})"
     );
     x.finish();
+}
+
+/// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later.
+fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
+    let mut w = World::new();
+    w.engine.set_rules(Rules { game, trial_alerts: true });
+    observer(&mut w);
+    let a = w.add(Sim::new(2, "Hitter"));
+    let v = w.add(Sim::new(3, "Runner"));
+    w[a].set_pos(v3(0.0, 64.0, -5.4));
+    for _ in 0..12 {
+        for t in 0..40 {
+            // The attacker waits for the runner, and afterwards goes ahead of them again.
+            if t >= 25 {
+                let (ahead, from) = (w[v].pos().z - 5.4, w[a].pos().z);
+                w[a].set_pos(v3(0.0, 64.0, from + (ahead - from).clamp(-0.9, 0.9)));
+            }
+            w.look_at(a, v);
+            if t == 10 {
+                w[a].swing();
+            }
+            w[a].tick_animations();
+            let vv = &mut w[v];
+            if t == 11 {
+                vv.hurt();
+            }
+            if t == 17 && pushed {
+                vv.motion.y = 0.4;
+                vv.motion.z = 0.4;
+                vv.f.on_ground = false;
+            }
+            if vv.f.on_ground {
+                vv.motion.z = -0.28;
+            }
+            vv.set_pos(vv.pos() + vv.motion);
+            if !vv.f.on_ground {
+                vv.motion.z = vv.motion.z * 0.91 - 0.026;
+                vv.motion.y = (vv.motion.y - 0.08) * 0.98;
+                if vv.f.pos[1] <= vv.ground_y {
+                    vv.f.pos[1] = vv.ground_y;
+                    vv.motion.y = 0.0;
+                    vv.f.on_ground = true;
+                }
+            }
+            if vv.f.hurt_time > 0 {
+                vv.f.hurt_time -= 1;
+            }
+            w.frame();
+        }
+    }
+    (w.indicator_count(v, "velocity", "horizontal"), w.indicator_count(v, "velocity", "vertical"))
+}
+
+/// Somebody who turns by 90° onto their victim with each hit, and away again; the turn is seen `late` ticks after the hit.
+fn snap_onto_hits(game: Game, late: i32) -> (i32, i32) {
+    let (mut w, a, v) = duel_world("Snapper", "Victim", false);
+    w.engine.set_rules(Rules { game, trial_alerts: true });
+    let place = w[v].pos();
+    w[a].set_pos(place + v3(0.0, 0.0, -2.5));
+    for i in 0..14 * 12 {
+        let t = i % 14;
+        if t == late {
+            w.look_at(a, v);
+        } else if t == 9 {
+            w[a].f.yaw += 90.0;
+        }
+        if t == 0 {
+            w[a].swing();
+            w[v].hurt();
+        }
+        w[a].tick_animations();
+        let vv = &mut w[v];
+        if vv.f.hurt_time > 0 {
+            vv.f.hurt_time -= 1;
+        }
+        w.frame();
+    }
+    (w.indicator_count(a, "killaura", "snap"), w.indicator_count(a, "killaura", "outside_view"))
+}
+
+// (`Expect` is for the tests that the C++ engine had too: tools/ci/test_parity.py compares each of those with its last C++ run.)
+#[test]
+fn a_turn_that_is_seen_after_its_hit() {
+    let old = snap_onto_hits(Game::V1_8_9, 0);
+    assert!(old.0 >= 4 && old.1 == 0, "1.8.9: {old:?}");
+    let before = snap_onto_hits(Game::V1_21_11, 0);
+    assert!(before == (0, 0), "seen with the hit, so made before it: {before:?}");
+    for late in 1..=4 {
+        let found = snap_onto_hits(Game::V1_21_11, late);
+        assert!(found.0 >= 4 && found.1 == 0, "{late} ticks late: {found:?}");
+    }
+}
+
+#[test]
+fn a_push_counts_from_where_a_runner_turned_round() {
+    let honest = run_into_hits(Game::V1_21_11, true);
+    assert!(honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
+    let cheat = run_into_hits(Game::V1_21_11, false);
+    assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
 }
 
 #[test]

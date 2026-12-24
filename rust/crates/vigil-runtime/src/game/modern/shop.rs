@@ -1,4 +1,4 @@
-//! Fast Buy in Minecraft 1.21.11: whether the open chest is the shop's Quick Buy page, and a middle click on what the mouse is over. What
+//! Fast Buy in Minecraft 1.21.11 and later: whether the open chest is the shop's Quick Buy page, and a middle click on what the mouse is over. What
 //! `game/utilities_runtime.rs` does itself in 1.8.9.
 
 use super::ids::{Find, bindings, object, text};
@@ -15,8 +15,12 @@ bindings! {
         class chest_screen;
     }
     c"net/minecraft/client/gui/screens/inventory/AbstractContainerScreen" {
-        field hovered = c"hoveredSlot" c"Lnet/minecraft/world/inventory/Slot;";
+        field hovered = c"hoveredSlot" c"Lnet/minecraft/world/inventory/Slot;" [before V26_4];
+        method hovered_widget = c"getHoveredSlot" c"()Lnet/minecraft/client/gui/components/inventory/SlotWidget;" [since V26_4];
         method menu = c"getMenu" c"()Lnet/minecraft/world/inventory/AbstractContainerMenu;";
+    }
+    c"net/minecraft/client/gui/components/inventory/SlotWidget" {
+        method widget_slot = c"slot" c"()Lnet/minecraft/world/inventory/Slot;" [since V26_4];
     }
     c"net/minecraft/world/inventory/AbstractContainerMenu" {
         field slots = c"slots" c"Lnet/minecraft/core/NonNullList;";
@@ -98,7 +102,11 @@ impl Shop {
         if menu.is_null() || mode.is_null() || player.is_null() {
             return None;
         }
-        let slot = field(env, screen, d.hovered);
+        let slot = if d.hovered_widget.is_null() {
+            field(env, screen, d.hovered)
+        } else {
+            object(env, object(env, screen, d.hovered_widget, &[]), d.widget_slot, &[])
+        };
         if slot.is_null() {
             return Some(-1);
         }

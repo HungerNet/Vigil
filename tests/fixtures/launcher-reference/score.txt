@@ -34,3 +34,6 @@
 61	GLFW30	Minecraft NeoForge* 1.21.11
 121	GLFW30	Lunar Client 1.21.11 (v2.23.23-2648)
 41	GLFW30	Minecraft 1.21.1
+61	SDL_app	Minecraft 26.4.1
+41	SDL_app	Minecraft 26.5
+61	GLFW30	Minecraft 26.1.2

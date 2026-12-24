@@ -7,7 +7,7 @@ tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a 
 
 1. A faster and simpler Vigil, now that nothing has to look like C++ any more.
 2. A better first start, and a clearer interface.
-3. Vanilla, Lunar Client, Fabric and NeoForge; on 1.8.9 Forge instead of the last two.
+3. Vanilla, Lunar Client, Fabric, NeoForge and Forge; on 1.8.9 without the two that do not exist there.
 4. Minecraft 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and new versions without a rebuild of everything.
 5. Windows, Linux and macOS.
 6. Vigil starts by itself with the game, installs itself and keeps itself up to date.
@@ -194,10 +194,13 @@ See §5.
 
 | Order | Version | What is new with it |
 |---|---|---|
-| 1 | 26.1.2 | Plain names, Java 25; 5 of the 134 members changed |
+| 1 | 26.1.2 | Plain names, Java 25; 12 of the 193 members changed |
 | 2 | 26.2 | Little; Vulkan can be tried as an option |
 | 3 | 26.3 | SDL 3: window and input |
 | 4 | 26.4, 26.4.1 | Vulkan; what is on the screen moved to other classes |
+
+**Begun** (branch `next-26`): what is read and done in all five is written, and so is the third back end, which hands
+Vigil's picture to the game's own renderer (step 1). Not yet tried in the real game. Plan: [MC_26.md](docs/plans/MC_26.md).
 
 **How much support.** Seven versions, four clients and three systems are more combinations than anyone can play through. So two levels:
 **tested** (played live for each release: 1.8.9, 1.21.11 and the newest 26) and **should work** (the automatic checks pass, nobody played it).

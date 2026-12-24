@@ -1,10 +1,10 @@
-//! One `WorldFrame` per game tick from Minecraft 1.21.11: what `game/sampler.rs` is for 1.8.9.
+//! One `WorldFrame` per game tick from Minecraft 1.21.11 and later: what `game/sampler.rs` is for 1.8.9.
 //!
 //! Of the other players it takes what the *server* said, not what the game shows: the position of the last packet and the turn it is still
 //! smoothing towards. Of the player itself it takes what the game has.
 
 use super::ids::{Find, bindings, float, int, keep, object, text, yes};
-use super::things;
+use super::{picture, things};
 use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::{BindingReport, Observe, SignalStatus};
 use crate::log;
@@ -54,7 +54,11 @@ bindings! {
         method codec_base = c"getBase" c"()Lnet/minecraft/world/phys/Vec3;";
     }
     c"net/minecraft/world/entity/InterpolationHandler" {
-        method target_x_rot = c"xRot" c"()F";
+        method target_x_rot = c"xRot" c"()F" [before V26_3];
+        method target = c"target" c"()Lnet/minecraft/core/PositionAndRotation;" [since V26_3];
+    }
+    c"net/minecraft/core/PositionAndRotation" {
+        method place_x_rot = c"xRot" c"()F" [since V26_3];
     }
     c"net/minecraft/world/phys/Vec3" {
         field x = c"x" c"D";
@@ -63,8 +67,10 @@ bindings! {
     }
     c"net/minecraft/world/entity/LivingEntity" {
         field hurt_time = c"hurtTime" c"I";
-        field swinging = c"swinging" c"Z";
-        field swing_time = c"swingTime" c"I";
+        field swinging = c"swinging" c"Z" [before V26_3];
+        field swing_time = c"swingTime" c"I" [before V26_3];
+        method is_swinging = c"isSwinging" c"()Z" [since V26_3];
+        field swing_state = c"swingState" c"Lnet/minecraft/world/entity/LivingEntity$SwingState;" [since V26_3];
         field head_yaw = c"yHeadRot" c"F";
         field target_head_yaw = c"lerpYHeadRot" c"D";
         field head_steps = c"lerpHeadSteps" c"I";
@@ -79,7 +85,12 @@ bindings! {
         method gliding = c"isFallFlying" c"()Z";
         method spinning = c"isAutoSpinAttack" c"()Z";
         method used_stack = c"getUseItem" c"()Lnet/minecraft/world/item/ItemStack;";
-        method attack_range = c"entityAttackRange" c"()Lnet/minecraft/world/item/component/AttackRange;";
+        method attack_range = c"entityAttackRange" c"()Lnet/minecraft/world/item/component/AttackRange;" [before V26_1_2];
+        method attack_range_with = c"getAttackRangeWith" c"(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/component/AttackRange;" [since V26_1_2];
+        method active_stack = c"getActiveItem" c"()Lnet/minecraft/world/item/ItemStack;" [since V26_1_2];
+    }
+    c"net/minecraft/world/entity/LivingEntity$SwingState" {
+        field swing_ticks = c"ticks" c"I" [since V26_3];
     }
     c"net/minecraft/world/entity/player/Player" {
         method profile = c"getGameProfile" c"()Lcom/mojang/authlib/GameProfile;";
@@ -157,20 +168,35 @@ bindings! {
         method texture_path = c"texturePath" c"()Lnet/minecraft/resources/Identifier;";
     }
     c"net/minecraft/client/renderer/texture/TextureManager" {
-        method texture = c"getTexture" c"(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;";
+        method texture = c"getTexture" c"(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;" [before V26_4];
+        method texture_handle = c"getTexture" c"(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/TextureHandle;" [since V26_4];
     }
     c"net/minecraft/client/renderer/texture/AbstractTexture" {
-        method gpu_texture = c"getTexture" c"()Lcom/mojang/blaze3d/textures/GpuTexture;";
+        method gpu_texture = c"getTexture" c"()Lcom/mojang/blaze3d/textures/GpuTexture;" [before V26_4];
+        method skin_view = c"getTextureView" c"()Lcom/mojang/blaze3d/textures/GpuTextureView;" [since V26_1_2 before V26_4];
+    }
+    c"net/minecraft/client/renderer/texture/TextureHandle" {
+        method texture_view = c"textureView" c"()Lcom/mojang/blaze3d/textures/GpuTextureView;" [since V26_4];
+    }
+    c"com/mojang/blaze3d/textures/GpuTextureView" {
+        method viewed_texture = c"texture" c"()Lcom/mojang/blaze3d/textures/GpuTexture;" [since V26_4];
     }
     c"com/mojang/blaze3d/opengl/GlTexture" {
         class gl_texture;
         method gl_id = c"glId" c"()I";
     }
     c"net/minecraft/world/scores/PlayerTeam" {
-        method team_color = c"getColor" c"()Lnet/minecraft/ChatFormatting;";
+        method team_color = c"getColor" c"()Lnet/minecraft/ChatFormatting;" [before V26_2];
+        method color_if_any = c"getColor" c"()Ljava/util/Optional;" [since V26_2];
     }
     c"net/minecraft/ChatFormatting" {
-        method color_name = c"getName" c"()Ljava/lang/String;";
+        method color_name = c"getName" c"()Ljava/lang/String;" [before V26_2];
+    }
+    c"net/minecraft/world/scores/TeamColor" {
+        method color_word = c"getSerializedName" c"()Ljava/lang/String;" [since V26_2];
+    }
+    c"java/util/Optional" {
+        method or_else = c"orElse" c"(Ljava/lang/Object;)Ljava/lang/Object;" [since V26_2];
     }
     c"com/mojang/authlib/GameProfile" {
         method profile_id = c"id" c"()Ljava/util/UUID;";
@@ -304,7 +330,7 @@ impl Reader {
     pub fn resolved(&self) -> bool {
         self.resolved
     }
-    /// The OpenGL texture of the player's skin, if read.
+    /// The texture of the player's skin, if read: OpenGL's number, or `picture`'s.
     pub fn face_texture(&self, player_key: &[u8]) -> Option<u32> {
         self.faces.get(player_key).copied()
     }
@@ -358,7 +384,8 @@ impl Reader {
                 ]),
             held_item: registry
                 && all(&[d.items.is_null(), d.held_stack.is_null(), d.stack_item.is_null(), d.block_item.is_null()]),
-            swing: all(&[d.swinging.is_null(), d.swing_time.is_null()]),
+            swing: all(&[d.swinging.is_null(), d.swing_time.is_null()])
+                || all(&[d.is_swinging.is_null(), d.swing_state.is_null(), d.swing_ticks.is_null()]),
             hurt: !d.hurt_time.is_null(),
             profiles: all(&[
                 d.profile_properties.is_null(),
@@ -373,8 +400,8 @@ impl Reader {
                     d.skin_body.is_null(),
                     d.texture_path.is_null(),
                     d.texture_manager.is_null(),
-                    d.texture.is_null(),
-                    d.gpu_texture.is_null(),
+                    d.texture.is_null() && d.texture_handle.is_null(),
+                    d.gpu_texture.is_null() && (d.texture_view.is_null() || d.viewed_texture.is_null()),
                     d.gl_texture.is_null(),
                     d.gl_id.is_null(),
                 ]),
@@ -520,8 +547,16 @@ impl Reader {
     /// The color of the entity's team; empty without a team, and for a team that has none.
     fn team(&self, env: &dyn Jni, entity: Obj) -> Vec<u8> {
         let team = object(env, entity, self.ids.team, &[]);
-        let color = object(env, team, self.ids.team_color, &[]);
-        let name = text(env, object(env, color, self.ids.color_name, &[]));
+        let d = &self.ids;
+        let (color, name) = if d.color_if_any.is_null() {
+            (object(env, team, d.team_color, &[]), d.color_name)
+        } else {
+            let maybe = object(env, team, d.color_if_any, &[]);
+            let color = object(env, maybe, d.or_else, &[Arg::L(Obj::NULL)]);
+            env.delete_local_ref(maybe);
+            (color, d.color_word)
+        };
+        let name = text(env, object(env, color, name, &[]));
         env.delete_local_ref(color);
         env.delete_local_ref(team);
         if name == b"reset" { Vec::new() } else { name }
@@ -587,14 +622,23 @@ impl Reader {
             let skin = object(env, info, d.skin, &[]);
             let path = object(env, object(env, skin, d.skin_body, &[]), d.texture_path, &[]);
             let manager = if path.is_null() { Obj::NULL } else { object(env, mc, d.texture_manager, &[]) };
-            let texture = object(env, object(env, manager, d.texture, &[Arg::L(path)]), d.gpu_texture, &[]);
-            // Another renderer's texture has no such number.
-            if !texture.is_null()
-                && env.is_instance_of(texture, d.gl_texture)
-                && let Some(number) = int(env, texture, d.gl_id, &[]).filter(|n| *n > 0)
-            {
-                who.skin_texture = number as u32;
-                self.faces.insert(key_of(who), who.skin_texture);
+            let handles = !d.texture_handle.is_null();
+            let texture = object(env, manager, if handles { d.texture_handle } else { d.texture }, &[Arg::L(path)]);
+            let number = if picture::draws() {
+                picture::number_of(env, object(env, texture, if handles { d.texture_view } else { d.skin_view }, &[]))
+            } else {
+                let texture = if handles {
+                    object(env, object(env, texture, d.texture_view, &[]), d.viewed_texture, &[])
+                } else {
+                    object(env, texture, d.gpu_texture, &[])
+                };
+                // Another renderer's texture has no such number.
+                let is_gl = !texture.is_null() && env.is_instance_of(texture, d.gl_texture);
+                int(env, if is_gl { texture } else { Obj::NULL }, d.gl_id, &[]).map(|n| n.max(0) as u32)
+            };
+            if let Some(number) = number.filter(|n| *n > 0) {
+                who.skin_texture = number;
+                self.faces.insert(key_of(who), number);
             }
         }
     }
@@ -626,7 +670,27 @@ impl Reader {
             };
         }
         let smoothing = object(env, e, d.interpolation, &[]);
-        f.pitch = float(env, smoothing, d.target_x_rot, &[]).unwrap_or(f.pitch);
+        let pitch = if d.target.is_null() {
+            float(env, smoothing, d.target_x_rot, &[])
+        } else {
+            float(env, object(env, smoothing, d.target, &[]), d.place_x_rot, &[]) // null: it has arrived
+        };
+        f.pitch = pitch.unwrap_or(f.pitch);
+    }
+
+    /// Whether the arm swings, and since how many ticks.
+    fn swing(&self, env: &dyn Jni, e: Obj) -> (bool, i32) {
+        let d = &self.ids;
+        if d.swing_state.is_null() {
+            return (env.get_boolean_field(e, d.swinging), env.get_int_field(e, d.swing_time));
+        }
+        if !yes(env, e, d.is_swinging) {
+            return (false, 0);
+        }
+        let state = env.get_object_field(e, d.swing_state);
+        let ticks = if state.is_null() { 0 } else { env.get_int_field(state, d.swing_ticks) };
+        env.delete_local_ref(state);
+        (true, ticks - 1) // it counts from 0, where `swingTime` began at -1
     }
 
     fn effects(&self, env: &dyn Jni, e: Obj, f: &mut PlayerFrame) {
@@ -742,8 +806,7 @@ impl Reader {
             f.hurt_time = env.get_int_field(e, d.hurt_time);
         }
         if self.signals.swing {
-            f.swing_in_progress = env.get_boolean_field(e, d.swinging);
-            f.swing_progress = env.get_int_field(e, d.swing_time);
+            (f.swing_in_progress, f.swing_progress) = self.swing(env, e);
         }
         self.effects(env, e, &mut f);
         if self.signals.held_item {
@@ -767,7 +830,12 @@ impl Reader {
         let number = |of: Obj, method, args: &[Arg], usual: f64| {
             float(env, of, method, args).map(f64::from).filter(|v| (0.0..=64.0).contains(v)).unwrap_or(usual)
         };
-        let weapon = object(env, e, d.attack_range, &[]);
+        let weapon = if d.attack_range_with.is_null() {
+            object(env, e, d.attack_range, &[])
+        } else {
+            let held = object(env, e, d.active_stack, &[]);
+            if held.is_null() { Obj::NULL } else { object(env, e, d.attack_range_with, &[Arg::L(held)]) }
+        };
         let used = if f.using_item { object(env, e, d.used_stack, &[]) } else { Obj::NULL };
         let effects =
             if d.use_effects.is_null() { Obj::NULL } else { object(env, used, d.component, &[Arg::L(d.use_effects)]) };
