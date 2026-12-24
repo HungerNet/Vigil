@@ -821,28 +821,25 @@ fn snap_onto_hits(game: Game, late: i32) -> (i32, i32) {
     (w.indicator_count(a, "killaura", "snap"), w.indicator_count(a, "killaura", "outside_view"))
 }
 
+// (`Expect` is for the tests that the C++ engine had too: tools/ci/test_parity.py compares each of those with its last C++ run.)
 #[test]
 fn a_turn_that_is_seen_after_its_hit() {
-    let mut x = Expect::new("a turn that is seen after its hit");
     let old = snap_onto_hits(Game::V1_8_9, 0);
-    expect!(x, old.0 >= 4 && old.1 == 0, "1.8.9: {old:?}");
+    assert!(old.0 >= 4 && old.1 == 0, "1.8.9: {old:?}");
     let before = snap_onto_hits(Game::V1_21_11, 0);
-    expect!(x, before == (0, 0), "seen with the hit, so made before it: {before:?}");
+    assert!(before == (0, 0), "seen with the hit, so made before it: {before:?}");
     for late in 1..=4 {
         let found = snap_onto_hits(Game::V1_21_11, late);
-        expect!(x, found.0 >= 4 && found.1 == 0, "{late} ticks late: {found:?}");
+        assert!(found.0 >= 4 && found.1 == 0, "{late} ticks late: {found:?}");
     }
-    x.finish();
 }
 
 #[test]
 fn a_push_counts_from_where_a_runner_turned_round() {
-    let mut x = Expect::new("a push counts from where a runner turned round");
     let honest = run_into_hits(Game::V1_21_11, true);
-    expect!(x, honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
+    assert!(honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
     let cheat = run_into_hits(Game::V1_21_11, false);
-    expect!(x, cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
-    x.finish();
+    assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
 }
 
 #[test]
