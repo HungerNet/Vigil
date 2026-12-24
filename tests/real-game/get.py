@@ -89,7 +89,8 @@ def fabric(version: str, libs: Path) -> tuple[list, str]:
 def neoforge(version: str, root: Path, java: str) -> tuple[list[Path], dict]:
     """NeoForge's newest build for this version, put together by its own installer in a folder of its own: its libraries and its start."""
     builds = json.loads(read(NEOFORGE.format("api/maven/versions/releases")))["versions"]
-    start = version.removeprefix("1.") + "."
+    # 1.21.11 is 21.11.x, 26.4.1 is 26.4.1.x, and 26.4 is 26.4.0.x: "26.4." alone would find 26.4.1's too.
+    start = version.removeprefix("1.") + ("." if version.count(".") == 2 else ".0.")
     mine = [b for b in builds if b.startswith(start)]
     build = next((b for b in reversed(mine) if "-" not in b), mine[-1] if mine else None)
     if build is None:

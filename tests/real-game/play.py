@@ -348,12 +348,13 @@ class Play:
 
     def lost_task(self) -> None:
         """The game throws Vigil's waiting task away, as when the player leaves a server. Vigil sends another one."""
-        self.one.order("drop")
         end, line = time.monotonic() + 30, "it gets another one"
-        while line not in self.log("runtime.log") and time.monotonic() < end:
+        before = self.log("runtime.log").count(line)  # a slow computer can take so long to start the game
+        self.one.order("drop")
+        while self.log("runtime.log").count(line) == before and time.monotonic() < end:
             time.sleep(1)
         time.sleep(12)
-        lines = self.log("runtime.log").count(line)
+        lines = self.log("runtime.log").count(line) - before
         self.check(lines == 1, f"a task that the game threw away is sent again, and that one is run ({lines} sent again)")
 
     def honest(self, only: list[str]) -> None:
