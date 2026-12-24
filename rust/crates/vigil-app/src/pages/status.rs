@@ -834,7 +834,11 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 inr.w,
                 if rs.input_hook { State::Ok } else { State::Warn },
                 "Input hook",
-                if rs.input_hook { "window procedure" } else { "missing" },
+                match rs.input_hook {
+                    true if cfg!(windows) => "window procedure",
+                    true => "from the game",
+                    false => "missing",
+                },
             );
             ry = status_row(
                 ui,

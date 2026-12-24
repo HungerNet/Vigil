@@ -205,7 +205,9 @@ def bridge(p: Player) -> None:
     around(p, 1.2)
     p.pitch = 78
     p.walk(jump=True)
-    p.swings = p.tick % 4 == 0  # (the game shows no new swing earlier)
+    # The game shows no new swing earlier than after 4 steps. A jump takes 12: a step more now and then, or each jump would show the same two or
+    # three of them for as long as the player is there, by chance.
+    p.swings = (p.tick - p.tick // 36) % 4 == 0
 
 
 SWORD, APPLE, WOOL = 267, 322, 35

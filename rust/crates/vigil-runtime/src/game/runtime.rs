@@ -518,7 +518,8 @@ impl Host for Core {
         st.present_slots = if picture::calls() { 1 } else { self.env.present_hook_slots() };
         st.present_hook = st.present_slots > 0;
         st.frames_per_second = self.frame_rate;
-        st.input_hook = self.env.window_hook_active();
+        // Where the game hands on what is pressed and clicked, Vigil needs no hook of the window.
+        st.input_hook = self.env.window_hook_active() || input::from_the_game();
         st.menu_host = menu_host_ready();
         st.world_hook_wanted = self.on("highlight.enabled") && self.world_hook_needed;
         st.world_hook = is_render_global_hook_installed();
