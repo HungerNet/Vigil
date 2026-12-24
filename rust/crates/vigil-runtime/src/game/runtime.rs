@@ -569,7 +569,7 @@ impl Host for Core {
             st.signals = vec![
                 sig("Server positions", s.server_positions, "Speed, BHop, Reach, KillAura"),
                 sig("Head rotation", s.head_rotation, "KillAura"),
-                sig("Movement speed", s.move_attribute, "Speed, BHop, NoSlow"),
+                sig("Movement attribute", s.move_attribute, "Speed, BHop, NoSlow"),
                 sig("Potion effects", s.potions, "Speed, BHop"),
                 sig("Block probes", s.blocks, "Speed, BHop, Velocity, Scaffold"),
                 sig("Held items", s.held_item, "AutoBlock, NoSlow, Scaffold"),
