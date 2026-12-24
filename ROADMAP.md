@@ -59,13 +59,13 @@ What follows from it:
 |---|---|---|---|
 | 1 | Drawing without old OpenGL | — | 1.0-dev.39; drawing by the game itself, for Vulkan: 1.0-dev.43 |
 | 2 | First start and interface | — | 1.0-dev.39 |
-| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key. Next: [asking before it connects](docs/plans/ASK_FIRST.md) |
-| 4 | Reorganization and clean-up | 1.0-dev.42 to .45 tried by a person | while a fix of a released version may be needed, no file moves |
+| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; open: starting with Windows and removing it, tried by a person (L35); it tells of new versions, and replacing itself waits for a key. [Asking before it connects](docs/plans/ASK_FIRST.md): 1.0-dev.47 (L42) |
+| 4 | Reorganization and clean-up | 1.0-dev.42 to .47 tried by a person | built on `next-tidy`, nothing in it that a player sees; it is merged once no fix of those versions is expected any more |
 | 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40; Fabric 1.8.9: 1.0-dev.47 |
-| 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | 1.0-dev.42; open: a match on Hypixel (L39), then the limits of its checks |
+| 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | 1.0-dev.42; open: a match on Hypixel (L39), whose recording then decides the limits of its checks |
 | 7 | The Vigil mod | 6 | 1.0-dev.44, on GitHub; open: a match with it (L41), and Modrinth |
 | 8 | 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 | 6 | 1.0-dev.43; a match was played in 26.4.1 (L40) |
-| 9 | Linux, then macOS | 7, 8 | Linux: 1.0-dev.44, for 26.1.2 and later; 1.21.11 and 1.8.9 (Forge) since 1.0-dev.47; tried by GitHub's computers only. macOS: on `next`; needs a person with a Mac |
+| 9 | Linux, then macOS | 7, 8 | Linux: 1.0-dev.44, for 26.1.2 and later; 1.21.11 and 1.8.9 (Forge) since 1.0-dev.47; tried by GitHub's computers only. macOS: built and tested by GitHub's Macs, whose drawing of 26.4 is too broken to show how Vigil looks; needs a person with a Mac |
 
 ### Step 1: drawing
 
