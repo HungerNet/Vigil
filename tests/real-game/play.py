@@ -443,6 +443,10 @@ class Play:
                 if e["type"] == "evidence":
                     found.setdefault(e["check"], []).append(e)
         each = [f"{check} ({len(l)}, {l[-1]['confidence']:.0f} %; {l[0]['indicator']}: {l[0]['summary']})" for check, l in found.items()]
+        if name == "fight":
+            hits = [x for x in self.log("detections.log").splitlines() if " reach=" in x and "hit Dev" in x]
+            said = sum("said by the server" in x for x in hits)
+            self.check(said == len(hits) > 5, f"the server says who hit whom ({said} of {len(hits)} hits)")
         clean = not detected and all(len(l) == 1 for l in found.values())
         text = f"{name}: {'; '.join(each) or 'nothing found'}  [{answer}]"
         frames = re.search(r"(\d+) frames a second", answer)
@@ -628,7 +632,7 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "velocity")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

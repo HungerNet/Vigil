@@ -14,6 +14,8 @@ pub struct CombatEvent {
     pub attacker: i32,
     pub victim: i32,
     pub candidates: i32,
+    /// The server said who it was; else it is worked out from the swings.
+    pub said: bool,
     pub certainty: f32,
     pub reach: f64,
     pub reach_raw: f64,
@@ -179,6 +181,7 @@ impl CombatResolver {
                 attacker: best.entity_id(),
                 victim: victim.entity_id(),
                 candidates,
+                said: said != HurtBy::Unsaid,
                 certainty: if candidates == 1 { 1.0 } else { 0.45 },
                 victim_on_ground: if victim.has(1) { victim.back(1).on_ground } else { vf.on_ground },
                 attacker_sprinting: best.cur().sprinting,
@@ -284,6 +287,7 @@ mod tests {
 
     /// (attacker, victim, candidates) of every hit of the second tick.
     fn hits(tracks: &[PlayerTrack]) -> Vec<(i32, i32, i32)> {
+        let said = |id: i32| tracks.iter().any(|t| t.entity_id() == id && t.body(0).hurt_by != HurtBy::Unsaid);
         let settings = CombatSettings {
             swing_window_ticks: 2,
             candidate_range: 4.5,
@@ -293,6 +297,7 @@ mod tests {
         };
         let mut combat = CombatResolver::default();
         combat.update(2, 100.0, &tracks.iter().collect::<Vec<_>>(), &settings);
+        assert!(combat.ready().iter().all(|e| e.said == said(e.victim)));
         combat.ready().iter().map(|e| (e.attacker, e.victim, e.candidates)).collect()
     }
 
