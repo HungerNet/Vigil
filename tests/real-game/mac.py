@@ -24,6 +24,8 @@ class Point(ctypes.Structure):
 quartz.CGEventCreateKeyboardEvent.restype = quartz.CGEventCreateMouseEvent.restype = ctypes.c_void_p
 quartz.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
 quartz.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, Point, ctypes.c_uint32]
+quartz.CGEventSetFlags.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
+quartz.CGEventSetFlags.restype = None
 quartz.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
 base.CFRelease.argtypes = [ctypes.c_void_p]
 
@@ -112,8 +114,12 @@ def post(event: int) -> None:
 
 
 def press(number: int, seconds: float) -> None:
+    """Without Shift and the like: after F9 macOS took the next letters for shortcuts with Fn (Fn+C opens its Control Centre, which also
+    swallows the next click)."""
     for down in (True, False):
-        post(quartz.CGEventCreateKeyboardEvent(None, number, down))
+        event = quartz.CGEventCreateKeyboardEvent(None, number, down)
+        quartz.CGEventSetFlags(event, 0)
+        post(event)
         time.sleep(seconds)
 
 
