@@ -390,7 +390,10 @@ impl App {
                     self.state.focus_at = now_sec;
                 }
             }
-            let raw = clampf(height as f32 / 920.0, 0.8, 1.8) * self.applied_user_scale;
+            // By the height, and in a window that is not much wider than high (the game beside another program) by the width, so that the
+            // pages keep enough room for their columns.
+            let fits = minf(height as f32 / 920.0, width as f32 / 1120.0);
+            let raw = clampf(fits, 0.8, 1.8) * self.applied_user_scale;
             let scale = maxf(0.5, (raw * 20.0).round() / 20.0);
             if (scale - self.scale).abs() > 1e-4 || width != self.last_w || height != self.last_h {
                 if self.last_w != 0 && (scale - self.scale).abs() > 1e-4 {

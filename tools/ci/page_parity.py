@@ -79,6 +79,10 @@ VIEWS = [
     ("checks-modern", ["--page", "checks", "--rules", "26.4.1 modern"], []),
     ("checks-modern-resting", ["--page", "checks", "--rules", "26.4.1 modern", "--option", "check=2"], []),
     ("checks-modern-old-combat", ["--page", "checks", "--rules", "1.21.11 1.8", "--mouse", "470,500", "--wheel", "-3", "--frames", "60"], []),
+    # The game in one half of the screen.
+    ("checks-half-screen", ["--page", "checks", "--size", "960x1080"], []),
+    ("status-half-screen", ["--page", "status", "--size", "960x1080"], []),
+    ("player-half-screen", ["--page", "players", "--player", "Kestrel", "--size", "960x1080"], []),
     ("utilities", ["--page", "utilities"], []),
     ("status", ["--page", "status"], []),
     ("status-diagnostics", ["--page", "status", "--mouse", "900,700", "--wheel", "-12", "--frames", "60"], []),
