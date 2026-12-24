@@ -829,9 +829,7 @@ impl Runtime {
         if paths::migrate_legacy_data(&c.dll_dir.join("vigil"), &c.data_dir) {
             log::write(b"vigil", b"migrated settings and history from the previous data folder");
         }
-        if crate::names::is_modern() {
-            vigil_detection::rules::a_newer_version_is_played();
-        }
+        c.host.set_rules(Rules { game: crate::names::game(), ..Rules::default() });
         c.host.initialize();
         let schema = c.host.schema().clone();
         register_engine_settings(&mut c.settings, &schema);

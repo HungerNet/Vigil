@@ -9,7 +9,7 @@ use common::{Dir, golden, serial};
 use std::path::Path;
 use std::sync::atomic::{AtomicI32, Ordering};
 use vigil_detection::engine::Engine;
-use vigil_detection::rules::Rules;
+use vigil_detection::rules::{Game, Rules};
 use vigil_formats::config::Schema;
 use vigil_formats::json;
 use vigil_rs::handle::{EDIT_ADD_BY_NAME, EDIT_CONFIRM, EDIT_EXEMPT, EDIT_WATCH};
@@ -466,6 +466,23 @@ fn queries_on_a_failed_engine() {
 
 // ── The declaration ──────────────────────────────────────────────────────────────────────────
 
+/// In a newer version the host runs an engine with the checks for it, and says nothing of that to another host in the same program.
+#[test]
+fn each_version_gets_its_own_checks() {
+    let _serial = serial();
+    let dir = Dir::new("versions");
+    let run = |game: Game| {
+        let mut host = EngineHost::new();
+        host.set_rules(Rules { game, ..Rules::default() });
+        host.initialize();
+        host.start(files_in(&dir.0.join(game.version())), HostOptions::default(), 0.0);
+        assert!(host.running(), "{}: {:?}", game.version(), host.status());
+        assert_eq!(host.schema(), Engine::of(game).schema(), "{}", game.version());
+        host.schema().params.iter().any(|p| p.key == b"checks.fly.enabled")
+    };
+    assert_eq!([Game::V26_4_1, Game::V1_8_9, Game::V1_21_11, Game::V1_8_9].map(run), [true, false, true, false]);
+}
+
 /// The host declares the Rust engine's parameters exactly, and a document that is none is refused.
 /// `Schema::from_json` reads more leniently than the C++ reader did (a missing field has its default); what
 /// keeps a bad declaration out is `engine_declaration`, which requires the document to write back exactly.
@@ -476,7 +493,7 @@ fn the_declaration_comes_from_rust() {
     host.initialize();
     assert!(host.status().declaration == "rust" && host.schema().params.len() > 100);
     assert_eq!(host.schema().to_json(), document);
-    assert_eq!(engine_declaration().as_ref(), Ok(host.schema()));
+    assert_eq!(engine_declaration(Game::V1_8_9).as_ref(), Ok(host.schema()));
     let warned = host.schema().params.iter().filter(|p| p.warns).count();
     assert!(warned > 0 && !rust_warns(1 << 30, 1.0), "an unknown parameter has no warning");
 
