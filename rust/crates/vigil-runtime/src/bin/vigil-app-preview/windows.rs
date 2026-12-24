@@ -486,7 +486,7 @@ impl Host for Preview {
         let names = [
             "Server positions",
             "Head rotation",
-            "Movement speed",
+            "Movement attribute",
             "Potion effects",
             "Block probes",
             "Held items",
