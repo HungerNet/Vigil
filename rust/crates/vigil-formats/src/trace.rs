@@ -309,7 +309,7 @@ fn body_from(j: &Value) -> Result<Option<Body>, String> {
         8 | 9 => HurtBy::of(to_i32(b.at(7).as_number_or(-9.0)))?,
         _ => return Err("malformed body".into()),
     };
-    let more = if b.size() == 9 { to_i32(b.at(8).as_number_or(0.0)).clamp(0, 63) as u8 } else { 0 };
+    let more = if b.size() == 9 { to_i32(b.at(8).as_number_or(0.0)).clamp(0, 127) as u8 } else { 0 };
     let body = Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0, hurt_by)?;
     Ok(Some(body.with_more(more)))
 }
@@ -562,12 +562,13 @@ mod tests {
             use_speed: 1.0 / 3.0,
             launched: true,
             hurt_by: HurtBy::Unsaid,
+            smashed: false,
             totems: Totems::default(),
             below: Below::Something,
             may_fly: false,
         };
         for hurt_by in [HurtBy::Melee(9), HurtBy::NoMelee, HurtBy::Unsaid] {
-            for more in [0, 5, 0b10_1000] {
+            for more in [0, 5, 0b10_1000, 0b100_0000] {
                 let body = Body { hurt_by, ..body }.with_more(more);
                 let line = frame_line_with(&f, &[(9, body), (f.players[0].entity_id, body)]);
                 assert_eq!(parse_frame_with(&line).unwrap(), (f.clone(), vec![(f.players[0].entity_id, body)]));

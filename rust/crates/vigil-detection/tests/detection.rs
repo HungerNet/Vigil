@@ -15,7 +15,7 @@ mod common;
 
 use common::sim::World;
 use common::{Expect, TempFile};
-use vigil_detection::body::{self, Below, Body, Totems};
+use vigil_detection::body::{self, Below, Body, HurtBy, Totems};
 use vigil_detection::cpp;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
@@ -786,13 +786,52 @@ fn fly() {
     clean("swimming", flies(0.2, |_| 64.9, Below::Liquid, |t, f, _| f.in_water = t % 5 == 0));
 }
 
+/// Somebody hits with a mace every two seconds, and has it in the hand from so many ticks before the hit until so many after it. With `None`
+/// nobody ever sees it. Vigil sees one tick of so many.
+fn maces(hits: &[Option<(i32, i32)>], combat: Combat, sees_one_in: i64) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat });
+    observer(&mut w);
+    w.sees_one_in = sees_one_in;
+    let (who, other) = (w.add(Sim::new(2, "Smasher")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    for held in hits {
+        for t in 0..40 {
+            let since = t - 15;
+            let mace = held.is_some_and(|(before, after)| (-before..=after).contains(&since));
+            w[who].f.held_item = if mace { body::MACE } else { 276 };
+            w[other].f.hurt_time = if (0..10).contains(&since) { 10 - since } else { 0 };
+            let hurt_by = if (0..3).contains(&since) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+            let hit = Body { hurt_by, smashed: hurt_by != HurtBy::Unsaid, ..body::of_1_8_9(&w[other].f) };
+            w.engine.set_bodies(vec![(3, hit)]);
+            w.frame();
+        }
+    }
+    w.evidence(who, "automace")
+}
+
+#[test]
+fn automace() {
+    let (modern, all) = (Combat::Modern, 1);
+    // Software: there and back in one tick of the server, or seen for one.
+    assert_eq!(maces(&[None; 6], modern, all), 4, "each one from the third on");
+    assert_eq!(maces(&[Some((0, 0)); 6], modern, all), 4);
+    assert_eq!(maces(&[None; 6], Combat::OneEight, all), 0, "there are no maces there");
+    // People: a slow connection brings both changes at once now and then.
+    assert_eq!(maces(&[Some((1, 2)); 6], modern, all), 0);
+    assert_eq!(maces(&[Some((15, 24)); 6], modern, all), 0, "it stays in the hand");
+    assert_eq!(maces(&[Some((3, 4)), None, Some((2, 3)), Some((4, 1)), None, Some((2, 2))], modern, all), 0);
+    // Nobody is accused of what Vigil did not see itself.
+    assert_eq!(maces(&[None; 6], modern, 2), 0);
+}
+
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
     let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
     assert_eq!(old.len(), 11);
-    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem", "fly"][..]));
+    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem", "fly", "automace"][..]));
 }
 
 #[test]

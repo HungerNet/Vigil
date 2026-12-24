@@ -76,7 +76,7 @@ how evenly it happens.
 | Totems | AutoTotem (**on `next-checks`**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
 | Crystals | Crystal Aura | placing and breaking within a tick or two, evenly, without looking there | Low to medium |
 | | Anchor Aura | the same with respawn anchors | Medium |
-| Mace | AutoMace | changes to the mace in the tick of the hit and back, at every fall | Medium |
+| Mace | AutoMace (**on `next-checks`**, on trial) | changes to the mace in the tick of the hit and back, at every fall | Medium |
 | | — Stun Slam | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
 | Shields | Shield Drain | shields are disabled far faster than anyone could | Medium |
@@ -88,6 +88,7 @@ how evenly it happens.
 
 How it is built: 1.8.9 keeps exactly the checks it has. From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
 hand: how long it stays empty after a totem saved somebody, less their latency. The main hand is left out, because changing the slot looks the same there.
+AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
 Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
 
 Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.

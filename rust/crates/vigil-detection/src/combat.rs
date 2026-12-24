@@ -16,6 +16,8 @@ pub struct CombatEvent {
     pub candidates: i32,
     /// The server said who it was; else it is worked out from the swings.
     pub said: bool,
+    /// The server said that it was the blow of a mace after a fall.
+    pub smash: bool,
     pub certainty: f32,
     pub reach: f64,
     pub reach_raw: f64,
@@ -182,6 +184,7 @@ impl CombatResolver {
                 victim: victim.entity_id(),
                 candidates,
                 said: said != HurtBy::Unsaid,
+                smash: said != HurtBy::Unsaid && victim.body(0).smashed,
                 certainty: if candidates == 1 { 1.0 } else { 0.45 },
                 victim_on_ground: if victim.has(1) { victim.back(1).on_ground } else { vf.on_ground },
                 attacker_sprinting: best.cur().sprinting,

@@ -440,6 +440,22 @@ class Play:
         # (A totem takes the effects away.)
         self.commands("item replace entity Dev2 weapon.offhand with minecraft:air", *PROTECTION)
 
+    def maces(self, name: str, by_hand: bool, wanted: str | None) -> None:
+        """Dev2 hits with a mace, as the server tells it: with the mace in the hand for a while, or there and back within one tick."""
+        self.place(2.5)
+        self.journal()
+        for _ in range(7):
+            hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
+            if by_hand:
+                self.commands(hand + "mace")
+                time.sleep(0.3)
+            self.commands("damage Dev1 4 minecraft:mace_smash by Dev2")
+            time.sleep(0.3)
+            self.commands(hand + "iron_sword")
+            time.sleep(0.9)
+        time.sleep(0.5)
+        self.report(name, f"7 hits with a mace {'that is in the hand for a while' if by_hand else 'that nobody sees'}", wanted)
+
     def step(self, text: str) -> None:
         word, _, rest = text.partition(" ")
         if word == "floor":
@@ -518,6 +534,8 @@ class Play:
         rules = [x.split("combat rules: ")[1].strip() for x in self.log("runtime.log").splitlines() if "combat rules: " in x]
         self.totems("totems by hand", 7, 0.5, None)
         self.totems("totems by software", 14, 0.06, "autototem")
+        self.maces("mace by hand", True, None)
+        self.maces("mace by software", False, "automace")
         # (This world has no pause between attacks from the beginning; the clicker's turn ends with it back.)
         self.check([x.split()[0] for x in rules][-2:] == ["1.8", "Modern"], f"the combat rules follow the server: {'; '.join(rules)}")
         found = [x.split("highlight: ")[1] for x in self.log("runtime.log").splitlines() if "highlight: " in x]
@@ -660,7 +678,7 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

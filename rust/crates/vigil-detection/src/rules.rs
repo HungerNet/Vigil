@@ -93,6 +93,7 @@ impl Game {
         }
         match id {
             "autototem" => Standing::Trial("How fast honest players take the next totem is not measured yet."),
+            "automace" => Standing::Trial("How fast honest players change to the mace and back is not measured yet."),
             "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
             "autoclicker" => Standing::Trial("Attacks have a cooldown here, which changes how people click."),
@@ -111,6 +112,9 @@ impl Game {
         match (id, combat) {
             ("autoclicker", Combat::Modern) if self != Game::V1_8_9 => {
                 Standing::Off("Attacks are followed by a pause here, so nobody gains from clicking fast and evenly.")
+            }
+            ("automace", Combat::OneEight) if self != Game::V1_8_9 => {
+                Standing::Off("Nobody fights with a mace where 1.8's combat is used.")
             }
             _ => self.standing(id),
         }
@@ -183,7 +187,9 @@ mod tests {
                 }
                 let modern = game.standing_with(id, Combat::Modern);
                 assert_eq!(matches!(modern, Standing::Off(_)), id == "autoclicker", "{id} in {version}");
-                assert_eq!(game.standing_with(id, Combat::OneEight), game.standing(id));
+                let old = game.standing_with(id, Combat::OneEight);
+                assert_eq!(matches!(old, Standing::Off(_)), id == "automace", "{id} in {version}");
+                assert!(id == "automace" || old == game.standing(id));
             }
         }
     }

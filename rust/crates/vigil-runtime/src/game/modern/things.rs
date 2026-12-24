@@ -12,6 +12,9 @@ pub const TOTEM: i32 = 257;
 /// A plant that nobody bumps into.
 const PASSABLE: i32 = 31;
 
+/// The same; the check for it knows the number.
+const MACE: i32 = vigil_detection::body::MACE;
+
 /// The part of a registered name behind "minecraft:".
 fn plain(name: &str) -> &str {
     name.strip_prefix("minecraft:").unwrap_or(name)
@@ -33,6 +36,7 @@ pub fn item(name: &str, is_block: bool) -> i32 {
         "ender_pearl" => 368,
         "potion" | "ominous_bottle" | "honey_bottle" => 373,
         "totem_of_undying" => TOTEM,
+        "mace" => MACE,
         "milk_bucket" => 335,
         "golden_apple" | "enchanted_golden_apple" => 322,
         "bread" => 297,

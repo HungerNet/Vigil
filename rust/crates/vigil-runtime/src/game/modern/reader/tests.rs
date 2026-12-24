@@ -488,7 +488,9 @@ fn a_hit_says_who_it_was() {
                 tick += 1;
                 java.set(w.me, "tickCount", V::I(tick));
                 assert!(sample(&mut reader, &w).is_some());
-                reader.take_bodies()[1].1.hurt_by
+                let body = reader.take_bodies()[1].1;
+                assert_eq!(body.smashed, kind == "mace_smash", "{kind}");
+                body.hurt_by
             };
             for (kind, by, with, said) in [
                 ("player", w.me, w.me, HurtBy::Melee(7)),

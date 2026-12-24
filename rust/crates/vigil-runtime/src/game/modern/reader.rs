@@ -911,6 +911,7 @@ impl Reader {
         let height = number(e, d.height, &[], usual.height);
         // Only a spear needs its victim at a distance, and its stab may throw who holds it forward.
         let lunges = f.swing_in_progress && number(weapon, d.shortest, &[Arg::L(e)], 0.0) > 0.0;
+        let (hurt_by, smashed) = self.hurt_by(env, e, f);
         Body {
             eye: number(e, d.eye_height, &[], usual.eye),
             half_width: number(e, d.width, &[], usual.half_width * 2.0) * 0.5,
@@ -919,7 +920,8 @@ impl Reader {
             margin: number(weapon, d.hit_margin, &[], usual.margin).max(usual.margin),
             use_speed: number(effects, d.use_speed, &[], USE_SPEED),
             launched: yes(env, e, d.gliding) || yes(env, e, d.spinning) || lunges,
-            hurt_by: self.hurt_by(env, e, f),
+            hurt_by,
+            smashed,
             totems: Totems::default(),
             below: Below::Something,
             may_fly: false,
@@ -940,14 +942,15 @@ impl Reader {
 
     /// Who hit this player, as the server told it with the hit (since 1.19.4). The game keeps that for two seconds; here it counts only while
     /// the hit is new. A server that is itself older says "generic" for every hit, and then it is worked out as in 1.8.9.
-    fn hurt_by(&self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> HurtBy {
+    /// Beside it: whether that was the blow of a mace after a fall.
+    fn hurt_by(&self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> (HurtBy, bool) {
         let d = &self.ids;
         if f.hurt_time < rules::HURT_TIME_MAX - 2 || d.damage_by.is_null() || d.damage_with.is_null() {
-            return HurtBy::Unsaid;
+            return (HurtBy::Unsaid, false);
         }
         let damage = object(env, e, d.last_damage, &[]);
         if damage.is_null() {
-            return HurtBy::Unsaid;
+            return (HurtBy::Unsaid, false);
         }
         let by = object(env, damage, d.damage_by, &[]);
         let with = object(env, damage, d.damage_with, &[]);
@@ -963,7 +966,7 @@ impl Reader {
         for local in [by, with, damage] {
             env.delete_local_ref(local);
         }
-        hurt_by
+        (hurt_by, matches!(hurt_by, HurtBy::Melee(_)) && kind == b"mace_smash")
     }
 
     /// The frame of this tick into `out`, or false: no world, no player, or the same tick as before. `world_changed` reports a new world.

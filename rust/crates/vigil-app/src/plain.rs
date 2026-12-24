@@ -17,6 +17,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("velocity", "horizontal") => "Is not pushed back when hit",
         ("autoblock", "swing_block") => "Attacks without lowering the sword",
         ("autototem", "refill") => "Has the next totem in hand at once",
+        ("automace", "swap") => "Holds the mace only for the hit",
         ("fly", "hover") => "Stays in the air without falling",
         ("fly", "water") => "Walks on water",
         ("fly", "climb") => "Climbs a wall without a ladder",
@@ -53,7 +54,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 28);
+        assert_eq!(n, 29);
         assert_eq!(what("reach", "none"), None);
     }
 }
