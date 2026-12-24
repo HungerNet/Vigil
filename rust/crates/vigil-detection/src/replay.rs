@@ -1,16 +1,20 @@
 //! `src/detection/replay.cpp`: an engine's state reduced to an outcome, and replaying frames.
 
+use std::collections::BTreeMap;
+
 use vigil_formats::outcome::{Outcome, PlayerOutcome};
 use vigil_formats::trace::Trace;
 
 use crate::engine::Engine;
+use crate::evidence::Text;
 use crate::rules::{Game, Rules};
 use crate::types::WorldFrame;
 
-/// `summarize`: per player (keyed by name; a later record with the same name wins, as in C++).
+/// `summarize`: per player, keyed by name. Of several records with one name the last keeps it; the others get their record's key beside it.
 pub fn summarize(engine: &Engine, frames: i32) -> Outcome {
     let mut o = Outcome { frames, ..Outcome::default() };
     let checks = engine.checks();
+    let mut named: BTreeMap<Text, Text> = BTreeMap::new();
     for r in engine.session().players() {
         let mut p = PlayerOutcome {
             name: r.name.clone(),
@@ -26,6 +30,10 @@ pub fn summarize(engine: &Engine, frames: i32) -> Outcome {
             if cr.detections != 0 {
                 p.detections.insert(id, cr.detections);
             }
+        }
+        if let (Some(key), Some(mut other)) = (named.insert(r.name.clone(), r.key.clone()), o.players.remove(&r.name)) {
+            other.name = [r.name.as_slice(), b" (", &key, b")"].concat();
+            o.players.insert(other.name.clone(), other);
         }
         o.players.insert(r.name.clone(), p);
     }

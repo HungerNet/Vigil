@@ -7,7 +7,7 @@ tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a 
 
 1. A faster and simpler Vigil, now that nothing has to look like C++ any more.
 2. A better first start, and a clearer interface.
-3. Vanilla, Lunar Client, Fabric, NeoForge and Forge; on 1.8.9 without the two that do not exist there.
+3. Vanilla, Lunar Client, Fabric, NeoForge and Forge; on 1.8.9 without NeoForge, which does not exist there.
 4. Minecraft 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and new versions without a rebuild of everything.
 5. Windows, Linux and macOS.
 6. Vigil starts by itself with the game, installs itself and keeps itself up to date.
@@ -61,11 +61,11 @@ What follows from it:
 | 2 | First start and interface | — | 1.0-dev.39 |
 | 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key. Next: [asking before it connects](docs/plans/ASK_FIRST.md) |
 | 4 | Reorganization and clean-up | 1.0-dev.42 to .45 tried by a person | while a fix of a released version may be needed, no file moves |
-| 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40 |
+| 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40; Fabric 1.8.9: 1.0-dev.47 |
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | 1.0-dev.42; open: a match on Hypixel (L39), then the limits of its checks |
 | 7 | The Vigil mod | 6 | 1.0-dev.44, on GitHub; open: a match with it (L41), and Modrinth |
 | 8 | 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 | 6 | 1.0-dev.43; a match was played in 26.4.1 (L40) |
-| 9 | Linux, then macOS | 7, 8 | Linux: 1.0-dev.44, for 26.1.2 and later, tried by GitHub's computers only. macOS: on `next`; needs a person with a Mac |
+| 9 | Linux, then macOS | 7, 8 | Linux: 1.0-dev.44, for 26.1.2 and later; 1.21.11 and 1.8.9 (Forge) since 1.0-dev.47; tried by GitHub's computers only. macOS: on `next`; needs a person with a Mac |
 
 ### Step 1: drawing
 
@@ -215,7 +215,8 @@ Plan: [LINUX_MACOS.md](docs/plans/LINUX_MACOS.md). In short:
 * **Loading.** Windows' way does not exist there. The mod needs none, so it is the way in: Fabric and NeoForge. (Java's own way to load something into a
   running game, "attach", warns since Java 21, and a later Java will forbid it.)
 * **Everything else through the game**: it draws Vigil's picture (step 8), and it has input, clipboard and folders for every system already. So hardly
-  anything has to be written for X11, Wayland, Vulkan or Metal. This works from 26.1.2 on.
+  anything has to be written for X11, Wayland, Vulkan or Metal. This works from 1.21.11 on; 1.8.9
+  has a way of its own, by the few places where the game calls classes that Vigil can put there.
 * **Linux first, macOS second**: that one needs a Mac to test on.
 
 ## 5. One Vigil, two ways in

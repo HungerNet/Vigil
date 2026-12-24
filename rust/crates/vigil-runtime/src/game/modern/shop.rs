@@ -21,7 +21,7 @@ bindings! {
         class chest_screen;
     }
     c"net/minecraft/world/entity/player/Player" {
-        method inventory = c"getInventory" c"()Lnet/minecraft/world/entity/player/Inventory;" [since V26_1_2];
+        method inventory = c"getInventory" c"()Lnet/minecraft/world/entity/player/Inventory;";
     }
     c"net/minecraft/client/gui/screens/inventory/AbstractContainerScreen" {
         field hovered = c"hoveredSlot" c"Lnet/minecraft/world/inventory/Slot;" [before V26_4];
@@ -61,6 +61,10 @@ static NATIVE_SHOP: AtomicUsize = AtomicUsize::new(0);
 
 pub fn set_native(shop: usize) {
     NATIVE_SHOP.store(shop, Ordering::Release);
+}
+
+pub fn native() -> usize {
+    NATIVE_SHOP.load(Ordering::Acquire)
 }
 
 /// Fast Buy on every server: only when a test with a real game asks for it (`tests/real-game`), and in the replay of its recording.

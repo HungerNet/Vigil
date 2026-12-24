@@ -1,11 +1,12 @@
 use super::super::fake::{Fake, V, VERSIONS};
 use super::*;
 use crate::names::{Named, Naming};
+use vigil_detection::rules::Game;
 use vigil_ui::draw::{Command, DrawList, Shape, Vertex};
 
 const TOASTS: &str = "net/minecraft/client/gui/components/toasts/ToastManager";
 
-struct Game26 {
+struct TheGame {
     java: Named<Fake>,
     mc: Obj,
     /// Who holds the notes.
@@ -14,7 +15,7 @@ struct Game26 {
     collected: Obj,
 }
 
-fn game(naming: Naming) -> Game26 {
+fn game(naming: Naming) -> TheGame {
     names::set(naming);
     let java = Fake::new(naming);
     let window = java.add("com/mojang/blaze3d/platform/Window", &[("getGuiScale", V::I(3))]);
@@ -24,11 +25,11 @@ fn game(naming: Naming) -> Game26 {
         "net/minecraft/client/Minecraft",
         &[("getWindow", V::L(window)), ("options", V::L(options)), ("gui", V::L(gui))],
     );
-    let collected = java.add("net/minecraft/client/renderer/state/gui/GuiRenderState", &[]);
+    let collected = java.add("net/minecraft/client/gui/render/state/GuiRenderState", &[]);
     let graphics = java.add("net/minecraft/client/gui/GuiGraphics", &[("guiRenderState", V::L(collected))]);
     let owner = if naming.game() >= Game::V26_2 { gui } else { mc };
     java.set(owner, "toastManager", V::L(java.add(TOASTS, &[])));
-    Game26 { java: Named(java), mc, owner, graphics, collected }
+    TheGame { java: Named(java), mc, owner, graphics, collected }
 }
 
 fn find(env: &dyn Jni, name: &CStr) -> Obj {
@@ -42,13 +43,14 @@ fn alone(test: impl FnOnce()) {
     lock(&JOBS).clear();
     test();
     DRAWS.store(false, Ordering::Release);
+    CALLS.store(false, Ordering::Release);
     lock(&JOBS).clear();
     lock(&HOSTS).clear();
     names::set(Naming::Readable);
 }
 
 fn later() -> impl Iterator<Item = Naming> {
-    VERSIONS.into_iter().filter(|n| n.game() >= Game::V26_1_2)
+    VERSIONS.into_iter().filter(|n| n.game() >= Game::V1_21_11)
 }
 
 /// A square, 3 pixels wide, `x` pixels from the left.
@@ -64,18 +66,18 @@ fn frame(to: &mut dyn Backend, list: &DrawList, textures: &[TextureOp]) {
     to.draw(&Frame { width: 1000, height: 600, to_window: true, list, textures });
 }
 
-fn told(g: &Game26) -> Vec<String> {
+fn told(g: &TheGame) -> Vec<String> {
     std::mem::take(&mut *g.java.0.told.borrow_mut()).into_iter().map(|(what, _)| what).collect()
 }
 
 #[test]
 fn the_games_notes_make_room() {
     alone(|| {
-        for naming in [Naming::Readable, Naming::Vanilla12111] {
-            names::set(naming);
-            let java = Named(Fake::new(naming));
+        if cfg!(windows) {
+            names::set(Naming::Readable);
+            let java = Named(Fake::new(Naming::Readable));
             Picture::default().begin(&java, find, Obj(1));
-            assert!(java.0.calls.get() == 0 && !draws(), "{naming:?}: there it is OpenGL");
+            assert!(java.0.calls.get() == 0 && !calls() && !draws(), "in 1.8.9 Vigil has its hooks");
         }
         for naming in later() {
             let g = game(naming);
@@ -128,16 +130,16 @@ fn a_frame_becomes_elements_of_the_games_interface() {
                 "writeToTexture 0 0 2 1: [16777215, -1]",
                 "writeToTexture 1 0 1 1: [-2130706433]",
                 "nextStratum",
-                "addGuiElement",
+                "submitGuiElement",
                 "nextStratum",
                 "blurBeforeThisStratum",
-                "addGuiElement",
+                "submitGuiElement",
             ];
             let all = std::mem::take(&mut *g.java.0.told.borrow_mut());
             assert_eq!(all.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), expected, "{naming:?}");
 
             // 1000 × 600 pixels are 334 × 200 of the interface's units; corners go down, right, up.
-            let elements: Vec<Obj> = all.iter().filter(|t| t.0 == "addGuiElement").map(|t| t.1).collect();
+            let elements: Vec<Obj> = all.iter().filter(|t| t.0 == "submitGuiElement").map(|t| t.1).collect();
             let [plain, letters] = elements[..] else { panic!("{elements:?}") };
             let java = &g.java.0;
             assert_eq!(java.numbers_of(java.of(plain, "area")), [0, 0, 334, 200]);
@@ -238,7 +240,7 @@ fn the_games_own_textures_have_numbers() {
             square(&mut list, 0.0, Texture::Host(numbers[1].unwrap()));
             frame(&mut *toolkit, &list, &[]);
             picture.show(&g.java, g.mc, g.graphics);
-            told(&g).iter().filter(|t| *t == "addGuiElement").count()
+            told(&g).iter().filter(|t| *t == "submitGuiElement").count()
         };
         assert_eq!((shown(false), shown(true)), (2, 1), "what the game has closed is not drawn");
     });
@@ -261,7 +263,7 @@ fn errors_stay_here() {
             "writeToTexture",
             "nextStratum",
             "blurBeforeThisStratum",
-            "addGuiElement",
+            "submitGuiElement",
             "<init>",
             "close",
         ] {

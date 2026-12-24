@@ -5,11 +5,7 @@ this file's git history (the last version with all of them is at `227451b`) and 
 
 ## Known defects
 
-| Item | Why it stays for now | When to revisit |
-|---|---|---|
-| `reset` on a setting snaps to the step, but registration keeps the unsnapped default. Indicator weights are declared as `float` (`0.8f` = 0.80000001192…), so "Reset check" stores 0.8 and the row still counts as modified | The C++ registry's behavior, ported (`vigil-runtime/src/registry.rs`); detection is unaffected beyond a 1e-8 weight difference | Declare weights as exact doubles, or compare after snapping; a deliberate change with its own golden review |
-| `summarize` keys an outcome's players by name: of two records with one name, the later one wins | Outcome files of sessions with name collisions show one of the two players | Key by record key, with a `vigil-outcome` format bump |
-| The launcher writes "could not inspect pinned taskbar shortcuts (error 2)" when there is no pinned-taskbar folder | The C++ launcher's line; harmless, and the flows reference contains it | Drop the line for a missing folder (a reviewed change of the reference) |
+None that is known of today.
 
 ## C++ that is left
 
@@ -64,5 +60,5 @@ a deliberate, reviewed change measured against the frozen references.
 | Rust's `std` adds imports to `Vigil.dll` (`bcryptprimitives.dll`, `api-ms-win-core-synch-l1-2-0.dll`, a few of `ntdll`) | What any Rust code in a DLL brings; recorded by `runtime_perf` | — |
 | Files are stored with mixed line endings | Every reader strips `\r` | `* text=auto` and one renormalizing commit |
 | Immediate-mode layout uses hand-tuned constants per page; focus order follows drawing order | Matches reading order on every page today | Row/column helpers if pages keep growing |
-| Fonts embedded as four static faces (~1.6 MB) | GDI renders static faces reliably | Subset to Latin (~70 % smaller) |
+| Fonts embedded as four static faces (~1.6 MB) | GDI renders static faces reliably. Tried on 2026-12-24: files without what Vigil never reads save 0.6 MB, but GDI then draws text a little differently (295 of 300 captures), and the frozen tapes hold the files' sizes | — |
 | No code signing | No certificate | Sign releases when one is available; SHA256SUMS meanwhile |

@@ -273,9 +273,12 @@ fn find_minecraft(env: &dyn Jni) -> Obj {
     }
     // Where mods are loaded, Java's own loader may have the scrambled classes as well, and nobody uses those: only the loader of the game's
     // thread counts, and only a class that has the running game.
-    for (naming, get) in
-        [(Naming::Vanilla, GET_MINECRAFT), (Naming::Vanilla12111, GET_INSTANCE), (Naming::Fabric12111, GET_INSTANCE)]
-    {
+    for (naming, get) in [
+        (Naming::Vanilla, GET_MINECRAFT),
+        (Naming::Vanilla12111, GET_INSTANCE),
+        (Naming::Fabric12111, GET_INSTANCE),
+        (Naming::Fabric189, GET_MINECRAFT),
+    ] {
         names::set(naming);
         let class = class_finder::find_in_the_games_loader(env, MINECRAFT);
         let runs = !class.is_null() && {
@@ -386,9 +389,9 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
             missing = true;
         }
     }
-    if cfg!(not(windows)) && !missing && !record::replaying() && names::game() < Game::V26_1_2 {
-        // Before that the game cannot draw Vigil's picture, and there is no other way here (docs/plans/LINUX_MACOS.md).
-        log::write(b"vigil", b"on this system Vigil needs Minecraft 26.1.2 or later");
+    if cfg!(target_os = "macos") && !missing && !record::replaying() && !names::is_modern() {
+        // Nobody has tried 1.8.9 there (docs/plans/LINUX_MACOS.md).
+        log::write(b"vigil", b"on macOS Vigil needs Minecraft 1.21.11 or later");
         missing = true;
     }
     if let Some(game) = names::other_game().filter(|_| !missing) {

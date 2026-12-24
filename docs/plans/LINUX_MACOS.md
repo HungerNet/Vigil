@@ -32,7 +32,24 @@ system. What is written for step 8 (the game draws Vigil's picture) and step 7 (
 
 `GuiEventListener`'s eight methods for keys and the mouse are the same, name and type, in 1.21.11 and in all five 26 versions.
 
-**So the versions are those the game can draw in**: 26.1.2 and later. 1.21.11 has the same kind of renderer (`GuiRenderState`) and may follow; 1.8.9 stays with Windows.
+**So the versions are those the game can draw in**: 1.21.11 and later. 1.21.11 has the same kind of renderer as 26.1.2, only that some of its classes are called otherwise
+(`tools/names/changed-26.txt`). 1.8.9 goes its own way (below).
+
+## Minecraft 1.8.9
+
+It draws with OpenGL and knows nothing of pictures that others hand it, and the window belongs to LWJGL 2. So here Vigil's own classes stand where the
+game calls them anyway (`game/hookless.rs`), for its mod with Forge:
+
+| What | How |
+|---|---|
+| The picture | `VigilNotes` takes the place of the game's notes about achievements, the last thing that the game draws in a frame. Vigil draws after them with OpenGL, into the framebuffer that the game has bound; its functions come from the library that the game has loaded (`vigil-ui/src/sys/opengl.rs`) |
+| Keys while no menu is open | `Keyboard.isKeyDown` of LWJGL 2, once in each client step |
+| Input of the menu | `VigilOldInputScreen`: the game asks its open screen to look at each thing that the keyboard and the mouse did |
+| `/vigil` | `VigilOldChatScreen`, instead of the game's chat |
+| Fast Buy | `VigilOldShopScreen`, instead of the shop's chest |
+
+A screen of the game's is replaced only if it is just that one, never one of another mod's. On Windows nothing changes: there Vigil has its hooks.
+On macOS nobody has tried 1.8.9; Vigil says there that it needs a later version.
 
 ## What it does not give
 
@@ -100,8 +117,7 @@ What the script finds in the real game (2026-12-23, Vanilla): 26.1.2 one of 49 w
 bridge with jumps were not always noticed. The same happens now and then on Windows with 30 frames a second ([MC_26.md](MC_26.md)).
 
 **X5 as it is written**: the mod's file can carry the library for Linux beside the one for Windows (`make_mod.py --so`), and its Java part takes the one for the
-system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil needs Minecraft 26.1.2 or later: before that the game cannot draw its picture. In an
-earlier one it says so in its log and does not start. On 2026-12-23 it was tried with Fabric in the real 26.1.2 and 26.4.1: 47 of 48 as expected in each; the bot that
+system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil works in 1.8.9 and 1.21.11 since 1.0-dev.47; until then it needed 26.1.2. On 2026-12-23 it was tried with Fabric in the real 26.1.2 and 26.4.1: 47 of 48 as expected in each; the bot that
 bridges with jumps was not noticed, at 30 frames a second.
 
 Before it is given to anyone: a library built on an older Linux. Built on GitHub's newest it asks for a C library (GLIBC 2.43) that most computers do not have yet.

@@ -8,6 +8,8 @@ net/minecraft/client/entity/AbstractClientPlayer
 net/minecraft/client/entity/EntityOtherPlayerMP
 net/minecraft/client/gui/ChatLine
 net/minecraft/client/gui/GuiChat
+net/minecraft/client/gui/GuiScreen
+net/minecraft/client/gui/achievement/GuiAchievement
 net/minecraft/client/gui/inventory/GuiChest
 net/minecraft/client/gui/inventory/GuiContainer
 net/minecraft/client/multiplayer/PlayerControllerMP
@@ -21,7 +23,9 @@ net/minecraft/entity/EntityLivingBase
 net/minecraft/entity/SharedMonsterAttributes
 net/minecraft/entity/ai/attributes/IAttributeInstance
 net/minecraft/entity/player/EntityPlayer
+net/minecraft/entity/player/InventoryPlayer
 net/minecraft/inventory/Container
+net/minecraft/inventory/ContainerChest
 net/minecraft/inventory/IInventory
 net/minecraft/inventory/Slot
 net/minecraft/item/Item
@@ -86,6 +90,7 @@ getIdFromBlock (Lnet/minecraft/block/Block;)I
 getIdFromItem (Lnet/minecraft/item/Item;)I
 getItem ()Lnet/minecraft/item/Item;
 getLocationSkin ()Lnet/minecraft/util/ResourceLocation;
+getLowerChestInventory ()Lnet/minecraft/inventory/IInventory;
 getMaxHealth ()F
 getMinecraft ()Lnet/minecraft/client/Minecraft;
 getModifier (Ljava/util/UUID;)Lnet/minecraft/entity/ai/attributes/AttributeModifier;
@@ -116,11 +121,17 @@ getUnformattedText ()Ljava/lang/String;
 getValue ()Ljava/lang/String;
 getWatchableObjectInt (I)I
 getWorldScoreboard ()Lnet/minecraft/scoreboard/Scoreboard;
+guiAchievement Lnet/minecraft/client/gui/achievement/GuiAchievement;
+handleKeyboardInput ()V
+handleMouseClick (Lnet/minecraft/inventory/Slot;III)V
+handleMouseInput ()V
 hasNext ()Z
 height F
 hurtTime I
 ingameGUI Lnet/minecraft/client/gui/GuiIngame;
+initGui ()V
 inputField Lnet/minecraft/client/gui/GuiTextField;
+inventory Lnet/minecraft/entity/player/InventoryPlayer;
 inventorySlots Lnet/minecraft/inventory/Container;
 isBlocking ()Z
 isBurning ()Z
@@ -151,9 +162,12 @@ maxZ D
 minX D
 minY D
 minZ D
+mouseClicked (III)V
+mouseReleased (III)V
 movementSpeed Lnet/minecraft/entity/ai/attributes/IAttribute;
 next ()Ljava/lang/Object;
 onGround Z
+onGuiClosed ()V
 otherPlayerMPPitch D
 playSound (Lnet/minecraft/client/audio/ISound;)V
 playerController Lnet/minecraft/client/multiplayer/PlayerControllerMP;
@@ -172,6 +186,7 @@ rotationPitch F
 rotationYaw F
 rotationYawHead F
 sendChatMessage (Ljava/lang/String;)V
+sendChatMessage (Ljava/lang/String;Z)V
 serverIP Ljava/lang/String;
 serverPosX I
 serverPosY I
@@ -186,6 +201,7 @@ ticksExisted I
 timer Lnet/minecraft/util/Timer;
 toArray ()[Ljava/lang/Object;
 toString ()Ljava/lang/String;
+updateAchievementWindow ()V
 width F
 windowClick (IIIILnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack;
 windowId I

@@ -34,6 +34,7 @@ jobs:
   gate:
     name: Release gate
     needs: validate
+    if: ${{ !cancelled() && needs.validate.outputs.complete == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -65,7 +66,7 @@ jobs:
   publish:
     name: Publish
     needs: [validate, gate]
-    if: needs.gate.outputs.publish == 'true'
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.publish == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 20
     # Holds the key that signs updates; its rules (who must agree, which branch) are set on GitHub.
@@ -77,9 +78,9 @@ jobs:
       ASSET: ${{ needs.validate.outputs.asset }}
       MOD: ${{ needs.validate.outputs.mod_asset }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -87,13 +88,13 @@ jobs:
         run: python tools/ci/validate_repo.py release-body --output release-body.md
 
       - name: Download the validated build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: vigil-validated
           path: validated
 
       - name: Download the validated mod
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: vigil-mod
           path: validated-mod

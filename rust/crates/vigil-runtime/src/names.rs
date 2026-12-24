@@ -1,6 +1,6 @@
 //! The game's names (docs/plans/GAME_PROFILES.md). Vigil speaks of Minecraft's classes, fields and methods in the names that Lunar Client
 //! has (MCP's). The game as Mojang ships it has short, scrambled ones, and Forge has the readable classes with members called `func_…` and
-//! `field_…`: there [`Named`], between the runtime and Java, says each name as the game has it. `names/1.8.9.txt` is the table, made by
+//! `field_…`, Fabric (Legacy Fabric) names of its own for everything: there [`Named`], between the runtime and Java, says each name as the game has it. `names/1.8.9.txt` is the table, made by
 //! `tools/names/make_names.py`.
 //!
 //! Of 1.21.11 Vigil speaks in the names that Mojang gave (docs/plans/MC_1_21_11.md). NeoForge has them in the running game; the game as Mojang
@@ -37,6 +37,8 @@ pub enum Naming {
     Vanilla,
     /// 1.8.9 with Forge.
     Forge,
+    /// 1.8.9 with Fabric, brought there by Legacy Fabric.
+    Fabric189,
     /// 1.21.11 as Mojang ships it.
     Vanilla12111,
     /// 1.21.11 with Fabric.
@@ -52,9 +54,10 @@ pub enum Naming {
 }
 
 impl Naming {
-    const TABLES: [Naming; 9] = [
+    const TABLES: [Naming; 10] = [
         Naming::Vanilla,
         Naming::Forge,
+        Naming::Fabric189,
         Naming::Vanilla12111,
         Naming::Fabric12111,
         Naming::Mojang2612,
@@ -75,7 +78,7 @@ impl Naming {
 
     pub(crate) fn game(self) -> Game {
         match self {
-            Naming::Readable | Naming::Vanilla | Naming::Forge => Game::V1_8_9,
+            Naming::Readable | Naming::Vanilla | Naming::Forge | Naming::Fabric189 => Game::V1_8_9,
             Naming::Vanilla12111 | Naming::Fabric12111 | Naming::NeoForge12111 => Game::V1_21_11,
             Naming::Mojang2612 => Game::V26_1_2,
             Naming::Mojang262 => Game::V26_2,
@@ -88,9 +91,11 @@ impl Naming {
     /// Its table, and which word of a class's line and of a member's line is the game's name.
     fn table(self) -> (&'static str, usize, usize) {
         match self {
-            Naming::Readable | Naming::NeoForge12111 => ("", 0, 0),
+            Naming::Readable => ("", 0, 0),
+            Naming::NeoForge12111 => (TABLE_1_21_11, 0, 0),
             Naming::Vanilla => (TABLE, 1, 2),
             Naming::Forge => (TABLE, 0, 3),
+            Naming::Fabric189 => (TABLE, 2, 4),
             Naming::Vanilla12111 => (TABLE_1_21_11, 1, 2),
             Naming::Fabric12111 => (TABLE_1_21_11, 2, 3),
             Naming::Mojang2612 => (TABLE_26, 1, 2),
@@ -180,7 +185,7 @@ pub fn place() -> Place {
     let loader = match naming {
         _ if untold => Loader::None,
         Naming::Forge => Loader::Forge,
-        Naming::Fabric12111 => Loader::Fabric,
+        Naming::Fabric189 | Naming::Fabric12111 => Loader::Fabric,
         _ => Loader::ALL[usize::from(LOADER.load(Ordering::Relaxed))],
     };
     Place { by_mod: !untold && BY_MOD.load(Ordering::Relaxed), lunar, loader, minecraft: game().version().into() }
@@ -192,6 +197,7 @@ pub fn other_game() -> Option<&'static str> {
         Naming::Readable => None,
         Naming::Vanilla => Some("Vanilla"),
         Naming::Forge => Some("Forge"),
+        Naming::Fabric189 => Some("Fabric 1.8.9"),
         Naming::Vanilla12111 => Some("Vanilla 1.21.11"),
         Naming::Fabric12111 => Some("Fabric 1.21.11"),
         Naming::NeoForge12111 => Some("Minecraft 1.21.11"), // NeoForge, Forge or Lunar Client
@@ -210,6 +216,31 @@ fn names() -> Option<&'static Names> {
     let k = Naming::TABLES.iter().position(|n| *n as u8 == naming)?;
     Some(NAMES[k].get_or_init(|| Names::of(Naming::TABLES[k])))
 }
+
+/// The table for Vigil's own classes: also where the names are Vigil's own, a class may be missing (`Names::absent`).
+fn names_for_files() -> Option<&'static Names> {
+    static NEOFORGE: OnceLock<Names> = OnceLock::new();
+    if naming() == Naming::NeoForge12111 {
+        return Some(NEOFORGE.get_or_init(|| Names::of(Naming::NeoForge12111)));
+    }
+    names()
+}
+
+/// What stands above the game's classes that Vigil's own are made from, as far as they use what is declared there. A class of the game that
+/// Vigil asks Java about needs none of it: there Java says what is above it (`Named::above`).
+const ABOVE: &[(&str, &str)] = &[
+    (
+        "net/minecraft/client/gui/screens/inventory/ContainerScreen",
+        "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen",
+    ),
+    ("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "net/minecraft/client/gui/screens/Screen"),
+    ("net/minecraft/client/gui/screens/ChatScreen", "net/minecraft/client/gui/screens/Screen"),
+    ("net/minecraft/client/gui/inventory/GuiChest", "net/minecraft/client/gui/inventory/GuiContainer"),
+    ("net/minecraft/client/gui/inventory/GuiContainer", "net/minecraft/client/gui/GuiScreen"),
+    ("net/minecraft/client/gui/GuiChat", "net/minecraft/client/gui/GuiScreen"),
+    ("net/minecraft/client/gui/screens/Screen", "net/minecraft/client/gui/components/events/GuiEventListener"),
+    ("net/minecraft/client/gui/render/state/GuiElementRenderState", "net/minecraft/client/gui/render/state/ScreenArea"),
+];
 
 /// A class, a member it declares and its type as that game has them; what the table does not have keeps its name.
 #[cfg(test)]
@@ -255,6 +286,12 @@ impl Names {
                 class = words[of_class];
                 names.classes.insert(words[0], class);
             }
+        }
+        if naming.game() == Game::V1_21_11 {
+            // What only the later ones have is said in their table.
+            let later =
+                TABLE_26.lines().filter(|l| !l.starts_with(['#', ' '])).filter_map(|l| l.split_whitespace().next());
+            names.absent.extend(later.filter(|class| !names.classes.contains_key(class)));
         }
         names
     }
@@ -511,7 +548,7 @@ impl<J: Jni> Jni for Named<J> {
     }
 
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj {
-        let theirs = names().and_then(|n| in_their_names(n, bytes));
+        let theirs = names_for_files().and_then(|n| in_their_names(n, bytes));
         self.0.define_class(name, loader, theirs.as_deref().unwrap_or(bytes))
     }
 
@@ -701,7 +738,26 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
         _ => None,
     };
     let kind_of = |kind: &str| names.kind_with(kind, |class| names.class_in_a_file(class));
-    let member = |owner: &str, name: &str, kind: &str| names.member(names.class(owner), name, kind);
+    // Access, this class, the class above it, its interfaces; then its fields and its methods.
+    let start = r.take(6)?;
+    let interfaces = r.u16()?;
+    let interface_list = r.take(usize::from(interfaces) * 2)?;
+    let this = class(u16::from_be_bytes([start[2], start[3]]))?;
+    let above: Vec<&str> = std::iter::once(&start[4..6])
+        .chain(interface_list.chunks_exact(2))
+        .map(|i| class(u16::from_be_bytes([i[0], i[1]])))
+        .collect::<Option<_>>()?;
+    // The first class that declares it, from `owner` upwards.
+    let member = |owner: &str, name: &str, kind: &str| {
+        let mut todo = if owner == this { above.clone() } else { vec![owner] };
+        while let Some(class) = todo.pop() {
+            if let Some(theirs) = names.member(names.class(class), name, kind) {
+                return Some(theirs);
+            }
+            todo.extend(ABOVE.iter().filter(|(c, _)| *c == class).map(|(_, above)| *above));
+        }
+        None
+    };
     let add = |pool: &mut Vec<Constant>, c: Constant| {
         let at = pool.iter().position(|p| *p == c).unwrap_or_else(|| {
             pool.push(c);
@@ -727,21 +783,14 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
             _ => {}
         }
     }
-    // Access, this class, the class above it, its interfaces; then its fields and its methods.
-    let mut body = Vec::new();
-    let start = r.take(6)?;
-    body.extend_from_slice(start);
-    let above = class(u16::from_be_bytes([start[4], start[5]]))?;
-    let interfaces = r.u16()?;
-    body.extend_from_slice(&interfaces.to_be_bytes());
-    body.extend_from_slice(r.take(usize::from(interfaces) * 2)?);
+    let mut body = [start, &interfaces.to_be_bytes(), interface_list].concat();
     for _ in 0..2 {
         let members = r.u16()?;
         body.extend_from_slice(&members.to_be_bytes());
         for _ in 0..members {
             body.extend_from_slice(r.take(2)?);
             let (name, kind) = (text(r.u16()?)?, text(r.u16()?)?);
-            let theirs = member(above, name, kind).unwrap_or(name).to_owned();
+            let theirs = member(this, name, kind).unwrap_or(name).to_owned();
             body.extend_from_slice(&add(&mut pool, Constant::Text(theirs))?.to_be_bytes());
             body.extend_from_slice(&add(&mut pool, Constant::Text(kind_of(kind)))?.to_be_bytes());
             let attributes = r.u16()?;
@@ -793,7 +842,8 @@ mod tests {
     use super::*;
     use crate::game::bytecode::{
         VIGIL_CHAT_SCREEN, VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN,
-        VIGIL_MODERN_SCREEN, VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHOP_SCREEN, VIGIL_SHUTDOWN, VIGIL_TOASTS,
+        VIGIL_MODERN_SCREEN, VIGIL_NOTES, VIGIL_OLD_CHAT_SCREEN, VIGIL_OLD_INPUT_SCREEN, VIGIL_OLD_SHOP_SCREEN,
+        VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHOP_SCREEN, VIGIL_SHUTDOWN, VIGIL_TOASTS,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeSet;
@@ -1108,7 +1158,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (194, 194));
+        assert_eq!((count(&vanilla), count(&fabric)), (254, 254));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1160,10 +1210,7 @@ mod tests {
             (Naming::Mojang264, "net/minecraft/client/gui/GuiPipeline"),
         ] {
             let names = Names::of(naming);
-            // (In 26.1.2 everything it uses is called as Vigil calls it: nothing to translate.)
-            let theirs = in_their_names(&names, VIGIL_PICTURE);
-            assert_eq!(theirs.is_none(), naming == Naming::Mojang2612);
-            let (_, _, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_PICTURE));
+            let (_, _, methods) = parts(&in_their_names(&names, VIGIL_PICTURE).unwrap());
             assert!(methods.contains(&format!("pipeline ()L{pipeline};")), "{naming:?}: {methods:?}");
             assert!(methods.contains("bounds ()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"), "{methods:?}");
             let (classes, uses, methods) = parts(&in_their_names(&names, VIGIL_TOASTS).unwrap());
@@ -1177,7 +1224,7 @@ mod tests {
         }
 
         // Vigil's chat: what the game calls with a line that was entered.
-        for naming in Naming::READABLE[1..].iter().copied() {
+        for naming in Naming::READABLE {
             let theirs = in_their_names(&Names::of(naming), VIGIL_CHAT_SCREEN);
             let (_, uses, methods) = parts(theirs.as_deref().unwrap_or(VIGIL_CHAT_SCREEN));
             let line = "handleChatInput (Ljava/lang/String;Z)V";
@@ -1269,7 +1316,11 @@ mod tests {
         note_mod(true);
         assert!(place().by_mod);
         note_mod(false);
-        for (naming, name) in [(Naming::Vanilla, "Minecraft 1.8.9"), (Naming::Forge, "Minecraft 1.8.9 with Forge")] {
+        for (naming, name) in [
+            (Naming::Vanilla, "Minecraft 1.8.9"),
+            (Naming::Forge, "Minecraft 1.8.9 with Forge"),
+            (Naming::Fabric189, "Minecraft 1.8.9 with Fabric"),
+        ] {
             set(naming);
             assert_eq!(place().game(), name);
         }
@@ -1284,6 +1335,7 @@ mod tests {
         // authlib's GameProfile
         "getId", "getProperties",
         "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilShopScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
+        "VigilNotes", "VigilOldInputScreen", "VigilOldChatScreen", "VigilOldShopScreen", "nativeDraw",
         "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeChat", "nativeClientPump", "nativeInput", "nativeInstallRenderGlobal", "nativeShop", "nativeShutdown",
     ];
 
@@ -1295,6 +1347,10 @@ mod tests {
             offsets.push(at);
             at += match bytes[at] {
                 1 => 3 + u16_at(at + 1),
+                5 | 6 => {
+                    offsets.push(0); // these take two places
+                    9
+                }
                 7 | 8 => 3,
                 3 | 4 | 9..=12 => 5,
                 tag => panic!("{tag}"),
@@ -1368,6 +1424,53 @@ mod tests {
         assert_eq!(classes, ["VigilMenuScreen", "axu"].map(String::from).into());
         assert_eq!(uses, ["axu.<init> ()V".to_owned()].into());
 
+        // Where Vigil has no hook: each of them overrides methods, some of a class further up.
+        for (class, (v, f)) in [
+            (VIGIL_NOTES, (&["a ()V"][..], &["func_146254_a ()V"][..])),
+            (
+                VIGIL_OLD_INPUT_SCREEN,
+                (
+                    &["b ()V", "l ()V", "k ()V", "m ()V"],
+                    &["func_73866_w_ ()V", "func_146282_l ()V", "func_146274_d ()V", "func_146281_b ()V"],
+                ),
+            ),
+            (VIGIL_OLD_CHAT_SCREEN, (&["b (Ljava/lang/String;Z)V"], &["func_175281_b (Ljava/lang/String;Z)V"])),
+            (
+                VIGIL_OLD_SHOP_SCREEN,
+                (
+                    &["a (Lyg;III)V", "a (III)V", "b (III)V"],
+                    &[
+                        "func_146984_a (Lnet/minecraft/inventory/Slot;III)V",
+                        "func_73864_a (III)V",
+                        "func_146286_b (III)V",
+                    ],
+                ),
+            ),
+        ] {
+            let (classes, uses, methods) = parts(&in_their_names(&vanilla, class).unwrap());
+            assert!(classes.iter().chain(&uses).all(|t| !t.contains("net/minecraft")), "{classes:?} {uses:?}");
+            has(&methods, v);
+            has(&parts(&in_their_names(&forge, class).unwrap()).2, f);
+        }
+        // Fabric has a name of its own for each of the game's.
+        let fabric = Names::of(Naming::Fabric189);
+        for class in [
+            VIGIL_RENDER_GLOBAL,
+            VIGIL_HITBOX_INSTALLER,
+            VIGIL_MENU_SCREEN,
+            VIGIL_NOTES,
+            VIGIL_OLD_INPUT_SCREEN,
+            VIGIL_OLD_CHAT_SCREEN,
+            VIGIL_OLD_SHOP_SCREEN,
+        ] {
+            let (classes, uses, methods) = parts(&in_their_names(&fabric, class).unwrap());
+            for text in classes.iter().chain(&uses).chain(&methods) {
+                assert!(text.split("net/minecraft/").skip(1).all(|t| t.starts_with("class_")), "{text}");
+            }
+        }
+        let (_, _, methods) = parts(&in_their_names(&fabric, VIGIL_OLD_SHOP_SCREEN).unwrap());
+        assert_eq!(methods.iter().filter(|m| m.starts_with("method_")).count(), 3, "{methods:?}");
+
         // The one for 1.21.11: it replaces a method of the game's, and calls one that an interface declares.
         for (naming, screen, component, literal, graphics, background) in [
             (Naming::Vanilla12111, "gsb", "yh", "b", "gir", "b"),
@@ -1388,6 +1491,32 @@ mod tests {
             has(&uses, &[&format!("{screen}.<init> (L{component};)V")]);
             let later = format!("extractBackground (L{graphics};)V"); // nobody calls it here
             assert_eq!(methods, ["<init> ()V".to_owned(), format!("{background} (L{graphics};IIF)V"), later].into());
+        }
+
+        // 1.21.11: whatever the table knows by that name and type has the game's name, wherever above it is declared. And no class that it does
+        // not have is in them, or listing the methods fails (as a mod may do).
+        for (naming, class) in
+            [Naming::Vanilla12111, Naming::Fabric12111, Naming::NeoForge12111].into_iter().flat_map(|n| {
+                [VIGIL_INPUT_SCREEN, VIGIL_CHAT_SCREEN, VIGIL_SHOP_SCREEN, VIGIL_PICTURE, VIGIL_TOASTS].map(|c| (n, c))
+            })
+        {
+            let (names, before) = (Names::of(naming), parts(class));
+            let theirs = in_their_names(&names, class);
+            let (classes, uses, methods) = parts(theirs.as_deref().unwrap_or(class));
+            assert!(classes.iter().all(|c| !names.absent.contains(c.as_str())), "{naming:?}: {classes:?}");
+            assert!(!methods.iter().chain(&uses).any(|m| m.contains("SlotWidget")), "{naming:?}: {methods:?} {uses:?}");
+            let mut translated = 0;
+            for ((_, name), kinds) in names.members.iter().filter(|((_, name), _)| *name != "<init>") {
+                for (kind, theirs) in kinds.iter().filter(|(_, theirs)| theirs != name) {
+                    let left = format!("{name} {}", names.kind(kind));
+                    assert!(!methods.contains(&left), "{naming:?}: {left} in {methods:?}");
+                    let left = format!(".{left}");
+                    assert!(!uses.iter().any(|u| u.ends_with(&left)), "{naming:?}: {left} in {uses:?}");
+                    let there = format!("{theirs} {}", names.kind(kind));
+                    translated += usize::from(methods.contains(&there) && before.2.contains(&format!("{name} {kind}")));
+                }
+            }
+            assert!(naming == Naming::NeoForge12111 || translated > 0, "{naming:?}: {methods:?}");
         }
 
         // Nothing of the game in them, or already in its names.

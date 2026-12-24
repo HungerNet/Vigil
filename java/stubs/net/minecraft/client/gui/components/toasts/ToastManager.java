@@ -9,6 +9,6 @@ public class ToastManager {
     public ToastManager(Minecraft game, Options options) {
     }
 
-    public void extractRenderState(GuiGraphics graphics) {
+    public void render(GuiGraphics graphics) {
     }
 }

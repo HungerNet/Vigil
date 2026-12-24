@@ -15,9 +15,7 @@ pub mod flat;
 pub mod font;
 pub mod gallery;
 pub mod gfx;
-#[cfg(windows)]
 pub mod gl;
-#[cfg(windows)]
 pub mod gl1;
 #[cfg(windows)]
 pub mod gl3;

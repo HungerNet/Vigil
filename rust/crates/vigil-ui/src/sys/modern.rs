@@ -3,10 +3,17 @@
 //! Every value asked for or set here exists in the version of the context (`version`): a call the driver would refuse shows up
 //! in the game's log.
 
+use super::opengl::{FLOAT, glGetIntegerv, mark, upload};
 use super::*;
-use std::ffi::{CStr, c_char};
+use crate::draw::Vertex;
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::sync::OnceLock;
 
-pub const RED: u32 = 0x1903;
+/// A function of the context that is current; null: it does not have it.
+fn proc(name: &str) -> *const c_void {
+    CString::new(name).map_or(std::ptr::null(), |name| opengl::functions::newer(&name, &name))
+}
+
 pub const R8: u32 = 0x8229;
 pub const RGBA8: u32 = 0x8058;
 pub const RGB8: u32 = 0x8051;
@@ -47,7 +54,7 @@ macro_rules! functions {
                 // SAFETY: a pointer that is not null is the named function, whose documented signature is the one declared below.
                 // `Option` of a function pointer is null for None.
                 unsafe { Modern { $($name: std::mem::transmute::<*const c_void, Option<unsafe extern "system" fn($($t),*) $(-> $r)?>>(
-                    proc(stringify!($name), stringify!($name))),)* } }
+                    proc(stringify!($name))),)* } }
             }
         }
     };
@@ -317,7 +324,7 @@ pub fn delete_arrays(a: &mut Arrays) {
 /// None: the driver has no such context.
 pub(super) fn core_context(dc: Handle, rc: Handle, version: i32) -> Option<Handle> {
     type Create = unsafe extern "system" fn(Handle, Handle, *const i32) -> Handle;
-    let create = proc("wglCreateContextAttribsARB", "wglCreateContextAttribsARB");
+    let create = proc("wglCreateContextAttribsARB");
     // SAFETY: null is None; else the function with the signature that WGL_ARB_create_context documents.
     let create = unsafe { std::mem::transmute::<*const c_void, Option<Create>>(create) }?;
     // Major and minor version, forward-compatible, core profile: as Minecraft asks for it.

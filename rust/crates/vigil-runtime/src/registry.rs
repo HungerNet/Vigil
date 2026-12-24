@@ -89,7 +89,8 @@ impl Setting {
         if self.kind == SettingType::Text {
             return self.text == self.text_def;
         }
-        (self.value - self.def).abs() < 1e-9
+        // Some defaults were declared as f32 (0.8 is 0.80000001192 then); no setting has steps this small.
+        (self.value - self.def).abs() < 1e-6
     }
 
     /// `Setting::set` without the registry's touch: the value `v` becomes, or None when unchanged.

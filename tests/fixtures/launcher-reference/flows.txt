@@ -10,7 +10,6 @@ headline Vigil is active
 message Press Right Shift in game, or type /vigil in chat.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == menu-key-f6
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -24,7 +23,6 @@ message Press F6 in game, or type /vigil in chat.
 file data/config.json 58ae44bf609310a99fe43660189ade491312ab1516d88749ad78a76caf160db0
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == menu-key-invalid-json
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -38,7 +36,6 @@ message Press Right Shift in game, or type /vigil in chat.
 file data/config.json 41dc7e999ef7a6394199bdf95b2aef74d1f379512d40ce9411ac7ccdacf9a5b5
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == menu-key-not-a-number
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -52,7 +49,6 @@ message Press Right Shift in game, or type /vigil in chat.
 file data/config.json 7266ccad776345c11cc712741a219ead3ab2ad0cde1f56452490c182ca01c1e0
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == menu-key-zero
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -66,7 +62,6 @@ message Press None in game, or type /vigil in chat.
 file data/config.json 7a924ea041c5409fcad09446651a30d520b99f1a356449ff4c6c208c46874d60
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == menu-key-huge
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -80,7 +75,6 @@ message Press Key -2147483648 in game, or type /vigil in chat.
 file data/config.json 099c879e2646c2be0e60fd369262c088b3a65cef03ab427ce534be48982a79fd
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == menu-key-fraction
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -94,7 +88,6 @@ message Press Left Shift in game, or type /vigil in chat.
 file data/config.json de057ee8b16dfd00d7ca8f8227d87354ad251db1f93606ab2992b6f0b74e311e
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == menu-key-empty-file
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -108,7 +101,6 @@ message Press Right Shift in game, or type /vigil in chat.
 file data/config.json e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == already-running-same
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -121,7 +113,6 @@ headline Vigil is already running
 message Press Right Shift in game, or type /vigil in chat.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: <version> (build <build>)
 == already-running-no-build
 step 0 done | Version <version>
@@ -135,7 +126,6 @@ headline Vigil is already running
 message Press Right Shift in game, or type /vigil in chat.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: <version> (build unknown)
 == other-version-running
 step 0 done | Version <version>
@@ -149,7 +139,6 @@ headline Restart the game to update
 message Vigil 1.0-dev.8 is running in this game. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: 1.0-dev.8 (build abc)
 == newer-version-running
 step 0 done | Version <version>
@@ -163,7 +152,6 @@ headline Vigil is already running
 message Vigil 999.0-dev.1, a newer version, runs in this game. Press Right Shift in game, or type /vigil in chat.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: 999.0-dev.1 (build abc)
 == other-build-running
 step 0 done | Version <version>
@@ -177,7 +165,6 @@ headline Restart the game to update
 message A different build of Vigil <version> is running in this game. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: <version> (build another.build)
 == mod-running
 step 0 done | Version <version>
@@ -191,7 +178,6 @@ headline Vigil is already running
 message The mod, Vigil 1.0-dev.99, runs in this game. Press Right Shift in game, or type /vigil in chat.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: 1.0-dev.99 (build abc)
 == mod-failed-before
 step 0 done | Version <version>
@@ -205,7 +191,6 @@ headline Restart the game
 message Vigil could not start in this game before. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: 1.0-dev.99 (build abc)
 log that runtime could not start
 == failed-before
@@ -220,7 +205,6 @@ headline Restart the game
 message Vigil could not start in this game before. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: <version> (build <build>)
 log that runtime could not start
 == failed-before-other-version
@@ -235,7 +219,6 @@ headline Restart the game
 message Vigil could not start in this game before. Close the game, start it again, then run Vigil <version>.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: 1.0-dev.99 (build abc)
 log that runtime could not start
 == pre-dev9-by-name
@@ -251,7 +234,6 @@ message Vigil 1.0-dev.8 is running in this game. Close the game, start it again,
 file data/runtime/Vigil-<version>.dll <embedded>
 file game/Vigil-1.0-dev.8.dll <bare>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: 1.0-dev.8 (build unknown)
 == pre-dev9-by-resource
 step 0 done | Version <version>
@@ -266,7 +248,6 @@ message Vigil 1.0-dev.8 is running in this game. Close the game, start it again,
 file data/runtime/Vigil-<version>.dll <embedded>
 file game/Vigil.dll <old>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: 1.0-dev.8 (build unknown)
 == other-build-module
 step 0 done | Version <version>
@@ -281,7 +262,6 @@ message A different build of Vigil <version> is running in this game. Close the 
 file data/runtime/Vigil-<version>.dll <embedded>
 file game/Vigil.dll <other-build>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: <version> (build another.build)
 == unknown-module
 step 0 done | Version <version>
@@ -296,7 +276,6 @@ message Press Right Shift in game, or type /vigil in chat.
 file data/runtime/Vigil-<version>.dll <embedded>
 file game/Vigil.dll <bare>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: unknown (build unknown)
 == fail-with-reason
 step 0 done | Version <version>
@@ -310,7 +289,6 @@ headline Vigil did not come online
 message Vigil 1.0-dev.8 is already running in this game. Restart Lunar Client to update.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log runtime did not come online (wait=1): Vigil 1.0-dev.8 is already running in this game. Restart Lunar Client to update.
 == fail-with-long-reason
 step 0 done | Version <version>
@@ -324,7 +302,6 @@ headline Vigil did not come online
 message Java was not found in the game process (no jvm.dll, no JNI_GetCreatedJavaVMs). Start Minecraft 1.8.9 from Lunar Client, wait for the main menu, then run Vigil again. If this keeps happening the log explains why.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log runtime did not come online (wait=1): Java was not found in the game process (no jvm.dll, no JNI_GetCreatedJavaVMs). Start Minecraft 1.8.9 from Lunar Client, wait for the main menu, then run Vigil again. If this keeps happening the log explains why.
 == fail-without-reason
 step 0 done | Version <version>
@@ -338,7 +315,6 @@ headline Vigil did not come online
 message Vigil started but could not finish setting up. The log explains why.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log runtime did not come online (wait=1): no reason given
 == game-closed
 step 0 done | Version <version>
@@ -352,7 +328,6 @@ headline The game closed
 message It closed before Vigil finished starting.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log runtime did not come online (wait=2): no reason given
 == online-timeout
 step 0 done | Version <version>
@@ -366,7 +341,6 @@ headline Vigil did not come online
 message Vigil started but could not finish setting up. The log explains why.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log runtime did not come online (wait=258): no reason given
 == load-refused
 step 0 done | Version <version>
@@ -380,7 +354,6 @@ headline Vigil could not start
 message The game could not load Vigil. Make sure that it runs in 64-bit Java and that your antivirus allows Vigil.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == load-slow
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -393,7 +366,6 @@ headline Vigil could not start
 message The game took too long to load Vigil.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == no-embedded-runtime
 step 0 failed | 
 step 1 pending | 
@@ -405,7 +377,6 @@ alreadyRunning 0
 headline Vigil could not start
 message This copy of Vigil.exe is incomplete. Download it again.
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == damaged-no-version
 step 0 failed | 
 step 1 pending | 
@@ -417,7 +388,6 @@ alreadyRunning 0
 headline Vigil could not start
 message This copy of Vigil.exe is damaged: the runtime inside it belongs to another build. Download it again.
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log embedded runtime mismatch: exe <version>/<build>, runtime /
 == damaged-other-version
 step 0 failed | 
@@ -430,7 +400,6 @@ alreadyRunning 0
 headline Vigil could not start
 message This copy of Vigil.exe is damaged: the runtime inside it belongs to another build. Download it again.
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log embedded runtime mismatch: exe <version>/<build>, runtime 1.0-dev.8/
 == damaged-other-build
 step 0 failed | 
@@ -443,7 +412,6 @@ alreadyRunning 0
 headline Vigil could not start
 message This copy of Vigil.exe is damaged: the runtime inside it belongs to another build. Download it again.
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log embedded runtime mismatch: exe <version>/<build>, runtime <version>/another.build
 == replace-other-build
 step 0 done | Version <version>
@@ -457,7 +425,6 @@ headline Starting Vigil
 message 
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == in-use-other-build
 step 0 failed | 
 step 1 pending | 
@@ -470,7 +437,6 @@ headline Vigil could not start
 message Vigil could not update its runtime file because a game is using an older copy. Close the game and start Vigil again.
 file data/runtime/Vigil-<version>.dll <other-build>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == write-blocked
 step 0 failed | 
 step 1 pending | 
@@ -483,7 +449,6 @@ headline Vigil could not start
 message Vigil could not write to <work>\data\runtime.
 file data/runtime 359fde737d3edaef787d73ed055bbdc12a65a744cce02f7cfb0d024f87eae749
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == reuse-identical
 step 0 done | Version <version>
 step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
@@ -497,7 +462,6 @@ message
 file data/runtime/Vigil-1.0-dev.8.dll <old>
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == replace-same-version-other-bytes
 step 0 done | Version <version>
 step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
@@ -510,7 +474,6 @@ headline Starting Vigil
 message 
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == replace-different
 step 0 done | Version <version>
 step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
@@ -527,7 +490,6 @@ file data/runtime/Vigil-X.DLL 134d456fb9a68b8849de2d5224f62e45526851245a1b888ec2
 file data/runtime/Vigil-notes.txt ab5aa97074c454a0632057e704220d9a6678fbf773a0a5806fc09b8173b07309
 file data/runtime/vigil-lower.dll 99f718061ef49bc448350015dafe69fa9d6664312f48c306cc76f5cea8888007
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == in-use-same-build
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -540,7 +502,6 @@ headline Vigil is already running
 message Press Right Shift in game, or type /vigil in chat.
 file data/runtime/Vigil-<version>.dll <runtime+trailing>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log a Vigil runtime is already loaded: <version> (build <build>)
 == in-use-old-build
 step 0 failed | 
@@ -554,7 +515,6 @@ headline Vigil could not start
 message Vigil could not update its runtime file because a game is using an older copy. Close the game and start Vigil again.
 file data/runtime/Vigil-<version>.dll <old>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == legacy-migration
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -574,7 +534,6 @@ file exe/vigil/history/2026-01.jsonl 259aa8ef98a8b91de574cd904138ef643240c23080c
 file exe/vigil/profiles/p.json 9f8521a0cecda32c7365bcafe832f5ef19e4b644f7047ef4c1a4fa11496a7361
 file exe/vigil/sessions/a/b.json 3f3af1ecebbd1410ab417ec0d27bbfcb5d340e177ae159b59fc8626c2dfd9175
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == legacy-no-overwrite
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -590,7 +549,6 @@ file data/runtime/Vigil-<version>.dll <embedded>
 file exe/vigil/config.json b2c66875b6e38a9caa0512e4093b739c51a13c09ed3182a73ec2db1722110337
 file exe/vigil/history/2026-01.jsonl 259aa8ef98a8b91de574cd904138ef643240c23080cf24da4793a6f10a43fa9d
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == pinned-labels
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -651,7 +609,6 @@ headline Starting Vigil
 message 
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == glfw-window
 step 0 done | Version <version>
 step 1 done | Found the game
@@ -664,7 +621,6 @@ headline Vigil is active
 message Press Right Shift in game, or type /vigil in chat.
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == not-a-game-class
 step 0 done | Version <version>
 step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
@@ -677,7 +633,6 @@ headline Starting Vigil
 message 
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == hidden-window
 step 0 done | Version <version>
 step 1 active | Start 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
@@ -690,7 +645,6 @@ headline Starting Vigil
 message 
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 == another-minecraft
 step 0 done | Version <version>
 step 1 active | 1.20.4 is open, which Vigil does not know
@@ -703,7 +657,6 @@ headline Starting Vigil
 message 
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)
 log Minecraft 1.20.4 is open: left alone, this Vigil is for 1.8.9, 1.21.11 or 26.1.2 to 26.4.1
 == another-program
 step 0 done | Version <version>
@@ -717,4 +670,3 @@ headline Starting Vigil
 message 
 file data/runtime/Vigil-<version>.dll <embedded>
 log Vigil.exe <version> (build <build>) starting
-log could not inspect pinned taskbar shortcuts (error 2)

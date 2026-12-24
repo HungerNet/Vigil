@@ -10,8 +10,9 @@ what protects each step.
 2. Push `dev` and wait for Validate; run the probe game's tests on a machine with a graphics card and a JDK
    ([VALIDATION.md](VALIDATION.md) §7), which GitHub's machines can only report on.
    A job may end as *cancelled* without a step in its log: GitHub had no free computer for it (a Mac, mostly). Then nothing was tested, so it
-   counts as not passed: run the workflow again. *Apple silicon* is the exception: a workflow of its own that decides nothing when no Mac was
-   free (Validate runs the same tests on an Intel Mac). If one of its tests failed, find out why before the release.
+   counts as not passed: run the workflow again. Two exceptions. When no Intel Mac came, *macOS library and its tests, on the other kind of Mac*
+   does the same work; GitHub calls such a run cancelled, but *Validation complete* is green, and that is what decides. *Apple silicon* is a
+   workflow of its own that decides nothing when no Mac was free. If one of its tests failed, find out why before the release.
 3. Merge to `master`. `release.yml` runs Validate, the release gate and Publish.
 4. After publishing, run the live checklist ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §4).
 

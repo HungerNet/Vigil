@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Vigil in the real Minecraft 1.8.9, Vanilla and Forge, on Windows (docs/plans/GAME_PROFILES.md, N8).
+"""Vigil in the real Minecraft 1.8.9: Vanilla and Forge on Windows (docs/plans/GAME_PROFILES.md, N8), its mod for Forge and for Fabric (Legacy Fabric) on Linux too.
 
-  play_1_8_9.py --exe Vigil.exe --to DIR --work DIR --java java.exe [--forge]
-  play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR --java java.exe
+  play_1_8_9.py --exe Vigil.exe --to DIR --work DIR --java java.exe [--forge | --fabric]
+  play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR --java java.exe [--fabric]
 
 It brings the game (get.py: from Mojang and Forge, each file checked), starts it, lets it join a server of its own on this computer
-(server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
-Java 8. The keys go to the game's and Vigil's windows only. Exit 0: as it should be; 1: not.
+(server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge or Fabric and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
+Java 8. In Linux it needs a screen (xvfb-run) and the program xrandr, without which LWJGL 2 does not start. The keys go to the game's and Vigil's windows only. Exit 0: as it should be; 1: not.
 """
 import argparse
 import concurrent.futures
@@ -22,7 +22,10 @@ import time
 import zipfile
 from pathlib import Path
 
-import windows
+if sys.platform == "win32":
+    import windows
+else:
+    import linux as windows
 from get import ASSETS, MANIFEST, fetch, maven_path, read
 from server_1_8_9 import GRAVITY, Player, Server
 
@@ -30,7 +33,9 @@ VERSION = "1.8.9"
 FORGE = "1.8.9-11.15.1.2318-1.8.9"
 FORGES = "https://maven.minecraftforge.net/"
 LIBRARIES = "https://libraries.minecraft.net/"
+FABRICS = "https://meta.legacyfabric.net/v2/versions/loader/1.8.9"
 MENU_KEY = 0x78  # F9
+SYSTEM, LIBRARY = ("windows", ".dll") if sys.platform == "win32" else ("linux", ".so")  # as Mojang calls it; LWJGL's libraries
 WM_SYSCOMMAND, SC_CLOSE = 0x112, 0xF060  # what a window's X sends; LWJGL 2 takes no other
 
 
@@ -38,7 +43,7 @@ WM_SYSCOMMAND, SC_CLOSE = 0x112, 0xF060  # what a window's X sends; LWJGL 2 take
 def allowed(library: dict) -> bool:
     says = not library.get("rules")
     for rule in library.get("rules", []):
-        if rule.get("os", {}).get("name", "windows") == "windows":
+        if rule.get("os", {}).get("name", SYSTEM) == SYSTEM:
             says = rule["action"] == "allow"
     return says
 
@@ -64,7 +69,25 @@ def forge(root: Path, game: dict, libs: Path) -> tuple[list, str, list]:
     return [own, *jobs], about["versionInfo"]["mainClass"], ["--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker"]
 
 
-def bring(to: Path, with_forge: bool) -> dict:
+def fabric(game: dict, libs: Path) -> tuple[list, list, str]:
+    """What Legacy Fabric's newest stable loader needs, the libraries with parts for this system, and what starts the game. It has an LWJGL of
+    its own, in place of the game's."""
+    newest = next(x["loader"]["version"] for x in json.loads(read(FABRICS)) if x["loader"]["stable"])
+    about = json.loads(read(f"{FABRICS}/{newest}/profile/json"))
+    print(f"Fabric loader {newest}", flush=True)
+    jobs, natives, new = [], [], set()
+    for e in about["libraries"]:
+        new.add(e["name"].rsplit(":", 1)[0])
+        path = maven_path(e["name"])
+        if "natives" in e:
+            path = f"{path.removesuffix('.jar')}-{e['natives'][SYSTEM]}.jar"
+            natives.append(libs / path)
+        jobs.append((e["url"] + path, libs / path, e.get("sha1") or read(e["url"] + path + ".sha1").decode().split()[0]))
+    game["libraries"] = [e for e in game["libraries"] if e["name"].rsplit(":", 1)[0] not in new]
+    return jobs, natives, about["mainClass"]
+
+
+def bring(to: Path, with_forge: bool, with_fabric: bool) -> dict:
     root = (to / VERSION).resolve()
     libs, assets = root / "libs", to.resolve() / "assets"
     entry = next(v for v in json.loads(read(MANIFEST))["versions"] if v["id"] == VERSION)
@@ -72,10 +95,14 @@ def bring(to: Path, with_forge: bool) -> dict:
     game = json.loads((root / "version.json").read_text(encoding="utf-8"))
     client, index = game["downloads"]["client"], game["assetIndex"]
     jobs, natives = [(client["url"], root / "client.jar", client["sha1"])], []
+    main, more, first = game["mainClass"], [], []
+    if with_fabric:
+        added, parts, main = fabric(game, libs)
+        jobs, natives = jobs + added, natives + parts
     for e in filter(allowed, game["libraries"]):
         files = e["downloads"]
         if "natives" in e:
-            a = files["classifiers"].get(e["natives"].get("windows", "").replace("${arch}", "64"))
+            a = files["classifiers"].get(e["natives"].get(SYSTEM, "").replace("${arch}", "64"))
             if a:
                 jobs.append((a["url"], libs / a["path"], a["sha1"]))
                 natives.append(libs / a["path"])
@@ -85,7 +112,6 @@ def bring(to: Path, with_forge: bool) -> dict:
     for name, a in json.loads((assets / "indexes" / f"{index['id']}.json").read_text(encoding="utf-8"))["objects"].items():
         if not name.endswith(".ogg") and "/lang/" not in name:
             jobs.append((f"{ASSETS}/{a['hash'][:2]}/{a['hash']}", assets / "objects" / a["hash"][:2] / a["hash"], a["hash"]))
-    main, more, first = game["mainClass"], [], []
     if with_forge:
         added, main, more = forge(root, game, libs)
         first, jobs = [added[0]], added[1:] + jobs
@@ -101,7 +127,7 @@ def start_game(game: dict, java: Path, home: Path, port: int, data: Path) -> sub
     natives.mkdir(parents=True)
     for jar in game["natives"]:
         with zipfile.ZipFile(jar) as z:
-            z.extractall(natives, [n for n in z.namelist() if n.endswith(".dll")])
+            z.extractall(natives, [n for n in z.namelist() if n.endswith(LIBRARY)])
     (home / "options.txt").write_text(
         "maxFps:30\nrenderDistance:4\nfancyGraphics:false\nao:0\nrenderClouds:false\nparticles:2\nsoundCategory_master:0.0\npauseOnLostFocus:false\n"
         "enableVsync:false\nguiScale:2\nsnooperEnabled:false\n", encoding="utf-8")
@@ -117,6 +143,8 @@ def start_game(game: dict, java: Path, home: Path, port: int, data: Path) -> sub
 # ── Windows ──────────────────────────────────────────────────────────────────────────────────────
 def window_of(process: int, kind: str = "") -> int:
     """The visible window of a program, 0 if it has none."""
+    if SYSTEM == "linux":
+        return windows.window_called("Minecraft")  # (LWJGL 2 does not say whose window it is.)
     found = []
 
     def look(window, _):
@@ -199,7 +227,9 @@ def bridge(p: Player) -> None:
     around(p, 1.2)
     p.pitch = 78
     p.walk(jump=True)
-    p.swings = p.tick % 4 == 0  # (the game shows no new swing earlier)
+    # The game shows no new swing earlier than after 4 steps. A jump takes 12: a step more now and then, or each jump would show the same two or
+    # three of them for as long as the player is there, by chance.
+    p.swings = (p.tick - p.tick // 36) % 4 == 0
 
 
 SWORD, APPLE, WOOL = 267, 322, 35
@@ -251,7 +281,9 @@ class Test:
 def closes(t: Test, args: argparse.Namespace, game: subprocess.Popen, window: int) -> None:
     """The window's X, or Alt+F4 with Vigil's menu open, and the game has to end."""
     began = time.monotonic()
-    if args.without:
+    if SYSTEM == "linux":
+        windows.close(window)
+    elif args.without:
         windows.user.PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE, 0)
     else:
         windows.alt_f4(window)
@@ -259,10 +291,10 @@ def closes(t: Test, args: argparse.Namespace, game: subprocess.Popen, window: in
         game.wait(30)
     except subprocess.TimeoutExpired:
         for name in ("still-1", "still-2"):
-            asked = subprocess.run([str(args.java.with_name("jstack.exe")), "-l", str(game.pid)], capture_output=True, timeout=60)
+            asked = subprocess.run([str(args.java.with_name("jstack" + args.java.suffix)), "-l", str(game.pid)], capture_output=True, timeout=60)
             (t.work / f"{name}.log").write_bytes(asked.stdout + asked.stderr)
             time.sleep(2)
-        t.check(False, f"the game ends (its window: {'there' if windows.user.IsWindow(window) else 'gone'}; still-1.log says where its threads are)")
+        t.check(False, f"the game ends (its window: {'there' if window_of(game.pid) else 'gone'}; still-1.log says where its threads are)")
         return
     t.check(game.returncode == 0, f"the game ends {time.monotonic() - began:.1f} s after its window was closed (exit {game.returncode})")
 
@@ -284,12 +316,15 @@ def connect(t: Test, args: argparse.Namespace) -> None:
 
 
 def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Popen) -> None:
-    wait("the game joins the server", server.joined.is_set, 400)
+    wait("the game joins the server", lambda: server.joined.is_set() or game.poll() is not None, 400)
+    if game.poll() is not None:
+        raise RuntimeError(f"the game ended by itself (exit {game.returncode}); game.log says why")
     server.idle(6)
     window = window_of(game.pid, "LWJGL")
-    title = ctypes.create_unicode_buffer(100)
-    windows.user.GetWindowTextW(window, title, 100)
-    print(f"the game's window: {title.value!r}", flush=True)
+    if SYSTEM == "windows":
+        title = ctypes.create_unicode_buffer(100)
+        windows.user.GetWindowTextW(window, title, 100)
+        print(f"the game's window: {title.value!r}", flush=True)
     if args.without:
         return closes(t, args, game, window)
 
@@ -304,8 +339,8 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
         wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
     else:
         connect(t, args)
-    kind = "Forge" if args.forge else "Vanilla"
-    names = "the game has Forge's names" if args.forge else "the game has Vanilla's names"
+    kind = "Forge" if args.forge else "Fabric" if args.fabric else "Vanilla"
+    names = "the game has Fabric 1.8.9's names" if args.fabric else f"the game has {kind}'s names"
     t.check(names in t.log("vigil.log"), f"Vigil is in {kind} 1.8.9, brought by {'its mod' if args.mod else 'Vigil.exe'}, and knows the game's names")
 
     windows.key(window, MENU_KEY)
@@ -314,9 +349,29 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     t.check("menu opened successfully" in t.log("runtime.log"), "the menu opens with its key")
     windows.key(window, 0x1B)  # the introduction
     time.sleep(1)
+    if SYSTEM == "linux":  # The game hands on what is clicked and typed, and draws Vigil's picture.
+        windows.click(window, 732, 48)
+        windows.text(window, "reach")
+        time.sleep(2)
+        windows.picture(window, t.work / "search.png")
+        windows.key(window, 0x1B)
+        time.sleep(1)
     windows.key(window, 0x1B)
     time.sleep(2)
     t.check("menu render state changed: hidden" in t.log("runtime.log"), "Escape closes it")
+    if SYSTEM == "linux":
+        before = t.log("runtime.log").count("menu render state changed: visible")
+        windows.text(window, "/")
+        time.sleep(1.5)
+        windows.text(window, "vigil")
+        time.sleep(1)
+        windows.picture(window, t.work / "chat.png")
+        windows.key(window, 0x0D)
+        time.sleep(3)
+        t.check(t.log("runtime.log").count("menu render state changed: visible") == before + 1, "/vigil opens the menu")
+        t.check(not [m for m in server.said if "vigil" in m.lower()], "the server does not see /vigil")
+        windows.key(window, 0x1B)
+        time.sleep(2)
     stop.set()
 
     for n, (name, move, seconds, held, phase, wanted) in enumerate(PLAYED):
@@ -340,7 +395,7 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     windows.key(window, MENU_KEY)
     time.sleep(2)
     shown = [x for x in t.log("runtime.log").splitlines() if "menu render state changed" in x]
-    t.check(bool(shown) and "visible" in shown[-1], "the menu is open when Alt+F4 is pressed")
+    t.check(bool(shown) and "visible" in shown[-1], "the menu is open when the window is closed")
     closes(t, args, game, window)
     t.check("Vigil stopped" in t.log("vigil.log"), "Vigil stops with the game")
 
@@ -352,12 +407,14 @@ def main() -> int:
         way.add_argument(a, type=Path)
     for a in ("--to", "--work", "--java"):
         ap.add_argument(a, type=Path, required=True)
-    ap.add_argument("--forge", action="store_true")
+    loader = ap.add_mutually_exclusive_group()
+    loader.add_argument("--forge", action="store_true")
+    loader.add_argument("--fabric", action="store_true")
     ap.add_argument("--time", action="store_true", help="how long Vigil works in each frame; no recording, which takes time itself")
     ap.add_argument("--without", action="store_true", help="only the game, without Vigil: does it end by itself?")
     ap.add_argument("--now", action="store_true", help="also while somebody uses the computer")
     args = ap.parse_args()
-    args.forge |= args.mod is not None
+    args.forge |= args.mod is not None and not args.fabric
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.now and windows.seconds_unused() < 120:
         print("somebody uses the computer; not started (--now starts anyway)")
@@ -378,7 +435,7 @@ def main() -> int:
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "noslow", "speed")}}
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
-    files = bring(args.to, args.forge)
+    files = bring(args.to, args.forge, args.fabric)
     if args.mod:
         (work / "game" / "mods").mkdir(parents=True)
         shutil.copy(args.mod, work / "game" / "mods")

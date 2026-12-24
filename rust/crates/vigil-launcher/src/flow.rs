@@ -49,6 +49,27 @@ pub struct Progress {
     pub finished_at: f64,
     /// Without this window the Vigil beside the clock goes on.
     pub waits: bool,
+    /// The game that was found, while the work waits for a yes (`Env::asks`).
+    pub asks: Option<Found>,
+    /// The yes. It holds while a game's window is away for a moment.
+    pub yes: bool,
+}
+
+/// A game to connect to, once the player says so.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    pub pid: u32,
+    pub name: String,
+}
+
+/// Whether the work asks before it connects (docs/plans/ASK_FIRST.md).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Asks {
+    #[default]
+    Never,
+    /// Not for a game that is open already: then starting Vigil is the yes.
+    IfItOpensLater,
+    Always,
 }
 
 pub const STEP_TITLES: [&str; 4] =
@@ -65,6 +86,8 @@ impl Default for Progress {
             message: String::new(),
             finished_at: 0.0,
             waits: false,
+            asks: None,
+            yes: false,
         }
     }
 }
@@ -114,6 +137,7 @@ pub struct Env {
     pub online_timeout_ms: u32,
     /// The Vigil beside the clock works, which connects by itself after a restart of the game.
     pub waits: bool,
+    pub asks: Asks,
 }
 
 impl Env {
@@ -131,6 +155,7 @@ impl Env {
             inject_timeout_ms: 20_000,
             online_timeout_ms: 120_000,
             waits: false,
+            asks: Asks::Never,
         }
     }
 }
@@ -190,6 +215,34 @@ fn find_game_window(only_pid: u32) -> (sys::Handle, Option<String>) {
 /// The log's line for a game of another version.
 pub fn left_alone(version: &str) -> String {
     format!("Minecraft {version} is open: left alone, this Vigil is for {}", score::SUPPORTED_WORDS)
+}
+
+/// Asks whether to connect to the game of this window, and waits. False: its window is gone, or `quit` was set.
+fn said_yes(hwnd: sys::Handle, g: &Shared, quit: &AtomicBool) -> bool {
+    let found =
+        Found { pid: sys::window_pid(hwnd), name: watch::name_of(&watch::title_of(hwnd, &sys::class_name_a(hwnd))) };
+    logfile::launcher(&format!("asks whether to connect to {} (process {})", found.name, found.pid));
+    g.set_step(1, StepState::Active, "Asks whether to connect");
+    let pid = found.pid;
+    g.lock().asks = Some(found);
+    let mut looks = 0;
+    // The window is looked at again each half second, and with the yes: Windows gives its number and its process's to others after them.
+    let yes = loop {
+        if quit.load(Ordering::SeqCst) {
+            break false;
+        }
+        let yes = g.lock().yes;
+        if (yes || looks % 10 == 0) && find_game_window(pid).0 == 0 {
+            break false;
+        }
+        if yes {
+            break true;
+        }
+        looks += 1;
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    g.lock().asks = None;
+    yes
 }
 
 /// What to do when only a new start of the game helps, after another sentence.
@@ -330,13 +383,17 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
     // 2. Find the game (wait for it).
     let start = format!("Start {}", score::SUPPORTED_WORDS);
     g.set_step(1, StepState::Active, &start);
-    let (mut hwnd, mut seen) = (0, None);
+    let (mut hwnd, mut seen, mut later) = (0, None, false);
     while !quit.load(Ordering::SeqCst) {
         let other;
         (hwnd, other) = find_game_window(env.only_pid);
         if hwnd != 0 {
-            break;
+            if env.asks == Asks::Never || (env.asks == Asks::IfItOpensLater && !later) || said_yes(hwnd, g, quit) {
+                break;
+            }
+            continue;
         }
+        later = true;
         if other != seen {
             seen = other;
             let detail = match &seen {

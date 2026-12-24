@@ -4,6 +4,7 @@
 use super::alerts::chat_prefix;
 use super::class_finder::find_class;
 use super::context::ContextDetector;
+use super::hookless::Chest;
 use super::jvm::jstring_to_utf8;
 use super::mc::{
     current_screen, display_screen, print_chat, resolve_field, resolve_field_flex, resolve_instance_method,
@@ -93,6 +94,8 @@ pub struct UtilitiesRuntime {
     m_window_click: Mid,
     /// The same in 1.21.11.
     modern_shop: Option<Shop>,
+    /// Vigil's chest in 1.8.9, where the game calls Vigil.
+    own_chest: Option<Chest>,
 }
 
 /// `utilities::settings()` member values (false when the setting is not declared).
@@ -298,7 +301,17 @@ impl UtilitiesRuntime {
 
     /// The chest on `screen` becomes Vigil's, which asks about each click (`Runtime::on_shop_click`).
     fn hear_clicks(&mut self, env: &dyn Jni, mc: Obj, screen: Obj) {
-        let own = self.modern_shop.as_mut().map_or(Obj::NULL, |shop| shop.own_chest(env, mc, screen));
+        let own = if let Some(shop) = &mut self.modern_shop {
+            shop.own_chest(env, mc, screen)
+        } else {
+            let player = env.get_object_field(mc, self.f_player);
+            let chest = self.own_chest.get_or_insert_with(|| Chest::new(env, find_class, shop::native()));
+            let own = chest.own(env, player, screen);
+            if !player.is_null() {
+                env.delete_local_ref(player);
+            }
+            own
+        };
         if !own.is_null() {
             display_screen(env, mc, own);
             env.delete_local_ref(own);

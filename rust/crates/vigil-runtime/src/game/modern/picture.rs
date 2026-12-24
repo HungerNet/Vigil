@@ -11,13 +11,12 @@
 
 use super::ids::{Find, bindings, int, keep, object, static_object, yes};
 use crate::game::sampler::BindingReport;
-use crate::game::{bootstrap, bytecode, jvm};
+use crate::game::{bootstrap, bytecode, hookless, jvm};
 use crate::{log, names, sys};
 use std::collections::{HashMap, VecDeque};
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::record;
 use vigil_ui::draw::{Backend, Format, Frame, Texture, TextureId, TextureOp};
@@ -29,63 +28,63 @@ bindings! {
         method window = c"getWindow" c"()Lcom/mojang/blaze3d/platform/Window;";
         field options = c"options" c"Lnet/minecraft/client/Options;";
         field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;";
-        field notes = c"toastManager" c"Lnet/minecraft/client/gui/components/toasts/ToastManager;" [since V26_1_2 before V26_2];
+        field notes = c"toastManager" c"Lnet/minecraft/client/gui/components/toasts/ToastManager;" [before V26_2];
     }
     c"net/minecraft/client/gui/Gui" {
         field notes_of_gui = c"toastManager" c"Lnet/minecraft/client/gui/components/toasts/ToastManager;" [since V26_2];
     }
     c"com/mojang/blaze3d/platform/Window" {
-        method gui_scale = c"getGuiScale" c"()I" [since V26_1_2];
+        method gui_scale = c"getGuiScale" c"()I";
     }
     c"net/minecraft/client/gui/GuiGraphics" {
-        field collected = c"guiRenderState" c"Lnet/minecraft/client/renderer/state/gui/GuiRenderState;" [since V26_1_2];
-        method next_layer = c"nextStratum" c"()V" [since V26_1_2];
-        method blur_below = c"blurBeforeThisStratum" c"()V" [since V26_1_2];
+        field collected = c"guiRenderState" c"Lnet/minecraft/client/gui/render/state/GuiRenderState;";
+        method next_layer = c"nextStratum" c"()V";
+        method blur_below = c"blurBeforeThisStratum" c"()V";
     }
-    c"net/minecraft/client/renderer/state/gui/GuiRenderState" {
-        method add_element = c"addGuiElement" c"(Lnet/minecraft/client/renderer/state/gui/GuiElementRenderState;)V" [since V26_1_2];
+    c"net/minecraft/client/gui/render/state/GuiRenderState" {
+        method add_element = c"submitGuiElement" c"(Lnet/minecraft/client/gui/render/state/GuiElementRenderState;)V";
     }
     c"net/minecraft/client/gui/navigation/ScreenRectangle" {
-        class rectangle [since V26_1_2];
-        method new_rectangle = c"<init>" c"(IIII)V" [since V26_1_2];
+        class rectangle;
+        method new_rectangle = c"<init>" c"(IIII)V";
     }
     c"net/minecraft/client/gui/render/TextureSetup" {
-        class setups [since V26_1_2];
-        static_method no_texture = c"noTexture" c"()Lnet/minecraft/client/gui/render/TextureSetup;" [since V26_1_2];
-        static_method one_texture = c"singleTexture" c"(Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup;" [since V26_1_2];
+        class setups;
+        static_method no_texture = c"noTexture" c"()Lnet/minecraft/client/gui/render/TextureSetup;";
+        static_method one_texture = c"singleTexture" c"(Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)Lnet/minecraft/client/gui/render/TextureSetup;";
     }
     c"net/minecraft/client/renderer/RenderPipelines" {
-        value plain = c"GUI" c"Lcom/mojang/blaze3d/pipeline/RenderPipeline;" [since V26_1_2];
-        value textured = c"GUI_TEXTURED" c"Lcom/mojang/blaze3d/pipeline/RenderPipeline;" [since V26_1_2];
+        value plain = c"GUI" c"Lcom/mojang/blaze3d/pipeline/RenderPipeline;";
+        value textured = c"GUI_TEXTURED" c"Lcom/mojang/blaze3d/pipeline/RenderPipeline;";
     }
     c"com/mojang/blaze3d/systems/RenderSystem" {
-        class system [since V26_1_2];
-        static_method device = c"getDevice" c"()Lcom/mojang/blaze3d/systems/GpuDevice;" [since V26_1_2];
-        static_method samplers = c"getSamplerCache" c"()Lcom/mojang/blaze3d/systems/SamplerCache;" [since V26_1_2];
+        class system;
+        static_method device = c"getDevice" c"()Lcom/mojang/blaze3d/systems/GpuDevice;";
+        static_method samplers = c"getSamplerCache" c"()Lcom/mojang/blaze3d/systems/SamplerCache;";
     }
     c"com/mojang/blaze3d/systems/SamplerCache" {
-        method sampler = c"getClampToEdge" c"(Lcom/mojang/blaze3d/textures/FilterMode;)Lcom/mojang/blaze3d/textures/GpuSampler;" [since V26_1_2];
+        method sampler = c"getClampToEdge" c"(Lcom/mojang/blaze3d/textures/FilterMode;)Lcom/mojang/blaze3d/textures/GpuSampler;";
     }
     c"com/mojang/blaze3d/textures/FilterMode" {
-        value nearest = c"NEAREST" c"Lcom/mojang/blaze3d/textures/FilterMode;" [since V26_1_2];
+        value nearest = c"NEAREST" c"Lcom/mojang/blaze3d/textures/FilterMode;";
     }
     c"com/mojang/blaze3d/systems/GpuDevice" {
-        method new_texture = c"createTexture" c"(Ljava/lang/String;ILcom/mojang/blaze3d/textures/TextureFormat;IIII)Lcom/mojang/blaze3d/textures/GpuTexture;" [since V26_1_2];
-        method new_view = c"createTextureView" c"(Lcom/mojang/blaze3d/textures/GpuTexture;)Lcom/mojang/blaze3d/textures/GpuTextureView;" [since V26_1_2];
-        method commands = c"createCommandEncoder" c"()Lcom/mojang/blaze3d/systems/CommandEncoder;" [since V26_1_2];
+        method new_texture = c"createTexture" c"(Ljava/lang/String;ILcom/mojang/blaze3d/textures/TextureFormat;IIII)Lcom/mojang/blaze3d/textures/GpuTexture;";
+        method new_view = c"createTextureView" c"(Lcom/mojang/blaze3d/textures/GpuTexture;)Lcom/mojang/blaze3d/textures/GpuTextureView;";
+        method commands = c"createCommandEncoder" c"()Lcom/mojang/blaze3d/systems/CommandEncoder;";
     }
     c"com/mojang/blaze3d/systems/CommandEncoder" {
-        method write_of = c"writeToTexture" c"(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V" [since V26_1_2 before V26_2];
+        method write_of = c"writeToTexture" c"(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V" [before V26_2];
         method write = c"writeToTexture" c"(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;IIIIII)V" [since V26_2];
     }
     c"com/mojang/blaze3d/platform/NativeImage$Format" {
-        value rgba = c"RGBA" c"Lcom/mojang/blaze3d/platform/NativeImage$Format;" [since V26_1_2 before V26_2];
+        value rgba = c"RGBA" c"Lcom/mojang/blaze3d/platform/NativeImage$Format;" [before V26_2];
     }
     c"com/mojang/blaze3d/textures/TextureFormat" {
-        value rgba8 = c"RGBA8" c"Lcom/mojang/blaze3d/textures/TextureFormat;" [since V26_1_2];
+        value rgba8 = c"RGBA8" c"Lcom/mojang/blaze3d/textures/TextureFormat;";
     }
     c"com/mojang/blaze3d/textures/GpuTextureView" {
-        method is_closed = c"isClosed" c"()Z" [since V26_1_2];
+        method is_closed = c"isClosed" c"()Z";
     }
     c"java/lang/AutoCloseable" {
         method close = c"close" c"()V";
@@ -101,7 +100,9 @@ const FRAMES_OPEN: u64 = 8;
 
 /// Whether the game draws Vigil's picture.
 static DRAWS: AtomicBool = AtomicBool::new(false);
-/// `VigilToasts.nativeDraw` (`sys/entries.rs`).
+/// Whether the game calls Vigil for every frame: it draws Vigil's picture, or is 1.8.9 and lets Vigil draw into its own.
+static CALLS: AtomicBool = AtomicBool::new(false);
+/// `VigilToasts.nativeDraw` and `VigilNotes.nativeDraw` (`sys/entries.rs`).
 static NATIVE_DRAW: AtomicUsize = AtomicUsize::new(0);
 static JOBS: Mutex<Vec<Job>> = Mutex::new(Vec::new());
 /// The game's own textures that Vigil shows (faces): their numbers, and their views as weak references. The game throws them away as it likes.
@@ -113,6 +114,10 @@ fn lock<T>(of: &'static Mutex<T>) -> MutexGuard<'static, T> {
 
 pub fn draws() -> bool {
     DRAWS.load(Ordering::Acquire)
+}
+
+pub fn calls() -> bool {
+    CALLS.load(Ordering::Acquire)
 }
 
 pub fn set_native(address: usize) {
@@ -159,13 +164,38 @@ impl Backend for Recorder {
     }
 }
 
+/// OpenGL into the picture that the game is making, which it shows in the window only later (1.8.9).
+struct IntoTheGames(Box<dyn Backend>);
+
+impl std::fmt::Debug for IntoTheGames {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("IntoTheGames")
+    }
+}
+
+impl Backend for IntoTheGames {
+    fn draw(&mut self, frame: &Frame<'_>) {
+        let Frame { width, height, list, textures, .. } = *frame;
+        self.0.draw(&Frame { width, height, to_window: false, list, textures });
+    }
+    fn release(&mut self, textures: &[TextureOp]) {
+        self.0.release(textures);
+    }
+}
+
 /// OpenGL or the game: known only once the game is there, and so chosen at the first frame.
 #[derive(Debug, Default)]
 struct Chosen(Option<Box<dyn Backend>>);
 
 impl Backend for Chosen {
     fn draw(&mut self, frame: &Frame<'_>) {
-        let choose = || -> Box<dyn Backend> { if draws() { Box::new(Recorder::new()) } else { usual_backend() } };
+        let choose = || -> Box<dyn Backend> {
+            match (draws(), calls()) {
+                (true, _) => Box::new(Recorder::new()),
+                (false, true) => Box::new(IntoTheGames(usual_backend())),
+                (false, false) => usual_backend(),
+            }
+        };
         self.0.get_or_insert_with(choose).draw(frame);
     }
     fn release(&mut self, textures: &[TextureOp]) {
@@ -249,7 +279,22 @@ fn wanted() -> bool {
 impl Picture {
     /// On the game's thread, before the first frame: finds out who draws, once.
     pub fn begin(&mut self, env: &dyn Jni, find: Find, mc: Obj) {
-        if std::mem::replace(&mut self.asked, true) || names::game() < Game::V26_1_2 {
+        if std::mem::replace(&mut self.asked, true) {
+            return;
+        }
+        if !names::is_modern() {
+            if !record::replaying() && (cfg!(not(windows)) || wanted()) {
+                match hookless::draw_after_the_game(env, mc, NATIVE_DRAW.load(Ordering::Acquire)) {
+                    Ok(()) => {
+                        record::stop("the game calls Vigil for its picture");
+                        CALLS.store(true, Ordering::Release);
+                        log::write(b"runtime", b"Vigil draws into the game's picture, when the game has drawn its own");
+                    }
+                    Err(what) => {
+                        log::write(b"runtime", format!("Vigil cannot be seen in this game: {what}").as_bytes());
+                    }
+                }
+            }
             return;
         }
         // (What a recording is of was drawn with OpenGL, whatever this computer has.)
@@ -261,6 +306,7 @@ impl Picture {
                 // A tape has no place for it.
                 record::stop("the game draws Vigil's picture");
                 DRAWS.store(true, Ordering::Release);
+                CALLS.store(true, Ordering::Release);
                 log::write(b"runtime", b"the game draws Vigil's picture, together with its own interface");
             }
             Err(what) => {

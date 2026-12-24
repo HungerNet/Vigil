@@ -164,7 +164,11 @@ impl UiDriver {
             return;
         }
         if self.other_thread_calls == 0 {
-            let line = b"interface: called from a thread other than the client thread (a runtime bug; counted)";
+            let line: &[u8] = if crate::names::is_modern() {
+                b"interface: the window has a thread of its own (a mod such as Ixeris)"
+            } else {
+                b"interface: called from a thread other than the client thread (a runtime bug; counted)"
+            };
             log::write(b"runtime", line);
         }
         self.other_thread_calls += 1;

@@ -321,3 +321,13 @@ fn the_local_app_data_folder_is_found() {
     // (Elsewhere than on Windows nobody may have made it yet; Vigil does.)
     assert!(folder.is_absolute() && (Path::new(&folder).is_dir() || cfg!(not(windows))));
 }
+
+/// "Reset" leaves nothing marked as changed, also where the default is an f32 that its step does not meet exactly.
+#[test]
+fn a_reset_setting_counts_as_unchanged() {
+    let (_, mut s) = host_and_registry();
+    for i in 0..s.all().len() {
+        s.reset(i);
+        assert!(s.get(i).is_default(), "{}", s.get(i).key);
+    }
+}

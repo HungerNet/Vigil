@@ -10,15 +10,20 @@ macro_rules! class_bytes {
 pub static VIGIL_MENU_SCREEN: &[u8] = class_bytes!("VigilMenuScreen.class");
 /// The menu's screen in 1.21.11.
 pub static VIGIL_MODERN_SCREEN: &[u8] = class_bytes!("VigilModernScreen.class");
-/// The same in Minecraft 26 and later, where the game gives Vigil its input (`modern/input.rs`).
+/// The same where the game gives Vigil its input (`modern/input.rs`).
 pub static VIGIL_INPUT_SCREEN: &[u8] = class_bytes!("VigilInputScreen.class");
 /// The chat there, which leaves `/vigil` to Vigil.
 pub static VIGIL_CHAT_SCREEN: &[u8] = class_bytes!("VigilChatScreen.class");
 /// The shop's chest there, which hears clicks for Fast Buy (`modern/shop.rs`).
 pub static VIGIL_SHOP_SCREEN: &[u8] = class_bytes!("VigilShopScreen.class");
-/// Minecraft 26 and later, where the game draws Vigil's picture (`modern/picture.rs`).
+/// Minecraft 1.21.11 and later, where the game draws Vigil's picture (`modern/picture.rs`).
 pub static VIGIL_PICTURE: &[u8] = class_bytes!("VigilPicture.class");
 pub static VIGIL_TOASTS: &[u8] = class_bytes!("VigilToasts.class");
+/// The same three and the notes in 1.8.9 (`hookless.rs`).
+pub static VIGIL_NOTES: &[u8] = class_bytes!("VigilNotes.class");
+pub static VIGIL_OLD_INPUT_SCREEN: &[u8] = class_bytes!("VigilOldInputScreen.class");
+pub static VIGIL_OLD_CHAT_SCREEN: &[u8] = class_bytes!("VigilOldChatScreen.class");
+pub static VIGIL_OLD_SHOP_SCREEN: &[u8] = class_bytes!("VigilOldShopScreen.class");
 pub static VIGIL_CLIENT_PUMP: &[u8] = class_bytes!("VigilClientPump.class");
 pub static VIGIL_HITBOX_INSTALLER: &[u8] = class_bytes!("VigilHitboxInstaller.class");
 pub static VIGIL_SHUTDOWN: &[u8] = class_bytes!("VigilShutdown.class");

@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/vigil-app-icon.png" width="96" alt="Vigil"></p>
 
 <h1 align="center">Vigil</h1>
-<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9 (Lunar Client, Vanilla, Forge), 1.21.11 and 26.1.2 to 26.4.1 (Vanilla, Fabric, NeoForge, Forge)</p>
+<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9 (Lunar Client, Vanilla, Forge, Fabric), 1.21.11 and 26.1.2 to 26.4.1 (Vanilla, Fabric, NeoForge, Forge)</p>
 
 ![Evidence Explorer](docs/images/evidence.png)
 
@@ -17,8 +17,8 @@ Vigil comes in two versions, which do the same in the game. Take one of them.
 |---|---|---|
 | File | `Vigil-<version>.exe` | `Vigil-Mod-<version>.jar` |
 | What it is | A program that connects to the game while it runs | A mod that the game loads when it starts |
-| For | Vanilla, Lunar Client, or any mod loader | Fabric or NeoForge (1.21.11 and later), Forge (1.8.9, and 1.21.11 and later) |
-| System | Windows | Windows; Linux with Minecraft 26.1.2 or later |
+| For | Vanilla, Lunar Client, or any mod loader | Fabric or Forge (1.8.9, and 1.21.11 and later), NeoForge (1.21.11 and later) |
+| System | Windows | Windows and Linux |
 
 Both have the same version number and are in the same [release](https://github.com/HungerNet/Vigil/releases). Having both does no harm: the injection leaves
 a game alone that already has the mod.
@@ -28,10 +28,11 @@ a game alone that already has the mod.
 1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
-   1.8.9 (Lunar Client, Vanilla or Forge) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
+   1.8.9 (Lunar Client, Vanilla, Forge or Fabric) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
    beside the clock). Or choose **Only this time**: Vigil waits in its
    window for the game and leaves nothing installed. If an older Vigil is already running in the game, it asks you to restart the game instead of
    loading a second one.
+   If other programs have to be in the game first, switch on **Ask before connecting** in the menu of Vigil's icon: then Vigil asks each time.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
 Installing copies the one file to `%LOCALAPPDATA%\Programs\Vigil`; it needs no administrator rights, and Windows' list of
@@ -39,7 +40,7 @@ apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (S
 
 ## Use the Vigil mod
 
-1. Install [Fabric](https://fabricmc.net/use/), [NeoForge](https://neoforged.net/) or [Forge](https://files.minecraftforge.net/) for your Minecraft version. Vigil needs no other mod.
+1. Install [Fabric](https://fabricmc.net/use/), [NeoForge](https://neoforged.net/) or [Forge](https://files.minecraftforge.net/) for your Minecraft version. For 1.8.9, Fabric comes from [Legacy Fabric](https://legacyfabric.net/). Vigil needs no other mod.
 2. Put **`Vigil-Mod-<version>.jar`** into the folder `mods` of your game, and start the game.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 

@@ -157,6 +157,8 @@ pub struct Memory {
     pub looked_at: u64,
     /// The version that was told; each is told once.
     pub told: String,
+    /// Vigil asks before it connects to a game (docs/plans/ASK_FIRST.md).
+    pub asks: bool,
 }
 
 /// How often the Vigil beside the clock looks. New versions come several times a day, and the question is one small file.
@@ -173,6 +175,7 @@ impl Memory {
             looks: doc.get("looksForUpdates").as_bool(),
             looked_at: doc.get("lookedAt").as_number_or(0.0) as u64,
             told: String::from_utf8_lossy(doc.get("told").as_bytes()).into_owned(),
+            asks: doc.get("asksFirst").as_bool(),
         }
     }
     pub fn write(&self, data: &Path) -> std::io::Result<()> {
@@ -180,6 +183,7 @@ impl Memory {
         doc.set("looksForUpdates", Value::Bool(self.looks));
         doc.set("lookedAt", Value::num(self.looked_at as f64));
         doc.set("told", Value::str(&self.told));
+        doc.set("asksFirst", Value::Bool(self.asks));
         std::fs::create_dir_all(data)?;
         std::fs::write(Memory::file(data), json::write(&doc, 2))
     }
@@ -307,7 +311,7 @@ mod tests {
 
     #[test]
     fn every_few_hours_and_only_if_wanted() {
-        let m = Memory { looks: true, looked_at: 1_000_000, told: "1.0".into() };
+        let m = Memory { looks: true, looked_at: 1_000_000, told: "1.0".into(), asks: true };
         assert!(!m.is_due(1_000_000 + PAUSE - 1));
         assert!(m.is_due(1_000_000 + PAUSE));
         assert!(m.is_due(999_999), "the clock was turned back");
