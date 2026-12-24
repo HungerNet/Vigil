@@ -5,6 +5,7 @@
 
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::Text;
+use vigil_detection::rules::Game;
 use vigil_ui::anim::{ease, motion, motion_level, set_motion_level};
 use vigil_ui::cpp::{clampf, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
@@ -213,7 +214,9 @@ impl App {
         if let Some(e) = self.standby.take() {
             return e;
         }
-        let mut e = Engine::here();
+        // The checks that the settings were declared with.
+        let modern = self.settings.find("checks.fly.enabled").is_some();
+        let mut e = Engine::of(if modern { Game::V1_21_11 } else { Game::V1_8_9 });
         let path = host::marks_path(h);
         if !path.is_empty() {
             e.set_marks_path(std::path::Path::new(&path));

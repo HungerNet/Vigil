@@ -1049,7 +1049,6 @@ pub fn main() -> ExitCode {
             eprintln!("--rules needs a newer version than 1.8.9 that Vigil knows");
             return ExitCode::from(2);
         };
-        vigil_detection::rules::a_newer_version_is_played();
         rules = Rules {
             game,
             trial_alerts: false,
