@@ -3,7 +3,9 @@
 A mod for those who play with a mod loader: they put one file into the folder `mods`, and Vigil is there whenever the game starts.
 Vigil.exe is not needed for it, and does not get in its way. Everyone else (Vanilla, Lunar Client) uses Vigil.exe.
 
-**State**: plays in the real 1.21.11 and in the 26 versions with Fabric and NeoForge, on Windows and Linux (GitHub's computers). Not published anywhere (see [Before it is published](#before-it-is-published)).
+**State**: plays in the real 1.21.11 and in the 26 versions with Fabric and NeoForge, on Windows and Linux (GitHub's computers), and in
+Forge 1.8.9. The author agreed on 2026-12-23 that it is published with a release of Vigil when it is ready; not on Modrinth or CurseForge
+(see [Before it is published](#before-it-is-published)).
 
 ## One file
 
@@ -67,7 +69,7 @@ those frames alone. That is needed with Vigil.exe too and is part of step 5.
 |---|---|---|
 | M1 | The file, the Java part, the library's differences, the tests above | written |
 | M2 | `play.py --mod` in Fabric and NeoForge 1.21.11 | done on 2026-12-23: loaded, connected, drawn and closed in both. Fabric 46 of 49 as expected, NeoForge 48 of 49; the rest are bots that were not noticed, or noticed as something else, with 29 frames a second, as without the mod ([MC_26.md](MC_26.md)) |
-| M3 | Forge 1.8.9: a person starts it once with the mod (there is no real-game test for 1.8.9) | |
+| M3 | `play_1_8_9.py --mod`: Forge 1.8.9 | done on 2026-12-23: 0 problems |
 | M4 | The 26 versions, when step 8 has added them to `SUPPORTED` | done on 2026-12-23, of 49 checks right: Fabric 26.2 47 to 48, 26.3 46 to 48 (Linux and Windows), 26.4.1 49, 26.1.2 on Linux 48; NeoForge 26.1.2 47, 26.3 47 (Linux 46), 26.4.1 49. The rest are bots taken for something else, and BHop on honest running ([MC_26.md](MC_26.md)) |
 | M5 | Publishing: `Vigil-Mod-<version>.jar`, in the same release as the injection and with the same version number (decided on 2026-12-23) | the workflow is written ([RELEASE_PROCESS.md](../RELEASE_PROCESS.md)); see below |
 

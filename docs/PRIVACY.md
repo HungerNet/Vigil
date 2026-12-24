@@ -32,6 +32,7 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`), as f
 | `sessions` | Every detection and its evidence, with player names. On from the start: Settings → Data → Session journal |
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |
 | `traces`, `tapes` | Recordings for finding faults, only when you start them. **They hold player names; tapes hold chat and server addresses too** |
+| `mod` | The Vigil library that the mod loads into the game. Nothing about you |
 | `diagnostics` | Reports that you saved. They hold no player names |
 
 Look into a file before you attach it to a public bug report. The diagnostics report is made for that.
