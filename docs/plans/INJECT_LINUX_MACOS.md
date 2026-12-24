@@ -32,7 +32,7 @@ in Java's properties.
 
 | Launcher | Where | Known from |
 |---|---|---|
-| Minecraft Launcher | Installations → Edit → More options → JVM arguments; `javaArgs` in `launcher_profiles.json` | its own file |
+| Minecraft Launcher | Installations → Edit → More options → JVM arguments; `javaArgs` in `launcher_profiles.json` | general knowledge; **not tried here** |
 | Lunar Client | JVM arguments in the settings of a profile, since November 2025 | [Lunar's news](https://www.lunarclient.com/news/lunar-client-monthly-recap-november-2025); **not tried with `-javaagent:`** |
 | Prism Launcher | Settings → Java → JVM arguments | **not tried** |
 
