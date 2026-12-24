@@ -6,8 +6,8 @@ description: |
   - Where the game draws with Vulkan (26.4), it draws Vigil's menu, alerts and highlight as well. This has not been tried on a real graphics card yet: please tell if something looks wrong
   - The checks are **on trial**, as in 1.21.11: they collect evidence, but do not alert by themselves (Settings → Alerts → "Alerts from checks on trial")
 
-  **For every version**
-  - A settings file that was changed by hand can no longer put impossible values into the settings
+  **In 1.21.11**
+  - Velocity counts a push from the place where a running player was turned round, so honest players collect less wrong evidence
 
-  **In 1.8.9 and 1.21.11**
+  **In 1.8.9**
   - Detection and the interface are the same as in 1.0-dev.42

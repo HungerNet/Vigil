@@ -66,7 +66,7 @@ denickers, only once you turn them on, and only for nicked players: the skin den
 public profile service who owns a skin, and the number denicker (needs your own key) asks Bordic.
 Everything else stays on your computer.
 
-An installed Vigil can look for a new version once a day: it fetches one small file from this project's releases on GitHub
+An installed Vigil can look for a new version every few hours: it fetches one small file from this project's releases on GitHub
 and sends nothing about you. You are asked before, and the menu beside the clock switches it off. Vigil tells you of a new version
 and opens the download page when you click; it does not replace itself.
 

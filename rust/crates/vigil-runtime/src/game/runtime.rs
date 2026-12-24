@@ -661,6 +661,7 @@ const VK_CONTROL: i32 = 0x11;
 const VK_MENU: i32 = 0x12;
 const VK_ESCAPE: i32 = 0x1B;
 const VK_F2: i32 = 0x71;
+const VK_F4: i32 = 0x73;
 const VK_F11: i32 = 0x7A;
 const VK_LCONTROL: i32 = 0xA2;
 const VK_RCONTROL: i32 = 0xA3;
@@ -1232,6 +1233,8 @@ impl Runtime {
                 }
                 (false, 0)
             }
+            // Alt+F4 is Windows' own, also while the menu is open: the game's window makes "close" of it.
+            WM_SYSKEYDOWN | WM_SYSKEYUP if wparam as i32 == VK_F4 => (false, 0),
             WM_KEYDOWN | WM_SYSKEYDOWN => (self.on_key_down(visible, wparam, lparam), 0),
             WM_KEYUP | WM_SYSKEYUP => {
                 if visible {
