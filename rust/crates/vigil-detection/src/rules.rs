@@ -6,6 +6,10 @@
 
 use vigil_formats::json::Value;
 
+/// Newer than 1.8.9: so many ticks after a hit the turn that was made with it can still come into sight. The server tells of a hit at once, of
+/// turns every second tick, and the game then goes there in three steps (seen in recordings: 2 to 4).
+pub const TURN_ARRIVES_WITHIN: i32 = 5;
+
 /// A version of Minecraft, the oldest first.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Game {
