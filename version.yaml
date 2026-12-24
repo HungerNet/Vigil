@@ -1,14 +1,14 @@
 run: true
-version: '1.0-dev.51'
+version: '1.0-dev.52'
 description: |
-  **No text is cut off without a way to read it**
-  - Point at a text that ends in "…", or go to it with the keyboard: a tooltip shows all of it, on every page
-  - Theme descriptions, names of settings and signals, and long folder paths now fit or continue on the next line
-  - A very long word no longer runs out of its place, also in the window of Vigil Inject
+  **Vigil's menu in small and half-screen windows**
+  - The menu now fits a game window that is only half as wide as the screen
+  - Records: a player's name and reasons keep their room, and the buttons move to a row of their own
+  - Status: the names of all signals can be read
 
-  **Clearer settings**
-  - The number denicker and its Bordic key say that they work on Hypixel only
+  **Fixed**
+  - No stray thin lines above and below lists that scroll
 
   **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.51.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.51.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
+  - **Vigil Inject**, `Vigil-1.0-dev.52.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.52.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
