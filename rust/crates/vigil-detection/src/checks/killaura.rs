@@ -1,6 +1,7 @@
 //! `checks/killaura.cpp` — automated aiming and target selection.
 
 use super::prelude::*;
+use crate::rules::Game;
 
 struct Hit {
     tick: Tick,
@@ -9,7 +10,17 @@ struct Hit {
     victim_name: Text,
 }
 
+/// A hit whose attacker may have turned to its victim just before.
+struct Snap {
+    hit: Tick,
+    /// Between the attacker's yaw then and the victim's middle, in degrees.
+    error: f64,
+    bearing: f64,
+    victim: Text,
+}
+
 struct KillAuraState {
+    snaps: VecDeque<Snap>,
     hits: VecDeque<Hit>,
     track_victim: i32,
     track_until: Tick,
@@ -24,6 +35,7 @@ struct KillAuraState {
 impl Default for KillAuraState {
     fn default() -> Self {
         KillAuraState {
+            snaps: VecDeque::new(),
             hits: VecDeque::new(),
             track_victim: -1,
             track_until: 0,
@@ -65,6 +77,41 @@ pub fn make() -> Check {
     b.def_half_life = 45.0;
     b.def_min_evidence = 3;
     Check::new(b, Box::new(KillAura::default()))
+}
+
+impl KillAura {
+    /// A rotation in the two ticks before tick `k` (counted back), then a stop: evidence, and true. The yaw differences are float
+    /// subtractions, promoted afterwards (as in C++).
+    fn judge_snap(&self, ctx: &mut Ctx<'_>, attacker: &PlayerTrack, snap: &Snap, k: i32, error: f64) -> bool {
+        if !attacker.has(k + 2) || k < 2 {
+            return false;
+        }
+        let cfg = ctx.config();
+        let before = wrap_degrees(f64::from(attacker.back(k).yaw - attacker.back(k + 2).yaw)).abs();
+        let after = wrap_degrees(f64::from(attacker.back(k - 2).yaw - attacker.back(k).yaw)).abs();
+        if before < cfg.value(self.snap_angle) || error > cfg.value(self.snap_error) || after > 3.0 {
+            return false;
+        }
+        let sev = cpp::clamp(before / 120.0, 0.35, 1.0) as f32;
+        ctx.emit(
+            attacker,
+            self.i_snap,
+            sev,
+            fmt!("Snapped %.0f° onto %s", before, &snap.victim),
+            fmt!(
+                "Turned %.0f° in 100 ms, landed %.1f° from the hitbox center, then stopped dead. Human flicks overshoot or keep moving.",
+                before,
+                error
+            ),
+            vec![
+                V::limited("Rotation before hit", before, "°", cfg.value(self.snap_angle)),
+                V::limited("Landing error", error, "°", cfg.value(self.snap_error)),
+                V::plain("Rotation after hit", after, "°"),
+            ],
+            snap.victim.clone(),
+        );
+        true
+    }
 }
 
 impl CheckImpl for KillAura {
@@ -253,32 +300,13 @@ impl CheckImpl for KillAura {
             st.hits.pop_front();
         }
 
-        // 3) Snap to target: rotation in the two ticks before the hit, then stop. The yaw
-        // differences are float subtractions, promoted afterwards (as in C++).
-        let k = (attacker.tick_at(0) - ev.tick) as i32;
-        if attacker.has(k + 2) && k >= 2 {
-            let before = wrap_degrees(f64::from(attacker.back(k).yaw - attacker.back(k + 2).yaw)).abs();
-            let after = wrap_degrees(f64::from(attacker.back(k - 2).yaw - attacker.back(k).yaw)).abs();
-            if before >= cfg.value(self.snap_angle) && ev.yaw_error <= cfg.value(self.snap_error) && after <= 3.0 {
-                let sev = cpp::clamp(before / 120.0, 0.35, 1.0) as f32;
-                ctx.emit(
-                    attacker,
-                    self.i_snap,
-                    sev,
-                    fmt!("Snapped %.0f° onto %s", before, victim.name()),
-                    fmt!(
-                        "Turned %.0f° in 100 ms, landed %.1f° from the hitbox center, then stopped dead. Human flicks overshoot or keep moving.",
-                        before,
-                        ev.yaw_error
-                    ),
-                    vec![
-                        V::limited("Rotation before hit", before, "°", cfg.value(self.snap_angle)),
-                        V::limited("Landing error", ev.yaw_error, "°", cfg.value(self.snap_error)),
-                        V::plain("Rotation after hit", after, "°"),
-                    ],
-                    victim.name().to_vec(),
-                );
-            }
+        // 3) Snap to target. A server of 1.21.11 or later passes a turn on in every second tick only, but a swing at once: whether the turn
+        // came one tick after the hit is known a little later.
+        let snap = Snap { hit: ev.tick, error: ev.yaw_error, bearing, victim: victim.name().to_vec() };
+        if ctx.game() == Game::V1_8_9 {
+            self.judge_snap(ctx, attacker, &snap, (attacker.tick_at(0) - ev.tick) as i32, ev.yaw_error);
+        } else {
+            st.snaps.push_back(snap);
         }
 
         // Arm tracking analysis on this victim.
@@ -295,6 +323,17 @@ impl CheckImpl for KillAura {
     fn on_tick(&self, ctx: &mut Ctx<'_>, subject: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<KillAuraState>(s);
         let cfg = ctx.config();
+        while let Some(snap) = st.snaps.front() {
+            let hit = (subject.tick_at(0) - snap.hit) as i32;
+            if hit < 3 {
+                break;
+            }
+            if !self.judge_snap(ctx, subject, snap, hit, snap.error) {
+                let error = wrap_degrees(snap.bearing - f64::from(subject.back(hit - 1).yaw)).abs();
+                self.judge_snap(ctx, subject, snap, hit - 1, error);
+            }
+            st.snaps.pop_front();
+        }
         if st.track_victim < 0 || ctx.tick() > st.track_until {
             st.track_victim = -1;
             return;
