@@ -832,6 +832,7 @@ impl Engine {
                 local_id: self.local_id,
                 relay_floor: self.relay_floor,
                 debug_on: c.base.debug(&self.config),
+                game: self.rules.game,
                 actions: Vec::new(),
             };
             call(c, &mut ctx, &self.tracked);

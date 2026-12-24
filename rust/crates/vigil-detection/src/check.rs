@@ -17,7 +17,7 @@ use crate::cpp;
 use crate::engine::Tracked;
 use crate::evidence::{ConfidenceParams, EvidenceValue, Text};
 use crate::hashorder::HashOrder;
-use crate::rules::Standing;
+use crate::rules::{Game, Standing};
 use crate::track::PlayerTrack;
 use crate::types::Tick;
 
@@ -590,6 +590,7 @@ pub struct Ctx<'a> {
     pub(crate) local_id: i32,
     pub(crate) relay_floor: i32,
     pub(crate) debug_on: bool,
+    pub(crate) game: Game,
     pub(crate) actions: Vec<Action>,
 }
 
@@ -631,6 +632,10 @@ impl<'a> Ctx<'a> {
     }
     pub fn swing_relay_floor(&self) -> i32 {
         self.relay_floor
+    }
+    /// The version that is played.
+    pub fn game(&self) -> Game {
+        self.game
     }
     pub fn debug_enabled(&self) -> bool {
         self.debug_on
