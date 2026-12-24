@@ -30,7 +30,8 @@ are two sets of rules instead of one for each version of Minecraft, and a settin
   a very high attack speed. **To be confirmed first**, in a recording from such a server.
 * Status says which rules are used and why.
 * **Built so far** (`next-combat`): the setting, Automatic, the line in Status, and that AutoClicker rests under modern rules. The setting is there from
-  1.21.11 on; 1.8.9 judges as before. Limits of their own, and what the older or newer version of an opponent changes, come next.
+  1.21.11 on; 1.8.9 judges as before. Velocity expects no more than the push of somebody who stands still there, because running adds to it only after the
+  whole pause, which nobody else can see. More limits of their own, and what the older or newer version of an opponent changes, come next.
 * The same mixture exists in 1.8.9 today: opponents there may use a newer version. So this part improves 1.8.9 as well.
 
 **Modern Hypixel stays, on trial.** In that mode the checks collect evidence and do not alert. Three to five recorded matches decide: if honest players stay
@@ -42,8 +43,8 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
 * **A server profile** adds what one server has: how to tell a lobby, a match and its end; teams; chat; commands; extras. The first one is Hypixel's, with
   everything there is today: match briefing, `/who`, `/wdr`, nicks and the denickers, party detectors, Fast Buy.
 * A page or setting that only works with a profile is shown only while it is active. No feature is lost.
-* Until then such settings say what they need. The number denicker and its Bordic key work only on Hypixel (its nicks, its Bed Wars messages, its lifetime
-  counters), in every version of Minecraft; the settings do not say so today.
+* Until then such settings say what they need: the number denicker and its Bordic key work only on Hypixel (its nicks, its Bed Wars messages, its lifetime
+  counters), in every version of Minecraft. (Done.)
 * "Run outside Hypixel" goes away: Vigil runs everywhere.
 * Which servers get a profile next is decided by what is played.
 
