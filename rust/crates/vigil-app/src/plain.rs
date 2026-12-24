@@ -21,6 +21,8 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("nuker", "through") => "Breaks blocks through others",
         ("fakelag", "fights") => "Lags only in fights",
         ("criticals", "flat") => "Critical hits without jumping",
+        ("crystalaura", "elsewhere") => "Blows up crystals without looking at them",
+        ("crystalaura", "early") => "Blows up crystals before seeing them",
         ("automace", "swap") => "Holds the mace only for the hit",
         ("fly", "hover") => "Stays in the air without falling",
         ("fly", "water") => "Walks on water",
@@ -58,7 +60,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 33);
+        assert_eq!(n, 35);
         assert_eq!(what("reach", "none"), None);
     }
 }

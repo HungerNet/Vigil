@@ -503,6 +503,69 @@ fn a_critical_hit_is_seen_on_whom_it_struck() {
     });
 }
 
+/// Who blew up which end crystal, how old it was, and that nobody goes through the world while there are none in anybody's hand.
+#[test]
+fn a_crystal_that_explodes_has_somebody_who_did_it() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let java = &w.java.0;
+            let item = java.add(
+                "net/minecraft/world/item/Item",
+                &[("number", V::I(902)), ("registered", V::Text("minecraft:end_crystal".into()))],
+            );
+            let stack = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(item))]);
+            let crystal = |id: i32, x: f64, age: i32| {
+                let values =
+                    [("getId", V::I(id)), ("position", V::L(java.vec3([x, 65.0, 0.5]))), ("tickCount", V::I(age))];
+                java.add("net/minecraft/world/entity/boss/enderdragon/EndCrystal", &values)
+            };
+            let explosion = || {
+                let kind = V::L(java.text("explosion.player"));
+                java.add(
+                    "net/minecraft/world/damagesource/DamageSource",
+                    &[("getEntity", V::L(w.me)), ("getDirectEntity", V::L(Obj::NULL)), ("getMsgId", kind)],
+                )
+            };
+            let mut reader = new_reader();
+            let mut tick = 1;
+            // What is there now, and for how long the other one shows the last hit.
+            let mut blown = |there: &[Obj], hurt: i32| {
+                let all = [&[w.me, w.other], there].concat();
+                java.set(w.level, "entitiesForRendering", V::L(java.list(&all)));
+                java.set(w.other, "hurtTime", V::I(hurt));
+                if hurt == 9 {
+                    java.set(w.other, "getLastDamageSource", V::L(explosion()));
+                }
+                tick += 1;
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                reader.take_bodies().into_iter().map(|b| b.1.blew_up).collect::<Vec<_>>()
+            };
+            let (near, beside, far) = (crystal(500, 6.5, 0), crystal(501, 8.5, 3), crystal(502, 60.5, 9));
+            blown(&[near], 0);
+            assert_eq!(blown(&[], 9), [None, None], "{naming:?}: nobody has any, so nobody looked");
+            java.set(w.me, "getOffhandItem", V::L(stack));
+            (0..5).for_each(|_| assert_eq!(blown(&[], 0), [None, None]));
+
+            blown(&[near, far], 0);
+            blown(&[near, far], 0);
+            let ate = |x: i32, ticks: i32| [Some(Crystal { at: [x, 65, 0], ticks }), None];
+            assert_eq!(blown(&[], 9), ate(6, 2), "{naming:?}: the far one went away as well");
+            // The same hit is shown for a while; what explodes meanwhile may be anybody's.
+            assert_eq!(blown(&[beside], 8), [None, None], "{naming:?}");
+            assert_eq!(blown(&[], 7), [None, None], "{naming:?}");
+            (0..5).for_each(|_| assert_eq!(blown(&[beside], 0), [None, None]));
+            // It was there before anybody looked. The news of the hit comes a tick later.
+            assert_eq!(blown(&[], 0), [None, None], "{naming:?}");
+            assert_eq!(blown(&[], 9), ate(8, 8), "{naming:?}");
+            (0..5).for_each(|_| assert_eq!(blown(&[near, beside], 0), [None, None]));
+            assert_eq!(blown(&[], 9), [None, None], "{naming:?}: one of two");
+            java.set(w.other, "getLastDamageSource", V::L(Obj::NULL));
+        }
+    });
+}
+
 /// Who breaks which block, and whether anybody could see it: here a bed of two halves, with wool around it.
 #[test]
 fn a_block_that_is_broken_has_somebody_who_breaks_it() {

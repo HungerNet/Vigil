@@ -9,6 +9,8 @@ const SOME_ITEM: i32 = 256;
 const STONE: i32 = 1;
 /// 1.8.9 has none. The number is that of an iron pickaxe, which means nothing to the checks.
 pub const TOTEM: i32 = 257;
+/// 1.8.9 has no end crystal in anybody's hand. The number is that of an iron axe, which means nothing to the checks either.
+pub const CRYSTAL: i32 = 258;
 /// Both halves of a bed of any color.
 pub const BED: i32 = 26;
 /// A plant that nobody bumps into.
@@ -39,6 +41,7 @@ pub fn item(name: &str, is_block: bool) -> i32 {
         "potion" | "ominous_bottle" | "honey_bottle" => 373,
         "totem_of_undying" => TOTEM,
         "mace" => MACE,
+        "end_crystal" => CRYSTAL,
         "milk_bucket" => 335,
         "golden_apple" | "enchanted_golden_apple" => 322,
         "bread" => 297,

@@ -61,7 +61,8 @@ const ABOVE: &[(&str, &[&str])] = &[
     ("net/minecraft/world/item/BlockItem", &["net/minecraft/world/item/Item"]),
     ("net/minecraft/world/item/ItemStack", &["net/minecraft/core/component/DataComponentGetter"]),
     ("net/minecraft/network/chat/MutableComponent", &["net/minecraft/network/chat/Component"]),
-    ("java/util/ArrayList", &["java/util/List"]),
+    ("java/util/ArrayList", &["java/util/List", "java/lang/Iterable"]),
+    ("net/minecraft/world/entity/boss/enderdragon/EndCrystal", &["net/minecraft/world/entity/Entity"]),
     (
         "net/minecraft/client/gui/screens/inventory/ContainerScreen",
         &["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"],
@@ -459,6 +460,19 @@ impl Fake {
             ("toString", _) => V::L(self.text(&self.text_of(obj))),
             ("size", _) => V::I(self.items(obj).len() as i32),
             ("toArray", _) => V::L(obj),
+            ("iterator", _) => {
+                V::L(self.add("java/util/Iterator", &[("list", V::List(self.items(obj))), ("at", V::I(0))]))
+            }
+            ("hasNext" | "next", _) => {
+                let (Some(V::List(all)), Some(V::I(at))) = (self.value(obj, "list"), self.value(obj, "at")) else {
+                    panic!("no iterator")
+                };
+                if name == "hasNext" {
+                    return V::Z((at as usize) < all.len());
+                }
+                self.set(obj, "at", V::I(at + 1));
+                V::L(all[at as usize])
+            }
             ("isEmpty", _) => V::Z(self.items(self.of(obj, "values")).is_empty()),
             ("isCollisionShapeFullBlock", _) => {
                 assert!(

@@ -558,6 +558,17 @@ class Play:
             answer = self.two.ask(f"bot {bot} 9", "bot", 60)
             time.sleep(0.5)
             self.report(name, answer, wanted)
+        self.floor("obsidian", 2)
+        # (Nobody is hurt by an explosion where it is peaceful, and then the server has nothing to say.)
+        self.commands(*(f"attribute {who} minecraft:explosion_knockback_resistance base set 1" for who in ("Dev1", "Dev2")),
+                      "difficulty easy", "effect give @a minecraft:resistance infinite 3 true", "item replace entity Dev2 weapon.mainhand with minecraft:end_crystal 64")
+        for name, bot, wanted in [("crystals", "crystals", None), ("crystals without looking", "crystalaura", "crystalaura")]:
+            self.place(5)
+            self.journal()
+            answer = self.two.ask(f"bot {bot} 9", "bot", 60)
+            time.sleep(0.5)
+            self.report(name, answer, wanted)
+        self.commands("difficulty peaceful", *PROTECTION)
         # (This world has no pause between attacks from the beginning; the clicker's turn ends with it back.)
         self.check([x.split()[0] for x in rules][-2:] == ["1.8", "Modern"], f"the combat rules follow the server: {'; '.join(rules)}")
         found = [x.split("highlight: ")[1] for x in self.log("runtime.log").splitlines() if "highlight: " in x]
@@ -700,7 +711,7 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

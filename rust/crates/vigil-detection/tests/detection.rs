@@ -15,7 +15,7 @@ mod common;
 
 use common::sim::World;
 use common::{Expect, TempFile};
-use vigil_detection::body::{self, Below, Body, HurtBy, Mining, Totems};
+use vigil_detection::body::{self, Below, Body, Crystal, HurtBy, Mining, Totems};
 use vigil_detection::cpp;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
@@ -1066,6 +1066,61 @@ fn fakelag() {
     }
 }
 
+/// Somebody blows up a crystal two blocks ahead every second, so many ticks after it was set down, turned this far away from it. `ping` says
+/// what the server tells of their connection at each tick, `show` changes what others see. How often: not looked at, and before it was seen.
+fn crystals(turned: f32, ticks: i32, ping: fn(i32) -> i32, show: &dyn Fn(i32, i32, &mut PlayerFrame)) -> [i32; 2] {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bomber"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    (w[who].f.yaw, w[who].f.pitch) = (turned, 20.0);
+    for t in 0..800 {
+        w[who].f.ping_ms = ping(t - 800);
+        w.frame();
+    }
+    for n in 0..8 {
+        for t in 0..20 {
+            w[who].f.ping_ms = ping(n * 20 + t);
+            (w[who].f.yaw, w[who].f.pitch) = (turned, 20.0);
+            w[who].f.swing_in_progress = (10..16).contains(&t);
+            w[who].f.swing_progress = if (10..16).contains(&t) { t - 10 } else { 0 };
+            show(n, t, &mut w[who].f);
+            let blew_up = (t == 11).then_some(Crystal { at: [0, 64, 3], ticks });
+            w.engine.set_bodies(vec![(2, Body { blew_up, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    ["elsewhere", "early"].map(|i| w.indicator_count(who, "crystalaura", i))
+}
+
+#[test]
+fn crystalaura() {
+    let same = |_: i32, _: i32, _: &mut PlayerFrame| {};
+    // People: they look at it, or a little past it as others see it, or away as soon as it is gone.
+    assert_eq!(crystals(0.0, 5, |_| 40, &same), [0, 0]);
+    assert_eq!(crystals(45.0, 5, |_| 40, &same), [0, 0]);
+    let turns = |_: i32, t: i32, f: &mut PlayerFrame| f.yaw = if t < 8 { 0.0 } else { 180.0 };
+    assert_eq!(crystals(180.0, 5, |_| 40, &turns), [0, 0]);
+    let now_and_then = |n: i32, _: i32, f: &mut PlayerFrame| f.yaw = if n % 3 == 0 { 180.0 } else { 0.0 };
+    assert_eq!(crystals(0.0, 5, |_| 40, &now_and_then), [0, 0], "one of three");
+    // As fast as their connection lets them, with the ticks that Vigil's own may take away or add.
+    assert_eq!(crystals(0.0, 4, |_| 200, &same), [0, 0]);
+    assert_eq!(crystals(0.0, 3, |_| 200, &same), [0, 0]);
+    assert_eq!(crystals(0.0, 1, |_| 60, &same), [0, 0]);
+    // The number of a connection that was bad for a while comes down slowly, and one that nobody knows says nothing.
+    assert_eq!(crystals(0.0, 1, |t| if t < -300 { 50 } else { 400 }, &same), [0, 0]);
+    assert_eq!(crystals(0.0, 1, |t| if t < 0 { -1 } else { 400 }, &same), [0, 0]);
+    assert_eq!(crystals(0.0, 1, |_| -1, &same), [0, 0]);
+    // Shot with an arrow: no hand swings, or it is far away.
+    assert_eq!(crystals(180.0, 5, |_| 40, &|_, _, f| f.swing_in_progress = false), [0, 0]);
+    assert_eq!(crystals(180.0, 5, |_| 40, &|_, _, f| f.pos = [0.5, 64.0, -6.0]), [0, 0]);
+    // Software.
+    assert_eq!(crystals(180.0, 5, |_| 40, &same), [5, 0], "each one from the fourth on");
+    assert_eq!(crystals(0.0, 0, |_| 200, &same), [0, 5]);
+    assert_eq!(crystals(90.0, 1, |_| 300, &same), [5, 5]);
+}
+
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
@@ -1074,7 +1129,7 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
     assert_eq!(old.len(), 11);
     assert_eq!(
         (&new[..11], &new[11..]),
-        (&old[..], &["autototem", "fly", "automace", "nuker", "criticals", "fakelag"][..])
+        (&old[..], &["autototem", "fly", "automace", "nuker", "criticals", "fakelag", "crystalaura"][..])
     );
 }
 

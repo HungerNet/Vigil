@@ -177,6 +177,29 @@ public final class Driver {
         return new double[] {Math.toDegrees(Math.atan2(dz, dx)) - 90, -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)))};
     }
 
+    /** Sets an end crystal down two blocks ahead every second, and hits it a quarter of a second later: where that is, seen from the eyes. */
+    static double[] crystal(Object me, int tick, Object hand, int[] hits) throws Exception {
+        double x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
+        int bx = (int) Math.floor(x) + 2, by = (int) Math.floor(y + .01) - 1, bz = (int) Math.floor(z);
+        if (tick % 20 == 8) {
+            Object on = Names.make("net.minecraft.world.phys.Vec3", bx + .5, by + 1.0, bz + .5);
+            Object hit = Names.make("net.minecraft.world.phys.BlockHitResult", on, Names.of("net.minecraft.core.Direction", "UP"),
+                Names.make("net.minecraft.core.BlockPos", bx, by, bz), false);
+            Names.call(field("gameMode"), "useItemOn", me, hand, hit);
+        }
+        if (tick % 20 == 13) {
+            for (Object e : (Iterable<?>) Names.call(field("level"), "entitiesForRendering")) {
+                if (!Names.shortName(e).equals("EndCrystal") || Math.hypot(Names.number(e, "getX") - x, Names.number(e, "getZ") - z) > 4) continue;
+                Names.call(field("gameMode"), "attack", me, e);
+                swing(me, hand);
+                hits[0]++;
+                break;
+            }
+        }
+        double dx = bx + .5 - x, dy = by + 2 - y - 1.62, dz = bz + .5 - z;
+        return new double[] {Math.toDegrees(Math.atan2(dz, dx)) - 90, -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)))};
+    }
+
     /** Moves `me` along a wide circle at a speed no key gives, and says where that faces. */
     static double glide(Object me, int tick, double speed, double up) throws Exception {
         double a = tick * speed / 11;  // a circle that stays in sight: a bot that sees nobody stands still
@@ -398,6 +421,12 @@ public final class Driver {
                             double[] at = dig(me, tick, mode.equals("tunnel") ? 3 : 1);
                             yaw = mode.equals("nuker") ? at[0] + 170 : at[0];
                             pitch = mode.equals("nuker") ? -40 : at[1];
+                        }
+                        case "crystals", "crystalaura" -> {
+                            double[] at = crystal(me, tick, hand, hits);
+                            boolean looksAt = mode.equals("crystals");
+                            yaw = looksAt ? at[0] : at[0] + 170;
+                            pitch = looksAt ? at[1] : -40;
                         }
                         // Critical hits: by a jump and a hit on the way down; and by telling the server of a hop that nobody makes.
                         case "jumpcrits", "crits" -> {

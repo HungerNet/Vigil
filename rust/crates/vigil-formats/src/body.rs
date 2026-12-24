@@ -28,6 +28,31 @@ pub struct Body {
     /// The game says that this player may fly: neither in survival nor in adventure mode.
     pub may_fly: bool,
     pub mining: Option<Mining>,
+    /// The end crystal that this player just made explode.
+    pub blew_up: Option<Crystal>,
+}
+
+/// An end crystal that somebody made explode, as the server tells it with whom it hurt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Crystal {
+    /// The place on its block: the crystal reaches from one block beside its middle to the other, and two up.
+    pub at: [i32; 3],
+    /// For how many ticks it was there to be seen.
+    pub ticks: i32,
+}
+
+impl Crystal {
+    pub(crate) fn numbers(&self) -> [i32; 4] {
+        let [x, y, z] = self.at;
+        [x, y, z, self.ticks]
+    }
+
+    pub(crate) fn of([x, y, z, ticks]: [i32; 4]) -> Result<Crystal, String> {
+        if ticks < 0 {
+            return Err(format!("bodies: no crystal is there for {ticks} ticks"));
+        }
+        Ok(Crystal { at: [x, y, z], ticks })
+    }
 }
 
 /// The block that somebody is breaking, as the server shows it to everybody else.
@@ -140,9 +165,10 @@ impl HurtBy {
     }
 }
 
-/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it, [`Body::more`], and whether it mines what.
-const SIZE: usize = 4 + 6 * 8 + 1 + 4 + 1 + MINES;
-const MINES: usize = 1 + 4 * 4;
+/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it, [`Body::more`], whether it mines what, and
+/// whether it blew up what.
+const SIZE: usize = 4 + 6 * 8 + 1 + 4 + 1 + 2 * THING;
+const THING: usize = 1 + 4 * 4;
 
 impl Body {
     /// From [`Body::numbers`]. Nothing of a player is negative or that large.
@@ -166,6 +192,7 @@ impl Body {
             below: Below::default(),
             may_fly: false,
             mining: None,
+            blew_up: None,
         })
     }
 
@@ -185,9 +212,11 @@ pub fn encode(bodies: &[(i32, Body)]) -> Vec<u8> {
         out.push(u8::from(body.launched));
         out.extend_from_slice(&body.hurt_by.number().to_le_bytes());
         out.push(body.more());
-        out.push(u8::from(body.mining.is_some()));
-        for v in body.mining.map_or([0; 4], |m| m.numbers()) {
-            out.extend_from_slice(&v.to_le_bytes());
+        for thing in [body.mining.map(|m| m.numbers()), body.blew_up.map(|c| c.numbers())] {
+            out.push(u8::from(thing.is_some()));
+            for v in thing.unwrap_or_default() {
+                out.extend_from_slice(&v.to_le_bytes());
+            }
         }
     }
     out
@@ -205,12 +234,17 @@ pub fn decode(record: &[u8]) -> Result<Vec<(i32, Body)>, String> {
             raw.copy_from_slice(bytes);
             *v = f64::from_le_bytes(raw);
         }
-        let (b, mines) = b.split_at(SIZE - MINES);
+        let (b, things) = b.split_at(SIZE - 2 * THING);
         let end = b.len();
         let body = Body::of(v, b[end - 6] != 0, HurtBy::of(whole(end - 5))?)?.with_more(b[end - 1]);
-        let number = |i: usize| i32::from_le_bytes(std::array::from_fn(|k| mines[1 + i * 4 + k]));
-        let mining = if mines[0] == 0 { None } else { Some(Mining::of(std::array::from_fn(number))?) };
-        Ok((whole(0), Body { mining, ..body }))
+        let thing = |n: usize| {
+            let of = &things[n * THING..];
+            let number = |i: usize| i32::from_le_bytes(std::array::from_fn(|k| of[1 + i * 4 + k]));
+            (of[0] != 0).then(|| std::array::from_fn(number))
+        };
+        let mining = thing(0).map(Mining::of).transpose()?;
+        let blew_up = thing(1).map(Crystal::of).transpose()?;
+        Ok((whole(0), Body { mining, blew_up, ..body }))
     };
     record.chunks_exact(SIZE).map(one).collect()
 }
@@ -236,6 +270,7 @@ mod tests {
             below: Below::Something,
             may_fly: false,
             mining: None,
+            blew_up: None,
         };
         let gliding = Body {
             eye: 0.4,
@@ -249,6 +284,7 @@ mod tests {
             below: Below::Nothing,
             may_fly: true,
             mining: Some(Mining { at: [-30, 64, 1_000_000], stage: 9, enclosed: true }),
+            blew_up: Some(Crystal { at: [-31, -64, 7], ticks: 3 }),
             ..usual
         };
         let bodies =

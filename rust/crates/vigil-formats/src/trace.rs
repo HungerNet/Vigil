@@ -6,7 +6,7 @@
 //! Newer versions of Minecraft than 1.8.9 name themselves in the header (`game`), and their players have a [`Body`] each (`b`: eye, half
 //! width, height, reach, margin, speed while using an item, thrown or gliding). A reader that knows neither reads the rest.
 
-use crate::body::{Body, HurtBy, Mining};
+use crate::body::{Body, Crystal, HurtBy, Mining};
 use crate::json::{self, Text, Value};
 use crate::{to_f32, to_i32};
 
@@ -288,14 +288,17 @@ fn player_json(p: &PlayerFrame, body: Option<&Body>) -> Value {
     if let Some(body) = body {
         let numbers = body.numbers().map(Value::Number);
         let mut all: Vec<Value> = numbers.into_iter().chain([Value::from(i32::from(body.launched))]).collect();
-        let more = body.more() != 0 || body.mining.is_some();
+        let more = body.more() != 0 || body.mining.is_some() || body.blew_up.is_some();
         if body.hurt_by != HurtBy::Unsaid || more {
             all.push(Value::from(body.hurt_by.number()));
         }
         if more {
             all.push(Value::from(i32::from(body.more())));
         }
-        all.extend(body.mining.iter().flat_map(|m| m.numbers()).map(Value::from));
+        // (No block is broken to -1: that holds the place for one who breaks none.)
+        let mining = body.mining.map(|m| m.numbers()).or_else(|| body.blew_up.map(|_| [0, 0, 0, -1]));
+        all.extend(mining.into_iter().flatten().map(Value::from));
+        all.extend(body.blew_up.iter().flat_map(|c| c.numbers()).map(Value::from));
         j.set("b", Value::Array(all));
     }
     j
@@ -308,17 +311,16 @@ fn body_from(j: &Value) -> Result<Option<Body>, String> {
     }
     let hurt_by = match b.size() {
         7 => HurtBy::Unsaid,
-        8 | 9 | 13 => HurtBy::of(to_i32(b.at(7).as_number_or(-9.0)))?,
+        8 | 9 | 13 | 17 => HurtBy::of(to_i32(b.at(7).as_number_or(-9.0)))?,
         _ => return Err("malformed body".into()),
     };
     let more = if b.size() >= 9 { to_i32(b.at(8).as_number_or(0.0)).clamp(0, 255) as u8 } else { 0 };
     let body = Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0, hurt_by)?;
-    let mining = if b.size() == 13 {
-        Some(Mining::of(std::array::from_fn(|i| to_i32(b.at(9 + i).as_number_or(-1.0))))?)
-    } else {
-        None
-    };
-    Ok(Some(Body { mining, ..body.with_more(more) }))
+    let four = |from: usize| std::array::from_fn(|i| to_i32(b.at(from + i).as_number_or(-1.0)));
+    let blew_up = if b.size() == 17 { Some(Crystal::of(four(13))?) } else { None };
+    let mines = b.size() == 13 || (blew_up.is_some() && four(9)[3] != -1);
+    let mining = if mines { Some(Mining::of(four(9))?) } else { None };
+    Ok(Some(Body { mining, blew_up, ..body.with_more(more) }))
 }
 
 fn player_from(j: &Value) -> Option<PlayerFrame> {
@@ -575,11 +577,16 @@ mod tests {
             below: Below::Something,
             may_fly: false,
             mining: None,
+            blew_up: None,
         };
         for hurt_by in [HurtBy::Melee(9), HurtBy::NoMelee, HurtBy::Unsaid] {
             for more in [0, 5, 0b10_1000, 0b100_0000, 0b1000_0000] {
-                for mining in [None, Some(Mining { at: [-3, 64, 9], stage: 4, enclosed: true })] {
-                    let body = Body { hurt_by, mining, ..body.with_more(more) };
+                let (mines, blew) =
+                    (Mining { at: [-3, 64, 9], stage: 4, enclosed: true }, Crystal { at: [-3, 64, 9], ticks: 2 });
+                for (mining, blew_up) in
+                    [(None, None), (Some(mines), None), (None, Some(blew)), (Some(mines), Some(blew))]
+                {
+                    let body = Body { hurt_by, mining, blew_up, ..body.with_more(more) };
                     let line = frame_line_with(&f, &[(9, body), (f.players[0].entity_id, body)]);
                     assert_eq!(parse_frame_with(&line).unwrap(), (f.clone(), vec![(f.players[0].entity_id, body)]));
                 }

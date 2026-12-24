@@ -154,6 +154,7 @@ net/minecraft/client/input/MouseButtonEvent gzc net/minecraft/class_11909
   x ()D u comp_4798
   y ()D v comp_4799
 net/minecraft/client/multiplayer/ClientLevel hif net/minecraft/class_638
+  entitiesForRendering ()Ljava/lang/Iterable; f method_18112
   players ()Ljava/util/List; E method_18456
 net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_634
   getCommands ()Lcom/mojang/brigadier/CommandDispatcher; t method_2886
@@ -338,6 +339,7 @@ net/minecraft/world/entity/ai/attributes/Attributes cis net/minecraft/class_5134
   SCALE Lnet/minecraft/core/Holder; A field_47760
   SNEAKING_SPEED Lnet/minecraft/core/Holder; B field_51584
   STEP_HEIGHT Lnet/minecraft/core/Holder; D field_47761
+net/minecraft/world/entity/boss/enderdragon/EndCrystal cyb net/minecraft/class_1511
 net/minecraft/world/entity/player/Inventory ddl net/minecraft/class_1661
 net/minecraft/world/entity/player/Player ddm net/minecraft/class_1657
   getGameProfile ()Lcom/mojang/authlib/GameProfile; gI method_7334

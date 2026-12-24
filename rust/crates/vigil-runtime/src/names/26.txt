@@ -175,6 +175,7 @@ net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl - - - net/minecr
   commandSuggestions ()Lnet/minecraft/commands/SuggestionBox; - - - commandSuggestions commandSuggestions
 net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel
   destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap; - destroyingBlocks destroyingBlocks destroyingBlocks destroyingBlocks
+  entitiesForRendering ()Ljava/lang/Iterable; entitiesForRendering entitiesForRendering entitiesForRendering entitiesForRendering entitiesForRendering
   players ()Ljava/util/List; players players players players players
 net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener
   getCommands ()Lcom/mojang/brigadier/CommandDispatcher; getCommands getCommands getCommands - -
@@ -380,6 +381,7 @@ net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/a
   SCALE Lnet/minecraft/core/Holder; SCALE SCALE SCALE SCALE SCALE
   SNEAKING_SPEED Lnet/minecraft/core/Holder; SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED
   STEP_HEIGHT Lnet/minecraft/core/Holder; STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT
+net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal
 net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory
 net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player
   getGameProfile ()Lcom/mojang/authlib/GameProfile; getGameProfile getGameProfile getGameProfile getGameProfile getGameProfile

@@ -84,6 +84,7 @@ pub fn check_icon(id: &str) -> Icon {
         "nuker" => Icon::Layers,
         "fakelag" => Icon::Pulse,
         "criticals" => Icon::Spark,
+        "crystalaura" => Icon::Target,
         "speed" => Icon::Speed,
         "bhop" => Icon::BHop,
         "noslow" => Icon::NoSlow,

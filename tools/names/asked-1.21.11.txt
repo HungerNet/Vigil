@@ -424,3 +424,7 @@ net/minecraft/client/particle/TrackingEmitter
   particleType Lnet/minecraft/core/particles/ParticleOptions;
 net/minecraft/core/particles/ParticleTypes
   CRIT Lnet/minecraft/core/particles/SimpleParticleType;
+# End crystals, which are none of the level's players
+net/minecraft/client/multiplayer/ClientLevel
+  entitiesForRendering ()Ljava/lang/Iterable;
+net/minecraft/world/entity/boss/enderdragon/EndCrystal

@@ -76,7 +76,7 @@ how evenly it happens.
 | Blatant | Fly, Jesus, Spider (**one check on `next-checks`**, on trial); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
 | | FastEat, FastBow | done before the item's time is over. A modern server counts that time by itself, so this only works on a server that is a 1.8 | Low |
 | Totems | AutoTotem (**on `next-checks`**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
-| Crystals | Crystal Aura | placing and breaking within a tick or two, evenly, without looking there | Low to medium |
+| Crystals | Crystal Aura (**on `next-checks`**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them | Low |
 | | Anchor Aura | the same with respawn anchors | Medium |
 | Mace | AutoMace (**on `next-checks`**, on trial) | changes to the mace in the tick of the hit and back, at every fall | Medium |
 | | — Stun Slam | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
@@ -97,6 +97,9 @@ Criticals looks whether the attacker's height changed at all around a critical h
 FakeLag counts how often somebody on the move stands still and is then where they would have been: near opponents, and away from them. It speaks only
 where that comes in fights far more often than their own connection explains. In ten minutes of recorded play on Hypixel it happened three times, never
 near an opponent; that is little, so it is on trial like the rest.
+CrystalAura takes the server's word for who hurt whom with an explosion, and finds the one crystal near them that went away with it. It compares that
+crystal with where they looked, and with their latency at its best in the last minutes: nobody hits what they have not been shown yet. How evenly somebody
+places and breaks is left out, because fast clicking comes close to it. It says nothing where nobody was hurt, or where two crystals went away at once.
 Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
 
 Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.

@@ -9,7 +9,7 @@ use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::{BindingReport, Observe, SignalStatus};
 use crate::log;
 use std::collections::{BTreeMap, HashMap};
-use vigil_detection::body::{self, Below, Body, HurtBy, Mining, Totems, USE_SPEED};
+use vigil_detection::body::{self, Below, Body, Crystal, HurtBy, Mining, Totems, USE_SPEED};
 use vigil_detection::types::mc as rules;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -25,6 +25,7 @@ bindings! {
     }
     c"net/minecraft/client/multiplayer/ClientLevel" {
         method players = c"players" c"()Ljava/util/List;";
+        method everything = c"entitiesForRendering" c"()Ljava/lang/Iterable;";
         field mined_in_level = c"destroyingBlocks" c"Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;" [since V26_2];
     }
     c"net/minecraft/client/renderer/LevelRenderer" {
@@ -75,6 +76,9 @@ bindings! {
         method eye_height = c"getEyeHeight" c"()F";
         method width = c"getBbWidth" c"()F";
         method height = c"getBbHeight" c"()F";
+    }
+    c"net/minecraft/world/entity/boss/enderdragon/EndCrystal" {
+        class crystal;
     }
     c"net/minecraft/network/protocol/game/VecDeltaCodec" {
         method codec_base = c"getBase" c"()Lnet/minecraft/world/phys/Vec3;";
@@ -255,6 +259,13 @@ bindings! {
         method to_array = c"toArray" c"()[Ljava/lang/Object;";
         method size = c"size" c"()I";
     }
+    c"java/lang/Iterable" {
+        method iterator = c"iterator" c"()Ljava/util/Iterator;";
+    }
+    c"java/util/Iterator" {
+        method has_next = c"hasNext" c"()Z";
+        method next = c"next" c"()Ljava/lang/Object;";
+    }
     c"java/util/Map" {
         method nothing_in = c"isEmpty" c"()Z";
         method values_of = c"values" c"()Ljava/util/Collection;";
@@ -285,6 +296,16 @@ struct Identity {
 }
 
 const LONG_AGO: i64 = -100_000;
+/// For so long after somebody held an end crystal others are looked for (ticks).
+const CRYSTAL_FIGHT: i64 = 200;
+/// The things of a world that are looked through for them, at the most.
+const MOST_THINGS: usize = 2000;
+/// The crystal goes away in the tick in which it hurts somebody, or the one before (ticks).
+const STILL_NEW: i64 = 2;
+/// So long the game shows a hit as a new one (ticks).
+const SHOWN: i64 = 5;
+/// The explosion of a crystal hurts nobody farther away (blocks).
+const AS_FAR: f64 = 12.5;
 
 impl Default for Identity {
     fn default() -> Self {
@@ -335,6 +356,16 @@ pub struct Reader {
     mining: BTreeMap<i32, Mining>,
     /// Around whom the marks of a critical hit fly.
     critical: Vec<i32>,
+    /// Somebody held an end crystal at this tick. Long after that nobody looks for any.
+    crystals_at: i64,
+    /// The end crystals that are there, by the entity's number: where, and since which tick.
+    crystals: BTreeMap<i32, ([i32; 3], i64)>,
+    /// Those that went away just now: what they were, and at which tick.
+    gone: Vec<(Crystal, i64)>,
+    /// Who hurt whom with an explosion in this tick: the one who caused it, and where the other one is.
+    blasts: Vec<(i32, [f64; 3])>,
+    /// Whom an explosion hurt, and at which tick: the game goes on showing that for a moment.
+    blown: Vec<(i32, i64)>,
     attack_speed: Option<f64>,
     /// By the block's place: what is there, and since which tick that is known.
     around: HashMap<(i32, i32, i32), (i32, i64)>,
@@ -367,6 +398,11 @@ impl Reader {
             bodies: Vec::new(),
             mining: BTreeMap::new(),
             critical: Vec::new(),
+            crystals_at: LONG_AGO,
+            crystals: BTreeMap::new(),
+            gone: Vec::new(),
+            blasts: Vec::new(),
+            blown: Vec::new(),
             attack_speed: None,
             around: HashMap::new(),
             items: HashMap::new(),
@@ -532,6 +568,9 @@ impl Reader {
         self.seen.clear();
         self.spawns.clear();
         self.around.clear();
+        self.crystals.clear();
+        self.gone.clear();
+        self.blown.clear();
     }
 
     fn vec3(&self, env: &dyn Jni, v: Obj) -> Option<[f64; 3]> {
@@ -949,6 +988,59 @@ impl Reader {
         whole
     }
 
+    /// Which end crystals are there, and which went away. Only while somebody has some: going through all that is in the world takes a while.
+    fn watch_crystals(&mut self, env: &dyn Jni, level: Obj) {
+        self.gone.retain(|(_, at)| self.tick - at < STILL_NEW);
+        self.blown.retain(|(_, at)| self.tick - at < SHOWN);
+        self.blasts.clear();
+        let d = &self.ids;
+        let missing = [d.everything, d.iterator, d.has_next, d.next].iter().any(|m| m.is_null()) || d.crystal.is_null();
+        if missing || self.tick - self.crystals_at > CRYSTAL_FIGHT {
+            self.crystals.clear();
+            return;
+        }
+        let mut before = std::mem::take(&mut self.crystals);
+        let all = object(env, level, d.everything, &[]);
+        let all_of = object(env, all, d.iterator, &[]);
+        for _ in 0..MOST_THINGS {
+            if !yes(env, all_of, d.has_next) {
+                break;
+            }
+            let e = object(env, all_of, d.next, &[]);
+            if !e.is_null() && env.is_instance_of(e, d.crystal) && !yes(env, e, d.removed) {
+                if let Some(id) = int(env, e, d.entity_id, &[]) {
+                    let place = self.vec3(env, env.get_object_field(e, d.position)).unwrap_or_default();
+                    let there = env.get_int_field(e, d.tick_count).max(0);
+                    let new = (place.map(|v| v.floor() as i32), self.tick - i64::from(there));
+                    self.crystals.insert(id, before.remove(&id).unwrap_or(new));
+                }
+            }
+            env.delete_local_ref(e);
+        }
+        jni_failed(env);
+        for local in [all_of, all] {
+            env.delete_local_ref(local);
+        }
+        let ticks = |since: i64| (self.tick - since).clamp(0, 1000) as i32;
+        self.gone.extend(before.into_values().map(|(at, since)| (Crystal { at, ticks: ticks(since) }, self.tick)));
+    }
+
+    /// Whose crystal it was that exploded: the server says who hurt somebody with an explosion, and only one crystal near them went away.
+    fn who_blew_up_what(&mut self) {
+        for (who, [x, y, z]) in std::mem::take(&mut self.blasts) {
+            let near = |c: &Crystal| {
+                let [cx, cy, cz] = c.at.map(f64::from);
+                (cx + 0.5 - x).hypot(cz + 0.5 - z).hypot(cy - y) <= AS_FAR
+            };
+            let mut of_it = self.gone.iter().enumerate().filter(|(_, (c, _))| near(c)).map(|(i, _)| i);
+            let (Some(i), None) = (of_it.next(), of_it.next()) else { continue };
+            // (With the same explosion it may hurt others as well: they find nothing more, and it was told once.)
+            if let Some((_, body)) = self.bodies.iter_mut().find(|(id, _)| *id == who) {
+                body.blew_up = Some(self.gone.remove(i).0);
+            }
+        }
+    }
+
     fn surroundings(&mut self, env: &dyn Jni, level: Obj, f: &mut PlayerFrame) {
         let [x, y, z] = f.pos;
         f.in_web = rules::is_web(self.block_at(env, level, [x, y, z]));
@@ -1042,7 +1134,8 @@ impl Reader {
 
     /// What 1.8.9 had alike for everyone. On a server that lets several versions in, somebody may play an older one than this: then the
     /// larger box and the wider margin hold, so that nobody's hit looks longer than it was.
-    fn body(&self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> Body {
+    fn body(&mut self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> Body {
+        let (hurt_by, smashed) = self.hurt_by(env, e, f);
         let d = &self.ids;
         let usual = body::of_1_8_9(f);
         let number = |of: Obj, method, args: &[Arg], usual: f64| {
@@ -1060,7 +1153,6 @@ impl Reader {
         let height = number(e, d.height, &[], usual.height);
         // Only a spear needs its victim at a distance, and its stab may throw who holds it forward.
         let lunges = f.swing_in_progress && number(weapon, d.shortest, &[Arg::L(e)], 0.0) > 0.0;
-        let (hurt_by, smashed) = self.hurt_by(env, e, f);
         Body {
             eye: number(e, d.eye_height, &[], usual.eye),
             half_width: number(e, d.width, &[], usual.half_width * 2.0) * 0.5,
@@ -1076,6 +1168,7 @@ impl Reader {
             below: Below::Something,
             may_fly: false,
             mining: None,
+            blew_up: None,
         }
     }
 
@@ -1084,6 +1177,9 @@ impl Reader {
             return Totems::default();
         }
         let other = self.item_of(env, e, self.ids.off_hand_stack);
+        if [f.held_item, other].contains(&things::CRYSTAL) {
+            self.crystals_at = self.tick;
+        }
         Totems {
             main_hand: f.held_item == things::TOTEM,
             off_hand: other == things::TOTEM,
@@ -1094,7 +1190,7 @@ impl Reader {
     /// Who hit this player, as the server told it with the hit (since 1.19.4). The game keeps that for two seconds; here it counts only while
     /// the hit is new. A server that is itself older says "generic" for every hit, and then it is worked out as in 1.8.9.
     /// Beside it: whether that was the blow of a mace after a fall.
-    fn hurt_by(&self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> (HurtBy, bool) {
+    fn hurt_by(&mut self, env: &dyn Jni, e: Obj, f: &PlayerFrame) -> (HurtBy, bool) {
         let d = &self.ids;
         if f.hurt_time < rules::HURT_TIME_MAX - 2 || d.damage_by.is_null() || d.damage_with.is_null() {
             return (HurtBy::Unsaid, false);
@@ -1112,6 +1208,11 @@ impl Reader {
         } else if hand && !by.is_null() && env.is_same_object(by, with) {
             int(env, by, d.entity_id, &[]).filter(|id| *id >= 0).map_or(HurtBy::Unsaid, HurtBy::Melee)
         } else {
+            let known = self.blown.iter().any(|(whom, _)| *whom == f.entity_id);
+            if kind == b"explosion.player" && !by.is_null() && !known {
+                self.blown.push((f.entity_id, self.tick));
+                self.blasts.extend(int(env, by, d.entity_id, &[]).map(|who| (who, f.pos)));
+            }
             HurtBy::NoMelee
         };
         for local in [by, with, damage] {
@@ -1186,6 +1287,7 @@ impl Reader {
         }
         self.who_mines(env, mc, level);
         self.who_was_hit_critically(env, mc);
+        self.watch_crystals(env, level);
         let connection = object(env, mc, self.ids.connection, &[]);
         let players = object(env, level, self.ids.players, &[]);
         for i in 0..int(env, players, self.ids.size, &[]).unwrap_or(0).min(256) {
@@ -1204,6 +1306,7 @@ impl Reader {
             }
             env.pop_local_frame(Obj::NULL);
         }
+        self.who_blew_up_what();
         if self.tick % 200 == 0 {
             let present: Vec<i32> = out.players.iter().map(|p| p.entity_id).collect();
             self.identities.retain(|id, who| {
