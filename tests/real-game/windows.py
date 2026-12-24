@@ -151,8 +151,10 @@ def text(window: int, typed: str) -> None:
 
 
 def alt_f4(window: int) -> None:
-    """As Windows sends it: F4 with "Alt is down" in the message."""
-    user.PostMessageW(window, 0x104, 0x73, 1 | user.MapVirtualKeyW(0x73, 0) << 16 | 1 << 29)
+    """As Windows sends it: Alt, then F4, both with "Alt is down" in the message."""
+    for code in (0x12, 0x73):
+        user.PostMessageW(window, 0x104, code, 1 | user.MapVirtualKeyW(code, 0) << 16 | 1 << 29)
+        time.sleep(0.06)
 
 
 def click(window: int, x: int, y: int) -> None:

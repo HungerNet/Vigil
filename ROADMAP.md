@@ -7,7 +7,7 @@ tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a 
 
 1. A faster and simpler Vigil, now that nothing has to look like C++ any more.
 2. A better first start, and a clearer interface.
-3. Vanilla, Lunar Client, Fabric and NeoForge; on 1.8.9 Forge instead of the last two.
+3. Vanilla, Lunar Client, Fabric, NeoForge and Forge; on 1.8.9 without the two that do not exist there.
 4. Minecraft 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and new versions without a rebuild of everything.
 5. Windows, Linux and macOS.
 6. Vigil starts by itself with the game, installs itself and keeps itself up to date.

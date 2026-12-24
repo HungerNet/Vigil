@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/vigil-app-icon.png" width="96" alt="Vigil"></p>
 
 <h1 align="center">Vigil</h1>
-<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9 (Lunar Client, Vanilla, Forge), 1.21.11 and 26.1.2 to 26.4.1 (Vanilla, Fabric, NeoForge)</p>
+<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9 (Lunar Client, Vanilla, Forge), 1.21.11 and 26.1.2 to 26.4.1 (Vanilla, Fabric, NeoForge, Forge)</p>
 
 ![Evidence Explorer](docs/images/evidence.png)
 
@@ -28,7 +28,7 @@ a game alone that already has the mod.
 1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
-   1.8.9 (Lunar Client, Vanilla or Forge) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric or NeoForge) starts (the V
+   1.8.9 (Lunar Client, Vanilla or Forge) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
    beside the clock). Or choose **Only this time**: Vigil waits in its
    window for the game and leaves nothing installed. If an older Vigil is already running in the game, it asks you to restart the game instead of
    loading a second one.

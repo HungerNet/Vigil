@@ -1,12 +1,13 @@
 run: true
 version: '1.0-dev.43'
 description: |
-  **Vigil now also works in Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1: Vanilla, Fabric and NeoForge**
+  **Vigil now also works in Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1: Vanilla, Fabric, NeoForge and Forge**
   - `Vigil.exe` finds the game and connects by itself, as in 1.8.9 and 1.21.11
   - Where the game draws with Vulkan (26.4), it draws Vigil's menu, alerts and highlight as well. This has not been tried on a real graphics card yet: please tell if something looks wrong
   - The checks are **on trial**, as in 1.21.11: they collect evidence, but do not alert by themselves (Settings → Alerts → "Alerts from checks on trial")
 
   **In 1.21.11**
+  - Vigil also works with Forge
   - Velocity counts a push from the place where a running player was turned round, so honest players collect less wrong evidence
 
   **In 1.8.9**
