@@ -75,7 +75,7 @@ instructions on vigilclient.com. An update would then only replace the file, who
 |---|---|---|---|
 | J1 | `Agent.java`, the line `Premain-Class` in the file, the name of the library | `mod_checks.py loads`: "by Java" | written |
 | J2 | Vanilla 1.21.11 and 26 in the real game on Linux | `play.py --agent` on GitHub's computer | Done on 2026-12-24: Vanilla 26.4.1 and 1.21.11, everything as with the mod |
-| J3 | The same on macOS | GitHub's Mac | being tried |
+| J3 | The same on macOS | GitHub's Mac | 26.4.1 on 2026-12-24: as with the mod there, 18 of 19. `/vigil` and Enter do not open the menu, its key does. How it looks nobody knows yet: the graphics card of GitHub's Macs is a virtual one ([LINUX_MACOS.md](LINUX_MACOS.md), X6) |
 | J4 | Lunar Client | By hand, a world of one's own | |
 | J5 | 1.8.9 without a loader on Linux: Vigil's own classes stand where the game calls them, as in the mod for Forge | `play_1_8_9.py --agent` | Done on 2026-12-24: Vanilla 1.8.9, all as it should be |
 | J5b | The program: the same three versions, each into the open game; Java 8 to 25 in `mod_checks.py` | `--inject` in all three scripts | On Linux done on 2026-12-24 for Vanilla 26.4.1 and 1.8.9 (Java 8), and with Java 17, 21 and 25; 1.21.11 with all its cheats, and macOS: being tried |
