@@ -256,7 +256,7 @@ impl RuntimeStatus {
     }
 
     pub fn tested(&self) -> bool {
-        self.other_game.is_none()
+        self.other_game.as_deref().is_none_or(|game| ["Vanilla", "Forge", "Minecraft 26.4.1"].contains(&game))
     }
 }
 

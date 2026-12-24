@@ -508,7 +508,7 @@ impl Host for Core {
             jvm_attached: self.env.jvm_attached(),
             client_pump: self.scheduled_rate > 0.5,
             pumps_per_second: self.pump_rate,
-            other_game: crate::names::other_game().map(Into::into),
+            other_game: crate::names::game_for_the_user(),
             ..RuntimeStatus::default()
         };
         // The game itself calls Vigil: one place.

@@ -14,6 +14,7 @@ use crate::{log, replay};
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::ops::vm as vop;
@@ -43,6 +44,25 @@ const JNI_VERSION_1_6: i32 = 0x0001_0006;
 static VM: AtomicUsize = AtomicUsize::new(0);
 /// `g_pumpInflight`: set when a pump is scheduled, cleared by the client thread when it ran.
 static PUMP_INFLIGHT: AtomicBool = AtomicBool::new(false);
+/// When it was scheduled.
+static PUMP_SENT: Mutex<Option<Instant>> = Mutex::new(None);
+/// After so long without having run, a pump counts as thrown away: newer games drop all waiting tasks when the player leaves a server.
+const PUMP_LOST: Duration = Duration::from_secs(10);
+
+/// Whether the last pump may still run, `since` it was scheduled. (1.8.9 drops none.)
+fn is_waited_for(inflight: bool, modern: bool, since: Duration) -> bool {
+    inflight && !(modern && since >= PUMP_LOST)
+}
+
+fn pump_inflight() -> bool {
+    let inflight = PUMP_INFLIGHT.load(Ordering::SeqCst);
+    let sent = *PUMP_SENT.lock().unwrap_or_else(PoisonError::into_inner);
+    let waited_for = is_waited_for(inflight, names::is_modern(), sent.map_or(Duration::ZERO, |t| t.elapsed()));
+    if inflight && !waited_for {
+        log::write_line(b"runtime", b"the game did not run Vigil's task; it gets another one"); // not on the tape: it is a matter of time
+    }
+    waited_for
+}
 
 /// `g_pumpClass` and `schedulePump`'s two cached method ids.
 #[derive(Clone, Copy, Debug)]
@@ -465,9 +485,7 @@ pub fn schedule_pump(env: &dyn Jni) {
         return;
     }
     // Set by the client thread: an input of the bootstrap thread (P9_PLAN.md §4.2).
-    let ins = record::exchange(tag::PLATFORM, pop::PUMP_INFLIGHT, vec![], || {
-        vec![Value::Bool(PUMP_INFLIGHT.load(Ordering::SeqCst))]
-    });
+    let ins = record::exchange(tag::PLATFORM, pop::PUMP_INFLIGHT, vec![], || vec![Value::Bool(pump_inflight())]);
     if flag(&ins, 0) {
         return;
     }
@@ -495,6 +513,7 @@ pub fn schedule_pump(env: &dyn Jni) {
     }
     let task = env.new_object(p.class, p.ctor, &[]);
     if !task.is_null() && !env.exception_check() {
+        *PUMP_SENT.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
         PUMP_INFLIGHT.store(true, Ordering::SeqCst);
         let mut future = Obj::NULL;
         if names::is_modern() {
@@ -547,5 +566,20 @@ pub fn client_pump(env: &dyn Jni) {
     }
     if env.exception_check() {
         env.exception_clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The game threw a pump away as the player left a server, and Vigil waited for it until the game was closed.
+    #[test]
+    fn a_pump_that_the_game_threw_away_is_replaced() {
+        let ago = Duration::from_secs;
+        assert!(is_waited_for(true, true, ago(0)) && is_waited_for(true, true, ago(9)));
+        assert!(!is_waited_for(true, true, ago(10)));
+        assert!(is_waited_for(true, false, ago(1000)), "1.8.9 as ever");
+        assert!(!is_waited_for(false, true, ago(0)) && !is_waited_for(false, false, ago(0)), "it ran");
     }
 }
