@@ -204,7 +204,7 @@ fn roster_mark_row(ctx: &mut Ctx<'_>, m: &Mark, row: Rect) {
             sub += &format!(" \u{b7} {}", s(r));
         }
     }
-    sub += if added_by_name(m) { " \u{b7} added by name" } else { " \u{b7} not seen this session" };
+    sub += if added_by_name(m) { " \u{b7} by name" } else { " \u{b7} not seen yet" };
     txta(ui, ty::CAPTION, nx, row.y + 28.0, &sub, t.text_faint, Align::Left, row.w - 100.0);
     let armed_id = hash_id_seed("mark-remove-armed", kh);
     let armed = *ui.value(armed_id, -100.0);
@@ -1783,6 +1783,7 @@ pub fn draw_behavior_tab(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) {
 fn info_row(ui: &mut Ui, x: f32, y: f32, w: f32, label: &str, value: &str, vc: Color, copy_id: Id) -> f32 {
     let t = ui.th();
     txt(ui, ty::SMALL, x, y, label, t.text_muted);
+    let label_w = tw(ui, ty::SMALL, label);
     let mut vx = x + w;
     if copy_id != 0 {
         if icon_button(ui, copy_id, Rect::new(x + w - 24.0, y - 5.0, 24.0, 24.0), Icon::Copy, "Copy", false) {
@@ -1790,7 +1791,7 @@ fn info_row(ui: &mut Ui, x: f32, y: f32, w: f32, label: &str, value: &str, vc: C
         }
         vx -= 30.0;
     }
-    txta(ui, ty::SMALL_STRONG, vx, y, value, vc, Align::Right, w * 0.62);
+    txta(ui, ty::SMALL_STRONG, vx, y, value, vc, Align::Right, maxf(1.0, vx - x - label_w - 10.0));
     y + 26.0
 }
 

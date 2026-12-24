@@ -845,10 +845,10 @@ identity.autoLookup	type=0	label=Look up automatically	group=Identity	advanced=0
 	tooltip=Look up skin owners as soon as a nicked player is seen. When off, lookups happen only when you ask for one in a player's Identity tab.
 	warning=
 identity.numberDenick	type=0	label=Number denicker	group=Identity	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Uses the lifetime counters Bed Wars announces ("final #23,835", "bed #21,362") to find candidate accounts for nicked players. Requires your own Bordic API key.
+	tooltip=Works on Hypixel only: uses the lifetime counters Bed Wars announces ("final #23,835", "bed #21,362") to find candidate accounts for nicked players. Requires your own Bordic API key.
 	warning=
 identity.bordicKey	type=5	label=Bordic API key	group=Identity	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Your personal key for the number denicker. Stored only in Vigil's configuration file and sent only to Bordic.
+	tooltip=Your personal key for the number denicker (Hypixel only). Stored only in Vigil's configuration file and sent only to Bordic.
 	warning=
 identity.announce	type=0	label=Announce in chat	group=Identity	advanced=1	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Print a Vigil chat line when a nicked player is identified.

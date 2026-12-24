@@ -10,7 +10,7 @@ own before it is.
 | 3 | Better evidence for the checks there are | 1 |
 | 4 | New checks for modern combat | 1, 3 |
 | 5 | New checks for 1.8 combat | 3 |
-| 6 | No text is cut off without a way to read it | nothing; can come earlier |
+| 6 | No text is cut off without a way to read it | begun: branch `next-text` |
 
 ## 1. Combat rules
 
