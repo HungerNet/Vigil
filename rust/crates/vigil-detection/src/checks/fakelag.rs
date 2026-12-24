@@ -56,12 +56,15 @@ fn chance(n: i32, expected: f64) -> f64 {
     (1.0 - fewer).max(0.0)
 }
 
-/// Whether somebody else was seen to move while this one stood still: else it was the server, or this computer, that paused.
-fn others_moved(ctx: &Ctx<'_>, t: &PlayerTrack, from: Tick, to: Tick) -> bool {
-    ctx.everybody().any(|o| {
-        let moved = |k: i32| (from + 1..to - 1).contains(&o.update_tick_at(k));
-        o.entity_id() != t.entity_id() && !o.is_empty() && !o.cur().is_local && (0..=30).any(|k| o.has(k) && moved(k))
-    })
+/// Whether everybody else who was on the move stood still with this one: then it was the server, or this computer, that paused. (With nobody
+/// else in sight that is open; but such pauses come in fights as often as elsewhere.)
+fn all_paused(ctx: &Ctx<'_>, t: &PlayerTrack, from: Tick, to: Tick) -> bool {
+    let moved = |o: &PlayerTrack, when: std::ops::Range<Tick>| {
+        (0..=40).any(|k| o.has(k) && when.contains(&o.update_tick_at(k)) && o.update_tick_at(k) > o.first_tick())
+    };
+    let others = ctx.everybody().filter(|o| o.entity_id() != t.entity_id() && !o.is_empty() && !o.cur().is_local);
+    let mut on_the_move = others.filter(|o| moved(o, from - 4..from + 1)).peekable();
+    on_the_move.peek().is_some() && !on_the_move.any(|o| moved(o, from + 1..to - 1))
 }
 
 impl CheckImpl for FakeLag {
@@ -133,7 +136,7 @@ impl CheckImpl for FakeLag {
         let before = (pos(t.back(k)) - pos(t.back(k + BEFORE))).horizontal_length()
             / (t.tick_at(k) - t.tick_at(k + BEFORE)).max(1) as f64;
         let went_on = jump > SHORT && jump > 0.7 * before * f64::from(pause);
-        if before < SLOW || !went_on || !others_moved(ctx, t, last, now) {
+        if before < SLOW || !went_on || all_paused(ctx, t, last, now) {
             return;
         }
         st.moved[near] += pause;
