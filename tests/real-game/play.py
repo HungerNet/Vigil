@@ -5,7 +5,7 @@
           [--game-draws]
   play.py LAUNCH.json --mod Vigil-mod.jar …
   play.py LAUNCH.json --exe Vigil.exe …                       Vigil.exe finds the game and connects, as for a player
-  xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (26 and later), on a screen of its own
+  xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (1.21.11 and later), on a screen of its own
 
 get.py writes LAUNCH.json. Two clients start, one opens a world of its own to this computer, the other joins it. Vigil is loaded into
 the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
@@ -599,8 +599,8 @@ def main() -> int:
     ap.add_argument("--javac", default="javac", help="of Java 21 or later, not later than the one that runs the game")
     ap.add_argument("--title", help="with --exe: what the game's window is called when Vigil.exe looks for it")
     ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
-    ap.add_argument("--game-draws", action="store_true", help="26 and later: the game draws Vigil's picture, also where it has OpenGL")
-    ap.add_argument("--game-input", action="store_true", help="26 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
+    ap.add_argument("--game-draws", action="store_true", help="1.21.11 and later: the game draws Vigil's picture, also where it has OpenGL")
+    ap.add_argument("--game-input", action="store_true", help="1.21.11 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
     ap.add_argument("--long", type=float, metavar="MINUTES", help="whether the memory grows, instead of the honest ways to play and the cheats")
     ap.add_argument("--now", action="store_true", help="start and go on also while somebody uses the computer")
     args = ap.parse_args()
