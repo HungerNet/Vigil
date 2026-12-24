@@ -93,7 +93,8 @@ how evenly it happens.
 How it is built: 1.8.9 keeps exactly the checks it has. From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
 hand: how long it stays empty after a totem saved somebody, less their latency. The main hand is left out, because changing the slot looks the same there.
 AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
-Its second indicator is the stun slam: a shield that was up against the attacker goes down while they hold an axe, and their mace hits within a tick.
+Its second indicator is the stun slam: a shield that was up against the attacker goes down while they hold an axe, and their mace hurts within a tick. (The game
+tells nobody of that blow, because the victim is protected for half a second then; the shield, the hands and the victim's health show it.)
 Nuker compares the block that somebody breaks with where they look and with what is around it. It is of use with both sets of rules, most of all in
 Bed Wars; the same is known in 1.8.9, but nothing is added there without being asked for.
 Criticals looks whether the attacker's height changed at all around a critical hit, and stays silent where somebody else near the victim fell.

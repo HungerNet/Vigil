@@ -587,7 +587,7 @@ class Play:
             self.two.ask("bot free 22 turn=1.6 hold=up,sprint" + elsewhere, "bot", 60)
             self.place(3)
             self.journal()
-            answer = self.two.ask("bot legit 16 seed=3 lag=7:20", "bot", 60)
+            answer = self.two.ask("bot legit 26 seed=3 lag=7:20", "bot", 60)
             time.sleep(0.5)
             self.report(name, answer, wanted)
         for name, bot, wanted in [("digging", "digger", None), ("digging without looking", "nuker", "nuker"), ("digging through", "tunnel", "nuker")]:

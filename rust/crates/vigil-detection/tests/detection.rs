@@ -921,28 +921,25 @@ fn automace() {
     assert_eq!(maces(&[None; 6], modern, 2), 0);
 }
 
-/// Somebody takes another's shield down with an axe and hits them with a mace so many ticks later, each time as `after` says. `shape` changes
-/// what is seen of it.
-fn stun_slams(after: &[i32], shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
+/// Somebody takes another's shield down with an axe and hurts them with a mace so many ticks later, each time as `after` says. The game says
+/// nothing of that hit; the victim's health falls. `shape` changes what is seen: the ticks since the shield went down, attacker, victim.
+fn stun_slams(after: &[i32], sees_one_in: i64, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
     observer(&mut w);
+    w.sees_one_in = sees_one_in;
     let (who, other) = (w.add(Sim::new(2, "Smasher")), w.add(Sim::new(3, "Target")));
     w[other].set_pos(v3(0.0, 64.0, 2.5));
     for after in after {
         for t in 0..60 {
-            let (since, axe) = (t - 35, t - 35 + after);
+            let since = t - 30;
             let (mut a, mut b) = (w[who].f.clone(), w[other].f.clone());
-            // (The mace stays for a while, so that this alone is what looks odd.)
-            a.held_item = if (0..12).contains(&since) { body::MACE } else { body::AXE };
-            b.blocking = (-20..0).contains(&axe);
+            a.held_item = if (*after..after + 12).contains(&since) { body::MACE } else { body::AXE };
+            b.blocking = (-20..0).contains(&since);
             b.yaw = 180.0;
-            b.hurt_time = if (0..10).contains(&since) { 10 - since } else { 0 };
+            b.health = if since >= *after { 12.0 } else { 20.0 };
             shape(since, &mut a, &mut b);
             (w[who].f, w[other].f) = (a, b);
-            let hurt_by = if (0..3).contains(&since) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
-            let hit = Body { hurt_by, smashed: hurt_by != HurtBy::Unsaid, ..body::of_1_8_9(&w[other].f) };
-            w.engine.set_bodies(vec![(3, hit)]);
             w.frame();
         }
     }
@@ -953,20 +950,22 @@ fn stun_slams(after: &[i32], shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerF
 fn stun_slam() {
     let nothing = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
     // Software: within the tick of the axe, or the next one.
-    assert_eq!(stun_slams(&[0; 6], &nothing), 4, "each one from the third on");
-    assert_eq!(stun_slams(&[1; 6], &nothing), 4);
+    assert_eq!(stun_slams(&[0; 6], 1, &nothing), 4, "each one from the third on");
+    assert_eq!(stun_slams(&[1; 6], 1, &nothing), 4);
     // By hand, and a slow connection now and then.
-    assert_eq!(stun_slams(&[2; 6], &nothing), 0);
-    assert_eq!(stun_slams(&[3, 0, 4, 2, 1, 5], &nothing), 0);
-    // The shield did not stand between them, or was only being raised, or nobody saw an axe: somebody else's, or they lowered it themselves.
-    assert_eq!(stun_slams(&[0; 6], &|_, _, b| b.yaw = 0.0), 0, "they looked away");
-    assert_eq!(stun_slams(&[0; 6], &|since, _, b| b.blocking &= since > -4), 0);
-    assert_eq!(stun_slams(&[0; 6], &|_, a, _| a.held_item = body::MACE), 0);
-    assert_eq!(
-        stun_slams(&[0; 6], &|since, _, b| b.blocking |= since < 9),
-        0,
-        "the shield stayed up: hit from behind it"
-    );
+    assert_eq!(stun_slams(&[2; 6], 1, &nothing), 0);
+    assert_eq!(stun_slams(&[3, 0, 4, 2, 1, 5], 1, &nothing), 0);
+    // The shield did not stand between them, or was only being raised.
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.yaw = 0.0), 0, "they looked away");
+    assert_eq!(stun_slams(&[0; 6], 1, &|since, _, b| b.blocking &= since > -4), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.pos[2] = 9.0), 0, "far away");
+    // Somebody else's axe, or somebody else's blow; or nobody was hurt; or the server hides everybody's health.
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, a, _| a.held_item = body::MACE), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, a, _| a.held_item = body::AXE), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.health = 20.0), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.health = -1.0), 0);
+    // Nobody is accused of what Vigil did not see itself.
+    assert_eq!(stun_slams(&[0; 6], 2, &nothing), 0);
 }
 
 /// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.
@@ -1374,6 +1373,47 @@ fn snap_onto_hits(game: Game, late: i32, sees_one_in: i64) -> (i32, i32) {
         w.frame();
     }
     (w.indicator_count(a, "killaura", "snap"), w.indicator_count(a, "killaura", "outside_view"))
+}
+
+/// As in [`snap_onto_hits`], with the turn seen three ticks after the hit. Nothing is heard of them for `pause` ticks before it; it comes with a
+/// step of so many blocks to them or away. Otherwise they walk a little.
+fn snap_after_a_pause(pause: i32, step: f64) -> i32 {
+    let (mut w, a, v) = duel_world("Laggy", "Victim", false);
+    w.engine.set_rules(Rules { game: Game::V1_21_11, trial_alerts: true, ..Rules::default() });
+    let middle = w[v].pos();
+    let mut z = step / 2.0;
+    for i in 3..14 * 12 {
+        let since = (i - 3) % 14;
+        if since == 0 {
+            z = if z > 0.0 { -step / 2.0 } else { step / 2.0 };
+            w[a].set_pos(middle + v3(0.0, 0.0, z - 2.5));
+            w.look_at(a, v);
+        } else if since <= 13 - pause {
+            z += 0.01 * z.signum();
+            w[a].set_pos(middle + v3(0.0, 0.0, z - 2.5));
+            w[a].f.yaw += if since == 6 { 90.0 } else { 0.0 };
+        }
+        if since == 11 {
+            w[a].swing();
+            w[v].hurt();
+        }
+        w[a].tick_animations();
+        let vv = &mut w[v];
+        if vv.f.hurt_time > 0 {
+            vv.f.hurt_time -= 1;
+        }
+        w.frame();
+    }
+    w.indicator_count(a, "killaura", "snap")
+}
+
+#[test]
+fn a_turn_after_a_pause_of_the_connection() {
+    assert_eq!(snap_after_a_pause(7, 0.8), 0, "everything comes at once");
+    let quick = snap_after_a_pause(1, 0.8);
+    assert!(quick >= 4, "no pause: {quick}");
+    let stands = snap_after_a_pause(7, 0.1);
+    assert!(stands >= 4, "somebody who stood still was not held up: {stands}");
 }
 
 // (`Expect` is for the tests that the C++ engine had too: tools/ci/test_parity.py compares each of those with its last C++ run.)

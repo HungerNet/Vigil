@@ -13,8 +13,10 @@ const LONG: i32 = 12;
 const REMEMBERED: usize = 6;
 /// A shield that was up for so long before the hit was not just being raised.
 const GUARDED: Tick = 6;
-/// The axe was in the attacker's hand within so many ticks before the mace hit: it was theirs that took the shield down.
-const AXE_BEFORE: Tick = 12;
+/// So many ticks a blow after the blocked one hurts without the news of a hit.
+const PROTECTED: Tick = 10;
+/// Farther than this nobody's axe reaches (blocks, from middle to middle).
+const NEAR: f64 = 6.0;
 /// A mace that hits so soon after the shield went down was not taken by hand.
 const AT_ONCE: Tick = 1;
 
@@ -61,25 +63,36 @@ fn shown(t: &PlayerTrack, hit: Tick) -> Option<i32> {
     Some(1 + more(-1) + more(1))
 }
 
-/// How many ticks before the hit the attacker's axe took the victim's shield down; none when there was no shield against this
-/// attacker, when nobody saw the axe, or when not every tick there was seen.
-fn after_axe(attacker: &PlayerTrack, victim: &PlayerTrack, hit: Tick) -> Option<Tick> {
-    let up = |tick: Tick| victim.exactly_at(tick).map(|k| victim.back(k).blocking);
-    // (The news of the shield and of the hit come with the same tick, or one apart.)
-    let last = (1..=AXE_BEFORE).map(|n| hit - n).find(|tick| up(*tick) == Some(true))?;
-    if up(hit) == Some(true) || (last - GUARDED..hit).any(|tick| up(tick) != Some(tick <= last)) {
+/// How long after `down`, the first tick without the shield, the mace of the one whose axe took it down hurt the victim. None when there was no
+/// shield against this attacker, when it was not their axe, when nothing followed, or when not every tick there was seen.
+///
+/// The game tells nobody of that hit: the blocked one begins the victim's half second of protection, in which a harder blow hurts without the
+/// news of a hit. What everybody sees is the shield, what is in the hands, and the victim's health.
+fn after_axe(attacker: &PlayerTrack, victim: &PlayerTrack, down: Tick) -> Option<Tick> {
+    let seen = |t: &PlayerTrack, tick: Tick| t.exactly_at(tick);
+    let up = |tick: Tick| seen(victim, tick).map(|k| victim.back(k).blocking);
+    if up(down) != Some(false) || (down - GUARDED..down).any(|tick| up(tick) != Some(true)) {
         return None;
     }
-    let k = victim.exactly_at(last)?;
-    let (from, to) = (victim.back(k), attacker.back(attacker.exactly_at(last)?));
+    let holds = |what: i32, tick: Tick| seen(attacker, tick).is_some_and(|k| attacker.back(k).held_item == what);
+    if !(down - 1..=down).any(|tick| holds(AXE, tick)) {
+        return None;
+    }
+    let (from, to) = (victim.back(seen(victim, down - 1)?), attacker.back(seen(attacker, down - 1)?));
     let (dx, dz) = (to.pos[0] - from.pos[0], to.pos[2] - from.pos[2]);
-    let yaw = f64::from(from.yaw).to_radians();
+    let (away, yaw) = (dx.hypot(dz), f64::from(from.yaw).to_radians());
     // A shield covers what is in front. (Sixty degrees to each side, of ninety: turns are seen late.)
-    if -yaw.sin() * dx + yaw.cos() * dz < 0.5 * dx.hypot(dz) {
+    if away > NEAR || -yaw.sin() * dx + yaw.cos() * dz < 0.5 * away {
         return None;
     }
-    let axe = |tick: Tick| attacker.exactly_at(tick).is_some_and(|k| attacker.back(k).held_item == AXE);
-    (last - 1..=last + 1).any(axe).then_some(hit - last - 1)
+    let health = |tick: Tick| seen(victim, tick).map(|k| victim.back(k).health).filter(|h| *h >= 0.0);
+    for after in 0..PROTECTED {
+        let tick = down + after;
+        if health(tick)? < health(tick - 1)? {
+            return (tick - 1..=tick + 2).any(|tick| holds(MACE, tick)).then_some(after);
+        }
+    }
+    None
 }
 
 impl CheckImpl for AutoMace {
@@ -130,54 +143,19 @@ impl CheckImpl for AutoMace {
 
     fn on_combat(
         &self,
-        ctx: &mut Ctx<'_>,
+        _ctx: &mut Ctx<'_>,
         ev: &CombatEvent,
-        attacker: &PlayerTrack,
-        victim: &PlayerTrack,
+        _attacker: &PlayerTrack,
+        _victim: &PlayerTrack,
         s: &mut dyn Any,
     ) {
-        if !ev.smash {
-            return;
+        if ev.smash {
+            state::<MaceState>(s).waiting.push_back(ev.tick);
         }
-        let st = state::<MaceState>(s);
-        st.waiting.push_back(ev.tick);
-        let Some(after) = after_axe(attacker, victim, ev.tick) else { return };
-        if ctx.debug_enabled() {
-            ctx.debug(
-                attacker,
-                fmt!("a mace hit %d ticks after an axe on the shield (limit %d)", after as i32, AT_ONCE as i32),
-            );
-        }
-        st.after_axe.push_back(after);
-        while st.after_axe.len() > REMEMBERED {
-            st.after_axe.pop_front();
-        }
-        let at_once = st.after_axe.iter().filter(|n| **n <= AT_ONCE).count() as i32;
-        let all = st.after_axe.len() as i32;
-        let share = f64::from(at_once) / f64::from(all);
-        if after > AT_ONCE || all < 3 || share < ctx.config().value(self.share) {
-            return;
-        }
-        ctx.emit(
-            attacker,
-            self.i_stun,
-            0.85,
-            fmt!("Hit with a mace %d ms after their axe took the shield down", after as i32 * 50),
-            fmt!(
-                "At %d of the last %d such attacks the mace came within %d ms. To change from the axe to the mace and hit by hand takes longer.",
-                at_once,
-                all,
-                AT_ONCE as i32 * 50
-            ),
-            vec![
-                V::limited("After the axe", after as f64 * 50.0, "ms", AT_ONCE as f64 * 50.0),
-                V::limited("Attacks like this", share * 100.0, "%", ctx.config().value(self.share) * 100.0),
-            ],
-            none(),
-        );
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+        self.on_shields(ctx, t, s);
         let st = state::<MaceState>(s);
         let Some(&hit) = st.waiting.front() else { return };
         if ctx.tick() - hit < SETTLED + Tick::from(LONG) {
@@ -218,6 +196,53 @@ impl CheckImpl for AutoMace {
             vec![
                 V::limited("Time in the hand", f64::from(shown) * 50.0, "ms", f64::from(limit) * 50.0),
                 V::limited("Hits like this", share * 100.0, "%", ctx.config().value(self.share) * 100.0),
+            ],
+            none(),
+        );
+    }
+}
+
+impl AutoMace {
+    fn on_shields(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+        // (Everything around that tick has to be seen.)
+        let down = ctx.tick() - PROTECTED - 2;
+        let had_axe = (down - 1..=down).any(|n| t.exactly_at(n).is_some_and(|k| t.back(k).held_item == AXE));
+        if !had_axe {
+            return;
+        }
+        let mut others = ctx.everybody().filter(|v| v.entity_id() != t.entity_id());
+        let Some(after) = others.find_map(|victim| after_axe(t, victim, down)) else { return };
+        let st = state::<MaceState>(s);
+        st.after_axe.push_back(after);
+        while st.after_axe.len() > REMEMBERED {
+            st.after_axe.pop_front();
+        }
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!("a mace hurt %d ticks after an axe on the shield (limit %d)", after as i32, AT_ONCE as i32),
+            );
+        }
+        let at_once = st.after_axe.iter().filter(|n| **n <= AT_ONCE).count() as i32;
+        let all = st.after_axe.len() as i32;
+        let share = f64::from(at_once) / f64::from(all);
+        if after > AT_ONCE || all < 3 || share < ctx.config().value(self.share) {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_stun,
+            0.85,
+            fmt!("Hit with a mace %d ms after their axe took the shield down", after as i32 * 50),
+            fmt!(
+                "At %d of the last %d such attacks the mace came within %d ms. To change from the axe to the mace and hit by hand takes longer.",
+                at_once,
+                all,
+                AT_ONCE as i32 * 50
+            ),
+            vec![
+                V::limited("After the axe", after as f64 * 50.0, "ms", AT_ONCE as f64 * 50.0),
+                V::limited("Attacks like this", share * 100.0, "%", ctx.config().value(self.share) * 100.0),
             ],
             none(),
         );
