@@ -422,19 +422,20 @@ class Play:
             time.sleep(0.5)
             self.report(name, answer, None)
 
-    def totems(self, name: str, wait: float, wanted: str | None) -> None:
-        """Dev2 is saved by the totem in the other hand again and again, and has the next one after so many seconds."""
+    def totems(self, name: str, times: int, wait: float, wanted: str | None) -> None:
+        """Dev2 is saved by the totem in the other hand again and again, and has the next one after so many seconds. (The check remembers six:
+        those by software must be more, for the ones by hand to be forgotten. Now and then both orders come in one tick, and nobody sees the hand empty.)"""
         self.place(6)
         totem = "item replace entity Dev2 weapon.offhand with minecraft:totem_of_undying"
         self.commands(totem)
         self.journal()
-        for _ in range(7):
+        for _ in range(times):
             time.sleep(1)
             self.commands("damage Dev2 1000")
             time.sleep(wait)
             self.commands(totem)
         time.sleep(0.5)
-        self.report(name, f"7 totems, each replaced after {wait} s", wanted)
+        self.report(name, f"{times} totems, each replaced after {wait} s", wanted)
         # (A totem takes the effects away.)
         self.commands("item replace entity Dev2 weapon.offhand with minecraft:air", *PROTECTION)
 
@@ -514,8 +515,8 @@ class Play:
                 self.place(4)
                 self.shot("highlight")
         rules = [x.split("combat rules: ")[1].strip() for x in self.log("runtime.log").splitlines() if "combat rules: " in x]
-        self.totems("totems by hand", 0.5, None)
-        self.totems("totems by software", 0.06, "autototem")
+        self.totems("totems by hand", 7, 0.5, None)
+        self.totems("totems by software", 14, 0.06, "autototem")
         # (This world has no pause between attacks from the beginning; the clicker's turn ends with it back.)
         self.check([x.split()[0] for x in rules][-2:] == ["1.8", "Modern"], f"the combat rules follow the server: {'; '.join(rules)}")
         found = [x.split("highlight: ")[1] for x in self.log("runtime.log").splitlines() if "highlight: " in x]
