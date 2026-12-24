@@ -9,7 +9,8 @@
 #                  removed; the Rust quality gates; self-check; embedded-runtime hash) ·
 #                  Linux and macOS (the library for each, its tests, the frozen recordings) · the Vigil mod's file ·
 #                  "Validation complete"
-#   Informational: the probe game (Vigil.dll in a real JVM), UI smoke renders, Java shim reproducibility
+#   Informational: the probe game (Vigil.dll in a real JVM), UI smoke renders, Java shim reproducibility;
+#                  the macOS tests on Apple silicon are a workflow of their own (apple-silicon.yml)
 #
 # See docs/RELEASE_PROCESS.md and docs/VALIDATION.md.
 name: Validate
@@ -46,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: actionlint
         run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
 
   metadata:
@@ -253,8 +254,10 @@ jobs:
   mac:
     name: macOS library and its tests
     needs: metadata
-    runs-on: macos-latest
-    timeout-minutes: 45
+    # An Intel Mac: GitHub is often short of the others, and a job that gets no computer is cancelled. It builds for both processors;
+    # apple-silicon.yml runs the same tests on the other one.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     env:
       # As for Linux.
       CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll

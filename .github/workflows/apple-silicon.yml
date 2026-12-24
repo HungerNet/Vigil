@@ -1,0 +1,49 @@
+# Apple silicon — the macOS tests of validate.yml on a Mac with Apple's own processor.
+#
+#   By itself, because GitHub is often short of these Macs: a job that gets none within 15 minutes is cancelled, and that must not decide
+#   about a release. A run that is red because a test failed does: look at it before a release (docs/RELEASE_PROCESS.md).
+name: Apple silicon
+
+on:
+  push:
+    branches: [dev, next]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-silicon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: macOS tests on Apple silicon
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      # As in validate.yml.
+      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Tests
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          # shellcheck disable=SC2086
+          cargo test --release --no-fail-fast $CRATES --lib --test '*'
+      - name: A Java that starts the library
+        run: |
+          (cd rust && cargo build --release -p vigil-dll)
+          cp rust/target/release/libvigil_dll.dylib libvigil.dylib
+          codesign --force --sign - libvigil.dylib
+          python3 tools/ci/mod_checks.py loads --dylib libvigil.dylib --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
+      - name: The frozen recordings of 1.8.9 replay without a difference
+        run: |
+          (cd rust && cargo build --release -p vigil-runtime --bin vigil-runtime-harness)
+          python3 tools/ci/runtime_parity.py replay --harness rust/target/release/vigil-runtime-harness --work "$RUNNER_TEMP/reference"
