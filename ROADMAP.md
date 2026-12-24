@@ -1,7 +1,7 @@
 # Vigil roadmap: after the Rust migration
 
 What comes after [RUST_PLAN.md](RUST_PLAN.md) (P1 to P10), in which order and why. Written 2026-12-22, while 1.0-dev.36 is being
-tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a plan of its own before its code.
+tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a plan of its own before its code. What follows after it: [FUTURE_ROADMAP.md](FUTURE_ROADMAP.md).
 
 ## 1. Goals
 
@@ -59,7 +59,7 @@ What follows from it:
 |---|---|---|---|
 | 1 | Drawing without old OpenGL | — | 1.0-dev.39; drawing by the game itself, for Vulkan: 1.0-dev.43 |
 | 2 | First start and interface | — | 1.0-dev.39 |
-| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key |
+| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key. Next: [asking before it connects](docs/plans/ASK_FIRST.md) |
 | 4 | Reorganization and clean-up | 1.0-dev.42 to .45 tried by a person | while a fix of a released version may be needed, no file moves |
 | 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40 |
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | 1.0-dev.42; open: a match on Hypixel (L39), then the limits of its checks |
