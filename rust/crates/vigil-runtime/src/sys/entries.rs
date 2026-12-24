@@ -35,6 +35,8 @@ pub struct Hooks {
     pub present_hook_slots: fn() -> i32,
     /// Whether Vigil's window procedure is the window's first one.
     pub window_hook_active: fn() -> bool,
+    /// The game's window now.
+    pub game_window: fn() -> usize,
 }
 
 impl Platform for Hooks {
@@ -46,6 +48,9 @@ impl Platform for Hooks {
     }
     fn window_hook_active(&self) -> bool {
         (self.window_hook_active)()
+    }
+    fn game_window(&self) -> usize {
+        (self.game_window)()
     }
     fn jvm_attached(&self) -> bool {
         bootstrap::vm() != 0

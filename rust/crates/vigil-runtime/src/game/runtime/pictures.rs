@@ -243,6 +243,11 @@ impl Runtime {
         if !self.initialized {
             return;
         }
+        // The window that Vigil began with may be gone: NeoForge has one of its own while it loads.
+        match self.core.env.game_window() {
+            0 => {}
+            now => self.core.hwnd = now,
+        }
         let window = self.core.hwnd;
         if input::from_the_game() {
             let Some((w, h)) = self.core.keyboard.size(env, mc) else { return };

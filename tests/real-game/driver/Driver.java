@@ -96,13 +96,16 @@ public final class Driver {
         return Names.call(mc, "getSingleplayerServer");
     }
 
-    /** With the players' mode in 26.2, without it since 26.3. */
-    static Object publish(Object scope, Object mode, int port) throws Exception {
-        try {
-            return Names.call(server(), "publishServer", scope, true, port);
-        } catch (NoSuchMethodException before) {
-            return Names.call(server(), "publishServer", scope, mode, true, port);
-        }
+    /** What "Open to LAN" does, but for this computer only: the game would listen on every network, which Windows asks its user about, and
+     *  tell the network of the world. */
+    static void publish(int port) throws Exception {
+        Object server = server();
+        Names.call(mc, "prepareForMultiplayer");
+        Names.call(Names.call(mc, "getConnection"), "prepareKeyPair");
+        Names.call(Names.call(server, "getConnection"), "startTcpServerListener", java.net.InetAddress.getByName("127.0.0.1"), port);
+        Names.set(server, "publishedPort", port);
+        String scope = "net.minecraft.server.MinecraftServer$MultiplayerScope";  // since 26.2
+        if (Names.exists(scope)) Names.call(server, "setMultiplayerScope", Names.of(scope, "LAN"));
     }
 
     /** As the client does it when somebody clicks. Since 26.3 the server hears of it in a message of its own. */
@@ -377,11 +380,8 @@ public final class Driver {
             case "playing" -> playing();
             case "publish" -> {
                 Names.call(server(), "setUsesAuthentication", false);
-                Object mode = new Names.Null("net.minecraft.world.level.GameType");
-                int port = Integer.parseInt(w[1]);
-                String scope = "net.minecraft.server.MinecraftServer$MultiplayerScope";
-                onClient(() -> say("published: " + (Names.exists(scope)
-                    ? publish(Names.of(scope, "LAN"), mode, port) : Names.call(server(), "publishServer", mode, true, port))));
+                onClient(() -> publish(Integer.parseInt(w[1])));
+                say("published: " + Names.call(server(), "isPublished"));
             }
             case "join" -> join(Integer.parseInt(w[1]));
             case "command" -> command(w[1]);
