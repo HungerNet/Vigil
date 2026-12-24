@@ -120,4 +120,10 @@ bridge with jumps were not always noticed. The same happens now and then on Wind
 system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil works in 1.8.9 and 1.21.11 since 1.0-dev.47; until then it needed 26.1.2. On 2026-12-23 it was tried with Fabric in the real 26.1.2 and 26.4.1: 47 of 48 as expected in each; the bot that
 bridges with jumps was not noticed, at 30 frames a second.
 
-Before it is given to anyone: a library built on an older Linux. Built on GitHub's newest it asks for a C library (GLIBC 2.43) that most computers do not have yet.
+The library is built on Ubuntu 22.04 and asks for nothing newer than GLIBC 2.35; Validate checks that. Built on GitHub's newest it would ask for 2.43, which most
+computers do not have yet.
+
+**X6, what GitHub's Macs can show** (2026-12-24, 26.4.1 with Fabric on Apple silicon): Vigil starts, finds every class and member, draws through the game, suggests
+`/vigil`, notices a task that the game threw away, and stops with the game. They cannot show how it looks. Their graphics card is a virtual one, and there the
+game does not draw its own interface right either: without Vigil an open chest, the hotbar and the crosshair are missing from the picture. With Vigil there are torn triangles
+instead. So nothing is said about real Macs until a person with one has looked.
