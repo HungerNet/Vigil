@@ -152,7 +152,7 @@
       "testing": { "windows": {"level": "automated", "vigil": "1.0-dev.47", "date": "2026-12-24"}, "linux": {"level": "automated", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
 
     {"minecraft": "26.3", "client": "lunar", "loader": "none", "edition": "inject", "support": "supported", "since": "1.0-dev.43",
-      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.45", "date": "2026-12-23"} } },
+      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
     {"minecraft": "26.3", "client": "lunar", "loader": "none", "edition": "mod", "support": "nonexistent", "note": "A mod needs a loader"},
     {"minecraft": "26.3", "client": "lunar", "loader": "fabric", "edition": "inject", "support": "supported", "since": "1.0-dev.43",
       "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
@@ -236,12 +236,12 @@
       "testing": { "windows": {"level": "automated", "vigil": "1.0-dev.47", "date": "2026-12-24"}, "linux": {"level": "automated", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
 
     {"minecraft": "1.21.11", "client": "lunar", "loader": "none", "edition": "inject", "support": "supported", "since": "1.0-dev.42",
-      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.45", "date": "2026-12-23"} } },
+      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
     {"minecraft": "1.21.11", "client": "lunar", "loader": "none", "edition": "mod", "support": "nonexistent", "note": "A mod needs a loader"},
     {"minecraft": "1.21.11", "client": "lunar", "loader": "fabric", "edition": "inject", "support": "supported", "since": "1.0-dev.42",
-      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.45", "date": "2026-12-23"} } },
+      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
     {"minecraft": "1.21.11", "client": "lunar", "loader": "fabric", "edition": "mod", "support": "supported", "since": "1.0-dev.44",
-      "testing": { "windows": {"level": "untested"} } },
+      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
     {"minecraft": "1.21.11", "client": "lunar", "loader": "forge", "edition": "inject", "support": "nonexistent", "note": "Lunar Client has Forge only for older versions"},
     {"minecraft": "1.21.11", "client": "lunar", "loader": "forge", "edition": "mod", "support": "nonexistent", "note": "Lunar Client has Forge only for older versions"},
     {"minecraft": "1.21.11", "client": "lunar", "loader": "neoforge", "edition": "inject", "support": "nonexistent", "note": "Lunar Client does not load NeoForge"},
@@ -267,7 +267,7 @@
     {"minecraft": "1.8.9", "client": "lunar", "loader": "fabric", "edition": "inject", "support": "nonexistent", "note": "Lunar Client has Fabric only for newer versions"},
     {"minecraft": "1.8.9", "client": "lunar", "loader": "fabric", "edition": "mod", "support": "nonexistent", "note": "Lunar Client has Fabric only for newer versions"},
     {"minecraft": "1.8.9", "client": "lunar", "loader": "forge", "edition": "inject", "support": "supported", "since": "1.0-dev.1",
-      "testing": { "windows": {"level": "untested"} } },
+      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
     {"minecraft": "1.8.9", "client": "lunar", "loader": "forge", "edition": "mod", "support": "nonexistent", "note": "Lunar Client's Forge does not load mods of your own"},
     {"minecraft": "1.8.9", "client": "lunar", "loader": "neoforge", "edition": "inject", "support": "nonexistent", "note": "NeoForge begins with Minecraft 1.20.1"},
     {"minecraft": "1.8.9", "client": "lunar", "loader": "neoforge", "edition": "mod", "support": "nonexistent", "note": "NeoForge begins with Minecraft 1.20.1"}

@@ -155,7 +155,7 @@ pub fn is_modern() -> bool {
     game() >= Game::V1_21_11
 }
 
-/// Whether the window says that the game is Lunar Client. In 1.8.9 the names say it.
+/// Whether the window says that the game is Lunar Client. In 1.8.9 without Forge the names say it.
 static LUNAR: AtomicBool = AtomicBool::new(false);
 
 /// The game's window has this title.
@@ -176,12 +176,13 @@ pub fn note_loader(loader: Loader) {
     LOADER.store(loader as u8, Ordering::Relaxed);
 }
 
-/// Which Vigil this is and the game it is in, for the user. In 1.8.9 the names say whether that is Lunar Client. A tape has this answer, but not
-/// how the edition and the loader were found, nor when: while it is recorded or replayed, neither is said.
+/// Which Vigil this is and the game it is in, for the user. In 1.8.9 Vigil's own names are Lunar Client's; with Forge it has Forge's, and its
+/// window says it. A tape has this answer, but not how the edition and the loader were found, nor when: while it is recorded or replayed,
+/// neither is said.
 pub fn place() -> Place {
     let naming = naming();
-    let lunar = if is_modern() { LUNAR.load(Ordering::Relaxed) } else { naming == Naming::Readable };
     let untold = record::active() || record::replaying();
+    let lunar = naming == Naming::Readable || (is_modern() || !untold) && LUNAR.load(Ordering::Relaxed);
     let loader = match naming {
         _ if untold => Loader::None,
         Naming::Forge => Loader::Forge,
@@ -1331,6 +1332,11 @@ mod tests {
             set(naming);
             assert_eq!(place().game(), name);
         }
+        set(Naming::Forge);
+        note_title(b"Lunar Client 1.8.9 (5d18697/canary)");
+        assert_eq!(place().game(), "Lunar Client 1.8.9 with Forge");
+        note_title(b"Minecraft 1.8.9");
+        assert_eq!(place().game(), "Minecraft 1.8.9 with Forge");
         set(Naming::Readable);
     }
 
