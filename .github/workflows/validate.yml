@@ -329,7 +329,7 @@ jobs:
         run: |
           python3 tools/ci/mod_checks.py file --dll windows/Release/Vigil.dll --so linux/libvigil.so --dylib mac/libvigil.dylib --work "$RUNNER_TEMP/file"
           python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
-      # docs/plans/INJECT_LINUX_MACOS.md; not in a release yet.
+      # docs/plans/INJECT_LINUX_MACOS.md
       - name: Vigil Inject for Linux, which carries that file, and for macOS, with the file beside it
         env:
           VIGIL_VERSION: ${{ needs.metadata.outputs.version }}
@@ -338,19 +338,21 @@ jobs:
           (cd rust && rustup toolchain install && rustup target add x86_64-unknown-linux-musl
            VIGIL_FILE="$GITHUB_WORKSPACE/$FILE" cargo build --release -p vigil-attach --target x86_64-unknown-linux-musl)
           mkdir -p inject/mac
-          cp rust/target/x86_64-unknown-linux-musl/release/vigil-inject inject/vigil-inject-linux
-          strip inject/vigil-inject-linux
-          test "$(inject/vigil-inject-linux --version)" = "Vigil Inject $VIGIL_VERSION"
-          python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --inject inject/vigil-inject-linux --work "$RUNNER_TEMP/inject" --java "$JAVA_HOME/bin/java"
+          program="inject/Vigil-Inject-$VIGIL_VERSION-linux"
+          cp rust/target/x86_64-unknown-linux-musl/release/vigil-inject "$program"
+          strip "$program"
+          test "$("$program" --version)" = "Vigil Inject $VIGIL_VERSION"
+          python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --inject "$program" --work "$RUNNER_TEMP/inject" --java "$JAVA_HOME/bin/java"
           cp mac/vigil-inject "$FILE" inject/mac
           chmod +x inject/mac/vigil-inject
-          (cd inject/mac && zip -q ../vigil-inject-macos.zip ./*)
+          (cd inject/mac && zip -q "../Vigil-Inject-$VIGIL_VERSION-macos.zip" ./*)
+          python3 tools/ci/mod_checks.py carried --mod "$FILE" --linux "$program" --macos "inject/Vigil-Inject-$VIGIL_VERSION-macos.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: vigil-inject
           path: |
-            inject/vigil-inject-linux
-            inject/vigil-inject-macos.zip
+            inject/Vigil-Inject-*-linux
+            inject/Vigil-Inject-*-macos.zip
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v7

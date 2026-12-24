@@ -339,6 +339,20 @@ def loads(dll: Path, work: Path, java: str, inject: Path | None) -> None:
             p.kill()
 
 
+def carried(mod: Path, linux: Path, macos: Path) -> None:
+    """Vigil Inject for Linux has the mod's file inside; the one for macOS lies beside it in the .zip."""
+    jar, program = mod.read_bytes(), linux.read_bytes()
+    check(program[:5] == b"\x7fELF\x02" and program[18:20] == b"\x3e\x00", f"{linux.name} is a program for Linux x64")
+    check(program.count(jar) == 1, f"it carries {mod.name}")
+    with zipfile.ZipFile(macos) as z:
+        inside = {i.filename: i for i in z.infolist()}
+        check(z.testzip() is None and sorted(inside) == sorted([mod.name, "vigil-inject"]), f"{macos.name} has {', '.join(sorted(inside))}")
+        check(z.read(mod.name) == jar, "the mod's file is the same there")
+        # (cafebabe: one program for both processors.)
+        check(z.read("vigil-inject")[:8] == bytes.fromhex("cafebabe00000002"), "its program is for both kinds of Mac")
+        check(inside["vigil-inject"].external_attr >> 16 & 0o111 == 0o111, "and may be started")
+
+
 def find_java(given: str | None) -> str | None:
     home, end = os.environ.get("JAVA_HOME"), ".exe" if WINDOWS else ""
     for java in (given, str(Path(home) / "bin" / f"java{end}") if home else None, shutil.which("java")):
@@ -356,15 +370,26 @@ def find_java(given: str | None) -> str | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["file", "loads"])
+    ap.add_argument("what", choices=["file", "loads", "carried"])
     ap.add_argument("--dll", type=Path)
     ap.add_argument("--so", type=Path)
     ap.add_argument("--dylib", type=Path)
-    ap.add_argument("--work", type=Path, required=True)
+    ap.add_argument("--work", type=Path, help="for file and loads")
+    for given in ("--mod", "--linux", "--macos"):
+        ap.add_argument(given, type=Path, help="with carried: a file as it is published")
     ap.add_argument("--java")
     ap.add_argument("--inject", type=Path, help="with loads, not on Windows: vigil-inject, which is tried as well")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if a.what == "carried":
+        if None in (a.mod, a.linux, a.macos):
+            ap.error("--mod, --linux and --macos")
+        print(a.what, flush=True)
+        carried(a.mod, a.linux, a.macos)
+        print(f"{len(wrong)} WRONG" if wrong else "all as it must be")
+        return 1 if wrong else 0
+    if a.work is None:
+        ap.error("--work")
     work = a.work.resolve()
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
