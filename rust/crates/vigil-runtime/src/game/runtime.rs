@@ -29,8 +29,10 @@ use super::modern::picture::{self, Picture};
 use super::players::Players;
 use super::utilities_runtime::{UtilitiesRuntime, bought};
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
+use crate::combat_rules::{self, CombatRules, Wanted};
 use crate::declarations::{
-    register_engine_settings, register_interface_settings, register_runtime_settings, register_trial_setting,
+    register_combat_setting, register_engine_settings, register_interface_settings, register_runtime_settings,
+    register_trial_setting,
 };
 use crate::env::{Env, Platform};
 use crate::game::failure;
@@ -52,7 +54,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use vigil_app::host::{
     EngineInfo, FaceTexture, HostState, InterfaceInfo, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
 };
-use vigil_detection::rules::{Game, Rules};
+use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_formats::trace::{GameContext, TraceHeader, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 use vigil_services::service::{Config, FetchResult};
@@ -119,6 +121,7 @@ pub struct Core {
     in_pump: bool,
     server_host: Vec<u8>,
     hypixel: bool,
+    combat: CombatRules,
     pumps_in_window: i32,
     frames_in_window: i32,
     rate_window_start: f64,
@@ -229,6 +232,7 @@ impl Core {
             in_pump: false,
             server_host: Vec::new(),
             hypixel: false,
+            combat: CombatRules::default(),
             pumps_in_window: 0,
             frames_in_window: 0,
             rate_window_start: 0.0,
@@ -270,9 +274,24 @@ impl Core {
         crate::services::identity_config(&self.settings)
     }
 
+    /// How people fight on this server, by what was read last.
+    fn follow_combat(&mut self, now: f64) {
+        if !crate::names::is_modern() {
+            return;
+        }
+        let wanted = Wanted::of(self.settings.get_number(combat_rules::SETTING, 0.0));
+        if self.combat.follow(wanted, self.hypixel, self.sampler.attack_speed(), now) {
+            logf(b"runtime", format!("combat rules: {} ({})", self.combat.rules().name(), self.combat.why()));
+        }
+    }
+
     /// `syncSettings`: the registry to the engine host when it changed.
     fn sync_settings(&mut self) {
-        self.host.set_rules(Rules { game: crate::names::game(), trial_alerts: self.on("alerts.trial") });
+        self.host.set_rules(Rules {
+            game: crate::names::game(),
+            trial_alerts: self.on("alerts.trial"),
+            combat: self.combat.rules(),
+        });
         crate::compatibility::allow(self.on("general.compatibility") && self.on("ui.onboarded"));
         if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
             self.host.set_config(&config);
@@ -562,6 +581,9 @@ impl Host for Core {
             ];
         }
         st.hypixel = self.hypixel;
+        if crate::names::is_modern() {
+            (st.combat, st.combat_why) = (self.combat.in_short(), self.combat.why().into());
+        }
         st.server = text(&self.server_host);
         st.chat_reader = self.chat.available();
         st.chat_lines = self.chat.lines_read();
@@ -647,6 +669,7 @@ impl Host for Core {
                 Game::V1_8_9 => Vec::new(),
                 other => other.version().into(),
             },
+            modern_combat: self.combat.rules() == Combat::Modern,
             ..TraceHeader::default()
         };
         if !self.trace.start(&path, &header) {
@@ -770,12 +793,14 @@ impl Runtime {
         if paths::migrate_legacy_data(&c.dll_dir.join("vigil"), &c.data_dir) {
             log::write(b"vigil", b"migrated settings and history from the previous data folder");
         }
+        c.host.set_rules(Rules { game: crate::names::game(), ..Rules::default() });
         c.host.initialize();
         let schema = c.host.schema().clone();
         register_engine_settings(&mut c.settings, &schema);
         register_runtime_settings(&mut c.settings);
         if crate::names::is_modern() {
             register_trial_setting(&mut c.settings);
+            register_combat_setting(&mut c.settings);
         }
         register_interface_settings(&mut c.settings);
         let s = &mut c.settings;
@@ -889,6 +914,7 @@ impl Runtime {
         }
         c.pumps_in_window += 1;
         c.update_rates(now);
+        c.follow_combat(now);
         c.sync_settings();
         let mc_class = env.get_object_class(mc);
         update_hypixel_server_whitelist(env, mc, mc_class);

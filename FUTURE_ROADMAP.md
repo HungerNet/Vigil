@@ -1,16 +1,16 @@
 # After the current roadmap
 
-What comes once the steps of [ROADMAP.md](ROADMAP.md) are done. Agreed in outline on 2026-12-24. Nothing here is built yet, and each part gets a plan of its
-own before it is.
+What comes once the steps of [ROADMAP.md](ROADMAP.md) are done. Agreed in outline on 2026-12-24. What is begun is on a branch of its own and
+comes after the current roadmap.
 
 | # | Part | Needs |
 |---|---|---|
-| 1 | Combat rules: Automatic, 1.8 or Modern | recorded matches (below) |
+| 1 | Combat rules: Automatic, 1.8 or Modern | begun, since 1.0-dev.53; its limits need recorded matches (below) |
 | 2 | Vigil for every server; Hypixel as one server profile | 1 |
-| 3 | Better evidence for the checks there are | 1 |
-| 4 | New checks for modern combat | 1, 3 |
+| 3 | Better evidence for the checks there are | 1; who hit whom: since 1.0-dev.53 |
+| 4 | New checks for modern combat | 1, 3; begun, since 1.0-dev.53 |
 | 5 | New checks for 1.8 combat | 3 |
-| 6 | No text is cut off without a way to read it | begun: branch `next-text` |
+| 6 | No text is cut off without a way to read it | since 1.0-dev.51 |
 
 ## 1. Combat rules
 
@@ -29,6 +29,9 @@ are two sets of rules instead of one for each version of Minecraft, and a settin
 * **Automatic** knows Hypixel. Elsewhere it goes by whether the server has taken away the pause between attacks, which 1.8-style servers usually do by
   a very high attack speed. **To be confirmed first**, in a recording from such a server.
 * Status says which rules are used and why.
+* **Built so far** (since 1.0-dev.53): the setting, Automatic, the line in Status, and that AutoClicker rests under modern rules. The setting is there from
+  1.21.11 on; 1.8.9 judges as before. Velocity expects no more than the push of somebody who stands still there, because running adds to it only after the
+  whole pause, which nobody else can see. More limits of their own, and what the older or newer version of an opponent changes, come next.
 * The same mixture exists in 1.8.9 today: opponents there may use a newer version. So this part improves 1.8.9 as well.
 
 **Modern Hypixel stays, on trial.** In that mode the checks collect evidence and do not alert. Three to five recorded matches decide: if honest players stay
@@ -40,8 +43,8 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
 * **A server profile** adds what one server has: how to tell a lobby, a match and its end; teams; chat; commands; extras. The first one is Hypixel's, with
   everything there is today: match briefing, `/who`, `/wdr`, nicks and the denickers, party detectors, Fast Buy.
 * A page or setting that only works with a profile is shown only while it is active. No feature is lost.
-* Until then such settings say what they need. The number denicker and its Bordic key work only on Hypixel (its nicks, its Bed Wars messages, its lifetime
-  counters), in every version of Minecraft; the settings do not say so today.
+* Until then such settings say what they need: the number denicker and its Bordic key work only on Hypixel (its nicks, its Bed Wars messages, its lifetime
+  counters), in every version of Minecraft. (Done.)
 * "Run outside Hypixel" goes away: Vigil runs everywhere.
 * Which servers get a profile next is decided by what is played.
 
@@ -54,9 +57,10 @@ the server.
   Velocity, and gives several of the new checks their base. The largest gain here. (A server that is itself a 1.8 does not say it; what Hypixel sends to a newer
   game is to be looked up in a recording.)
 * **Compared with the others.** Servers change knockback and speed. If everyone on a server is pushed half as far, nobody there is cheating. Velocity and Speed
-  get a second look: is this player different from the rest?
+  get a second look: is this player different from the rest? **Both do since 1.0-dev.53**, for newer versions: Velocity once three others were hit there, Speed
+  and BHop's hop speed once three others have run there. That only ever makes a check more lenient.
 * **Recorded positions counted by time, not by number.** Velocity went wrong with that on slow computers (found on 2026-12-24); this is corrected in the
-  current roadmap, and the others are looked through.
+  current roadmap. The others were looked through on the same day: they go by time already.
 * **AutoClicker** for modern combat: not clicks a second, but how exactly each hit falls on the end of the pause.
 * **NoSlow and FastEat** by the item's own times, which the modern game knows.
 * Recordings of honest play for each set of rules, replayed with every change.
@@ -69,12 +73,12 @@ how evenly it happens.
 
 | Group | Check | What gives it away | Risk of accusing honest players |
 |---|---|---|---|
-| Blatant | Fly, ElytraFly, Jesus, Spider, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
-| | FastEat, FastBow | done before the item's time is over | Low |
-| Totems | AutoTotem | the next totem is in the hand within a tick or two, every time | Low |
-| Crystals | Crystal Aura | placing and breaking within a tick or two, evenly, without looking there | Low to medium |
+| Blatant | Fly, Jesus, Spider (**one check since 1.0-dev.53**, on trial); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
+| | FastEat, FastBow | done before the item's time is over. A modern server counts that time by itself, so this only works on a server that is a 1.8 | Low |
+| Totems | AutoTotem (**since 1.0-dev.53**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
+| Crystals | Crystal Aura (**since 1.0-dev.53**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them | Low |
 | | Anchor Aura | the same with respawn anchors | Medium |
-| Mace | AutoMace | changes to the mace in the tick of the hit and back, at every fall | Medium |
+| Mace | AutoMace (**since 1.0-dev.53**, on trial) | changes to the mace in the tick of the hit and back, at every fall | Medium |
 | | — Stun Slam | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
 | Shields | Shield Drain | shields are disabled far faster than anyone could | Medium |
@@ -84,15 +88,29 @@ how evenly it happens.
 | | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
 | Spear | Lunge Swap | the swap always takes exactly as long | **High**: a legitimate technique. Evidence only, and only the evenness counts |
 
+How it is built: 1.8.9 keeps exactly the checks it has. From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
+hand: how long it stays empty after a totem saved somebody, less their latency. The main hand is left out, because changing the slot looks the same there.
+AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
+Nuker compares the block that somebody breaks with where they look and with what is around it. It is of use with both sets of rules, most of all in
+Bed Wars; the same is known in 1.8.9, but nothing is added there without being asked for.
+Criticals looks whether the attacker's height changed at all around a critical hit, and stays silent where somebody else near the victim fell.
+FakeLag counts how often somebody on the move stands still and is then where they would have been: near opponents, and away from them. It speaks only
+where that comes in fights far more often than their own connection explains. In ten minutes of recorded play on Hypixel it happened three times, never
+near an opponent; that is little, so it is on trial like the rest.
+CrystalAura takes the server's word for who hurt whom with an explosion, and finds the one crystal near them that went away with it. It compares that
+crystal with where they looked, and with their latency at its best in the last minutes: nobody hits what they have not been shown yet. How evenly somebody
+places and breaks is left out, because fast clicking comes close to it. It says nothing where nobody was hurt, or where two crystals went away at once.
+Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
+
 Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.
 
 ## 5. New checks for 1.8 combat
 
 | Check | What gives it away | Risk |
 |---|---|---|
-| Criticals | critical hits without having jumped | Low |
-| Breaking beds through blocks | a bed breaks while its cover stands and nobody looks at it | Low to medium |
-| Blink, FakeLag | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same |
+| Criticals (**since 1.0-dev.53**, for newer versions, on trial) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
+| Breaking beds through blocks (**Nuker, since 1.0-dev.53**, for newer versions, on trial) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
+| Blink, FakeLag (**since 1.0-dev.53**, for newer versions, on trial) | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
 | Backtrack | hits on where the opponent was, more often than the connection explains | **High**. Evidence only |
 | AimAssist | as above | **High**. Evidence only |
 

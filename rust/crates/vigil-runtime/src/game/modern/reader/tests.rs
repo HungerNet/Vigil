@@ -66,6 +66,11 @@ fn world(naming: Naming) -> World {
         &[("number", V::I(900)), ("registered", V::Text("minecraft:netherite_sword".into()))],
     );
     let stack = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(sword))]);
+    let totem = java.add(
+        "net/minecraft/world/item/Item",
+        &[("number", V::I(901)), ("registered", V::Text("minecraft:totem_of_undying".into()))],
+    );
+    let totem = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(totem))]);
     // The hand holds a sword that reaches a little farther than it should; the other one uses something that hardly slows.
     let range = java.add(
         "net/minecraft/world/item/component/AttackRange",
@@ -100,6 +105,7 @@ fn world(naming: Naming) -> World {
         ("lerpYHeadRot", V::D(135.0)),
         ("lerpHeadSteps", V::I(2)),
         ("getMainHandItem", V::L(stack)),
+        ("getOffhandItem", V::L(totem)),
         ("getActiveEffects", V::L(java.list(&[effect(speed, 1), effect(weakness, 0)]))),
         ("getAttribute", V::L(speed_value)),
         ("hurtTime", V::I(9)),
@@ -145,6 +151,7 @@ fn world(naming: Naming) -> World {
         "net/minecraft/client/multiplayer/PlayerInfo",
         &[
             ("getLatency", V::I(48)),
+            ("getGameMode", V::L(java.add("net/minecraft/world/level/GameType", &[("isSurvival", V::Z(true))]))),
             ("getSkin", {
                 let path =
                     java.add("net/minecraft/resources/Identifier", &[("text", V::Text("minecraft:skins/1".into()))]);
@@ -247,7 +254,10 @@ fn a_frame_is_the_same_under_all_names() {
             assert_eq!(frame.players[1], quill, "{naming:?}");
             let (bodies, usual) = (reader.take_bodies(), body::of_1_8_9(me));
             assert_eq!(bodies.iter().map(|b| b.0).collect::<Vec<_>>(), [7, 42]);
-            let expected = Body { eye: 1.25, half_width: 0.25, height: 1.5, reach: 3.5, ..usual };
+            let totems = Totems { off_hand: true, ..Totems::default() };
+            let expected = Body { eye: 1.25, half_width: 0.25, height: 1.5, reach: 3.5, totems, ..usual };
+            assert_eq!((bodies[0].1.below, bodies[0].1.may_fly), (Below::Nothing, false));
+            assert_eq!(bodies[0].1.totems, Totems { off_hand_empty: true, ..Totems::default() });
             assert_eq!(bodies[1].1, expected, "{naming:?}");
             assert_eq!(*seen.borrow(), [["uuid-of-\u{a7}cQuill", "Quill", "uuid-of-\u{a7}cQuill", "the textures"]]);
             assert_eq!(reader.take_spawns(), [42]);
@@ -266,10 +276,17 @@ fn ticks_worlds_and_what_is_smoothed() {
         let mut reader = new_reader();
         assert!(sample(&mut reader, &w).is_some());
         assert!(sample(&mut reader, &w).is_none(), "the same tick");
+        assert_eq!(reader.attack_speed(), None, "this one says nothing about it");
+        let attacks = w.java.0.add(
+            "net/minecraft/world/entity/ai/attributes/AttributeInstance",
+            &[("getValue", V::D(1.6)), ("minecraft:sprinting", V::Z(false))],
+        );
+        w.java.0.set(w.me, "getAttribute", V::L(attacks));
         w.java.0.set(w.me, "tickCount", V::I(5));
         w.java.0.set(w.other, "lerpHeadSteps", V::I(0));
         let (frame, _) = sample(&mut reader, &w).unwrap();
         assert_eq!((frame.tick, frame.skipped_ticks, frame.players[1].yaw), (5, 3, 90.0), "the head has arrived");
+        assert_eq!(reader.attack_speed(), Some(1.6));
 
         // The last packet says something far from the player: a place it has left.
         w.java.0.set(w.other, "position", V::L(w.java.0.vec3([90.0, 65.0, 0.5])));
@@ -449,4 +466,216 @@ fn the_table_has_what_is_asked_for() {
             }
         }
     }
+}
+
+/// Around whom the marks of a critical hit fly, and not those of anything else.
+#[test]
+fn a_critical_hit_is_seen_on_whom_it_struck() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let java = &w.java.0;
+            let kind = |field: &str| java.add("java/lang/String", &[(&format!("static {field}"), V::Z(true))]);
+            let (critical, enchanted) = (kind("CRIT"), kind("ENCHANTED_HIT"));
+            let mut reader = new_reader();
+            let mut tick = 1;
+            let mut struck = |all: &[(Obj, Obj)]| {
+                let all: Vec<Obj> = all
+                    .iter()
+                    .map(|(who, what)| {
+                        let values = [("entity", V::L(*who)), ("particleType", V::L(*what))];
+                        java.add("net/minecraft/client/particle/TrackingEmitter", &values)
+                    })
+                    .collect();
+                let queue = ("trackingEmitters", V::L(java.list(&all)));
+                let engine = java.add("net/minecraft/client/particle/ParticleEngine", &[queue]);
+                java.set(w.mc, "particleEngine", V::L(engine));
+                tick += 1;
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                reader.take_bodies().into_iter().map(|b| b.1.critical).collect::<Vec<_>>()
+            };
+            assert_eq!(struck(&[]), [false, false], "{naming:?}");
+            assert_eq!(struck(&[(w.other, critical)]), [false, true], "{naming:?}");
+            assert_eq!(struck(&[(w.other, enchanted), (w.me, critical)]), [true, false], "{naming:?}");
+            assert_eq!(struck(&[(w.other, enchanted)]), [false, false], "{naming:?}");
+        }
+    });
+}
+
+/// Who blew up which end crystal, how old it was, and that nobody goes through the world while there are none in anybody's hand.
+#[test]
+fn a_crystal_that_explodes_has_somebody_who_did_it() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let java = &w.java.0;
+            let item = java.add(
+                "net/minecraft/world/item/Item",
+                &[("number", V::I(902)), ("registered", V::Text("minecraft:end_crystal".into()))],
+            );
+            let stack = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(item))]);
+            let crystal = |id: i32, x: f64, age: i32| {
+                let values =
+                    [("getId", V::I(id)), ("position", V::L(java.vec3([x, 65.0, 0.5]))), ("tickCount", V::I(age))];
+                java.add("net/minecraft/world/entity/boss/enderdragon/EndCrystal", &values)
+            };
+            let explosion = || {
+                let kind = V::L(java.text("explosion.player"));
+                java.add(
+                    "net/minecraft/world/damagesource/DamageSource",
+                    &[("getEntity", V::L(w.me)), ("getDirectEntity", V::L(Obj::NULL)), ("getMsgId", kind)],
+                )
+            };
+            let mut reader = new_reader();
+            let mut tick = 1;
+            // What is there now, and for how long the other one shows the last hit.
+            let mut blown = |there: &[Obj], hurt: i32| {
+                let all = [&[w.me, w.other], there].concat();
+                java.set(w.level, "entitiesForRendering", V::L(java.list(&all)));
+                java.set(w.other, "hurtTime", V::I(hurt));
+                if hurt == 9 {
+                    java.set(w.other, "getLastDamageSource", V::L(explosion()));
+                }
+                tick += 1;
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                reader.take_bodies().into_iter().map(|b| b.1.blew_up).collect::<Vec<_>>()
+            };
+            let (near, beside, far) = (crystal(500, 6.5, 0), crystal(501, 8.5, 3), crystal(502, 60.5, 9));
+            blown(&[near], 0);
+            assert_eq!(blown(&[], 9), [None, None], "{naming:?}: nobody has any, so nobody looked");
+            java.set(w.me, "getOffhandItem", V::L(stack));
+            (0..5).for_each(|_| assert_eq!(blown(&[], 0), [None, None]));
+
+            blown(&[near, far], 0);
+            blown(&[near, far], 0);
+            let ate = |x: i32, ticks: i32| [Some(Crystal { at: [x, 65, 0], ticks }), None];
+            assert_eq!(blown(&[], 9), ate(6, 2), "{naming:?}: the far one went away as well");
+            // The same hit is shown for a while; what explodes meanwhile may be anybody's.
+            assert_eq!(blown(&[beside], 8), [None, None], "{naming:?}");
+            assert_eq!(blown(&[], 7), [None, None], "{naming:?}");
+            (0..5).for_each(|_| assert_eq!(blown(&[beside], 0), [None, None]));
+            // It was there before anybody looked. The news of the hit comes a tick later.
+            assert_eq!(blown(&[], 0), [None, None], "{naming:?}");
+            assert_eq!(blown(&[], 9), ate(8, 8), "{naming:?}");
+            (0..5).for_each(|_| assert_eq!(blown(&[near, beside], 0), [None, None]));
+            assert_eq!(blown(&[], 9), [None, None], "{naming:?}: one of two");
+            java.set(w.other, "getLastDamageSource", V::L(Obj::NULL));
+        }
+    });
+}
+
+/// Who breaks which block, and whether anybody could see it: here a bed of two halves, with wool around it.
+#[test]
+fn a_block_that_is_broken_has_somebody_who_breaks_it() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let java = &w.java.0;
+            let place = |[x, y, z]: [i32; 3]| format!("{:?} {:?} {:?}", Some(V::I(x)), Some(V::I(y)), Some(V::I(z)));
+            let put = |at: [i32; 3], number: i32, name: &str| {
+                let registered = V::Text(format!("minecraft:{name}"));
+                let block = java.add(
+                    "net/minecraft/world/level/block/Block",
+                    &[("number", V::I(number)), ("registered", registered)],
+                );
+                let solid = V::Z(name == "red_wool");
+                let state = java.add(
+                    "net/minecraft/world/level/block/state/BlockState",
+                    &[("getBlock", V::L(block)), ("blocksMotion", solid)],
+                );
+                java.set(w.level, &place(at), V::L(state));
+            };
+            put([30, 64, 0], 9, "red_bed");
+            put([31, 64, 0], 9, "red_bed");
+            let cover = [[29, 64, 0], [30, 64, 1], [30, 64, -1], [30, 65, 0], [30, 63, 0], [32, 64, 0]];
+            let cover = cover.into_iter().chain([[31, 64, 1], [31, 64, -1], [31, 65, 0], [31, 63, 0]]);
+            cover.for_each(|at| put(at, 2, "red_wool"));
+
+            let mut reader = new_reader();
+            let mut tick = 1;
+            let mut mined = |all: &[(i32, [i32; 3], i32)]| {
+                let all: Vec<Obj> = all
+                    .iter()
+                    .map(|(who, [x, y, z], stage)| {
+                        let at = [("getX", V::I(*x)), ("getY", V::I(*y)), ("getZ", V::I(*z))];
+                        let at = java.add("net/minecraft/core/BlockPos", &at);
+                        java.add(
+                            "net/minecraft/server/level/BlockDestructionProgress",
+                            &[("getId", V::I(*who)), ("getPos", V::L(at)), ("getProgress", V::I(*stage))],
+                        )
+                    })
+                    .collect();
+                let map = java.add("it/unimi/dsi/fastutil/ints/Int2ObjectMap", &[("values", V::L(java.list(&all)))]);
+                if naming.game() < Game::V26_2 {
+                    let renderer =
+                        java.add("net/minecraft/client/renderer/LevelRenderer", &[("destroyingBlocks", V::L(map))]);
+                    java.set(w.mc, "levelRenderer", V::L(renderer));
+                } else {
+                    java.set(w.level, "destroyingBlocks", V::L(map));
+                }
+                tick += 1;
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                reader.take_bodies().into_iter().map(|b| b.1.mining).collect::<Vec<_>>()
+            };
+            assert_eq!(mined(&[]), [None, None], "{naming:?}");
+            let bed = |stage, enclosed| Some(Mining { at: [31, 64, 0], stage, enclosed });
+            assert_eq!(mined(&[(42, [31, 64, 0], 3), (99, [0, 0, 0], 1)]), [None, bed(3, true)], "{naming:?}");
+            // Somebody opens the other half: then this one can be reached as well.
+            put([29, 64, 0], 0, "air");
+            assert_eq!(mined(&[(42, [31, 64, 0], 3)]), [None, bed(3, true)], "{naming:?}: no more broken than before");
+            assert_eq!(mined(&[(42, [31, 64, 0], 4)]), [None, bed(4, false)], "{naming:?}");
+            // Wool under the bed is on its own.
+            let wool = Some(Mining { at: [30, 63, 0], stage: 0, enclosed: false });
+            assert_eq!(mined(&[(42, [30, 63, 0], 0)]), [None, wool], "{naming:?}");
+            assert_eq!(mined(&[(42, [31, 64, 0], 12)]), [None, None], "{naming:?}: no stage that there is");
+        }
+    });
+}
+
+/// Who hit whom: the server says it with each hit since 1.19.4.
+#[test]
+fn a_hit_says_who_it_was() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let java = &w.java.0;
+            let zombie = java.add("net/minecraft/world/entity/LivingEntity", &[("getId", V::I(99))]);
+            let mut reader = new_reader();
+            let mut tick = 1;
+            let mut hurt = |time: i32, kind: &str, by: Obj, with: Obj| {
+                let damage = java.add(
+                    "net/minecraft/world/damagesource/DamageSource",
+                    &[("getEntity", V::L(by)), ("getDirectEntity", V::L(with)), ("getMsgId", V::L(java.text(kind)))],
+                );
+                java.set(w.other, "getLastDamageSource", V::L(damage));
+                java.set(w.other, "hurtTime", V::I(time));
+                tick += 1;
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                let body = reader.take_bodies()[1].1;
+                assert_eq!(body.smashed, kind == "mace_smash", "{kind}");
+                body.hurt_by
+            };
+            for (kind, by, with, said) in [
+                ("player", w.me, w.me, HurtBy::Melee(7)),
+                ("mace_smash", w.me, w.me, HurtBy::Melee(7)),
+                ("spear", w.me, w.me, HurtBy::Melee(7)),
+                ("player", zombie, zombie, HurtBy::Melee(99)),
+                ("arrow", w.me, zombie, HurtBy::NoMelee),
+                ("thorns", w.me, w.me, HurtBy::NoMelee),
+                ("fall", Obj::NULL, Obj::NULL, HurtBy::NoMelee),
+                // Hit by somebody whom the game does not have.
+                ("player", Obj::NULL, Obj::NULL, HurtBy::NoMelee),
+                // What an older server's hits become on their way.
+                ("generic", Obj::NULL, Obj::NULL, HurtBy::Unsaid),
+            ] {
+                assert_eq!(hurt(9, kind, by, with), said, "{naming:?}: {kind}");
+            }
+            assert_eq!(hurt(4, "player", w.me, w.me), HurtBy::Unsaid, "{naming:?}: long ago");
+            java.set(w.other, "getLastDamageSource", V::L(Obj::NULL));
+        }
+    });
 }
