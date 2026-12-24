@@ -3,8 +3,8 @@
 Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 to X4 are done, and X5 for Linux: Vigil
 plays in the real 26.1.2 and 26.4.1 on Linux (GitHub's computer, a virtual screen, no graphics card), loaded by the test's Java. As a mod it plays there with Fabric too.
 
-**Decided on 2026-12-23: on Linux and macOS there is only the Vigil mod, no injection** for now. Java's own attach mechanism would be a way to injection
-there, if that changes.
+**Decided on 2026-12-23: on Linux and macOS there is only the Vigil mod, no injection** for now. How it could come later is in
+[INJECT_LINUX_MACOS.md](INJECT_LINUX_MACOS.md): begun, not released.
 
 ## The idea
 
@@ -53,7 +53,7 @@ On macOS nobody has tried 1.8.9; Vigil says there that it needs a later version.
 
 ## What it does not give
 
-* **No Lunar Client, no Vanilla**: nothing can be loaded into them without a mod loader. Java's "attach" interface could, and a later Java forbids it.
+* **No Lunar Client, no Vanilla**: the mod needs a mod loader. [INJECT_LINUX_MACOS.md](INJECT_LINUX_MACOS.md) is the plan for them.
 * **No Vigil.exe**: nothing to install. The mod is the whole program.
 
 ## How big it is
