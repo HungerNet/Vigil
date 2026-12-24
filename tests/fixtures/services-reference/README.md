@@ -2,7 +2,7 @@
 
 What the C++ utilities and identity service produced on the generated sessions, recorded from the
 last build that had them — **1.0-dev.23 (`31e2d00`)** — before they were removed
-([P7A_COMPLETION_PLAN.md](../../../P7A_COMPLETION_PLAN.md) §3.3, [docs/VALIDATION.md](../../../docs/VALIDATION.md) §13).
+([P7A_COMPLETION_PLAN.md](../../../docs/history/P7A_COMPLETION_PLAN.md) §3.3, [docs/VALIDATION.md](../../../docs/VALIDATION.md) §13).
 Every build compares the Rust services with it, as `engine-reference` does for the engine.
 
 | File | Recorded from | Compared by |

@@ -1,6 +1,6 @@
 # Technical debt report
 
-Last reviewed at P10's port (after 1.0-dev.35: the platform is Rust, no C++ is left in the product). Long-term direction: [RUST_PLAN.md](../RUST_PLAN.md). Entries that the removals of P1–P9 settled are in
+Last reviewed at P10's port (after 1.0-dev.35: the platform is Rust, no C++ is left in the product). Long-term direction: [RUST_PLAN.md](history/RUST_PLAN.md). Entries that the removals of P1–P9 settled are in
 this file's git history (the last version with all of them is at `227451b`) and in the phase reports.
 
 ## Known defects

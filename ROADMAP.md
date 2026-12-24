@@ -1,6 +1,6 @@
 # Vigil roadmap: after the Rust migration
 
-What comes after [RUST_PLAN.md](RUST_PLAN.md) (P1 to P10), in which order and why. Written 2026-12-22, while 1.0-dev.36 is being
+What comes after [RUST_PLAN.md](docs/history/RUST_PLAN.md) (P1 to P10), in which order and why. Written 2026-12-22, while 1.0-dev.36 is being
 tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a plan of its own before its code. What follows after it: [FUTURE_ROADMAP.md](FUTURE_ROADMAP.md).
 
 ## 1. Goals

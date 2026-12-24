@@ -292,7 +292,7 @@ pass.
 ## 14. The UI toolkit (RUST_PLAN P7B)
 
 `rust/crates/vigil-ui` is the C++ UI toolkit (`src/ui`: `gfx`, `font`, `theme`, `icons`, `anim`/`motion`,
-`sound`, `widgets`) ported expression for expression ([P7B_PLAN.md](../P7B_PLAN.md)). It issues the same
+`sound`, `widgets`) ported expression for expression ([P7B_PLAN.md](history/P7B_PLAN.md)). It issues the same
 OpenGL 1.x calls with the same values in the same order, so on the same driver it draws the same
 pixels — and that is what is checked, with **no tolerance**. Since P7C it is linked into `Vigil.dll`
 under the Rust interface (§15), without its embedded fonts. **Since P7C-1** the C++ `widgets` and
@@ -337,9 +337,9 @@ became one band and small dots eight corners, which moves edges by a fraction of
 
 `rust/crates/vigil-app` is the C++ interface (`src/ui`: the pages, the HUD, onboarding, the shell,
 search, records, the suspicion language) ported expression for expression onto `vigil-ui`
-([P7C_PLAN.md](../P7C_PLAN.md), [report](RUST_P7C_REPORT.md)). It drives `Vigil.dll` (ABI 6). **Since
-P7C-1 it is Vigil's only interface** ([P7C_COMPLETION_PLAN.md](../P7C_COMPLETION_PLAN.md),
-[report](RUST_P7C_COMPLETION_REPORT.md)): the C++ interface, its fallback (`diagnostics.cppUi`) and
+([P7C_PLAN.md](history/P7C_PLAN.md), [report](history/RUST_P7C_REPORT.md)). It drives `Vigil.dll` (ABI 6). **Since
+P7C-1 it is Vigil's only interface** ([P7C_COMPLETION_PLAN.md](history/P7C_COMPLETION_PLAN.md),
+[report](history/RUST_P7C_COMPLETION_REPORT.md)): the C++ interface, its fallback (`diagnostics.cppUi`) and
 the take-over were removed, and every instrument that compared the two interfaces now compares the
 Rust interface with the C++ interface's **frozen references** (`tests/fixtures/ui-reference/`),
 recorded from 1.0-dev.28 before anything was removed, each freeze checked (C++ = Rust at freeze time;
@@ -382,10 +382,10 @@ cost per capture, and `runtime_perf` (§17) bounds the frame's.
 
 `rust/crates/vigil-launcher` is `Vigil.exe`: the C++ launcher (`src/platform/launcher*.cpp` and the
 launcher's half of `runtime_guard.cpp`) ported expression for expression, its window drawn by `vigil-ui`
-([P8_PLAN.md](../P8_PLAN.md)). CMake compiles its resources (`assets/launcher.rc`: icon, fonts, manifest,
+([P8_PLAN.md](history/P8_PLAN.md)). CMake compiles its resources (`assets/launcher.rc`: icon, fonts, manifest,
 version information; the generated `301 RCDATA` line: `Vigil.dll`) and cargo links them in
 (`build.rs`, profile `launcher`); the result is copied to `build/<config>/Vigil.exe`, so every script that
-names that path is unchanged. **Since the P8 completion** ([P8_COMPLETION_PLAN.md](../P8_COMPLETION_PLAN.md);
+names that path is unchanged. **Since the P8 completion** ([P8_COMPLETION_PLAN.md](history/P8_COMPLETION_PLAN.md);
 L13 passed on 1.0-dev.31) the C++ launcher and its harness are gone: every instrument compares the Rust
 launcher with the references frozen from the C++ launcher, and `--cpp-dir` brings the C++ side back from
 a build of 1.0-dev.31 (commit 882a1ce) when one is wanted.
@@ -437,8 +437,8 @@ products, a game run as administrator (`OpenProcess` denied: not reproducible of
 
 ## 17. The game runtime (RUST_PLAN P9)
 
-`rust/crates/vigil-runtime` is the game runtime, ported from C++ ([P9_PLAN.md](../P9_PLAN.md) §4, §6;
-[report](RUST_P9_REPORT.md), [completion report](RUST_P9_COMPLETION_REPORT.md)). It drives since 1.0-dev.34, and
+`rust/crates/vigil-runtime` is the game runtime, ported from C++ ([P9_PLAN.md](history/P9_PLAN.md) §4, §6;
+[report](history/RUST_P9_REPORT.md), [completion report](history/RUST_P9_COMPLETION_REPORT.md)). It drives since 1.0-dev.34, and
 since 1.0-dev.35 it is the only one. What the C++ runtime did in the probe game is frozen: its tapes
 (`tests/fixtures/runtime-reference`), the game's events (`tests/probe-game/expected`), its text, log, transport
 answers, world-pass pixels and cost (`tests/fixtures/runtime`).
@@ -512,7 +512,7 @@ difference call by call.
 ## 18. The platform (RUST_PLAN P10)
 
 `rust/crates/vigil-platform` is what `Vigil.dll` does before and around the runtime: the thread `DllMain` starts, the window
-search and the two hooks. It is ported from C++ ([P10_PLAN.md](../P10_PLAN.md), [report](RUST_P10_REPORT.md)); the last commit with
+search and the two hooks. It is ported from C++ ([P10_PLAN.md](history/P10_PLAN.md), [report](history/RUST_P10_REPORT.md)); the last commit with
 the C++ code is `2d150be`.
 
 | Instrument | Where | Proves |

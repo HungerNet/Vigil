@@ -131,7 +131,7 @@ python tools\ci\runtime_parity.py probe --dll build\Release\Vigil.dll --host bui
 Vigil is a Rust program: `Vigil.exe`, the launcher, and `Vigil.dll`, which runs in the game. The DLL is a small
 platform layer (its entry, the `SwapBuffers` and window hooks, the version handshake) and the game runtime over it, with
 the detection engine, the utilities and identity tools, and the interface. Each part replaced a C++ one that was removed
-([RUST_PLAN.md](RUST_PLAN.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
+([RUST_PLAN.md](docs/history/RUST_PLAN.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
 and `tests/probe-game/expected`, and CTest compares with it on every build
 ([docs/VALIDATION.md](docs/VALIDATION.md)). The tests that draw are skipped without OpenGL framebuffer
 objects, the probe game without a JDK.
@@ -165,32 +165,13 @@ docs/            architecture, validation, release process, audits and reports
 
 ## Documentation
 
-**Current:** [Roadmap](ROADMAP.md) · [Plan](PLAN.md) · [Final report](docs/FINAL_REPORT.md) ·
-[Architecture](docs/ARCHITECTURE.md) · [Validation](docs/VALIDATION.md) ·
-[Live validation](docs/LIVE_VALIDATION.md) · [Release process](docs/RELEASE_PROCESS.md) ·
-[Rust plan](RUST_PLAN.md) ([P1](P1_PLAN.md), [P2](P2_PLAN.md), [report](docs/RUST_P1_P2_REPORT.md);
-[P3](P3_PLAN.md), [P3A](P3A_PLAN.md), [report](docs/RUST_P3A_REPORT.md);
-[P3B](P3B_PLAN.md), [report](docs/RUST_P3B_REPORT.md);
-[P4](P4_PLAN.md), [report](docs/RUST_P4_REPORT.md); [P5](P5_PLAN.md), [report](docs/RUST_P5_REPORT.md);
-[P5 completion](P5_COMPLETION_PLAN.md), [report](docs/RUST_P5_COMPLETION_REPORT.md); [P6](P6_PLAN.md), [report](docs/RUST_P6_REPORT.md);
-[P7](P7_PLAN.md), [P7A report](docs/RUST_P7A_REPORT.md);
-[P7A completion](P7A_COMPLETION_PLAN.md), [report](docs/RUST_P7A_COMPLETION_REPORT.md);
-[P7B](P7B_PLAN.md), [report](docs/RUST_P7B_REPORT.md);
-[P7C](P7C_PLAN.md), [report](docs/RUST_P7C_REPORT.md);
-[P7C completion](P7C_COMPLETION_PLAN.md), [report](docs/RUST_P7C_COMPLETION_REPORT.md);
-[P7D](P7D_PLAN.md), [report](docs/RUST_P7D_REPORT.md);
-[P7D completion](P7D_COMPLETION_PLAN.md), [report](docs/RUST_P7D_COMPLETION_REPORT.md);
-[P8](P8_PLAN.md), [report](docs/RUST_P8_REPORT.md);
-[P8 completion](P8_COMPLETION_PLAN.md), [report](docs/RUST_P8_COMPLETION_REPORT.md);
-[P9](P9_PLAN.md), [report](docs/RUST_P9_REPORT.md);
-[P9 completion](P9_COMPLETION_PLAN.md), [report](docs/RUST_P9_COMPLETION_REPORT.md)) ·
-[Tech debt](docs/TECH_DEBT.md)
+**For players:** [What works where](docs/COMPATIBILITY.md) · [Privacy](docs/PRIVACY.md) · [Trust audit](docs/TRUST_AUDIT.md) · [Code signing](docs/CODE_SIGNING.md)
 
-**Design and earlier passes:** [Quality report](docs/QUALITY_REPORT.md) ·
-[Polish report](docs/POLISH_REPORT.md) · [Trust audit](docs/TRUST_AUDIT.md) ·
-[Detection framework](docs/DETECTION_FRAMEWORK.md) · [Detection redesign](docs/DETECTION_REDESIGN.md) ·
-[UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md) · [Plans](docs/history/) ·
-[2.0 implementation summary](docs/IMPLEMENTATION_SUMMARY.md)
+**How it works:** [Architecture](docs/ARCHITECTURE.md) · [Detection framework](docs/DETECTION_FRAMEWORK.md) · [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md)
+
+**How it is checked:** [Validation](docs/VALIDATION.md) · [Live validation](docs/LIVE_VALIDATION.md) · [Release process](docs/RELEASE_PROCESS.md) · [Tech debt](docs/TECH_DEBT.md)
+
+**Where it goes:** [Roadmap](ROADMAP.md) · [after that](FUTURE_ROADMAP.md) · [plans](docs/plans/) · [finished plans and reports](docs/history/README.md)
 
 ## License
 

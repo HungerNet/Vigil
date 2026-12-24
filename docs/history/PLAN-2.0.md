@@ -2,7 +2,7 @@
 
 > Status: **phases 0–9 implemented.** This plan was written before any code changed; the
 > outcome, QA results and the in-game validation checklist are in
-> [`docs/IMPLEMENTATION_SUMMARY.md`](../IMPLEMENTATION_SUMMARY.md). Companion reports live in
+> [`docs/history/IMPLEMENTATION_SUMMARY.md`](IMPLEMENTATION_SUMMARY.md). Companion reports live in
 > [`docs/`](../).
 
 ---
@@ -291,7 +291,7 @@ settings with presets (Relaxed / Balanced / Strict).
 | **FlatScaff (ScaffoldB)** | Keep | Ported; thresholds exposed. |
 
 New checks: **AutoClicker, Reach, Speed, Velocity**. Redesign details:
-[`docs/DETECTION_REDESIGN.md`](../DETECTION_REDESIGN.md).
+[`docs/history/DETECTION_REDESIGN.md`](DETECTION_REDESIGN.md).
 
 ### 5.1 New/redesigned check designs (summary)
 

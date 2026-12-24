@@ -19,7 +19,7 @@ sees changes in any of them.
 
 | | Part | Proof that nothing changed | Risk |
 |---|---|---|---|
-| T1 | Finished plans and reports to `docs/history`, with an index; references follow by a script | Links are checked (`tools/ci`); the built files are the same bytes but for the version | none |
+| T1 | **Done 2026-12-24**: finished plans and reports to [`docs/history`](../history/README.md), with an index; references follow by a script | Links are checked (`tools/ci`); the built files are the same bytes but for the version | none |
 | T2 | Comments that name a plan's paragraph say the reason itself; the paragraph's number goes. File by file, only comments | The compiler's output is the same bytes | none |
 | T3 | **Done 2026-12-24**: `vigil-ffi` goes (below) | Tapes, old and new | the largest |
 | T4 | The five large files by what they do: a page's parts, a widget's kinds | Pictures of every page, the tapes | small |

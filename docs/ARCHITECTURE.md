@@ -3,7 +3,7 @@
 For developers working on Vigil. How the pieces fit, where data flows, which thread owns what,
 what is persisted, and which boundaries must not be crossed. Testing is in
 [VALIDATION.md](VALIDATION.md); releases in [RELEASE_PROCESS.md](RELEASE_PROCESS.md); the
-long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
+long-term Rust plan in [../RUST_PLAN.md](history/RUST_PLAN.md).
 
 ## 1. Shape
 
@@ -21,7 +21,7 @@ long-term Rust plan in [../RUST_PLAN.md](../RUST_PLAN.md).
 ```
 
 Both products are Rust, and cargo links both. The C++ engine, services, interface, launcher, runtime and platform
-were replaced one after the other and removed ([RUST_PLAN.md](../RUST_PLAN.md)); what they did is kept as frozen
+were replaced one after the other and removed ([RUST_PLAN.md](history/RUST_PLAN.md)); what they did is kept as frozen
 references that every build is compared with ([VALIDATION.md](VALIDATION.md)). The comments in the Rust code name the
 C++ file each part was ported from; those files are in the git history (the last commit with the C++ runtime is
 `227451b`, with the C++ platform `2d150be`).

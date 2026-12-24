@@ -3,7 +3,7 @@
 What the C++ game runtime did in the probe game, call by call: every JNI call, component call, clock, window
 call, file and log line, in order and with its values. Recorded from a fresh copy of **`4599a66`**, whose C++
 runtime is 1.0-dev.33's, unchanged. There each of these runs gave its expected events, passed the tape's own
-checks and replayed strictly ([P9_PLAN.md](../../../P9_PLAN.md) §4.2, [docs/VALIDATION.md](../../../docs/VALIDATION.md)
+checks and replayed strictly ([P9_PLAN.md](../../../docs/history/P9_PLAN.md) §4.2, [docs/VALIDATION.md](../../../docs/VALIDATION.md)
 §17). The C++ runtime was removed after 1.0-dev.34; the last commit that has it is `227451b`.
 
 | File | What |

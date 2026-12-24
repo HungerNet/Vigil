@@ -2,7 +2,7 @@
 
 Vigil's detection engine was written in C++ first and ported to Rust (RUST_PLAN.md P3–P5); the
 Rust engine was proven byte-identical to it on every build. When the C++ engine was removed
-(P5 completion, [P5_COMPLETION_PLAN.md](../../../P5_COMPLETION_PLAN.md) §3.3), its outputs on the
+(P5 completion, [P5_COMPLETION_PLAN.md](../../../docs/history/P5_COMPLETION_PLAN.md) §3.3), its outputs on the
 offline instruments were recorded here, so that every comparison that used to run against a live
 C++ engine still runs — against what the C++ engine said.
 
