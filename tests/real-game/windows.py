@@ -118,6 +118,13 @@ def game_window(process: int) -> int:
     return found[0]
 
 
+def size(window: int) -> tuple[int, int]:
+    """Of what the game draws in."""
+    r = w.RECT()
+    user.GetClientRect(w.HWND(window), ctypes.byref(r))
+    return r.right, r.bottom
+
+
 def picture(window: int, path: Path) -> None:
     """Of that window only, also when others cover it."""
     area = w.RECT()

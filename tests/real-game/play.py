@@ -267,6 +267,20 @@ class Play:
             if screen == "screen none":
                 break
         self.check(screen == "screen none", f"Escape closes it ({screen})")
+        if hasattr(windows, "size"):
+            self.open_menu()
+            sizes = [windows.size(window)]
+            for _ in range(4):  # (Fullscreen and back, twice: the first time was never the hard one.)
+                windows.key(window, 0x7A)
+                time.sleep(2.5)
+                sizes.append(windows.size(self.one.window()))
+            right = sizes[0] == sizes[2] == sizes[4] and sizes[1] == sizes[3] != sizes[0]
+            self.check(right, f"F11 with the menu open changes the window each time ({', '.join(f'{x} x {y}' for x, y in sizes)})")
+            for _ in range(3):
+                windows.key(self.one.window(), 0x1B)
+                time.sleep(0.6)
+                if self.one.ask("screen", "screen") == "screen none":
+                    break
         if by_key:
             # Entered in the chat, where Vigil has its own in place of the game's: no server sees it.
             self.one.order("chat /vigil")
