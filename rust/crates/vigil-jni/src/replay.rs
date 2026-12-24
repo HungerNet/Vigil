@@ -1,7 +1,7 @@
 //! The replay JNI (P9_PLAN.md §4.2): a `Jni` that answers every call from a tape. Each call becomes an
 //! outward `jni` call of the replay session (`Exchange`): the session compares the call and its arguments
 //! with the tape's next record on this thread, and returns the tape's answer. Handles are tape
-//! identities dressed as addresses (`id << 3`), so the runtime passes them back unchanged.
+//! identities dressed as addresses (`MARK | id << 3`), so the runtime passes them back unchanged.
 
 use crate::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
 use crate::ops::jni as op;
@@ -11,11 +11,15 @@ use std::ffi::CStr;
 
 pub use crate::session::Exchange;
 
+/// Part of every object's address: no window has a number like this, so a window that is named in a log line is not taken for an object.
+const MARK: usize = 1 << 46;
+
 pub fn obj_of(id: u64) -> Obj {
-    if id != 0 {
-        ISSUED.with(|i| i.borrow_mut().insert(id));
+    if id == 0 {
+        return Obj(0);
     }
-    Obj((id as usize) << 3)
+    ISSUED.with(|i| i.borrow_mut().insert(id));
+    Obj(MARK | (id as usize) << 3)
 }
 
 thread_local! {
@@ -26,11 +30,11 @@ thread_local! {
 /// The identity of `ptr` when it is a reference the replay environment handed out (a log line that
 /// prints a reference names it so: [`crate::record::pointer_names`]).
 pub fn issued(ptr: u64) -> Option<u64> {
-    let id = ptr >> 3;
-    (ptr & 7 == 0 && id != 0 && ISSUED.with(|i| i.borrow().contains(&id))).then_some(id)
+    let id = id_of(Obj(ptr as usize));
+    (ptr as usize & MARK != 0 && ptr & 7 == 0 && id != 0 && ISSUED.with(|i| i.borrow().contains(&id))).then_some(id)
 }
 pub fn id_of(o: Obj) -> u64 {
-    (o.0 >> 3) as u64
+    ((o.0 & !MARK) >> 3) as u64
 }
 
 /// The tape's value for a handle the runtime passes.
@@ -246,5 +250,21 @@ impl Jni for ReplayJni<'_> {
     }
     fn pop_local_frame(&self, result: Obj) -> Obj {
         self.obj(op::POP_LOCAL_FRAME, vec![obj_value(result)])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_object_is_known_by_its_address_and_a_window_is_no_object() {
+        for id in [1, 49_156, 1 << 40] {
+            let o = obj_of(id);
+            assert_eq!((id_of(o), issued(o.0 as u64)), (id, Some(id)));
+            assert_eq!(issued(id << 3), None, "a window of that number");
+        }
+        assert_eq!((obj_of(0).0, id_of(Obj(0)), issued(0)), (0, 0, None));
+        assert_eq!(issued((MARK | 7 << 3) as u64), None, "never handed out");
     }
 }
