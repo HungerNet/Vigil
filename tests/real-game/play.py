@@ -457,6 +457,13 @@ class Play:
         time.sleep(0.5)
         self.report(name, f"{times} hits with a mace {'that is in the hand for a while' if by_hand else 'that nobody sees'}", wanted)
 
+    def crystals(self) -> None:
+        """Dev2 has end crystals, on ground that carries them and that they do not break; their explosions move nobody and kill nobody."""
+        self.floor("obsidian", 2)
+        # (Nobody is hurt by an explosion where it is peaceful, and then the server has nothing to say.)
+        self.commands(*(f"attribute {who} minecraft:explosion_knockback_resistance base set 1" for who in ("Dev1", "Dev2")),
+                      "difficulty easy", "effect give @a minecraft:resistance infinite 3 true", "item replace entity Dev2 weapon.mainhand with minecraft:end_crystal 64")
+
     def step(self, text: str) -> None:
         word, _, rest = text.partition(" ")
         if word == "floor":
@@ -558,10 +565,7 @@ class Play:
             answer = self.two.ask(f"bot {bot} 9", "bot", 60)
             time.sleep(0.5)
             self.report(name, answer, wanted)
-        self.floor("obsidian", 2)
-        # (Nobody is hurt by an explosion where it is peaceful, and then the server has nothing to say.)
-        self.commands(*(f"attribute {who} minecraft:explosion_knockback_resistance base set 1" for who in ("Dev1", "Dev2")),
-                      "difficulty easy", "effect give @a minecraft:resistance infinite 3 true", "item replace entity Dev2 weapon.mainhand with minecraft:end_crystal 64")
+        self.crystals()
         for name, bot, wanted in [("crystals", "crystals", None), ("crystals without looking", "crystalaura", "crystalaura")]:
             self.place(5)
             self.journal()
@@ -610,6 +614,9 @@ class Play:
             self.two.ask("bot free 10 turn=1.6 hold=up,sprint pulse=jump:24:48", "bot", 60)
             self.place(6)
             self.two.ask("bot speed 8", "bot", 60)
+            self.crystals()
+            self.place(5)
+            self.two.ask("bot crystals 8", "bot", 60)
             self.open_menu()
             windows.click(window, 732, 48)
             windows.text(window, "reach")
@@ -652,6 +659,10 @@ class Play:
                 client.process.kill()
         self.check("Vigil" in screen, "the menu was open then")
         self.check("Vigil stopped" in self.log("vigil.log"), "Vigil stops with the game")
+        # (It is one match for Vigil from the beginning to the end.)
+        matches = [[json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] for p in (self.one.data / "traces").glob("match-*.vtrace")]
+        self.check(len(matches) == 1 and len(matches[0]) > 400 and matches[0][0]["kind"] == "vigil-trace" and "pl" in matches[0][-1],
+                   f"the match was recorded ({', '.join(f'{len(m) - 1} ticks' for m in matches) or 'no recording'})")
         crashed = [p for c in (self.one, self.two) for p in [*c.home.glob("hs_err*"), *c.home.glob("crash-reports/*")]]
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
         bad = [x for x in self.log("runtime.log").splitlines() if "took" in x or "texture of Vigil's" in x or "cannot be seen" in x]
@@ -709,6 +720,7 @@ def main() -> int:
     mark.touch()
     subprocess.run([args.javac, "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
+                "data.recordMatches": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura")}}
