@@ -65,9 +65,9 @@ pub fn page_icon(p: Page) -> Icon {
     }
 }
 
-/// How many checks run, and how many of those only collect evidence because they are on trial in this version.
+/// How many checks run (one that has nothing to judge here does not), and how many of those only collect evidence because they are on trial in this version.
 pub fn checks_running(e: &Engine, c: &EngineConfig) -> (usize, usize) {
-    let on = (0..e.checks().len()).filter(|&i| e.checks()[i].base.enabled(c));
+    let on = (0..e.checks().len()).filter(|&i| e.checks()[i].base.runs(c));
     on.fold((0, 0), |(on, trial), i| (on + 1, trial + usize::from(e.only_collects(i))))
 }
 
@@ -78,6 +78,13 @@ pub fn check_icon(id: &str) -> Icon {
         "autoclicker" => Icon::AutoClicker,
         "velocity" => Icon::Velocity,
         "autoblock" => Icon::AutoBlock,
+        "autototem" => Icon::Shield,
+        "fly" => Icon::TrendUp,
+        "automace" => Icon::Bolt,
+        "nuker" => Icon::Layers,
+        "fakelag" => Icon::Pulse,
+        "criticals" => Icon::Spark,
+        "crystalaura" => Icon::Target,
         "speed" => Icon::Speed,
         "bhop" => Icon::BHop,
         "noslow" => Icon::NoSlow,

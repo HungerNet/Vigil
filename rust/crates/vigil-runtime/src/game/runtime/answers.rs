@@ -13,7 +13,7 @@ use crate::services::{DriverState, ServicesDriver};
 use crate::ui_host::{Host, build_id, version};
 use std::path::PathBuf;
 use vigil_app::host::{EngineInfo, FaceTexture, HostState, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo};
-use vigil_detection::rules::Game;
+use vigil_detection::rules::{Combat, Game};
 use vigil_formats::trace::TraceHeader;
 
 fn host_state_of(e: EngineState) -> HostState {
@@ -111,6 +111,9 @@ impl Host for Core {
             ];
         }
         st.hypixel = self.hypixel;
+        if crate::names::is_modern() {
+            (st.combat, st.combat_why) = (self.combat.in_short(), self.combat.why().into());
+        }
         st.server = text(&self.server_host);
         st.chat_reader = self.chat.available();
         st.chat_lines = self.chat.lines_read();
@@ -196,6 +199,7 @@ impl Host for Core {
                 Game::V1_8_9 => Vec::new(),
                 other => other.version().into(),
             },
+            modern_combat: self.combat.rules() == Combat::Modern,
             ..TraceHeader::default()
         };
         if !self.trace.start(&path, &header) {

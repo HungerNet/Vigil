@@ -17,6 +17,7 @@ net/minecraft/client/Minecraft
   getDeltaTracker ()Lnet/minecraft/client/DeltaTracker;
   getSoundManager ()Lnet/minecraft/client/sounds/SoundManager;
   getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager;
+  levelRenderer Lnet/minecraft/client/renderer/LevelRenderer;
   getWindow ()Lcom/mojang/blaze3d/platform/Window;
 net/minecraft/util/thread/BlockableEventLoop
   execute (Ljava/lang/Runnable;)V
@@ -82,6 +83,7 @@ net/minecraft/world/entity/Pose
   id ()I
 net/minecraft/world/entity/LivingEntity
   hurtTime I
+  getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource;
   swinging Z
   swingTime I
   yHeadRot F
@@ -97,6 +99,7 @@ net/minecraft/world/entity/LivingEntity
   isBlocking ()Z
   getUseItem ()Lnet/minecraft/world/item/ItemStack;
   getMainHandItem ()Lnet/minecraft/world/item/ItemStack;
+  getOffhandItem ()Lnet/minecraft/world/item/ItemStack;
   entityAttackRange ()Lnet/minecraft/world/item/component/AttackRange;
   getActiveEffects ()Ljava/util/Collection;
   getAttribute (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance;
@@ -118,6 +121,7 @@ net/minecraft/core/component/DataComponentGetter
   get (Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object;
 net/minecraft/world/entity/ai/attributes/Attributes
   MOVEMENT_SPEED Lnet/minecraft/core/Holder;
+  ATTACK_SPEED Lnet/minecraft/core/Holder;
   JUMP_STRENGTH Lnet/minecraft/core/Holder;
   GRAVITY Lnet/minecraft/core/Holder;
   STEP_HEIGHT Lnet/minecraft/core/Holder;
@@ -146,6 +150,7 @@ net/minecraft/world/item/BlockItem
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
   getBlock ()Lnet/minecraft/world/level/block/Block;
   blocksMotion ()Z
+  isCollisionShapeFullBlock (Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z
 net/minecraft/core/registries/BuiltInRegistries
   ITEM Lnet/minecraft/core/DefaultedRegistry;
   BLOCK Lnet/minecraft/core/DefaultedRegistry;
@@ -157,6 +162,18 @@ net/minecraft/resources/Identifier
   toString ()Ljava/lang/String;
 net/minecraft/core/BlockPos
   <init> (III)V
+net/minecraft/core/Vec3i
+  getX ()I
+  getY ()I
+  getZ ()I
+
+# Who breaks which block
+net/minecraft/client/renderer/LevelRenderer
+  destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;
+net/minecraft/server/level/BlockDestructionProgress
+  getId ()I
+  getPos ()Lnet/minecraft/core/BlockPos;
+  getProgress ()I
 
 # The player list and faces
 net/minecraft/client/multiplayer/ClientPacketListener
@@ -167,8 +184,11 @@ net/minecraft/client/multiplayer/ClientPacketListener
   scoreboard ()Lnet/minecraft/world/scores/Scoreboard;
 net/minecraft/client/multiplayer/PlayerInfo
   getLatency ()I
+  getGameMode ()Lnet/minecraft/world/level/GameType;
   getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin;
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component;
+net/minecraft/world/level/GameType
+  isSurvival ()Z
 net/minecraft/world/entity/player/PlayerSkin
   body ()Lnet/minecraft/core/ClientAsset$Texture;
 net/minecraft/core/ClientAsset$Texture
@@ -390,3 +410,21 @@ net/minecraft/client/Minecraft
   getFramerateLimitTracker ()Lcom/mojang/blaze3d/platform/FramerateLimitTracker;
 com/mojang/blaze3d/platform/FramerateLimitTracker
   onInputReceived ()V
+net/minecraft/world/damagesource/DamageSource
+  getEntity ()Lnet/minecraft/world/entity/Entity;
+  getDirectEntity ()Lnet/minecraft/world/entity/Entity;
+  getMsgId ()Ljava/lang/String;
+# Around whom the marks of a critical hit fly
+net/minecraft/client/Minecraft
+  particleEngine Lnet/minecraft/client/particle/ParticleEngine;
+net/minecraft/client/particle/ParticleEngine
+  trackingEmitters Ljava/util/Queue;
+net/minecraft/client/particle/TrackingEmitter
+  entity Lnet/minecraft/world/entity/Entity;
+  particleType Lnet/minecraft/core/particles/ParticleOptions;
+net/minecraft/core/particles/ParticleTypes
+  CRIT Lnet/minecraft/core/particles/SimpleParticleType;
+# End crystals, which are none of the level's players
+net/minecraft/client/multiplayer/ClientLevel
+  entitiesForRendering ()Ljava/lang/Iterable;
+net/minecraft/world/entity/boss/enderdragon/EndCrystal

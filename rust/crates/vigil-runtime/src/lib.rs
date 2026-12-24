@@ -8,6 +8,7 @@
 pub use vigil_jni;
 
 pub mod clock;
+pub mod combat_rules;
 pub mod compatibility;
 pub mod cost;
 pub mod declarations;

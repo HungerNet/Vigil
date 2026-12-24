@@ -8,7 +8,7 @@ use vigil_detection::body::{self, Body};
 use vigil_detection::engine::Engine;
 use vigil_detection::parity::{Out, dump_engine};
 use vigil_detection::replay::replay_trace;
-use vigil_detection::rules::{Game, Rules};
+use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_formats::config::{EngineConfig, ParamType};
 use vigil_formats::trace::{self, GameContext, PlayerFrame, Trace, WorldFrame};
 
@@ -109,7 +109,7 @@ fn a_check_on_trial_collects_evidence_and_accuses_nobody() {
     };
 
     let old = run(Rules::default());
-    let trial = run(Rules { game: Game::V1_21_11, trial_alerts: false });
+    let trial = run(Rules { game: Game::V1_21_11, ..Rules::default() });
     assert_eq!(found(&trial), found(&old), "what the checks find is kept");
     assert!(found(&trial).iter().flatten().sum::<i32>() > 0);
     assert_eq!((trial.session().total_detections(), trial.alert_seq()), (0, 0));
@@ -118,9 +118,17 @@ fn a_check_on_trial_collects_evidence_and_accuses_nobody() {
     }
 
     // Who asks for these alerts gets what 1.8.9 gives.
-    let asked = run(Rules { game: Game::V1_21_11, trial_alerts: true });
+    let asked = run(Rules { game: Game::V1_21_11, trial_alerts: true, ..Rules::default() });
     assert!(asked.session().total_detections() > 0);
     assert_eq!(state(&asked), state(&old));
+
+    // Where attacks are followed by a pause, clicks are not judged; everything else is.
+    let modern = run(Rules { game: Game::V1_21_11, trial_alerts: false, combat: Combat::Modern });
+    let clicks = modern.checks().iter().position(|c| c.base.id == "autoclicker").unwrap();
+    let by_check = |e: &Engine, i: usize| found(e).iter().map(|p| p[i]).sum::<i32>();
+    for i in 0..modern.checks().len() {
+        assert_eq!(by_check(&modern, i), if i == clicks { 0 } else { by_check(&old, i) });
+    }
 }
 
 /// Two players on flat ground: `me` stands, `other` does what `play` says for each tick. The engine reads it from a trace file, as it

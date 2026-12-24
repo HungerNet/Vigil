@@ -36,8 +36,11 @@ impl DerefMut for World {
 
 impl World {
     pub fn new() -> World {
+        Self::with(Engine::new())
+    }
+
+    pub fn with(mut engine: Engine) -> World {
         let frames = FrameWorld::new();
-        let mut engine = Engine::new();
         engine.reset_session(frames.tick as f64 * 50.0);
         World { engine, frames, sees_one_in: 1 }
     }

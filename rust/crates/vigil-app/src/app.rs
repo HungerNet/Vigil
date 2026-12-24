@@ -213,7 +213,7 @@ impl App {
         if let Some(e) = self.standby.take() {
             return e;
         }
-        let mut e = Engine::new();
+        let mut e = Engine::here();
         let path = host::marks_path(h);
         if !path.is_empty() {
             e.set_marks_path(std::path::Path::new(&path));
@@ -786,7 +786,9 @@ impl App {
             }
             (if !b.is_empty() && b[0] == b'-' { -v } else { v }) as i32
         };
-        if let Some(rest) = option.strip_prefix("scope=") {
+        if let Some(rest) = option.strip_prefix("check=") {
+            st.selected_check = num(rest);
+        } else if let Some(rest) = option.strip_prefix("scope=") {
             st.roster_scope = num(rest).clamp(0, 3);
             st.earlier_open = true;
         } else if let Some(rest) = option.strip_prefix("records=") {

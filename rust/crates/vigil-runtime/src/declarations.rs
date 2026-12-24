@@ -400,6 +400,19 @@ pub fn register_trial_setting(s: &mut Settings) {
     grp(s, i, "Alerts", false);
 }
 
+/// Only in a version whose servers fight in either way; in 1.8.9 there is one.
+pub fn register_combat_setting(s: &mut Settings) {
+    let i = s.add_choice(
+        crate::combat_rules::SETTING,
+        "Combat rules",
+        0,
+        names(&["Automatic", "1.8", "Modern"]),
+        "How fights are judged. That depends on the server: with 1.8's rules every click hits fully, with modern ones each \
+         attack is followed by a pause. Automatic finds out by itself; Status says what it found.",
+    );
+    grp(s, i, "Where checks run", false);
+}
+
 /// `Runtime::registerSettings` (with `diagnostics::registerSettings`): `Runtime::initialize` declares it after
 /// the engine's and before the interface's.
 pub fn register_runtime_settings(s: &mut Settings) {

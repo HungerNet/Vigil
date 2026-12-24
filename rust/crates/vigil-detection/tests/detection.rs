@@ -15,14 +15,15 @@ mod common;
 
 use common::sim::World;
 use common::{Expect, TempFile};
+use vigil_detection::body::{self, Below, Body, Crystal, HurtBy, Mining, Totems};
 use vigil_detection::cpp;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
 use vigil_detection::marks::Marks;
 use vigil_detection::matchtracker::{GamePhase, MatchTracker, game_phase_name, matches_game_end};
-use vigil_detection::rules::{Game, Rules};
+use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::session::TimelineKind;
-use vigil_detection::types::{GameContext, Vec3, mc};
+use vigil_detection::types::{GameContext, PlayerFrame, Vec3, mc};
 use vigil_formats::json::{self, Value};
 use vigil_testgen::registry::Registry;
 use vigil_testgen::rng::{Discrete, Mt19937, UniformReal};
@@ -564,6 +565,89 @@ fn velocity() {
     x.finish();
 }
 
+/// Running adds to a push only after the whole pause between attacks, where there is one. Nobody sees whether it was over: then less is expected.
+#[test]
+fn velocity_expects_no_running_push_where_attacks_have_a_pause() {
+    let expected = |combat| {
+        let (mut w, a, v) = duel_world("Hitter", "NoKb", false);
+        w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat });
+        w[a].f.sprinting = true;
+        run_duel(&mut w, a, v, 2.6, 8, false, true, true);
+        let found = &w.rec(v).expect("known").evidence;
+        let value = found.iter().flat_map(|e| &e.values).find(|x| x.name == b"Vanilla push");
+        value.expect("not pushed").value
+    };
+    let (old, new) = (expected(Combat::OneEight), expected(Combat::Modern));
+    assert!((0.4..0.8 * old).contains(&new), "{old} {new}");
+}
+
+/// A server that takes the push away takes it from everybody. Then nobody is accused of it, and otherwise only who stands still alone.
+#[test]
+fn velocity_compares_with_the_others() {
+    let found = |game, still: [bool; 4]| {
+        let (mut w, a, first) = duel_world("Hitter", "First", false);
+        w.engine.set_rules(Rules { game, trial_alerts: true, combat: Combat::OneEight });
+        let place = w[first].pos();
+        let mut all = vec![first];
+        for (i, name) in ["Second", "Third", "Fourth"].iter().enumerate() {
+            let one = w.add(Sim::new(20 + i as i32, name));
+            w[one].set_pos(place);
+            all.push(one);
+        }
+        for _ in 0..3 {
+            for (v, still) in all.iter().zip(still) {
+                run_duel(&mut w, a, *v, 2.6, 3, false, still, true);
+            }
+        }
+        let count = |v: &usize| w.evidence(*v, "velocity");
+        all.iter().map(count).collect::<Vec<_>>()
+    };
+    for game in [Game::V1_8_9, Game::V26_4_1] {
+        let one = found(game, [false, false, true, false]);
+        assert!(one[2] >= 5 && one[0] + one[1] + one[3] == 0, "{game:?} {one:?}");
+    }
+    let all: i32 = found(Game::V26_4_1, [true; 4]).iter().sum();
+    let old: i32 = found(Game::V1_8_9, [true; 4]).iter().sum();
+    assert!(old >= 40 && all <= old / 3, "{all} of {old}: only until enough of them were hit");
+}
+
+/// A server that makes people faster makes everybody faster. Then nobody is accused of it, and otherwise only who is fast alone.
+#[test]
+fn speed_compares_with_the_others() {
+    let found = |game, fast: [bool; 5]| {
+        let mut w = World::new();
+        observer(&mut w);
+        w.engine.set_rules(Rules { game, trial_alerts: true, combat: Combat::OneEight });
+        let all: Vec<usize> = (0..5)
+            .map(|i| {
+                let mut one = Sim::new(20 + i, &format!("Runner{i}"));
+                one.f.pos = [f64::from(i) * 30.0, 64.0, 0.0];
+                w.add(one)
+            })
+            .collect();
+        for _ in 0..20 * 60 {
+            for (runner, fast) in all.iter().zip(fast) {
+                // Twice the push of a step, but nothing that the game shows says so.
+                if fast && w[*runner].f.on_ground {
+                    let ahead = fwd_of(w[*runner].move_yaw);
+                    w[*runner].motion = w[*runner].motion + ahead * 0.13;
+                }
+                w[*runner].step(1.0, true);
+            }
+            w.frame();
+        }
+        all.iter().map(|r| w.evidence(*r, "speed") + w.evidence(*r, "bhop")).collect::<Vec<_>>()
+    };
+    for game in [Game::V1_8_9, Game::V26_4_1] {
+        let one = found(game, [false, true, false, false, false]);
+        assert!(one[1] >= 20 && one.iter().sum::<i32>() == one[1], "{game:?} {one:?}");
+        let two = found(game, [false, true, false, true, false]);
+        assert!(two[1] >= 20 && two[3] >= 20, "two of five are not what is usual: {game:?} {two:?}");
+    }
+    let (old, new) = (found(Game::V1_8_9, [true; 5]), found(Game::V26_4_1, [true; 5]));
+    assert!(old.iter().all(|n| *n >= 20) && new.iter().all(|n| *n <= 7), "{old:?} {new:?}");
+}
+
 #[test]
 fn autoclicker() {
     let mut x = Expect::new("autoclicker");
@@ -633,6 +717,420 @@ fn autoclicker() {
         w.evidence(human, "autoclicker")
     );
     x.finish();
+}
+
+/// Even clicking is judged where every click hits fully, and not where each attack is followed by a pause.
+#[test]
+fn autoclicker_goes_by_the_servers_combat() {
+    for (game, combat, runs) in [
+        (Game::V1_8_9, Combat::OneEight, true),
+        (Game::V26_4_1, Combat::OneEight, true),
+        (Game::V26_4_1, Combat::Modern, false),
+    ] {
+        let mut w = World::new();
+        w.engine.set_rules(Rules { game, trial_alerts: true, combat });
+        observer(&mut w);
+        let bot = w.add(Sim::new(2, "Clicker"));
+        let (other, quick) = (w.add(Sim::new(3, "Dummy")), w.add(Sim::new(4, "Quick")));
+        w[other].set_pos(v3(0.0, 64.0, 3.0));
+        w[quick].set_pos(v3(100.0, 64.0, 0.0));
+        for i in 0..20 * 30 {
+            if i % 4 == 0 {
+                w[bot].swing();
+            }
+            if i % 3 == 0 && i < 60 {
+                w[quick].swing(); // the server passes on a swing every 3 ticks
+            }
+            w.frame();
+            w[bot].tick_animations();
+            w[quick].tick_animations();
+        }
+        assert_eq!(w.evidence(bot, "autoclicker") >= 3, runs, "{game:?} {combat:?}");
+        assert_eq!(w.evidence(bot, "autoclicker") > 0, runs, "{game:?} {combat:?}");
+    }
+}
+
+/// Somebody is saved by the totem in the other hand once every three seconds, and the next one is there `refill` ticks later. `health` is what
+/// they have then; `hurt`: they are, when the hand becomes empty.
+fn totems(refill: &[i32], ping: i32, health: f32, hurt: bool) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Saved"));
+    w[who].f.ping_ms = ping;
+    for refill in refill {
+        for t in 0..60 {
+            let gone = t - 30;
+            w[who].f.hurt_time = if hurt && (0..10).contains(&gone) { 10 - gone } else { 0 };
+            w[who].f.health = if gone < 0 { 20.0 } else { health };
+            let empty = (0..*refill).contains(&gone);
+            let totems = Totems { main_hand: false, off_hand: !empty, off_hand_empty: empty };
+            let body = Body { totems, ..body::of_1_8_9(&w[who].f) };
+            w.engine.set_bodies(vec![(2, body)]);
+            w.frame();
+        }
+    }
+    w.evidence(who, "autototem")
+}
+
+#[test]
+fn autototem() {
+    // Software: as soon as the connection allows, every time.
+    assert_eq!(totems(&[1, 2, 1, 1, 2, 1], 0, 1.0, true), 4, "each one from the third on");
+    assert!(totems(&[4, 5, 4, 5, 4, 5], 140, 1.0, true) >= 3, "a slow connection is no hiding place");
+    // People: slower, and seldom twice alike. Somebody who expects it is fast once.
+    assert_eq!(totems(&[6, 9, 7, 14, 8, 6], 0, 1.0, true), 0);
+    assert_eq!(totems(&[7, 1, 9, 6, 2, 8], 0, 1.0, true), 0);
+    assert_eq!(totems(&[9, 8, 10, 9, 8, 9], 140, 1.0, true), 0);
+    // A totem that is only put away and taken again saved nobody.
+    assert_eq!(totems(&[1; 6], 0, 1.0, false), 0, "not hurt");
+    assert_eq!(totems(&[1; 6], 0, 18.0, true), 0, "in good health");
+    assert_eq!(totems(&[1; 6], 0, -1.0, true), 0, "the health is hidden");
+}
+
+/// Swapped to the main hand and back while hurt: the other hand is empty in between.
+#[test]
+fn a_totem_that_changes_hands_is_not_used_up() {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Swapper"));
+    (w[who].f.health, w[who].f.hurt_time) = (1.0, 5);
+    for t in 0..200 {
+        let off = t % 4 < 2;
+        let totems = Totems { main_hand: !off, off_hand: off, off_hand_empty: !off };
+        let body = Body { totems, ..body::of_1_8_9(&w[who].f) };
+        w.engine.set_bodies(vec![(2, body)]);
+        w.frame();
+    }
+    assert_eq!(w.evidence(who, "autototem"), 0);
+}
+
+/// Somebody whose feet are at `y(tick)` and who goes on by `ahead` blocks a tick: how often each way of flying was noticed. `more` changes the
+/// rest of what is known about them.
+fn flies(
+    ahead: f64,
+    y: impl Fn(i32) -> f64,
+    below: Below,
+    more: impl Fn(i32, &mut PlayerFrame, &mut Body),
+) -> [i32; 3] {
+    // On a computer that is too slow as well, where Vigil sees every second tick.
+    let found = [1, 2].map(|sees_one_in| flies_seen(sees_one_in, ahead, &y, below, &more));
+    std::array::from_fn(|i| found[0][i] + found[1][i])
+}
+
+fn flies_seen(
+    sees_one_in: i64,
+    ahead: f64,
+    y: &impl Fn(i32) -> f64,
+    below: Below,
+    more: &impl Fn(i32, &mut PlayerFrame, &mut Body),
+) -> [i32; 3] {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.sees_one_in = sees_one_in;
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Flier"));
+    for t in 0..240 {
+        // They come into sight on the ground.
+        let (up, below) = if t < 100 { (64.0, Below::Something) } else { (y(t - 100), below) };
+        let mut body = Body { below, ..body::of_1_8_9(&w[who].f) };
+        w[who].set_pos(v3(0.0, up, f64::from(t) * ahead));
+        w[who].f.on_ground = t < 100;
+        if t >= 100 {
+            more(t - 100, &mut w[who].f, &mut body);
+        }
+        w.engine.set_bodies(vec![(2, body)]);
+        w.frame();
+    }
+    ["hover", "water", "climb"].map(|i| w.indicator_count(who, "fly", i))
+}
+
+#[test]
+fn fly() {
+    let same = |_: i32, _: &mut PlayerFrame, _: &mut Body| {};
+    let [hover, water, climb] = flies(0.3, |_| 66.0, Below::Nothing, same);
+    assert!(hover >= 3 && water == 0 && climb == 0, "{hover} {water} {climb}");
+    let [hover, water, climb] = flies(0.25, |t| 64.95 + if t % 4 < 2 { 0.0 } else { 0.1 }, Below::Liquid, same);
+    assert!(hover == 0 && water >= 3 && climb == 0, "{hover} {water} {climb}");
+    let [hover, water, climb] = flies(0.0, |t| 64.0 + 0.2 * f64::from(t), Below::Nothing, same);
+    assert!(hover == 0 && water == 0 && climb >= 3, "{hover} {water} {climb}");
+
+    // Nobody who falls, jumps, glides, or whom something carries.
+    let clean = |what: &str, found: [i32; 3]| assert_eq!(found, [0; 3], "{what}");
+    let thrown = |up: f64, drag: f64, pull: f64| {
+        move |t: i32| {
+            let (mut y, mut speed) = (64.0, up);
+            for _ in 0..t {
+                y += speed;
+                speed = (speed - pull) * drag;
+            }
+            y
+        }
+    };
+    clean("a long fall", flies(0.3, |t| thrown(0.42, 0.98, 0.08)(t) + 200.0, Below::Nothing, same));
+    clean("thrown up by a wind charge", flies(0.3, thrown(1.6, 0.98, 0.08), Below::Nothing, same));
+    clean("a slow fall", flies(0.3, |t| thrown(0.42, 0.98, 0.01)(t) + 200.0, Below::Nothing, same));
+    clean("a jump over water", flies(0.3, |t| thrown(0.42, 0.98, 0.08)(t % 12), Below::Liquid, same));
+    clean("on a boat", flies(0.1, |_| 65.34, Below::Liquid, same));
+    clean("a connection that hangs", flies(0.0, |_| 66.0, Below::Nothing, same));
+    clean("a bridge", flies(0.3, |_| 66.0, Below::Something, same));
+    clean("creative mode", flies(0.3, |_| 66.0, Below::Nothing, |_, _, b| b.may_fly = true));
+    clean("an elytra", flies(0.3, |_| 66.0, Below::Nothing, |_, _, b| b.launched = true));
+    clean("a ladder", flies(0.0, |t| 64.0 + 0.12 * f64::from(t), Below::Nothing, |_, f, _| f.on_ladder = true));
+    clean("levitation", flies(0.0, |t| 64.0 + 0.1 * f64::from(t), Below::Nothing, |_, f, _| f.potion_particles = true));
+    clean("swimming", flies(0.2, |_| 64.9, Below::Liquid, |t, f, _| f.in_water = t % 5 == 0));
+}
+
+/// Somebody hits with a mace every two seconds, and has it in the hand from so many ticks before the hit until so many after it. With `None`
+/// nobody ever sees it. Vigil sees one tick of so many.
+fn maces(hits: &[Option<(i32, i32)>], combat: Combat, sees_one_in: i64) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat });
+    observer(&mut w);
+    w.sees_one_in = sees_one_in;
+    let (who, other) = (w.add(Sim::new(2, "Smasher")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    for held in hits {
+        for t in 0..40 {
+            let since = t - 15;
+            let mace = held.is_some_and(|(before, after)| (-before..=after).contains(&since));
+            w[who].f.held_item = if mace { body::MACE } else { 276 };
+            w[other].f.hurt_time = if (0..10).contains(&since) { 10 - since } else { 0 };
+            let hurt_by = if (0..3).contains(&since) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+            let hit = Body { hurt_by, smashed: hurt_by != HurtBy::Unsaid, ..body::of_1_8_9(&w[other].f) };
+            w.engine.set_bodies(vec![(3, hit)]);
+            w.frame();
+        }
+    }
+    w.evidence(who, "automace")
+}
+
+#[test]
+fn automace() {
+    let (modern, all) = (Combat::Modern, 1);
+    // Software: there and back in one tick of the server, or seen for one.
+    assert_eq!(maces(&[None; 6], modern, all), 4, "each one from the third on");
+    assert_eq!(maces(&[Some((0, 0)); 6], modern, all), 4);
+    assert_eq!(maces(&[None; 6], Combat::OneEight, all), 0, "there are no maces there");
+    // People: a slow connection brings both changes at once now and then.
+    assert_eq!(maces(&[Some((1, 2)); 6], modern, all), 0);
+    assert_eq!(maces(&[Some((15, 24)); 6], modern, all), 0, "it stays in the hand");
+    assert_eq!(maces(&[Some((3, 4)), None, Some((2, 3)), Some((4, 1)), None, Some((2, 2))], modern, all), 0);
+    // Nobody is accused of what Vigil did not see itself.
+    assert_eq!(maces(&[None; 6], modern, 2), 0);
+}
+
+/// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.
+fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Digger"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    (w[who].f.yaw, w[who].f.pitch) = (turned, 35.0);
+    (0..100).for_each(|_| w.frame());
+    for n in 0..4 {
+        for t in 0..40 {
+            // Two blocks ahead (south) on the ground: 40 degrees below the eyes.
+            let mut mining = Mining { at: [0, 64, 2], stage: (t * 10 / 6).min(9) as u8, enclosed: false };
+            (w[who].f.yaw, w[who].f.pitch) = (turned, 35.0);
+            block(n, t, &mut mining, &mut w[who].f);
+            let mining = (t < 6).then_some(mining);
+            w.engine.set_bodies(vec![(2, Body { mining, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    ["elsewhere", "through"].map(|i| w.indicator_count(who, "nuker", i))
+}
+
+#[test]
+fn nuker() {
+    let nothing = |_: i32, _: i32, _: &mut Mining, _: &mut PlayerFrame| {};
+    // By hand: looking at it, a little past it as others see it, or away as soon as it is broken.
+    assert_eq!(breaks(0.0, &nothing), [0, 0]);
+    assert_eq!(breaks(40.0, &nothing), [0, 0]);
+    assert_eq!(breaks(180.0, &|_, t, _, f| f.yaw = if t < 4 { 0.0 } else { 180.0 }), [0, 0]);
+    // Standing on it, whichever way they turn.
+    assert_eq!(breaks(180.0, &|_, _, m, _| m.at = [0, 63, 0]), [0, 0], "at their feet, looking down");
+    // Somebody covers it while it is being broken; the news travels a little.
+    assert_eq!(breaks(0.0, &|_, t, m, _| m.enclosed = t >= 2), [0, 0]);
+    // Software.
+    assert_eq!(breaks(180.0, &nothing), [4, 0]);
+    assert_eq!(breaks(90.0, &nothing), [4, 0]);
+    assert_eq!(breaks(0.0, &|_, _, m, _| m.enclosed = true), [0, 4], "it looks at what it breaks, and nobody could");
+    // One that stays as it is says nothing: somebody went away from it, and the game still shows it.
+    assert_eq!(breaks(180.0, &|_, _, m, _| m.stage = 4), [0, 0]);
+}
+
+/// Somebody hits another every two seconds and is `height(tick since the hit)` above the ground around it; a third player stands or hops beside
+/// them in the same way as `other` says. Everybody whom somebody hits is hit critically, by `everybody` else as well.
+fn critical_hits(height: fn(i32) -> f64, other: fn(i32) -> f64, marks: bool, sees_one_in: i64) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
+    observer(&mut w);
+    w.sees_one_in = sees_one_in;
+    let (who, target) = (w.add(Sim::new(2, "Hitter")), w.add(Sim::new(3, "Target")));
+    let beside = w.add(Sim::new(4, "Beside"));
+    w[target].set_pos(v3(0.0, 64.0, 2.5));
+    (0..100).for_each(|_| w.frame());
+    for _ in 0..6 {
+        for t in 0..40 {
+            let since = t - 20;
+            // (The server tells of others every second tick.)
+            let told = since & !1;
+            w[who].set_pos(v3(0.0, 64.0 + height(told), 0.0));
+            w[beside].set_pos(v3(2.0, 64.0 + other(told), 2.5));
+            w[target].f.hurt_time = if (0..10).contains(&since) { 10 - since } else { 0 };
+            let hurt_by = if (0..3).contains(&since) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+            let critical = marks && (0..3).contains(&since);
+            w.engine.set_bodies(vec![(3, Body { hurt_by, critical, ..body::of_1_8_9(&w[target].f) })]);
+            w.frame();
+        }
+    }
+    w.evidence(who, "criticals")
+}
+
+#[test]
+fn criticals() {
+    let still = |_: i32| 0.0;
+    // A jump, whose fall begins two ticks before the hit.
+    let jump = |t: i32| {
+        [0.42, 0.75, 1.0, 1.17, 1.25, 1.25, 1.18, 1.02, 0.79, 0.49, 0.12].get((t + 8) as usize).copied().unwrap_or(0.0)
+    };
+    // Off a low step, and hit in the first tick of the fall.
+    let step = |t: i32| if t < 0 { 0.5 } else { 0.0 };
+    // Under a block right above the head.
+    let low = |t: i32| if (-2..0).contains(&t) { 0.12 } else { 0.0 };
+    assert_eq!(critical_hits(still, still, true, 1), 6, "software");
+    assert_eq!(critical_hits(|t| if t == 0 { 0.001 } else { 0.0 }, still, true, 1), 6, "a hop that nobody makes");
+    for seen in [1, 2] {
+        assert_eq!(critical_hits(jump, still, true, seen), 0);
+        assert_eq!(critical_hits(step, still, true, seen), 0);
+        assert_eq!(critical_hits(low, still, true, 1), 0);
+        assert_eq!(critical_hits(still, still, false, seen), 0, "not critical");
+        assert_eq!(critical_hits(still, jump, true, seen), 0, "it may have been the other one's");
+    }
+    assert_eq!(critical_hits(still, still, true, 4), 0, "not enough was seen");
+}
+
+/// Somebody runs in a circle with nobody near for half a minute, and then as long around an opponent. `held` says of each tick in either half
+/// whether their position is held back; `all` whether everybody's is. With `rests` they really stand still meanwhile.
+fn lags(held: impl Fn(bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
+    lags_among(2, held, all, rests, sees_one_in)
+}
+
+/// With so many players besides Vigil's own; it is the opponent itself with one.
+fn lags_among(others: i32, held: impl Fn(bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
+    let me = observer(&mut w);
+    w.sees_one_in = sees_one_in;
+    let who = w.add(Sim::new(2, "Runner"));
+    let other = if others > 1 { w.add(Sim::new(3, "Opponent")) } else { me };
+    for fights in [false, true] {
+        let mut rested = 0;
+        for t in 0..600 {
+            let hold = held(fights, t);
+            rested += i32::from(hold && rests);
+            let angle = |radius: f64| f64::from((t - rested) & !1) * 0.25 / radius;
+            if !hold {
+                let a = angle(4.0);
+                w[who].set_pos(v3(4.0 * a.cos(), 64.0, 4.0 * a.sin()));
+            }
+            if !(hold && all) {
+                let (a, far) = (angle(1.5), if fights { 0.0 } else { 30.0 });
+                w[other].set_pos(v3(far + 1.5 * a.cos(), 64.0, 1.5 * a.sin()));
+            }
+            w.frame();
+        }
+    }
+    w.evidence(who, "fakelag")
+}
+
+#[test]
+fn fakelag() {
+    let often = |t: i32| t % 25 < 7;
+    for seen in [1, 2] {
+        let found = lags(|fights, t| fights && often(t), false, false, seen);
+        assert!(found >= 10, "{found}");
+        let duel = |held: fn(bool, i32) -> bool| lags_among(1, held, false, false, seen);
+        let found = duel(|fights, t| fights && t % 25 < 7);
+        assert!(found >= 10, "{found}: nobody else is there");
+        assert_eq!(duel(|_, t| t % 25 < 7), 0);
+        assert_eq!(lags(|_, t| often(t), false, false, seen), 0, "a bad connection has it everywhere");
+        assert_eq!(lags(|_, _| false, false, false, seen), 0);
+        assert_eq!(lags(|fights, t| fights && t % 250 < 7, false, false, seen), 0, "now and then says nothing");
+        assert_eq!(lags(|fights, t| fights && often(t), true, false, seen), 0, "it was the server, or this computer");
+        assert_eq!(lags(|fights, t| fights && often(t), false, true, seen), 0, "they stop, and go on from there");
+    }
+}
+
+/// Somebody blows up a crystal two blocks ahead every second, so many ticks after it was set down, turned this far away from it. `ping` says
+/// what the server tells of their connection at each tick, `show` changes what others see. How often: not looked at, and before it was seen.
+fn crystals(turned: f32, ticks: i32, ping: fn(i32) -> i32, show: &dyn Fn(i32, i32, &mut PlayerFrame)) -> [i32; 2] {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bomber"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    (w[who].f.yaw, w[who].f.pitch) = (turned, 20.0);
+    for t in 0..800 {
+        w[who].f.ping_ms = ping(t - 800);
+        w.frame();
+    }
+    for n in 0..8 {
+        for t in 0..20 {
+            w[who].f.ping_ms = ping(n * 20 + t);
+            (w[who].f.yaw, w[who].f.pitch) = (turned, 20.0);
+            w[who].f.swing_in_progress = (10..16).contains(&t);
+            w[who].f.swing_progress = if (10..16).contains(&t) { t - 10 } else { 0 };
+            show(n, t, &mut w[who].f);
+            let blew_up = (t == 11).then_some(Crystal { at: [0, 64, 3], ticks });
+            w.engine.set_bodies(vec![(2, Body { blew_up, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    ["elsewhere", "early"].map(|i| w.indicator_count(who, "crystalaura", i))
+}
+
+#[test]
+fn crystalaura() {
+    let same = |_: i32, _: i32, _: &mut PlayerFrame| {};
+    // People: they look at it, or a little past it as others see it, or away as soon as it is gone.
+    assert_eq!(crystals(0.0, 5, |_| 40, &same), [0, 0]);
+    assert_eq!(crystals(45.0, 5, |_| 40, &same), [0, 0]);
+    let turns = |_: i32, t: i32, f: &mut PlayerFrame| f.yaw = if t < 8 { 0.0 } else { 180.0 };
+    assert_eq!(crystals(180.0, 5, |_| 40, &turns), [0, 0]);
+    let now_and_then = |n: i32, _: i32, f: &mut PlayerFrame| f.yaw = if n % 3 == 0 { 180.0 } else { 0.0 };
+    assert_eq!(crystals(0.0, 5, |_| 40, &now_and_then), [0, 0], "one of three");
+    // As fast as their connection lets them, with the ticks that Vigil's own may take away or add.
+    assert_eq!(crystals(0.0, 4, |_| 200, &same), [0, 0]);
+    assert_eq!(crystals(0.0, 3, |_| 200, &same), [0, 0]);
+    assert_eq!(crystals(0.0, 1, |_| 60, &same), [0, 0]);
+    // The number of a connection that was bad for a while comes down slowly, and one that nobody knows says nothing.
+    assert_eq!(crystals(0.0, 1, |t| if t < -300 { 50 } else { 400 }, &same), [0, 0]);
+    assert_eq!(crystals(0.0, 1, |t| if t < 0 { -1 } else { 400 }, &same), [0, 0]);
+    assert_eq!(crystals(0.0, 1, |_| -1, &same), [0, 0]);
+    // Shot with an arrow: no hand swings, or it is far away.
+    assert_eq!(crystals(180.0, 5, |_| 40, &|_, _, f| f.swing_in_progress = false), [0, 0]);
+    assert_eq!(crystals(180.0, 5, |_| 40, &|_, _, f| f.pos = [0.5, 64.0, -6.0]), [0, 0]);
+    // Software.
+    assert_eq!(crystals(180.0, 5, |_| 40, &same), [5, 0], "each one from the fourth on");
+    assert_eq!(crystals(0.0, 0, |_| 200, &same), [0, 5]);
+    assert_eq!(crystals(90.0, 1, |_| 300, &same), [5, 5]);
+}
+
+/// 1.8.9 has the checks that it always had, with the same numbers in both.
+#[test]
+fn newer_versions_have_checks_of_their_own_behind_the_others() {
+    let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
+    let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
+    assert_eq!(old.len(), 11);
+    assert_eq!(
+        (&new[..11], &new[11..]),
+        (&old[..], &["autototem", "fly", "automace", "nuker", "criticals", "fakelag", "crystalaura"][..])
+    );
 }
 
 #[test]
@@ -753,7 +1251,7 @@ fn run_into_hits_as(game: Game, pushed: bool, stands: i32, sees_one_in: i64, car
     let mut w = World::new();
     w.engine.set_careful(careful);
     w.sees_one_in = sees_one_in;
-    w.engine.set_rules(Rules { game, trial_alerts: true });
+    w.engine.set_rules(Rules { game, trial_alerts: true, ..Rules::default() });
     observer(&mut w);
     let a = w.add(Sim::new(2, "Hitter"));
     let v = w.add(Sim::new(3, "Runner"));
@@ -806,7 +1304,7 @@ fn run_into_hits_as(game: Game, pushed: bool, stands: i32, sees_one_in: i64, car
 fn snap_onto_hits(game: Game, late: i32, sees_one_in: i64) -> (i32, i32) {
     let (mut w, a, v) = duel_world("Snapper", "Victim", false);
     w.sees_one_in = sees_one_in;
-    w.engine.set_rules(Rules { game, trial_alerts: true });
+    w.engine.set_rules(Rules { game, trial_alerts: true, ..Rules::default() });
     let place = w[v].pos();
     w[a].set_pos(place + v3(0.0, 0.0, -2.5));
     for i in 0..14 * 12 {

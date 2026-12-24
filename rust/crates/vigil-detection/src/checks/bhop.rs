@@ -179,7 +179,11 @@ impl CheckImpl for BHop {
                 let avg = t.horizontal_speed_fresh(window);
                 let mult = t.max_speed_multiplier(window + 10);
                 let q = t.data_quality(window);
-                let limit = cfg.value(self.hop_limit) * mult * terrain;
+                let mut limit = cfg.value(self.hop_limit) * mult * terrain;
+                // Where the others are faster than Minecraft allows as well, it is the server's doing.
+                if q >= 0.3 && avg > limit {
+                    limit *= ctx.usual_pace(t);
+                }
                 if q >= 0.3 && avg > limit {
                     st.last_chain_evidence = ctx.tick();
                     let sev = cpp::clamp((avg / limit - 1.0) / 0.25 + 0.3, 0.3, 1.0) as f32 * (0.6f32 + 0.4f32 * q);

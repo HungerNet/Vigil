@@ -16,10 +16,11 @@ mod people;
 
 use crate::body::Body;
 use crate::check::{Check, Exemptions};
-use crate::checks::create_all_checks;
+use crate::checks::{create_all_checks, create_modern_checks};
 use crate::clock::Clock;
 use crate::combat::{CombatEvent, CombatResolver};
 use crate::config::{ConfigRead, NO_PARAM, ParamId, SchemaBuilder, WarnFn, range};
+use crate::crowd::Crowd;
 use crate::evidence::Text;
 use crate::hashorder::{FastMap, HashOrder};
 use crate::lists::Fifo;
@@ -27,7 +28,7 @@ use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
 use crate::roster::{EntityKind, EntityObservation, EntityVerdict};
-use crate::rules::{Rules, Standing};
+use crate::rules::{Game, Rules, Standing, is_newer_version_played};
 use crate::session::{Alert, DebugLine, PlayerRecord, Session, TimelineEvent, TimelineKind};
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
@@ -138,6 +139,7 @@ pub struct Engine {
     local_id: i32,
     alert_seq: u64,
     relay_floor: i32,
+    crowd: Crowd,
     last_history_flush_ms: f64,
     stall_until: Tick,
     no_update_run: i32,
@@ -164,9 +166,23 @@ impl Engine {
     /// `Engine()` + `initialize()`: creates the checks, declares every parameter, starts on the
     /// schema's defaults.
     pub fn new() -> Engine {
+        Self::of(Game::V1_8_9)
+    }
+
+    /// The engine for the version that is played.
+    pub fn here() -> Engine {
+        Self::of(if is_newer_version_played() { Game::V1_21_11 } else { Game::V1_8_9 })
+    }
+
+    /// With the checks that this version of Minecraft has: 1.8.9's, and from 1.21.11 on those for what has come since. (How they judge is
+    /// told by [`Engine::set_rules`].)
+    pub fn of(game: Game) -> Engine {
         let mut schema = SchemaBuilder::default();
         let p = register_global_params(&mut schema);
         let mut checks = create_all_checks();
+        if game != Game::V1_8_9 {
+            checks.extend(create_modern_checks());
+        }
         for (i, c) in checks.iter_mut().enumerate() {
             c.base.index = i as i32;
             c.register_all(&mut schema);
@@ -196,6 +212,7 @@ impl Engine {
             local_id: -1,
             alert_seq: 0,
             relay_floor: 0,
+            crowd: Crowd::default(),
             last_history_flush_ms: 0.0,
             stall_until: -1,
             no_update_run: 0,
@@ -243,7 +260,7 @@ impl Engine {
         }
         self.rules = rules;
         for c in &mut self.checks {
-            c.base.standing = rules.game.standing(c.base.id);
+            c.base.standing = rules.game.standing_with(c.base.id, rules.combat);
             for i in &mut c.base.indicators {
                 i.unavailable = rules.game.missing(c.base.id, i.id);
             }
@@ -447,6 +464,7 @@ impl Engine {
         self.tracked.clear();
         self.combat.reset();
         self.recent_combat.clear();
+        self.crowd.clear();
         self.filtered.clear();
         self.local_id = -1;
         self.no_update_run = 0;
@@ -480,6 +498,7 @@ impl Engine {
         self.recent_combat.clear();
         self.stats = EngineStats::default();
         self.relay_floor = 0;
+        self.crowd.clear();
     }
 
     /// `flushHistory`: writes history/players.json (`data.history` on and a path set).

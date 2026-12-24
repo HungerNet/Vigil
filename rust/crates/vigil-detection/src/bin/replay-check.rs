@@ -14,6 +14,7 @@ use std::process::ExitCode;
 
 use vigil_detection::engine::Engine;
 use vigil_detection::replay::replay_trace;
+use vigil_detection::rules::Game;
 use vigil_formats::config::EngineConfig;
 use vigil_formats::json::Text;
 use vigil_formats::{outcome, show, trace};
@@ -118,7 +119,8 @@ fn main() -> ExitCode {
         }
     }
     if engine {
-        let mut e = Engine::new();
+        // A newer version has checks that 1.8.9 does not have.
+        let mut e = Engine::of(Game::of_version(&t.header.game).unwrap_or_default());
         if let Some(path) = &config_path {
             let text = match std::fs::read(path) {
                 Ok(t) => t,

@@ -229,7 +229,9 @@ impl Engine {
                 relay_floor: self.relay_floor,
                 debug_on: c.base.debug(&self.config),
                 game: self.rules.game,
+                combat: self.rules.combat,
                 careful: self.careful,
+                crowd: &self.crowd,
                 actions: Vec::new(),
             };
             call(c, &mut ctx, &self.tracked);
@@ -240,6 +242,9 @@ impl Engine {
                 Action::Emit { subject, indicator, severity, summary, detail, values, target } => {
                     self.emit(i, subject, indicator, severity, summary, detail, values, target);
                 }
+                Action::Hit { who, moved } => self.crowd.add(who, moved),
+                Action::Ran { who, pace } => self.crowd.ran(who, pace),
+                Action::Critical { who, flat } => self.crowd.critical(who, flat),
                 Action::Debug { subject_name, line } => self.debug(i, &subject_name, line),
             }
         }
@@ -413,7 +418,7 @@ impl Engine {
                 let mut states = self.take_states(id);
                 for i in 0..self.checks.len() {
                     let c = &self.checks[i];
-                    if !c.base.enabled(&self.config) {
+                    if !c.base.runs(&self.config) {
                         continue;
                     }
                     if c.base.sampling_on(&self.config) && c.imp.supports_tick_sampling() {
@@ -506,7 +511,7 @@ impl Engine {
             let mut att_states = self.take_states(ev.attacker);
             let mut vic_states = self.take_states(ev.victim);
             for i in 0..self.checks.len() {
-                if !self.checks[i].base.enabled(&self.config) {
+                if !self.checks[i].base.runs(&self.config) {
                     continue;
                 }
                 if judge_attacker {

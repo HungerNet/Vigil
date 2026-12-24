@@ -1,17 +1,19 @@
 //! `checks/speed.cpp` — horizontal movement faster than the vanilla envelope.
 
 use super::prelude::*;
+use crate::rules::Game;
 use crate::types::speed_multiplier_source;
 
 struct SpeedState {
     last_sustained: Tick,
     last_ground: Tick,
     last_burst: Tick,
+    last_run: Tick,
 }
 
 impl Default for SpeedState {
     fn default() -> Self {
-        SpeedState { last_sustained: -10000, last_ground: -10000, last_burst: -10000 }
+        SpeedState { last_sustained: -10000, last_ground: -10000, last_burst: -10000, last_run: -10000 }
     }
 }
 
@@ -19,6 +21,14 @@ const CEILING_GRACE_TICKS: Tick = 20;
 const STEP_UP_GRACE_TICKS: Tick = 20;
 const STEP_UP_TOLERANCE: f64 = 1.12;
 const MULTIPLIER_WINDOW: i32 = 30;
+/// So often one of a player's runs is remembered, for the others to be compared with, and what is one: walking is not.
+const RUN_EVERY: Tick = 40;
+const RUN: f64 = 0.8;
+
+/// What raises the limit where the others are faster than in Minecraft as well.
+fn like_the_others(pace: f64) -> String {
+    if pace > 1.0 { format!(" and the others here at {pace:.2}x") } else { String::new() }
+}
 
 #[derive(Debug, Default)]
 struct Speed {
@@ -111,9 +121,24 @@ impl CheckImpl for Speed {
         // Sustained (20 ticks). Head-hitter jumping legitimately exceeds the envelope.
         let avg = t.horizontal_speed_fresh(20);
         let q20 = t.data_quality(20);
-        let limit = cfg.value(self.air_limit) * mult * terrain;
-        if !under_ceiling && q20 >= 0.3 && avg > limit && now - st.last_sustained >= 20 {
+        let mut limit = cfg.value(self.air_limit) * mult * terrain;
+        if ctx.game() != Game::V1_8_9 && !under_ceiling && q20 >= 0.3 && now - st.last_run >= RUN_EVERY {
+            let pace = avg / (mc::SPRINT_JUMP_AVERAGE * mult * terrain);
+            if pace >= RUN {
+                st.last_run = now;
+                ctx.ran(t, pace);
+            }
+        }
+        // Where the others are faster than Minecraft allows as well, it is the server's doing, and this player may be, too.
+        let mut pace = 1.0;
+        let mut too_fast = !under_ceiling && q20 >= 0.3 && avg > limit && now - st.last_sustained >= 20;
+        if too_fast {
             st.last_sustained = now;
+            pace = ctx.usual_pace(t);
+            limit *= pace;
+            too_fast = avg > limit;
+        }
+        if too_fast {
             let sev = cpp::clamp((avg / limit - 1.0) / 0.25 + 0.3, 0.3, 1.0) as f32 * (0.6f32 + 0.4f32 * q20);
             ctx.emit(
                 t,
@@ -125,7 +150,8 @@ impl CheckImpl for Speed {
                     avg * 20.0,
                     mult,
                     modifier,
-                    if stepping_up { " and stair tolerance" } else { "" },
+                    (if stepping_up { " and stair tolerance" } else { "" }.to_string() + &like_the_others(pace))
+                        .as_str(),
                     limit * 20.0
                 ),
                 vec![
@@ -141,9 +167,16 @@ impl CheckImpl for Speed {
         // Ground (12 ticks continuously on ground, not sneaking).
         if let Some(g) = t.ground_speed(12).filter(|_| !under_ceiling && !f.sneaking) {
             let q12 = t.data_quality(12);
-            let glimit = cfg.value(self.ground_limit) * mult;
-            if q12 >= 0.3 && g > glimit && now - st.last_ground >= 20 {
+            let mut glimit = cfg.value(self.ground_limit) * mult;
+            let mut pace = 1.0;
+            let mut too_fast = q12 >= 0.3 && g > glimit && now - st.last_ground >= 20;
+            if too_fast {
                 st.last_ground = now;
+                pace = ctx.usual_pace(t);
+                glimit *= pace;
+                too_fast = g > glimit;
+            }
+            if too_fast {
                 let sev = cpp::clamp((g / glimit - 1.0) / 0.25 + 0.35, 0.35, 1.0) as f32 * (0.6f32 + 0.4f32 * q12);
                 ctx.emit(
                     t,
@@ -151,10 +184,11 @@ impl CheckImpl for Speed {
                     sev,
                     fmt!("%.2f b/tick without leaving the ground", g),
                     fmt!(
-                        "Stayed on the ground for 12 ticks at %.2f b/tick. Sprinting tops out at 0.28; with %.2fx movement (%s) the limit is %.2f.",
+                        "Stayed on the ground for 12 ticks at %.2f b/tick. Sprinting tops out at 0.28; with %.2fx movement (%s)%s the limit is %.2f.",
                         g,
                         mult,
                         modifier,
+                        like_the_others(pace).as_str(),
                         glimit
                     ),
                     vec![
@@ -170,9 +204,14 @@ impl CheckImpl for Speed {
 
         // Burst (4 ticks), only on regular data: a burst is exactly what a lag catch-up looks like.
         let b = t.horizontal_speed_fresh(4);
-        let blimit = cfg.value(self.burst_limit) * mult;
-        if t.data_quality(8) >= 0.9 && b > blimit && b < 4.0 && now - st.last_burst >= 40 {
+        let mut blimit = cfg.value(self.burst_limit) * mult;
+        let mut too_far = t.data_quality(8) >= 0.9 && b > blimit && b < 4.0 && now - st.last_burst >= 40;
+        if too_far {
             st.last_burst = now;
+            blimit *= ctx.usual_pace(t);
+            too_far = b > blimit;
+        }
+        if too_far {
             ctx.emit(
                 t,
                 self.i_burst,

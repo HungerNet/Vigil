@@ -33,7 +33,7 @@ const ROOM: usize = 512;
 fn declaration() -> &'static (Vec<u8>, Vec<Option<WarnFn>>) {
     static DECLARATION: OnceLock<(Vec<u8>, Vec<Option<WarnFn>>)> = OnceLock::new();
     DECLARATION.get_or_init(|| {
-        let e = Engine::new();
+        let e = Engine::here();
         (e.schema().to_json(), e.warn_predicates().to_vec())
     })
 }

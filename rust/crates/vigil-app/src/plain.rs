@@ -16,6 +16,17 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("velocity", "vertical") => "Is not lifted when hit",
         ("velocity", "horizontal") => "Is not pushed back when hit",
         ("autoblock", "swing_block") => "Attacks without lowering the sword",
+        ("autototem", "refill") => "Has the next totem in hand at once",
+        ("nuker", "elsewhere") => "Breaks blocks without looking at them",
+        ("nuker", "through") => "Breaks blocks through others",
+        ("fakelag", "fights") => "Lags only in fights",
+        ("criticals", "flat") => "Critical hits without jumping",
+        ("crystalaura", "elsewhere") => "Blows up crystals without looking at them",
+        ("crystalaura", "early") => "Blows up crystals before seeing them",
+        ("automace", "swap") => "Holds the mace only for the hit",
+        ("fly", "hover") => "Stays in the air without falling",
+        ("fly", "water") => "Walks on water",
+        ("fly", "climb") => "Climbs a wall without a ladder",
         ("speed", "sustained") => "Moves faster than sprint-jumping",
         ("speed", "ground") => "Runs faster than sprinting",
         ("speed", "burst") => "Sudden burst of speed",
@@ -40,7 +51,7 @@ mod tests {
     /// A new check or indicator needs its sentence.
     #[test]
     fn every_kind_of_evidence_has_its_sentence() {
-        let e = Engine::new();
+        let e = Engine::of(vigil_detection::rules::Game::V26_4_1);
         let mut n = 0;
         for c in e.checks() {
             for i in &c.base.indicators {
@@ -49,7 +60,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 24);
+        assert_eq!(n, 35);
         assert_eq!(what("reach", "none"), None);
     }
 }

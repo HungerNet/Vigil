@@ -109,8 +109,11 @@ impl CheckImpl for Reach {
         let limit = cfg.value(self.threshold) + longer;
         let consistent_limit = cfg.value(self.consistent_limit) + longer;
         if ctx.debug_enabled() {
-            let line =
+            let mut line =
                 fmt!("hit %s reach=%.3f raw=%.3f aim=%.1f°", victim.name(), ev.reach, ev.reach_raw, ev.aim_outside);
+            if ev.said {
+                line.extend_from_slice(b", said by the server");
+            }
             ctx.debug(attacker, line);
         }
         if ev.reach > limit {
