@@ -34,7 +34,7 @@ a deliberate, reviewed change measured against the frozen references.
 |---|---|---|
 | The engine, the services, the interface and the runtime's own adapter each restart **once** per game start, then stop | One restart bounds a deterministic failure that would otherwise loop on every frame. A stopped part never stops the others | If a restart is ever seen live |
 | A services restart loses the identity state (resolved owners, counters) and the utilities' state (a scheduled `/who`, a party batch); a failed engine's queued log and journal lines are lost | They belong to the part that failed | The same |
-| `UiDriver` logs and counts calls from another thread instead of refusing them | Refusing could leave the menu stuck on a host with an unexpected threading model | — |
+| `UiDriver` logs and counts calls from another thread instead of refusing them | Refusing could leave the menu stuck on a host with an unexpected threading model. In the newer versions it is normal with the mod Ixeris, which gives the window a thread of its own (`turns.rs`) | — |
 
 ## Validation
 
