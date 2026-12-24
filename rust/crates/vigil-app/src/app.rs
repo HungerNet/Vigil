@@ -943,7 +943,7 @@ impl App {
         let b = suspicion::build_briefing(e, ctx.host);
         out += &format!("briefing players {}\n", b.players);
         for en in &b.entries {
-            out += &format!("entry {}|{}|{}|{}\n", s(&en.name), en.reason, en.priority, f3(en.suspicion));
+            out += &format!("entry {}|{}|{}|{}\n", s(&en.name), s(&en.reason), en.priority, f3(en.suspicion));
         }
         let hl = common::compute_health(&mut ctx);
         out += &format!("health {} {}|{}|{}\n", hl.level as i32, hl.title, hl.detail, hl.issues);

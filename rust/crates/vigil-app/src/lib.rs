@@ -16,6 +16,7 @@ pub mod common;
 pub mod compatibility;
 pub mod host;
 pub mod hud;
+pub mod language;
 pub mod marked;
 pub mod onboarding;
 pub mod pages;

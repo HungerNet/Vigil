@@ -622,7 +622,7 @@ impl Hud {
                 ty::CAPTION,
                 bx.x + 56.0,
                 y + 17.0,
-                &e.reason,
+                &s(&e.reason),
                 if t.light { rc.darker(0.1) } else { rc },
                 Align::Left,
                 w - 180.0,

@@ -218,7 +218,7 @@ killed keeps what was written before. `"diagnostics.shutdownHook": false` in `co
 | `vigil-runtime/src/game/runtime/` (`mod`, `talk`, `keys`, `pictures`, `answers`) | Orchestration: initialization, the pump, chat commands, the menu's lifecycle, alerts, the briefing, window input, the frame, Status |
 | `vigil-runtime/src/game/sampler.rs` | JNI reads into `PlayerFrame`, and the report of what was found |
 | `vigil-runtime/src/game/world_render/` (`mod`, `lookup`, `hook`, `draw`) | The world highlight: outlines through the game, the tinted volume and marker in legacy OpenGL |
-| `vigil-runtime/src/game/{alerts,chat_language}.rs` | The chat lines, the briefing, the highlight's style, `/vigil` lookups: pure functions of the query answers |
+| `vigil-runtime/src/game/{alerts,chat_language}.rs` | The chat lines, the briefing's line, the highlight's style, `/vigil` lookups: pure functions of the query answers. The tiers, their shapes and who is in the briefing are `vigil-app/src/language.rs`, for the menu too |
 | `vigil-runtime/src/game/bytecode.rs`, `java/` | The Java classes Vigil defines in the game, embedded from `java/classes` (built from `java/src` by `tools/build_java.py`) |
 | `vigil-runtime/src/{host,services,ui_driver,ui_host}.rs` | The engine host, the services driver, the interface's driver and host bridge |
 | `vigil-runtime/src/{registry,declarations,support}.rs` | The settings registry and `config.json`, every declaration, the engine's snapshot, the trace writer |

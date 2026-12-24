@@ -1,159 +1,32 @@
-//! The tiers, the match briefing, the highlight's style and the name
-//! lookups the runtime's chat features share.
+//! What the runtime's chat features share: the briefing's line, the highlight's style and the name lookups. The tiers, their shapes
+//! and who is in the briefing are `vigil_app::language`, as in the menu.
 
 use super::alerts::chat_prefix;
 use crate::host::{RuntimePlayer, RuntimeState};
+use vigil_app::language::{self, Briefing, Candidate, GLYPH_CONFIRMED, GLYPH_NICKED, GLYPH_WATCHING};
+pub use vigil_app::language::{NickInfo, Tier, tier_glyph, tier_of};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Tier {
-    Clear,
-    Low,
-    Elevated,
-    High,
-    Critical,
-}
-
-/// `tierOf`: 15 / 40 / 65 / 85.
-pub fn tier_of(c: f32) -> Tier {
-    if c < 15.0 {
-        Tier::Clear
-    } else if c < 40.0 {
-        Tier::Low
-    } else if c < 65.0 {
-        Tier::Elevated
-    } else if c < 85.0 {
-        Tier::High
-    } else {
-        Tier::Critical
-    }
-}
-
-/// `tierGlyph`: none below Elevated; ◇ Elevated, ◆ High, ⚠ Critical.
-pub fn tier_glyph(t: Tier) -> &'static str {
-    match t {
-        Tier::Elevated => "\u{25C7}",
-        Tier::High => "\u{25C6}",
-        Tier::Critical => "\u{26A0}",
-        _ => "",
-    }
-}
-
-pub const GLYPH_WATCHING: &str = "\u{25CE}";
-pub const GLYPH_CONFIRMED: &str = "\u{2716}";
-pub const GLYPH_NICKED: &str = "\u{2248}";
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PlayerMarks {
-    pub watched: bool,
-    pub confirmed: bool,
-    pub exempt: bool,
-    pub nicked: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct NickInfo {
-    pub nicked: bool,
-    pub real_name: Vec<u8>,
-    pub candidates: Vec<Vec<u8>>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BriefingEntry {
-    pub key: Vec<u8>,
-    pub name: Vec<u8>,
-    pub suspicion: f32,
-    pub marks: PlayerMarks,
-    /// Why they are listed ("Confirmed by you · KillAura").
-    pub reason: Vec<u8>,
-    /// Lower first.
-    pub priority: i32,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Briefing {
-    /// Players in this game.
-    pub players: i32,
-    pub entries: Vec<BriefingEntry>,
-}
-
-/// `NickLookup`: a player's nick state by key (None: unknown).
+/// A player's nick state by key (None: unknown).
 pub type NickLookup<'a> = dyn Fn(&[u8]) -> Option<NickInfo> + 'a;
 
-fn cat(parts: &[&[u8]]) -> Vec<u8> {
-    parts.concat()
-}
-
-/// `buildBriefing`: who in this game deserves a mention. `nicks` answers a player's nick state (None: unknown).
+/// The briefing about the engine's players. `nicks` answers a player's nick state (None: unknown).
 pub fn build_briefing(players: &[RuntimePlayer], nicks: Option<&NickLookup<'_>>) -> Briefing {
-    let mut b = Briefing::default();
-    for r in players {
-        if r.local || !r.in_this_game || !r.participant {
-            continue;
-        }
-        b.players += 1;
-        let nick = nicks.and_then(|f| f(&r.key));
-        let mut be = BriefingEntry {
-            key: r.key.clone(),
-            name: r.name.clone(),
-            suspicion: r.suspicion,
-            marks: PlayerMarks {
-                watched: r.watched,
-                confirmed: r.confirmed,
-                exempt: r.exempt,
-                nicked: nick.as_ref().is_some_and(|n| n.nicked),
-            },
-            ..BriefingEntry::default()
-        };
-        let nick = nick.unwrap_or_default();
-        if be.marks.exempt {
-            continue; // the user decided this player isn't worth judging
-        }
-        if be.marks.confirmed {
-            be.priority = 0;
-            be.reason = b"Confirmed by you".to_vec();
-            if !r.first_reason.is_empty() {
-                be.reason = cat(&[&be.reason, " \u{B7} ".as_bytes(), &r.first_reason]);
-            }
-        } else if be.marks.watched {
-            be.priority = 1;
-            be.reason = b"On your watchlist".to_vec();
-        } else if r.prior_detections > 0 {
-            be.priority = 2;
-            let times = if r.prior_detections == 1 { "time" } else { "times" };
-            be.reason = format!("Detected {} {times} in earlier sessions", r.prior_detections).into_bytes();
-        } else if r.peak_suspicion >= 65.0 && r.scenes_seen > 1 {
-            be.priority = 3;
-            be.reason = b"High suspicion in an earlier game".to_vec();
-        } else if be.marks.nicked {
-            be.priority = 4;
-            be.reason = if !nick.real_name.is_empty() {
-                cat(&["Nicked \u{B7} likely ".as_bytes(), &nick.real_name])
-            } else if nick.candidates.len() == 1 {
-                cat(&["Nicked \u{B7} likely ".as_bytes(), &nick.candidates[0]])
-            } else {
-                b"Nicked".to_vec()
-            };
-        } else {
-            continue;
-        }
-        b.entries.push(be);
-    }
-    // std::stable_sort with (priority, then higher suspicion): sort_by is stable.
-    b.entries.sort_by(|a, c| {
-        if a.priority != c.priority {
-            a.priority.cmp(&c.priority)
-        } else if a.suspicion > c.suspicion {
-            std::cmp::Ordering::Less
-        } else if c.suspicion > a.suspicion {
-            std::cmp::Ordering::Greater
-        } else {
-            std::cmp::Ordering::Equal
-        }
-    });
-    b
+    language::briefing(players.iter().filter(|r| !r.local && r.in_this_game && r.participant).map(|r| Candidate {
+        key: &r.key,
+        name: &r.name,
+        suspicion: r.suspicion,
+        peak_suspicion: r.peak_suspicion,
+        prior_detections: r.prior_detections,
+        scenes_seen: r.scenes_seen,
+        watched: r.watched,
+        confirmed: r.confirmed,
+        exempt: r.exempt,
+        first_reason: &r.first_reason,
+        nick: nicks.and_then(|f| f(&r.key)).unwrap_or_default(),
+    }))
 }
 
-/// `briefingLine`: the chat line, or empty.
+/// The briefing as a chat line, or empty.
 pub fn briefing_line(b: &Briefing) -> Vec<u8> {
     if b.entries.is_empty() {
         return Vec::new();
@@ -185,7 +58,7 @@ pub fn briefing_line(b: &Briefing) -> Vec<u8> {
     line
 }
 
-/// `BriefingClock`: the briefing is due 3 s after each match starts.
+/// The briefing is due 3 s after each match starts.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BriefingClock {
     pub briefed_match: u64,
@@ -226,7 +99,7 @@ impl Default for HighlightSettings {
     }
 }
 
-/// `HighlightStyle`.
+/// How a player is highlighted.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HighlightStyle {
     /// Outline colour (0xRRGGBB).
@@ -244,7 +117,7 @@ pub struct HighlightStyle {
     pub verdict_rgb: i32,
 }
 
-/// `highlightStyle`: how to draw entity `entity_id`, if at all. `colors` gives (severity, verdict) for a
+/// How to draw entity `entity_id`, if at all. `colors` gives (severity, verdict) for a
 /// confidence.
 pub fn highlight_style(
     players: &[RuntimePlayer],
@@ -286,12 +159,12 @@ pub fn highlight_style(
     None
 }
 
-/// `highlightTrigger`: the first present player the highlight would show.
+/// The first present player the highlight would show.
 pub fn highlight_trigger(players: &[RuntimePlayer], threshold: f32, confirmed_too: bool) -> Option<&RuntimePlayer> {
     players.iter().find(|r| r.present && !r.local && (r.suspicion >= threshold || (confirmed_too && r.confirmed)))
 }
 
-/// `resolvePlayer`: the key of the player with this (lower-case) name, or empty.
+/// The key of the player with this (lower-case) name, or empty.
 pub fn resolve_player(players: &[RuntimePlayer], lower_name: &[u8]) -> Vec<u8> {
     players.iter().find(|r| r.name.to_ascii_lowercase() == lower_name).map(|r| r.key.clone()).unwrap_or_default()
 }

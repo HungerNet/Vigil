@@ -24,7 +24,6 @@ a deliberate, reviewed change measured against the frozen references.
 | `identity::Service`'s façade, its views and digests, and the services script as the utilities' calling convention | The same; the tapes hold the script's events |
 | The engine reproduces MSVC's `std::unordered_map` order (`hashorder`) and `std::sort` (`msvcsort`), and UCRT's `printf` | The order decides record order, ids, alert order and ties; the texts are compared byte for byte |
 | Expression-for-expression shapes in the ported crates (C++-style `max`/`min`/`clamp`, explicit promotions, index loops; a few clippy lints allowed for them) | They are what the parity proofs compare |
-| The suspicion language exists twice: the chat's (`vigil-runtime/src/game/chat_language.rs`) and the interface's (`vigil-app/src/suspicion.rs`) | Ported from two C++ places; guarded by the labels probe and the runtime's frozen outputs |
 | A registry stand-in in the engine's tests (`vigil-testgen/src/registry.rs`) | Three mirrored tests go through a settings registry; the real one is in `vigil-runtime`, which the engine's crate cannot depend on |
 | A hand-written JSON layer instead of `serde` | Byte-identical output needs the C++ number rule and byte strings; zero dependencies |
 
