@@ -353,7 +353,8 @@ def check(args):
                 for n, a, s, t, sc, p in jobs]
         for fut in concurrent.futures.as_completed(futs):
             r = fut.result()
-            if r["rc"] == 77 or r.get("compare_rc") == 77:
+            # Without a graphics card none works. If some did, the card is there, and one that finds none is a failure like any other.
+            if (r["rc"] == 77 or r.get("compare_rc") == 77) and all(x["rc"] == 77 for x in results):
                 ex.shutdown(cancel_futures=True)
                 return 77
             results.append(r)

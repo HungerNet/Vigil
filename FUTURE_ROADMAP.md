@@ -104,7 +104,8 @@ In many places a text that does not fit ends in "…", and nothing shows the res
 3. **Notices on the game's screen** have no mouse: there the text has to fit.
 
 To find them: the page comparison draws every page in several sizes already. It then also lists each text that was shortened, with its page, and fails for one
-without a tooltip. That list, at the smallest window and the largest text, is the first step. Seen so far: "Movement attributes" on Status.
+without a tooltip. That list, at the smallest window and the largest text, is the first step. Seen so far, on Status: "Movement attributes", "Server
+positions", and the folder's path under "Location", which runs over the edge of its card when it is long.
 
 ## To decide when it begins
 

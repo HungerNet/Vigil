@@ -702,6 +702,9 @@ One match in each, about ten minutes together.
 
 **Result:** not run yet.
 
+On 2026-12-24 the released 1.0-dev.47 ran in Lunar Client 1.8.9 with its Forge, in a world of its own: no issues, none of 60 clicks lost, F11 four times,
+and Alt+F4 with the menu open. One fault: Status called it "Forge 1.8.9" and not "Lunar + Forge 1.8.9". Corrected after 1.0-dev.47.
+
 ### 6.19 Detection after the three corrections (L38)
 
 One or two normal matches on Hypixel, in any of the three clients.
@@ -731,6 +734,9 @@ One match on Hypixel in Vanilla, Fabric or NeoForge 1.21.11, about ten minutes. 
 no issues in Status, F11 both ways and Alt+F4 with the menu open, `/vigil` and its words suggested.
 The same in Lunar Client 1.21.11 **with** its Fabric (client pump 53 a second, F11 three times and Alt+F4 with the menu open).
 
+On 2026-12-24 the released 1.0-dev.47 there again, without Fabric, with Fabric, and as the mod with Fabric: no issues in Status, none of 60 clicks lost,
+F11 four times and Alt+F4 with the menu open, the search field, `/vigil` suggested and run.
+
 ### 6.21 Minecraft 26 (L40, docs/plans/MC_26.md)
 
 As §6.20, in 26.4.1 if possible. What is new there and was not seen on a real graphics card yet:
@@ -749,6 +755,16 @@ a mod had renamed was not found. **To try again there:** both of these.
 The same day 1.0-dev.45 ran in Lunar Client 26.3 (without Fabric, AMD), in a world of its own: named "Lunar Client 26.3", every class and member found,
 client pump 55 to 57 a second, no issues in Status, F11 four times and Alt+F4 with the menu open, typing in the search field, `/vigil` suggested and run.
 
+2026-12-24, the 1.0-dev.47 candidate on the same computer, Lunar Client with an AMD graphics card, each in a world of its own and never on a server:
+26.4.1, 26.4, 26.3, 26.2 and 26.1.2, with Fabric (and the mods that were there) and, but for 26.3, without. In each: every name found, client pump running, no issues
+in Status, F11 four times and Alt+F4 with the menu open, the search field, `/vigil` suggested and run. **Clicks:** with the mod Ixeris, which gives the window
+a thread of its own, 27 of 60 clicks in Vigil's menu were lost in 1.0-dev.46 and none of 60 in 1.0-dev.47. Open: a match in each.
+
+**A crash that is not Vigil's:** Lunar Client 26.3 with Fabric once ended in the main menu with "Failed to complete GPU fence: 0", at the first F11, with Vigil Mod in it.
+Minecraft waited for the graphics driver there, and the driver answered with an error. The same report exists from games without Vigil in Mojang's tracker,
+and Lunar Client has a check of its own for it that names AMD's drivers. Six starts with Vigil and six without, each with F11 four times in the main menu:
+no crash in any. If a report with that line comes in, ask whether it also happens without Vigil, and for the driver's version.
+
 ### 6.22 The Vigil mod (L41, docs/plans/MOD.md)
 
 In the game and with the loader that you would normally use, best with your usual mods.
@@ -764,6 +780,9 @@ In the game and with the loader that you would normally use, best with your usua
 
 **Result:** on 2026-12-23 (1.0-dev.44, Fabric 26.4.1 with Sodium, Fabric API, Mod Menu and Placeholder API) everything but the match: no issues.
 The chat did not suggest `/vigil`: added in 1.0-dev.45. Open: step 3.
+
+On 2026-12-24 (the 1.0-dev.47 candidate) steps 1, 2 and 5 in Lunar Client 26.4.1, 26.4, 26.3, 26.2 and 26.1.2 with Fabric, each in a world of its own:
+no issues, none of 60 clicks lost in any, F11 four times with the menu open, and the game closed within five seconds with Alt+F4.
 
 ### 6.23 Ask before connecting (L42, docs/plans/ASK_FIRST.md)
 

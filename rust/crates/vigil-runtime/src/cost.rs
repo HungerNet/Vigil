@@ -65,9 +65,12 @@ fn summary(frames: &[[f64; 3]]) -> String {
         all[((all.len() - 1) as f64 * share) as usize]
     };
     let whole = |share| at(frames.iter().map(|f| f.iter().sum()).collect(), share);
-    let part = |p: Part| at(frames.iter().map(|f| f[p as usize]).collect(), 0.5);
+    let part = |p: Part| {
+        let of = |share| at(frames.iter().map(|f| f[p as usize]).collect(), share);
+        format!("{:.3} / {:.3}", of(0.5), of(0.95))
+    };
     format!(
-        "time per frame: {:.3} ms in the middle, {:.3} in 95 %, {:.3} at most, of {} frames (game {:.3}, picture {:.3}, world {:.3})",
+        "time per frame: {:.3} ms in the middle, {:.3} in 95 %, {:.3} at most, of {} frames (in the middle / in 95 %: game {}, picture {}, world {})",
         whole(0.5),
         whole(0.95),
         whole(1.0),
@@ -87,7 +90,7 @@ mod tests {
         let frames: Vec<[f64; 3]> = (1..=100).map(|i| [f64::from(i), 1.0, 0.5]).collect();
         assert_eq!(
             summary(&frames),
-            "time per frame: 51.500 ms in the middle, 96.500 in 95 %, 101.500 at most, of 100 frames (game 50.000, picture 1.000, world 0.500)"
+            "time per frame: 51.500 ms in the middle, 96.500 in 95 %, 101.500 at most, of 100 frames (in the middle / in 95 %: game 50.000 / 95.000, picture 1.000 / 1.000, world 0.500 / 0.500)"
         );
     }
 
