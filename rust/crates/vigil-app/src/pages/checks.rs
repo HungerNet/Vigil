@@ -82,11 +82,12 @@ fn on_edited(ctx: &mut Ctx<'_>, c: &Check, key: &str) {
 /// In a version that is not the one the checks were made for: what this check does there, and why. Returns the next card's y.
 fn standing_card(ctx: &mut Ctx<'_>, c: &Check, x: f32, y: f32, w: f32) -> f32 {
     let version = ctx.e.rules().game.version();
+    let combat = ctx.e.rules().combat.name();
     let why = match c.base.standing {
         Standing::On => return y,
         Standing::Off(why) => {
             let body = format!(
-                "{why} So this check does not run with modern combat rules. Settings \u{203a} General says which rules are used."
+                "{why} So this check rests with the combat rules \u{201c}{combat}\u{201d}. Settings \u{203a} General says which rules are used."
             );
             let t = ctx.ui.th();
             let lines = ctx.ui.fonts.wrap(&ty::SMALL, &body, w - 44.0).len() as f32;
@@ -240,10 +241,13 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             let det = session_detections(e.session(), c.base.index);
             let mut name_w = row.w - 120.0;
             let version = e.rules().game.version();
+            let combat = e.rules().combat.name();
             let mark = match c.base.standing {
                 Standing::On => None,
                 Standing::Trial(why) => Some(("Trial", format!("On trial in {version}: it collects evidence. {why}"))),
-                Standing::Off(why) => Some(("Not used", format!("It does not run with modern combat rules. {why}"))),
+                Standing::Off(why) => {
+                    Some(("Not used", format!("It rests with the combat rules \u{201c}{combat}\u{201d}. {why}")))
+                }
             };
             if let Some((label, tip)) = mark {
                 let cw = chip_width(ui, label);

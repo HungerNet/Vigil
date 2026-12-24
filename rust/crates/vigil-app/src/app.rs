@@ -784,7 +784,9 @@ impl App {
             }
             (if !b.is_empty() && b[0] == b'-' { -v } else { v }) as i32
         };
-        if let Some(rest) = option.strip_prefix("scope=") {
+        if let Some(rest) = option.strip_prefix("check=") {
+            st.selected_check = num(rest);
+        } else if let Some(rest) = option.strip_prefix("scope=") {
             st.roster_scope = num(rest).clamp(0, 3);
             st.earlier_open = true;
         } else if let Some(rest) = option.strip_prefix("records=") {

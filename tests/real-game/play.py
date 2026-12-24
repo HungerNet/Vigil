@@ -440,11 +440,12 @@ class Play:
         # (A totem takes the effects away.)
         self.commands("item replace entity Dev2 weapon.offhand with minecraft:air", *PROTECTION)
 
-    def maces(self, name: str, by_hand: bool, wanted: str | None) -> None:
-        """Dev2 hits with a mace, as the server tells it: with the mace in the hand for a while, or there and back within one tick."""
+    def maces(self, name: str, times: int, by_hand: bool, wanted: str | None) -> None:
+        """Dev2 hits with a mace, as the server tells it: with the mace in the hand for a while, or there and back within one tick. (As with the
+        totems: more by software than are remembered.)"""
         self.place(2.5)
         self.journal()
-        for _ in range(7):
+        for _ in range(times):
             hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
             if by_hand:
                 self.commands(hand + "mace")
@@ -454,7 +455,7 @@ class Play:
             self.commands(hand + "iron_sword")
             time.sleep(0.9)
         time.sleep(0.5)
-        self.report(name, f"7 hits with a mace {'that is in the hand for a while' if by_hand else 'that nobody sees'}", wanted)
+        self.report(name, f"{times} hits with a mace {'that is in the hand for a while' if by_hand else 'that nobody sees'}", wanted)
 
     def step(self, text: str) -> None:
         word, _, rest = text.partition(" ")
@@ -513,7 +514,7 @@ class Play:
             # (Haste: the server passes on a swing every 3 ticks instead of 4.)
             ("jump bridge", "jumpbridge", "keepy", 6, 10, ["effect give Dev2 minecraft:haste 15 1 true"]),
             # (Six taps in a row must be seen as at most 2 ticks long. A tap of 2 that comes a tick late counts as 3, and the row begins anew: so more tries.)
-            ("edges", "edges", "legitscaff", 6, 20, ["effect clear Dev2 minecraft:haste"]),
+            ("edges", "edges", "legitscaff", 6, 40, ["effect clear Dev2 minecraft:haste"]),
             # (The server accepts 3 blocks more than a weapon has, for the sake of slow connections.)
             ("reach", "reach", "reach", 5, 8, ["sword"]),
         ]:
@@ -534,8 +535,8 @@ class Play:
         rules = [x.split("combat rules: ")[1].strip() for x in self.log("runtime.log").splitlines() if "combat rules: " in x]
         self.totems("totems by hand", 7, 0.5, None)
         self.totems("totems by software", 14, 0.06, "autototem")
-        self.maces("mace by hand", True, None)
-        self.maces("mace by software", False, "automace")
+        self.maces("mace by hand", 7, True, None)
+        self.maces("mace by software", 12, False, "automace")
         # (This world has no pause between attacks from the beginning; the clicker's turn ends with it back.)
         self.check([x.split()[0] for x in rules][-2:] == ["1.8", "Modern"], f"the combat rules follow the server: {'; '.join(rules)}")
         found = [x.split("highlight: ")[1] for x in self.log("runtime.log").splitlines() if "highlight: " in x]

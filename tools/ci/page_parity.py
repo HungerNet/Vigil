@@ -75,6 +75,10 @@ VIEWS = [
     ("records-add", ["--page", "records", "--option", "add"], ["3 char Ves"]),
     ("checks", ["--page", "checks"], []),
     ("checks-scrolled", ["--page", "checks", "--mouse", "800,600", "--wheel", "-6", "--frames", "60"], []),
+    # A newer version: the checks that only it has, those on trial, and the ones that rest with each kind of combat.
+    ("checks-modern", ["--page", "checks", "--rules", "26.4.1 modern"], []),
+    ("checks-modern-resting", ["--page", "checks", "--rules", "26.4.1 modern", "--option", "check=2"], []),
+    ("checks-modern-old-combat", ["--page", "checks", "--rules", "1.21.11 1.8", "--mouse", "470,500", "--wheel", "-3", "--frames", "60"], []),
     ("utilities", ["--page", "utilities"], []),
     ("status", ["--page", "status"], []),
     ("status-diagnostics", ["--page", "status", "--mouse", "900,700", "--wheel", "-12", "--frames", "60"], []),
