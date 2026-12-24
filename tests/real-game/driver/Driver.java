@@ -183,6 +183,7 @@ public final class Driver {
         Object hand = Names.of("net.minecraft.world.InteractionHand", "MAIN_HAND");
         int[] next = {5}, hits = {0}, late = {0}, frames = {1000}, last = {0};
         boolean[] stepped = {false};
+        StringBuilder each = new StringBuilder();
         double[] error = {0, 0}, top = {0, 0, 0, 0}, fall = {0};
         for (int t = 0; t < ticks; t += stepped[0] ? 1 : 0) {
             int tick = t;
@@ -207,7 +208,11 @@ public final class Driver {
                     }
                 }
                 double yaw = Names.number(me, "getYRot"), pitch = looks;
-                if (tick > 0) top[2] = Math.max(top[2], Math.hypot(x - top[0], z - top[1]));
+                if (tick > 0) {
+                    double step = Math.hypot(x - top[0], z - top[1]);
+                    top[2] = Math.max(top[2], step);
+                    each.append(Math.round(step * 100)).append((Boolean) Names.call(me, "onGround") ? " " : "' ");
+                }
                 top[3] = Math.max(top[3], y);
                 top[0] = x;
                 top[1] = z;
@@ -333,6 +338,7 @@ public final class Driver {
         }
         say(String.format(Locale.ROOT, "bot %s: %d attacks, fastest %.2f blocks a tick, highest %.1f; %d frames a second at the least, %d ticks without a step",
                           mode, hits[0], top[2], top[3], frames[0], late[0]));
+        say("steps of " + mode + ", in hundredths of a block, ' in the air: " + each);
     }
 
     // ── Orders ───────────────────────────────────────────────────────────────────────────────────
