@@ -744,8 +744,9 @@ fn velocity_waits_for_the_victims_latency() {
 }
 
 /// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later.
-fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
+fn run_into_hits(game: Game, pushed: bool, careful: bool) -> (i32, i32) {
     let mut w = World::new();
+    w.engine.set_careful(careful);
     w.engine.set_rules(Rules { game, trial_alerts: true });
     observer(&mut w);
     let a = w.add(Sim::new(2, "Hitter"));
@@ -836,10 +837,14 @@ fn a_turn_that_is_seen_after_its_hit() {
 
 #[test]
 fn a_push_counts_from_where_a_runner_turned_round() {
-    let honest = run_into_hits(Game::V1_21_11, true);
-    assert!(honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
-    let cheat = run_into_hits(Game::V1_21_11, false);
-    assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
+    for game in [Game::V1_8_9, Game::V1_21_11] {
+        let honest = run_into_hits(game, true, true);
+        assert!(honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
+        let cheat = run_into_hits(game, false, true);
+        assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
+    }
+    let before = run_into_hits(Game::V1_8_9, true, false);
+    assert!(before.0 >= 5 && before.1 == 0, "measured from the hit, the honest one looked held back: {before:?}");
 }
 
 #[test]

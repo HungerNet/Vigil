@@ -591,6 +591,7 @@ pub struct Ctx<'a> {
     pub(crate) relay_floor: i32,
     pub(crate) debug_on: bool,
     pub(crate) game: Game,
+    pub(crate) careful: bool,
     pub(crate) actions: Vec<Action>,
 }
 
@@ -636,6 +637,10 @@ impl<'a> Ctx<'a> {
     /// The version that is played.
     pub fn game(&self) -> Game {
         self.game
+    }
+    /// Off where the engine is compared with the C++ one (`Engine::set_careful`).
+    pub fn careful(&self) -> bool {
+        self.careful
     }
     pub fn debug_enabled(&self) -> bool {
         self.debug_on

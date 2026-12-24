@@ -1,7 +1,6 @@
 //! `checks/velocity.cpp` — players who do not move when hit (anti-knockback).
 
 use super::prelude::*;
-use crate::rules::Game;
 use crate::types::octant_of;
 
 #[derive(Clone)]
@@ -198,8 +197,8 @@ impl Velocity {
         let quality = t.data_quality(k_hit);
         let (mut max_rise, mut push) = (-1e9, -1e9);
         // Who runs at the attacker still does so until the hit reaches them, and that way is not the push's: it counts from where they
-        // turned round. 1.8.9 measures from the hit, as it always did.
-        let runs_in = ctx.game() != Game::V1_8_9 && p.pre_velocity.dot(&p.dir) < -0.1;
+        // turned round. (The C++ engine measured from the hit.)
+        let runs_in = ctx.careful() && p.pre_velocity.dot(&p.dir) < -0.1;
         let mut nearest = 0.0;
         let mut k = k_hit - 1;
         while k >= 0 {
