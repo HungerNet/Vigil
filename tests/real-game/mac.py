@@ -79,7 +79,7 @@ def in_front() -> tuple[int, str]:
     """The program that gets the keys: its number and name."""
     for _ in range(10):
         try:
-            number, name = events("get {unix id, name} of first process whose frontmost is true").split(", ", 1)
+            number, name = events("get {unix id, name} of (first process whose frontmost is true)").split(", ", 1)
             return int(number), name
         except RuntimeError:  # it changed while it was asked for
             time.sleep(0.2)
