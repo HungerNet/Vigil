@@ -517,6 +517,7 @@ class Play:
             hits = [x for x in self.log("detections.log").splitlines() if " reach=" in x and "hit Dev" in x]
             said = sum("said by the server" in x for x in hits)
             self.check(said == len(hits) > 5, f"the server says who hit whom ({said} of {len(hits)} hits)")
+            self.check("context: a fight between players" in self.log("runtime.log"), "a fight shows where a match is on an unknown server")
         clean = not detected and all(len(l) == 1 for l in found.values())
         text = f"{name}: {'; '.join(each) or 'nothing found'}  [{answer}]"
         frames = re.search(r"(\d+) frames a second", answer)

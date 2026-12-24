@@ -6,7 +6,7 @@ comes after the current roadmap.
 | # | Part | Needs |
 |---|---|---|
 | 1 | Combat rules: Automatic, 1.8 or Modern | begun, since 1.0-dev.53; its limits need recorded matches (below) |
-| 2 | Vigil for every server; Hypixel as one server profile | 1 |
+| 2 | Vigil for every server; Hypixel as one server profile | 1; begun |
 | 3 | Better evidence for the checks there are | 1; who hit whom: since 1.0-dev.53 |
 | 4 | New checks for modern combat | 1, 3; begun, since 1.0-dev.53 |
 | 5 | New checks for 1.8 combat | 3 |
@@ -48,8 +48,10 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
 * "Run outside Hypixel" goes away: Vigil runs everywhere.
 * Which servers get a profile next is decided by what is played.
 
-To settle first: some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
-the server.
+**Settled:** some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
+the server, and a fight does that: nobody can hit anybody in a lobby. In newer versions, with "Run outside Hypixel" on, the checks begin with the first hit between two
+players and end with the change of the world or the server. A server's own figures, mobs and falls do not count, and neither does what the sidebar says, unless it names a
+match by itself. (Coded; 1.8.9 stays as it was.)
 
 ## 3. Better evidence for the checks there are
 
