@@ -4,9 +4,12 @@
 //! `settingRowHeight`, `keyConflict`, `formatSettingValue`) and `copyToClipboard` stay C++ until the
 //! pages move (P7B_PLAN.md D5).
 
+#[cfg(test)]
+mod tests;
+
 use crate::anim::{Spring, approach, ease, motion, motion_level};
 use crate::cpp::{clampd, clampf, clampi, format_fixed, maxd, maxf, minf};
-use crate::font::{Align, Fonts, TextStyle, type_};
+use crate::font::{Align, Cut, Fonts, Layer, TextStyle, type_};
 use crate::gfx::{Color, Rect, Renderer};
 use crate::icons::{Icon, draw_icon};
 use crate::theme::{Theme, theme};
@@ -156,6 +159,8 @@ pub struct Ui {
     pub popup: Id,
     pub popup_rect: Rect,
     pub drawing_overlay: bool,
+    /// Whether tooltips show shortened texts: only where there is a mouse.
+    pub cut_text: bool,
     overlays: Vec<Overlay>,
     pub modal: bool,
     pub flash_key: String,
@@ -209,6 +214,7 @@ impl Ui {
             popup: 0,
             popup_rect: Rect::default(),
             drawing_overlay: false,
+            cut_text: true,
             overlays: Vec::new(),
             modal: false,
             flash_key: String::new(),
@@ -254,18 +260,19 @@ impl Ui {
         self.scroll_stack.clear();
         self.focus_drawn = false;
         self.key_activated = 0;
+        self.fonts.note_cuts();
         if self.input.pressed[0] || self.input.pressed[1] {
             self.focus_visible = false;
         }
     }
 
     pub fn end_frame(&mut self) {
-        self.drawing_overlay = true;
+        self.draw_over(true);
         let overlays = std::mem::take(&mut self.overlays);
         for f in overlays {
             f(self);
         }
-        self.drawing_overlay = false;
+        self.draw_over(false);
         if self.kb_focus != 0 && !self.focus_drawn {
             self.focus_missing_frames += 1;
             if self.focus_missing_frames > 6 {
@@ -275,6 +282,7 @@ impl Ui {
             self.focus_missing_frames = 0;
         }
         self.draw_focus_ring();
+        self.show_cut_text();
         self.draw_tooltip();
         if !self.input.down[0] {
             self.active = 0;
@@ -286,6 +294,57 @@ impl Ui {
         self.input.wheel = 0.0;
         self.input.chars.clear();
         self.input.keys.clear();
+    }
+
+    /// What is drawn from now on lies over the page (an open list, a window), or no longer.
+    pub fn draw_over(&mut self, over: bool) {
+        self.drawing_overlay = over;
+        self.fonts.layer = if over { Layer::Over } else { Layer::Page };
+    }
+
+    /// What is drawn from now on lies behind the search or the introduction, out of the mouse's reach, or no longer.
+    pub fn draw_behind(&mut self, behind: bool) {
+        self.modal = behind;
+        self.fonts.layer = if behind { Layer::Behind } else { Layer::Page };
+    }
+
+    /// A tooltip shows a shortened text in full, whichever page drew it: under the mouse, or in the focused control. A tooltip that the
+    /// page itself asked for comes after it.
+    fn show_cut_text(&mut self) {
+        if !self.cut_text {
+            return;
+        }
+        let (mx, my) = (self.input.mx, self.input.my);
+        let popup = self.popup != 0 && self.popup_rect.contains(mx, my);
+        let reached = |c: &&Cut| c.layer == Layer::Over || (c.layer == Layer::Page && !popup);
+        let cuts = self.fonts.cuts();
+        let mut found: Vec<&Cut> =
+            cuts.iter().rev().filter(reached).filter(|c| c.rc.inset(-3.0).contains(mx, my)).take(1).collect();
+        if found.is_empty() && self.focus_visible && self.focus_drawn && !self.modal {
+            let focus = self.focus_rect;
+            found = cuts.iter().filter(|c| c.layer != Layer::Behind && focus.contains(c.rc.cx(), c.rc.cy())).collect();
+        }
+        let Some(first) = found.first() else { return };
+        let mut all: Vec<&str> = Vec::new();
+        for c in &found {
+            if !all.contains(&c.text.as_str()) {
+                all.push(&c.text);
+            }
+        }
+        let (text, anchor) = (all.join("\n"), first.rc);
+        if self.tip.requested {
+            if !self.tip.text.contains(&text) {
+                self.tip.text = format!("{text}\n{}", self.tip.text);
+            }
+            return;
+        }
+        let id = hash_id_seed(&text, hash_id("cut"));
+        if self.tip.id != id {
+            self.tip = Tip { id, since: self.time, ..Tip::default() };
+        }
+        self.tip.text = text;
+        self.tip.anchor = anchor;
+        self.tip.requested = true;
     }
 
     pub fn add_overlay(&mut self, f: impl FnOnce(&mut Ui) + 'static) {

@@ -95,16 +95,45 @@ fn control_width(ui: &mut Ui, s: &Setting) -> f32 {
     }
 }
 
-/// The room for a row's name, beside its control and the reset button.
-fn label_width(ui: &mut Ui, s: &Setting, w: f32) -> f32 {
-    w - control_width(ui, s) - 64.0
+/// Beside a control and its reset button.
+const BESIDE_CONTROL: f32 = 64.0;
+/// Beside a name: room for the sign that there is more to say.
+const BESIDE_NAME: f32 = 26.0;
+/// As short as a slider with its number becomes for the name beside it.
+const SHORT_SLIDER: f32 = 180.0;
+
+/// How the parts of a row stand to each other.
+#[derive(Clone, Copy)]
+struct Parts {
+    /// The description's distance from the row's top, and its width.
+    text_top: f32,
+    text_w: f32,
+    /// The room for the name.
+    label_w: f32,
+    control_w: f32,
+    /// The distance of the control's middle from the row's top; beside the name and the description, the middle of
+    /// the row.
+    control: Option<f32>,
 }
 
-/// Where the description stands: beside the control, or below it across a narrow row. Its distance from the row's top,
-/// and its width.
-fn description(ui: &mut Ui, s: &Setting, w: f32) -> (f32, f32) {
-    let beside = label_width(ui, s, w);
-    if beside >= 180.0 { (30.0, beside) } else { (40.0, w - 20.0) }
+/// The description stands beside the control, or below it across a narrow row. A name that has no room beside its
+/// control stands above it.
+fn parts(ui: &mut Ui, s: &Setting, w: f32) -> Parts {
+    let mut control_w = control_width(ui, s);
+    let beside = w - control_w - BESIDE_CONTROL;
+    if beside >= 180.0 {
+        return Parts { text_top: 30.0, text_w: beside, label_w: beside, control_w, control: None };
+    }
+    let name = tw(ui, ty::BODY_STRONG, &s.label) + BESIDE_NAME;
+    if matches!(s.ty, SettingType::Int | SettingType::Float) {
+        control_w = clampf(w - BESIDE_CONTROL - name, SHORT_SLIDER, control_w);
+    }
+    let label_w = w - control_w - BESIDE_CONTROL;
+    if name <= label_w + 0.5 {
+        Parts { text_top: 40.0, text_w: w - 20.0, label_w, control_w, control: Some(20.0) }
+    } else {
+        Parts { text_top: 74.0, text_w: w - 20.0, label_w: w, control_w, control: Some(52.0) }
+    }
 }
 
 /// What a setting does is shown completely, up to this many lines.
@@ -113,9 +142,9 @@ const DESCRIPTION_GAP: f32 = 2.0;
 
 /// The height of a row `w` wide without its warning.
 fn row_height(ui: &mut Ui, s: &Setting, w: f32) -> f32 {
-    let (top, width) = description(ui, s, w);
-    let lines = ui.fonts.wrap(&ty::SMALL, &s.tooltip, width).len().clamp(1, DESCRIPTION_LINES);
-    top + 24.0 + (lines - 1) as f32 * (lh(ui, ty::SMALL) + DESCRIPTION_GAP)
+    let parts = parts(ui, s, w);
+    let lines = ui.fonts.wrap(&ty::SMALL, &s.tooltip, parts.text_w).len().clamp(1, DESCRIPTION_LINES);
+    parts.text_top + 24.0 + (lines - 1) as f32 * (lh(ui, ty::SMALL) + DESCRIPTION_GAP)
 }
 
 /// The height `setting_row` takes with the same width.
@@ -165,9 +194,7 @@ pub fn setting_row(
         }
     }
 
-    let control_w = control_width(ui, &s);
-    let label_w = label_width(ui, &s, w);
-    let (text_top, text_w) = description(ui, &s, w);
+    let Parts { text_top, text_w, label_w, control_w, control } = parts(ui, &s, w);
 
     // Modified marker.
     let modified = !s.is_default();
@@ -177,7 +204,7 @@ pub fn setting_row(
     }
 
     let label_x = x + 10.0;
-    let lw = txta(ui, ty::BODY_STRONG, label_x, y + 11.0, &s.label, t.text, Align::Left, label_w - 26.0);
+    let lw = txta(ui, ty::BODY_STRONG, label_x, y + 11.0, &s.label, t.text, Align::Left, label_w - BESIDE_NAME + 1.0);
     if ui.fonts.wrap(&ty::SMALL, &s.tooltip, text_w).len() > DESCRIPTION_LINES {
         info_icon(ui, mix_id(id, 11), label_x + lw + 7.0, y + 11.5, s.tooltip.clone());
     }
@@ -212,7 +239,7 @@ pub fn setting_row(
 
     // Control.
     let cx = x + w - control_w;
-    let cy = y + if text_w > label_w { 20.0 } else { row_h * 0.5 };
+    let cy = y + control.unwrap_or(row_h * 0.5);
     let mut edited = false;
     match s.ty {
         SettingType::Bool => {
