@@ -20,6 +20,10 @@ bindings! {
         method connection = c"getConnection" c"()Lnet/minecraft/client/multiplayer/ClientPacketListener;";
         method server = c"getCurrentServer" c"()Lnet/minecraft/client/multiplayer/ServerData;";
         method sounds = c"getSoundManager" c"()Lnet/minecraft/client/sounds/SoundManager;";
+        method frame_limit = c"getFramerateLimitTracker" c"()Lcom/mojang/blaze3d/platform/FramerateLimitTracker;";
+    }
+    c"com/mojang/blaze3d/platform/FramerateLimitTracker" {
+        method input_came = c"onInputReceived" c"()V";
     }
     c"net/minecraft/client/multiplayer/ServerData" {
         field server_address = c"ip" c"Ljava/lang/String;";
@@ -414,6 +418,18 @@ impl Client {
             }
             if !vigil.is_null() {
                 object(env, commands, d.register, &[Arg::L(vigil)]);
+            }
+            Obj::NULL
+        });
+    }
+
+    /// Someone is there. After a minute without a key or a click the game draws 30 pictures a second, after ten minutes 10, and it does not see
+    /// what Vigil's menu keeps to itself.
+    pub fn somebody_is_there(&self, env: &dyn Jni, mc: Obj) {
+        framed(env, 4, || {
+            let limit = object(env, mc, self.ids.frame_limit, &[]);
+            if !limit.is_null() && !self.ids.input_came.is_null() {
+                env.call_void_method(limit, self.ids.input_came, &[]);
             }
             Obj::NULL
         });

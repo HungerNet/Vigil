@@ -385,3 +385,8 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
   slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V
 net/minecraft/world/entity/player/Player
   getInventory ()Lnet/minecraft/world/entity/player/Inventory;
+# The game draws less often while nobody is there; what Vigil's menu keeps to itself it does not see
+net/minecraft/client/Minecraft
+  getFramerateLimitTracker ()Lcom/mojang/blaze3d/platform/FramerateLimitTracker;
+com/mojang/blaze3d/platform/FramerateLimitTracker
+  onInputReceived ()V
