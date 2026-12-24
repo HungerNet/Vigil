@@ -68,11 +68,10 @@ pub fn update_pinned_label(env: &Env) {
     } else {
         env.pinned_dir.clone()
     };
-    // `fs::is_directory(p, ec)` as MSVC implements it: a folder that does not exist is an error too
-    // (ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND), and the C++ launcher logged it.
     match std::fs::metadata(&pinned_dir) {
         Ok(m) if m.is_dir() => {}
         Ok(_) => return,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return, // nothing was ever pinned
         Err(e) => {
             logfile::launcher(&format!("could not inspect pinned taskbar shortcuts (error {})", os_error(&e)));
             return;

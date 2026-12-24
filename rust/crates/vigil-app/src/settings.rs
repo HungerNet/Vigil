@@ -69,7 +69,8 @@ impl Setting {
         if self.ty == SettingType::Text {
             return self.text == self.text_def;
         }
-        (self.value - self.def).abs() < 1e-9
+        // As in the registry: some defaults were declared as f32.
+        (self.value - self.def).abs() < 1e-6
     }
 }
 
