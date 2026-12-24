@@ -32,6 +32,7 @@ a game alone that already has the mod.
    beside the clock). Or choose **Only this time**: Vigil waits in its
    window for the game and leaves nothing installed. If an older Vigil is already running in the game, it asks you to restart the game instead of
    loading a second one.
+   If other programs have to be in the game first, switch on **Ask before connecting** in the menu of Vigil's icon: then Vigil asks each time.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
 Installing copies the one file to `%LOCALAPPDATA%\Programs\Vigil`; it needs no administrator rights, and Windows' list of
