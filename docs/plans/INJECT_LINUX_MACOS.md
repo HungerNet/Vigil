@@ -78,7 +78,7 @@ instructions on vigilclient.com. An update would then only replace the file, who
 | J3 | The same on macOS | GitHub's Mac | being tried |
 | J4 | Lunar Client | By hand, a world of one's own | |
 | J5 | 1.8.9 without a loader on Linux: Vigil's own classes stand where the game calls them, as in the mod for Forge | `play_1_8_9.py --agent` | Done on 2026-12-24: Vanilla 1.8.9, all as it should be |
-| J5b | The program: the same three versions, each into the open game; Java 8 to 25 in `mod_checks.py` | `--inject` in all three scripts | being tried |
+| J5b | The program: the same three versions, each into the open game; Java 8 to 25 in `mod_checks.py` | `--inject` in all three scripts | On Linux done on 2026-12-24 for Vanilla 26.4.1 and 1.8.9 (Java 8), and with Java 17, 21 and 25; 1.21.11 with all its cheats, and macOS: being tried |
 | J6 | The words: instructions, `compatibility.json` (Inject on Linux and macOS is "not planned" there), the site, the introduction inside the game | | after the decision |
 | J7 | The file inside the program (written); the program's names for each system; what macOS says to a program from the internet | | |
 
