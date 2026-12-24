@@ -152,7 +152,7 @@
       "testing": { "windows": {"level": "automated", "vigil": "1.0-dev.47", "date": "2026-12-24"}, "linux": {"level": "automated", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
 
     {"minecraft": "26.3", "client": "lunar", "loader": "none", "edition": "inject", "support": "supported", "since": "1.0-dev.43",
-      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.45", "date": "2026-12-23"} } },
+      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
     {"minecraft": "26.3", "client": "lunar", "loader": "none", "edition": "mod", "support": "nonexistent", "note": "A mod needs a loader"},
     {"minecraft": "26.3", "client": "lunar", "loader": "fabric", "edition": "inject", "support": "supported", "since": "1.0-dev.43",
       "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.47", "date": "2026-12-24"} } },
