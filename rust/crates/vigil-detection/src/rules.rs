@@ -4,8 +4,6 @@
 //! what it finds, but it alerts nobody and makes no player look suspicious. It goes to [`Standing::On`] when recordings of honest play in
 //! that version stay clean (docs/plans/MC_1_21_11.md).
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use vigil_formats::json::Value;
 
 /// Newer than 1.8.9: so many ticks after a hit the turn that was made with it can still come into sight. The server tells of a hit at once, of
@@ -23,18 +21,6 @@ pub enum Game {
     V26_3,
     V26_4,
     V26_4_1,
-}
-
-static MODERN_PLAYED: AtomicBool = AtomicBool::new(false);
-
-/// Says once, before the first engine is made, that a newer version than 1.8.9 is played: its engines have checks that 1.8.9 has no use for
-/// ([`crate::engine::Engine::here`]).
-pub fn a_newer_version_is_played() {
-    MODERN_PLAYED.store(true, Ordering::Release);
-}
-
-pub(crate) fn is_newer_version_played() -> bool {
-    MODERN_PLAYED.load(Ordering::Acquire)
 }
 
 /// What a check may do in a game. The text says why, for the user.

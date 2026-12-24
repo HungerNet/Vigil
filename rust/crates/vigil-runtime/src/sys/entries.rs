@@ -16,7 +16,7 @@ use crate::names::{self, Named};
 use crate::{log, start, sys};
 use std::panic::catch_unwind;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 use vigil_jni::jni::{Jni, Obj, jstring_to_utf8};
@@ -120,11 +120,16 @@ pub fn initialize(window: usize) -> bool {
         let mut guard = runtime::lock();
         guard.as_mut().is_some_and(|rt| {
             rt.initialize(&start::dll_dir(), window);
+            WANTS_SHUTDOWN_HOOK.store(rt.wants_shutdown_hook(), Ordering::Relaxed);
             rt.initialized()
         })
     })
     .unwrap_or(false)
 }
+
+/// The setting as it was at the start. [`add_shutdown_hook`] must not look into the runtime for it: the game may draw its first frame then, and
+/// a frame that finds the runtime taken gives way.
+static WANTS_SHUTDOWN_HOOK: AtomicBool = AtomicBool::new(false);
 
 /// The thread that the game runs on, as its first scheduled pump tells. 0: not known yet.
 static GAMES_THREAD: AtomicU64 = AtomicU64::new(0);
@@ -365,7 +370,7 @@ pub fn schedule_pump() {
 /// attached, inside the platform's tape record: the replay answers it whole, so its calls into Java are not on the tape.
 pub fn add_shutdown_hook() {
     let _ = catch_unwind(|| {
-        if !runtime::lock().as_ref().is_some_and(runtime::Runtime::wants_shutdown_hook) {
+        if !WANTS_SHUTDOWN_HOOK.load(Ordering::Relaxed) {
             log::write(b"vigil", b"shutdown hook off (diagnostics.shutdownHook)");
             return;
         }
