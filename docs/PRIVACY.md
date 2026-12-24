@@ -9,7 +9,7 @@ stays in one folder on your computer, and it asks the internet for three things 
 |---|---|---|---|---|
 | Skin denicker | A nicked player is in your game. Off until you turn it on | The account number that the player's skin names, normally once per player | Mojang (`sessionserver.mojang.com`), the service the game itself uses for skins | The first start and Utilities → Skin denicker |
 | Number denicker | A nicked player's final kill or bed is announced with its number. Off until you turn it on and enter your own Bordic key | That number, and your key | Bordic (`bordic.xyz`) | Utilities → Number denicker |
-| Look for a new version | Once a day, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. A click then opens the download page in your browser | GitHub (`github.com`) | The menu of the icon beside the clock |
+| Look for a new version | Every few hours while it waits beside the clock, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. A click then opens the download page in your browser | GitHub (`github.com`) | The menu of the icon beside the clock |
 
 Every request goes over HTTPS, names itself "Vigil", carries no cookies and says nothing about you. As with every request on the internet, the other side sees your
 internet address; what it does with it is written in its own policy

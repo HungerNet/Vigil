@@ -4,7 +4,7 @@
 use crate::flow::{self, Env, Shared};
 use crate::install::{self, Installed, Places};
 use crate::sys::tray::{Item, Owner, TrayIcon};
-use crate::update::{Daily, Memory, Source};
+use crate::update::{Memory, Regular, Source};
 use crate::watch::{Process, Watch, Window};
 use crate::{logfile, sys};
 use std::path::PathBuf;
@@ -76,6 +76,9 @@ struct Busy {
     thread: JoinHandle<()>,
 }
 
+/// The same text is not told again before this: whatever goes wrong in one game after the other, it is one piece of news.
+const SAME_AGAIN: Duration = Duration::from_secs(30 * 60);
+
 /// A text for Windows' notifications.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
@@ -94,19 +97,31 @@ pub struct Background {
     busy: Option<Busy>,
     /// The last game: its process, whether Vigil runs in it, and the headline.
     last: Option<(u32, bool, String)>,
+    /// What was told of a game, and when.
+    told: Vec<(Note, Instant)>,
     /// The other version that the log names.
     logged: Option<String>,
-    daily: Option<Daily>,
+    regular: Option<Regular>,
     /// "Connect by itself" was switched off in the menu; until this Vigil ends.
     paused: bool,
 }
 
 impl Background {
-    pub fn new(env: Env, only: Option<Vec<u32>>, daily: Option<Daily>) -> Background {
+    pub fn new(env: Env, only: Option<Vec<u32>>, regular: Option<Regular>) -> Background {
         logfile::init(env.data_dir.join("logs"));
         logfile::launcher(&format!("Vigil.exe {} (build {}) waits for the game", env.version, env.build));
         let env = Env { waits: true, ..env };
-        Background { env, only, watch: Watch::default(), busy: None, last: None, logged: None, daily, paused: false }
+        Background {
+            env,
+            only,
+            watch: Watch::default(),
+            busy: None,
+            last: None,
+            told: Vec::new(),
+            logged: None,
+            regular,
+            paused: false,
+        }
     }
 
     /// Other processes to look at from now on: a test's games.
@@ -132,6 +147,16 @@ impl Background {
         all
     }
 
+    /// The note, unless it was told a short time ago.
+    fn news(&mut self, note: Note) -> Option<Note> {
+        self.told.retain(|(_, at)| at.elapsed() < SAME_AGAIN);
+        if self.told.iter().any(|(n, _)| *n == note) {
+            return None;
+        }
+        self.told.push((note.clone(), Instant::now()));
+        Some(note)
+    }
+
     /// Looks for a game and connects to it, on another thread. What comes back is to be shown to the player.
     pub fn tick(&mut self) -> Option<Note> {
         let mut note = None;
@@ -142,12 +167,12 @@ impl Background {
             if !b.thread.is_finished() {
                 return None;
             }
-            let end = b.shared.snapshot();
+            let (pid, end) = (b.pid, b.shared.snapshot());
             // Closed by the player meanwhile: nothing to tell.
-            if end.finished && !end.success && !self.watch.ended(b.pid) {
-                note = Some(Note { title: end.headline.clone(), text: end.message, update: false });
+            if end.finished && !end.success && !self.watch.ended(pid) {
+                note = self.news(Note { title: end.headline.clone(), text: end.message, update: false });
             }
-            self.last = end.finished.then_some((b.pid, end.success, end.headline));
+            self.last = end.finished.then_some((pid, end.success, end.headline));
             self.busy = None;
         }
         let windows = if self.paused { Vec::new() } else { self.windows() };
@@ -171,7 +196,7 @@ impl Background {
             }
         }
         note.or_else(|| {
-            let offer = self.daily.as_mut()?.tick()?;
+            let offer = self.regular.as_mut()?.tick()?;
             let title = format!("Vigil {} is available", offer.version);
             Some(Note { title, text: "Click to see what is new.".to_string(), update: true })
         })
@@ -210,7 +235,7 @@ const WITH_WINDOWS: u32 = 2;
 const REMOVE: u32 = 3;
 const QUIT: u32 = 4;
 const LOOK_NOW: u32 = 5;
-const LOOK_DAILY: u32 = 6;
+const LOOK_REGULARLY: u32 = 6;
 const CONNECT: u32 = 7;
 
 /// Starts Vigil.exe again, with other work.
@@ -229,8 +254,8 @@ pub fn run() {
     let places = Places::product().filter(mine);
     let source = places.is_some().then(Source::product);
     let updates = source.is_some();
-    let daily = source.map(|s| Daily::new(s, &env.version, &env.data_dir, Duration::from_secs(90)));
-    let background = Background::new(env, None, daily);
+    let regular = source.map(|s| Regular::new(s, &env.version, &env.data_dir, Duration::from_secs(90)));
+    let background = Background::new(env, None, regular);
     let icon = Icon { background, claim, exe, places, updates, tip: String::new(), told_update: false };
     sys::tray::run(Box::new(icon), crate::res::APP_ICON, INTERVAL_MS);
 }
@@ -261,7 +286,7 @@ impl Owner for Icon {
             all.push(Item { checked, ..item(WITH_WINDOWS, "Start with Windows") });
             if self.updates {
                 let checked = Memory::read(&places.data).looks;
-                all.push(Item { checked, ..item(LOOK_DAILY, "Look for a new version once a day") });
+                all.push(Item { checked, ..item(LOOK_REGULARLY, "Look for a new version every few hours") });
                 all.push(item(LOOK_NOW, "Look for a new version now"));
             }
             all.push(item(REMOVE, "Remove Vigil\u{2026}"));
@@ -275,7 +300,7 @@ impl Owner for Icon {
             OPEN => start(&self.exe, None),
             CONNECT => self.background.paused = !self.background.paused,
             LOOK_NOW => start(&self.exe, Some("--update")),
-            LOOK_DAILY => {
+            LOOK_REGULARLY => {
                 let Some(places) = &self.places else { return };
                 let memory = Memory::read(&places.data);
                 if (Memory { looks: !memory.looks, ..memory }).write(&places.data).is_err() {

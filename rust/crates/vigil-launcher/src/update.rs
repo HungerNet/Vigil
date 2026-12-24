@@ -159,7 +159,8 @@ pub struct Memory {
     pub told: String,
 }
 
-const DAY: u64 = 24 * 60 * 60;
+/// How often the Vigil beside the clock looks. New versions come several times a day, and the question is one small file.
+const PAUSE: u64 = 4 * 60 * 60;
 
 impl Memory {
     fn file(data: &Path) -> PathBuf {
@@ -182,15 +183,15 @@ impl Memory {
         std::fs::create_dir_all(data)?;
         std::fs::write(Memory::file(data), json::write(&doc, 2))
     }
-    /// Once a day; also when the clock was turned back.
+    /// Every few hours; also when the clock was turned back.
     pub fn is_due(&self, now: u64) -> bool {
-        self.looks && (now < self.looked_at || now - self.looked_at >= DAY)
+        self.looks && (now < self.looked_at || now - self.looked_at >= PAUSE)
     }
 }
 
-/// The daily look, by the Vigil beside the clock.
+/// The look every few hours, by the Vigil beside the clock.
 #[derive(Debug)]
-pub struct Daily {
+pub struct Regular {
     source: Source,
     version: String,
     data: PathBuf,
@@ -198,10 +199,10 @@ pub struct Daily {
     job: Option<JoinHandle<Result<Option<Offer>, String>>>,
 }
 
-impl Daily {
+impl Regular {
     /// First after `delay`: the computer has other things to do when it has just started.
-    pub fn new(source: Source, version: &str, data: &Path, delay: Duration) -> Daily {
-        Daily {
+    pub fn new(source: Source, version: &str, data: &Path, delay: Duration) -> Regular {
+        Regular {
             source,
             version: version.to_string(),
             data: data.to_path_buf(),
@@ -230,7 +231,7 @@ impl Daily {
         self.next = Instant::now() + Duration::from_secs(600);
         let memory = Memory::read(&self.data);
         if memory.is_due(now()) {
-            // Written first: a failure is not tried again before tomorrow.
+            // Written first: a failure is not tried again before the next time.
             let _ = Memory { looked_at: now(), ..memory }.write(&self.data);
             let (source, version) = (self.source.clone(), self.version.clone());
             self.job = Some(std::thread::spawn(move || look(&source, &version)));
@@ -305,10 +306,10 @@ mod tests {
     }
 
     #[test]
-    fn once_a_day_and_only_if_wanted() {
+    fn every_few_hours_and_only_if_wanted() {
         let m = Memory { looks: true, looked_at: 1_000_000, told: "1.0".into() };
-        assert!(!m.is_due(1_000_000 + DAY - 1));
-        assert!(m.is_due(1_000_000 + DAY));
+        assert!(!m.is_due(1_000_000 + PAUSE - 1));
+        assert!(m.is_due(1_000_000 + PAUSE));
         assert!(m.is_due(999_999), "the clock was turned back");
         assert!(!Memory { looks: false, ..m.clone() }.is_due(u64::MAX));
         let dir = std::env::temp_dir().join(format!("vigil-update-test-{}", std::process::id()));

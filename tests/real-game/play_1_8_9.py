@@ -249,9 +249,12 @@ class Test:
 
 
 def closes(t: Test, args: argparse.Namespace, game: subprocess.Popen, window: int) -> None:
-    """The window's X, and the game has to end."""
+    """The window's X, or Alt+F4 with Vigil's menu open, and the game has to end."""
     began = time.monotonic()
-    windows.user.PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE, 0)
+    if args.without:
+        windows.user.PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE, 0)
+    else:
+        windows.alt_f4(window)
     try:
         game.wait(30)
     except subprocess.TimeoutExpired:
@@ -334,6 +337,10 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     log = t.log("runtime.log")
     t.check("In game (BED WARS)" in log + t.log("vigil.log"), "the sidebar says which game is played")
     t.check("missing" not in "".join(x for x in log.splitlines() if "class " in x or "method " in x or "field " in x), "nothing that Vigil looks for is missing")
+    windows.key(window, MENU_KEY)
+    time.sleep(2)
+    shown = [x for x in t.log("runtime.log").splitlines() if "menu render state changed" in x]
+    t.check(bool(shown) and "visible" in shown[-1], "the menu is open when Alt+F4 is pressed")
     closes(t, args, game, window)
     t.check("Vigil stopped" in t.log("vigil.log"), "Vigil stops with the game")
 

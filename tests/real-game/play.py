@@ -15,7 +15,7 @@ the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
   honest   the ways an honest player moves, fights and builds give no evidence, but for a single piece of a check now and then: the
            clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection
   cheats   each check finds its cheat, and alerts appear in the chat
-  end      the game closes by itself, and the recording of it all replays exactly
+  end      the game closes by itself, with Alt+F4 while the menu is open, and the recording of it all replays exactly
 
 Nobody is signed in and nothing leaves the computer: Mojang's sign-in addresses point at this computer, where nobody answers. Windows
 open and the first may take the mouse, so it refuses to start while somebody uses the computer, and stops when somebody comes back
@@ -232,17 +232,22 @@ class Play:
         how = "through the game" if self.game_draws() else "with OpenGL"
         self.check("UI render path active" in log and (self.game_draws() or not asked_to_draw), f"Vigil draws, {how}")
 
-    def menu(self) -> None:
-        window = self.one.window()
-        by_key = "input comes from the game" in self.log("runtime.log")
-        if by_key:
-            windows.key(window, MENU_KEY)
+    def by_key(self) -> bool:
+        return "input comes from the game" in self.log("runtime.log")
+
+    def open_menu(self) -> str:
+        if self.by_key():
+            windows.key(self.one.window(), MENU_KEY)
         else:
             self.one.order("chat /vigil")
             time.sleep(0.4)
-            windows.key(window, 0x0D)
+            windows.key(self.one.window(), 0x0D)
         time.sleep(1)
-        screen = self.one.ask("screen", "screen")
+        return self.one.ask("screen", "screen")
+
+    def menu(self) -> None:
+        window, by_key = self.one.window(), self.by_key()
+        screen = self.open_menu()
         self.shot("menu")
         self.check("Vigil" in screen, f"{'its key' if by_key else '/vigil'} opens the menu ({screen})")
         windows.key(window, 0x1B)  # the tour
@@ -419,13 +424,20 @@ class Play:
         self.one.order("close")
 
     def end(self, harness: Path) -> None:
+        screen = self.open_menu()
         for client in (self.two, self.one):
-            client.send("stop")
+            keys = client is self.one and hasattr(windows, "alt_f4")  # (in Linux the desktop makes "close" of it, and the test has none)
+            if keys:
+                windows.alt_f4(client.window())
+            else:
+                client.send("stop")
             try:
                 client.process.wait(60)
+                self.check(True, f"{client.name} closes" + (f" by Alt+F4 with the menu open ({screen})" if keys else ""))
             except subprocess.TimeoutExpired:
                 self.check(False, f"{client.name} closes")
                 client.process.kill()
+        self.check("Vigil" in screen, "the menu was open then")
         self.check("Vigil stopped" in self.log("vigil.log"), "Vigil stops with the game")
         crashed = [p for c in (self.one, self.two) for p in [*c.home.glob("hs_err*"), *c.home.glob("crash-reports/*")]]
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")

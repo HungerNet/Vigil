@@ -12,6 +12,7 @@
   {"name": "already-running-same", "embedded": "runtime", "probe": ["--claim", "<version>|<build>"]},
   {"name": "already-running-no-build", "embedded": "runtime", "probe": ["--claim", "<version>|"]},
   {"name": "other-version-running", "embedded": "runtime", "probe": ["--claim", "1.0-dev.8|abc"]},
+  {"name": "newer-version-running", "embedded": "runtime", "probe": ["--claim", "999.0-dev.1|abc"]},
   {"name": "other-build-running", "embedded": "runtime", "probe": ["--claim", "<version>|another.build"]},
   {"name": "mod-running", "embedded": "runtime", "probe": ["--claim", "1.0-dev.99|abc", "--claim-by-mod"]},
   {"name": "mod-failed-before", "embedded": "runtime", "probe": ["--claim", "1.0-dev.99|abc", "--claim-by-mod", "--claim-failed"]},
