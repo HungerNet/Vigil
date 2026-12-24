@@ -17,6 +17,7 @@ net/minecraft/client/Minecraft
   getDeltaTracker ()Lnet/minecraft/client/DeltaTracker;
   getSoundManager ()Lnet/minecraft/client/sounds/SoundManager;
   getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager;
+  levelRenderer Lnet/minecraft/client/renderer/LevelRenderer;
   getWindow ()Lcom/mojang/blaze3d/platform/Window;
 net/minecraft/util/thread/BlockableEventLoop
   execute (Ljava/lang/Runnable;)V
@@ -149,6 +150,7 @@ net/minecraft/world/item/BlockItem
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
   getBlock ()Lnet/minecraft/world/level/block/Block;
   blocksMotion ()Z
+  isCollisionShapeFullBlock (Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z
 net/minecraft/core/registries/BuiltInRegistries
   ITEM Lnet/minecraft/core/DefaultedRegistry;
   BLOCK Lnet/minecraft/core/DefaultedRegistry;
@@ -160,6 +162,18 @@ net/minecraft/resources/Identifier
   toString ()Ljava/lang/String;
 net/minecraft/core/BlockPos
   <init> (III)V
+net/minecraft/core/Vec3i
+  getX ()I
+  getY ()I
+  getZ ()I
+
+# Who breaks which block
+net/minecraft/client/renderer/LevelRenderer
+  destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;
+net/minecraft/server/level/BlockDestructionProgress
+  getId ()I
+  getPos ()Lnet/minecraft/core/BlockPos;
+  getProgress ()I
 
 # The player list and faces
 net/minecraft/client/multiplayer/ClientPacketListener

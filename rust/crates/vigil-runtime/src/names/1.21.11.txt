@@ -76,6 +76,7 @@ net/minecraft/client/Minecraft gfj net/minecraft/class_310
   getWindow ()Lcom/mojang/blaze3d/platform/Window; aR method_22683
   gui Lnet/minecraft/client/gui/Gui; j field_1705
   level Lnet/minecraft/client/multiplayer/ClientLevel; r field_1687
+  levelRenderer Lnet/minecraft/client/renderer/LevelRenderer; e field_1769
   options Lnet/minecraft/client/Options; k field_1690
   player Lnet/minecraft/client/player/LocalPlayer; s field_1724
   screen Lnet/minecraft/client/gui/screens/Screen; x field_1755
@@ -175,6 +176,8 @@ net/minecraft/client/renderer/GameRenderer hob net/minecraft/class_757
   getFov (Lnet/minecraft/client/Camera;FZ)F a method_3196
   getMainCamera ()Lnet/minecraft/client/Camera; p method_19418
   getProjectionMatrix (F)Lorg/joml/Matrix4f; b method_22973
+net/minecraft/client/renderer/LevelRenderer hoh net/minecraft/class_761
+  destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap; y field_4058
 net/minecraft/client/renderer/RenderPipelines hpa net/minecraft/class_10799
   GUI Lcom/mojang/blaze3d/pipeline/RenderPipeline; aq field_56879
   GUI_TEXTURED Lcom/mojang/blaze3d/pipeline/RenderPipeline; at field_56883
@@ -202,6 +205,10 @@ net/minecraft/core/NonNullList jm net/minecraft/class_2371
 net/minecraft/core/Registry jq net/minecraft/class_2378
   getId (Ljava/lang/Object;)I a method_10206
   getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier; b method_10221
+net/minecraft/core/Vec3i jy net/minecraft/class_2382
+  getX ()I u method_10263
+  getY ()I v method_10264
+  getZ ()I w method_10260
 net/minecraft/core/component/DataComponentGetter kd net/minecraft/class_9473
   get (Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object; a method_58694
 net/minecraft/core/component/DataComponentType kh net/minecraft/class_9331
@@ -236,6 +243,10 @@ net/minecraft/network/syncher/SynchedEntityData ama net/minecraft/class_2945
 net/minecraft/resources/Identifier amo net/minecraft/class_2960
   parse (Ljava/lang/String;)Lnet/minecraft/resources/Identifier; a method_60654
   toString ()Ljava/lang/String; toString toString
+net/minecraft/server/level/BlockDestructionProgress awe net/minecraft/class_3191
+  getId ()I a method_34868
+  getPos ()Lnet/minecraft/core/BlockPos; b method_13991
+  getProgress ()I c method_13988
 net/minecraft/sounds/SoundEvents bda net/minecraft/class_3417
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; uC field_14622
 net/minecraft/util/thread/BlockableEventLoop cbr net/minecraft/class_1255
@@ -344,6 +355,7 @@ net/minecraft/world/item/component/AttackRange dnu net/minecraft/class_12392
 net/minecraft/world/item/component/UseEffects dph net/minecraft/class_12127
   canSprint ()Z a comp_4977
   speedMultiplier ()F c comp_4978
+net/minecraft/world/level/BlockGetter dvt net/minecraft/class_1922
 net/minecraft/world/level/ClipContext$Block dvw$a net/minecraft/class_3959$class_3960
   VISUAL Lnet/minecraft/world/level/ClipContext$Block; c field_23142
 net/minecraft/world/level/ClipContext$Fluid dvw$b net/minecraft/class_3959$class_242
@@ -357,6 +369,7 @@ net/minecraft/world/level/block/Block dzq net/minecraft/class_2248
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase eog$a net/minecraft/class_4970$class_4971
   blocksMotion ()Z d method_51366
   getBlock ()Lnet/minecraft/world/level/block/Block; b method_26204
+  isCollisionShapeFullBlock (Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z m method_26234
 net/minecraft/world/level/block/state/BlockState eoh net/minecraft/class_2680
 net/minecraft/world/phys/AABB fth net/minecraft/class_238
   maxX D d field_1320

@@ -15,7 +15,7 @@ mod common;
 
 use common::sim::World;
 use common::{Expect, TempFile};
-use vigil_detection::body::{self, Below, Body, HurtBy, Totems};
+use vigil_detection::body::{self, Below, Body, HurtBy, Mining, Totems};
 use vigil_detection::cpp;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
@@ -921,13 +921,55 @@ fn automace() {
     assert_eq!(maces(&[None; 6], modern, 2), 0);
 }
 
+/// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.
+fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Digger"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    (w[who].f.yaw, w[who].f.pitch) = (turned, 35.0);
+    (0..100).for_each(|_| w.frame());
+    for n in 0..4 {
+        for t in 0..40 {
+            // Two blocks ahead (south) on the ground: 40 degrees below the eyes.
+            let mut mining = Mining { at: [0, 64, 2], stage: (t * 10 / 6).min(9) as u8, enclosed: false };
+            (w[who].f.yaw, w[who].f.pitch) = (turned, 35.0);
+            block(n, t, &mut mining, &mut w[who].f);
+            let mining = (t < 6).then_some(mining);
+            w.engine.set_bodies(vec![(2, Body { mining, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    ["elsewhere", "through"].map(|i| w.indicator_count(who, "nuker", i))
+}
+
+#[test]
+fn nuker() {
+    let nothing = |_: i32, _: i32, _: &mut Mining, _: &mut PlayerFrame| {};
+    // By hand: looking at it, a little past it as others see it, or away as soon as it is broken.
+    assert_eq!(breaks(0.0, &nothing), [0, 0]);
+    assert_eq!(breaks(40.0, &nothing), [0, 0]);
+    assert_eq!(breaks(180.0, &|_, t, _, f| f.yaw = if t < 4 { 0.0 } else { 180.0 }), [0, 0]);
+    // Standing on it, whichever way they turn.
+    assert_eq!(breaks(180.0, &|_, _, m, _| m.at = [0, 63, 0]), [0, 0], "at their feet, looking down");
+    // Somebody covers it while it is being broken; the news travels a little.
+    assert_eq!(breaks(0.0, &|_, t, m, _| m.enclosed = t >= 2), [0, 0]);
+    // Software.
+    assert_eq!(breaks(180.0, &nothing), [4, 0]);
+    assert_eq!(breaks(90.0, &nothing), [4, 0]);
+    assert_eq!(breaks(0.0, &|_, _, m, _| m.enclosed = true), [0, 4], "it looks at what it breaks, and nobody could");
+    // One that stays as it is says nothing: somebody went away from it, and the game still shows it.
+    assert_eq!(breaks(180.0, &|_, _, m, _| m.stage = 4), [0, 0]);
+}
+
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
     let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
     assert_eq!(old.len(), 11);
-    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem", "fly", "automace"][..]));
+    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem", "fly", "automace", "nuker"][..]));
 }
 
 #[test]

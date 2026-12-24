@@ -468,6 +468,75 @@ fn the_table_has_what_is_asked_for() {
     }
 }
 
+/// Who breaks which block, and whether anybody could see it: here a bed of two halves, with wool around it.
+#[test]
+fn a_block_that_is_broken_has_somebody_who_breaks_it() {
+    alone(|| {
+        for naming in GAMES {
+            let w = world(naming);
+            let java = &w.java.0;
+            let place = |[x, y, z]: [i32; 3]| format!("{:?} {:?} {:?}", Some(V::I(x)), Some(V::I(y)), Some(V::I(z)));
+            let put = |at: [i32; 3], number: i32, name: &str| {
+                let registered = V::Text(format!("minecraft:{name}"));
+                let block = java.add(
+                    "net/minecraft/world/level/block/Block",
+                    &[("number", V::I(number)), ("registered", registered)],
+                );
+                let solid = V::Z(name == "red_wool");
+                let state = java.add(
+                    "net/minecraft/world/level/block/state/BlockState",
+                    &[("getBlock", V::L(block)), ("blocksMotion", solid)],
+                );
+                java.set(w.level, &place(at), V::L(state));
+            };
+            put([30, 64, 0], 9, "red_bed");
+            put([31, 64, 0], 9, "red_bed");
+            let cover = [[29, 64, 0], [30, 64, 1], [30, 64, -1], [30, 65, 0], [30, 63, 0], [32, 64, 0]];
+            let cover = cover.into_iter().chain([[31, 64, 1], [31, 64, -1], [31, 65, 0], [31, 63, 0]]);
+            cover.for_each(|at| put(at, 2, "red_wool"));
+
+            let mut reader = new_reader();
+            let mut tick = 1;
+            let mut mined = |all: &[(i32, [i32; 3], i32)]| {
+                let all: Vec<Obj> = all
+                    .iter()
+                    .map(|(who, [x, y, z], stage)| {
+                        let at = [("getX", V::I(*x)), ("getY", V::I(*y)), ("getZ", V::I(*z))];
+                        let at = java.add("net/minecraft/core/BlockPos", &at);
+                        java.add(
+                            "net/minecraft/server/level/BlockDestructionProgress",
+                            &[("getId", V::I(*who)), ("getPos", V::L(at)), ("getProgress", V::I(*stage))],
+                        )
+                    })
+                    .collect();
+                let map = java.add("it/unimi/dsi/fastutil/ints/Int2ObjectMap", &[("values", V::L(java.list(&all)))]);
+                if naming.game() < Game::V26_2 {
+                    let renderer =
+                        java.add("net/minecraft/client/renderer/LevelRenderer", &[("destroyingBlocks", V::L(map))]);
+                    java.set(w.mc, "levelRenderer", V::L(renderer));
+                } else {
+                    java.set(w.level, "destroyingBlocks", V::L(map));
+                }
+                tick += 1;
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                reader.take_bodies().into_iter().map(|b| b.1.mining).collect::<Vec<_>>()
+            };
+            assert_eq!(mined(&[]), [None, None], "{naming:?}");
+            let bed = |stage, enclosed| Some(Mining { at: [31, 64, 0], stage, enclosed });
+            assert_eq!(mined(&[(42, [31, 64, 0], 3), (99, [0, 0, 0], 1)]), [None, bed(3, true)], "{naming:?}");
+            // Somebody opens the other half: then this one can be reached as well.
+            put([29, 64, 0], 0, "air");
+            assert_eq!(mined(&[(42, [31, 64, 0], 3)]), [None, bed(3, true)], "{naming:?}: no more broken than before");
+            assert_eq!(mined(&[(42, [31, 64, 0], 4)]), [None, bed(4, false)], "{naming:?}");
+            // Wool under the bed is on its own.
+            let wool = Some(Mining { at: [30, 63, 0], stage: 0, enclosed: false });
+            assert_eq!(mined(&[(42, [30, 63, 0], 0)]), [None, wool], "{naming:?}");
+            assert_eq!(mined(&[(42, [31, 64, 0], 12)]), [None, None], "{naming:?}: no stage that there is");
+        }
+    });
+}
+
 /// Who hit whom: the server says it with each hit since 1.19.4.
 #[test]
 fn a_hit_says_who_it_was() {

@@ -94,6 +94,7 @@ impl Game {
         match id {
             "autototem" => Standing::Trial("How fast honest players take the next totem is not measured yet."),
             "automace" => Standing::Trial("How fast honest players change to the mace and back is not measured yet."),
+            "nuker" => Standing::Trial("Where honest players look while they break a block is not measured yet."),
             "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
             "autoclicker" => Standing::Trial("Attacks have a cooldown here, which changes how people click."),

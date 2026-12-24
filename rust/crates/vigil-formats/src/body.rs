@@ -25,6 +25,31 @@ pub struct Body {
     pub below: Below,
     /// The game says that this player may fly: neither in survival nor in adventure mode.
     pub may_fly: bool,
+    pub mining: Option<Mining>,
+}
+
+/// The block that somebody is breaking, as the server shows it to everybody else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mining {
+    pub at: [i32; 3],
+    /// How far it is broken: 0 to 9.
+    pub stage: u8,
+    /// Whole blocks are on every side of it (of both halves of a bed), so that nobody can see any of it.
+    pub enclosed: bool,
+}
+
+impl Mining {
+    pub(crate) fn numbers(&self) -> [i32; 4] {
+        let [x, y, z] = self.at;
+        [x, y, z, i32::from(self.stage) | i32::from(self.enclosed) << 4]
+    }
+
+    pub(crate) fn of([x, y, z, how]: [i32; 4]) -> Result<Mining, String> {
+        match (how & 15, how >> 4) {
+            (stage @ 0..=9, more @ 0..=1) => Ok(Mining { at: [x, y, z], stage: stage as u8, enclosed: more == 1 }),
+            _ => Err(format!("bodies: a block is not broken by {how}")),
+        }
+    }
 }
 
 /// What is directly under a player, across their whole width.
@@ -107,8 +132,9 @@ impl HurtBy {
     }
 }
 
-/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it, and [`Body::more`].
-const SIZE: usize = 4 + 6 * 8 + 1 + 4 + 1;
+/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it, [`Body::more`], and whether it mines what.
+const SIZE: usize = 4 + 6 * 8 + 1 + 4 + 1 + MINES;
+const MINES: usize = 1 + 4 * 4;
 
 impl Body {
     /// From [`Body::numbers`]. Nothing of a player is negative or that large.
@@ -130,6 +156,7 @@ impl Body {
             totems: Totems::default(),
             below: Below::default(),
             may_fly: false,
+            mining: None,
         })
     }
 
@@ -149,6 +176,10 @@ pub fn encode(bodies: &[(i32, Body)]) -> Vec<u8> {
         out.push(u8::from(body.launched));
         out.extend_from_slice(&body.hurt_by.number().to_le_bytes());
         out.push(body.more());
+        out.push(u8::from(body.mining.is_some()));
+        for v in body.mining.map_or([0; 4], |m| m.numbers()) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
     }
     out
 }
@@ -165,7 +196,12 @@ pub fn decode(record: &[u8]) -> Result<Vec<(i32, Body)>, String> {
             raw.copy_from_slice(bytes);
             *v = f64::from_le_bytes(raw);
         }
-        Ok((whole(0), Body::of(v, b[SIZE - 6] != 0, HurtBy::of(whole(SIZE - 5))?)?.with_more(b[SIZE - 1])))
+        let (b, mines) = b.split_at(SIZE - MINES);
+        let end = b.len();
+        let body = Body::of(v, b[end - 6] != 0, HurtBy::of(whole(end - 5))?)?.with_more(b[end - 1]);
+        let number = |i: usize| i32::from_le_bytes(std::array::from_fn(|k| mines[1 + i * 4 + k]));
+        let mining = if mines[0] == 0 { None } else { Some(Mining::of(std::array::from_fn(number))?) };
+        Ok((whole(0), Body { mining, ..body }))
     };
     record.chunks_exact(SIZE).map(one).collect()
 }
@@ -189,6 +225,7 @@ mod tests {
             totems: Totems::default(),
             below: Below::Something,
             may_fly: false,
+            mining: None,
         };
         let gliding = Body {
             eye: 0.4,
@@ -201,6 +238,7 @@ mod tests {
             totems: Totems { off_hand: true, ..Totems::default() },
             below: Below::Nothing,
             may_fly: true,
+            mining: Some(Mining { at: [-30, 64, 1_000_000], stage: 9, enclosed: true }),
             ..usual
         };
         let bodies =
@@ -214,5 +252,7 @@ mod tests {
         for wrong in [f64::NAN, -1.0, f64::INFINITY] {
             assert!(decode(&encode(&[(1, Body { reach: wrong, ..usual })])).is_err(), "{wrong}");
         }
+        let mining = Some(Mining { at: [0; 3], stage: 10, enclosed: false });
+        assert!(decode(&encode(&[(1, Body { mining, ..usual })])).is_err());
     }
 }

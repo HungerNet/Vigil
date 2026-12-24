@@ -8,6 +8,7 @@ pub mod bhop;
 pub mod fly;
 pub mod killaura;
 pub mod noslow;
+pub mod nuker;
 pub mod reach;
 pub mod scaffold;
 pub mod speed;
@@ -17,7 +18,7 @@ use crate::check::Check;
 
 /// Those that need something which 1.8.9 does not have, behind the others: so a check keeps its number in every version.
 pub fn create_modern_checks() -> Vec<Check> {
-    vec![autototem::make(), fly::make(), automace::make()]
+    vec![autototem::make(), fly::make(), automace::make(), nuker::make()]
 }
 
 /// `createAllChecks` (checks/registry.cpp): every check, in display order.

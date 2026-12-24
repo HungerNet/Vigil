@@ -9,7 +9,7 @@ use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::{BindingReport, Observe, SignalStatus};
 use crate::log;
 use std::collections::{BTreeMap, HashMap};
-use vigil_detection::body::{self, Below, Body, HurtBy, Totems, USE_SPEED};
+use vigil_detection::body::{self, Below, Body, HurtBy, Mining, Totems, USE_SPEED};
 use vigil_detection::types::mc as rules;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -20,9 +20,24 @@ bindings! {
         field player = c"player" c"Lnet/minecraft/client/player/LocalPlayer;";
         method connection = c"getConnection" c"()Lnet/minecraft/client/multiplayer/ClientPacketListener;";
         method texture_manager = c"getTextureManager" c"()Lnet/minecraft/client/renderer/texture/TextureManager;";
+        field level_renderer = c"levelRenderer" c"Lnet/minecraft/client/renderer/LevelRenderer;";
     }
     c"net/minecraft/client/multiplayer/ClientLevel" {
         method players = c"players" c"()Ljava/util/List;";
+        field mined_in_level = c"destroyingBlocks" c"Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;" [since V26_2];
+    }
+    c"net/minecraft/client/renderer/LevelRenderer" {
+        field mined = c"destroyingBlocks" c"Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;" [before V26_2];
+    }
+    c"net/minecraft/server/level/BlockDestructionProgress" {
+        method miner = c"getId" c"()I";
+        method mined_at = c"getPos" c"()Lnet/minecraft/core/BlockPos;";
+        method mined_to = c"getProgress" c"()I";
+    }
+    c"net/minecraft/core/Vec3i" {
+        method block_x = c"getX" c"()I";
+        method block_y = c"getY" c"()I";
+        method block_z = c"getZ" c"()I";
     }
     c"net/minecraft/world/level/Level" {
         method block_state = c"getBlockState" c"(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;";
@@ -145,6 +160,7 @@ bindings! {
     c"net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase" {
         method state_block = c"getBlock" c"()Lnet/minecraft/world/level/block/Block;";
         method blocks_motion = c"blocksMotion" c"()Z";
+        method is_whole = c"isCollisionShapeFullBlock" c"(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z";
     }
     c"net/minecraft/core/registries/BuiltInRegistries" {
         value items = c"ITEM" c"Lnet/minecraft/core/DefaultedRegistry;";
@@ -228,6 +244,10 @@ bindings! {
         method to_array = c"toArray" c"()[Ljava/lang/Object;";
         method size = c"size" c"()I";
     }
+    c"java/util/Map" {
+        method nothing_in = c"isEmpty" c"()Z";
+        method values_of = c"values" c"()Ljava/util/Collection;";
+    }
     c"java/util/List" {
         method list_get = c"get" c"(I)Ljava/lang/Object;";
     }
@@ -300,6 +320,8 @@ pub struct Reader {
     seen: std::collections::HashSet<i32>,
     spawns: Vec<i32>,
     bodies: Vec<(i32, Body)>,
+    /// The blocks that are being broken, by who does it.
+    mining: BTreeMap<i32, Mining>,
     attack_speed: Option<f64>,
     /// By the block's place: what is there, and since which tick that is known.
     around: HashMap<(i32, i32, i32), (i32, i64)>,
@@ -330,6 +352,7 @@ impl Reader {
             seen: std::collections::HashSet::new(),
             spawns: Vec::new(),
             bodies: Vec::new(),
+            mining: BTreeMap::new(),
             attack_speed: None,
             around: HashMap::new(),
             items: HashMap::new(),
@@ -802,6 +825,84 @@ impl Reader {
         below
     }
 
+    /// Who breaks which block, as the server tells it to everybody else.
+    fn who_mines(&mut self, env: &dyn Jni, mc: Obj, level: Obj) {
+        let before = std::mem::take(&mut self.mining);
+        let d = &self.ids;
+        let (owner, field) = if d.mined_in_level.is_null() {
+            let renderer =
+                if d.level_renderer.is_null() { Obj::NULL } else { env.get_object_field(mc, d.level_renderer) };
+            (renderer, d.mined)
+        } else {
+            (level, d.mined_in_level)
+        };
+        if owner.is_null() || field.is_null() || !self.signals.blocks {
+            return;
+        }
+        let map = env.get_object_field(owner, field);
+        if map.is_null() || yes(env, map, d.nothing_in) || env.push_local_frame(64) != 0 {
+            jni_failed(env);
+            return;
+        }
+        let all = object(env, object(env, map, d.values_of, &[]), d.to_array, &[]);
+        for i in 0..if all.is_null() { 0 } else { env.get_array_length(all).min(64) } {
+            let d = &self.ids;
+            let one = env.get_object_array_element(all, i);
+            let place = object(env, one, d.mined_at, &[]);
+            let number = |of: Obj, method| int(env, of, method, &[]);
+            let found = (number(one, d.miner), number(one, d.mined_to), number(place, d.block_x));
+            let rest = (number(place, d.block_y), number(place, d.block_z));
+            for local in [place, one] {
+                env.delete_local_ref(local);
+            }
+            let ((Some(who), Some(stage @ 0..=9), Some(x)), (Some(y), Some(z))) = (found, rest) else { continue };
+            let (at, stage) = ([x, y, z], stage as u8);
+            // What is around it is looked at again whenever it is a little more broken.
+            let known = before.get(&who).filter(|m| m.at == at && m.stage == stage);
+            let enclosed = known.map_or_else(|| self.is_enclosed(env, level, at), |m| m.enclosed);
+            self.mining.insert(who, Mining { at, stage, enclosed });
+        }
+        jni_failed(env);
+        env.pop_local_frame(Obj::NULL);
+    }
+
+    /// Whether whole blocks are on every side of a block; of a bed, of both its halves.
+    fn is_enclosed(&mut self, env: &dyn Jni, level: Obj, at: [i32; 3]) -> bool {
+        const SIDES: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
+        let beside = |[x, y, z]: [i32; 3], [dx, dy, dz]: [i32; 3]| [x + dx, y + dy, z + dz];
+        let is_bed = |reader: &mut Reader, [x, y, z]: [i32; 3]| {
+            reader.around.remove(&(x, y, z));
+            reader.block_at(env, level, [x, y, z].map(f64::from)) == things::BED
+        };
+        let mut parts = vec![at];
+        if is_bed(self, at) {
+            let other = SIDES[..4].iter().map(|side| beside(at, *side)).find(|place| is_bed(self, *place));
+            parts.extend(other);
+        }
+        parts.iter().all(|part| {
+            let around = SIDES.iter().map(|side| beside(*part, *side)).filter(|place| !parts.contains(place));
+            around.into_iter().all(|place| self.is_whole(env, level, place))
+        })
+    }
+
+    /// Whether a block fills its whole place, so that nothing behind it can be reached.
+    fn is_whole(&self, env: &dyn Jni, level: Obj, [x, y, z]: [i32; 3]) -> bool {
+        let d = &self.ids;
+        if d.is_whole.is_null() {
+            return false;
+        }
+        let pos = env.new_object(d.block_pos, d.new_block_pos, &[Arg::I(x), Arg::I(y), Arg::I(z)]);
+        let pos = if jni_failed(env) { Obj::NULL } else { pos };
+        let state = if pos.is_null() { Obj::NULL } else { object(env, level, d.block_state, &[Arg::L(pos)]) };
+        let whole = !state.is_null()
+            && env.call_boolean_method(state, d.is_whole, &[Arg::L(level), Arg::L(pos)])
+            && !jni_failed(env);
+        for local in [state, pos] {
+            env.delete_local_ref(local);
+        }
+        whole
+    }
+
     fn surroundings(&mut self, env: &dyn Jni, level: Obj, f: &mut PlayerFrame) {
         let [x, y, z] = f.pos;
         f.in_web = rules::is_web(self.block_at(env, level, [x, y, z]));
@@ -886,7 +987,8 @@ impl Reader {
         }
         let totems = self.totems(env, e, &f);
         let below = if self.signals.blocks { self.below(env, level, &f) } else { Below::Something };
-        let body = Body { totems, below, may_fly, ..self.body(env, e, &f) };
+        let mining = self.mining.get(&f.entity_id).copied();
+        let body = Body { totems, below, may_fly, mining, ..self.body(env, e, &f) };
         self.bodies.push((f.entity_id, body));
         f
     }
@@ -925,6 +1027,7 @@ impl Reader {
             totems: Totems::default(),
             below: Below::Something,
             may_fly: false,
+            mining: None,
         }
     }
 
@@ -1033,6 +1136,7 @@ impl Reader {
             self.local_team_at = self.tick;
             self.local_team = self.team(env, me);
         }
+        self.who_mines(env, mc, level);
         let connection = object(env, mc, self.ids.connection, &[]);
         let players = object(env, level, self.ids.players, &[]);
         for i in 0..int(env, players, self.ids.size, &[]).unwrap_or(0).min(256) {

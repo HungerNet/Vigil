@@ -91,6 +91,8 @@ how evenly it happens.
 How it is built: 1.8.9 keeps exactly the checks it has. From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
 hand: how long it stays empty after a totem saved somebody, less their latency. The main hand is left out, because changing the slot looks the same there.
 AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
+Nuker compares the block that somebody breaks with where they look and with what is around it. It is of use with both sets of rules, most of all in
+Bed Wars; the same is known in 1.8.9, but nothing is added there without being asked for.
 Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
 
 Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.
@@ -100,7 +102,7 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 | Check | What gives it away | Risk |
 |---|---|---|
 | Criticals | critical hits without having jumped | Low |
-| Breaking beds through blocks | a bed breaks while its cover stands and nobody looks at it | Low to medium |
+| Breaking beds through blocks (**Nuker, on `next-checks`**, for newer versions, on trial) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
 | Blink, FakeLag | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same |
 | Backtrack | hits on where the opponent was, more often than the connection explains | **High**. Evidence only |
 | AimAssist | as above | **High**. Evidence only |

@@ -82,6 +82,7 @@ net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/clie
   getWindow ()Lcom/mojang/blaze3d/platform/Window; getWindow getWindow getWindow getWindow getWindow
   gui Lnet/minecraft/client/gui/Gui; gui gui gui gui gui
   level Lnet/minecraft/client/multiplayer/ClientLevel; level level level level level
+  levelRenderer Lnet/minecraft/client/renderer/LevelRenderer; levelRenderer levelRenderer levelRenderer levelRenderer levelRenderer
   options Lnet/minecraft/client/Options; options options options options options
   player Lnet/minecraft/client/player/LocalPlayer; player player player player player
   screen Lnet/minecraft/client/gui/screens/Screen; screen - - - -
@@ -172,6 +173,7 @@ net/minecraft/client/input/MouseButtonEvent net/minecraft/client/input/MouseButt
 net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl - - - net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl
   commandSuggestions ()Lnet/minecraft/commands/SuggestionBox; - - - commandSuggestions commandSuggestions
 net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel
+  destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap; - destroyingBlocks destroyingBlocks destroyingBlocks destroyingBlocks
   players ()Ljava/util/List; players players players players players
 net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multiplayer/ClientPacketListener
   getCommands ()Lcom/mojang/brigadier/CommandDispatcher; getCommands getCommands getCommands - -
@@ -194,6 +196,8 @@ net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRen
   bobView (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V bobView bobView bobView bobView bobView
   getGameRenderState ()Lnet/minecraft/client/renderer/state/GameRenderState; getGameRenderState gameRenderState gameRenderState gameRenderState gameRenderState
   getMainCamera ()Lnet/minecraft/client/Camera; getMainCamera mainCamera mainCamera mainCamera mainCamera
+net/minecraft/client/renderer/LevelRenderer net/minecraft/client/renderer/LevelRenderer net/minecraft/client/renderer/LevelRenderer net/minecraft/client/renderer/LevelRenderer net/minecraft/client/renderer/LevelRenderer net/minecraft/client/renderer/LevelRenderer
+  destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap; destroyingBlocks - - - -
 net/minecraft/client/renderer/RenderPipelines net/minecraft/client/renderer/RenderPipelines net/minecraft/client/renderer/RenderPipelines net/minecraft/client/renderer/RenderPipelines net/minecraft/client/gui/GuiPipeline net/minecraft/client/gui/GuiPipeline
   GUI Lcom/mojang/blaze3d/pipeline/RenderPipeline; GUI GUI GUI DEFAULT DEFAULT
   GUI_TEXTURED Lcom/mojang/blaze3d/pipeline/RenderPipeline; GUI_TEXTURED GUI_TEXTURED GUI_TEXTURED TEXTURED TEXTURED
@@ -236,6 +240,10 @@ net/minecraft/core/PositionAndRotation - - net/minecraft/core/PositionAndRotatio
 net/minecraft/core/Registry net/minecraft/core/Registry net/minecraft/core/Registry net/minecraft/core/Registry net/minecraft/core/Registry net/minecraft/core/Registry
   getId (Ljava/lang/Object;)I getId getId getId getId getId
   getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier; getKey getKey getKey getKey getKey
+net/minecraft/core/Vec3i net/minecraft/core/Vec3i net/minecraft/core/Vec3i net/minecraft/core/Vec3i net/minecraft/core/Vec3i net/minecraft/core/Vec3i
+  getX ()I getX getX getX getX getX
+  getY ()I getY getY getY getY getY
+  getZ ()I getZ getZ getZ getZ getZ
 net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter net/minecraft/core/component/DataComponentGetter
   get (Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object; get get get get get
 net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType net/minecraft/core/component/DataComponentType
@@ -270,6 +278,10 @@ net/minecraft/network/syncher/SynchedEntityData net/minecraft/network/syncher/Sy
 net/minecraft/resources/Identifier net/minecraft/resources/Identifier net/minecraft/resources/Identifier net/minecraft/resources/Identifier net/minecraft/resources/Identifier net/minecraft/resources/Identifier
   parse (Ljava/lang/String;)Lnet/minecraft/resources/Identifier; parse parse parse parse parse
   toString ()Ljava/lang/String; toString toString toString toString toString
+net/minecraft/server/level/BlockDestructionProgress net/minecraft/server/level/BlockDestructionProgress net/minecraft/server/level/BlockDestructionProgress net/minecraft/server/level/BlockDestructionProgress net/minecraft/server/level/BlockDestructionProgress net/minecraft/server/level/BlockDestructionProgress
+  getId ()I getId getId getId getId getId
+  getPos ()Lnet/minecraft/core/BlockPos; getPos getPos getPos getPos getPos
+  getProgress ()I getProgress getProgress getProgress getProgress getProgress
 net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; NOTE_BLOCK_PLING NOTE_BLOCK_PLING NOTE_BLOCK_PLING - -
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_PLING NOTE_BLOCK_PLING
@@ -385,6 +397,7 @@ net/minecraft/world/item/component/AttackRange net/minecraft/world/item/componen
 net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects net/minecraft/world/item/component/UseEffects
   canSprint ()Z canSprint canSprint canSprint canSprint canSprint
   speedMultiplier ()F speedMultiplier speedMultiplier speedMultiplier speedMultiplier speedMultiplier
+net/minecraft/world/level/BlockGetter net/minecraft/world/level/BlockGetter net/minecraft/world/level/BlockGetter net/minecraft/world/level/BlockGetter net/minecraft/world/level/BlockGetter net/minecraft/world/level/BlockGetter
 net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContext$Block
   VISUAL Lnet/minecraft/world/level/ClipContext$Block; VISUAL VISUAL VISUAL VISUAL VISUAL
 net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid
@@ -398,6 +411,7 @@ net/minecraft/world/level/block/Block net/minecraft/world/level/block/Block net/
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
   blocksMotion ()Z blocksMotion blocksMotion isSolid isSolid isSolid
   getBlock ()Lnet/minecraft/world/level/block/Block; getBlock getBlock getBlock getBlock getBlock
+  isCollisionShapeFullBlock (Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z isCollisionShapeFullBlock isCollisionShapeFullBlock isCollisionShapeFullBlock isCollisionShapeFullBlock isCollisionShapeFullBlock
 net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState net/minecraft/world/level/block/state/BlockState
 net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB
   maxX D maxX maxX maxX maxX maxX

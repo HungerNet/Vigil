@@ -67,6 +67,8 @@ const ABOVE: &[(&str, &[&str])] = &[
         &["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"],
     ),
     ("java/util/List", &["java/util/Collection"]),
+    ("it/unimi/dsi/fastutil/ints/Int2ObjectMap", &["java/util/Map"]),
+    ("net/minecraft/core/BlockPos", &["net/minecraft/core/Vec3i"]),
     (
         "net/minecraft/client/multiplayer/ClientPacketListener",
         &["net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl"],
@@ -457,6 +459,13 @@ impl Fake {
             ("toString", _) => V::L(self.text(&self.text_of(obj))),
             ("size", _) => V::I(self.items(obj).len() as i32),
             ("toArray", _) => V::L(obj),
+            ("isEmpty", _) => V::Z(self.items(self.of(obj, "values")).is_empty()),
+            ("isCollisionShapeFullBlock", _) => {
+                assert!(
+                    self.class_of(given(0)).ends_with("ClientLevel") && self.class_of(given(1)).ends_with("BlockPos")
+                );
+                V::Z(self.value(obj, "blocksMotion").is_some_and(|v| matches!(v, V::Z(true))))
+            }
             ("getId", _) if self.value(obj, "registry").is_some() => self.value(given(0), "number").unwrap(),
             ("getKey", _) => {
                 let name = self.value(given(0), "registered").unwrap();

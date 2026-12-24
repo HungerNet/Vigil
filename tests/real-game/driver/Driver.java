@@ -160,6 +160,23 @@ public final class Driver {
         return a >= 180 ? a - 360 : a < -180 ? a + 360 : a;
     }
 
+    /** Breaks one block after another as the server hears it, a second and a half each: `down` blocks below the ground beside this player.
+     *  Gives where that is from their eyes: turn and pitch. */
+    static double[] dig(Object me, int tick, int down) throws Exception {
+        int[][] around = {{2, 0}, {2, 1}, {1, 2}, {0, 2}, {-1, 2}, {-2, 1}, {-2, 0}, {-2, -1}, {-1, -2}, {0, -2}, {1, -2}, {2, -1}};
+        int[] beside = down > 1 ? new int[] {tick / 30 % 2, tick / 60 % 2} : around[tick / 30 % around.length];
+        double x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
+        int bx = (int) Math.floor(x) + beside[0], by = (int) Math.floor(y + .01) - down, bz = (int) Math.floor(z) + beside[1];
+        String action = tick % 30 == 6 ? "START_DESTROY_BLOCK" : tick % 30 == 26 ? "STOP_DESTROY_BLOCK" : null;
+        if (action != null) {
+            String packet = "net.minecraft.network.protocol.game.ServerboundPlayerActionPacket";
+            Names.call(Names.get(me, "connection"), "send", Names.make(packet, Names.of(packet + "$Action", action),
+                Names.make("net.minecraft.core.BlockPos", bx, by, bz), Names.of("net.minecraft.core.Direction", "UP")));
+        }
+        double dx = bx + .5 - x, dy = by + .5 - y - 1.62, dz = bz + .5 - z;
+        return new double[] {Math.toDegrees(Math.atan2(dz, dx)) - 90, -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)))};
+    }
+
     /** Moves `me` along a wide circle at a speed no key gives, and says where that faces. */
     static double glide(Object me, int tick, double speed, double up) throws Exception {
         double a = tick * speed / 11;  // a circle that stays in sight: a bot that sees nobody stands still
@@ -324,6 +341,12 @@ public final class Driver {
                             key("down", true);
                             key("sneak", tick % 8 < 2);
                             swing = tick % 8 == 1;
+                        }
+                        // By hand: looking at the block. "nuker" looks into the sky meanwhile, "tunnel" straight at one that others cover.
+                        case "digger", "nuker", "tunnel" -> {
+                            double[] at = dig(me, tick, mode.equals("tunnel") ? 3 : 1);
+                            yaw = mode.equals("nuker") ? at[0] + 170 : at[0];
+                            pitch = mode.equals("nuker") ? -40 : at[1];
                         }
                         default -> throw new IllegalArgumentException(mode);
                     }

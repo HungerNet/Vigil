@@ -9,6 +9,8 @@ const SOME_ITEM: i32 = 256;
 const STONE: i32 = 1;
 /// 1.8.9 has none. The number is that of an iron pickaxe, which means nothing to the checks.
 pub const TOTEM: i32 = 257;
+/// Both halves of a bed of any color.
+pub const BED: i32 = 26;
 /// A plant that nobody bumps into.
 const PASSABLE: i32 = 31;
 
@@ -81,6 +83,7 @@ pub fn block(name: &str, solid: bool) -> i32 {
         "bamboo_sapling" => PASSABLE,
         // The game counts these as solid, and nobody bumps into them.
         _ if ["_sign", "_banner", "_pressure_plate"].iter().any(|end| name.ends_with(end)) => PASSABLE,
+        _ if name.ends_with("_bed") => BED,
         _ if !solid => PASSABLE,
         _ if name.ends_with("_slab") => 44,
         _ if name.ends_with("_stairs") => 53,
@@ -119,9 +122,17 @@ mod tests {
 
     #[test]
     fn blocks_are_what_the_checks_take_them_for() {
-        for solid in
-            ["white_wool", "end_stone", "deepslate", "oak_stairs", "oak_slab", "blue_ice", "honey_block", "ice"]
-        {
+        for solid in [
+            "red_bed",
+            "white_wool",
+            "end_stone",
+            "deepslate",
+            "oak_stairs",
+            "oak_slab",
+            "blue_ice",
+            "honey_block",
+            "ice",
+        ] {
             assert!(mc::is_solidish(block(&format!("minecraft:{solid}"), true)), "{solid}");
         }
         for passable in ["short_grass", "torch", "oak_wall_sign", "cobweb", "air", "water", "ladder", "powder_snow"] {
