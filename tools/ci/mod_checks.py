@@ -178,7 +178,7 @@ def is_loaded(p: Program, file: Path) -> bool:
     return any(os.path.normcase(m) == os.path.normcase(file) for m in modules(p.p.pid))
 
 
-def with_a_harmless_library(java: str, work: Path) -> None:
+def with_a_harmless_library(java: str, work: Path, inject: Path | None) -> None:
     # Any library will do for what happens before Vigil: one of the system's own, which does nothing by itself.
     own = Path(os.environ["SystemRoot"]) / "System32" / "version.dll" if WINDOWS else Path("/lib/x86_64-linux-gnu/libz.so.1")
     if MAC:  # (whose own are not files)
@@ -222,14 +222,16 @@ def with_a_harmless_library(java: str, work: Path) -> None:
     p = Program(java, newer_jar, data)
     check(p.end() and not file.parent.exists(), "two: the old version is removed when nobody uses it")
 
-    by_java(java, jar, library, work)
+    by_java(java, jar, work)
+    if inject:
+        by_program(java, jar, inject, work)
 
     p = Program(java, make(b"MZ, and nothing more", work / "broken.jar"), work / "broken")
     check(p.started and len(p.said()) == 1 and "could not be loaded" in p.said()[0], f"broken: {p.said()}")
     check(p.end(), "broken: the program goes on")
 
 
-def by_java(java: str, jar: Path, library: bytes, work: Path) -> None:
+def by_java(java: str, jar: Path, work: Path) -> None:
     """`-javaagent:`: Java starts Vigil before a game, and leaves other programs alone."""
     name = FILE.replace("libVigil-mod", "libVigil-start")
     out = work / "programs"
@@ -249,6 +251,23 @@ def by_java(java: str, jar: Path, library: bytes, work: Path) -> None:
         wanted = name if simple == "Main" else FILE
         check(found == [wanted], f"by Java: {simple} has {found}, once")
         check("agent" not in p.stderr.lower(), "by Java: no warning about agents")
+
+
+def by_program(java: str, jar: Path, inject: Path, work: Path) -> None:
+    """vigil-inject (Linux, macOS): brings Vigil into a program that runs."""
+    data, source = work / "by-program", work / "programs" / "Waits.java"
+    source.write_text("public class Waits { public static void main(String[] a) throws Exception { System.in.read(); } }", encoding="utf-8")
+    with subprocess.Popen([java, "-Xmx128m", str(source)], stdin=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          env={**os.environ, "VIGIL_DATA_DIR": str(data)}) as p:
+        time.sleep(3)
+        for turn in ("once", "twice"):  # (The second time there is nothing left to do.)
+            asked = subprocess.run([str(inject), "--pid", str(p.pid), "--file", str(jar)], capture_output=True, text=True, timeout=90)
+            check(asked.returncode == 0, f"by program: {turn} ({(asked.stdout + asked.stderr).strip()})")
+        found = [x.name for x in data.rglob("libVigil*")]
+        check(found == [FILE.replace("libVigil-mod", "libVigil-start")], f"by program: {found}")
+        check(p.poll() is None, "by program: the program goes on")
+        said = p.communicate("\n", timeout=30)[1]
+        check(p.returncode == 0, f"by program: it ends as it should ({said.strip()[-300:]})")
 
 
 def alone(java: str, dll: Path, work: Path) -> None:
@@ -301,14 +320,14 @@ def published(pid: int) -> list[str]:
     return text.split("\n")
 
 
-def loads(dll: Path, work: Path, java: str) -> None:
+def loads(dll: Path, work: Path, java: str, inject: Path | None) -> None:
     def part(of: Callable, *args: object) -> None:
         try:
             of(java, *args)
         except Exception as e:  # noqa: BLE001 (whatever it is, the other part goes on)
             check(False, f"{of.__name__} did not run to its end: {e!r}")
 
-    parts = [threading.Thread(target=part, args=x) for x in ((with_a_harmless_library, work), (alone, dll, work))]
+    parts = [threading.Thread(target=part, args=x) for x in ((with_a_harmless_library, work, inject), (alone, dll, work))]
     for t in parts:
         t.start()
     for t in parts:
@@ -341,6 +360,7 @@ def main() -> int:
     ap.add_argument("--dylib", type=Path)
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java")
+    ap.add_argument("--inject", type=Path, help="with loads, not on Windows: vigil-inject, which is tried as well")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     work = a.work.resolve()
@@ -358,7 +378,7 @@ def main() -> int:
         if java is None:
             print("no JDK found: skipped")
             return 77
-        loads(library.resolve(), work, java)
+        loads(library.resolve(), work, java, a.inject and a.inject.resolve())
     print(f"{len(wrong)} WRONG" if wrong else "all as it must be")
     return 1 if wrong else 0
 

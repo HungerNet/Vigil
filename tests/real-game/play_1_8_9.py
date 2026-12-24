@@ -4,6 +4,7 @@
   play_1_8_9.py --exe Vigil.exe --to DIR --work DIR --java java.exe [--forge | --fabric]
   play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR --java java.exe [--fabric]
   play_1_8_9.py --agent Vigil-mod.jar --to DIR --work DIR --java java.exe      Java starts Vigil before the game, without a mod loader
+          … --inject vigil-inject       or this program finds the open game and brings it in
 
 It brings the game (get.py: from Mojang and Forge, each file checked), starts it, lets it join a server of its own on this computer
 (server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge or Fabric and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
@@ -336,13 +337,16 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
             server.send(0x00, b"\x07")
 
     threading.Thread(target=alive, daemon=True).start()
+    if args.inject:
+        p = subprocess.run([args.inject.resolve(), "--file", args.agent.resolve()], capture_output=True, text=True, timeout=90)
+        t.check(p.returncode == 0, f"{args.inject.name}: {(p.stdout + p.stderr).strip()}")
     if args.mod or args.agent:
         wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
     else:
         connect(t, args)
     kind = "Forge" if args.forge else "Fabric" if args.fabric else "Vanilla"
     names = "the game has Fabric 1.8.9's names" if args.fabric else f"the game has {kind}'s names"
-    by = "its mod" if args.mod else "Java" if args.agent else "Vigil.exe"
+    by = "its mod" if args.mod else args.inject.name if args.inject else "Java" if args.agent else "Vigil.exe"
     t.check(names in t.log("vigil.log"), f"Vigil is in {kind} 1.8.9, brought by {by}, and knows the game's names")
 
     windows.key(window, MENU_KEY)
@@ -409,6 +413,7 @@ def main() -> int:
         way.add_argument(a, type=Path)
     for a in ("--to", "--work", "--java"):
         ap.add_argument(a, type=Path, required=True)
+    ap.add_argument("--inject", type=Path, help="with --agent: the program that brings it into the open game")
     loader = ap.add_mutually_exclusive_group()
     loader.add_argument("--forge", action="store_true")
     loader.add_argument("--fabric", action="store_true")
@@ -441,7 +446,7 @@ def main() -> int:
     if args.mod:
         (work / "game" / "mods").mkdir(parents=True)
         shutil.copy(args.mod, work / "game" / "mods")
-    if args.agent:
+    if args.agent and not args.inject:
         files["jvm"] = [f"-javaagent:{args.agent.resolve()}"]
     if args.time:
         os.environ["VIGIL_TIME_FRAMES"] = "1"

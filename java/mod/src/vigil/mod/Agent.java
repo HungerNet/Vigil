@@ -14,6 +14,11 @@ public final class Agent {
     private Agent() {
     }
 
+    /** Java's own name for a start in a game that runs already: the program vigil-inject asks for it (rust/crates/vigil-attach). */
+    public static void agentmain(String options) {
+        premain(options);
+    }
+
     /**
      * Java's own name for it. Whatever happens in here, the game starts. {@code options}: what stands after {@code Vigil.jar=}; "always" is for a
      * launcher that is not named above, and for the tests.

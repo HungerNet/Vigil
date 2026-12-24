@@ -5,6 +5,7 @@
           [--game-draws]
   play.py LAUNCH.json --mod Vigil-mod.jar …
   play.py LAUNCH.json --agent Vigil-mod.jar …                 Java starts Vigil before the game, without a mod loader (Linux, macOS)
+          … --inject vigil-inject                              or this program brings it into the game that is open
   play.py LAUNCH.json --exe Vigil.exe …                       Vigil.exe finds the game and connects, as for a player
   xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (1.21.11 and later), on a screen of its own
 
@@ -594,6 +595,7 @@ def main() -> int:
     way.add_argument("--dll", type=Path, help="loaded into the running game")
     way.add_argument("--mod", type=Path, help="put into the game's folder of mods")
     way.add_argument("--agent", type=Path, help="the mod's file, given to Java instead of to a mod loader")
+    ap.add_argument("--inject", type=Path, help="with --agent: the program that asks the running game's Java for it")
     way.add_argument("--exe", type=Path, help="Vigil.exe, started beside the game")
     ap.add_argument("--harness", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
@@ -640,7 +642,7 @@ def main() -> int:
         settings["ui.menuKey"] = MENU_KEY
     clients: list[Client] = []
     # (The game is started by the driver here, a name that Vigil does not know.)
-    first = {**launch, "jvm": [f"-javaagent:{args.agent.resolve()}=always", *launch.get("jvm", [])]} if args.agent else launch
+    first = {**launch, "jvm": [f"-javaagent:{args.agent.resolve()}=always", *launch.get("jvm", [])]} if args.agent and not args.inject else launch
 
     def start(n: int) -> Client:
         clients.append(Client(n, first if n == 1 else launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra))
@@ -667,9 +669,14 @@ def main() -> int:
     play = Play(work)
     try:
         one = play.one = start(1)
-        if args.exe:  # which has one game to choose from
+        if args.exe or args.inject:  # which have one game to choose from
             one.wait_for("ready", 120)
-            play.connect(args.exe.resolve(), args.title)
+            if args.exe:
+                play.connect(args.exe.resolve(), args.title)
+            else:
+                command = [args.inject.resolve(), "--pid", str(one.process.pid), "--file", args.agent.resolve()]
+                p = subprocess.run(command, capture_output=True, text=True, timeout=90)
+                play.check(p.returncode == 0, f"{args.inject.name}: {(p.stdout + p.stderr).strip()}")
             play.two = start(2)
         else:
             play.two = start(2)

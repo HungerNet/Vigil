@@ -14,7 +14,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-formats", "crates/vigil-handshake", "crates/vigil-platform", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime", "crates/vigil-dll", "crates/vigil-testgen", "crates/vigil-testgame"]
+members = ["crates/vigil-attach", "crates/vigil-formats", "crates/vigil-handshake", "crates/vigil-platform", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime", "crates/vigil-dll", "crates/vigil-testgen", "crates/vigil-testgame"]
 
 [workspace.package]
 version = "0.1.0"
