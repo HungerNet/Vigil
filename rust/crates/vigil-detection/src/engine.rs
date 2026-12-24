@@ -27,6 +27,7 @@ use crate::clock::Clock;
 use crate::combat::{CombatEvent, CombatResolver, CombatSettings};
 use crate::config::{ConfigRead, NO_PARAM, ParamId, SchemaBuilder, WarnFn, range};
 use crate::cpp;
+use crate::crowd::Crowd;
 use crate::evidence::{Detection, Evidence, EvidenceValue, Text, derive_envelope};
 use crate::fmt;
 use crate::hashorder::{FastMap, HashOrder};
@@ -141,6 +142,7 @@ pub struct Engine {
     local_id: i32,
     alert_seq: u64,
     relay_floor: i32,
+    crowd: Crowd,
     last_history_flush_ms: f64,
     stall_until: Tick,
     no_update_run: i32,
@@ -213,6 +215,7 @@ impl Engine {
             local_id: -1,
             alert_seq: 0,
             relay_floor: 0,
+            crowd: Crowd::default(),
             last_history_flush_ms: 0.0,
             stall_until: -1,
             no_update_run: 0,
@@ -442,6 +445,7 @@ impl Engine {
         self.tracked.clear();
         self.combat.reset();
         self.recent_combat.clear();
+        self.crowd.clear();
         self.filtered.clear();
         self.local_id = -1;
         self.no_update_run = 0;
@@ -475,6 +479,7 @@ impl Engine {
         self.recent_combat.clear();
         self.stats = EngineStats::default();
         self.relay_floor = 0;
+        self.crowd.clear();
     }
 
     /// `flushHistory`: writes history/players.json (`data.history` on and a path set).
@@ -849,6 +854,7 @@ impl Engine {
                 game: self.rules.game,
                 combat: self.rules.combat,
                 careful: self.careful,
+                crowd: &self.crowd,
                 actions: Vec::new(),
             };
             call(c, &mut ctx, &self.tracked);
@@ -859,6 +865,7 @@ impl Engine {
                 Action::Emit { subject, indicator, severity, summary, detail, values, target } => {
                     self.emit(i, subject, indicator, severity, summary, detail, values, target);
                 }
+                Action::Hit { who, moved } => self.crowd.add(who, moved),
                 Action::Debug { subject_name, line } => self.debug(i, &subject_name, line),
             }
         }

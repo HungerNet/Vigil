@@ -581,6 +581,36 @@ fn velocity_expects_no_running_push_where_attacks_have_a_pause() {
     assert!((0.4..0.8 * old).contains(&new), "{old} {new}");
 }
 
+/// A server that takes the push away takes it from everybody. Then nobody is accused of it, and otherwise only who stands still alone.
+#[test]
+fn velocity_compares_with_the_others() {
+    let found = |game, still: [bool; 4]| {
+        let (mut w, a, first) = duel_world("Hitter", "First", false);
+        w.engine.set_rules(Rules { game, trial_alerts: true, combat: Combat::OneEight });
+        let place = w[first].pos();
+        let mut all = vec![first];
+        for (i, name) in ["Second", "Third", "Fourth"].iter().enumerate() {
+            let one = w.add(Sim::new(20 + i as i32, name));
+            w[one].set_pos(place);
+            all.push(one);
+        }
+        for _ in 0..3 {
+            for (v, still) in all.iter().zip(still) {
+                run_duel(&mut w, a, *v, 2.6, 3, false, still, true);
+            }
+        }
+        let count = |v: &usize| w.evidence(*v, "velocity");
+        all.iter().map(count).collect::<Vec<_>>()
+    };
+    for game in [Game::V1_8_9, Game::V26_4_1] {
+        let one = found(game, [false, false, true, false]);
+        assert!(one[2] >= 5 && one[0] + one[1] + one[3] == 0, "{game:?} {one:?}");
+    }
+    let all: i32 = found(Game::V26_4_1, [true; 4]).iter().sum();
+    let old: i32 = found(Game::V1_8_9, [true; 4]).iter().sum();
+    assert!(old >= 40 && all <= old / 3, "{all} of {old}: only until enough of them were hit");
+}
+
 #[test]
 fn autoclicker() {
     let mut x = Expect::new("autoclicker");

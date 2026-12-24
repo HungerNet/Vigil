@@ -1,6 +1,7 @@
 //! `checks/velocity.cpp` — players who do not move when hit (anti-knockback).
 
 use super::prelude::*;
+use crate::crowd::Moved;
 use crate::rules::{Combat, Game};
 use crate::types::octant_of;
 
@@ -25,6 +26,10 @@ struct VelocityState {
 
 const UNKNOWN_PING_DELAY: i32 = 6;
 const MAX_DELAY: i32 = 12;
+/// Others who are lifted (blocks) and pushed (part of what Minecraft would) at least so far are treated as in Minecraft. People run against a
+/// push, so half of it is much.
+const USUAL_RISE: f64 = 0.4;
+const USUAL_PUSH: f64 = 0.5;
 
 fn response_delay(ping_ms: i32) -> i32 {
     if ping_ms < 0 {
@@ -248,8 +253,16 @@ impl Velocity {
             return;
         }
 
-        let min_rise = cfg.value(self.min_rise);
-        if !p.ceiling && max_rise < min_rise {
+        // Where a hit usually does less to the others as well, it is the server's doing, and less is asked of this player too.
+        let (mut min_rise, mut min_push) = (cfg.value(self.min_rise), cfg.value(self.min_push));
+        if ctx.game() != Game::V1_8_9 {
+            let moved = Moved { rise: max_rise, push: cpp::max(0.0, push) / cpp::max(expected, 0.1) };
+            if let Some(usual) = ctx.compared(t, moved) {
+                min_rise *= cpp::clamp(usual.rise / USUAL_RISE, 0.0, 1.0);
+                min_push *= cpp::clamp(usual.push / USUAL_PUSH, 0.0, 1.0);
+            }
+        }
+        if !p.ceiling && cpp::max(0.0, max_rise) < min_rise {
             let sev = cpp::clamp(1.0 - cpp::max(0.0, max_rise) / min_rise * 0.6, 0.4, 1.0) as f32
                 * (0.6f32 + 0.4f32 * quality);
             ctx.emit(
@@ -277,8 +290,11 @@ impl Velocity {
         // A wall in the push direction (or either neighbouring direction) stops the push.
         let oct = octant_of(p.dir.x, p.dir.z);
         let blocking = ((1u32 << oct) | (1u32 << ((oct + 1) & 7)) | (1u32 << ((oct + 7) & 7))) as u8;
-        let min_push = cfg.value(self.min_push);
-        if (p.walls & blocking) == 0 && p.dir.horizontal_length() > 0.5 && expected >= 0.3 && push < min_push {
+        if (p.walls & blocking) == 0
+            && p.dir.horizontal_length() > 0.5
+            && expected >= 0.3
+            && cpp::max(0.0, push) < min_push
+        {
             let sev = cpp::clamp(1.0 - cpp::max(0.0, push) / expected, 0.35, 1.0) as f32 * (0.6f32 + 0.4f32 * quality);
             ctx.emit(
                 t,

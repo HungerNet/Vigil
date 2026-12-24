@@ -14,6 +14,7 @@ use vigil_formats::config::EngineConfig;
 use crate::combat::CombatEvent;
 use crate::config::{ConfigRead, NO_PARAM, ParamId, ParamRange, ParamView, SchemaBuilder, range};
 use crate::cpp;
+use crate::crowd::{Crowd, Moved};
 use crate::engine::Tracked;
 use crate::evidence::{ConfidenceParams, EvidenceValue, Text};
 use crate::hashorder::HashOrder;
@@ -569,6 +570,11 @@ impl Check {
 /// An evaluation side effect, applied by the engine in order when the check returns.
 #[derive(Debug)]
 pub enum Action {
+    /// What a hit did to a player, for the comparison with the others.
+    Hit {
+        who: i32,
+        moved: Moved,
+    },
     Emit {
         subject: i32,
         indicator: i32,
@@ -597,6 +603,7 @@ pub struct Ctx<'a> {
     pub(crate) game: Game,
     pub(crate) combat: Combat,
     pub(crate) careful: bool,
+    pub(crate) crowd: &'a Crowd,
     pub(crate) actions: Vec<Action>,
 }
 
@@ -646,6 +653,11 @@ impl<'a> Ctx<'a> {
     /// How people fight on the server; always 1.8's in 1.8.9.
     pub fn combat(&self) -> Combat {
         self.combat
+    }
+    /// Remembers what a hit did to this player, and says what one usually does to the others here.
+    pub fn compared(&mut self, subject: &PlayerTrack, moved: Moved) -> Option<Moved> {
+        self.actions.push(Action::Hit { who: subject.entity_id(), moved });
+        self.crowd.others(subject.entity_id())
     }
     /// Off where the engine is compared with the C++ one (`Engine::set_careful`).
     pub fn careful(&self) -> bool {
