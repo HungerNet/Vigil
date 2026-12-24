@@ -37,7 +37,8 @@ fn run() {
         include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf"),
         include_bytes!("../../../../assets/fonts/InterDisplay-SemiBold.ttf"),
     ]);
-    if !entries::start(&own_path(), HOOKS) || entries::attach().is_err() {
+    // Here Vigil is always the mod, which comes before the game's own thread.
+    if !entries::start(&own_path(), HOOKS) || entries::attach(true).is_err() {
         return;
     }
     if !entries::initialize(0) {
