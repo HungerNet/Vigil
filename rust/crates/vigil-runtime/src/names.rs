@@ -21,6 +21,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use vigil_app::compatibility::{Loader, Place};
 use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
+use vigil_jni::record;
 
 const TABLE: &str = include_str!("names/1.8.9.txt");
 const TABLE_1_21_11: &str = include_str!("names/1.21.11.txt");
@@ -170,16 +171,19 @@ pub fn note_loader(loader: Loader) {
     LOADER.store(loader as u8, Ordering::Relaxed);
 }
 
-/// Which Vigil this is and the game it is in, for the user. In 1.8.9 the names say whether that is Lunar Client.
+/// Which Vigil this is and the game it is in, for the user. In 1.8.9 the names say whether that is Lunar Client. A tape has this answer, but not
+/// how the edition and the loader were found, nor when: while it is recorded or replayed, neither is said.
 pub fn place() -> Place {
     let naming = naming();
     let lunar = if is_modern() { LUNAR.load(Ordering::Relaxed) } else { naming == Naming::Readable };
+    let untold = record::active() || record::replaying();
     let loader = match naming {
+        _ if untold => Loader::None,
         Naming::Forge => Loader::Forge,
         Naming::Fabric12111 => Loader::Fabric,
         _ => Loader::ALL[usize::from(LOADER.load(Ordering::Relaxed))],
     };
-    Place { by_mod: BY_MOD.load(Ordering::Relaxed), lunar, loader, minecraft: game().version().into() }
+    Place { by_mod: !untold && BY_MOD.load(Ordering::Relaxed), lunar, loader, minecraft: game().version().into() }
 }
 
 /// The game by its names; None: Lunar Client 1.8.9.
