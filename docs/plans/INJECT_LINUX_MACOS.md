@@ -56,10 +56,10 @@ instructions on vigilclient.com. An update would then only replace the file, who
 | # | What | Proof | State |
 |---|---|---|---|
 | J1 | `Agent.java`, the line `Premain-Class` in the file, the name of the library | `mod_checks.py loads`: "by Java" | written |
-| J2 | Vanilla 1.21.11 and 26 in the real game on Linux | `play.py --agent` on GitHub's computer | being tried |
-| J3 | The same on macOS | GitHub's Mac | |
+| J2 | Vanilla 1.21.11 and 26 in the real game on Linux | `play.py --agent` on GitHub's computer | Done on 2026-12-24: Vanilla 26.4.1 and 1.21.11, everything as with the mod |
+| J3 | The same on macOS | GitHub's Mac | being tried |
 | J4 | Lunar Client | By hand, a world of one's own | |
-| J5 | 1.8.9 without a loader on Linux: Vigil's own classes stand where the game calls them, as in the mod for Forge | `play_1_8_9.py` | |
+| J5 | 1.8.9 without a loader on Linux: Vigil's own classes stand where the game calls them, as in the mod for Forge | `play_1_8_9.py --agent` | being tried |
 | J6 | The words: instructions, `compatibility.json` (Inject on Linux and macOS is "not planned" there), the site, the introduction inside the game | | after the decision |
 | J7 | Perhaps the small program | | after the decision |
 
