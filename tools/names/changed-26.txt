@@ -46,6 +46,10 @@ net/minecraft/client/gui/components/toasts/ToastManager
   = render (Lnet/minecraft/client/gui/GuiGraphics;)V extractRenderState
 
 version 26.2
+net/minecraft/client/renderer/LevelRenderer
+  - destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;
+net/minecraft/client/multiplayer/ClientLevel
+  + destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;
 com/mojang/blaze3d/textures/TextureFormat = com/mojang/blaze3d/GpuFormat
   = RGBA8 Lcom/mojang/blaze3d/textures/TextureFormat; RGBA8_UNORM
 com/mojang/blaze3d/systems/CommandEncoder

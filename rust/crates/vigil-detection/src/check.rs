@@ -14,10 +14,11 @@ use vigil_formats::config::EngineConfig;
 use crate::combat::CombatEvent;
 use crate::config::{ConfigRead, NO_PARAM, ParamId, ParamRange, ParamView, SchemaBuilder, range};
 use crate::cpp;
+use crate::crowd::{Crowd, Moved};
 use crate::engine::Tracked;
 use crate::evidence::{ConfidenceParams, EvidenceValue, Text};
 use crate::hashorder::HashOrder;
-use crate::rules::{Game, Standing};
+use crate::rules::{Combat, Game, Standing};
 use crate::track::PlayerTrack;
 use crate::types::Tick;
 
@@ -219,6 +220,10 @@ impl CheckBase {
     /// Whether the user has switched the check on.
     pub fn enabled(&self, c: &EngineConfig) -> bool {
         self.enabled != NO_PARAM && c.b(self.enabled)
+    }
+    /// Whether it judges anyone: switched on, and of use where people fight like here.
+    pub fn runs(&self, c: &EngineConfig) -> bool {
+        self.enabled(c) && !matches!(self.standing, Standing::Off(_))
     }
     pub fn debug(&self, c: &EngineConfig) -> bool {
         self.debug != NO_PARAM && c.b(self.debug)
@@ -565,6 +570,20 @@ impl Check {
 /// An evaluation side effect, applied by the engine in order when the check returns.
 #[derive(Debug)]
 pub enum Action {
+    /// What a hit did to a player, for the comparison with the others.
+    Hit {
+        who: i32,
+        moved: Moved,
+    },
+    Ran {
+        who: i32,
+        pace: f64,
+    },
+    /// A critical hit of somebody, and whether they stayed on the ground for it.
+    Critical {
+        who: i32,
+        flat: bool,
+    },
     Emit {
         subject: i32,
         indicator: i32,
@@ -591,7 +610,9 @@ pub struct Ctx<'a> {
     pub(crate) relay_floor: i32,
     pub(crate) debug_on: bool,
     pub(crate) game: Game,
+    pub(crate) combat: Combat,
     pub(crate) careful: bool,
+    pub(crate) crowd: &'a Crowd,
     pub(crate) actions: Vec<Action>,
 }
 
@@ -637,6 +658,32 @@ impl<'a> Ctx<'a> {
     /// The version that is played.
     pub fn game(&self) -> Game {
         self.game
+    }
+    /// How people fight on the server; always 1.8's in 1.8.9.
+    pub fn combat(&self) -> Combat {
+        self.combat
+    }
+    /// Remembers what a hit did to this player, and says what one usually does to the others here.
+    pub fn compared(&mut self, subject: &PlayerTrack, moved: Moved) -> Option<Moved> {
+        self.actions.push(Action::Hit { who: subject.entity_id(), moved });
+        self.crowd.others(subject.entity_id())
+    }
+    /// Remembers how fast this player ran for a second, as a part of what Minecraft allows them.
+    pub fn ran(&mut self, subject: &PlayerTrack, pace: f64) {
+        self.actions.push(Action::Ran { who: subject.entity_id(), pace });
+    }
+    /// Remembers a critical hit of this player, and says whether those of the others here come from the ground as well.
+    pub fn criticals_from_the_ground(&mut self, subject: &PlayerTrack, flat: bool) -> bool {
+        self.actions.push(Action::Critical { who: subject.entity_id(), flat });
+        self.crowd.criticals_from_the_ground(subject.entity_id())
+    }
+    /// Everybody who is seen, this player among them, in no order.
+    pub fn everybody(&self) -> impl Iterator<Item = &'a PlayerTrack> + use<'a> {
+        self.tracked.iter().map(|(_, x)| &x.track)
+    }
+    /// How fast the others here usually are, as a part of what Minecraft allows; 1 in 1.8.9, and never less.
+    pub fn usual_pace(&self, subject: &PlayerTrack) -> f64 {
+        if self.game == Game::V1_8_9 { 1.0 } else { self.crowd.pace(subject.entity_id()) }
     }
     /// Off where the engine is compared with the C++ one (`Engine::set_careful`).
     pub fn careful(&self) -> bool {

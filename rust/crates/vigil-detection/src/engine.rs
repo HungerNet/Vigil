@@ -22,11 +22,12 @@ use vigil_formats::json::{self, Value};
 
 use crate::body::{self, Body};
 use crate::check::{Action, Check, Ctx, Exemptions};
-use crate::checks::create_all_checks;
+use crate::checks::{create_all_checks, create_modern_checks};
 use crate::clock::Clock;
 use crate::combat::{CombatEvent, CombatResolver, CombatSettings};
 use crate::config::{ConfigRead, NO_PARAM, ParamId, SchemaBuilder, WarnFn, range};
 use crate::cpp;
+use crate::crowd::Crowd;
 use crate::evidence::{Detection, Evidence, EvidenceValue, Text, derive_envelope};
 use crate::fmt;
 use crate::hashorder::{FastMap, HashOrder};
@@ -35,7 +36,7 @@ use crate::marks::Marks;
 use crate::matchtracker::{GamePhase, MatchTracker};
 use crate::printf::Arg;
 use crate::roster::{EntityKind, EntityObservation, EntityVerdict, UNLISTED_GRACE_TICKS, classify_entity};
-use crate::rules::{Game, Rules, Standing, TURN_ARRIVES_WITHIN};
+use crate::rules::{Game, Rules, Standing, TURN_ARRIVES_WITHIN, is_newer_version_played};
 use crate::session::{Alert, ConfidencePoint, DebugLine, PlayerRecord, Session, TimelineEvent, TimelineKind};
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
@@ -141,6 +142,7 @@ pub struct Engine {
     local_id: i32,
     alert_seq: u64,
     relay_floor: i32,
+    crowd: Crowd,
     last_history_flush_ms: f64,
     stall_until: Tick,
     no_update_run: i32,
@@ -167,9 +169,23 @@ impl Engine {
     /// `Engine()` + `initialize()`: creates the checks, declares every parameter, starts on the
     /// schema's defaults.
     pub fn new() -> Engine {
+        Self::of(Game::V1_8_9)
+    }
+
+    /// The engine for the version that is played.
+    pub fn here() -> Engine {
+        Self::of(if is_newer_version_played() { Game::V1_21_11 } else { Game::V1_8_9 })
+    }
+
+    /// With the checks that this version of Minecraft has: 1.8.9's, and from 1.21.11 on those for what has come since. (How they judge is
+    /// told by [`Engine::set_rules`].)
+    pub fn of(game: Game) -> Engine {
         let mut schema = SchemaBuilder::default();
         let p = register_global_params(&mut schema);
         let mut checks = create_all_checks();
+        if game != Game::V1_8_9 {
+            checks.extend(create_modern_checks());
+        }
         for (i, c) in checks.iter_mut().enumerate() {
             c.base.index = i as i32;
             c.register_all(&mut schema);
@@ -199,6 +215,7 @@ impl Engine {
             local_id: -1,
             alert_seq: 0,
             relay_floor: 0,
+            crowd: Crowd::default(),
             last_history_flush_ms: 0.0,
             stall_until: -1,
             no_update_run: 0,
@@ -242,7 +259,7 @@ impl Engine {
         }
         self.rules = rules;
         for c in &mut self.checks {
-            c.base.standing = rules.game.standing(c.base.id);
+            c.base.standing = rules.game.standing_with(c.base.id, rules.combat);
             for i in &mut c.base.indicators {
                 i.unavailable = rules.game.missing(c.base.id, i.id);
             }
@@ -428,6 +445,7 @@ impl Engine {
         self.tracked.clear();
         self.combat.reset();
         self.recent_combat.clear();
+        self.crowd.clear();
         self.filtered.clear();
         self.local_id = -1;
         self.no_update_run = 0;
@@ -461,6 +479,7 @@ impl Engine {
         self.recent_combat.clear();
         self.stats = EngineStats::default();
         self.relay_floor = 0;
+        self.crowd.clear();
     }
 
     /// `flushHistory`: writes history/players.json (`data.history` on and a path set).
@@ -833,7 +852,9 @@ impl Engine {
                 relay_floor: self.relay_floor,
                 debug_on: c.base.debug(&self.config),
                 game: self.rules.game,
+                combat: self.rules.combat,
                 careful: self.careful,
+                crowd: &self.crowd,
                 actions: Vec::new(),
             };
             call(c, &mut ctx, &self.tracked);
@@ -844,6 +865,9 @@ impl Engine {
                 Action::Emit { subject, indicator, severity, summary, detail, values, target } => {
                     self.emit(i, subject, indicator, severity, summary, detail, values, target);
                 }
+                Action::Hit { who, moved } => self.crowd.add(who, moved),
+                Action::Ran { who, pace } => self.crowd.ran(who, pace),
+                Action::Critical { who, flat } => self.crowd.critical(who, flat),
                 Action::Debug { subject_name, line } => self.debug(i, &subject_name, line),
             }
         }
@@ -1017,7 +1041,7 @@ impl Engine {
                 let mut states = self.take_states(id);
                 for i in 0..self.checks.len() {
                     let c = &self.checks[i];
-                    if !c.base.enabled(&self.config) {
+                    if !c.base.runs(&self.config) {
                         continue;
                     }
                     if c.base.sampling_on(&self.config) && c.imp.supports_tick_sampling() {
@@ -1110,7 +1134,7 @@ impl Engine {
             let mut att_states = self.take_states(ev.attacker);
             let mut vic_states = self.take_states(ev.victim);
             for i in 0..self.checks.len() {
-                if !self.checks[i].base.enabled(&self.config) {
+                if !self.checks[i].base.runs(&self.config) {
                     continue;
                 }
                 if judge_attacker {

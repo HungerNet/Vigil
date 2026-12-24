@@ -61,12 +61,15 @@ const ABOVE: &[(&str, &[&str])] = &[
     ("net/minecraft/world/item/BlockItem", &["net/minecraft/world/item/Item"]),
     ("net/minecraft/world/item/ItemStack", &["net/minecraft/core/component/DataComponentGetter"]),
     ("net/minecraft/network/chat/MutableComponent", &["net/minecraft/network/chat/Component"]),
-    ("java/util/ArrayList", &["java/util/List"]),
+    ("java/util/ArrayList", &["java/util/List", "java/lang/Iterable"]),
+    ("net/minecraft/world/entity/boss/enderdragon/EndCrystal", &["net/minecraft/world/entity/Entity"]),
     (
         "net/minecraft/client/gui/screens/inventory/ContainerScreen",
         &["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"],
     ),
     ("java/util/List", &["java/util/Collection"]),
+    ("it/unimi/dsi/fastutil/ints/Int2ObjectMap", &["java/util/Map"]),
+    ("net/minecraft/core/BlockPos", &["net/minecraft/core/Vec3i"]),
     (
         "net/minecraft/client/multiplayer/ClientPacketListener",
         &["net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl"],
@@ -457,6 +460,26 @@ impl Fake {
             ("toString", _) => V::L(self.text(&self.text_of(obj))),
             ("size", _) => V::I(self.items(obj).len() as i32),
             ("toArray", _) => V::L(obj),
+            ("iterator", _) => {
+                V::L(self.add("java/util/Iterator", &[("list", V::List(self.items(obj))), ("at", V::I(0))]))
+            }
+            ("hasNext" | "next", _) => {
+                let (Some(V::List(all)), Some(V::I(at))) = (self.value(obj, "list"), self.value(obj, "at")) else {
+                    panic!("no iterator")
+                };
+                if name == "hasNext" {
+                    return V::Z((at as usize) < all.len());
+                }
+                self.set(obj, "at", V::I(at + 1));
+                V::L(all[at as usize])
+            }
+            ("isEmpty", _) => V::Z(self.items(self.of(obj, "values")).is_empty()),
+            ("isCollisionShapeFullBlock", _) => {
+                assert!(
+                    self.class_of(given(0)).ends_with("ClientLevel") && self.class_of(given(1)).ends_with("BlockPos")
+                );
+                V::Z(self.value(obj, "blocksMotion").is_some_and(|v| matches!(v, V::Z(true))))
+            }
             ("getId", _) if self.value(obj, "registry").is_some() => self.value(given(0), "number").unwrap(),
             ("getKey", _) => {
                 let name = self.value(given(0), "registered").unwrap();

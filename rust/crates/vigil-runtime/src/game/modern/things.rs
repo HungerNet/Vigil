@@ -7,8 +7,17 @@ pub const NOTHING: i32 = -1;
 /// An item that is no block, no weapon and nothing to use (an iron shovel).
 const SOME_ITEM: i32 = 256;
 const STONE: i32 = 1;
+/// 1.8.9 has none. The number is that of an iron pickaxe, which means nothing to the checks.
+pub const TOTEM: i32 = 257;
+/// 1.8.9 has no end crystal in anybody's hand. The number is that of an iron axe, which means nothing to the checks either.
+pub const CRYSTAL: i32 = 258;
+/// Both halves of a bed of any color.
+pub const BED: i32 = 26;
 /// A plant that nobody bumps into.
 const PASSABLE: i32 = 31;
+
+/// The same; the check for it knows the number.
+const MACE: i32 = vigil_detection::body::MACE;
 
 /// The part of a registered name behind "minecraft:".
 fn plain(name: &str) -> &str {
@@ -30,6 +39,9 @@ pub fn item(name: &str, is_block: bool) -> i32 {
         "egg" | "blue_egg" | "brown_egg" => 344,
         "ender_pearl" => 368,
         "potion" | "ominous_bottle" | "honey_bottle" => 373,
+        "totem_of_undying" => TOTEM,
+        "mace" => MACE,
+        "end_crystal" => CRYSTAL,
         "milk_bucket" => 335,
         "golden_apple" | "enchanted_golden_apple" => 322,
         "bread" => 297,
@@ -74,6 +86,7 @@ pub fn block(name: &str, solid: bool) -> i32 {
         "bamboo_sapling" => PASSABLE,
         // The game counts these as solid, and nobody bumps into them.
         _ if ["_sign", "_banner", "_pressure_plate"].iter().any(|end| name.ends_with(end)) => PASSABLE,
+        _ if name.ends_with("_bed") => BED,
         _ if !solid => PASSABLE,
         _ if name.ends_with("_slab") => 44,
         _ if name.ends_with("_stairs") => 53,
@@ -112,9 +125,17 @@ mod tests {
 
     #[test]
     fn blocks_are_what_the_checks_take_them_for() {
-        for solid in
-            ["white_wool", "end_stone", "deepslate", "oak_stairs", "oak_slab", "blue_ice", "honey_block", "ice"]
-        {
+        for solid in [
+            "red_bed",
+            "white_wool",
+            "end_stone",
+            "deepslate",
+            "oak_stairs",
+            "oak_slab",
+            "blue_ice",
+            "honey_block",
+            "ice",
+        ] {
             assert!(mc::is_solidish(block(&format!("minecraft:{solid}"), true)), "{solid}");
         }
         for passable in ["short_grass", "torch", "oak_wall_sign", "cobweb", "air", "water", "ladder", "powder_snow"] {

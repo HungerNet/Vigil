@@ -10,6 +10,7 @@
 //!   vigil-app-preview … --core V            with modern OpenGL of version V (32 for 3.2), in a context that has only that
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
 //!   vigil-app-preview … --game G            as in that game, and not as a preview: "inject lunar none 1.8.9", "mod vanilla fabric 26.4.1"
+//!   vigil-app-preview … --rules R           with the checks and the combat of a newer version: "26.4.1 modern", "1.21.11 1.8"
 //!   vigil-app-preview --declarations out.txt
 //!
 //! Exit codes: 0 written or closed, 1 an output error, 2 usage, 77 no OpenGL framebuffer objects (CTest skips).
@@ -22,6 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use vigil_app::compatibility;
 use vigil_app::host::{ActivityKind, FaceTexture, LiveState, RuntimeStatus, SignalStatus, TraceInfo};
+use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
 use vigil_runtime::declarations::{
@@ -764,6 +766,7 @@ struct Options {
     fail_place: u32,
     unavailable: bool,
     game: String,
+    rules: String,
     fixed_clock: bool,
     data: String,
     restart_at: i32,
@@ -846,6 +849,7 @@ fn parse_options() -> Result<Options, u8> {
             }
             "--unavailable" => o.unavailable = true,
             "--game" => o.game = next(),
+            "--rules" => o.rules = next(),
             "--fixed-clock" => o.fixed_clock = true,
             "--data" => o.data = next(),
             "--restart-at" => o.restart_at = atoi(&next()),
@@ -1039,6 +1043,19 @@ pub fn main() -> ExitCode {
     );
     log::write(b"runtime", b"present hook: 1 import slots patched");
     log::write(b"runtime", b"window procedure hooked");
+    let mut rules = Rules::default();
+    if let Some((game, combat)) = o.rules.split_once(' ') {
+        let Some(game) = Game::of_version(game.as_bytes()).filter(|g| *g != Game::V1_8_9) else {
+            eprintln!("--rules needs a newer version than 1.8.9 that Vigil knows");
+            return ExitCode::from(2);
+        };
+        vigil_detection::rules::a_newer_version_is_played();
+        rules = Rules {
+            game,
+            trial_alerts: false,
+            combat: if combat == "modern" { Combat::Modern } else { Combat::OneEight },
+        };
+    }
     let mut p = Preview {
         settings: Settings::new(ui_host::version().as_bytes()),
         services: ServicesDriver::new(),
@@ -1049,7 +1066,9 @@ pub fn main() -> ExitCode {
         actions: Vec::new(),
         game: o.game.clone(),
     };
-    p.engine.set_careful(false); // what the pages show is compared with what they showed over the C++ engine
+    p.engine.set_rules(rules);
+    // What the pages show is compared with what they showed over the C++ engine, which knew 1.8.9 only.
+    p.engine.set_careful(!o.rules.is_empty());
     p.engine.initialize();
     // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's. The declarations'
     // reference is without the runtime's.

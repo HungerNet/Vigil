@@ -76,7 +76,9 @@ net/minecraft/client/Minecraft gfj net/minecraft/class_310
   getWindow ()Lcom/mojang/blaze3d/platform/Window; aR method_22683
   gui Lnet/minecraft/client/gui/Gui; j field_1705
   level Lnet/minecraft/client/multiplayer/ClientLevel; r field_1687
+  levelRenderer Lnet/minecraft/client/renderer/LevelRenderer; e field_1769
   options Lnet/minecraft/client/Options; k field_1690
+  particleEngine Lnet/minecraft/client/particle/ParticleEngine; f field_1713
   player Lnet/minecraft/client/player/LocalPlayer; s field_1724
   screen Lnet/minecraft/client/gui/screens/Screen; x field_1755
   setScreen (Lnet/minecraft/client/gui/screens/Screen;)V a method_1507
@@ -152,6 +154,7 @@ net/minecraft/client/input/MouseButtonEvent gzc net/minecraft/class_11909
   x ()D u comp_4798
   y ()D v comp_4799
 net/minecraft/client/multiplayer/ClientLevel hif net/minecraft/class_638
+  entitiesForRendering ()Ljava/lang/Iterable; f method_18112
   players ()Ljava/util/List; E method_18456
 net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_634
   getCommands ()Lcom/mojang/brigadier/CommandDispatcher; t method_2886
@@ -162,11 +165,17 @@ net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_63
 net/minecraft/client/multiplayer/MultiPlayerGameMode hio net/minecraft/class_636
   handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V a method_2906
 net/minecraft/client/multiplayer/PlayerInfo hiq net/minecraft/class_640
+  getGameMode ()Lnet/minecraft/world/level/GameType; e method_2958
   getLatency ()I f method_2959
   getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin; g method_52810
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component; i method_2971
 net/minecraft/client/multiplayer/ServerData hit net/minecraft/class_642
   ip Ljava/lang/String; b field_3761
+net/minecraft/client/particle/ParticleEngine hls net/minecraft/class_702
+  trackingEmitters Ljava/util/Queue; d field_3837
+net/minecraft/client/particle/TrackingEmitter hmu net/minecraft/class_733
+  entity Lnet/minecraft/world/entity/Entity; a field_3894
+  particleType Lnet/minecraft/core/particles/ParticleOptions; d field_3893
 net/minecraft/client/player/LocalPlayer hnh net/minecraft/class_746
 net/minecraft/client/renderer/GameRenderer hob net/minecraft/class_757
   bobHurt (Lcom/mojang/blaze3d/vertex/PoseStack;F)V a method_3198
@@ -174,6 +183,8 @@ net/minecraft/client/renderer/GameRenderer hob net/minecraft/class_757
   getFov (Lnet/minecraft/client/Camera;FZ)F a method_3196
   getMainCamera ()Lnet/minecraft/client/Camera; p method_19418
   getProjectionMatrix (F)Lorg/joml/Matrix4f; b method_22973
+net/minecraft/client/renderer/LevelRenderer hoh net/minecraft/class_761
+  destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap; y field_4058
 net/minecraft/client/renderer/RenderPipelines hpa net/minecraft/class_10799
   GUI Lcom/mojang/blaze3d/pipeline/RenderPipeline; aq field_56879
   GUI_TEXTURED Lcom/mojang/blaze3d/pipeline/RenderPipeline; at field_56883
@@ -201,11 +212,19 @@ net/minecraft/core/NonNullList jm net/minecraft/class_2371
 net/minecraft/core/Registry jq net/minecraft/class_2378
   getId (Ljava/lang/Object;)I a method_10206
   getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier; b method_10221
+net/minecraft/core/Vec3i jy net/minecraft/class_2382
+  getX ()I u method_10263
+  getY ()I v method_10264
+  getZ ()I w method_10260
 net/minecraft/core/component/DataComponentGetter kd net/minecraft/class_9473
   get (Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object; a method_58694
 net/minecraft/core/component/DataComponentType kh net/minecraft/class_9331
 net/minecraft/core/component/DataComponents ki net/minecraft/class_9334
   USE_EFFECTS Lnet/minecraft/core/component/DataComponentType; g field_63634
+net/minecraft/core/particles/ParticleOptions lw net/minecraft/class_2394
+net/minecraft/core/particles/ParticleTypes ly net/minecraft/class_2398
+  CRIT Lnet/minecraft/core/particles/SimpleParticleType; g field_11205
+net/minecraft/core/particles/SimpleParticleType md net/minecraft/class_2400
 net/minecraft/core/registries/BuiltInRegistries mi net/minecraft/class_7923
   BLOCK Lnet/minecraft/core/DefaultedRegistry; e field_41175
   ITEM Lnet/minecraft/core/DefaultedRegistry; h field_41178
@@ -235,10 +254,18 @@ net/minecraft/network/syncher/SynchedEntityData ama net/minecraft/class_2945
 net/minecraft/resources/Identifier amo net/minecraft/class_2960
   parse (Ljava/lang/String;)Lnet/minecraft/resources/Identifier; a method_60654
   toString ()Ljava/lang/String; toString toString
+net/minecraft/server/level/BlockDestructionProgress awe net/minecraft/class_3191
+  getId ()I a method_34868
+  getPos ()Lnet/minecraft/core/BlockPos; b method_13991
+  getProgress ()I c method_13988
 net/minecraft/sounds/SoundEvents bda net/minecraft/class_3417
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; uC field_14622
 net/minecraft/util/thread/BlockableEventLoop cbr net/minecraft/class_1255
   execute (Ljava/lang/Runnable;)V execute execute
+net/minecraft/world/damagesource/DamageSource cex net/minecraft/class_1282
+  getDirectEntity ()Lnet/minecraft/world/entity/Entity; c method_5526
+  getEntity ()Lnet/minecraft/world/entity/Entity; d method_5529
+  getMsgId ()Ljava/lang/String; f method_5525
 net/minecraft/world/effect/MobEffectInstance cfm net/minecraft/class_1293
   getAmplifier ()I e method_5578
   getEffect ()Lnet/minecraft/core/Holder; c method_5579
@@ -281,8 +308,10 @@ net/minecraft/world/entity/LivingEntity chl net/minecraft/class_1309
   getActiveEffects ()Ljava/util/Collection; eW method_6026
   getAttribute (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance; h method_5996
   getHealth ()F eZ method_6032
+  getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource; fb method_6081
   getMainHandItem ()Lnet/minecraft/world/item/ItemStack; fx method_6047
   getMaxHealth ()F fq method_6063
+  getOffhandItem ()Lnet/minecraft/world/item/ItemStack; fy method_6079
   getUseItem ()Lnet/minecraft/world/item/ItemStack; gb method_6030
   hasLineOfSight (Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/ClipContext$Block;Lnet/minecraft/world/level/ClipContext$Fluid;D)Z a method_64618
   hurtTime I bu field_6235
@@ -302,6 +331,7 @@ net/minecraft/world/entity/ai/attributes/AttributeInstance cio net/minecraft/cla
   getValue ()D g method_6194
   hasModifier (Lnet/minecraft/resources/Identifier;)Z b method_6196
 net/minecraft/world/entity/ai/attributes/Attributes cis net/minecraft/class_5134
+  ATTACK_SPEED Lnet/minecraft/core/Holder; f field_23723
   ENTITY_INTERACTION_RANGE Lnet/minecraft/core/Holder; l field_47759
   GRAVITY Lnet/minecraft/core/Holder; p field_49078
   JUMP_STRENGTH Lnet/minecraft/core/Holder; q field_23728
@@ -309,6 +339,7 @@ net/minecraft/world/entity/ai/attributes/Attributes cis net/minecraft/class_5134
   SCALE Lnet/minecraft/core/Holder; A field_47760
   SNEAKING_SPEED Lnet/minecraft/core/Holder; B field_51584
   STEP_HEIGHT Lnet/minecraft/core/Holder; D field_47761
+net/minecraft/world/entity/boss/enderdragon/EndCrystal cyb net/minecraft/class_1511
 net/minecraft/world/entity/player/Inventory ddl net/minecraft/class_1661
 net/minecraft/world/entity/player/Player ddm net/minecraft/class_1657
   getGameProfile ()Lcom/mojang/authlib/GameProfile; gI method_7334
@@ -336,10 +367,13 @@ net/minecraft/world/item/component/AttackRange dnu net/minecraft/class_12392
 net/minecraft/world/item/component/UseEffects dph net/minecraft/class_12127
   canSprint ()Z a comp_4977
   speedMultiplier ()F c comp_4978
+net/minecraft/world/level/BlockGetter dvt net/minecraft/class_1922
 net/minecraft/world/level/ClipContext$Block dvw$a net/minecraft/class_3959$class_3960
   VISUAL Lnet/minecraft/world/level/ClipContext$Block; c field_23142
 net/minecraft/world/level/ClipContext$Fluid dvw$b net/minecraft/class_3959$class_242
   NONE Lnet/minecraft/world/level/ClipContext$Fluid; a field_1348
+net/minecraft/world/level/GameType dwl net/minecraft/class_1934
+  isSurvival ()Z h method_8388
 net/minecraft/world/level/Level dwo net/minecraft/class_1937
   getBlockState (Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState; a_ method_8320
   getEntity (I)Lnet/minecraft/world/entity/Entity; a method_8469
@@ -347,6 +381,7 @@ net/minecraft/world/level/block/Block dzq net/minecraft/class_2248
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase eog$a net/minecraft/class_4970$class_4971
   blocksMotion ()Z d method_51366
   getBlock ()Lnet/minecraft/world/level/block/Block; b method_26204
+  isCollisionShapeFullBlock (Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z m method_26234
 net/minecraft/world/level/block/state/BlockState eoh net/minecraft/class_2680
 net/minecraft/world/phys/AABB fth net/minecraft/class_238
   maxX D d field_1320

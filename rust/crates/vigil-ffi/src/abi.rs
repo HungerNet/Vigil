@@ -2807,7 +2807,7 @@ fn declaration() -> &'static (Vec<u8>, Vec<Option<vigil_detection::config::WarnF
     static DECLARATION: std::sync::OnceLock<(Vec<u8>, Vec<Option<vigil_detection::config::WarnFn>>)> =
         std::sync::OnceLock::new();
     DECLARATION.get_or_init(|| {
-        let e = vigil_detection::engine::Engine::new();
+        let e = vigil_detection::engine::Engine::here();
         (e.schema().to_json(), e.warn_predicates().to_vec())
     })
 }

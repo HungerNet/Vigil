@@ -205,7 +205,7 @@ pub struct Handle {
 
 impl Handle {
     pub fn new() -> Handle {
-        Handle { engine: Engine::new(), log: None }
+        Handle { engine: Engine::here(), log: None }
     }
 
     pub fn engine(&self) -> &Engine {
