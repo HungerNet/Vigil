@@ -23,6 +23,7 @@ import ctypes
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -292,9 +293,13 @@ def loads(dll: Path, work: Path, java: str) -> None:
 def find_java(given: str | None) -> str | None:
     home, end = os.environ.get("JAVA_HOME"), ".exe" if WINDOWS else ""
     for java in (given, str(Path(home) / "bin" / f"java{end}") if home else None, shutil.which("java")):
-        if java and Path(java).is_file() and Path(java).with_name(f"javac{end}").is_file():
-            return java
-    # (Oracle's installer puts a java.exe on the path that starts the real one.)
+        if java and Path(java).is_file():
+            # (Oracle's installer puts a java.exe on the path that only starts the real one, as a second program.)
+            said = subprocess.run([java, "-XshowSettings:properties", "-version"], capture_output=True, text=True, errors="replace").stderr
+            real = re.search(r"java\.home = (.+)", said)
+            java = str(Path(real[1].strip()) / "bin" / f"java{end}") if real else java
+            if Path(java).is_file() and Path(java).with_name(f"javac{end}").is_file():
+                return java
     for java in sorted(Path(os.environ.get("ProgramFiles", "C:/Program Files")).glob("Java/jdk*/bin/java.exe"), reverse=True):
         return str(java)
     return None
