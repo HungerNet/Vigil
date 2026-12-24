@@ -217,6 +217,18 @@ fn a_picture_at_rest_is_made_once() {
             arrays.push(g.java.0.of(all.last().unwrap().1, "corners"));
         }
         assert!(arrays[0] == arrays[1] && arrays[1] != arrays[2], "{arrays:?}");
+
+        // Two pictures before the game comes: each keeps its own corners.
+        for x in [5.0, 6.0] {
+            let mut list = DrawList::default();
+            square(&mut list, x, Texture::None);
+            frame(&mut *toolkit, &list, &[]);
+        }
+        picture.show(&g.java, g.mc, g.graphics);
+        let all = std::mem::take(&mut *g.java.0.told.borrow_mut());
+        let first = |element: Obj| g.java.0.numbers_of(g.java.0.of(element, "corners"))[0];
+        let shown: Vec<i32> = all.iter().filter(|t| t.0 == "submitGuiElement").map(|t| first(t.1)).collect();
+        assert!(shown.len() == 2 && shown[0] != shown[1], "{shown:?}");
     });
 }
 
