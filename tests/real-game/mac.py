@@ -12,6 +12,9 @@ from pathlib import Path
 quartz = ctypes.CDLL(ctypes.util.find_library("ApplicationServices"))
 base = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
 KEYS = {0x0D: 36, 0x1B: 53, 0x78: 101}  # Return, Escape, F9
+# A Mac's numbers of the keys, on an American keyboard.
+LETTERS = dict(zip("asdfhgzxcv", range(10))) | dict(zip("bqweryt", range(11, 18))) | {
+    "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "/": 44, "n": 45, "m": 46, " ": 49}
 
 
 class Point(ctypes.Structure):
@@ -21,7 +24,6 @@ class Point(ctypes.Structure):
 quartz.CGEventCreateKeyboardEvent.restype = quartz.CGEventCreateMouseEvent.restype = ctypes.c_void_p
 quartz.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
 quartz.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, Point, ctypes.c_uint32]
-quartz.CGEventKeyboardSetUnicodeString.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_wchar_p]
 quartz.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
 base.CFRelease.argtypes = [ctypes.c_void_p]
 
@@ -73,9 +75,25 @@ def game_window(process: int) -> int:
     return process
 
 
+def in_front() -> tuple[int, str]:
+    """The program that gets the keys: its number and name."""
+    number, name = events("get {unix id, name} of first process whose frontmost is true").split(", ", 1)
+    return int(number), name
+
+
 def on_top(process: int) -> None:
-    events(f"set frontmost of (first process whose unix id is {process}) to true")
-    time.sleep(0.15)
+    for _ in range(5):
+        events(f"set frontmost of (first process whose unix id is {process}) to true")
+        time.sleep(0.15)
+        if in_front()[0] == process:
+            return
+    raise RuntimeError(f"the game does not come to the front: {in_front()[1]} stays there")
+
+
+def still_in_front(process: int, after: str) -> None:
+    number, name = in_front()
+    if number != process:
+        print(f"  after {after} {name} is in front, not the game", flush=True)
 
 
 def picture(process: int, path: Path) -> None:
@@ -88,21 +106,24 @@ def post(event: int) -> None:
     base.CFRelease(event)
 
 
+def press(number: int, seconds: float) -> None:
+    for down in (True, False):
+        post(quartz.CGEventCreateKeyboardEvent(None, number, down))
+        time.sleep(seconds)
+
+
 def key(process: int, code: int) -> None:
     on_top(process)
-    for down in (True, False):
-        post(quartz.CGEventCreateKeyboardEvent(None, KEYS[code], down))
-        time.sleep(0.08)
+    press(KEYS[code], 0.3)  # (Vigil asks for its menu's key once a tick, and GitHub's Macs have few frames.)
+    still_in_front(process, f"key {code:#x}")
 
 
 def text(process: int, typed: str) -> None:
+    """With the keys' own numbers: a character that was only written into the event of another key made Finder come to the front."""
     on_top(process)
     for c in typed:
-        for down in (True, False):
-            event = quartz.CGEventCreateKeyboardEvent(None, 0, down)
-            quartz.CGEventKeyboardSetUnicodeString(event, 1, c)
-            post(event)
-            time.sleep(0.02)
+        press(LETTERS[c], 0.05)
+    still_in_front(process, f'"{typed}"')
 
 
 def click(process: int, x: int, y: int) -> None:
