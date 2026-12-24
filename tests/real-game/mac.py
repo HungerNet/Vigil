@@ -137,7 +137,7 @@ def click(process: int, x: int, y: int) -> None:
     left, top, wide, high = frame(process)
     title = max(high - TALL, 0)
     at = Point(left + x * wide / WIDE, top + title + y * (high - title) / TALL)
-    for kind, wait in ((5, 0.1), (1, 0.08), (2, 0.08)):  # moved, down, up
+    for kind, wait in ((5, 0.5), (1, 0.2), (2, 0.2)):  # moved, down, up; with few frames the game needs time to see what the mouse is over
         post(quartz.CGEventCreateMouseEvent(None, kind, at, 0))
         time.sleep(wait)
 
