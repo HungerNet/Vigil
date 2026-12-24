@@ -14,6 +14,8 @@ pub static VIGIL_MODERN_SCREEN: &[u8] = class_bytes!("VigilModernScreen.class");
 pub static VIGIL_INPUT_SCREEN: &[u8] = class_bytes!("VigilInputScreen.class");
 /// The chat there, which leaves `/vigil` to Vigil.
 pub static VIGIL_CHAT_SCREEN: &[u8] = class_bytes!("VigilChatScreen.class");
+/// The shop's chest there, which hears clicks for Fast Buy (`modern/shop.rs`).
+pub static VIGIL_SHOP_SCREEN: &[u8] = class_bytes!("VigilShopScreen.class");
 /// Minecraft 26 and later, where the game draws Vigil's picture (`modern/picture.rs`).
 pub static VIGIL_PICTURE: &[u8] = class_bytes!("VigilPicture.class");
 pub static VIGIL_TOASTS: &[u8] = class_bytes!("VigilToasts.class");
@@ -34,6 +36,7 @@ mod tests {
             VIGIL_MODERN_SCREEN,
             VIGIL_INPUT_SCREEN,
             VIGIL_CHAT_SCREEN,
+            VIGIL_SHOP_SCREEN,
             VIGIL_PICTURE,
             VIGIL_TOASTS,
             VIGIL_CLIENT_PUMP,

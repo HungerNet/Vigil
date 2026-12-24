@@ -118,6 +118,15 @@ com/mojang/blaze3d/platform/InputConstants
 net/minecraft/client/gui/screens/ChatScreen
   + isDraft Z
   + handleChatInput (Ljava/lang/String;Z)V
+# The shop's chest that hears clicks (game/modern/shop.rs), VigilShopScreen
+net/minecraft/client/gui/screens/Screen
+  + getTitle ()Lnet/minecraft/network/chat/Component;
+net/minecraft/client/gui/screens/inventory/ContainerScreen
+  + <init> (Lnet/minecraft/world/inventory/ChestMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
+  + slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V
+net/minecraft/world/entity/player/Player
+  + getInventory ()Lnet/minecraft/world/entity/player/Inventory;
 
 version 26.2
 com/mojang/blaze3d/textures/TextureFormat = com/mojang/blaze3d/GpuFormat
@@ -207,6 +216,8 @@ net/minecraft/sounds/SoundEvents
   + NOTE_BLOCK_PLING Lnet/minecraft/core/Holder;
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
   - hoveredSlot Lnet/minecraft/world/inventory/Slot;
+  - slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V
+  + slotClicked (Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ClickType;)V
   + getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget;
 net/minecraft/client/gui/components/inventory/SlotWidget
   + slot ()Lnet/minecraft/world/inventory/Slot;

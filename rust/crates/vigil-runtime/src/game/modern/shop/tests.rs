@@ -70,3 +70,30 @@ fn a_refused_click_is_told() {
     }
     set(Naming::Readable);
 }
+
+/// Where the game gives Vigil its input: the shop's chest becomes Vigil's, once, with the game's things in it.
+#[test]
+fn the_chest_that_hears_clicks_takes_the_games_place() {
+    let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    for naming in GAMES {
+        let (java, mc, chest, player) = game(naming);
+        let mut shop = Shop::look_up(&java, |env, name| env.find_class(name));
+        if naming.game() < Game::V26_1_2 {
+            assert!(shop.own_chest(&java, mc, chest).is_null(), "{naming:?} has a hook of the window");
+            continue;
+        }
+        let things = java.0.add("net/minecraft/world/entity/player/Inventory", &[]);
+        java.0.set(player, "getInventory", V::L(things));
+        let own = shop.own_chest(&java, mc, chest);
+        assert_eq!((java.0.of(own, "chest"), java.0.of(own, "things")), (chest, things), "{naming:?}");
+        assert!(shop.own_chest(&java, mc, own).is_null(), "it stays when it is there");
+
+        // A game that does not take it keeps its own, and is not asked again.
+        java.0.throws.borrow_mut().push("<init>");
+        assert!(shop.own_chest(&java, mc, chest).is_null() && !java.0.exception_check());
+        java.0.throws.borrow_mut().clear();
+        assert!(shop.own_chest(&java, mc, chest).is_null());
+        assert_eq!(shop.first_name(&java, chest).as_deref(), Some(&b"Quick Buy"[..]));
+    }
+    set(Naming::Readable);
+}

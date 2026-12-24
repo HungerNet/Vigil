@@ -88,6 +88,7 @@ const PLAIN: &[&str] = &[
     "java/nio/ByteBuffer",
     "int[]",
     "net/minecraft/client/gui/components/toasts/ToastManager",
+    "net/minecraft/world/entity/player/Inventory",
     "com/mojang/blaze3d/textures/GpuSampler",
 ];
 /// Vigil's own.
@@ -100,6 +101,12 @@ const VIGILS: &[(&str, &str, &str, Of)] = &[
     ),
     ("VigilPicture", "bytes", "([I)Ljava/nio/ByteBuffer;", Of::Class),
     ("VigilToasts", "<init>", "(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/Options;)V", Of::Object),
+    (
+        "VigilShopScreen",
+        "<init>",
+        "(Lnet/minecraft/client/gui/screens/inventory/ContainerScreen;Lnet/minecraft/world/entity/player/Inventory;)V",
+        Of::Object,
+    ),
 ];
 
 /// What the checker knows of a member: whose it is.
@@ -494,6 +501,9 @@ impl Jni for Fake {
             [Arg::I(x), Arg::I(y), Arg::I(z)] => self.add(&class.ours, &[("x", V::I(x)), ("y", V::I(y)), ("z", V::I(z))]),
             [Arg::L(of)] if class.ours == "org/joml/Matrix4f" => self.copy_of(of),
             [Arg::L(of)] => self.add(&class.ours, &[("of", V::L(of))]),
+            [Arg::L(chest), Arg::L(things)] if class.ours == "VigilShopScreen" => {
+                self.add(&class.ours, &[("chest", V::L(chest)), ("things", V::L(things))])
+            }
             [Arg::L(mc), Arg::L(options)] => self.add(&class.ours, &[("mc", V::L(mc)), ("options", V::L(options))]),
             [Arg::I(x), Arg::I(y), Arg::I(w), Arg::I(h)] => {
                 self.add(&class.ours, &[("numbers", V::Numbers(vec![x, y, w, h]))])
@@ -565,7 +575,7 @@ impl Jni for Fake {
         Obj(CLASS + self.class(name.to_str().unwrap()))
     }
     fn register_natives(&self, _: Obj, natives: &[Native]) -> i32 {
-        assert!(matches!(natives, [Native { name, .. }] if *name == c"nativeDraw"));
+        assert!(matches!(natives, [Native { name, .. }] if *name == c"nativeDraw" || *name == c"nativeShop"));
         0
     }
 }

@@ -27,7 +27,7 @@ use super::modern::highlight::Highlight;
 use super::modern::input::{self, Input, Keyboard};
 use super::modern::picture::{self, Picture};
 use super::players::Players;
-use super::utilities_runtime::UtilitiesRuntime;
+use super::utilities_runtime::{UtilitiesRuntime, bought};
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
 use crate::declarations::{
     register_engine_settings, register_interface_settings, register_runtime_settings, register_trial_setting,
@@ -1498,6 +1498,16 @@ impl Runtime {
             log::write(b"runtime", b"received /vigil command from chat");
         }
         ours
+    }
+
+    /// A click in the shop's chest, where Vigil hears it from the game (`VigilShopScreen`): whether Fast Buy has the page. `slot`: the place that
+    /// is being bought, or below 0.
+    pub fn on_shop_click(&mut self, slot: i32) -> bool {
+        let taken = self.core.on("utilities.fastBuy") && self.core.utilities.input.page_is_open();
+        if taken && slot >= 0 {
+            bought(slot);
+        }
+        taken
     }
 
     /// Writes what is not on the disk yet: a setting changed in the last second, the history since its last minute. For

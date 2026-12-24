@@ -10,7 +10,7 @@
 use crate::cost::{self, Part};
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
-use crate::game::modern::{input, picture};
+use crate::game::modern::{input, picture, shop};
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::{self, Named};
 use crate::{log, start, sys};
@@ -98,6 +98,7 @@ fn install(hooks: Hooks) -> bool {
     });
     picture::set_native(native_draw as *const () as usize);
     input::set_natives(native_input as *const () as usize, native_chat as *const () as usize);
+    shop::set_native(native_shop as *const () as usize);
     vigil_ui::gfx::set_backend(picture::backend);
     #[cfg(not(windows))]
     sys::java::serve();
@@ -209,6 +210,21 @@ extern "system" fn native_chat(env: usize, _cls: usize, text: usize) -> u8 {
         let taken = failure::contain(e::INPUT, false, || {
             runtime::with_runtime(|rt| rt.on_chat_entered(&typed)).unwrap_or(false)
         });
+        failure::release_after_stop(&jni);
+        taken
+    });
+    u8::from(taken.unwrap_or(false))
+}
+
+/// `VigilShopScreen.nativeShop`, on the client thread: whether Fast Buy has the page that is open; with a place of the chest, that this one is
+/// being bought. No tape runs then.
+extern "system" fn native_shop(env: usize, _cls: usize, slot: i32) -> u8 {
+    forget_exception();
+    let taken = catch_unwind(|| {
+        // SAFETY: the JVM's environment for this native call.
+        let jni = unsafe { game(env) };
+        let taken =
+            failure::contain(e::INPUT, false, || runtime::with_runtime(|rt| rt.on_shop_click(slot)).unwrap_or(false));
         failure::release_after_stop(&jni);
         taken
     });
