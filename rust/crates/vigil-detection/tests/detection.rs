@@ -794,6 +794,45 @@ fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
     (w.indicator_count(v, "velocity", "horizontal"), w.indicator_count(v, "velocity", "vertical"))
 }
 
+/// Somebody who turns by 90° onto their victim for every second hit, and away again. `late`: the turn arrives a tick after the hit.
+fn snap_onto_hits(game: Game, late: bool) -> i32 {
+    let (mut w, a, v) = duel_world("Snapper", "Victim", false);
+    w.engine.set_rules(Rules { game, trial_alerts: true });
+    let place = w[v].pos();
+    w[a].set_pos(place + v3(0.0, 0.0, -2.5));
+    for i in 0..14 * 12 {
+        let t = i % 14;
+        if (t == 0 && !late) || t == 1 {
+            w.look_at(a, v);
+        } else if t == 7 {
+            w[a].f.yaw += 90.0;
+        }
+        if t == 0 {
+            w[a].swing();
+            w[v].hurt();
+        }
+        w[a].tick_animations();
+        let vv = &mut w[v];
+        if vv.f.hurt_time > 0 {
+            vv.f.hurt_time -= 1;
+        }
+        w.frame();
+    }
+    w.indicator_count(a, "killaura", "snap")
+}
+
+#[test]
+fn a_snap_that_arrives_after_its_hit() {
+    let mut x = Expect::new("a snap that arrives after its hit");
+    for (game, late, wanted) in
+        [(Game::V1_8_9, false, true), (Game::V1_21_11, false, true), (Game::V1_21_11, true, true)]
+    {
+        let found = snap_onto_hits(game, late);
+        expect!(x, (found >= 4) == wanted, "{game:?}, late: {late}: {found} snaps");
+    }
+    x.finish();
+}
+
 #[test]
 fn a_push_counts_from_where_a_runner_turned_round() {
     let mut x = Expect::new("a push counts from where a runner turned round");
