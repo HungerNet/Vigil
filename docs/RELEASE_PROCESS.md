@@ -60,7 +60,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | File | Purpose |
 |---|---|
 | `Vigil-<version>.exe` | **Vigil injection**: the only file that Windows players without a mod loader need |
-| `Vigil-Mod-<version>.jar` | **Vigil mod**: for the folder `mods` of Fabric, NeoForge or Forge 1.8.9 ([MOD.md](plans/MOD.md)). The same library, version and release |
+| `Vigil-Mod-<version>.jar` | **Vigil mod**: for the folder `mods` of Fabric, NeoForge or Forge ([MOD.md](plans/MOD.md)). The same library, version and release |
 | `SHA256SUMS` | `sha256  name` of both, verifiable with `Get-FileHash` or `sha256sum -c` |
 | `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
 

@@ -188,7 +188,7 @@ Plan: [MC_1_21_11.md](docs/plans/MC_1_21_11.md).
 
 ### Step 7: the Vigil mod
 
-See §5 for what it is and why. One file for Fabric, NeoForge and Forge 1.8.9 with the same library in it: written, on branch `next-mod`; the real
+See §5 for what it is and why. One file for Fabric, NeoForge and Forge with the same library in it: written, on branch `next-mod`; the real
 games are next ([MOD.md](docs/plans/MOD.md)).
 
 ### Step 8: the 26 versions

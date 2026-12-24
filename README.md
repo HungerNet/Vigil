@@ -16,7 +16,7 @@ There are two versions, always in the same release with the same number. Both ho
 | | For | |
 |---|---|---|
 | **Vigil injection** | Windows, with or without a mod loader; the only one for Lunar Client and Vanilla | `Vigil-<version>.exe` |
-| **Vigil mod** | Fabric, NeoForge and Forge 1.8.9 on Windows | `Vigil-Mod-<version>.jar` |
+| **Vigil mod** | Fabric, NeoForge and Forge on Windows | `Vigil-Mod-<version>.jar` |
 
 ### Vigil injection
 

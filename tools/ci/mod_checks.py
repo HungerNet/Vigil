@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import make_mod  # noqa: E402
 
 LIBRARY = "vigil/windows-x64/Vigil.dll"
-FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png", LIBRARY,
+FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png", LIBRARY,
          *(f"vigil/mod/{c}.class" for c in ("Fabric", "Forge", "Library", "NeoForge"))}
 wrong: list[str] = []
 
@@ -77,15 +77,16 @@ def file(dll: Path, work: Path) -> None:
         check(fabric["depends"]["minecraft"] == modern, f"Fabric: Minecraft {', '.join(fabric['depends']['minecraft'])}")
         check(all(c in classes for c in fabric["entrypoints"]["client"]), "Fabric: the class it starts is there")
         check(b"net/fabricmc/api/ClientModInitializer" in classes["vigil.mod.Fabric"], "Fabric: and is one that Fabric can start")
-        neo = tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode())
-        check([(m["modId"], m["version"]) for m in neo["mods"]] == [("vigil", version)], f"NeoForge: Vigil {version}")
-        needs = {d["modId"]: d["versionRange"] for d in neo["dependencies"]["vigil"]}
-        check(needs == {"minecraft": ",".join(f"[{v}]" for v in modern)}, f"NeoForge: Minecraft {needs.get('minecraft')}")
+        neo, newer = (tomllib.loads(jar.read(f"META-INF/{name}mods.toml").decode()) for name in ("neoforge.", ""))
+        for loader, about in (("NeoForge", neo), ("Forge", newer)):
+            check([(m["modId"], m["version"]) for m in about["mods"]] == [("vigil", version)], f"{loader}: Vigil {version}")
+            needs = {d["modId"]: d["versionRange"] for d in about["dependencies"]["vigil"]}
+            check(needs == {"minecraft": ",".join(f"[{v}]" for v in modern)}, f"{loader}: Minecraft {needs.get('minecraft')}")
         check(b"Lnet/neoforged/fml/common/Mod;" in classes["vigil.mod.NeoForge"], "NeoForge: a class has its mark")
         forge = json.loads(jar.read("mcmod.info"))
-        check([(m["modid"], m["version"], m["mcversion"]) for m in forge] == [("vigil", version, "1.8.9")], f"Forge: Vigil {version}")
+        check([(m["modid"], m["version"], m["mcversion"]) for m in forge] == [("vigil", version, "1.8.9")], f"Forge 1.8.9: Vigil {version}")
         check(b"Lnet/minecraftforge/fml/common/Mod;" in classes["vigil.mod.Forge"], "Forge: a class has its mark")
-        for icon in (fabric["icon"], neo["mods"][0]["logoFile"], forge[0]["logoFile"].lstrip("/")):
+        for icon in (fabric["icon"], neo["mods"][0]["logoFile"], newer["mods"][0]["logoFile"], forge[0]["logoFile"].lstrip("/")):
             check(icon in names, f"the picture {icon}")
 
 

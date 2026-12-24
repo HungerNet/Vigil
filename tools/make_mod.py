@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the Vigil mod: one file for Fabric, NeoForge and Forge 1.8.9 (docs/plans/MOD.md).
+"""Make the Vigil mod: one file for Fabric, NeoForge and Forge (docs/plans/MOD.md).
 
   python tools/make_mod.py --dll build/Release/Vigil.dll --out build/Release/Vigil-mod.jar
 
@@ -21,7 +21,8 @@ MOD = ROOT / "java" / "mod"
 FORGE = "1.8.9"
 DESCRIPTION = "Cheat detection and player analysis: watches the players around you and shows the evidence for what it reports."
 # Each description's name in the mod's file.
-META = {"fabric.mod.json": "fabric.mod.json", "neoforge.mods.toml": "META-INF/neoforge.mods.toml", "mcmod.info": "mcmod.info"}
+META = {"fabric.mod.json": "fabric.mod.json", "neoforge.mods.toml": "META-INF/neoforge.mods.toml",
+        "mods.toml": "META-INF/mods.toml", "mcmod.info": "mcmod.info"}
 
 
 def vigils_version() -> str:
@@ -47,7 +48,7 @@ def entries(dll: bytes, version: str, versions: list[str]) -> dict[str, bytes]:
         "@VERSION@": version,
         "@DESCRIPTION@": DESCRIPTION,
         "@FABRIC_MINECRAFT@": "[" + ", ".join(f'"{v}"' for v in modern) + "]",
-        "@NEOFORGE_MINECRAFT@": ",".join(f"[{v}]" for v in modern),
+        **dict.fromkeys(("@NEOFORGE_MINECRAFT@", "@FORGE_MINECRAFT@"), ",".join(f"[{v}]" for v in modern)),
     }
     files = {"META-INF/MANIFEST.MF":
              f"Manifest-Version: 1.0\r\nImplementation-Title: Vigil\r\nImplementation-Version: {version}\r\n\r\n".encode()}
