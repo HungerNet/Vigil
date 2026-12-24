@@ -528,7 +528,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             let mut wv = wst.value;
             let sx = ic.r() - 166.0 - slider_w;
             if i == 0 {
-                txt(ui, ty::OVERLINE, sx, iy - 26.0, "WEIGHT", t.text_faint);
+                let both = tw(ui, ty::OVERLINE, "WEIGHT") + 12.0 + tw(ui, ty::OVERLINE, "THIS SESSION");
+                let x = minf(sx, ic.r() - 22.0 - both);
+                txt(ui, ty::OVERLINE, x, iy - 26.0, "WEIGHT", t.text_faint);
             }
             if !narrow
                 && slider(
