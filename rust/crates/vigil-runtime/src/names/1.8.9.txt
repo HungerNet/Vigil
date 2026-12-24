@@ -32,6 +32,7 @@ net/minecraft/client/Minecraft ave
   getRenderManager ()Lnet/minecraft/client/renderer/entity/RenderManager; af func_175598_ae
   getSoundHandler ()Lnet/minecraft/client/audio/SoundHandler; W func_147118_V
   getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager; P func_110434_K
+  guiAchievement Lnet/minecraft/client/gui/achievement/GuiAchievement; p field_71458_u
   ingameGUI Lnet/minecraft/client/gui/GuiIngame; q field_71456_v
   playerController Lnet/minecraft/client/multiplayer/PlayerControllerMP; c field_71442_b
   renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; g field_71438_f
@@ -64,12 +65,25 @@ net/minecraft/client/gui/GuiNewChat avt
   chatLines Ljava/util/List; h field_146252_h
   printChatMessage (Lnet/minecraft/util/IChatComponent;)V a func_146227_a
 net/minecraft/client/gui/GuiScreen axu
+  handleKeyboardInput ()V l func_146282_l
+  handleMouseInput ()V k func_146274_d
+  initGui ()V b func_73866_w_
+  mouseClicked (III)V a func_73864_a
+  mouseReleased (III)V b func_146286_b
+  onGuiClosed ()V m func_146281_b
   sendChatMessage (Ljava/lang/String;)V f func_175275_f
+  sendChatMessage (Ljava/lang/String;Z)V b func_175281_b
+net/minecraft/client/gui/GuiSlot awi
+  handleMouseInput ()V p func_178039_p
 net/minecraft/client/gui/GuiTextField avw
   getText ()Ljava/lang/String; b func_146179_b
+  mouseClicked (III)V a func_146192_a
+net/minecraft/client/gui/achievement/GuiAchievement ayd
+  updateAchievementWindow ()V a func_146254_a
 net/minecraft/client/gui/inventory/GuiChest ayr
   lowerChestInventory Lnet/minecraft/inventory/IInventory; w field_147015_w
 net/minecraft/client/gui/inventory/GuiContainer ayl
+  handleMouseClick (Lnet/minecraft/inventory/Slot;III)V a func_146984_a
   inventorySlots Lnet/minecraft/inventory/Container; h field_147002_h
   theSlot Lnet/minecraft/inventory/Slot; u field_147006_u
 net/minecraft/client/multiplayer/ChunkProviderClient bcz
@@ -204,8 +218,10 @@ net/minecraft/entity/item/EntityMinecart$EnumMinecartType va$a
 net/minecraft/entity/player/EntityPlayer wn
   getGameProfile ()Lcom/mojang/authlib/GameProfile; cd func_146103_bH
   getWorldScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; cp func_96123_co
+  inventory Lnet/minecraft/entity/player/InventoryPlayer; bi field_71071_by
   isBlocking ()Z bW func_70632_aY
   isUsingItem ()Z bS func_71039_bw
+net/minecraft/entity/player/InventoryPlayer wm
 net/minecraft/event/ClickEvent et
   getValue ()Ljava/lang/String; b func_150668_b
 net/minecraft/inventory/Container xi
@@ -213,6 +229,7 @@ net/minecraft/inventory/Container xi
 net/minecraft/inventory/ContainerBrewingStand xm
   theSlot Lnet/minecraft/inventory/Slot; f field_75186_f
 net/minecraft/inventory/ContainerChest xo
+  getLowerChestInventory ()Lnet/minecraft/inventory/IInventory; e func_85151_d
   lowerChestInventory Lnet/minecraft/inventory/IInventory; a field_75155_e
 net/minecraft/inventory/ContainerWorkbench xq
   worldObj Lnet/minecraft/world/World; g field_75161_g

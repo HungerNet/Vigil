@@ -63,6 +63,10 @@ pub fn set_native(shop: usize) {
     NATIVE_SHOP.store(shop, Ordering::Release);
 }
 
+pub fn native() -> usize {
+    NATIVE_SHOP.load(Ordering::Acquire)
+}
+
 /// Fast Buy on every server: only when a test with a real game asks for it (`tests/real-game`), and in the replay of its recording.
 pub fn anywhere() -> bool {
     static WANTED: OnceLock<bool> = OnceLock::new();

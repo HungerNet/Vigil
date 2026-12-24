@@ -140,7 +140,7 @@ fn is_the_games(known: u64, this: u64, has_pump: bool) -> bool {
 /// The present hook's frame, inside the platform's tape entry: the pump with this thread's environment, then the
 /// interface (`on_swap_buffers`). The platform makes no JNI call itself.
 pub fn swap(hdc: usize) {
-    if picture::draws() {
+    if picture::calls() {
         return; // the game has called Vigil for this frame (`native_draw`)
     }
     forget_exception();
@@ -149,7 +149,7 @@ pub fn swap(hdc: usize) {
             cost::during(Part::Game, || bootstrap::frame_pump(&jni, pump));
         }
     });
-    if picture::draws() {
+    if picture::calls() {
         return; // since this very pump: the first frame of that kind comes next
     }
     cost::during(Part::Picture, || {

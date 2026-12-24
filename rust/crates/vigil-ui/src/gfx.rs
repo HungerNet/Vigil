@@ -207,12 +207,9 @@ pub struct Renderer {
     backend: Box<dyn Backend>,
 }
 
-/// OpenGL, on Windows. Elsewhere the program that Vigil runs in draws (`set_backend`), and without one nobody does.
+/// OpenGL. Without a context of it nobody draws.
 pub fn usual_backend() -> Box<dyn Backend> {
-    #[cfg(windows)]
-    return Box::new(crate::gl::Gl::default());
-    #[cfg(not(windows))]
-    Box::new(())
+    Box::new(crate::gl::Gl::default())
 }
 
 impl Default for Renderer {

@@ -2,8 +2,8 @@
 
 use crate::draw::{Backend, Frame, TextureOp};
 use crate::gl1::Gl1;
-use crate::gl3::Gl3;
-use crate::sys;
+#[cfg(windows)]
+use crate::{gl3::Gl3, sys};
 
 /// Chosen at the first frame, and anew after `release`.
 #[derive(Debug, Default)]
@@ -11,6 +11,10 @@ pub struct Gl(Option<Box<dyn Backend>>);
 
 impl Backend for Gl {
     fn draw(&mut self, frame: &Frame<'_>) {
+        // (Elsewhere only Minecraft 1.8.9 is drawn into with OpenGL: the newer ones draw Vigil's picture themselves.)
+        #[cfg(not(windows))]
+        let choose = || -> Box<dyn Backend> { Box::new(Gl1::default()) };
+        #[cfg(windows)]
         let choose = || -> Box<dyn Backend> {
             if sys::modern::core_profile() { Box::new(Gl3::default()) } else { Box::new(Gl1::default()) }
         };
