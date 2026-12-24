@@ -65,7 +65,7 @@ What follows from it:
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | 1.0-dev.42; open: a match on Hypixel (L39), then the limits of its checks |
 | 7 | The Vigil mod | 6 | 1.0-dev.44, on GitHub; open: a match with it (L41), and Modrinth |
 | 8 | 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 | 6 | 1.0-dev.43; a match was played in 26.4.1 (L40) |
-| 9 | Linux, then macOS | 7, 8 | Linux: 1.0-dev.44, for 26.1.2 and later, tried by GitHub's computers only. macOS: on `next`; needs a person with a Mac |
+| 9 | Linux, then macOS | 7, 8 | Linux: 1.0-dev.44, for 26.1.2 and later; 1.21.11 since 1.0-dev.47; tried by GitHub's computers only. 1.8.9 is planned. macOS: on `next`; needs a person with a Mac |
 
 ### Step 1: drawing
 
@@ -215,7 +215,7 @@ Plan: [LINUX_MACOS.md](docs/plans/LINUX_MACOS.md). In short:
 * **Loading.** Windows' way does not exist there. The mod needs none, so it is the way in: Fabric and NeoForge. (Java's own way to load something into a
   running game, "attach", warns since Java 21, and a later Java will forbid it.)
 * **Everything else through the game**: it draws Vigil's picture (step 8), and it has input, clipboard and folders for every system already. So hardly
-  anything has to be written for X11, Wayland, Vulkan or Metal. This works from 26.1.2 on.
+  anything has to be written for X11, Wayland, Vulkan or Metal. This works from 1.21.11 on.
 * **Linux first, macOS second**: that one needs a Mac to test on.
 
 ## 5. One Vigil, two ways in

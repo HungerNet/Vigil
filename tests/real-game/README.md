@@ -38,7 +38,7 @@ Leave the computer alone while it runs, and compile nothing: the clients and the
 a longer one to the checks. The answer to each order says how many of its ticks a client left out, because it could not keep up.
 
 From 26.4 on the game may draw with Vulkan, and then it draws Vigil's picture as well ([MC_26.md](../../docs/plans/MC_26.md), "Drawing
-without OpenGL"). `--game-draws` does the same in 26.1.2 and later where the game has OpenGL: run it once with and once without, and compare
+without OpenGL"). `--game-draws` does the same in 1.21.11 and later where the game has OpenGL: run it once with and once without, and compare
 the pictures. Such a run leaves no recording.
 
 `--long 28` plays the same minute again and again for 28 minutes, instead of the honest ways to play and the cheats: a fight, a run, a cheat with
@@ -47,6 +47,6 @@ handles; the second game, without Vigil, shows what the game itself does. From t
 (2026-12-23, drawn with OpenGL: at most 0.5 MB in 1.21.11, 26.1.2, 26.4 and 26.4.1, and not one object. The world stays the same all the time.)
 
 `--game-input` takes keys, text and the mouse from the game instead of the window ([LINUX_MACOS.md](../../docs/plans/LINUX_MACOS.md), X3), as it is where
-Vigil has no hook of the window; 26.1.2 and later. The menu opens with F9 then, for what is typed in the chat goes to the game alone. No recording either.
+Vigil has no hook of the window; 1.21.11 and later. The menu opens with F9 then, for what is typed in the chat goes to the game alone. No recording either.
 
 `run\1\vigil` holds Vigil's logs and the recording, `run\*.png` the pictures. The game's files belong to Mojang: never commit them.

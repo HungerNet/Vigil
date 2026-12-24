@@ -32,7 +32,8 @@ system. What is written for step 8 (the game draws Vigil's picture) and step 7 (
 
 `GuiEventListener`'s eight methods for keys and the mouse are the same, name and type, in 1.21.11 and in all five 26 versions.
 
-**So the versions are those the game can draw in**: 26.1.2 and later. 1.21.11 has the same kind of renderer (`GuiRenderState`) and may follow; 1.8.9 stays with Windows.
+**So the versions are those the game can draw in**: 1.21.11 and later. 1.21.11 has the same kind of renderer as 26.1.2, only that some of its classes are called otherwise
+(`tools/names/changed-26.txt`). 1.8.9 draws with OpenGL alone and gives no input of its own; it is planned, with a plan of its own.
 
 ## What it does not give
 
@@ -100,7 +101,7 @@ What the script finds in the real game (2026-12-23, Vanilla): 26.1.2 one of 49 w
 bridge with jumps were not always noticed. The same happens now and then on Windows with 30 frames a second ([MC_26.md](MC_26.md)).
 
 **X5 as it is written**: the mod's file can carry the library for Linux beside the one for Windows (`make_mod.py --so`), and its Java part takes the one for the
-system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil needs Minecraft 26.1.2 or later: before that the game cannot draw its picture. In an
+system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil needs Minecraft 1.21.11 or later (until 1.0-dev.46: 26.1.2): before that the game cannot draw its picture. In an
 earlier one it says so in its log and does not start. On 2026-12-23 it was tried with Fabric in the real 26.1.2 and 26.4.1: 47 of 48 as expected in each; the bot that
 bridges with jumps was not noticed, at 30 frames a second.
 
