@@ -284,8 +284,18 @@ fn theme_tile(ctx: &mut Ctx<'_>, th: &Theme, rc: Rect, sel: bool, id: Id) -> boo
         })
         .collect();
     ui.r.polyline(&spark, 1.4, th.accent, false);
-    txt(ui, ty::BODY_STRONG, rc.x + 12.0, rc.b() - 42.0, th.name, th.text);
-    txta(ui, ty::CAPTION, rc.x + 12.0, rc.b() - 23.0, th.description, th.text_muted, Align::Left, rc.w - 24.0);
+    txt(ui, ty::BODY_STRONG, rc.x + 12.0, rc.b() - 54.0, th.name, th.text);
+    ui.fonts.draw_wrapped(
+        &mut ui.r,
+        &ty::CAPTION,
+        rc.x + 12.0,
+        rc.b() - 36.0,
+        rc.w - 20.0,
+        th.description,
+        th.text_muted,
+        0.0,
+        2,
+    );
     ui.r.round_rect_stroke(
         rc,
         12.0,
@@ -308,9 +318,10 @@ fn appearance(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let theme_v = theme_i.map_or(0, |i| ctx.settings.get(i).i());
     let is_custom = theme_v == custom_index;
     let gap = 12.0f32;
-    let cols = 5;
+    // Where five are too narrow for what they say, four.
+    let cols = if (w - 36.0 - gap * 4.0) / 5.0 < 100.0 { 4 } else { 5 };
     let cw = (w - 36.0 - gap * (cols - 1) as f32) / cols as f32;
-    let ch = 124.0f32;
+    let ch = 136.0f32;
     let tiles = custom_index + 1;
     let rows = (tiles + cols - 1) / cols;
     let accent_h = if is_custom { 0.0 } else { 52.0 };
@@ -577,7 +588,7 @@ fn exempt_players_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         ty::SMALL,
         c.x + 22.0,
         c.y + 66.0,
-        "Friends and party members: Vigil lists them but records no evidence, alerts or highlights for them.",
+        "For friends and party members: listed, but no evidence, alerts or highlight.",
         t.text_muted,
         Align::Left,
         c.w - 44.0,
@@ -759,8 +770,11 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
 
     txt(ctx.ui, ty::TITLE, panel.x + 4.0, y, sec.name, t.text);
-    txta(ctx.ui, ty::SMALL, panel.x + 4.0, y + 24.0, sec.blurb, t.text_muted, Align::Left, w);
-    y += 56.0;
+    let ui = &mut *ctx.ui;
+    let more = lh(ui, ty::SMALL) + 2.0;
+    y +=
+        ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, panel.x + 4.0, y + 24.0, w - 4.0, sec.blurb, t.text_muted, 2.0, 0);
+    y += 56.0 - more;
 
     if name == "Appearance" {
         y += appearance(ctx, panel.x, y, w);

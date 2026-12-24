@@ -175,7 +175,7 @@ fn roster_mark_row(ctx: &mut Ctx<'_>, m: &Mark, row: Rect) {
             sub += &format!(" \u{b7} {}", s(r));
         }
     }
-    sub += if added_by_name(m) { " \u{b7} added by name" } else { " \u{b7} not seen this session" };
+    sub += if added_by_name(m) { " \u{b7} by name" } else { " \u{b7} not seen yet" };
     txta(ui, ty::CAPTION, nx, row.y + 28.0, &sub, t.text_faint, Align::Left, row.w - 100.0);
     let armed_id = hash_id_seed("mark-remove-armed", kh);
     let armed = *ui.value(armed_id, -100.0);

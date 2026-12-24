@@ -180,7 +180,7 @@ pub fn identity() -> Vec<SettingDecl> {
                 "identity.numberDenick",
                 "Number denicker",
                 false,
-                "Uses the lifetime counters Bed Wars announces (\"final #23,835\", \"bed #21,362\") to find candidate accounts for nicked players. Requires your own Bordic API key.",
+                "Works on Hypixel only: uses the lifetime counters Bed Wars announces (\"final #23,835\", \"bed #21,362\") to find candidate accounts for nicked players. Requires your own Bordic API key.",
             ),
             false,
         ),
@@ -191,7 +191,7 @@ pub fn identity() -> Vec<SettingDecl> {
                     "identity.bordicKey",
                     "Bordic API key",
                     SettingKind::Text,
-                    "Your personal key for the number denicker. Stored only in Vigil's configuration file and sent only to Bordic.",
+                    "Your personal key for the number denicker (Hypixel only). Stored only in Vigil's configuration file and sent only to Bordic.",
                 )
             },
             false,

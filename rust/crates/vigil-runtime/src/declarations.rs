@@ -203,7 +203,7 @@ fn register_identity_settings(s: &mut Settings) {
         "identity.numberDenick",
         "Number denicker",
         false,
-        "Uses the lifetime counters Bed Wars announces (\"final #23,835\", \"bed #21,362\") to find candidate accounts \
+        "Works on Hypixel only: uses the lifetime counters Bed Wars announces (\"final #23,835\", \"bed #21,362\") to find candidate accounts \
          for nicked players. Requires your own Bordic API key.",
     );
     grp(s, i, g, false);
@@ -211,7 +211,7 @@ fn register_identity_settings(s: &mut Settings) {
         "identity.bordicKey",
         "Bordic API key",
         b"",
-        "Your personal key for the number denicker. Stored only in Vigil's configuration file and sent only to Bordic.",
+        "Your personal key for the number denicker (Hypixel only). Stored only in Vigil's configuration file and sent only to Bordic.",
     );
     grp(s, i, g, false);
     let i = s.add_bool(

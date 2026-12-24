@@ -93,7 +93,7 @@ fn note_field(ctx: &mut Ctx<'_>, rc: Rect, owner: &str, stored: &[u8]) -> Option
         ctx.state.note_buffer = s(stored).into_owned();
     }
     let id = hash_id_seed("note-field", hash_id(owner));
-    text_field(ctx.ui, id, rc, &mut ctx.state.note_buffer, "Add a note (only you see it)", Icon::Edit, false, 300);
+    text_field(ctx.ui, id, rc, &mut ctx.state.note_buffer, "Add a note, only for you", Icon::Edit, false, 300);
     if ctx.ui.focus != id && ctx.state.note_buffer.as_bytes() != stored {
         return Some(ctx.state.note_buffer.as_bytes().to_vec());
     }
@@ -449,6 +449,11 @@ fn record_list(ctx: &mut Ctx<'_>, rc: Rect) {
     }
 }
 
+/// Whether a player's card is too narrow for the name beside the buttons: they get a row of their own then.
+fn buttons_below(w: f32) -> bool {
+    w < 480.0
+}
+
 fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
     let t = ctx.ui.th();
     let e = ctx.e;
@@ -460,7 +465,8 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
     let w = area.w - 8.0;
 
     {
-        let c = Rect::new(area.x, y, w, 100.0);
+        let below = buttons_below(w);
+        let c = Rect::new(area.x, y, w, if below { 142.0 } else { 100.0 });
         card(ctx.ui, c, false, -1.0);
         let mut hs = HaloStyle {
             confidence: rec.map_or(0.0, |r| r.suspicion),
@@ -476,12 +482,12 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
             hash_id_seed("rec-halo", kh),
             &m.key,
             &m.name,
-            Rect::new(c.x + 18.0, c.cy() - 30.0, 60.0, 60.0),
+            Rect::new(c.x + 18.0, c.y + 20.0, 60.0, 60.0),
             &hs,
         );
         let ui = &mut *ctx.ui;
         let nx = c.x + 94.0;
-        let name_room = c.r() - 16.0 - 4.0 * 40.0 - 12.0 - nx;
+        let name_room = c.r() - 16.0 - if below { 0.0 } else { 4.0 * 40.0 + 12.0 } - nx;
         let chip_w = mark_chip_width(ui, &hs.marks);
         let nw = txta(
             ui,
@@ -513,11 +519,20 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
         if !m.uuid.is_empty() {
             sub += &format!(" \u{b7} {}", s(&m.uuid[..m.uuid.len().min(8)]));
         }
-        txta(ui, ty::SMALL, nx, c.y + 58.0, &sub, t.text_muted, Align::Left, c.w - nx + c.x - 200.0);
+        txta(
+            ui,
+            ty::SMALL,
+            nx,
+            c.y + 58.0,
+            &sub,
+            t.text_muted,
+            Align::Left,
+            c.r() - if below { 16.0 } else { 200.0 } - nx,
+        );
 
         // Actions (right): Open profile · Watch · Confirm · Exempt · Remove.
         let mut ax = c.r() - 16.0;
-        let ay = c.y + 16.0;
+        let ay = c.y + if below { 94.0 } else { 16.0 };
         let armed_id = hash_id_seed("rec-remove-armed", kh);
         let armed = *ui.value(armed_id, -100.0);
         let is_armed = ui.time - f64::from(armed) < 3.0;
@@ -601,7 +616,11 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
             if button(
                 ctx.ui,
                 hash_id_seed("rec-open", kh),
-                Rect::new(c.r() - 16.0 - bw, c.y + 54.0, bw, 32.0),
+                if below {
+                    Rect::new(ax - 10.0 - bw, ay + 1.0, bw, 32.0)
+                } else {
+                    Rect::new(c.r() - 16.0 - bw, c.y + 54.0, bw, 32.0)
+                },
                 "Open profile",
                 ButtonKind::Secondary,
                 Some(Icon::Players),
@@ -619,10 +638,30 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
 
     // Your decision.
     {
-        let hh = if cur.confirmed { 226.0 } else { 150.0 };
+        let (x, iw) = (area.x + 22.0, w - 44.0);
+        // What the reasons can be: a chip of each, in as many rows as they need.
+        let mut options = Vec::new();
+        if cur.confirmed {
+            options.extend(e.checks().iter().map(|c| c.base.name.to_string()));
+            options.push("Other".to_string());
+        }
+        let (mut rx, mut rows) = (0.0, 1);
+        let chips: Vec<(String, f32, f32, i32)> = options
+            .into_iter()
+            .map(|name| {
+                let cw = chip_width(ctx.ui, &name) + 4.0;
+                if rx + cw > iw {
+                    rx = 0.0;
+                    rows += 1;
+                }
+                let at = rx;
+                rx += cw + 6.0;
+                (name, at, cw, rows - 1)
+            })
+            .collect();
+        let hh = if cur.confirmed { 226.0 + 30.0 * (rows - 2).max(0) as f32 } else { 150.0 };
         let c = Rect::new(area.x, y, w, hh);
         card(ctx.ui, c, false, -1.0);
-        let (x, iw) = (c.x + 22.0, c.w - 44.0);
         let mut cy = c.y + 18.0;
         if cur.confirmed {
             section_header(ctx.ui, x, cy, "YOUR CONCLUSION", "never set by Vigil, never read by a check");
@@ -643,17 +682,9 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
             cy += 30.0;
             txt(ui, ty::OVERLINE, x, cy, "REASONS", t.text_faint);
             cy += 18.0;
-            let mut options: Vec<String> = e.checks().iter().map(|c| c.base.name.to_string()).collect();
-            options.push("Other".into());
-            let mut rx = x;
-            for opt in &options {
+            for (opt, at, cw, row) in &chips {
                 let ui = &mut *ctx.ui;
-                let cw = chip_width(ui, opt) + 4.0;
-                if rx + cw > x + iw {
-                    rx = x;
-                    cy += 30.0;
-                }
-                let cr = Rect::new(rx, cy, cw, 24.0);
+                let cr = Rect::new(x + at, cy + 30.0 * *row as f32, *cw, 24.0);
                 let on = cur.reasons.iter().any(|r| r == opt.as_bytes());
                 let mut kb = m.key.clone();
                 kb.extend_from_slice(opt.as_bytes());
@@ -691,9 +722,8 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
                     Align::Center,
                     0.0,
                 );
-                rx += cw + 6.0;
             }
-            cy += 36.0;
+            cy += 30.0 * (rows - 1) as f32 + 36.0;
         } else if cur.exempt {
             section_header(ctx.ui, x, cy, "EXEMPTION", "your decision");
             cy += 28.0;
@@ -778,15 +808,17 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
         }
         cy += 30.0;
         if saved.is_empty() {
-            txta(
-                ctx.ui,
-                ty::CAPTION,
+            let ui = &mut *ctx.ui;
+            ui.fonts.draw_wrapped(
+                &mut ui.r,
+                &ty::CAPTION,
                 x,
                 cy,
+                iw,
                 "No saved profiles of this player. Save one from their profile's More menu.",
                 t.text_faint,
-                Align::Left,
-                iw,
+                2.0,
+                2,
             );
         } else {
             txt(ctx.ui, ty::OVERLINE, x, cy, "SAVED PROFILES", t.text_faint);
@@ -857,7 +889,8 @@ fn snapshot_view(
     let s_ = &snap.profile;
     let p = &snap.record;
     let ih = hash_id(id);
-    let c = Rect::new(area.x, area.y, area.w, 100.0);
+    let below = buttons_below(area.w);
+    let c = Rect::new(area.x, area.y, area.w, if below { 150.0 } else { 100.0 });
     card(ctx.ui, c, false, -1.0);
     let mut hs = HaloStyle { confidence: p.suspicion, ..HaloStyle::default() };
     hs.marks.confirmed = s_.confirmed;
@@ -869,12 +902,21 @@ fn snapshot_view(
         hash_id_seed("snap-halo", ih),
         &p.key,
         &p.name,
-        Rect::new(c.x + 18.0, c.cy() - 30.0, 60.0, 60.0),
+        Rect::new(c.x + 18.0, c.y + 20.0, 60.0, 60.0),
         &hs,
     );
     let ui = &mut *ctx.ui;
     let nx = c.x + 94.0;
-    txta(ui, ty::HEADING, nx, c.y + 14.0, &s(&p.name), t.text, Align::Left, c.w * 0.35);
+    txta(
+        ui,
+        ty::HEADING,
+        nx,
+        c.y + 14.0,
+        &s(&p.name),
+        t.text,
+        Align::Left,
+        if below { c.r() - 16.0 - nx } else { c.w * 0.35 },
+    );
     let mut sub = format!(
         "{}{}",
         if s_.origin == b"imported" { "Imported \u{b7} saved " } else { "Saved " },
@@ -886,18 +928,19 @@ fn snapshot_view(
             if s_.likely_account.is_empty() { String::new() } else { format!(", likely {}", s(&s_.likely_account)) }
         );
     }
+    let beside = if below { 16.0 } else { 220.0 };
     let sx = nx + suspicion_label(ui, nx, c.y + 50.0, p.suspicion, Align::Left, true) + 8.0;
-    txta(ui, ty::SMALL, sx, c.y + 50.0, &format!("\u{b7} {sub}"), t.text_muted, Align::Left, c.r() - 220.0 - sx);
+    txta(ui, ty::SMALL, sx, c.y + 50.0, &format!("\u{b7} {sub}"), t.text_muted, Align::Left, c.r() - beside - sx);
     ui.tooltip(
         hash_id_seed("snap-sub", ih),
-        &Rect::new(nx, c.y + 46.0, c.r() - 220.0 - nx, 22.0),
+        &Rect::new(nx, c.y + 46.0, c.r() - beside - nx, 22.0),
         format!(
             "A saved profile is frozen at the moment it was saved: confidence, evidence and detections as Vigil saw them then. It never changes. Saved by Vigil {}.",
             if s_.vigil_version.is_empty() { "?".into() } else { s(&s_.vigil_version) }
         ),
     );
     let mut ax = c.r() - 16.0;
-    let ay = c.y + 16.0;
+    let ay = c.y + if below { 102.0 } else { 16.0 };
     let armed_id = hash_id_seed("snap-del-armed", ih);
     let armed = *ui.value(armed_id, -100.0);
     let is_armed = ui.time - f64::from(armed) < 3.0;
@@ -949,7 +992,7 @@ fn snapshot_view(
     let mut saved_note = None;
     if let Some(note) = note_field(
         ctx,
-        Rect::new(nx, c.y + 72.0 - 4.0, maxf(160.0, ax - nx - 16.0), 26.0),
+        Rect::new(nx, c.y + 72.0 - 4.0, if below { c.r() - 16.0 - nx } else { maxf(160.0, ax - nx - 16.0) }, 26.0),
         &format!("snap:{id}"),
         &s_.note,
     ) {

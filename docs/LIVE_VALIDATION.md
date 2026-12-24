@@ -83,7 +83,7 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 
 | # | Steps | Expected evidence | If it fails, send |
 |---|---|---|---|
-| L3 | Bed Wars, drink a Speed potion, sprint-jump for 10 s | Status: *Movement attribute* ok; no Speed evidence on yourself with Settings → General → Analyze yourself on | Report, trace of the 10 s |
+| L3 | Bed Wars, drink a Speed potion, sprint-jump for 10 s | Status: *Movement speed* ok; no Speed evidence on yourself with Settings → General → Analyze yourself on | Report, trace of the 10 s |
 | L4 | Open Players in a full lobby | Real faces in halos, not initials | Report (bindings) |
 | L5 | Join any game; type in chat | Status → Utilities: *Chat reader* "N lines read" increasing | Report |
 | L6 | Turn on Fast Buy, open Quick Buy, left-click an item | Bought with one click; Utilities activity line | Report, `runtime.log` |

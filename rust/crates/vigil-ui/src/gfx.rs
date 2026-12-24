@@ -369,6 +369,10 @@ impl Renderer {
 
     fn apply_clip(&mut self) {
         self.clip_px = self.clips.last().map(|c| {
+            // One that lies outside of the one around it: no line between two pixels is left of it.
+            if c.w <= 0.0 || c.h <= 0.0 {
+                return Clip { x: 0, y: 0, w: 0, h: 0 };
+            }
             let x0 = (c.x * self.scale).floor() as i32;
             let y0 = (c.y * self.scale).floor() as i32;
             let x1 = (c.r() * self.scale).ceil() as i32;

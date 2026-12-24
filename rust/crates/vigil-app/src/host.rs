@@ -437,7 +437,12 @@ fn read_status(r: &mut Reader<'_>) -> Result<RuntimeStatus, Bad> {
         ..RuntimeStatus::default()
     };
     for _ in 0..r.count()? {
-        s.signals.push(SignalStatus { name: r.string()?, available: r.bool()?, feeds: r.string()? });
+        let mut signal = SignalStatus { name: r.string()?, available: r.bool()?, feeds: r.string()? };
+        // The frozen recordings hold the runtime's word for it; people read a shorter and plainer one.
+        if signal.name == "Movement attribute" {
+            signal.name = "Movement speed".into();
+        }
+        s.signals.push(signal);
     }
     s.hypixel = r.bool()?;
     s.server = r.string()?;

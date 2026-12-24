@@ -2,8 +2,9 @@
 
 use crate::host::{self, Lookup, SkinKind, lookup_name};
 use crate::pages::settings::reveal_setting;
-use crate::state::{Ctx, s, txt, txta};
+use crate::state::{Ctx, s, tw, txt, txta};
 use vigil_detection::session::PlayerRecord;
+use vigil_ui::cpp::maxf;
 use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon};
@@ -14,6 +15,7 @@ use vigil_ui::widgets::{
 fn info_row(ui: &mut Ui, x: f32, y: f32, w: f32, label: &str, value: &str, vc: Color, copy_id: Id) -> f32 {
     let t = ui.th();
     txt(ui, ty::SMALL, x, y, label, t.text_muted);
+    let label_w = tw(ui, ty::SMALL, label);
     let mut vx = x + w;
     if copy_id != 0 {
         if icon_button(ui, copy_id, Rect::new(x + w - 24.0, y - 5.0, 24.0, 24.0), Icon::Copy, "Copy", false) {
@@ -21,7 +23,7 @@ fn info_row(ui: &mut Ui, x: f32, y: f32, w: f32, label: &str, value: &str, vc: C
         }
         vx -= 30.0;
     }
-    txta(ui, ty::SMALL_STRONG, vx, y, value, vc, Align::Right, w * 0.62);
+    txta(ui, ty::SMALL_STRONG, vx, y, value, vc, Align::Right, maxf(1.0, vx - x - label_w - 10.0));
     y + 26.0
 }
 
