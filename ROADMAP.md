@@ -7,7 +7,7 @@ tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a 
 
 1. A faster and simpler Vigil, now that nothing has to look like C++ any more.
 2. A better first start, and a clearer interface.
-3. Vanilla, Lunar Client, Fabric, NeoForge and Forge; on 1.8.9 without the two that do not exist there.
+3. Vanilla, Lunar Client, Fabric, NeoForge and Forge; on 1.8.9 without NeoForge, which does not exist there.
 4. Minecraft 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and new versions without a rebuild of everything.
 5. Windows, Linux and macOS.
 6. Vigil starts by itself with the game, installs itself and keeps itself up to date.
@@ -61,7 +61,7 @@ What follows from it:
 | 2 | First start and interface | — | 1.0-dev.39 |
 | 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key. Next: [asking before it connects](docs/plans/ASK_FIRST.md) |
 | 4 | Reorganization and clean-up | 1.0-dev.42 to .45 tried by a person | while a fix of a released version may be needed, no file moves |
-| 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40 |
+| 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40; Fabric 1.8.9: 1.0-dev.47 |
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | 1.0-dev.42; open: a match on Hypixel (L39), then the limits of its checks |
 | 7 | The Vigil mod | 6 | 1.0-dev.44, on GitHub; open: a match with it (L41), and Modrinth |
 | 8 | 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 | 6 | 1.0-dev.43; a match was played in 26.4.1 (L40) |

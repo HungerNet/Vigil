@@ -14,7 +14,7 @@ mod and leaves the others' alone, so one file serves all:
 
 | Loader | Minecraft | Reads | Starts |
 |---|---|---|---|
-| Fabric | 1.21.11 | `fabric.mod.json` | `vigil.mod.Fabric`, when it starts the client's mods |
+| Fabric | 1.21.11; 1.8.9 through Legacy Fabric | `fabric.mod.json` | `vigil.mod.Fabric`, when it starts the client's mods |
 | NeoForge | 1.21.11 | `META-INF/neoforge.mods.toml` | `vigil.mod.NeoForge`, which has its annotation |
 | Forge | 1.8.9 | `mcmod.info` | `vigil.mod.Forge`, once all mods are loaded |
 | Forge | 1.21.11 | `META-INF/mods.toml` | the same class, which Forge makes an object of |

@@ -54,6 +54,13 @@ The events of N3 do not need the declaring class (Vigil mostly asks that one any
 4. N7. **Done** (1.0-dev.41).
 5. The profile as data: what a version supports, check by check. It starts with the second version (1.21.11), because 1.8.9 has one answer for all clients.
 
+## Fabric 1.8.9 (1.0-dev.47)
+
+[Legacy Fabric](https://legacyfabric.net/) brings Fabric's own loader to 1.8.9, on Java 8, with names of its own for the classes too (`net/minecraft/class_1600` is
+`Minecraft`). They are the last word of each line of `names/1.8.9.txt`; `Naming::Fabric189`. Everything else is as in Vanilla, so the checks are the same. The mod says
+that it is for 1.8.9 too, and Vigil.exe finds the game by its window as it finds Vanilla's. Proof: the names' tests, and `play_1_8_9.py --fabric` on GitHub's computers,
+with Vigil.exe and with the mod.
+
 ## Not in this step
 
 * **OptiFine** keeps Vanilla's names and replaces some classes. Vigil should work with it; nobody has tried.
