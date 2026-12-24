@@ -191,6 +191,9 @@ pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
             if st.place != Place::default() {
                 let loader = Loader::ALL.iter().position(|l| *l == st.place.loader).unwrap_or(0);
                 w.bool(st.place.by_mod).bool(st.place.lunar).i32(loader as i32).bytes(st.place.minecraft.as_bytes());
+                if !st.combat.is_empty() {
+                    w.bytes(st.combat.as_bytes()).bytes(st.combat_why.as_bytes());
+                }
             }
         }
         11 => {

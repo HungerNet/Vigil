@@ -4,6 +4,8 @@
 //! what it finds, but it alerts nobody and makes no player look suspicious. It goes to [`Standing::On`] when recordings of honest play in
 //! that version stay clean (docs/plans/MC_1_21_11.md).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use vigil_formats::json::Value;
 
 /// Newer than 1.8.9: so many ticks after a hit the turn that was made with it can still come into sight. The server tells of a hit at once, of
@@ -23,12 +25,45 @@ pub enum Game {
     V26_4_1,
 }
 
+static MODERN_PLAYED: AtomicBool = AtomicBool::new(false);
+
+/// Says once, before the first engine is made, that a newer version than 1.8.9 is played: its engines have checks that 1.8.9 has no use for
+/// ([`crate::engine::Engine::here`]).
+pub fn a_newer_version_is_played() {
+    MODERN_PLAYED.store(true, Ordering::Release);
+}
+
+pub(crate) fn is_newer_version_played() -> bool {
+    MODERN_PLAYED.load(Ordering::Acquire)
+}
+
 /// What a check may do in a game. The text says why, for the user.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Standing {
     #[default]
     On,
     Trial(&'static str),
+    /// It does not run: the way of fighting here has nothing that it could judge.
+    Off(&'static str),
+}
+
+/// How people fight on a server. That is the server's choice, whatever version of Minecraft is played.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Combat {
+    /// As in 1.8: every click hits with full strength.
+    #[default]
+    OneEight,
+    /// As since 1.9: each attack is followed by a pause.
+    Modern,
+}
+
+impl Combat {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Combat::OneEight => "1.8",
+            Combat::Modern => "Modern",
+        }
+    }
 }
 
 impl Game {
@@ -57,6 +92,17 @@ impl Game {
             return Standing::On;
         }
         match id {
+            "autototem" => Standing::Trial("How fast honest players take the next totem is not measured yet."),
+            "automace" => Standing::Trial("How fast honest players change to the mace and back is not measured yet."),
+            "criticals" => {
+                Standing::Trial("Whether honest critical hits are always seen as falls is not measured yet.")
+            }
+            "fakelag" => {
+                Standing::Trial("How often honest connections pause in fights is not measured well enough yet.")
+            }
+            "crystalaura" => Standing::Trial("How honest players fight with end crystals is not measured yet."),
+            "nuker" => Standing::Trial("Where honest players look while they break a block is not measured yet."),
+            "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
             "autoclicker" => Standing::Trial("Attacks have a cooldown here, which changes how people click."),
             "killaura" => Standing::Trial("Turning and hitting work as in 1.8.9, but are not confirmed here yet."),
@@ -66,6 +112,22 @@ impl Game {
             "speed" | "bhop" => Standing::Trial("There are new ways to be fast here."),
             "velocity" => Standing::Trial("Knockback has new rules here."),
             _ => Standing::Trial("Its limits are not confirmed in this version yet."),
+        }
+    }
+
+    /// Where the check `id` stands in this game where people fight like this.
+    pub fn standing_with(self, id: &str, combat: Combat) -> Standing {
+        match (id, combat) {
+            ("autoclicker", Combat::Modern) if self != Game::V1_8_9 => {
+                Standing::Off("Attacks are followed by a pause here, so nobody gains from clicking fast and evenly.")
+            }
+            ("automace", Combat::OneEight) if self != Game::V1_8_9 => {
+                Standing::Off("Nobody fights with a mace where 1.8's combat is used.")
+            }
+            ("crystalaura", Combat::OneEight) if self != Game::V1_8_9 => {
+                Standing::Off("Nobody fights with end crystals where 1.8's combat is used.")
+            }
+            _ => self.standing(id),
         }
     }
 
@@ -81,11 +143,13 @@ impl Game {
     }
 }
 
-/// The game, and whether the user wants alerts from checks on trial as well.
+/// The game, whether the user wants alerts from checks on trial as well, and how people fight on the server.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rules {
     pub game: Game,
     pub trial_alerts: bool,
+    /// Always 1.8's in 1.8.9.
+    pub combat: Combat,
 }
 
 impl Rules {
@@ -97,6 +161,7 @@ impl Rules {
         let mut v = Value::object();
         v.set("game", Value::from(self.game.version()));
         v.set("trialAlerts", Value::Bool(self.trial_alerts));
+        v.set("modernCombat", Value::Bool(self.combat == Combat::Modern));
         Some(v)
     }
 
@@ -106,7 +171,8 @@ impl Rules {
         }
         let game =
             Game::of_version(v.get("game").as_bytes()).ok_or("the rules name a game this engine does not know")?;
-        Ok(Rules { game, trial_alerts: v.get("trialAlerts").as_bool() })
+        let combat = if v.get("modernCombat").as_bool() { Combat::Modern } else { Combat::OneEight };
+        Ok(Rules { game, trial_alerts: v.get("trialAlerts").as_bool(), combat })
     }
 }
 
@@ -117,17 +183,25 @@ mod tests {
 
     #[test]
     fn every_check_is_on_in_1_8_9_and_has_a_reason_elsewhere() {
-        for c in Engine::new().checks() {
+        for c in Engine::of(Game::V26_4_1).checks() {
             let id = c.base.id;
             assert_eq!(Game::V1_8_9.standing(id), Standing::On);
+            assert_eq!(Game::V1_8_9.standing_with(id, Combat::Modern), Standing::On);
             for game in &Game::ALL[1..] {
                 let version = game.version();
                 match game.standing(id) {
                     Standing::On => panic!("{id} needs recordings of honest play before it is on in {version}"),
+                    Standing::Off(_) => panic!("{id} runs with 1.8's combat"),
                     Standing::Trial(why) => {
                         assert!(why.ends_with('.') && !why.contains("not confirmed in this version"), "{id}: {why}");
                     }
                 }
+                let modern = game.standing_with(id, Combat::Modern);
+                assert_eq!(matches!(modern, Standing::Off(_)), id == "autoclicker", "{id} in {version}");
+                let old = game.standing_with(id, Combat::OneEight);
+                let rests = ["automace", "crystalaura"].contains(&id);
+                assert_eq!(matches!(old, Standing::Off(_)), rests, "{id} in {version}");
+                assert!(rests || old == game.standing(id));
             }
         }
     }
@@ -136,8 +210,10 @@ mod tests {
     fn the_rules_travel_with_the_configuration() {
         assert_eq!(Rules::default().to_value(), None);
         for (game, trial_alerts) in [(Game::V1_21_11, false), (Game::V1_21_11, true), (Game::V26_1_2, true)] {
-            let rules = Rules { game, trial_alerts };
-            assert_eq!(Rules::from_value(&rules.to_value().unwrap()), Ok(rules));
+            for combat in [Combat::OneEight, Combat::Modern] {
+                let rules = Rules { game, trial_alerts, combat };
+                assert_eq!(Rules::from_value(&rules.to_value().unwrap()), Ok(rules));
+            }
         }
         let mut other = Value::object();
         other.set("game", Value::from("1.7.10"));

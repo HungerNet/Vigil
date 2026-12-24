@@ -950,16 +950,17 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             "Players \u{b7} NPCs ignored",
             &format!("{} \u{b7} {}", st.tracked_players, st.filtered_entities),
         );
-        ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Server stalls skipped", &st.stalls.to_string());
-        status_row(
-            ui,
-            inr.x,
-            ry,
-            inr.w,
-            if st.skipped_ticks < 200 { State::Info } else { State::Warn },
-            "Skipped ticks",
-            &st.skipped_ticks.to_string(),
-        );
+        let skipped = if st.skipped_ticks < 200 { State::Info } else { State::Warn };
+        if rs.combat.is_empty() {
+            ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Server stalls skipped", &st.stalls.to_string());
+            status_row(ui, inr.x, ry, inr.w, skipped, "Skipped ticks", &st.skipped_ticks.to_string());
+        } else {
+            let row = Rect::new(inr.x, ry, inr.w, 20.0);
+            ui.tooltip(hash_id("status-combat"), &row, rs.combat_why.clone());
+            ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Combat rules", &rs.combat);
+            let both = format!("{} \u{b7} {}", st.stalls, st.skipped_ticks);
+            status_row(ui, inr.x, ry, inr.w, skipped, "Server stalls \u{b7} skipped ticks", &both);
+        }
     }
     {
         let ui = &mut *ctx.ui;

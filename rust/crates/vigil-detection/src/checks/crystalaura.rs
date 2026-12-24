@@ -1,0 +1,204 @@
+//! End crystals that somebody makes explode without looking at them, or before they can have seen them. Only from 1.21.11 on, whose reader
+//! says who blew up which ([`crate::body::Crystal`]).
+
+use super::prelude::*;
+use crate::types::angle_outside_box;
+
+/// The turn of another player, and the swing of their hand, come a little before or after the blow.
+const LATELY: i32 = 6;
+/// Farther from the eyes than a hand reaches it was an arrow (blocks). Others are seen a little beside where they are.
+const HAND: f64 = 5.0;
+/// A tick more or less is this computer's own connection (ticks).
+const UNSURE: i32 = 1;
+/// A connection is as good as it was at its best in this time (ticks), and known only after so many.
+const CONNECTION: Tick = 3600;
+const KNOWN: Tick = 600;
+/// Crystals that are remembered, and how many say something.
+const REMEMBERED: usize = 8;
+const ENOUGH: usize = 4;
+/// The share of them that must have been like the last one.
+const MOST: f64 = 0.75;
+
+#[derive(Default)]
+struct CrystalState {
+    /// The connection in milliseconds, and since when: the best one of each half minute.
+    pings: VecDeque<(Tick, i32)>,
+    /// Of the last crystals: how far they looked past each (degrees), and whether it was there for too short a time to be seen (if known).
+    past: VecDeque<f64>,
+    early: VecDeque<bool>,
+}
+
+#[derive(Debug, Default)]
+struct CrystalAura {
+    i_elsewhere: i32,
+    i_early: i32,
+    angle: ParamId,
+    share: ParamId,
+}
+
+pub fn make() -> Check {
+    let mut b = CheckBase::new(
+        "crystalaura",
+        "CrystalAura",
+        CheckCategory::Combat,
+        "Blows up crystals that they do not look at, or cannot have seen yet",
+        "Whoever fights with end crystals sets one down, waits until the server shows it, and hits it. Software does this around its owner whatever they look at, and some of it hits crystals that the server has not even shown yet. The server says who hurt somebody with an explosion; Vigil knows which crystal that was, and for how long it was there.",
+    );
+    b.def_alert = 80.0;
+    b.def_half_life = 120.0;
+    b.def_min_evidence = 4;
+    Check::new(b, Box::new(CrystalAura::default()))
+}
+
+fn remember<T>(all: &mut VecDeque<T>, one: T) {
+    all.push_back(one);
+    if all.len() > REMEMBERED {
+        all.pop_front();
+    }
+}
+
+/// How many of these are so; none if it is not known of enough of them, or of too few.
+fn mostly<T>(all: &VecDeque<T>, so: impl Fn(&T) -> bool) -> Option<usize> {
+    let n = all.iter().filter(|one| so(one)).count();
+    (all.len() >= ENOUGH && n as f64 >= MOST * all.len() as f64).then_some(n)
+}
+
+/// How far somebody looked past a crystal in the last ticks, at the nearest (degrees); none if it was out of their hand's reach.
+fn past(t: &PlayerTrack, [x, y, z]: [i32; 3]) -> Option<f64> {
+    let corner = Vec3::new(f64::from(x) - 0.5, f64::from(y), f64::from(z) - 0.5);
+    let crystal = BoxAabb { min: corner, max: corner + Vec3::new(2.0, 2.0, 2.0) };
+    let seen = (0..=LATELY).filter(|k| t.has(*k)).map(|k| {
+        let f = t.back(k);
+        let eye = pos(f) + Vec3::new(0.0, t.body(k).eye, 0.0);
+        let far = crystal.distance_to(&eye);
+        // Whoever stands in it or right at it can look anywhere.
+        let past =
+            if far < 0.3 { 0.0 } else { angle_outside_box(&eye, f64::from(f.yaw), f64::from(f.pitch), &crystal) };
+        (far, past)
+    });
+    let (far, past) = seen.fold((f64::MAX, 180.0), |(far, past), (f, p)| (f64::min(far, f), f64::min(past, p)));
+    (far <= HAND).then_some(past)
+}
+
+impl CrystalState {
+    fn connection(&mut self, now: Tick, ping: i32) {
+        if ping >= 0 {
+            match self.pings.back_mut() {
+                Some((since, best)) if now - *since < KNOWN => *best = (*best).min(ping),
+                _ => self.pings.push_back((now, ping)),
+            }
+        }
+        while self.pings.front().is_some_and(|(since, _)| now - *since > CONNECTION) {
+            self.pings.pop_front();
+        }
+    }
+
+    /// Milliseconds there and back, at the best of the last minutes: a number that lags behind must accuse nobody.
+    fn best_ping(&self, now: Tick) -> Option<i32> {
+        self.pings.front().filter(|(since, _)| now - *since >= KNOWN)?;
+        self.pings.iter().map(|(_, ping)| *ping).min()
+    }
+}
+
+impl CheckImpl for CrystalAura {
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::new(CrystalState::default())
+    }
+    fn supports_tick_sampling(&self) -> bool {
+        false
+    }
+    fn requirements(&self) -> Vec<&'static str> {
+        vec!["Head rotation", "Hurt animations", "Arm swings"]
+    }
+
+    fn register(&mut self, r: &mut Registrar<'_>) {
+        self.i_elsewhere = r.indicator(
+            "elsewhere",
+            "Not looked at",
+            "Again and again blew up a crystal that was nowhere near their crosshair.",
+            1.0,
+        );
+        self.i_early = r.indicator(
+            "early",
+            "Before it was seen",
+            "Again and again blew up a crystal sooner than the server's news of it reaches them and their hit reaches the server.",
+            1.0,
+        );
+        self.angle = r.float(
+            "angle",
+            "Angle beside the crystal",
+            30.0,
+            range(10.0, 90.0, 5.0, 0, "\u{b0}"),
+            "How far past the crystal somebody must have looked. Turns of others arrive coarse and a little late.",
+        );
+        r.preset(self.angle, 45.0, 30.0, 20.0);
+        self.share = r.float(
+            "share",
+            "Share of the connection",
+            0.75,
+            range(0.4, 1.0, 0.05, 2, ""),
+            "A crystal that was there for a shorter time than this share of their latency was not seen by them. The number that a server gives for it is not exact.",
+        );
+        r.preset(self.share, 0.6, 0.75, 0.9);
+    }
+
+    fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+        let st = state::<CrystalState>(s);
+        st.connection(ctx.tick(), t.cur().ping_ms);
+        let Some(crystal) = t.body(0).blew_up else { return };
+        let ex = ctx.exemptions(t);
+        let swung = ctx.tick() - t.last_swing_tick() <= Tick::from(LATELY);
+        if !swung || ex.teleport || ex.fresh || ex.dead || ex.stall {
+            return;
+        }
+        let Some(past) = past(t, crystal.at) else { return };
+        let (limit, share) = (ctx.config().value(self.angle), ctx.config().value(self.share));
+        let ping = st.best_ping(ctx.tick());
+        let shown = (crystal.ticks + UNSURE) * 50;
+        let early = ping.map(|ping| f64::from(shown) < f64::from(ping) * share);
+        remember(&mut st.past, past);
+        if let Some(early) = early {
+            remember(&mut st.early, early);
+        }
+        if ctx.debug_enabled() {
+            let ping = ping.unwrap_or(-1);
+            ctx.debug(
+                t,
+                fmt!("blew up a crystal after %d ticks, %.0f° past it, latency %d ms", crystal.ticks, past, ping),
+            );
+        }
+        if let Some(n) = mostly(&st.past, |past| *past >= limit).filter(|_| past >= limit) {
+            ctx.emit(
+                t,
+                self.i_elsewhere,
+                cpp::clamp(0.5 + (past - limit) / 120.0, 0.5, 1.0) as f32,
+                fmt!("Blew up a crystal %.0f° beside their crosshair", past),
+                fmt!(
+                    "At %d of the last %d crystals they never looked closer than %.0f° past it. The game only hits what is under the crosshair.",
+                    n as i32,
+                    st.past.len() as i32,
+                    limit
+                ),
+                vec![V::limited("Looked past it by", past, "°", limit)],
+                none(),
+            );
+        }
+        let (Some(true), Some(ping)) = (early, ping) else { return };
+        if let Some(n) = mostly(&st.early, |early| *early) {
+            ctx.emit(
+                t,
+                self.i_early,
+                0.9,
+                fmt!("Blew up a crystal %d ms after it was set down", crystal.ticks * 50),
+                fmt!(
+                    "News of it needs %d ms to them and back, at the best of the last minutes. %d of the last %d crystals were gone sooner than they can have seen them.",
+                    ping,
+                    n as i32,
+                    st.early.len() as i32
+                ),
+                vec![V::limited("There to be seen", f64::from(crystal.ticks) * 50.0, "ms", f64::from(ping) * share)],
+                none(),
+            );
+        }
+    }
+}

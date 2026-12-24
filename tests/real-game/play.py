@@ -48,6 +48,7 @@ HERE = Path(__file__).resolve().parent
 PORT = 25599
 MENU_KEY = 0x78  # F9: the game lets go of Shift by itself, if the real key is not down
 GROUND = "execute positioned {x} 0 {z} positioned over motion_blocking run "
+PROTECTION = [f"effect give @a minecraft:{e} true" for e in ("regeneration infinite 10", "resistance infinite 2", "saturation infinite 10")]
 ARMOR = [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]
 OPTIONS = {
     "pauseOnLostFocus": "false", "tutorialStep": "none", "skipMultiplayerWarning": "true", "joinedFirstServer": "true",
@@ -184,8 +185,7 @@ class Play:
         self.two.order(f"join {PORT}")
         self.two.order("playing", 60)
         self.commands(
-            "gamemode survival @a", "effect give @a minecraft:regeneration infinite 10 true",
-            "effect give @a minecraft:resistance infinite 2 true", "effect give @a minecraft:saturation infinite 10 true",
+            "gamemode survival @a", *PROTECTION,
             "execute as @a run attribute @s minecraft:attack_speed base set 100", "give @a minecraft:iron_sword",
             "item replace entity @a armor.chest with minecraft:iron_chestplate",
             "attribute Dev1 minecraft:knockback_resistance base set 1")
@@ -426,6 +426,40 @@ class Play:
             time.sleep(0.5)
             self.report(name, answer, None)
 
+    def totems(self, name: str, times: int, wait: float, wanted: str | None) -> None:
+        """Dev2 is saved by the totem in the other hand again and again, and has the next one after so many seconds. (The check remembers six:
+        those by software must be more, for the ones by hand to be forgotten. Now and then both orders come in one tick, and nobody sees the hand empty.)"""
+        self.place(6)
+        totem = "item replace entity Dev2 weapon.offhand with minecraft:totem_of_undying"
+        self.commands(totem)
+        self.journal()
+        for _ in range(times):
+            time.sleep(1)
+            self.commands("damage Dev2 1000")
+            time.sleep(wait)
+            self.commands(totem)
+        time.sleep(0.5)
+        self.report(name, f"{times} totems, each replaced after {wait} s", wanted)
+        # (A totem takes the effects away.)
+        self.commands("item replace entity Dev2 weapon.offhand with minecraft:air", *PROTECTION)
+
+    def maces(self, name: str, times: int, by_hand: bool, wanted: str | None) -> None:
+        """Dev2 hits with a mace, as the server tells it: with the mace in the hand for a while, or there and back within one tick. (As with the
+        totems: more by software than are remembered.)"""
+        self.place(2.5)
+        self.journal()
+        for _ in range(times):
+            hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
+            if by_hand:
+                self.commands(hand + "mace")
+                time.sleep(0.3)
+            self.commands("damage Dev1 4 minecraft:mace_smash by Dev2")
+            time.sleep(0.3)
+            self.commands(hand + "iron_sword")
+            time.sleep(0.9)
+        time.sleep(0.5)
+        self.report(name, f"{times} hits with a mace {'that is in the hand for a while' if by_hand else 'that nobody sees'}", wanted)
+
     def step(self, text: str) -> None:
         word, _, rest = text.partition(" ")
         if word == "floor":
@@ -447,6 +481,10 @@ class Play:
                 if e["type"] == "evidence":
                     found.setdefault(e["check"], []).append(e)
         each = [f"{check} ({len(l)}, {l[-1]['confidence']:.0f} %; {l[0]['indicator']}: {l[0]['summary']})" for check, l in found.items()]
+        if name == "fight":
+            hits = [x for x in self.log("detections.log").splitlines() if " reach=" in x and "hit Dev" in x]
+            said = sum("said by the server" in x for x in hits)
+            self.check(said == len(hits) > 5, f"the server says who hit whom ({said} of {len(hits)} hits)")
         clean = not detected and all(len(l) == 1 for l in found.values())
         text = f"{name}: {'; '.join(each) or 'nothing found'}  [{answer}]"
         frames = re.search(r"(\d+) frames a second", answer)
@@ -463,12 +501,15 @@ class Play:
         for name, bot, wanted, apart, seconds, before in [
             ("aura", "aura", "killaura", 2, 6, []),
             ("snap", "snap", "killaura", 2, 10, []),
-            ("clicker", "clicker", "autoclicker", 2, 14, []),
-            ("autoblock", "autoblock", "autoblock", 2, 8, ["item replace entity Dev2 weapon.offhand with minecraft:shield"]),
+            # (Clicking is judged only where there is no pause between attacks, as on a server with 1.8's combat.)
+            ("clicker", "clicker", "autoclicker", 2, 14, ["attribute Dev1 minecraft:attack_speed base set 1024"]),
+            ("autoblock", "autoblock", "autoblock", 2, 8, ["attribute Dev1 minecraft:attack_speed base set 4",
+                                                          "item replace entity Dev2 weapon.offhand with minecraft:shield"]),
             # (A client is not told that somebody resists knockback: what it sees is what it would see of the cheat.)
             ("velocity", "legit", "velocity", 2, 10, ["item replace entity Dev2 weapon.offhand with minecraft:air",
                                                        "attribute Dev2 minecraft:knockback_resistance base set 1"]),
             ("speed", "speed", "speed", 6, 10, ["attribute Dev2 minecraft:knockback_resistance base set 0"]),
+            ("fly", "fly", "fly", 6, 7, []),
             # (Positions come every second tick, so of such short hops only some landings are seen. Then it is caught by its speed.)
             ("low hops", "hop", "bhop speed", 6, 8, []),
             ("noslow", "noslow", "noslow", 6, 5, [hand + "golden_apple 64"]),
@@ -476,7 +517,7 @@ class Play:
             # (Haste: the server passes on a swing every 3 ticks instead of 4.)
             ("jump bridge", "jumpbridge", "keepy", 6, 10, ["effect give Dev2 minecraft:haste 15 1 true"]),
             # (Six taps in a row must be seen as at most 2 ticks long. A tap of 2 that comes a tick late counts as 3, and the row begins anew: so more tries.)
-            ("edges", "edges", "legitscaff", 6, 20, ["effect clear Dev2 minecraft:haste"]),
+            ("edges", "edges", "legitscaff", 6, 40, ["effect clear Dev2 minecraft:haste"]),
             # (The server accepts 3 blocks more than a weapon has, for the sake of slow connections.)
             ("reach", "reach", "reach", 5, 8, ["sword"]),
         ]:
@@ -494,6 +535,45 @@ class Play:
             if name == "speed":
                 self.place(4)
                 self.shot("highlight")
+        rules = [x.split("combat rules: ")[1].strip() for x in self.log("runtime.log").splitlines() if "combat rules: " in x]
+        self.totems("totems by hand", 7, 0.5, None)
+        self.totems("totems by software", 14, 0.06, "autototem")
+        self.maces("mace by hand", 7, True, None)
+        self.maces("mace by software", 12, False, "automace")
+        for name, bot, wanted in [("critical hits", "jumpcrits", None), ("critical hits without a jump", "crits", "criticals")]:
+            self.place(2)
+            self.journal()
+            answer = self.two.ask(f"bot {bot} 14", "bot", 60)
+            time.sleep(0.5)
+            self.report(name, answer, wanted)
+        for name, elsewhere, wanted in [("lag in fights", "", "fakelag"), ("a bad connection", " lag=7:20", None)]:
+            self.place(14)
+            self.two.ask("bot free 22 turn=1.6 hold=up,sprint" + elsewhere, "bot", 60)
+            self.place(3)
+            self.journal()
+            answer = self.two.ask("bot legit 16 seed=3 lag=7:20", "bot", 60)
+            time.sleep(0.5)
+            self.report(name, answer, wanted)
+        for name, bot, wanted in [("digging", "digger", None), ("digging without looking", "nuker", "nuker"), ("digging through", "tunnel", "nuker")]:
+            self.floor("dirt", 5)
+            self.place(6)
+            self.journal()
+            answer = self.two.ask(f"bot {bot} 9", "bot", 60)
+            time.sleep(0.5)
+            self.report(name, answer, wanted)
+        self.floor("obsidian", 2)
+        # (Nobody is hurt by an explosion where it is peaceful, and then the server has nothing to say.)
+        self.commands(*(f"attribute {who} minecraft:explosion_knockback_resistance base set 1" for who in ("Dev1", "Dev2")),
+                      "difficulty easy", "effect give @a minecraft:resistance infinite 3 true", "item replace entity Dev2 weapon.mainhand with minecraft:end_crystal 64")
+        for name, bot, wanted in [("crystals", "crystals", None), ("crystals without looking", "crystalaura", "crystalaura")]:
+            self.place(5)
+            self.journal()
+            answer = self.two.ask(f"bot {bot} 9", "bot", 60)
+            time.sleep(0.5)
+            self.report(name, answer, wanted)
+        self.commands("difficulty peaceful", *PROTECTION)
+        # (This world has no pause between attacks from the beginning; the clicker's turn ends with it back.)
+        self.check([x.split()[0] for x in rules][-2:] == ["1.8", "Modern"], f"the combat rules follow the server: {'; '.join(rules)}")
         found = [x.split("highlight: ")[1] for x in self.log("runtime.log").splitlines() if "highlight: " in x]
         numbers = found[-1].split(" of ") if found else ["", "?"]
         self.check(numbers[0] == numbers[1], f"the highlight finds {found[-1] if found else 'nothing'} (highlight.png shows it)")
@@ -634,7 +714,7 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "velocity")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

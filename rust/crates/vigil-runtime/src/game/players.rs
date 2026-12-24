@@ -44,6 +44,10 @@ impl Players {
     pub fn take_bodies(&mut self) -> Vec<(i32, Body)> {
         if is_modern() { self.modern.take_bodies() } else { Vec::new() }
     }
+    /// How many attacks a second the server lets this player make at full strength, as of the last frame; nothing in 1.8.9.
+    pub fn attack_speed(&self) -> Option<f64> {
+        if is_modern() { self.modern.attack_speed() } else { None }
+    }
     /// The frame of this tick into `out`, or false: no world, no player, or the same tick as before.
     pub fn sample(
         &mut self,

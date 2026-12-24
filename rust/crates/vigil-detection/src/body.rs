@@ -1,10 +1,12 @@
 //! The body everyone had in 1.8.9, for whoever comes without one of their own ([`vigil_formats::body`]).
 
 use crate::types::{PlayerFrame, mc};
-pub use vigil_formats::body::{Body, decode, encode};
+pub use vigil_formats::body::{Below, Body, Crystal, HurtBy, Mining, Totems, decode, encode};
 
 /// The speed that is left while an item is used, in 1.8.9 and for most items since.
 pub const USE_SPEED: f64 = 0.2;
+/// The item number that newer versions give a mace. 1.8.9 has none; there the number is that of a golden pickaxe.
+pub const MACE: i32 = 285;
 
 pub fn of_1_8_9(f: &PlayerFrame) -> Body {
     Body {
@@ -15,5 +17,13 @@ pub fn of_1_8_9(f: &PlayerFrame) -> Body {
         margin: mc::HITBOX_BORDER,
         use_speed: USE_SPEED,
         launched: false,
+        hurt_by: HurtBy::Unsaid,
+        smashed: false,
+        critical: false,
+        totems: Totems::default(),
+        below: Below::Something,
+        may_fly: false,
+        mining: None,
+        blew_up: None,
     }
 }

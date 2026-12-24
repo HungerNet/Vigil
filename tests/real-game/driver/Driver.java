@@ -160,6 +160,46 @@ public final class Driver {
         return a >= 180 ? a - 360 : a < -180 ? a + 360 : a;
     }
 
+    /** Breaks one block after another as the server hears it, a second and a half each: `down` blocks below the ground beside this player.
+     *  Gives where that is from their eyes: turn and pitch. */
+    static double[] dig(Object me, int tick, int down) throws Exception {
+        int[][] around = {{2, 0}, {2, 1}, {1, 2}, {0, 2}, {-1, 2}, {-2, 1}, {-2, 0}, {-2, -1}, {-1, -2}, {0, -2}, {1, -2}, {2, -1}};
+        int[] beside = down > 1 ? new int[] {tick / 30 % 2, tick / 60 % 2} : around[tick / 30 % around.length];
+        double x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
+        int bx = (int) Math.floor(x) + beside[0], by = (int) Math.floor(y + .01) - down, bz = (int) Math.floor(z) + beside[1];
+        String action = tick % 30 == 6 ? "START_DESTROY_BLOCK" : tick % 30 == 26 ? "STOP_DESTROY_BLOCK" : null;
+        if (action != null) {
+            String packet = "net.minecraft.network.protocol.game.ServerboundPlayerActionPacket";
+            Names.call(Names.get(me, "connection"), "send", Names.make(packet, Names.of(packet + "$Action", action),
+                Names.make("net.minecraft.core.BlockPos", bx, by, bz), Names.of("net.minecraft.core.Direction", "UP")));
+        }
+        double dx = bx + .5 - x, dy = by + .5 - y - 1.62, dz = bz + .5 - z;
+        return new double[] {Math.toDegrees(Math.atan2(dz, dx)) - 90, -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)))};
+    }
+
+    /** Sets an end crystal down two blocks ahead every second, and hits it a quarter of a second later: where that is, seen from the eyes. */
+    static double[] crystal(Object me, int tick, Object hand, int[] hits) throws Exception {
+        double x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
+        int bx = (int) Math.floor(x) + 2, by = (int) Math.floor(y + .01) - 1, bz = (int) Math.floor(z);
+        if (tick % 20 == 8) {
+            Object on = Names.make("net.minecraft.world.phys.Vec3", bx + .5, by + 1.0, bz + .5);
+            Object hit = Names.make("net.minecraft.world.phys.BlockHitResult", on, Names.of("net.minecraft.core.Direction", "UP"),
+                Names.make("net.minecraft.core.BlockPos", bx, by, bz), false);
+            Names.call(field("gameMode"), "useItemOn", me, hand, hit);
+        }
+        if (tick % 20 == 13) {
+            for (Object e : (Iterable<?>) Names.call(field("level"), "entitiesForRendering")) {
+                if (!Names.shortName(e).equals("EndCrystal") || Math.hypot(Names.number(e, "getX") - x, Names.number(e, "getZ") - z) > 4) continue;
+                Names.call(field("gameMode"), "attack", me, e);
+                swing(me, hand);
+                hits[0]++;
+                break;
+            }
+        }
+        double dx = bx + .5 - x, dy = by + 2 - y - 1.62, dz = bz + .5 - z;
+        return new double[] {Math.toDegrees(Math.atan2(dz, dx)) - 90, -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)))};
+    }
+
     /** Moves `me` along a wide circle at a speed no key gives, and says where that faces. */
     static double glide(Object me, int tick, double speed, double up) throws Exception {
         double a = tick * speed / 11;  // a circle that stays in sight: a bot that sees nobody stands still
@@ -167,11 +207,59 @@ public final class Driver {
         return Math.toDegrees(a) + 270;
     }
 
+    /** What this client wanted to send and has not yet: only the connection's own thread knows it. */
+    private static final List<Runnable> KEPT = new java.util.ArrayList<>();
+    private static Object keeps;
+    private static boolean holds;
+
+    /** Keeps back whatever this client sends, or lets it go, all at once. */
+    static void hold(Object me, boolean on) throws Exception {
+        Object channel = Names.get(Names.get(Names.get(me, "connection"), "connection"), "channel");
+        ClassLoader from = channel.getClass().getClassLoader();
+        String netty = "io.netty.channel.Channel";
+        if (keeps != channel) {
+            keeps = channel;
+            Class<?> handler = Class.forName(netty + "Handler", true, from), context = Class.forName(netty + "HandlerContext", true, from);
+            Object keeper = java.lang.reflect.Proxy.newProxyInstance(from, new Class<?>[] {Class.forName(netty + "OutboundHandler", true, from)}, (self, method, args) -> {
+                String name = method.getName();
+                switch (name) {
+                    case "hashCode" -> { return System.identityHashCode(self); }
+                    case "equals" -> { return self == args[0]; }
+                    case "toString" -> { return "keeper"; }
+                    case "handlerAdded", "handlerRemoved" -> { return null; }
+                    default -> { }
+                }
+                // The context has the same methods, without itself in front, and hands on to the next one.
+                Class<?>[] types = method.getParameterTypes();
+                java.lang.reflect.Method next = context.getMethod(name.equals("exceptionCaught") ? "fireExceptionCaught" : name,
+                    java.util.Arrays.copyOfRange(types, 1, types.length));
+                Runnable go = () -> {
+                    try {
+                        next.invoke(args[0], java.util.Arrays.copyOfRange(args, 1, args.length));
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                };
+                if (holds && (name.equals("write") || name.equals("flush"))) KEPT.add(go);
+                else go.run();
+                return null;
+            });
+            Class.forName(netty + "Pipeline", true, from).getMethod("addLast", String.class, handler)
+                .invoke(Class.forName("io.netty.channel.Channel", true, from).getMethod("pipeline").invoke(channel), "keeper", keeper);
+        }
+        ((java.util.concurrent.Executor) Class.forName("io.netty.channel.Channel", true, from).getMethod("eventLoop").invoke(channel)).execute(() -> {
+            holds = on;
+            if (on) return;
+            KEPT.forEach(Runnable::run);
+            KEPT.clear();
+        });
+    }
+
     /** bot MODE SECONDS [name=value]…: plays by itself, one step in each of the client's own ticks: a step by the clock would come twice in
      *  one tick and not at all in the next.
      *  "free" follows its values: turn (degrees a tick), pitch, hold (keys, with commas), pulse (key:ticks down:period, with commas), stab
      *  (every so many ticks). "legit" fights the nearest player as a person does, from `near` blocks and up to `far`; stab: with the attack
-     *  key; block: raises the hand between two hits. "builder" bridges backwards. The rest are cheats, each named after what it does. */
+     *  key; block: raises the hand between two hits. lag (ticks:every so many): what it sends is kept back so long. "builder" bridges backwards. The rest are cheats, each named after what it does. */
     static void bot(String[] w) throws Exception {
         String mode = w[0];
         int ticks = Integer.parseInt(w[1]) * 20;
@@ -182,6 +270,7 @@ public final class Driver {
         String[] hold = v.getOrDefault("hold", "").split(","), pulse = v.getOrDefault("pulse", "").split(",");
         double close = Double.parseDouble(v.getOrDefault("near", "2.4")), far = Double.parseDouble(v.getOrDefault("far", "2.9"));
         int stab = Integer.parseInt(v.getOrDefault("stab", "0"));
+        String[] lag = v.getOrDefault("lag", "").split(":");
         boolean block = v.containsKey("block");
         Object hand = Names.of("net.minecraft.world.InteractionHand", "MAIN_HAND");
         int[] next = {5}, air = {0}, hits = {0}, late = {0}, frames = {1000}, last = {0};
@@ -201,6 +290,8 @@ public final class Driver {
                 int now = (Integer) Names.get(me, "tickCount");
                 if (tick > 0 && now > last[0] + 1) late[0] += now - last[0] - 1;
                 last[0] = now;
+                if (lag.length == 2 && tick % Integer.parseInt(lag[1]) == 0) hold(me, tick < ticks - 20);
+                if (lag.length == 2 && tick % Integer.parseInt(lag[1]) == Integer.parseInt(lag[0])) hold(me, false);
                 if (tick % 20 == 10) frames[0] = Math.min(frames[0], (Integer) Names.call(mc, "getFps"));
                 double near = 1e9, x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
                 for (Object p : (List<?>) Names.call(level, "players")) {
@@ -295,6 +386,7 @@ public final class Driver {
                             swing = tick % 5 == 0;
                         }
                         case "speed" -> yaw = glide(me, tick, .55, -.1);
+                        case "fly" -> yaw = glide(me, tick, .3, tick < 40 ? .2 : 0);
                         case "noslow" -> {
                             key("use", true);
                             yaw = glide(me, tick, .28, -.1);
@@ -327,6 +419,36 @@ public final class Driver {
                             key("down", true);
                             key("sneak", tick % 8 < 2);
                             swing = tick % 8 == 1;
+                        }
+                        // By hand: looking at the block. "nuker" looks into the sky meanwhile, "tunnel" straight at one that others cover.
+                        case "digger", "nuker", "tunnel" -> {
+                            double[] at = dig(me, tick, mode.equals("tunnel") ? 3 : 1);
+                            yaw = mode.equals("nuker") ? at[0] + 170 : at[0];
+                            pitch = mode.equals("nuker") ? -40 : at[1];
+                        }
+                        case "crystals", "crystalaura" -> {
+                            double[] at = crystal(me, tick, hand, hits);
+                            boolean looksAt = mode.equals("crystals");
+                            yaw = looksAt ? at[0] : at[0] + 170;
+                            pitch = looksAt ? at[1] : -40;
+                        }
+                        // Critical hits: by a jump and a hit on the way down; and by telling the server of a hop that nobody makes.
+                        case "jumpcrits", "crits" -> {
+                            boolean jumps = mode.equals("jumpcrits");
+                            yaw = want;
+                            key("up", near > 2.2);
+                            key("jump", jumps && tick % 30 == 10);
+                            hit = tick % 30 == (jumps ? 19 : 10) && near < 3;
+                            if (hit && !jumps) {
+                                // (A server accepts one place in each tick of the client, and is told when that is over.)
+                                String packet = "net.minecraft.network.protocol.game.Serverbound";
+                                for (double hop : new double[] {.0625, .001}) {
+                                    for (Object one : new Object[] {Names.make(packet + "MovePlayerPacket$Pos", x, y + hop, z, false, false),
+                                                                    Names.of(packet + "ClientTickEndPacket", "INSTANCE")}) {
+                                        Names.call(Names.get(me, "connection"), "send", one);
+                                    }
+                                }
+                            }
                         }
                         default -> throw new IllegalArgumentException(mode);
                     }
