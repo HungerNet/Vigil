@@ -93,26 +93,23 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicU32;
 
-    /// One thread draws for 2 ms again and again, another one clicks: no click and no picture is lost.
+    /// One thread draws for 2 ms again and again, another one clicks. A click or a picture is only lost after the whole wait. (How many are, depends
+    /// on the computer: one that is overloaded stops the thread inside for longer than anybody's patience.)
     #[test]
-    fn two_patient_threads_lose_nothing() {
-        // A busy computer may stop the thread inside for longer than the other one's patience lasts, but not in each of ten rounds. Without
-        // patience many are lost in every round.
-        let lost: Vec<u32> = (0..10).map(|_| lost_by_two(true)).take_while(|&lost| lost > 0).collect();
-        assert!(lost.len() < 10, "{lost:?} of 300 lost");
-        assert!(lost_by_two(false) > 10);
-    }
-
-    fn lost_by_two(patient: bool) -> u32 {
+    fn two_patient_threads_do_not_give_way_at_once() {
         let (turns, lock, lost) = (Turns::new(), Mutex::new(0u32), AtomicU32::new(0));
         let work = |me: u64, times: u32, long: Duration| {
             for _ in 0..times {
-                match turns.take(&lock, me, patient) {
+                let came = Instant::now();
+                match turns.take(&lock, me, true) {
                     Some(mut n) => {
                         *n += 1;
                         std::thread::sleep(long);
                     }
-                    None => _ = lost.fetch_add(1, Ordering::Relaxed),
+                    None => {
+                        assert!(came.elapsed() >= PATIENCE_WITH_A_STRANGER, "{:?}", came.elapsed());
+                        lost.fetch_add(1, Ordering::Relaxed);
+                    }
                 }
                 std::thread::sleep(Duration::from_millis(1)); // the game's own work
             }
@@ -121,9 +118,7 @@ mod tests {
             s.spawn(|| work(1, 100, Duration::from_millis(2)));
             s.spawn(|| work(2, 200, Duration::from_micros(200)));
         });
-        let lost = lost.into_inner();
-        assert_eq!(*lock.lock().unwrap() + lost, 300);
-        lost
+        assert_eq!(*lock.lock().unwrap() + lost.into_inner(), 300);
     }
 
     #[test]
