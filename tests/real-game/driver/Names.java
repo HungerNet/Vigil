@@ -249,6 +249,10 @@ final class Names {
         return field(on.getClass(), name).get(on);
     }
 
+    static void set(Object on, String name, Object value) throws Exception {
+        field(on.getClass(), name).set(on, value);
+    }
+
     static boolean has(Object on, String name) {
         try {
             return field(on.getClass(), name) != null;

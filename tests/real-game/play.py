@@ -643,6 +643,8 @@ def main() -> int:
 
     def start(n: int) -> Client:
         clients.append(Client(n, launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra))
+        if not args.exe and hasattr(windows, "keep_out"):  # (with --exe, Vigil.exe itself has to come in)
+            windows.keep_out(clients[-1].process.pid)
         return clients[-1]
 
     stop = threading.Event()

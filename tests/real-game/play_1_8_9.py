@@ -443,6 +443,8 @@ def main() -> int:
         os.environ["VIGIL_TIME_FRAMES"] = "1"
     server = Server()
     game = start_game(files, args.java, work / "game", server.port, t.data)
+    if args.mod and hasattr(windows, "keep_out"):  # (with --exe, Vigil.exe itself has to come in)
+        windows.keep_out(game.pid)
     try:
         play(t, args, server, game)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:

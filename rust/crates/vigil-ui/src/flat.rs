@@ -24,6 +24,16 @@ pub struct Flat {
 impl Flat {
     pub fn of(list: &DrawList) -> Flat {
         let mut flat = Flat::default();
+        flat.fill(list);
+        flat
+    }
+
+    /// As [`Flat::of`], in the memory that the last picture took.
+    pub fn fill(&mut self, list: &DrawList) {
+        let flat = self;
+        flat.corners.clear();
+        flat.corners.reserve(list.vertices.len());
+        flat.parts.clear();
         for command in &list.commands {
             match *command {
                 Command::Blur { strength } => flat.parts.push(Part::Blur { strength }),
@@ -39,7 +49,6 @@ impl Flat {
                 }
             }
         }
-        flat
     }
 
     fn triangles(&mut self, list: &DrawList, indices: &[u32], clip: Option<Clip>) {
@@ -69,11 +78,27 @@ impl Flat {
 
     /// A shape without dents, as quads. `turn`: which way round its corners go.
     fn shape(&mut self, corners: &[Vertex], turn: f32, clip: Option<Clip>) {
-        let mut corners = match clip {
-            Some(clip) if clip.w <= 0 || clip.h <= 0 => return,
-            Some(clip) => cut(corners, clip),
-            None => corners.to_vec(),
+        if clip.is_some_and(|clip| clip.w <= 0 || clip.h <= 0) {
+            return;
+        }
+        // Nearly every shape lies inside, whole: thousands in a picture, and nothing to keep for them.
+        let within = |clip: Clip| {
+            let (from, to) = ([clip.x, clip.y], [clip.x + clip.w, clip.y + clip.h]);
+            corners.iter().all(|v| (0..2).all(|k| v.pos[k] - from[k] as f32 >= 0.0 && to[k] as f32 - v.pos[k] >= 0.0))
         };
+        if clip.is_none_or(within)
+            && let [a, b, c, rest @ ..] = corners
+            && rest.len() < 2
+        {
+            let d = rest.first();
+            self.corners.extend(match (turn > 0.0, d) {
+                (false, d) => [*a, *b, *c, *d.unwrap_or(c)],
+                (true, Some(d)) => [*a, *d, *c, *b],
+                (true, None) => [*a, *c, *b, *b],
+            });
+            return;
+        }
+        let mut corners = clip.map_or_else(|| corners.to_vec(), |clip| cut(corners, clip));
         if corners.len() < 3 {
             return;
         }
@@ -195,6 +220,14 @@ mod tests {
         // A triangle alone: its last corner twice. One without an area: nothing.
         let flat = Flat::of(&list(&square, &[0, 1, 2, 0, 0, 3], None));
         assert_eq!(places(&flat), [[0.0, 0.0], [4.0, 4.0], [4.0, 0.0], [4.0, 0.0]]);
+        // A clip around it changes nothing.
+        let around = Some(Clip { x: 0, y: 0, w: 4, h: 4 });
+        for (corners, indices) in
+            [(square, [0, 1, 2, 0, 2, 3]), (turned, [0, 1, 2, 0, 2, 3]), (turned, [0, 1, 2, 0, 0, 3])]
+        {
+            let [with, without] = [around, None].map(|clip| Flat::of(&list(&corners, &indices, clip)));
+            assert_eq!(places(&with), places(&without));
+        }
         // Two that are folded over each other are no quad.
         assert_eq!(Flat::of(&list(&square, &[0, 1, 2, 0, 2, 1], None)).corners.len(), 8);
     }

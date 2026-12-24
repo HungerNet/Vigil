@@ -202,3 +202,17 @@ def click(window: int, x: int, y: int) -> None:
     for message, held in ((0x200, 0), (0x201, 1), (0x202, 0)):
         user.PostMessageW(window, message, held, at)
         time.sleep(0.08)
+
+
+kernel.CreateFileMappingW.restype = w.HANDLE
+kernel.CreateFileMappingW.argtypes = [w.HANDLE, ctypes.c_void_p, w.DWORD, w.DWORD, w.DWORD, w.LPCWSTR]
+kernel.MapViewOfFile.restype = ctypes.c_void_p
+kernel.MapViewOfFile.argtypes = [w.HANDLE, w.DWORD, w.DWORD, w.DWORD, ctypes.c_size_t]
+_kept = []
+
+
+def keep_out(pid: int) -> None:
+    """Tells an installed Vigil that this game already has a newer one, so that it leaves it to the test."""
+    m = kernel.CreateFileMappingW(w.HANDLE(-1), None, 4, 0, 256, f"Local\\Vigil.RuntimeInfo.{pid}")
+    ctypes.memmove(kernel.MapViewOfFile(m, 2, 0, 0, 256), b"1.0-dev.99\ntest\n\0", 17)
+    _kept.append(m)
