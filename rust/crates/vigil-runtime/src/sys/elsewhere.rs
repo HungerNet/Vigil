@@ -106,6 +106,11 @@ pub fn current_thread_id() -> u64 {
     })
 }
 
+/// Without Windows' resources the library brings its fonts (`parts::interface::set_fonts`).
+pub fn font_resource(_id: u16) -> &'static [u8] {
+    &[]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,9 +129,4 @@ mod tests {
         let (mine, other) = (current_thread_id(), std::thread::spawn(current_thread_id).join().unwrap());
         assert!(mine != 0 && other != 0 && mine != other && mine == current_thread_id());
     }
-}
-
-/// Without Windows' resources the library brings its fonts (`parts::interface::set_fonts`).
-pub fn font_resource(_id: u16) -> &'static [u8] {
-    &[]
 }
