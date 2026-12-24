@@ -1,15 +1,8 @@
-# Golden traces and their expected outcomes are compared byte-for-byte by validation_tests and
-# by a future Rust engine (RUST_PLAN.md): never convert their line endings.
+# Text is LF in the repository; a checkout has what its computer uses.
+* text=auto
+# What is compared byte for byte, or stands for a file of a user, is never converted.
+tests/fixtures/** -text
 tests/traces/** -text
-# The frozen interface references (P7C_COMPLETION_PLAN.md section 4): digests, probes and declarations are
-# compared exactly.
-tests/fixtures/ui-reference/** -text
-# The preview's seed files (RUST_PLAN P7D): written verbatim into its scratch data folder.
-tests/fixtures/preview/** -text
-# The runtime fixtures (P9_PLAN.md 4.5): read byte for byte by the Rust runtime harness.
-tests/fixtures/runtime/** -text
-# The compiled Java shims vigil-runtime embeds (tools/build_java.py).
+# The compiled Java that Vigil brings along (tools/build_java.py).
 java/classes/** binary
 java/mod/classes/** binary
-# The C++ runtime's frozen tapes and their digests (P9_PLAN.md 4.2).
-tests/fixtures/runtime-reference/** -text
