@@ -539,7 +539,8 @@ class Play:
         self.totems("totems by hand", 7, 0.5, None)
         self.totems("totems by software", 14, 0.06, "autototem")
         self.maces("mace by hand", 7, True, None)
-        self.maces("mace by software", 12, False, "automace")
+        # (With 30 frames a second only half of the hits have every tick around them seen, and five are needed.)
+        self.maces("mace by software", 24, False, "automace")
         for name, bot, wanted in [("critical hits", "jumpcrits", None), ("critical hits without a jump", "crits", "criticals")]:
             self.place(2)
             self.journal()
