@@ -15,6 +15,8 @@ the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
   honest   the ways an honest player moves, fights and builds give no evidence, but for a single piece of a check now and then: the
            clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection
   cheats   each check finds its cheat, and alerts appear in the chat
+  long     (--long MINUTES, instead of honest and cheats; Windows) the same minute of play again and again: neither the memory outside of Java
+           nor what Vigil holds of Java's objects grows, beside a game without Vigil
   end      the game closes by itself, with Alt+F4 while the menu is open, and the recording of it all replays exactly
 
 Nobody is signed in and nothing leaves the computer: Mojang's sign-in addresses point at this computer, where nobody answers. Windows
@@ -27,6 +29,7 @@ import os
 import queue
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import threading
@@ -71,7 +74,7 @@ class Client:
         natives.mkdir()
         # (The first is the one that pictures are taken of. The second only plays: a small window leaves the computer more time.)
         size = ("--width", "960", "--height", "540") if number == 1 else ("--width", "480", "--height", "270")
-        command = [java, "-Xmx1500m", "--enable-native-access=ALL-UNNAMED"]
+        command = [java, "-Xmx1500m", "--enable-native-access=ALL-UNNAMED", *launch.get("measure", [])]
         command += [f"-Dminecraft.api.{x}.host={nobody}" for x in ("auth", "account", "session", "services", "profiles")]
         command += [f"-D{x}={natives}" for x in ("org.lwjgl.system.SharedLibraryExtractPath", "jna.tmpdir",
                                                  "io.netty.native.workdir", "java.library.path")]
@@ -424,7 +427,56 @@ class Play:
         self.shot("alerts")
         self.one.order("close")
 
-    def end(self, harness: Path) -> None:
+    def outside_of_java(self, client: Client, jcmd: Path) -> tuple[int, int, int]:
+        """KB of memory that Java knows nothing of, the objects that are held for native code, and the things of Windows that are open."""
+        def ask(*what: str) -> str:
+            p = subprocess.run([jcmd, str(client.process.pid), *what], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if p.returncode:
+                raise RuntimeError(f"jcmd {' '.join(what)}: {p.stdout}{p.stderr}")
+            return p.stdout
+        ask("GC.run")
+        java = re.search(r"Total: reserved=\d+KB, committed=(\d+)KB", ask("VM.native_memory", "summary"))
+        refs = re.search(r"JNI global refs: (\d+)", ask("Thread.print"))
+        if not java or not refs:
+            raise RuntimeError("Java does not say what it uses")
+        own, held = windows.used_by(int(client.process._handle))
+        return own - int(java[1]), int(refs[1]), held
+
+    def long(self, minutes: float, jcmd: Path) -> None:
+        window, rows, began = self.one.window(), [], time.monotonic()
+        while time.monotonic() - began < minutes * 60:
+            self.place(3)
+            self.one.send("bot legit 12 seed=1")
+            self.two.ask(f"bot legit 12 seed={len(rows)}", "bot", 60)
+            self.one.wait_for("done: bot", 30)
+            self.place(8, 14)
+            self.two.ask("bot free 10 turn=1.6 hold=up,sprint pulse=jump:24:48", "bot", 60)
+            self.place(6)
+            self.two.ask("bot speed 8", "bot", 60)
+            self.open_menu()
+            windows.click(window, 732, 48)
+            windows.text(window, "reach")
+            time.sleep(3)
+            for _ in range(4):
+                if self.one.ask("screen", "screen") == "screen none":
+                    break
+                windows.key(window, 0x1B)
+                time.sleep(0.6)
+            rows.append([self.outside_of_java(c, jcmd) for c in (self.one, self.two)])
+            with_, without = rows[-1]
+            print(f"  {(time.monotonic() - began) / 60:5.1f} min  with Vigil {with_[0] / 1024:.1f} MB, {with_[1]} objects, {with_[2]} handles"
+                  f"  |  without {without[0] / 1024:.1f} MB, {without[1]} objects, {without[2]} handles", flush=True)
+        # (Whatever is made at the first use is there after a third of the time.)
+        third = len(rows) // 3
+        if not third:
+            return self.check(False, "long enough to say something")
+        for at, (what, most) in enumerate([("KB of memory outside of Java", 16 << 10), ("objects held", 40), ("handles", 60)]):
+            grown = [statistics.median(r[c][at] for r in rows[-third:]) - statistics.median(r[c][at] for r in rows[third:2 * third])
+                     for c in (0, 1)]
+            self.check(grown[0] - max(0, grown[1]) <= most, f"{what}: {grown[0]:+.0f} with Vigil, {grown[1]:+.0f} without, from the middle to the end")
+        return None
+
+    def end(self, harness: Path | None) -> None:
         screen = self.open_menu()
         for client in (self.two, self.one):
             keys = client is self.one and hasattr(windows, "alt_f4")  # (in Linux the desktop makes "close" of it, and the test has none)
@@ -444,7 +496,7 @@ class Play:
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
         bad = [x for x in self.log("runtime.log").splitlines() if "took" in x or "texture of Vigil's" in x or "cannot be seen" in x]
         self.check(not bad, "\n".join(bad) or "nothing went wrong in drawing")
-        if self.game_draws() or "input comes from the game" in self.log("runtime.log"):
+        if harness is None or self.game_draws() or "input comes from the game" in self.log("runtime.log"):
             return None  # which no recording has room for
         tape = next((self.one.data / "tapes").glob("*.vtape"), None)
         if tape is None:
@@ -470,6 +522,7 @@ def main() -> int:
     ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
     ap.add_argument("--game-draws", action="store_true", help="26 and later: the game draws Vigil's picture, also where it has OpenGL")
     ap.add_argument("--game-input", action="store_true", help="26 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
+    ap.add_argument("--long", type=float, metavar="MINUTES", help="whether the memory grows, instead of the honest ways to play and the cheats")
     ap.add_argument("--now", action="store_true", help="start and go on also while somebody uses the computer")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -481,6 +534,8 @@ def main() -> int:
         return 3
     windows.limit_memory(3500, 8000)
     launch = json.loads(args.launch.read_text(encoding="utf-8"))
+    if args.long:
+        launch["measure"] = ["-XX:NativeMemoryTracking=summary"]
     java = args.java or launch.get("runtime") or "java"
     work, mark = args.work.resolve(), args.work.resolve() / "made by play.py"
     if work.exists():
@@ -491,7 +546,7 @@ def main() -> int:
     work.mkdir(parents=True)
     mark.touch()
     subprocess.run([args.javac, "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
-    settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": True, "alerts.trial": True,
+    settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "highlight.enabled": True,
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "velocity")}}
@@ -537,10 +592,13 @@ def main() -> int:
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
         play.names(args.dll and args.dll.resolve(), args.game_draws)
         play.menu()
-        play.honest(args.only)
-        if not args.only:
-            play.cheats()
-        play.end(args.harness.resolve())
+        if args.long:
+            play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd.exe"))
+        else:
+            play.honest(args.only)
+            if not args.only:
+                play.cheats()
+        play.end(None if args.long else args.harness.resolve())
     except RuntimeError as e:
         play.check(False, str(e))
         for c in clients:
