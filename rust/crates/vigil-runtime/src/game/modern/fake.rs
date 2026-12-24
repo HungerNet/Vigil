@@ -66,11 +66,19 @@ const ABOVE: &[(&str, &[&str])] = &[
         &["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"],
     ),
     ("java/util/List", &["java/util/Collection"]),
+    (
+        "net/minecraft/client/multiplayer/ClientPacketListener",
+        &["net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl"],
+    ),
+    ("com/mojang/brigadier/tree/RootCommandNode", &["com/mojang/brigadier/tree/CommandNode"]),
+    ("com/mojang/brigadier/builder/LiteralArgumentBuilder", &["com/mojang/brigadier/builder/ArgumentBuilder"]),
+    ("com/mojang/brigadier/builder/RequiredArgumentBuilder", &["com/mojang/brigadier/builder/ArgumentBuilder"]),
     ("com/mojang/blaze3d/textures/GpuTexture", &["java/lang/AutoCloseable"]),
     ("com/mojang/blaze3d/textures/GpuTextureView", &["java/lang/AutoCloseable"]),
     ("VigilToasts", &["net/minecraft/client/gui/components/toasts/ToastManager"]),
 ];
 const PLAIN: &[&str] = &[
+    "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl",
     "net/minecraft/world/item/Item",
     "net/minecraft/world/level/block/Block",
     "net/minecraft/client/gui/screens/Screen",
@@ -318,6 +326,16 @@ impl Fake {
                 "parse" => {
                     V::L(self.add("net/minecraft/resources/Identifier", &[("text", V::Text(self.text_of(given(0))))]))
                 }
+                "literal" if self.classes[obj.0 - CLASS].ours.starts_with("com/mojang/brigadier/") => {
+                    let word = V::Text(self.text_of(given(0)));
+                    V::L(self.add("com/mojang/brigadier/builder/LiteralArgumentBuilder", &[("text", word)]))
+                }
+                "argument" => {
+                    assert_eq!(self.class_of(given(1)), "com/mojang/brigadier/arguments/StringArgumentType");
+                    let name = V::Text(format!("<{}>", self.text_of(given(0))));
+                    V::L(self.add("com/mojang/brigadier/builder/RequiredArgumentBuilder", &[("text", name)]))
+                }
+                "greedyString" => V::L(self.the("com/mojang/brigadier/arguments/StringArgumentType")),
                 "literal" => V::L(self.component(&self.text_of(given(0)))),
                 "forUI" => {
                     let class = "net/minecraft/client/resources/sounds/SimpleSoundInstance";
@@ -360,6 +378,16 @@ impl Fake {
             ("setStyle", _) => changed("style"),
             ("withClickEvent", _) => changed("click"),
             ("withHoverEvent", _) => changed("hover"),
+            ("getChild", _) => self.value(obj, &self.text_of(given(0))).unwrap_or(V::L(Obj::NULL)),
+            ("then", _) => {
+                self.told.borrow_mut().push((name.clone(), given(0)));
+                V::L(obj)
+            }
+            ("register", _) => {
+                self.told.borrow_mut().push((name.clone(), given(0)));
+                self.set(self.of(obj, "getRoot"), &self.text_of(given(0)), V::L(given(0)));
+                V::L(Obj::NULL)
+            }
             ("play", _) => {
                 self.told.borrow_mut().push((name.clone(), given(0)));
                 V::L(Obj::NULL)

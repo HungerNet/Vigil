@@ -210,6 +210,12 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
   + getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget;
 net/minecraft/client/gui/components/inventory/SlotWidget
   + slot ()Lnet/minecraft/world/inventory/Slot;
+net/minecraft/client/multiplayer/ClientPacketListener
+  - getCommands ()Lcom/mojang/brigadier/CommandDispatcher;
+net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl
+  + commandSuggestions ()Lnet/minecraft/commands/SuggestionBox;
+net/minecraft/commands/CommandBox
+  + dispatcher Lcom/mojang/brigadier/CommandDispatcher;
 net/minecraft/client/gui/screens/Screen
   - render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
   - renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V

@@ -341,6 +341,20 @@ public final class Driver {
         say("steps of " + mode + ", in hundredths of a block, ' in the air: " + each);
     }
 
+    /** What the chat would suggest for a command typed so far. */
+    static Object suggested(String typed) throws Exception {
+        Object connection = Names.call(mc, "getConnection");
+        Object commands = Names.exists("net.minecraft.commands.SuggestionBox")
+            ? Names.get(Names.call(connection, "commandSuggestions"), "dispatcher") : Names.call(connection, "getCommands");
+        // (Brigadier has its own names in every game.)
+        Object parsed = commands.getClass().getMethod("parse", String.class, Object.class).invoke(commands, typed, Names.call(connection, "getSuggestionsProvider"));
+        Object found = ((java.util.concurrent.CompletableFuture<?>) commands.getClass().getMethod("getCompletionSuggestions", parsed.getClass())
+            .invoke(commands, parsed)).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        java.util.List<String> texts = new java.util.ArrayList<>();
+        for (Object one : (java.util.List<?>) found.getClass().getMethod("getList").invoke(found)) texts.add((String) one.getClass().getMethod("getText").invoke(one));
+        return texts;
+    }
+
     // ── Orders ───────────────────────────────────────────────────────────────────────────────────
 
     static void follow(String order) throws Exception {
@@ -375,6 +389,7 @@ public final class Driver {
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
             case "close" -> screen(null);
             case "screen" -> say("screen " + Names.shortName(shown("screen")));
+            case "suggest" -> onClient(() -> say("suggested: " + suggested(w[1])));
             case "slot" -> onClient(() -> Names.call(Names.call(field("player"), "getInventory"), "setSelectedSlot", Integer.parseInt(w[1])));
             case "bot" -> bot(w[1].split(" "));
             case "stop" -> onClient(() -> Names.call(mc, "stop"));

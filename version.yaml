@@ -4,6 +4,7 @@ description: |
   **Fixes for Minecraft 1.21.11 and later**
   - F11 works again and again while Vigil's menu is open; before, only the first time
   - A game whose window has a name of its own is found (for example "OptiFine for Fabric"). For that, Vigil.exe asks Windows how such a Java program was started, keeps only the version of the game, and erases the rest at once ([Privacy](docs/PRIVACY.md))
+  - The chat suggests `/vigil` while you type it
   - Status no longer says that the client pump is not running after you left a server
   - Status calls Lunar Client 1.21.11 by its name, not "NeoForge"
   - Vanilla 1.8.9, Forge 1.8.9 and Minecraft 26.4.1 are "tested" now: whole matches were played in them

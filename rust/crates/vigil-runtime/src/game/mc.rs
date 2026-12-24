@@ -110,6 +110,13 @@ pub fn modern(env: &dyn Jni) -> Option<Client> {
     })
 }
 
+/// Has the game's chat suggest `/vigil` (1.21.11 and later; before that the server alone does it).
+pub fn offer_command(env: &dyn Jni, mc: Obj) {
+    if let Some(game) = modern(env) {
+        game.offer_command(env, mc);
+    }
+}
+
 /// The menu's screen: its class's name, and the class as Java has it.
 fn menu_screen_class() -> (&'static CStr, &'static str, &'static [u8]) {
     if input::from_the_game() {

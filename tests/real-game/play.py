@@ -269,6 +269,13 @@ class Play:
             if screen == "screen none":
                 break
         self.check(screen == "screen none", f"Escape closes it ({screen})")
+        # /vigil is among the commands that the chat suggests, with what it knows.
+        some, parts = (self.one.ask(f"suggest {typed}", "suggested") for typed in ("vig", "vigil "))
+        self.check("vigil" in some and "status" in parts, f"the chat suggests /vigil ({some}; {parts})")
+        self.one.order("chat /vig")
+        time.sleep(0.6)
+        self.shot("suggest")
+        self.one.order("close")
         if hasattr(windows, "size"):
             self.open_menu()
             sizes = [windows.size(window)]

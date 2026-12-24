@@ -1069,7 +1069,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (193, 193));
+        assert_eq!((count(&vanilla), count(&fabric)), (194, 194));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",

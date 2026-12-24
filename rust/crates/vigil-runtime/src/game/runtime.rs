@@ -17,7 +17,7 @@ use super::context::ContextDetector;
 use super::jvm::{globals, minecraft};
 use super::mc::{
     add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, menu_host_ready,
-    new_blank_screen, play_sound, print_chat, print_json_chat, send_chat_message,
+    new_blank_screen, offer_command, play_sound, print_chat, print_json_chat, send_chat_message,
 };
 use super::minecraft_util::{
     is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
@@ -112,6 +112,7 @@ pub struct Core {
     last_pump_ms: f64,
     last_hook_try_ms: f64,
     last_chat_ms: f64,
+    last_offer_ms: f64,
     last_host_read: f64,
     started_ms: f64,
     in_pump: bool,
@@ -218,6 +219,7 @@ impl Core {
             last_pump_ms: 0.0,
             last_hook_try_ms: 0.0,
             last_chat_ms: 0.0,
+            last_offer_ms: 0.0,
             last_host_read: 0.0,
             started_ms: 0.0,
             in_pump: false,
@@ -959,6 +961,10 @@ impl Runtime {
             print_chat(env, mc, &line);
         }
         c.dispatch_alerts(env, mc);
+        if now - c.last_offer_ms >= 1000.0 {
+            c.last_offer_ms = now;
+            offer_command(env, mc);
+        }
         self.handle_menu(env, mc);
         if input::from_the_game() {
             self.keys_of_the_game(env, mc);
