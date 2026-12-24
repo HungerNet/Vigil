@@ -702,6 +702,9 @@ One match in each, about ten minutes together.
 
 **Result:** not run yet.
 
+On 2026-12-24 the released 1.0-dev.47 ran in Lunar Client 1.8.9 with its Forge, in a world of its own: no issues, none of 60 clicks lost, F11 four times,
+and Alt+F4 with the menu open. One fault: Status called it "Forge 1.8.9" and not "Lunar + Forge 1.8.9". Corrected after 1.0-dev.47.
+
 ### 6.19 Detection after the three corrections (L38)
 
 One or two normal matches on Hypixel, in any of the three clients.
@@ -730,6 +733,9 @@ One match on Hypixel in Vanilla, Fabric or NeoForge 1.21.11, about ten minutes. 
 **Result:** open for Hypixel. On 2026-12-23 1.0-dev.45 ran in Lunar Client 1.21.11 (without Fabric, OpenGL, AMD), in a world of its own: named "Lunar Client 1.21.11", client pump 49 a second and again after leaving the world and joining it (the log says that the game threw Vigil's task away),
 no issues in Status, F11 both ways and Alt+F4 with the menu open, `/vigil` and its words suggested.
 The same in Lunar Client 1.21.11 **with** its Fabric (client pump 53 a second, F11 three times and Alt+F4 with the menu open).
+
+On 2026-12-24 the released 1.0-dev.47 there again, without Fabric, with Fabric, and as the mod with Fabric: no issues in Status, none of 60 clicks lost,
+F11 four times and Alt+F4 with the menu open, the search field, `/vigil` suggested and run.
 
 ### 6.21 Minecraft 26 (L40, docs/plans/MC_26.md)
 
