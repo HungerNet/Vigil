@@ -34,6 +34,14 @@ pub fn title_of(hwnd: sys::Handle, class: &[u8]) -> Vec<u8> {
     version.map_or(title, |v| format!("Minecraft {v}").into_bytes())
 }
 
+/// The game's name in its window's title, without what the title says besides: "Minecraft 1.21.11" of "Minecraft* 1.21.11 - Multiplayer".
+pub fn name_of(title: &[u8]) -> String {
+    let title = String::from_utf8_lossy(title).replace('*', "");
+    let end = [" - ", " ("].iter().filter_map(|s| title.find(s)).min().unwrap_or(title.len());
+    let name: String = title[..end].trim().chars().take(40).collect();
+    if name.is_empty() { "Minecraft".to_string() } else { name }
+}
+
 /// A process that is held open, so that its number is not given to another one meanwhile.
 pub trait Process {
     fn ended(&self) -> bool;
@@ -66,6 +74,11 @@ impl<P: Process> Watch<P> {
         let pid = windows.iter().find(new)?.pid;
         self.tried.push((pid, open(pid)));
         Some(pid)
+    }
+
+    /// This game counts as tried.
+    pub fn leave(&mut self, pid: u32, process: Option<P>) {
+        self.tried.push((pid, process));
     }
 
     /// Whether this game was tried and is still there.
@@ -140,5 +153,25 @@ mod tests {
         assert!(w.has(1) && !w.ended(1));
         assert_eq!(w.next(&[], |_| None), None);
         assert!(!w.has(1));
+    }
+
+    #[test]
+    fn a_game_that_is_left() {
+        let mut w: Watch<Fake> = Watch::default();
+        w.leave(1, Some(Fake(Rc::new(Cell::new(false)))));
+        assert_eq!(w.next(&[window(1, "LWJGL", "Lunar Client 1.8.9")], |_| None), None);
+        assert_eq!(w.next(&[window(2, "LWJGL", "Lunar Client 1.8.9")], |_| None), Some(2));
+    }
+
+    #[test]
+    fn the_games_name() {
+        for (title, name) in [
+            ("Minecraft 26.4.1", "Minecraft 26.4.1"),
+            ("Minecraft* 1.21.11 - Multiplayer (3rd-party Server)", "Minecraft 1.21.11"),
+            ("Lunar Client 1.8.9 (b8fae84/dev)", "Lunar Client 1.8.9"),
+            ("", "Minecraft"),
+        ] {
+            assert_eq!(name_of(title.as_bytes()), name);
+        }
     }
 }

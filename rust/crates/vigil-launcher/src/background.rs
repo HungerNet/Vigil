@@ -6,8 +6,9 @@ use crate::install::{self, Installed, Places};
 use crate::sys::tray::{Item, Owner, TrayIcon};
 use crate::update::{Memory, Regular, Source};
 use crate::watch::{self, Process, Watch, Window};
-use crate::{logfile, sys};
+use crate::{guard, logfile, sys};
 use std::path::PathBuf;
+use std::process::Child;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
@@ -88,6 +89,25 @@ pub struct Note {
     pub update: bool,
 }
 
+/// How the question whether to connect is put: a program of its own (docs/plans/ASK_FIRST.md, Q3).
+#[derive(Clone, Debug)]
+pub struct Asker {
+    pub program: PathBuf,
+    /// In front of `--ask` and the game's process.
+    pub arguments: Vec<String>,
+    /// What a window that the player opened, and that will ask by itself, is known by.
+    pub window: String,
+}
+
+/// The name of [`Asker::window`].
+pub const WINDOW: &str = r"Local\Vigil-Window-Asks";
+const NOT_CONNECTED: &str = "Not connected to this game";
+
+/// Set to bring the question about this game to the front.
+pub fn question_name(pid: u32) -> String {
+    guard::object_name("Question", pid)
+}
+
 #[derive(Debug)]
 pub struct Background {
     env: Env,
@@ -95,6 +115,10 @@ pub struct Background {
     only: Option<Vec<u32>>,
     watch: Watch<sys::OwnedHandle>,
     busy: Option<Busy>,
+    /// Asks before it connects, when the player wants that.
+    pub asker: Option<Asker>,
+    /// The question that is open, and its game.
+    asking: Option<(u32, Child)>,
     /// The last game: its process, whether Vigil runs in it, and the headline.
     last: Option<(u32, bool, String)>,
     /// What was told of a game, and when.
@@ -116,6 +140,8 @@ impl Background {
             only,
             watch: Watch::default(),
             busy: None,
+            asker: None,
+            asking: None,
             last: None,
             told: Vec::new(),
             logged: None,
@@ -148,6 +174,47 @@ impl Background {
         all
     }
 
+    /// This game was refused already, in a window.
+    pub fn leave(&mut self, pid: u32) {
+        self.watch.leave(pid, hold(pid));
+        self.last = Some((pid, false, NOT_CONNECTED.to_string()));
+    }
+
+    /// Puts the question instead of connecting. None: Vigil connects at once.
+    fn ask(&mut self, pid: u32, windows: &[Window]) -> Option<Note> {
+        let asker = self.asker.as_ref().filter(|_| Memory::read(&self.env.data_dir).asks)?;
+        // With a Vigil in the game there is nothing to decide.
+        if guard::find_running_runtime(pid).is_some() {
+            return None;
+        }
+        self.last = Some((pid, false, NOT_CONNECTED.to_string()));
+        let name = windows.iter().find(|w| w.pid == pid).map(|w| watch::name_of(&w.title)).unwrap_or_default();
+        let mut note = Note { title: format!("{name} is open"), text: String::new(), update: false };
+        if open_event(&asker.window).is_valid() {
+            return Some(note); // Without a text it is not shown: the open window asks.
+        }
+        let mut command = std::process::Command::new(&asker.program);
+        match command.args(&asker.arguments).arg("--ask").arg(pid.to_string()).spawn() {
+            Ok(child) => {
+                self.asking = Some((pid, child));
+                note.text = "Click to decide whether Vigil connects.".to_string();
+            }
+            Err(e) => {
+                logfile::launcher(&format!("could not start {}: {e}", asker.program.display()));
+                note.text = "Vigil could not ask whether to connect. Open Vigil to connect.".to_string();
+            }
+        }
+        Some(note)
+    }
+
+    /// Brings the open question to the front. False: none is open.
+    pub fn show_question(&self) -> bool {
+        let Some((pid, child)) = &self.asking else { return false };
+        sys::AllowSetForegroundWindow(child.id());
+        let event = open_event(&question_name(*pid));
+        event.is_valid() && vigil_handshake::sys::SetEvent(event.get()) != 0
+    }
+
     /// The note, unless it was told a short time ago.
     fn news(&mut self, note: Note) -> Option<Note> {
         self.told.retain(|(_, at)| at.elapsed() < SAME_AGAIN);
@@ -176,12 +243,19 @@ impl Background {
             self.last = end.finished.then_some((pid, end.success, end.headline));
             self.busy = None;
         }
-        let windows = if self.paused { Vec::new() } else { self.windows() };
-        let open = |pid| {
-            let process = sys::OwnedHandle(sys::OpenProcess(sys::SYNCHRONIZE, 0, pid));
-            process.is_valid().then_some(process)
+        if self.asking.as_mut().is_some_and(|(_, child)| !matches!(child.try_wait(), Ok(None))) {
+            self.asking = None;
+        }
+        // One question after the other.
+        let found = if self.asking.is_some() {
+            None
+        } else {
+            let windows = if self.paused { Vec::new() } else { self.windows() };
+            self.watch.next(&windows, hold).map(|pid| (pid, self.ask(pid, &windows)))
         };
-        if let Some(pid) = self.watch.next(&windows, open) {
+        if let Some((_, Some(question))) = found {
+            note = note.or(Some(question).filter(|q| !q.text.is_empty()));
+        } else if let Some((pid, None)) = found {
             let env = Env { only_pid: pid, ..self.env.clone() };
             let (shared, quit) = (Arc::new(Shared::default()), Arc::new(AtomicBool::new(false)));
             let thread = {
@@ -207,13 +281,23 @@ impl Background {
     pub fn status(&self) -> String {
         match (&self.busy, &self.last, &self.watch.other) {
             (Some(_), _, _) => "Connecting to the game".to_string(),
+            _ if self.asking.is_some() => "Asks whether to connect".to_string(),
             _ if self.paused => "Paused".to_string(),
             (_, Some((pid, true, _)), _) if self.watch.has(*pid) => "Running in the game".to_string(),
-            (_, Some((pid, false, headline)), _) if self.watch.has(*pid) => headline.clone(),
+            (_, Some((pid, false, headline)), _) if self.watch.has(*pid) => {
+                // The window that asked, or one that the player opened later, may have connected.
+                let runs = headline == NOT_CONNECTED && guard::find_running_runtime(*pid).is_some_and(|r| !r.failed);
+                if runs { "Running in the game".to_string() } else { headline.clone() }
+            }
             (_, _, Some(v)) => format!("Minecraft {v} is open. Vigil is for {}", score::SUPPORTED_WORDS),
             _ => format!("Waiting for Minecraft {}", score::SUPPORTED_WORDS),
         }
     }
+}
+
+fn hold(pid: u32) -> Option<sys::OwnedHandle> {
+    let process = sys::OwnedHandle(sys::OpenProcess(sys::SYNCHRONIZE, 0, pid));
+    process.is_valid().then_some(process)
 }
 
 /// The icon's program.
@@ -238,16 +322,17 @@ const QUIT: u32 = 4;
 const LOOK_NOW: u32 = 5;
 const LOOK_REGULARLY: u32 = 6;
 const CONNECT: u32 = 7;
+const ASK_FIRST: u32 = 8;
 
 /// Starts Vigil.exe again, with other work.
-pub fn start(exe: &std::path::Path, argument: Option<&str>) {
-    if let Err(e) = std::process::Command::new(exe).args(argument).spawn() {
+pub fn start(exe: &std::path::Path, arguments: &[&str]) {
+    if let Err(e) = std::process::Command::new(exe).args(arguments).spawn() {
         logfile::launcher(&format!("could not start {}: {e}", exe.display()));
     }
 }
 
-/// `Vigil.exe --background`: until someone ends it, or at once if one waits already.
-pub fn run() {
+/// `Vigil.exe --background`: until someone ends it, or at once if one waits already. `refused`: a game that is not to be connected to.
+pub fn run(refused: Option<u32>) {
     let Some(claim) = claim(NAME) else { return };
     let env = Env::product();
     let exe = sys::exe_path().1;
@@ -256,7 +341,11 @@ pub fn run() {
     let source = places.is_some().then(Source::product);
     let updates = source.is_some();
     let regular = source.map(|s| Regular::new(s, &env.version, &env.data_dir, Duration::from_secs(90)));
-    let background = Background::new(env, None, regular);
+    let mut background = Background::new(env, None, regular);
+    background.asker = Some(Asker { program: exe.clone(), arguments: Vec::new(), window: WINDOW.to_string() });
+    if let Some(pid) = refused {
+        background.leave(pid);
+    }
     let icon = Icon { background, claim, exe, places, updates, tip: String::new(), told_update: false };
     sys::tray::run(Box::new(icon), crate::res::APP_ICON, INTERVAL_MS);
 }
@@ -282,6 +371,8 @@ impl Owner for Icon {
         let item = |id, text: &str| Item { id, text: text.to_string(), checked: false };
         let mut all = vec![item(0, &self.background.status()), Item::default(), item(OPEN, "Open Vigil")];
         all.push(Item { checked: !self.background.paused, ..item(CONNECT, "Connect by itself") });
+        let checked = Memory::read(&self.background.env.data_dir).asks;
+        all.push(Item { checked, ..item(ASK_FIRST, "Ask before connecting") });
         if let Some(places) = &self.places {
             let checked = install::starts_with_windows(places);
             all.push(Item { checked, ..item(WITH_WINDOWS, "Start with Windows") });
@@ -298,9 +389,17 @@ impl Owner for Icon {
 
     fn chosen(&mut self, id: u32, icon: &TrayIcon) {
         match id {
-            OPEN => start(&self.exe, None),
+            OPEN if self.background.show_question() => {}
+            OPEN => start(&self.exe, &[]),
             CONNECT => self.background.paused = !self.background.paused,
-            LOOK_NOW => start(&self.exe, Some("--update")),
+            LOOK_NOW => start(&self.exe, &["--update"]),
+            ASK_FIRST => {
+                let data = &self.background.env.data_dir;
+                let memory = Memory::read(data);
+                if (Memory { asks: !memory.asks, ..memory }).write(data).is_err() {
+                    icon.notify("Not changed", "Vigil could not write launcher.json.");
+                }
+            }
             LOOK_REGULARLY => {
                 let Some(places) = &self.places else { return };
                 let memory = Memory::read(&places.data);
@@ -308,7 +407,7 @@ impl Owner for Icon {
                     icon.notify("Not changed", "Vigil could not write launcher.json.");
                 }
             }
-            REMOVE => start(&self.exe, Some("--uninstall")),
+            REMOVE => start(&self.exe, &["--uninstall"]),
             QUIT => icon.close(),
             WITH_WINDOWS => {
                 let Some(places) = &self.places else { return };
@@ -324,7 +423,11 @@ impl Owner for Icon {
 
     /// The window shows the game, or tries again what a notification said had failed.
     fn clicked(&mut self, notification: bool) {
-        start(&self.exe, (notification && self.told_update).then_some("--update"));
+        if notification && self.told_update {
+            start(&self.exe, &["--update"]);
+        } else if !self.background.show_question() {
+            start(&self.exe, &[]);
+        }
     }
 }
 

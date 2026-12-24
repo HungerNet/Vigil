@@ -326,6 +326,7 @@ fn env_of(work: &Path, embedded: &str, pid: u32, inject: u32, online: u32) -> Op
         inject_timeout_ms: inject,
         online_timeout_ms: online,
         waits: false,
+        asks: flow::Asks::Never,
     })
 }
 
@@ -358,17 +359,53 @@ fn run_update(source: &Source, version: &str, program: &Path) -> i32 {
     code
 }
 
-fn run_background(name: &str, env: Env, regular: Option<Regular>, pids: &Path, tick: u32, out_path: &Path) -> i32 {
+/// The question without its window: the answer, "yes" or "no", comes from a file.
+fn run_question(mut env: Env, answer: &Path) -> i32 {
+    env.asks = flow::Asks::Always;
+    flow::start_clock();
+    let (g, quit) = (Shared::default(), AtomicBool::new(false));
+    let pid = env.only_pid;
+    let front = vigil_handshake::sys::create_event(&background::question_name(pid));
+    std::thread::scope(|s| {
+        let work = s.spawn(|| flow::work_guarded(&env, &g, &quit));
+        while !work.is_finished() {
+            match std::fs::read_to_string(answer).unwrap_or_default().trim() {
+                "yes" => g.lock().yes = true,
+                "no" => quit.store(true, Ordering::SeqCst),
+                _ if vigil_handshake::sys::is_set(&front) => {
+                    let _ = std::fs::write(answer.with_extension("front"), b"");
+                }
+                _ => {}
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    });
+    i32::from(!g.lock().success)
+}
+
+fn run_background(
+    name: &str,
+    env: Env,
+    regular: Option<Regular>,
+    asker: Option<background::Asker>,
+    pids: &Path,
+    tick: u32,
+    out_path: &Path,
+) -> i32 {
     use std::io::Write;
     let Some(claim) = background::claim(name) else { return 3 };
     let Ok(mut out) = std::fs::File::create(out_path) else { return 2 };
     let mut background = background::Background::new(env, Some(Vec::new()), regular);
+    background.asker = asker;
     let mut said = String::new();
     while !claim.is_over() {
         let text = std::fs::read_to_string(pids).unwrap_or_default();
         background.look_only_at(text.split_whitespace().filter_map(|p| p.parse().ok()).collect());
         if let Some(note) = background.tick() {
             let _ = writeln!(out, "note {} | {}", note.title, note.text);
+        }
+        if pids.with_extension("click").exists() && background.show_question() {
+            let _ = std::fs::remove_file(pids.with_extension("click"));
         }
         let status = background.status();
         if status != said {
@@ -520,6 +557,9 @@ fn main() {
         let out = PathBuf::from(opt("--out").unwrap_or_default());
         match (env_of(&work, &embedded, num("--pid", 0), inject, online), opt("--background")) {
             (None, _) => 2,
+            (Some(env), None) if has("--answer") => {
+                run_question(Env { only_pid: num("--ask", 0), ..env }, Path::new(&opt("--answer").unwrap_or_default()))
+            }
             (Some(env), None) => run_flow(&work, env, num("--quit-after", 0), &out),
             (Some(env), Some(name)) => {
                 let source = source_of(opt("--releases"), opt("--key"));
@@ -528,6 +568,21 @@ fn main() {
                     &name,
                     env,
                     regular,
+                    opt("--answer").map(|answer| background::Asker {
+                        program: std::env::current_exe().unwrap_or_default(),
+                        arguments: [
+                            "--flow",
+                            "--work",
+                            &work.to_string_lossy(),
+                            "--embedded",
+                            &embedded,
+                            "--answer",
+                            &answer,
+                        ]
+                        .map(String::from)
+                        .to_vec(),
+                        window: format!("{name}-Window"),
+                    }),
                     Path::new(&opt("--pids").unwrap_or_default()),
                     num("--tick", 100),
                     &out,

@@ -495,7 +495,8 @@ def inst_flows(t: Tools, a) -> None:
 class Waiting:
     """The waiting Vigil in a folder of its own, its games, and what it says."""
 
-    def __init__(self, t: Tools, name: str, more: list[str] | None = None, memory: dict | None = None):
+    def __init__(self, t: Tools, name: str, more: list[str] | None = None, memory: dict | None = None,
+                 asks: bool = False):
         self.side = t.rust
         self.more, self.note = more or [], "as expected"
         self.work = t.scratch / "background" / name
@@ -504,6 +505,9 @@ class Waiting:
         self.name = f"Vigil-Background-test-{os.getpid()}-{name}"
         self.pids, self.out, self.games = self.work / "pids.txt", self.work / "said.txt", []
         self.dll = f"Vigil-{self.side.about()[0]}.dll"
+        self.answer = self.work / "answer.txt"
+        if asks:
+            self.more += ["--answer", str(self.answer)]
         if memory is not None:
             (self.work / "data").mkdir()
             (self.work / "data" / "launcher.json").write_text(json.dumps(memory), encoding="utf-8")
@@ -694,6 +698,74 @@ def bg_only_one(w: Waiting) -> None:
     w.expect(WAITS)
 
 
+def asked(title: str) -> list[str]:
+    return [f"note {title} is open | Click to decide whether Vigil connects.", "status Asks whether to connect"]
+
+
+NOT_CONNECTED = "status Not connected to this game"
+
+
+def bg_asks_first(w: Waiting) -> None:
+    first, second = asked("Minecraft 26.4.1"), asked("Lunar Client 1.8.9")
+    a = w.game("--on-load", "ready", "--class", "SDL_app", "--title", "Minecraft 26.4.1 - Singleplayer")
+    w.expect(WAITS)
+    w.show(a)
+    w.expect(WAITS, *first)
+    w.pids.with_suffix(".click").touch()  # on the notification
+    w.wait_for(w.answer.with_suffix(".front").exists, "the question in front")
+    w.expect(WAITS, *first)
+    w.answer.write_text("yes")
+    w.expect(WAITS, *first, RUNS)
+    a.kill()
+    a.wait()
+    w.answer.write_text("")
+    w.expect(WAITS, *first, RUNS, WAITS)
+    a = w.game("--on-load", "ready", "--title", "Lunar Client 1.8.9 (x)")
+    w.show(a)
+    w.expect(WAITS, *first, RUNS, WAITS, *second)
+    w.answer.write_text("no")  # holds for this game
+    w.expect(WAITS, *first, RUNS, WAITS, *second, NOT_CONNECTED)
+    w.answer.write_text("")
+    a.kill()
+    a.wait()
+    w.expect(WAITS, *first, RUNS, WAITS, *second, NOT_CONNECTED, WAITS)
+
+
+def bg_closed_while_asking(w: Waiting) -> None:
+    w.expect(WAITS)
+    a = w.game("--on-load", "ready", "--title", "Minecraft 1.8.9")
+    w.show(a)
+    w.expect(WAITS, *asked("Minecraft 1.8.9"))
+    a.kill()
+    a.wait()
+    w.answer.write_text("no")  # the window sees by itself that the game has ended; this question has no window
+    w.expect(WAITS, *asked("Minecraft 1.8.9"), WAITS)
+
+
+def bg_asks_about_two(w: Waiting) -> None:
+    w.expect(WAITS)
+    a, b = (w.game("--on-load", "ready", "--title", f"Minecraft {v}") for v in ("1.8.9", "26.3"))
+    w.show(a, b)
+    w.wait_for(lambda: len(w.said()) == 3, "the first question")
+    time.sleep(1.2)
+    if len(w.said()) != 3:
+        raise RuntimeError(f"two questions at once: {w.said()}")
+    w.answer.write_text("yes")
+    w.wait_for(lambda: w.starts() == 2 and w.said()[-1] == RUNS, "both games")
+    if {ln for ln in w.said() if ln.startswith("note")} != {asked("Minecraft 1.8.9")[0], asked("Minecraft 26.3")[0]}:
+        raise RuntimeError(f"said {w.said()}")
+
+
+def bg_nothing_to_ask(w: Waiting) -> None:
+    w.expect(WAITS)
+    w.show(w.game("--claim", "1.0-dev.99|abc", "--claim-by-mod"))
+    w.expect(WAITS, CONNECTS, RUNS)
+
+
+for _case in (bg_asks_first, bg_closed_while_asking, bg_asks_about_two, bg_nothing_to_ask):
+    _case.memory = {"asksFirst": True}
+
+
 def used(p: subprocess.Popen) -> tuple[float, int]:
     """Seconds of processor time and private bytes of a process of ours."""
     times = [wintypes.FILETIME() for _ in range(4)]
@@ -730,11 +802,13 @@ def inst_background(t: Tools, a) -> None:
     print("background")
     cases = [bg_one_after_the_other, bg_two_at_once, bg_failure_told_once, bg_old_vigil_in_the_game, bg_newer_vigil_in_the_game,
              bg_the_mod_in_the_game,
+             bg_asks_first, bg_closed_while_asking, bg_asks_about_two, bg_nothing_to_ask,
              bg_closed_while_connecting, bg_other_programs, bg_window_at_the_same_time, bg_only_one, bg_cost]
 
     def one(case) -> tuple[str, str]:
         name = case.__name__[3:]
-        w = Waiting(t, name)
+        memory = getattr(case, "memory", None)
+        w = Waiting(t, name, memory=memory, asks=memory is not None)
         try:
             case(w)
             w.close()

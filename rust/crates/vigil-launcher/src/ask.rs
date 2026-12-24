@@ -4,7 +4,7 @@
 use crate::install::{self, Installed, Places};
 use crate::update::{self, Offer, Source};
 use crate::view::{BOX, BUTTON_CLOSE, Check, Page};
-use crate::{background, logfile, paths};
+use crate::{background, flow, logfile, paths};
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 
@@ -31,6 +31,8 @@ enum Kind {
     Update,
     Remove,
     Told,
+    /// Whether to connect to a game (docs/plans/ASK_FIRST.md).
+    Game,
 }
 
 /// What the work in the background came to.
@@ -139,6 +141,36 @@ impl Ask {
         Ask { setting: setting.clone(), kind: Kind::Remove, page, job: None, offer: None }
     }
 
+    /// A game was found, and the player wants to be asked.
+    pub fn about(setting: &Setting, game: &flow::Found) -> Ask {
+        let page = Page {
+            headline: format!("{} is open", game.name),
+            text: "Vigil is ready to connect. It can do that at any time while the game is open.".to_string(),
+            boxes: vec![Check {
+                label: "Ask before connecting",
+                note: "Otherwise Vigil connects as soon as it finds a game.",
+                on: true,
+            }],
+            buttons: vec![(BUTTON_NOT, "Not this time"), (BUTTON_DO, "Connect")],
+            ..Page::default()
+        };
+        Ask { setting: setting.clone(), kind: Kind::Game, page, job: None, offer: None }
+    }
+
+    /// Whether this is the question about a game.
+    pub fn is_about_a_game(&self) -> bool {
+        self.kind == Kind::Game
+    }
+
+    /// Keeps what the box of the question says.
+    fn keep_asking(&self) {
+        let data = &self.setting.places.data;
+        let (memory, asks) = (update::Memory::read(data), self.page.boxes.first().is_some_and(|b| b.on));
+        if memory.asks != asks && (update::Memory { asks, ..memory }).write(data).is_err() {
+            logfile::launcher("could not write launcher.json");
+        }
+    }
+
     /// A button or a box was clicked.
     pub fn clicked(&mut self, id: i32) -> Next {
         if self.job.is_some() {
@@ -148,6 +180,10 @@ impl Ask {
         if let Some(b) = usize::try_from(id - BOX).ok().and_then(|i| self.page.boxes.get_mut(i)) {
             b.on = !b.on;
             return Next::Stay;
+        }
+        if self.kind == Kind::Game && matches!(id, BUTTON_NOT | BUTTON_DO) {
+            self.keep_asking();
+            return if id == BUTTON_DO { Next::Connect } else { Next::Close };
         }
         match (id, self.kind) {
             (BUTTON_CLOSE, _) | (BUTTON_NOT, Kind::Remove | Kind::Update | Kind::Told) => Next::Close,
@@ -172,7 +208,7 @@ impl Ask {
         self.page.busy = match self.kind {
             Kind::Install => "Installing",
             Kind::Update => "Fetching the new version",
-            Kind::Remove | Kind::Told => "Removing",
+            Kind::Remove | Kind::Told | Kind::Game => "Removing",
         }
         .to_string();
         let on = |i: usize| self.page.boxes.get(i).is_some_and(|b| b.on);
@@ -187,6 +223,7 @@ impl Ask {
                     end_the_old_one(&s);
                     Ok(Done::Installed)
                 }
+                Kind::Game => Err("Nothing to do.".to_string()),
                 Kind::Remove | Kind::Told => {
                     if !background::stop(&s.waiting) {
                         return Err("The Vigil beside the clock does not end. Quit it there and try again.".to_string());
@@ -335,6 +372,7 @@ pub fn samples() -> Vec<(&'static str, Page)> {
             "page-replace-failed",
             Page { problem: locked.into(), ..page(Ask::at_start(&setting, &Installed::Older("1.0-dev.36".into()))) },
         ),
+        ("page-ask-first", Ask::about(&setting, &flow::Found { pid: 1, name: "Lunar Client 1.21.11".into() }).page),
         ("page-remove", Ask::removing(&setting).page),
         ("page-removed", removed(&user.join("Vigil"), true, &[])),
         ("page-removed-in-use", removed(&user.join("Vigil"), true, &[user.join(r"Vigil\runtime")])),
@@ -410,6 +448,28 @@ mod tests {
             let again = Ask::at_start(&s, &Installed::Older("1".into())).unwrap();
             assert_eq!(again.page.boxes[1].on, looks);
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn whether_to_connect_to_a_game() {
+        let (root, s) = setting("game");
+        let game = flow::Found { pid: 7, name: "Minecraft 26.4.1".into() };
+        update::Memory { asks: true, looks: true, told: "2".into(), ..update::Memory::default() }
+            .write(&s.places.data)
+            .unwrap();
+        let mut ask = Ask::about(&s, &game);
+        assert_eq!(ask.page.headline, "Minecraft 26.4.1 is open");
+        assert!(ask.is_about_a_game() && ask.poll() == Next::Stay);
+        assert_eq!(ask.clicked(BUTTON_NOT), Next::Close);
+        assert_eq!(ask.clicked(BUTTON_CLOSE), Next::Close);
+        assert_eq!(ask.clicked(BUTTON_DO), Next::Connect);
+        assert!(update::Memory::read(&s.places.data).asks);
+        assert_eq!(ask.clicked(BOX), Next::Stay);
+        assert!(update::Memory::read(&s.places.data).asks, "only with an answer");
+        assert_eq!(ask.clicked(BUTTON_DO), Next::Connect);
+        let memory = update::Memory::read(&s.places.data);
+        assert!(!memory.asks && memory.looks && memory.told == "2", "the rest stays as it was");
         std::fs::remove_dir_all(root).unwrap();
     }
 

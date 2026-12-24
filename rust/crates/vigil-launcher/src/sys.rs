@@ -446,6 +446,7 @@ const WS_MINIMIZEBOX: u32 = 0x0002_0000;
 const WS_EX_APPWINDOW: u32 = 0x0004_0000;
 const SPI_GETWORKAREA: u32 = 0x0030;
 const SW_SHOW: i32 = 5;
+const SW_SHOWNOACTIVATE: i32 = 4;
 const SW_SHOWNORMAL: i32 = 1;
 const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: Handle = -4;
 const PFD_DRAW_TO_WINDOW: u32 = 0x4;
@@ -535,6 +536,7 @@ unsafe extern "system" {
     pub safe fn DefWindowProcW(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isize;
     pub safe fn ShowWindow(hwnd: Handle, cmd: i32) -> i32;
     pub safe fn SetForegroundWindow(hwnd: Handle) -> i32;
+    pub safe fn AllowSetForegroundWindow(pid: u32) -> i32;
     safe fn SetWindowPos(hwnd: Handle, after: Handle, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
     fn PeekMessageW(msg: *mut Msg, hwnd: Handle, min: u32, max: u32, remove: u32) -> i32;
     fn TranslateMessage(msg: *const Msg) -> i32;
@@ -691,6 +693,11 @@ pub fn dwm_set_u32(hwnd: Handle, attr: u32, value: u32) {
 
 pub fn show(hwnd: Handle) {
     ShowWindow(hwnd, SW_SHOW);
+}
+
+/// Shows the window without giving it the keyboard.
+pub fn show_quietly(hwnd: Handle) {
+    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
 }
 
 /// Puts the window above the others, a borderless fullscreen game too, and leaves the keyboard where it is. Windows
