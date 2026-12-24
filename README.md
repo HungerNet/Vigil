@@ -11,6 +11,15 @@ the measured values, the limits they were compared against and the reasoning tha
 
 ## Use
 
+There are two versions, always in the same release with the same number. Both hold the same Vigil; take one of them:
+
+| | For | |
+|---|---|---|
+| **Vigil injection** | Windows, with or without a mod loader; the only one for Lunar Client and Vanilla | `Vigil-<version>.exe` |
+| **Vigil mod** | Fabric, NeoForge and Forge 1.8.9 on Windows | `Vigil-Mod-<version>.jar` |
+
+### Vigil injection
+
 1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
@@ -19,7 +28,18 @@ the measured values, the limits they were compared against and the reasoning tha
    loading a second one.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
-Installing copies the one file to `%LOCALAPPDATA%\Programs\Vigil`; it needs no administrator rights, and Windows' list of
+### Vigil mod
+
+1. Download **`Vigil-Mod-<version>.jar`** from the latest release and put it into the game's folder `mods`. It needs no other mod, also not
+   Fabric API.
+2. Start the game. Vigil is there: press **Right Shift** or type `/vigil`.
+3. For a new version, put the new file there and take the old one out. The mod does not look for new versions.
+
+Settings and records are the same ones, whichever way Vigil comes into the game. With both, Vigil runs once: whoever is there first stays.
+
+### Where things are
+
+Installing Vigil injection copies the one file to `%LOCALAPPDATA%\Programs\Vigil`; it needs no administrator rights, and Windows' list of
 apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (Settings → Data opens it).
 
 | In game | |

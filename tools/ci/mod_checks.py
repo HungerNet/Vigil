@@ -3,6 +3,7 @@
 
   python mod_checks.py file  --dll Vigil.dll --work DIR
   python mod_checks.py loads --dll Vigil.dll --work DIR [--java java.exe]
+  python mod_checks.py made  --mod Vigil-mod.jar --version VERSION --runtime SHA256
 
 file    made twice it is the same; what is in it, and nothing else; each loader's description names Vigil, this version, the
         right versions of Minecraft and a class that is there; Java 8's bytecode; the library is the one of this build.
@@ -14,6 +15,7 @@ loads   a Java program starts the mod as a loader does, with a private data fold
           alone    Vigil itself without a Minecraft: it gives up after 45 s, says so in its log and in its claim, opens no
                    window, and the program goes on
         Needs a JDK (11 or newer); without one it ends with 77. Takes about 50 s.
+made    a finished mod's file, before it is published: whole, of this version, and with the library that Vigil.exe holds.
 """
 from __future__ import annotations
 
@@ -272,14 +274,30 @@ def find_java(given: str | None) -> str | None:
     return None
 
 
+def made(mod: Path, version: str, runtime: str) -> int:
+    with zipfile.ZipFile(mod) as jar:
+        check(jar.testzip() is None and set(jar.namelist()) == FILES, "the file is whole")
+        check(hashlib.sha256(jar.read(LIBRARY)).hexdigest() == runtime.lower(), "its library is the one in Vigil.exe")
+        named = {json.loads(jar.read("fabric.mod.json"))["version"], json.loads(jar.read("mcmod.info"))[0]["version"],
+                 tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode())["mods"][0]["version"]}
+        check(named == {version}, f"its version: {', '.join(sorted(named))}")
+    return 1 if wrong else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["file", "loads"])
-    ap.add_argument("--dll", type=Path, required=True)
-    ap.add_argument("--work", type=Path, required=True)
-    ap.add_argument("--java")
+    ap.add_argument("what", choices=["file", "loads", "made"])
+    for name in ("--dll", "--work", "--mod"):
+        ap.add_argument(name, type=Path)
+    for name in ("--java", "--version", "--runtime"):
+        ap.add_argument(name)
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    needs = ("mod", "version", "runtime") if a.what == "made" else ("dll", "work")
+    if missing := [f"--{n}" for n in needs if getattr(a, n) is None]:
+        ap.error(f"{a.what} needs {', '.join(missing)}")
+    if a.what == "made":
+        return made(a.mod, a.version, a.runtime)
     work = a.work.resolve()
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)

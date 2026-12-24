@@ -1,10 +1,10 @@
-# Release — publishes Vigil-<version>.exe, only after the Validate workflow succeeded in this same
-# run, and only from the exact artifact Validate built and checked.
+# Release — publishes Vigil-<version>.exe and Vigil-Mod-<version>.jar, only after the Validate workflow succeeded in this same
+# run, and only from the exact files Validate built and checked.
 #
 #   validate   the full Validate workflow (workflow_call): lint, metadata, build, tests, self-check
 #   gate       decides whether to publish: version.yaml `run: true`, and the tag does not exist yet
 #              (a published version is never overwritten with different binaries)
-#   publish    re-verifies the downloaded artifact, names it, writes SHA256SUMS, signs the offer for installed
+#   publish    re-verifies the downloaded files, names them, writes SHA256SUMS, signs the offer for installed
 #              copies (Vigil.update) with the key of the environment "release", publishes, and checks what GitHub
 #              now serves
 #
@@ -72,6 +72,7 @@ jobs:
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       ASSET: ${{ needs.validate.outputs.asset }}
+      MOD: ${{ needs.validate.outputs.mod }}
     steps:
       - uses: actions/checkout@v4
 
@@ -98,10 +99,14 @@ jobs:
           $before = Get-Content ./validated/selfcheck.json -Raw | ConvertFrom-Json
           $after = Get-Content $report -Raw | ConvertFrom-Json
           if ($before.runtimeSha256 -ne $after.runtimeSha256 -or $after.exeVersion -ne $env:VERSION) { throw "Artifact changed after validation." }
+          python tools/ci/mod_checks.py made --mod ./validated/build/Release/Vigil-mod.jar --version $env:VERSION --runtime $after.runtimeSha256
+          if ($LASTEXITCODE -ne 0) { throw "The mod does not hold the library that Vigil.exe holds." }
           Copy-Item ./validated/build/Release/Vigil.exe $env:ASSET
+          Copy-Item ./validated/build/Release/Vigil-mod.jar $env:MOD
           $hash = (Get-FileHash $env:ASSET -Algorithm SHA256).Hash.ToLower()
+          $modHash = (Get-FileHash $env:MOD -Algorithm SHA256).Hash.ToLower()
           # LF: sha256sum -c would take a CR as part of the file name.
-          "$hash  $env:ASSET`n" | Set-Content -Encoding ascii -NoNewline SHA256SUMS
+          "$hash  $env:ASSET`n$modHash  $env:MOD`n" | Set-Content -Encoding ascii -NoNewline SHA256SUMS
           "SHA256=$hash" >> $env:GITHUB_ENV
           Get-Content SHA256SUMS
 
@@ -128,7 +133,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @($env:ASSET, 'SHA256SUMS', 'Vigil.update') | Where-Object { Test-Path $_ }
+          $files = @($env:ASSET, $env:MOD, 'SHA256SUMS', 'Vigil.update') | Where-Object { Test-Path $_ }
           gh release create `
             "${env:VERSION}" `
             @files `
@@ -143,11 +148,13 @@ jobs:
         run: |
           $rel = gh release view $env:VERSION --json assets | ConvertFrom-Json
           $names = $rel.assets | ForEach-Object { $_.name }
-          $wanted = @($env:ASSET, 'SHA256SUMS') + @('Vigil.update' | Where-Object { Test-Path $_ })
+          $wanted = @($env:ASSET, $env:MOD, 'SHA256SUMS') + @('Vigil.update' | Where-Object { Test-Path $_ })
           foreach ($want in $wanted) {
             if ($names -notcontains $want) { throw "Release is missing $want (has: $($names -join ', '))." }
           }
-          $exe = $rel.assets | Where-Object { $_.name -eq $env:ASSET }
-          if ($exe.size -ne (Get-Item $env:ASSET).Length) { throw "Published $env:ASSET has a different size." }
+          foreach ($file in $env:ASSET, $env:MOD) {
+            $there = $rel.assets | Where-Object { $_.name -eq $file }
+            if ($there.size -ne (Get-Item $file).Length) { throw "Published $file has a different size." }
+          }
           "### Published Vigil $env:VERSION" >> $env:GITHUB_STEP_SUMMARY
           "``$env:ASSET`` SHA-256 ``$env:SHA256``" >> $env:GITHUB_STEP_SUMMARY

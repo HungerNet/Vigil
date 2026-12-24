@@ -23,11 +23,11 @@ push to master
         ├─ Validate (validate.yml via workflow_call)
         │    lint ── metadata ── build (/WX, suites, golden replay, determinism, Rust gates,
         │                                frozen references, self-check, hash) ── complete
-        │                         └─ artifact "vigil-validated": Vigil.exe + selfcheck.json
+        │                         └─ artifact "vigil-validated": Vigil.exe + Vigil-mod.jar + selfcheck.json
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)
              download artifact → self-check again → same runtime hash and version
-             → Vigil-<version>.exe + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
+             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
 ```
 
 Pull requests and other branches run Validate only (read-only token). Releases are serialized
@@ -49,6 +49,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | `Vigil.exe` embedding a stale or foreign `Vigil.dll` | self-check (version + build ID of the embedded runtime) and SHA-256 of the embedded runtime == the DLL built in this run |
 | A binary not built from the released commit | build ID must start with the commit SHA |
 | Publishing something other than what was validated | publish downloads the validated artifact, re-runs the self-check, compares hash and version |
+| A mod with another library than `Vigil.exe` | `mod_checks.py made`, in Validate and again before publishing |
 | Overwriting a published version with different bytes | gate refuses an existing tag |
 | A release missing its files | `fail_on_unmatched_files` + post-publish asset check |
 | A changed release page or a stolen login putting another program on players' computers | installed copies take only what `Vigil.update` names, and it is signed with a key that only the environment `release` holds (§7) |
@@ -58,8 +59,9 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 
 | File | Purpose |
 |---|---|
-| `Vigil-<version>.exe` | The only file users run |
-| `SHA256SUMS` | `sha256  Vigil-<version>.exe`, verifiable with `Get-FileHash` or `sha256sum -c` |
+| `Vigil-<version>.exe` | **Vigil injection**: the only file that Windows players without a mod loader need |
+| `Vigil-Mod-<version>.jar` | **Vigil mod**: for the folder `mods` of Fabric, NeoForge or Forge 1.8.9 ([MOD.md](plans/MOD.md)). The same library, version and release |
+| `SHA256SUMS` | `sha256  name` of both, verifiable with `Get-FileHash` or `sha256sum -c` |
 | `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
 
 **Why `Vigil-1.0-dev.9.exe`** (PLAN.md §10.2): GitHub replaces spaces in asset names with dots

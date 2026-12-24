@@ -44,6 +44,11 @@ def asset_name(version):
     return f"Vigil-{version}.exe"
 
 
+def mod_asset_name(version):
+    # Installed copies look for `Vigil-<version>.exe` in SHA256SUMS; this one does not look like it (vigil-launcher, update.rs).
+    return f"Vigil-Mod-{version}.jar"
+
+
 def check_metadata(github_output):
     problems = []
 
@@ -70,9 +75,10 @@ def check_metadata(github_output):
                 f"run={run}\n"
                 f"tag={version}\n"
                 f"asset={asset_name(version)}\n"
+                f"mod={mod_asset_name(version)}\n"
             )
 
-    print(f"version {version}, run={run}, asset {asset_name(version)}")
+    print(f"version {version}, run={run}, assets {asset_name(version)}, {mod_asset_name(version)}")
     return problems
 
 def make_release_body():

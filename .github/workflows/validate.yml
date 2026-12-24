@@ -29,6 +29,9 @@ on:
       asset:
         description: Release file name (Vigil-<version>.exe)
         value: ${{ jobs.metadata.outputs.asset }}
+      mod:
+        description: Release file name of the mod (Vigil-Mod-<version>.jar)
+        value: ${{ jobs.metadata.outputs.mod }}
 
 permissions:
   contents: read
@@ -53,6 +56,7 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       run: ${{ steps.meta.outputs.run }}
       asset: ${{ steps.meta.outputs.asset }}
+      mod: ${{ steps.meta.outputs.mod }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -146,6 +150,8 @@ jobs:
           if ($r.runtimeSha256 -ne $dll) { throw "Vigil.exe embeds a different Vigil.dll than this build produced." }
           if ($r.exeVersion -ne '${{ needs.metadata.outputs.version }}') { throw "Vigil.exe reports $($r.exeVersion), version.yaml says ${{ needs.metadata.outputs.version }}." }
           if (-not $r.exeBuild.StartsWith($env:GITHUB_SHA.Substring(0, 10))) { throw "Build ID $($r.exeBuild) is not from commit $env:GITHUB_SHA." }
+          python tools/ci/mod_checks.py made --mod build/Release/Vigil-mod.jar --version $r.exeVersion --runtime $dll
+          if ($LASTEXITCODE -ne 0) { throw "The mod does not hold this build." }
 
       - name: Upload validated build
         uses: actions/upload-artifact@v4
@@ -153,6 +159,7 @@ jobs:
           name: vigil-validated
           path: |
             build/Release/Vigil.exe
+            build/Release/Vigil-mod.jar
             selfcheck.json
           if-no-files-found: error
           retention-days: 14
