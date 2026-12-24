@@ -85,10 +85,13 @@ To update, replace the file. To remove Vigil, delete it. On Linux, Vigil's setti
 
 ## Privacy
 
-No analytics, telemetry, usage tracking or automatic reports. The network is used only by the
+No analytics, telemetry, usage tracking or automatic reports. Players are looked up only by the
 denickers, only once you turn them on, and only for nicked players: the skin denicker asks Mojang's
 public profile service who owns a skin, and the number denicker (needs your own key) asks Bordic.
 Everything else stays on your computer.
+
+Once a day, Vigil gets the newest [list of what it works with](docs/COMPATIBILITY.md) from this project on GitHub, for the Status page. It sends
+nothing about you, and Settings → Data switches it off.
 
 An installed Vigil can look for a new version every few hours: it fetches one small file from this project's releases on GitHub
 and sends nothing about you. You are asked before, and the menu beside the clock switches it off. Vigil tells you of a new version

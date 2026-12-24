@@ -7,9 +7,10 @@
 #                  tests, the golden trace, and the engine, the services, the runtime, the interface and
 #                  the launcher against what the C++ code did on the same input, frozen before it was
 #                  removed; the Rust quality gates; self-check; embedded-runtime hash) ·
-#                  Linux (the library for it, its tests, the frozen recordings) · the Vigil mod's file ·
+#                  Linux and macOS (the library for each, its tests, the frozen recordings) · the Vigil mod's file ·
 #                  "Validation complete"
-#   Informational: the probe game (Vigil.dll in a real JVM), UI smoke renders, Java shim reproducibility
+#   Informational: the probe game (Vigil.dll in a real JVM), UI smoke renders, Java shim reproducibility;
+#                  the macOS tests on Apple silicon are a workflow of their own (apple-silicon.yml)
 #
 # See docs/RELEASE_PROCESS.md and docs/VALIDATION.md.
 name: Validate
@@ -46,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: actionlint
         run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
 
   metadata:
@@ -250,9 +251,79 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  mac:
+    name: macOS library and its tests
+    needs: metadata
+    # An Intel Mac: GitHub is often short of the others, and a job that gets no computer is cancelled. It builds for both processors;
+    # apple-silicon.yml runs the same tests on the other one.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      # As for Linux.
+      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll
+      # The oldest macOS for both processors.
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Rust toolchain (pinned by rust/rust-toolchain.toml)
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Tests
+        working-directory: rust
+        run: |
+          # shellcheck disable=SC2086
+          cargo test --release --no-fail-fast $CRATES --lib --test '*'
+      - name: The library for both processors, with this build's version
+        working-directory: rust
+        env:
+          VIGIL_VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          VIGIL_BUILD_ID="${GITHUB_SHA:0:10}.$(date -u +%Y%m%d%H%M%S)"
+          export VIGIL_BUILD_ID
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release -p vigil-dll --target "$target"; done
+          mkdir -p "$GITHUB_WORKSPACE/library/symbols"
+          cd "$GITHUB_WORKSPACE/library"
+          lipo -create -output symbols/libvigil.dylib "$GITHUB_WORKSPACE"/rust/target/{aarch64,x86_64}-apple-darwin/release/libvigil_dll.dylib
+          strip -x -o libvigil.dylib symbols/libvigil.dylib
+          install_name_tool -id libVigil-mod.dylib libvigil.dylib
+          # Signed by nobody: Apple's processors load nothing that has no signature at all.
+          codesign --force --sign - libvigil.dylib
+          codesign --verify --strict libvigil.dylib
+          for processor in arm64 x86_64; do
+            lipo -thin "$processor" -output "$RUNNER_TEMP/one.dylib" libvigil.dylib
+            grep -qaF "$VIGIL_BUILD_ID" "$RUNNER_TEMP/one.dylib" || { echo "$processor: no build ID."; exit 1; }
+            nm -gU "$RUNNER_TEMP/one.dylib" | grep -q ' T _JNI_OnLoad$' || { echo "$processor: no JNI_OnLoad."; exit 1; }
+            others=$(otool -L "$RUNNER_TEMP/one.dylib" | tail -n +2 | grep -v -e libVigil-mod -e /usr/lib/ -e /System/Library/ || true)
+            test -z "$others" || { echo "$processor asks for: $others"; exit 1; }
+          done
+      - name: A Java that starts it
+        run: python3 tools/ci/mod_checks.py loads --dylib library/libvigil.dylib --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
+      - name: The frozen recordings of 1.8.9 replay without a difference
+        run: |
+          (cd rust && cargo build --release -p vigil-runtime --bin vigil-runtime-harness)
+          python3 tools/ci/runtime_parity.py replay --harness rust/target/release/vigil-runtime-harness --work "$RUNNER_TEMP/reference"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vigil-mac
+          path: library/libvigil.dylib
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vigil-mac-symbols
+          path: library/symbols/libvigil.dylib
+          if-no-files-found: error
+          retention-days: 90
+
   mod:
     name: Vigil mod
-    needs: [metadata, build, linux]
+    needs: [metadata, build, linux, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -269,11 +340,15 @@ jobs:
         with:
           name: vigil-linux
           path: linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: vigil-mac
+          path: mac
       - name: The mod's file, with the library for each system
-        run: python3 tools/make_mod.py --dll windows/Release/Vigil.dll --so linux/libvigil.so --out "${{ needs.metadata.outputs.mod_asset }}"
+        run: python3 tools/make_mod.py --dll windows/Release/Vigil.dll --so linux/libvigil.so --dylib mac/libvigil.dylib --out "${{ needs.metadata.outputs.mod_asset }}"
       - name: What is in it, and a Java that starts it
         run: |
-          python3 tools/ci/mod_checks.py file --dll windows/Release/Vigil.dll --so linux/libvigil.so --work "$RUNNER_TEMP/file"
+          python3 tools/ci/mod_checks.py file --dll windows/Release/Vigil.dll --so linux/libvigil.so --dylib mac/libvigil.dylib --work "$RUNNER_TEMP/file"
           python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
       - uses: actions/upload-artifact@v4
         with:
@@ -369,15 +444,16 @@ jobs:
     name: Validation complete
     # One status to require in branch protection: every required job succeeded.
     if: always()
-    needs: [lint, metadata, build, linux, mod]
+    needs: [lint, metadata, build, linux, mac, mod]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Required checks
         run: |
-          echo "lint=${{ needs.lint.result }} metadata=${{ needs.metadata.result }} build=${{ needs.build.result }} linux=${{ needs.linux.result }} mod=${{ needs.mod.result }}"
+          echo "lint=${{ needs.lint.result }} metadata=${{ needs.metadata.result }} build=${{ needs.build.result }} linux=${{ needs.linux.result }} mac=${{ needs.mac.result }} mod=${{ needs.mod.result }}"
           test "${{ needs.lint.result }}" = success
           test "${{ needs.metadata.result }}" = success
           test "${{ needs.build.result }}" = success
           test "${{ needs.linux.result }}" = success
+          test "${{ needs.mac.result }}" = success
           test "${{ needs.mod.result }}" = success

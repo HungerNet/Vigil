@@ -1,7 +1,7 @@
 # Vigil roadmap: after the Rust migration
 
 What comes after [RUST_PLAN.md](RUST_PLAN.md) (P1 to P10), in which order and why. Written 2026-12-22, while 1.0-dev.36 is being
-tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a plan of its own before its code.
+tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a plan of its own before its code. What follows after it: [FUTURE_ROADMAP.md](FUTURE_ROADMAP.md).
 
 ## 1. Goals
 
@@ -55,17 +55,17 @@ What follows from it:
 
 ## 4. Steps
 
-| # | Step | Needs | Can start |
+| # | Step | Needs | Where it is |
 |---|---|---|---|
-| 1 | Drawing without old OpenGL | — | 1.0-dev.39 |
+| 1 | Drawing without old OpenGL | — | 1.0-dev.39; drawing by the game itself, for Vulkan: 1.0-dev.43 |
 | 2 | First start and interface | — | 1.0-dev.39 |
-| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key |
-| 4 | Reorganization and clean-up | 1.0-dev.39 and 1.0-dev.40 tried by a person | after step 5: while a fix of a released version may be needed, no file moves |
+| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; to be tried by a person (L35); it tells of new versions, and replacing itself waits for a key. Next: [asking before it connects](docs/plans/ASK_FIRST.md) |
+| 4 | Reorganization and clean-up | 1.0-dev.42 to .45 tried by a person | while a fix of a released version may be needed, no file moves |
 | 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40 |
-| 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | after 5; plays in GitHub's real-game test |
-| 7 | The Vigil mod | 6 | after 6 |
-| 8 | 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 | 6 | after 6 |
-| 9 | Linux, then macOS | 7, 8 | after 26.4 works on Windows |
+| 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | 1.0-dev.42; open: a match on Hypixel (L39), then the limits of its checks |
+| 7 | The Vigil mod | 6 | 1.0-dev.44, on GitHub; open: a match with it (L41), and Modrinth |
+| 8 | 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 | 6 | 1.0-dev.43; a match was played in 26.4.1 (L40) |
+| 9 | Linux, then macOS | 7, 8 | Linux: 1.0-dev.44, for 26.1.2 and later, tried by GitHub's computers only. macOS: on `next`; needs a person with a Mac |
 
 ### Step 1: drawing
 
@@ -137,6 +137,8 @@ out of sight, and connects to the next game too.
 
 ### Step 4: reorganization and clean-up
 
+In parts, with their order and proof: [docs/plans/REORGANIZATION.md](docs/plans/REORGANIZATION.md). In short:
+
 * `vigil-ffi` goes: 5 300 lines (with its tests) that pass Rust values to Rust through C shapes. The frozen tapes hold every call
   across it, so new ones are recorded from the version before, and both are compared.
 * One wording of suspicion instead of two; one line-ending style; the finished plans and reports into `docs/history`.
@@ -183,13 +185,13 @@ Adding a version is then: its name table (made by a tool from Mojang's files), i
 The first modern version: new combat and movement, modern OpenGL, GLFW, Java 21, and the name tables of §2. Order: Vanilla, Fabric,
 NeoForge, Lunar Client. Checks start as "Trial".
 
-**Begun** (branch `next-1.21.11`): everything Vigil needs was found in the game's file, and the table of names is made.
+**Released** in 1.0-dev.42. It plays in GitHub's real-game test with every loader, and in Lunar Client 1.21.11 with and without its Fabric.
 Plan: [MC_1_21_11.md](docs/plans/MC_1_21_11.md).
 
 ### Step 7: the Vigil mod
 
-See §5 for what it is and why. One file for Fabric, NeoForge and Forge with the same library in it: written, on branch `next-mod`; the real
-games are next ([MOD.md](docs/plans/MOD.md)).
+See §5 for what it is and why. One file for Fabric, NeoForge and Forge with the same library in it: **released** in 1.0-dev.44, beside the
+injection in the same release of GitHub ([MOD.md](docs/plans/MOD.md)).
 
 ### Step 8: the 26 versions
 
@@ -200,8 +202,7 @@ games are next ([MOD.md](docs/plans/MOD.md)).
 | 3 | 26.3 | SDL 3: window and input |
 | 4 | 26.4, 26.4.1 | Vulkan; what is on the screen moved to other classes |
 
-**Begun** (branch `next-26`): what is read and done in all five is written, and so is the third back end, which hands
-Vigil's picture to the game's own renderer (step 1). Not yet tried in the real game. Plan: [MC_26.md](docs/plans/MC_26.md).
+**Released** in 1.0-dev.43: all five, with a third back end that hands Vigil's picture to the game's own renderer (step 1). Plan: [MC_26.md](docs/plans/MC_26.md).
 
 **How much support.** Seven versions, four clients and three systems are more combinations than anyone can play through. So two levels:
 **tested** (played live for each release: 1.8.9, 1.21.11 and the newest 26) and **should work** (the automatic checks pass, nobody played it).

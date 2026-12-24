@@ -17,6 +17,11 @@ com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang
   getGuiScaledWidth ()I getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth
   getHeight ()I getHeight getHeight getHeight getHeight getHeight
   getWidth ()I getWidth getWidth getWidth getWidth getWidth
+com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType
+com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes
+  IBEAM Lcom/mojang/blaze3d/platform/cursor/CursorType; IBEAM IBEAM IBEAM IBEAM IBEAM
+  POINTING_HAND Lcom/mojang/blaze3d/platform/cursor/CursorType; POINTING_HAND POINTING_HAND POINTING_HAND POINTING_HAND POINTING_HAND
+  RESIZE_EW Lcom/mojang/blaze3d/platform/cursor/CursorType; RESIZE_EW RESIZE_EW RESIZE_EW RESIZE_EW RESIZE_EW
 com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder
   writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;IIIIII)V - writeToTexture writeToTexture writeToTexture writeToTexture
   writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V writeToTexture - - - -
@@ -94,6 +99,7 @@ net/minecraft/client/gui/GuiGraphics net/minecraft/client/gui/GuiGraphicsExtract
   blurBeforeThisStratum ()V blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum
   guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState; guiRenderState guiRenderState guiRenderState guiRenderState guiRenderState
   nextStratum ()V nextStratum nextStratum nextStratum nextStratum nextStratum
+  requestCursor (Lcom/mojang/blaze3d/platform/cursor/CursorType;)V requestCursor requestCursor requestCursor requestCursor requestCursor
 net/minecraft/client/gui/Hud - net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud
   getChat ()Lnet/minecraft/client/gui/components/ChatComponent; - getChat getChat getChat getChat
 net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent
@@ -129,6 +135,7 @@ net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/Cha
 net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
   extractBackground (Lnet/minecraft/client/gui/GuiGraphics;)V - - - extractBackground extractBackground
+  getTitle ()Lnet/minecraft/network/chat/Component; getTitle getTitle getTitle getTitle getTitle
   isPauseScreen ()Z isPauseScreen isPauseScreen isPauseScreen isPauseScreen isPauseScreen
   removed ()V removed removed removed removed removed
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractRenderState extractRenderState extractRenderState - -
@@ -137,7 +144,10 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft
   getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget; - - - getHoveredSlot getHoveredSlot
   getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; getMenu getMenu getMenu getMenu getMenu
   hoveredSlot Lnet/minecraft/world/inventory/Slot; hoveredSlot hoveredSlot hoveredSlot - -
+  slotClicked (Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ClickType;)V - - - slotClicked slotClicked
+  slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V slotClicked slotClicked slotClicked - -
 net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen
+  <init> (Lnet/minecraft/world/inventory/ChestMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
 net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent
   codepoint ()I codepoint codepoint codepoint codepoint codepoint
 net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent
@@ -337,13 +347,16 @@ net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/a
   SCALE Lnet/minecraft/core/Holder; SCALE SCALE SCALE SCALE SCALE
   SNEAKING_SPEED Lnet/minecraft/core/Holder; SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED
   STEP_HEIGHT Lnet/minecraft/core/Holder; STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT
+net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory
 net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player
   getGameProfile ()Lcom/mojang/authlib/GameProfile; getGameProfile getGameProfile getGameProfile getGameProfile getGameProfile
+  getInventory ()Lnet/minecraft/world/entity/player/Inventory; getInventory getInventory getInventory getInventory getInventory
 net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin
   body ()Lnet/minecraft/core/ClientAsset$Texture; body body body body body
 net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu net/minecraft/world/inventory/AbstractContainerMenu
   containerId I containerId containerId containerId containerId containerId
   slots Lnet/minecraft/core/NonNullList; slots slots slots slots slots
+net/minecraft/world/inventory/ChestMenu net/minecraft/world/inventory/ChestMenu net/minecraft/world/inventory/ChestMenu net/minecraft/world/inventory/ChestMenu net/minecraft/world/inventory/ChestMenu net/minecraft/world/inventory/ChestMenu
 net/minecraft/world/inventory/ClickType net/minecraft/world/inventory/ContainerInput net/minecraft/world/inventory/ContainerInput net/minecraft/world/inventory/ContainerInput net/minecraft/world/inventory/ContainerInput net/minecraft/world/inventory/ContainerInput
   CLONE Lnet/minecraft/world/inventory/ClickType; CLONE CLONE CLONE CLONE CLONE
 net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot net/minecraft/world/inventory/Slot

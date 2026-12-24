@@ -10,6 +10,8 @@ use vigil_testgen::sim::FrameWorld;
 pub struct World {
     pub engine: Engine,
     pub frames: FrameWorld,
+    /// The engine sees one tick of so many, as on a computer that is too slow.
+    pub sees_one_in: i64,
 }
 
 impl Default for World {
@@ -37,11 +39,14 @@ impl World {
         let frames = FrameWorld::new();
         let mut engine = Engine::new();
         engine.reset_session(frames.tick as f64 * 50.0);
-        World { engine, frames }
+        World { engine, frames, sees_one_in: 1 }
     }
 
     pub fn frame(&mut self) {
         let w = self.frames.frame();
+        if w.tick % self.sees_one_in != 0 {
+            return;
+        }
         super::feed_frame(&vigil_formats::trace::frame_line(&w)); // test parity (common::Expect)
         self.engine.on_frame(&w);
     }

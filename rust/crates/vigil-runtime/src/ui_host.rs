@@ -6,6 +6,7 @@ use crate::services::ServicesDriver;
 use crate::{log, utilities};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use vigil_app::compatibility::{Loader, Place};
 use vigil_app::host::{ActivityKind, FaceTexture, RuntimeStatus, TraceInfo};
 use vigil_app::wire::{Reader, Writer};
 use vigil_services::service::Profile;
@@ -186,9 +187,10 @@ pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
             w.u64(u64::from(v.abi));
             let i = &st.interface;
             w.bytes(i.mode.as_bytes()).bytes(i.reason.as_bytes()).u64(i.frames).f64(i.avg_micros).f64(i.peak_micros);
-            // Only another game than Lunar Client is named: in Lunar Client the answer is the one that recordings hold.
-            if let Some(game) = &st.other_game {
-                w.bytes(game.as_bytes());
+            // Nothing is said about where Vigil always ran: so the answer there is the one that recordings hold.
+            if st.place != Place::default() {
+                let loader = Loader::ALL.iter().position(|l| *l == st.place.loader).unwrap_or(0);
+                w.bool(st.place.by_mod).bool(st.place.lunar).i32(loader as i32).bytes(st.place.minecraft.as_bytes());
             }
         }
         11 => {

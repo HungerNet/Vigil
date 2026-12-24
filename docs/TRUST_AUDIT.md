@@ -19,6 +19,7 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Copies its program to `%LOCALAPPDATA%\Programs\Vigil`, if the user installs it | One place, an entry in the Start menu and in Windows' list of apps | Yes — "Only this time" installs nothing |
 | Replaces its program with a downloaded one | Updates | Yes — asked before the first look and again before each update. Only a version that is newer, signed with Vigil's key and passes its own self-check is taken ([INSTALLING.md](plans/INSTALLING.md) I8–I11). A build without a key has no such function |
 | HTTPS requests (identity tools; the look for a new version) | Denickers | Yes — off by default (since 1.0-dev.37 the skin denicker too): the skin denicker asks Mojang, the number denicker Bordic; only for nicked players |
+| HTTPS request for `compatibility.json` (since 1.0-dev.46), kept in the data folder | What Status says about how far Vigil was tried in this game can change without a release | Yes — on by default, because it sends nothing but the request: once a day, one fixed address of this project on GitHub, not before the introduction, which has the switch. What comes is only shown; nothing in Vigil depends on it |
 
 ## Changes made in this pass
 
@@ -33,7 +34,7 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Success reporting | Message box as soon as `LoadLibrary` returned | Named event signaled by the DLL after its first rendered frame; failures signaled the same way | No OS popups; honest status |
 | Elevation | Unspecified | Application manifest: `asInvoker`, DPI-aware, Windows 10/11 | Never asks for administrator rights |
 | Metadata | Version info on both binaries | Full VERSIONINFO (company, product, description, original filename) on `Vigil.exe` and `Vigil.dll`, generated from `version.yaml` | Reputation systems can identify the product consistently |
-| Network | None | WinHTTP (a Windows component), HTTPS only, three documented endpoints (Mojang, Bordic, this project's releases on GitHub), generic user agent, no cookies | No bundled network stack; traffic is explainable |
+| Network | None | WinHTTP (a Windows component), HTTPS only, four documented endpoints (Mojang, Bordic, this project's releases and its `compatibility.json` on GitHub), generic user agent, no cookies | No bundled network stack; traffic is explainable |
 | Logs | `vigil/logs` beside the DLL | `%LOCALAPPDATA%\Vigil\logs`, readable text | Every action is inspectable |
 | Release | Zip | `Vigil.exe` + published SHA-256 | Users can verify what they downloaded |
 

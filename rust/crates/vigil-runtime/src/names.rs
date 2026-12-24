@@ -14,12 +14,14 @@
 //! A scrambled name is looked up in the class that *declares* the member. `Entity.entityId` is `c`, and so is another field of its subclass
 //! `EntityCreeper`: whoever asks the subclass for `c` gets the wrong one.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use vigil_app::compatibility::{Loader, Place};
 use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
+use vigil_jni::record;
 
 const TABLE: &str = include_str!("names/1.8.9.txt");
 const TABLE_1_21_11: &str = include_str!("names/1.21.11.txt");
@@ -62,7 +64,7 @@ impl Naming {
         Naming::Mojang2641,
     ];
     /// The versions whose running game has the names that Mojang gave, with every loader.
-    const READABLE: [Naming; 6] = [
+    pub(crate) const READABLE: [Naming; 6] = [
         Naming::NeoForge12111,
         Naming::Mojang2612,
         Naming::Mojang262,
@@ -156,11 +158,32 @@ pub fn note_title(title: &[u8]) {
     LUNAR.store(title.starts_with(b"Lunar Client"), Ordering::Relaxed);
 }
 
-/// The game, for the user; None: Lunar Client 1.8.9.
-pub fn game_for_the_user() -> Option<String> {
-    let game = other_game()?;
-    let lunar = LUNAR.load(Ordering::Relaxed) && is_modern();
-    Some(if lunar { format!("Lunar Client {}", self::game().version()) } else { game.into() })
+/// Whether the mod brought Vigil.
+static BY_MOD: AtomicBool = AtomicBool::new(false);
+/// Which of [`Loader::ALL`] is in the game.
+static LOADER: AtomicU8 = AtomicU8::new(0);
+
+pub fn note_mod(by_mod: bool) {
+    BY_MOD.store(by_mod, Ordering::Relaxed);
+}
+
+pub fn note_loader(loader: Loader) {
+    LOADER.store(loader as u8, Ordering::Relaxed);
+}
+
+/// Which Vigil this is and the game it is in, for the user. In 1.8.9 the names say whether that is Lunar Client. A tape has this answer, but not
+/// how the edition and the loader were found, nor when: while it is recorded or replayed, neither is said.
+pub fn place() -> Place {
+    let naming = naming();
+    let lunar = if is_modern() { LUNAR.load(Ordering::Relaxed) } else { naming == Naming::Readable };
+    let untold = record::active() || record::replaying();
+    let loader = match naming {
+        _ if untold => Loader::None,
+        Naming::Forge => Loader::Forge,
+        Naming::Fabric12111 => Loader::Fabric,
+        _ => Loader::ALL[usize::from(LOADER.load(Ordering::Relaxed))],
+    };
+    Place { by_mod: !untold && BY_MOD.load(Ordering::Relaxed), lunar, loader, minecraft: game().version().into() }
 }
 
 /// The game by its names; None: Lunar Client 1.8.9.
@@ -208,19 +231,24 @@ struct Names {
     naming: Naming,
     /// Vigil's name of a class → the game's.
     classes: HashMap<&'static str, &'static str>,
+    /// Classes that this version does not have, in Vigil's names.
+    absent: HashSet<&'static str>,
     /// (the game's name of the class that declares it, Vigil's name of the member) → each type, in Vigil's names, with the game's name.
     members: HashMap<(&'static str, &'static str), Vec<(&'static str, &'static str)>>,
 }
 
 impl Names {
     fn of(naming: Naming) -> Names {
-        let mut names = Names { naming, classes: HashMap::new(), members: HashMap::new() };
+        let mut names = Names { naming, classes: HashMap::new(), absent: HashSet::new(), members: HashMap::new() };
         let (table, of_class, of_member) = naming.table();
         let mut class = "";
         for line in table.lines().filter(|l| !l.starts_with('#')) {
             let words: Vec<&'static str> = line.split_whitespace().collect();
             if words.get(if line.starts_with(' ') { of_member } else { of_class }) == Some(&"-") {
                 // That version does not have it.
+                if !line.starts_with(' ') {
+                    names.absent.insert(words[0]);
+                }
             } else if line.starts_with(' ') {
                 names.members.entry((class, words[0])).or_default().push((words[1], words[of_member]));
             } else if !words.is_empty() {
@@ -237,12 +265,22 @@ impl Names {
 
     /// A field's or method's type with the game's names for the classes in it.
     fn kind(&self, kind: &str) -> String {
+        self.kind_with(kind, |class| self.class(class))
+    }
+
+    /// A class in one of Vigil's compiled ones. One that this version does not have is Java's `Object` there: a method with it is nobody's, and
+    /// whoever lists the methods (a mod, Java's own reflection) does not run into a class that is missing.
+    fn class_in_a_file<'a>(&self, name: &'a str) -> &'a str {
+        if self.absent.contains(name) { "java/lang/Object" } else { self.class(name) }
+    }
+
+    fn kind_with<'a>(&self, kind: &'a str, theirs: impl Fn(&'a str) -> &'a str) -> String {
         let (mut out, mut rest) = (String::with_capacity(kind.len()), kind);
         while let Some((before, (class, after))) = rest.split_once('L').and_then(|(b, r)| Some((b, r.split_once(';')?)))
         {
             out.push_str(before);
             out.push('L');
-            out.push_str(self.class(class));
+            out.push_str(theirs(class));
             out.push(';');
             rest = after;
         }
@@ -662,6 +700,7 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
         Some(Constant::Class(n)) => text(*n),
         _ => None,
     };
+    let kind_of = |kind: &str| names.kind_with(kind, |class| names.class_in_a_file(class));
     let member = |owner: &str, name: &str, kind: &str| names.member(names.class(owner), name, kind);
     let add = |pool: &mut Vec<Constant>, c: Constant| {
         let at = pool.iter().position(|p| *p == c).unwrap_or_else(|| {
@@ -674,7 +713,7 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
         match before[i] {
             Constant::Class(n) => {
                 let name = text(n)?;
-                let theirs = if name.starts_with('[') { names.kind(name) } else { names.class(name).to_owned() };
+                let theirs = if name.starts_with('[') { kind_of(name) } else { names.class_in_a_file(name).to_owned() };
                 pool[i] = Constant::Class(add(&mut pool, Constant::Text(theirs))?);
             }
             Constant::Member(tag, owner, at) => {
@@ -682,7 +721,7 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
                 let (name, kind) = (text(*n)?, text(*k)?);
                 let theirs = member(class(owner)?, name, kind).unwrap_or(name).to_owned();
                 let n = add(&mut pool, Constant::Text(theirs))?;
-                let k = add(&mut pool, Constant::Text(names.kind(kind)))?;
+                let k = add(&mut pool, Constant::Text(kind_of(kind)))?;
                 pool[i] = Constant::Member(tag, owner, add(&mut pool, Constant::NameAndType(n, k))?);
             }
             _ => {}
@@ -704,7 +743,7 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
             let (name, kind) = (text(r.u16()?)?, text(r.u16()?)?);
             let theirs = member(above, name, kind).unwrap_or(name).to_owned();
             body.extend_from_slice(&add(&mut pool, Constant::Text(theirs))?.to_be_bytes());
-            body.extend_from_slice(&add(&mut pool, Constant::Text(names.kind(kind)))?.to_be_bytes());
+            body.extend_from_slice(&add(&mut pool, Constant::Text(kind_of(kind)))?.to_be_bytes());
             let attributes = r.u16()?;
             body.extend_from_slice(&attributes.to_be_bytes());
             for _ in 0..attributes {
@@ -754,7 +793,7 @@ mod tests {
     use super::*;
     use crate::game::bytecode::{
         VIGIL_CHAT_SCREEN, VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN,
-        VIGIL_MODERN_SCREEN, VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHUTDOWN, VIGIL_TOASTS,
+        VIGIL_MODERN_SCREEN, VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHOP_SCREEN, VIGIL_SHUTDOWN, VIGIL_TOASTS,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeSet;
@@ -1095,7 +1134,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [249, 248, 253, 254, 254]);
+        assert_eq!(each.collect::<Vec<_>>(), [257, 256, 261, 262, 262]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
@@ -1147,6 +1186,23 @@ mod tests {
             );
         }
 
+        // The shop's chest: the method that every click of a place goes through, in the form that this version has.
+        for naming in Naming::READABLE[1..].iter().copied() {
+            let (_, uses, methods) = parts(&in_their_names(&Names::of(naming), VIGIL_SHOP_SCREEN).unwrap());
+            let widget = "net/minecraft/client/gui/components/inventory/SlotWidget";
+            let slot = if naming.game() < Game::V26_4 { "net/minecraft/world/inventory/Slot" } else { widget };
+            let click = format!("slotClicked (L{slot};IILnet/minecraft/world/inventory/ContainerInput;)V");
+            let chest = "net/minecraft/client/gui/screens/inventory/ContainerScreen";
+            assert!(methods.contains(&click), "{naming:?}: {methods:?}");
+            assert!(uses.contains(&format!("{chest}.{click}")), "{naming:?}: {uses:?}");
+            // Nothing in it is missing in this version, or listing its methods would fail (as a mod may do).
+            let widgets = methods.iter().chain(&uses).filter(|m| m.contains("SlotWidget")).count();
+            assert_eq!(widgets == 0, naming.game() < Game::V26_4, "{naming:?}: {methods:?} {uses:?}");
+            for heard in ["mouseClicked", "mouseReleased"] {
+                assert!(methods.iter().any(|m| m.starts_with(heard)), "{naming:?}: {methods:?}");
+            }
+        }
+
         // The screen that hears keys and the mouse: every method stands in for one of the game's, under its name.
         for naming in Naming::READABLE[1..].iter().copied() {
             let theirs = in_their_names(&Names::of(naming), VIGIL_INPUT_SCREEN);
@@ -1196,13 +1252,28 @@ mod tests {
             set(found);
             assert_eq!(settle(says).then(other_game).flatten(), then, "{found:?} {says}");
             assert!(then.is_none() || game().version() == says);
-            assert_eq!(game_for_the_user().as_deref(), other_game());
-            note_title(b"Lunar Client 1.21.11 (84735bf/canary)");
-            assert!(then.is_none() || game_for_the_user() == Some(format!("Lunar Client {says}")));
-            note_title(b"Minecraft 1.21.11");
+            if then.is_some() {
+                let fabric = found == Naming::Fabric12111;
+                note_loader(if fabric { Loader::None } else { Loader::NeoForge });
+                let with = if fabric { "Fabric" } else { "NeoForge" };
+                assert_eq!(place().game(), format!("Minecraft {says} with {with}"));
+                note_title(b"Lunar Client 1.21.11 (84735bf/canary)");
+                assert_eq!(place().game(), format!("Lunar Client {says} with {with}"));
+                note_title(b"Minecraft 1.21.11");
+                note_loader(Loader::None);
+            }
         }
         set(Naming::Readable);
         assert!(!settle("1.8.9") && !is_modern() && other_game().is_none());
+        assert_eq!(place(), Place::default(), "recordings know nothing else");
+        note_mod(true);
+        assert!(place().by_mod);
+        note_mod(false);
+        for (naming, name) in [(Naming::Vanilla, "Minecraft 1.8.9"), (Naming::Forge, "Minecraft 1.8.9 with Forge")] {
+            set(naming);
+            assert_eq!(place().game(), name);
+        }
+        set(Naming::Readable);
     }
 
     /// Java's, its libraries' and Vigil's own.
@@ -1212,8 +1283,8 @@ mod tests {
         "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString",
         // authlib's GameProfile
         "getId", "getProperties",
-        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
-        "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeChat", "nativeClientPump", "nativeInput", "nativeInstallRenderGlobal", "nativeShutdown",
+        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilShopScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
+        "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeChat", "nativeClientPump", "nativeInput", "nativeInstallRenderGlobal", "nativeShop", "nativeShutdown",
     ];
 
     /// The texts of a compiled class that something refers to: (its classes, "class.name type" of its uses, "name type" of its methods).

@@ -393,6 +393,19 @@ public final class Driver {
             case "drop" -> {
                 for (long end = System.nanoTime() + 2_000_000_000L; System.nanoTime() < end; ) Names.call(mc, "dropAllTasks");
             }
+            // Where a place of the open chest is in the window, in pixels; and what is on the cursor and in that place.
+            case "place" -> onClient(() -> {
+                Object chest = shown("screen"), window = Names.call(mc, "getWindow");
+                Object slot = ((List<?>) Names.get(Names.call(chest, "getMenu"), "slots")).get(Integer.parseInt(w[1]));
+                double unit = (Integer) Names.call(window, "getWidth") / (double) (Integer) Names.call(window, "getGuiScaledWidth");
+                int x = (Integer) Names.get(chest, "leftPos") + (Integer) Names.get(slot, "x") + 8;
+                int y = (Integer) Names.get(chest, "topPos") + (Integer) Names.get(slot, "y") + 8;
+                say("place " + (int) (x * unit) + " " + (int) (y * unit));
+            });
+            case "holds" -> onClient(() -> {
+                Object menu = Names.call(shown("screen"), "getMenu"), slot = ((List<?>) Names.get(menu, "slots")).get(Integer.parseInt(w[1]));
+                say("holds " + Names.call(Names.call(menu, "getCarried"), "getCount") + " and " + Names.call(Names.call(slot, "getItem"), "getCount"));
+            });
             case "suggest" -> onClient(() -> say("suggested: " + suggested(w[1])));
             case "slot" -> onClient(() -> Names.call(Names.call(field("player"), "getInventory"), "setSelectedSlot", Integer.parseInt(w[1])));
             case "bot" -> bot(w[1].split(" "));

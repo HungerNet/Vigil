@@ -25,6 +25,8 @@ final class Library {
     private static final String[][] LIBRARIES = {
         {"Windows", "amd64", "/vigil/windows-x64/Vigil.dll", "Vigil-mod.dll"},
         {"Linux", "amd64", "/vigil/linux-x64/libvigil.so", "libVigil-mod.so"},
+        {"Mac OS X", "aarch64", "/vigil/macos/libvigil.dylib", "libVigil-mod.dylib"},
+        {"Mac OS X", "x86_64", "/vigil/macos/libvigil.dylib", "libVigil-mod.dylib"},
     };
 
     private static boolean called;
@@ -83,6 +85,9 @@ final class Library {
         String given = System.getenv("VIGIL_DATA_DIR"), local = System.getenv("LOCALAPPDATA");
         if (given != null && !given.isEmpty()) {
             return Paths.get(given);
+        }
+        if (system.startsWith("Mac")) {
+            return Paths.get(System.getProperty("user.home"), "Library", "Application Support", "Vigil");
         }
         if (!system.startsWith("Windows")) {
             String named = System.getenv("XDG_DATA_HOME");

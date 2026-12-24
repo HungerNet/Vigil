@@ -16,6 +16,7 @@ use vigil_ui::widgets::{
 use crate::common::{
     HealthLevel, checks_running, compute_health, health_color, page_header, page_purpose, tick_cost_micros,
 };
+use crate::compatibility;
 use crate::host::{self, HostState, RuntimeStatus};
 use crate::records::crt_local_time;
 use crate::rows::format_setting_value;
@@ -172,12 +173,13 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
     ));
     line(&format!("Health: {} \u{2014} {}", hl.title, hl.detail));
     line("");
-    line("[Injection & hooks]");
+    line("[Game & hooks]");
     if rs.hosted {
         line(&format!(
-            "game {} ({}) \u{b7} uptime {} \u{b7} JVM attached {} \u{b7} client pump {}",
+            "{} in {} ({}) \u{b7} uptime {} \u{b7} JVM attached {} \u{b7} client pump {}",
+            rs.place.edition(),
             rs.game(),
-            rs.support(),
+            rs.tested().name,
             format_duration(rs.uptime_sec),
             yes_no(rs.jvm_attached),
             if rs.client_pump { format!("{}/s", format_number(rs.pumps_per_second, 0)) } else { "no".into() }
@@ -204,6 +206,7 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
             if rs.server.is_empty() { "none" } else { &rs.server },
             if rs.hypixel { " (Hypixel)" } else { "" }
         ));
+        line(&format!("compatibility ({}): {}", compatibility::current().updated(), rs.tested().in_full()));
     } else {
         line("preview (simulated)");
     }
@@ -397,7 +400,8 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     );
     let mut ry = c.y + 48.0;
     let (cx, cw) = (c.x + 20.0, c.w * 0.5 - 30.0);
-    ry = status_row(ui, cx, ry, cw, State::Info, "Version", &format!("{version} \u{b7} build {build}"));
+    let edition = if rs.hosted { rs.place.edition() } else { "Version" };
+    ry = status_row(ui, cx, ry, cw, State::Info, edition, &format!("{version} \u{b7} build {build}"));
     if rs.hosted && rs.bindings_total > 0 {
         let bs = if rs.bindings_missing > 0 { State::Warn } else { State::Ok };
         let v = format!(
@@ -710,7 +714,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             HealthLevel::Paused => "Monitoring is paused",
         };
         txt(ui, ty::HEADING, badge.r() + 18.0, hero.y + 22.0, title, t.text);
-        let mut sub = format!("{} \u{b7} version {version}", hl.detail);
+        let edition = if rs.hosted { rs.place.edition() } else { "version" };
+        let mut sub = format!("{} \u{b7} {edition} {version}", hl.detail);
         if rs.hosted {
             sub += &format!(" \u{b7} up {}", format_duration(rs.uptime_sec));
         } else {
@@ -760,7 +765,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     };
     {
         let ui = &mut *ctx.ui;
-        let inr = system_card(ui, place(0), Icon::Plug, "INJECTION & HOOKS");
+        let inr = system_card(ui, place(0), Icon::Plug, "GAME & HOOKS");
         let mut ry = inr.y;
         if !rs.hosted {
             ry = status_row(ui, inr.x, ry, inr.w, State::Info, "Preview harness", "simulated");
@@ -776,19 +781,21 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 0,
             );
         } else {
-            ry = status_row(
-                ui,
-                inr.x,
-                ry,
-                inr.w,
-                match (rs.jvm_attached, rs.tested()) {
-                    (false, _) => State::Warn,
-                    (true, true) => State::Ok,
-                    (true, false) => State::Info,
-                },
-                if rs.jvm_attached { rs.game() } else { "Game" },
-                if rs.jvm_attached { rs.support() } else { "not attached" },
-            );
+            if rs.jvm_attached {
+                let tested = rs.tested();
+                let state = if tested.broken {
+                    State::Warn
+                } else if tested.good {
+                    State::Ok
+                } else {
+                    State::Info
+                };
+                let row = Rect::new(inr.x, ry, inr.w, 20.0);
+                ui.tooltip(hash_id("status-compatibility"), &row, tested.in_full());
+                ry = status_row(ui, inr.x, ry, inr.w, state, &rs.place.game_in_short(), &tested.name);
+            } else {
+                ry = status_row(ui, inr.x, ry, inr.w, State::Warn, "Game", "not attached");
+            }
             ry = status_row(
                 ui,
                 inr.x,
@@ -1123,7 +1130,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.x,
             ry + 2.0,
             inr.w,
-            "No analytics or telemetry. The network is used only by the denickers above.",
+            "No analytics or telemetry. Online only for the above and the compatibility list.",
             t.text_faint,
             3.0,
             0,

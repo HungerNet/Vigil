@@ -5,6 +5,7 @@
 //! The typed accessors below decode the records; a record that cannot be read gives the default (the
 //! C++ `ui::Host` defaults: nothing hosted, no face, no identity profile).
 
+use crate::compatibility::{self, Loader, Place, Tested};
 use crate::wire::{Bad, Reader, Writer};
 
 /// The queries. A number keeps its meaning: the runtime tapes hold them (19 was the JNI shadow's).
@@ -240,23 +241,19 @@ pub struct RuntimeStatus {
     pub engine: EngineInfo,
     pub services: ServicesInfo,
     pub interface: InterfaceInfo,
-    /// The game Vigil is in, when it is not Lunar Client: the runtime says nothing about Lunar Client, as it always has.
-    pub other_game: Option<String>,
+    /// Which Vigil this is, and the game it is in.
+    pub place: Place,
 }
 
 impl RuntimeStatus {
     /// The game Vigil is in, for the user.
-    pub fn game(&self) -> &str {
-        self.other_game.as_deref().unwrap_or("Lunar Client")
+    pub fn game(&self) -> String {
+        self.place.game()
     }
 
-    /// How far Vigil was tried in that game: "tested" once a person has played whole matches in it (docs/plans/GAME_PROFILES.md, N7).
-    pub fn support(&self) -> &'static str {
-        if self.tested() { "tested" } else { "should work" }
-    }
-
-    pub fn tested(&self) -> bool {
-        self.other_game.as_deref().is_none_or(|game| ["Vanilla", "Forge", "Minecraft 26.4.1"].contains(&game))
+    /// How far this Vigil was tried in that game (docs/COMPATIBILITY.md).
+    pub fn tested(&self) -> Tested {
+        compatibility::current().about(&self.place, &self.runtime_version)
     }
 }
 
@@ -467,7 +464,10 @@ fn read_status(r: &mut Reader<'_>) -> Result<RuntimeStatus, Bad> {
         peak_micros: r.f64()?,
     };
     if !r.done() {
-        s.other_game = Some(r.string()?);
+        s.place = Place { by_mod: r.bool()?, lunar: r.bool()?, loader: Loader::None, minecraft: String::new() };
+        let loader = r.i32()?;
+        s.place.loader = *Loader::ALL.get(usize::try_from(loader).map_err(|_| Bad)?).ok_or(Bad)?;
+        s.place.minecraft = r.string()?;
     }
     Ok(s)
 }

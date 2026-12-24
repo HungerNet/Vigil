@@ -727,6 +727,7 @@ One match on Hypixel in Vanilla, Fabric or NeoForge 1.21.11, about ten minutes. 
 
 **Result:** open for Hypixel. On 2026-12-23 1.0-dev.45 ran in Lunar Client 1.21.11 (without Fabric, OpenGL, AMD), in a world of its own: named "Lunar Client 1.21.11", client pump 49 a second and again after leaving the world and joining it (the log says that the game threw Vigil's task away),
 no issues in Status, F11 both ways and Alt+F4 with the menu open, `/vigil` and its words suggested.
+The same in Lunar Client 1.21.11 **with** its Fabric (client pump 53 a second, F11 three times and Alt+F4 with the menu open).
 
 ### 6.21 Minecraft 26 (L40, docs/plans/MC_26.md)
 
@@ -742,6 +743,9 @@ As §6.20, in 26.4.1 if possible. What is new there and was not seen on a real g
 **Result:** 2026-12-23, 1.0-dev.43, 26.4.1 with Fabric and Vulkan, one full match on Hypixel: colours, sharpness, search field, highlight, resizing, Alt+F4
 and speed are right, and the evidence looked good. Two faults, corrected in 1.0-dev.45: with the menu open F11 worked only once, and a game whose window
 a mod had renamed was not found. **To try again there:** both of these.
+
+The same day 1.0-dev.45 ran in Lunar Client 26.3 (without Fabric, AMD), in a world of its own: named "Lunar Client 26.3", every class and member found,
+client pump 55 to 57 a second, no issues in Status, F11 four times and Alt+F4 with the menu open, typing in the search field, `/vigil` suggested and run.
 
 ### 6.22 The Vigil mod (L41, docs/plans/MOD.md)
 

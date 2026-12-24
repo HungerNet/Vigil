@@ -429,6 +429,7 @@ mod tests {
     use crate::services::ServicesDriver;
     use crate::ui_host::Host;
     use std::path::PathBuf;
+    use vigil_app::compatibility::{Loader, Place};
     use vigil_app::host::{FaceTexture, RuntimeStatus, TraceInfo};
 
     struct TestHost {
@@ -513,16 +514,20 @@ mod tests {
         }
         let mut pages = Pages(TestHost::new(Settings::new(b"test")));
         let lunar = RuntimeStatus { hosted: true, server: "mc.hypixel.net".into(), ..RuntimeStatus::default() };
-        let forge = RuntimeStatus { other_game: Some("Forge".into()), ..lunar.clone() };
-        let new = RuntimeStatus { other_game: Some("Minecraft 26.2".into()), ..lunar.clone() };
+        let place = |by_mod, loader, version: &str| Place { by_mod, lunar: false, loader, minecraft: version.into() };
+        let forge = RuntimeStatus { place: place(false, Loader::Forge, "1.8.9"), ..lunar.clone() };
+        let new = RuntimeStatus { place: place(true, Loader::Fabric, "26.2"), ..lunar.clone() };
         let mut answers = Vec::new();
-        for (status, game, support) in
-            [(lunar, "Lunar Client", "tested"), (forge, "Forge", "tested"), (new, "Minecraft 26.2", "should work")]
-        {
+        for (status, edition, game) in [
+            (lunar, "Vigil Inject", "Lunar Client 1.8.9"),
+            (forge, "Vigil Inject", "Minecraft 1.8.9 with Forge"),
+            (new, "Vigil Mod", "Minecraft 26.2 with Fabric"),
+        ] {
             pages.0.status = status.clone();
             let read = vigil_app::host::runtime_status(&mut pages);
             assert_eq!(read, status);
-            assert_eq!((read.game(), read.support()), (game, support));
+            assert_eq!((read.place.edition(), read.game().as_str()), (edition, game));
+            assert!(!read.tested().name.is_empty());
             answers.push(crate::ui_host::answer(&mut pages.0, vigil_app::host::Query::RuntimeStatus as u32, &[]));
         }
         assert!(answers[1].starts_with(&answers[0]) && answers[1].len() > answers[0].len());

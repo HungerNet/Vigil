@@ -1,0 +1,113 @@
+# After the current roadmap
+
+What comes once the steps of [ROADMAP.md](ROADMAP.md) are done. Agreed in outline on 2026-12-24. Nothing here is built yet, and each part gets a plan of its
+own before it is.
+
+| # | Part | Needs |
+|---|---|---|
+| 1 | Combat rules: Automatic, 1.8 or Modern | recorded matches (below) |
+| 2 | Vigil for every server; Hypixel as one server profile | 1 |
+| 3 | Better evidence for the checks there are | 1 |
+| 4 | New checks for modern combat | 1, 3 |
+| 5 | New checks for 1.8 combat | 3 |
+| 6 | No text is cut off without a way to read it | nothing; can come earlier |
+
+## 1. Combat rules
+
+How a fight is judged depends on the **server**, not on the version you play. Hypixel lets old and new versions play together, with 1.8's combat. So there
+are two sets of rules instead of one for each version of Minecraft, and a setting:
+
+> **Combat rules:** Automatic · 1.8 · Modern
+
+| | With 1.8's rules in a newer game | With modern rules |
+|---|---|---|
+| Reading the game, drawing, menus | as always in that version | as always |
+| Which checks run | 1.8's; none for maces, crystals and shields | modern ones; none that only fit 1.8, such as AutoClicker as it is |
+| Limits for reach, clicks and knockback | 1.8's | modern ones |
+| How players move | the more generous of both versions: nobody can see which one another player uses | the version's own |
+
+* **Automatic** knows Hypixel. Elsewhere it goes by whether the server has taken away the pause between attacks, which 1.8-style servers usually do by
+  a very high attack speed. **To be confirmed first**, in a recording from such a server.
+* Status says which rules are used and why.
+* The same mixture exists in 1.8.9 today: opponents there may use a newer version. So this part improves 1.8.9 as well.
+
+**Modern Hypixel stays, on trial.** In that mode the checks collect evidence and do not alert. Three to five recorded matches decide: if honest players stay
+clean, the checks are switched on; if not and it cannot be corrected, modern Hypixel is dropped. So far one match was played there (26.4.1), and it looked good.
+
+## 2. Every server
+
+* **Vigil itself** knows players, teams (from the scoreboard), fights and sessions. A session ends when you change the world or the server, where no match is known.
+* **A server profile** adds what one server has: how to tell a lobby, a match and its end; teams; chat; commands; extras. The first one is Hypixel's, with
+  everything there is today: match briefing, `/who`, `/wdr`, nicks and the denickers, party detectors, Fast Buy.
+* A page or setting that only works with a profile is shown only while it is active. No feature is lost.
+* "Run outside Hypixel" goes away: Vigil runs everywhere.
+* Which servers get a profile next is decided by what is played.
+
+To settle first: some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
+the server.
+
+## 3. Better evidence for the checks there are
+
+* **Who hit whom.** Since 1.19.4 the server says so with each hit. Vigil still works it out from positions and swings. Reading it helps Reach, KillAura and
+  Velocity, and gives several of the new checks their base. The largest gain here. (A server that is itself a 1.8 does not say it; what Hypixel sends to a newer
+  game is to be looked up in a recording.)
+* **Compared with the others.** Servers change knockback and speed. If everyone on a server is pushed half as far, nobody there is cheating. Velocity and Speed
+  get a second look: is this player different from the rest?
+* **Recorded positions counted by time, not by number.** Velocity went wrong with that on slow computers (found on 2026-12-24); this is corrected in the
+  current roadmap, and the others are looked through.
+* **AutoClicker** for modern combat: not clicks a second, but how exactly each hit falls on the end of the pause.
+* **NoSlow and FastEat** by the item's own times, which the modern game knows.
+* Recordings of honest play for each set of rules, replayed with every change.
+
+## 4. New checks for modern combat
+
+What another player's game can see decides what is possible: positions, turns and swings 20 times a second; what is held and worn; sounds, effects and hits.
+Not seen: keys, clicks and menus. A single event never says anything, because the network can put two actions into one tick. What counts is how often and
+how evenly it happens.
+
+| Group | Check | What gives it away | Risk of accusing honest players |
+|---|---|---|---|
+| Blatant | Fly, ElytraFly, Jesus, Spider, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
+| | FastEat, FastBow | done before the item's time is over | Low |
+| Totems | AutoTotem | the next totem is in the hand within a tick or two, every time | Low |
+| Crystals | Crystal Aura | placing and breaking within a tick or two, evenly, without looking there | Low to medium |
+| | Anchor Aura | the same with respawn anchors | Medium |
+| Mace | AutoMace | changes to the mace in the tick of the hit and back, at every fall | Medium |
+| | — Stun Slam | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
+| | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
+| Shields | Shield Drain | shields are disabled far faster than anyone could | Medium |
+| | AutoShield, instant axe swaps | the axe is there the moment a shield goes up, every time | Medium |
+| Elytra | Elytra swap | chestplate and elytra changed in one tick, again and again | Medium |
+| Aim | TriggerBot | each hit falls the same short time after the opponent is under the crosshair | **High**: turns arrive coarse and late. Evidence only |
+| | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
+| Spear | Lunge Swap | the swap always takes exactly as long | **High**: a legitimate technique. Evidence only, and only the evenness counts |
+
+Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.
+
+## 5. New checks for 1.8 combat
+
+| Check | What gives it away | Risk |
+|---|---|---|
+| Criticals | critical hits without having jumped | Low |
+| Breaking beds through blocks | a bed breaks while its cover stands and nobody looks at it | Low to medium |
+| Blink, FakeLag | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same |
+| Backtrack | hits on where the opponent was, more often than the connection explains | **High**. Evidence only |
+| AimAssist | as above | **High**. Evidence only |
+
+## 6. No text is cut off
+
+In many places a text that does not fit ends in "…", and nothing shows the rest: no tooltip, no second line. Everywhere, one of these:
+
+1. **It fits.** A shorter wording, a second line, or a column that takes the room its neighbor leaves over. This comes first.
+2. **A tooltip shows it in full** wherever a text can be of any length: names, notes, evidence, paths, server addresses. The function that shortens a text adds
+   the tooltip itself, so that no page can forget it. With the keyboard it appears when the row has the focus.
+3. **Notices on the game's screen** have no mouse: there the text has to fit.
+
+To find them: the page comparison draws every page in several sizes already. It then also lists each text that was shortened, with its page, and fails for one
+without a tooltip. That list, at the smallest window and the largest text, is the first step. Seen so far: "Movement attributes" on Status.
+
+## To decide when it begins
+
+1. Which servers besides Hypixel come first?
+2. Attribute swapping and Stun Slams by hand are allowed on some servers. Does a profile say what its server allows?
+3. Do Records and history stay one list for all servers, or one for each?

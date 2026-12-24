@@ -45,7 +45,9 @@ use vigil_jni::taps::{callback as cb, entry, platform as pop};
 /// The list of settings that this runtime declares. One more with every setting that is added; a tape without a number has the first.
 ///
 /// 2: `ui.toastSize`, `ui.hintsSeen`
-pub(crate) const SETTINGS: u32 = 2;
+///
+/// 3: `general.compatibility`
+pub(crate) const SETTINGS: u32 = 3;
 
 /// What the build that recorded a tape did differently from this one.
 #[derive(Clone, Copy, Debug)]

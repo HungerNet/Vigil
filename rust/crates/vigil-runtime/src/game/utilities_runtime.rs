@@ -6,9 +6,11 @@ use super::class_finder::find_class;
 use super::context::ContextDetector;
 use super::jvm::jstring_to_utf8;
 use super::mc::{
-    current_screen, print_chat, resolve_field, resolve_field_flex, resolve_instance_method, send_chat_message,
+    current_screen, display_screen, print_chat, resolve_field, resolve_field_flex, resolve_instance_method,
+    send_chat_message,
 };
-use super::modern::shop::Shop;
+use super::modern::input::from_the_game;
+use super::modern::shop::{self, Shop};
 use crate::registry::Settings;
 use crate::services::{ServicesCaller, client};
 use crate::utilities::{self, ActivityKind, LiveState};
@@ -37,6 +39,11 @@ pub struct FastBuyInput {
 }
 
 impl FastBuyInput {
+    /// Whether the Quick Buy page is open.
+    pub fn page_is_open(&self) -> bool {
+        self.quick_buy_open.load(Ordering::SeqCst)
+    }
+
     /// `UtilitiesRuntime::onMouse`: true to swallow the message. `fast_buy` is the setting's value.
     pub fn on_mouse(&self, fast_buy: bool, msg: u32) -> bool {
         if !fast_buy || !self.quick_buy_open.load(Ordering::SeqCst) {
@@ -58,6 +65,11 @@ impl FastBuyInput {
         }
         false
     }
+}
+
+/// Fast Buy's line under "Utilities".
+pub fn bought(slot: i32) {
+    utilities::add(ActivityKind::FastBuy, format!("Bought from Quick Buy slot {slot}"), false);
 }
 
 /// `UtilitiesRuntime`.
@@ -284,6 +296,15 @@ impl UtilitiesRuntime {
         found
     }
 
+    /// The chest on `screen` becomes Vigil's, which asks about each click (`Runtime::on_shop_click`).
+    fn hear_clicks(&mut self, env: &dyn Jni, mc: Obj, screen: Obj) {
+        let own = self.modern_shop.as_mut().map_or(Obj::NULL, |shop| shop.own_chest(env, mc, screen));
+        if !own.is_null() {
+            display_screen(env, mc, own);
+            env.delete_local_ref(own);
+        }
+    }
+
     /// `replayClick`: the queued click as the shop's middle-click purchase; the slot (-1: none).
     fn replay_click(&self, env: &dyn Jni, mc: Obj, screen: Obj) -> Option<i32> {
         if let Some(shop) = &self.modern_shop {
@@ -378,18 +399,20 @@ impl UtilitiesRuntime {
         }
         let input = std::sync::Arc::clone(&self.input);
         let mut shop_open = false;
-        if on(s, "utilities.fastBuy") && hypixel && self.resolve_shop(env, mc) {
+        if on(s, "utilities.fastBuy") && (hypixel || shop::anywhere()) && self.resolve_shop(env, mc) {
             let screen = current_screen(env, mc);
             if !screen.is_null() {
                 shop_open = self.quick_buy_visible(c, env, screen);
+                if shop_open && from_the_game() {
+                    self.hear_clicks(env, mc, screen);
+                }
                 if shop_open {
                     while input.pending_clicks.load(Ordering::SeqCst) > 0 {
                         if let Some(slot) = self.replay_click(env, mc, screen) {
                             input.pending_clicks.fetch_sub(1, Ordering::SeqCst);
                             self.fail_streak = 0;
                             if slot >= 0 {
-                                let text = format!("Bought from Quick Buy slot {slot}");
-                                utilities::add(ActivityKind::FastBuy, text, false);
+                                bought(slot);
                             }
                         } else {
                             self.fail_streak += 1;

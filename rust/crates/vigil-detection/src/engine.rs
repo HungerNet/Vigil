@@ -1050,6 +1050,7 @@ impl Engine {
             settle_ticks: if self.rules.game == Game::V1_8_9 { settle } else { settle.max(TURN_ARRIVES_WITHIN) },
             compensation_ticks: self.config.i(self.p.comp_ticks),
             candidate_range: self.config.value(self.p.combat_range),
+            game: self.rules.game,
         };
         if self.active {
             let tracks: Vec<&PlayerTrack> =

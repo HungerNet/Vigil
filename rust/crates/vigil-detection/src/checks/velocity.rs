@@ -130,7 +130,7 @@ impl CheckImpl for Velocity {
         if ex.liquid || ex.web || ex.climbing || ex.riding || ex.teleport || ex.dead || ex.fresh || ex.stall {
             return;
         }
-        let k = (victim.tick_at(0) - ev.tick) as i32;
+        let k = victim.back_to(ctx.game(), ev.tick);
         if !victim.has(k + 1) {
             return;
         }
@@ -176,7 +176,8 @@ impl Velocity {
     fn evaluate(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, p: &Pending) {
         let cfg = ctx.config();
         let now = ctx.tick();
-        let k_hit = (now - p.hit_tick) as i32;
+        let observed = (now - p.hit_tick) as i32;
+        let k_hit = if ctx.game() == Game::V1_8_9 { observed } else { t.back_to(ctx.game(), p.hit_tick) };
         if !t.has(k_hit + 1) {
             return;
         }
@@ -212,7 +213,6 @@ impl Velocity {
             push = cpp::max(push, away - nearest);
             k -= 1;
         }
-        let observed = k_hit;
         let expected = expected_push(p.pre_velocity.dot(&p.dir), p.sprint_hit, cpp::clamp(observed - p.delay, 1, 6));
         let ping_text = if p.ping >= 0 { fmt!("%d ms", p.ping) } else { text("unknown") };
 

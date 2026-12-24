@@ -293,6 +293,11 @@ pub fn find_in_the_games_loader(env: &dyn Jni, slash_path: &CStr) -> Obj {
     load_class_via_loader(env, loader, slash_path.to_bytes())
 }
 
+/// The same with the loader that was found before, and nothing is kept: for a look outside the tape.
+pub fn find_in_the_known_loader(env: &dyn Jni, slash_path: &CStr) -> Obj {
+    load_class_via_loader(env, with(|f| f.loader), slash_path.to_bytes())
+}
+
 /// `LunarFindClass`: a local reference to the class (cached as a global one), or null.
 pub fn find_class(env: &dyn Jni, slash_path: &CStr) -> Obj {
     let key = slash_path.to_bytes();

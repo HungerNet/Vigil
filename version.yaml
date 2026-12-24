@@ -1,14 +1,14 @@
 run: true
-version: '1.0-dev.45'
+version: '1.0-dev.46'
 description: |
+  **Which Vigil, and what it works with**
+  - Vigil says in the game which one it is: "Vigil Inject" or "Vigil Mod" (the notice at the start, the introduction, Status and the report)
+  - Status says how far Vigil was tried in your version, client and mod loader. That list is a [file of the project](docs/COMPATIBILITY.md) now, so it can change without a new version: Vigil gets it from GitHub once a day and sends nothing about you. Settings → Data switches it off ([Privacy](docs/PRIVACY.md))
+
   **Fixes for Minecraft 1.21.11 and later**
-  - F11 works again and again while Vigil's menu is open; before, only the first time
-  - A game whose window has a name of its own is found (for example "OptiFine for Fabric"). For that, Vigil.exe asks Windows how such a Java program was started, keeps only the version of the game, and erases the rest at once ([Privacy](docs/PRIVACY.md))
-  - The chat suggests `/vigil` while you type it
-  - Status no longer says that the client pump is not running after you left a server
-  - Status calls Lunar Client 1.21.11 by its name, not "NeoForge"
-  - Vanilla 1.8.9, Forge 1.8.9 and Minecraft 26.4.1 are "tested" now: whole matches were played in them
+  - On a computer that was too slow to show Vigil every tick, Velocity measured some hits from the wrong moment: honest players could get evidence, and some cheaters got none. KillAura judged some turns by the wrong moment too
+  - Vigil no longer calls into Java while an error of the game is waiting there, which could have ended the game
 
   **Two files, take one of them**
-  - **Vigil injection**, `Vigil-1.0-dev.45.exe`: for Windows
-  - **Vigil mod**, `Vigil-Mod-1.0-dev.45.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
+  - **Vigil Inject**, `Vigil-1.0-dev.46.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.46.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux

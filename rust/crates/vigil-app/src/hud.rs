@@ -503,10 +503,11 @@ impl Hud {
             }
             ui.r.circle(lx + d.x * 40.0, ly + d.y * 40.0, logo_dot_radius() * 40.0 * flame, t.accent);
         }
-        txt(ui, ty::OVERLINE, bx.x + 82.0, bx.y + 24.0, "VIGIL", t.accent);
+        let rs = host::runtime_status(c.host);
+        let edition = if rs.hosted { rs.place.edition().to_uppercase() } else { "VIGIL".into() };
+        txt(ui, ty::OVERLINE, bx.x + 82.0, bx.y + 24.0, &edition, t.accent);
         txt(ui, ty::HEADING, bx.x + 82.0, bx.y + 38.0, "Vigil is active", t.text);
 
-        let rs = host::runtime_status(c.host);
         let live = c.cache.get(c.settings, c.e).clone();
         let (enabled, trial) = checks_running(c.e, &live);
         let detail = c.e.context_detail();
@@ -519,7 +520,7 @@ impl Hud {
             "Monitoring \u{b7} standing by until a game starts".to_string()
         };
         let items = [
-            format!("Attached to {}", if rs.hosted { rs.game() } else { "the game" }),
+            if rs.hosted { rs.place.game_in_short() } else { "Attached to the game".to_string() },
             format!("Detection engine \u{b7} {enabled} checks{}", if trial > 0 { " on trial" } else { "" }),
             where_,
             "Interface ready".to_string(),

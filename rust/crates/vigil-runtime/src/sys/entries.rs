@@ -10,7 +10,7 @@
 use crate::cost::{self, Part};
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
-use crate::game::modern::{input, picture};
+use crate::game::modern::{input, picture, shop};
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::{self, Named};
 use crate::{log, start, sys};
@@ -21,7 +21,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use vigil_jni::jni::{Jni, Obj, jstring_to_utf8};
 use vigil_jni::record;
-use vigil_jni::sys::{RawJni, proxy};
+use vigil_jni::sys::{RawJni, forget_exception, proxy};
 use vigil_jni::tape::mark::GAME_CLOSED;
 use vigil_jni::tape::{tag, thread};
 use vigil_jni::taps::entry;
@@ -98,6 +98,7 @@ fn install(hooks: Hooks) -> bool {
     });
     picture::set_native(native_draw as *const () as usize);
     input::set_natives(native_input as *const () as usize, native_chat as *const () as usize);
+    shop::set_native(native_shop as *const () as usize);
     vigil_ui::gfx::set_backend(picture::backend);
     #[cfg(not(windows))]
     sys::java::serve();
@@ -142,6 +143,7 @@ pub fn swap(hdc: usize) {
     if picture::draws() {
         return; // the game has called Vigil for this frame (`native_draw`)
     }
+    forget_exception();
     let _ = catch_unwind(|| {
         if let Some(jni) = current_jni() {
             cost::during(Part::Game, || bootstrap::frame_pump(&jni, pump));
@@ -170,6 +172,7 @@ fn pump(jni: &dyn Jni, mc: Obj) {
 
 /// `VigilToasts.nativeDraw`, on the client thread: what [`swap`] is where the game draws Vigil's picture. No tape runs then.
 extern "system" fn native_draw(env: usize, _cls: usize, graphics: usize) {
+    forget_exception();
     let _ = catch_unwind(|| {
         // SAFETY: the JVM's environment for this native call.
         let jni = unsafe { game(env) };
@@ -187,6 +190,7 @@ extern "system" fn native_draw(env: usize, _cls: usize, graphics: usize) {
 
 /// `VigilInputScreen.nativeInput`, on the client thread: a key, text or the mouse while the menu is the game's screen. No tape runs then.
 extern "system" fn native_input(env: usize, _cls: usize, what: i32, number: i32, modifiers: i32, x: f64, y: f64) {
+    forget_exception();
     let _ = catch_unwind(|| {
         // SAFETY: the JVM's environment for this native call.
         let jni = unsafe { game(env) };
@@ -198,6 +202,7 @@ extern "system" fn native_input(env: usize, _cls: usize, what: i32, number: i32,
 
 /// `VigilChatScreen.nativeChat`, on the client thread: something was entered in the chat. Whether Vigil takes it. No tape runs then.
 extern "system" fn native_chat(env: usize, _cls: usize, text: usize) -> u8 {
+    forget_exception();
     let taken = catch_unwind(|| {
         // SAFETY: the JVM's environment for this native call.
         let jni = unsafe { game(env) };
@@ -205,6 +210,21 @@ extern "system" fn native_chat(env: usize, _cls: usize, text: usize) -> u8 {
         let taken = failure::contain(e::INPUT, false, || {
             runtime::with_runtime(|rt| rt.on_chat_entered(&typed)).unwrap_or(false)
         });
+        failure::release_after_stop(&jni);
+        taken
+    });
+    u8::from(taken.unwrap_or(false))
+}
+
+/// `VigilShopScreen.nativeShop`, on the client thread: whether Fast Buy has the page that is open; with a place of the chest, that this one is
+/// being bought. No tape runs then.
+extern "system" fn native_shop(env: usize, _cls: usize, slot: i32) -> u8 {
+    forget_exception();
+    let taken = catch_unwind(|| {
+        // SAFETY: the JVM's environment for this native call.
+        let jni = unsafe { game(env) };
+        let taken =
+            failure::contain(e::INPUT, false, || runtime::with_runtime(|rt| rt.on_shop_click(slot)).unwrap_or(false));
         failure::release_after_stop(&jni);
         taken
     });
@@ -234,6 +254,7 @@ extern "system" fn native_client_pump(env: usize, _cls: usize) {
     GAMES_THREAD.store(sys::current_thread_id(), Ordering::Relaxed);
     record::set_thread(thread::CLIENT);
     record::begin(tag::ENTRY, entry::CLIENT_PUMP, vec![]);
+    forget_exception();
     let env = tape_env(env);
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
@@ -258,6 +279,7 @@ extern "system" fn native_client_pump(env: usize, _cls: usize) {
 fn hook_native(op: u16, name: &'static str, env: usize, f: impl FnOnce(&dyn Jni)) {
     record::set_thread(thread::CLIENT);
     record::begin(tag::ENTRY, op, vec![]);
+    forget_exception();
     let env = tape_env(env);
     if env != 0 {
         // SAFETY: the JVM's environment for this native call (or its recording proxy).
@@ -286,7 +308,9 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 /// `game_starts`: the game may have only begun (the mod), so its thread is waited for longer. That is outside the tape.
 pub fn attach(game_starts: bool) -> Result<(), i32> {
     failure::attempt(e::ATTACH, || {
+        let real_env = std::cell::Cell::new(0);
         let make = |real: usize| {
+            real_env.set(real);
             // SAFETY: the environment AttachCurrentThread gave this thread.
             bootstrap::wait_for_the_games_thread(&unsafe { game(real) }, game_starts);
             // Not on the tape: it changes nothing that Vigil sees.
@@ -297,7 +321,12 @@ pub fn attach(game_starts: bool) -> Result<(), i32> {
             // SAFETY: the environment AttachCurrentThread gave this thread (or its recording proxy).
             unsafe { game(env) }
         };
-        bootstrap::attach(make, native_client_pump as *const () as usize).map(|_| ())
+        names::note_mod(game_starts);
+        bootstrap::attach(make, native_client_pump as *const () as usize)?;
+        // Not on the tape either: only Status says it.
+        // SAFETY: the environment AttachCurrentThread gave this thread, which is still attached.
+        bootstrap::note_the_loader(&unsafe { RawJni::new(real_env.get()) });
+        Ok(())
     })
     .unwrap_or(Err(bootstrap::fail::JVM))
 }

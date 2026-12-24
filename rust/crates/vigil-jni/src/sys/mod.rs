@@ -5,10 +5,20 @@
 #![allow(unsafe_code)]
 #![allow(clippy::missing_safety_doc)]
 
+macro_rules! jfn {
+    ($env:expr, $i:expr, fn($($a:ty),*) -> $r:ty) => {{
+        // SAFETY: slot $i of a JNI function table has exactly this signature (jni.h); see `slot`.
+        unsafe { std::mem::transmute::<*const c_void, unsafe extern "system" fn(RawEnv, $($a),*) -> $r>(slot($env, $i)) }
+    }};
+}
+
+mod held;
 pub mod proxy;
 pub mod slots;
 #[cfg(feature = "cpp-tests")]
 pub mod test_exports;
+
+pub use held::forget as forget_exception;
 
 use crate::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
 use slots::idx;
@@ -30,13 +40,6 @@ unsafe fn slot(env: RawEnv, i: usize) -> *const c_void {
         let table = *(env as *const *const *const c_void);
         *table.add(i)
     }
-}
-
-macro_rules! jfn {
-    ($env:expr, $i:expr, fn($($a:ty),*) -> $r:ty) => {{
-        // SAFETY: slot $i of a JNI function table has exactly this signature (jni.h); see `slot`.
-        unsafe { std::mem::transmute::<*const c_void, unsafe extern "system" fn(RawEnv, $($a),*) -> $r>(slot($env, $i)) }
-    }};
 }
 
 /// A `jvalue` (8 bytes, the member in the low bytes).
@@ -69,6 +72,21 @@ impl RawJni {
     pub unsafe fn new(env: RawEnv) -> RawJni {
         RawJni { env }
     }
+
+    /// After a call that can throw: when it threw, Java forgets the exception and [`held`] keeps it.
+    #[inline]
+    fn settle(&self) {
+        held::settle(proxy::behind(self.env));
+    }
+
+    /// The same with what the call gave: after an exception that is 0, so that anything else needs no look (half of all calls).
+    #[inline]
+    fn settled<T: Default + PartialEq>(&self, out: T) -> T {
+        if out == T::default() {
+            self.settle();
+        }
+        out
+    }
 }
 
 // SAFETY (whole impl): every call passes this thread's JNIEnv and handles the runtime obtained from the
@@ -78,7 +96,7 @@ impl Jni for RawJni {
     fn find_class(&self, name: &CStr) -> Obj {
         let f = jfn!(self.env, idx::FindClass, fn(*const c_char) -> usize);
         // SAFETY: see the impl note.
-        Obj(unsafe { f(self.env, name.as_ptr()) })
+        Obj(self.settled(unsafe { f(self.env, name.as_ptr()) }))
     }
     fn get_object_class(&self, obj: Obj) -> Obj {
         let f = jfn!(self.env, idx::GetObjectClass, fn(usize) -> usize);
@@ -88,88 +106,90 @@ impl Jni for RawJni {
     fn get_method_id(&self, cls: Obj, name: &CStr, sig: &CStr) -> Mid {
         let f = jfn!(self.env, idx::GetMethodID, fn(usize, *const c_char, *const c_char) -> usize);
         // SAFETY: see the impl note.
-        Mid(unsafe { f(self.env, cls.0, name.as_ptr(), sig.as_ptr()) })
+        Mid(self.settled(unsafe { f(self.env, cls.0, name.as_ptr(), sig.as_ptr()) }))
     }
     fn get_static_method_id(&self, cls: Obj, name: &CStr, sig: &CStr) -> Mid {
         let f = jfn!(self.env, idx::GetStaticMethodID, fn(usize, *const c_char, *const c_char) -> usize);
         // SAFETY: see the impl note.
-        Mid(unsafe { f(self.env, cls.0, name.as_ptr(), sig.as_ptr()) })
+        Mid(self.settled(unsafe { f(self.env, cls.0, name.as_ptr(), sig.as_ptr()) }))
     }
     fn get_field_id(&self, cls: Obj, name: &CStr, sig: &CStr) -> Fid {
         let f = jfn!(self.env, idx::GetFieldID, fn(usize, *const c_char, *const c_char) -> usize);
         // SAFETY: see the impl note.
-        Fid(unsafe { f(self.env, cls.0, name.as_ptr(), sig.as_ptr()) })
+        Fid(self.settled(unsafe { f(self.env, cls.0, name.as_ptr(), sig.as_ptr()) }))
     }
     fn get_static_field_id(&self, cls: Obj, name: &CStr, sig: &CStr) -> Fid {
         let f = jfn!(self.env, idx::GetStaticFieldID, fn(usize, *const c_char, *const c_char) -> usize);
         // SAFETY: see the impl note.
-        Fid(unsafe { f(self.env, cls.0, name.as_ptr(), sig.as_ptr()) })
+        Fid(self.settled(unsafe { f(self.env, cls.0, name.as_ptr(), sig.as_ptr()) }))
     }
     fn call_object_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> Obj {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallObjectMethodA, fn(usize, usize, *const u64) -> usize);
         // SAFETY: see the impl note; `v` holds one jvalue per parameter of `mid`.
-        Obj(unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) })
+        Obj(self.settled(unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) }))
     }
     fn call_boolean_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> bool {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallBooleanMethodA, fn(usize, usize, *const u64) -> u8);
         // SAFETY: see the impl note.
-        unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) != 0 }
+        self.settled(unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) }) != 0
     }
     fn call_int_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> i32 {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallIntMethodA, fn(usize, usize, *const u64) -> i32);
         // SAFETY: see the impl note.
-        unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) }
+        self.settled(unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) })
     }
     fn call_float_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> f32 {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallFloatMethodA, fn(usize, usize, *const u64) -> f32);
         // SAFETY: see the impl note.
-        unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) }
+        self.settled(unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) })
     }
     fn call_double_method(&self, obj: Obj, mid: Mid, args: &[Arg]) -> f64 {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallDoubleMethodA, fn(usize, usize, *const u64) -> f64);
         // SAFETY: see the impl note.
-        unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) }
+        self.settled(unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) })
     }
     fn call_void_method(&self, obj: Obj, mid: Mid, args: &[Arg]) {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallVoidMethodA, fn(usize, usize, *const u64) -> ());
         // SAFETY: see the impl note.
-        unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) }
+        unsafe { f(self.env, obj.0, mid.0, v.as_ptr()) };
+        self.settle();
     }
     fn call_static_object_method(&self, cls: Obj, mid: Mid, args: &[Arg]) -> Obj {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallStaticObjectMethodA, fn(usize, usize, *const u64) -> usize);
         // SAFETY: see the impl note.
-        Obj(unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) })
+        Obj(self.settled(unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) }))
     }
     fn call_static_int_method(&self, cls: Obj, mid: Mid, args: &[Arg]) -> i32 {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallStaticIntMethodA, fn(usize, usize, *const u64) -> i32);
         // SAFETY: see the impl note.
-        unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) }
+        self.settled(unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) })
     }
     fn call_static_boolean_method(&self, cls: Obj, mid: Mid, args: &[Arg]) -> bool {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallStaticBooleanMethodA, fn(usize, usize, *const u64) -> u8);
         // SAFETY: see the impl note.
-        unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) != 0 }
+        self.settled(unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) }) != 0
     }
     fn call_static_void_method(&self, cls: Obj, mid: Mid, args: &[Arg]) {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::CallStaticVoidMethodA, fn(usize, usize, *const u64) -> ());
         // SAFETY: see the impl note.
-        unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) }
+        unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) };
+        self.settle();
     }
     fn new_object(&self, cls: Obj, mid: Mid, args: &[Arg]) -> Obj {
         let v = jvalues(args);
         let f = jfn!(self.env, idx::NewObjectA, fn(usize, usize, *const u64) -> usize);
         // SAFETY: see the impl note.
-        Obj(unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) })
+        Obj(self.settled(unsafe { f(self.env, cls.0, mid.0, v.as_ptr()) }))
     }
     fn get_object_field(&self, obj: Obj, fid: Fid) -> Obj {
         let f = jfn!(self.env, idx::GetObjectField, fn(usize, usize) -> usize);
@@ -247,16 +267,25 @@ impl Jni for RawJni {
         unsafe { f(self.env, obj.0, cls.0) != 0 }
     }
     fn exception_check(&self) -> bool {
+        if !proxy::is_one(self.env) {
+            return held::check(self.env);
+        }
         let f = jfn!(self.env, idx::ExceptionCheck, fn() -> u8);
         // SAFETY: see the impl note.
         unsafe { f(self.env) != 0 }
     }
     fn exception_clear(&self) {
+        if !proxy::is_one(self.env) {
+            return held::clear(self.env);
+        }
         let f = jfn!(self.env, idx::ExceptionClear, fn() -> ());
         // SAFETY: see the impl note.
         unsafe { f(self.env) }
     }
     fn exception_occurred(&self) -> Obj {
+        if !proxy::is_one(self.env) {
+            return Obj(held::occurred(self.env));
+        }
         let f = jfn!(self.env, idx::ExceptionOccurred, fn() -> usize);
         // SAFETY: see the impl note.
         Obj(unsafe { f(self.env) })
@@ -268,13 +297,14 @@ impl Jni for RawJni {
         s.push(0);
         let f = jfn!(self.env, idx::NewStringUTF, fn(*const c_char) -> usize);
         // SAFETY: see the impl note; `s` is NUL-terminated.
-        Obj(unsafe { f(self.env, s.as_ptr().cast()) })
+        Obj(self.settled(unsafe { f(self.env, s.as_ptr().cast()) }))
     }
     fn get_string_utf_chars(&self, s: Obj) -> Option<Utf> {
         let f = jfn!(self.env, idx::GetStringUTFChars, fn(usize, *mut u8) -> *const c_char);
         // SAFETY: see the impl note; the result is a NUL-terminated buffer valid until released.
         let p = unsafe { f(self.env, s.0, std::ptr::null_mut()) };
         if p.is_null() {
+            self.settle();
             return None;
         }
         // SAFETY: `p` is NUL-terminated (GetStringUTFChars).
@@ -294,7 +324,7 @@ impl Jni for RawJni {
     fn get_object_array_element(&self, arr: Obj, index: i32) -> Obj {
         let f = jfn!(self.env, idx::GetObjectArrayElement, fn(usize, i32) -> usize);
         // SAFETY: see the impl note.
-        Obj(unsafe { f(self.env, arr.0, index) })
+        Obj(self.settled(unsafe { f(self.env, arr.0, index) }))
     }
     fn new_int_array(&self, numbers: &[i32]) -> Obj {
         let Ok(count) = i32::try_from(numbers.len()) else { return Obj::NULL };
@@ -306,25 +336,29 @@ impl Jni for RawJni {
             if array != 0 {
                 set(self.env, array, 0, count, numbers.as_ptr());
             }
-            Obj(array)
+            Obj(self.settled(array))
         }
     }
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj {
         let f = jfn!(self.env, idx::DefineClass, fn(*const c_char, usize, *const u8, i32) -> usize);
         // SAFETY: see the impl note; the bytes outlive the call.
-        Obj(unsafe { f(self.env, name.as_ptr(), loader.0, bytes.as_ptr(), bytes.len() as i32) })
+        Obj(self.settled(unsafe { f(self.env, name.as_ptr(), loader.0, bytes.as_ptr(), bytes.len() as i32) }))
     }
     fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32 {
         let table: Vec<[usize; 3]> =
             methods.iter().map(|m| [m.name.as_ptr() as usize, m.sig.as_ptr() as usize, m.fn_ptr]).collect();
         let f = jfn!(self.env, idx::RegisterNatives, fn(usize, *const [usize; 3], i32) -> i32);
         // SAFETY: see the impl note; JNINativeMethod is {char* name; char* signature; void* fnPtr}.
-        unsafe { f(self.env, cls.0, table.as_ptr(), table.len() as i32) }
+        let result = unsafe { f(self.env, cls.0, table.as_ptr(), table.len() as i32) };
+        self.settle(); // it gives a number below 0 then
+        result
     }
     fn push_local_frame(&self, capacity: i32) -> i32 {
         let f = jfn!(self.env, idx::PushLocalFrame, fn(i32) -> i32);
         // SAFETY: see the impl note.
-        unsafe { f(self.env, capacity) }
+        let result = unsafe { f(self.env, capacity) };
+        self.settle(); // it gives a number below 0 then
+        result
     }
     fn pop_local_frame(&self, result: Obj) -> Obj {
         let f = jfn!(self.env, idx::PopLocalFrame, fn(usize) -> usize);

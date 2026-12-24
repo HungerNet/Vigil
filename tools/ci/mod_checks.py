@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The Vigil mod's file (tools/make_mod.py, docs/plans/MOD.md), and what it does in a Java program.
 
-  python mod_checks.py file  --dll Vigil.dll --work DIR [--so libvigil_dll.so]
-  python mod_checks.py loads --dll Vigil.dll --work DIR [--java java.exe]        on Linux with --so instead of --dll
+  python mod_checks.py file  --dll Vigil.dll --work DIR [--so libvigil_dll.so] [--dylib libvigil.dylib]
+  python mod_checks.py loads --dll Vigil.dll --work DIR [--java java.exe]        on Linux with --so instead of --dll, on macOS with --dylib
 
 file    made twice it is the same; what is in it, and nothing else; each loader's description names Vigil, this version, the
         right versions of Minecraft and a class that is there; Java 8's bytecode; the library is the one of this build.
@@ -39,8 +39,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import make_mod  # noqa: E402
 
-WINDOWS = sys.platform == "win32"
-FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.so"
+WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
+FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.dylib" if MAC else "libVigil-mod.so"
 FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png",
          *(f"vigil/mod/{c}.class" for c in ("Fabric", "Forge", "Library", "NeoForge"))}
 wrong: list[str] = []
@@ -54,20 +54,18 @@ def check(ok: bool, what: str) -> None:
 
 def make(library: bytes, out: Path) -> Path:
     """The mod with `library` as the one for this system."""
-    return make_with(*((library, None) if WINDOWS else (None, library)), out)
+    return make_with({make_mod.WINDOWS if WINDOWS else make_mod.MAC if MAC else make_mod.LINUX: library}, out)
 
 
-def make_with(dll: bytes | None, so: bytes | None, out: Path) -> Path:
-    make_mod.write(make_mod.entries(dll, make_mod.vigils_version(), make_mod.minecrafts(), so), out)
+def make_with(libraries: dict[str, bytes], out: Path) -> Path:
+    make_mod.write(make_mod.entries(libraries, make_mod.vigils_version(), make_mod.minecrafts()), out)
     return out
 
 
 # ── file ─────────────────────────────────────────────────────────────────────────────────────
 
-def file(dll: Path | None, so: Path | None, work: Path) -> None:
-    given = [p and p.read_bytes() for p in (dll, so)]
-    libraries = {name: data for name, data in zip((make_mod.WINDOWS, make_mod.LINUX), given) if data}
-    one, two = make_with(*given, work / "one.jar"), make_with(*given, work / "two.jar")
+def file(libraries: dict[str, bytes], work: Path) -> None:
+    one, two = make_with(libraries, work / "one.jar"), make_with(libraries, work / "two.jar")
     check(one.read_bytes() == two.read_bytes(), "made twice, the file is the same")
     version, versions = make_mod.vigils_version(), make_mod.minecrafts()
     modern = [v for v in versions if v != make_mod.FORGE]
@@ -130,6 +128,9 @@ class Program:
 
 
 def modules(pid: int) -> list[Path]:
+    if MAC:
+        said = subprocess.run(["lsof", "-p", str(pid), "-Fn"], capture_output=True, text=True).stdout
+        return [Path(x[1:]) for x in said.splitlines() if x.startswith("n/")]
     if not WINDOWS:
         lines = Path(f"/proc/{pid}/maps").read_text(encoding="utf-8").splitlines()
         # (A file may be deleted while it is used.)
@@ -180,6 +181,9 @@ def is_loaded(p: Program, file: Path) -> bool:
 def with_a_harmless_library(java: str, work: Path) -> None:
     # Any library will do for what happens before Vigil: one of the system's own, which does nothing by itself.
     own = Path(os.environ["SystemRoot"]) / "System32" / "version.dll" if WINDOWS else Path("/lib/x86_64-linux-gnu/libz.so.1")
+    if MAC:  # (whose own are not files)
+        own = work / "harmless.dylib"
+        subprocess.run(["cc", "-dynamiclib", "-x", "c", "-", "-o", str(own)], input=b"int harmless;", check=True)
     library = own.read_bytes()
     newer = library + b"\0" * 16
     jar, newer_jar = make(library, work / "harmless.jar"), make(newer, work / "newer.jar")
@@ -310,6 +314,7 @@ def main() -> int:
     ap.add_argument("what", choices=["file", "loads"])
     ap.add_argument("--dll", type=Path)
     ap.add_argument("--so", type=Path)
+    ap.add_argument("--dylib", type=Path)
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--java")
     a = ap.parse_args()
@@ -318,11 +323,12 @@ def main() -> int:
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     print(a.what, flush=True)
-    library = a.dll if WINDOWS else a.so
+    library = a.dll if WINDOWS else a.dylib if MAC else a.so
     if a.what == "file":
-        file(a.dll and a.dll.resolve(), a.so and a.so.resolve(), work)
+        given = ((make_mod.WINDOWS, a.dll), (make_mod.LINUX, a.so), (make_mod.MAC, a.dylib))
+        file({name: path.read_bytes() for name, path in given if path}, work)
     elif library is None:
-        ap.error("the library for this system: --dll on Windows, --so on Linux")
+        ap.error("the library for this system: --dll on Windows, --so on Linux, --dylib on macOS")
     else:
         java = find_java(a.java)
         if java is None:

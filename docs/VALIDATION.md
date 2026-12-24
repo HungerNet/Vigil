@@ -499,6 +499,10 @@ the game sees then depends on the failures, so these runs compare no events: onl
 least one exception and replay strictly. They reach most of the runtime's error handling, which the other runs do
 not.
 
+**A failed call before the question.** In places the runtime makes another call before it asks whether the last one failed, as the C++
+runtime did, and the tapes hold that order. JNI does not allow the call. So below the tape the call that failed clears
+the exception in Java at once, and Vigil keeps it until it asks (`vigil-jni/src/sys/held.rs`): the same tape, and no such call.
+
 **An intended change** of what the runtime does in the game makes the frozen tapes that reach it differ. A tape of
 C++ cannot be recorded again: record the same script with the changed runtime, state in
 `tests/fixtures/runtime-reference/README.md` which tapes are the Rust runtime's since when, and review the

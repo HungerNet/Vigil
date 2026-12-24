@@ -744,8 +744,9 @@ fn velocity_waits_for_the_victims_latency() {
 }
 
 /// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later.
-fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
+fn run_into_hits(game: Game, pushed: bool, sees_one_in: i64) -> (i32, i32) {
     let mut w = World::new();
+    w.sees_one_in = sees_one_in;
     w.engine.set_rules(Rules { game, trial_alerts: true });
     observer(&mut w);
     let a = w.add(Sim::new(2, "Hitter"));
@@ -795,8 +796,9 @@ fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
 }
 
 /// Somebody who turns by 90° onto their victim with each hit, and away again; the turn is seen `late` ticks after the hit.
-fn snap_onto_hits(game: Game, late: i32) -> (i32, i32) {
+fn snap_onto_hits(game: Game, late: i32, sees_one_in: i64) -> (i32, i32) {
     let (mut w, a, v) = duel_world("Snapper", "Victim", false);
+    w.sees_one_in = sees_one_in;
     w.engine.set_rules(Rules { game, trial_alerts: true });
     let place = w[v].pos();
     w[a].set_pos(place + v3(0.0, 0.0, -2.5));
@@ -824,22 +826,36 @@ fn snap_onto_hits(game: Game, late: i32) -> (i32, i32) {
 // (`Expect` is for the tests that the C++ engine had too: tools/ci/test_parity.py compares each of those with its last C++ run.)
 #[test]
 fn a_turn_that_is_seen_after_its_hit() {
-    let old = snap_onto_hits(Game::V1_8_9, 0);
+    let old = snap_onto_hits(Game::V1_8_9, 0, 1);
     assert!(old.0 >= 4 && old.1 == 0, "1.8.9: {old:?}");
-    let before = snap_onto_hits(Game::V1_21_11, 0);
+    let before = snap_onto_hits(Game::V1_21_11, 0, 1);
     assert!(before == (0, 0), "seen with the hit, so made before it: {before:?}");
     for late in 1..=4 {
-        let found = snap_onto_hits(Game::V1_21_11, late);
+        let found = snap_onto_hits(Game::V1_21_11, late, 1);
         assert!(found.0 >= 4 && found.1 == 0, "{late} ticks late: {found:?}");
     }
 }
 
 #[test]
 fn a_push_counts_from_where_a_runner_turned_round() {
-    let honest = run_into_hits(Game::V1_21_11, true);
+    let honest = run_into_hits(Game::V1_21_11, true, 1);
     assert!(honest == (0, 0), "somebody honest who runs into a hit: {honest:?}");
-    let cheat = run_into_hits(Game::V1_21_11, false);
+    let cheat = run_into_hits(Game::V1_21_11, false, 1);
     assert!(cheat.0 >= 5 && cheat.1 >= 5, "somebody whom no hit moves: {cheat:?}");
+}
+
+#[test]
+fn a_computer_that_is_too_slow_for_every_tick() {
+    for one_in in [2, 3] {
+        let honest = run_into_hits(Game::V1_21_11, true, one_in);
+        assert!(honest == (0, 0), "one tick in {one_in}: somebody honest who runs into a hit: {honest:?}");
+        let cheat = run_into_hits(Game::V1_21_11, false, one_in);
+        assert!(cheat.0 >= 5 && cheat.1 >= 5, "one tick in {one_in}: somebody whom no hit moves: {cheat:?}");
+    }
+    let slow_turn = snap_onto_hits(Game::V1_21_11, 3, 3);
+    assert!(slow_turn.0 == 0, "how fast it was is not known: {slow_turn:?}");
+    let found = snap_onto_hits(Game::V1_21_11, 4, 2);
+    assert!(found.0 >= 4, "one tick in 2: {found:?}");
 }
 
 #[test]

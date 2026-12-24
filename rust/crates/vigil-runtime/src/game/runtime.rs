@@ -27,7 +27,7 @@ use super::modern::highlight::Highlight;
 use super::modern::input::{self, Input, Keyboard};
 use super::modern::picture::{self, Picture};
 use super::players::Players;
-use super::utilities_runtime::UtilitiesRuntime;
+use super::utilities_runtime::{UtilitiesRuntime, bought};
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
 use crate::declarations::{
     register_engine_settings, register_interface_settings, register_runtime_settings, register_trial_setting,
@@ -266,6 +266,7 @@ impl Core {
     /// `syncSettings`: the registry to the engine host when it changed.
     fn sync_settings(&mut self) {
         self.host.set_rules(Rules { game: crate::names::game(), trial_alerts: self.on("alerts.trial") });
+        crate::compatibility::allow(self.on("general.compatibility") && self.on("ui.onboarded"));
         if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
             self.host.set_config(&config);
             *self.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = self.identity_config();
@@ -510,7 +511,7 @@ impl Host for Core {
             jvm_attached: self.env.jvm_attached(),
             client_pump: self.scheduled_rate > 0.5,
             pumps_per_second: self.pump_rate,
-            other_game: crate::names::game_for_the_user(),
+            place: crate::names::place(),
             ..RuntimeStatus::default()
         };
         // The game itself calls Vigil: one place.
@@ -843,6 +844,9 @@ impl Runtime {
             c.caller_set = true;
         }
         app!(self, start());
+        if !vigil_jni::record::replaying() {
+            crate::compatibility::start(&self.core.data_dir);
+        }
         self.initialized = true;
     }
 
@@ -1221,6 +1225,10 @@ impl Runtime {
         if input::from_the_game() {
             let Some((w, h)) = self.core.keyboard.size(env, mc) else { return };
             self.frame(window, w, h);
+            if self.core.menu_visible {
+                let shape = app!(self, cursor());
+                self.core.keyboard.point(env, graphics, shape);
+            }
         } else if window != 0 {
             self.frame_in(window);
         } else {
@@ -1498,6 +1506,16 @@ impl Runtime {
             log::write(b"runtime", b"received /vigil command from chat");
         }
         ours
+    }
+
+    /// A click in the shop's chest, where Vigil hears it from the game (`VigilShopScreen`): whether Fast Buy has the page. `slot`: the place that
+    /// is being bought, or below 0.
+    pub fn on_shop_click(&mut self, slot: i32) -> bool {
+        let taken = self.core.on("utilities.fastBuy") && self.core.utilities.input.page_is_open();
+        if taken && slot >= 0 {
+            bought(slot);
+        }
+        taken
     }
 
     /// Writes what is not on the disk yet: a setting changed in the last second, the history since its last minute. For

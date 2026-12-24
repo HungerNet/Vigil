@@ -11,6 +11,10 @@ public abstract class Screen {
     protected Screen(Component title) {
     }
 
+    public Component getTitle() {
+        return null;
+    }
+
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }
 

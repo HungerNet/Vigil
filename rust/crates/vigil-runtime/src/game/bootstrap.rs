@@ -15,6 +15,7 @@ use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
+use vigil_app::compatibility::Loader;
 use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Jni, Mid, Native, Obj, jni_failed};
 use vigil_jni::ops::vm as vop;
@@ -235,6 +236,32 @@ pub fn load_classes_as_the_game_does(env: &dyn Jni) {
     }
     jni_failed(env);
     env.pop_local_frame(Obj::NULL);
+}
+
+/// Which mod loader the game has, for the user: each has a class that the others do not have. (Forge's is NeoForge's old name.) It is outside
+/// the tape, so `env` must be Java's own: `names::Named` remembers what it looked up, and then later calls on the tape would differ.
+pub fn note_the_loader(env: &dyn Jni) {
+    if env.push_local_frame(32) != JNI_OK {
+        env.exception_clear();
+        return;
+    }
+    let has = |class: &CStr| {
+        let found = !class_finder::find_in_the_known_loader(env, class).is_null();
+        env.exception_clear();
+        found
+    };
+    let loader = if has(c"net/fabricmc/loader/api/FabricLoader") {
+        Loader::Fabric
+    } else if has(c"net/neoforged/neoforge/common/NeoForge") {
+        Loader::NeoForge
+    } else if has(c"net/minecraftforge/common/MinecraftForge") {
+        Loader::Forge
+    } else {
+        Loader::None
+    };
+    env.pop_local_frame(Obj::NULL);
+    names::note_loader(loader);
+    log::write_line(b"vigil", format!("mod loader: {}", loader.id()).as_bytes());
 }
 
 /// The game's `Minecraft` class, a local reference, or null. Not found under Vigil's name, it is looked for under the ones it has in the games
