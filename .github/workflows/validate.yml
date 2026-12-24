@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: actionlint
         run: |
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
@@ -59,8 +59,8 @@ jobs:
       asset: ${{ steps.meta.outputs.asset }}
       mod_asset: ${{ steps.meta.outputs.mod_asset }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Version and changelog metadata
@@ -81,10 +81,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK (JNI headers for the JNI tests and the probe game's host)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -155,7 +155,7 @@ jobs:
           if (-not $r.exeBuild.StartsWith($env:GITHUB_SHA.Substring(0, 10))) { throw "Build ID $($r.exeBuild) is not from commit $env:GITHUB_SHA." }
 
       - name: Upload validated build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vigil-validated
           path: |
@@ -167,7 +167,7 @@ jobs:
       # A crash log of Java names Vigil.dll and an offset; with the symbols of that build the offset is a function
       # (docs/RELEASE_PROCESS.md). They are kept with the build, not published with the release.
       - name: Keep the symbols of this build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vigil-symbols
           path: |
@@ -177,7 +177,7 @@ jobs:
           retention-days: 90
 
       - name: Upload the programs of the informational jobs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vigil-harness
           path: |
@@ -198,8 +198,8 @@ jobs:
       # What has nothing of Windows in it (docs/plans/LINUX_MACOS.md, X2).
       CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-ffi -p vigil-runtime -p vigil-dll
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -237,13 +237,13 @@ jobs:
         run: |
           (cd rust && cargo build --release -p vigil-runtime --bin vigil-runtime-harness)
           python3 tools/ci/runtime_parity.py replay --harness rust/target/release/vigil-runtime-harness --work "$RUNNER_TEMP/reference"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vigil-linux
           path: library/libvigil.so
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vigil-linux-symbols
           path: library/symbols/libvigil.so
@@ -261,8 +261,8 @@ jobs:
       # The oldest macOS for both processors.
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -305,13 +305,13 @@ jobs:
         run: |
           (cd rust && cargo build --release -p vigil-runtime --bin vigil-runtime-harness)
           python3 tools/ci/runtime_parity.py replay --harness rust/target/release/vigil-runtime-harness --work "$RUNNER_TEMP/reference"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vigil-mac
           path: library/libvigil.dylib
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vigil-mac-symbols
           path: library/symbols/libvigil.dylib
@@ -324,20 +324,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vigil-harness
           path: windows
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vigil-linux
           path: linux
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vigil-mac
           path: mac
@@ -347,7 +347,7 @@ jobs:
         run: |
           python3 tools/ci/mod_checks.py file --dll windows/Release/Vigil.dll --so linux/libvigil.so --dylib mac/libvigil.dylib --work "$RUNNER_TEMP/file"
           python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vigil-mod
           path: ${{ needs.metadata.outputs.mod_asset }}
@@ -363,12 +363,12 @@ jobs:
     # tests is the local gate before a release (docs/VALIDATION.md §17).
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vigil-harness
           path: harness
@@ -400,8 +400,8 @@ jobs:
     # For looking at: the pictures are compared by the CTests of the build job (docs/VALIDATION.md §14, §15).
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: vigil-harness
           path: harness
@@ -413,7 +413,7 @@ jobs:
             $p = Start-Process -FilePath ./harness/cargo/release/vigil-app-preview.exe -ArgumentList '--soft', '--shot', "shots/$page.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
             if ($p.ExitCode -ne 0 -or -not (Test-Path "shots/$page.png")) { throw "Rendering $page failed (exit $($p.ExitCode))." }
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ui-smoke-shots
@@ -427,8 +427,8 @@ jobs:
     # javac output can differ across JDK patch releases; a difference is reported, not fatal.
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
