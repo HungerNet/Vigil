@@ -16,6 +16,9 @@ description: |
   **Velocity in Minecraft 1.21.11 and later**
   - An honest player who had just landed and ran at you again before your hit pushed them back could get evidence. Vigil now measures from where they turned round, and expects the push that newer versions really give
 
+  **Fewer lost clicks in Minecraft 1.21.11 and later**
+  - With the mod Ixeris, which some Lunar and Fabric mod packs have, clicks in Vigil's menu could get lost
+
   **Smaller things**
   - A setting that you reset no longer counts as changed
 
