@@ -17,14 +17,14 @@ the file in Downloads, and learns about a new version by chance.
 
 > **Install Vigil?** Then it starts by itself with Minecraft.
 > * [x] Connect by itself when the game starts. Vigil waits beside the clock.
-> * [x] Look for a new version once a day. Vigil asks GitHub, nothing else is sent.
+> * [x] Look for a new version every few hours. Vigil asks GitHub, nothing else is sent.
 >
 > [Only this time] [Install]
 
 "Only this time" does what Vigil.exe did until now, and asks again next time.
 
 **Beside the clock** (the tray): the V, with a menu: what it is doing, open Vigil, connect by itself (off: until Vigil is started again), start with
-Windows, look for a new version (once a day, now), remove Vigil, quit.
+Windows, look for a new version (every few hours, now), remove Vigil, quit.
 When it has connected, the game says so, as today. When it could not, a notification says why; a click opens the window with the details.
 
 **A new version**: a notification, once per version. A click shows what is new, with "Update" and "Not now". A running game keeps its Vigil until

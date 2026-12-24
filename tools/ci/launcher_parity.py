@@ -35,7 +35,7 @@ for byte, tolerance 0):
              and the waiting Vigil never load into the same game twice; a second waiting Vigil ends, and `--stop` ends the first
   update     a server on this computer offers versions: only one that is newer, signed with the right key, complete and able to
              run takes the program's place; after everything else the old program is there, unchanged; the waiting Vigil
-             looks once a day, only if the player wants it, and tells of a version once. Without a key it tells of one all the
+             looks every few hours, only if the player wants it, and tells of a version once. Without a key it tells of one all the
              same and installs nothing
   score      the game-window score of every line of tests/launcher/score_corpus.txt
   catalog    every user-visible string of the C++ launcher (catalog.txt) appears in the Rust sources
@@ -869,10 +869,10 @@ def inst_update(t: Tools, a) -> None:
     page.offer("99.0", exe, offer_of(exe, "99.0"))
     key = sign_update.public_key(keys[0])
     told = "note Vigil 99.0 is available | Click to see what is new."
-    day = 24 * 3600
+    hours = 4 * 3600
     for name, memory, asks, tells in [
-        ("wanted, a day ago", {"looksForUpdates": True, "lookedAt": time.time() - day - 60}, True, True),
-        ("without a key, a day ago", {"looksForUpdates": True, "lookedAt": time.time() - day - 60}, True, True),
+        ("wanted, hours ago", {"looksForUpdates": True, "lookedAt": time.time() - hours - 60}, True, True),
+        ("without a key, hours ago", {"looksForUpdates": True, "lookedAt": time.time() - hours - 60}, True, True),
         ("wanted, an hour ago", {"looksForUpdates": True, "lookedAt": time.time() - 3600}, False, False),
         ("wanted, told already", {"looksForUpdates": True, "lookedAt": 0, "told": "99.0"}, True, False),
         ("not wanted", {"looksForUpdates": False, "lookedAt": 0}, False, False),
