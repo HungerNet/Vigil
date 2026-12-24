@@ -199,6 +199,11 @@ def alt_f4(window: int) -> None:
 
 def click(window: int, x: int, y: int) -> None:
     at = x | y << 16
+    if user.GetForegroundWindow() == window:  # (The real pointer, when it is over the window, overrules a position that was only posted.)
+        point = w.POINT(x, y)
+        user.ClientToScreen(window, ctypes.byref(point))
+        user.SetCursorPos(point.x, point.y)
+        time.sleep(0.1)
     for message, held in ((0x200, 0), (0x201, 1), (0x202, 0)):
         user.PostMessageW(window, message, held, at)
         time.sleep(0.08)
