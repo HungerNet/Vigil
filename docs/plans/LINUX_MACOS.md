@@ -117,8 +117,7 @@ What the script finds in the real game (2026-12-23, Vanilla): 26.1.2 one of 49 w
 bridge with jumps were not always noticed. The same happens now and then on Windows with 30 frames a second ([MC_26.md](MC_26.md)).
 
 **X5 as it is written**: the mod's file can carry the library for Linux beside the one for Windows (`make_mod.py --so`), and its Java part takes the one for the
-system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil needs Minecraft 1.21.11 or later (until 1.0-dev.46: 26.1.2): before that the game cannot draw its picture. In an
-earlier one it says so in its log and does not start. On 2026-12-23 it was tried with Fabric in the real 26.1.2 and 26.4.1: 47 of 48 as expected in each; the bot that
+system it runs on ([MOD.md](MOD.md)). `mod_checks.py` runs on both. On Linux Vigil works in 1.8.9 and 1.21.11 since 1.0-dev.47; until then it needed 26.1.2. On 2026-12-23 it was tried with Fabric in the real 26.1.2 and 26.4.1: 47 of 48 as expected in each; the bot that
 bridges with jumps was not noticed, at 30 frames a second.
 
 Before it is given to anyone: a library built on an older Linux. Built on GitHub's newest it asks for a C library (GLIBC 2.43) that most computers do not have yet.
