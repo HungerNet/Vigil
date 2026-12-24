@@ -79,6 +79,7 @@ pub fn check_icon(id: &str) -> Icon {
         "velocity" => Icon::Velocity,
         "autoblock" => Icon::AutoBlock,
         "autototem" => Icon::Shield,
+        "fly" => Icon::TrendUp,
         "speed" => Icon::Speed,
         "bhop" => Icon::BHop,
         "noslow" => Icon::NoSlow,

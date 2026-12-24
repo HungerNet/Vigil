@@ -15,7 +15,7 @@ mod common;
 
 use common::sim::World;
 use common::{Expect, TempFile};
-use vigil_detection::body::{self, Body, Totems};
+use vigil_detection::body::{self, Below, Body, Totems};
 use vigil_detection::cpp;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
@@ -23,7 +23,7 @@ use vigil_detection::marks::Marks;
 use vigil_detection::matchtracker::{GamePhase, MatchTracker, game_phase_name, matches_game_end};
 use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::session::TimelineKind;
-use vigil_detection::types::{GameContext, Vec3, mc};
+use vigil_detection::types::{GameContext, PlayerFrame, Vec3, mc};
 use vigil_formats::json::{self, Value};
 use vigil_testgen::registry::Registry;
 use vigil_testgen::rng::{Discrete, Mt19937, UniformReal};
@@ -723,13 +723,76 @@ fn a_totem_that_changes_hands_is_not_used_up() {
     assert_eq!(w.evidence(who, "autototem"), 0);
 }
 
+/// Somebody whose feet are at `y(tick)` and who goes on by `ahead` blocks a tick: how often each way of flying was noticed. `more` changes the
+/// rest of what is known about them.
+fn flies(
+    ahead: f64,
+    y: impl Fn(i32) -> f64,
+    below: Below,
+    more: impl Fn(i32, &mut PlayerFrame, &mut Body),
+) -> [i32; 3] {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Flier"));
+    for t in 0..240 {
+        // They come into sight on the ground.
+        let (up, below) = if t < 100 { (64.0, Below::Something) } else { (y(t - 100), below) };
+        let mut body = Body { below, ..body::of_1_8_9(&w[who].f) };
+        w[who].set_pos(v3(0.0, up, f64::from(t) * ahead));
+        w[who].f.on_ground = t < 100;
+        if t >= 100 {
+            more(t - 100, &mut w[who].f, &mut body);
+        }
+        w.engine.set_bodies(vec![(2, body)]);
+        w.frame();
+    }
+    ["hover", "water", "climb"].map(|i| w.indicator_count(who, "fly", i))
+}
+
+#[test]
+fn fly() {
+    let same = |_: i32, _: &mut PlayerFrame, _: &mut Body| {};
+    let [hover, water, climb] = flies(0.3, |_| 66.0, Below::Nothing, same);
+    assert!(hover >= 3 && water == 0 && climb == 0, "{hover} {water} {climb}");
+    let [hover, water, climb] = flies(0.25, |t| 64.95 + if t % 4 < 2 { 0.0 } else { 0.1 }, Below::Liquid, same);
+    assert!(hover == 0 && water >= 3 && climb == 0, "{hover} {water} {climb}");
+    let [hover, water, climb] = flies(0.0, |t| 64.0 + 0.2 * f64::from(t), Below::Nothing, same);
+    assert!(hover == 0 && water == 0 && climb >= 3, "{hover} {water} {climb}");
+
+    // Nobody who falls, jumps, glides, or whom something carries.
+    let clean = |what: &str, found: [i32; 3]| assert_eq!(found, [0; 3], "{what}");
+    let thrown = |up: f64, drag: f64, pull: f64| {
+        move |t: i32| {
+            let (mut y, mut speed) = (64.0, up);
+            for _ in 0..t {
+                y += speed;
+                speed = (speed - pull) * drag;
+            }
+            y
+        }
+    };
+    clean("a long fall", flies(0.3, |t| thrown(0.42, 0.98, 0.08)(t) + 200.0, Below::Nothing, same));
+    clean("thrown up by a wind charge", flies(0.3, thrown(1.6, 0.98, 0.08), Below::Nothing, same));
+    clean("a slow fall", flies(0.3, |t| thrown(0.42, 0.98, 0.01)(t) + 200.0, Below::Nothing, same));
+    clean("a jump over water", flies(0.3, |t| thrown(0.42, 0.98, 0.08)(t % 12), Below::Liquid, same));
+    clean("on a boat", flies(0.1, |_| 65.34, Below::Liquid, same));
+    clean("a connection that hangs", flies(0.0, |_| 66.0, Below::Nothing, same));
+    clean("a bridge", flies(0.3, |_| 66.0, Below::Something, same));
+    clean("creative mode", flies(0.3, |_| 66.0, Below::Nothing, |_, _, b| b.may_fly = true));
+    clean("an elytra", flies(0.3, |_| 66.0, Below::Nothing, |_, _, b| b.launched = true));
+    clean("a ladder", flies(0.0, |t| 64.0 + 0.12 * f64::from(t), Below::Nothing, |_, f, _| f.on_ladder = true));
+    clean("levitation", flies(0.0, |t| 64.0 + 0.1 * f64::from(t), Below::Nothing, |_, f, _| f.potion_particles = true));
+    clean("swimming", flies(0.2, |_| 64.9, Below::Liquid, |t, f, _| f.in_water = t % 5 == 0));
+}
+
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
     let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
     assert_eq!(old.len(), 11);
-    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem"][..]));
+    assert_eq!((&new[..11], &new[11..]), (&old[..], &["autototem", "fly"][..]));
 }
 
 #[test]

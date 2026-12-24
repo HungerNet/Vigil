@@ -170,8 +170,11 @@ net/minecraft/client/multiplayer/ClientPacketListener
   scoreboard ()Lnet/minecraft/world/scores/Scoreboard;
 net/minecraft/client/multiplayer/PlayerInfo
   getLatency ()I
+  getGameMode ()Lnet/minecraft/world/level/GameType;
   getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin;
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component;
+net/minecraft/world/level/GameType
+  isSurvival ()Z
 net/minecraft/world/entity/player/PlayerSkin
   body ()Lnet/minecraft/core/ClientAsset$Texture;
 net/minecraft/core/ClientAsset$Texture

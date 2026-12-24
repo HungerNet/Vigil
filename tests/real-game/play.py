@@ -487,6 +487,7 @@ class Play:
             ("velocity", "legit", "velocity", 2, 10, ["item replace entity Dev2 weapon.offhand with minecraft:air",
                                                        "attribute Dev2 minecraft:knockback_resistance base set 1"]),
             ("speed", "speed", "speed", 6, 10, ["attribute Dev2 minecraft:knockback_resistance base set 0"]),
+            ("fly", "fly", "fly", 6, 7, []),
             # (Positions come every second tick, so of such short hops only some landings are seen. Then it is caught by its speed.)
             ("low hops", "hop", "bhop speed", 6, 8, []),
             ("noslow", "noslow", "noslow", 6, 5, [hand + "golden_apple 64"]),

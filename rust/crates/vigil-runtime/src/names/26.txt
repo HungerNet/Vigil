@@ -182,6 +182,7 @@ net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multi
 net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode net/minecraft/client/multiplayer/MultiPlayerGameMode
   handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V handleContainerInput handleContainerInput handleContainerInput handleContainerInput handleContainerInput
 net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo
+  getGameMode ()Lnet/minecraft/world/level/GameType; getGameMode getGameMode getGameMode getGameMode getGameMode
   getLatency ()I getLatency getLatency getLatency getLatency getLatency
   getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin; getSkin getSkin getSkin getSkin getSkin
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component; getTabListDisplayName getTabListDisplayName getTabListDisplayName getTabListDisplayName getTabListDisplayName
@@ -388,6 +389,8 @@ net/minecraft/world/level/ClipContext$Block net/minecraft/world/level/ClipContex
   VISUAL Lnet/minecraft/world/level/ClipContext$Block; VISUAL VISUAL VISUAL VISUAL VISUAL
 net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid net/minecraft/world/level/ClipContext$Fluid
   NONE Lnet/minecraft/world/level/ClipContext$Fluid; NONE NONE NONE NONE NONE
+net/minecraft/world/level/GameType net/minecraft/world/level/GameType net/minecraft/world/level/GameType net/minecraft/world/level/GameType net/minecraft/world/level/GameType net/minecraft/world/level/GameType
+  isSurvival ()Z isSurvival isSurvival isSurvival isSurvival isSurvival
 net/minecraft/world/level/Level net/minecraft/world/level/Level net/minecraft/world/level/Level net/minecraft/world/level/Level net/minecraft/world/level/Level net/minecraft/world/level/Level
   getBlockState (Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState; getBlockState getBlockState getBlockState getBlockState getBlockState
   getEntity (I)Lnet/minecraft/world/entity/Entity; getEntity getEntity getEntity getEntity getEntity

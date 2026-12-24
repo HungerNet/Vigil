@@ -71,8 +71,8 @@ how evenly it happens.
 
 | Group | Check | What gives it away | Risk of accusing honest players |
 |---|---|---|---|
-| Blatant | Fly, ElytraFly, Jesus, Spider, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
-| | FastEat, FastBow | done before the item's time is over | Low |
+| Blatant | Fly, Jesus, Spider (**one check on `next-checks`**, on trial); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
+| | FastEat, FastBow | done before the item's time is over. A modern server counts that time by itself, so this only works on a server that is a 1.8 | Low |
 | Totems | AutoTotem (**on `next-checks`**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
 | Crystals | Crystal Aura | placing and breaking within a tick or two, evenly, without looking there | Low to medium |
 | | Anchor Aura | the same with respawn anchors | Medium |
@@ -88,6 +88,7 @@ how evenly it happens.
 
 How it is built: 1.8.9 keeps exactly the checks it has. From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
 hand: how long it stays empty after a totem saved somebody, less their latency. The main hand is left out, because changing the slot looks the same there.
+Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
 
 Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.
 

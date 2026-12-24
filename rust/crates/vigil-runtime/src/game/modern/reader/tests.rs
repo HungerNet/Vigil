@@ -151,6 +151,7 @@ fn world(naming: Naming) -> World {
         "net/minecraft/client/multiplayer/PlayerInfo",
         &[
             ("getLatency", V::I(48)),
+            ("getGameMode", V::L(java.add("net/minecraft/world/level/GameType", &[("isSurvival", V::Z(true))]))),
             ("getSkin", {
                 let path =
                     java.add("net/minecraft/resources/Identifier", &[("text", V::Text("minecraft:skins/1".into()))]);
@@ -255,6 +256,7 @@ fn a_frame_is_the_same_under_all_names() {
             assert_eq!(bodies.iter().map(|b| b.0).collect::<Vec<_>>(), [7, 42]);
             let totems = Totems { off_hand: true, ..Totems::default() };
             let expected = Body { eye: 1.25, half_width: 0.25, height: 1.5, reach: 3.5, totems, ..usual };
+            assert_eq!((bodies[0].1.below, bodies[0].1.may_fly), (Below::Nothing, false));
             assert_eq!(bodies[0].1.totems, Totems { off_hand_empty: true, ..Totems::default() });
             assert_eq!(bodies[1].1, expected, "{naming:?}");
             assert_eq!(*seen.borrow(), [["uuid-of-\u{a7}cQuill", "Quill", "uuid-of-\u{a7}cQuill", "the textures"]]);

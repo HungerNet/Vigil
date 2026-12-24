@@ -295,6 +295,7 @@ public final class Driver {
                             swing = tick % 5 == 0;
                         }
                         case "speed" -> yaw = glide(me, tick, .55, -.1);
+                        case "fly" -> yaw = glide(me, tick, .3, tick < 40 ? .2 : 0);
                         case "noslow" -> {
                             key("use", true);
                             yaw = glide(me, tick, .28, -.1);

@@ -4,6 +4,7 @@ pub mod autoblock;
 pub mod autoclicker;
 pub mod autototem;
 pub mod bhop;
+pub mod fly;
 pub mod killaura;
 pub mod noslow;
 pub mod reach;
@@ -15,7 +16,7 @@ use crate::check::Check;
 
 /// Those that need something which 1.8.9 does not have, behind the others: so a check keeps its number in every version.
 pub fn create_modern_checks() -> Vec<Check> {
-    vec![autototem::make()]
+    vec![autototem::make(), fly::make()]
 }
 
 /// `createAllChecks` (checks/registry.cpp): every check, in display order.

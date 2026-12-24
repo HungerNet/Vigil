@@ -162,6 +162,7 @@ net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_63
 net/minecraft/client/multiplayer/MultiPlayerGameMode hio net/minecraft/class_636
   handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V a method_2906
 net/minecraft/client/multiplayer/PlayerInfo hiq net/minecraft/class_640
+  getGameMode ()Lnet/minecraft/world/level/GameType; e method_2958
   getLatency ()I f method_2959
   getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin; g method_52810
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component; i method_2971
@@ -347,6 +348,8 @@ net/minecraft/world/level/ClipContext$Block dvw$a net/minecraft/class_3959$class
   VISUAL Lnet/minecraft/world/level/ClipContext$Block; c field_23142
 net/minecraft/world/level/ClipContext$Fluid dvw$b net/minecraft/class_3959$class_242
   NONE Lnet/minecraft/world/level/ClipContext$Fluid; a field_1348
+net/minecraft/world/level/GameType dwl net/minecraft/class_1934
+  isSurvival ()Z h method_8388
 net/minecraft/world/level/Level dwo net/minecraft/class_1937
   getBlockState (Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState; a_ method_8320
   getEntity (I)Lnet/minecraft/world/entity/Entity; a method_8469

@@ -20,6 +20,41 @@ pub struct Body {
     /// Who hurt this player last, as the server told it.
     pub hurt_by: HurtBy,
     pub totems: Totems,
+    pub below: Below,
+    /// The game says that this player may fly: neither in survival nor in adventure mode.
+    pub may_fly: bool,
+}
+
+/// What is directly under a player, across their whole width.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Below {
+    /// A block that is neither air nor liquid; or it is not known.
+    #[default]
+    Something,
+    Nothing,
+    /// Water or lava, and otherwise only air.
+    Liquid,
+}
+
+impl Body {
+    /// What is only said when there is something to say: the totems, what is below, and who may fly.
+    pub(crate) fn more(&self) -> u8 {
+        let below = match self.below {
+            Below::Something => 0,
+            Below::Nothing => 1,
+            Below::Liquid => 2,
+        };
+        self.totems.bits() | below << 3 | u8::from(self.may_fly) << 5
+    }
+
+    pub(crate) fn with_more(self, more: u8) -> Body {
+        let below = match more >> 3 & 3 {
+            1 => Below::Nothing,
+            2 => Below::Liquid,
+            _ => Below::Something,
+        };
+        Body { totems: Totems::of(more), below, may_fly: more >> 5 & 1 != 0, ..self }
+    }
 }
 
 /// In which hands somebody holds a totem of undying, and whether the other hand is empty.
@@ -70,17 +105,29 @@ impl HurtBy {
     }
 }
 
-/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it, its totems.
+/// One body in the record of [`encode`]: the entity's number, six numbers, a flag, who hurt it, and [`Body::more`].
 const SIZE: usize = 4 + 6 * 8 + 1 + 4 + 1;
 
 impl Body {
     /// From [`Body::numbers`]. Nothing of a player is negative or that large.
-    pub(crate) fn of(numbers: [f64; 6], launched: bool, hurt_by: HurtBy, totems: Totems) -> Result<Body, String> {
+    pub(crate) fn of(numbers: [f64; 6], launched: bool, hurt_by: HurtBy) -> Result<Body, String> {
         if let Some(v) = numbers.iter().find(|v| !(0.0..=1000.0).contains(*v)) {
             return Err(format!("bodies: {v} is no size, reach or speed"));
         }
         let [eye, half_width, height, reach, margin, use_speed] = numbers;
-        Ok(Body { eye, half_width, height, reach, margin, use_speed, launched, hurt_by, totems })
+        Ok(Body {
+            eye,
+            half_width,
+            height,
+            reach,
+            margin,
+            use_speed,
+            launched,
+            hurt_by,
+            totems: Totems::default(),
+            below: Below::default(),
+            may_fly: false,
+        })
     }
 
     pub(crate) fn numbers(&self) -> [f64; 6] {
@@ -98,7 +145,7 @@ pub fn encode(bodies: &[(i32, Body)]) -> Vec<u8> {
         }
         out.push(u8::from(body.launched));
         out.extend_from_slice(&body.hurt_by.number().to_le_bytes());
-        out.push(body.totems.bits());
+        out.push(body.more());
     }
     out
 }
@@ -115,7 +162,7 @@ pub fn decode(record: &[u8]) -> Result<Vec<(i32, Body)>, String> {
             raw.copy_from_slice(bytes);
             *v = f64::from_le_bytes(raw);
         }
-        Ok((whole(0), Body::of(v, b[SIZE - 6] != 0, HurtBy::of(whole(SIZE - 5))?, Totems::of(b[SIZE - 1]))?))
+        Ok((whole(0), Body::of(v, b[SIZE - 6] != 0, HurtBy::of(whole(SIZE - 5))?)?.with_more(b[SIZE - 1])))
     };
     record.chunks_exact(SIZE).map(one).collect()
 }
@@ -136,6 +183,8 @@ mod tests {
             launched: false,
             hurt_by: HurtBy::Unsaid,
             totems: Totems::default(),
+            below: Below::Something,
+            may_fly: false,
         };
         let gliding = Body {
             eye: 0.4,
@@ -145,11 +194,14 @@ mod tests {
             launched: true,
             hurt_by: HurtBy::Melee(42),
             totems: Totems { off_hand: true, ..Totems::default() },
+            below: Below::Nothing,
+            may_fly: true,
             ..usual
         };
-        let bodies = vec![(42, usual), (-7, gliding), (8, Body { hurt_by: HurtBy::NoMelee, ..usual })];
-        for bits in 0..8 {
-            assert_eq!(Totems::of(bits).bits(), bits);
+        let bodies =
+            vec![(42, usual), (-7, gliding), (8, Body { hurt_by: HurtBy::NoMelee, below: Below::Liquid, ..usual })];
+        for more in (0..64).filter(|m| m >> 3 & 3 != 3) {
+            assert_eq!(usual.with_more(more).more(), more);
         }
         assert_eq!(decode(&encode(&bodies)), Ok(bodies.clone()));
         assert_eq!(decode(&[]), Ok(vec![]));

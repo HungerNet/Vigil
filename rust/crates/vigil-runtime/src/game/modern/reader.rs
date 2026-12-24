@@ -9,7 +9,7 @@ use crate::game::minecraft_util::strip_minecraft_formatting;
 use crate::game::sampler::{BindingReport, Observe, SignalStatus};
 use crate::log;
 use std::collections::{BTreeMap, HashMap};
-use vigil_detection::body::{self, Body, HurtBy, Totems, USE_SPEED};
+use vigil_detection::body::{self, Below, Body, HurtBy, Totems, USE_SPEED};
 use vigil_detection::types::mc as rules;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
@@ -167,7 +167,11 @@ bindings! {
     }
     c"net/minecraft/client/multiplayer/PlayerInfo" {
         method latency = c"getLatency" c"()I";
+        method mode = c"getGameMode" c"()Lnet/minecraft/world/level/GameType;";
         method skin = c"getSkin" c"()Lnet/minecraft/world/entity/player/PlayerSkin;";
+    }
+    c"net/minecraft/world/level/GameType" {
+        method on_foot = c"isSurvival" c"()Z";
     }
     c"net/minecraft/world/entity/player/PlayerSkin" {
         method skin_body = c"body" c"()Lnet/minecraft/core/ClientAsset$Texture;";
@@ -240,6 +244,7 @@ struct Identity {
     textures_read: bool,
     skin_texture: u32,
     listed: bool,
+    may_fly: bool,
     ping_ms: i32,
     /// The ticks of the last looks.
     profile_at: i64,
@@ -260,6 +265,7 @@ impl Default for Identity {
             textures_read: false,
             skin_texture: 0,
             listed: false,
+            may_fly: false,
             ping_ms: -1,
             profile_at: LONG_AGO,
             team_at: LONG_AGO,
@@ -630,6 +636,8 @@ impl Reader {
         if list_due {
             who.list_at = self.tick;
             who.listed = !info.is_null();
+            let mode = object(env, info, d.mode, &[]);
+            who.may_fly = !mode.is_null() && !d.on_foot.is_null() && !yes(env, mode, d.on_foot);
             who.ping_ms = int(env, info, d.latency, &[]).filter(|ms| (1..5000).contains(ms)).unwrap_or(-1);
         }
         if skin_due {
@@ -765,6 +773,35 @@ impl Reader {
         (!jni_failed(env) && value > 0.0).then_some(value)
     }
 
+    /// What is under the whole width of somebody's feet, down to where a fence still carries them. Looked up anew, because whoever builds a
+    /// bridge walks on blocks that were not there a moment ago.
+    fn below(&mut self, env: &dyn Jni, level: Obj, f: &PlayerFrame) -> Below {
+        if !matches!(f.block_below, 0 | 8..=11) {
+            return Below::Something;
+        }
+        let [x, y, z] = f.pos;
+        let h = rules::PLAYER_HALF_WIDTH;
+        let mut below = Below::Nothing;
+        let mut seen: Vec<[i32; 3]> = Vec::with_capacity(8);
+        for down in [0.01, 0.6] {
+            for (dx, dz) in [(h, h), (h, -h), (-h, h), (-h, -h)] {
+                let place = [x + dx, y - down, z + dz];
+                let block = place.map(|v| v.floor() as i32);
+                if seen.contains(&block) {
+                    continue;
+                }
+                seen.push(block);
+                self.around.remove(&(block[0], block[1], block[2]));
+                match self.block_at(env, level, place) {
+                    0 => {}
+                    8..=11 => below = Below::Liquid,
+                    _ => return Below::Something,
+                }
+            }
+        }
+        below
+    }
+
     fn surroundings(&mut self, env: &dyn Jni, level: Obj, f: &mut PlayerFrame) {
         let [x, y, z] = f.pos;
         f.in_web = rules::is_web(self.block_at(env, level, [x, y, z]));
@@ -814,6 +851,7 @@ impl Reader {
         f.tab_known = !is_local && who.list_at > LONG_AGO;
         f.tab_listed = is_local || who.listed;
         f.ping_ms = if who.listed { who.ping_ms } else { -1 };
+        let may_fly = who.may_fly;
         self.identities.insert(f.entity_id, who);
 
         self.place_and_turn(env, e, &mut f);
@@ -847,7 +885,8 @@ impl Reader {
             self.surroundings(env, level, &mut f);
         }
         let totems = self.totems(env, e, &f);
-        let body = Body { totems, ..self.body(env, e, &f) };
+        let below = if self.signals.blocks { self.below(env, level, &f) } else { Below::Something };
+        let body = Body { totems, below, may_fly, ..self.body(env, e, &f) };
         self.bodies.push((f.entity_id, body));
         f
     }
@@ -882,6 +921,8 @@ impl Reader {
             launched: yes(env, e, d.gliding) || yes(env, e, d.spinning) || lunges,
             hurt_by: self.hurt_by(env, e, f),
             totems: Totems::default(),
+            below: Below::Something,
+            may_fly: false,
         }
     }
 

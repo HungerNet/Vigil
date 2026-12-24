@@ -17,6 +17,9 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("velocity", "horizontal") => "Is not pushed back when hit",
         ("autoblock", "swing_block") => "Attacks without lowering the sword",
         ("autototem", "refill") => "Has the next totem in hand at once",
+        ("fly", "hover") => "Stays in the air without falling",
+        ("fly", "water") => "Walks on water",
+        ("fly", "climb") => "Climbs a wall without a ladder",
         ("speed", "sustained") => "Moves faster than sprint-jumping",
         ("speed", "ground") => "Runs faster than sprinting",
         ("speed", "burst") => "Sudden burst of speed",
@@ -50,7 +53,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 25);
+        assert_eq!(n, 28);
         assert_eq!(what("reach", "none"), None);
     }
 }

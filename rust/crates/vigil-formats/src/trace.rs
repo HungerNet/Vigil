@@ -6,7 +6,7 @@
 //! Newer versions of Minecraft than 1.8.9 name themselves in the header (`game`), and their players have a [`Body`] each (`b`: eye, half
 //! width, height, reach, margin, speed while using an item, thrown or gliding). A reader that knows neither reads the rest.
 
-use crate::body::{Body, HurtBy, Totems};
+use crate::body::{Body, HurtBy};
 use crate::json::{self, Text, Value};
 use crate::{to_f32, to_i32};
 
@@ -288,11 +288,11 @@ fn player_json(p: &PlayerFrame, body: Option<&Body>) -> Value {
     if let Some(body) = body {
         let numbers = body.numbers().map(Value::Number);
         let mut all: Vec<Value> = numbers.into_iter().chain([Value::from(i32::from(body.launched))]).collect();
-        if body.hurt_by != HurtBy::Unsaid || body.totems != Totems::default() {
+        if body.hurt_by != HurtBy::Unsaid || body.more() != 0 {
             all.push(Value::from(body.hurt_by.number()));
         }
-        if body.totems != Totems::default() {
-            all.push(Value::from(i32::from(body.totems.bits())));
+        if body.more() != 0 {
+            all.push(Value::from(i32::from(body.more())));
         }
         j.set("b", Value::Array(all));
     }
@@ -309,8 +309,9 @@ fn body_from(j: &Value) -> Result<Option<Body>, String> {
         8 | 9 => HurtBy::of(to_i32(b.at(7).as_number_or(-9.0)))?,
         _ => return Err("malformed body".into()),
     };
-    let totems = Totems::of(if b.size() == 9 { to_i32(b.at(8).as_number_or(0.0)).clamp(0, 7) as u8 } else { 0 });
-    Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0, hurt_by, totems).map(Some)
+    let more = if b.size() == 9 { to_i32(b.at(8).as_number_or(0.0)).clamp(0, 63) as u8 } else { 0 };
+    let body = Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0, hurt_by)?;
+    Ok(Some(body.with_more(more)))
 }
 
 fn player_from(j: &Value) -> Option<PlayerFrame> {
@@ -512,6 +513,7 @@ pub fn write(t: &Trace) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::body::{Below, Totems};
 
     #[test]
     fn every_field_round_trips() {
@@ -561,10 +563,12 @@ mod tests {
             launched: true,
             hurt_by: HurtBy::Unsaid,
             totems: Totems::default(),
+            below: Below::Something,
+            may_fly: false,
         };
         for hurt_by in [HurtBy::Melee(9), HurtBy::NoMelee, HurtBy::Unsaid] {
-            for totems in [Totems::default(), Totems { main_hand: true, off_hand_empty: true, ..Totems::default() }] {
-                let body = Body { hurt_by, totems, ..body };
+            for more in [0, 5, 0b10_1000] {
+                let body = Body { hurt_by, ..body }.with_more(more);
                 let line = frame_line_with(&f, &[(9, body), (f.players[0].entity_id, body)]);
                 assert_eq!(parse_frame_with(&line).unwrap(), (f.clone(), vec![(f.players[0].entity_id, body)]));
             }

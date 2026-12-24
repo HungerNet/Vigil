@@ -93,6 +93,7 @@ impl Game {
         }
         match id {
             "autototem" => Standing::Trial("How fast honest players take the next totem is not measured yet."),
+            "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
             "autoclicker" => Standing::Trial("Attacks have a cooldown here, which changes how people click."),
             "killaura" => Standing::Trial("Turning and hitting work as in 1.8.9, but are not confirmed here yet."),
