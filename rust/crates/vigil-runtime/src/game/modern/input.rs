@@ -10,6 +10,7 @@ use crate::game::jvm::globals;
 use crate::game::sampler::BindingReport;
 use crate::log;
 use crate::names;
+use crate::ui_driver::Cursor;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use vigil_detection::rules::Game;
@@ -35,6 +36,14 @@ bindings! {
     c"com/mojang/blaze3d/platform/TextInputManager" {
         method start_text = c"startTextInput" c"(Ljava/lang/Object;)V" [since V26_3];
         method stop_text = c"stopTextInput" c"(Ljava/lang/Object;)V" [since V26_3];
+    }
+    c"net/minecraft/client/gui/GuiGraphics" {
+        method point = c"requestCursor" c"(Lcom/mojang/blaze3d/platform/cursor/CursorType;)V" [since V26_1_2];
+    }
+    c"com/mojang/blaze3d/platform/cursor/CursorTypes" {
+        value hand = c"POINTING_HAND" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;" [since V26_1_2];
+        value text_bar = c"IBEAM" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;" [since V26_1_2];
+        value sideways = c"RESIZE_EW" c"Lcom/mojang/blaze3d/platform/cursor/CursorType;" [since V26_1_2];
     }
     c"net/minecraft/client/gui/screens/ChatScreen" {
         class chat [since V26_1_2];
@@ -252,6 +261,21 @@ impl Keyboard {
         new
     }
 
+    /// The mouse pointer's shape over the menu. The game asks anew with every frame (`graphics`: a `GuiGraphics`), and shows an arrow if nobody says.
+    pub fn point(&self, env: &dyn Jni, graphics: Obj, shape: Cursor) {
+        let d = &self.ids;
+        let shape = match shape {
+            Cursor::Arrow => return,
+            Cursor::Hand => d.hand,
+            Cursor::IBeam => d.text_bar,
+            Cursor::Resize => d.sideways,
+        };
+        if !d.point.is_null() && !shape.is_null() {
+            env.call_void_method(graphics, d.point, &[Arg::L(shape)]);
+            jni_failed(env);
+        }
+    }
+
     /// Asks the game for text while the menu is open.
     pub fn take_text(&mut self, env: &dyn Jni, mc: Obj, open: bool) {
         let d = &self.ids;
@@ -416,6 +440,23 @@ mod tests {
             assert_eq!(next(&[insert, 7]), []);
             assert_eq!(next(&[]), []);
             assert_eq!(next(&[insert]), [0x2D]);
+        }
+        names::set(Naming::Readable);
+    }
+
+    #[test]
+    fn the_pointer_has_the_shape_the_menu_says() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for naming in Naming::READABLE[1..].iter().copied() {
+            let (java, k, ..) = keyboard(naming);
+            let graphics = java.0.add("net/minecraft/client/gui/GuiGraphics", &[]);
+            for shape in [Cursor::Arrow, Cursor::Hand, Cursor::IBeam, Cursor::Resize] {
+                k.point(&java, graphics, shape);
+            }
+            let told: Vec<(String, Obj)> = java.0.told.take();
+            assert!(told.len() == 3 && told.iter().all(|(name, _)| name == "requestCursor"), "{naming:?}: {told:?}");
+            assert_eq!([told[0].1, told[1].1, told[2].1], [k.ids.hand, k.ids.text_bar, k.ids.sideways]);
+            assert!(k.ids.hand != k.ids.text_bar && k.ids.text_bar != k.ids.sideways);
         }
         names::set(Naming::Readable);
     }

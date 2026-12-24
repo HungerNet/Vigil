@@ -19,7 +19,8 @@ system. What is written for step 8 (the game draws Vigil's picture) and step 7 (
 | A frame | hook of `SwapBuffers`; since 26 the game's interface where there is no OpenGL | the game's interface, always (`VigilToasts`) |
 | Drawing | OpenGL, or the game's renderer | the game's renderer, always (`VigilPicture`): OpenGL, Vulkan and Metal are its business |
 | Input for the menu | hook of the window's procedure | Vigil's own `Screen`: the game calls `keyPressed`, `charTyped`, `mouseClicked` … on it |
-| The menu's key, clicks for Fast Buy | the same hook | asked once a tick: `InputConstants.isKeyDown`, `MouseHandler` |
+| The menu's key | the same hook | asked once a tick: `InputConstants.isKeyDown` |
+| Clicks for Fast Buy | the same hook | the shop's chest is Vigil's own, made from the game's (below) |
 | Size, pointer | `GetClientRect`, `SetCursor` | `Window.getWidth`; the pointer stays an arrow at first |
 | Clipboard | user32 | `KeyboardHandler.getClipboard`, `setClipboard` |
 | "Open folder" | `ShellExecute` | `Util.OS.openPath`; since 26.3 `Blaze3D.openPath` |
@@ -73,10 +74,14 @@ the texts are equally wide up to rounding.
 
 **X3 as it is written** ([input.rs](../../rust/crates/vigil-runtime/src/game/modern/input.rs), [VigilInputScreen.java](../../java/src/VigilInputScreen.java)): the menu's
 screen passes on keys, text, buttons, places and the wheel; the menu's key and the utilities' shortcuts are asked for with every pump; from 26.3 on the game has to be
-asked for text while the menu is open. On Windows the switch is the variable `VIGIL_INPUT_FROM_GAME`, only together with `VIGIL_DATA_DIR`. Still missing without a hook:
+asked for text while the menu is open. On Windows the switch is the variable `VIGIL_INPUT_FROM_GAME`, only together with `VIGIL_DATA_DIR`.
 
-* Fast Buy, which hears clicks in the shop.
-* The pointer's shapes over text and buttons.
+Fast Buy: while the shop's Quick Buy page is open, the game shows a chest of Vigil's ([VigilShopScreen.java](../../java/src/VigilShopScreen.java)), made
+from the game's own with the same things in it. Every click on a place goes through one method of the game's, `slotClicked`; there a press of the left button
+becomes the middle click that buys, and letting go does nothing. A chest that a mod has replaced stays the mod's, and Fast Buy does nothing in it. `play.py`
+tries it in a chest that looks like the shop's (`VIGIL_SHOP_ANYWHERE`, only together with `VIGIL_DATA_DIR`); nobody has bought with it in the real shop.
+
+The pointer's shape over text and buttons: the game asks for one with every frame (`requestCursor`), and Vigil says it where it draws.
 
 X3 is worth having on Windows by itself: it needs no hook of the window, which other overlays also hook.
 

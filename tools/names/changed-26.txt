@@ -118,6 +118,12 @@ com/mojang/blaze3d/platform/InputConstants
 net/minecraft/client/gui/screens/ChatScreen
   + isDraft Z
   + handleChatInput (Ljava/lang/String;Z)V
+net/minecraft/client/gui/GuiGraphics
+  + requestCursor (Lcom/mojang/blaze3d/platform/cursor/CursorType;)V
+com/mojang/blaze3d/platform/cursor/CursorTypes
+  + POINTING_HAND Lcom/mojang/blaze3d/platform/cursor/CursorType;
+  + IBEAM Lcom/mojang/blaze3d/platform/cursor/CursorType;
+  + RESIZE_EW Lcom/mojang/blaze3d/platform/cursor/CursorType;
 # The shop's chest that hears clicks (game/modern/shop.rs), VigilShopScreen
 net/minecraft/client/gui/screens/Screen
   + getTitle ()Lnet/minecraft/network/chat/Component;

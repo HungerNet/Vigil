@@ -62,7 +62,7 @@ impl Naming {
         Naming::Mojang2641,
     ];
     /// The versions whose running game has the names that Mojang gave, with every loader.
-    const READABLE: [Naming; 6] = [
+    pub(crate) const READABLE: [Naming; 6] = [
         Naming::NeoForge12111,
         Naming::Mojang2612,
         Naming::Mojang262,
@@ -1095,7 +1095,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [253, 252, 257, 258, 258]);
+        assert_eq!(each.collect::<Vec<_>>(), [257, 256, 261, 262, 262]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";

@@ -17,6 +17,11 @@ com/mojang/blaze3d/platform/Window com/mojang/blaze3d/platform/Window com/mojang
   getGuiScaledWidth ()I getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth getGuiScaledWidth
   getHeight ()I getHeight getHeight getHeight getHeight getHeight
   getWidth ()I getWidth getWidth getWidth getWidth getWidth
+com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType com/mojang/blaze3d/platform/cursor/CursorType
+com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes com/mojang/blaze3d/platform/cursor/CursorTypes
+  IBEAM Lcom/mojang/blaze3d/platform/cursor/CursorType; IBEAM IBEAM IBEAM IBEAM IBEAM
+  POINTING_HAND Lcom/mojang/blaze3d/platform/cursor/CursorType; POINTING_HAND POINTING_HAND POINTING_HAND POINTING_HAND POINTING_HAND
+  RESIZE_EW Lcom/mojang/blaze3d/platform/cursor/CursorType; RESIZE_EW RESIZE_EW RESIZE_EW RESIZE_EW RESIZE_EW
 com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/blaze3d/systems/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder com/mojang/renderpearl/api/commands/CommandEncoder
   writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;IIIIII)V - writeToTexture writeToTexture writeToTexture writeToTexture
   writeToTexture (Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V writeToTexture - - - -
@@ -94,6 +99,7 @@ net/minecraft/client/gui/GuiGraphics net/minecraft/client/gui/GuiGraphicsExtract
   blurBeforeThisStratum ()V blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum blurBeforeThisStratum
   guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState; guiRenderState guiRenderState guiRenderState guiRenderState guiRenderState
   nextStratum ()V nextStratum nextStratum nextStratum nextStratum nextStratum
+  requestCursor (Lcom/mojang/blaze3d/platform/cursor/CursorType;)V requestCursor requestCursor requestCursor requestCursor requestCursor
 net/minecraft/client/gui/Hud - net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud
   getChat ()Lnet/minecraft/client/gui/components/ChatComponent; - getChat getChat getChat getChat
 net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent

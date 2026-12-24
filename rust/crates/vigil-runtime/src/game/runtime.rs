@@ -1221,6 +1221,10 @@ impl Runtime {
         if input::from_the_game() {
             let Some((w, h)) = self.core.keyboard.size(env, mc) else { return };
             self.frame(window, w, h);
+            if self.core.menu_visible {
+                let shape = app!(self, cursor());
+                self.core.keyboard.point(env, graphics, shape);
+            }
         } else if window != 0 {
             self.frame_in(window);
         } else {
