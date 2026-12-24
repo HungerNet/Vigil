@@ -61,7 +61,7 @@ class Client:
         self.data = self.home / "vigil"
         self.data.mkdir(parents=True)
         (self.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
-        beside = launch.get("mods", []) if number == 1 else []
+        beside = launch.get("mods", [])  # in both games: some add something to the world, and a player without them may not join
         for file in [*beside, *([mod] if mod else [])]:
             (self.home / "mods").mkdir(exist_ok=True)
             shutil.copy(file, self.home / "mods")
