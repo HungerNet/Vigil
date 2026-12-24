@@ -243,17 +243,28 @@ const ABOVE: &[(&str, &str)] = &[
     ("net/minecraft/client/gui/render/state/GuiElementRenderState", "net/minecraft/client/gui/render/state/ScreenArea"),
 ];
 
+/// The names of that game, read once: the tests ask for thousands.
+#[cfg(test)]
+fn known(naming: Naming) -> &'static Names {
+    static KNOWN: Mutex<Vec<&'static Names>> = Mutex::new(Vec::new());
+    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    known.iter().find(|n| n.naming == naming).copied().unwrap_or_else(|| {
+        known.push(Box::leak(Box::new(Names::of(naming))));
+        known[known.len() - 1]
+    })
+}
+
 /// A class, a member it declares and its type as that game has them; what the table does not have keeps its name.
 #[cfg(test)]
 pub(crate) fn in_the_game(naming: Naming, class: &str, member: &str, kind: &str) -> (String, String, String) {
-    let names = Names::of(naming);
+    let names = known(naming);
     let theirs = names.class(class);
     (theirs.into(), names.member(theirs, member, kind).unwrap_or(member).into(), names.kind(kind))
 }
 
 #[cfg(test)]
 pub(crate) fn is_in_the_table(naming: Naming, class: &str, member: &str, kind: &str) -> bool {
-    let names = Names::of(naming);
+    let names = known(naming);
     names.member(names.class(class), member, kind).is_some()
 }
 
