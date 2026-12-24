@@ -750,11 +750,13 @@ fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
     observer(&mut w);
     let a = w.add(Sim::new(2, "Hitter"));
     let v = w.add(Sim::new(3, "Runner"));
+    w[a].set_pos(v3(0.0, 64.0, -5.4));
     for _ in 0..12 {
         for t in 0..40 {
-            if t == 0 {
-                w[v].set_pos(v3(0.0, 64.0, 5.4));
-                w[a].set_pos(v3(0.0, 64.0, 0.0));
+            // The attacker waits for the runner, and afterwards goes ahead of them again.
+            if t >= 25 {
+                let (ahead, from) = (w[v].pos().z - 5.4, w[a].pos().z);
+                w[a].set_pos(v3(0.0, 64.0, from + (ahead - from).clamp(-0.9, 0.9)));
             }
             w.look_at(a, v);
             if t == 10 {
@@ -765,13 +767,13 @@ fn run_into_hits(game: Game, pushed: bool) -> (i32, i32) {
             if t == 11 {
                 vv.hurt();
             }
-            if t == 15 && pushed {
+            if t == 17 && pushed {
                 vv.motion.y = 0.4;
                 vv.motion.z = 0.4;
                 vv.f.on_ground = false;
             }
             if vv.f.on_ground {
-                vv.motion.z = if (1..36).contains(&t) { -0.28 } else { 0.0 };
+                vv.motion.z = -0.28;
             }
             vv.set_pos(vv.pos() + vv.motion);
             if !vv.f.on_ground {
