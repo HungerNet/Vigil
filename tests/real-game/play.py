@@ -4,6 +4,7 @@
   play.py LAUNCH.json --dll Vigil.dll --harness vigil-runtime-harness.exe --work DIR [--java java.exe] [--javac javac.exe] [--only NAME …]
           [--game-draws]
   play.py LAUNCH.json --mod Vigil-mod.jar …
+  play.py LAUNCH.json --agent Vigil-mod.jar …                 Java starts Vigil before the game, without a mod loader (Linux, macOS)
   play.py LAUNCH.json --exe Vigil.exe …                       Vigil.exe finds the game and connects, as for a player
   xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (1.21.11 and later), on a screen of its own
 
@@ -592,6 +593,7 @@ def main() -> int:
     way = ap.add_mutually_exclusive_group(required=True)
     way.add_argument("--dll", type=Path, help="loaded into the running game")
     way.add_argument("--mod", type=Path, help="put into the game's folder of mods")
+    way.add_argument("--agent", type=Path, help="the mod's file, given to Java instead of to a mod loader")
     way.add_argument("--exe", type=Path, help="Vigil.exe, started beside the game")
     ap.add_argument("--harness", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
@@ -637,9 +639,11 @@ def main() -> int:
     if args.game_input or sys.platform != "win32":
         settings["ui.menuKey"] = MENU_KEY
     clients: list[Client] = []
+    # (The game is started by the driver here, a name that Vigil does not know.)
+    first = {**launch, "jvm": [f"-javaagent:{args.agent.resolve()}=always", *launch.get("jvm", [])]} if args.agent else launch
 
     def start(n: int) -> Client:
-        clients.append(Client(n, launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra))
+        clients.append(Client(n, first if n == 1 else launch, java, work / "classes", work, settings if n == 1 else {}, args.mod if n == 1 else None, extra))
         if not args.exe and hasattr(windows, "keep_out"):  # (with --exe, Vigil.exe itself has to come in)
             windows.keep_out(clients[-1].process.pid)
         return clients[-1]

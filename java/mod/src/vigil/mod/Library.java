@@ -29,17 +29,26 @@ final class Library {
         {"Mac OS X", "x86_64", "/vigil/macos/libvigil.dylib", "libVigil-mod.dylib"},
     };
 
-    private static boolean called;
+    /** Set in the whole of Java by the first one who asks: a mod loader has this class a second time. */
+    private static final String ASKED = "vigil.asked";
 
     private Library() {
     }
 
-    /** Loads the library, once, whoever asks. */
-    static synchronized void load() {
-        if (called) {
+    /** For a mod loader: loads the library, once, whoever asks. */
+    static void load() {
+        load(false);
+    }
+
+    /** For Java, which starts Vigil before the game. By the library's name Vigil knows that it is no mod. */
+    static void loadWithJava() {
+        load(true);
+    }
+
+    private static void load(boolean withJava) {
+        if (System.getProperties().putIfAbsent(ASKED, "yes") != null) {
             return;
         }
-        called = true;
         try {
             String system = System.getProperty("os.name", ""), processor = System.getProperty("os.arch", "");
             String[] mine = null;
@@ -52,11 +61,13 @@ final class Library {
                 say("this file of the mod does not work on " + system + " (" + processor + ")");
                 return;
             }
+            // (On Windows this is not offered: Vigil.exe connects to a game without a mod loader.)
+            String name = withJava ? mine[3].replace("libVigil-mod", "libVigil-start") : mine[3];
             byte[] library = resource(mine[2]);
             Path all = dataFolder(system).resolve("mod"), folder = all.resolve(hash(library));
-            Path file = folder.resolve(mine[3]);
+            Path file = folder.resolve(name);
             put(library, file);
-            removeOthers(all, folder, mine[3]);
+            removeOthers(all, folder, name);
             System.load(file.toAbsolutePath().toString());
         } catch (Throwable problem) {
             say("Vigil could not be loaded: " + problem);

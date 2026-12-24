@@ -4,11 +4,11 @@
 
 use std::ffi::{CStr, OsStr, c_char, c_void};
 use std::os::unix::ffi::OsStrExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::time::Duration;
 use vigil_runtime::sys::entries::{self, Hooks};
-use vigil_runtime::{log, replay};
+use vigil_runtime::{log, names, replay};
 
 const JNI_VERSION_1_6: i32 = 0x0001_0006;
 
@@ -38,10 +38,12 @@ fn run() {
         include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf"),
         include_bytes!("../../../../assets/fonts/InterDisplay-SemiBold.ttf"),
     ]);
-    // Here Vigil is always the mod, which comes before the game's own thread.
-    if !entries::start(&own_path(), HOOKS) || entries::attach(true).is_err() {
+    // Here Vigil always comes before the game's own thread: with a mod loader, or with Java itself (java/mod/src/vigil/mod/Agent.java).
+    let own = own_path();
+    if !entries::start(&own, HOOKS) || entries::attach(true).is_err() {
         return;
     }
+    names::note_mod(!is_javas(&own));
     if !entries::initialize(0) {
         log::write(b"vigil", b"startup failed: the runtime could not initialize");
         entries::detach();
@@ -68,6 +70,11 @@ unsafe extern "C" {
     fn dladdr(address: *const c_void, info: *mut DlInfo) -> i32;
 }
 
+/// Whether Java itself started Vigil, without a mod loader: by the name that `Library.java` gave the library.
+fn is_javas(library: &Path) -> bool {
+    library.file_name().is_some_and(|name| name.as_bytes().starts_with(b"libVigil-start"))
+}
+
 /// Where this library was loaded from; empty when nobody knows.
 fn own_path() -> PathBuf {
     let mut info =
@@ -86,5 +93,7 @@ mod tests {
     #[test]
     fn it_knows_where_it_is() {
         assert!(super::own_path().is_file(), "{:?}", super::own_path());
+        let of = |name| super::is_javas(std::path::Path::new(name));
+        assert!(of("/a/libVigil-start.so") && of("libVigil-start.dylib") && !of("/a/libVigil-mod.so") && !of(""));
     }
 }

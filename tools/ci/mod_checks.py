@@ -42,7 +42,7 @@ import make_mod  # noqa: E402
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.dylib" if MAC else "libVigil-mod.so"
 FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png",
-         *(f"vigil/mod/{c}.class" for c in ("Fabric", "Forge", "Library", "NeoForge"))}
+         *(f"vigil/mod/{c}.class" for c in ("Agent", "Fabric", "Forge", "Library", "NeoForge"))}
 wrong: list[str] = []
 
 
@@ -222,9 +222,33 @@ def with_a_harmless_library(java: str, work: Path) -> None:
     p = Program(java, newer_jar, data)
     check(p.end() and not file.parent.exists(), "two: the old version is removed when nobody uses it")
 
+    by_java(java, jar, library, work)
+
     p = Program(java, make(b"MZ, and nothing more", work / "broken.jar"), work / "broken")
     check(p.started and len(p.said()) == 1 and "could not be loaded" in p.said()[0], f"broken: {p.said()}")
     check(p.end(), "broken: the program goes on")
+
+
+def by_java(java: str, jar: Path, library: bytes, work: Path) -> None:
+    """`-javaagent:`: Java starts Vigil before a game, and leaves other programs alone."""
+    name = FILE.replace("libVigil-mod", "libVigil-start")
+    out = work / "programs"
+    for main in ("net.minecraft.client.main.Main", "some.other.Program"):
+        package, _, simple = main.rpartition(".")
+        source = out / f"{main.replace('.', '/')}.java"
+        source.parent.mkdir(parents=True)
+        # (Then a mod loader starts the mod as well.)
+        source.write_text(f"package {package}; public class {simple} {{ public static void main(String[] a) throws Exception {{"
+                          ' Class.forName("vigil.mod.NeoForge").getConstructor().newInstance(); System.out.println("ended"); } }', encoding="utf-8")
+        subprocess.run([str(Path(java).with_name("javac" + Path(java).suffix)), "-d", str(out), str(source)], check=True)
+        data = work / f"by-java-{simple}"
+        p = subprocess.run([java, "-Xmx128m", f"-javaagent:{jar}", "-cp", str(out), main, "--accessToken", "0"], capture_output=True, text=True,
+                           env={**os.environ, "VIGIL_DATA_DIR": str(data)}, timeout=60)
+        found = sorted(x.name for x in data.rglob("*") if x.is_file()) if data.is_dir() else []
+        check(p.returncode == 0 and p.stdout.split() == ["ended"], f"by Java: {simple} runs to its end ({(p.stdout + p.stderr).strip()[-200:]})")
+        wanted = name if simple == "Main" else FILE
+        check(found == [wanted], f"by Java: {simple} has {found}, once")
+        check("agent" not in p.stderr.lower(), "by Java: no warning about agents")
 
 
 def alone(java: str, dll: Path, work: Path) -> None:
