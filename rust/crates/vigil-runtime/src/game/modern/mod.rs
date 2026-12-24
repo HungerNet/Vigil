@@ -5,7 +5,7 @@
 
 pub mod client;
 #[cfg(test)]
-mod fake;
+pub(in crate::game) mod fake;
 pub mod highlight;
 pub(in crate::game) mod ids;
 pub mod input;

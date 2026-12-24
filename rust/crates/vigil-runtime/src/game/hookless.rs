@@ -311,7 +311,9 @@ impl Chest {
 
 #[cfg(test)]
 mod tests {
+    use super::super::modern::fake::{Fake, V};
     use super::*;
+    use crate::names::{self, Named, Naming};
 
     #[test]
     fn every_key_has_one_number_on_each_side() {
@@ -322,5 +324,57 @@ mod tests {
             assert!(lwjgl_key(*vk) == Some(*key) || *vk == 0x0D, "{vk:#x}");
         }
         assert_eq!((lwjgl_key(0x78), windows_key(0), lwjgl_key(5)), (Some(67), 0, None));
+    }
+
+    fn find(env: &dyn Jni, name: &CStr) -> Obj {
+        let class = env.find_class(name);
+        if jni_failed(env) { Obj::NULL } else { class }
+    }
+
+    /// Vigil's take the game's places, once; what the game does not take stays the game's, and is not tried with every tick.
+    #[test]
+    fn vigils_screens_and_notes_take_the_games_places() {
+        let _serial = log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for naming in [Naming::Readable, Naming::Vanilla, Naming::Forge] {
+            names::set(naming);
+            let java = Named(Fake::new(naming));
+            let f = &java.0;
+            let games = f.add("net/minecraft/client/gui/achievement/GuiAchievement", &[]);
+            let size = [("displayWidth", V::I(960)), ("displayHeight", V::I(540)), ("guiAchievement", V::L(games))];
+            let mc = f.add("net/minecraft/client/Minecraft", &size);
+            f.throws.borrow_mut().push("<init>");
+            assert!(draw_after_the_game(&java, mc, 1).is_err() && !java.exception_check());
+            assert_eq!(f.of(mc, "guiAchievement"), games);
+            f.throws.borrow_mut().clear();
+            assert_eq!(draw_after_the_game(&java, mc, 1), Ok(()));
+            assert_eq!(f.class_of(f.of(mc, "guiAchievement")), "VigilNotes");
+
+            let (lwjgl, missing) = Lwjgl::find(&java, find, mc);
+            assert!(missing.is_empty(), "{naming:?}: {missing:?}");
+            assert_eq!(lwjgl.size(&java, mc), Some((960, 540)));
+            assert_eq!(lwjgl.size(&java, Obj::NULL), None);
+
+            let mut chat = Chat::new(&java, find, 1);
+            let screen = f.add("net/minecraft/client/gui/GuiChat", &[]);
+            let own = chat.own(&java, screen, b"/vig");
+            assert_eq!(f.class_of(own), "VigilOldChatScreen");
+            assert_eq!(f.text_of(f.of(own, "of")), "/vig");
+            assert!(chat.own(&java, own, b"").is_null(), "it stays when it is there");
+            let other = f.add("net/minecraft/client/gui/GuiScreen", &[]);
+            assert!(chat.own(&java, other, b"").is_null(), "that is no chat");
+
+            let things = f.add("net/minecraft/entity/player/InventoryPlayer", &[]);
+            let player = f.add("net/minecraft/entity/player/EntityPlayer", &[("inventory", V::L(things))]);
+            let mut shop = Chest::new(&java, find, 1);
+            let chest = f.add("net/minecraft/client/gui/inventory/GuiChest", &[]);
+            let own = shop.own(&java, player, chest);
+            assert_eq!((f.of(own, "chest"), f.of(own, "things")), (chest, things));
+            assert!(shop.own(&java, player, own).is_null() && shop.own(&java, Obj::NULL, chest).is_null());
+            f.throws.borrow_mut().push("<init>");
+            assert!(shop.own(&java, player, chest).is_null() && !java.exception_check());
+            f.throws.borrow_mut().clear();
+            assert!(shop.own(&java, player, chest).is_null());
+        }
+        names::set(Naming::Readable);
     }
 }

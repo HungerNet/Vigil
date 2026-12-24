@@ -9,6 +9,7 @@ use crate::names::{Naming, in_the_game};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ffi::CStr;
+use vigil_detection::rules::Game;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
 
 /// Every modern game that Vigil knows.
@@ -149,6 +150,52 @@ pub struct Fake {
     pub held: RefCell<Vec<i32>>,
 }
 
+/// What `hookless.rs` asks of 1.8.9.
+const OLD: &[(&str, &str, &str, Of)] = {
+    const GUI: &str = "net/minecraft/client/gui/GuiScreen";
+    const CHEST: &str = "net/minecraft/client/gui/inventory/GuiChest";
+    &[
+        (
+            "net/minecraft/client/Minecraft",
+            "guiAchievement",
+            "Lnet/minecraft/client/gui/achievement/GuiAchievement;",
+            Of::Object,
+        ),
+        ("net/minecraft/client/Minecraft", "displayWidth", "I", Of::Object),
+        ("net/minecraft/client/Minecraft", "displayHeight", "I", Of::Object),
+        (
+            "net/minecraft/client/gui/achievement/GuiAchievement",
+            "<init>",
+            "(Lnet/minecraft/client/Minecraft;)V",
+            Of::Object,
+        ),
+        ("net/minecraft/client/gui/GuiChat", "<init>", "(Ljava/lang/String;)V", Of::Object),
+        (GUI, "<init>", "()V", Of::Object),
+        (CHEST, "<init>", "(Lnet/minecraft/inventory/IInventory;Lnet/minecraft/inventory/IInventory;)V", Of::Object),
+        (
+            "net/minecraft/entity/player/EntityPlayer",
+            "inventory",
+            "Lnet/minecraft/entity/player/InventoryPlayer;",
+            Of::Object,
+        ),
+        (
+            "net/minecraft/entity/player/InventoryPlayer",
+            "<init>",
+            "(Lnet/minecraft/entity/player/EntityPlayer;)V",
+            Of::Object,
+        ),
+        ("org/lwjgl/input/Keyboard", "isKeyDown", "(I)Z", Of::Class),
+        ("VigilNotes", "<init>", "(Lnet/minecraft/client/Minecraft;)V", Of::Object),
+        ("VigilOldChatScreen", "<init>", "(Ljava/lang/String;)V", Of::Object),
+        (
+            "VigilOldShopScreen",
+            "<init>",
+            "(Lnet/minecraft/client/gui/inventory/GuiChest;Lnet/minecraft/inventory/IInventory;)V",
+            Of::Object,
+        ),
+    ]
+};
+
 impl Fake {
     pub fn new(naming: Naming) -> Fake {
         let of_class = [
@@ -190,7 +237,8 @@ impl Fake {
         for class in ABOVE.iter().map(|(class, _)| class).chain(PLAIN) {
             add(class, vec![]);
         }
-        for (class, name, kind, of) in VIGILS {
+        let old: &[_] = if naming.game() == Game::V1_8_9 { OLD } else { &[] };
+        for (class, name, kind, of) in VIGILS.iter().chain(old) {
             add(class, vec![(name, kind, *of)]);
         }
         Fake {
@@ -501,7 +549,7 @@ impl Jni for Fake {
             [Arg::I(x), Arg::I(y), Arg::I(z)] => self.add(&class.ours, &[("x", V::I(x)), ("y", V::I(y)), ("z", V::I(z))]),
             [Arg::L(of)] if class.ours == "org/joml/Matrix4f" => self.copy_of(of),
             [Arg::L(of)] => self.add(&class.ours, &[("of", V::L(of))]),
-            [Arg::L(chest), Arg::L(things)] if class.ours == "VigilShopScreen" => {
+            [Arg::L(chest), Arg::L(things)] if matches!(class.ours.as_str(), "VigilShopScreen" | "VigilOldShopScreen") => {
                 self.add(&class.ours, &[("chest", V::L(chest)), ("things", V::L(things))])
             }
             [Arg::L(mc), Arg::L(options)] => self.add(&class.ours, &[("mc", V::L(mc)), ("options", V::L(options))]),
@@ -575,7 +623,7 @@ impl Jni for Fake {
         Obj(CLASS + self.class(name.to_str().unwrap()))
     }
     fn register_natives(&self, _: Obj, natives: &[Native]) -> i32 {
-        assert!(matches!(natives, [Native { name, .. }] if *name == c"nativeDraw" || *name == c"nativeShop"));
+        assert!(matches!(natives, [Native { name, .. }] if *name == c"nativeDraw" || *name == c"nativeShop" || *name == c"nativeChat"));
         0
     }
 }

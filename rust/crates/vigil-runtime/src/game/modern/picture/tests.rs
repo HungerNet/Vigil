@@ -43,6 +43,7 @@ fn alone(test: impl FnOnce()) {
     lock(&JOBS).clear();
     test();
     DRAWS.store(false, Ordering::Release);
+    CALLS.store(false, Ordering::Release);
     lock(&JOBS).clear();
     lock(&HOSTS).clear();
     names::set(Naming::Readable);
@@ -72,11 +73,11 @@ fn told(g: &TheGame) -> Vec<String> {
 #[test]
 fn the_games_notes_make_room() {
     alone(|| {
-        for naming in [Naming::Readable] {
-            names::set(naming);
-            let java = Named(Fake::new(naming));
+        if cfg!(windows) {
+            names::set(Naming::Readable);
+            let java = Named(Fake::new(Naming::Readable));
             Picture::default().begin(&java, find, Obj(1));
-            assert!(java.0.calls.get() == 0 && !draws(), "{naming:?}: there it is OpenGL");
+            assert!(java.0.calls.get() == 0 && !calls() && !draws(), "in 1.8.9 Vigil has its hooks");
         }
         for naming in later() {
             let g = game(naming);
