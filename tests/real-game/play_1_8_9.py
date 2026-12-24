@@ -292,7 +292,7 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
         if window_of(launcher.pid):
             windows.picture(window_of(launcher.pid), t.work / "launcher.png")
     kind = "Forge" if args.forge else "Vanilla"
-    names = "the game has Forge's names" if args.forge else "the game has the names Mojang gave it (Vanilla)"
+    names = "the game has Forge's names" if args.forge else "the game has Vanilla's names"
     t.check(names in t.log("vigil.log"), f"Vigil.exe loads Vigil into {kind} 1.8.9, and it knows the game's names")
     launcher.wait(30)
     t.check(launcher.returncode == 0, "Vigil.exe closes by itself")
