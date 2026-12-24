@@ -575,6 +575,10 @@ pub enum Action {
         who: i32,
         moved: Moved,
     },
+    Ran {
+        who: i32,
+        pace: f64,
+    },
     Emit {
         subject: i32,
         indicator: i32,
@@ -658,6 +662,14 @@ impl<'a> Ctx<'a> {
     pub fn compared(&mut self, subject: &PlayerTrack, moved: Moved) -> Option<Moved> {
         self.actions.push(Action::Hit { who: subject.entity_id(), moved });
         self.crowd.others(subject.entity_id())
+    }
+    /// Remembers how fast this player ran for a second, as a part of what Minecraft allows them.
+    pub fn ran(&mut self, subject: &PlayerTrack, pace: f64) {
+        self.actions.push(Action::Ran { who: subject.entity_id(), pace });
+    }
+    /// How fast the others here usually are, as a part of what Minecraft allows; 1 in 1.8.9, and never less.
+    pub fn usual_pace(&self, subject: &PlayerTrack) -> f64 {
+        if self.game == Game::V1_8_9 { 1.0 } else { self.crowd.pace(subject.entity_id()) }
     }
     /// Off where the engine is compared with the C++ one (`Engine::set_careful`).
     pub fn careful(&self) -> bool {

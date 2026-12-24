@@ -866,6 +866,7 @@ impl Engine {
                     self.emit(i, subject, indicator, severity, summary, detail, values, target);
                 }
                 Action::Hit { who, moved } => self.crowd.add(who, moved),
+                Action::Ran { who, pace } => self.crowd.ran(who, pace),
                 Action::Debug { subject_name, line } => self.debug(i, &subject_name, line),
             }
         }

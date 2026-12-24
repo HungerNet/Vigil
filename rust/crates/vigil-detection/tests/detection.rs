@@ -611,6 +611,43 @@ fn velocity_compares_with_the_others() {
     assert!(old >= 40 && all <= old / 3, "{all} of {old}: only until enough of them were hit");
 }
 
+/// A server that makes people faster makes everybody faster. Then nobody is accused of it, and otherwise only who is fast alone.
+#[test]
+fn speed_compares_with_the_others() {
+    let found = |game, fast: [bool; 5]| {
+        let mut w = World::new();
+        observer(&mut w);
+        w.engine.set_rules(Rules { game, trial_alerts: true, combat: Combat::OneEight });
+        let all: Vec<usize> = (0..5)
+            .map(|i| {
+                let mut one = Sim::new(20 + i, &format!("Runner{i}"));
+                one.f.pos = [f64::from(i) * 30.0, 64.0, 0.0];
+                w.add(one)
+            })
+            .collect();
+        for _ in 0..20 * 60 {
+            for (runner, fast) in all.iter().zip(fast) {
+                // Twice the push of a step, but nothing that the game shows says so.
+                if fast && w[*runner].f.on_ground {
+                    let ahead = fwd_of(w[*runner].move_yaw);
+                    w[*runner].motion = w[*runner].motion + ahead * 0.13;
+                }
+                w[*runner].step(1.0, true);
+            }
+            w.frame();
+        }
+        all.iter().map(|r| w.evidence(*r, "speed") + w.evidence(*r, "bhop")).collect::<Vec<_>>()
+    };
+    for game in [Game::V1_8_9, Game::V26_4_1] {
+        let one = found(game, [false, true, false, false, false]);
+        assert!(one[1] >= 20 && one.iter().sum::<i32>() == one[1], "{game:?} {one:?}");
+        let two = found(game, [false, true, false, true, false]);
+        assert!(two[1] >= 20 && two[3] >= 20, "two of five are not what is usual: {game:?} {two:?}");
+    }
+    let (old, new) = (found(Game::V1_8_9, [true; 5]), found(Game::V26_4_1, [true; 5]));
+    assert!(old.iter().all(|n| *n >= 20) && new.iter().all(|n| *n <= 7), "{old:?} {new:?}");
+}
+
 #[test]
 fn autoclicker() {
     let mut x = Expect::new("autoclicker");
