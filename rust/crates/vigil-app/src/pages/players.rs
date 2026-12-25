@@ -576,6 +576,9 @@ pub struct ConfirmPopover {
     open_t: f32,
 }
 
+/// From one row of reasons to the next.
+const REASONS_ROW: f32 = 30.0;
+
 fn confirm_popover(ctx: &mut Ctx<'_>, p: &PlayerRecord, anchor: Rect) {
     let pid = hash_id_seed("confirm-popover", hash_bytes(&p.key));
     let shown_id = mix_id(pid, 7);
@@ -599,8 +602,19 @@ fn confirm_popover(ctx: &mut Ctx<'_>, p: &PlayerRecord, anchor: Rect) {
     }
     reasons.push("Other".into());
     let w = 340.0f32;
-    let h = if confirmed { 168.0 } else { 196.0 };
     let ui = &mut *ctx.ui;
+    // (Where the reasons need more than one row, there is a row more.)
+    let mut row_x = 0.0;
+    let mut more = 0.0;
+    for r in &reasons {
+        let cw = chip_width(ui, r) + 4.0;
+        if row_x + cw > w - 36.0 {
+            row_x = 0.0;
+            more += REASONS_ROW;
+        }
+        row_x += cw + 6.0;
+    }
+    let h = if confirmed { 168.0 } else { 196.0 + more };
     let pop = Rect::new(maxf(anchor.r() - w + ui.r.offset_x(), 8.0), anchor.b() + 8.0 + ui.r.offset_y(), w, h);
     ui.popup_rect = pop;
     if ui.input.pressed[0] && !pop.contains(ui.input.mx, ui.input.my) && !ui.hover_raw(&anchor) {
@@ -728,7 +742,8 @@ pub fn draw_confirm(ctx: &mut Ctx<'_>, o: ConfirmPopover) {
             let ui = &mut *ctx.ui;
             let cw = chip_width(ui, r) + 4.0;
             if cx + cw > x + iw {
-                break;
+                cx = x;
+                y += REASONS_ROW;
             }
             let cr = Rect::new(cx, y, cw, 24.0);
             let on = ctx.state.confirm_reasons.contains(r.as_bytes());
