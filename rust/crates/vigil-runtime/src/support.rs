@@ -61,14 +61,19 @@ impl TraceWriter {
     pub const DEFAULT_MAX_FRAMES: i32 = 20 * 60 * 15;
 
     pub fn start(&mut self, path: &str, header: &TraceHeader) -> bool {
+        self.start_with(path, header, Self::DEFAULT_MAX_FRAMES, Self::DEFAULT_MAX_BYTES)
+    }
+
+    /// With limits of its own.
+    pub fn start_with(&mut self, path: &str, header: &TraceHeader, max_frames: i32, max_bytes: u64) -> bool {
         self.stop("stopped");
         if let Some(parent) = Path::new(path).parent() {
             let _ = std::fs::create_dir_all(parent);
         }
         let Ok(mut out) = File::create(path) else { return false };
         self.path = path.to_owned();
-        self.max_bytes = Self::DEFAULT_MAX_BYTES;
-        self.max_frames = Self::DEFAULT_MAX_FRAMES;
+        self.max_bytes = max_bytes;
+        self.max_frames = max_frames;
         self.bytes = 0;
         self.frames = 0;
         self.stop_reason.clear();

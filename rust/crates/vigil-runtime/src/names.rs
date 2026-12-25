@@ -1166,7 +1166,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (279, 279));
+        assert_eq!((count(&vanilla), count(&fabric)), (282, 282));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1186,13 +1186,32 @@ mod tests {
         assert_eq!(fabric.kind(kind), "(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;");
     }
 
+    /// The clipboard of Vigil's menu on Linux and macOS: `java.rs` is not among the sources that `literals` reads, for it speaks to Java.
+    #[test]
+    fn every_modern_version_has_the_names_of_the_clipboard() {
+        const KEYBOARD: &str = "net/minecraft/client/KeyboardHandler";
+        let asked = [
+            ("net/minecraft/client/Minecraft", "keyboardHandler", "Lnet/minecraft/client/KeyboardHandler;"),
+            (KEYBOARD, "getClipboard", "()Ljava/lang/String;"),
+            (KEYBOARD, "setClipboard", "(Ljava/lang/String;)V"),
+        ];
+        let source = include_str!("java.rs");
+        for naming in [Naming::Vanilla12111, Naming::Fabric12111].iter().chain(&Naming::READABLE[1..]) {
+            let names = Names::of(*naming);
+            for (class, name, kind) in asked {
+                assert!(source.contains(&format!("c\"{name}\", c\"{kind}\"")), "{name}");
+                assert!(names.member(names.class(class), name, kind).is_some(), "{naming:?}: {name}");
+            }
+        }
+    }
+
     /// 26.1.2: its own names; what it calls otherwise than 1.21.11; and what it does not have.
     #[test]
     fn the_names_of_26() {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [282, 281, 286, 287, 287]);
+        assert_eq!(each.collect::<Vec<_>>(), [285, 284, 289, 290, 290]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";

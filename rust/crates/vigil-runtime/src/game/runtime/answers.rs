@@ -5,16 +5,15 @@ use super::super::minecraft_util::{is_hypixel_server_active, is_valid_ign};
 use super::super::modern::input;
 use super::super::modern::picture;
 use super::super::world_render::is_render_global_hook_installed;
-use super::{Core, logf, now_ms};
-use crate::clock;
+use super::record::stamp;
+use super::{Core, now_ms};
 use crate::host::EngineState;
 use crate::registry::Settings;
 use crate::services::{DriverState, ServicesDriver};
+use crate::support::TraceWriter;
 use crate::ui_host::{Host, build_id, version};
 use std::path::PathBuf;
 use vigil_app::host::{EngineInfo, FaceTexture, HostState, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo};
-use vigil_detection::rules::{Combat, Game};
-use vigil_formats::trace::TraceHeader;
 
 fn host_state_of(e: EngineState) -> HostState {
     match e {
@@ -176,38 +175,13 @@ impl Host for Core {
 
     fn set_trace_recording(&mut self, on: bool) -> bool {
         if !on {
-            if self.trace.active() {
-                self.trace.stop("stopped by you");
-                let (f, b) = (self.trace.frames(), self.trace.bytes());
-                logf(b"runtime", format!("trace recording stopped: {f} frames, {b} bytes"));
-            }
+            self.stop_recording("stopped by you");
             return true;
         }
         if self.trace.active() {
             return true;
         }
-        let t = clock::local_time(clock::time_now());
-        let stamp = format!("{:04}{:02}{:02}-{:02}{:02}{:02}", t.year + 1900, t.mon + 1, t.mday, t.hour, t.min, t.sec);
-        let path = self.data_dir.join("traces").join(format!("trace-{stamp}.vtrace"));
-        let path = path.to_string_lossy().into_owned();
-        let header = TraceHeader {
-            vigil: version().as_bytes().to_vec(),
-            build: build_id().as_bytes().to_vec(),
-            started_epoch_ms: clock::epoch_ms(),
-            note: self.server_host.clone(),
-            game: match crate::names::game() {
-                Game::V1_8_9 => Vec::new(),
-                other => other.version().into(),
-            },
-            modern_combat: self.combat.rules() == Combat::Modern,
-            ..TraceHeader::default()
-        };
-        if !self.trace.start(&path, &header) {
-            logf(b"runtime", format!("trace recording could not start: {path}"));
-            return false;
-        }
-        logf(b"runtime", format!("trace recording started: {path}"));
-        self.last_trace_path = path;
-        true
+        let name = format!("trace-{}.vtrace", stamp());
+        self.record_to(&name, TraceWriter::DEFAULT_MAX_FRAMES, TraceWriter::DEFAULT_MAX_BYTES)
     }
 }

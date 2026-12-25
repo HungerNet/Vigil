@@ -77,6 +77,21 @@ pub fn make() -> Check {
     Check::new(b, Box::new(KillAura::default()))
 }
 
+/// Newer than 1.8.9: whether somebody's connection had just been held up for this long (ticks) when the turn seen at `tick` arrived. They stood
+/// still and then were somewhere else at once: what they turned meanwhile comes at once as well, and says nothing about how fast it was.
+const HELD_UP: Tick = 5;
+
+fn catches_up(t: &PlayerTrack, tick: Tick) -> bool {
+    // (The game goes to a turn in three steps once it has heard of it, and the turn is measured over two ticks.)
+    (tick - 5..=tick).filter_map(|n| t.exactly_at(n)).any(|k| {
+        let (now, last) = (t.tick_at(k), t.update_tick_at(k + 1));
+        t.has(k + 1)
+            && t.update_tick_at(k) == now
+            && now - last >= HELD_UP
+            && (pos(t.back(k)) - pos(t.back(k + 1))).horizontal_length() > 0.5
+    })
+}
+
 impl KillAura {
     /// A rotation in the two ticks before frame `k` (counted back; `sooner` and `later` are the frames two ticks away from it),
     /// ending `error` degrees from the victim, then a stop: evidence, and true. The yaw differences are float subtractions,
@@ -338,6 +353,9 @@ impl CheckImpl for KillAura {
             for tick in snap.hit + 2..=snap.hit + Tick::from(TURN_ARRIVES_WITHIN) {
                 let at = |tick| subject.exactly_at(tick);
                 let (Some(sooner), Some(k), Some(later)) = (at(tick - 2), at(tick), at(tick + 2)) else { continue };
+                if catches_up(subject, tick) {
+                    continue;
+                }
                 let error = wrap_degrees(snap.bearing - f64::from(subject.back(k).yaw)).abs();
                 if self.judge_snap(ctx, subject, snap, (sooner, k, later), error) {
                     break;

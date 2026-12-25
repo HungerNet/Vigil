@@ -430,6 +430,19 @@ pub fn register_combat_setting(s: &mut Settings) {
     grp(s, i, "Where checks run", false);
 }
 
+/// Only in a version in which checks are on trial, for the same reason as [`register_trial_setting`].
+pub fn register_recorder_setting(s: &mut Settings) {
+    let i = s.add_bool(
+        crate::match_recorder::SETTING,
+        "Record my matches",
+        false,
+        "Records each Hypixel match as \u{201c}Record a trace\u{201d} in Status does. Such recordings show how honest players play, which the \
+         checks on trial need. They stay on your computer, in the folder traces, and hold player names and chat. The oldest are \
+         deleted when all together take more than 500 MB.",
+    );
+    grp(s, i, "Data", false);
+}
+
 /// `Runtime::registerSettings` (with `diagnostics::registerSettings`): `Runtime::initialize` declares it after
 /// the engine's and before the interface's.
 pub fn register_runtime_settings(s: &mut Settings) {
@@ -502,8 +515,13 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "general.anyServer",
         "Run outside Hypixel",
         false,
-        "Allow Vigil to observe on servers other than hypixel.net. Game-context detection is tuned for Hypixel's \
-         scoreboards.",
+        if crate::names::is_modern() {
+            "Observe on other servers too. There Vigil cannot know what is a match: the checks begin with the first hit between two players, and \
+             end when you change the world or the server."
+        } else {
+            "Allow Vigil to observe on servers other than hypixel.net. Game-context detection is tuned for Hypixel's \
+             scoreboards."
+        },
     );
     grp(s, i, "Where checks run", true);
     let m = s.meta(i);

@@ -37,7 +37,7 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on ma
 | `sessions` | Every detection and its evidence, with player names. On from the start: Settings → Data → Session journal |
 | `compatibility.json` | The newest list of what Vigil works with. Nothing about you |
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |
-| `traces`, `tapes` | Recordings for finding faults, only when you start them. **They hold player names; tapes hold chat and server addresses too** |
+| `traces`, `tapes` | Recordings for finding faults and for setting the checks right, only when you start them, or of each match if you switched on Settings → Data → Record my matches (Minecraft 1.21.11 and later; up to 500 MB, then the oldest go). **They hold player names, chat and the server's address** |
 | `mod` | The Vigil library that the mod loads into the game. Nothing about you |
 | `diagnostics` | Reports that you saved. They hold no player names |
 

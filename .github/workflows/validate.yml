@@ -220,6 +220,9 @@ jobs:
         run: |
           # shellcheck disable=SC2086
           cargo test --release --no-fail-fast $CRATES --lib --test '*'
+      - name: What Java does for Vigil, with the Java of Minecraft 1.8.9
+        working-directory: rust
+        run: JAVA_HOME="$JAVA_HOME_8_X64" cargo test --release -p vigil-runtime --test java
       - name: The library, with this build's version
         working-directory: rust
         env:

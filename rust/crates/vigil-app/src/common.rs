@@ -429,7 +429,10 @@ pub fn compute_health(ctx: &mut Ctx<'_>) -> Health {
         h.level = HealthLevel::Standby;
         h.title = "Standing by".into();
         h.detail = if !host::connected_to_hypixel(ctx.host) {
-            "Not on Hypixel".into()
+            // (Only the newer versions have rules for fights, and there a fight says where checks make sense.)
+            let on = |key: &str| ctx.settings.find(key).is_some_and(|s| s.b());
+            let waits = on("general.anyServer") && ctx.settings.find("combat.rules").is_some();
+            if waits { "Waiting for a fight" } else { "Not on Hypixel" }.into()
         } else {
             format!("{} \u{b7} waiting for a game", game_phase_name(e.phase()))
         };

@@ -61,7 +61,7 @@ pub(crate) mod prelude {
     pub use crate::evidence::{EvidenceValue as V, Text};
     pub use crate::fmt;
     pub use crate::track::PlayerTrack;
-    pub use crate::types::{BoxAabb, Tick, Vec3, mc, pos, wrap_degrees, yaw_towards};
+    pub use crate::types::{BoxAabb, PlayerFrame, Tick, Vec3, mc, pos, wrap_degrees, yaw_towards};
 
     /// A target-less `std::string{}`.
     pub fn none() -> Text {

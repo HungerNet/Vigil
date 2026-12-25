@@ -27,7 +27,19 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
       - uses: actions/checkout@v7
+      # GitHub's Macs have a Java. The download is only for one that has none: its service is away at times (2026-12-24).
+      - name: The Java that is there
+        id: java
+        run: |
+          for home in "$JAVA_HOME_21_arm64" "$JAVA_HOME_25_arm64" "$JAVA_HOME_17_arm64"; do
+            if [ -x "$home/bin/java" ]; then
+              echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+              echo "found=yes" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
       - uses: actions/setup-java@v6
+        if: steps.java.outputs.found != 'yes'
         with:
           distribution: temurin
           java-version: '21'

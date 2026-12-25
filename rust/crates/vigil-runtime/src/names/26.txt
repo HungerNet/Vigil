@@ -69,6 +69,9 @@ net/minecraft/client/DeltaTracker net/minecraft/client/DeltaTracker net/minecraf
 net/minecraft/client/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage net/minecraft/client/multiplayer/chat/GuiMessage
   addedTime ()I addedTime addedTime addedTime addedTime addedTime
   content ()Lnet/minecraft/network/chat/Component; content content content content content
+net/minecraft/client/KeyboardHandler net/minecraft/client/KeyboardHandler net/minecraft/client/KeyboardHandler net/minecraft/client/KeyboardHandler net/minecraft/client/KeyboardHandler net/minecraft/client/KeyboardHandler
+  getClipboard ()Ljava/lang/String; getClipboard getClipboard getClipboard getClipboard getClipboard
+  setClipboard (Ljava/lang/String;)V setClipboard setClipboard setClipboard setClipboard setClipboard
 net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/client/Minecraft
   gameMode Lnet/minecraft/client/multiplayer/MultiPlayerGameMode; gameMode gameMode gameMode gameMode gameMode
   gameRenderer Lnet/minecraft/client/renderer/GameRenderer; gameRenderer gameRenderer gameRenderer gameRenderer gameRenderer
@@ -81,6 +84,7 @@ net/minecraft/client/Minecraft net/minecraft/client/Minecraft net/minecraft/clie
   getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager; getTextureManager getTextureManager getTextureManager getTextureManager getTextureManager
   getWindow ()Lcom/mojang/blaze3d/platform/Window; getWindow getWindow getWindow getWindow getWindow
   gui Lnet/minecraft/client/gui/Gui; gui gui gui gui gui
+  keyboardHandler Lnet/minecraft/client/KeyboardHandler; keyboardHandler keyboardHandler keyboardHandler keyboardHandler keyboardHandler
   level Lnet/minecraft/client/multiplayer/ClientLevel; level level level level level
   levelRenderer Lnet/minecraft/client/renderer/LevelRenderer; levelRenderer levelRenderer levelRenderer levelRenderer levelRenderer
   options Lnet/minecraft/client/Options; options options options options options

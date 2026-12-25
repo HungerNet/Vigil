@@ -1,6 +1,8 @@
 //! `checks/bhop.cpp` — airborne-segment physics.
 
 use super::prelude::*;
+use crate::rules::Game;
+use crate::track::AirSegment;
 
 #[derive(Default)]
 struct BHopState {
@@ -37,6 +39,75 @@ pub fn make() -> Check {
 fn axis_stopped(a0: f64, a1: f64) -> bool {
     a0.abs() > 0.08 && a1.abs() < 0.012
 }
+
+/// Two heights are the same (blocks).
+const SAME: f64 = 0.004;
+
+/// Newer than 1.8.9: at which tick of an ordinary jump somebody was at each position of this one, with the `k` of `back(k)`, the first one first.
+/// A connection changes when a position comes, but not how high it is. `None`: no ordinary jump goes like that.
+fn clock(t: &PlayerTrack, jump: &AirSegment) -> Option<Vec<(i32, i32)>> {
+    let (mut high, mut speed, mut tick) = (0.0, mc::JUMP_VELOCITY, 0);
+    let mut seen = Vec::new();
+    for k in (0..t.back_to(Game::V1_21_11, jump.takeoff_tick)).rev().filter(|&k| t.update_tick_at(k) == t.tick_at(k)) {
+        let (is, landed) = (t.back(k).pos[1] - jump.takeoff_y, t.back(k).on_ground);
+        loop {
+            (high, speed, tick) = (high + speed, (speed - 0.08) * 0.98, tick + 1);
+            if (high - is).abs() < SAME || landed && speed < 0.0 && high <= is {
+                break;
+            }
+            if high < is.min(0.0) - 1.0 {
+                return None;
+            }
+        }
+        seen.push((k, tick));
+    }
+    Some(seen)
+}
+
+/// Two speeds in the air, so many ticks apart, and what the legs can add in between.
+struct Air {
+    v0: f64,
+    v1: f64,
+    along: f64,
+    lateral: f64,
+    decay: f64,
+    control: f64,
+}
+
+impl Air {
+    fn of(start: &Vec3, end: &Vec3, ticks: f64) -> Air {
+        let v0 = start.horizontal_length();
+        // std::pow(double, int) promotes the exponent.
+        let decay = mc::AIR_FRICTION.powf(ticks);
+        let control = mc::AIR_CONTROL_SPRINT * (1.0 - decay) / (1.0 - mc::AIR_FRICTION);
+        let along = end.dot(&(*start * (1.0 / v0)));
+        let lateral = cpp::max(0.0, end.dot(end) - along * along).sqrt();
+        Air { v0, v1: end.horizontal_length(), along, lateral, decay, control }
+    }
+    /// The same by the clock of the jump itself. `None`: too few positions.
+    fn by(t: &PlayerTrack, seen: &[(i32, i32)]) -> Option<Air> {
+        let between = |a: (i32, i32), b: (i32, i32)| {
+            let way = pos(t.back(b.0)) - pos(t.back(a.0));
+            ((way * (1.0 / f64::from(b.1 - a.1))).horizontal(), f64::from(a.1 + b.1) / 2.0)
+        };
+        let (first, last) = (*seen.first()?, *seen.get(seen.len().checked_sub(2)?)?);
+        let (start, from) = between(first, *seen.iter().find(|x| x.1 >= first.1 + 3)?);
+        let (end, to) = between(*seen.iter().rev().find(|x| x.1 <= last.1 - 3)?, last);
+        (to > from && start.horizontal_length() > 0.0).then(|| Air::of(&start, &end, to - from))
+    }
+    fn turns(&self, doubt: f64, tolerance: f64) -> bool {
+        self.lateral * doubt > self.control + tolerance && self.v1 >= 0.85 * self.v0
+    }
+    /// The fastest that they can be at the end.
+    fn most(&self, doubt: f64, tolerance: f64) -> f64 {
+        self.v0 * doubt * self.decay + self.control + tolerance
+    }
+}
+
+/// How high a jump is after two ticks, and a little (blocks).
+const AFTER_TWO_TICKS: f64 = 0.8;
+/// Longer than this between two positions of somebody on the move is a pause (ticks).
+const SILENT: i32 = 3;
 
 impl CheckImpl for BHop {
     fn create_state(&self) -> Box<dyn Any + Send + Sync> {
@@ -139,7 +210,19 @@ impl CheckImpl for BHop {
         // 1) Short air time on flat ground.
         let flat = (seg.land_y - seg.takeoff_y).abs() < 0.1;
         let max_air = cfg.i(self.max_air);
-        if flat && !seg.ceiling_at_takeoff && seg.jump_boost < 0 && seg.air_ticks <= max_air && seg.air_ticks >= 2 {
+        // The connection swallowed how the jump began, and so it looks shorter than it was: nobody is that high after a tick or two, or
+        // nothing came for a while and then they were falling already.
+        let missed = seg.first_seen > AFTER_TWO_TICKS
+            || seg.silent_before > SILENT && seg.first_seen > seg.apex_y - seg.takeoff_y - 0.001;
+        let clock = if ctx.game() == Game::V1_8_9 { None } else { clock(t, seg) };
+        let late = ctx.game() != Game::V1_8_9 && missed || clock.is_some();
+        if flat
+            && !late
+            && !seg.ceiling_at_takeoff
+            && seg.jump_boost < 0
+            && seg.air_ticks <= max_air
+            && seg.air_ticks >= 2
+        {
             let sev = cpp::clamp((f64::from(max_air) + 1.0 - f64::from(seg.air_ticks)) / 4.0, 0.35, 1.0) as f32;
             ctx.emit(
                 t,
@@ -217,18 +300,15 @@ impl CheckImpl for BHop {
         let collided = axis_stopped(seg.start_velocity.x, seg.end_velocity.x)
             || axis_stopped(seg.start_velocity.z, seg.end_velocity.z);
         if n >= 3 && v0 >= 0.18 && seg.end_velocity.horizontal_length() > 0.0 && !collided {
-            // std::pow(double, int) promotes the exponent.
-            let decay = mc::AIR_FRICTION.powf(f64::from(n));
-            let control = mc::AIR_CONTROL_SPRINT * (1.0 - decay) / (1.0 - mc::AIR_FRICTION);
-            let dir = seg.start_velocity * (1.0 / v0);
-            let v1 = seg.end_velocity;
-            let along = v1.dot(&dir);
-            let lateral = cpp::max(0.0, v1.dot(&v1) - along * along).sqrt();
             let tol = cfg.value(self.tolerance);
-            let max_lateral = control + tol;
-            let max_speed = v0 * seg.start_doubt * decay + control + tol;
-            let v1len = v1.horizontal_length();
-            if lateral * seg.end_doubt > max_lateral && v1len >= 0.85 * v0 {
+            let air = Air::of(&seg.start_velocity, &seg.end_velocity, f64::from(n));
+            let (along, lateral, v1len) = (air.along, air.lateral, air.v1);
+            let max_lateral = air.control + tol;
+            let max_speed = air.most(seg.start_doubt, tol);
+            // By the clock of the jump itself it must have been like that as well.
+            let by_clock = clock.map(|seen| Air::by(t, &seen));
+            let as_well = |so: &dyn Fn(&Air) -> bool| by_clock.as_ref().is_none_or(|air| air.as_ref().is_some_and(so));
+            if air.turns(seg.end_doubt, tol) && as_well(&|air| air.turns(1.0, tol)) {
                 let turn = lateral.atan2(cpp::max(1e-6, along)) * 180.0 / std::f64::consts::PI;
                 ctx.emit(
                     t,
@@ -248,7 +328,7 @@ impl CheckImpl for BHop {
                     ],
                     none(),
                 );
-            } else if v1len * seg.end_doubt > max_speed {
+            } else if v1len * seg.end_doubt > max_speed && as_well(&|air| air.v1 > air.most(1.0, tol)) {
                 ctx.emit(
                     t,
                     self.i_accel,

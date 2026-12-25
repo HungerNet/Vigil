@@ -24,6 +24,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("crystalaura", "elsewhere") => "Blows up crystals without looking at them",
         ("crystalaura", "early") => "Blows up crystals before seeing them",
         ("automace", "swap") => "Holds the mace only for the hit",
+        ("automace", "stun") => "Hits with the mace right after the axe",
         ("fly", "hover") => "Stays in the air without falling",
         ("fly", "water") => "Walks on water",
         ("fly", "climb") => "Climbs a wall without a ladder",
@@ -60,7 +61,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 35);
+        assert_eq!(n, 36);
         assert_eq!(what("reach", "none"), None);
     }
 }
