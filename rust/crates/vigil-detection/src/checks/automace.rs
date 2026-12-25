@@ -70,7 +70,7 @@ pub fn make() -> Check {
         "automace",
         "AutoMace",
         CheckCategory::Combat,
-        "The view jumps onto the target right before the mace hits",
+        "The view snaps onto whoever the mace hits",
         "A mace hits hardest after a long fall, and for that everything has to be right in one moment. Software turns the view onto the target in one jump when it is in reach. Vigil looks at the last moments before each such hit: whoever falls onto somebody by hand has them in view on the way down and follows them in small steps. How long the mace is in the hand does not count: to take it only for the hit is a good way to fight.",
     );
     b.def_alert = 75.0;

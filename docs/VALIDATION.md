@@ -73,9 +73,9 @@ received, as JSON lines. Numbers round-trip exactly, so replaying a trace reprod
 replays it through the engine host, as `Vigil.dll` runs it. (A runtime *tape*, `*.vtape`, is something else:
 every call of the runtime, §17.)
 
-From 1.21.11 on a recording also holds what no check uses yet, for whoever makes a new one (`trace::More`): of a player `x`, the items in
+A recording also holds what no check uses yet, for whoever makes a new one (`trace::More`): of a player `x`, the items in
 both hands and on head, chest, legs and feet, when they change; of the user `sv`, the turn on the screen where the server was told another
-one, and `kr`, the knockback resistance; of the frame `th`, crystals, charges, pearls and the like nearby. A copy to send
+one, and `kr`, the knockback resistance; of the frame `th`, crystals, charges, pearls and the like nearby. (1.8.9: `x` with the numbers of the items, and `th`.) A copy to send
 (`vigil_formats::share`) has "Player1" for a name and no chat, and gives the same outcome.
 
 ```powershell
