@@ -1,6 +1,6 @@
 //! `checks/velocity.cpp` — players who do not move when hit (anti-knockback).
 
-use super::flight::{self, Step};
+use super::flight::{self, Kept, Step};
 use super::prelude::*;
 use crate::body::HurtBy;
 use crate::crowd::Moved;
@@ -84,12 +84,22 @@ const HOP: Tick = 8;
 const LITTLE: f64 = 0.15;
 /// Positions come every second tick; behind a longer pause nobody knows what was left out.
 const PAUSE: Tick = 4;
+/// Who was slower than this (blocks a tick) when their positions stopped coming stood still from then on: that is why none came.
+const STANDS: f64 = 0.1;
 
 fn response_delay(ping_ms: i32) -> i32 {
     if ping_ms < 0 {
         return UNKNOWN_PING_DELAY;
     }
     cpp::clamp(cpp::to_int((f64::from(ping_ms) / 50.0).ceil()) + 3, 3, MAX_DELAY)
+}
+
+/// How fast somebody was on their way (blocks a tick) before the pause that ends with the position of this tick.
+fn before_the_pause(t: &PlayerTrack) -> f64 {
+    let last = t.update_tick_at(1);
+    (2..t.size()).find(|&k| t.update_tick_at(k) != last).map_or(0.0, |k| {
+        (pos(t.back(1)) - pos(t.back(k))).horizontal_length() / (last - t.update_tick_at(k)).max(1) as f64
+    })
 }
 
 fn expected_push(game: Game, along: f64, sprint_hit: bool, ticks: i32) -> f64 {
@@ -402,6 +412,9 @@ impl Velocity {
                 } else {
                     // (Between the hit and the push they can have come to stand elsewhere.)
                     (f.y0, f.peak) = (here.y - step.way.y, step.way.y);
+                    // (Who ran when their positions stopped coming went on running until the push: nobody can tell how much of this step was
+                    // the push.)
+                    f.judged = step.ticks > flight::MOST && before_the_pause(t) > STANDS;
                     f.first = Some(step);
                 }
             }
@@ -419,13 +432,14 @@ impl Velocity {
             let dir = first.way.horizontal();
             let oct = octant_of(dir.x, dir.z);
             let blocking = ((1u32 << oct) | (1u32 << ((oct + 1) & 7)) | (1u32 << ((oct + 7) & 7))) as u8;
-            if let Some((kept, least)) = flight::kept(first, step, hits)
+            if let Some(Kept { along: kept, anywhere, least }) = flight::kept(first, step, hits)
                 && least >= LITTLE
             {
                 if ctx.debug_enabled() {
                     ctx.debug(t, fmt!("push of %.2f kept %.2f of at least %.2f", dir.horizontal_length(), kept, least));
                 }
-                if kept < limit && f.walls & blocking == 0 {
+                // (Who goes on as far as that, but on another way, was not stopped: the first step held some way of their own.)
+                if kept < limit && anywhere < 1.0 && f.walls & blocking == 0 {
                     let left = step.way.dot(&dir) / dir.horizontal_length();
                     ctx.emit(
                         t,

@@ -1,6 +1,9 @@
 //! Movements that are held back and then come all at once, in fights and nowhere else.
 
-use super::latency::{Answers, Late, answer, answer_in_air, chance_of_higher, in_the_air, rushed};
+use super::latency::{
+    Answer, Answers, Late, answer, answer_in_air, chance_of, chance_of_both, chance_of_higher, in_the_air, rushed,
+};
+use super::memory::{LONG, Stretches, forget, remember};
 use super::prelude::*;
 use super::silence::{Silence, Silences, hurt_at};
 use crate::combat;
@@ -44,6 +47,11 @@ const STRICTER: f64 = 20.0;
 /// So long after a hit its push is looked for, and so many late ones make a habit.
 const ANSWERED: Tick = 14;
 const LATE: i32 = 3;
+/// So often a push comes late over any connection, and so often it seems to come at once over a slow one, at the least.
+const LATE_BY_CHANCE: f64 = 0.05;
+const QUICK_BY_CHANCE: f64 = 0.03;
+/// So often a push takes another time than usual over a connection that loses nothing.
+const ASTRAY_BY_CHANCE: f64 = 0.1;
 /// So many pushes on the ground and in the air are remembered and are needed of each, and so much later must those on the ground be (ticks).
 const OF_EACH: usize = 14;
 const ENOUGH: usize = 5;
@@ -110,7 +118,7 @@ struct FakeLagState {
     given: VecDeque<(Tick, bool)>,
     rushes: VecDeque<Tick>,
     /// The ticks near an opponent.
-    near: VecDeque<Tick>,
+    near: Stretches,
     /// How many ticks back their last hits landed.
     past: VecDeque<i32>,
     silences: Silences,
@@ -546,12 +554,30 @@ impl FakeLag {
                 self.on_the_ground(ctx, t, st);
             }
             let more = ctx.config().i(self.late);
-            let found = st.answers.note(late, air == Some(true), more);
+            let paused = t.max_update_gap((now - hit) as i32) >= ctx.config().i(self.pause);
+            let found = st.answers.note(Answer { late, in_the_air: air == Some(true), paused }, more);
             if ctx.debug_enabled() {
                 ctx.debug(t, fmt!("a hit pushed them after %d ticks, steady: %d", late, i32::from(steady)));
             }
-            let Some(Late { times: slow, quick, usual, apart }) = found else { continue };
-            if !steady || !apart || slow < LATE || quick < LATE {
+            let Some(Late { times, quick, usual, apart, such, all, paused, astray }) = found else { continue };
+            if !steady || !apart || times < LATE || quick < LATE {
+                continue;
+            }
+            // A connection that loses something delays all that comes after it, and it does so in both directions: their own movements then pause
+            // after hits about as often as the pushes come late. And over a slow one, where all of them are late, a few seem to be quick: a jump at
+            // the right moment does, and the late push of the hit before. But then the others take nearly the same time.
+            let pauses = f64::from(paused) / f64::from(all);
+            let slow_line = chance_of(quick, all, (pauses / 4.0).max(QUICK_BY_CHANCE));
+            let uneven = chance_of(astray, all - quick, ASTRAY_BY_CHANCE + pauses);
+            let slow_line = slow_line.min(chance_of_both(slow_line, uneven));
+            let likely = chance_of(such, all, pauses.max(LATE_BY_CHANCE)).max(slow_line);
+            if ctx.debug_enabled() {
+                ctx.debug(
+                    t,
+                    fmt!("%d of the last %d pushes came late, %d pauses, chance %.5f", such, all, paused, likely),
+                );
+            }
+            if likely > ctx.config().value(self.chance) / 100.0 {
                 continue;
             }
             ctx.emit(
@@ -562,12 +588,12 @@ impl FakeLag {
                 fmt!(
                     "%d of their last hits pushed them at once, %d others much later, while their own movements arrived without a pause. A slow connection delays both.",
                     quick,
-                    slow
+                    such
                 ),
                 vec![
                     V::limited("Pushed after", f64::from(late * 50), "ms", f64::from((usual + more) * 50)),
                     V::plain("Usually", f64::from(usual * 50), "ms"),
-                    V::plain("Late ones lately", f64::from(slow), "hits"),
+                    V::plain("Late ones lately", f64::from(such), "hits"),
                 ],
                 none(),
             );
@@ -638,9 +664,9 @@ impl FakeLag {
         if ex.nearest_opponent > NEAR || ex.teleport || ex.fresh || ex.stall || ex.riding || ex.launched {
             return;
         }
-        st.near.push_back(ctx.tick());
+        st.near.remember(ctx.tick());
         if t.position_updated() && rushed(t, ctx.tick()) {
-            st.rushes.push_back(ctx.tick());
+            remember(&mut st.rushes, ctx.tick(), LONG);
         }
     }
 
@@ -652,16 +678,12 @@ impl FakeLag {
         }
         let with = rushed(a, tick) || rushed(a, tick + 1);
         st.given.push_back((tick, with));
-        while st.given.len() > HITS {
+        while st.given.len() > HITS || st.given.front().is_some_and(|x| x.0 < tick - LONG) {
             st.given.pop_front();
         }
         let since = st.given.front().map_or(tick, |x| x.0);
-        while st.near.front().is_some_and(|&x| x < since) {
-            st.near.pop_front();
-        }
-        while st.rushes.front().is_some_and(|&x| x < since) {
-            st.rushes.pop_front();
-        }
+        st.near.forget(since);
+        forget(&mut st.rushes, since);
         if !with {
             return;
         }
@@ -669,7 +691,7 @@ impl FakeLag {
         let such = st.given.iter().filter(|x| x.1).count() as i32;
         // How many it would be if these jumps came whenever they like: each hit has two ticks.
         let others = (st.rushes.len() as i32 - such).max(0) + 1;
-        let usual = (f64::from(others) / (st.near.len() as f64).max(200.0)).max(RUSHES);
+        let usual = (f64::from(others) / st.near.ticks().max(200.0)).max(RUSHES);
         let likely = chance(such, usual * 2.0 * f64::from(hits));
         let limit = ctx.config().value(self.chance) / 100.0;
         if ctx.debug_enabled() {
@@ -746,6 +768,19 @@ impl FakeLag {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_remembered_does_not_grow_with_the_match() {
+        let of = |ticks: Tick| {
+            let fight = crate::checks::memory::tests::an_endless_fight(ticks);
+            let st: &FakeLagState = fight.remembered(3, "fakelag");
+            (st.near.ticks(), st.near.kept(), st.rushes.len())
+        };
+        let (near, stretches, rushes) = of(LONG);
+        assert!(near > 0.9 * LONG as f64 && stretches < 5 && rushes > 400, "{near} {stretches} {rushes}");
+        let (longer, stretches, after) = of(3 * LONG);
+        assert!(longer <= LONG as f64 + 1.0 && stretches < 5 && after <= rushes + 5, "{longer} {stretches} {after}");
+    }
 
     #[test]
     fn how_likely_so_many_are() {

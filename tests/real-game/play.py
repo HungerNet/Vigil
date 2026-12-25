@@ -504,9 +504,10 @@ class Play:
 
     def stun_slams(self, name: str, times: int, apart: float, wanted: str | None) -> None:
         """Dev2 takes Dev1's raised shield down with an axe and hits with a mace so many seconds later. A shield rests after an axe, each kind
-        by itself: so each time it is another one."""
+        by itself: so each time it is another one. (Of the mace only the health tells: so nothing may heal it within the same tick.)"""
         self.place(2.5)
-        self.commands("effect give @a minecraft:resistance infinite 3 true")
+        self.commands("effect give @a minecraft:resistance infinite 3 true", "effect clear @a minecraft:regeneration",
+                      "effect clear @a minecraft:saturation")
         self.journal()
         hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
         shield = "item replace entity Dev1 weapon.offhand with minecraft:shield[minecraft:use_cooldown={seconds:0.1,cooldown_group:\"dev:%s\"}]"
@@ -525,7 +526,7 @@ class Play:
         self.one.order("release use")
         time.sleep(0.5)
         self.report(name, f"{times} times an axe on the shield and the mace {apart} s later", wanted)
-        self.commands(hand + "iron_sword", "item replace entity Dev1 weapon.offhand with minecraft:air")
+        self.commands(hand + "iron_sword", "item replace entity Dev1 weapon.offhand with minecraft:air", *PROTECTION)
 
     def crystals(self) -> None:
         """Dev2 has end crystals, on ground that carries them and that they do not break; their explosions move nobody and kill nobody."""

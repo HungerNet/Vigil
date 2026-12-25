@@ -16,7 +16,7 @@ const FIRST: f64 = mc::AIR_FRICTION * mc::GROUND_SLIPPERINESS;
 /// Positions of others arrive in steps of a 32nd of a block, so a way can be wrong by two halves of it, and a little.
 const ROUGH: f64 = 0.04;
 /// So many ticks at the most belong to one position, where positions come steadily.
-const MOST: i32 = 3;
+pub const MOST: i32 = 3;
 
 /// How far a player who rises by `v` in one tick comes in this one and those after it, and with which speed they go on.
 fn climb(mut v: f64, ticks: i32) -> (f64, f64) {
@@ -64,9 +64,19 @@ pub struct Step {
     pub ticks: i32,
 }
 
-/// How much of a push was left after its first step, of the least that Minecraft leaves (0 to about 1), and that least in blocks. `None`: these
-/// two steps do not rise as somebody does who was pushed, so nothing is known of the ticks they stand for.
-pub fn kept(first: Step, then: Step, hits: bool) -> Option<(f64, f64)> {
+/// What was left of a push after its first step.
+pub struct Kept {
+    /// Of the least that Minecraft leaves (0 to about 1): how far they came on the push's way,
+    pub along: f64,
+    /// and how far in any direction.
+    pub anywhere: f64,
+    /// That least, in blocks.
+    pub least: f64,
+}
+
+/// How much of a push was left after its first step. `None`: these two steps do not rise as somebody does who was pushed, so nothing is known of
+/// the ticks they stand for.
+pub fn kept(first: Step, then: Step, hits: bool) -> Option<Kept> {
     let push = first.way.horizontal_length();
     if push < 0.2 || first.way.y < 0.2 {
         return None;
@@ -87,8 +97,12 @@ pub fn kept(first: Step, then: Step, hits: bool) -> Option<(f64, f64)> {
         }
     }
     let least = found?;
-    let along = then.way.dot(&first.way.horizontal()) / push;
-    Some((((along + ROUGH) / least.max(1e-6)).max(0.0), least))
+    let of_least = |way: f64| ((way + ROUGH) / least.max(1e-6)).max(0.0);
+    Some(Kept {
+        along: of_least(then.way.dot(&first.way.horizontal()) / push),
+        anywhere: of_least(then.way.horizontal_length()),
+        least,
+    })
 }
 
 /// How high somebody comes who rose by `dy` at first; `None`: no push lifts like that, or more ticks came in one than anybody can tell.

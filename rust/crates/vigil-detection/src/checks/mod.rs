@@ -12,6 +12,7 @@ mod flight;
 pub mod fly;
 pub mod killaura;
 mod latency;
+mod memory;
 pub mod noslow;
 pub mod nuker;
 pub mod reach;
