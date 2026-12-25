@@ -318,6 +318,43 @@ fn cheat_bhop_lowhop() {
     x.finish();
 }
 
+/// Ten jumps in running on flat ground of which others see nothing before the tick `from`; how often that looks too short. (The first, right after they
+/// appeared, does not count.)
+fn jumps_seen_from(game: Game, from: usize, heights: &[f64]) -> i32 {
+    let mut w = World::with(Engine::of(game));
+    w.engine.set_rules(Rules { game, ..Rules::default() });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Jumper"));
+    for n in 0..10 {
+        for t in 0..40 {
+            if t >= from {
+                let height = heights.get(t).copied().unwrap_or(0.0);
+                w[who].set_pos(v3(f64::from(n * 40 + t as i32) * 0.2, 64.0 + height, 0.0));
+                w[who].f.on_ground = height == 0.0;
+            }
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "bhop", "short_air")
+}
+
+#[test]
+fn a_jump_that_was_seen_late() {
+    let jump = [0.0, 0.42, 0.7532, 1.0013, 1.1661, 1.2492, 1.2522, 1.1768, 1.0244, 0.7967, 0.4952, 0.1213];
+    let low = [0.0, 0.25, 0.42, 0.51, 0.51, 0.43, 0.27, 0.05];
+    let pulled_down = [0.0, 0.42, 0.3, 0.1];
+    for game in [Game::V1_21_11, Game::V26_4_1] {
+        for from in 0..10 {
+            assert_eq!(jumps_seen_from(game, from, &jump), 0, "{from}");
+        }
+        for from in 0..3 {
+            assert_eq!(jumps_seen_from(game, from, &low), 9, "a low hop is short however it is seen");
+        }
+        assert_eq!(jumps_seen_from(game, 0, &pulled_down), 9);
+    }
+    assert!(jumps_seen_from(Game::V1_8_9, 5, &jump) > 0, "1.8.9 judges as it always did");
+}
+
 #[test]
 fn air_strafe() {
     let mut x = Expect::new("air strafe");
@@ -921,6 +958,53 @@ fn automace() {
     assert_eq!(maces(&[None; 6], modern, 2), 0);
 }
 
+/// Somebody takes another's shield down with an axe and hurts them with a mace so many ticks later, each time as `after` says. The game says
+/// nothing of that hit; the victim's health falls. `shape` changes what is seen: the ticks since the shield went down, attacker, victim.
+fn stun_slams(after: &[i32], sees_one_in: i64, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    w.sees_one_in = sees_one_in;
+    let (who, other) = (w.add(Sim::new(2, "Smasher")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    for after in after {
+        for t in 0..60 {
+            let since = t - 30;
+            let (mut a, mut b) = (w[who].f.clone(), w[other].f.clone());
+            a.held_item = if (*after..after + 12).contains(&since) { body::MACE } else { body::AXE };
+            b.blocking = (-20..0).contains(&since);
+            b.yaw = 180.0;
+            b.health = if since >= *after { 12.0 } else { 20.0 };
+            shape(since, &mut a, &mut b);
+            (w[who].f, w[other].f) = (a, b);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "automace", "stun")
+}
+
+#[test]
+fn stun_slam() {
+    let nothing = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
+    // Software: within the tick of the axe, or the next one.
+    assert_eq!(stun_slams(&[0; 6], 1, &nothing), 4, "each one from the third on");
+    assert_eq!(stun_slams(&[1; 6], 1, &nothing), 4);
+    // By hand, and a slow connection now and then.
+    assert_eq!(stun_slams(&[2; 6], 1, &nothing), 0);
+    assert_eq!(stun_slams(&[3, 0, 4, 2, 1, 5], 1, &nothing), 0);
+    // The shield did not stand between them, or was only being raised.
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.yaw = 0.0), 0, "they looked away");
+    assert_eq!(stun_slams(&[0; 6], 1, &|since, _, b| b.blocking &= since > -4), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.pos[2] = 9.0), 0, "far away");
+    // Somebody else's axe, or somebody else's blow; or nobody was hurt; or the server hides everybody's health.
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, a, _| a.held_item = body::MACE), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, a, _| a.held_item = body::AXE), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.health = 20.0), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.health = -1.0), 0);
+    // Nobody is accused of what Vigil did not see itself.
+    assert_eq!(stun_slams(&[0; 6], 2, &nothing), 0);
+}
+
 /// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.
 fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
     let mut w = World::with(Engine::of(Game::V26_4_1));
@@ -1014,24 +1098,25 @@ fn criticals() {
     assert_eq!(critical_hits(still, still, true, 4), 0, "not enough was seen");
 }
 
-/// Somebody runs in a circle with nobody near for half a minute, and then as long around an opponent. `held` says of each tick in either half
-/// whether their position is held back; `all` whether everybody's is. With `rests` they really stand still meanwhile.
-fn lags(held: impl Fn(bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
+/// Six times somebody runs in a circle with nobody near for a quarter of a minute, and then as long around an opponent; at the end once more
+/// alone. `held` says whether their position is held back, by which of the times it is, whether they fight, and the tick; `all` whether everybody's is. With `rests` they really stand still meanwhile.
+fn lags(held: impl Fn(i32, bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
     lags_among(2, held, all, rests, sees_one_in)
 }
 
 /// With so many players besides Vigil's own; it is the opponent itself with one.
-fn lags_among(others: i32, held: impl Fn(bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
+fn lags_among(others: i32, held: impl Fn(i32, bool, i32) -> bool, all: bool, rests: bool, sees_one_in: i64) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
     let me = observer(&mut w);
     w.sees_one_in = sees_one_in;
     let who = w.add(Sim::new(2, "Runner"));
     let other = if others > 1 { w.add(Sim::new(3, "Opponent")) } else { me };
-    for fights in [false, true] {
+    for half in 0..13 {
+        let fights = half % 2 == 1;
         let mut rested = 0;
-        for t in 0..600 {
-            let hold = held(fights, t);
+        for t in 0..300 {
+            let hold = held(half / 2, fights, t);
             rested += i32::from(hold && rests);
             let angle = |radius: f64| f64::from((t - rested) & !1) * 0.25 / radius;
             if !hold {
@@ -1052,17 +1137,29 @@ fn lags_among(others: i32, held: impl Fn(bool, i32) -> bool, all: bool, rests: b
 fn fakelag() {
     let often = |t: i32| t % 25 < 7;
     for seen in [1, 2] {
-        let found = lags(|fights, t| fights && often(t), false, false, seen);
-        assert!(found >= 10, "{found}");
-        let duel = |held: fn(bool, i32) -> bool| lags_among(1, held, false, false, seen);
-        let found = duel(|fights, t| fights && t % 25 < 7);
-        assert!(found >= 10, "{found}: nobody else is there");
-        assert_eq!(duel(|_, t| t % 25 < 7), 0);
-        assert_eq!(lags(|_, t| often(t), false, false, seen), 0, "a bad connection has it everywhere");
-        assert_eq!(lags(|_, _| false, false, false, seen), 0);
-        assert_eq!(lags(|fights, t| fights && t % 250 < 7, false, false, seen), 0, "now and then says nothing");
-        assert_eq!(lags(|fights, t| fights && often(t), true, false, seen), 0, "it was the server, or this computer");
-        assert_eq!(lags(|fights, t| fights && often(t), false, true, seen), 0, "they stop, and go on from there");
+        let found = lags(|_, fights, t| fights && often(t), false, false, seen);
+        assert_eq!(found, 5, "every fight from the second on");
+        let duel = |held: fn(i32, bool, i32) -> bool| lags_among(1, held, false, false, seen);
+        assert_eq!(duel(|_, fights, t| fights && t % 25 < 7), 5, "nobody else is there");
+        assert_eq!(duel(|_, _, t| t % 25 < 7), 0);
+        assert_eq!(lags(|_, _, t| often(t), false, false, seen), 0, "a bad connection has it everywhere");
+        assert_eq!(lags(|_, _, _| false, false, false, seen), 0);
+        assert_eq!(lags(|_, fights, t| fights && t % 250 < 7, false, false, seen), 0, "now and then says nothing");
+        assert_eq!(
+            lags(|_, fights, t| fights && often(t), true, false, seen),
+            0,
+            "it was the server, or this computer"
+        );
+        assert_eq!(lags(|_, fights, t| fights && often(t), false, true, seen), 0, "they stop, and go on from there");
+        // Too few in each fight to say anything, but it is like that in every one, and never elsewhere.
+        assert_eq!(lags(|_, fights, t| fights && t % 75 < 7, false, false, seen), 4, "from the third fight on");
+        assert_eq!(lags(|n, fights, t| fights && n % 2 == 0 && t % 75 < 7, false, false, seen), 0, "every other fight");
+        assert_eq!(lags(|_, _, t| t % 75 < 7, false, false, seen), 0);
+        // A connection that gets bad, during a fight or between two, and one that is bad for a while.
+        assert_eq!(lags(|n, fights, t| (n > 2 || n == 2 && fights) && often(t), false, false, seen), 0);
+        assert_eq!(lags(|n, _, t| n > 2 && often(t), false, false, seen), 0);
+        assert_eq!(lags(|n, fights, t| (n == 1 && fights || n == 2 || n == 4) && often(t), false, false, seen), 0);
+        assert_eq!(lags(|n, fights, t| n == 3 && fights && often(t), false, false, seen), 0, "one fight");
     }
 }
 
@@ -1326,6 +1423,47 @@ fn snap_onto_hits(game: Game, late: i32, sees_one_in: i64) -> (i32, i32) {
         w.frame();
     }
     (w.indicator_count(a, "killaura", "snap"), w.indicator_count(a, "killaura", "outside_view"))
+}
+
+/// As in [`snap_onto_hits`], with the turn seen three ticks after the hit. Nothing is heard of them for `pause` ticks before it; it comes with a
+/// step of so many blocks to them or away. Otherwise they walk a little.
+fn snap_after_a_pause(pause: i32, step: f64) -> i32 {
+    let (mut w, a, v) = duel_world("Laggy", "Victim", false);
+    w.engine.set_rules(Rules { game: Game::V1_21_11, trial_alerts: true, ..Rules::default() });
+    let middle = w[v].pos();
+    let mut z = step / 2.0;
+    for i in 3..14 * 12 {
+        let since = (i - 3) % 14;
+        if since == 0 {
+            z = if z > 0.0 { -step / 2.0 } else { step / 2.0 };
+            w[a].set_pos(middle + v3(0.0, 0.0, z - 2.5));
+            w.look_at(a, v);
+        } else if since <= 13 - pause {
+            z += 0.01 * z.signum();
+            w[a].set_pos(middle + v3(0.0, 0.0, z - 2.5));
+            w[a].f.yaw += if since == 6 { 90.0 } else { 0.0 };
+        }
+        if since == 11 {
+            w[a].swing();
+            w[v].hurt();
+        }
+        w[a].tick_animations();
+        let vv = &mut w[v];
+        if vv.f.hurt_time > 0 {
+            vv.f.hurt_time -= 1;
+        }
+        w.frame();
+    }
+    w.indicator_count(a, "killaura", "snap")
+}
+
+#[test]
+fn a_turn_after_a_pause_of_the_connection() {
+    assert_eq!(snap_after_a_pause(7, 0.8), 0, "everything comes at once");
+    let quick = snap_after_a_pause(1, 0.8);
+    assert!(quick >= 4, "no pause: {quick}");
+    let stands = snap_after_a_pause(7, 0.1);
+    assert!(stands >= 4, "somebody who stood still was not held up: {stands}");
 }
 
 // (`Expect` is for the tests that the C++ engine had too: tools/ci/test_parity.py compares each of those with its last C++ run.)
@@ -1833,4 +1971,134 @@ fn marks() {
     back.set_watch(b"k1", b"Kestrel", false);
     expect!(x, back.find(b"k1").is_none(), "unwatching an unconfirmed player removes the mark");
     x.finish();
+}
+
+/// Connections: one that holds back each packet for another time, one that breaks off every three seconds, one that fills up and empties.
+const BAD: [fn(i64) -> i64; 3] =
+    [|t| t * 7919 % 13 * 8 / 12, |t| (14 - t % 60).max(0), |t| if t % 80 < 40 { t % 80 / 4 } else { 20 - t % 80 / 4 }];
+const GOOD: fn(i64) -> i64 = |_| 1;
+
+/// A world of 1.21.11 with an observer in it.
+fn newer_world() -> World {
+    let mut w = World::with(Engine::of(Game::V1_21_11));
+    w.engine.set_rules(Rules { game: Game::V1_21_11, trial_alerts: true, ..Rules::default() });
+    observer(&mut w);
+    w
+}
+
+/// Evidence of (Speed, BHop, NoSlow) against somebody who runs and jumps, `faster` than anybody can, and who eats every third second.
+fn runs(late: fn(i64) -> i64, faster: f64, slowed: bool) -> [i32; 3] {
+    let mut w = newer_world();
+    let r = w.add(Sim::new(2, "Runner"));
+    w.connect(r, late);
+    for i in 0..20 * 120 {
+        let eats = i % 120 >= 80;
+        w[r].f.held_item = if eats { 322 } else { 0 };
+        w[r].f.using_item = eats;
+        w[r].move_yaw += 1.5;
+        let before = w[r].pos();
+        w[r].step_s(if eats && slowed { 0.2 } else { 1.0 }, !eats, !eats || !slowed);
+        if faster > 1.0 && !eats {
+            let way = w[r].pos() - before;
+            w[r].set_pos(before + Vec3::new(way.x * faster, way.y, way.z * faster));
+        }
+        w.frame();
+    }
+    ["speed", "bhop", "noslow"].map(|c| w.evidence(r, c))
+}
+
+#[test]
+fn a_bad_connection_is_no_speed() {
+    for (n, late) in BAD.into_iter().chain([GOOD]).enumerate() {
+        assert_eq!(runs(late, 1.0, true), [0; 3], "somebody honest, connection {n}");
+        let fast = runs(late, 1.5, true);
+        assert!(fast[0] >= 8, "somebody who is faster, connection {n}: {fast:?}");
+        let eats = runs(late, 1.0, false);
+        assert!(eats[2] >= 8, "somebody whom nothing slows down, connection {n}: {eats:?}");
+    }
+}
+
+/// Evidence of Velocity against somebody who is hit every second, eight times in a row. `late`: after how many ticks each hit is seen to push
+/// them, unless it does not.
+fn pushed_late(late: impl Fn(i64) -> Option<i64>) -> i32 {
+    let mut w = newer_world();
+    let a = w.add(Sim::new(2, "Hitter"));
+    let v = w.add(Sim::new(3, "Victim"));
+    w[v].cadence = 2;
+    for fight in 0..6 {
+        for t in 0..200 {
+            let (hit, since) = (t / 20, t % 20);
+            let p = w[v].pos();
+            w[a].set_pos(v3(p.x, 64.0, p.z - 2.6));
+            w.look_at(a, v);
+            if hit < 8 && since == 0 {
+                w[a].swing();
+            }
+            if hit < 8 && since == 1 {
+                w[v].hurt();
+            }
+            w[a].tick_animations();
+            let push = (0..8).any(|h| late(fight * 8 + h).is_some_and(|l| t == h * 20 + 1 + l));
+            let vv = &mut w[v];
+            if push {
+                vv.motion = v3(0.0, 0.4, 0.4);
+            }
+            if vv.f.on_ground && !push {
+                vv.motion.z = -0.1;
+            }
+            vv.f.on_ground &= !push;
+            vv.set_pos(vv.pos() + vv.motion);
+            if !vv.f.on_ground {
+                vv.motion.z *= 0.91;
+                vv.motion.y = (vv.motion.y - 0.08) * 0.98;
+                if vv.f.pos[1] <= vv.ground_y {
+                    vv.f.pos[1] = vv.ground_y;
+                    vv.motion.y = 0.0;
+                    vv.f.on_ground = true;
+                }
+            }
+            vv.f.hurt_time = (vv.f.hurt_time - 1).max(0);
+            w.frame();
+        }
+    }
+    w.evidence(v, "velocity")
+}
+
+#[test]
+fn a_push_that_comes_late() {
+    assert_eq!(pushed_late(|_| Some(2)), 0, "a good connection");
+    assert_eq!(pushed_late(|n| Some(1 + n * 5 % 23)), 0, "one that holds up some of the pushes");
+    let never = pushed_late(|_| None);
+    assert!(never >= 40, "somebody whom no hit moves: {never}");
+    let some = pushed_late(|n| (n % 3 != 1).then_some(2));
+    assert!(some >= 8, "somebody whom every third hit does not move: {some}");
+}
+
+/// Evidence of AutoBlock against somebody who hits every twelve ticks and is seen to block from `from` to `to` ticks after each hit.
+fn blocks(ping: i32, from: i32, to: i32) -> i32 {
+    let mut w = newer_world();
+    let b = w.add(Sim::new(2, "Blocker"));
+    w[b].f.held_item = 276;
+    w[b].f.ping_ms = ping;
+    for t in 0..20 * 30 {
+        let since = t % 12;
+        if since == 0 {
+            w[b].swing();
+        }
+        w[b].f.blocking = (from..=to).contains(&since) || (from..=to).contains(&(since + 12));
+        w[b].step(1.0, false);
+        w.frame();
+    }
+    w.evidence(b, "autoblock")
+}
+
+#[test]
+fn a_block_that_the_server_ended_too_late() {
+    assert_eq!(blocks(50, 3, 8), 0, "somebody who lets go before each hit");
+    let always = blocks(50, 0, 12);
+    assert!(always >= 40, "somebody who never lets go: {always}");
+    // The server heard of their last block that it was over, but not of this one, and they hit.
+    assert_eq!(blocks(400, 5, 13), 0, "their own game knows that too late");
+    let known = blocks(50, 5, 13);
+    assert!(known >= 40, "it does not take that long on a good connection: {known}");
 }

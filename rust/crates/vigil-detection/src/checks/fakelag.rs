@@ -13,16 +13,90 @@ const SHORT: f64 = 0.8;
 const FAST: f64 = 1.2;
 /// Honest connections do it this often for each tick on the move, at the least: 0.0003 were seen in a match with 26 players.
 const USUAL: f64 = 0.002;
-/// They must have been on the move for so long away from everybody (ticks), or nothing is known of their connection.
-const KNOWN: i32 = 300;
-/// What is longer ago than about this says nothing about now (ticks on the move): away from opponents, and near them.
-const REMEMBERED: [i32; 2] = [6000, 1200];
+/// So long on the move away from everybody a fight is over, and enough is known of their connection right before or after it (ticks).
+const AROUND: i32 = 160;
+/// What is longer ago than about this says nothing about now (ticks on the move).
+const REMEMBERED: i32 = 1200;
+/// Shorter than this it was no fight (ticks on the move).
+const A_FIGHT: i32 = 60;
+/// Fights that are remembered, and how many it takes at the least to judge them together.
+const FIGHTS: usize = 6;
+const TOGETHER: usize = 3;
+/// Together they must be less likely than one alone by so much: they are looked at after every fight.
+const STRICTER: f64 = 20.0;
 
+/// Ticks on the move, and pauses in them.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+struct Time {
+    moved: i32,
+    held: i32,
+}
+
+impl Time {
+    fn add(&mut self, more: Time) {
+        self.moved += more.moved;
+        self.held += more.held;
+    }
+}
+
+/// What came of a fight: whether it stood out, how often they were held back, and how often anybody with their connection would have been.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Fight {
+    stood_out: bool,
+    held: i32,
+    usual: f64,
+}
+
+/// How likely all of the last fights together are. Nothing (1) unless it was in more than one of them, and in most: whose connection breaks off
+/// once has many pauses in one fight.
+fn together(fights: &VecDeque<Fight>) -> f64 {
+    let such = fights.iter().filter(|x| x.held > 0 && f64::from(x.held) > 2.0 * x.usual).count();
+    if such < TOGETHER || such * 4 < fights.len() * 3 {
+        return 1.0;
+    }
+    // (No fight counts for more than the others have: one bad moment is one moment.)
+    let mut held: Vec<i32> = fights.iter().map(|x| x.held).collect();
+    held.sort_unstable();
+    let most = held[held.len() / 2];
+    chance(held.iter().map(|x| (*x).min(most)).sum(), fights.iter().map(|x| x.usual).sum())
+}
+
+/// A connection changes, so every fight is compared with the time right before it and right after it, and not with a whole match.
 #[derive(Default)]
 struct FakeLagState {
-    /// Ticks on the move and pauses in them: away from opponents, and near them.
-    moved: [i32; 2],
-    held: [i32; 2],
+    before: Time,
+    fight: Time,
+    after: Time,
+    /// The last fights.
+    fights: VecDeque<Fight>,
+}
+
+impl FakeLagState {
+    /// Notes some time on the move. The fight, and what was around it, once that is known.
+    fn note(&mut self, near: bool, time: Time) -> Option<(Time, Time)> {
+        if near {
+            if self.after.moved >= AROUND {
+                (self.before, self.fight) = (self.after, Time::default());
+            } else {
+                // (Only a moment away: that belongs to what is usual around this fight.)
+                self.before.add(self.after);
+            }
+            self.after = Time::default();
+            self.fight.add(time);
+            return None;
+        }
+        let known = self.after.moved >= AROUND;
+        self.after.add(time);
+        if known || self.after.moved < AROUND {
+            if self.after.moved > REMEMBERED {
+                self.after = Time { moved: self.after.moved / 2, held: self.after.held / 2 };
+            }
+            return None;
+        }
+        let mut around = self.before;
+        around.add(self.after);
+        (self.fight.moved >= A_FIGHT && self.before.moved >= AROUND).then_some((self.fight, around))
+    }
 }
 
 #[derive(Debug, Default)]
@@ -38,11 +112,11 @@ pub fn make() -> Check {
         "FakeLag",
         CheckCategory::Combat,
         "Stands still and jumps ahead, but only in fights",
-        "Software holds back what its owner does and sends it all at once, so that nobody hits them where they are. A bad connection looks the same, but it does not know when somebody fights. Vigil counts such jumps near opponents and away from them, and compares each player with themselves.",
+        "Software holds back what its owner does and sends it all at once, so that nobody hits them where they are. A bad connection looks the same, but it does not know when somebody fights. Vigil counts such jumps in every fight, and compares them with the time right before and after it.",
     );
     b.def_alert = 80.0;
-    b.def_half_life = 120.0;
-    b.def_min_evidence = 4;
+    b.def_half_life = 300.0;
+    b.def_min_evidence = 3;
     Check::new(b, Box::new(FakeLag::default()))
 }
 
@@ -82,7 +156,7 @@ impl CheckImpl for FakeLag {
         self.i_fights = r.indicator(
             "fights",
             "Only in fights",
-            "Stood still and then was where they would have been, again and again near opponents and hardly ever elsewhere.",
+            "Stood still and then was where they would have been, fight after fight, and hardly ever right before and after.",
             1.0,
         );
         self.pause = r.int(
@@ -98,7 +172,7 @@ impl CheckImpl for FakeLag {
             "Chance",
             0.2,
             range(0.05, 2.0, 0.05, 2, "%"),
-            "How likely so many pauses in fights may be for somebody with this connection.",
+            "How likely so many pauses in a fight may be, going by their connection right before and after it.",
             "Detection",
             true,
         );
@@ -120,66 +194,70 @@ impl CheckImpl for FakeLag {
         if pause < 1 || jump / f64::from(pause) > FAST {
             return;
         }
-        let near = usize::from(ex.nearest_opponent <= NEAR);
+        let near = ex.nearest_opponent <= NEAR;
         let least = ctx.config().i(self.pause);
-        if pause < least {
-            if jump / f64::from(pause) > SLOW {
-                st.moved[near] += pause;
+        let time = if pause < least {
+            Time { moved: if jump / f64::from(pause) > SLOW { pause } else { 0 }, held: 0 }
+        } else {
+            let Some(k) = t.exactly_at(last).filter(|k| t.has(k + BEFORE)) else { return };
+            let before = (pos(t.back(k)) - pos(t.back(k + BEFORE))).horizontal_length()
+                / (t.tick_at(k) - t.tick_at(k + BEFORE)).max(1) as f64;
+            let went_on = jump > SHORT && jump > 0.7 * before * f64::from(pause);
+            if before < SLOW || !went_on || all_paused(ctx, t, last, now) {
+                return;
             }
-            if st.moved[near] > REMEMBERED[near] {
-                st.moved[near] /= 2;
-                st.held[near] /= 2;
-            }
-            return;
+            Time { moved: pause, held: 1 }
+        };
+        let Some((fight, around)) = st.note(near, time) else { return };
+        let usual = (f64::from(around.held + 1) / f64::from(around.moved)).max(USUAL);
+        let expected = usual * f64::from(fight.moved);
+        let likely = chance(fight.held, expected);
+        let limit = ctx.config().value(self.chance) / 100.0;
+        st.fights.push_back(Fight { stood_out: likely <= limit, held: fight.held, usual: expected });
+        while st.fights.len() > FIGHTS {
+            st.fights.pop_front();
         }
-        let Some(k) = t.exactly_at(last).filter(|k| t.has(k + BEFORE)) else { return };
-        let before = (pos(t.back(k)) - pos(t.back(k + BEFORE))).horizontal_length()
-            / (t.tick_at(k) - t.tick_at(k + BEFORE)).max(1) as f64;
-        let went_on = jump > SHORT && jump > 0.7 * before * f64::from(pause);
-        if before < SLOW || !went_on || all_paused(ctx, t, last, now) {
-            return;
-        }
-        st.moved[near] += pause;
-        st.held[near] += 1;
-        let [away_moved, near_moved] = st.moved.map(f64::from);
-        let [away, in_fights] = st.held;
-        let usual = (f64::from(away + 1) / away_moved.max(1.0)).max(USUAL);
-        let likely = chance(in_fights, usual * near_moved);
-        if ctx.debug_enabled() {
+        let (all, such) = (st.fights.len(), st.fights.iter().filter(|x| x.stood_out).count());
+        let in_all = together(&st.fights) * STRICTER;
+        if ctx.debug_enabled() && fight.held + around.held > 0 {
             ctx.debug(
                 t,
                 fmt!(
-                    "held back for %d ticks, then %.2f blocks; %d in %d ticks near opponents, %d in %d away, chance %.4f",
-                    pause,
-                    jump,
-                    in_fights,
-                    st.moved[1],
-                    away,
-                    st.moved[0],
-                    likely
+                    "held back %d times in %d ticks of a fight, %d times in %d around it, chance %.4f; %d of %d fights, together %.5f",
+                    fight.held,
+                    fight.moved,
+                    around.held,
+                    around.moved,
+                    likely,
+                    such as i32,
+                    all as i32,
+                    in_all / STRICTER
                 ),
             );
         }
-        let limit = ctx.config().value(self.chance) / 100.0;
-        if near == 0 || st.moved[0] < KNOWN || likely > limit {
+        let alone = likely <= limit && such >= 2 && such * 2 >= all;
+        if !alone && (in_all > limit || fight.held == 0) {
             return;
         }
-        let a_minute = |n: i32, ticks: f64| f64::from(n) * 1200.0 / ticks.max(1.0);
+        let likely = if alone { likely } else { in_all };
+        let such = if alone { such } else { st.fights.iter().filter(|x| x.held > 0).count() };
+        let a_minute = |x: Time| f64::from(x.held) * 1200.0 / f64::from(x.moved.max(1));
         ctx.emit(
             t,
             self.i_fights,
             if likely < limit / 50.0 { 0.9 } else { 0.6 },
-            fmt!("Stood still for %d ms and jumped %.1f blocks in a fight", pause * 50, jump),
+            fmt!("Stood still and jumped ahead %d times in a fight", fight.held),
             fmt!(
-                "That happened %d times within %d s on the move near opponents, and %d times within %d s elsewhere. A bad connection does it in both places.",
-                in_fights,
-                st.moved[1] / 20,
-                away,
-                st.moved[0] / 20
+                "That was within %d s on the move near opponents; within %d s right before and after it happened %d times. It was like that in %d of their last %d fights. A bad connection does it in both places.",
+                fight.moved / 20,
+                around.moved / 20,
+                around.held,
+                such as i32,
+                all as i32
             ),
             vec![
-                V::plain("In fights", a_minute(in_fights, near_moved), "a minute"),
-                V::plain("Elsewhere", a_minute(away, away_moved), "a minute"),
+                V::plain("In the fight", a_minute(fight), "a minute"),
+                V::plain("Before and after", a_minute(around), "a minute"),
             ],
             none(),
         );
@@ -188,7 +266,7 @@ impl CheckImpl for FakeLag {
 
 #[cfg(test)]
 mod tests {
-    use super::chance;
+    use super::*;
 
     #[test]
     fn how_likely_so_many_are() {
@@ -198,5 +276,30 @@ mod tests {
         near(chance(4, 1.0), 0.018_99);
         near(chance(6, 12.0), 0.979_66);
         near(chance(9, 0.0), 0.0);
+    }
+
+    #[test]
+    fn fights_together() {
+        let fights = |held: &[i32]| held.iter().map(|&held| Fight { stood_out: false, held, usual: 0.2 }).collect();
+        assert_eq!(together(&fights(&[3, 2])), 1.0, "two are too few");
+        assert!(together(&fights(&[3, 2, 2])) < 1e-4);
+        assert_eq!(together(&fights(&[9, 0, 0, 1])), 1.0, "one bad moment");
+        assert!(together(&fights(&[9, 1, 1])) > 0.01, "nor does it count for more than the others");
+    }
+
+    #[test]
+    fn a_fight_is_compared_with_what_is_around_it() {
+        let time = |moved: i32, held: i32| Time { moved, held };
+        let mut st = FakeLagState::default();
+        assert_eq!(st.note(true, time(300, 9)), None);
+        assert_eq!(st.note(false, time(200, 0)), None, "nothing is known of the time before it");
+        assert_eq!(st.note(true, time(100, 4)), None);
+        assert_eq!(st.note(false, time(50, 1)), None, "a moment away");
+        assert_eq!(st.note(true, time(100, 5)), None);
+        assert_eq!(st.note(false, time(159, 0)), None);
+        assert_eq!(st.note(false, time(1, 1)), Some((time(200, 9), time(410, 2))));
+        assert_eq!(st.note(false, time(500, 0)), None, "once for each fight");
+        assert_eq!(st.note(true, time(20, 3)), None);
+        assert_eq!(st.note(false, time(300, 0)), None, "too short for a fight");
     }
 }

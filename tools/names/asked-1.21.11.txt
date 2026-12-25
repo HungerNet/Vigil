@@ -19,6 +19,11 @@ net/minecraft/client/Minecraft
   getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager;
   levelRenderer Lnet/minecraft/client/renderer/LevelRenderer;
   getWindow ()Lcom/mojang/blaze3d/platform/Window;
+  keyboardHandler Lnet/minecraft/client/KeyboardHandler;
+# The clipboard, for Vigil's menu on Linux and macOS (java.rs)
+net/minecraft/client/KeyboardHandler
+  getClipboard ()Ljava/lang/String;
+  setClipboard (Ljava/lang/String;)V
 net/minecraft/util/thread/BlockableEventLoop
   execute (Ljava/lang/Runnable;)V
 net/minecraft/SharedConstants
