@@ -1,36 +1,27 @@
 run: true
-version: '1.0-dev.54'
+version: '1.0-dev.55'
 description: |
-  **Other servers, in Minecraft 1.21.11 and later**
-  - With "Run outside Hypixel" on, Vigil no longer needs to know a server's scoreboard: the checks begin with the first hit between two players, and end when you change the world or the server
+  **Checks tried against a real cheat client**
+  - Vigil watched a cheat client that hides itself, in worlds of our own, in Minecraft 1.8.9 and 1.21.11. What these checks find now, they were seen to find there; honest play beside it, on a usual connection, brought no alert
+  - Its mildest settings look like honest play and stay unnoticed on purpose
 
-  **Record my matches, in 1.21.11 and later**
-  - A new setting, off by default: Vigil records each match by itself, and stops when it is over. The files stay on your computer; the oldest are deleted when all of them take more than 512 MB
-  - Recordings of honest play are what the checks on trial need to become real alerts
+  **New in Minecraft 1.8.9**
+  - **FakeLag**: movements that are held back in fights only, long silences one right after another, pushes that begin late again and again, and hits on where somebody was a moment ago
+  - **SafeWalk**: stops at the very edge of a block without sneaking, again and again
+  - **Nuker**: breaks blocks without looking at them, or through others
+  - **Velocity** also sees a push that begins as it should and is gone a moment later
+  - **AutoBlock** also sees a sword that goes up right before each hit
+  - **LegitScaff** also sees somebody who always sneaks in the same narrow strip past the edge
+  - Everything that 1.8.9 already had works as before
 
-  **AutoMace sees the stun slam**
-  - An axe that takes the shield down and a mace that hits within the same moment, again and again. On trial like the rest
+  **New in 1.21.11 and later, on trial**
+  - All of the above, and **ShieldBreaker**: an axe that is in the hand only while it takes a shield down
+  - **AutoMace** also sees a mace or a lunging spear that is in the hand for one blow only, blow after blow
+  - **AutoTotem** also sees totems that come after the same time again and again, however long that is
 
-  **Corrected: the Vigil mod with Forge, 1.21.11 and later**
-  - In your own worlds, blocks dropped nothing when they were broken, and the world closed with an error. Servers and Vigil Inject were not affected
-
-  **Fairer to bad connections, in 1.21.11 and later**
-  - FakeLag compares each fight with the time right before and after it, so a connection that gets worse during a match is not held against anybody
-  - It judges the last fights together too: a few pauses in each short fight and none elsewhere are enough
-  - BHop, Speed, NoSlow, AutoBlock and Velocity leave out what a connection held up or lost on the way, and KillAura turns that arrived late
-
-  **Corrected: the Vigil mod on Linux and macOS**
-  - Copying and pasting in Vigil's menu did nothing
-  - In Minecraft 1.8.9, Vigil's questions to the internet were never answered, so the Bordic API did not work and new notes about compatibility did not arrive
-
-  **The Vigil mod on macOS**
-  - It now starts in 1.8.9 too. On macOS most versions should work but were not tried by anybody yet; https://vigilclient.com/compatibility says which
-
-  **Smaller things**
-  - The first picture after Vigil starts can no longer be left out
-
-  **Minecraft 1.8.9** is judged exactly as before
+  **Fairer to bad connections**
+  - Late pushes and blocks broken unseen are told from a connection that holds everything up. In 85 minutes of honest play over very bad connections, in a newer version, nobody got an alert
 
   **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.54.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.54.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject**, `Vigil-1.0-dev.55.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.55.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

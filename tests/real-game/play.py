@@ -507,9 +507,10 @@ class Play:
 
     def stun_slams(self, name: str, times: int, apart: float, wanted: str | None) -> None:
         """Dev2 takes Dev1's raised shield down with an axe and hits with a mace so many seconds later. A shield rests after an axe, each kind
-        by itself: so each time it is another one."""
+        by itself: so each time it is another one. (Of the mace only the health tells: so nothing may heal it within the same tick.)"""
         self.place(2.5)
-        self.commands("effect give @a minecraft:resistance infinite 3 true")
+        self.commands("effect give @a minecraft:resistance infinite 3 true", "effect clear @a minecraft:regeneration",
+                      "effect clear @a minecraft:saturation")
         self.journal()
         hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
         shield = "item replace entity Dev1 weapon.offhand with minecraft:shield[minecraft:use_cooldown={seconds:0.1,cooldown_group:\"dev:%s\"}]"
@@ -528,7 +529,27 @@ class Play:
         self.one.order("release use")
         time.sleep(0.5)
         self.report(name, f"{times} times an axe on the shield and the mace {apart} s later", wanted)
-        self.commands(hand + "iron_sword", "item replace entity Dev1 weapon.offhand with minecraft:air")
+        self.commands(hand + "iron_sword", "item replace entity Dev1 weapon.offhand with minecraft:air", *PROTECTION)
+
+    def axes(self, name: str, times: int, kept: float, wanted: str | None) -> None:
+        """Dev2 fights with a sword, takes Dev1's raised shield down with an axe that is in the hand for so many seconds, and has the sword again."""
+        self.place(2.5)
+        self.journal()
+        hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
+        shield = "item replace entity Dev1 weapon.offhand with minecraft:shield[minecraft:use_cooldown={seconds:0.1,cooldown_group:\"dev:%s\"}]"
+        self.commands(hand + "iron_sword")
+        self.one.order("press use")
+        for n in range(times):
+            self.commands(shield % f"{name.replace(' ', '_')}_{n}")
+            time.sleep(1.2)
+            self.commands(f"{hand}iron_axe && damage Dev1 4 minecraft:player_attack by Dev2")
+            time.sleep(kept)
+            self.commands(hand + "iron_sword")
+            time.sleep(0.8)
+        self.one.order("release use")
+        time.sleep(0.5)
+        self.report(name, f"{times} times an axe on the shield, in the hand for {kept} s", wanted)
+        self.commands("item replace entity Dev1 weapon.offhand with minecraft:air", *PROTECTION)
 
     def crystals(self) -> None:
         """Dev2 has end crystals, on ground that carries them and that they do not break; their explosions move nobody and kill nobody."""
@@ -622,6 +643,8 @@ class Play:
         self.maces("mace by software", 24, False, "automace")
         self.stun_slams("stun slam by hand", 5, 0.2, None)
         self.stun_slams("stun slam by software", 14, 0, "automace")
+        self.axes("shields by hand", 7, 0.35, None)
+        self.axes("shields by software", 14, 0.05, "shieldbreaker")
         for name, bot, wanted in [("critical hits", "jumpcrits", None), ("critical hits without a jump", "crits", "criticals")]:
             self.place(2)
             self.journal()
@@ -636,7 +659,7 @@ class Play:
                 self.two.ask("bot free 12 turn=2.4 hold=up,sprint" + elsewhere, "bot", 60)
                 if n < 5:
                     self.place(3)
-                    answer = self.two.ask(f"bot legit 8 seed={n + 3} lag=7:20", "bot", 60)
+                    answer = self.two.ask(f"bot legit 12 seed={n + 3} lag=7:20", "bot", 60)
             time.sleep(0.5)
             self.report(name, answer, wanted)
         for name, bot, wanted in [("digging", "digger", None), ("digging without looking", "nuker", "nuker"), ("digging through", "tunnel", "nuker")]:
@@ -810,7 +833,7 @@ def main() -> int:
                 "data.recordMatches": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura", "shieldbreaker")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

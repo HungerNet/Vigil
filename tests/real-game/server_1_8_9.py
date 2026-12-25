@@ -36,6 +36,10 @@ def angle(degrees: float) -> int:
     return int(degrees * 256 / 360) & 255
 
 
+def place(x: int, y: int, z: int) -> bytes:
+    return struct.pack(">Q", (x & 0x3FFFFFF) << 38 | (y & 0xFFF) << 26 | z & 0x3FFFFFF)
+
+
 class Player:
     """Somebody who is only played. `move` is one tick; vanilla's own steps (EntityLivingBase.moveEntityWithHeading) unless it says otherwise."""
 
@@ -46,6 +50,9 @@ class Player:
         self.vx = self.vy = self.vz = 0.0
         self.yaw, self.pitch, self.on_ground = 0.0, 0.0, True
         self.flags, self.held, self.swings = 0, 267, False  # an iron sword
+        self.team = "red"
+        self.hurts = False  # somebody hit them in this tick
+        self.digs: tuple | None = None  # the block that they broke a little more in this tick, and how far (0 to 9)
         self.tick = 0
         self.random = random.Random(name)
 
@@ -140,7 +147,7 @@ class Server:
         me = uuid.uuid3(uuid.NAMESPACE_DNS, name)
         self.send(2, text(str(me)) + text(name))
         self.send(0x01, struct.pack(">iBbBB", 1, 0, 0, 0, 20) + text("flat") + b"\0")
-        self.send(0x05, struct.pack(">Q", (8 & 0x3FFFFFF) << 38 | GROUND << 26 | 8))
+        self.send(0x05, place(8, GROUND, 8))
         self.send(0x39, struct.pack(">bff", 0, 0.05, 0.1))
         for x in range(-6, 7):
             for z in range(-6, 7):
@@ -150,6 +157,7 @@ class Server:
         # without any team for a team as well.
         self.team("blue", "\u00a79", [name])
         self.team("red", "\u00a7c", [])
+        self.team("green", "\u00a7a", [])
         self.send(0x08, struct.pack(">dddffb", 8.5, GROUND, 8.5, 0, 10, 0))
         self.board("BED WARS", ["Red: 3"])
         self.joined.set()
@@ -192,48 +200,64 @@ class Server:
         return struct.pack(">BbBfBbB", 0 << 5 | 0, p.flags, 3 << 5 | 6, 20.0, 0 << 5 | 10, 127, 127)
 
     def play(self, p: Player, seconds: float, phase: int = 0) -> int:
+        return self.play_all([p], seconds, phase)
+
+    def play_all(self, players: list[Player], seconds: float, phase: int = 0) -> int:
         """That long, 20 steps a second; how many steps came late."""
-        fixed = lambda v: math.floor(v * 32)  # noqa: E731
-        self.listed(p.uuid, p.name)
-        self.send(0x3E, text("red") + b"\3" + varint(1) + text(p.name))
-        time.sleep(0.3)
-        at = [fixed(p.x), fixed(p.y), fixed(p.z)]
-        self.send(0x0C, varint(p.id) + p.uuid + struct.pack(">iiiBBh", *at, angle(p.yaw), angle(p.pitch), p.held) + self._metadata(p))
-        self.send(0x04, varint(p.id) + struct.pack(">hhbh", 0, p.held, 1, 0) + b"\0")
-        flags, late = p.flags, 0
-        due = time.perf_counter() + 1
+        seen = [self._comes(p) for p in players]
+        late, due = 0, time.perf_counter() + 1
         for tick in range(int(seconds * 20)):
-            p.tick = tick
-            p.swings = False
-            p.move(p)
+            for p in players:
+                p.tick, p.swings, p.hurts, p.digs = tick, False, False, None
+            for p in players:
+                p.move(p)
             wait = due - time.perf_counter()
             late += wait < -0.02
             if wait > 0:
                 time.sleep(wait)
             due += 0.05
-            packets = []
-            if p.swings:
-                packets.append((0x0B, varint(p.id) + b"\0"))
-            if p.flags != flags:
-                flags = p.flags
-                packets.append((0x1C, varint(p.id) + self._metadata(p)))
-            if tick % 2 == phase:
-                now = [fixed(p.x), fixed(p.y), fixed(p.z)]
-                step = [b - a for a, b in zip(at, now)]
-                turn = struct.pack(">BB?", angle(p.yaw), angle(p.pitch), p.on_ground)
-                if all(-128 <= s < 128 for s in step):
-                    packets.append((0x17, varint(p.id) + struct.pack(">bbb", *step) + turn))
-                else:
-                    packets.append((0x18, varint(p.id) + struct.pack(">iii", *now) + turn))
-                packets.append((0x19, varint(p.id) + bytes([angle(p.yaw)])))
-                at = now
+            packets = [(0x0B, varint(p.id) + b"\0") for p in players if p.swings]
+            packets += [(0x1A, struct.pack(">ib", p.id, 2)) for p in players if p.hurts]
+            for p, was in zip(players, seen):
+                if p.digs:
+                    packets.append((0x25, varint(p.id) + place(*p.digs[0]) + bytes([p.digs[1]])))
+                # (A server tells where somebody is every second tick, and as soon as something else about them changes.)
+                changed = p.flags != was["flags"]
+                if changed:
+                    was["flags"] = p.flags
+                    packets.append((0x1C, varint(p.id) + self._metadata(p)))
+                if tick % 2 == phase or changed:
+                    packets += self._moves(p, was)
             if tick % 100 == 0:
                 packets.append((0x00, varint(tick + 1)))
             for kind, data in packets:
                 self.send(kind, data)
-        self.send(0x13, varint(1) + varint(p.id))
-        self.send(0x38, varint(4) + varint(1) + p.uuid)
+        for p in players:
+            self.send(0x25, varint(p.id) + place(0, 0, 0) + b"\x0a")
+            self.send(0x13, varint(1) + varint(p.id))
+            self.send(0x38, varint(4) + varint(1) + p.uuid)
         return late
+
+    def _comes(self, p: Player) -> dict:
+        self.listed(p.uuid, p.name)
+        self.send(0x3E, text(p.team) + b"\3" + varint(1) + text(p.name))
+        time.sleep(0.3)
+        at = [math.floor(v * 32) for v in (p.x, p.y, p.z)]
+        self.send(0x0C, varint(p.id) + p.uuid + struct.pack(">iiiBBh", *at, angle(p.yaw), angle(p.pitch), p.held) + self._metadata(p))
+        self.send(0x04, varint(p.id) + struct.pack(">hhbh", 0, p.held, 1, 0) + b"\0")
+        return {"at": at, "flags": p.flags}
+
+    @staticmethod
+    def _moves(p: Player, was: dict) -> list[tuple]:
+        now = [math.floor(v * 32) for v in (p.x, p.y, p.z)]
+        step = [b - a for a, b in zip(was["at"], now)]
+        turn = struct.pack(">BB?", angle(p.yaw), angle(p.pitch), p.on_ground)
+        was["at"] = now
+        if all(-128 <= s < 128 for s in step):
+            moves = (0x17, varint(p.id) + struct.pack(">bbb", *step) + turn)
+        else:
+            moves = (0x18, varint(p.id) + struct.pack(">iii", *now) + turn)
+        return [moves, (0x19, varint(p.id) + bytes([angle(p.yaw)]))]
 
     def idle(self, seconds: float) -> None:
         for _ in range(max(1, int(seconds / 2))):

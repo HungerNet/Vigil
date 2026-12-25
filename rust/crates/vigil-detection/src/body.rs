@@ -9,6 +9,8 @@ pub const USE_SPEED: f64 = 0.2;
 pub const MACE: i32 = 285;
 /// Any axe, in newer versions: it takes a raised shield down. (The number of 1.8.9's diamond axe.)
 pub const AXE: i32 = 279;
+/// Any spear. (The number of a golden shovel.)
+pub const SPEAR: i32 = 284;
 
 pub fn of_1_8_9(f: &PlayerFrame) -> Body {
     Body {

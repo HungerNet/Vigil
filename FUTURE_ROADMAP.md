@@ -80,26 +80,29 @@ how evenly it happens.
 | Totems | AutoTotem (**since 1.0-dev.53**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
 | Crystals | Crystal Aura (**since 1.0-dev.53**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them | Low |
 | | Anchor Aura | the same with respawn anchors | Medium |
-| Mace | AutoMace (**since 1.0-dev.53**, on trial) | changes to the mace in the tick of the hit and back, at every fall | Medium |
+| Mace | AutoMace (**since 1.0-dev.53**, on trial) | changes to the mace in the tick of the hit and back, at every fall. Since 1.0-dev.55 also: what was held before the mace or a lunging spear is back in the hand within three ticks, blow after blow | Medium |
 | | — Stun Slam (**since 1.0-dev.54**, part of AutoMace, on trial) | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
-| Shields | Shield Drain | shields are disabled far faster than anyone could | Medium |
-| | AutoShield, instant axe swaps | the axe is there the moment a shield goes up, every time | Medium |
+| Shields | Shield Drain (**since 1.0-dev.55**, part of AutoMace, on trial) | the axe and the mace follow each other within a tick or two, and the item from before is back at once | Medium |
+| | ShieldBreaker (**since 1.0-dev.55**, on trial) | the axe is in the hand for one to three ticks when it takes a shield down, every time | Medium: a hand manages it now and then, not in a row |
+| | AutoShield | the shield is up right before each hit, and only then | Medium |
 | Elytra | Elytra swap | chestplate and elytra changed in one tick, again and again | Medium |
 | Aim | TriggerBot | each hit falls the same short time after the opponent is under the crosshair | **High**: turns arrive coarse and late. Evidence only |
 | | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
-| Spear | Lunge Swap | the swap always takes exactly as long | **High**: a legitimate technique. Evidence only, and only the evenness counts |
+| Spear | Lunge Swap (**since 1.0-dev.55**, counted by AutoMace, on trial) | the spear is in the hand for one to three ticks, every time; a hand needs nine to eighteen | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
 
-How it is built: 1.8.9 keeps exactly the checks it has. From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
-hand: how long it stays empty after a totem saved somebody, less their latency. The main hand is left out, because changing the slot looks the same there.
+How it is built: 1.8.9 keeps the checks it has. Since 1.0-dev.55 FakeLag, Nuker and SafeWalk stand behind them, and some of the old ones have one indicator more.
+From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
+hand: how long it stays empty after a totem saved somebody, less their latency. Since 1.0-dev.55 also whether it is the same time again and again, however
+long. The main hand is left out, because changing the slot looks the same there.
 AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
 Its second indicator is the stun slam: a shield that was up against the attacker goes down while they hold an axe, and their mace hurts within a tick. (The game
 tells nobody of that blow, because the victim is protected for half a second then; the shield, the hands and the victim's health show it.)
 Nuker compares the block that somebody breaks with where they look and with what is around it. It is of use with both sets of rules, most of all in
-Bed Wars; the same is known in 1.8.9, but nothing is added there without being asked for.
+Bed Wars, and since 1.0-dev.55 it works in 1.8.9 too.
 Criticals looks whether the attacker's height changed at all around a critical hit, and stays silent where somebody else near the victim fell.
 FakeLag counts how often somebody on the move stands still and is then where they would have been. It compares each fight with the time right before and
-after it, because a connection changes in the course of a match, and speaks from the second fight on that stands out. In ten minutes of recorded play on Hypixel it happened three times, never
+after it, because a connection changes in the course of a match, and speaks from the second fight on that stands out, or when the last fights together do. In ten minutes of recorded play on Hypixel it happened three times, never
 near an opponent; that is little, so it is on trial like the rest.
 CrystalAura takes the server's word for who hurt whom with an explosion, and finds the one crystal near them that went away with it. It compares that
 crystal with where they looked, and with their latency at its best in the last minutes: nobody hits what they have not been shown yet. How evenly somebody
@@ -113,10 +116,23 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 | Check | What gives it away | Risk |
 |---|---|---|
 | Criticals (**since 1.0-dev.53**, for newer versions, on trial) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
-| Breaking beds through blocks (**Nuker, since 1.0-dev.53**, for newer versions, on trial) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
-| Blink, FakeLag (**since 1.0-dev.53**, for newer versions, on trial) | the position stands still and then jumps, always in fights and never elsewhere | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
-| Backtrack | hits on where the opponent was, more often than the connection explains | **High**. Evidence only |
+| Breaking beds through blocks (**Nuker, since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
+| Blink, FakeLag (**since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the position stands still and then jumps, always in fights and never elsewhere; long silences one right after another, all of them about equally long | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
+| KnockbackDelay (**since 1.0-dev.55**, part of FakeLag) | some pushes begin late and others at once, or hits on the ground push later than hits in the air | Medium |
+| Velocity, the push cut short (**since 1.0-dev.55**, part of Velocity) | the push begins as it should and is gone a moment later, hit after hit | Medium |
+| AutoBlock, the block raised just in time (**since 1.0-dev.55**, part of AutoBlock) | the sword goes up right before the hit arrives, and down after it, every time | Medium |
+| SafeWalk (**since 1.0-dev.55**) | walks to the very edge and stops there without sneaking, again and again | Medium |
+| Backtrack (**since 1.0-dev.55**, part of FakeLag) | hits on where the opponent was, more often than the connection explains | **High**: below a quarter of a second it looks like any other connection, and stays unnoticed |
 | AimAssist | as above | **High**. Evidence only |
+
+### What stays unnoticed on purpose
+
+Tried in a world of our own on 2026-12-24 against a cheat client that hides itself, and left out, because honest players look the same: a push that is
+made only a little smaller (a fifth or less), a delayed push of one that is not hit again soon, hits less than a quarter of a second into the past, a single
+held-back moment, and a sword that is blocked with a key by hand. A check for these would accuse the wrong people.
+
+Since 1.21.11 also: software that charges and sets off a respawn anchor, and software that hits an end crystal as soon as it is there. Their keys come at the
+same times as those of a practised hand: the glowstone is in the hand for 2 to 4 ticks with software and for 2 to 5 by hand.
 
 ## 6. No text is cut off
 

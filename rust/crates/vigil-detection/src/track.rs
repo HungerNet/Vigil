@@ -66,6 +66,8 @@ impl Default for AirSegment {
 }
 
 pub const CAPACITY: usize = 200;
+/// Rises by so much in two ticks (blocks): a jump does 0.75, with Jump Boost II 1.15.
+const THROWN: f64 = 1.2;
 
 #[derive(Clone, Debug)]
 pub struct PlayerTrack {
@@ -103,6 +105,7 @@ pub struct PlayerTrack {
     last_web_tick: Tick,
     last_ride_tick: Tick,
     last_launch_tick: Tick,
+    last_throw_tick: Tick,
     last_ceiling_tick: Tick,
     last_step_up_tick: Tick,
     block_start_tick: Tick,
@@ -143,6 +146,7 @@ impl Default for PlayerTrack {
             last_web_tick: -1000,
             last_ride_tick: -1000,
             last_launch_tick: -1000,
+            last_throw_tick: -1000,
             last_ceiling_tick: -1000,
             last_step_up_tick: -1000,
             block_start_tick: -1000,
@@ -453,6 +457,10 @@ impl PlayerTrack {
     pub fn last_launch_tick(&self) -> Tick {
         self.last_launch_tick
     }
+    /// The last tick of a flight that began with a throw no jump explains: a wind charge, a mace with Wind Burst.
+    pub fn last_throw_tick(&self) -> Tick {
+        self.last_throw_tick
+    }
     pub fn last_ceiling_tick(&self) -> Tick {
         self.last_ceiling_tick
     }
@@ -562,6 +570,12 @@ impl PlayerTrack {
         }
         if body.launched || (self.last_launch_tick == prev_tick && !f.on_ground) {
             self.last_launch_tick = tick;
+        }
+        let two_ago = self.frames.len().checked_sub(2).filter(|i| self.ticks[*i] >= tick - 2);
+        if two_ago.is_some_and(|i| f.pos[1] - self.frames[i].pos[1] > THROWN && !self.teleported)
+            || (self.last_throw_tick == prev_tick && !f.on_ground)
+        {
+            self.last_throw_tick = tick;
         }
         if mc::is_solidish(f.block_above_head) {
             self.last_ceiling_tick = tick;

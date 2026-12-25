@@ -31,6 +31,7 @@ elif sys.platform == "darwin":
 else:
     import linux as windows
 from get import ASSETS, MANIFEST, fetch, maven_path, may_run, read, runtime
+from scenes_1_8_9 import SCENES
 from server_1_8_9 import GRAVITY, Player, Server
 
 VERSION = "1.8.9"
@@ -405,6 +406,19 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
             print(f"  --    {name}: {said}. {MISSED[name]}", flush=True)
             continue
         t.check(right, f"{name}: {said}  [{late} steps late]")
+    ids = 200
+    for make, seconds, wanted in SCENES:
+        players = make()
+        for p in players:  # (A server never gives a number to somebody else.)
+            p.id, ids = ids, ids + 1
+        threading.Timer(seconds / 2 + 1, lambda f=t.work / f"{players[0].name}.png": windows.picture(window, f)).start()
+        late = server.play_all(players, seconds)
+        time.sleep(0.7)
+        for p in players:
+            each, detected = t.found(p.name)
+            said = "; ".join(f"{c} ({len(l)}, {l[-1]['confidence']:.0f} %; {l[0]['indicator']}: {l[0]['summary']})" for c, l in each.items())
+            right = wanted[p.name] in each if p.name in wanted else not detected
+            t.check(right, f"{p.name}: {said or 'nothing found'}  [{late} steps late]")
     server.idle(1)
     windows.picture(window, t.work / "end.png")
     log = t.log("runtime.log")
@@ -455,7 +469,8 @@ def main() -> int:
     settings = {"general.anyServer": True, "identity.skinDenick": False, "ui.menuKey": MENU_KEY, "highlight.enabled": True,
                 "data.journal": True, "diagnostics.recordTape": not args.time,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "noslow", "speed")}}
+                **{f"checks.{c}.debug": True for c in ("autoblock", "autoclicker", "bhop", "fakelag", "keepy", "legitscaff",
+                                                                     "noslow", "nuker", "safewalk", "speed", "velocity")}}
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
     files = bring(args.to, args.forge, args.fabric, args.java)
     args.java = files["java"]
