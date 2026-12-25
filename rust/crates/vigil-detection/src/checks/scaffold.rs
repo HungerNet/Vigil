@@ -289,6 +289,12 @@ const NEW_EDGES: i32 = 8;
 /// All of them in a strip as narrow as this (blocks): software measures where it is, and only its clock and the connection blur that. (Vape v4
 /// stays within 0.12; people are spread over half a block.)
 const STRIP: f64 = 0.13;
+/// Software also stands up again just as long after each block it placed. Where both are always the same, fewer blocks say more: so many, so many of
+/// them new, in a strip as narrow as this (blocks), and all but one within so many ticks of each other.
+const EXACT_EDGES: usize = 10;
+const NEW_EXACT: i32 = 5;
+const EXACT_STRIP: f64 = 0.16;
+const SAME_TICKS: Tick = 1;
 
 struct EagleState {
     sneak_start: Tick,
@@ -299,6 +305,8 @@ struct EagleState {
     began: Option<f64>,
     edges: VecDeque<f64>,
     new_edges: i32,
+    /// How long after the block was placed they stood up again (ticks).
+    stood_up: VecDeque<Tick>,
 }
 
 impl Default for EagleState {
@@ -311,6 +319,7 @@ impl Default for EagleState {
             began: None,
             edges: VecDeque::new(),
             new_edges: 0,
+            stood_up: VecDeque::new(),
         }
     }
 }
@@ -401,7 +410,7 @@ impl CheckImpl for LegitScaff {
                 "edge",
                 "Always right at the edge",
                 "Sneaks in the very moment in which they leave the block, never a little early, block after block.",
-                1.5,
+                2.2,
             );
         }
     }
@@ -498,6 +507,19 @@ impl CheckImpl for LegitScaff {
     }
 }
 
+/// Whether the last blocks were all the same: how long after each of them they stood up again (ticks).
+fn exact(edges: &VecDeque<f64>, stood_up: &VecDeque<Tick>) -> Option<Tick> {
+    let last = edges.len().checked_sub(EXACT_EDGES)?;
+    let edges = || edges.iter().skip(last);
+    let (from, to) = edges().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+    if to - from > EXACT_STRIP || !edges().all(|x| AT_THE_EDGE.contains(x)) {
+        return None;
+    }
+    let after = || stood_up.iter().skip(last);
+    let same = |from: Tick| after().filter(|x| (from..=from + SAME_TICKS).contains(*x)).count();
+    after().copied().find(|&x| same(x) + 1 >= EXACT_EDGES)
+}
+
 impl LegitScaff {
     /// Looks where the sneaking begins. Hands begin too early now and then, for who begins too late falls down.
     fn edges(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut EagleState) {
@@ -516,8 +538,10 @@ impl LegitScaff {
         }
         st.edges.push_back(began);
         st.new_edges += 1;
+        st.stood_up.push_back(now - st.last_placement);
         while st.edges.len() > EDGES {
             st.edges.pop_front();
+            st.stood_up.pop_front();
         }
         let elsewhere = st.edges.iter().filter(|x| !AT_THE_EDGE.contains(x)).count();
         if ctx.debug_enabled() {
@@ -526,16 +550,38 @@ impl LegitScaff {
                 fmt!("sneaked %.2f past the edge, %d of %d elsewhere", began, elsewhere as i32, st.edges.len() as i32),
             );
         }
+        if st.new_edges >= NEW_EXACT
+            && let Some(after) = exact(&st.edges, &st.stood_up)
+        {
+            st.new_edges = 0;
+            ctx.emit(
+                t,
+                self.i_edge,
+                1.0,
+                fmt!("%d blocks in a row sneaked and stood up at the same moment", EXACT_EDGES as i32),
+                fmt!(
+                    "Each time they began to sneak at the same spot behind the edge, within one tick of walking, and stood up again %d to %d ms after the block was placed. Hands are not that even, block after block.",
+                    after * 50,
+                    (after + SAME_TICKS) * 50
+                ),
+                vec![
+                    V::plain("Blocks in a row", EXACT_EDGES as f64, ""),
+                    V::plain("Stood up after", after as f64 * 50.0, "ms"),
+                ],
+                none(),
+            );
+            return;
+        }
         if st.edges.len() < EDGES || st.new_edges < NEW_EDGES || elsewhere > ELSEWHERE {
             return;
         }
         st.new_edges = 0;
         let (first, last) = st.edges.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
-        let severity = if last - first <= STRIP { 1.0 } else { 0.43 };
+        let severity = if last - first <= STRIP { 0.7 } else { 0.3 };
         ctx.emit(
             t,
             self.i_edge,
-            if elsewhere == 0 { severity } else { 0.32 },
+            if elsewhere == 0 { severity } else { 0.22 },
             fmt!("Sneaked right at the edge of %d of %d blocks", (EDGES - elsewhere) as i32, EDGES as i32),
             text(
                 "Each time it began just after they had left the block and just before they would have fallen, which is less than a tenth of a second. People who bridge begin too early every few blocks.",

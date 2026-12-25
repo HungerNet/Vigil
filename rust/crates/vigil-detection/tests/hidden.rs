@@ -10,7 +10,7 @@ use vigil_detection::rules::Game;
 use vigil_testgen::rng::Mt19937;
 use vigil_testgen::sim::{Sim, v3};
 
-const ALL: [(&str, &str); 11] = [
+const ALL: [(&str, &str); 12] = [
     ("velocity", "cut"),
     ("velocity", "vertical"),
     ("velocity", "horizontal"),
@@ -20,6 +20,7 @@ const ALL: [(&str, &str); 11] = [
     ("fakelag", "hits"),
     ("fakelag", "past"),
     ("fakelag", "silence"),
+    ("fakelag", "aware"),
     ("autoblock", "timed"),
     ("reach", "reach"),
 ];
@@ -35,6 +36,8 @@ const BREAKS: Net = Net { way: 2, lost: 0.002, again: 25 };
 const RESETS: Way = Way { jump_resets: 0.7, blockhits: 0.3, blocks: 10.0, ..PLAIN };
 const HOPS: Way = Way { hops: true, ..PLAIN };
 const FLEES: Way = Way { flees: true, ..PLAIN };
+/// In new versions: all four pieces of netherite.
+const NETHERITE: Way = Way { jump_resets: 0.2, resists: 0.4, ..PLAIN };
 
 /// Fights of three minutes, a few at once: how often each of them brought up the indicator, and whether its check gave an alert.
 fn fights(
@@ -81,12 +84,13 @@ fn people_are_not_suspected() {
         ("fakelag", "hits", 1),
         ("fakelag", "past", 1),
         ("fakelag", "silence", 0),
+        ("fakelag", "aware", 0),
         ("autoblock", "timed", 0),
     ];
     let mut cases = Vec::new();
     for game in GAMES {
         for net in [GOOD, USUAL, FAR, BAD, BREAKS] {
-            for ways in [[PLAIN, PLAIN], [RESETS, PLAIN], [PLAIN, FLEES], [HOPS, PLAIN]] {
+            for ways in [[PLAIN, PLAIN], [RESETS, PLAIN], [PLAIN, FLEES], [HOPS, PLAIN], [NETHERITE, PLAIN]] {
                 cases.extend((0..3).map(|seed| (game, net, ways, seed)));
             }
         }
@@ -152,6 +156,16 @@ fn pushes_that_are_cut_short() {
     }
 }
 
+/// Half of every push is gone (Velocity with 50 %): that takes a while, but it adds up. In netherite as well.
+#[test]
+fn pushes_that_are_halved() {
+    let halved = Software { velocity: Some((0.5, 1.0)), ..Software::default() };
+    for (game, ways) in [(GAMES[0], PLAIN), (GAMES[1], PLAIN), (GAMES[1], NETHERITE)] {
+        let said = fights(("velocity", "cut"), game, GOOD, halved, [ways, PLAIN], 0..6);
+        assert!(said.iter().map(|x| x.0).sum::<i32>() >= 6, "{game:?} {ways:?}: {said:?}");
+    }
+}
+
 #[test]
 fn pushes_that_wait() {
     // (KnockbackDelay with 200 ms and more: five ticks, and not every time.)
@@ -187,6 +201,20 @@ fn silences_one_after_the_other() {
     for game in GAMES {
         let said = fights(("fakelag", "silence"), game, USUAL, blinks, [PLAIN, FLEES], 0..6);
         assert!(said.iter().filter(|x| x.0 > 0).count() >= 5, "{game:?}: {said:?}");
+    }
+}
+
+/// When their connection is really gone for three seconds now and then, the pushes of the hits that landed meanwhile come after it.
+#[test]
+fn connections_that_are_gone_for_a_while() {
+    let gone = Software { cut_off: 60, ..Software::default() };
+    for game in GAMES {
+        for net in [GOOD, USUAL, BAD] {
+            for ways in [[PLAIN, PLAIN], [FLEES, PLAIN]] {
+                let honest = fights(("fakelag", "aware"), game, net, gone, ways, 0..6);
+                assert!(honest.iter().all(|x| x.0 == 0 && !x.1), "{game:?} {net:?} {ways:?}: {honest:?}");
+            }
+        }
     }
 }
 
@@ -327,6 +355,7 @@ fn survey() {
         ("plain", [PLAIN, PLAIN]),
         ("resets", [Way { jump_resets: 0.7, blockhits: 0.3, blocks: 10.0, ..PLAIN }, PLAIN]),
         ("chases", [PLAIN, Way { flees: true, ..PLAIN }]),
+        ("netherit", [NETHERITE, PLAIN]),
     ];
     let only = std::env::var("ONLY").unwrap_or_default();
     let seeds: u32 = std::env::var("SEEDS").ok().and_then(|x| x.parse().ok()).unwrap_or(6);
@@ -391,7 +420,8 @@ fn why() {
         for seed in from..from + 12 {
             let hops = std::env::var("HOPS").is_ok();
             let game = if std::env::var("MODERN").is_ok() { Game::V26_4_1 } else { Game::V1_8_9 };
-            let way = Way { jump_resets: if seed % 2 == 0 { 0.0 } else { 0.7 }, hops, ..PLAIN };
+            let resists = std::env::var("RESISTS").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
+            let way = Way { jump_resets: if seed % 2 == 0 { 0.0 } else { 0.7 }, hops, resists, ..PLAIN };
             let other = Way { flees: seed % 3 == 0, ..PLAIN };
             let mut d = Duel::new(game, seed, [net, GOOD], GOOD, Software::default(), [way, other]);
             let mut c = d.w.engine.config().clone();

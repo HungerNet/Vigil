@@ -57,6 +57,8 @@ pub struct Software {
     pub sends_late: i32,
     /// What they do is held back for so many ticks and then sent at once, over and over (Blink).
     pub blinks: i32,
+    /// No software at all: once every twenty seconds nothing goes over their connection for so many ticks, neither there nor back.
+    pub cut_off: i32,
     /// So much of a push is left after its first tick: along the ground, and up (Velocity).
     pub velocity: Option<(f64, f64)>,
     /// So much of a push is taken at all: along the ground, and up (Velocity, in other clients).
@@ -79,9 +81,11 @@ pub struct Way {
     /// Blocks right after a hit of their own, with this chance, and at any other time in so many ticks out of a thousand.
     pub blockhits: f64,
     pub blocks: f64,
+    /// How much less a push does to them in new versions: a tenth for each piece of netherite that they wear.
+    pub resists: f64,
 }
 
-pub const PLAIN: Way = Way { flees: false, hops: false, jump_resets: 0.0, blockhits: 0.0, blocks: 0.0 };
+pub const PLAIN: Way = Way { flees: false, hops: false, jump_resets: 0.0, blockhits: 0.0, blocks: 0.0, resists: 0.0 };
 
 /// What one tick of somebody's game sends.
 #[derive(Clone, Copy)]
@@ -135,14 +139,16 @@ enum Shown {
     Blocks(usize, bool),
 }
 
-/// What a hit does to somebody whom it reaches in the direction `away`.
-fn push(game: Game, away: Vec3, sprinting: bool, on_ground: bool) -> Vec3 {
+/// What a hit does to somebody whom it reaches in the direction `away`, and who resists it by this part (`LivingEntity.knockback`).
+fn push(game: Game, away: Vec3, sprinting: bool, on_ground: bool, resists: f64) -> Vec3 {
+    let rest = 1.0 - resists;
     let (flat, up) = match (game == Game::V1_8_9, sprinting) {
         (true, true) => (0.9, 0.5),
         (true, false) => (0.4, 0.4),
         // The second push of a sprinting hit leaves half of the first; and nobody in the air is lifted.
-        (false, true) => (0.7, if on_ground { 0.4 } else { 0.0 }),
-        (false, false) => (0.4, if on_ground { 0.4 } else { 0.0 }),
+        // (Who stands is pulled down by 0.0784 all the while, and half of that is left as well.)
+        (false, true) => (0.7 * rest, if on_ground { (0.7 * rest - 0.0196).min(0.4) } else { 0.0 }),
+        (false, false) => (0.4 * rest, if on_ground { 0.4 * rest - 0.0392 } else { 0.0 }),
     };
     let away = away * (flat / away.length().max(1e-6));
     v3(away.x, up, away.z)
@@ -250,7 +256,8 @@ impl Duel {
     fn play(&mut self, i: usize) {
         let (now, dice) = (self.now, &mut self.dice);
         let f = &mut self.fighters[i];
-        while let Some(told) = f.into.arrived(now) {
+        let cut_off = now % 400 < f.software.cut_off;
+        while let Some(told) = if cut_off { None } else { f.into.arrived(now) } {
             match told {
                 Told::Push(_) if f.software.cancels > 0.0 && dice.canonical() < f.software.cancels => {}
                 Told::Push(p) => {
@@ -322,12 +329,16 @@ impl Duel {
 
         // Out.
         f.held.push_back(sent);
-        let all = if f.software.blinks > 0 {
+        let all = if cut_off {
+            false
+        } else if f.software.blinks > 0 {
             f.held.len() as i32 >= f.software.blinks
         } else {
             hit.is_some() || f.software.sends_late == 0
         };
-        while f.held.len() as i32 > f.software.sends_late.max(f.software.blinks) || all && !f.held.is_empty() {
+        while !cut_off && f.held.len() as i32 > f.software.sends_late.max(f.software.blinks)
+            || all && !f.held.is_empty()
+        {
             let one = f.held.pop_front().expect("one");
             f.out.send(now, one, dice);
         }
@@ -354,7 +365,7 @@ impl Duel {
                 };
                 victim.safe_until = now + 10;
                 shown.push(Shown::Hurt(1 - i));
-                let push = push(self.game, away, sprinting, victim.server.ground);
+                let push = push(self.game, away, sprinting, victim.server.ground, victim.way.resists);
                 victim.into.send(now, Told::Push(push), dice);
             }
         }

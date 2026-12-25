@@ -1,6 +1,6 @@
 //! An axe that is in the hand only while it takes a shield down. Only from 1.21.11 on: 1.8.9 has no shields.
 
-use super::automace::{BY_HAND, QUICK, shield_down};
+use super::automace::{BY_HAND, QUICK, all_alike, shield_down};
 use super::prelude::*;
 use crate::body::{AXE, MACE, SPEAR};
 
@@ -58,7 +58,7 @@ impl CheckImpl for ShieldBreaker {
             "swap",
             "Axe only for the shield",
             "Again and again an axe took a shield down, and what was in the hand before was back within a moment.",
-            2.0,
+            2.6,
         );
         self.points = r.float(
             "minPoints",
@@ -99,7 +99,8 @@ impl CheckImpl for ShieldBreaker {
         }
         let quick = QUICK.get(held as usize - 1);
         st.points = (st.points + quick.unwrap_or(&-BY_HAND)).max(0.0);
-        let wanted = ctx.config().value(self.points);
+        let alike = all_alike(&st.held);
+        let wanted = ctx.config().value(self.points) * if alike { 0.5 } else { 1.0 };
         if ctx.debug_enabled() {
             ctx.debug(
                 t,
@@ -120,9 +121,10 @@ impl CheckImpl for ShieldBreaker {
             0.85,
             fmt!("Axe in the hand for only %.0f ms at each shield", usual),
             fmt!(
-                "Of the last %d shields that their axe took down, the former item was back within 200 ms %d times. By hand that works now and then, but not every time.",
+                "Of the last %d shields that their axe took down, the former item was back within 200 ms %d times. By hand that works now and then, but not every time%s.",
                 all,
-                short
+                short,
+                if alike { ", and never for equally long each time" } else { "" }
             ),
             vec![V::plain("Time in the hand", usual, "ms"), V::limited("Quick changes", f64::from(short), "", f64::from(all))],
             none(),

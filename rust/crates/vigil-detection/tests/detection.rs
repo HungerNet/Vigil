@@ -824,6 +824,9 @@ fn autototem() {
     assert!(totems(&alike, 100, 1.0, true) >= 3);
     assert_eq!(totems(&[12, 15, 11, 14, 12, 18, 13, 12, 16, 11, 12, 14, 13, 12], 100, 1.0, true), 0);
     assert_eq!(totems(&[12, 12, 13, 12, 14, 12], 100, 1.0, true), 0, "too few of them");
+    // Most of them in the very tick of the quickest one: a hand is never at its limit so often.
+    assert!(totems(&[9, 9, 9, 10, 9, 9], 100, 1.0, true) > 0);
+    assert_eq!(totems(&[9, 11, 10, 9, 12, 10, 9, 11], 100, 1.0, true), 0);
     // A totem that is only put away and taken again saved nobody.
     assert_eq!(totems(&[1; 6], 0, 1.0, false), 0, "not hurt");
     assert_eq!(totems(&[1; 6], 0, 18.0, true), 0, "in good health");
@@ -1065,7 +1068,7 @@ fn shields(held: &[i32], back: i32, shape: &impl Fn(i32, &mut PlayerFrame, &mut 
 fn an_axe_only_for_the_shield() {
     let same = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
     // Vape v4: two ticks, every time.
-    assert_eq!(shields(&[2; 12], 276, &same), 3);
+    assert_eq!(shields(&[2; 12], 276, &same), 6);
     // A quick hand (played with the times of one): seldom under four.
     assert_eq!(shields(&[7, 5, 5, 4, 6, 5, 4, 5, 3, 5, 4, 5, 2, 4, 3, 6], 276, &same), 0);
     // No shield was up, or it was not against them; or a mace followed, which is AutoMace.
@@ -1292,6 +1295,21 @@ fn fakelag() {
     }
 }
 
+/// Cut off for four seconds twice in a quarter of a minute.
+#[test]
+fn cut_off_for_long() {
+    let long = |t: i32| (40..120).contains(&(t % 150));
+    for seen in [1, 2] {
+        assert_eq!(lags(|_, fights, t| fights && long(t), false, false, seen), 4, "from the third fight on");
+        assert_eq!(lags(|_, _, t| long(t), false, false, seen), 0, "a connection breaks off everywhere");
+        assert_eq!(lags(|_, fights, t| !fights && long(t), false, false, seen), 0);
+        assert_eq!(lags(|_, fights, t| fights && long(t), true, false, seen), 0, "everybody's");
+        assert_eq!(lags(|_, fights, t| fights && long(t), false, true, seen), 0, "they stop, and go on from there");
+        assert_eq!(lags(|n, fights, t| n < 2 && fights && long(t), false, false, seen), 0, "two fights");
+        assert_eq!(lags(|n, fights, t| (fights || n % 2 == 0) && long(t), false, false, seen), 0, "often alone too");
+    }
+}
+
 /// Somebody blows up a crystal two blocks ahead every second, so many ticks after it was set down, turned this far away from it. `ping` says
 /// what the server tells of their connection at each tick, `show` changes what others see. How often: not looked at, and before it was seen.
 fn crystals(turned: f32, ticks: i32, ping: fn(i32) -> i32, show: &dyn Fn(i32, i32, &mut PlayerFrame)) -> [i32; 2] {
@@ -1345,6 +1363,78 @@ fn crystalaura() {
     assert_eq!(crystals(180.0, 5, |_| 40, &same), [5, 0], "each one from the fourth on");
     assert_eq!(crystals(0.0, 0, |_| 200, &same), [0, 5]);
     assert_eq!(crystals(90.0, 1, |_| 300, &same), [5, 5]);
+}
+
+/// Somebody blows up one crystal after the other: how long each is there, and how many ticks after the last it goes. How often it was found to be
+/// too even.
+fn rows_of_crystals(row: &[(i32, i32)]) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bomber"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    for _ in 0..100 {
+        w.frame();
+    }
+    for &(ticks, after) in row {
+        for t in 1..=after {
+            let since = t - after + 2;
+            (w[who].f.swing_in_progress, w[who].f.swing_progress) = (since >= 0, since.max(0));
+            let blew_up = (t == after).then_some(Crystal { at: [0, 64, 3], ticks });
+            w.engine.set_bodies(vec![(2, Body { blew_up, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "crystalaura", "rhythm")
+}
+
+#[test]
+fn one_crystal_like_the_other() {
+    assert!(rows_of_crystals(&[(3, 11); 20]) >= 1);
+    // A practiced hand: nearly as fast, but now a tick sooner and now two later.
+    let by_hand = [(3, 11), (4, 13), (3, 10), (5, 12), (3, 14), (4, 11), (3, 12), (6, 16), (4, 11), (3, 13)];
+    assert_eq!(rows_of_crystals(&by_hand.repeat(4)), 0);
+}
+
+/// Somebody blows up crystals around them and turns to each. `aim` says how far up or down they look (degrees), by which crystal it is, and by what
+/// would be exactly at the top of its block. How often that was too even.
+fn crystals_around(aim: impl Fn(i32, f64) -> f64, turns: bool) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bomber"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    for _ in 0..100 {
+        w.frame();
+    }
+    let around = [(3, 0), (0, 3), (-2, 2), (2, -2), (-3, 0), (2, 2), (0, -3), (-2, -2)];
+    for n in 0..24 {
+        let (x, z) = if turns { around[(n * 5 % 8) as usize] } else { (3, 0) };
+        let (dx, dz) = (f64::from(x), f64::from(z));
+        let exact = 0.62f64.atan2(dx.hypot(dz)).to_degrees();
+        let steps = |a: f64| ((a * 256.0 / 360.0).floor() * 360.0 / 256.0) as f32;
+        let after = 11 + n * 7 % 5;
+        for t in 1..=after {
+            let since = t - after + 2;
+            (w[who].f.swing_in_progress, w[who].f.swing_progress) = (since >= 0, since.max(0));
+            (w[who].f.yaw, w[who].f.pitch) = (steps((-dx).atan2(dz).to_degrees()), steps(aim(n, exact)));
+            let blew_up = (t == after).then_some(Crystal { at: [x, 65, z], ticks: 3 + n % 3 });
+            w.engine.set_bodies(vec![(2, Body { blew_up, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "crystalaura", "height")
+}
+
+#[test]
+fn every_crystal_at_the_same_height() {
+    assert_eq!(crystals_around(|_, exact| exact, true), 4, "software");
+    assert_eq!(crystals_around(|_, exact| exact, false), 0, "they need not turn");
+    // A steady hand: a few degrees up or down with each turn.
+    let hand = [0.0, 3.1, -1.8, 4.9, 1.2, -3.6, 6.0, 0.4, -5.2, 2.3, 7.4];
+    assert_eq!(crystals_around(|n, exact| exact + hand[(n % 11) as usize], true), 0);
+    // Two of three as exactly as software.
+    assert_eq!(crystals_around(|n, exact| exact + if n % 3 == 0 { 4.0 } else { 0.0 }, true), 0);
 }
 
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
@@ -2209,6 +2299,63 @@ fn pushed_late(late: impl Fn(i64) -> Option<i64>) -> i32 {
     w.evidence(v, "velocity")
 }
 
+/// Somebody with this ping, as the server tells it now and then, is hit every three seconds, and each hit pushes them so many ticks later. How
+/// often that did not go together.
+fn pushed_later_than_their_ping(ping: fn(i64) -> i32, late: fn(i64) -> i64) -> i32 {
+    let mut w = newer_world();
+    let a = w.add(Sim::new(2, "Hitter"));
+    let v = w.add(Sim::new(3, "Victim"));
+    for hit in 0..40 {
+        for t in 0..60 {
+            let p = w[v].pos();
+            w[a].set_pos(v3(p.x, 64.0, p.z - 2.6));
+            w.look_at(a, v);
+            if t == 9 {
+                w[a].swing();
+            }
+            if t == 10 {
+                w[v].hurt();
+            }
+            w[a].tick_animations();
+            let vv = &mut w[v];
+            vv.f.ping_ms = ping(hit);
+            if t == 10 + late(hit) {
+                // (As it goes on after the first tick: that alone could be a jump.)
+                vv.motion = v3(0.0, 0.36, 0.4);
+                vv.f.on_ground = false;
+            }
+            if vv.f.on_ground {
+                vv.motion.z = if hit % 2 == 0 { -0.1 } else { 0.1 };
+            }
+            if vv.f.on_ground {
+                vv.motion.z = -0.1;
+            }
+            vv.set_pos(vv.pos() + vv.motion);
+            if !vv.f.on_ground {
+                vv.motion = v3(0.0, (vv.motion.y - 0.08) * 0.98, vv.motion.z * 0.91);
+                if vv.f.pos[1] <= vv.ground_y {
+                    vv.f.pos[1] = vv.ground_y;
+                    vv.motion = v3(0.0, 0.0, 0.0);
+                    vv.f.on_ground = true;
+                }
+            }
+            vv.f.hurt_time = (vv.f.hurt_time - 1).max(0);
+            w.frame();
+        }
+    }
+    w.indicator_count(v, "fakelag", "ping")
+}
+
+#[test]
+fn a_push_that_does_not_fit_the_ping() {
+    let near = |n: i64| 40 + (n / 10 * 7 % 20) as i32;
+    assert!(pushed_later_than_their_ping(near, |n| 7 + n % 2) >= 1, "KnockbackDelay with 350 ms and more");
+    assert_eq!(pushed_later_than_their_ping(near, |n| 1 + n % 3), 0, "a good connection");
+    assert_eq!(pushed_later_than_their_ping(|n| 330 + (n / 10 * 7 % 40) as i32, |n| 7 + n % 2), 0, "a slow one");
+    assert_eq!(pushed_later_than_their_ping(near, |n| if n % 4 == 0 { 9 } else { 2 }), 0, "a bad one");
+    assert_eq!(pushed_later_than_their_ping(|_| 1, |n| 7 + n % 2), 0, "a server that hides it, as Hypixel does");
+}
+
 #[test]
 fn a_push_that_comes_late() {
     assert_eq!(pushed_late(|_| Some(2)), 0, "a good connection");
@@ -2246,4 +2393,50 @@ fn a_block_that_the_server_ended_too_late() {
     assert_eq!(blocks(400, 5, 13), 0, "their own game knows that too late");
     let known = blocks(50, 5, 13);
     assert!(known >= 40, "it does not take that long on a good connection: {known}");
+}
+
+/// Somebody holds their sword up a hundred times, a second apart, each time for so many ticks; `cut` says which of these blocks a hit ends. How
+/// often they were found to be equally long.
+fn held_up(game: Game, ticks: &mut dyn FnMut(i32) -> i32, cut: fn(i32) -> bool) -> i32 {
+    let mut w = World::with(Engine::of(game));
+    let combat = if game == Game::V1_8_9 { Combat::OneEight } else { Combat::Modern };
+    w.engine.set_rules(Rules { game, trial_alerts: true, combat });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Blocker"));
+    w[who].f.held_item = 276;
+    for n in 0..100 {
+        let held = ticks(n);
+        for t in 0..20 {
+            w[who].f.blocking = (4..4 + held).contains(&t);
+            if cut(n) && t == 3 + held {
+                w[who].hurt();
+            }
+            w[who].step(1.0, false);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "autoblock", "length")
+}
+
+#[test]
+fn every_block_equally_long() {
+    let never = |_: i32| false;
+    // BlockHit with "Predict": four ticks, but for the blocks that end with a hit.
+    assert!(held_up(Game::V1_8_9, &mut |_| 4, never) >= 10);
+    assert!(held_up(Game::V1_8_9, &mut |n| if n % 3 == 0 { 3 } else { 4 }, |n| n % 3 == 0) >= 8);
+    assert_eq!(held_up(Game::V26_4_1, &mut |_| 4, never), 0, "a shield is another matter");
+    // A mere click is as long as the last one.
+    assert_eq!(held_up(Game::V1_8_9, &mut |_| 1, never), 0);
+    assert_eq!(held_up(Game::V1_8_9, &mut |_| 2, never), 0);
+    // The steadiest hands: off by a fiftieth of a second, and the ticks fall anywhere.
+    for seed in 0..20 {
+        for usual in [170.0, 200.0, 225.0, 250.0] {
+            let mut dice = Mt19937::new(seed);
+            let mut by_hand = |_: i32| {
+                let bell = (0..12).map(|_| dice.canonical()).sum::<f64>() - 6.0;
+                (dice.canonical() + (usual + 20.0 * bell) / 50.0) as i32
+            };
+            assert_eq!(held_up(Game::V1_8_9, &mut by_hand, never), 0, "{usual} {seed}");
+        }
+    }
 }

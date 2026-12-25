@@ -7,6 +7,7 @@ use super::memory::{LONG, Stretches, forget, remember};
 use super::prelude::*;
 use super::silence::{Silence, Silences, hurt_at};
 use crate::combat;
+use crate::rules::Game;
 
 /// So near is somebody whom they fight (blocks).
 const NEAR: f64 = 6.0;
@@ -22,6 +23,17 @@ const WITH_THE_END: usize = 4;
 const REGULAR: usize = 7;
 const REGULAR_ALTOGETHER: i32 = 160;
 const REGULAR_KNOWN: usize = 3;
+/// A silence says something on its own from this length on (ticks). Hits on them that long before its end reach their game before it, if anything
+/// does, and so long after it the push of a hit is waited for that reached it late (at the least, and at the most).
+const LONG_SILENCE: i32 = 30;
+const SWALLOWED: Tick = 6;
+const WAITS: (Tick, Tick) = (10, 30);
+/// So many steps must be seen in that time.
+const MOVES: usize = 3;
+/// So much faster or slower from one step to the next (blocks a tick), or up by so much (blocks), nobody goes on their own but with a jump.
+const PUSHED: f64 = 0.22;
+const LIFTED: f64 = 0.2;
+const RISEN: f64 = 0.1;
 /// The way before a pause that says how fast they were (ticks).
 const BEFORE: i32 = 8;
 /// Slower than this nobody's pause is told from standing still, and no jump ahead is seen (blocks a tick, blocks).
@@ -42,6 +54,13 @@ const A_FIGHT: i32 = 60;
 /// Fights that are remembered, and how many it takes at the least to judge them together.
 const FIGHTS: usize = 6;
 const TOGETHER: usize = 3;
+/// Whoever is cut off for as long as `LONG_SILENCE` is so just as often with nobody near. So many fights are remembered for this, no fight counts for
+/// more than so many of them, and so many it takes.
+const FIGHTS_WITH_LONG: usize = 10;
+const LONG_IN_ONE: i32 = 2;
+const LONG_ONES: i32 = 5;
+/// So far they were moved by something else (blocks): a warp, or a pearl.
+const WARPED: f64 = 7.0;
 /// Together they must be less likely than one alone by so much: they are looked at after every fight.
 const STRICTER: f64 = 20.0;
 /// So long after a hit its push is looked for, and so many late ones make a habit.
@@ -68,18 +87,41 @@ const WITH_HITS: i32 = 4;
 const PAST: i32 = 14;
 const LAST_HITS: usize = 40;
 const INTO_THE_PAST: i32 = 3;
+/// Hits that are nearly as far back (by so many ticks) say it by their number: honest ones are this rare, at the most (2 of 100 were seen).
+const NEARLY: i32 = 2;
+const HONEST_PAST: f64 = 0.04;
+
+/// The own player's hits show how long their way there and back is: before each of them was a swing of the own hand, that long ago (up to so many
+/// ticks). So many of the last hits are remembered, so many are needed, and so many of them must fit.
+const ANSWERS_WITHIN: i32 = 14;
+const OWN_HITS: usize = 24;
+const OWN_HITS_NEEDED: usize = 8;
+const FIT: f64 = 0.9;
+
+/// Pushes are compared with the ping that the server tells: so many of them, so long (ticks) from the first to the last, so many of ten must be so
+/// much later (ms). A ping follows a connection that became slower within a minute, and hardly any push is later than it by more than 100 ms.
+const WITH_PING: usize = 8;
+const PINGS_KNOWN: usize = 16;
+const FOR_LONG: Tick = 1200;
+const MOST_OF_TEN: usize = 9;
+const LATER_THAN_PING: i32 = 200;
+/// So many of them must be new each time.
+const NEW_WITH_PING: usize = 4;
 
 /// Ticks on the move, and pauses in them.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 struct Time {
     moved: i32,
     held: i32,
+    /// Those that were longer than anybody stands still for, wherever they were afterwards.
+    long: i32,
 }
 
 impl Time {
     fn add(&mut self, more: Time) {
         self.moved += more.moved;
         self.held += more.held;
+        self.long += more.long;
     }
 }
 
@@ -113,6 +155,10 @@ struct FakeLagState {
     after: Time,
     /// The last fights.
     fights: VecDeque<Fight>,
+    /// The last fights, each with the time before it.
+    with_long: VecDeque<(Time, Time)>,
+    /// Whether somebody was near when they last took a step.
+    was_near: bool,
     /// Hits on them whose push has not been looked for, with the way that leads away from who hit.
     taken: VecDeque<(Tick, Vec3)>,
     /// The last hit whose push was not seen before the next one came.
@@ -128,7 +174,15 @@ struct FakeLagState {
     near: Stretches,
     /// How many ticks back their last hits landed.
     past: VecDeque<i32>,
+    /// For each of the own player's last hits on them: how long before it the own hand had swung (a bit for each tick).
+    own_hits: VecDeque<u32>,
+    /// The last pushes: when, how long after the hit (ms), and the highest ping the server told lately; how many are new, and what it told.
+    with_ping: VecDeque<(Tick, i32, i32)>,
+    new_with_ping: usize,
+    pings: VecDeque<(Tick, i32)>,
     silences: Silences,
+    /// A long one in which they were hit, so often, until it is known whether these hits still push them.
+    swallowed: Option<(Silence, usize)>,
     /// The same with shorter ones.
     regular: Option<Silences>,
 }
@@ -151,7 +205,12 @@ impl FakeLagState {
         self.after.add(time);
         if known || self.after.moved < AROUND {
             if self.after.moved > REMEMBERED {
-                self.after = Time { moved: self.after.moved / 2, held: self.after.held / 2 };
+                let half = |x: i32| x / 2;
+                self.after = Time {
+                    moved: half(self.after.moved),
+                    held: half(self.after.held),
+                    long: half(self.after.long + 1),
+                };
             }
             return None;
         }
@@ -169,6 +228,8 @@ struct FakeLag {
     i_hits: i32,
     i_past: i32,
     i_silence: i32,
+    i_deaf: i32,
+    i_ping: i32,
     late: ParamId,
     past: ParamId,
     pause: ParamId,
@@ -221,6 +282,47 @@ fn others_went_on(ctx: &Ctx<'_>, t: &PlayerTrack, s: &Silence) -> bool {
             moved || inside(o.tick_at(k)) && hurt_at(o, k)
         })
     })
+}
+
+/// How long the own player's hits take there and back (ticks): so long before nearly all of them their hand swung. Who clicks all the time has
+/// several such times; it is the longest that counts, for nobody shall be suspected for somebody else's connection.
+fn own_delay(hits: &VecDeque<u32>) -> Option<i32> {
+    if hits.len() < OWN_HITS_NEEDED {
+        return None;
+    }
+    // (Give or take a tick: the server and this computer count theirs apart from each other.)
+    let near = |ago: i32| 0b111u32 << ago >> 2;
+    let fits = |ago: i32| hits.iter().filter(|x| **x & near(ago) != 0).count() as f64 >= FIT * hits.len() as f64;
+    (0..=ANSWERS_WITHIN).rev().find(|&ago| fits(ago))
+}
+
+/// How many hits landed on somebody in these ticks.
+fn hits_in(t: &PlayerTrack, when: std::ops::Range<Tick>) -> usize {
+    (0..t.size() - 1)
+        .take_while(|&k| t.tick_at(k) >= when.start)
+        .filter(|&k| when.contains(&t.tick_at(k)) && hurt_at(t, k))
+        .count()
+}
+
+/// Whether something moved somebody after a silence that ended in tick `from`, and it was not they themselves: a push, or what looks like one.
+/// `lifts`: a hit that waited for them would have lifted them off the ground. `None`: they hardly moved at all, so nothing is known.
+fn pushed_after(t: &PlayerTrack, from: Tick, lifts: bool) -> Option<bool> {
+    let arrived = |k: &i32| t.update_tick_at(*k) == t.tick_at(*k) && t.update_tick_at(k + 1) != t.tick_at(*k);
+    let mut steps = (0..t.size() - 1).take_while(|&k| t.tick_at(k) >= from).filter(arrived).map(|k| {
+        let took = (t.update_tick_at(k) - t.update_tick_at(k + 1)).max(1) as f64;
+        (pos(t.back(k)) - pos(t.back(k + 1))) * (1.0 / took)
+    });
+    let mut after = steps.next()?;
+    let (mut found, mut seen, mut turned, mut rose) = (false, 0, false, 0.0);
+    for step in steps {
+        seen += 1;
+        found |= turned || after.y > LIFTED && step.y < LIFTED;
+        (turned, rose) = ((after - step).horizontal_length() > PUSHED, after.y);
+        after = step;
+    }
+    // (The oldest of them is what had been held back: a long way in the middle. Going on elsewhere from there is no push yet, but going up is.)
+    found |= if lifts { rose > RISEN } else { turned };
+    (found || seen >= MOVES).then_some(found)
 }
 
 impl CheckImpl for FakeLag {
@@ -281,11 +383,24 @@ impl CheckImpl for FakeLag {
             "Nothing at all comes from them for half a second or longer, then everything at once, and the next silence begins, as long as the last.",
             1.4,
         );
+        self.i_deaf = r.indicator(
+            "aware",
+            "Silent, but not cut off",
+            "Nothing came from them for seconds while they were hit, and then the pushes of these hits were already behind them. Who is really cut off does not know of a hit until the connection is back, and is pushed only then.",
+            // (Now and then both directions of a connection come back a second apart, and that looks the same: once does not say much.)
+            1.3,
+        );
+        self.i_ping = r.indicator(
+            "ping",
+            "Later than their ping",
+            "Hits push them much later than their connection takes, by the ping that the server tells, minute after minute.",
+            1.6,
+        );
         self.i_past = r.indicator(
             "past",
             "Hits into the past",
             "Hits land where somebody was long ago, and their own connection is not slow enough for that.",
-            1.0,
+            1.4,
         );
         self.past = r.int(
             "minPast",
@@ -306,8 +421,21 @@ impl CheckImpl for FakeLag {
         );
     }
 
-    fn on_hit_taken(&self, _: &mut Ctx<'_>, ev: &CombatEvent, _: &PlayerTrack, _: &PlayerTrack, s: &mut dyn Any) {
+    fn on_hit_taken(&self, _: &mut Ctx<'_>, ev: &CombatEvent, a: &PlayerTrack, _: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<FakeLagState>(s);
+        if ev.candidates == 1 && a.cur().is_local {
+            let swung = |ago: &i32| {
+                let at = a.exactly_at(ev.tick - Tick::from(*ago)).filter(|k| a.has(k + 1));
+                at.is_some_and(|k| {
+                    let (f, p) = (a.back(k), a.back(k + 1));
+                    f.swing_in_progress && (!p.swing_in_progress || f.swing_progress < p.swing_progress)
+                })
+            };
+            st.own_hits.push_back((0..=ANSWERS_WITHIN).filter(swung).fold(0, |all, ago| all | 1 << ago));
+            while st.own_hits.len() > OWN_HITS {
+                st.own_hits.pop_front();
+            }
+        }
         if ev.candidates == 1 && ev.knockback_dir.horizontal_length() > 0.5 {
             st.taken.push_back((ev.tick, ev.knockback_dir));
         }
@@ -323,6 +451,7 @@ impl CheckImpl for FakeLag {
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<FakeLagState>(s);
+        self.told_ping(ctx, t, st);
         self.pushes(ctx, t, st);
         self.near(ctx, t, st);
         self.silences(ctx, t, st);
@@ -330,31 +459,39 @@ impl CheckImpl for FakeLag {
             return;
         }
         let ex = ctx.exemptions(t);
-        if ex.teleport || ex.riding || ex.launched || ex.flying || ex.fresh || ex.dead || ex.stall || t.body(0).may_fly
-        {
+        if ex.riding || ex.launched || ex.fresh || ex.dead || ex.stall || t.body(0).may_fly {
             return;
         }
         let (now, last) = (t.update_tick_at(0), t.update_tick_at(1));
         let pause = (now - last) as i32;
         let jump = (pos(t.cur()) - pos(t.back(1))).horizontal_length();
+        let long = pause >= LONG_SILENCE && jump > SHORT && jump < WARPED;
+        // (Who was cut off in the air seems to have flown all the while, and what they come back with looks like a teleport.)
+        if !long && (ex.teleport || ex.flying) {
+            return;
+        }
         if pause < 1 || jump / f64::from(pause) > FAST {
             return;
         }
-        let near = ex.nearest_opponent <= NEAR;
+        // (Meanwhile they may have run away, or their opponent.)
+        let near = ex.nearest_opponent <= NEAR || long && st.was_near;
+        st.was_near = ex.nearest_opponent <= NEAR;
         let least = ctx.config().i(self.pause);
         let time = if pause < least {
-            Time { moved: if jump / f64::from(pause) > SLOW { pause } else { 0 }, held: 0 }
+            Time { moved: if jump / f64::from(pause) > SLOW { pause } else { 0 }, ..Time::default() }
         } else {
             let Some(k) = t.exactly_at(last).filter(|k| t.has(k + BEFORE)) else { return };
             let before = (pos(t.back(k)) - pos(t.back(k + BEFORE))).horizontal_length()
                 / (t.tick_at(k) - t.tick_at(k + BEFORE)).max(1) as f64;
             let went_on = jump > SHORT && jump > 0.7 * before * f64::from(pause);
-            if before < SLOW || !went_on || all_paused(ctx, t, last, now) {
+            let held = before >= SLOW && went_on && !ex.teleport && !ex.flying;
+            if !held && !long || all_paused(ctx, t, last, now) {
                 return;
             }
-            Time { moved: pause, held: 1 }
+            Time { moved: if long { 0 } else { pause }, held: i32::from(held), long: i32::from(long) }
         };
         let Some((fight, around)) = st.note(near, time) else { return };
+        self.long_ones(ctx, t, st, fight);
         let usual = (f64::from(around.held + 1) / f64::from(around.moved)).max(USUAL);
         let expected = usual * f64::from(fight.moved);
         let likely = chance(fight.held, expected);
@@ -411,6 +548,57 @@ impl CheckImpl for FakeLag {
 }
 
 impl FakeLag {
+    /// Looks whether they are cut off for seconds only while they fight. How often a connection breaks off plays no part: that it knows of the
+    /// fights does.
+    fn long_ones(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState, fight: Time) {
+        st.with_long.push_back((fight, st.before));
+        while st.with_long.len() > FIGHTS_WITH_LONG {
+            st.with_long.pop_front();
+        }
+        let all = &st.with_long;
+        let such: i32 = all.iter().map(|x| x.0.long.min(LONG_IN_ONE)).sum();
+        let elsewhere: i32 = all.iter().map(|x| x.1.long).sum();
+        let (near, away) = all.iter().fold((0, 0), |a, x| (a.0 + x.0.moved, a.1 + x.1.moved));
+        let likely = chance_of(such, such + elsewhere, f64::from(near) / f64::from((near + away).max(1)));
+        let fights = all.iter().filter(|x| x.0.long > 0).count();
+        if ctx.debug_enabled() && such + elsewhere > 0 {
+            ctx.debug(
+                t,
+                fmt!(
+                    "cut off for long %d times in %d of %d fights (%d ticks), %d times elsewhere (%d ticks): chance %.5f",
+                    such,
+                    fights as i32,
+                    all.len() as i32,
+                    near,
+                    elsewhere,
+                    away,
+                    likely
+                ),
+            );
+        }
+        let limit = ctx.config().value(self.chance) / 100.0;
+        if fight.long == 0 || fights < TOGETHER || such < LONG_ONES || likely > limit {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_fights,
+            if likely < limit / 50.0 { 0.9 } else { 0.6 },
+            fmt!("Cut off for seconds %d times, and %d of them in fights", such + elsewhere, such),
+            fmt!(
+                "In %d of their last %d fights nothing came from them for %.1f s or longer, and then they were elsewhere at once. They fought for %d s and were on the move with nobody near for %d s, and there it happened %d times. A connection that breaks off does so in both.",
+                fights as i32,
+                all.len() as i32,
+                f64::from(LONG_SILENCE) / 20.0,
+                near / 20,
+                away / 20,
+                elsewhere
+            ),
+            vec![V::plain("In fights", f64::from(such), ""), V::plain("Elsewhere", f64::from(elsewhere), "")],
+            none(),
+        );
+    }
+
     /// Looks at silences that follow each other. A connection that comes back after one stays for a while, and one that is as bad as that has them of
     /// any length.
     fn silences(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
@@ -420,6 +608,7 @@ impl FakeLag {
             return;
         }
         self.regular(ctx, t, st);
+        self.aware(ctx, t, st);
         let Some(s) = st.silences.note(t) else { return };
         if s.way / f64::from(s.ticks()) > FAST || all_paused(ctx, t, s.from, s.to) {
             st.silences.row.clear();
@@ -427,6 +616,10 @@ impl FakeLag {
         }
         if let Some(last) = st.silences.row.back_mut() {
             last.known = others_went_on(ctx, t, &s);
+        }
+        if s.ticks() >= LONG_SILENCE && s.far {
+            let hits = hits_in(t, s.from + 2..s.to - SWALLOWED + 1);
+            st.swallowed = (hits > 0).then_some((s, hits));
         }
         let row = &st.silences.row;
         let silent: i32 = row.iter().map(Silence::ticks).sum();
@@ -473,6 +666,53 @@ impl FakeLag {
                 V::plain("Silent for", f64::from(s.ticks()) / 20.0, "s"),
                 V::plain("Then further", s.way, "blocks"),
                 V::plain("In a row", row.len() as f64, ""),
+            ],
+            none(),
+        );
+    }
+
+    /// Looks whether the hits that somebody took in a long silence still push them after it. In a real one they do: their game hears of these hits only
+    /// when everything arrives. It cannot be a game that hung either: that never makes up for so long a way.
+    fn aware(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
+        let Some((s, hits)) = st.swallowed else { return };
+        let now = ctx.tick();
+        let waits = Tick::from(s.ticks()).clamp(WAITS.0, WAITS.1);
+        let hit_again = hurt_at(t, 0) || hits_in(t, s.to - SWALLOWED + 1..now) > 0;
+        if !hit_again && now - s.to < waits {
+            return;
+        }
+        st.swallowed = None;
+        let pushed = pushed_after(t, s.to, ctx.game() == Game::V1_8_9);
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!(
+                    "silent for %d ticks with %d hits, %d ticks later pushed: %d",
+                    s.ticks(),
+                    hits as i32,
+                    (now - s.to) as i32,
+                    pushed.map_or(-1, i32::from)
+                ),
+            );
+        }
+        if now - s.to < WAITS.0 || pushed != Some(false) {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_deaf,
+            cpp::clamp(0.4 + 0.15 * hits as f64, 0.5, 1.0) as f32,
+            fmt!("Silent for %.1f s, and yet they knew of the hits", f64::from(s.ticks()) / 20.0),
+            fmt!(
+                "For %.1f s nothing at all came from them, then they were %.1f blocks further. %d hits landed on them meanwhile, and none of them pushed them afterwards: the pushes were already in the way that came at once. So the server reached their game all the time, and only what they sent was held back.",
+                f64::from(s.ticks()) / 20.0,
+                s.way,
+                hits as i32
+            ),
+            vec![
+                V::plain("Silent for", f64::from(s.ticks()) / 20.0, "s"),
+                V::plain("Then further", s.way, "blocks"),
+                V::plain("Hits meanwhile", hits as f64, ""),
             ],
             none(),
         );
@@ -532,6 +772,67 @@ impl FakeLag {
         );
     }
 
+    /// Remembers which ping the server told of them.
+    fn told_ping(&self, ctx: &Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
+        let ping = t.cur().ping_ms;
+        if st.pings.back().is_none_or(|x| x.1 != ping) {
+            st.pings.push_back((ctx.tick(), ping));
+            while st.pings.len() > PINGS_KNOWN {
+                st.pings.pop_front();
+            }
+        }
+    }
+
+    /// Compares how late pushes reach somebody with their ping. (Servers that hide it tell the same for everybody, all the time.)
+    fn later_than_ping(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState, late: i32) {
+        let now = ctx.tick();
+        if t.cur().ping_ms <= 1 || st.pings.iter().filter(|x| x.1 > 1).count() < 2 {
+            st.with_ping.clear();
+            return;
+        }
+        // (Each of them held until the next was told.)
+        let since = st.pings.iter().rposition(|x| x.0 <= now - FOR_LONG).unwrap_or(0);
+        let highest = st.pings.iter().skip(since).map(|x| x.1).max().unwrap_or(0);
+        st.with_ping.push_back((now, late, highest));
+        st.new_with_ping += 1;
+        while st.with_ping.len() > WITH_PING && st.with_ping.get(1).is_some_and(|x| now - x.0 >= FOR_LONG) {
+            st.with_ping.pop_front();
+        }
+        let all = st.with_ping.len();
+        let such = st.with_ping.iter().filter(|x| x.1 - x.2 >= LATER_THAN_PING).count();
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!("pushed after %d ms with a ping of %d, %d of %d such", late, highest, such as i32, all as i32),
+            );
+        }
+        let long = st.with_ping.front().is_some_and(|x| now - x.0 >= FOR_LONG);
+        if !long || all < WITH_PING || such * 10 < all * MOST_OF_TEN || st.new_with_ping < NEW_WITH_PING {
+            return;
+        }
+        st.new_with_ping = 0;
+        let mut sorted: Vec<i32> = st.with_ping.iter().map(|x| x.1).collect();
+        sorted.sort_unstable();
+        let usual = sorted[sorted.len() / 2];
+        ctx.emit(
+            t,
+            self.i_ping,
+            cpp::clamp(f64::from(usual - highest) / 400.0, 0.5, 1.0) as f32,
+            fmt!("Hits push them after %d ms, their ping is %d ms", usual, highest),
+            fmt!(
+                "%d of their last %d pushes came more than %d ms later than their connection takes. A push is on its way as long as the ping, and the server tells both.",
+                such as i32,
+                all as i32,
+                LATER_THAN_PING
+            ),
+            vec![
+                V::limited("Pushed after", f64::from(usual), "ms", f64::from(highest + LATER_THAN_PING)),
+                V::plain("Ping", f64::from(highest), "ms"),
+            ],
+            none(),
+        );
+    }
+
     /// Looks how long the hits on them took to push them.
     fn pushes(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
         let ex = ctx.exemptions(t);
@@ -561,6 +862,9 @@ impl FakeLag {
                 st.owed = Some(hit);
                 continue;
             };
+            if steady && owed.is_none() {
+                self.later_than_ping(ctx, t, st, late * 50);
+            }
             // (Who stands still sends nothing, and the first step after that says little.)
             if steady && air == Some(false) {
                 st.ground.push_back(late);
@@ -578,6 +882,21 @@ impl FakeLag {
             let mixed_up = late >= mc::HURT_TIME_MAX && own < ITS_OWN;
             // A connection that held up anything else lately does it to a push as well.
             let held_up = t.held_up(now - LATELY, now);
+            if ctx.debug_enabled() {
+                ctx.debug(
+                    t,
+                    fmt!(
+                        "late: %d times, %d quick, %d own, held up %d, apart %d, astray %d of %d",
+                        times,
+                        quick,
+                        own,
+                        i32::from(held_up),
+                        i32::from(apart),
+                        astray,
+                        all
+                    ),
+                );
+            }
             if held_up || mixed_up || !steady || !apart || times < LATE || quick < LATE {
                 continue;
             }
@@ -744,28 +1063,43 @@ impl FakeLag {
     /// One of their hits landed: how long ago the victim was where it could.
     fn past(&self, ctx: &mut Ctx<'_>, tick: Tick, a: &PlayerTrack, v: &PlayerTrack, st: &mut FakeLagState) {
         let ex = ctx.exemptions(a);
-        // (How slow this computer's own connection is nobody knows, and it adds to how late its own player is hit.)
-        if ex.teleport || ex.stall || ex.riding || ctx.exemptions(v).teleport || v.cur().is_local || a.cur().is_local {
+        // (How slow this computer's own connection is adds to how late its own player is hit.)
+        if ex.teleport || ex.stall || ex.riding || ctx.exemptions(v).teleport || a.cur().is_local {
             return;
         }
+        let own = if v.cur().is_local { own_delay(&st.own_hits) } else { Some(0) };
+        let Some(own) = own else { return };
         let Some(back) = combat::ticks_back(a, v, ctx.game(), tick, PAST) else { return };
         st.past.push_back(back);
         while st.past.len() > LAST_HITS {
             st.past.pop_front();
         }
         let Some(usual) = st.answers.usual() else { return };
-        let limit = usual + ctx.config().i(self.past);
+        let limit = usual + own + ctx.config().i(self.past);
         let such = st.past.iter().filter(|&&x| x >= limit).count() as i32;
         if ctx.debug_enabled() {
-            ctx.debug(a, fmt!("hit %d ticks into the past, pushed after %d, %d such hits", back, usual, such));
+            ctx.debug(
+                a,
+                fmt!(
+                    "hit %d ticks into the past, pushed after %d, own connection %d, %d such hits",
+                    back,
+                    usual,
+                    own,
+                    such
+                ),
+            );
         }
-        if back < limit || such < INTO_THE_PAST {
+        let nearly = st.past.iter().filter(|&&x| x >= limit - NEARLY).count() as i32;
+        let likely = chance_of(nearly, st.past.len() as i32, HONEST_PAST);
+        let many = likely <= ctx.config().value(self.chance) / 100.0;
+        if back < limit - NEARLY || nearly < INTO_THE_PAST || !many && (back < limit || such < INTO_THE_PAST) {
             return;
         }
+        let (limit, such) = if many { (limit - NEARLY, nearly) } else { (limit, such) };
         ctx.emit(
             a,
             self.i_past,
-            cpp::clamp(0.5 + 0.1 * f64::from(back - limit), 0.5, 1.0) as f32,
+            if likely < 1e-5 { 1.0 } else { cpp::clamp(0.5 + 0.1 * f64::from(back - limit), 0.5, 1.0) as f32 },
             fmt!("Hit %s where they were %d ms ago", v.name(), back * 50),
             fmt!(
                 "%d of their last %d hits landed that far in the past. A slow connection does that too, but theirs is not: hits push them after %d ms.",
@@ -821,7 +1155,7 @@ mod tests {
 
     #[test]
     fn a_fight_is_compared_with_what_is_around_it() {
-        let time = |moved: i32, held: i32| Time { moved, held };
+        let time = |moved: i32, held: i32| Time { moved, held, long: 0 };
         let mut st = FakeLagState::default();
         assert_eq!(st.note(true, time(300, 9)), None);
         assert_eq!(st.note(false, time(200, 0)), None, "nothing is known of the time before it");
