@@ -286,6 +286,9 @@ const AT_THE_EDGE: std::ops::RangeInclusive<f64> = 0.12..=0.32;
 const EDGES: usize = 16;
 const ELSEWHERE: usize = 1;
 const NEW_EDGES: i32 = 8;
+/// All of them in a strip as narrow as this (blocks): software measures where it is, and only its clock and the connection blur that. (Vape v4
+/// stays within 0.12; people are spread over half a block.)
+const STRIP: f64 = 0.13;
 
 struct EagleState {
     sneak_start: Tick,
@@ -294,7 +297,7 @@ struct EagleState {
     last_placement: Tick,
     /// Where the sneaking that goes on began, and where it did the last times.
     began: Option<f64>,
-    edges: VecDeque<bool>,
+    edges: VecDeque<f64>,
     new_edges: i32,
 }
 
@@ -398,7 +401,7 @@ impl CheckImpl for LegitScaff {
                 "edge",
                 "Always right at the edge",
                 "Sneaks in the very moment in which they leave the block, never a little early, block after block.",
-                0.8,
+                1.5,
             );
         }
     }
@@ -511,12 +514,12 @@ impl LegitScaff {
         if now - st.last_placement > 6 {
             return;
         }
-        st.edges.push_back(AT_THE_EDGE.contains(&began));
+        st.edges.push_back(began);
         st.new_edges += 1;
         while st.edges.len() > EDGES {
             st.edges.pop_front();
         }
-        let elsewhere = st.edges.iter().filter(|x| !**x).count();
+        let elsewhere = st.edges.iter().filter(|x| !AT_THE_EDGE.contains(x)).count();
         if ctx.debug_enabled() {
             ctx.debug(
                 t,
@@ -527,10 +530,12 @@ impl LegitScaff {
             return;
         }
         st.new_edges = 0;
+        let (first, last) = st.edges.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+        let severity = if last - first <= STRIP { 1.0 } else { 0.43 };
         ctx.emit(
             t,
             self.i_edge,
-            if elsewhere == 0 { 0.8 } else { 0.6 },
+            if elsewhere == 0 { severity } else { 0.32 },
             fmt!("Sneaked right at the edge of %d of %d blocks", (EDGES - elsewhere) as i32, EDGES as i32),
             text(
                 "Each time it began just after they had left the block and just before they would have fallen, which is less than a tenth of a second. People who bridge begin too early every few blocks.",
@@ -538,6 +543,7 @@ impl LegitScaff {
             vec![
                 V::plain("Right at the edge", (EDGES - elsewhere) as f64, "blocks"),
                 V::plain("Of the last", EDGES as f64, "blocks"),
+                V::plain("All within", last - first, "blocks"),
             ],
             none(),
         );
