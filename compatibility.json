@@ -85,7 +85,7 @@
     {"minecraft": "26.4.1", "client": "vanilla", "loader": "fabric", "edition": "inject", "support": "supported", "since": "1.0-dev.43",
       "testing": { "windows": {"level": "verified", "vigil": "1.0-dev.43", "date": "2026-12-23", "note": "Drawn with Vulkan"} } },
     {"minecraft": "26.4.1", "client": "vanilla", "loader": "fabric", "edition": "mod", "support": "supported", "since": "1.0-dev.44",
-      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.44", "date": "2026-12-23", "note": "With Sodium, Fabric API, Mod Menu and Placeholder API"}, "linux": {"level": "automated", "vigil": "1.0-dev.49", "date": "2026-12-24"} } },
+      "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.44", "date": "2026-12-23", "note": "With Sodium, Fabric API, Mod Menu and Placeholder API"}, "linux": {"level": "automated", "vigil": "1.0-dev.49", "date": "2026-12-24"}, "macos": {"level": "automated", "vigil": "1.0-dev.52", "date": "2026-12-24", "note": "On a Mac with Apple silicon, without a real graphics card"} } },
     {"minecraft": "26.4.1", "client": "vanilla", "loader": "forge", "edition": "inject", "support": "supported", "since": "1.0-dev.43",
       "testing": { "windows": {"level": "checked", "vigil": "1.0-dev.50", "date": "2026-12-24"} } },
     {"minecraft": "26.4.1", "client": "vanilla", "loader": "forge", "edition": "mod", "support": "supported", "since": "1.0-dev.44",
