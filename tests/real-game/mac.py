@@ -37,8 +37,17 @@ def do(*command: object) -> str:
     return done.stdout
 
 
-def events(words: str) -> str:
-    return do("osascript", "-e", f'tell application "System Events" to {words}').strip()
+def events(words: str, patience: float = 0) -> str:
+    """What System Events answers. It asks the program itself, and a game that needs long for a picture answers late or not at all:
+    then it is asked again, for so many seconds."""
+    end = time.monotonic() + patience
+    while True:
+        try:
+            return do("osascript", "-e", f'tell application "System Events" to {words}').strip()
+        except RuntimeError:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.5)
 
 
 # ── Memory ───────────────────────────────────────────────────────────────────────────────────────
@@ -65,16 +74,30 @@ def seconds_unused() -> int:
 
 
 # ── A game's window: its program's number ────────────────────────────────────────────────────────
-def frame(process: int) -> list[int]:
+def frame(process: int, patience: float = 30) -> list[int]:
     """Its place and size on the screen, in points."""
     window = f"window 1 of (first process whose unix id is {process})"
-    return [int(n) for n in re.findall(r"-?\d+", events(f"get {{position, size}} of {window}"))]
+    return [int(n) for n in re.findall(r"-?\d+", events(f"get {{position, size}} of {window}", patience))]
 
 
 def game_window(process: int) -> int:
     if len(frame(process)) != 4:
         raise RuntimeError("the game has no window")
     return process
+
+
+def window_of(process: int) -> int:
+    """0: it has none."""
+    try:
+        return process if len(frame(process, 0)) == 4 else 0
+    except RuntimeError:
+        return 0
+
+
+def close(process: int) -> None:
+    """The red button in its title."""
+    on_top(process)
+    events(f'click (first button of window 1 of (first process whose unix id is {process}) whose subrole is "AXCloseButton")', 30)
 
 
 def in_front() -> tuple[int, str]:
@@ -89,9 +112,12 @@ def in_front() -> tuple[int, str]:
 
 
 def on_top(process: int) -> None:
+    """In front, where the keys go."""
+    if in_front()[0] == process:
+        return
     for _ in range(5):
-        events(f"set frontmost of (first process whose unix id is {process}) to true")
-        time.sleep(0.15)
+        events(f"set frontmost of (first process whose unix id is {process}) to true", 30)
+        time.sleep(1)  # (The game hears of it with one of its next pictures. A key before that is lost.)
         if in_front()[0] == process:
             return
     raise RuntimeError(f"the game does not come to the front: {in_front()[1]} stays there")
