@@ -115,7 +115,7 @@ class Client:
             except queue.Empty:
                 raise RuntimeError(f"{self.name} did not say {start!r} in {timeout:.0f} s; see {self.log}") from None
             if line is None:
-                raise RuntimeError(f"{self.name} ended; see {self.log}")
+                raise RuntimeError(f"{self.name} ended (exit {self.process.wait(30)}); see {self.log}")
             if line.startswith("failed") or line.startswith("the driver failed"):
                 raise RuntimeError(f"{self.name}: {line}; see {self.log}")
             if line.startswith(start):
