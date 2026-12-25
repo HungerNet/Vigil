@@ -19,8 +19,18 @@ pub fn bring() -> Result<PathBuf, String> {
         None if INSIDE.is_empty() => return Err(MISSING.into()),
         None => INSIDE,
     };
-    let folder = data_folder(|name| std::env::var_os(name)).ok_or("this user has no home folder")?;
+    let folder = file_folder(|name| std::env::var_os(name)).ok_or("this user has no home folder")?;
     put(file, &folder).map_err(|e| format!("{}: {e}", folder.display()))
+}
+
+/// Where the file stays: in Vigil's folder. On macOS that has a space in its name ("Application Support"), at which a launcher would cut the line
+/// `-javaagent:` in two; so the file is beside it there.
+fn file_folder(variable: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    let given = |name| variable(name).is_some_and(|v| !v.is_empty());
+    if cfg!(target_os = "macos") && !given("VIGIL_DATA_DIR") {
+        return variable("HOME").filter(|v| !v.is_empty()).map(|home| Path::new(&home).join("Library/Vigil"));
+    }
+    data_folder(variable)
 }
 
 /// Vigil's folder, as `Library.java` has it.
@@ -79,6 +89,14 @@ mod tests {
         if cfg!(target_os = "macos") {
             assert_eq!(with(&[("HOME", "/h")]), Some("/h/Library/Application Support/Vigil".into()));
         }
+    }
+
+    #[test]
+    fn a_launcher_does_not_cut_the_line_in_two() {
+        let home = |name: &str| (name == "HOME").then(|| "/Users/me".into());
+        assert!(!file_folder(home).unwrap().to_str().unwrap().contains(' '));
+        assert_eq!(file_folder(|name| (name == "VIGIL_DATA_DIR").then(|| "/v".into())), Some("/v".into()));
+        assert_eq!(file_folder(|_| None), None);
     }
 
     #[test]

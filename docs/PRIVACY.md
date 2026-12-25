@@ -19,7 +19,7 @@ internet address; what it does with it is written in its own policy
 
 Vigil finds Minecraft by the title of its window. Where a mod has changed the title, `Vigil.exe` asks Windows how that Java program was started, to
 learn the version of the game. That line also holds the sign-in that the game's launcher passes on: Vigil keeps nothing but the version,
-erases the rest at once, and never writes it down or sends it.
+erases the rest at once, and never writes it down or sends it. Vigil Inject on Linux and macOS finds the game by how its Java program was started, with the same care.
 
 In the game, Auto /who and Fast Buy send the server the same command or click that you would. Both are off until you turn them on.
 
@@ -39,6 +39,7 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on ma
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |
 | `traces`, `tapes` | Recordings for finding faults and for setting the checks right, only when you start them, or of each match if you switched on Settings → Data → Record my matches (Minecraft 1.21.11 and later; up to 500 MB, then the oldest go). **They hold player names, chat and the server's address** |
 | `mod` | The Vigil library that the mod loads into the game. Nothing about you |
+| `Vigil-Inject.jar` | Vigil Inject's file on Linux; on macOS it is in `~/Library/Vigil`. Nothing about you |
 | `diagnostics` | Reports that you saved. They hold no player names |
 
 Look into a file before you attach it to a public bug report. The diagnostics report is made for that.
@@ -46,7 +47,8 @@ Look into a file before you attach it to a public bug report. The diagnostics re
 ## How to delete it
 
 Close the game and delete the folder. Or, if you installed Vigil: remove it in Windows' list of apps, or with the icon beside the clock, and tick
-"Delete settings, records and history too". The Vigil mod is removed by deleting its file from the folder `mods`. Files that you put into `imports` yourself stay.
+"Delete settings, records and history too". The Vigil mod is removed by deleting its file from the folder `mods`. On Linux and macOS, if you wrote Vigil's line
+`-javaagent:…` into your launcher, take that out first: without the file the game does not start. Files that you put into `imports` yourself stay.
 
 ## Changes
 

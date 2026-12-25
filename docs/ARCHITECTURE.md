@@ -40,7 +40,7 @@ C++ file each part was ported from; those files are in the git history (the last
 | `vigil-app` | `vigil-ui`, `vigil-detection`, `vigil-formats` | The host bridge's queries and actions | `unsafe`; JNI |
 | `vigil-ui` | `vigil-detection` (printf) | OpenGL (`gl1.rs`, old, and `gl3.rs`, 3.2 core and newer, only: shapes and text write a list of triangles, a back end draws it), GDI, winmm, the clipboard | `unsafe` outside `sys.rs` and its part `sys/modern.rs` |
 | `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats` | Win32, COM, version.dll, WinHTTP and CNG (updates) | JNI; anything of the game's process; `unsafe` outside `sys.rs` and `sys/` |
-| `vigil-attach` | — | Unix sockets and a signal: the program `vigil-inject` for Linux and macOS ([plans/INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md); not in a release) | The game's memory; what the game was started with, but for its version; `unsafe` outside `sys.rs` |
+| `vigil-attach` | — | Unix sockets and a signal: the program `vigil-inject` for Linux and macOS ([plans/INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md)) | The game's memory; what the game was started with, but for its version; `unsafe` outside `sys.rs` |
 
 **The platform (`vigil-platform`).** It knows the runtime only as the trait `Runtime`: start, attach, detach,
 initialize, schedule the pump, swap, window message, the log line and the tape's marks. `vigil-dll/src/join.rs` implements it

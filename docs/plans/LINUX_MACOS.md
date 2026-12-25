@@ -3,8 +3,7 @@
 Read on 2026-12-23 in Vigil's source and in the files of Minecraft 1.21.11 to 26.4.1. **State**, on branch `next-linux`: X1 to X4 are done, and X5 for Linux: Vigil
 plays in the real 26.1.2 and 26.4.1 on Linux (GitHub's computer, a virtual screen, no graphics card), loaded by the test's Java. As a mod it plays there with Fabric too.
 
-**Decided on 2026-12-23: on Linux and macOS there is only the Vigil mod, no injection** for now. How it could come later is in
-[INJECT_LINUX_MACOS.md](INJECT_LINUX_MACOS.md): begun, not released.
+The mod was the first way in there. **Vigil Inject for both follows with 1.0-dev.58** (decided on 2026-12-25): [INJECT_LINUX_MACOS.md](INJECT_LINUX_MACOS.md).
 
 ## The idea
 
@@ -53,7 +52,7 @@ On macOS 1.8.9 goes the same way, since 1.0-dev.54; tried on GitHub's Macs only 
 
 ## What it does not give
 
-* **No Lunar Client, no Vanilla**: the mod needs a mod loader. [INJECT_LINUX_MACOS.md](INJECT_LINUX_MACOS.md) is the plan for them.
+* **No Lunar Client, no Vanilla**: the mod needs a mod loader. [Vigil Inject](INJECT_LINUX_MACOS.md) is for them.
 * **No Vigil.exe**: nothing to install. The mod is the whole program.
 
 ## How big it is
