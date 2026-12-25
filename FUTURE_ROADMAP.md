@@ -129,6 +129,9 @@ Tried in a world of our own on 2026-12-24 against a cheat client that hides itse
 made only a little smaller (a fifth or less), a delayed push of one that is not hit again soon, hits less than a quarter of a second into the past, a single
 held-back moment, and a sword that is blocked with a key by hand. A check for these would accuse the wrong people.
 
+Since 1.21.11 also: software that charges and sets off a respawn anchor, and software that hits an end crystal as soon as it is there. Their keys come at the
+same times as those of a practised hand: the glowstone is in the hand for 2 to 4 ticks with software and for 2 to 5 by hand.
+
 ## 6. No text is cut off
 
 In many places a text that does not fit ends in "…", and nothing shows the rest: no tooltip, no second line. Everywhere, one of these:
