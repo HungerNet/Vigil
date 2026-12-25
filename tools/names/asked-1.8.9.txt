@@ -23,8 +23,22 @@ net/minecraft/entity/Entity
 net/minecraft/entity/EntityLivingBase
 net/minecraft/entity/SharedMonsterAttributes
 net/minecraft/entity/ai/attributes/IAttributeInstance
+net/minecraft/entity/item/EntityEnderCrystal
+net/minecraft/entity/item/EntityEnderEye
+net/minecraft/entity/item/EntityEnderPearl
+net/minecraft/entity/item/EntityExpBottle
+net/minecraft/entity/item/EntityFireworkRocket
+net/minecraft/entity/item/EntityTNTPrimed
 net/minecraft/entity/player/EntityPlayer
 net/minecraft/entity/player/InventoryPlayer
+net/minecraft/entity/projectile/EntityArrow
+net/minecraft/entity/projectile/EntityEgg
+net/minecraft/entity/projectile/EntityFishHook
+net/minecraft/entity/projectile/EntityLargeFireball
+net/minecraft/entity/projectile/EntityPotion
+net/minecraft/entity/projectile/EntitySmallFireball
+net/minecraft/entity/projectile/EntitySnowball
+net/minecraft/entity/projectile/EntityWitherSkull
 net/minecraft/inventory/Container
 net/minecraft/inventory/ContainerChest
 net/minecraft/inventory/IInventory
@@ -83,6 +97,7 @@ getDisplayName ()Ljava/lang/String;
 getDisplayName ()Lnet/minecraft/util/IChatComponent;
 getEntityAttribute (Lnet/minecraft/entity/ai/attributes/IAttribute;)Lnet/minecraft/entity/ai/attributes/IAttributeInstance;
 getEntityBoundingBox ()Lnet/minecraft/util/AxisAlignedBB;
+getEquipmentInSlot (I)Lnet/minecraft/item/ItemStack;
 getFormattedText ()Ljava/lang/String;
 getGameProfile ()Lcom/mojang/authlib/GameProfile;
 getGlTextureId ()I
@@ -143,13 +158,13 @@ isBlocking ()Z
 isBurning ()Z
 isDead Z
 isEmpty ()Z
-isOpaqueCube ()Z
 isInLava ()Z
 isInWater ()Z
 isInWeb Z
 isInvisible ()Z
 isInvisibleToPlayer (Lnet/minecraft/entity/player/EntityPlayer;)Z
 isOnLadder ()Z
+isOpaqueCube ()Z
 isRiding ()Z
 isSneaking ()Z
 isSprinting ()Z

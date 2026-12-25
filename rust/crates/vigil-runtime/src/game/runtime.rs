@@ -58,7 +58,7 @@ use vigil_app::host::{
     EngineInfo, FaceTexture, HostState, InterfaceInfo, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
 };
 use vigil_detection::rules::{Combat, Game, Rules};
-use vigil_formats::trace::{GameContext, More, TraceHeader, WorldFrame};
+use vigil_formats::trace::{GameContext, TraceHeader, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 use vigil_services::service::{Config, FetchResult};
 
@@ -102,6 +102,7 @@ pub struct Core {
     trace: TraceWriter,
     last_trace_path: String,
     extras: Extras,
+    extras_1_8_9: super::extras::Extras,
     copy: CopyToSend,
     pending_world_change: bool,
     sampler: Players,
@@ -216,6 +217,7 @@ impl Core {
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
             extras: Extras::new(find_class),
+            extras_1_8_9: super::extras::Extras::default(),
             copy: CopyToSend::default(),
             pending_world_change: false,
             sampler: Players::default(),
@@ -344,6 +346,7 @@ impl Core {
         logf(b"runtime", format!("trace recording started: {path}"));
         self.last_trace_path = path;
         self.extras.begin();
+        self.extras_1_8_9.begin();
         true
     }
 
@@ -1014,7 +1017,11 @@ impl Runtime {
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
             if c.trace.active() {
-                let more = if crate::names::is_modern() { c.extras.read(env, mc, &frame) } else { More::default() };
+                let more = if crate::names::is_modern() {
+                    c.extras.read(env, mc, &frame)
+                } else {
+                    c.extras_1_8_9.read(env, mc, &frame)
+                };
                 c.trace.write(&frame, &bodies, &more);
                 if !c.trace.active() {
                     logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));

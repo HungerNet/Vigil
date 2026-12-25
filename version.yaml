@@ -14,7 +14,7 @@ description: |
   **Help improve the checks**
   - Status has "Record this session" at the top, for up to 45 minutes
   - "Make a copy to send" makes a small zip file of it without names and chat. Vigil sends nothing itself: attach it to an [issue](https://github.com/HungerNet/Vigil/issues) and say who cheated
-  - From 1.21.11 on a recording also holds armor, items and whatever flies about, so that new checks can be made with it
+  - Recordings also hold armor, items and whatever flies about, so that new checks can be made with them
 
   **Take one of these files**
   - **Vigil Inject** for Windows: `Vigil-1.0-dev.59.exe`
