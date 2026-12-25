@@ -1,6 +1,7 @@
 //! `checks/bhop.cpp` — airborne-segment physics.
 
 use super::prelude::*;
+use crate::rules::Game;
 
 #[derive(Default)]
 struct BHopState {
@@ -37,6 +38,11 @@ pub fn make() -> Check {
 fn axis_stopped(a0: f64, a1: f64) -> bool {
     a0.abs() > 0.08 && a1.abs() < 0.012
 }
+
+/// How high a jump is after two ticks, and a little (blocks).
+const AFTER_TWO_TICKS: f64 = 0.8;
+/// Longer than this between two positions of somebody on the move is a pause (ticks).
+const SILENT: i32 = 3;
 
 impl CheckImpl for BHop {
     fn create_state(&self) -> Box<dyn Any> {
@@ -139,7 +145,18 @@ impl CheckImpl for BHop {
         // 1) Short air time on flat ground.
         let flat = (seg.land_y - seg.takeoff_y).abs() < 0.1;
         let max_air = cfg.i(self.max_air);
-        if flat && !seg.ceiling_at_takeoff && seg.jump_boost < 0 && seg.air_ticks <= max_air && seg.air_ticks >= 2 {
+        // The connection swallowed how the jump began, and so it looks shorter than it was: nobody is that high after a tick or two, or
+        // nothing came for a while and then they were falling already.
+        let missed = seg.first_seen > AFTER_TWO_TICKS
+            || seg.silent_before > SILENT && seg.first_seen > seg.apex_y - seg.takeoff_y - 0.001;
+        let late = ctx.game() != Game::V1_8_9 && missed;
+        if flat
+            && !late
+            && !seg.ceiling_at_takeoff
+            && seg.jump_boost < 0
+            && seg.air_ticks <= max_air
+            && seg.air_ticks >= 2
+        {
             let sev = cpp::clamp((f64::from(max_air) + 1.0 - f64::from(seg.air_ticks)) / 4.0, 0.35, 1.0) as f32;
             ctx.emit(
                 t,

@@ -24,6 +24,10 @@ pub struct AirSegment {
     pub start_doubt: f64,
     pub end_doubt: f64,
     pub max_gap: i32,
+    /// How high above the ground they were when they were first seen in the air.
+    pub first_seen: f64,
+    /// For how many ticks before that nothing had come from them.
+    pub silent_before: i32,
     pub ground_ticks_before: i32,
     pub jumped: bool,
     pub clean: bool,
@@ -48,6 +52,8 @@ impl Default for AirSegment {
             start_doubt: 1.0,
             end_doubt: 1.0,
             max_gap: 0,
+            first_seen: 0.0,
+            silent_before: 0,
             ground_ticks_before: 0,
             jumped: false,
             clean: true,
@@ -620,6 +626,8 @@ impl PlayerTrack {
                 takeoff_tick: tick - 1,
                 takeoff_y: touched.unwrap_or(pp.y),
                 apex_y: cpp::max(pp.y, fp.y),
+                first_seen: fp.y - touched.unwrap_or(pp.y),
+                silent_before: (tick - self.update_tick_at(1)) as i32,
                 ground_ticks_before: self.ground_ticks,
                 jumped: touched.is_some() || fp.y > pp.y + 0.1,
                 ceiling_at_takeoff: mc::is_solidish(prev_above),

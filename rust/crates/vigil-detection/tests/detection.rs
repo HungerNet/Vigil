@@ -318,6 +318,43 @@ fn cheat_bhop_lowhop() {
     x.finish();
 }
 
+/// Ten jumps in running on flat ground of which others see nothing before the tick `from`; how often that looks too short. (The first, right after they
+/// appeared, does not count.)
+fn jumps_seen_from(game: Game, from: usize, heights: &[f64]) -> i32 {
+    let mut w = World::with(Engine::of(game));
+    w.engine.set_rules(Rules { game, ..Rules::default() });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Jumper"));
+    for n in 0..10 {
+        for t in 0..40 {
+            if t >= from {
+                let height = heights.get(t).copied().unwrap_or(0.0);
+                w[who].set_pos(v3(f64::from(n * 40 + t as i32) * 0.2, 64.0 + height, 0.0));
+                w[who].f.on_ground = height == 0.0;
+            }
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "bhop", "short_air")
+}
+
+#[test]
+fn a_jump_that_was_seen_late() {
+    let jump = [0.0, 0.42, 0.7532, 1.0013, 1.1661, 1.2492, 1.2522, 1.1768, 1.0244, 0.7967, 0.4952, 0.1213];
+    let low = [0.0, 0.25, 0.42, 0.51, 0.51, 0.43, 0.27, 0.05];
+    let pulled_down = [0.0, 0.42, 0.3, 0.1];
+    for game in [Game::V1_21_11, Game::V26_4_1] {
+        for from in 0..10 {
+            assert_eq!(jumps_seen_from(game, from, &jump), 0, "{from}");
+        }
+        for from in 0..3 {
+            assert_eq!(jumps_seen_from(game, from, &low), 9, "a low hop is short however it is seen");
+        }
+        assert_eq!(jumps_seen_from(game, 0, &pulled_down), 9);
+    }
+    assert!(jumps_seen_from(Game::V1_8_9, 5, &jump) > 0, "1.8.9 judges as it always did");
+}
+
 #[test]
 fn air_strafe() {
     let mut x = Expect::new("air strafe");
