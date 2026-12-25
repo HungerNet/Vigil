@@ -1,27 +1,26 @@
 run: true
-version: '1.0-dev.55'
+version: '1.0-dev.56'
 description: |
-  **Checks tried against a real cheat client**
-  - Vigil watched a cheat client that hides itself, in worlds of our own, in Minecraft 1.8.9 and 1.21.11. What these checks find now, they were seen to find there; honest play beside it, on a usual connection, brought no alert
-  - Its mildest settings look like honest play and stay unnoticed on purpose
+  **A second try at what a cheat client hides**
+  - Everything below was seen in worlds of our own against the real client. Honest play beside it, and the recorded matches, brought up nothing new
+  - **Velocity**: a push of only half its size is found now, in 1.8.9 and in newer versions
+  - **AutoBlock** in 1.8.9: a sword that is held up for exactly as long, block after block
+  - **FakeLag**: somebody who is cut off for seconds in fight after fight, but never elsewhere; who is silent for seconds and yet knew of the hits meanwhile; and whom every hit pushes much later than their ping
+  - **LegitScaff** needs fewer blocks to be sure
 
-  **New in Minecraft 1.8.9**
-  - **FakeLag**: movements that are held back in fights only, long silences one right after another, pushes that begin late again and again, and hits on where somebody was a moment ago
-  - **SafeWalk**: stops at the very edge of a block without sneaking, again and again
-  - **Nuker**: breaks blocks without looking at them, or through others
-  - **Velocity** also sees a push that begins as it should and is gone a moment later
-  - **AutoBlock** also sees a sword that goes up right before each hit
-  - **LegitScaff** also sees somebody who always sneaks in the same narrow strip past the edge
+  **In 1.21.11 and later, on trial**
+  - **CrystalAura**: turns to one crystal after the other and aims at exactly the same height of each; or blows them up as evenly as a machine
+  - **AutoTotem**, **ShieldBreaker**, and stun slams and shield drains of **AutoMace** speak sooner when it is the same tick every time
 
-  **New in 1.21.11 and later, on trial**
-  - All of the above, and **ShieldBreaker**: an axe that is in the hand only while it takes a shield down
-  - **AutoMace** also sees a mace or a lunging spear that is in the hand for one blow only, blow after blow
-  - **AutoTotem** also sees totems that come after the same time again and again, however long that is
+  **Fairer to honest players**
+  - **Velocity** in newer versions knows how much of a push netherite armor takes away. In full netherite, honest players brought up evidence before; now they do not
 
-  **Fairer to bad connections**
-  - Late pushes and blocks broken unseen are told from a connection that holds everything up. In 85 minutes of honest play over very bad connections, in a newer version, nobody got an alert
-  - **Velocity** in 1.8.9 waits for a push that arrives late, as it already does in newer versions. In simulated fights over lines that break off, honest players bring up 2 alerts instead of 35, and whoever cancels pushes is found as before
+  **The menu**
+  - In narrow windows the text is only as large as the columns have room for, and filters and reasons go on in a second row instead of being cut off
+
+  **What stays unnoticed on purpose**
+  - Blocking with a key by hand, and a connection that is held back evenly, look exactly like honest play
 
   **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.55.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.55.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject**, `Vigil-1.0-dev.56.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.56.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

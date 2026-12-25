@@ -78,7 +78,7 @@ how evenly it happens.
 | Blatant | Fly, Jesus, Spider (**one check since 1.0-dev.53**, on trial); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
 | | FastEat, FastBow | done before the item's time is over. A modern server counts that time by itself, so this only works on a server that is a 1.8 | Low |
 | Totems | AutoTotem (**since 1.0-dev.53**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
-| Crystals | Crystal Aura (**since 1.0-dev.53**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them | Low |
+| Crystals | Crystal Aura (**since 1.0-dev.53**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them. Since 1.0-dev.56 also: turns to one crystal after the other and looks at exactly the same height of each; or each one is gone after the same time, and the next follows as evenly | Low |
 | | Anchor Aura | the same with respawn anchors | Medium |
 | Mace | AutoMace (**since 1.0-dev.53**, on trial) | changes to the mace in the tick of the hit and back, at every fall. Since 1.0-dev.55 also: what was held before the mace or a lunging spear is back in the hand within three ticks, blow after blow | Medium |
 | | — Stun Slam (**since 1.0-dev.54**, part of AutoMace, on trial) | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
@@ -105,8 +105,10 @@ FakeLag counts how often somebody on the move stands still and is then where the
 after it, because a connection changes in the course of a match, and speaks from the second fight on that stands out, or when the last fights together do. In ten minutes of recorded play on Hypixel it happened three times, never
 near an opponent; that is little, so it is on trial like the rest.
 CrystalAura takes the server's word for who hurt whom with an explosion, and finds the one crystal near them that went away with it. It compares that
-crystal with where they looked, and with their latency at its best in the last minutes: nobody hits what they have not been shown yet. How evenly somebody
-places and breaks is left out, because fast clicking comes close to it. It says nothing where nobody was hurt, or where two crystals went away at once.
+crystal with where they looked, and with their latency at its best in the last minutes: nobody hits what they have not been shown yet. Since 1.0-dev.56 it
+also looks at the height they aim at. In matches with honest players, a hand that turned by 20° or more was as high as before once in eleven times; software
+was so 57 times in 57. How evenly somebody places and breaks says something only over a long row, because fast clicking comes close to it. It says nothing
+where nobody was hurt, or where two crystals went away at once.
 Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
 
 Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.
@@ -117,10 +119,10 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 |---|---|---|
 | Criticals (**since 1.0-dev.53**, for newer versions, on trial) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
 | Breaking beds through blocks (**Nuker, since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
-| Blink, FakeLag (**since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the position stands still and then jumps, always in fights and never elsewhere; long silences one right after another, all of them about equally long | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
-| KnockbackDelay (**since 1.0-dev.55**, part of FakeLag) | some pushes begin late and others at once, or hits on the ground push later than hits in the air | Medium |
-| Velocity, the push cut short (**since 1.0-dev.55**, part of Velocity) | the push begins as it should and is gone a moment later, hit after hit | Medium |
-| AutoBlock, the block raised just in time (**since 1.0-dev.55**, part of AutoBlock) | the sword goes up right before the hit arrives, and down after it, every time | Medium |
+| Blink, FakeLag (**since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the position stands still and then jumps, always in fights and never elsewhere; long silences one right after another, all of them about equally long. Since 1.0-dev.56 also: cut off for seconds in fight after fight and never elsewhere, and a silence after which the hits meanwhile push them no more | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
+| KnockbackDelay (**since 1.0-dev.55**, part of FakeLag) | some pushes begin late and others at once, or hits on the ground push later than hits in the air. Since 1.0-dev.56 also: every push comes much later than the ping that the server tells | Medium |
+| Velocity, the push cut short (**since 1.0-dev.55**, part of Velocity) | the push begins as it should and is gone a moment later, hit after hit. Since 1.0-dev.56 also a push of half its size | Medium. Netherite armor takes up to 40 % off a push by itself, and is reckoned with |
+| AutoBlock, the block raised just in time (**since 1.0-dev.55**, part of AutoBlock) | the sword goes up right before the hit arrives, and down after it, every time. Since 1.0-dev.56 also: it is up for exactly as long, block after block | Medium |
 | SafeWalk (**since 1.0-dev.55**) | walks to the very edge and stops there without sneaking, again and again | Medium |
 | Backtrack (**since 1.0-dev.55**, part of FakeLag) | hits on where the opponent was, more often than the connection explains | **High**: below a quarter of a second it looks like any other connection, and stays unnoticed |
 | AimAssist | as above | **High**. Evidence only |
@@ -130,6 +132,9 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 Tried in a world of our own on 2026-12-24 against a cheat client that hides itself, and left out, because honest players look the same: a push that is
 made only a little smaller (a fifth or less), a delayed push of one that is not hit again soon, hits less than a quarter of a second into the past, a single
 held-back moment, and a sword that is blocked with a key by hand. A check for these would accuse the wrong people.
+
+Tried once more on 2026-12-25, with the strongest settings: a connection that is held back evenly is a slow connection, whoever slows it down. In 1.21.11 the
+client's FakeLag stops for a fifth of a second two to five times in 1000 ticks; honest players in recorded matches did so two to ten times.
 
 Since 1.21.11 also: software that charges and sets off a respawn anchor, and software that hits an end crystal as soon as it is there. Their keys come at the
 same times as those of a practised hand: the glowstone is in the hand for 2 to 4 ticks with software and for 2 to 5 by hand.
