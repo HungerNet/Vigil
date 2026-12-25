@@ -31,6 +31,7 @@ addresses lead nowhere.
 | `get.py` | Downloads the game and its Java from Mojang (and Fabric's loader, or NeoForge or Forge with its own installer), each file checked against its publisher's SHA-1 |
 | `play.py` | The script, and what must come of it |
 | `driver/Driver.java` | Runs inside each client and follows orders: presses keys, moves the mouse, plays the bots |
+| `driver/Relay.java` | Stands between the second client and the server, and makes its connection a bad one |
 | `driver/Names.java` | Calls the game by Mojang's names, whatever names it has |
 | `windows.py` | Windows, pictures of them, and the memory limit |
 

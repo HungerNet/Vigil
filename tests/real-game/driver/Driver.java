@@ -511,6 +511,8 @@ public final class Driver {
                 say("published: " + Names.call(server(), "isPublished"));
             }
             case "join" -> join(Integer.parseInt(w[1]));
+            case "relay" -> Relay.open(Integer.parseInt(w[1].split(" ")[0]), Integer.parseInt(w[1].split(" ")[1]));
+            case "connection" -> Relay.set(w.length > 1 ? w[1] : "");
             case "command" -> command(w[1]);
             case "press" -> onClient(() -> key(w[1], true));
             case "release" -> onClient(() -> key(w[1], false));

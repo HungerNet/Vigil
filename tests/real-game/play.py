@@ -14,7 +14,8 @@ the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
   menu     /vigil opens the menu, Escape closes it
   shop     Fast Buy: a left click in a chest that looks like the shop's Quick Buy page buys, in another chest it is the game's
   honest   the ways an honest player moves, fights and builds give no evidence, but for a single piece of a check now and then: the
-           clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection
+           clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection.
+           Then the same with a bad connection: far away, wavering, breaking off
   cheats   each check finds its cheat, and alerts appear in the chat
   long     (--long MINUTES, instead of honest and cheats; Windows) the same minute of play again and again: neither the memory outside of Java
            nor what Vigil holds of Java's objects grows, beside a game without Vigil
@@ -182,7 +183,9 @@ class Play:
             "scoreboard objectives setdisplay sidebar side", "scoreboard players set a side 3",
             'scoreboard players display name a side {"text":"Red: 3"}', "time set day", "gamerule advance_time false",
             "gamerule send_command_feedback false", "difficulty peaceful")
-        self.two.order(f"join {PORT}")
+        # (The second player's connection goes through a relay, which can make it a bad one.)
+        self.two.order(f"relay {PORT + 1} {PORT}")
+        self.two.order(f"join {PORT + 1}")
         self.two.order("playing", 60)
         self.commands(
             "gamemode survival @a", *PROTECTION,
@@ -431,6 +434,29 @@ class Play:
             for step in after:
                 self.step(step)
             time.sleep(0.5)
+            self.report(name, answer, None)
+
+    def connections(self, only: list[str]) -> None:
+        """An honest player with a bad connection: in a fight in which both are hit, and on the run."""
+        for name, delays in [
+            ("far away", "steady=125"),
+            ("a wavering connection", "steady=20 jitter=150"),
+            ("a very bad connection", "steady=20 jitter=400"),
+            ("a connection that breaks off", "steady=20 stall=600:3000"),
+            ("a connection that fills up", "steady=20 wave=500:4000"),
+        ]:
+            if only and name not in only:
+                continue
+            self.two.order("connection " + delays)
+            self.place(3)
+            self.journal()
+            self.one.send("bot legit 8 seed=1")
+            answer = self.two.ask("bot legit 8 seed=6", "bot", 60)
+            self.one.wait_for("done: bot", 30)
+            self.place(8, 14)
+            self.two.ask("bot free 8 turn=1.6 hold=up,sprint pulse=jump:24:48", "bot", 60)
+            self.two.order("connection ")
+            time.sleep(1.5)
             self.report(name, answer, None)
 
     def totems(self, name: str, times: int, wait: float, wanted: str | None) -> None:
@@ -735,7 +761,7 @@ def main() -> int:
     ap.add_argument("--java", help="the one that get.py brought, or the one on the path")
     ap.add_argument("--javac", default="javac", help="of Java 21 or later, not later than the one that runs the game")
     ap.add_argument("--title", help="with --exe: what the game's window is called when Vigil.exe looks for it")
-    ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
+    ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play and the connections, only these; no cheats")
     ap.add_argument("--game-draws", action="store_true", help="1.21.11 and later: the game draws Vigil's picture, also where it has OpenGL")
     ap.add_argument("--game-input", action="store_true", help="1.21.11 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
     ap.add_argument("--long", type=float, metavar="MINUTES", help="whether the memory grows, instead of the honest ways to play and the cheats")
@@ -821,6 +847,7 @@ def main() -> int:
             play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd" + Path(args.javac).suffix))
         else:
             play.honest(args.only)
+            play.connections(args.only)
             if not args.only:
                 play.cheats()
         play.end(None if args.long else args.harness.resolve())
