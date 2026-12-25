@@ -19,9 +19,28 @@ struct Pending {
     ping: i32,
 }
 
+/// What was seen of the push of a hit, and the least that it must be.
+#[derive(Clone)]
+struct Seen {
+    rise: f64,
+    push: f64,
+    expected: f64,
+    observed: i32,
+    quality: f32,
+    min_rise: f64,
+    min_push: f64,
+    /// It should have lifted them, and moved them away.
+    lifts: bool,
+    moves: bool,
+}
+
 #[derive(Default)]
 struct VelocityState {
     pending: Vec<Pending>,
+    /// Newer than 1.8.9: hits that moved them too little, as long as the push can still come.
+    held: VecDeque<(Pending, Seen)>,
+    /// How long after a hit they were lifted, the last times (ticks).
+    answers: VecDeque<Tick>,
 }
 
 const UNKNOWN_PING_DELAY: i32 = 6;
@@ -30,6 +49,17 @@ const MAX_DELAY: i32 = 12;
 /// push, so half of it is much.
 const USUAL_RISE: f64 = 0.4;
 const USUAL_PUSH: f64 = 0.5;
+/// So long after a hit the push must have arrived (ticks): a connection of about half a second.
+const ARRIVES: Tick = 14;
+/// Newer than 1.8.9: so long a push can take to be seen on a bad connection, which holds back both ways (ticks).
+const LATEST: Tick = 30;
+/// So many of the last pushes are remembered.
+const ANSWERS: usize = 9;
+/// A push that comes later than it should lifts them so far (blocks) and turns them so much (blocks a tick).
+const LATE_LIFT: f64 = 0.2;
+const LATE_TURN: f64 = 0.1;
+/// So long after the first step up the server can still take somebody to be in the air who has landed, and then it does not lift them (ticks).
+const HOP: Tick = 8;
 
 fn response_delay(ping_ms: i32) -> i32 {
     if ping_ms < 0 {
@@ -170,10 +200,27 @@ impl CheckImpl for Velocity {
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<VelocityState>(s);
+        let now = ctx.tick();
+        if ctx.game() != Game::V1_8_9
+            && t.position_updated()
+            && t.back(1).on_ground
+            && t.cur().pos[1] - t.back(1).pos[1] > LATE_LIFT
+            && let Some(late) = after_a_hit(t, 0)
+        {
+            st.answers.push_back(late);
+            while st.answers.len() > ANSWERS {
+                st.answers.pop_front();
+            }
+        }
+        while st.held.front().is_some_and(|x| now - x.0.hit_tick >= LATEST) {
+            let Some((p, seen)) = st.held.pop_front() else { break };
+            if !came_late(t, &p, &st.answers) {
+                self.accuse(ctx, t, &p, &seen);
+            }
+        }
         if st.pending.is_empty() {
             return;
         }
-        let now = ctx.tick();
         let window = ctx.config().i(self.eval_ticks);
         let mut i = 0;
         while i < st.pending.len() {
@@ -183,23 +230,77 @@ impl CheckImpl for Velocity {
                 continue;
             }
             let p = st.pending.remove(i);
-            self.evaluate(ctx, t, &p);
+            let Some(seen) = self.evaluate(ctx, t, &p) else { continue };
+            if ctx.game() == Game::V1_8_9 {
+                self.accuse(ctx, t, &p, &seen);
+            } else {
+                st.held.push_back((p, seen));
+            }
         }
     }
 }
 
+/// Whether they had just been in the air when they were hit: the server can still take them to be there.
+fn hopped(game: Game, t: &PlayerTrack, hit: Tick) -> bool {
+    game != Game::V1_8_9
+        && t.air_segments().iter().any(|air| (hit - HOP..=hit).contains(&air.takeoff_tick) && air.takeoff_tick < hit)
+}
+
+/// Whether somebody's hurt began in frame `k`.
+fn hurt_in(t: &PlayerTrack, k: i32) -> bool {
+    t.has(k + 1) && t.back(k).hurt_time > t.back(k + 1).hurt_time
+}
+
+/// Every step of theirs, the oldest first: when it arrived, how far it led and how many ticks it took.
+fn steps(t: &PlayerTrack) -> Vec<(i32, Vec3, f64)> {
+    let arrived = |k: i32| t.update_tick_at(k) == t.tick_at(k) && t.update_tick_at(k + 1) != t.tick_at(k);
+    let took = |k: i32| (t.update_tick_at(k) - t.update_tick_at(k + 1)).max(1) as f64;
+    let way = |k: i32| pos(t.back(k)) - pos(t.back(k + 1));
+    (0..t.size() - 1).rev().filter(|&k| arrived(k)).map(|k| (k, way(k), took(k))).collect()
+}
+
+/// How long after the last hit before it somebody was lifted (ticks) who is seen to be lifted in frame `k`.
+fn after_a_hit(t: &PlayerTrack, k: i32) -> Option<Tick> {
+    let hurt = (k..t.size() - 1).find(|&h| hurt_in(t, h))?;
+    Some(t.tick_at(k) - t.tick_at(hurt)).filter(|&late| late <= ARRIVES)
+}
+
+/// Whether the push of a hit was seen after all, later than it should. Where most pushes come just as long after a hit, one that comes as long
+/// after another hit is that one's.
+fn came_late(t: &PlayerTrack, p: &Pending, answers: &VecDeque<Tick>) -> bool {
+    let mut usual: Vec<Tick> = answers.iter().copied().collect();
+    usual.sort_unstable();
+    let middle = usual.get(usual.len() / 2).copied().unwrap_or(0);
+    let like_it = |late: Tick| (late - middle).abs() <= 1;
+    let steady = usual.len() >= 3 && usual.iter().filter(|&&x| like_it(x)).count() * 3 >= usual.len() * 2;
+    steps(t).windows(2).any(|w| {
+        let (before, (k, way, _)) = (w[0], w[1]);
+        let along = |x: (i32, Vec3, f64)| x.1.dot(&p.dir) / x.2;
+        // (Its first step can hold a tick from before it, and then it is the second that turns them more.)
+        let anothers = || {
+            after_a_hit(t, k)
+                .is_some_and(|late| t.tick_at(k) - late > p.hit_tick + 1 && (like_it(late) || like_it(late - 2)))
+        };
+        t.tick_at(k) > p.hit_tick
+            && way.y > LATE_LIFT
+            && along(w[1]) - along(before) > LATE_TURN
+            && !(steady && anothers())
+    })
+}
+
 impl Velocity {
-    fn evaluate(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, p: &Pending) {
+    /// What a hit did to them, where that was too little.
+    fn evaluate(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, p: &Pending) -> Option<Seen> {
         let cfg = ctx.config();
         let now = ctx.tick();
         let observed = (now - p.hit_tick) as i32;
         let k_hit = if ctx.game() == Game::V1_8_9 { observed } else { t.back_to(ctx.game(), p.hit_tick) };
         if !t.has(k_hit + 1) {
-            return;
+            return None;
         }
         let ex = ctx.exemptions(t);
         if ex.liquid || ex.web || ex.climbing || ex.teleport || ex.riding || ex.stall {
-            return;
+            return None;
         }
 
         // Data from after the earliest possible response, without a lag gap.
@@ -218,7 +319,8 @@ impl Velocity {
         // from where they turned round. (The C++ engine measured from the hit.)
         let turns = ctx.careful();
         let mut nearest = 0.0;
-        let mut k = k_hit - 1;
+        // (Newer than 1.8.9: the tick of the hit itself, too.)
+        let mut k = if ctx.game() == Game::V1_8_9 { k_hit - 1 } else { k_hit };
         while k >= 0 {
             let bp = pos(t.back(k));
             max_rise = cpp::max(max_rise, bp.y - p.pos0.y);
@@ -231,7 +333,6 @@ impl Velocity {
         }
         let expected =
             expected_push(ctx.game(), p.pre_velocity.dot(&p.dir), p.sprint_hit, cpp::clamp(observed - p.delay, 1, 6));
-        let ping_text = if p.ping >= 0 { fmt!("%d ms", p.ping) } else { text("unknown") };
 
         if ctx.debug_enabled() {
             let line = fmt!(
@@ -250,7 +351,7 @@ impl Velocity {
             ctx.debug(t, line);
         }
         if late_updates < 2 || gap > 5 || quality < 0.4 {
-            return;
+            return None;
         }
 
         // Where a hit usually does less to the others as well, it is the server's doing, and less is asked of this player too.
@@ -262,7 +363,22 @@ impl Velocity {
                 min_push *= cpp::clamp(usual.push / USUAL_PUSH, 0.0, 1.0);
             }
         }
-        if !p.ceiling && cpp::max(0.0, max_rise) < min_rise {
+        // A wall in the push direction (or either neighbouring direction) stops the push.
+        let oct = octant_of(p.dir.x, p.dir.z);
+        let blocking = ((1u32 << oct) | (1u32 << ((oct + 1) & 7)) | (1u32 << ((oct + 7) & 7))) as u8;
+        let lifts = !p.ceiling && cpp::max(0.0, max_rise) < min_rise && !hopped(ctx.game(), t, p.hit_tick);
+        let moves = (p.walls & blocking) == 0
+            && p.dir.horizontal_length() > 0.5
+            && expected >= 0.3
+            && cpp::max(0.0, push) < min_push;
+        let seen = Seen { rise: max_rise, push, expected, observed, quality, min_rise, min_push, lifts, moves };
+        (lifts || moves).then_some(seen)
+    }
+
+    fn accuse(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, p: &Pending, seen: &Seen) {
+        let &Seen { rise: max_rise, push, expected, observed, quality, min_rise, min_push, lifts, moves } = seen;
+        let ping_text = if p.ping >= 0 { fmt!("%d ms", p.ping) } else { text("unknown") };
+        if lifts {
             let sev = cpp::clamp(1.0 - cpp::max(0.0, max_rise) / min_rise * 0.6, 0.4, 1.0) as f32
                 * (0.6f32 + 0.4f32 * quality);
             ctx.emit(
@@ -287,14 +403,7 @@ impl Velocity {
                 p.attacker.clone(),
             );
         }
-        // A wall in the push direction (or either neighbouring direction) stops the push.
-        let oct = octant_of(p.dir.x, p.dir.z);
-        let blocking = ((1u32 << oct) | (1u32 << ((oct + 1) & 7)) | (1u32 << ((oct + 7) & 7))) as u8;
-        if (p.walls & blocking) == 0
-            && p.dir.horizontal_length() > 0.5
-            && expected >= 0.3
-            && cpp::max(0.0, push) < min_push
-        {
+        if moves {
             let sev = cpp::clamp(1.0 - cpp::max(0.0, push) / expected, 0.35, 1.0) as f32 * (0.6f32 + 0.4f32 * quality);
             ctx.emit(
                 t,
