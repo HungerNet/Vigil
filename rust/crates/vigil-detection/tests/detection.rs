@@ -819,6 +819,11 @@ fn autototem() {
     assert_eq!(totems(&[6, 9, 7, 14, 8, 6], 0, 1.0, true), 0);
     assert_eq!(totems(&[7, 1, 9, 6, 2, 8], 0, 1.0, true), 0);
     assert_eq!(totems(&[9, 8, 10, 9, 8, 9], 140, 1.0, true), 0);
+    // Slow enough for a person, but always after the same time.
+    let alike = [12, 12, 12, 15, 12, 12, 17, 12, 12, 17, 12, 12, 12, 12];
+    assert!(totems(&alike, 100, 1.0, true) >= 3);
+    assert_eq!(totems(&[12, 15, 11, 14, 12, 18, 13, 12, 16, 11, 12, 14, 13, 12], 100, 1.0, true), 0);
+    assert_eq!(totems(&[12, 12, 13, 12, 14, 12], 100, 1.0, true), 0, "too few of them");
     // A totem that is only put away and taken again saved nobody.
     assert_eq!(totems(&[1; 6], 0, 1.0, false), 0, "not hurt");
     assert_eq!(totems(&[1; 6], 0, 18.0, true), 0, "in good health");

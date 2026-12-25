@@ -17,6 +17,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("velocity", "horizontal") => "Is not pushed back when hit",
         ("autoblock", "swing_block") => "Attacks without lowering the sword",
         ("autototem", "refill") => "Has the next totem in hand at once",
+        ("autototem", "alike") => "Takes totems always after the same time",
         ("nuker", "elsewhere") => "Breaks blocks without looking at them",
         ("nuker", "through") => "Breaks blocks through others",
         ("fakelag", "fights") => "Lags only in fights",
@@ -71,7 +72,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 46);
+        assert_eq!(n, 47);
         assert_eq!(what("reach", "none"), None);
     }
 }
