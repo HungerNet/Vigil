@@ -34,6 +34,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("criticals", "flat") => "Critical hits without jumping",
         ("crystalaura", "elsewhere") => "Blows up crystals without looking at them",
         ("crystalaura", "early") => "Blows up crystals before seeing them",
+        ("shieldbreaker", "swap") => "Holds the axe only for the shield",
         ("automace", "swap") => "Holds the mace only for the hit",
         ("automace", "stun") => "Hits with the mace right after the axe",
         ("fly", "hover") => "Stays in the air without falling",
@@ -72,7 +73,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 47);
+        assert_eq!(n, 48);
         assert_eq!(what("reach", "none"), None);
     }
 }

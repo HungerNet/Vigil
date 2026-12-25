@@ -21,9 +21,9 @@ const NEAR: f64 = 6.0;
 const AT_ONCE: Tick = 1;
 /// What it counts when a weapon was in the hand for 1, 2, 3 or 4 ticks and the same thing as before is back in it. (Vape v4 holds a mace for 2
 /// to 4 and a spear for 1 or 2; a practiced player held a mace for 5 to 12, and for less than 4 at 3 of 52 hits.)
-const QUICK: [f64; 4] = [2.0, 1.0, 0.6, -0.5];
+pub(super) const QUICK: [f64; 4] = [2.0, 1.0, 0.6, -0.5];
 /// What it takes away when that lasted longer. Fast hands manage a quick one now and then, but not one after the other.
-const BY_HAND: f64 = 2.5;
+pub(super) const BY_HAND: f64 = 2.5;
 /// Somebody who keeps the weapon for longer than this (ticks) fights with it.
 const KEPT: Tick = 20;
 /// Changes of the hand that are told of.
@@ -79,12 +79,31 @@ fn shown(t: &PlayerTrack, hit: Tick) -> Option<i32> {
     Some(1 + more(-1) + more(1))
 }
 
+/// Whether `down` is the first tick without the shield, which was up against this attacker's axe.
+pub(super) fn shield_down(attacker: &PlayerTrack, victim: &PlayerTrack, down: Tick) -> bool {
+    took_down(attacker, victim, down).is_some()
+}
+
 /// How long after `down`, the first tick without the shield, the mace of the one whose axe took it down hurt the victim. None when there was no
 /// shield against this attacker, when it was not their axe, when nothing followed, or when the ticks from there to the hit were not all seen.
 ///
 /// The game tells nobody of that hit: the blocked one begins the victim's half second of protection, in which a harder blow hurts without the
 /// news of a hit. What everybody sees is the shield, what is in the hands, and the victim's health.
 fn after_axe(attacker: &PlayerTrack, victim: &PlayerTrack, down: Tick) -> Option<Tick> {
+    took_down(attacker, victim, down)?;
+    let seen = |t: &PlayerTrack, tick: Tick| t.exactly_at(tick);
+    let holds = |what: i32, tick: Tick| seen(attacker, tick).is_some_and(|k| attacker.back(k).held_item == what);
+    let health = |tick: Tick| seen(victim, tick).map(|k| victim.back(k).health).filter(|h| *h >= 0.0);
+    for after in 0..PROTECTED {
+        let tick = down + after;
+        if health(tick)? < health(tick - 1)? {
+            return (tick - 1..=tick + 2).any(|tick| holds(MACE, tick)).then_some(after);
+        }
+    }
+    None
+}
+
+fn took_down(attacker: &PlayerTrack, victim: &PlayerTrack, down: Tick) -> Option<()> {
     let seen = |t: &PlayerTrack, tick: Tick| t.exactly_at(tick);
     let up = |tick: Tick| seen(victim, tick).map(|k| victim.back(k).blocking);
     // (On a slow computer not every tick is seen. None of those before may show them without it.)
@@ -100,17 +119,7 @@ fn after_axe(attacker: &PlayerTrack, victim: &PlayerTrack, down: Tick) -> Option
     let (dx, dz) = (to.pos[0] - from.pos[0], to.pos[2] - from.pos[2]);
     let (away, yaw) = (dx.hypot(dz), f64::from(from.yaw).to_radians());
     // A shield covers what is in front. (Sixty degrees to each side, of ninety: turns are seen late.)
-    if away > NEAR || -yaw.sin() * dx + yaw.cos() * dz < 0.5 * away {
-        return None;
-    }
-    let health = |tick: Tick| seen(victim, tick).map(|k| victim.back(k).health).filter(|h| *h >= 0.0);
-    for after in 0..PROTECTED {
-        let tick = down + after;
-        if health(tick)? < health(tick - 1)? {
-            return (tick - 1..=tick + 2).any(|tick| holds(MACE, tick)).then_some(after);
-        }
-    }
-    None
+    (away <= NEAR && -yaw.sin() * dx + yaw.cos() * dz >= 0.5 * away).then_some(())
 }
 
 impl CheckImpl for AutoMace {

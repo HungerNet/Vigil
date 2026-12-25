@@ -81,6 +81,7 @@ pub fn check_icon(id: &str) -> Icon {
         "autototem" => Icon::Shield,
         "fly" => Icon::TrendUp,
         "automace" => Icon::Bolt,
+        "shieldbreaker" => Icon::Shield,
         "nuker" => Icon::Layers,
         "fakelag" => Icon::Pulse,
         "criticals" => Icon::Spark,

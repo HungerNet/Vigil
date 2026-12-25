@@ -1036,6 +1036,44 @@ fn weapons_that_are_back_at_once() {
     assert_eq!(hands(&[&[(AXE, 1)][..]; 30], true, 332), 0);
 }
 
+/// Somebody with a sword takes another's shield down with an axe, which is in the hand from the tick before on, for so many ticks.
+fn shields(held: &[i32], back: i32, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let (who, other) = (w.add(Sim::new(2, "Breaker")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    w[other].f.yaw = 180.0;
+    for held in held {
+        for t in -60..50 {
+            let (mut a, mut b) = (w[who].f.clone(), w[other].f.clone());
+            a.held_item = match t {
+                _ if t < -1 => 276,
+                _ if t < held - 1 => body::AXE,
+                _ => back,
+            };
+            b.blocking = t < 0;
+            shape(t, &mut a, &mut b);
+            (w[who].f, w[other].f) = (a, b);
+            w.frame();
+        }
+    }
+    w.evidence(who, "shieldbreaker")
+}
+
+#[test]
+fn an_axe_only_for_the_shield() {
+    let same = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
+    // Vape v4: two ticks, every time.
+    assert_eq!(shields(&[2; 12], 276, &same), 3);
+    // A quick hand (played with the times of one): seldom under four.
+    assert_eq!(shields(&[7, 5, 5, 4, 6, 5, 4, 5, 3, 5, 4, 5, 2, 4, 3, 6], 276, &same), 0);
+    // No shield was up, or it was not against them; or a mace followed, which is AutoMace.
+    assert_eq!(shields(&[2; 12], 276, &|_, _, b| b.blocking = false), 0);
+    assert_eq!(shields(&[2; 12], 276, &|_, _, b| b.yaw = 0.0), 0);
+    assert_eq!(shields(&[2; 12], body::MACE, &same), 0);
+}
+
 /// Somebody takes another's shield down with an axe and hurts them with a mace so many ticks later, each time as `after` says. The game says
 /// nothing of that hit; the victim's health falls. `shape` changes what is seen: the ticks since the shield went down, attacker, victim.
 fn stun_slams(after: &[i32], sees_one_in: i64, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
@@ -1303,7 +1341,20 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
     assert_eq!((&played[..11], &played[11..]), (&old[..], &["fakelag", "nuker", "safewalk"][..]));
     assert_eq!(
         (&new[..11], &new[11..]),
-        (&old[..], &["autototem", "fly", "automace", "nuker", "criticals", "fakelag", "crystalaura", "safewalk"][..])
+        (
+            &old[..],
+            &[
+                "autototem",
+                "fly",
+                "automace",
+                "nuker",
+                "criticals",
+                "fakelag",
+                "crystalaura",
+                "safewalk",
+                "shieldbreaker"
+            ][..]
+        )
     );
 }
 
