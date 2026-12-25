@@ -1151,6 +1151,10 @@ fn fakelag() {
             "it was the server, or this computer"
         );
         assert_eq!(lags(|_, fights, t| fights && often(t), false, true, seen), 0, "they stop, and go on from there");
+        // Too few in each fight to say anything, but it is like that in every one, and never elsewhere.
+        assert_eq!(lags(|_, fights, t| fights && t % 75 < 7, false, false, seen), 4, "from the third fight on");
+        assert_eq!(lags(|n, fights, t| fights && n % 2 == 0 && t % 75 < 7, false, false, seen), 0, "every other fight");
+        assert_eq!(lags(|_, _, t| t % 75 < 7, false, false, seen), 0);
         // A connection that gets bad, during a fight or between two, and one that is bad for a while.
         assert_eq!(lags(|n, fights, t| (n > 2 || n == 2 && fights) && often(t), false, false, seen), 0);
         assert_eq!(lags(|n, _, t| n > 2 && often(t), false, false, seen), 0);

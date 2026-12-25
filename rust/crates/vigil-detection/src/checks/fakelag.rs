@@ -19,8 +19,11 @@ const AROUND: i32 = 160;
 const REMEMBERED: i32 = 1200;
 /// Shorter than this it was no fight (ticks on the move).
 const A_FIGHT: i32 = 60;
-/// Fights that are remembered.
+/// Fights that are remembered, and how many it takes at the least to judge them together.
 const FIGHTS: usize = 6;
+const TOGETHER: usize = 3;
+/// Together they must be less likely than one alone by so much: they are looked at after every fight.
+const STRICTER: f64 = 20.0;
 
 /// Ticks on the move, and pauses in them.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -36,14 +39,36 @@ impl Time {
     }
 }
 
+/// What came of a fight: whether it stood out, how often they were held back, and how often anybody with their connection would have been.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Fight {
+    stood_out: bool,
+    held: i32,
+    usual: f64,
+}
+
+/// How likely all of the last fights together are. Nothing (1) unless it was in more than one of them, and in most: whose connection breaks off
+/// once has many pauses in one fight.
+fn together(fights: &VecDeque<Fight>) -> f64 {
+    let such = fights.iter().filter(|x| x.held > 0 && f64::from(x.held) > 2.0 * x.usual).count();
+    if such < TOGETHER || such * 4 < fights.len() * 3 {
+        return 1.0;
+    }
+    // (No fight counts for more than the others have: one bad moment is one moment.)
+    let mut held: Vec<i32> = fights.iter().map(|x| x.held).collect();
+    held.sort_unstable();
+    let most = held[held.len() / 2];
+    chance(held.iter().map(|x| (*x).min(most)).sum(), fights.iter().map(|x| x.usual).sum())
+}
+
 /// A connection changes, so every fight is compared with the time right before it and right after it, and not with a whole match.
 #[derive(Default)]
 struct FakeLagState {
     before: Time,
     fight: Time,
     after: Time,
-    /// Whether the last fights stood out.
-    stood_out: VecDeque<bool>,
+    /// The last fights.
+    fights: VecDeque<Fight>,
 }
 
 impl FakeLagState {
@@ -185,31 +210,37 @@ impl CheckImpl for FakeLag {
         };
         let Some((fight, around)) = st.note(near, time) else { return };
         let usual = (f64::from(around.held + 1) / f64::from(around.moved)).max(USUAL);
-        let likely = chance(fight.held, usual * f64::from(fight.moved));
+        let expected = usual * f64::from(fight.moved);
+        let likely = chance(fight.held, expected);
         let limit = ctx.config().value(self.chance) / 100.0;
-        st.stood_out.push_back(likely <= limit);
-        while st.stood_out.len() > FIGHTS {
-            st.stood_out.pop_front();
+        st.fights.push_back(Fight { stood_out: likely <= limit, held: fight.held, usual: expected });
+        while st.fights.len() > FIGHTS {
+            st.fights.pop_front();
         }
-        let (all, such) = (st.stood_out.len(), st.stood_out.iter().filter(|x| **x).count());
+        let (all, such) = (st.fights.len(), st.fights.iter().filter(|x| x.stood_out).count());
+        let in_all = together(&st.fights) * STRICTER;
         if ctx.debug_enabled() && fight.held + around.held > 0 {
             ctx.debug(
                 t,
                 fmt!(
-                    "held back %d times in %d ticks of a fight, %d times in %d around it, chance %.4f; %d of %d fights",
+                    "held back %d times in %d ticks of a fight, %d times in %d around it, chance %.4f; %d of %d fights, together %.5f",
                     fight.held,
                     fight.moved,
                     around.held,
                     around.moved,
                     likely,
                     such as i32,
-                    all as i32
+                    all as i32,
+                    in_all / STRICTER
                 ),
             );
         }
-        if likely > limit || such < 2 || such * 2 < all {
+        let alone = likely <= limit && such >= 2 && such * 2 >= all;
+        if !alone && (in_all > limit || fight.held == 0) {
             return;
         }
+        let likely = if alone { likely } else { in_all };
+        let such = if alone { such } else { st.fights.iter().filter(|x| x.held > 0).count() };
         let a_minute = |x: Time| f64::from(x.held) * 1200.0 / f64::from(x.moved.max(1));
         ctx.emit(
             t,
@@ -245,6 +276,15 @@ mod tests {
         near(chance(4, 1.0), 0.018_99);
         near(chance(6, 12.0), 0.979_66);
         near(chance(9, 0.0), 0.0);
+    }
+
+    #[test]
+    fn fights_together() {
+        let fights = |held: &[i32]| held.iter().map(|&held| Fight { stood_out: false, held, usual: 0.2 }).collect();
+        assert_eq!(together(&fights(&[3, 2])), 1.0, "two are too few");
+        assert!(together(&fights(&[3, 2, 2])) < 1e-4);
+        assert_eq!(together(&fights(&[9, 0, 0, 1])), 1.0, "one bad moment");
+        assert!(together(&fights(&[9, 1, 1])) > 0.01, "nor does it count for more than the others");
     }
 
     #[test]

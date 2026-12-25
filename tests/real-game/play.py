@@ -593,7 +593,8 @@ class Play:
             self.journal()
             for n in range(4):  # (Three fights, with the time before and after each.)
                 self.place(14)
-                self.two.ask("bot free 12 turn=1.6 hold=up,sprint" + elsewhere, "bot", 60)
+                # (A narrow circle: this world shows nobody farther away than 32 blocks.)
+                self.two.ask("bot free 12 turn=2.4 hold=up,sprint" + elsewhere, "bot", 60)
                 if n < 3:
                     self.place(3)
                     answer = self.two.ask(f"bot legit 8 seed={n + 3} lag=7:20", "bot", 60)
