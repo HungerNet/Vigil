@@ -6,7 +6,7 @@ comes after the current roadmap.
 | # | Part | Needs |
 |---|---|---|
 | 1 | Combat rules: Automatic, 1.8 or Modern | begun, since 1.0-dev.53; its limits need recorded matches (below) |
-| 2 | Vigil for every server; Hypixel as one server profile | 1 |
+| 2 | Vigil for every server; Hypixel as one server profile | 1; begun, since 1.0-dev.54 |
 | 3 | Better evidence for the checks there are | 1; who hit whom: since 1.0-dev.53 |
 | 4 | New checks for modern combat | 1, 3; begun, since 1.0-dev.53 |
 | 5 | New checks for 1.8 combat | 3 |
@@ -48,8 +48,10 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
 * "Run outside Hypixel" goes away: Vigil runs everywhere.
 * Which servers get a profile next is decided by what is played.
 
-To settle first: some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
-the server.
+**Settled:** some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
+the server, and a fight does that: nobody can hit anybody in a lobby. In newer versions, with "Run outside Hypixel" on, the checks begin with the first hit between two
+players and end with the change of the world or the server. A server's own figures, mobs and falls do not count, and neither does what the sidebar says, unless it names a
+match by itself. (Since 1.0-dev.54; 1.8.9 stays as it was.)
 
 ## 3. Better evidence for the checks there are
 
@@ -79,7 +81,7 @@ how evenly it happens.
 | Crystals | Crystal Aura (**since 1.0-dev.53**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them | Low |
 | | Anchor Aura | the same with respawn anchors | Medium |
 | Mace | AutoMace (**since 1.0-dev.53**, on trial) | changes to the mace in the tick of the hit and back, at every fall | Medium |
-| | — Stun Slam | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
+| | — Stun Slam (**since 1.0-dev.54**, part of AutoMace, on trial) | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
 | Shields | Shield Drain | shields are disabled far faster than anyone could | Medium |
 | | AutoShield, instant axe swaps | the axe is there the moment a shield goes up, every time | Medium |
@@ -91,11 +93,13 @@ how evenly it happens.
 How it is built: 1.8.9 keeps exactly the checks it has. From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
 hand: how long it stays empty after a totem saved somebody, less their latency. The main hand is left out, because changing the slot looks the same there.
 AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
+Its second indicator is the stun slam: a shield that was up against the attacker goes down while they hold an axe, and their mace hurts within a tick. (The game
+tells nobody of that blow, because the victim is protected for half a second then; the shield, the hands and the victim's health show it.)
 Nuker compares the block that somebody breaks with where they look and with what is around it. It is of use with both sets of rules, most of all in
 Bed Wars; the same is known in 1.8.9, but nothing is added there without being asked for.
 Criticals looks whether the attacker's height changed at all around a critical hit, and stays silent where somebody else near the victim fell.
-FakeLag counts how often somebody on the move stands still and is then where they would have been: near opponents, and away from them. It speaks only
-where that comes in fights far more often than their own connection explains. In ten minutes of recorded play on Hypixel it happened three times, never
+FakeLag counts how often somebody on the move stands still and is then where they would have been. It compares each fight with the time right before and
+after it, because a connection changes in the course of a match, and speaks from the second fight on that stands out. In ten minutes of recorded play on Hypixel it happened three times, never
 near an opponent; that is little, so it is on trial like the rest.
 CrystalAura takes the server's word for who hurt whom with an explosion, and finds the one crystal near them that went away with it. It compares that
 crystal with where they looked, and with their latency at its best in the last minutes: nobody hits what they have not been shown yet. How evenly somebody

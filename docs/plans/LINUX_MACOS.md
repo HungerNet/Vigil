@@ -49,7 +49,7 @@ game calls them anyway (`game/hookless.rs`), for its mod with Forge:
 | Fast Buy | `VigilOldShopScreen`, instead of the shop's chest |
 
 A screen of the game's is replaced only if it is just that one, never one of another mod's. On Windows nothing changes: there Vigil has its hooks.
-On macOS nobody has tried 1.8.9; Vigil says there that it needs a later version.
+On macOS 1.8.9 goes the same way, since 1.0-dev.54. Nobody has tried it there.
 
 ## What it does not give
 
@@ -125,8 +125,10 @@ computers do not have yet.
 
 **Linux, tried on 2026-12-24** on GitHub's computers with the code of 1.0-dev.49 and 50, as a mod, the whole of `play.py`: Fabric, NeoForge and Forge with 1.21.11,
 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, and 1.8.9 with Forge and Fabric (`play_1_8_9.py`). The only thing that was wrong is the bot that bridges with jumps: in 5 of 24 games
-it was not noticed at all, in the others clearly. Each combination but 26.4 with NeoForge has noticed it at least once. Its hand swings every 4 ticks and a jump
-is about 12 long, so perhaps one game counts 3 blocks in every jump and another 2; nobody has looked closer.
+it was not noticed at all, in the others clearly. Each combination but 26.4 with NeoForge has noticed it at least once. That was the bot, in two
+ways. Its hand swung every 4 ticks without regard to the jump, and in one of four cases Vigil saw 2 blocks in every jump instead of 3 (2 games). And it stood for a single
+tick between two jumps, which the other client sometimes never hears of: it then sees one flight of 120 ticks (3 games). Now each jump has its three swings at the same
+places, and the bot stands for two ticks: noticed in 54 of 54 rounds. A real player who jumps on without a pause can still look like one long flight; the checks were not changed.
 
 * **Vulkan**: 26.4 with NeoForge and 26.4.1 with all three loaders, drawn by a driver without a graphics card (`tests/real-game/README.md`). The menu, the alerts and the highlight look
   as with OpenGL. 26.2 and 26.3 do not take such a driver.
@@ -134,12 +136,22 @@ is about 12 long, so perhaps one game counts 3 blocks in every jump and another 
 * **Memory** (`--long`), outside of Java: 26.4.1 with NeoForge and OpenGL, 20 minutes: 325 MB after 11 and after 20. With Forge and Vulkan, 15 minutes: 288 MB from the 6th to the 9th,
   then one step to 298, which stayed. The game without Vigil has no such step. Nothing grows steadily; where the step comes from is not known.
 
+* **1.0-dev.53 with its seven new checks**, the whole of `play.py`: 1.21.11 with Fabric and Forge, 26.1.2, 26.2, 26.4 and 26.4.1 with NeoForge, 26.3 with Forge, 26.4.1 with Fabric, and
+  1.8.9 with Forge and Fabric had nothing wrong. 26.3 with Forge needed a second game: at 30 frames a second only half of the hits with a mace have every tick around
+  them seen, AutoMace needs five, and the test gave it 12 (now 24). 26.4.1 with Forge did not get to its end. That was Vigil's fault, on Windows too: the mod's file had no
+  `pack.mcmeta`, and Forge then left out what it has for a world itself, so that blocks dropped nothing (corrected in 1.0-dev.54; `play.py` asks for the loot of a block now).
+
 **X6, what GitHub's Macs can show** (2026-12-24, Apple silicon): Vigil starts, finds every class and member, draws through the game, suggests `/vigil`, notices a task that the
-game threw away, and stops with the game (26.4.1 with Fabric and NeoForge, 26.4 with NeoForge).
+game threw away, and stops with the game (26.4.1 with Fabric and NeoForge, 26.4 with NeoForge). One whole game of `play.py` had nothing wrong: 26.4.1 with Fabric and
+1.0-dev.52, drawn without a graphics card, before the seven new checks. Four whole games before it had 3 to 5 things wrong.
 
 * Their graphics card is a virtual one, and with it the game's own interface is torn as well as Vigil's. With a driver that needs no card (Mesa's lavapipe, from
   Homebrew) both are whole: the menu, the search, chests, the hotbar. So the tearing is that card's.
 * 1.21.11 does not start there: it asks for OpenGL, and that card has none. 26.1.2 knows no Vulkan either.
-* **Open**: after Vigil's menu was open, typed text and Enter did not arrive in 4 of 5 games, neither in the menu's search nor in the chat, so `/vigil` did not open it.
-  Before the menu was open they arrived. Whether the same happens in a game without Vigil is not known yet.
+* Typed text and Enter got lost in 4 of 5 games there. That was the test, not Vigil: it happened in the game without Vigil too. The way the test typed brought Finder to the
+  front. It now presses the keys' own numbers and says when another program is in front (`tests/real-game/mac.py`).
+* The first click in a chest got lost after the search had been typed into. That was the test too, and happened without Vigil as well: macOS took the letters for
+  shortcuts with Fn, and Fn+C opened its Control Centre, which swallowed the next Escape and the next click. The keys now say that nothing else is held.
+* In the games before that, both slowed down to 7 to 10 frames a second after about 8 minutes, and bots were missed. In the one that passed they did not. It had the new
+  keys, and macOS's saving of timers was turned off as well; which of the two helped is not known.
 * A real graphics card of Apple's, and an Intel Mac, have not shown anything yet: the one game on an Intel Mac ended while it opened its window. A person with a Mac has to look.

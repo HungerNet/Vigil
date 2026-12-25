@@ -41,7 +41,7 @@ import make_mod  # noqa: E402
 
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.dylib" if MAC else "libVigil-mod.so"
-FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png",
+FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "pack.mcmeta", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png",
          *(f"vigil/mod/{c}.class" for c in ("Agent", "Fabric", "Forge", "Library", "NeoForge"))}
 wrong: list[str] = []
 
@@ -91,6 +91,10 @@ def file(libraries: dict[str, bytes], work: Path) -> None:
         check(b"Lnet/neoforged/fml/common/Mod;" in classes["vigil.mod.NeoForge"], "NeoForge: a class has its mark")
         forge = json.loads(jar.read("mcmod.info"))
         check([(m["modid"], m["version"], m["mcversion"]) for m in forge] == [("vigil", version, "1.8.9")], f"Forge 1.8.9: Vigil {version}")
+        pack = json.loads(jar.read("pack.mcmeta"))["pack"]
+        # (The game's own rule: whoever names a format below 82 has to name the range in the old way too, and none below 15.)
+        check(pack["min_format"] == pack["pack_format"] == pack["supported_formats"][0] == 15 and pack["max_format"] == pack["supported_formats"][1] > 129,
+              "the description of its resources, which Forge wants")
         check(b"Lnet/minecraftforge/fml/common/Mod;" in classes["vigil.mod.Forge"], "Forge: a class has its mark")
         for icon in (fabric["icon"], neo["mods"][0]["logoFile"], newer["mods"][0]["logoFile"], forge[0]["logoFile"].lstrip("/")):
             check(icon in names, f"the picture {icon}")

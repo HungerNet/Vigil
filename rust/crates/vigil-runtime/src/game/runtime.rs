@@ -31,12 +31,13 @@ use super::utilities_runtime::{UtilitiesRuntime, bought};
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
 use crate::combat_rules::{self, CombatRules, Wanted};
 use crate::declarations::{
-    register_combat_setting, register_engine_settings, register_interface_settings, register_runtime_settings,
-    register_trial_setting,
+    register_combat_setting, register_engine_settings, register_interface_settings, register_recorder_setting,
+    register_runtime_settings, register_trial_setting,
 };
 use crate::env::{Env, Platform};
 use crate::game::failure;
 use crate::host::{EngineHost, EngineState, HostFiles, HostOptions};
+use crate::match_recorder::{self, MatchRecorder, Order};
 use crate::registry::Settings;
 use crate::services::{DriverState, ServicesCaller, ServicesDriver};
 use crate::support::{SettingsSync, TraceWriter};
@@ -122,6 +123,7 @@ pub struct Core {
     server_host: Vec<u8>,
     hypixel: bool,
     combat: CombatRules,
+    recorder: MatchRecorder,
     pumps_in_window: i32,
     frames_in_window: i32,
     rate_window_start: f64,
@@ -233,6 +235,7 @@ impl Core {
             server_host: Vec::new(),
             hypixel: false,
             combat: CombatRules::default(),
+            recorder: MatchRecorder::default(),
             pumps_in_window: 0,
             frames_in_window: 0,
             rate_window_start: 0.0,
@@ -283,6 +286,58 @@ impl Core {
         if self.combat.follow(wanted, self.hypixel, self.sampler.attack_speed(), now) {
             logf(b"runtime", format!("combat rules: {} ({})", self.combat.rules().name(), self.combat.why()));
         }
+    }
+
+    /// Records the match that is going on, if that is wanted.
+    fn record_matches(&mut self, now: f64) {
+        if !crate::names::is_modern() {
+            return;
+        }
+        let in_match = self.host.query_state().in_match;
+        match self.recorder.follow(self.on(match_recorder::SETTING), in_match, self.trace.active(), now) {
+            Some(Order::Start) => {
+                match_recorder::make_room(&self.data_dir.join("traces"));
+                self.record_to(
+                    &match_recorder::name(&stamp()),
+                    match_recorder::MOST_FRAMES,
+                    match_recorder::MOST_BYTES,
+                );
+            }
+            Some(Order::Stop) => self.stop_recording("the match is over"),
+            None => {}
+        }
+    }
+
+    fn stop_recording(&mut self, why: &str) {
+        if self.trace.active() {
+            self.trace.stop(why);
+            let (f, b) = (self.trace.frames(), self.trace.bytes());
+            logf(b"runtime", format!("trace recording stopped: {f} frames, {b} bytes"));
+        }
+    }
+
+    fn record_to(&mut self, name: &str, most_frames: i32, most_bytes: u64) -> bool {
+        let path = self.data_dir.join("traces").join(name);
+        let path = path.to_string_lossy().into_owned();
+        let header = TraceHeader {
+            vigil: version().as_bytes().to_vec(),
+            build: build_id().as_bytes().to_vec(),
+            started_epoch_ms: clock::epoch_ms(),
+            note: self.server_host.clone(),
+            game: match crate::names::game() {
+                Game::V1_8_9 => Vec::new(),
+                other => other.version().into(),
+            },
+            modern_combat: self.combat.rules() == Combat::Modern,
+            ..TraceHeader::default()
+        };
+        if !self.trace.start_with(&path, &header, most_frames, most_bytes) {
+            logf(b"runtime", format!("trace recording could not start: {path}"));
+            return false;
+        }
+        logf(b"runtime", format!("trace recording started: {path}"));
+        self.last_trace_path = path;
+        true
     }
 
     /// `syncSettings`: the registry to the engine host when it changed.
@@ -646,40 +701,21 @@ impl Host for Core {
 
     fn set_trace_recording(&mut self, on: bool) -> bool {
         if !on {
-            if self.trace.active() {
-                self.trace.stop("stopped by you");
-                let (f, b) = (self.trace.frames(), self.trace.bytes());
-                logf(b"runtime", format!("trace recording stopped: {f} frames, {b} bytes"));
-            }
+            self.stop_recording("stopped by you");
             return true;
         }
         if self.trace.active() {
             return true;
         }
-        let t = clock::local_time(clock::time_now());
-        let stamp = format!("{:04}{:02}{:02}-{:02}{:02}{:02}", t.year + 1900, t.mon + 1, t.mday, t.hour, t.min, t.sec);
-        let path = self.data_dir.join("traces").join(format!("trace-{stamp}.vtrace"));
-        let path = path.to_string_lossy().into_owned();
-        let header = TraceHeader {
-            vigil: version().as_bytes().to_vec(),
-            build: build_id().as_bytes().to_vec(),
-            started_epoch_ms: clock::epoch_ms(),
-            note: self.server_host.clone(),
-            game: match crate::names::game() {
-                Game::V1_8_9 => Vec::new(),
-                other => other.version().into(),
-            },
-            modern_combat: self.combat.rules() == Combat::Modern,
-            ..TraceHeader::default()
-        };
-        if !self.trace.start(&path, &header) {
-            logf(b"runtime", format!("trace recording could not start: {path}"));
-            return false;
-        }
-        logf(b"runtime", format!("trace recording started: {path}"));
-        self.last_trace_path = path;
-        true
+        let name = format!("trace-{}.vtrace", stamp());
+        self.record_to(&name, TraceWriter::DEFAULT_MAX_FRAMES, TraceWriter::DEFAULT_MAX_BYTES)
     }
+}
+
+/// The time now, as it stands in the name of a file.
+fn stamp() -> String {
+    let t = clock::local_time(clock::time_now());
+    format!("{:04}{:02}{:02}-{:02}{:02}{:02}", t.year + 1900, t.mon + 1, t.mday, t.hour, t.min, t.sec)
 }
 
 // Window messages and keys (winuser.h).
@@ -801,6 +837,7 @@ impl Runtime {
         if crate::names::is_modern() {
             register_trial_setting(&mut c.settings);
             register_combat_setting(&mut c.settings);
+            register_recorder_setting(&mut c.settings);
         }
         register_interface_settings(&mut c.settings);
         let s = &mut c.settings;
@@ -951,12 +988,18 @@ impl Runtime {
         }
         if sampled {
             frame.time_ms = now;
-            let (context, detail) = if allowed { c.context.of_this_world() } else { (GameContext::Unknown, &b""[..]) };
+            let bodies = c.sampler.take_bodies();
+            let (context, detail) = if !allowed {
+                (GameContext::Unknown, &b""[..])
+            } else if c.hypixel || !crate::names::is_modern() {
+                c.context.of_this_world()
+            } else {
+                c.context.anywhere(&frame, &bodies)
+            };
             (frame.context, frame.context_detail) = (context, detail.to_vec());
             frame.chat = std::mem::take(&mut c.pending_chat);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
-            let bodies = c.sampler.take_bodies();
             if c.trace.active() {
                 c.trace.write(&frame, &bodies);
                 if !c.trace.active() {
@@ -970,6 +1013,7 @@ impl Runtime {
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
             c.utilities.on_spawns(caller, &spawns, now);
             c.announce_match(env, mc);
+            c.record_matches(now);
         }
         {
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);

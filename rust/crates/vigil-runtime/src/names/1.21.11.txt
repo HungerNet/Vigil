@@ -63,6 +63,9 @@ net/minecraft/client/DeltaTracker gez net/minecraft/class_9779
 net/minecraft/client/GuiMessage gfc net/minecraft/class_303
   addedTime ()I a comp_892
   content ()Lnet/minecraft/network/chat/Component; b comp_893
+net/minecraft/client/KeyboardHandler gfi net/minecraft/class_309
+  getClipboard ()Ljava/lang/String; a method_1460
+  setClipboard (Ljava/lang/String;)V a method_1455
 net/minecraft/client/Minecraft gfj net/minecraft/class_310
   gameMode Lnet/minecraft/client/multiplayer/MultiPlayerGameMode; q field_1761
   gameRenderer Lnet/minecraft/client/renderer/GameRenderer; i field_1773
@@ -75,6 +78,7 @@ net/minecraft/client/Minecraft gfj net/minecraft/class_310
   getTextureManager ()Lnet/minecraft/client/renderer/texture/TextureManager; af method_1531
   getWindow ()Lcom/mojang/blaze3d/platform/Window; aR method_22683
   gui Lnet/minecraft/client/gui/Gui; j field_1705
+  keyboardHandler Lnet/minecraft/client/KeyboardHandler; o field_1774
   level Lnet/minecraft/client/multiplayer/ClientLevel; r field_1687
   levelRenderer Lnet/minecraft/client/renderer/LevelRenderer; e field_1769
   options Lnet/minecraft/client/Options; k field_1690

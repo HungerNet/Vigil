@@ -1,17 +1,29 @@
 //! The simulated world of the mirrored suites: the simulator and the frames are `vigil-testgen`'s (shared with
 //! the session generators); [`World`] feeds them to the real engine, as the C++ `EngineWorld` did.
 
+use std::collections::VecDeque;
 use std::ops::{Deref, DerefMut};
 
 use vigil_detection::engine::Engine;
 use vigil_detection::session::PlayerRecord;
+use vigil_detection::types::PlayerFrame;
 use vigil_testgen::sim::FrameWorld;
+
+/// How late (ticks) what somebody does in a tick arrives, what is on its way, and what was shown last. It arrives in the order in which it was
+/// done, and is passed on every second tick.
+pub struct Connection {
+    late: fn(i64) -> i64,
+    way: VecDeque<(i64, PlayerFrame)>,
+    shown: Option<PlayerFrame>,
+}
 
 pub struct World {
     pub engine: Engine,
     pub frames: FrameWorld,
     /// The engine sees one tick of so many, as on a computer that is too slow.
     pub sees_one_in: i64,
+    /// The connection of some of them, where it is a bad one.
+    pub connections: Vec<(usize, Connection)>,
 }
 
 impl Default for World {
@@ -42,11 +54,27 @@ impl World {
     pub fn with(mut engine: Engine) -> World {
         let frames = FrameWorld::new();
         engine.reset_session(frames.tick as f64 * 50.0);
-        World { engine, frames, sees_one_in: 1 }
+        World { engine, frames, sees_one_in: 1, connections: Vec::new() }
+    }
+
+    pub fn connect(&mut self, s: usize, late: fn(i64) -> i64) {
+        self.connections.push((s, Connection { late, way: VecDeque::new(), shown: None }));
     }
 
     pub fn frame(&mut self) {
-        let w = self.frames.frame();
+        let mut w = self.frames.frame();
+        for (s, c) in &mut self.connections {
+            let id = self.frames.sims[*s].f.entity_id;
+            let Some(p) = w.players.iter_mut().find(|p| p.entity_id == id) else { continue };
+            let at = c.way.back().map_or(0, |x| x.0).max(w.tick + (c.late)(w.tick));
+            c.way.push_back((at, p.clone()));
+            while w.tick % 2 == 0 && c.way.front().is_some_and(|x| x.0 <= w.tick) {
+                c.shown = c.way.pop_front().map(|x| x.1);
+            }
+            // (That somebody is hit is the server's doing, and seen at once.)
+            let hurt_time = p.hurt_time;
+            *p = PlayerFrame { hurt_time, ..c.shown.clone().unwrap_or_else(|| p.clone()) };
+        }
         if w.tick % self.sees_one_in != 0 {
             return;
         }

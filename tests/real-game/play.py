@@ -16,7 +16,8 @@ the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
   menu     /vigil opens the menu, Escape closes it
   shop     Fast Buy: a left click in a chest that looks like the shop's Quick Buy page buys, in another chest it is the game's
   honest   the ways an honest player moves, fights and builds give no evidence, but for a single piece of a check now and then: the
-           clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection
+           clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection.
+           Then the same with a bad connection: far away, wavering, breaking off
   cheats   each check finds its cheat, and alerts appear in the chat
   long     (--long MINUTES, instead of honest and cheats; Windows) the same minute of play again and again: neither the memory outside of Java
            nor what Vigil holds of Java's objects grows, beside a game without Vigil
@@ -49,6 +50,7 @@ else:
 HERE = Path(__file__).resolve().parent
 PORT = 25599
 MENU_KEY = 0x78  # F9: the game lets go of Shift by itself, if the real key is not down
+ONLINE = "VIGIL_COMPATIBILITY_DOWNLOAD"  # with this variable Vigil fetches compatibility.json from GitHub, as it does for a player
 GROUND = "execute positioned {x} 0 {z} positioned over motion_blocking run "
 PROTECTION = [f"effect give @a minecraft:{e} true" for e in ("regeneration infinite 10", "resistance infinite 2", "saturation infinite 10")]
 ARMOR = [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]
@@ -116,7 +118,7 @@ class Client:
             except queue.Empty:
                 raise RuntimeError(f"{self.name} did not say {start!r} in {timeout:.0f} s; see {self.log}") from None
             if line is None:
-                raise RuntimeError(f"{self.name} ended; see {self.log}")
+                raise RuntimeError(f"{self.name} ended (exit {self.process.wait(30)}); see {self.log}")
             if line.startswith("failed") or line.startswith("the driver failed"):
                 raise RuntimeError(f"{self.name}: {line}; see {self.log}")
             if line.startswith(start):
@@ -144,8 +146,9 @@ class Play:
     one: Client
     two: Client
 
-    def __init__(self, work: Path) -> None:
+    def __init__(self, work: Path, version: str) -> None:
         self.work = work
+        self.version = version
         self.problems: list[str] = []
         self.read = 0
 
@@ -183,7 +186,9 @@ class Play:
             "scoreboard objectives setdisplay sidebar side", "scoreboard players set a side 3",
             'scoreboard players display name a side {"text":"Red: 3"}', "time set day", "gamerule advance_time false",
             "gamerule send_command_feedback false", "difficulty peaceful")
-        self.two.order(f"join {PORT}")
+        # (The second player's connection goes through a relay, which can make it a bad one.)
+        self.two.order(f"relay {PORT + 1} {PORT}")
+        self.two.order(f"join {PORT + 1}")
         self.two.order("playing", 60)
         self.commands(
             "gamemode survival @a", *PROTECTION,
@@ -236,6 +241,8 @@ class Play:
         time.sleep(1)
         log = self.log("vigil.log") + self.log("runtime.log")
         self.check("Vigil ready" in log, "Vigil starts")
+        said = re.findall(r"the game has (.*)'s names", log)
+        self.check(bool(said) and said[-1].split()[-1] == self.version, f"the game is {self.version} (Vigil: {said[-1] if said else 'nothing'})")
         for what in ("client: ", "reader: "):
             found = [x.split(what)[1] for x in log.splitlines() if what in x]
             numbers = found[-1].split(", ")[-1].split(" of ") if found else ["", "?"]
@@ -243,6 +250,14 @@ class Play:
         self.check("In game (BED WARS)" in log, "the sidebar says which game is played")
         how = "through the game" if self.game_draws() else "with OpenGL"
         self.check("UI render path active" in log and (self.game_draws() or not asked_to_draw), f"Vigil draws, {how}")
+
+    def settle(self) -> None:
+        """At first Java still translates the game, and a computer without a graphics card draws one or two pictures a second: too few to notice
+        a key that is down for a third of a second."""
+        quick, end = 0, time.monotonic() + 120
+        while quick < 3 and time.monotonic() < end:
+            time.sleep(1)
+            quick = quick + 1 if int(self.one.ask("fps", "fps").split()[1]) >= 5 else 0
 
     def by_key(self) -> bool:
         return "input comes from the game" in self.log("runtime.log")
@@ -315,6 +330,13 @@ class Play:
                     break
                 windows.key(window, 0x1B)
                 time.sleep(0.6)
+
+    def drops(self) -> None:
+        """What a mod's file lacks can keep a loader from reading the world's rules: then blocks drop nothing."""
+        self.commands("loot give Dev2 loot minecraft:blocks/dirt")
+        time.sleep(0.5)
+        self.check("Dropped 1 [" in self.one.log.read_text(encoding="utf-8", errors="replace"), "a block drops what it should")
+        self.commands("clear Dev2 minecraft:dirt")
 
     def shop(self) -> None:
         """Fast Buy, in a chest that looks like the shop's Quick Buy page. In creative, where the middle button takes a stack and leaves what is
@@ -425,6 +447,30 @@ class Play:
             time.sleep(0.5)
             self.report(name, answer, None)
 
+    def connections(self, only: list[str]) -> None:
+        """An honest player with a bad connection: in a fight in which both are hit, and on the run."""
+        for name, delays in [
+            ("far away", "steady=125"),
+            ("a wavering connection", "steady=20 jitter=150"),
+            ("a very bad connection", "steady=20 jitter=400"),
+            ("a connection that breaks off", "steady=20 stall=600:3000"),
+            ("a connection that fills up", "steady=20 wave=500:4000"),
+        ]:
+            if only and name not in only:
+                continue
+            self.two.order("connection " + delays)
+            self.place(3)
+            self.journal()
+            self.one.send("bot legit 8 seed=1")
+            answer = self.two.ask("bot legit 8 seed=6", "bot", 60)
+            self.one.wait_for("done: bot", 30)
+            self.place(8, 14)
+            self.two.ask("bot free 8 turn=1.6 hold=up,sprint pulse=jump:24:48", "bot", 60)
+            self.two.order("connection ")
+            time.sleep(1.5)
+            # (One push that came a second late is two pieces for Velocity: up and along the ground. That says nothing of anybody yet.)
+            self.report(name, answer, None, pieces=2)
+
     def totems(self, name: str, times: int, wait: float, wanted: str | None) -> None:
         """Dev2 is saved by the totem in the other hand again and again, and has the next one after so many seconds. (The check remembers six:
         those by software must be more, for the ones by hand to be forgotten. Now and then both orders come in one tick, and nobody sees the hand empty.)"""
@@ -459,6 +505,38 @@ class Play:
         time.sleep(0.5)
         self.report(name, f"{times} hits with a mace {'that is in the hand for a while' if by_hand else 'that nobody sees'}", wanted)
 
+    def stun_slams(self, name: str, times: int, apart: float, wanted: str | None) -> None:
+        """Dev2 takes Dev1's raised shield down with an axe and hits with a mace so many seconds later. A shield rests after an axe, each kind
+        by itself: so each time it is another one."""
+        self.place(2.5)
+        self.commands("effect give @a minecraft:resistance infinite 3 true")
+        self.journal()
+        hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
+        shield = "item replace entity Dev1 weapon.offhand with minecraft:shield[minecraft:use_cooldown={seconds:0.1,cooldown_group:\"dev:%s\"}]"
+        self.one.order("press use")
+        for n in range(times):
+            self.commands(shield % f"{name.replace(' ', '_')}_{n}", hand + "iron_axe")
+            time.sleep(1.2)
+            blows = ["damage Dev1 4 minecraft:player_attack by Dev2", f"{hand}mace && damage Dev1 4 minecraft:mace_smash by Dev2"]
+            if apart:
+                self.commands(blows[0])
+                time.sleep(apart)
+                self.commands(blows[1])
+            else:
+                self.commands(" && ".join(blows))
+            time.sleep(0.8)
+        self.one.order("release use")
+        time.sleep(0.5)
+        self.report(name, f"{times} times an axe on the shield and the mace {apart} s later", wanted)
+        self.commands(hand + "iron_sword", "item replace entity Dev1 weapon.offhand with minecraft:air")
+
+    def crystals(self) -> None:
+        """Dev2 has end crystals, on ground that carries them and that they do not break; their explosions move nobody and kill nobody."""
+        self.floor("obsidian", 2)
+        # (Nobody is hurt by an explosion where it is peaceful, and then the server has nothing to say.)
+        self.commands(*(f"attribute {who} minecraft:explosion_knockback_resistance base set 1" for who in ("Dev1", "Dev2")),
+                      "difficulty easy", "effect give @a minecraft:resistance infinite 3 true", "item replace entity Dev2 weapon.mainhand with minecraft:end_crystal 64")
+
     def step(self, text: str) -> None:
         word, _, rest = text.partition(" ")
         if word == "floor":
@@ -471,7 +549,8 @@ class Play:
         elif word not in ("up", "horse"):
             self.commands(text)
 
-    def report(self, name: str, answer: str, wanted: str | None) -> None:
+    def report(self, name: str, answer: str, wanted: str | None, pieces: int = 1) -> None:
+        """What was found has to be `wanted`; without that nothing may be said of them, and no check may have more than so many pieces of evidence."""
         found: dict[str, list[dict]] = {}
         detected = False
         for e in self.journal():
@@ -484,7 +563,8 @@ class Play:
             hits = [x for x in self.log("detections.log").splitlines() if " reach=" in x and "hit Dev" in x]
             said = sum("said by the server" in x for x in hits)
             self.check(said == len(hits) > 5, f"the server says who hit whom ({said} of {len(hits)} hits)")
-        clean = not detected and all(len(l) == 1 for l in found.values())
+            self.check("context: a fight between players" in self.log("runtime.log"), "a fight shows where a match is on an unknown server")
+        clean = not detected and all(len(l) <= pieces for l in found.values())
         text = f"{name}: {'; '.join(each) or 'nothing found'}  [{answer}]"
         frames = re.search(r"(\d+) frames a second", answer)
         if wanted == "autoclicker" and wanted not in found and frames and int(frames[1]) < 40:
@@ -538,7 +618,10 @@ class Play:
         self.totems("totems by hand", 7, 0.5, None)
         self.totems("totems by software", 14, 0.06, "autototem")
         self.maces("mace by hand", 7, True, None)
-        self.maces("mace by software", 12, False, "automace")
+        # (With 30 frames a second only half of the hits have every tick around them seen, and five are needed.)
+        self.maces("mace by software", 24, False, "automace")
+        self.stun_slams("stun slam by hand", 5, 0.2, None)
+        self.stun_slams("stun slam by software", 14, 0, "automace")
         for name, bot, wanted in [("critical hits", "jumpcrits", None), ("critical hits without a jump", "crits", "criticals")]:
             self.place(2)
             self.journal()
@@ -546,11 +629,14 @@ class Play:
             time.sleep(0.5)
             self.report(name, answer, wanted)
         for name, elsewhere, wanted in [("lag in fights", "", "fakelag"), ("a bad connection", " lag=7:20", None)]:
-            self.place(14)
-            self.two.ask("bot free 22 turn=1.6 hold=up,sprint" + elsewhere, "bot", 60)
-            self.place(3)
             self.journal()
-            answer = self.two.ask("bot legit 16 seed=3 lag=7:20", "bot", 60)
+            for n in range(6):  # (Five fights, with the time before and after each: in three such short ones there is not always enough to see.)
+                self.place(14)
+                # (A narrow circle: this world shows nobody farther away than 32 blocks.)
+                self.two.ask("bot free 12 turn=2.4 hold=up,sprint" + elsewhere, "bot", 60)
+                if n < 5:
+                    self.place(3)
+                    answer = self.two.ask(f"bot legit 8 seed={n + 3} lag=7:20", "bot", 60)
             time.sleep(0.5)
             self.report(name, answer, wanted)
         for name, bot, wanted in [("digging", "digger", None), ("digging without looking", "nuker", "nuker"), ("digging through", "tunnel", "nuker")]:
@@ -560,10 +646,7 @@ class Play:
             answer = self.two.ask(f"bot {bot} 9", "bot", 60)
             time.sleep(0.5)
             self.report(name, answer, wanted)
-        self.floor("obsidian", 2)
-        # (Nobody is hurt by an explosion where it is peaceful, and then the server has nothing to say.)
-        self.commands(*(f"attribute {who} minecraft:explosion_knockback_resistance base set 1" for who in ("Dev1", "Dev2")),
-                      "difficulty easy", "effect give @a minecraft:resistance infinite 3 true", "item replace entity Dev2 weapon.mainhand with minecraft:end_crystal 64")
+        self.crystals()
         for name, bot, wanted in [("crystals", "crystals", None), ("crystals without looking", "crystalaura", "crystalaura")]:
             self.place(5)
             self.journal()
@@ -612,6 +695,9 @@ class Play:
             self.two.ask("bot free 10 turn=1.6 hold=up,sprint pulse=jump:24:48", "bot", 60)
             self.place(6)
             self.two.ask("bot speed 8", "bot", 60)
+            self.crystals()
+            self.place(5)
+            self.two.ask("bot crystals 8", "bot", 60)
             self.open_menu()
             windows.click(window, 732, 48)
             windows.text(window, "reach")
@@ -654,8 +740,16 @@ class Play:
                 client.process.kill()
         self.check("Vigil" in screen, "the menu was open then")
         self.check("Vigil stopped" in self.log("vigil.log"), "Vigil stops with the game")
+        if os.environ.get(ONLINE):
+            self.check("(fetched)" in self.log("vigil.log"), "Vigil's request to GitHub is answered")
+        # (It is one match for Vigil from the beginning to the end.)
+        matches = [[json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] for p in (self.one.data / "traces").glob("match-*.vtrace")]
+        self.check(len(matches) == 1 and len(matches[0]) > 400 and matches[0][0]["kind"] == "vigil-trace" and "pl" in matches[0][-1],
+                   f"the match was recorded ({', '.join(f'{len(m) - 1} ticks' for m in matches) or 'no recording'})")
         crashed = [p for c in (self.one, self.two) for p in [*c.home.glob("hs_err*"), *c.home.glob("crash-reports/*")]]
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
+        failed = [x for x in self.one.log.read_text(encoding="utf-8", errors="replace").splitlines() if "Uncaught exception in server thread" in x]
+        self.check(not failed, "the world closes without an error")
         bad = [x for x in self.log("runtime.log").splitlines() if "took" in x or "texture of Vigil's" in x or "cannot be seen" in x]
         self.check(not bad, "\n".join(bad) or "nothing went wrong in drawing")
         if harness is None or self.game_draws() or "input comes from the game" in self.log("runtime.log"):
@@ -685,7 +779,7 @@ def main() -> int:
     ap.add_argument("--java", help="the one that get.py brought, or the one on the path")
     ap.add_argument("--javac", default="javac", help="of Java 21 or later, not later than the one that runs the game")
     ap.add_argument("--title", help="with --exe: what the game's window is called when Vigil.exe looks for it")
-    ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play, only these; no cheats")
+    ap.add_argument("--only", nargs="+", default=[], help="of the honest ways to play and the connections, only these; no cheats")
     ap.add_argument("--game-draws", action="store_true", help="1.21.11 and later: the game draws Vigil's picture, also where it has OpenGL")
     ap.add_argument("--game-input", action="store_true", help="1.21.11 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
     ap.add_argument("--long", type=float, metavar="MINUTES", help="whether the memory grows, instead of the honest ways to play and the cheats")
@@ -713,6 +807,7 @@ def main() -> int:
     mark.touch()
     subprocess.run([args.javac, "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
     settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
+                "data.recordMatches": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura")}}
@@ -750,7 +845,7 @@ def main() -> int:
 
     threading.Thread(target=guard, daemon=True).start()
     began = time.monotonic()
-    play = Play(work)
+    play = Play(work, launch["version"])
     try:
         one = play.one = start(1)
         if args.exe or args.inject:  # which have one game to choose from
@@ -769,13 +864,16 @@ def main() -> int:
         play.prepare()
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
         play.names(args.dll and args.dll.resolve(), args.game_draws)
+        play.settle()
         play.menu()
         play.shop()
         play.lost_task()
+        play.drops()
         if args.long:
             play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd" + Path(args.javac).suffix))
         else:
             play.honest(args.only)
+            play.connections(args.only)
             if not args.only:
                 play.cheats()
         play.end(None if args.long else args.harness.resolve())

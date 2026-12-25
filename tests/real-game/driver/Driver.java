@@ -119,13 +119,14 @@ public final class Driver {
         Names.call(Names.get(me, "connection"), "send", Names.of(punch, "INSTANCE"));
     }
 
+    /** Runs a command, or several with " && " between them within one tick of the server. */
     static void command(String text) throws Exception {
         Object server = server();
         CountDownLatch done = new CountDownLatch(1);
         ((Executor) server).execute(() -> {
             try {
                 Object source = Names.call(server, "createCommandSourceStack");
-                Names.call(Names.call(server, "getCommands"), "performPrefixedCommand", source, text);
+                for (String one : text.split(" && ")) Names.call(Names.call(server, "getCommands"), "performPrefixedCommand", source, one);
             } catch (Throwable t) {
                 t.printStackTrace();
                 say("the command failed: " + text);
@@ -273,7 +274,7 @@ public final class Driver {
         String[] lag = v.getOrDefault("lag", "").split(":");
         boolean block = v.containsKey("block");
         Object hand = Names.of("net.minecraft.world.InteractionHand", "MAIN_HAND");
-        int[] next = {5}, hits = {0}, late = {0}, frames = {1000}, last = {0};
+        int[] next = {5}, air = {0}, hits = {0}, late = {0}, frames = {1000}, last = {0};
         boolean[] stepped = {false};
         StringBuilder each = new StringBuilder();
         double[] error = {0, 0}, top = {0, 0, 0, 0}, fall = {0};
@@ -407,8 +408,12 @@ public final class Driver {
                             pitch = 75;
                             key("up", true);
                             key("sprint", true);
-                            key("jump", true);
-                            swing = tick % 4 == 0;  // (the game does not always show an earlier one)
+                            // Three blocks in each jump (the game does not always show a swing less than 4 ticks after another), and two ticks
+                            // on the ground after it: of a single one other players do not always hear, and see one long flight.
+                            boolean stands = (Boolean) Names.call(me, "onGround");
+                            key("jump", stands && air[0] == 0);
+                            air[0] = stands ? 0 : air[0] + 1;
+                            swing = air[0] % 4 == 2 && air[0] < 12;
                         }
                         case "edges" -> {
                             pitch = 80;
@@ -506,7 +511,11 @@ public final class Driver {
                 say("published: " + Names.call(server(), "isPublished"));
             }
             case "join" -> join(Integer.parseInt(w[1]));
+            case "relay" -> Relay.open(Integer.parseInt(w[1].split(" ")[0]), Integer.parseInt(w[1].split(" ")[1]));
+            case "connection" -> Relay.set(w.length > 1 ? w[1] : "");
             case "command" -> command(w[1]);
+            case "press" -> onClient(() -> key(w[1], true));
+            case "release" -> onClient(() -> key(w[1], false));
             case "load" -> System.load(w[1]);
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
             case "close" -> screen(null);
@@ -528,6 +537,7 @@ public final class Driver {
                 Object menu = Names.call(shown("screen"), "getMenu"), slot = ((List<?>) Names.get(menu, "slots")).get(Integer.parseInt(w[1]));
                 say("holds " + Names.call(Names.call(menu, "getCarried"), "getCount") + " and " + Names.call(Names.call(slot, "getItem"), "getCount"));
             });
+            case "fps" -> onClient(() -> say("fps " + Names.call(mc, "getFps")));
             case "suggest" -> onClient(() -> say("suggested: " + suggested(w[1])));
             case "slot" -> onClient(() -> Names.call(Names.call(field("player"), "getInventory"), "setSelectedSlot", Integer.parseInt(w[1])));
             case "bot" -> bot(w[1].split(" "));

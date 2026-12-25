@@ -69,6 +69,10 @@ To update, replace the file. To remove Vigil, delete it. On Linux, Vigil's setti
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
   match briefing names the players worth knowing about.
+- **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
+  hit between two players, because nobody can fight in a lobby.
+- **Your matches, recorded if you want:** in 1.21.11 and later "Record my matches" writes down what Vigil saw of each match. The files stay on your
+  computer, and the oldest go first when they take too much room. Recordings of honest play are what takes a check off trial.
 - **Confidence you can read at a glance:** every player wears a halo — a ring that fills and grows
   heavier with Vigil's confidence — in the roster, profiles, notifications and the world.
 - **Your conclusions, kept separate (Records):** confirm, watch or exempt anyone — a player in
