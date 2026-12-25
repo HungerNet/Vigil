@@ -11,7 +11,7 @@ use vigil_detection::engine::Engine;
 use vigil_detection::rules::Game;
 use vigil_formats::config::{EngineConfig, ParamType, Schema};
 use vigil_formats::json;
-use vigil_formats::trace::{TraceHeader, WorldFrame, frame_line};
+use vigil_formats::trace::{More, TraceHeader, WorldFrame, frame_line};
 use vigil_runtime::declarations::{register_engine_settings, register_runtime_settings};
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions, config_digest};
 use vigil_runtime::parts::engine::rust_warns;
@@ -309,7 +309,7 @@ fn the_old_runtime_switches_are_kept_and_ignored() {
 
 // ── The trace recorder ───────────────────────────────────────────────────────────────────────
 
-/// Status, Diagnostics, Record a trace: the file reads back as what was recorded, frame for frame.
+/// Status, Diagnostics, Record this session: the file reads back as what was recorded, frame for frame.
 #[test]
 fn the_trace_recorder_writes_what_it_was_given() {
     let dir = Dir::new("trace-writer");
@@ -318,9 +318,9 @@ fn the_trace_recorder_writes_what_it_was_given() {
     let path = dir.0.join("traces").join("t.vtrace"); // the folder is made
     let mut w = TraceWriter::default();
     assert!(!w.active() && w.start(path.to_str().unwrap(), &header) && w.active());
-    frames[..50].iter().for_each(|f| w.write(f, &[]));
+    frames[..50].iter().for_each(|f| w.write(f, &[], &More::default()));
     w.stop("stopped");
-    w.write(&frames[50], &[]); // after the stop: nothing
+    w.write(&frames[50], &[], &More::default()); // after the stop: nothing
     assert!(!w.active() && w.frames() == 50 && w.stop_reason() == "stopped");
     let bytes = std::fs::read(&path).unwrap();
     assert_eq!(w.bytes(), bytes.len() as u64);

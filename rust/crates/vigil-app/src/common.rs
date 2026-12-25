@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use vigil_detection::check::CheckCategory;
 use vigil_detection::engine::Engine;
 use vigil_detection::matchtracker::{GamePhase, game_phase_name};
+use vigil_detection::rules::Standing;
 use vigil_detection::session::{ConfidencePoint, PlayerRecord};
 use vigil_formats::config::EngineConfig;
 use vigil_ui::cpp::{clampf, maxd, maxf};
@@ -65,10 +66,22 @@ pub fn page_icon(p: Page) -> Icon {
     }
 }
 
-/// How many checks run (one that has nothing to judge here does not), and how many of those only collect evidence because they are on trial in this version.
+/// How many checks run (one that has nothing to judge here does not), and how many of those only collect evidence because they are in beta in this version and the user has not switched those on.
 pub fn checks_running(e: &Engine, c: &EngineConfig) -> (usize, usize) {
     let on = (0..e.checks().len()).filter(|&i| e.checks()[i].base.runs(c));
     on.fold((0, 0), |(on, trial), i| (on + 1, trial + usize::from(e.only_collects(i))))
+}
+
+/// Whether the user has switched the beta checks on; `None` in a version whose checks are all confirmed.
+pub fn beta(e: &Engine, s: &Settings) -> Option<bool> {
+    let any = e.checks().iter().any(|c| matches!(c.base.standing, Standing::Trial(_)));
+    s.index_of("alerts.trial").filter(|_| any).map(|i| s.get(i).b())
+}
+
+pub fn set_beta(ctx: &mut Ctx<'_>, on: bool) {
+    if let Some(i) = ctx.settings.index_of("alerts.trial") {
+        ctx.settings.set(ctx.host, i, if on { 1.0 } else { 0.0 });
+    }
 }
 
 pub fn check_icon(id: &str) -> Icon {

@@ -124,6 +124,11 @@ fn world(naming: Naming) -> World {
         java.set(other, name, value);
     }
     java.set(me, "getTeam", V::L(team));
+    // The server was told another turn than the one on the screen, and has allowed the user to fly.
+    java.set(me, "yRotLast", V::F(77.0));
+    java.set(me, "xRotLast", V::F(-7.0));
+    let abilities = java.add("net/minecraft/world/entity/player/Abilities", &[("mayfly", V::Z(true))]);
+    java.set(me, "getAbilities", V::L(abilities));
 
     let block = |number: i32, name: &str, solid: bool| {
         let block = java.add(
@@ -218,7 +223,7 @@ fn a_frame_is_the_same_under_all_names() {
 
             let me = &frame.players[0];
             assert!(me.is_local && me.tab_listed && !me.server_position && me.name == b"Me");
-            assert_eq!((me.pos, me.yaw, me.pitch), ([0.5, 65.0, 0.5], 10.0, 20.0));
+            assert_eq!((me.pos, me.yaw, me.pitch), ([0.5, 65.0, 0.5], 77.0, -7.0), "as the server was told");
             assert_eq!((me.held_item, me.block_below), (things::NOTHING, 0));
 
             let quill = PlayerFrame {
@@ -256,7 +261,7 @@ fn a_frame_is_the_same_under_all_names() {
             assert_eq!(bodies.iter().map(|b| b.0).collect::<Vec<_>>(), [7, 42]);
             let totems = Totems { off_hand: true, ..Totems::default() };
             let expected = Body { eye: 1.25, half_width: 0.25, height: 1.5, reach: 3.5, totems, ..usual };
-            assert_eq!((bodies[0].1.below, bodies[0].1.may_fly), (Below::Nothing, false));
+            assert_eq!((bodies[0].1.below, bodies[0].1.may_fly), (Below::Nothing, true));
             assert_eq!(bodies[0].1.totems, Totems { off_hand_empty: true, ..Totems::default() });
             assert_eq!(bodies[1].1, expected, "{naming:?}");
             assert_eq!(*seen.borrow(), [["uuid-of-\u{a7}cQuill", "Quill", "uuid-of-\u{a7}cQuill", "the textures"]]);
@@ -445,6 +450,7 @@ fn the_table_has_what_is_asked_for() {
         .chain(crate::game::modern::shop::ASKED)
         .chain(crate::game::modern::picture::ASKED)
         .chain(crate::game::modern::input::ASKED)
+        .chain(crate::game::modern::extras::ASKED)
         .filter(|(c, _)| {
             let theirs = [&b"net/minecraft/"[..], b"com/mojang/blaze3d/", b"com/mojang/renderpearl/"];
             theirs.iter().any(|p| c.to_bytes().starts_with(p))

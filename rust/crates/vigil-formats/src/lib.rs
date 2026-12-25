@@ -9,6 +9,7 @@
 //! | [`profile`] | `vigil-profile` 1 (saved profiles) |
 //! | [`config`] | `vigil-engine-schema` 1, `vigil-engine-config` 1 |
 //! | [`catalog`] | check and indicator ids in index order |
+//! | [`share`], [`zip`] | a recording to give away: without names and chat, in a zip file |
 //!
 //! Every reader *normalizes* (defaults, clamps, bounds, unknown ids dropped). "Canonical form" = parse + write. The canonical forms
 //! of the committed files were written by the C++ code this was ported from (git history, commit 227451b), and tests/fixtures.rs
@@ -26,7 +27,9 @@ pub mod json;
 pub mod marks;
 pub mod outcome;
 pub mod profile;
+pub mod share;
 pub mod trace;
+pub mod zip;
 
 use json::Text;
 

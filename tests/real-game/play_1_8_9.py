@@ -40,6 +40,9 @@ FORGES = "https://maven.minecraftforge.net/"
 LIBRARIES = "https://libraries.minecraft.net/"
 FABRICS = "https://meta.legacyfabric.net/v2/versions/loader/1.8.9"
 MENU_KEY = 0x78  # F9
+# In the menu, in a window of 960 x 540: the card that opens Status, and two buttons there.
+STATUS, RECORD, COPY = (112, 474), (647, 242), (790, 242)
+HELMET = "310"  # What everybody wears (server_1_8_9.py): of diamond.
 ONLINE = "VIGIL_COMPATIBILITY_DOWNLOAD"  # with this variable Vigil fetches compatibility.json from GitHub, as it does for a player
 # As Mojang calls this system, and what the files of LWJGL's libraries end with.
 SYSTEM, LIBRARY = {"win32": ("windows", ".dll"), "darwin": ("osx", (".dylib", ".jnilib"))}.get(sys.platform, ("linux", ".so"))
@@ -330,6 +333,22 @@ def connect(t: Test, args: argparse.Namespace) -> None:
     t.check(launcher.returncode == 0, "Vigil.exe closes by itself")
 
 
+def copied(t: Test) -> None:
+    """What was recorded, and the copy of it that can be given away."""
+    made = sorted((t.data / "traces" / "to send").glob("*.zip"))
+    if not made:
+        return t.check(False, "no copy to send was made")
+    lines = [json.loads(x) for x in zipfile.ZipFile(made[0]).read("recording.vtrace").splitlines()]
+    players = [p for x in lines[1:] for p in x.get("pl", [])]
+    names = {p["n"] for p in players if "n" in p}
+    items = {i for p in players for i in p.get("x", []) if i}
+    about = {x[0] for f in lines[1:] for x in f.get("th", [])}
+    t.check(len(lines) > 400 and len(names) > 3 and all(n.startswith("Player") for n in names),
+            f"the copy to send has {len(lines) - 1} ticks and {len(names)} players without their names")
+    t.check(HELMET in items and "snowball" in about, f"it holds what everybody wore ({', '.join(sorted(items))}) and what flew about ({', '.join(sorted(about))})")
+    t.check("Player1 = " in next(made[0].parent.glob("*who is who.txt")).read_text(encoding="utf-8"), "the list of who is who is beside it")
+
+
 def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Popen) -> None:
     wait("the game joins the server", lambda: server.joined.is_set() or game.poll() is not None, 400)
     if game.poll() is not None:
@@ -368,6 +387,12 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     t.check("menu opened successfully" in t.log("runtime.log"), "the menu opens with its key")
     windows.key(window, 0x1B)  # the introduction
     time.sleep(1)
+    windows.click(window, *STATUS)
+    time.sleep(1)
+    windows.click(window, *RECORD)
+    time.sleep(1)
+    windows.picture(window, t.work / "record.png")
+    t.check("trace recording started" in t.log("runtime.log"), "\"Record this session\" records")
     if SYSTEM != "windows":  # The game hands on what is clicked and typed, and draws Vigil's picture.
         windows.click(window, 732, 48)
         windows.text(window, "reach")
@@ -434,6 +459,14 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     time.sleep(2)
     shown = [x for x in t.log("runtime.log").splitlines() if "menu render state changed" in x]
     t.check(bool(shown) and "visible" in shown[-1], "the menu is open when the window is closed")
+    windows.click(window, *STATUS)
+    time.sleep(1)
+    windows.click(window, *RECORD)
+    time.sleep(1)
+    windows.click(window, *COPY)
+    time.sleep(8)
+    windows.picture(window, t.work / "copy.png")
+    copied(t)
     closes(t, args, game, window)
     t.check("Vigil stopped" in t.log("vigil.log"), "Vigil stops with the game")
 

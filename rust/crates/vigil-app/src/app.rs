@@ -15,10 +15,10 @@ use vigil_ui::sound::Sound;
 use vigil_ui::theme::{CustomTheme, set_theme, tick_theme};
 use vigil_ui::widgets::{
     Cursor, InputState, Key, Ui, format_clock, hash_id, hash_id_seed, icon_button, key_name, keycap, keycap_width,
-    mix_id, status_dot, vk,
+    mix_id, status_dot, toggle, vk,
 };
 
-use crate::common::{HealthLevel, compute_health, health_color, page_icon, page_section, page_title};
+use crate::common::{HealthLevel, beta, compute_health, health_color, page_icon, page_section, page_title, set_beta};
 use crate::host::{self, Host};
 use crate::hud::{Hud, HudCtx};
 use crate::marked::Marked;
@@ -1076,6 +1076,31 @@ impl App {
     }
 }
 
+fn beta_switch(ctx: &mut Ctx<'_>, rc: Rect, on: bool) {
+    let t = ctx.ui.th();
+    let id = hash_id("rail-beta");
+    let ui = &mut *ctx.ui;
+    let k = ui.anim(mix_id(id, 1), if on { 1.0 } else { 0.0 }, motion::SELECT);
+    ui.r.round_rect(rc, 12.0, t.inset.alpha(if t.light { 0.9 } else { 0.7 }).mix(&t.accent_soft(), k));
+    ui.r.round_rect_stroke(rc, 12.0, 1.0, t.border.mix(&t.accent.with_alpha(0.6), k));
+    txt(ui, ty::BODY_STRONG, rc.x + 14.0, rc.y + 6.0, "Beta checks", t.text);
+    let state = if on { "On: they alert" } else { "Off: no alerts" };
+    txt(ui, ty::CAPTION, rc.x + 14.0, rc.y + 24.0, state, if on { t.accent } else { t.text_muted });
+    let switched = toggle(ui, mix_id(id, 3), Rect::new(rc.r() - 54.0, rc.cy() - 11.0, 40.0, 22.0), on);
+    let version = ctx.e.rules().game.version();
+    ctx.ui.tooltip(
+        mix_id(id, 4),
+        &rc,
+        format!(
+            "The checks for Minecraft {version} are in beta: their limits are not confirmed yet. Off: they only collect evidence. On: they \
+             alert and highlight players; expect more false alarms."
+        ),
+    );
+    if switched {
+        set_beta(ctx, !on);
+    }
+}
+
 fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
     let t = ctx.ui.th();
     let ui = &mut *ctx.ui;
@@ -1179,9 +1204,16 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
         }
     }
 
+    let sc = Rect::new(rail.x + 14.0, rail.b() - 100.0, rail.w - 28.0, 84.0);
+    // Beta checks, from every page (where a low window leaves room; the overview has it as well).
+    if let Some(on) = beta(ctx.e, ctx.settings)
+        && y + 54.0 <= sc.y
+    {
+        beta_switch(ctx, Rect::new(sc.x, sc.y - 54.0, sc.w, 44.0), on);
+    }
+
     // Health card → Status.
     let hl = compute_health(ctx);
-    let sc = Rect::new(rail.x + 14.0, rail.b() - 100.0, rail.w - 28.0, 84.0);
     let sid = hash_id("rail-health");
     let (clicked, sh, _) = ctx.ui.pressable(sid, &sc);
     if clicked {

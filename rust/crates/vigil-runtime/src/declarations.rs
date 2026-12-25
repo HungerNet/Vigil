@@ -405,14 +405,14 @@ pub fn register_interface_settings(s: &mut Settings) {
     register_identity_settings(s);
 }
 
-/// Only in a version in which checks are on trial ([`vigil_detection::rules`]); elsewhere the file keeps the value it has.
+/// Only in a version in which checks are in beta ([`vigil_detection::rules`]); elsewhere the file keeps the value it has.
 pub fn register_trial_setting(s: &mut Settings) {
     let i = s.add_bool(
         "alerts.trial",
-        "Alerts from checks on trial",
+        "Beta checks",
         false,
-        "In this version of Minecraft, checks collect evidence without alerts or highlights until their limits are \
-         confirmed. Turn this on to have both anyway; expect more false alarms.",
+        "In this version of Minecraft the checks are in beta: their limits are not confirmed yet. Off: they only collect \
+         evidence. On: they alert and highlight as well; expect more false alarms.",
     );
     grp(s, i, "Alerts", false);
 }
@@ -430,14 +430,14 @@ pub fn register_combat_setting(s: &mut Settings) {
     grp(s, i, "Where checks run", false);
 }
 
-/// Only in a version in which checks are on trial, for the same reason as [`register_trial_setting`].
+/// Only in a version in which checks are in beta, for the same reason as [`register_trial_setting`].
 pub fn register_recorder_setting(s: &mut Settings) {
     let i = s.add_bool(
         crate::match_recorder::SETTING,
         "Record my matches",
         false,
-        "Records each Hypixel match as \u{201c}Record a trace\u{201d} in Status does. Such recordings show how honest players play, which the \
-         checks on trial need. They stay on your computer, in the folder traces, and hold player names and chat. The oldest are \
+        "Records each Hypixel match as \u{201c}Record this session\u{201d} in Status does. Such recordings show how honest players play, which the \
+         beta checks need. They stay on your computer, in the folder traces, and hold player names and chat. The oldest are \
          deleted when all together take more than 500 MB.",
     );
     grp(s, i, "Data", false);

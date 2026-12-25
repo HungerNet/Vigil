@@ -7,7 +7,7 @@ use std::io::Write;
 use std::path::Path;
 use vigil_formats::body::Body;
 use vigil_formats::config::{EngineConfig, Schema};
-use vigil_formats::trace::{TraceHeader, WorldFrame, frame_line_with, header_line};
+use vigil_formats::trace::{More, TraceHeader, WorldFrame, frame_line_more, header_line};
 
 /// `configFromSettings`: the schema's defaults, then every non-text setting the schema declares.
 pub fn config_from_settings(registry: &Settings, schema: &Schema) -> EngineConfig {
@@ -56,9 +56,9 @@ pub struct TraceWriter {
 }
 
 impl TraceWriter {
-    pub const DEFAULT_MAX_BYTES: u64 = 64 * 1024 * 1024;
-    /// 15 minutes of client ticks.
-    pub const DEFAULT_MAX_FRAMES: i32 = 20 * 60 * 15;
+    pub const DEFAULT_MAX_BYTES: u64 = 128 * 1024 * 1024;
+    /// 45 minutes of client ticks.
+    pub const DEFAULT_MAX_FRAMES: i32 = 20 * 60 * 45;
 
     pub fn start(&mut self, path: &str, header: &TraceHeader) -> bool {
         self.start_with(path, header, Self::DEFAULT_MAX_FRAMES, Self::DEFAULT_MAX_BYTES)
@@ -86,10 +86,10 @@ impl TraceWriter {
         true
     }
 
-    /// `bodies` by the entities' numbers; none in 1.8.9.
-    pub fn write(&mut self, f: &WorldFrame, bodies: &[(i32, Body)]) {
+    /// `bodies` by the entities' numbers; none in 1.8.9, and nothing `more`.
+    pub fn write(&mut self, f: &WorldFrame, bodies: &[(i32, Body)], more: &More) {
         let Some(out) = self.out.as_mut() else { return };
-        let mut line = frame_line_with(f, bodies);
+        let mut line = frame_line_more(f, bodies, more);
         line.push(b'\n');
         let _ = out.write_all(&line);
         file_appended(self.path.as_bytes(), &line);

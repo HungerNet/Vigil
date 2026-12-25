@@ -483,7 +483,12 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
             "Status \u{203a} Diagnostics".into(),
             Act::Navigate(Page::Status),
         ),
-        "diagnostics report bug support trace record log",
+        "diagnostics report bug support log",
+    );
+    add(
+        &mut out,
+        r(ACTIONS, Icon::Dot, "Record this session".into(), "Status".into(), Act::Navigate(Page::Status)),
+        "record session recording trace send share copy cheater help",
     );
 
     // std::stable_sort by score (desc), then group.

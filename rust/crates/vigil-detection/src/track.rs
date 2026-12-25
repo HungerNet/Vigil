@@ -458,6 +458,10 @@ impl PlayerTrack {
         self.last_launch_tick
     }
     /// The last tick of a flight that began with a throw no jump explains: a wind charge, a mace with Wind Burst.
+    /// Something beside them has just burst that can lift them.
+    pub fn beside_a_burst(&mut self) {
+        self.last_throw_tick = self.ticks.back().copied().unwrap_or(self.last_throw_tick);
+    }
     pub fn last_throw_tick(&self) -> Tick {
         self.last_throw_tick
     }

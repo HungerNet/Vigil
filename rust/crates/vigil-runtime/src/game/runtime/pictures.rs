@@ -200,7 +200,7 @@ impl Runtime {
         let mut suspects: Vec<(i32, HighlightStyle)> = Vec::new();
         if c.on("highlight.enabled") && !c.menu_on_screen {
             let mut hs = c.highlight_settings();
-            // What checks on trial find accuses nobody, unless the user wants that. Whom the user confirmed is shown.
+            // What checks in beta find accuses nobody, unless the user wants that. Whom the user confirmed is shown.
             if !c.on("alerts.trial") {
                 hs.threshold = f32::INFINITY;
             }

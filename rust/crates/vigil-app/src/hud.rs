@@ -521,7 +521,7 @@ impl Hud {
         };
         let items = [
             if rs.hosted { rs.place.game_in_short() } else { "Attached to the game".to_string() },
-            format!("Detection engine \u{b7} {enabled} checks{}", if trial > 0 { " on trial" } else { "" }),
+            format!("Detection engine \u{b7} {enabled} checks{}", if trial > 0 { " in beta" } else { "" }),
             where_,
             "Interface ready".to_string(),
         ];

@@ -170,7 +170,16 @@ impl Host for Core {
             frames: self.trace.frames(),
             bytes: self.trace.bytes(),
             stop_reason: self.trace.stop_reason().to_owned(),
+            copy: self.copy.state(),
         }
+    }
+
+    fn copy_trace(&mut self) -> bool {
+        let last = Some(PathBuf::from(&self.last_trace_path)).filter(|p| p.is_file());
+        let Some(last) = last.or_else(|| crate::copy_to_send::newest(&self.data_dir.join("traces"))) else {
+            return false;
+        };
+        !self.trace.active() && self.copy.start(&last)
     }
 
     fn set_trace_recording(&mut self, on: bool) -> bool {

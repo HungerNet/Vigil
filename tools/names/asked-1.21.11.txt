@@ -111,6 +111,12 @@ net/minecraft/world/entity/LivingEntity
   DATA_EFFECT_PARTICLES Lnet/minecraft/network/syncher/EntityDataAccessor;
 net/minecraft/world/entity/player/Player
   getGameProfile ()Lcom/mojang/authlib/GameProfile;
+  getAbilities ()Lnet/minecraft/world/entity/player/Abilities;
+net/minecraft/world/entity/player/Abilities
+  mayfly Z
+net/minecraft/client/player/LocalPlayer
+  yRotLast F
+  xRotLast F
 net/minecraft/network/syncher/SynchedEntityData
   get (Lnet/minecraft/network/syncher/EntityDataAccessor;)Ljava/lang/Object;
 net/minecraft/world/item/component/AttackRange
@@ -433,3 +439,17 @@ net/minecraft/core/particles/ParticleTypes
 net/minecraft/client/multiplayer/ClientLevel
   entitiesForRendering ()Ljava/lang/Iterable;
 net/minecraft/world/entity/boss/enderdragon/EndCrystal
+# What a recording holds beside what the checks know: what people wear and hold, and what flies about
+net/minecraft/world/entity/Entity
+  getType ()Lnet/minecraft/world/entity/EntityType;
+net/minecraft/core/registries/BuiltInRegistries
+  ENTITY_TYPE Lnet/minecraft/core/DefaultedRegistry;
+net/minecraft/world/entity/LivingEntity
+  getItemBySlot (Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/world/item/ItemStack;
+net/minecraft/world/entity/EquipmentSlot
+  HEAD Lnet/minecraft/world/entity/EquipmentSlot;
+  CHEST Lnet/minecraft/world/entity/EquipmentSlot;
+  LEGS Lnet/minecraft/world/entity/EquipmentSlot;
+  FEET Lnet/minecraft/world/entity/EquipmentSlot;
+net/minecraft/world/entity/ai/attributes/Attributes
+  KNOCKBACK_RESISTANCE Lnet/minecraft/core/Holder;

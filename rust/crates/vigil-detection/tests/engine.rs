@@ -91,7 +91,7 @@ fn two_engines_share_nothing() {
     assert_eq!(state(&b), solo_strict);
 }
 
-/// The golden trace's cheaters, as if the game were a 1.21.11, where every check is on trial.
+/// The golden trace's cheaters, as if the game were a 1.21.11, where every check is in beta.
 #[test]
 fn a_check_on_trial_collects_evidence_and_accuses_nobody() {
     let frames = golden();

@@ -157,9 +157,10 @@ WORKFLOWS = {
     ),
     "status": (
         ["--page", "status"],
-        click(6, 1183, 856)              # Open folder (never Copy report: it would replace the clipboard)
-        + ["12 move 900 700", "13 wheel -12"]
-        + click(50, 1145, 254),          # Save report
+        ["2 move 900 700", "3 wheel -2"]
+        + click(40, 1183, 793)           # Open folder (never Copy report: it would replace the clipboard)
+        + ["46 move 900 700", "47 wheel -12"]
+        + click(84, 1145, 283),          # Save report
         [("actions.txt", "open ")],
     ),
     # The first start: the sample alert is opened with the menu key (released first: it opened the menu), every choice is

@@ -193,7 +193,7 @@ fn drivers(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         let v = cr.model.value();
         draw_icon(&mut ui.r, check_icon(chk.base.id), rc.x + 20.0, y + 2.0, 16.0, t.text_muted, 1.6);
         let nw = txt(ui, ty::BODY_STRONG, rc.x + 44.0, y, chk.base.name, t.text);
-        // A check on trial says nothing about the player: no color, no trend.
+        // A check in beta says nothing about the player: no color, no trend.
         let color = if cr.on_trial { t.text_faint } else { t.severity(v) };
         txta(
             ui,
@@ -206,9 +206,9 @@ fn drivers(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
             0.0,
         );
         if cr.on_trial {
-            let cw = chip_width(ui, "Trial");
+            let cw = chip_width(ui, "Beta");
             if nw + cw < rc.w - 120.0 {
-                chip(ui, Rect::new(rc.x + 52.0 + nw, y, cw, 18.0), "Trial", t.text_muted, false);
+                chip(ui, Rect::new(rc.x + 52.0 + nw, y, cw, 18.0), "Beta", t.text_muted, false);
             }
         } else if nw < rc.w - 156.0 {
             trend_label(ui, rc.r() - 60.0, y + 1.0, confidence_trend(&cr.history, v, ctx.now_ms, 60e3), true);
@@ -224,7 +224,7 @@ fn drivers(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
                 cr.evidence,
                 format_number(f64::from(cr.peak), 0),
                 if cr.on_trial {
-                    "on trial: does not count".to_string()
+                    "in beta: does not count".to_string()
                 } else {
                     format!("{} detections", cr.detections)
                 }

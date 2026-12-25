@@ -9,6 +9,9 @@ const PAUSE: Tick = 20;
 /// Nobody who is carried by water, a wall or their own jump is judged by less than this (ticks).
 const CLIMB_TICKS: i32 = 16;
 
+/// So long after somebody was allowed to fly it may still show (ticks).
+const MAY_STILL_FLY: i32 = 40;
+
 #[derive(Default)]
 struct FlyState {
     last: Option<Tick>,
@@ -87,7 +90,11 @@ impl CheckImpl for Fly {
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<FlyState>(s);
         let tick = ctx.tick();
-        if st.last.is_some_and(|last| tick - last < PAUSE) || t.body(0).below == Below::Something || t.body(0).may_fly {
+        if st.last.is_some_and(|last| tick - last < PAUSE) || t.body(0).below == Below::Something {
+            return;
+        }
+        // (Who may not any longer still glides to a stop.)
+        if (0..t.size().min(MAY_STILL_FLY)).any(|k| t.body(k).may_fly) {
             return;
         }
         let ex = ctx.exemptions(t);

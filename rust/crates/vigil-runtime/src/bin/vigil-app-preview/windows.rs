@@ -27,7 +27,7 @@ use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
 use vigil_runtime::declarations::{
-    dump, register_engine_settings, register_interface_settings, register_runtime_settings,
+    dump, register_engine_settings, register_interface_settings, register_runtime_settings, register_trial_setting,
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
@@ -525,10 +525,14 @@ impl Host for Preview {
         Some(FaceTexture { texture, ..FaceTexture::default() })
     }
     fn trace_info(&self) -> TraceInfo {
-        TraceInfo::default()
+        TraceInfo { supported: true, ..TraceInfo::default() }
     }
     fn set_trace_recording(&mut self, on: bool) -> bool {
         self.actions.push(if on { b"trace on".to_vec() } else { b"trace off".to_vec() });
+        false
+    }
+    fn copy_trace(&mut self) -> bool {
+        self.actions.push(b"copy a trace".to_vec());
         false
     }
 }
@@ -1075,6 +1079,9 @@ pub fn main() -> ExitCode {
     register_engine_settings(&mut p.settings, &schema);
     if o.declarations.is_empty() {
         register_runtime_settings(&mut p.settings);
+        if rules.game != Game::V1_8_9 {
+            register_trial_setting(&mut p.settings);
+        }
     }
     register_interface_settings(&mut p.settings);
     if !o.declarations.is_empty() {
@@ -1086,6 +1093,8 @@ pub fn main() -> ExitCode {
     let mut sync = |p: &mut Preview| {
         if let Some(config) = settings_sync.sync(&schema, &p.settings) {
             p.engine.set_config(&config);
+            let trial_alerts = p.settings.find("alerts.trial").is_some_and(|s| s.b());
+            p.engine.set_rules(Rules { trial_alerts, ..rules });
         }
         *identity.lock().unwrap_or_else(PoisonError::into_inner) = identity_config(&p.settings);
     };

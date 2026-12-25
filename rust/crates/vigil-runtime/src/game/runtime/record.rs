@@ -57,6 +57,8 @@ impl Core {
         }
         logf(b"runtime", format!("trace recording started: {path}"));
         self.last_trace_path = path;
+        self.extras.begin();
+        self.extras_1_8_9.begin();
         true
     }
 }

@@ -34,7 +34,7 @@ are two sets of rules instead of one for each version of Minecraft, and a settin
   whole pause, which nobody else can see. More limits of their own, and what the older or newer version of an opponent changes, come next.
 * The same mixture exists in 1.8.9 today: opponents there may use a newer version. So this part improves 1.8.9 as well.
 
-**Modern Hypixel stays, on trial.** In that mode the checks collect evidence and do not alert. Three to five recorded matches decide: if honest players stay
+**Modern Hypixel stays, in beta.** In that mode the checks collect evidence and do not alert. Three to five recorded matches decide: if honest players stay
 clean, the checks are switched on; if not and it cannot be corrected, modern Hypixel is dropped. So far one match was played there (26.4.1), and it looked good.
 
 ## 2. Every server
@@ -75,24 +75,24 @@ how evenly it happens.
 
 | Group | Check | What gives it away | Risk of accusing honest players |
 |---|---|---|---|
-| Blatant | Fly, Jesus, Spider (**one check since 1.0-dev.53**, on trial); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
+| Blatant | Fly, Jesus, Spider (**one check since 1.0-dev.53**, in beta); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
 | | FastEat, FastBow | done before the item's time is over. A modern server counts that time by itself, so this only works on a server that is a 1.8 | Low |
-| Totems | AutoTotem (**since 1.0-dev.53**, on trial) | the next totem is in the hand within a tick or two, every time | Low |
-| Crystals | Crystal Aura (**since 1.0-dev.53**, on trial) | blows crystals up without looking there, or sooner than their connection can have shown them. Since 1.0-dev.56 also: turns to one crystal after the other and looks at exactly the same height of each; or each one is gone after the same time, and the next follows as evenly | Low |
+| Totems | AutoTotem (**since 1.0-dev.53**, in beta) | the next totem is in the hand within a tick or two, every time | Low |
+| Crystals | Crystal Aura (**since 1.0-dev.53**, in beta) | blows crystals up without looking there, or sooner than their connection can have shown them. Since 1.0-dev.56 also: turns to one crystal after the other and looks at exactly the same height of each; or each one is gone after the same time, and the next follows as evenly | Low |
 | | Anchor Aura | the same with respawn anchors | Medium |
-| Mace | AutoMace (**since 1.0-dev.53**, on trial) | changes to the mace in the tick of the hit and back, at every fall. Since 1.0-dev.55 also: what was held before the mace or a lunging spear is back in the hand within three ticks, blow after blow | Medium |
-| | — Stun Slam (**since 1.0-dev.54**, part of AutoMace, on trial) | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
+| Mace | AutoMace (**since 1.0-dev.53**, in beta) | changes to the mace in the tick of the hit and back, at every fall. Since 1.0-dev.55 also: what was held before the mace or a lunging spear is back in the hand within three ticks, blow after blow | Medium |
+| | — Stun Slam (**since 1.0-dev.54**, part of AutoMace, in beta) | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
-| Shields | Shield Drain (**since 1.0-dev.55**, part of AutoMace, on trial) | the axe and the mace follow each other within a tick or two, and the item from before is back at once | Medium |
-| | ShieldBreaker (**since 1.0-dev.55**, on trial) | the axe is in the hand for one to three ticks when it takes a shield down, every time | Medium: a hand manages it now and then, not in a row |
+| Shields | Shield Drain (**since 1.0-dev.55**, part of AutoMace, in beta) | the axe and the mace follow each other within a tick or two, and the item from before is back at once | Medium |
+| | ShieldBreaker (**since 1.0-dev.55**, in beta) | the axe is in the hand for one to three ticks when it takes a shield down, every time | Medium: a hand manages it now and then, not in a row |
 | | AutoShield | the shield is up right before each hit, and only then | Medium |
 | Elytra | Elytra swap | chestplate and elytra changed in one tick, again and again | Medium |
 | Aim | TriggerBot | each hit falls the same short time after the opponent is under the crosshair | **High**: turns arrive coarse and late. Evidence only |
 | | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
-| Spear | Lunge Swap (**since 1.0-dev.55**, counted by AutoMace, on trial) | the spear is in the hand for one to three ticks, every time; a hand needs nine to eighteen | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
+| Spear | Lunge Swap (**since 1.0-dev.55**, counted by AutoMace, in beta) | the spear is in the hand for one to three ticks, every time; a hand needs nine to eighteen | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
 
 How it is built: 1.8.9 keeps the checks it has. Since 1.0-dev.55 FakeLag, Nuker and SafeWalk stand behind them, and some of the old ones have one indicator more.
-From 1.21.11 on the engine has the new ones behind them, each on trial. AutoTotem watches the other
+From 1.21.11 on the engine has the new ones behind them, each in beta. AutoTotem watches the other
 hand: how long it stays empty after a totem saved somebody, less their latency. Since 1.0-dev.55 also whether it is the same time again and again, however
 long. The main hand is left out, because changing the slot looks the same there.
 AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
@@ -103,7 +103,7 @@ Bed Wars, and since 1.0-dev.55 it works in 1.8.9 too.
 Criticals looks whether the attacker's height changed at all around a critical hit, and stays silent where somebody else near the victim fell.
 FakeLag counts how often somebody on the move stands still and is then where they would have been. It compares each fight with the time right before and
 after it, because a connection changes in the course of a match, and speaks from the second fight on that stands out, or when the last fights together do. In ten minutes of recorded play on Hypixel it happened three times, never
-near an opponent; that is little, so it is on trial like the rest.
+near an opponent; that is little, so it is in beta like the rest.
 CrystalAura takes the server's word for who hurt whom with an explosion, and finds the one crystal near them that went away with it. It compares that
 crystal with where they looked, and with their latency at its best in the last minutes: nobody hits what they have not been shown yet. Since 1.0-dev.56 it
 also looks at the height they aim at. In matches with honest players, a hand that turned by 20° or more was as high as before once in eleven times; software
@@ -111,13 +111,13 @@ was so 57 times in 57. How evenly somebody places and breaks says something only
 where nobody was hurt, or where two crystals went away at once.
 Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
 
-Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts on trial. "Evidence only" may never alert by itself.
+Order: who hit whom (part 3), then the rows with low risk, then the rest. Every check starts in beta. "Evidence only" may never alert by itself.
 
 ## 5. New checks for 1.8 combat
 
 | Check | What gives it away | Risk |
 |---|---|---|
-| Criticals (**since 1.0-dev.53**, for newer versions, on trial) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
+| Criticals (**since 1.0-dev.53**, for newer versions, in beta) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
 | Breaking beds through blocks (**Nuker, since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
 | Blink, FakeLag (**since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the position stands still and then jumps, always in fights and never elsewhere; long silences one right after another, all of them about equally long. Since 1.0-dev.56 also: cut off for seconds in fight after fight and never elsewhere, and a silence after which the hits meanwhile push them no more | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
 | KnockbackDelay (**since 1.0-dev.55**, part of FakeLag) | some pushes begin late and others at once, or hits on the ground push later than hits in the air. Since 1.0-dev.56 also: every push comes much later than the ping that the server tells | Medium |

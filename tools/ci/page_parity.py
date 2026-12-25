@@ -51,6 +51,8 @@ VIEWS = [
     ("overview-hover", ["--page", "overview", "--mouse", "560,420"], []),
     ("overview-contrast", ["--page", "overview"], ["0 set ui.contrast 1"]),
     ("overview-reduced-motion", ["--page", "overview", "--frames", "30"], ["0 set ui.motion 1"]),
+    ("overview-beta-off", ["--page", "overview", "--rules", "26.4.1 modern"], []),
+    ("overview-beta-on", ["--page", "overview", "--rules", "26.4.1 modern"], ["0 set alerts.trial 1"]),
     ("overview-focus", ["--page", "overview", "--option", "tab=4"], []),
     ("overview-focus-always", ["--page", "overview"], ["0 set ui.focusRing 1", "2 key 9"]),
     ("menu-opening", ["--page", "overview", "--frames", "6"], []),
@@ -75,7 +77,7 @@ VIEWS = [
     ("records-add", ["--page", "records", "--option", "add"], ["3 char Ves"]),
     ("checks", ["--page", "checks"], []),
     ("checks-scrolled", ["--page", "checks", "--mouse", "800,600", "--wheel", "-6", "--frames", "60"], []),
-    # A newer version: the checks that only it has, those on trial, and the ones that rest with each kind of combat.
+    # A newer version: the checks that only it has, those in beta, and the ones that rest with each kind of combat.
     ("checks-modern", ["--page", "checks", "--rules", "26.4.1 modern"], []),
     ("checks-modern-resting", ["--page", "checks", "--rules", "26.4.1 modern", "--option", "check=2"], []),
     ("checks-modern-old-combat", ["--page", "checks", "--rules", "1.21.11 1.8", "--mouse", "470,500", "--wheel", "-3", "--frames", "60"], []),

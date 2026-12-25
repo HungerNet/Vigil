@@ -192,7 +192,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `profiles/*.json` | The Rust interface's records service (`SnapshotStore`) | `vigil-profile` format 1 | Checks referenced by id; newer formats refused with a message |
 | `exports/`, `imports/` | The Rust interface's records service | profile files in/out | Imports are re-serialized, never copied verbatim |
 | `sessions/*.jsonl` | The Rust engine's session journal | evidence/detection lines | Optional (Settings → Data) |
-| `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped 15 min / 64 MB |
+| `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped 45 min / 128 MB. `traces/to send`: copies without names (`copy_to_send.rs`) |
 | `tapes/*.vtape` | The tape recorder (`vigil-jni`) | `vigil-tape` format 1 | Off by default (`diagnostics.recordTape`, read at start); capped at 10 min / 256 MB. Holds names, chat and server addresses |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
 | `shadow/difference-*.txt` | No longer written (P4/P5 difference reports of the two-engine releases; old files are left alone) | plain text | Contain player names |

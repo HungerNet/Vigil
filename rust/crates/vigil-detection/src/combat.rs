@@ -230,9 +230,9 @@ const BEHIND: i32 = 24;
 
 /// How far off the victim the aim of somebody with a slow connection was at the nearest: the turns between two that arrived are not seen, so it
 /// is looked at on its way from each to the next, and they see the victim where that was up to `behind` ticks ago.
-fn swept(att: &PlayerTrack, vic: &PlayerTrack, a_hit: i32, v_hit: i32, settle: i32, behind: i32) -> f64 {
+fn swept(att: &PlayerTrack, vic: &PlayerTrack, turns: (i32, i32), v_hit: i32, behind: i32) -> f64 {
     let mut least = f64::MAX;
-    for ka in cpp::max(0, a_hit - settle)..=cpp::min(att.size() - 2, a_hit + 1) {
+    for ka in turns.0..=cpp::min(att.size() - 2, turns.1) {
         let (to, from) = (att.back(ka), att.back(ka + 1));
         let (yaw, pitch) = (wrap_degrees(f64::from(to.yaw - from.yaw)), f64::from(to.pitch - from.pitch));
         for n in 0..STEPS {
@@ -278,10 +278,14 @@ fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
     )
     .abs();
 
+    // The news of the user's own hits come back later than they hit, by their connection. (Others' turns come the same way as the news.)
+    let own = s.game != Game::V1_8_9 && att.cur().is_local;
+    let since = if own { 2 + cpp::clamp(att.cur().ping_ms, 0, 1000) / 50 } else { 0 };
+    let turns = (cpp::max(0, a_hit - s.settle_ticks), a_hit + 1 + since);
     let mut min_reach = f64::MAX;
     let mut min_aim = f64::MAX;
-    let mut ka = cpp::max(0, a_hit - s.settle_ticks);
-    while ka <= cpp::min(att.size() - 1, a_hit + 1) {
+    let mut ka = turns.0;
+    while ka <= cpp::min(att.size() - 1, turns.1) {
         let af = att.back(ka);
         let eye = eye_of(att, ka);
         p.ev.allowed = cpp::max(p.ev.allowed, att.body(ka).reach);
@@ -298,7 +302,7 @@ fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
         let held = att.held_up(p.ev.tick - Tick::from(BEHIND), p.ev.tick + Tick::from(s.settle_ticks));
         let behind = if held { BEHIND } else { (af_hit.ping_ms / 50 + 3).min(BEHIND) };
         if behind > s.compensation_ticks {
-            min_aim = min_aim.min(swept(att, vic, a_hit, v_hit, s.settle_ticks, behind));
+            min_aim = min_aim.min(swept(att, vic, turns, v_hit, behind + since));
         }
     }
     p.ev.reach = min_reach;
@@ -381,6 +385,42 @@ mod tests {
         };
         assert_eq!(fight(HurtBy::Unsaid), []);
         assert_eq!(fight(HurtBy::Melee(1)), [(1, 3, 1)]);
+    }
+
+    /// The user turned away before the news of their hit came back; somebody else's turns and hits come the same way.
+    #[test]
+    fn the_users_own_hits_are_told_of_later() {
+        let off = |is_local: bool, ping_ms: i32| {
+            let (mut a, mut v) = (PlayerTrack::default(), PlayerTrack::default());
+            for tick in 1..=20 {
+                let f = PlayerFrame {
+                    entity_id: 1,
+                    pos: [0.0, 64.0, 0.0],
+                    yaw: if tick <= 6 { 0.0 } else { 120.0 },
+                    is_local,
+                    ping_ms,
+                    ..PlayerFrame::default()
+                };
+                a.push(&f, body::of_1_8_9(&f), tick);
+                let hurt = if tick >= 12 { 10 } else { 0 };
+                let f = PlayerFrame { entity_id: 2, pos: [0.0, 64.0, 2.5], hurt_time: hurt, ..PlayerFrame::default() };
+                v.push(&f, Body { hurt_by: HurtBy::Melee(1), ..body::of_1_8_9(&f) }, tick);
+            }
+            let settings = CombatSettings {
+                swing_window_ticks: 2,
+                candidate_range: 4.5,
+                settle_ticks: 3,
+                compensation_ticks: 1,
+                game: Game::V1_21_11,
+            };
+            let ev = CombatEvent { tick: 12, attacker: 1, victim: 2, ..CombatEvent::default() };
+            let mut p = Pending { ev, resolve_at: 15 };
+            finalize(&mut p, &[&a, &v], &settings);
+            p.ev.aim_outside
+        };
+        assert!(off(true, 150) < 1.0);
+        assert!(off(true, 0) > 60.0, "without a delay that is a hit behind their back");
+        assert!(off(false, 60) > 60.0);
     }
 
     /// Who stands beside the target of a sword is hurt too. That is not somebody hit without being looked at.

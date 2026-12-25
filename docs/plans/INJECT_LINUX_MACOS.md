@@ -83,9 +83,9 @@ could write the line itself after asking, and take it out again.
 |---|---|---|---|
 | J1 | `Agent.java`, the line `Premain-Class` in the file, the name of the library | `mod_checks.py loads`: "by Java" | written |
 | J2 | Vanilla 1.21.11 and 26 in the real game on Linux | `play.py --agent` on GitHub's computer | Done on 2026-12-24: Vanilla 26.4.1 and 1.21.11, everything as with the mod; again with all that 1.0-dev.52 brought |
-| J3 | The same on macOS | GitHub's Mac | 26.4.1 on 2026-12-24: as with the mod there, 18 of 19. `/vigil` and Enter do not open the menu, its key does. How it looks nobody knows yet: the graphics card of GitHub's Macs is a virtual one ([LINUX_MACOS.md](LINUX_MACOS.md), X6) |
+| J3 | The same on macOS | GitHub's Mac | Done on 2026-12-25: 1.8.9, 1.21.11, 26.1.2, 26.3, 26.4 and 26.4.1 without a loader, all as on Windows. How it looks on a real graphics card nobody knows yet: that of GitHub's Macs is a virtual one ([LINUX_MACOS.md](LINUX_MACOS.md), X6) |
 | J4 | Lunar Client, by the line in its launcher | By hand, a world of one's own | Open; the program itself is not let in (above) |
 | J5 | 1.8.9 without a loader on Linux: Vigil's own classes stand where the game calls them, as in the mod for Forge | `play_1_8_9.py --agent` | Done on 2026-12-24: Vanilla 1.8.9, all as it should be |
-| J5b | The program: the same three versions, each into the open game; Java 8 to 25 in `mod_checks.py` | `--inject` in all three scripts | On Linux done on 2026-12-24 for Vanilla 26.4.1 and 1.8.9 (Java 8), and with Java 17, 21 and 25; 1.21.11 with all its cheats, and macOS with 26.4.1 (only `/vigil` and Enter do not open the menu there, as in J3). All of them again with 1.0-dev.52 |
-| J6 | The words: README, `compatibility.json`, the site | | README in 1.0-dev.58; `compatibility.json` with the release; the site is open |
-| J7 | The file inside the program (written); the program's names for each system; what macOS says to a program from the internet | | |
+| J5b | The program, into the open game: each version with each loader; Java 8 to 25 in `mod_checks.py` | `--inject` in all three scripts | Done on 2026-12-25: all 27 on Linux; 21 of 27 on macOS, the others were still waiting for a Mac. Vigil was let in and drew in every one |
+| J6 | The words: README, `compatibility.json`, the site | | README and `compatibility.json` done with 1.0-dev.58; the site is open |
+| J7 | The file inside the program, or beside it for macOS; what macOS says to a program from the internet | `verify` of the release | The file is done. What macOS says needs a real Mac and a download: open |

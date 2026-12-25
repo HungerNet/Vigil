@@ -101,20 +101,20 @@ fn standing_card(ctx: &mut Ctx<'_>, c: &Check, x: f32, y: f32, w: f32) -> f32 {
     };
     let body = format!(
         "{why} Until recordings of honest play confirm its limits in {version}, this check writes down what it finds, but it does not \
-         alert and does not make a player look suspicious."
+         alert and does not make a player look suspicious, unless you switch the beta checks on."
     );
     let choice = ctx.settings.index_of("alerts.trial");
     let t = ctx.ui.th();
     let lines = ctx.ui.fonts.wrap(&ty::SMALL, &body, w - 44.0).len() as f32;
     let text_h = lines * (lh(ctx.ui, ty::SMALL) + 2.0);
     let rc = Rect::new(x, y, w, 62.0 + text_h + if choice.is_some() { 38.0 } else { 0.0 });
-    let cy = section_card(ctx.ui, rc, "ON TRIAL", &format!("Minecraft {version}"));
+    let cy = section_card(ctx.ui, rc, "BETA", &format!("Minecraft {version}"));
     let ui = &mut *ctx.ui;
     ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 22.0, cy, rc.w - 44.0, &body, t.text_muted, 2.0, 0);
     if let Some(i) = choice {
         let on = ctx.settings.get(i).b();
         let at = cy + text_h + 12.0;
-        txt(ctx.ui, ty::SMALL_STRONG, rc.x + 22.0, at + 2.0, "Alert me anyway, for all checks on trial", t.text);
+        txt(ctx.ui, ty::SMALL_STRONG, rc.x + 22.0, at + 2.0, "Beta checks: alert me as well", t.text);
         if toggle(ctx.ui, hash_id("trial-alerts"), Rect::new(rc.r() - 62.0, at, 40.0, 22.0), on) {
             ctx.settings.set(ctx.host, i, if on { 0.0 } else { 1.0 });
         }
@@ -244,7 +244,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             let combat = e.rules().combat.name();
             let mark = match c.base.standing {
                 Standing::On => None,
-                Standing::Trial(why) => Some(("Trial", format!("On trial in {version}: it collects evidence. {why}"))),
+                Standing::Trial(why) => Some(("Beta", format!("In beta in {version}. {why}"))),
                 Standing::Off(why) => {
                     Some(("Not used", format!("It rests with the combat rules \u{201c}{combat}\u{201d}. {why}")))
                 }

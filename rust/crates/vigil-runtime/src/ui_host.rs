@@ -7,7 +7,7 @@ use crate::{log, utilities};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use vigil_app::compatibility::{Loader, Place};
-use vigil_app::host::{ActivityKind, FaceTexture, RuntimeStatus, TraceInfo};
+use vigil_app::host::{ActivityKind, CopyState, FaceTexture, RuntimeStatus, TraceInfo};
 use vigil_app::wire::{Reader, Writer};
 use vigil_services::service::Profile;
 
@@ -61,6 +61,8 @@ pub trait Host {
     fn player_face(&mut self, key: &[u8]) -> Option<FaceTexture>;
     fn trace_info(&self) -> TraceInfo;
     fn set_trace_recording(&mut self, on: bool) -> bool;
+    /// Begins a copy of the last recording to give away.
+    fn copy_trace(&mut self) -> bool;
 }
 
 /// What the interface's callbacks reach (`RustUi::Impl::answer` and `perform`).
@@ -199,6 +201,18 @@ pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
             let ti = h.trace_info();
             w.bool(ti.supported).bool(ti.active).bytes(ti.path.as_bytes()).i32(ti.frames).u64(ti.bytes);
             w.bytes(ti.stop_reason.as_bytes());
+            match &ti.copy {
+                CopyState::Idle => {}
+                CopyState::Working(percent) => {
+                    w.i32(1).i32(*percent).bytes(b"");
+                }
+                CopyState::Done(path) => {
+                    w.i32(2).i32(100).bytes(path.as_bytes());
+                }
+                CopyState::Failed(why) => {
+                    w.i32(3).i32(0).bytes(why.as_bytes());
+                }
+            }
         }
         12 => {
             w.bytes(&path_text(&h.data_directory()));
@@ -326,6 +340,7 @@ pub fn perform(h: &mut dyn Host, kind: u32, arg: &[u8], number: f64) -> i32 {
             }
             1
         }
+        15 => i32::from(h.copy_trace()),
         20 => {
             h.services().request_skin_lookup(arg);
             1

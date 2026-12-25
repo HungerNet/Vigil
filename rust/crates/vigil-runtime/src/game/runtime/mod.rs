@@ -27,6 +27,7 @@ use super::context::ContextDetector;
 use super::jvm::globals;
 use super::mc::{offer_command, print_chat, somebody_is_there};
 use super::minecraft_util::{is_hypixel_server_active, read_minecraft_server_host, update_hypixel_server_whitelist};
+use super::modern::extras::Extras;
 use super::modern::highlight::Highlight;
 use super::modern::input::{self, Keyboard};
 use super::modern::picture::Picture;
@@ -34,6 +35,7 @@ use super::players::Players;
 use super::utilities_runtime::UtilitiesRuntime;
 use super::world_render::{is_render_global_hook_installed, try_install_render_global_hook};
 use crate::combat_rules::{self, CombatRules, Wanted};
+use crate::copy_to_send::CopyToSend;
 use crate::declarations::{
     register_combat_setting, register_engine_settings, register_interface_settings, register_recorder_setting,
     register_runtime_settings, register_trial_setting,
@@ -101,6 +103,9 @@ pub struct Core {
     trace: TraceWriter,
     last_trace_path: String,
     recorder: MatchRecorder,
+    extras: Extras,
+    extras_1_8_9: super::extras::Extras,
+    copy: CopyToSend,
     pending_world_change: bool,
     sampler: Players,
     highlight: Highlight,
@@ -205,6 +210,9 @@ impl Core {
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
             recorder: MatchRecorder::default(),
+            extras: Extras::new(find_class),
+            extras_1_8_9: super::extras::Extras::default(),
+            copy: CopyToSend::default(),
             pending_world_change: false,
             sampler: Players::default(),
             highlight: Highlight::default(),
@@ -407,7 +415,6 @@ impl Runtime {
                 &[
                     ("anticheat", "general.monitoring"),
                     ("ac_flagsound", "alerts.sound"),
-                    ("ignoreTeammates", "exempt.teammates"),
                     ("ac_killaura", "checks.killaura.enabled"),
                     ("ac_bhop", "checks.bhop.enabled"),
                     ("ac_autoblock", "checks.autoblock.enabled"),
@@ -559,7 +566,12 @@ impl Runtime {
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
             if c.trace.active() {
-                c.trace.write(&frame, &bodies);
+                let more = if crate::names::is_modern() {
+                    c.extras.read(env, mc, &frame)
+                } else {
+                    c.extras_1_8_9.read(env, mc, &frame)
+                };
+                c.trace.write(&frame, &bodies, &more);
                 if !c.trace.active() {
                     logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
                 }
@@ -659,6 +671,7 @@ impl Runtime {
         }
         c.sync_settings();
         c.host.shutdown();
+        c.copy.stop();
         self.initialized = false;
         log::write(b"vigil", b"Vigil stopped");
     }

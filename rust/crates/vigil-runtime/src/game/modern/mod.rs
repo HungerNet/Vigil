@@ -4,6 +4,7 @@
 //! The checks see any version of the game through the same [`vigil_formats::trace::WorldFrame`]; here it is filled from a modern one.
 
 pub mod client;
+pub mod extras;
 #[cfg(test)]
 pub(in crate::game) mod fake;
 pub mod highlight;

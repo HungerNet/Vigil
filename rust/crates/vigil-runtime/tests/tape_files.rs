@@ -6,7 +6,7 @@ mod common;
 
 use common::{Dir, golden, serial};
 use std::sync::{Arc, Mutex};
-use vigil_formats::trace::{TraceHeader, frame_line, header_line};
+use vigil_formats::trace::{More, TraceHeader, frame_line, header_line};
 use vigil_jni::record;
 use vigil_jni::tape::{Tape, Value, tag, thread};
 use vigil_jni::taps::file as ops;
@@ -67,7 +67,7 @@ fn a_recording_keeps_every_file_written_and_never_the_key() {
     let header = TraceHeader { build: b"runtime tests".to_vec(), ..TraceHeader::default() };
     let mut w = TraceWriter::default();
     assert!(w.start(trace.to_str().unwrap(), &header));
-    frames[..5].iter().for_each(|f| w.write(f, &[]));
+    frames[..5].iter().for_each(|f| w.write(f, &[], &More::default()));
     w.stop("stopped");
 
     let urls = a_number_lookup_with_the_key();

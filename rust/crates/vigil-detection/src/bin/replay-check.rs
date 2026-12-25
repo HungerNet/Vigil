@@ -5,7 +5,7 @@
 //! Always: both files parse; the outcome covers as many frames as the trace holds; every player the
 //! outcome names appears in the trace. `--strict`: both files are in canonical form, byte for byte. `--engine`: the engine replays
 //! the trace (under the default configuration, or `--config`) and its outcome must agree with the given one; with `--strict` its
-//! outcome file must also be byte-identical to the given one. `--trial`: checks on trial in the trace's version of Minecraft count
+//! outcome file must also be byte-identical to the given one. `--trial`: checks in beta in the trace's version of Minecraft count
 //! as well. `--write` saves the engine's outcome.
 //! Exit 0 consistent · 1 inconsistent · 2 usage or unreadable.
 

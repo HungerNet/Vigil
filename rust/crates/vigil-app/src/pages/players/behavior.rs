@@ -246,7 +246,7 @@ pub fn draw_behavior_tab(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) {
                     "{} evidence \u{b7} peak {}%{}",
                     cr.evidence,
                     format_number(f64::from(cr.peak), 0),
-                    if cr.on_trial { " \u{b7} on trial" } else { "" }
+                    if cr.on_trial { " \u{b7} in beta" } else { "" }
                 ),
                 t.text_faint,
             );

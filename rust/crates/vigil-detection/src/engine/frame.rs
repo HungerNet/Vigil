@@ -1,7 +1,7 @@
 //! One tick of the game: who is in it, what may be judged in it, and the checks that judge it.
 
 use super::{Engine, FilteredEntity, GlobalParams, Tracked, fresh_states};
-use crate::body;
+use crate::body::{self, MACE, WIND_CHARGE};
 use crate::check::{Action, Check, Ctx};
 use crate::combat::{CombatEvent, CombatSettings};
 use crate::config::ConfigRead;
@@ -18,6 +18,12 @@ use std::any::Any;
 use std::path::PathBuf;
 use std::time::Instant;
 use vigil_formats::config::EngineConfig;
+
+/// So far away a mace or a wind charge can still lift somebody (blocks): a charge flies on before it bursts.
+const SMASHED: f64 = 8.0;
+const CHARGED: f64 = 12.0;
+/// And so long afterwards (ticks).
+const BURST_ARRIVES: Tick = 10;
 
 impl Engine {
     fn phase_analyzed(&self, p: GamePhase) -> bool {
@@ -59,6 +65,25 @@ impl Engine {
         let look_back = if f.invisible { 10 } else { 20 };
         if tr.airborne() && tr.air_ticks() > flight_ticks && tr.size() > look_back {
             e.flying = tr.back(0).pos[1] >= tr.back(look_back).pos[1] - if f.invisible { 0.3 } else { 0.5 };
+        }
+    }
+
+    /// A smash with a mace pushes away those beside whom it strikes, with Wind Burst also up, and so does a wind charge. It does not hurt them:
+    /// nothing else says why somebody leaves the ground without a jump.
+    fn follow_bursts(&mut self) {
+        if self.rules.game == Game::V1_8_9 {
+            return;
+        }
+        let tick = self.tick;
+        self.bursts.retain(|b| b.0 <= tick && tick - b.0 <= BURST_ARRIVES);
+        for t in self.tracked.values().filter(|t| t.last_seen == tick && t.is_player() && t.track.swing_started()) {
+            let f = t.track.cur();
+            let held = [f.held_item, if t.track.has(1) { t.track.back(1).held_item } else { 0 }];
+            if held.contains(&MACE) && !f.on_ground {
+                self.bursts.push((tick, pos(f), SMASHED));
+            } else if held.contains(&WIND_CHARGE) {
+                self.bursts.push((tick, pos(f), CHARGED));
+            }
         }
     }
 
@@ -187,13 +212,17 @@ impl Engine {
         self.stats.filtered_entities = self.filtered.len() as i32;
     }
 
+    pub(super) fn judges_teammates(&self) -> bool {
+        self.config.b(self.p.teammates) != self.p.teammates_as_cpp
+    }
+
     fn should_analyze(&self, id: i32) -> bool {
         let t = self.tracked.get(&id).expect("tracked");
         let f = t.track.cur();
         if f.is_local && !self.config.b(self.p.analyze_self) {
             return false;
         }
-        if f.is_teammate && self.config.b(self.p.ignore_teammates) && self.context != GameContext::Replay {
+        if f.is_teammate && !self.judges_teammates() && self.context != GameContext::Replay {
             return false;
         }
         if !t.record_key.is_empty() && self.marks.exempt(&t.record_key) {
@@ -384,10 +413,15 @@ impl Engine {
         }
 
         self.detect_stall();
+        self.follow_bursts();
         let all: Vec<i32> =
             self.tracked.iter().filter(|(_, t)| t.last_seen == tick && t.is_player()).map(|(&id, _)| id).collect();
         for &id in &all {
             let t = self.tracked.get_mut(&id).expect("tracked");
+            let here = pos(t.track.cur());
+            if self.bursts.iter().any(|(_, at, far)| (here - *at).length() <= *far) {
+                t.track.beside_a_burst();
+            }
             Self::compute_exemptions(t, tick, &self.config, &self.p, self.stall_until);
             // (1.8.9 has nothing that throws anybody like that.)
             t.ex.thrown = self.rules.game != Game::V1_8_9 && tick - t.track.last_throw_tick() <= 20;
