@@ -79,9 +79,12 @@ pub struct Way {
     /// Blocks right after a hit of their own, with this chance, and at any other time in so many ticks out of a thousand.
     pub blockhits: f64,
     pub blocks: f64,
+    /// How much less a push does to them in new versions: a tenth for each piece of netherite that they wear.
+    pub resists: f64,
 }
 
-pub const PLAIN: Way = Way { flees: false, hops: false, jump_resets: 0.0, blockhits: 0.0, blocks: 0.0 };
+pub const PLAIN: Way =
+    Way { flees: false, hops: false, jump_resets: 0.0, blockhits: 0.0, blocks: 0.0, resists: 0.0 };
 
 /// What one tick of somebody's game sends.
 #[derive(Clone, Copy)]
@@ -135,14 +138,15 @@ enum Shown {
     Blocks(usize, bool),
 }
 
-/// What a hit does to somebody whom it reaches in the direction `away`.
-fn push(game: Game, away: Vec3, sprinting: bool, on_ground: bool) -> Vec3 {
+/// What a hit does to somebody whom it reaches in the direction `away`, and who resists it by this part (`LivingEntity.knockback`).
+fn push(game: Game, away: Vec3, sprinting: bool, on_ground: bool, resists: f64) -> Vec3 {
+    let rest = 1.0 - resists;
     let (flat, up) = match (game == Game::V1_8_9, sprinting) {
         (true, true) => (0.9, 0.5),
         (true, false) => (0.4, 0.4),
         // The second push of a sprinting hit leaves half of the first; and nobody in the air is lifted.
-        (false, true) => (0.7, if on_ground { 0.4 } else { 0.0 }),
-        (false, false) => (0.4, if on_ground { 0.4 } else { 0.0 }),
+        (false, true) => (0.7 * rest, if on_ground { (0.7 * rest).min(0.4) } else { 0.0 }),
+        (false, false) => (0.4 * rest, if on_ground { 0.4 * rest } else { 0.0 }),
     };
     let away = away * (flat / away.length().max(1e-6));
     v3(away.x, up, away.z)
@@ -354,7 +358,7 @@ impl Duel {
                 };
                 victim.safe_until = now + 10;
                 shown.push(Shown::Hurt(1 - i));
-                let push = push(self.game, away, sprinting, victim.server.ground);
+                let push = push(self.game, away, sprinting, victim.server.ground, victim.way.resists);
                 victim.into.send(now, Told::Push(push), dice);
             }
         }

@@ -1,6 +1,7 @@
 //! End crystals that somebody makes explode without looking at them, or before they can have seen them. Only from 1.21.11 on, whose reader
 //! says who blew up which ([`crate::body::Crystal`]).
 
+use super::latency::chance_of;
 use super::prelude::*;
 use crate::types::angle_outside_box;
 
@@ -16,6 +17,17 @@ const KNOWN: Tick = 600;
 /// Crystals that are remembered, and how many say something.
 const REMEMBERED: usize = 8;
 const ENOUGH: usize = 4;
+/// Crystals whose times are compared, how many it takes, and how many must be new each time. Pauses longer than this (ticks) are between two rows.
+const COMPARED: usize = 16;
+const TIMES: usize = 10;
+const NEW: usize = 4;
+const A_ROW: Tick = 40;
+/// So many of a person's crystals are there for equally long, to the tick, and so many come as soon after the last as usual, give or take a tick.
+/// (Whoever clicks as fast as they can hits most of them as soon as they are shown.)
+const AS_LONG: f64 = 0.6;
+const AS_SOON: f64 = 0.5;
+/// So unlikely both together must be.
+const UNLIKELY: f64 = 1e-3;
 /// The share of them that must have been like the last one.
 const MOST: f64 = 0.75;
 
@@ -26,12 +38,16 @@ struct CrystalState {
     /// Of the last crystals: how far they looked past each (degrees), and whether it was there for too short a time to be seen (if known).
     past: VecDeque<f64>,
     early: VecDeque<bool>,
+    /// The last ones: when they went off, and for how long they were there; and how many of them are new.
+    times: VecDeque<(Tick, i32)>,
+    new: usize,
 }
 
 #[derive(Debug, Default)]
 struct CrystalAura {
     i_elsewhere: i32,
     i_early: i32,
+    i_rhythm: i32,
     angle: ParamId,
     share: ParamId,
 }
@@ -124,6 +140,12 @@ impl CheckImpl for CrystalAura {
             "Again and again blew up a crystal sooner than the server's news of it reaches them and their hit reaches the server.",
             1.0,
         );
+        self.i_rhythm = r.indicator(
+            "rhythm",
+            "Every crystal after the same time",
+            "One crystal after the other is there for equally long, to the tick, and the next one follows as evenly.",
+            1.6,
+        );
         self.angle = r.float(
             "angle",
             "Angle beside the crystal",
@@ -151,6 +173,7 @@ impl CheckImpl for CrystalAura {
         if !swung || ex.teleport || ex.fresh || ex.dead || ex.stall {
             return;
         }
+        self.rhythm(ctx, t, st, crystal.ticks);
         let Some(past) = past(t, crystal.at) else { return };
         let (limit, share) = (ctx.config().value(self.angle), ctx.config().value(self.share));
         let ping = st.best_ping(ctx.tick());
@@ -200,5 +223,60 @@ impl CheckImpl for CrystalAura {
                 none(),
             );
         }
+    }
+}
+
+/// How likely it is that a person's crystals are all as alike as these: how long they were there, and how soon each followed the last.
+fn as_alike(times: &VecDeque<(Tick, i32)>) -> f64 {
+    let most = times.iter().map(|x| times.iter().filter(|y| y.1 == x.1).count()).max().unwrap_or(0);
+    let mut apart: Vec<Tick> = times.iter().zip(times.iter().skip(1)).map(|(a, b)| b.0 - a.0).collect();
+    apart.sort_unstable();
+    let middle = apart.get(apart.len() / 2).copied().unwrap_or(0);
+    let near = apart.iter().filter(|x| (*x - middle).abs() <= 1).count();
+    chance_of(most as i32, times.len() as i32, AS_LONG) * chance_of(near as i32, apart.len() as i32, AS_SOON)
+}
+
+impl CrystalAura {
+    /// Whether one crystal goes like the other.
+    fn rhythm(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut CrystalState, there: i32) {
+        let now = ctx.tick();
+        if st.times.back().is_some_and(|x| now - x.0 > A_ROW) {
+            (st.times, st.new) = (VecDeque::new(), 0);
+        }
+        // (Two that go off together are one blow.)
+        if st.times.back().is_some_and(|x| now - x.0 <= 1) {
+            return;
+        }
+        st.times.push_back((now, there));
+        st.new += 1;
+        while st.times.len() > COMPARED {
+            st.times.pop_front();
+        }
+        let likely = as_alike(&st.times);
+        if ctx.debug_enabled() {
+            ctx.debug(t, fmt!("%d crystals in a row, chance %.6f", st.times.len() as i32, likely));
+        }
+        if st.times.len() < TIMES || st.new < NEW || likely > UNLIKELY {
+            return;
+        }
+        st.new = 0;
+        let first = st.times.front().map_or(now, |x| x.0);
+        let each = (now - first) as f64 / (st.times.len() - 1) as f64 * 50.0;
+        ctx.emit(
+            t,
+            self.i_rhythm,
+            if likely < UNLIKELY / 50.0 { 1.0 } else { 0.6 },
+            fmt!("%d crystals in a row, each gone after %d ms", st.times.len() as i32, there * 50),
+            fmt!(
+                "One followed the other every %.0f ms, and nearly all of them went off after the same time, to the tick. Hands and eyes take a different time each time.",
+                each
+            ),
+            vec![
+                V::plain("There for", f64::from(there) * 50.0, "ms"),
+                V::plain("One every", each, "ms"),
+                V::plain("In a row", st.times.len() as f64, ""),
+            ],
+            none(),
+        );
     }
 }

@@ -35,6 +35,10 @@ const OLD: Tick = 40;
 /// So many hits on them are remembered, and so many are needed.
 const HITS: usize = 30;
 const LEAST: usize = 10;
+/// So many blocks that met a hit show how the sword goes down again. It is always just as long after the hit, when software does it; people let go
+/// after about as long a block, or whenever they like, and the same tick by chance this often at the least.
+const LET_GO: usize = 8;
+const SAME_BY_CHANCE: f64 = 0.45;
 
 #[derive(Default)]
 struct AutoBlockState {
@@ -51,6 +55,8 @@ struct AutoBlockState {
     waiting: VecDeque<Tick>,
     /// The hits on them, and whether they had raised the sword in time.
     taken: VecDeque<(Tick, bool)>,
+    /// Of those that met a raised sword: how long after the hit it went down, and how long it had been up (ticks).
+    let_go: VecDeque<(Tick, Tick)>,
 }
 
 #[derive(Debug, Default)]
@@ -160,6 +166,25 @@ impl CheckImpl for AutoBlock {
     }
 }
 
+/// When a sword that was up at a hit went down after it.
+fn let_go(t: &PlayerTrack, hit: Tick) -> Option<Tick> {
+    let after = (0..t.size() - 1).take_while(|&k| t.tick_at(k) >= hit);
+    after.filter(|&k| !t.back(k).blocking && t.back(k + 1).blocking).map(|k| t.tick_at(k)).last()
+}
+
+/// How likely it is that the sword goes down in the same tick after the hit so often, for somebody who lets go when they like or after about as long
+/// a block as always.
+fn same_again(let_go: &VecDeque<(Tick, Tick)>) -> f64 {
+    if let_go.len() < LET_GO {
+        return 1.0;
+    }
+    let most = |of: fn(&(Tick, Tick)) -> Tick| {
+        let_go.iter().map(|x| let_go.iter().filter(|y| of(y) == of(x)).count()).max().unwrap_or(0)
+    };
+    let as_long = most(|x| x.1) as f64 / let_go.len() as f64;
+    chance_of(most(|x| x.0) as i32, let_go.len() as i32, as_long.max(SAME_BY_CHANCE).min(0.99))
+}
+
 impl AutoBlock {
     fn swung(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, held: Tick) {
         ctx.emit(
@@ -201,6 +226,14 @@ impl AutoBlock {
         }
         let in_time = before.is_some();
         st.taken.push_back((hit, in_time));
+        if let Some(&up) = before
+            && let Some(down) = let_go(t, hit)
+        {
+            st.let_go.push_back((down - hit, down - up));
+            while st.let_go.len() > HITS {
+                st.let_go.pop_front();
+            }
+        }
         while st.taken.len() > HITS {
             st.taken.pop_front();
         }
@@ -211,9 +244,10 @@ impl AutoBlock {
         let rate = (st.raised.len() as f64 / st.fight.ticks().max(1.0)).min(1.0);
         let usual = 1.0 - (1.0 - rate).powi(IN_TIME as i32 + 1);
         let (all, such) = (st.taken.len() as i32, st.taken.iter().filter(|x| x.1).count() as i32);
-        let likely = chance_of(such, all, usual);
+        let same = same_again(&st.let_go);
+        let likely = chance_of(such, all, usual) * same;
         if ctx.debug_enabled() {
-            ctx.debug(t, fmt!("raised in time for %d of %d hits, usual %.2f, chance %.6f", such, all, usual, likely));
+            ctx.debug(t, fmt!("raised in time for %d of %d hits, usual %.2f, let go alike %.4f, chance %.6f", such, all, usual, same, likely));
         }
         let share = f64::from(such) / f64::from(all);
         let limit = ctx.config().value(self.min_timed) / 100.0;

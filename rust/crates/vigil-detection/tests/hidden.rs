@@ -35,6 +35,8 @@ const BREAKS: Net = Net { way: 2, lost: 0.002, again: 25 };
 const RESETS: Way = Way { jump_resets: 0.7, blockhits: 0.3, blocks: 10.0, ..PLAIN };
 const HOPS: Way = Way { hops: true, ..PLAIN };
 const FLEES: Way = Way { flees: true, ..PLAIN };
+/// In new versions: all four pieces of netherite.
+const NETHERITE: Way = Way { jump_resets: 0.2, resists: 0.4, ..PLAIN };
 
 /// Fights of three minutes, a few at once: how often each of them brought up the indicator, and whether its check gave an alert.
 fn fights(
@@ -86,7 +88,7 @@ fn people_are_not_suspected() {
     let mut cases = Vec::new();
     for game in GAMES {
         for net in [GOOD, USUAL, FAR, BAD, BREAKS] {
-            for ways in [[PLAIN, PLAIN], [RESETS, PLAIN], [PLAIN, FLEES], [HOPS, PLAIN]] {
+            for ways in [[PLAIN, PLAIN], [RESETS, PLAIN], [PLAIN, FLEES], [HOPS, PLAIN], [NETHERITE, PLAIN]] {
                 cases.extend((0..3).map(|seed| (game, net, ways, seed)));
             }
         }
@@ -327,6 +329,7 @@ fn survey() {
         ("plain", [PLAIN, PLAIN]),
         ("resets", [Way { jump_resets: 0.7, blockhits: 0.3, blocks: 10.0, ..PLAIN }, PLAIN]),
         ("chases", [PLAIN, Way { flees: true, ..PLAIN }]),
+        ("netherit", [NETHERITE, PLAIN]),
     ];
     let only = std::env::var("ONLY").unwrap_or_default();
     let seeds: u32 = std::env::var("SEEDS").ok().and_then(|x| x.parse().ok()).unwrap_or(6);
@@ -391,7 +394,8 @@ fn why() {
         for seed in from..from + 12 {
             let hops = std::env::var("HOPS").is_ok();
             let game = if std::env::var("MODERN").is_ok() { Game::V26_4_1 } else { Game::V1_8_9 };
-            let way = Way { jump_resets: if seed % 2 == 0 { 0.0 } else { 0.7 }, hops, ..PLAIN };
+            let resists = std::env::var("RESISTS").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
+            let way = Way { jump_resets: if seed % 2 == 0 { 0.0 } else { 0.7 }, hops, resists, ..PLAIN };
             let other = Way { flees: seed % 3 == 0, ..PLAIN };
             let mut d = Duel::new(game, seed, [net, GOOD], GOOD, Software::default(), [way, other]);
             let mut c = d.w.engine.config().clone();

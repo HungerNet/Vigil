@@ -1065,7 +1065,7 @@ fn shields(held: &[i32], back: i32, shape: &impl Fn(i32, &mut PlayerFrame, &mut 
 fn an_axe_only_for_the_shield() {
     let same = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
     // Vape v4: two ticks, every time.
-    assert_eq!(shields(&[2; 12], 276, &same), 3);
+    assert_eq!(shields(&[2; 12], 276, &same), 6);
     // A quick hand (played with the times of one): seldom under four.
     assert_eq!(shields(&[7, 5, 5, 4, 6, 5, 4, 5, 3, 5, 4, 5, 2, 4, 3, 6], 276, &same), 0);
     // No shield was up, or it was not against them; or a mace followed, which is AutoMace.
