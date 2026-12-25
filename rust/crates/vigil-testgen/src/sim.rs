@@ -38,6 +38,8 @@ pub struct Sim {
     pub relay_count: i64,
     /// Positions of others come in so many steps to a block: 32 in 1.8.9, 4096 since 1.9.
     pub steps: f64,
+    /// Whether they are rounded down to such a step, as a real 1.8.9 server does it, and not to the nearest one.
+    pub down: bool,
 }
 
 impl Sim {
@@ -71,6 +73,7 @@ impl Sim {
             shown: (Vec3::default(), true),
             relay_count: 0,
             steps: 32.0,
+            down: false,
         }
     }
 
@@ -165,7 +168,10 @@ impl Sim {
     }
 
     fn quantize(&self, p: Vec3) -> [f64; 3] {
-        [p.x, p.y, p.z].map(|x| (x * self.steps).round() / self.steps)
+        [p.x, p.y, p.z].map(|x| {
+            let steps = x * self.steps;
+            if self.down { steps.floor() } else { steps.round() }
+        } / self.steps)
     }
 
     /// The frame as the server relays it: positions at 1/32 block (as [`Sim::steps`] says), rotations at 360/256.

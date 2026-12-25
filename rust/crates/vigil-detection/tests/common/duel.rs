@@ -83,6 +83,8 @@ pub const PLAIN: Way = Way { flees: false, hops: false, jump_resets: 0.0, blockh
 #[derive(Clone, Copy)]
 struct Sent {
     at: Vec3,
+    /// Where they look: at the opponent, as far as they see them.
+    looks: Vec3,
     ground: bool,
     swings: bool,
     /// A hit, and whether they sprinted.
@@ -123,7 +125,7 @@ struct Fighter {
 /// What an observer is shown of one of them.
 #[derive(Clone, Copy)]
 enum Shown {
-    At(usize, Vec3, bool),
+    At(usize, Vec3, bool, Vec3),
     Swing(usize),
     Hurt(usize),
     Blocks(usize, bool),
@@ -193,7 +195,14 @@ impl Duel {
                 last_hit: -100,
                 blocks_until: 0,
                 cut: false,
-                server: Sent { at: places[i], ground: true, swings: false, hits: None, blocks: false },
+                server: Sent {
+                    at: places[i],
+                    looks: places[1 - i],
+                    ground: true,
+                    swings: false,
+                    hits: None,
+                    blocks: false,
+                },
                 safe_until: 0,
             }
         };
@@ -301,7 +310,8 @@ impl Duel {
         if hit.is_some() && dice.canonical() < f.way.blockhits || dice.canonical() < f.way.blocks / 1000.0 {
             f.blocks_until = now + 3;
         }
-        let sent = Sent { at: f.home.pos(), ground: f.home.f.on_ground, swings: clicks, hits: hit, blocks };
+        let sent =
+            Sent { at: f.home.pos(), looks: f.sees, ground: f.home.f.on_ground, swings: clicks, hits: hit, blocks };
 
         // Out.
         f.held.push_back(sent);
@@ -344,7 +354,7 @@ impl Duel {
         if now % 2 == 0 {
             for i in 0..2 {
                 let s = self.fighters[i].server;
-                shown.push(Shown::At(i, s.at, s.ground));
+                shown.push(Shown::At(i, s.at, s.ground, s.looks));
                 self.fighters[1 - i].into.send(now, Told::Opponent(s.at), dice);
             }
         }
@@ -361,10 +371,11 @@ impl Duel {
         while let Some(all) = self.observer.arrived(self.now) {
             for one in all {
                 match one {
-                    Shown::At(i, at, ground) => {
+                    Shown::At(i, at, ground, looks) => {
                         let s = &mut self.w[self.who[i]];
                         s.set_pos(v3(round(at.x), round(at.y), round(at.z)));
                         s.f.on_ground = ground;
+                        s.look_at_pos(looks);
                     }
                     Shown::Swing(i) => self.w[self.who[i]].swing(),
                     Shown::Hurt(i) => self.w[self.who[i]].hurt(),
@@ -372,9 +383,6 @@ impl Duel {
                 }
             }
         }
-        let [a, b] = self.who;
-        self.w.look_at(a, b);
-        self.w.look_at(b, a);
         self.w.frame();
     }
 }

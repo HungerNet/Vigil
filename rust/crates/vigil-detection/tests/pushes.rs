@@ -9,7 +9,7 @@ use vigil_detection::engine::Engine;
 use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_testgen::sim::{Sim, setup_local, v3};
 
-/// Sixty hits on somebody who stands or is in the middle of a jump, every other time. `late` says after how many ticks each push reaches them, by the
+/// Eighty hits on somebody who stands or is in the middle of a jump, every other time. `late` says after how many ticks each push reaches them, by the
 /// number of the hit and whether they were on the ground. How often they were found, and how often there was an alert.
 fn hits(game: Game, late: impl Fn(i32, bool) -> i32, sees_one_in: i64) -> (i32, i32) {
     hits_on(true, game, late, sees_one_in)
@@ -27,7 +27,9 @@ fn hits_on(walks: bool, game: Game, late: impl Fn(i32, bool) -> i32, sees_one_in
     let v = w.add(Sim::new(3, "Target"));
     w[v].set_pos(v3(0.0, 64.0, 2.5));
     w[v].cadence = 2;
-    for n in 0..60 {
+    // (0.4 blocks up by a push and 0.42 by a jump are told apart by how the server rounds them.)
+    (w[v].steps, w[v].down) = if game == Game::V1_8_9 { (32.0, true) } else { (4096.0, false) };
+    for n in 0..80 {
         let ground = n % 2 == 0;
         for t in 0..36 {
             w.look_at(a, v);
