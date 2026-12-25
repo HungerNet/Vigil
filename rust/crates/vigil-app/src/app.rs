@@ -798,6 +798,8 @@ impl App {
         };
         if let Some(rest) = option.strip_prefix("check=") {
             st.selected_check = num(rest);
+        } else if let Some(rest) = option.strip_prefix("utility-tab=") {
+            st.utility_tab = num(rest).clamp(0, 1);
         } else if let Some(rest) = option.strip_prefix("scope=") {
             st.roster_scope = num(rest).clamp(0, 3);
             st.earlier_open = true;
