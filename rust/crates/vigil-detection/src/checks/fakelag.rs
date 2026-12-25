@@ -2,10 +2,18 @@
 
 use super::latency::{Answers, Late, answer, answer_in_air, chance_of_higher, in_the_air, rushed};
 use super::prelude::*;
+use super::silence::{Silence, Silences, hurt_at};
 use crate::combat;
 
 /// So near is somebody whom they fight (blocks).
 const NEAR: f64 = 6.0;
+/// So many silences make a row, and so long altogether (ticks). In so many of them something else must have come from the server, so many must have
+/// brought them further than a computer that hangs does, or so many and every second must have ended with one of their hits.
+const IN_A_ROW: usize = 5;
+const ALTOGETHER: i32 = 100;
+const KNOWN: usize = 2;
+const TOO_FAR: usize = 2;
+const WITH_THE_END: usize = 4;
 /// The way before a pause that says how fast they were (ticks).
 const BEFORE: i32 = 8;
 /// Slower than this nobody's pause is told from standing still, and no jump ahead is seen (blocks a tick, blocks).
@@ -39,10 +47,6 @@ const WITH_HITS: i32 = 4;
 const PAST: i32 = 14;
 const LAST_HITS: usize = 40;
 const INTO_THE_PAST: i32 = 3;
-/// A silence is this long at least (ticks), at most so many positions come between two of a row, and so many make one.
-const SILENCE: i32 = 20;
-const BETWEEN: i32 = 4;
-const IN_A_ROW: i32 = 5;
 
 /// Ticks on the move, and pauses in them.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -79,9 +83,7 @@ struct FakeLagState {
     near: VecDeque<Tick>,
     /// How many ticks back their last hits landed.
     past: VecDeque<i32>,
-    /// Long silences in a row, each with all of the way at its end, and the positions that came since the last one.
-    silences: i32,
-    since: i32,
+    silences: Silences,
 }
 
 impl FakeLagState {
@@ -161,6 +163,19 @@ fn all_paused(ctx: &Ctx<'_>, t: &PlayerTrack, from: Tick, to: Tick) -> bool {
     on_the_move.peek().is_some() && !on_the_move.any(|o| moved(o, from + 1..to - 1))
 }
 
+/// Whether something else came from the server while nothing came from this one: then it was not Vigil's own connection that paused.
+fn others_went_on(ctx: &Ctx<'_>, t: &PlayerTrack, s: &Silence) -> bool {
+    let inside = |x: Tick| x > s.from + 2 && x < s.to - 1;
+    let back = (t.tick_at(0) - s.from) as i32;
+    ctx.everybody().any(|o| {
+        let moves = o.entity_id() != t.entity_id() && !o.cur().is_local;
+        (0..back).take_while(|&k| o.has(k + 1)).any(|k| {
+            let moved = moves && inside(o.update_tick_at(k)) && o.update_tick_at(k) > o.first_tick();
+            moved || inside(o.tick_at(k)) && hurt_at(o, k)
+        })
+    })
+}
+
 impl CheckImpl for FakeLag {
     fn create_state(&self) -> Box<dyn Any> {
         Box::new(FakeLagState::default())
@@ -216,8 +231,8 @@ impl CheckImpl for FakeLag {
         self.i_silence = r.indicator(
             "silence",
             "Silence after silence",
-            "Nothing arrives for a second or longer, then the whole way at once, and right after it the next silence begins.",
-            1.0,
+            "Nothing at all comes from them for half a second or longer, then everything at once, and the next silence begins, as long as the last.",
+            1.4,
         );
         self.i_past = r.indicator(
             "past",
@@ -263,6 +278,7 @@ impl CheckImpl for FakeLag {
         let st = state::<FakeLagState>(s);
         self.pushes(ctx, t, st);
         self.near(ctx, t, st);
+        self.silences(ctx, t, st);
         if !t.position_updated() || !t.has(2) {
             return;
         }
@@ -277,7 +293,6 @@ impl CheckImpl for FakeLag {
         if pause < 1 || jump / f64::from(pause) > FAST {
             return;
         }
-        self.silences(ctx, t, pause, jump, last, now, st);
         let near = ex.nearest_opponent <= NEAR;
         let least = ctx.config().i(self.pause);
         let time = if pause < least {
@@ -343,51 +358,63 @@ impl CheckImpl for FakeLag {
 }
 
 impl FakeLag {
-    /// Counts long silences that follow each other. A connection that comes back after one stays for a while.
-    #[allow(clippy::too_many_arguments)]
-    fn silences(
-        &self,
-        ctx: &mut Ctx<'_>,
-        t: &PlayerTrack,
-        pause: i32,
-        jump: f64,
-        last: Tick,
-        now: Tick,
-        st: &mut FakeLagState,
-    ) {
-        if pause < SILENCE {
-            st.since += 1;
-            if st.since > BETWEEN {
-                st.silences = 0;
-            }
+    /// Looks at silences that follow each other. A connection that comes back after one stays for a while, and one that is as bad as that has them of
+    /// any length.
+    fn silences(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
+        let ex = ctx.exemptions(t);
+        if ex.stall || ex.riding || ex.launched || ex.fresh || ex.dead || t.body(0).may_fly {
+            st.silences = Silences::default();
             return;
         }
-        st.since = 0;
-        if jump < SHORT || all_paused(ctx, t, last, now) {
-            st.silences = 0;
+        let Some(s) = st.silences.note(t) else { return };
+        if s.way / f64::from(s.ticks()) > FAST || all_paused(ctx, t, s.from, s.to) {
+            st.silences.row.clear();
             return;
         }
-        st.silences += 1;
+        if let Some(last) = st.silences.row.back_mut() {
+            last.known = others_went_on(ctx, t, &s);
+        }
+        let row = &st.silences.row;
+        let silent: i32 = row.iter().map(Silence::ticks).sum();
+        let (known, far) = (row.iter().filter(|s| s.known).count(), row.iter().filter(|s| s.far).count());
+        // (Who only stands there and hits whenever their weapon is ready is silent in between as well.)
+        let with_a_hit = |s: &&Silence| s.way > SHORT && st.given.iter().any(|h| (s.to - 1..=s.to + 2).contains(&h.0));
+        let hits = row.iter().filter(with_a_hit).count();
+        let alike = st.silences.alike();
         if ctx.debug_enabled() {
-            ctx.debug(t, fmt!("silent for %d ticks, then %.1f blocks at once, %d in a row", pause, jump, st.silences));
+            ctx.debug(
+                t,
+                fmt!(
+                    "silent for %d ticks, then %.1f blocks; %d in a row: %d ticks, alike %d, %d known, %d too far, %d with a hit",
+                    s.ticks(),
+                    s.way,
+                    row.len() as i32,
+                    silent,
+                    i32::from(alike),
+                    known as i32,
+                    far as i32,
+                    hits as i32
+                ),
+            );
         }
-        if st.silences < IN_A_ROW {
+        let more = far >= TOO_FAR || hits >= WITH_THE_END && hits * 2 >= row.len();
+        if row.len() < IN_A_ROW || silent < ALTOGETHER || !alike || known < KNOWN || !more {
             return;
         }
         ctx.emit(
             t,
             self.i_silence,
-            0.7,
-            fmt!("%d silences in a row, the last of %.1f s", st.silences, f64::from(pause) / 20.0),
+            cpp::clamp(0.1 * row.len() as f64, 0.5, 1.0) as f32,
+            fmt!("%d silences in a row, the last of %.1f s", row.len() as i32, f64::from(s.ticks()) / 20.0),
             fmt!(
-                "Again and again nothing arrives from them for a second or longer, and then %.1f blocks at once. In between at most %d positions came. After a real break a connection works again for a while.",
-                jump,
-                BETWEEN
+                "Again and again nothing at all comes from them, no step, no turn and no swing, and then everything at once. The next silence begins with it, and nearly all are equally long. The last time they were %.1f blocks further, and %d of these silences ended with a hit of theirs. After a real break a connection works again for a while.",
+                s.way,
+                hits as i32
             ),
             vec![
-                V::plain("Silent for", f64::from(pause) / 20.0, "s"),
-                V::plain("Then at once", jump, "blocks"),
-                V::plain("In a row", f64::from(st.silences), ""),
+                V::plain("Silent for", f64::from(s.ticks()) / 20.0, "s"),
+                V::plain("Then further", s.way, "blocks"),
+                V::plain("In a row", row.len() as f64, ""),
             ],
             none(),
         );

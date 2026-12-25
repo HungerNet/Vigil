@@ -18,6 +18,7 @@ pub mod reach;
 pub mod safewalk;
 pub mod scaffold;
 pub mod shieldbreaker;
+mod silence;
 pub mod speed;
 pub mod velocity;
 
