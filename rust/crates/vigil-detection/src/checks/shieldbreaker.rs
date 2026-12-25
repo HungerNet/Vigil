@@ -1,6 +1,8 @@
-//! An axe that is in the hand only while it takes a shield down. Only from 1.21.11 on: 1.8.9 has no shields.
+//! An axe that takes shields down after exactly the same moments, every time. To have it in the hand only for the shield is a good way to fight
+//! by hand, however quickly; to be equally quick to the tick each time is not what a hand does. Only from 1.21.11 on: 1.8.9 has no shields.
 
-use super::automace::{all_alike, shield_down};
+use super::automace::shield_down;
+use super::latency::chance_of;
 use super::prelude::*;
 use crate::body::{AXE, MACE, SPEAR};
 
@@ -8,12 +10,16 @@ use crate::body::{AXE, MACE, SPEAR};
 const BESIDE: Tick = 1;
 /// Somebody who keeps the axe for longer than this (ticks) fights with it.
 const KEPT: Tick = 20;
-/// What it counts when the axe was in the hand for 1, 2, 3 or 4 ticks and the same thing as before is back in it.
-const QUICK: [f64; 4] = [2.0, 1.0, 0.6, -0.5];
-/// What it takes away when that lasted longer. Fast hands manage a quick one now and then, but not one after the other.
-const BY_HAND: f64 = 2.5;
-/// Shields that are told of.
+/// Shields that are told of, and how many of them the next word needs anew.
 const TOLD: usize = 12;
+const ANEW: usize = 3;
+/// So often a person hits after the same time and has the former item back after the same time, to the tick, at the most; and so unlikely it
+/// must be that all of theirs were by hand. (By hand, as fast as it goes: at 3 of 12 shields. Vape v4: at 9 of 10.)
+const ALIKE_BY_HAND: f64 = 0.45;
+const NOT_BY_HAND: f64 = 5e-3;
+
+/// One shield: how long after the axe was taken it went down, and how long the axe was in the hand (ticks).
+type Swap = (Tick, Tick);
 
 #[derive(Default)]
 struct BreakerState {
@@ -21,15 +27,13 @@ struct BreakerState {
     taken: Option<(i32, Tick)>,
     /// It was put away: since when it was in the hand, and until when.
     away: Option<(Tick, Tick)>,
-    /// How long it was in the hand at each of the last shields (ticks), and what that counts together.
-    held: VecDeque<i32>,
-    points: f64,
+    swaps: VecDeque<Swap>,
 }
 
 #[derive(Debug, Default)]
 struct ShieldBreaker {
     i_swap: i32,
-    points: ParamId,
+    alike: ParamId,
 }
 
 pub fn make() -> Check {
@@ -37,8 +41,8 @@ pub fn make() -> Check {
         "shieldbreaker",
         "ShieldBreaker",
         CheckCategory::Combat,
-        "The axe is in the hand only for the shield",
-        "A hit with an axe takes a shield down for five seconds. Software fights with another weapon, takes the axe for the one tick in which it hits the shield, and is back at once, every time. Vigil looks how long the axe was in the hand when somebody's shield went down.",
+        "Breaks shields as evenly as a machine",
+        "A hit with an axe takes a shield down for five seconds. Software takes the axe, hits and has the former weapon back after exactly the same moments, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to fight.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
@@ -60,18 +64,18 @@ impl CheckImpl for ShieldBreaker {
     fn register(&mut self, r: &mut Registrar<'_>) {
         self.i_swap = r.indicator(
             "swap",
-            "Axe only for the shield",
-            "Again and again an axe took a shield down, and what was in the hand before was back within a moment.",
+            "Same moments at every shield",
+            "Again and again an axe took a shield down after exactly the same time, and the former item was back after exactly the same time.",
             2.6,
         );
-        self.points = r.float(
-            "minPoints",
-            "Quick changes",
-            6.0,
-            range(3.0, 20.0, 0.5, 1, "points"),
-            "How much quick changes to the axe must add up to. One that lasts 50 ms counts 2, one of 100 ms 1, one of 150 ms 0.6. One of 200 ms takes 0.5 away, a longer one 2.5.",
+        self.alike = r.float(
+            "minAlike",
+            "Equal times",
+            8.0,
+            range(7.0, 12.0, 1.0, 0, "shields"),
+            "At how many of the last 12 shields the axe must have hit, and must have been put away, after exactly the same time.",
         );
-        r.preset(self.points, 9.0, 6.0, 5.0);
+        r.preset(self.alike, 10.0, 8.0, 7.0);
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
@@ -92,45 +96,47 @@ impl CheckImpl for ShieldBreaker {
         }
         let Some((since, until)) = st.away.filter(|(_, until)| now >= until + BESIDE) else { return };
         st.away = None;
-        let took_it = |v: &PlayerTrack| (since..=until + BESIDE).any(|down| shield_down(t, v, down));
-        if !ctx.everybody().any(|v| v.entity_id() != t.entity_id() && took_it(v)) {
-            return;
+        let mut downs = (since..=until + BESIDE)
+            .filter(|down| ctx.everybody().any(|v| v.entity_id() != t.entity_id() && shield_down(t, v, *down)));
+        let Some(down) = downs.next() else { return };
+        let swap: Swap = (down - since, until - since);
+        st.swaps.push_back(swap);
+        while st.swaps.len() > TOLD {
+            st.swaps.pop_front();
         }
-        let held = (until - since) as i32;
-        st.held.push_back(held);
-        while st.held.len() > TOLD {
-            st.held.pop_front();
-        }
-        let quick = QUICK.get(held as usize - 1);
-        st.points = (st.points + quick.unwrap_or(&-BY_HAND)).max(0.0);
-        let alike = all_alike(&st.held);
-        let wanted = ctx.config().value(self.points) * if alike { 0.5 } else { 1.0 };
+        let (alike, all) = (st.swaps.iter().filter(|s| **s == swap).count() as i32, st.swaps.len() as i32);
+        let wanted = ctx.config().value(self.alike);
         if ctx.debug_enabled() {
             ctx.debug(
                 t,
-                fmt!("an axe in the hand for %d ticks at a shield, %.1f points of %.1f", held, st.points, wanted),
+                fmt!(
+                    "a shield went down %d ticks after the axe came, which was in the hand for %d; so at %d of the last %d (limit %.0f)",
+                    swap.0 as i32,
+                    swap.1 as i32,
+                    alike,
+                    all,
+                    wanted
+                ),
             );
         }
-        if st.points < wanted || quick.is_none_or(|more| *more < 0.0) {
+        let likely = chance_of(alike, all, ALIKE_BY_HAND);
+        if f64::from(alike) < wanted || likely > NOT_BY_HAND {
             return;
         }
-        // The next one needs new ones.
-        st.points -= wanted / 2.0;
-        let all = st.held.len() as i32;
-        let short = st.held.iter().filter(|n| **n as usize <= QUICK.len()).count() as i32;
-        let usual = f64::from(st.held.iter().sum::<i32>()) * 50.0 / f64::from(all);
+        st.swaps.drain(..ANEW);
+        let held = swap.1 as f64 * 50.0;
         ctx.emit(
             t,
             self.i_swap,
-            0.85,
-            fmt!("Axe in the hand for only %.0f ms at each shield", usual),
+            if likely <= NOT_BY_HAND / 10.0 { 1.0 } else { 0.85 },
+            fmt!("Broke %d of the last %d shields after exactly the same moments", alike, all),
             fmt!(
-                "Of the last %d shields that their axe took down, the former item was back within 200 ms %d times. By hand that works now and then, but not every time%s.",
+                "At %d of the last %d shields the axe hit after the same time, and the former item was back after the same %.0f ms. Quick hands are quick, but never equally quick every time.",
+                alike,
                 all,
-                short,
-                if alike { ", and never for equally long each time" } else { "" }
+                held
             ),
-            vec![V::plain("Time in the hand", usual, "ms"), V::limited("Quick changes", f64::from(short), "", f64::from(all))],
+            vec![V::plain("Time in the hand", held, "ms"), V::limited("Shields like this", f64::from(alike), "", f64::from(all))],
             none(),
         );
     }

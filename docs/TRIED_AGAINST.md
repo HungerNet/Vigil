@@ -1,7 +1,7 @@
 # What the checks were tried against
 
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
-the checks of 1.0-dev.56 and their delivered settings (AutoMace: 1.0-dev.59, which goes by the view and no longer by how short the mace is in the hand). This list is for whoever works on the checks: Vigil itself does not show it.
+the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand). This list is for whoever works on the checks: Vigil itself does not show it.
 
 * **Alert**: enough for an alert. In 1.21.11 and newer these checks are in beta, so there it alerts only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
@@ -180,7 +180,7 @@ words, never as a setting to copy.
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
-| ShieldBreaker | At every raised shield | Alert | 4 | 1 | 55 |  |
+| ShieldBreaker | At every raised shield, ten in all | Evidence | 1 | 0 | 55 | It is equally quick to the tick; more shields alert. |
 | Honest play | The axe by hand, as fast as it goes | Silent | 0 | 0 | 65 |  |
 
 ### CrystalAura

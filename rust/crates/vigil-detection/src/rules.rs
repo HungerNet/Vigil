@@ -90,7 +90,7 @@ impl Game {
             }
             "crystalaura" => Standing::Trial("How honest players fight with end crystals is not measured yet."),
             "shieldbreaker" => {
-                Standing::Trial("How fast honest players change to the axe and back is not measured well enough yet.")
+                Standing::Trial("How evenly honest players change to the axe and back is not measured well enough yet.")
             }
             "nuker" => Standing::Trial("Where honest players look while they break a block is not measured yet."),
             "fly" => Standing::Trial("There are many new ways to move through the air here."),

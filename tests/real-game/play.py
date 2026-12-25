@@ -539,7 +539,8 @@ class Play:
         self.commands(hand + "iron_sword", "item replace entity Dev1 weapon.offhand with minecraft:air", *PROTECTION)
 
     def axes(self, name: str, times: int, kept: float, wanted: str | None) -> None:
-        """Dev2 fights with a sword, takes Dev1's raised shield down with an axe that is in the hand for so many seconds, and has the sword again."""
+        """Dev2 fights with a sword, takes Dev1's raised shield down with an axe that is in the hand for so many seconds, and has the sword again.
+        By software that is after the same tick of the server each time."""
         self.place(2.5)
         self.journal()
         hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
@@ -549,9 +550,13 @@ class Play:
         for n in range(times):
             self.commands(shield % f"{name.replace(' ', '_')}_{n}")
             time.sleep(1.2)
-            self.commands(f"{hand}iron_axe && damage Dev1 4 minecraft:player_attack by Dev2")
-            time.sleep(kept if wanted else by_hand(kept, n))
-            self.commands(hand + "iron_sword")
+            blow = f"{hand}iron_axe && damage Dev1 4 minecraft:player_attack by Dev2"
+            if wanted:
+                self.commands(f"{blow} && wait {round(kept * 20)} && {hand}iron_sword")
+            else:
+                self.commands(blow)
+                time.sleep(by_hand(kept, n))
+                self.commands(hand + "iron_sword")
             time.sleep(0.8)
         self.one.order("release use")
         time.sleep(0.5)
@@ -650,8 +655,8 @@ class Play:
         self.maces("mace by software", 24, "automace")
         self.stun_slams("stun slam by hand", 5, 0.2, None)
         self.stun_slams("stun slam by software", 14, 0, "automace")
-        self.axes("shields by hand", 7, 0.35, None)
-        self.axes("shields by software", 14, 0.05, "shieldbreaker")
+        self.axes("shields by hand", 12, 0.15, None)
+        self.axes("shields by software", 24, 0.1, "shieldbreaker")
         for name, bot, wanted in [("critical hits", "jumpcrits", None), ("critical hits without a jump", "crits", "criticals")]:
             self.place(2)
             self.journal()

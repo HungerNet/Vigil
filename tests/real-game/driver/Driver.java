@@ -119,12 +119,27 @@ public final class Driver {
         Names.call(Names.get(me, "connection"), "send", Names.of(punch, "INSTANCE"));
     }
 
-    /** Runs a command, or several with " && " between them within one tick of the server. */
+    /** Runs a command, or several with " && " between them within one tick of the server; what comes after " && wait 2 && ", two ticks later. */
     static void command(String text) throws Exception {
+        String[] parts = text.split(" && wait ", 2);
+        if (parts.length == 2) {
+            String[] rest = parts[1].split(" && ", 2);
+            int[] at = new int[1];
+            commands(parts[0], at, 0);
+            commands(rest[1], at, Integer.parseInt(rest[0]));
+        } else {
+            commands(text, new int[1], 0);
+        }
+    }
+
+    /** `at`: the tick in which the last ones ran; these do so many ticks after it. */
+    private static void commands(String text, int[] at, int later) throws Exception {
         Object server = server();
+        while (later > 0 && ((Number) Names.call(server, "getTickCount")).intValue() < at[0] + later) Thread.sleep(2);
         CountDownLatch done = new CountDownLatch(1);
         ((Executor) server).execute(() -> {
             try {
+                at[0] = ((Number) Names.call(server, "getTickCount")).intValue();
                 Object source = Names.call(server, "createCommandSourceStack");
                 for (String one : text.split(" && ")) Names.call(Names.call(server, "getCommands"), "performPrefixedCommand", source, one);
             } catch (Throwable t) {

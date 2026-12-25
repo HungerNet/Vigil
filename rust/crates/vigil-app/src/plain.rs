@@ -39,7 +39,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("crystalaura", "early") => "Blows up crystals before seeing them",
         ("crystalaura", "rhythm") => "Blows up crystals as evenly as a machine",
         ("crystalaura", "height") => "Aims at the same height of every crystal",
-        ("shieldbreaker", "swap") => "Holds the axe only for the shield",
+        ("shieldbreaker", "swap") => "Breaks shields as evenly as a machine",
         ("automace", "jump") => "Aim jumps to a player as the mace hits",
         ("automace", "stun") => "Hits with the mace right after the axe",
         ("fly", "hover") => "Stays in the air without falling",

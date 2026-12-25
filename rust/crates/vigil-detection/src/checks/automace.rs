@@ -9,8 +9,10 @@ use crate::body::{AXE, MACE, SPEAR};
 /// Of so many smashes it is remembered whether the view jumped, and of so many shields how soon the mace followed.
 const SMASHES: usize = 24;
 const REMEMBERED: usize = 6;
-/// The view of so many ticks before a smash is looked at, and of one after it: turns are told of late.
+/// The view of so many ticks before a smash is looked at, and of so many after it: turns are told of late,
+/// every other tick and after the hit.
 const BEFORE: Tick = 4;
+const AFTER: Tick = 3;
 /// Closer than this (blocks) a small step changes the angle by as much as a turn does.
 const TOO_NEAR: f64 = 2.0;
 /// Such a jump ends on the target, or this close beside it (degrees).
@@ -101,7 +103,7 @@ fn beside(eye: &Vec3, yaw: f32, pitch: f32, b: &BoxAabb) -> f64 {
 /// every tick there was seen.
 fn jump_onto(attacker: &PlayerTrack, victim: &PlayerTrack, hit: Tick, before: Tick) -> Option<f64> {
     let mut best = 0.0f64;
-    for tick in hit - before..=hit + 1 {
+    for tick in hit - before..=hit + AFTER {
         let (to, from) = (attacker.exactly_at(tick)?, attacker.exactly_at(tick - 1)?);
         let v = victim.exactly_at(tick)?;
         let (now, was) = (attacker.back(to), attacker.back(from));

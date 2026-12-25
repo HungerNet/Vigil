@@ -965,6 +965,9 @@ fn automace() {
     assert!(smashes(18, modern, 1, &jumps) >= 5);
     assert_eq!(smashes(4, modern, 1, &jumps), 0, "too few to say anything");
     assert_eq!(smashes(18, Combat::OneEight, 1, &jumps), 0, "there are no maces there");
+    // The hit is told of at once, the turn before it a little later.
+    let late = |_: i32, since: i32| if since < 2 { 40.0 } else { 0.0 };
+    assert!(smashes(18, modern, 1, &late) >= 5);
     // By hand: in small steps, or early on the way down; and now and then in one. That the mace is there only for the hit says nothing.
     let follows = |n: i32, since: i32| (-6 * (since + 1)).clamp(0, 30 + n) as f32;
     assert_eq!(smashes(24, modern, 1, &follows), 0);
@@ -1078,12 +1081,15 @@ fn shields(held: &[i32], back: i32, shape: &impl Fn(i32, &mut PlayerFrame, &mut 
 }
 
 #[test]
-fn an_axe_only_for_the_shield() {
+fn an_axe_for_equally_long_at_every_shield() {
     let same = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
-    // Vape v4: two ticks, every time.
-    assert_eq!(shields(&[2; 12], 276, &same), 6);
-    // A quick hand (played with the times of one): seldom under four.
+    // Software: two ticks, every time, or nearly.
+    assert_eq!(shields(&[2; 7], 276, &same), 0, "too few to say anything");
+    assert_eq!(shields(&[2; 14], 276, &same), 3);
+    assert_eq!(shields(&[3, 2, 2, 2, 2, 2, 2, 2, 2, 2], 276, &same), 1);
+    // A quick hand (played with the times of one), and one that is quicker than any that was measured: neither says anything.
     assert_eq!(shields(&[7, 5, 5, 4, 6, 5, 4, 5, 3, 5, 4, 5, 2, 4, 3, 6], 276, &same), 0);
+    assert_eq!(shields(&[2, 1, 2, 3, 1, 2, 2, 1, 3, 2, 1, 2, 4, 2, 1, 2, 3, 1], 276, &same), 0);
     // No shield was up, or it was not against them; or a mace followed, which is AutoMace.
     assert_eq!(shields(&[2; 12], 276, &|_, _, b| b.blocking = false), 0);
     assert_eq!(shields(&[2; 12], 276, &|_, _, b| b.yaw = 0.0), 0);
