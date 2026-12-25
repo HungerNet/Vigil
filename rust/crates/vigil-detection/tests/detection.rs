@@ -2338,3 +2338,49 @@ fn a_block_that_the_server_ended_too_late() {
     let known = blocks(50, 5, 13);
     assert!(known >= 40, "it does not take that long on a good connection: {known}");
 }
+
+/// Somebody holds their sword up a hundred times, a second apart, each time for so many ticks; `cut` says which of these blocks a hit ends. How
+/// often they were found to be equally long.
+fn held_up(game: Game, ticks: &mut dyn FnMut(i32) -> i32, cut: fn(i32) -> bool) -> i32 {
+    let mut w = World::with(Engine::of(game));
+    let combat = if game == Game::V1_8_9 { Combat::OneEight } else { Combat::Modern };
+    w.engine.set_rules(Rules { game, trial_alerts: true, combat });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Blocker"));
+    w[who].f.held_item = 276;
+    for n in 0..100 {
+        let held = ticks(n);
+        for t in 0..20 {
+            w[who].f.blocking = (4..4 + held).contains(&t);
+            if cut(n) && t == 3 + held {
+                w[who].hurt();
+            }
+            w[who].step(1.0, false);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "autoblock", "length")
+}
+
+#[test]
+fn every_block_equally_long() {
+    let never = |_: i32| false;
+    // BlockHit with "Predict": four ticks, but for the blocks that end with a hit.
+    assert!(held_up(Game::V1_8_9, &mut |_| 4, never) >= 10);
+    assert!(held_up(Game::V1_8_9, &mut |n| if n % 3 == 0 { 3 } else { 4 }, |n| n % 3 == 0) >= 8);
+    assert_eq!(held_up(Game::V26_4_1, &mut |_| 4, never), 0, "a shield is another matter");
+    // A mere click is as long as the last one.
+    assert_eq!(held_up(Game::V1_8_9, &mut |_| 1, never), 0);
+    assert_eq!(held_up(Game::V1_8_9, &mut |_| 2, never), 0);
+    // The steadiest hands: off by a fiftieth of a second, and the ticks fall anywhere.
+    for seed in 0..20 {
+        for usual in [170.0, 200.0, 225.0, 250.0] {
+            let mut dice = Mt19937::new(seed);
+            let mut by_hand = |_: i32| {
+                let bell = (0..12).map(|_| dice.canonical()).sum::<f64>() - 6.0;
+                (dice.canonical() + (usual + 20.0 * bell) / 50.0) as i32
+            };
+            assert_eq!(held_up(Game::V1_8_9, &mut by_hand, never), 0, "{usual} {seed}");
+        }
+    }
+}
