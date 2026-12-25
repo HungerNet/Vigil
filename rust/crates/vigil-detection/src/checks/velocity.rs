@@ -54,7 +54,7 @@ struct Seen {
 #[derive(Default)]
 struct VelocityState {
     pending: Vec<Pending>,
-    /// Newer than 1.8.9: hits that moved them too little, as long as the push can still come.
+    /// Hits that moved them too little, as long as the push can still come. (The C++ engine did not wait for it.)
     held: VecDeque<(Pending, Seen)>,
     /// How long after a hit they were lifted, the last times (ticks).
     answers: VecDeque<Tick>,
@@ -71,13 +71,15 @@ const USUAL_RISE: f64 = 0.4;
 const USUAL_PUSH: f64 = 0.5;
 /// So long after a hit the push must have arrived (ticks): a connection of about half a second.
 const ARRIVES: Tick = 14;
-/// Newer than 1.8.9: so long a push can take to be seen on a bad connection, which holds back both ways (ticks).
+/// So long a push can take to be seen on a bad connection, which holds back both ways (ticks).
 const LATEST: Tick = 30;
 /// So many of the last pushes are remembered.
 const ANSWERS: usize = 9;
 /// A push that comes later than it should lifts them so far (blocks) and turns them so much (blocks a tick).
 const LATE_LIFT: f64 = 0.2;
 const LATE_TURN: f64 = 0.1;
+/// And it carries them away from whoever hit (blocks a tick), which a jump of somebody who runs at them does not.
+const LATE_AWAY: f64 = 0.1;
 /// So long after the first step up the server can still take somebody to be in the air who has landed, and then it does not lift them (ticks).
 const HOP: Tick = 8;
 /// Less than this nobody can tell (blocks).
@@ -259,7 +261,8 @@ impl CheckImpl for Velocity {
             self.fly(ctx, t, &mut st.flight, st.lifted);
         }
         let now = ctx.tick();
-        if ctx.game() != Game::V1_8_9
+        let waits = self.newer || ctx.game() != Game::V1_8_9;
+        if waits
             && t.position_updated()
             && t.back(1).on_ground
             && t.cur().pos[1] - t.back(1).pos[1] > LATE_LIFT
@@ -273,7 +276,7 @@ impl CheckImpl for Velocity {
         }
         while st.held.front().is_some_and(|x| now - x.0.hit_tick >= LATEST) {
             let Some((p, seen)) = st.held.pop_front() else { break };
-            if !came_late(t, &p, &st.answers) {
+            if !came_late(ctx.game(), t, &p, &st.answers) {
                 self.accuse(ctx, t, &p, &seen);
             }
         }
@@ -290,10 +293,10 @@ impl CheckImpl for Velocity {
             }
             let p = st.pending.remove(i);
             let Some(seen) = self.evaluate(ctx, t, &p) else { continue };
-            if ctx.game() == Game::V1_8_9 {
-                self.accuse(ctx, t, &p, &seen);
-            } else {
+            if waits {
                 st.held.push_back((p, seen));
+            } else {
+                self.accuse(ctx, t, &p, &seen);
             }
         }
     }
@@ -333,7 +336,7 @@ fn after_a_hit(t: &PlayerTrack, k: i32) -> Option<Tick> {
 
 /// Whether the push of a hit was seen after all, later than it should. Where most pushes come just as long after a hit, one that comes as long
 /// after another hit is that one's.
-fn came_late(t: &PlayerTrack, p: &Pending, answers: &VecDeque<Tick>) -> bool {
+fn came_late(game: Game, t: &PlayerTrack, p: &Pending, answers: &VecDeque<Tick>) -> bool {
     let mut usual: Vec<Tick> = answers.iter().copied().collect();
     usual.sort_unstable();
     let middle = usual.get(usual.len() / 2).copied().unwrap_or(0);
@@ -350,6 +353,7 @@ fn came_late(t: &PlayerTrack, p: &Pending, answers: &VecDeque<Tick>) -> bool {
         t.tick_at(k) > p.hit_tick
             && way.y > LATE_LIFT
             && along(w[1]) - along(before) > LATE_TURN
+            && (game != Game::V1_8_9 || along(w[1]) > LATE_AWAY)
             && !(steady && anothers())
     })
 }
