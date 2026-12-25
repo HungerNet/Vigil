@@ -1,5 +1,5 @@
 //! Records matches by itself, for those who switched it on: what honest play looks like in a version of Minecraft decides when its checks leave
-//! their trial. The files stay on this computer; the oldest make room for new ones.
+//! their beta. The files stay on this computer; the oldest make room for new ones.
 
 use std::path::{Path, PathBuf};
 

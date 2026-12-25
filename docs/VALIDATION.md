@@ -67,11 +67,16 @@ cd rust; cargo test --release -p vigil-detection marks    # tests whose name con
 
 ## 4. Traces and the golden test
 
-A trace (`*.vtrace`, `rust/crates/vigil-formats/src/trace.rs`) is the exact sequence of `WorldFrame`s the engine
+A trace (`*.vtrace`, `rust/crates/vigil-formats/src/trace.rs`; Status → Record this session) is the exact sequence of `WorldFrame`s the engine
 received, as JSON lines. Numbers round-trip exactly, so replaying a trace reproduces the session bit for bit.
 `replay-check --engine` replays it through the engine and compares the outcome; `vigil-runtime-harness host`
 replays it through the engine host, as `Vigil.dll` runs it. (A runtime *tape*, `*.vtape`, is something else:
 every call of the runtime, §17.)
+
+From 1.21.11 on a recording also holds what no check uses yet, for whoever makes a new one (`trace::More`): of a player `x`, the items in
+both hands and on head, chest, legs and feet, when they change; of the user `sv`, the turn on the screen where the server was told another
+one, and `kr`, the knockback resistance; of the frame `th`, crystals, charges, pearls and the like nearby. A copy to send
+(`vigil_formats::share`) has "Player1" for a name and no chat, and gives the same outcome.
 
 ```powershell
 replay-check trace.vtrace expected.json --strict --engine                 # compare (exit 1 on a difference)
@@ -87,7 +92,7 @@ requires that the simulator still gives it frame for frame). Its committed outco
 expectation (`replay-check --write`), review the JSON diff in the pull request, and say why it changed. The files
 are marked `-text` in `.gitattributes` so line endings never change.
 
-**Real sessions as regression tests:** a trace recorded in game (Status → Diagnostics → Record a trace) can be
+**Real sessions as regression tests:** a trace recorded in game (Status → Record this session) can be
 added the same way: commit `name.vtrace` + `name.expect.json` and a `replay-check` test for it (`CMakeLists.txt`,
 CTest `golden_outcome`). Traces contain player names; only commit traces from sessions where that is acceptable,
 or synthetic ones.

@@ -17,7 +17,7 @@ use crate::common::{
     HealthLevel, checks_running, compute_health, health_color, page_header, page_purpose, tick_cost_micros,
 };
 use crate::compatibility;
-use crate::host::{self, HostState, RuntimeStatus};
+use crate::host::{self, CopyState, HostState, RuntimeStatus};
 use crate::records::crt_local_time;
 use crate::rows::format_setting_value;
 use crate::settings::SettingType;
@@ -224,7 +224,7 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
         if detail.is_empty() { String::new() } else { format!(" ({})", String::from_utf8_lossy(detail)) },
         enabled,
         e.checks().len(),
-        if trial > 0 { format!(" ({trial} on trial)") } else { String::new() }
+        if trial > 0 { format!(" ({trial} in beta)") } else { String::new() }
     ));
     line(&format!(
         "tick {} ms avg, {} ms peak \u{b7} players {} \u{b7} NPCs ignored {} \u{b7} stalls {} \u{b7} skipped ticks {} \u{b7} combat events {}",
@@ -380,10 +380,8 @@ pub fn build_diagnostics_report(ctx: &mut Ctx<'_>) -> String {
 fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let t = ctx.ui.th();
     let rs = host::runtime_status(ctx.host);
-    let ti = host::trace_info(ctx.host);
     let (version, build) = host::version(ctx.host);
-    // P7C: one row more than the C++ UI of the P7B release (*Interface*), in both UIs.
-    let c = Rect::new(x, y, w, 256.0);
+    let c = Rect::new(x, y, w, 230.0);
     let ui = &mut *ctx.ui;
     card(ui, c, false, -1.0);
     draw_icon(&mut ui.r, Icon::Pulse, c.x + 20.0, c.y + 17.0, 16.0, t.text_muted, 1.6);
@@ -433,25 +431,6 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             if rs.hosted { "resolved when a world loads" } else { "preview" },
         );
     }
-    let trace_state = if !ti.supported {
-        "in game only".to_string()
-    } else if ti.active {
-        format!(
-            "recording \u{b7} {} frames \u{b7} {} MB",
-            ti.frames,
-            format_number(ti.bytes as f64 / (1024.0 * 1024.0), 1)
-        )
-    } else if ti.path.is_empty() {
-        "off".to_string()
-    } else {
-        let name =
-            std::path::Path::new(&ti.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        format!(
-            "last: {name}{}",
-            if ti.stop_reason.is_empty() { String::new() } else { format!(" ({})", ti.stop_reason) }
-        )
-    };
-    ry = status_row(ui, cx, ry, cw, if ti.active { State::Ok } else { State::Off }, "Trace recording", &trace_state);
     {
         let s = &rs.engine;
         let est = if !rs.hosted {
@@ -620,40 +599,6 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         ctx.state.diag_note_at = ctx.ui.time;
     }
     by += 42.0;
-    if ti.supported {
-        let ui = &mut *ctx.ui;
-        let lbl = if ti.active { "Stop recording" } else { "Record a trace" };
-        let b3 = button_width(ui, lbl, true);
-        if button(
-            ui,
-            hash_id("diag-trace"),
-            Rect::new(bx, by, b3, 32.0),
-            lbl,
-            if ti.active { ButtonKind::Danger } else { ButtonKind::Secondary },
-            Some(if ti.active { Icon::Close } else { Icon::Dot }),
-        ) {
-            host::set_trace_recording(ctx.host, !ti.active);
-        }
-        let ui = &mut *ctx.ui;
-        ui.tooltip(
-            hash_id("diag-trace-tip"),
-            &Rect::new(bx, by, b3, 32.0),
-            "Records exactly what Vigil sees (positions, states, chat) so a developer can replay it. Stops by itself after 15 minutes or 64 MB. Traces include player names and stay in your data folder.".to_string(),
-        );
-        if icon_button(
-            ui,
-            hash_id("diag-folder"),
-            Rect::new(bx + b3 + 8.0, by + 1.0, 30.0, 30.0),
-            Icon::Folder,
-            "Open the traces folder",
-            false,
-        ) {
-            let dir = std::path::PathBuf::from(host::data_directory(ctx.host)).join("traces");
-            let _ = std::fs::create_dir_all(&dir);
-            host::open_folder(ctx.host, &dir.to_string_lossy());
-        }
-    }
-    by += 42.0;
     let ui = &mut *ctx.ui;
     let fresh = ui.time - ctx.state.diag_note_at < 5.0;
     let note = if fresh {
@@ -673,6 +618,95 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         2,
     );
     c.h
+}
+
+/// Records what Vigil sees, and makes a copy of it that can be given away. Its height, with the gap below; 0 outside of the game.
+fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let t = ctx.ui.th();
+    let ti = host::trace_info(ctx.host);
+    if !ti.supported {
+        return 0.0;
+    }
+    let ui = &mut *ctx.ui;
+    let working = matches!(ti.copy, CopyState::Working(_));
+    let record = if ti.active { "Stop recording" } else { "Record this session" };
+    let send = "Make a copy to send";
+    let (b1, b2, folder) = (button_width(ui, record, true), button_width(ui, send, true), 34.0);
+    let buttons = b1 + b2 + folder + 16.0;
+    // Below the words where the window is narrow.
+    let beside = w - buttons - 60.0 > 300.0;
+    let words = if beside { w - buttons - 60.0 } else { w - 40.0 };
+    let (title, note, color) = if ti.active {
+        let minutes = format_duration(f64::from(ti.frames) / 20.0);
+        let mb = format_number(ti.bytes as f64 / (1024.0 * 1024.0), 1);
+        ("Recording", format!("{minutes} \u{b7} {mb} MB. Play as usual, and stop when you are done."), t.text_muted)
+    } else {
+        match &ti.copy {
+            CopyState::Working(percent) => ("Making the copy", format!("{percent} %"), t.text_muted),
+            CopyState::Done(_) => (
+                "Your copy is ready",
+                "Open the folder and attach the zip file to an issue on Vigil's GitHub page, or send it to whoever asked for it. \
+                 Say who cheated by their number: \u{201c}who is who\u{201d} beside it is for you alone."
+                    .to_string(),
+                t.sev_clear,
+            ),
+            CopyState::Failed(why) => ("The copy could not be made", why.clone(), t.sev_notice),
+            CopyState::Idle => (
+                "Help improve the checks",
+                "Record a session and send a copy of it. The copy holds no names and no chat, and Vigil sends nothing itself."
+                    .to_string(),
+                t.text_muted,
+            ),
+        }
+    };
+    let fresh = ui.time - ctx.state.record_note_at < 5.0;
+    let (note, color) = if fresh { (ctx.state.record_note.to_string(), t.sev_notice) } else { (note, color) };
+    let lines = ui.fonts.wrap(&ty::CAPTION, &note, words).len() as f32;
+    let text_h = 24.0 + lines * (ty::CAPTION.size + 5.0);
+    let h = if beside { f32::max(76.0, text_h + 32.0) } else { text_h + 32.0 + 42.0 };
+    let c = Rect::new(x, y, w, h);
+    card(ui, c, false, -1.0);
+    let top = if beside { c.cy() - text_h * 0.5 } else { c.y + 16.0 };
+    txt(ui, ty::BODY_STRONG, c.x + 20.0, top, title, t.text);
+    ui.fonts.draw_wrapped(&mut ui.r, &ty::CAPTION, c.x + 20.0, top + 24.0, words, &note, color, 3.0, 0);
+    let by = if beside { c.cy() - 16.0 } else { c.b() - 48.0 };
+    let mut bx = if beside { c.r() - 20.0 - buttons } else { c.x + 20.0 };
+    let (kind, icon) = if ti.active { (ButtonKind::Danger, Icon::Close) } else { (ButtonKind::Secondary, Icon::Dot) };
+    if button(ui, hash_id("record"), Rect::new(bx, by, b1, 32.0), record, kind, Some(icon)) {
+        host::set_trace_recording(ctx.host, !ti.active);
+    }
+    ctx.ui.tooltip(
+        hash_id("record-tip"),
+        &Rect::new(bx, by, b1, 32.0),
+        "Records what Vigil sees: positions, hits, items and the chat. It stops by itself after 45 minutes or 128 MB, and stays on your computer."
+            .to_string(),
+    );
+    bx += b1 + 8.0;
+    let kind = if ti.active || working { ButtonKind::Ghost } else { ButtonKind::Secondary };
+    if button(ctx.ui, hash_id("record-send"), Rect::new(bx, by, b2, 32.0), send, kind, Some(Icon::Copy))
+        && !working
+        && !host::copy_trace(ctx.host)
+    {
+        ctx.state.record_note = if ti.active { "Stop the recording first." } else { "There is no recording yet." };
+        ctx.state.record_note_at = ctx.ui.time;
+    }
+    ctx.ui.tooltip(
+        hash_id("record-send-tip"),
+        &Rect::new(bx, by, b2, 32.0),
+        "Makes a small copy of your last recording: names become Player1, Player2 and so on, and the chat is left out."
+            .to_string(),
+    );
+    bx += b2 + 8.0;
+    let at = Rect::new(bx, by + 1.0, 30.0, 30.0);
+    if icon_button(ctx.ui, hash_id("record-folder"), at, Icon::Folder, "Open the folder with the recordings", false) {
+        let mut dir = std::path::PathBuf::from(host::data_directory(ctx.host)).join("traces");
+        if let CopyState::Done(copy) = &ti.copy {
+            dir = std::path::Path::new(copy).parent().map_or(dir, std::path::Path::to_path_buf);
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        host::open_folder(ctx.host, &dir.to_string_lossy());
+    }
+    h + 14.0
 }
 
 pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
@@ -752,6 +786,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         }
         y += hero.h + 14.0;
     }
+    y += recording_card(ctx, area.x, y, w);
 
     // Six cards: three beside each other, two in a narrow window.
     let gap = 14.0f32;
@@ -930,7 +965,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.w,
             if enabled > 0 { State::Ok } else { State::Warn },
             "Checks enabled",
-            &format!("{enabled} of {}{}", e.checks().len(), if trial > 0 { " \u{b7} on trial" } else { "" }),
+            &format!("{enabled} of {}{}", e.checks().len(), if trial > 0 { " \u{b7} in beta" } else { "" }),
         );
         ry = status_row(
             ui,

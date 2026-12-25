@@ -11,7 +11,7 @@ item without guessing.
 |---|---|---|
 | **Diagnostics report** | Status → Diagnostics → Copy report / Save report | Capture versions, hooks, every signal and the binding behind it, the engine, services and changed settings. No player names, keys or notes. Paste it into the bug report. |
 | **Game bindings** | Status → Diagnostics (row and tooltip), and the report | See which Minecraft members are missing and which resolved only through an obfuscated fallback name |
-| **Trace recording** | Status → Diagnostics → Record a trace | Record exactly what Vigil saw; a developer replays it with `replay-check --engine` and can turn it into a regression test. Stops itself after 15 min or 64 MB. Contains player names. |
+| **Trace recording** | Status → Record this session | Record exactly what Vigil saw; a developer replays it with `replay-check --engine` and can turn it into a regression test. Stops itself after 15 min or 64 MB. Contains player names. |
 | **Runtime tape** (Rust P9) | `"diagnostics.recordTape": true` in `config.json`, set with the game closed | Record every call between Vigil's runtime and the game, for the first 10 minutes after the game starts (or 256 MB); a developer replays it with `vigil-runtime-harness replay`. One `.vtape` file per game start in `%LOCALAPPDATA%\Vigil\tapes`. Contains player names, chat and server addresses. Set it back to `false` afterwards |
 | **Logs** | `%LOCALAPPDATA%\Vigil\logs` | `launcher.log` (new: versions, runtime handshake, failure reasons), `vigil.log`, `runtime.log` (sampler signals, hooks, traces), `detections.log` |
 | **Self-check** | `Vigil-<ver>.exe --self-check report.json` | Prove the downloaded file is intact (versions, build IDs, embedded runtime hash) without starting anything |
@@ -64,7 +64,7 @@ item without guessing.
 | L36 | The first start in four steps, the new Overview, plain evidence, compact alerts, and the new drawing (§6.17) | 1.0-dev.39 | Passed on 2026-12-23 (1.0-dev.41) | As L27: a failure starts the interface anew, a second one leaves it off until the game restarts; detection goes on |
 | L37 | Vigil in Vanilla 1.8.9 and in Forge 1.8.9 (§6.18; N7 of docs/plans/GAME_PROFILES.md) | 1.0-dev.40 | Passed on 2026-12-23 (1.0-dev.41) | GitHub plays both by itself with a server of its own (`tests/real-game/play_1_8_9.py`); Hypixel and a real graphics card are first used here. Until it passes, Vigil says "should work" there |
 | L38 | Detection after the three corrections: players without a team, landings between two positions, positions that come late (§6.19) | 1.0-dev.41 | Passed on 2026-12-23 (1.0-dev.41) | Compared with the C++ engine's results only with the corrections switched off (`Engine::set_careful`); GitHub plays Vanilla and Forge 1.8.9 with cheating and honest bots. Hypixel's rhythm is first met here |
-| L39 | Vigil in Minecraft 1.21.11: Vanilla, Fabric, NeoForge (§6.20; M6 of docs/plans/MC_1_21_11.md) | 1.0-dev.42 | Open | GitHub plays all three by itself with two clients of its own (`tests/real-game/play.py`); Hypixel, Lunar Client's 1.21.11 and a real graphics card are first used here. The checks are on trial until recordings of honest play are clean |
+| L39 | Vigil in Minecraft 1.21.11: Vanilla, Fabric, NeoForge (§6.20; M6 of docs/plans/MC_1_21_11.md) | 1.0-dev.42 | Open | GitHub plays all three by itself with two clients of its own (`tests/real-game/play.py`); Hypixel, Lunar Client's 1.21.11 and a real graphics card are first used here. The checks are in beta until recordings of honest play are clean |
 | L40 | Vigil in Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1: Vanilla, Fabric, NeoForge, Forge (§6.21; docs/plans/MC_26.md) | 1.0-dev.43 | Passed on 2026-12-23 in 26.4.1 (Fabric, Vulkan), but for F11 with the menu open: corrected in 1.0-dev.45 | GitHub plays them by itself (`tests/real-game/play.py`), without a graphics card: a game that draws with Vulkan is first met here |
 | L41 | The Vigil mod (§6.22; docs/plans/MOD.md) | 1.0-dev.44 | Passed on 2026-12-23 in Fabric 26.4.1, but for the match: open | GitHub plays it in Fabric, NeoForge and Forge, on Windows and Linux (`tests/real-game/play.py --mod`), without a graphics card and without other mods |
 | L42 | Vigil Inject asks before it connects (§6.23; docs/plans/ASK_FIRST.md) | 1.0-dev.47 | Open | The tests play it with a stand-in for the game; a real game, over the whole screen and with other programs that load into it, is first used here |
@@ -100,7 +100,7 @@ second pass. For every ⚠️/🆕 item, record ✅ or ❌ in the checklist (§4
 | L17 | Record a 2-minute trace in a match; stop | File in `traces/`; `replay-check --engine` on it reproduces the session's detections | The trace (contains names) |
 | L18 | Exempt a friend, confirm someone by name, save a profile; restart the game | All three are still in Records; the friend is listed but never judged | `history/marks.json`, report |
 | L19 | Settings → General → Analyze yourself on, sprint-jump low under a slab (or any self-evidence); then switch Checks → Speed off, then Monitoring off; finally restart the game | Evidence on yourself starts as soon as Analyze yourself is on; stops at once when Speed is off; Status says *paused* immediately with Monitoring off; after the restart every setting is as you left it and is applied | Report (changed settings), trace |
-| L20 | Every session of this checklist counts. Start **Record a trace** at the beginning of each game (it stops itself after 15 min). During play also: confirm, exempt and watch a few players, add one by name, change a check's sensitivity, start a new session (`/vigil reset`), change worlds. At the end of each session open Status → Diagnostics | *Engine parity* reads "N frames · no differences" with N growing; *Tick cost* and fps as without the shadow (compare with `"diagnostics.engineShadow": false` once); no stutter, no crash. Write N down per session | If it reads "difference found": the report, `shadow\difference-*.txt` and the session's trace (both contain names — send privately). If "stopped": the report (reason) and `runtime.log` |
+| L20 | Every session of this checklist counts. Start **Record this session** at the beginning of each game (it stops itself after 45 min). During play also: confirm, exempt and watch a few players, add one by name, change a check's sensitivity, start a new session (`/vigil reset`), change worlds. At the end of each session open Status → Diagnostics | *Engine parity* reads "N frames · no differences" with N growing; *Tick cost* and fps as without the shadow (compare with `"diagnostics.engineShadow": false` once); no stutter, no crash. Write N down per session | If it reads "difference found": the report, `shadow\difference-*.txt` and the session's trace (both contain names — send privately). If "stopped": the report (reason) and `runtime.log` |
 
 | L21 | (1.0-dev.18–20, done) Every session of the checklist with *Engine* "Rust" and *Engine parity* — the C++ standby — "N frames · no differences"; the fallback switch once | Met on the user's report (§2) | — |
 | L23 | (1.0-dev.22, done) In the same sessions as L22: Auto Who, the party detectors and Fast Buy in Bed Wars; a nicked player met; with a Bordic key, both counters | Met on the user's report (§2) | — |
@@ -194,7 +194,7 @@ Vigil has one implementation of everything now, so nothing compares it with anot
 problem in the game is handled in three steps:
 
 1. **Collect.** The Diagnostics report, `runtime.log`, `vigil.log` and what you saw. For a detection: a trace of
-   the session (Status → Diagnostics → Record a trace). For anything else Vigil does in the game: a runtime tape
+   the session (Status → Record this session). For anything else Vigil does in the game: a runtime tape
    (§1). Traces and tapes contain names: send them privately.
 2. **Reproduce offline.** A trace: `replay-check <trace> <outcome.json> --engine`. A tape:
    `vigil-runtime-harness replay <tape>`. The utilities and identity tools: their events as a script for
@@ -722,9 +722,9 @@ One or two normal matches on Hypixel, in any of the three clients.
 One match on Hypixel in Vanilla, Fabric or NeoForge 1.21.11, about ten minutes. The more of the three, the better.
 
 1. Start the game. An installed Vigil connects by itself; otherwise start `Vigil.exe`. Status says "1.21.11" and "should work".
-2. Status → Record a trace, before the match begins. It stays on this computer. These recordings decide the limits of the checks.
+2. Status → Record this session, before the match begins. It stays on this computer. These recordings decide the limits of the checks.
 3. Play as always. Look at the roster, open the menu a few times, click an alert if one comes, and highlight a player.
-4. Afterwards look at the evidence of players who evidently played honestly. The checks are on trial and do not alert by themselves.
+4. Afterwards look at the evidence of players who evidently played honestly. The checks are in beta and do not alert by themselves.
 5. Close the game: it closes as fast as without Vigil.
 6. If you have Lunar Client's 1.21.11: start it once with Vigil. It may say that it does not know this game's names; then `vigil.log` helps.
 

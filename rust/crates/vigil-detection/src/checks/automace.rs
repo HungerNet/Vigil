@@ -1,17 +1,25 @@
-//! The mace is in the hand only for the hit. Only from 1.21.11 on: 1.8.9 has no mace.
+//! Software that hits with a mace: the view jumps onto the target right before the blow, the mace follows the axe within the same tick, or the
+//! spear of a lunge is in the hand for equally long each time. How long the mace is in the hand says nothing: to take it only for the hit is
+//! a good way to fight by hand. Only from 1.21.11 on: 1.8.9 has no mace.
 
 use super::latency::chance_of;
 use super::prelude::*;
 use crate::body::{AXE, MACE, SPEAR};
 
-/// So long after a hit it is known when the mace left the hand.
-const SETTLED: Tick = 6;
-/// The hand and the hit may be told a little apart.
-const BESIDE: Tick = 2;
-/// Nobody is asked how much longer than this it was there (ticks).
-const LONG: i32 = 12;
-/// Hits that are remembered.
+/// Of so many smashes it is remembered whether the view jumped, and of so many shields how soon the mace followed.
+const SMASHES: usize = 24;
 const REMEMBERED: usize = 6;
+/// The view of so many ticks before a smash is looked at, and of one after it: turns are told of late.
+const BEFORE: Tick = 4;
+/// Closer than this (blocks) a small step changes the angle by as much as a turn does.
+const TOO_NEAR: f64 = 2.0;
+/// Such a jump ends on the target, or this close beside it (degrees).
+const ON_IT: f64 = 4.0;
+/// So often a person's view jumps like that before a smash, at the most, and so unlikely it must be that all of theirs were by hand.
+/// (A person who plays well: at 0 of 18 smashes. The same person with Vape v4: at 14 of 39.)
+const JUMPS_BY_HAND: f64 = 0.1;
+const JUMPS_NOT_BY_HAND: f64 = 1e-2;
+const JUMPS: i32 = 4;
 /// A shield that was up for so long before the hit stood between them.
 const GUARDED: Tick = 2;
 /// So many ticks a blow after the blocked one hurts without the news of a hit.
@@ -20,17 +28,15 @@ const PROTECTED: Tick = 10;
 const NEAR: f64 = 6.0;
 /// A mace that hits so soon after the shield went down was not taken by hand.
 const AT_ONCE: Tick = 1;
-/// What it counts when a weapon was in the hand for 1, 2, 3 or 4 ticks and the same thing as before is back in it. (Vape v4 holds a mace for 2
-/// to 4 and a spear for 1 or 2; a practiced player held a mace for 5 to 12, and for less than 4 at 3 of 52 hits.)
-pub(super) const QUICK: [f64; 4] = [2.0, 1.0, 0.6, -0.5];
-/// What it takes away when that lasted longer. Fast hands manage a quick one now and then, but not one after the other.
-pub(super) const BY_HAND: f64 = 2.5;
-/// Somebody who keeps the weapon for longer than this (ticks) fights with it.
+/// Somebody who keeps the spear for longer than this (ticks) fights with it.
 const KEPT: Tick = 20;
-/// Changes of the hand that are told of.
+/// A spear that is in the hand for longer than this around a lunge may be there by hand, however evenly (ticks).
+const LUNGE: i32 = 4;
+/// Changes of the hand that are told of, and how many of them the next word needs anew.
 const TOLD: usize = 12;
+const ANEW: usize = 4;
 /// Software takes equally long each time, to the tick. Of at least so many changes a person has so many alike by chance (Vape v4: 56 of 66, a
-/// practiced player: 5 of 32); if it is less likely than this, half of the points are enough.
+/// practiced player: 5 of 32); if it is less likely than this, no hand did it.
 const TO_COMPARE: usize = 8;
 const ALIKE_BY_CHANCE: f64 = 0.45;
 const UNLIKELY: f64 = 3e-3;
@@ -40,27 +46,23 @@ const NOT_BY_HAND: f64 = 5e-3;
 
 #[derive(Default)]
 struct MaceState {
-    /// Hits with a mace whose surroundings are not known yet.
-    waiting: VecDeque<Tick>,
-    /// How long the mace was in the hand around the last hits (ticks).
-    shown: VecDeque<i32>,
+    /// Whether the view jumped onto the target before each of the last smashes.
+    jumps: VecDeque<bool>,
     /// How long after the axe took the shield down the mace hit (ticks).
     after_axe: VecDeque<Tick>,
-    /// A weapon was taken: what was in the hand before, since when it is not, how many weapons it were, and whether the hand swung.
-    taken: Option<(i32, Tick, i32, bool)>,
-    /// How long each was in the hand, of the last times that the same thing was back afterwards (ticks); and what that counts together.
-    quick: VecDeque<i32>,
-    points: f64,
+    /// Since when a spear is in the hand, and whether the hand swung with it.
+    spear: Option<(Tick, bool)>,
+    /// How long it was there, the last times (ticks).
+    lunges: VecDeque<i32>,
 }
 
 #[derive(Debug, Default)]
 struct AutoMace {
-    i_swap: i32,
+    i_jump: i32,
     i_stun: i32,
-    i_hands: i32,
-    longest: ParamId,
+    i_lunge: i32,
+    jump: ParamId,
     share: ParamId,
-    points: ParamId,
 }
 
 pub fn make() -> Check {
@@ -68,8 +70,8 @@ pub fn make() -> Check {
         "automace",
         "AutoMace",
         CheckCategory::Combat,
-        "The mace is in the hand only for the hit",
-        "A mace hits hardest after a fall, and is slow otherwise. Software fights with another weapon, takes the mace at the very moment of the hit, and is back at once. The server says when somebody was hit with a mace; Vigil looks how long it was in the attacker's hand.",
+        "The view jumps onto the target right before the mace hits",
+        "A mace hits hardest after a long fall, and for that everything has to be right in one moment. Software turns the view onto the target in one jump when it is in reach. Vigil looks at the last moments before each such hit: whoever falls onto somebody by hand has them in view on the way down and follows them in small steps. How long the mace is in the hand does not count: to take it only for the hit is a good way to fight.",
     );
     b.def_alert = 75.0;
     b.def_half_life = 120.0;
@@ -77,15 +79,47 @@ pub fn make() -> Check {
     Check::new(b, Box::new(AutoMace::default()))
 }
 
-/// How many ticks the mace was in the hand around the hit; none when not every tick there was seen.
-fn shown(t: &PlayerTrack, hit: Tick) -> Option<i32> {
-    let held = |tick: Tick| t.exactly_at(tick).map(|k| t.back(k).held_item == MACE);
-    let near = (hit - BESIDE..=hit + BESIDE).map(held).collect::<Option<Vec<bool>>>()?;
-    let Some(first) = near.iter().position(|mace| *mace) else { return Some(0) };
-    let first = hit - BESIDE + first as Tick;
-    // (A tick that was not seen counts as one with it.)
-    let more = |way: Tick| (1..=Tick::from(LONG)).take_while(|n| held(first + way * n).unwrap_or(true)).count() as i32;
-    Some(1 + more(-1) + more(1))
+/// The angle (degrees) between where somebody looks and the nearest part of a box; the real one, as steeply as they may look down.
+fn beside(eye: &Vec3, yaw: f32, pitch: f32, b: &BoxAabb) -> f64 {
+    let (yaw, pitch) = (f64::from(yaw).to_radians(), f64::from(pitch).to_radians());
+    let view = Vec3::new(-yaw.sin() * pitch.cos(), -pitch.sin(), yaw.cos() * pitch.cos());
+    let mut best = -1.0f64;
+    let part = |low: f64, high: f64, n: i32, of: i32| low + (high - low) * f64::from(n) / f64::from(of);
+    for (i, j, k) in (0..=4).flat_map(|i| (0..=8).flat_map(move |j| (0..=4).map(move |k| (i, j, k)))) {
+        let at = Vec3::new(part(b.min.x, b.max.x, i, 4), part(b.min.y, b.max.y, j, 8), part(b.min.z, b.max.z, k, 4));
+        let to = at - *eye;
+        let away = (to.x * to.x + to.y * to.y + to.z * to.z).sqrt();
+        if away < 1e-6 {
+            return 0.0;
+        }
+        best = best.max((to.x * view.x + to.y * view.y + to.z * view.z) / away);
+    }
+    best.clamp(-1.0, 1.0).acos().to_degrees()
+}
+
+/// By how much (degrees) the largest single turn before the hit brought the view closer to the victim, if it ended on them. None when not
+/// every tick there was seen.
+fn jump_onto(attacker: &PlayerTrack, victim: &PlayerTrack, hit: Tick, before: Tick) -> Option<f64> {
+    let mut best = 0.0f64;
+    for tick in hit - before..=hit + 1 {
+        let (to, from) = (attacker.exactly_at(tick)?, attacker.exactly_at(tick - 1)?);
+        let v = victim.exactly_at(tick)?;
+        let (now, was) = (attacker.back(to), attacker.back(from));
+        if now.yaw == was.yaw && now.pitch == was.pitch {
+            continue;
+        }
+        let eye = pos(now) + Vec3::new(0.0, attacker.body(to).eye, 0.0);
+        let target = BoxAabb::player(&pos(victim.back(v)), &victim.body(v), 0.0);
+        let middle = target.center() - eye;
+        if middle.x.hypot(middle.y).hypot(middle.z) < TOO_NEAR {
+            continue;
+        }
+        let (new, old) = (beside(&eye, now.yaw, now.pitch, &target), beside(&eye, was.yaw, was.pitch, &target));
+        if new <= ON_IT {
+            best = best.max(old - new);
+        }
+    }
+    Some(best)
 }
 
 /// Whether nearly all of the last changes lasted equally long, to the tick.
@@ -149,11 +183,11 @@ impl CheckImpl for AutoMace {
     }
 
     fn register(&mut self, r: &mut Registrar<'_>) {
-        self.i_swap = r.indicator(
-            "swap",
-            "Mace only for the hit",
-            "Again and again somebody was hit with a mace that its owner held for no longer than the hit.",
-            1.0,
+        self.i_jump = r.indicator(
+            "jump",
+            "Snaps onto the target",
+            "Again and again the view jumped onto somebody in the last moment before the mace hit them.",
+            1.8,
         );
         self.i_stun = r.indicator(
             "stun",
@@ -161,174 +195,143 @@ impl CheckImpl for AutoMace {
             "Again and again an axe took somebody's shield down, and the mace hit within the same moment.",
             2.2,
         );
-        self.i_hands = r.indicator(
-            "hands",
-            "Swaps back at once",
-            "A mace or a spear is taken, hits, and what was in the hand before is back within a moment, again and again.",
-            2.0,
+        self.i_lunge = r.indicator(
+            "lunge",
+            "Spear always for equally long",
+            "The spear of a lunge is in the hand for the same few ticks, again and again.",
+            1.4,
         );
-        self.longest = r.int(
-            "maxTicks",
-            "Time in the hand",
-            1,
-            range(0.0, 4.0, 1.0, 0, "ticks"),
-            "A mace that was in the hand for no longer than this around the hit was not put there by hand.",
+        self.jump = r.float(
+            "minJump",
+            "Jump of the view",
+            8.0,
+            range(5.0, 30.0, 0.5, 1, "\u{b0}"),
+            "How much closer to the target one single turn must bring the view to count as a jump.",
         );
-        r.warn(self.longest, "Practiced players change to the mace and back within a fifth of a second.", |s| {
-            s.value > 2.0
-        });
-        r.preset(self.longest, 0.0, 1.0, 2.0);
+        r.warn(self.jump, "Quick hands make smaller corrections as well.", |s| s.value < 7.0);
+        r.preset(self.jump, 12.0, 8.0, 7.0);
         self.share = r.float_in(
             "share",
             "Share of hits",
             0.75,
             range(0.5, 1.0, 0.05, 2, ""),
-            "How many of the last hits with a mace, or attacks on a shield, must have been like that. A slow connection can bring two changes at once, but not every time.",
+            "How many of the last attacks on a shield must have been like that. A slow connection can bring two changes at once, but not every time.",
             "Detection",
             true,
         );
-        self.points = r.float(
-            "minPoints",
-            "Quick changes",
-            8.0,
-            range(4.0, 20.0, 0.5, 1, "points"),
-            "How much quick changes of the weapon must add up to. One that lasts 50 ms counts 2, one of 100 ms 1, one of 150 ms 0.6. One of 200 ms takes 0.5 away, a longer one 2.5.",
-        );
-        r.preset(self.points, 12.0, 8.0, 6.0);
     }
 
     fn on_combat(
         &self,
-        _ctx: &mut Ctx<'_>,
+        ctx: &mut Ctx<'_>,
         ev: &CombatEvent,
-        _attacker: &PlayerTrack,
-        _victim: &PlayerTrack,
+        attacker: &PlayerTrack,
+        victim: &PlayerTrack,
         s: &mut dyn Any,
     ) {
-        if ev.smash {
-            state::<MaceState>(s).waiting.push_back(ev.tick);
+        if !ev.smash || ev.candidates != 1 {
+            return;
         }
+        // (Of one's own hits the server tells as much later as the connection takes.)
+        let later = if attacker.cur().is_local { Tick::from(attacker.cur().ping_ms.clamp(0, 500) / 50) } else { 0 };
+        let Some(jump) = jump_onto(attacker, victim, ev.tick, BEFORE + later) else { return };
+        let wanted = ctx.config().value(self.jump);
+        if ctx.debug_enabled() {
+            ctx.debug(
+                attacker,
+                fmt!("the view came %.1f degrees closer in one turn before a smash (limit %.1f)", jump, wanted),
+            );
+        }
+        let st = state::<MaceState>(s);
+        st.jumps.push_back(jump >= wanted);
+        while st.jumps.len() > SMASHES {
+            st.jumps.pop_front();
+        }
+        let (jumps, all) = (st.jumps.iter().filter(|j| **j).count() as i32, st.jumps.len() as i32);
+        let likely = chance_of(jumps, all, JUMPS_BY_HAND);
+        if jump < wanted || jumps < JUMPS || likely > JUMPS_NOT_BY_HAND {
+            return;
+        }
+        ctx.emit(
+            attacker,
+            self.i_jump,
+            if likely <= JUMPS_NOT_BY_HAND / 100.0 {
+                1.0
+            } else if likely <= JUMPS_NOT_BY_HAND / 10.0 {
+                0.85
+            } else {
+                0.65
+            },
+            fmt!("View jumped %.0f\u{b0} onto the target right before the mace hit", jump),
+            fmt!(
+                "At %d of the last %d hits with a mace the view came onto the target in one jump. By hand the target is in view on the way down, and the view follows in small steps.",
+                jumps,
+                all
+            ),
+            vec![
+                V::limited("Jump", jump, "\u{b0}", wanted),
+                V::limited("Hits like this", f64::from(jumps), "", f64::from(all)),
+            ],
+            victim.name().to_vec(),
+        );
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         self.on_shields(ctx, t, s);
-        self.on_hands(ctx, t, s);
-        let st = state::<MaceState>(s);
-        let Some(&hit) = st.waiting.front() else { return };
-        if ctx.tick() - hit < SETTLED + Tick::from(LONG) {
-            return;
-        }
-        st.waiting.pop_front();
-        let Some(shown) = shown(t, hit) else { return };
-        let limit = ctx.config().i(self.longest);
-        if ctx.debug_enabled() {
-            ctx.debug(t, fmt!("a mace in the hand for %d ticks around a hit (limit %d)", shown, limit));
-        }
-        st.shown.push_back(shown);
-        while st.shown.len() > REMEMBERED {
-            st.shown.pop_front();
-        }
-        let short = st.shown.iter().filter(|n| **n <= limit).count() as i32;
-        let all = st.shown.len() as i32;
-        let share = f64::from(short) / f64::from(all);
-        if shown > limit || all < 3 || share < ctx.config().value(self.share) {
-            return;
-        }
-        let summary = if shown == 0 {
-            text("Hit with a mace that nobody saw in their hand")
-        } else {
-            fmt!("Held the mace for %d ms around a hit", shown * 50)
-        };
-        ctx.emit(
-            t,
-            self.i_swap,
-            if shown == 0 { 1.0 } else { 0.75 },
-            summary,
-            fmt!(
-                "At %d of the last %d hits with a mace it was in the hand for %d ms at most. To take it, hit and change back by hand takes longer.",
-                short,
-                all,
-                limit * 50
-            ),
-            vec![
-                V::limited("Time in the hand", f64::from(shown) * 50.0, "ms", f64::from(limit) * 50.0),
-                V::limited("Hits like this", share * 100.0, "%", ctx.config().value(self.share) * 100.0),
-            ],
-            none(),
-        );
+        self.on_spear(ctx, t, s);
     }
 }
 
 impl AutoMace {
-    /// A mace or a spear in the hand only for its hit, whatever it hit. (Of a hit that a shield stops the game tells nobody, nor of a lunge.)
-    fn on_hands(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+    /// A spear that is taken for a lunge. To do that quickly is a good way to move; to do it for equally long to the tick, every time, is not
+    /// what a hand does. (Of a lunge the game tells nobody but by the hand.)
+    fn on_spear(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<MaceState>(s);
         let now = ctx.tick();
         if !t.has(1) || t.tick_at(1) != now - 1 || t.cur().is_local {
-            st.taken = None;
+            st.spear = None;
             return;
         }
-        let (was, is) = (t.back(1).held_item, t.cur().held_item);
-        let quick = |item: i32| item == MACE || item == SPEAR;
-        let swings = t.cur().swing_in_progress;
-        if let Some((_, _, _, swung)) = &mut st.taken {
+        let (was, is, swings) = (t.back(1).held_item, t.cur().held_item, t.cur().swing_in_progress);
+        if let Some((_, swung)) = &mut st.spear {
             *swung |= swings;
         }
         if was == is {
             return;
         }
-        let Some((before, since, weapons, swung)) = st.taken else {
-            if (quick(is) || is == AXE) && !quick(was) && was != AXE {
-                st.taken = Some((was, now, if quick(is) { 1 } else { -1 }, swings));
-            }
-            return;
-        };
-        if quick(is) || is == AXE {
-            // (Below zero as long as it was only an axe, with which people fight as well.)
-            let more = weapons.abs() + 1;
-            st.taken = Some((before, since, if weapons > 0 || quick(is) { more } else { -more }, swung));
+        if is == SPEAR {
+            st.spear = Some((now, swings));
             return;
         }
-        st.taken = None;
-        let lasted = now - since;
-        if is != before || weapons < 0 || !swung || lasted > KEPT {
+        let Some((since, swung)) = st.spear.take() else { return };
+        if !swung || now - since > KEPT {
             return;
         }
-        // An axe for the shield and then the mace are two changes: a tick for each further one.
-        let each = (lasted as i32 - (weapons - 1)).max(1);
-        st.quick.push_back(each);
-        while st.quick.len() > TOLD {
-            st.quick.pop_front();
+        let lasted = (now - since) as i32;
+        st.lunges.push_back(lasted);
+        while st.lunges.len() > TOLD {
+            st.lunges.pop_front();
         }
-        st.points = match QUICK.get(each as usize - 1) {
-            Some(more) => (st.points + more).max(0.0),
-            None => (st.points - BY_HAND).max(0.0),
-        };
-        let alike = all_alike(&st.quick);
-        let wanted = ctx.config().value(self.points) * if alike { 0.5 } else { 1.0 };
         if ctx.debug_enabled() {
-            ctx.debug(t, fmt!("a weapon in the hand for %d ticks, %.1f points of %.1f", each, st.points, wanted));
+            ctx.debug(t, fmt!("a spear in the hand for %d ticks", lasted));
         }
-        if st.points < wanted || each as usize > QUICK.len() {
+        let such = st.lunges.iter().filter(|n| **n == lasted).count() as i32;
+        if lasted > LUNGE || !all_alike(&st.lunges) || such * 2 < st.lunges.len() as i32 {
             return;
         }
-        // The next one needs new ones.
-        st.points -= wanted / 2.0;
-        let (all, short) =
-            (st.quick.len() as i32, st.quick.iter().filter(|n| **n as usize <= QUICK.len()).count() as i32);
-        let usual = f64::from(st.quick.iter().sum::<i32>()) * 50.0 / f64::from(all);
+        let all = st.lunges.len() as i32;
+        st.lunges.drain(..ANEW);
         ctx.emit(
             t,
-            self.i_hands,
-            0.85,
-            fmt!("Weapon in the hand for only %.0f ms, again and again", usual),
+            self.i_lunge,
+            0.8,
+            fmt!("Spear in the hand for exactly %d ms, again and again", lasted * 50),
             fmt!(
-                "Of the last %d times a mace or a spear was taken for one hit, the former item was back within 200 ms %d times. By hand that works now and then, but not every time%s.",
-                all,
-                short,
-                if alike { ", and never for equally long each time" } else { "" }
+                "At %d of the last %d lunges the spear was in the hand for exactly as long. A quick hand is quick, but never equally quick every time.",
+                such,
+                all
             ),
-            vec![V::plain("Time in the hand", usual, "ms"), V::limited("Quick changes", f64::from(short), "", f64::from(all))],
+            vec![V::plain("Time in the hand", f64::from(lasted) * 50.0, "ms"), V::limited("Lunges like this", f64::from(such), "", f64::from(all))],
             none(),
         );
     }

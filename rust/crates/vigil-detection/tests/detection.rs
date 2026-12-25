@@ -921,26 +921,32 @@ fn fly() {
     clean("a connection that hangs", flies(0.0, |_| 66.0, Below::Nothing, same));
     clean("a bridge", flies(0.3, |_| 66.0, Below::Something, same));
     clean("creative mode", flies(0.3, |_| 66.0, Below::Nothing, |_, _, b| b.may_fly = true));
+    // (240 ticks in all, of which the last 140 in the air.)
+    clean(
+        "the end of it",
+        flies(0.3, |t| 66.0 - 0.6 * f64::from((t - 100).max(0)), Below::Nothing, |t, _, b| b.may_fly = t < 90),
+    );
     clean("an elytra", flies(0.3, |_| 66.0, Below::Nothing, |_, _, b| b.launched = true));
     clean("a ladder", flies(0.0, |t| 64.0 + 0.12 * f64::from(t), Below::Nothing, |_, f, _| f.on_ladder = true));
     clean("levitation", flies(0.0, |t| 64.0 + 0.1 * f64::from(t), Below::Nothing, |_, f, _| f.potion_particles = true));
     clean("swimming", flies(0.2, |_| 64.9, Below::Liquid, |t, f, _| f.in_water = t % 5 == 0));
 }
 
-/// Somebody hits with a mace every two seconds, and has it in the hand from so many ticks before the hit until so many after it. With `None`
-/// nobody ever sees it. Vigil sees one tick of so many.
-fn maces(hits: &[Option<(i32, i32)>], combat: Combat, sees_one_in: i64) -> i32 {
+/// Somebody hits with a mace every two seconds, four blocks away, and looks this far past the target (degrees) in the n-th fall, so many ticks
+/// after the hit. The mace is in the hand for the hit only. Vigil sees one tick of so many.
+fn smashes(times: i32, combat: Combat, sees_one_in: i64, past: &impl Fn(i32, i32) -> f32) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat });
     observer(&mut w);
     w.sees_one_in = sees_one_in;
     let (who, other) = (w.add(Sim::new(2, "Smasher")), w.add(Sim::new(3, "Target")));
-    w[other].set_pos(v3(0.0, 64.0, 2.5));
-    for held in hits {
+    w[other].set_pos(v3(0.0, 64.0, 4.0));
+    w[who].f.pitch = 10.0;
+    for n in 0..times {
         for t in 0..40 {
             let since = t - 15;
-            let mace = held.is_some_and(|(before, after)| (-before..=after).contains(&since));
-            w[who].f.held_item = if mace { body::MACE } else { 276 };
+            w[who].f.yaw = past(n, since);
+            w[who].f.held_item = if since == 0 { body::MACE } else { 276 };
             w[other].f.hurt_time = if (0..10).contains(&since) { 10 - since } else { 0 };
             let hurt_by = if (0..3).contains(&since) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
             let hit = Body { hurt_by, smashed: hurt_by != HurtBy::Unsaid, ..body::of_1_8_9(&w[other].f) };
@@ -953,48 +959,53 @@ fn maces(hits: &[Option<(i32, i32)>], combat: Combat, sees_one_in: i64) -> i32 {
 
 #[test]
 fn automace() {
-    let (modern, all) = (Combat::Modern, 1);
-    // Software: there and back in one tick of the server, or seen for one.
-    assert_eq!(maces(&[None; 6], modern, all), 4, "each one from the third on");
-    assert_eq!(maces(&[Some((0, 0)); 6], modern, all), 4);
-    assert_eq!(maces(&[None; 6], Combat::OneEight, all), 0, "there are no maces there");
-    // People: a slow connection brings both changes at once now and then.
-    assert_eq!(maces(&[Some((1, 2)); 6], modern, all), 0);
-    assert_eq!(maces(&[Some((15, 24)); 6], modern, all), 0, "it stays in the hand");
-    assert_eq!(maces(&[Some((3, 4)), None, Some((2, 3)), Some((4, 1)), None, Some((2, 2))], modern, all), 0);
+    let modern = Combat::Modern;
+    // Software: the view stands still and is on the target in one turn, right before the hit. Not at every one, as measured.
+    let jumps = |n: i32, since: i32| if since < -2 && n % 3 != 1 { 40.0 } else { 0.0 };
+    assert!(smashes(18, modern, 1, &jumps) >= 5);
+    assert_eq!(smashes(4, modern, 1, &jumps), 0, "too few to say anything");
+    assert_eq!(smashes(18, Combat::OneEight, 1, &jumps), 0, "there are no maces there");
+    // By hand: in small steps, or early on the way down; and now and then in one. That the mace is there only for the hit says nothing.
+    let follows = |n: i32, since: i32| (-6 * (since + 1)).clamp(0, 30 + n) as f32;
+    assert_eq!(smashes(24, modern, 1, &follows), 0);
+    assert_eq!(smashes(24, modern, 1, &|_, since| if since < -8 { 40.0 } else { 0.0 }), 0);
+    assert_eq!(smashes(24, modern, 1, &|n, since| if n % 9 == 0 { jumps(0, since) } else { follows(n, since) }), 0);
+    // A jump that ends beside the target aims at nobody.
+    assert_eq!(smashes(24, modern, 1, &|_, since| if since < -2 { 60.0 } else { 25.0 }), 0);
     // Nobody is accused of what Vigil did not see itself.
-    assert_eq!(maces(&[None; 6], modern, 2), 0);
+    assert_eq!(smashes(24, modern, 2, &jumps), 0);
 }
 
-/// Somebody has a wind charge in the hand and changes to these for so many ticks each, one after the other, swinging as they do.
-fn hands(each: &[&[(i32, i64)]], swings: bool, back_to: i32) -> i32 {
+/// Somebody has a wind charge in the hand and takes this instead for so many ticks each time, swinging as they do.
+fn lunges(with: i32, each: &[i64], swings: bool) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
     observer(&mut w);
     let who = w.add(Sim::new(2, "Swapper"));
-    for weapons in each {
-        let show = |w: &mut World, held: i32, ticks: i64, swing: bool| {
+    for ticks in each {
+        for (held, ticks, swing) in [(332, 20, false), (with, *ticks, swings), (332, 5, false)] {
             for _ in 0..ticks {
                 w[who].f.held_item = held;
                 w[who].f.swing_in_progress = swing;
                 w.frame();
             }
-        };
-        show(&mut w, 332, 20, false);
-        for (weapon, ticks) in *weapons {
-            show(&mut w, *weapon, *ticks, swings);
         }
-        show(&mut w, back_to, 5, false);
     }
-    w.indicator_count(who, "automace", "hands")
+    w.indicator_count(who, "automace", "lunge")
 }
 
 /// Bounces across the world with a mace or wind charges: up at `up` blocks a tick and forward at `ahead`, every so many ticks.
 fn thrown_about(up: f64, ahead: f64, every: i32) -> i32 {
+    beside_a_mace(up, ahead, every, 0)
+}
+
+/// The same, beside somebody who strikes from the air with this in the hand each time.
+fn beside_a_mace(up: f64, ahead: f64, every: i32, held: i32) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
     observer(&mut w);
     let who = w.add(Sim::new(2, "Bouncer"));
+    let other = w.add(Sim::new(3, "Smasher"));
     let (mut x, mut y, mut vy) = (0.0, 64.0, 0.0);
     for t in 0..900 {
         if y <= 64.0 && t % every == 0 {
@@ -1006,6 +1017,12 @@ fn thrown_about(up: f64, ahead: f64, every: i32) -> i32 {
         x = (x + if ground { 0.0 } else { ahead }) % 40.0;
         w[who].set_pos(v3(x, y, 6.0));
         w[who].f.on_ground = ground;
+        w[other].set_pos(v3(x, 66.0, 8.0));
+        (w[other].f.on_ground, w[other].f.held_item) = (false, held);
+        w[other].tick_animations();
+        if t % every == 0 && held != 0 {
+            w[other].swing();
+        }
         w.frame();
     }
     w.evidence(who, "speed") + w.evidence(who, "bhop")
@@ -1015,28 +1032,24 @@ fn thrown_about(up: f64, ahead: f64, every: i32) -> i32 {
 fn a_wind_charge_is_neither_speed_nor_bhop() {
     assert_eq!(thrown_about(1.2, 0.6, 30), 0);
     assert!(thrown_about(0.42, 0.6, 12) > 3, "with a jump it is");
+    assert_eq!(beside_a_mace(0.42, 0.6, 12, 285), 0, "a mace beside them lifts them no higher than a jump");
+    assert!(beside_a_mace(0.42, 0.6, 12, 276) > 3, "a sword does not");
 }
 
 #[test]
-fn weapons_that_are_back_at_once() {
-    use body::{AXE, MACE, SPEAR};
-    // As Vape v4 does it: a spear for one tick, a mace for three, an axe for one and then the mace.
-    let software: &[&[(i32, i64)]] =
-        &[&[(SPEAR, 1)], &[(SPEAR, 1)], &[(MACE, 3)], &[(SPEAR, 1)], &[(AXE, 1), (MACE, 3)]];
-    let long: Vec<_> = software.iter().copied().cycle().take(30).collect();
-    assert!(hands(&long, true, 332) >= 5);
-    assert_eq!(hands(software, true, 332), 0, "too few to say anything");
-    // As a practiced player does it (measured): five to twelve ticks, now and then two or three.
-    let person: Vec<Vec<(i32, i64)>> = [7, 8, 5, 8, 3, 7, 10, 2, 6, 8, 5, 12, 7, 2, 9]
-        .iter()
-        .flat_map(|n| [vec![(MACE, *n)], vec![(SPEAR, n + 2)]])
-        .collect();
-    let person: Vec<&[(i32, i64)]> = person.iter().map(Vec::as_slice).cycle().take(120).collect();
-    assert_eq!(hands(&person, true, 332), 0);
-    // Scrolled past, without a hit; or another thing is in the hand afterwards; or it was only an axe, with which people fight as well.
-    assert_eq!(hands(&long, false, 332), 0);
-    assert_eq!(hands(&long, true, 276), 0);
-    assert_eq!(hands(&[&[(AXE, 1)][..]; 30], true, 332), 0);
+fn spears_for_equally_long() {
+    use body::{MACE, SPEAR};
+    // Software: one tick, nearly every time.
+    let software: Vec<i64> = (0..30).map(|n| if n % 7 == 3 { 2 } else { 1 }).collect();
+    assert!(lunges(SPEAR, &software, true) >= 3);
+    assert_eq!(lunges(SPEAR, &software[..6], true), 0, "too few to say anything");
+    // By hand: quick, but not always equally quick; or evenly, but for longer.
+    let person: Vec<i64> = [2, 3, 1, 4, 2, 3, 5, 2, 7, 3, 1, 2].iter().copied().cycle().take(60).collect();
+    assert_eq!(lunges(SPEAR, &person, true), 0);
+    assert_eq!(lunges(SPEAR, &[9; 30], true), 0);
+    // Scrolled past, without a lunge; and a mace that is there only for the hit is a good way to fight.
+    assert_eq!(lunges(SPEAR, &software, false), 0);
+    assert_eq!(lunges(MACE, &software, true), 0);
 }
 
 /// Somebody with a sword takes another's shield down with an axe, which is in the hand from the tick before on, for so many ticks.

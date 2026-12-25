@@ -1,6 +1,6 @@
 //! An axe that is in the hand only while it takes a shield down. Only from 1.21.11 on: 1.8.9 has no shields.
 
-use super::automace::{BY_HAND, QUICK, all_alike, shield_down};
+use super::automace::{all_alike, shield_down};
 use super::prelude::*;
 use crate::body::{AXE, MACE, SPEAR};
 
@@ -8,6 +8,10 @@ use crate::body::{AXE, MACE, SPEAR};
 const BESIDE: Tick = 1;
 /// Somebody who keeps the axe for longer than this (ticks) fights with it.
 const KEPT: Tick = 20;
+/// What it counts when the axe was in the hand for 1, 2, 3 or 4 ticks and the same thing as before is back in it.
+const QUICK: [f64; 4] = [2.0, 1.0, 0.6, -0.5];
+/// What it takes away when that lasted longer. Fast hands manage a quick one now and then, but not one after the other.
+const BY_HAND: f64 = 2.5;
 /// Shields that are told of.
 const TOLD: usize = 12;
 

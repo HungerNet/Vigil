@@ -202,6 +202,8 @@ net/minecraft/client/particle/TrackingEmitter net/minecraft/client/particle/Trac
   entity Lnet/minecraft/world/entity/Entity; entity entity entity entity entity
   particleType Lnet/minecraft/core/particles/ParticleOptions; particleType particleType particleType particleType particleType
 net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer net/minecraft/client/player/LocalPlayer
+  xRotLast F xRotLast xRotLast xRotLast xRotLast xRotLast
+  yRotLast F yRotLast yRotLast yRotLast yRotLast yRotLast
 net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer net/minecraft/client/renderer/GameRenderer
   bobHurt (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V bobHurt bobHurt bobHurt bobHurt bobHurt
   bobView (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V bobView bobView bobView bobView bobView
@@ -266,6 +268,7 @@ net/minecraft/core/particles/ParticleTypes net/minecraft/core/particles/Particle
 net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType net/minecraft/core/particles/SimpleParticleType
 net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries net/minecraft/core/registries/BuiltInRegistries
   BLOCK Lnet/minecraft/core/DefaultedRegistry; BLOCK BLOCK BLOCK BLOCK BLOCK
+  ENTITY_TYPE Lnet/minecraft/core/DefaultedRegistry; ENTITY_TYPE ENTITY_TYPE ENTITY_TYPE ENTITY_TYPE ENTITY_TYPE
   ITEM Lnet/minecraft/core/DefaultedRegistry; ITEM ITEM ITEM ITEM ITEM
 net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent net/minecraft/network/chat/ClickEvent
 net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/ClickEvent$RunCommand
@@ -325,6 +328,7 @@ net/minecraft/world/entity/Entity net/minecraft/world/entity/Entity net/minecraf
   getPosition (F)Lnet/minecraft/world/phys/Vec3; getPosition getPosition getPosition getPosition getPosition
   getPositionCodec ()Lnet/minecraft/network/protocol/game/VecDeltaCodec; getPositionCodec getPositionCodec getPositionCodec getPositionCodec getPositionCodec
   getTeam ()Lnet/minecraft/world/scores/PlayerTeam; getTeam getTeam getTeam getTeam getTeam
+  getType ()Lnet/minecraft/world/entity/EntityType; getType getType getType getType getType
   getXRot ()F getXRot getXRot getXRot getXRot getXRot
   getYRot ()F getYRot getYRot getYRot getYRot getYRot
   isInLava ()Z isInLava isInLava isInLava isInLava isInLava
@@ -340,6 +344,12 @@ net/minecraft/world/entity/Entity net/minecraft/world/entity/Entity net/minecraf
   position Lnet/minecraft/world/phys/Vec3; position position position position position
   stuckSpeedMultiplier Lnet/minecraft/world/phys/Vec3; stuckSpeedMultiplier stuckSpeedMultiplier stuckSpeedMultiplier stuckSpeedMultiplier stuckSpeedMultiplier
   tickCount I tickCount tickCount tickCount tickCount tickCount
+net/minecraft/world/entity/EntityType net/minecraft/world/entity/EntityType net/minecraft/world/entity/EntityType net/minecraft/world/entity/EntityType net/minecraft/world/entity/EntityType net/minecraft/world/entity/EntityType
+net/minecraft/world/entity/EquipmentSlot net/minecraft/world/entity/EquipmentSlot net/minecraft/world/entity/EquipmentSlot net/minecraft/world/entity/EquipmentSlot net/minecraft/world/entity/EquipmentSlot net/minecraft/world/entity/EquipmentSlot
+  CHEST Lnet/minecraft/world/entity/EquipmentSlot; CHEST CHEST CHEST CHEST CHEST
+  FEET Lnet/minecraft/world/entity/EquipmentSlot; FEET FEET FEET FEET FEET
+  HEAD Lnet/minecraft/world/entity/EquipmentSlot; HEAD HEAD HEAD HEAD HEAD
+  LEGS Lnet/minecraft/world/entity/EquipmentSlot; LEGS LEGS LEGS LEGS LEGS
 net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler net/minecraft/world/entity/InterpolationHandler
   target ()Lnet/minecraft/core/PositionAndRotation; - - target target target
   xRot ()F xRot xRot - - -
@@ -350,6 +360,7 @@ net/minecraft/world/entity/LivingEntity net/minecraft/world/entity/LivingEntity 
   getAttackRangeWith (Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/component/AttackRange; getAttackRangeWith getAttackRangeWith getAttackRangeWith getAttackRangeWith getAttackRangeWith
   getAttribute (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance; getAttribute getAttribute getAttribute getAttribute getAttribute
   getHealth ()F getHealth getHealth getHealth getHealth getHealth
+  getItemBySlot (Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/world/item/ItemStack; getItemBySlot getItemBySlot getItemBySlot getItemBySlot getItemBySlot
   getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource; getLastDamageSource getLastDamageSource getLastDamageSource getLastDamageSource getLastDamageSource
   getMainHandItem ()Lnet/minecraft/world/item/ItemStack; getMainHandItem getMainHandItem getMainHandItem getMainHandItem getMainHandItem
   getMaxHealth ()F getMaxHealth getMaxHealth getMaxHealth getMaxHealth getMaxHealth
@@ -381,13 +392,17 @@ net/minecraft/world/entity/ai/attributes/Attributes net/minecraft/world/entity/a
   ENTITY_INTERACTION_RANGE Lnet/minecraft/core/Holder; ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE ENTITY_INTERACTION_RANGE
   GRAVITY Lnet/minecraft/core/Holder; GRAVITY GRAVITY GRAVITY GRAVITY GRAVITY
   JUMP_STRENGTH Lnet/minecraft/core/Holder; JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH JUMP_STRENGTH
+  KNOCKBACK_RESISTANCE Lnet/minecraft/core/Holder; KNOCKBACK_RESISTANCE KNOCKBACK_RESISTANCE KNOCKBACK_RESISTANCE KNOCKBACK_RESISTANCE KNOCKBACK_RESISTANCE
   MOVEMENT_SPEED Lnet/minecraft/core/Holder; MOVEMENT_SPEED MOVEMENT_SPEED MOVEMENT_SPEED MOVEMENT_SPEED MOVEMENT_SPEED
   SCALE Lnet/minecraft/core/Holder; SCALE SCALE SCALE SCALE SCALE
   SNEAKING_SPEED Lnet/minecraft/core/Holder; SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED SNEAKING_SPEED
   STEP_HEIGHT Lnet/minecraft/core/Holder; STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT STEP_HEIGHT
 net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal net/minecraft/world/entity/boss/enderdragon/EndCrystal
+net/minecraft/world/entity/player/Abilities net/minecraft/world/entity/player/Abilities net/minecraft/world/entity/player/Abilities net/minecraft/world/entity/player/Abilities net/minecraft/world/entity/player/Abilities net/minecraft/world/entity/player/Abilities
+  mayfly Z mayfly mayfly mayfly mayfly mayfly
 net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory net/minecraft/world/entity/player/Inventory
 net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player net/minecraft/world/entity/player/Player
+  getAbilities ()Lnet/minecraft/world/entity/player/Abilities; getAbilities getAbilities getAbilities getAbilities getAbilities
   getGameProfile ()Lcom/mojang/authlib/GameProfile; getGameProfile getGameProfile getGameProfile getGameProfile getGameProfile
   getInventory ()Lnet/minecraft/world/entity/player/Inventory; getInventory getInventory getInventory getInventory getInventory
 net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin net/minecraft/world/entity/player/PlayerSkin

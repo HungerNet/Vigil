@@ -494,21 +494,23 @@ class Play:
         self.commands("item replace entity Dev2 weapon.offhand with minecraft:air", *PROTECTION)
 
     def maces(self, name: str, times: int, wanted: str | None) -> None:
-        """Dev2 hits with a mace, as the server tells it: with the mace in the hand for a while, or there and back within one tick. (As with the
-        totems: more by software than are remembered.)"""
+        """Dev2 hits with a mace, as the server tells it: with the target in view all the time, or looking elsewhere until the tick of the hit."""
         self.place(2.5)
         self.journal()
+        look = "execute as Dev2 at @s facing entity Dev1 eyes run tp @s ~ ~ ~ "
+        hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
         for n in range(times):
-            hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
-            if not wanted:
-                self.commands(hand + "mace")
-                time.sleep(by_hand(0.3, n))
-            self.commands("damage Dev1 4 minecraft:mace_smash by Dev2")
-            time.sleep(0.3 if wanted else by_hand(0.3, n + 3))
+            self.commands(hand + "mace")
+            if wanted:
+                self.commands(look + "~40 ~")
+            time.sleep(by_hand(0.3, n))
+            hit = "damage Dev1 4 minecraft:mace_smash by Dev2"
+            self.commands(f"{look}~ ~ && {hit}" if wanted else hit)
+            time.sleep(by_hand(0.3, n + 3))
             self.commands(hand + "iron_sword")
-            time.sleep(0.9)
+            time.sleep(0.6)
         time.sleep(0.5)
-        self.report(name, f"{times} hits with a mace {'that nobody sees' if wanted else 'that is in the hand for a while'}", wanted)
+        self.report(name, f"{times} hits with a mace, {'the view jumps onto the target' if wanted else 'the target always in view'}", wanted)
 
     def stun_slams(self, name: str, times: int, apart: float, wanted: str | None) -> None:
         """Dev2 takes Dev1's raised shield down with an axe and hits with a mace so many seconds later. A shield rests after an axe, each kind
@@ -644,7 +646,7 @@ class Play:
         self.totems("totems by hand", 7, 0.5, None)
         self.totems("totems by software", 14, 0.06, "autototem")
         self.maces("mace by hand", 7, None)
-        # (With 30 frames a second only half of the hits have every tick around them seen, and five are needed.)
+        # (With 30 frames a second only half of the hits have every tick around them seen, and four are needed.)
         self.maces("mace by software", 24, "automace")
         self.stun_slams("stun slam by hand", 5, 0.2, None)
         self.stun_slams("stun slam by software", 14, 0, "automace")
@@ -778,6 +780,11 @@ class Play:
         matches = [[json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] for p in (self.one.data / "traces").glob("match-*.vtrace")]
         self.check(len(matches) == 1 and len(matches[0]) > 400 and matches[0][0]["kind"] == "vigil-trace" and "pl" in matches[0][-1],
                    f"the match was recorded ({', '.join(f'{len(m) - 1} ticks' for m in matches) or 'no recording'})")
+        lines = [x for m in matches for x in m[1:]]
+        items = {i for x in lines for p in x.get("pl", []) for i in p.get("x", []) if i}
+        about = {t[0] for x in lines for t in x.get("th", [])}
+        self.check({"iron_sword", "mace", "shield"} <= items and "end_crystal" in about,
+                   f"it holds what everybody had and what was about ({len(items)} items, {', '.join(sorted(about)) or 'nothing'})")
         crashed = [p for c in (self.one, self.two) for p in [*c.home.glob("hs_err*"), *c.home.glob("crash-reports/*")]]
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
         failed = [x for x in self.one.log.read_text(encoding="utf-8", errors="replace").splitlines() if "Uncaught exception in server thread" in x]

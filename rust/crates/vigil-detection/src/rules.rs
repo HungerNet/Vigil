@@ -1,6 +1,6 @@
 //! What each check can judge in the version of Minecraft that is played.
 //!
-//! The checks' limits were found in Minecraft 1.8.9. Another version has other rules, so a check starts there on trial: it writes down
+//! The checks' limits were found in Minecraft 1.8.9. Another version has other rules, so a check starts there in beta: it writes down
 //! what it finds, but it alerts nobody and makes no player look suspicious. It goes to [`Standing::On`] when recordings of honest play in
 //! that version stay clean (docs/plans/MC_1_21_11.md).
 
@@ -79,7 +79,9 @@ impl Game {
         }
         match id {
             "autototem" => Standing::Trial("How fast honest players take the next totem is not measured yet."),
-            "automace" => Standing::Trial("How fast honest players change to the mace and back is not measured yet."),
+            "automace" => {
+                Standing::Trial("How honest players turn before a hit with the mace is not measured well enough yet.")
+            }
             "criticals" => {
                 Standing::Trial("Whether honest critical hits are always seen as falls is not measured yet.")
             }
@@ -134,7 +136,7 @@ impl Game {
     }
 }
 
-/// The game, whether the user wants alerts from checks on trial as well, and how people fight on the server.
+/// The game, whether the user wants alerts from checks in beta as well, and how people fight on the server.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rules {
     pub game: Game,

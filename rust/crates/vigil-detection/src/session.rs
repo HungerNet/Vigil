@@ -71,7 +71,7 @@ pub struct CheckRecord {
     pub indicator_counts: Vec<i32>,
     pub history: Series<ConfidencePoint>,
     pub last_sampled: f32,
-    /// The check is on trial in this version: what it finds is kept, but says nothing about the player.
+    /// The check is in beta in this version: what it finds is kept, but says nothing about the player.
     pub on_trial: bool,
 }
 
@@ -177,7 +177,7 @@ impl Default for PlayerRecord {
 }
 
 impl PlayerRecord {
-    /// How suspicious all checks together make the player; those on trial say nothing.
+    /// How suspicious all checks together make the player; those in beta say nothing.
     pub fn combined_confidence(&self) -> f32 {
         let mut combined = 1.0f32;
         for cr in self.checks.iter().filter(|cr| !cr.on_trial) {

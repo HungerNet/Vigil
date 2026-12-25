@@ -23,6 +23,7 @@ use super::minecraft_util::{
     is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
     update_hypixel_server_whitelist,
 };
+use super::modern::extras::Extras;
 use super::modern::highlight::Highlight;
 use super::modern::input::{self, Input, Keyboard};
 use super::modern::picture::{self, Picture};
@@ -30,6 +31,7 @@ use super::players::Players;
 use super::utilities_runtime::{UtilitiesRuntime, bought};
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
 use crate::combat_rules::{self, CombatRules, Wanted};
+use crate::copy_to_send::{self, CopyToSend};
 use crate::declarations::{
     register_combat_setting, register_engine_settings, register_interface_settings, register_recorder_setting,
     register_runtime_settings, register_trial_setting,
@@ -56,7 +58,7 @@ use vigil_app::host::{
     EngineInfo, FaceTexture, HostState, InterfaceInfo, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
 };
 use vigil_detection::rules::{Combat, Game, Rules};
-use vigil_formats::trace::{GameContext, TraceHeader, WorldFrame};
+use vigil_formats::trace::{GameContext, More, TraceHeader, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 use vigil_services::service::{Config, FetchResult};
 
@@ -99,6 +101,8 @@ pub struct Core {
     settings_sync: SettingsSync,
     trace: TraceWriter,
     last_trace_path: String,
+    extras: Extras,
+    copy: CopyToSend,
     pending_world_change: bool,
     sampler: Players,
     highlight: Highlight,
@@ -211,6 +215,8 @@ impl Core {
             settings_sync: SettingsSync::default(),
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
+            extras: Extras::new(find_class),
+            copy: CopyToSend::default(),
             pending_world_change: false,
             sampler: Players::default(),
             highlight: Highlight::default(),
@@ -337,6 +343,7 @@ impl Core {
         }
         logf(b"runtime", format!("trace recording started: {path}"));
         self.last_trace_path = path;
+        self.extras.begin();
         true
     }
 
@@ -696,7 +703,14 @@ impl Host for Core {
             frames: self.trace.frames(),
             bytes: self.trace.bytes(),
             stop_reason: self.trace.stop_reason().to_owned(),
+            copy: self.copy.state(),
         }
+    }
+
+    fn copy_trace(&mut self) -> bool {
+        let last = Some(PathBuf::from(&self.last_trace_path)).filter(|p| p.is_file());
+        let Some(last) = last.or_else(|| copy_to_send::newest(&self.data_dir.join("traces"))) else { return false };
+        !self.trace.active() && self.copy.start(&last)
     }
 
     fn set_trace_recording(&mut self, on: bool) -> bool {
@@ -849,7 +863,6 @@ impl Runtime {
                 &[
                     ("anticheat", "general.monitoring"),
                     ("ac_flagsound", "alerts.sound"),
-                    ("ignoreTeammates", "exempt.teammates"),
                     ("ac_killaura", "checks.killaura.enabled"),
                     ("ac_bhop", "checks.bhop.enabled"),
                     ("ac_autoblock", "checks.autoblock.enabled"),
@@ -1001,7 +1014,8 @@ impl Runtime {
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
             if c.trace.active() {
-                c.trace.write(&frame, &bodies);
+                let more = if crate::names::is_modern() { c.extras.read(env, mc, &frame) } else { More::default() };
+                c.trace.write(&frame, &bodies, &more);
                 if !c.trace.active() {
                     logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
                 }
@@ -1269,7 +1283,7 @@ impl Runtime {
         let mut suspects: Vec<(i32, HighlightStyle)> = Vec::new();
         if c.on("highlight.enabled") && !c.menu_on_screen {
             let mut hs = c.highlight_settings();
-            // What checks on trial find accuses nobody, unless the user wants that. Whom the user confirmed is shown.
+            // What checks in beta find accuses nobody, unless the user wants that. Whom the user confirmed is shown.
             if !c.on("alerts.trial") {
                 hs.threshold = f32::INFINITY;
             }
@@ -1647,6 +1661,7 @@ impl Runtime {
         }
         c.sync_settings();
         c.host.shutdown();
+        c.copy.stop();
         self.initialized = false;
         log::write(b"vigil", b"Vigil stopped");
     }

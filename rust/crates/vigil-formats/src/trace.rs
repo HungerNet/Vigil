@@ -427,6 +427,89 @@ pub fn frame_line_with(f: &WorldFrame, bodies: &[(i32, Body)]) -> Vec<u8> {
     json::write(&j, -1)
 }
 
+/// What a recording holds beside what the checks know, for whoever looks for a new one: a check may only use it once every frame has it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct More {
+    /// By the entities' numbers.
+    pub players: Vec<(i32, Look)>,
+    pub things: Vec<Thing>,
+}
+
+/// What is known of one player; `None`: as before.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Look {
+    /// What is in the hand and in the other one, and what is worn from the head to the feet; the names that the game has for them.
+    pub items: Option<[Text; 6]>,
+    /// The turn on the user's own screen, where the server was told another one.
+    pub screen: Option<[f32; 2]>,
+    /// How much of a push the user's armor and effects take away.
+    pub resistance: Option<f64>,
+}
+
+/// Something that flies or stands about and can push or hurt somebody.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Thing {
+    pub kind: Text,
+    pub id: i32,
+    pub pos: [f64; 3],
+}
+
+/// [`frame_line_with`], with more: `x`, `sv` and `kr` of a player, `th` of the frame.
+pub fn frame_line_more(f: &WorldFrame, bodies: &[(i32, Body)], more: &More) -> Vec<u8> {
+    let mut line = frame_line_with(f, bodies);
+    if *more == More::default() {
+        return line;
+    }
+    let Ok(mut j) = json::parse(&line) else { return line };
+    if let Value::Array(mut players) = j.get("pl").clone() {
+        for (p, player) in f.players.iter().zip(&mut players) {
+            let Some((_, look)) = more.players.iter().find(|(id, _)| *id == p.entity_id) else { continue };
+            if let Some(items) = &look.items {
+                player.set("x", Value::Array(items.iter().map(Value::from).collect()));
+            }
+            if let Some(turn) = look.screen {
+                player.set("sv", Value::Array(turn.iter().map(|v| Value::Number(f64::from(*v))).collect()));
+            }
+            if let Some(resistance) = look.resistance {
+                player.set("kr", Value::Number(resistance));
+            }
+        }
+        j.set("pl", Value::Array(players));
+    }
+    if !more.things.is_empty() {
+        let hundredths = |v: f64| Value::Number((v * 100.0).round() / 100.0);
+        let thing = |t: &Thing| {
+            let [x, y, z] = t.pos.map(hundredths);
+            Value::Array(vec![Value::from(&t.kind), Value::from(t.id), x, y, z])
+        };
+        j.set("th", Value::Array(more.things.iter().map(thing).collect()));
+    }
+    line = json::write(&j, -1);
+    line
+}
+
+/// What [`frame_line_more`] added to a line.
+pub fn more_of(line: &[u8]) -> Result<More, String> {
+    let j = json::parse(line).map_err(|e| e.0.to_string())?;
+    let mut more = More::default();
+    for p in j.get("pl").items() {
+        let (x, turn) = (p.get("x"), p.get("sv"));
+        let look = Look {
+            items: (x.size() == 6).then(|| std::array::from_fn(|i| x.at(i).as_text())),
+            screen: (turn.size() == 2).then(|| std::array::from_fn(|i| to_f32(turn.at(i).as_number()))),
+            resistance: p.find("kr").map(Value::as_number),
+        };
+        if look != Look::default() {
+            more.players.push((to_i32(p.get("e").as_number_or(-1.0)), look));
+        }
+    }
+    for t in j.get("th").items().iter().filter(|t| t.size() == 5) {
+        let pos = std::array::from_fn(|i| t.at(2 + i).as_number());
+        more.things.push(Thing { kind: t.at(0).as_text(), id: to_i32(t.at(1).as_number()), pos });
+    }
+    Ok(more)
+}
+
 /// `parseTraceFrame`.
 pub fn parse_frame(line: &[u8]) -> Result<WorldFrame, String> {
     parse_frame_with(line).map(|(frame, _)| frame)

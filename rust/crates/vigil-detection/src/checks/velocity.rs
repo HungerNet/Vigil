@@ -110,6 +110,9 @@ const TOO_LOW: f64 = 0.03;
 /// Who was slower than this (blocks a tick) when their positions stopped coming stood still from then on: that is why none came.
 const STANDS: f64 = 0.1;
 
+/// So long before and after a hit a raised shield can have taken it (ticks).
+const SHIELD: i32 = 3;
+
 fn response_delay(ping_ms: i32) -> i32 {
     if ping_ms < 0 {
         return UNKNOWN_PING_DELAY;
@@ -253,6 +256,10 @@ impl CheckImpl for Velocity {
         if ex.liquid || ex.web || ex.climbing || ex.riding || ex.teleport || ex.dead || ex.fresh || ex.stall {
             return;
         }
+        // A shield takes the push with the hit. It works a moment after it is raised, and an axe takes it down: nobody else sees exactly when.
+        if ctx.combat() == Combat::Modern && shielded(victim, ctx.tick() - ev.tick) {
+            return;
+        }
         let k = victim.back_to(ctx.game(), ev.tick);
         if !victim.has(k + 1) {
             return;
@@ -328,6 +335,12 @@ fn away(ctx: &Ctx<'_>, t: &PlayerTrack) -> Option<Vec3> {
     let HurtBy::Melee(id) = t.body(0).hurt_by else { return None };
     let who = ctx.track(id).filter(|_| ctx.game() != Game::V1_8_9)?;
     Some((pos(t.cur()) - pos(who.cur())).horizontal())
+}
+
+/// Whether they used something or held up a shield at any time around a hit so many ticks ago.
+fn shielded(t: &PlayerTrack, ago: Tick) -> bool {
+    let ago = cpp::to_int(ago as f64);
+    (cpp::max(0, ago - SHIELD)..=ago + SHIELD).filter(|&k| t.has(k)).any(|k| t.back(k).using_item || t.back(k).blocking)
 }
 
 /// Whether they had just been in the air when they were hit: the server can still take them to be there.

@@ -7,6 +7,8 @@ pub use vigil_formats::body::{Below, Body, Crystal, HurtBy, Mining, Totems, deco
 pub const USE_SPEED: f64 = 0.2;
 /// The item number that newer versions give a mace. 1.8.9 has none; there the number is that of a golden pickaxe.
 pub const MACE: i32 = 285;
+/// A wind charge, in newer versions. (The number of a snowball, which has it there too.)
+pub const WIND_CHARGE: i32 = 332;
 /// Any axe, in newer versions: it takes a raised shield down. (The number of 1.8.9's diamond axe.)
 pub const AXE: i32 = 279;
 /// Any spear. (The number of a golden shovel.)
