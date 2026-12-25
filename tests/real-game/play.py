@@ -47,6 +47,7 @@ else:
 HERE = Path(__file__).resolve().parent
 PORT = 25599
 MENU_KEY = 0x78  # F9: the game lets go of Shift by itself, if the real key is not down
+ONLINE = "VIGIL_COMPATIBILITY_DOWNLOAD"  # with this variable Vigil fetches compatibility.json from GitHub, as it does for a player
 GROUND = "execute positioned {x} 0 {z} positioned over motion_blocking run "
 PROTECTION = [f"effect give @a minecraft:{e} true" for e in ("regeneration infinite 10", "resistance infinite 2", "saturation infinite 10")]
 ARMOR = [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]
@@ -244,6 +245,14 @@ class Play:
         self.check("In game (BED WARS)" in log, "the sidebar says which game is played")
         how = "through the game" if self.game_draws() else "with OpenGL"
         self.check("UI render path active" in log and (self.game_draws() or not asked_to_draw), f"Vigil draws, {how}")
+
+    def settle(self) -> None:
+        """At first Java still translates the game, and a computer without a graphics card draws one or two pictures a second: too few to notice
+        a key that is down for a third of a second."""
+        quick, end = 0, time.monotonic() + 120
+        while quick < 3 and time.monotonic() < end:
+            time.sleep(1)
+            quick = quick + 1 if int(self.one.ask("fps", "fps").split()[1]) >= 5 else 0
 
     def by_key(self) -> bool:
         return "input comes from the game" in self.log("runtime.log")
@@ -593,7 +602,8 @@ class Play:
             self.journal()
             for n in range(4):  # (Three fights, with the time before and after each.)
                 self.place(14)
-                self.two.ask("bot free 12 turn=1.6 hold=up,sprint" + elsewhere, "bot", 60)
+                # (A narrow circle: this world shows nobody farther away than 32 blocks.)
+                self.two.ask("bot free 12 turn=2.4 hold=up,sprint" + elsewhere, "bot", 60)
                 if n < 3:
                     self.place(3)
                     answer = self.two.ask(f"bot legit 8 seed={n + 3} lag=7:20", "bot", 60)
@@ -700,6 +710,8 @@ class Play:
                 client.process.kill()
         self.check("Vigil" in screen, "the menu was open then")
         self.check("Vigil stopped" in self.log("vigil.log"), "Vigil stops with the game")
+        if os.environ.get(ONLINE):
+            self.check("(fetched)" in self.log("vigil.log"), "Vigil's request to GitHub is answered")
         # (It is one match for Vigil from the beginning to the end.)
         matches = [[json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] for p in (self.one.data / "traces").glob("match-*.vtrace")]
         self.check(len(matches) == 1 and len(matches[0]) > 400 and matches[0][0]["kind"] == "vigil-trace" and "pl" in matches[0][-1],
@@ -813,6 +825,7 @@ def main() -> int:
         play.prepare()
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
         play.names(args.dll and args.dll.resolve(), args.game_draws)
+        play.settle()
         play.menu()
         play.shop()
         play.lost_task()
