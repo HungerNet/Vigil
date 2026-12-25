@@ -49,7 +49,7 @@ game calls them anyway (`game/hookless.rs`), for its mod with Forge:
 | Fast Buy | `VigilOldShopScreen`, instead of the shop's chest |
 
 A screen of the game's is replaced only if it is just that one, never one of another mod's. On Windows nothing changes: there Vigil has its hooks.
-On macOS nobody has tried 1.8.9; Vigil says there that it needs a later version.
+On macOS 1.8.9 goes the same way, since 1.0-dev.54. Nobody has tried it there.
 
 ## What it does not give
 
