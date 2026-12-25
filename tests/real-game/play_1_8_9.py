@@ -400,8 +400,11 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
             print(f"  --    {name}: {said}. {MISSED[name]}", flush=True)
             continue
         t.check(right, f"{name}: {said}  [{late} steps late]")
+    ids = 200
     for make, seconds, wanted in SCENES:
         players = make()
+        for p in players:  # (A server never gives a number to somebody else.)
+            p.id, ids = ids, ids + 1
         threading.Timer(seconds / 2 + 1, lambda f=t.work / f"{players[0].name}.png": windows.picture(window, f)).start()
         late = server.play_all(players, seconds)
         time.sleep(0.7)

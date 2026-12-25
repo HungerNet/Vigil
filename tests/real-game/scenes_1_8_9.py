@@ -30,16 +30,21 @@ class Fighter(Player):
         self.other: Fighter = self
         self.pushes: list[tuple] = []
         self.aside, self.turns, self.safe, self.last, self.cuts = 40.0, 0, 0, -100, False
+        self.trail: list[tuple] = []  # where they were in the last ticks
 
 
 def fights(p: Fighter) -> None:
-    o, dice = p.other, p.random
+    dice = p.random
+    p.trail = [*p.trail[-20:], (p.x, p.y, p.z)]
+    # (Nobody sees the other one where they are: that takes the line from the server, and the game draws them a little later still.)
+    seen = p.other.trail or [(p.other.x, p.other.y, p.other.z)]
+    ox, oy, oz = seen[max(0, len(seen) - 2 - p.line)]
     if p.tick >= p.turns:
         p.aside, p.turns = dice.uniform(-70, 70), p.tick + dice.randrange(8, 33)
-    far = math.hypot(o.x - p.x, o.z - p.z)
-    towards(p, o.x, o.y + 0.9, o.z)
+    far = math.hypot(ox - p.x, oz - p.z)
+    towards(p, ox, oy + 0.9, oz)
     looks, jumps = p.yaw, dice.random() < 0.012
-    p.yaw += p.aside * 0.3 if far > 3.2 else p.aside + (90 if far < 2 else 0)
+    p.yaw += p.aside * 0.3 if far > 3.2 else p.aside + (180 if far < 1.6 else 90 if far < 2.2 else 0)
     if p.cuts:
         p.vx, p.vy, p.vz, p.cuts = p.vx * p.cut[0], p.vy * p.cut[1], p.vz * p.cut[0], False
     if p.pushes and p.pushes[0][0] <= p.tick:
@@ -50,11 +55,11 @@ def fights(p: Fighter) -> None:
     p.walk(jump=jumps)
     p.yaw = looks
     if far <= REACH + HALF and dice.random() < 0.5:
-        p.swings = True
+        o, p.swings = p.other, True
         if p.tick >= o.safe:
             o.safe, o.hurts = p.tick + 10, True
             flat, up = (0.9, 0.5) if p.tick - p.last >= 8 else (0.4, 0.4)
-            dx, dz = (o.x - p.x) / max(far, 0.01), (o.z - p.z) / max(far, 0.01)
+            dx, dz = (ox - p.x) / max(far, 0.01), (oz - p.z) / max(far, 0.01)
             due = p.tick + o.line + (o.waits if dice.random() < 0.6 else 0)
             o.pushes.append((max(due, o.pushes[-1][0]) if o.pushes else due, dx * flat, up, dz * flat))
         p.last, p.vx, p.vz = p.tick, p.vx * 0.6, p.vz * 0.6
@@ -155,7 +160,7 @@ def digs(p: Digger) -> None:
 SCENES = [
     # who plays, seconds, whom Vigil should find and by what (nobody else)
     (lambda: fight(("Fair", "FairTwo")), 40, {}),
-    (lambda: fight(("FarAway", "FairThree"), line=5, resets=0.5), 40, {}),
+    (lambda: fight(("FarAway", "FairThree"), line=4, resets=0.5), 40, {}),
     (lambda: fight(("LatePushes", "FairFour"), waits=5), 50, {"LatePushes": "fakelag"}),
     (lambda: fight(("CutAlong", "FairFive"), cut=(0, 1)), 40, {"CutAlong": "velocity"}),
     (lambda: fight(("CutAll", "FairSix"), cut=(0, 0)), 30, {"CutAll": "velocity"}),
