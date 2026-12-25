@@ -2,18 +2,24 @@
 # A class, its scrambled name, Fabric's; below it its members: name, type, scrambled name, Forge's name, Fabric's.
 net/minecraft/block/Block afh net/minecraft/class_197
   getIdFromBlock (Lnet/minecraft/block/Block;)I a func_149682_b method_6445
+  isOpaqueCube ()Z c func_149662_c method_449
   maxX D E field_149755_E field_476
   maxY D F field_149756_F field_477
   maxZ D G field_149757_G field_478
   minX D B field_149759_B field_473
   minY D C field_149760_C field_474
   minZ D D field_149754_D field_475
+net/minecraft/block/BlockAnvil$Anvil aez$a net/minecraft/class_1299$class_2169
+  position Lnet/minecraft/util/BlockPos; b field_175129_b field_9247
 net/minecraft/block/BlockDoor agh net/minecraft/class_129
   getItem ()Lnet/minecraft/item/Item; l func_176509_j method_8751
 net/minecraft/block/BlockEventData ade net/minecraft/class_1166
   getBlock ()Lnet/minecraft/block/Block; d func_151337_f method_3815
+  position Lnet/minecraft/util/BlockPos; a field_180329_a field_9199
 net/minecraft/block/BlockSourceImpl cl net/minecraft/class_1337
   worldObj Lnet/minecraft/world/World; a field_82627_a field_5138
+net/minecraft/block/BlockWorkbench$InterfaceCraftingTable afy$a net/minecraft/class_214$class_2179
+  position Lnet/minecraft/util/BlockPos; b field_175127_b field_9348
 net/minecraft/block/properties/IProperty amo net/minecraft/class_2247
   getName ()Ljava/lang/String; a func_177701_a method_9079
 net/minecraft/block/state/BlockState ama net/minecraft/class_2233
@@ -104,13 +110,23 @@ net/minecraft/client/network/NetworkPlayerInfo bdc net/minecraft/class_2346
   getResponseTime ()I c func_178853_c method_9683
 net/minecraft/client/particle/EffectRenderer bec net/minecraft/class_503
   worldObj Lnet/minecraft/world/World; a field_78878_a field_1734
+net/minecraft/client/renderer/DestroyBlockProgress kw net/minecraft/class_786
+  miningPlayerEntId I a field_73115_a field_2772
+  partialBlockProgress I c field_73112_e field_2776
+  position Lnet/minecraft/util/BlockPos; b field_180247_b field_11756
+net/minecraft/client/renderer/RegionRenderCache bff net/minecraft/class_2396
+  position Lnet/minecraft/util/BlockPos; g field_175633_g field_10662
 net/minecraft/client/renderer/RenderGlobal bfr net/minecraft/class_530
+  damagedBlocks Ljava/util/Map; x field_72738_E field_1887
   drawOutlinedBoundingBox (Lnet/minecraft/util/AxisAlignedBB;IIII)V a func_181563_a method_9896
   renderEntities (Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V a func_180446_a method_9908
   theWorld Lnet/minecraft/client/multiplayer/WorldClient; k field_72769_h field_1909
 net/minecraft/client/renderer/ViewFrustum bga net/minecraft/class_2427
   renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; a field_178169_a field_10838
+net/minecraft/client/renderer/chunk/CompiledChunk bhq net/minecraft/class_2478
+  isEmpty ()Z a func_178489_a method_10142
 net/minecraft/client/renderer/chunk/RenderChunk bht net/minecraft/class_2481
+  position Lnet/minecraft/util/BlockPos; f field_178586_f field_11074
   renderGlobal Lnet/minecraft/client/renderer/RenderGlobal; e field_178589_e field_11073
 net/minecraft/client/renderer/culling/ICamera bia net/minecraft/class_536
 net/minecraft/client/renderer/entity/Render biv net/minecraft/class_551
@@ -231,6 +247,8 @@ net/minecraft/inventory/ContainerBrewingStand xm net/minecraft/class_1003
 net/minecraft/inventory/ContainerChest xo net/minecraft/class_1008
   getLowerChestInventory ()Lnet/minecraft/inventory/IInventory; e func_85151_d method_4591
   lowerChestInventory Lnet/minecraft/inventory/IInventory; a field_75155_e field_4097
+net/minecraft/inventory/ContainerEnchantment xs net/minecraft/class_1013
+  position Lnet/minecraft/util/BlockPos; j field_178150_j field_12147
 net/minecraft/inventory/ContainerWorkbench xq net/minecraft/class_1012
   worldObj Lnet/minecraft/world/World; g field_75161_g field_4108
 net/minecraft/inventory/IInventory og net/minecraft/class_849
@@ -253,6 +271,10 @@ net/minecraft/network/play/client/C02PacketUseEntity in net/minecraft/class_2061
   entityId I a field_149567_a field_8788
 net/minecraft/network/play/client/C03PacketPlayer ip net/minecraft/class_2064
   onGround Z f field_149474_g field_8802
+net/minecraft/network/play/client/C07PacketPlayerDigging ir net/minecraft/class_2066
+  position Lnet/minecraft/util/BlockPos; a field_179717_a field_11705
+net/minecraft/network/play/client/C08PacketPlayerBlockPlacement ja net/minecraft/class_731
+  position Lnet/minecraft/util/BlockPos; b field_179725_b field_11735
 net/minecraft/network/play/client/C0CPacketInput it net/minecraft/class_2067
   isSneaking ()Z d func_149617_f method_8026
 net/minecraft/network/play/client/C0DPacketCloseWindow il net/minecraft/class_2060
@@ -273,17 +295,35 @@ net/minecraft/network/play/server/S0BPacketAnimation fq net/minecraft/class_2000
   entityId I a field_148981_a field_8569
 net/minecraft/network/play/server/S0CPacketSpawnPlayer fp net/minecraft/class_1999
   entityId I a field_148957_a field_8559
+  getX ()I d func_148942_f method_7664
+  getY ()I e func_148949_g method_7665
+  getZ ()I f func_148946_h method_7666
 net/minecraft/network/play/server/S0DPacketCollectItem hy net/minecraft/class_2047
   entityId I b field_149356_b field_8748
 net/minecraft/network/play/server/S0EPacketSpawnObject fk net/minecraft/class_1994
   entityId I a field_149018_a field_8519
+  getX ()I b func_148997_d method_7614
+  getY ()I c func_148998_e method_7616
+  getZ ()I d func_148994_f method_7618
 net/minecraft/network/play/server/S0FPacketSpawnMob fn net/minecraft/class_1997
   entityId I a field_149042_a field_8540
+  getX ()I d func_149023_f method_7644
+  getY ()I e func_149034_g method_7645
+  getZ ()I f func_149029_h method_7646
+net/minecraft/network/play/server/S10PacketSpawnPainting fo net/minecraft/class_1998
+  position Lnet/minecraft/util/BlockPos; b field_179838_b field_11590
+net/minecraft/network/play/server/S11PacketSpawnExperienceOrb fl net/minecraft/class_1995
+  getX ()I b func_148984_d method_7630
+  getY ()I c func_148983_e method_7631
+  getZ ()I d func_148982_f method_7632
 net/minecraft/network/play/server/S14PacketEntity gv net/minecraft/class_2027
   entityId I a field_149074_a field_8681
   onGround Z g field_179743_g field_11623
 net/minecraft/network/play/server/S18PacketEntityTeleport hz net/minecraft/class_2048
   entityId I a field_149458_a field_8749
+  getX ()I b func_149449_d method_7915
+  getY ()I c func_149448_e method_7916
+  getZ ()I d func_149446_f method_7917
   onGround Z g field_179698_g field_11694
 net/minecraft/network/play/server/S19PacketEntityHeadLook hf net/minecraft/class_2037
   entityId I a field_149384_a field_8708
@@ -299,6 +339,8 @@ net/minecraft/network/play/server/S1EPacketRemoveEntityEffect hc net/minecraft/c
   entityId I a field_149079_a field_8702
 net/minecraft/network/play/server/S20PacketEntityProperties ia net/minecraft/class_1691
   entityId I a field_149445_a field_6719
+net/minecraft/network/play/server/S25PacketBlockBreakAnim fs net/minecraft/class_2002
+  position Lnet/minecraft/util/BlockPos; b field_179822_b field_11593
 net/minecraft/network/play/server/S27PacketExplosion gk net/minecraft/class_2018
   posX D a field_149158_a field_8623
   posY D b field_149156_b field_8624
@@ -365,6 +407,8 @@ net/minecraft/tileentity/TileEntity akw net/minecraft/class_226
   worldObj Lnet/minecraft/world/World; b field_145850_b field_565
 net/minecraft/tileentity/TileEntityFurnace alh net/minecraft/class_221
   isBurning ()Z m func_145950_i method_523
+net/minecraft/tileentity/TileEntityHopper alj net/minecraft/class_1463
+  isEmpty ()Z p func_152104_k method_6524
 net/minecraft/util/AxisAlignedBB aug net/minecraft/class_231
   maxX D d field_72336_d field_585
   maxY D e field_72337_e field_586
@@ -376,6 +420,8 @@ net/minecraft/util/BlockPos cj net/minecraft/class_2552
 net/minecraft/util/ChatComponentScore ex net/minecraft/class_2567
   getName ()Ljava/lang/String; g func_179995_g method_10615
 net/minecraft/util/ChatComponentText fa net/minecraft/class_1989
+net/minecraft/util/ChatStyle ez net/minecraft/class_1986
+  isEmpty ()Z g func_150229_g method_7513
 net/minecraft/util/EnumChatFormatting a net/minecraft/class_1442
   getColorIndex ()I b func_175746_b method_8434
 net/minecraft/util/IChatComponent eu net/minecraft/class_1982
@@ -390,6 +436,10 @@ net/minecraft/util/IThreadListener od net/minecraft/class_2605
 net/minecraft/util/ResourceLocation jy net/minecraft/class_1653
 net/minecraft/util/Timer avl net/minecraft/class_354
   renderPartialTicks F c field_74281_c field_1038
+net/minecraft/util/Vec3i df net/minecraft/class_1167
+  getX ()I n func_177958_n method_10572
+  getY ()I o func_177956_o method_10573
+  getZ ()I p func_177952_p method_10574
 net/minecraft/village/Village tf net/minecraft/class_938
   worldObj Lnet/minecraft/world/World; a field_75586_a field_3669
 net/minecraft/village/VillageCollection th net/minecraft/class_941
@@ -405,8 +455,11 @@ net/minecraft/world/IBlockAccess adq net/minecraft/class_1158
 net/minecraft/world/IWorldNameable op net/minecraft/class_2611
   getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_ method_6344
   getName ()Ljava/lang/String; e_ func_70005_c_ method_2518
+net/minecraft/world/LockCode on net/minecraft/class_2609
+  isEmpty ()Z a func_180160_a method_10907
 net/minecraft/world/NextTickListEntry adw net/minecraft/class_1165
   getBlock ()Lnet/minecraft/block/Block; a func_151351_a method_6417
+  position Lnet/minecraft/util/BlockPos; a field_180282_a field_9223
 net/minecraft/world/World adm net/minecraft/class_1150
   getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; Z func_96441_U method_4711
   loadedEntityList Ljava/util/List; f field_72996_f field_4541
@@ -417,7 +470,10 @@ net/minecraft/world/WorldSettings$GameType adp$a net/minecraft/class_1156$class_
   getName ()Ljava/lang/String; b func_77149_b method_3767
 net/minecraft/world/chunk/Chunk amy net/minecraft/class_1196
   getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState; g func_177435_g method_9154
+  isEmpty ()Z f func_76621_g method_3914
   worldObj Lnet/minecraft/world/World; i field_76637_e field_4728
+net/minecraft/world/chunk/storage/ExtendedBlockStorage amz net/minecraft/class_1197
+  isEmpty ()Z a func_76663_a method_3925
 net/minecraft/world/gen/ChunkProviderFlat anv net/minecraft/class_1213
   worldObj Lnet/minecraft/world/World; a field_73163_a field_4794
 net/minecraft/world/gen/ChunkProviderGenerate aoa net/minecraft/class_1218

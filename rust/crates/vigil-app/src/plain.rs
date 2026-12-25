@@ -17,12 +17,24 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("velocity", "horizontal") => "Is not pushed back when hit",
         ("autoblock", "swing_block") => "Attacks without lowering the sword",
         ("autototem", "refill") => "Has the next totem in hand at once",
+        ("autototem", "alike") => "Takes totems always after the same time",
         ("nuker", "elsewhere") => "Breaks blocks without looking at them",
         ("nuker", "through") => "Breaks blocks through others",
         ("fakelag", "fights") => "Lags only in fights",
+        ("velocity", "cut") => "Stops in the air after being hit",
+        ("autoblock", "timed") => "Raises the sword right before each hit",
+        ("automace", "hands") => "Weapon is back at once, every time",
+        ("fakelag", "push") => "Is pushed late by some hits only",
+        ("fakelag", "ground") => "Is pushed later on the ground than in air",
+        ("fakelag", "hits") => "Jumps ahead whenever they hit",
+        ("fakelag", "past") => "Hits people where they were long ago",
+        ("fakelag", "silence") => "Freezes and jumps ahead, over and over",
+        ("legitscaff", "edge") => "Never sneaks too early at an edge",
+        ("safewalk", "edge") => "Stops at edges without sneaking",
         ("criticals", "flat") => "Critical hits without jumping",
         ("crystalaura", "elsewhere") => "Blows up crystals without looking at them",
         ("crystalaura", "early") => "Blows up crystals before seeing them",
+        ("shieldbreaker", "swap") => "Holds the axe only for the shield",
         ("automace", "swap") => "Holds the mace only for the hit",
         ("automace", "stun") => "Hits with the mace right after the axe",
         ("fly", "hover") => "Stays in the air without falling",
@@ -61,7 +73,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 36);
+        assert_eq!(n, 48);
         assert_eq!(what("reach", "none"), None);
     }
 }

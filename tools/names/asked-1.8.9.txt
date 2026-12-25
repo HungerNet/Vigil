@@ -15,6 +15,7 @@ net/minecraft/client/gui/inventory/GuiContainer
 net/minecraft/client/multiplayer/PlayerControllerMP
 net/minecraft/client/network/NetHandlerPlayClient
 net/minecraft/client/network/NetworkPlayerInfo
+net/minecraft/client/renderer/DestroyBlockProgress
 net/minecraft/client/renderer/texture/ITextureObject
 net/minecraft/client/renderer/texture/TextureManager
 net/minecraft/entity/DataWatcher
@@ -39,6 +40,7 @@ net/minecraft/util/EnumChatFormatting
 net/minecraft/util/IChatComponent
 net/minecraft/util/IChatComponent$Serializer
 net/minecraft/util/ResourceLocation
+net/minecraft/util/Vec3i
 net/minecraft/world/World
 
 addScheduledTask (Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;
@@ -48,6 +50,7 @@ create (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/audio/Positi
 create (Lnet/minecraft/util/ResourceLocation;F)Lnet/minecraft/client/audio/PositionedSoundRecord;
 currentScreen Lnet/minecraft/client/gui/GuiScreen;
 currentServerData Lnet/minecraft/client/multiplayer/ServerData;
+damagedBlocks Ljava/util/Map;
 displayGuiScreen (Lnet/minecraft/client/gui/GuiScreen;)V
 displayHeight I
 displayWidth I
@@ -121,6 +124,9 @@ getUnformattedText ()Ljava/lang/String;
 getValue ()Ljava/lang/String;
 getWatchableObjectInt (I)I
 getWorldScoreboard ()Lnet/minecraft/scoreboard/Scoreboard;
+getX ()I
+getY ()I
+getZ ()I
 guiAchievement Lnet/minecraft/client/gui/achievement/GuiAchievement;
 handleKeyboardInput ()V
 handleMouseClick (Lnet/minecraft/inventory/Slot;III)V
@@ -136,6 +142,8 @@ inventorySlots Lnet/minecraft/inventory/Container;
 isBlocking ()Z
 isBurning ()Z
 isDead Z
+isEmpty ()Z
+isOpaqueCube ()Z
 isInLava ()Z
 isInWater ()Z
 isInWeb Z
@@ -162,6 +170,7 @@ maxZ D
 minX D
 minY D
 minZ D
+miningPlayerEntId I
 mouseClicked (III)V
 mouseReleased (III)V
 movementSpeed Lnet/minecraft/entity/ai/attributes/IAttribute;
@@ -169,6 +178,7 @@ next ()Ljava/lang/Object;
 onGround Z
 onGuiClosed ()V
 otherPlayerMPPitch D
+partialBlockProgress I
 playSound (Lnet/minecraft/client/audio/ISound;)V
 playerController Lnet/minecraft/client/multiplayer/PlayerControllerMP;
 playerEntities Ljava/util/List;
@@ -177,6 +187,7 @@ playerViewY F
 posX D
 posY D
 posZ D
+position Lnet/minecraft/util/BlockPos;
 printChatMessage (Lnet/minecraft/util/IChatComponent;)V
 renderDebugBoundingBox (Lnet/minecraft/entity/Entity;DDDFF)V
 renderEntities (Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V
@@ -202,6 +213,7 @@ timer Lnet/minecraft/util/Timer;
 toArray ()[Ljava/lang/Object;
 toString ()Ljava/lang/String;
 updateAchievementWindow ()V
+values ()Ljava/util/Collection;
 width F
 windowClick (IIIILnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack;
 windowId I

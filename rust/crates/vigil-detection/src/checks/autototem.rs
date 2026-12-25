@@ -1,11 +1,19 @@
 //! The next totem of undying is in the hand as soon as one is used up. Only from 1.21.11 on: 1.8.9 has no totems.
 
+use super::latency::chance_of;
 use super::prelude::*;
 
 /// So long after a totem is gone the next one still belongs to it.
 const BELONGS_TO_IT: Tick = 100;
 /// Totems whose replacement is remembered.
 const REMEMBERED: usize = 6;
+/// The same for how alike they are, and how many it takes.
+const ALIKE: usize = 14;
+const ENOUGH: usize = 8;
+/// So long takes who opens the inventory, moves the mouse to a totem and presses a key (ticks). They never take equally long: at most so many
+/// of them end in the same tick.
+const BY_HAND: i32 = 9;
+const SAME_TICK: f64 = 0.25;
 
 #[derive(Default)]
 struct TotemState {
@@ -13,13 +21,28 @@ struct TotemState {
     used_up: Option<Tick>,
     /// How long the last replacements took (ticks).
     took: VecDeque<i32>,
+    /// The last ones that took at least [`BY_HAND`].
+    slow: VecDeque<i32>,
+}
+
+/// How long most of these took, how many did, and how likely so many are for a person.
+fn most_alike(took: &VecDeque<i32>) -> (i32, i32, f64) {
+    let alike = |ticks: i32| took.iter().filter(|x| **x == ticks).count() as i32;
+    let ticks = took.iter().copied().max_by_key(|x| (alike(*x), -x)).unwrap_or(0);
+    // (Any tick could have been the one: that makes it as many times as likely as there are different ones.)
+    let mut each: Vec<i32> = took.iter().copied().collect();
+    each.sort_unstable();
+    each.dedup();
+    (ticks, alike(ticks), chance_of(alike(ticks), took.len() as i32, SAME_TICK) * each.len() as f64)
 }
 
 #[derive(Debug, Default)]
 struct AutoTotem {
     i_refill: i32,
+    i_alike: i32,
     quickest: ParamId,
     share: ParamId,
+    chance: ParamId,
 }
 
 pub fn make() -> Check {
@@ -54,6 +77,12 @@ impl CheckImpl for AutoTotem {
             "A used up totem was replaced faster than anyone reacts, like most of the ones before it.",
             1.0,
         );
+        self.i_alike = r.indicator(
+            "alike",
+            "Always after the same time",
+            "Nearly every used up totem was replaced after the same time to the tick. Hands take a different time each time.",
+            1.0,
+        );
         self.quickest = r.int(
             "maxTicks",
             "Refill time",
@@ -69,6 +98,15 @@ impl CheckImpl for AutoTotem {
             0.75,
             range(0.5, 1.0, 0.05, 2, ""),
             "How many of the last refills must have been that fast. Somebody who expects the hit is fast once, not every time.",
+            "Detection",
+            true,
+        );
+        self.chance = r.float_in(
+            "maxChance",
+            "Chance",
+            0.2,
+            range(0.05, 2.0, 0.05, 2, "%"),
+            "How likely it may be that a person takes the same time so often.",
             "Detection",
             true,
         );
@@ -113,6 +151,34 @@ impl CheckImpl for AutoTotem {
         }
         if ctx.debug_enabled() {
             ctx.debug(t, fmt!("totem replaced after %d ticks (limit %d)", took, limit));
+        }
+        if took >= BY_HAND {
+            st.slow.push_back(took);
+            while st.slow.len() > ALIKE {
+                st.slow.pop_front();
+            }
+            let (ticks, such, chance) = most_alike(&st.slow);
+            let most = ctx.config().value(self.chance) / 100.0;
+            if took == ticks && st.slow.len() >= ENOUGH && chance <= most {
+                let all = st.slow.len() as i32;
+                ctx.emit(
+                    t,
+                    self.i_alike,
+                    if chance <= most / 50.0 { 0.9 } else { 0.6 },
+                    fmt!("The next totem was there after %d ms, as nearly every time", ticks * 50),
+                    fmt!(
+                        "%d of the last %d used up totems were replaced after exactly %d ticks. Whoever does that by hand opens the inventory and finds a totem in it, which takes a different time each time.",
+                        such,
+                        all,
+                        ticks
+                    ),
+                    vec![
+                        V::plain("Refill time", f64::from(ticks) * 50.0, "ms"),
+                        V::plain("Equally long", f64::from(such) / f64::from(all) * 100.0, "%"),
+                    ],
+                    none(),
+                );
+            }
         }
         let fast = st.took.iter().filter(|n| **n <= limit).count() as i32;
         let all = st.took.len() as i32;

@@ -1,5 +1,7 @@
 //! `checks/autoblock.cpp` — attacking while continuously blocking.
 
+use super::latency::chance_of;
+use super::memory::{LONG, Stretches, forget, remember};
 use super::prelude::*;
 use crate::rules::Game;
 
@@ -21,6 +23,19 @@ const WITH_IT: Tick = 2;
 /// A connection does not know when somebody blocks. Where the last so many silences were all in a block, software makes them.
 const SILENCES: usize = 10;
 
+/// Who is this near can hit (blocks).
+const NEAR: f64 = 6.0;
+/// A sword that was raised at most so long before a hit was raised in time (ticks).
+const IN_TIME: Tick = 4;
+/// Who hits blocks right afterwards, by habit; where both hit in turn, that is always just as long before the next hit on them.
+const HABIT: Tick = 5;
+/// The own hits are known so much later (ticks), and of no use after so long.
+const KNOWN: Tick = 8;
+const OLD: Tick = 40;
+/// So many hits on them are remembered, and so many are needed.
+const HITS: usize = 30;
+const LEAST: usize = 10;
+
 #[derive(Default)]
 struct AutoBlockState {
     /// Newer than 1.8.9: a swing while blocking, and for how long that had been, and whether they can have let go meanwhile, until it is known
@@ -28,15 +43,27 @@ struct AutoBlockState {
     swung: VecDeque<(Tick, Tick, bool)>,
     /// Whether they were blocking in the last silences.
     silences: VecDeque<bool>,
+    /// In a fight with a sword in hand: every tick, and those in which it was raised.
+    fight: Stretches,
+    raised: VecDeque<Tick>,
+    /// Hits that they landed, and hits on them that wait to be looked at.
+    landed: VecDeque<Tick>,
+    waiting: VecDeque<Tick>,
+    /// The hits on them, and whether they had raised the sword in time.
+    taken: VecDeque<(Tick, bool)>,
 }
 
 #[derive(Debug, Default)]
 struct AutoBlock {
     i_swing: i32,
     min_block: ParamId,
+    /// What the C++ engine did not look at.
+    newer: bool,
+    i_timed: i32,
+    min_timed: ParamId,
 }
 
-pub fn make() -> Check {
+pub fn make(newer: bool) -> Check {
     let mut b = CheckBase::new(
         "autoblock",
         "AutoBlock",
@@ -47,7 +74,7 @@ pub fn make() -> Check {
     b.def_alert = 70.0;
     b.def_half_life = 40.0;
     b.def_min_evidence = 4;
-    Check::new(b, Box::new(AutoBlock::default()))
+    Check::new(b, Box::new(AutoBlock { newer, ..AutoBlock::default() }))
 }
 
 impl CheckImpl for AutoBlock {
@@ -66,9 +93,35 @@ impl CheckImpl for AutoBlock {
             "How long the block must have been held before a swing counts. Fast legitimate block-hitting releases and re-raises the sword between swings.",
         );
         r.preset(self.min_block, 4.0, 3.0, 2.0);
+        if !self.newer {
+            return;
+        }
+        self.i_timed = r.indicator(
+            "timed",
+            "Raised just in time",
+            "The sword goes up right before most hits on them and is down in between.",
+            1.2,
+        );
+        self.min_timed = r.float(
+            "minTimed",
+            "Hits met in time",
+            60.0,
+            range(40.0, 95.0, 5.0, 0, "%"),
+            "How many of the last hits must have met a sword that had just been raised. Blocks right after a hit of their own do not count.",
+        );
+        r.preset(self.min_timed, 75.0, 60.0, 50.0);
+    }
+
+    fn on_combat(&self, _: &mut Ctx<'_>, ev: &CombatEvent, _: &PlayerTrack, _: &PlayerTrack, s: &mut dyn Any) {
+        if self.newer {
+            remember(&mut state::<AutoBlockState>(s).landed, ev.tick, OLD);
+        }
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+        if self.newer {
+            self.timing(ctx, t, state::<AutoBlockState>(s));
+        }
         let st = state::<AutoBlockState>(s);
         if ctx.game() != Game::V1_8_9 && t.held_up(ctx.tick(), ctx.tick()) {
             st.silences.push_back(t.back(1).blocking);
@@ -121,5 +174,88 @@ impl AutoBlock {
             vec![V::limited("Block held", held as f64, "ticks", f64::from(ctx.config().i(self.min_block)))],
             none(),
         );
+    }
+
+    /// Whether the sword goes up when a hit is about to come: nobody sees that coming nearly every time.
+    fn timing(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut AutoBlockState) {
+        let (now, f) = (ctx.tick(), t.cur());
+        let ex = ctx.exemptions(t);
+        if !f.is_local && mc::is_sword(f.held_item) && ex.nearest_opponent <= NEAR && t.has(1) {
+            st.fight.remember(now);
+            if f.blocking && !t.back(1).blocking {
+                remember(&mut st.raised, now, LONG);
+            }
+            if t.hurt_started() {
+                st.waiting.push_back(now);
+            }
+        }
+        let Some(&hit) = st.waiting.front() else { return };
+        if now - hit < KNOWN {
+            return;
+        }
+        st.waiting.pop_front();
+        let habit = |x: Tick| st.landed.iter().any(|&own| (0..=HABIT).contains(&(x - own)));
+        let before = st.raised.iter().rev().find(|&&x| x <= hit && hit - x <= IN_TIME);
+        if before.is_some_and(|&x| habit(x)) {
+            return;
+        }
+        let in_time = before.is_some();
+        st.taken.push_back((hit, in_time));
+        while st.taken.len() > HITS {
+            st.taken.pop_front();
+        }
+        let since = st.taken.front().map_or(hit, |x| x.0) - IN_TIME - HABIT;
+        st.fight.forget(since);
+        forget(&mut st.raised, since);
+        // How many it would be if they blocked as often, but whenever they like.
+        let rate = (st.raised.len() as f64 / st.fight.ticks().max(1.0)).min(1.0);
+        let usual = 1.0 - (1.0 - rate).powi(IN_TIME as i32 + 1);
+        let (all, such) = (st.taken.len() as i32, st.taken.iter().filter(|x| x.1).count() as i32);
+        let likely = chance_of(such, all, usual);
+        if ctx.debug_enabled() {
+            ctx.debug(t, fmt!("raised in time for %d of %d hits, usual %.2f, chance %.6f", such, all, usual, likely));
+        }
+        let share = f64::from(such) / f64::from(all);
+        let limit = ctx.config().value(self.min_timed) / 100.0;
+        if !in_time || st.taken.len() < LEAST || share < limit || likely > 3e-4 {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_timed,
+            if likely < 1e-5 { 0.9 } else { 0.6 },
+            fmt!("Raised the sword just in time for %d of %d hits", such, all),
+            fmt!(
+                "The sword went up at most %d ms before each of these hits, and not after a hit of their own. Somebody who blocks as often without knowing when a hit comes meets %.0f%% of them.",
+                IN_TIME as i32 * 50,
+                usual * 100.0
+            ),
+            vec![
+                V::limited("Met in time", share * 100.0, "%", limit * 100.0),
+                V::plain("By chance", usual * 100.0, "%"),
+                V::plain("Hits on them", f64::from(all), ""),
+            ],
+            none(),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_remembered_does_not_grow_with_the_match() {
+        let of = |ticks: Tick| {
+            let fight = crate::checks::memory::tests::an_endless_fight(ticks);
+            let st: &AutoBlockState = fight.remembered(2, "autoblock");
+            (st.fight.ticks(), st.fight.kept(), st.raised.len(), st.landed.len())
+        };
+        let (fight, stretches, raised, landed) = of(LONG);
+        assert!(fight > 0.9 * LONG as f64 && stretches < 5, "{fight} {stretches}");
+        assert!(raised > 1500 && (1..=5).contains(&landed), "{raised} {landed}");
+        let (longer, stretches, more, landed) = of(3 * LONG);
+        assert!(longer <= LONG as f64 + 1.0 && stretches < 5, "{longer} {stretches}");
+        assert!(more <= raised + 5 && landed <= 5, "{more} {landed}");
     }
 }

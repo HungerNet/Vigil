@@ -372,7 +372,7 @@ impl EngineHost {
 
     /// `initialize`: the declaration for the version that [`EngineHost::set_rules`] named, or none (with the reason logged).
     pub fn initialize(&mut self) {
-        match engine_declaration(self.rules.game) {
+        match engine_declaration(self.rules.game, !self.careful || !crate::replay::newer_checks()) {
             Ok(schema) => {
                 self.schema = schema;
                 self.declaration = "rust".into();
@@ -400,7 +400,7 @@ impl EngineHost {
         };
     }
 
-    /// Before [`EngineHost::start`]: off where the engine is compared with the C++ one (`Engine::set_careful`).
+    /// Before [`EngineHost::initialize`]: off where the engine is compared with the C++ one (`Engine::set_careful`).
     pub fn set_careful(&mut self, on: bool) {
         self.careful = on;
     }

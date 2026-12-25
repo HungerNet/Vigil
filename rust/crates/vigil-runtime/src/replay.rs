@@ -62,6 +62,9 @@ struct Build {
     knows_other_names: bool,
     /// Who has no team colour is in no team. Up to 1.0-dev.40 they were in a black one.
     knows_no_team: bool,
+    /// Its engine for 1.8.9 has checks and indicators that the C++ engine did not have, and it reads who breaks which block. Not up to
+    /// 1.0-dev.53.
+    newer_checks: bool,
     /// The skin denicker was on until the user turned it off. Up to 1.0-dev.36.
     skin_denicker_on: bool,
     settings: u32,
@@ -74,6 +77,7 @@ impl Build {
         context_ends_with_world: true,
         knows_other_names: true,
         knows_no_team: true,
+        newer_checks: true,
         skin_denicker_on: false,
         settings: SETTINGS,
     };
@@ -102,6 +106,11 @@ pub(crate) fn knows_other_names() -> bool {
 
 pub(crate) fn knows_no_team() -> bool {
     BUILD.get().knows_no_team
+}
+
+/// Whether 1.8.9 has the newer checks: always, but for the replay of an older tape.
+pub(crate) fn newer_checks() -> bool {
+    BUILD.get().newer_checks
 }
 
 /// Whether the skin denicker is on until the user turns it off: never outside the replay of an older tape.
@@ -380,6 +389,7 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
         context_ends_with_world: tape.header_field("contextEndsWithWorld").is_some(),
         knows_other_names: tape.header_field("knowsOtherNames").is_some(),
         knows_no_team: tape.header_field("knowsNoTeam").is_some(),
+        newer_checks: tape.header_field("newerChecks").is_some(),
         settings: tape.header_field("settings").and_then(|n| n.parse().ok()).unwrap_or(1),
     });
     paths::set_override(Some(data.clone()));

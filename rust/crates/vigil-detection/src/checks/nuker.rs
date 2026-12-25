@@ -1,5 +1,4 @@
-//! Blocks that are broken without being looked at, or through others: beds above all. Only from 1.21.11 on, whose reader says who breaks what
-//! ([`Mining`]).
+//! Blocks that are broken without being looked at, or through others: beds above all. The reader says who breaks what ([`Mining`]).
 
 use super::prelude::*;
 use crate::body::Mining;
@@ -9,6 +8,9 @@ use crate::types::angle_outside_box;
 const LATELY: i32 = 6;
 /// So far beside a block its shape still counts (blocks): Vigil knows no other shape than a whole one.
 const BESIDE: f64 = 0.1;
+/// Nobody breaks a block this far from their eyes (blocks). The server goes on alone with one whose end it was told of too early, as a bad
+/// connection does it, wherever that player is by then.
+const OUT_OF_REACH: f64 = 8.0;
 
 #[derive(Default)]
 struct NukerState {
@@ -44,11 +46,15 @@ pub fn make() -> Check {
     Check::new(b, Box::new(Nuker::default()))
 }
 
-/// How far somebody looked past a block in the last ticks, at the nearest (degrees).
-fn past(t: &PlayerTrack, [x, y, z]: [i32; 3]) -> f64 {
+/// The place of a block, and a little beside it.
+fn place([x, y, z]: [i32; 3]) -> BoxAabb {
     let corner = Vec3::new(f64::from(x) - BESIDE, f64::from(y) - BESIDE, f64::from(z) - BESIDE);
     let size = 1.0 + 2.0 * BESIDE;
-    let block = BoxAabb { min: corner, max: corner + Vec3::new(size, size, size) };
+    BoxAabb { min: corner, max: corner + Vec3::new(size, size, size) }
+}
+
+/// How far somebody looked past a block in the last ticks, at the nearest (degrees).
+fn past(t: &PlayerTrack, block: &BoxAabb) -> f64 {
     let angle = |k: i32| {
         let f = t.back(k);
         let eye = pos(f) + Vec3::new(0.0, t.body(k).eye, 0.0);
@@ -56,7 +62,7 @@ fn past(t: &PlayerTrack, [x, y, z]: [i32; 3]) -> f64 {
         if block.distance_to(&eye) < 0.3 {
             return 0.0;
         }
-        angle_outside_box(&eye, f64::from(f.yaw), f64::from(f.pitch), &block)
+        angle_outside_box(&eye, f64::from(f.yaw), f64::from(f.pitch), block)
     };
     (0..=LATELY).filter(|k| t.has(*k)).map(angle).fold(180.0, f64::min)
 }
@@ -114,6 +120,10 @@ impl CheckImpl for Nuker {
             // The game keeps showing a block that nobody goes on with.
             Some(before) if before.at == now.at && before.stage == now.stage => return,
             Some(before) if before.at == now.at && before.stage < now.stage => {}
+            // Begun again, or the server goes on with it alone: whoever looked at it before did break it by hand.
+            Some(before) if before.at == now.at => {
+                *st = NukerState { past: 180.0, looked: st.looked, ..NukerState::default() };
+            }
             _ => *st = NukerState { past: 180.0, ..NukerState::default() },
         }
         st.block = Some(now);
@@ -121,8 +131,12 @@ impl CheckImpl for Nuker {
         if st.said || ex.teleport || ex.fresh || ex.dead || ex.stall || t.body(0).may_fly {
             return;
         }
+        let block = place(now.at);
+        if block.distance_to(&(pos(t.cur()) + Vec3::new(0.0, t.body(0).eye, 0.0))) > OUT_OF_REACH {
+            return;
+        }
         let limit = ctx.config().value(self.angle);
-        let past = past(t, now.at);
+        let past = past(t, &block);
         st.past = st.past.min(past);
         st.blows += 1;
         st.looked += i32::from(past < limit);
