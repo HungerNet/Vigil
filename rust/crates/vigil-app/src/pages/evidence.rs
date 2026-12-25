@@ -213,14 +213,17 @@ fn evidence_list(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     card(ctx.ui, rc, false, -1.0);
     section_header(ctx.ui, rc.x + 22.0, rc.y + 18.0, "OBSERVATIONS", "");
     let present: Vec<i32> = (0..p.checks.len()).filter(|&i| p.checks[i].evidence > 0).map(|i| i as i32).collect();
+    // A chip of each check that said something: beside the title, and below it where they need more room.
     let mut cx = rc.x + 22.0 + tw(ctx.ui, ty::OVERLINE, "OBSERVATIONS") + 16.0;
+    let mut below = 0.0;
     let mut filter_chip = |ctx: &mut Ctx<'_>, check: i32, label: &str| {
         let ui = &mut *ctx.ui;
         let cw = chip_width(ui, label);
-        let chr = Rect::new(cx, rc.y + 14.0, cw, 20.0);
-        if chr.r() > rc.r() - 16.0 {
-            return;
+        if cx + cw > rc.r() - 16.0 {
+            cx = rc.x + 22.0;
+            below += 26.0;
         }
+        let chr = Rect::new(cx, rc.y + 14.0 + below, cw, 20.0);
         let on = ctx.state.evidence_filter_check == check;
         if ui.pressable(hash_id_seed("evf", (check + 10) as u64), &chr).0 {
             ctx.state.evidence_filter_check = check;
@@ -236,7 +239,7 @@ fn evidence_list(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         filter_chip(ctx, ci, checks[ci as usize].base.name);
     }
 
-    let view = Rect::new(rc.x + 6.0, rc.y + 44.0, rc.w - 12.0, rc.h - 50.0);
+    let view = Rect::new(rc.x + 6.0, rc.y + 44.0 + below, rc.w - 12.0, rc.h - 50.0 - below);
     let items: Vec<&Evidence> = p
         .evidence
         .iter()
@@ -556,7 +559,7 @@ fn inspector(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     segmented(
         ctx.ui,
         hash_id("insp-tabs"),
-        Rect::new(rc.x + 16.0, rc.y + 14.0, 180.0, 28.0),
+        Rect::new(rc.x + 16.0, rc.y + 14.0, minf(180.0, rc.w - 32.0), 28.0),
         &tabs_l,
         &mut ctx.state.inspector_tab,
     );

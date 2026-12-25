@@ -10,7 +10,7 @@ use vigil_detection::rules::Game;
 use vigil_testgen::rng::Mt19937;
 use vigil_testgen::sim::{Sim, v3};
 
-const ALL: [(&str, &str); 11] = [
+const ALL: [(&str, &str); 12] = [
     ("velocity", "cut"),
     ("velocity", "vertical"),
     ("velocity", "horizontal"),
@@ -20,6 +20,7 @@ const ALL: [(&str, &str); 11] = [
     ("fakelag", "hits"),
     ("fakelag", "past"),
     ("fakelag", "silence"),
+    ("fakelag", "aware"),
     ("autoblock", "timed"),
     ("reach", "reach"),
 ];
@@ -35,6 +36,8 @@ const BREAKS: Net = Net { way: 2, lost: 0.002, again: 25 };
 const RESETS: Way = Way { jump_resets: 0.7, blockhits: 0.3, blocks: 10.0, ..PLAIN };
 const HOPS: Way = Way { hops: true, ..PLAIN };
 const FLEES: Way = Way { flees: true, ..PLAIN };
+/// In new versions: all four pieces of netherite.
+const NETHERITE: Way = Way { jump_resets: 0.2, resists: 0.4, ..PLAIN };
 
 /// Fights of three minutes, a few at once: how often each of them brought up the indicator, and whether its check gave an alert.
 fn fights(
@@ -81,12 +84,13 @@ fn people_are_not_suspected() {
         ("fakelag", "hits", 1),
         ("fakelag", "past", 1),
         ("fakelag", "silence", 0),
+        ("fakelag", "aware", 0),
         ("autoblock", "timed", 0),
     ];
     let mut cases = Vec::new();
     for game in GAMES {
         for net in [GOOD, USUAL, FAR, BAD, BREAKS] {
-            for ways in [[PLAIN, PLAIN], [RESETS, PLAIN], [PLAIN, FLEES], [HOPS, PLAIN]] {
+            for ways in [[PLAIN, PLAIN], [RESETS, PLAIN], [PLAIN, FLEES], [HOPS, PLAIN], [NETHERITE, PLAIN]] {
                 cases.extend((0..3).map(|seed| (game, net, ways, seed)));
             }
         }
@@ -103,7 +107,8 @@ fn people_are_not_suspected() {
                         let count = d.count(check, indicator);
                         assert!(count <= most, "{check} {indicator}: {count} times, {whose}");
                     }
-                    // (An older part of "velocity" does take a push for missing now and then, when a connection breaks just then.)
+                    // ("velocity" does take a push for missing now and then, when several come at once after a connection broke off:
+                    // [`pushes_that_come_after_a_break`].)
                     for check in ["fakelag", "autoblock"] {
                         assert_eq!(d.w.detections(d.who[0], check), 0, "{check}: an alert, {whose}");
                     }
@@ -113,12 +118,51 @@ fn people_are_not_suspected() {
     });
 }
 
+/// A connection breaks off when somebody is hit, again and again, and the push comes a second later: it was not cancelled. (Where a
+/// single push is seen after three hits, at the time that is usual for the last of them, nobody can tell.)
+#[test]
+fn pushes_that_come_after_a_break() {
+    let far = Net { way: 3, lost: 0.04, again: 7 };
+    for (net, most) in [(BREAKS, 2), (far, 0)] {
+        for game in GAMES {
+            for ways in [[PLAIN, PLAIN], [RESETS, PLAIN]] {
+                let said = fights(("velocity", "vertical"), game, net, Software::default(), ways, 0..4);
+                assert!(said.iter().filter(|x| x.1).count() <= most, "{game:?} {net:?} {ways:?}: {said:?}");
+            }
+        }
+    }
+}
+
+/// Who cancels pushes is found over the same connections, also if they jump at their opponent all the time: a jump is no push that came late.
+#[test]
+fn pushes_that_never_come() {
+    let cancels = |cancels: f64| Software { cancels, ..Software::default() };
+    is_found(("velocity", "vertical"), cancels(1.0), &[GOOD, USUAL, FAR, BAD, BREAKS], [PLAIN, PLAIN]);
+    is_found(("velocity", "vertical"), cancels(0.4), &[GOOD, USUAL, BAD, BREAKS], [PLAIN, PLAIN]);
+    let hopping: Vec<_> = [USUAL, BAD]
+        .map(|net| fights(("velocity", "horizontal"), Game::V1_8_9, net, cancels(1.0), [HOPS, PLAIN], 0..6))
+        .into_iter()
+        .flatten()
+        .collect();
+    assert!(hopping.iter().filter(|x| x.1).count() >= 9, "{hopping:?}");
+}
+
 #[test]
 fn pushes_that_are_cut_short() {
     for velocity in [(0.0, 1.0), (1.0, 0.0), (0.0, 0.0)] {
         let cut = Software { velocity: Some(velocity), ..Software::default() };
         is_found(("velocity", "cut"), cut, &[GOOD, USUAL, BAD], [PLAIN, PLAIN]);
         is_found(("velocity", "cut"), cut, &[GOOD], [RESETS, PLAIN]);
+    }
+}
+
+/// Half of every push is gone (Velocity with 50 %): that takes a while, but it adds up. In netherite as well.
+#[test]
+fn pushes_that_are_halved() {
+    let halved = Software { velocity: Some((0.5, 1.0)), ..Software::default() };
+    for (game, ways) in [(GAMES[0], PLAIN), (GAMES[1], PLAIN), (GAMES[1], NETHERITE)] {
+        let said = fights(("velocity", "cut"), game, GOOD, halved, [ways, PLAIN], 0..6);
+        assert!(said.iter().map(|x| x.0).sum::<i32>() >= 6, "{game:?} {ways:?}: {said:?}");
     }
 }
 
@@ -157,6 +201,20 @@ fn silences_one_after_the_other() {
     for game in GAMES {
         let said = fights(("fakelag", "silence"), game, USUAL, blinks, [PLAIN, FLEES], 0..6);
         assert!(said.iter().filter(|x| x.0 > 0).count() >= 5, "{game:?}: {said:?}");
+    }
+}
+
+/// When their connection is really gone for three seconds now and then, the pushes of the hits that landed meanwhile come after it.
+#[test]
+fn connections_that_are_gone_for_a_while() {
+    let gone = Software { cut_off: 60, ..Software::default() };
+    for game in GAMES {
+        for net in [GOOD, USUAL, BAD] {
+            for ways in [[PLAIN, PLAIN], [FLEES, PLAIN]] {
+                let honest = fights(("fakelag", "aware"), game, net, gone, ways, 0..6);
+                assert!(honest.iter().all(|x| x.0 == 0 && !x.1), "{game:?} {net:?} {ways:?}: {honest:?}");
+            }
+        }
     }
 }
 
@@ -280,6 +338,13 @@ fn survey() {
         ("velocity 1 0", of(|s| s.velocity = Some((1.0, 0.0)))),
         ("velocity 0 0", of(|s| s.velocity = Some((0.0, 0.0)))),
         ("velocity .5 1", of(|s| s.velocity = Some((0.5, 1.0)))),
+        ("takes 0 1", of(|s| s.takes = Some((0.0, 1.0)))),
+        ("takes .2 1", of(|s| s.takes = Some((0.2, 1.0)))),
+        ("takes 1 0", of(|s| s.takes = Some((1.0, 0.0)))),
+        ("takes .2 .2", of(|s| s.takes = Some((0.2, 0.2)))),
+        ("cancels all", of(|s| s.cancels = 1.0)),
+        ("cancels 70%", of(|s| s.cancels = 0.7)),
+        ("cancels 40%", of(|s| s.cancels = 0.4)),
         ("blocks", of(|s| s.blocks_in_time = true)),
     ];
     let game = if std::env::var("MODERN").is_ok() { Game::V26_4_1 } else { Game::V1_8_9 };
@@ -290,6 +355,7 @@ fn survey() {
         ("plain", [PLAIN, PLAIN]),
         ("resets", [Way { jump_resets: 0.7, blockhits: 0.3, blocks: 10.0, ..PLAIN }, PLAIN]),
         ("chases", [PLAIN, Way { flees: true, ..PLAIN }]),
+        ("netherit", [NETHERITE, PLAIN]),
     ];
     let only = std::env::var("ONLY").unwrap_or_default();
     let seeds: u32 = std::env::var("SEEDS").ok().and_then(|x| x.parse().ok()).unwrap_or(6);
@@ -354,7 +420,8 @@ fn why() {
         for seed in from..from + 12 {
             let hops = std::env::var("HOPS").is_ok();
             let game = if std::env::var("MODERN").is_ok() { Game::V26_4_1 } else { Game::V1_8_9 };
-            let way = Way { jump_resets: if seed % 2 == 0 { 0.0 } else { 0.7 }, hops, ..PLAIN };
+            let resists = std::env::var("RESISTS").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
+            let way = Way { jump_resets: if seed % 2 == 0 { 0.0 } else { 0.7 }, hops, resists, ..PLAIN };
             let other = Way { flees: seed % 3 == 0, ..PLAIN };
             let mut d = Duel::new(game, seed, [net, GOOD], GOOD, Software::default(), [way, other]);
             let mut c = d.w.engine.config().clone();

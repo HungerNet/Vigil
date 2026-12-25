@@ -32,8 +32,14 @@ struct Flight {
     peak: f64,
     walls: u8,
     judged: bool,
+    /// Newer than 1.8.9: whether that was looked at how soon they fell.
+    fell: bool,
     /// The way that leads away from who hit, where that is known.
     away: Option<Vec3>,
+    /// How they moved in the last step before the push (blocks a tick).
+    run: Vec3,
+    /// How far away their nearest opponent was in every tick of it (blocks).
+    opponent: Vec<f64>,
 }
 
 /// What was seen of the push of a hit, and the least that it must be.
@@ -54,13 +60,17 @@ struct Seen {
 #[derive(Default)]
 struct VelocityState {
     pending: Vec<Pending>,
-    /// Newer than 1.8.9: hits that moved them too little, as long as the push can still come.
+    /// Hits that moved them too little, as long as the push can still come. (The C++ engine did not wait for it.)
     held: VecDeque<(Pending, Seen)>,
     /// How long after a hit they were lifted, the last times (ticks).
     answers: VecDeque<Tick>,
     /// When that was last.
     lifted: Tick,
     flight: Option<Flight>,
+    /// Which of the last pushes that could be judged were cut short.
+    cuts: VecDeque<bool>,
+    /// Newer than 1.8.9: after which of them they fell sooner than any push lets somebody fall.
+    falls: VecDeque<bool>,
 }
 
 const UNKNOWN_PING_DELAY: i32 = 6;
@@ -71,19 +81,32 @@ const USUAL_RISE: f64 = 0.4;
 const USUAL_PUSH: f64 = 0.5;
 /// So long after a hit the push must have arrived (ticks): a connection of about half a second.
 const ARRIVES: Tick = 14;
-/// Newer than 1.8.9: so long a push can take to be seen on a bad connection, which holds back both ways (ticks).
+/// So long a push can take to be seen on a bad connection, which holds back both ways (ticks).
 const LATEST: Tick = 30;
 /// So many of the last pushes are remembered.
 const ANSWERS: usize = 9;
 /// A push that comes later than it should lifts them so far (blocks) and turns them so much (blocks a tick).
 const LATE_LIFT: f64 = 0.2;
 const LATE_TURN: f64 = 0.1;
+/// And it carries them away from whoever hit (blocks a tick), which a jump of somebody who runs at them does not.
+const LATE_AWAY: f64 = 0.1;
 /// So long after the first step up the server can still take somebody to be in the air who has landed, and then it does not lift them (ticks).
 const HOP: Tick = 8;
 /// Less than this nobody can tell (blocks).
 const LITTLE: f64 = 0.15;
 /// Positions come every second tick; behind a longer pause nobody knows what was left out.
 const PAUSE: Tick = 4;
+/// Nobody hits somebody who is farther away than this (blocks, from middle to middle, with what a connection adds).
+const OWN_HIT: f64 = 4.2;
+/// Who came less than this part of the way up fell back too early. (Several positions that come at once can hide the highest one.)
+const RISEN: f64 = 0.5;
+/// What a push that was cut short says in 1.8.9, of what it says in new versions, which tell exactly where everybody is.
+const ROUGHLY: f64 = 0.6;
+/// Of so many pushes, so many that were cut short are no accident.
+const PUSHES: usize = 12;
+const AGAIN: usize = 3;
+/// Newer than 1.8.9: who is lower than this below the lowest that is possible fell too soon (blocks).
+const TOO_LOW: f64 = 0.03;
 /// Who was slower than this (blocks a tick) when their positions stopped coming stood still from then on: that is why none came.
 const STANDS: f64 = 0.1;
 
@@ -199,16 +222,16 @@ impl CheckImpl for Velocity {
             "cut",
             "Push cut short",
             "The push began as usual and then stopped in the air, where no key can stop it.",
-            1.2,
+            2.0,
         );
         self.min_kept = r.float(
-            "minKept",
+            "minLeft",
             "Least that is left",
-            50.0,
-            range(10.0, 90.0, 5.0, 0, "%"),
+            85.0,
+            range(10.0, 95.0, 5.0, 0, "%"),
             "How much of a push must be left after its first moment, of the least that Minecraft leaves to somebody who steers against it and hits back.",
         );
-        r.preset(self.min_kept, 35.0, 50.0, 60.0);
+        r.preset(self.min_kept, 70.0, 85.0, 90.0);
     }
 
     fn on_hit_taken(
@@ -256,10 +279,11 @@ impl CheckImpl for Velocity {
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<VelocityState>(s);
         if self.newer {
-            self.fly(ctx, t, &mut st.flight, st.lifted);
+            self.fly(ctx, t, &mut st.flight, &mut st.cuts, &mut st.falls, st.lifted);
         }
         let now = ctx.tick();
-        if ctx.game() != Game::V1_8_9
+        let waits = self.newer || ctx.game() != Game::V1_8_9;
+        if waits
             && t.position_updated()
             && t.back(1).on_ground
             && t.cur().pos[1] - t.back(1).pos[1] > LATE_LIFT
@@ -273,7 +297,7 @@ impl CheckImpl for Velocity {
         }
         while st.held.front().is_some_and(|x| now - x.0.hit_tick >= LATEST) {
             let Some((p, seen)) = st.held.pop_front() else { break };
-            if !came_late(t, &p, &st.answers) {
+            if !came_late(ctx.game(), t, &p, &st.answers) {
                 self.accuse(ctx, t, &p, &seen);
             }
         }
@@ -290,10 +314,10 @@ impl CheckImpl for Velocity {
             }
             let p = st.pending.remove(i);
             let Some(seen) = self.evaluate(ctx, t, &p) else { continue };
-            if ctx.game() == Game::V1_8_9 {
-                self.accuse(ctx, t, &p, &seen);
-            } else {
+            if waits {
                 st.held.push_back((p, seen));
+            } else {
+                self.accuse(ctx, t, &p, &seen);
             }
         }
     }
@@ -333,7 +357,7 @@ fn after_a_hit(t: &PlayerTrack, k: i32) -> Option<Tick> {
 
 /// Whether the push of a hit was seen after all, later than it should. Where most pushes come just as long after a hit, one that comes as long
 /// after another hit is that one's.
-fn came_late(t: &PlayerTrack, p: &Pending, answers: &VecDeque<Tick>) -> bool {
+fn came_late(game: Game, t: &PlayerTrack, p: &Pending, answers: &VecDeque<Tick>) -> bool {
     let mut usual: Vec<Tick> = answers.iter().copied().collect();
     usual.sort_unstable();
     let middle = usual.get(usual.len() / 2).copied().unwrap_or(0);
@@ -350,13 +374,22 @@ fn came_late(t: &PlayerTrack, p: &Pending, answers: &VecDeque<Tick>) -> bool {
         t.tick_at(k) > p.hit_tick
             && way.y > LATE_LIFT
             && along(w[1]) - along(before) > LATE_TURN
+            && (game != Game::V1_8_9 || along(w[1]) > LATE_AWAY)
             && !(steady && anothers())
     })
 }
 
 impl Velocity {
     /// Follows somebody through the air after a hit: how the push begins is the server's doing, how it goes on is Minecraft's.
-    fn fly(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, flight: &mut Option<Flight>, lifted: Tick) {
+    fn fly(
+        &self,
+        ctx: &mut Ctx<'_>,
+        t: &PlayerTrack,
+        flight: &mut Option<Flight>,
+        cuts: &mut VecDeque<bool>,
+        falls: &mut VecDeque<bool>,
+        lifted: Tick,
+    ) {
         let now = ctx.tick();
         let here = pos(t.cur());
         if t.hurt_started() {
@@ -374,7 +407,10 @@ impl Velocity {
                 peak: 0.0,
                 walls: 0,
                 judged: false,
+                fell: false,
                 away: away(ctx, t),
+                run: Vec3::default(),
+                opponent: Vec::new(),
             });
         }
         let Some(f) = flight.as_mut() else { return };
@@ -393,6 +429,7 @@ impl Velocity {
             return;
         }
         f.walls |= t.cur().wall_mask;
+        f.opponent.push(ex.nearest_opponent);
         if !t.position_updated() {
             return;
         }
@@ -407,7 +444,13 @@ impl Velocity {
         let Some(first) = f.first else {
             if step.way.y > 0.2 && !t.cur().on_ground {
                 // (Newer than 1.8.9: who still comes nearer to whoever hit them has not been pushed yet.)
-                if now - f.hurt > ARRIVES || f.away.is_some_and(|away| step.way.dot(&away) < 0.0) {
+                // (What comes with the news of the hit was on its way before it: that was a jump.)
+                let jump = ctx.game() != Game::V1_8_9 && flight::is_jump(step.way.y);
+                if jump
+                    || now == f.hurt
+                    || now - f.hurt > ARRIVES
+                    || f.away.is_some_and(|away| step.way.dot(&away) < 0.0)
+                {
                     *flight = None;
                 } else {
                     // (Between the hit and the push they can have come to stand elsewhere.)
@@ -417,6 +460,8 @@ impl Velocity {
                     f.judged = step.ticks > flight::MOST && before_the_pause(t) > STANDS;
                     f.first = Some(step);
                 }
+            } else {
+                f.run = step.way.horizontal() * (1.0 / f64::from(step.ticks.max(1)));
             }
             return;
         };
@@ -428,23 +473,34 @@ impl Velocity {
         let limit = ctx.config().value(self.min_kept) / 100.0;
         if !f.judged && !t.cur().on_ground {
             f.judged = true;
-            let hits = (0..=step.ticks + 2).any(|k| t.back(k).swing_in_progress);
+            // (Whoever hits somebody slows down. For that somebody must be near enough, and their opponent has just been left behind.)
+            let swings = (0..=step.ticks + 2).any(|k| t.back(k).swing_in_progress);
+            let hits =
+                swings && f.opponent.iter().rev().take((first.ticks + step.ticks + 1) as usize).any(|&x| x <= OWN_HIT);
             let dir = first.way.horizontal();
             let oct = octant_of(dir.x, dir.z);
             let blocking = ((1u32 << oct) | (1u32 << ((oct + 1) & 7)) | (1u32 << ((oct + 7) & 7))) as u8;
-            if let Some(Kept { along: kept, anywhere, least }) = flight::kept(first, step, hits)
+            if let Some(Kept { along: kept, anywhere, least }) = flight::kept(first, step, hits, f.run)
                 && least >= LITTLE
             {
                 if ctx.debug_enabled() {
                     ctx.debug(t, fmt!("push of %.2f kept %.2f of at least %.2f", dir.horizontal_length(), kept, least));
                 }
                 // (Who goes on as far as that, but on another way, was not stopped: the first step held some way of their own.)
-                if kept < limit && anywhere < 1.0 && f.walls & blocking == 0 {
+                let cut = kept < limit && anywhere < 1.0 && f.walls & blocking == 0;
+                cuts.push_back(cut);
+                while cuts.len() > PUSHES {
+                    cuts.pop_front();
+                }
+                if cut {
+                    // (One push that is a little short can be a mistake of the connection. The same again soon is not.)
+                    let again = if cuts.iter().filter(|&&x| x).count() >= AGAIN { 1.0 } else { 0.5 };
+                    let sure = if ctx.game() == Game::V1_8_9 { ROUGHLY } else { 1.0 };
                     let left = step.way.dot(&dir) / dir.horizontal_length();
                     ctx.emit(
                         t,
                         self.i_cut,
-                        cpp::clamp(1.0 - kept, 0.5, 1.0) as f32,
+                        (cpp::clamp(1.0 - kept, again, 1.0) * sure) as f32,
                         fmt!("The push stopped after %.2f blocks", dir.horizontal_length()),
                         fmt!(
                             "A hit moved %s by %.2f blocks, and then by only %.2f more in the next %d ticks, in the air. Whoever steers against it with all their might is still carried on by at least %.2f.",
@@ -466,17 +522,27 @@ impl Velocity {
                 }
             }
         }
+        if ctx.game() != Game::V1_8_9 {
+            if !f.fell {
+                f.fell = true;
+                self.fell(ctx, t, first, step, falls);
+            }
+            if t.cur().on_ground {
+                *flight = None;
+            }
+            return;
+        }
         // Down again where they were: how high they came is settled.
         if t.cur().on_ground {
             let settled = here.y <= f.y0 + 0.02;
             if let Some(peak) = flight::peak(first.way.y)
                 && settled
-                && f.peak < peak * limit
+                && f.peak < peak * RISEN
             {
                 ctx.emit(
                     t,
                     self.i_cut,
-                    cpp::clamp(1.0 - f.peak / peak, 0.5, 1.0) as f32,
+                    (cpp::clamp(1.0 - f.peak / peak, 0.5, 1.0) * ROUGHLY) as f32,
                     fmt!("Fell back after rising %.2f blocks", f.peak),
                     fmt!(
                         "A hit lifted %s by %.2f blocks in its first moment. From there Minecraft carries everybody to at least %.2f; they came down again at %.2f, with nothing above them.",
@@ -486,7 +552,7 @@ impl Velocity {
                         f.peak
                     ),
                     vec![
-                        V::limited("Highest point", f.peak, "blocks", peak * limit),
+                        V::limited("Highest point", f.peak, "blocks", peak * RISEN),
                         V::expected("In Minecraft", peak, "blocks"),
                     ],
                     none(),
@@ -494,6 +560,56 @@ impl Velocity {
             }
             *flight = None;
         }
+    }
+
+    /// Whether somebody fell sooner after a push than any push lets them. One such step can hold a tick more than it seems to; but not most of them.
+    fn fell(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, first: Step, then: Step, falls: &mut VecDeque<bool>) {
+        if first.ticks > flight::MOST || then.ticks > flight::MOST {
+            return;
+        }
+        let Some(lowest) = flight::lowest(first, then.ticks) else { return };
+        let low = then.way.y < lowest - TOO_LOW;
+        falls.push_back(low);
+        while falls.len() > PUSHES {
+            falls.pop_front();
+        }
+        let (all, such) = (falls.len(), falls.iter().filter(|x| **x).count());
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!(
+                    "rose %.3f, then %.3f, at least %.3f: %d of %d",
+                    first.way.y,
+                    then.way.y,
+                    lowest,
+                    such as i32,
+                    all as i32
+                ),
+            );
+        }
+        if !low || such < AGAIN || such * 2 < all {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_cut,
+            ROUGHLY as f32,
+            fmt!("Fell too soon after rising %.2f blocks", first.way.y),
+            fmt!(
+                "A hit lifted %s by %.2f blocks, and in the next %d ticks they came down by %.2f. No push in Minecraft lets anybody fall so soon, also through netherite. It was so after %d of their last %d pushes.",
+                t.name(),
+                first.way.y,
+                then.ticks,
+                -then.way.y,
+                such as i32,
+                all as i32
+            ),
+            vec![
+                V::limited("Then", then.way.y, "blocks", lowest),
+                V::plain("After so many pushes", such as f64, ""),
+            ],
+            none(),
+        );
     }
 
     /// What a hit did to them, where that was too little.
