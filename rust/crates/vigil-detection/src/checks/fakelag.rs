@@ -1,6 +1,8 @@
 //! Movements that are held back and then come all at once, in fights and nowhere else.
 
-use super::latency::{Answers, Late, answer, chance_of, rushed};
+use super::latency::{
+    Answer, Answers, Late, answer, answer_in_air, chance_of, chance_of_both, chance_of_higher, in_the_air, rushed,
+};
 use super::memory::{LONG, Stretches, forget, remember};
 use super::prelude::*;
 use crate::combat;
@@ -32,6 +34,12 @@ const LATE: i32 = 3;
 /// So often a push comes late over any connection, and so often it seems to come at once over a slow one, at the least.
 const LATE_BY_CHANCE: f64 = 0.05;
 const QUICK_BY_CHANCE: f64 = 0.03;
+/// So often a push takes another time than usual over a connection that loses nothing.
+const ASTRAY_BY_CHANCE: f64 = 0.1;
+/// So many pushes on the ground and in the air are remembered and are needed of each, and so much later must those on the ground be (ticks).
+const OF_EACH: usize = 14;
+const ENOUGH: usize = 5;
+const LATER: f64 = 1.75;
 /// Hits and jumps ahead that are remembered (ticks on the watch, and hits), and how many jumps with a hit make a habit.
 const HITS: usize = 60;
 const WITH_HITS: i32 = 4;
@@ -69,6 +77,9 @@ struct FakeLagState {
     /// Hits on them whose push has not been looked for, with the way that leads away from who hit.
     taken: VecDeque<(Tick, Vec3)>,
     answers: Answers,
+    /// How long the pushes took that reached them on the ground, and in the air.
+    ground: VecDeque<i32>,
+    air: VecDeque<i32>,
     /// Their own hits, and whether they jumped ahead in the same moment; and every such jump near an opponent.
     given: VecDeque<(Tick, bool)>,
     rushes: VecDeque<Tick>,
@@ -113,6 +124,7 @@ impl FakeLagState {
 struct FakeLag {
     i_fights: i32,
     i_push: i32,
+    i_ground: i32,
     i_hits: i32,
     i_past: i32,
     i_silence: i32,
@@ -187,7 +199,13 @@ impl CheckImpl for FakeLag {
             "push",
             "Late pushes",
             "Some hits push them at once and others much later, while their own movements arrive without a pause.",
-            1.4,
+            1.8,
+        );
+        self.i_ground = r.indicator(
+            "ground",
+            "Pushed later on the ground",
+            "Hits on the ground push them clearly later than hits in the air. A connection knows nothing of the ground.",
+            2.0,
         );
         self.i_hits = r.indicator(
             "hits",
@@ -398,26 +416,37 @@ impl FakeLag {
                 break;
             }
             st.taken.pop_front();
+            let air = in_the_air(t, hit);
+            if air == Some(true) {
+                if let Some(late) = answer_in_air(t, hit, dir, until) {
+                    st.air.push_back(late);
+                    self.on_the_ground(ctx, t, st);
+                }
+            }
             let Some((late, steady)) = answer(t, hit, dir, until) else { continue };
+            // (Who stands still sends nothing, and the first step after that says little.)
+            if steady && air == Some(false) {
+                st.ground.push_back(late);
+                self.on_the_ground(ctx, t, st);
+            }
             let more = ctx.config().i(self.late);
             let paused = t.max_update_gap((now - hit) as i32) >= ctx.config().i(self.pause);
-            let found = st.answers.note(late, more, paused);
+            let found = st.answers.note(Answer { late, in_the_air: air == Some(true), paused }, more);
             if ctx.debug_enabled() {
                 ctx.debug(t, fmt!("a hit pushed them after %d ticks, steady: %d", late, i32::from(steady)));
             }
-            let Some(Late { times, quick, usual, such, all, paused }) = found else { continue };
-            if !steady || times < LATE || quick < LATE {
+            let Some(Late { times, quick, usual, apart, such, all, paused, astray }) = found else { continue };
+            if !steady || !apart || times < LATE || quick < LATE {
                 continue;
             }
             // A connection that loses something delays all that comes after it, and it does so in both directions: their own movements then pause
             // after hits about as often as the pushes come late. And over a slow one, where all of them are late, a few seem to be quick: a jump at
-            // the right moment does, and the late push of the hit before.
+            // the right moment does, and the late push of the hit before. But then the others take nearly the same time.
             let pauses = f64::from(paused) / f64::from(all);
-            let likely = chance_of(such, all, pauses.max(LATE_BY_CHANCE)).max(chance_of(
-                quick,
-                all,
-                (pauses / 4.0).max(QUICK_BY_CHANCE),
-            ));
+            let slow_line = chance_of(quick, all, (pauses / 4.0).max(QUICK_BY_CHANCE));
+            let uneven = chance_of(astray, all - quick, ASTRAY_BY_CHANCE + pauses);
+            let slow_line = slow_line.min(chance_of_both(slow_line, uneven));
+            let likely = chance_of(such, all, pauses.max(LATE_BY_CHANCE)).max(slow_line);
             if ctx.debug_enabled() {
                 ctx.debug(
                     t,
@@ -444,6 +473,64 @@ impl FakeLag {
                 ],
                 none(),
             );
+        }
+    }
+
+    /// Whether hits on the ground push them later than hits in the air. A connection knows nothing of the ground.
+    fn on_the_ground(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
+        for one in [&mut st.ground, &mut st.air] {
+            while one.len() > OF_EACH {
+                one.pop_front();
+            }
+        }
+        if st.ground.len() < ENOUGH || st.air.len() < ENOUGH {
+            return;
+        }
+        let middle = |all: &VecDeque<i32>| {
+            let mut sorted: Vec<i32> = all.iter().copied().collect();
+            sorted.sort_unstable();
+            f64::from(sorted[(sorted.len() - 1) / 2] + sorted[sorted.len() / 2]) / 2.0
+        };
+        let (ground, air) = (middle(&st.ground), middle(&st.air));
+        let likely = chance_of_higher(st.ground.make_contiguous(), st.air.make_contiguous());
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!(
+                    "pushed after %.1f ticks on the ground (%d), %.1f in the air (%d), chance %.5f",
+                    ground,
+                    st.ground.len() as i32,
+                    air,
+                    st.air.len() as i32,
+                    likely
+                ),
+            );
+        }
+        if ground - air < LATER || likely > ctx.config().value(self.chance) / 400.0 {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_ground,
+            cpp::clamp(0.6 + 0.1 * (ground - air), 0.8, 1.0) as f32,
+            fmt!("Pushed %.0f ms after hits on the ground, %.0f ms in the air", ground * 50.0, air * 50.0),
+            fmt!(
+                "Their last %d pushes on the ground came later than their last %d in the air. A connection delays both alike; software that holds pushes back does not.",
+                st.ground.len() as i32,
+                st.air.len() as i32
+            ),
+            vec![
+                V::limited("On the ground", ground * 50.0, "ms", (air + LATER) * 50.0),
+                V::plain("In the air", air * 50.0, "ms"),
+                V::plain("Likely by chance", likely * 100.0, "%"),
+            ],
+            none(),
+        );
+        // The next time goes by other hits.
+        for one in [&mut st.ground, &mut st.air] {
+            while one.len() > ENOUGH - 2 {
+                one.pop_front();
+            }
         }
     }
 

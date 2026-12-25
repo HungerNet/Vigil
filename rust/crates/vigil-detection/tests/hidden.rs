@@ -6,12 +6,13 @@ mod common;
 use common::duel::{Duel, GOOD, Net, PLAIN, Software, Way};
 use vigil_detection::rules::Game;
 
-const ALL: [(&str, &str); 10] = [
+const ALL: [(&str, &str); 11] = [
     ("velocity", "cut"),
     ("velocity", "vertical"),
     ("velocity", "horizontal"),
     ("fakelag", "fights"),
     ("fakelag", "push"),
+    ("fakelag", "ground"),
     ("fakelag", "hits"),
     ("fakelag", "past"),
     ("fakelag", "silence"),
