@@ -10,12 +10,16 @@ use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_testgen::sim::{Sim, setup_local, v3};
 
 /// What somebody does while nothing arrives.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Way {
     /// Around Vigil's own player, whom they can hit.
     Around,
     /// Straight on, there and back.
     Along,
+    /// Hardly from the spot, but looking around.
+    Fidgets,
+    /// Only turns now and then.
+    Turns,
     Stands,
 }
 
@@ -28,6 +32,7 @@ enum Others {
     PauseToo,
 }
 
+#[derive(Clone, Copy)]
 struct Scene {
     game: Game,
     way: Way,
@@ -65,11 +70,15 @@ impl Scene {
                 let to = match self.way {
                     Way::Around => v3(2.6 * (way / 2.6).cos(), 64.0, 2.6 * (way / 2.6).sin()),
                     Way::Along => v3((way % 80.0 - 40.0).abs() - 20.0, 64.0, 12.0),
-                    Way::Stands => v3(2.6, 64.0, 0.0),
+                    Way::Fidgets => v3(2.6 + 0.3 * f64::from(lived % 3), 64.0, 0.0),
+                    Way::Turns | Way::Stands => v3(2.6, 64.0, 0.0),
                 };
                 w[who].set_pos(to);
                 if self.way == Way::Around {
                     w.look_at(who, me);
+                }
+                if matches!(self.way, Way::Fidgets | Way::Turns) {
+                    w[who].f.yaw += 9.0;
                 }
                 if self.hits && t - hit >= 11 {
                     hit = t;
@@ -109,6 +118,36 @@ fn silence_after_silence() {
 }
 
 #[test]
+fn regular_silences() {
+    for game in GAMES {
+        // Hardly from the spot and without a hit: every two seconds, and every 8 to 10 ticks.
+        let spot = Scene::new(game, Way::Fidgets);
+        let (long, short) = (|t: i32| t % 43 == 0, |t: i32| [0, 8, 17, 25].contains(&(t % 35)));
+        assert!(spot.play(long).0 >= 2, "{game:?}: long ones");
+        assert!(spot.play(short).0 >= 3, "{game:?}: short ones");
+        // Who only turns, or only hits, with each of them.
+        for way in [Way::Turns, Way::Stands] {
+            for hits in [false, true] {
+                let honest = Scene { hits, ..Scene::new(game, way) };
+                if way == Way::Stands || !hits {
+                    assert_eq!((honest.play(long), honest.play(short)), ((0, 0), (0, 0)), "{game:?}, hits {hits}");
+                }
+            }
+        }
+        // Vigil's own connection, chunks as networks for phones have them, and breaks that are now shorter and now longer.
+        for others in [Others::Nobody, Others::PauseToo] {
+            assert_eq!(Scene { others, ..spot }.play(short), (0, 0), "{game:?}: nothing came from anybody");
+        }
+        for way in [Way::Fidgets, Way::Around] {
+            let scene = Scene::new(game, way);
+            assert_eq!(scene.play(|t| t % 6 == 0), (0, 0), "{game:?}: 300 ms");
+            assert_eq!(scene.play(|t| [0, 6, 13].contains(&(t % 19))), (0, 0), "{game:?}: 320 ms");
+            assert_eq!(scene.play(|t| [0, 6, 20, 28, 45, 52, 63].contains(&(t % 74))), (0, 0), "{game:?}: breaks");
+        }
+    }
+}
+
+#[test]
 fn honest_silences() {
     for game in GAMES {
         for way in [Way::Around, Way::Along] {
@@ -131,7 +170,10 @@ fn honest_silences() {
         for way in [Way::Around, Way::Along] {
             for picture in [12, 15, 20, 40] {
                 let slow = Scene { makes_up: 10, ..Scene::new(game, way) };
-                assert_eq!(slow.play(|t| t % picture == 0), (0, 0), "{game:?}: a picture in {picture} ticks");
+                // (A minute in which all pictures are equally late is suspicious, but no alert.)
+                assert_eq!(slow.play(|t| t % picture == 0).1, 0, "{game:?}: a picture in {picture} ticks");
+                let late = |t: i32| [0, 1, 3, 4].contains(&(t % (6 * picture) / picture)) && t % picture == 0;
+                assert_eq!(slow.play(late), (0, 0), "{game:?}: a picture in {picture} ticks, or later");
             }
         }
         // It was the server, or this computer's own connection.
