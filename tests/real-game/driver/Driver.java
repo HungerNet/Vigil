@@ -416,8 +416,10 @@ public final class Driver {
                             swing = air[0] % 4 == 2 && air[0] < 12;
                         }
                         case "edges" -> {
+                            // Back and forth: whoever goes away is not seen any more after some thirty blocks.
                             pitch = 80;
-                            key("down", true);
+                            key("down", tick / 100 % 2 == 0);
+                            key("up", tick / 100 % 2 != 0);
                             key("sneak", tick % 8 < 2);
                             swing = tick % 8 == 1;
                         }

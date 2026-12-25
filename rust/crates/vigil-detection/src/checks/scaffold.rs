@@ -280,8 +280,8 @@ impl CheckImpl for FlatScaffold {
 // ── LegitScaff (automated edge sneaking) ─────────────────────────────────────────────────────
 
 /// Where the sneaking begins, from the edge of the block on (blocks): right when the middle of the player has left it, as far as others see it,
-/// up to where they would fall.
-const AT_THE_EDGE: std::ops::RangeInclusive<f64> = 0.13..=0.32;
+/// up to where they would fall. (At the least it is 0.147: they slide on. 1.8.9 rounds that down to four steps of 32.)
+const AT_THE_EDGE: std::ops::RangeInclusive<f64> = 0.12..=0.32;
 /// So many of these are looked at together, so many may be elsewhere, and so many must be new.
 const EDGES: usize = 16;
 const ELSEWHERE: usize = 1;
