@@ -49,7 +49,7 @@ game calls them anyway (`game/hookless.rs`), for its mod with Forge:
 | Fast Buy | `VigilOldShopScreen`, instead of the shop's chest |
 
 A screen of the game's is replaced only if it is just that one, never one of another mod's. On Windows nothing changes: there Vigil has its hooks.
-On macOS 1.8.9 goes the same way, since 1.0-dev.54. Nobody has tried it there.
+On macOS 1.8.9 goes the same way, since 1.0-dev.54; tried on GitHub's Macs only (X6).
 
 ## What it does not give
 
@@ -147,11 +147,60 @@ game threw away, and stops with the game (26.4.1 with Fabric and NeoForge, 26.4 
 
 * Their graphics card is a virtual one, and with it the game's own interface is torn as well as Vigil's. With a driver that needs no card (Mesa's lavapipe, from
   Homebrew) both are whole: the menu, the search, chests, the hotbar. So the tearing is that card's.
-* 1.21.11 does not start there: it asks for OpenGL, and that card has none. 26.1.2 knows no Vulkan either.
+* 1.21.11 and 26.1.2 want OpenGL, and that card has none. With Apple's own OpenGL that needs no card (`tests/real-game/mac-opengl.m`) they start, and so does 1.8.9.
 * Typed text and Enter got lost in 4 of 5 games there. That was the test, not Vigil: it happened in the game without Vigil too. The way the test typed brought Finder to the
   front. It now presses the keys' own numbers and says when another program is in front (`tests/real-game/mac.py`).
 * The first click in a chest got lost after the search had been typed into. That was the test too, and happened without Vigil as well: macOS took the letters for
   shortcuts with Fn, and Fn+C opened its Control Centre, which swallowed the next Escape and the next click. The keys now say that nothing else is held.
 * In the games before that, both slowed down to 7 to 10 frames a second after about 8 minutes, and bots were missed. In the one that passed they did not. It had the new
   keys, and macOS's saving of timers was turned off as well; which of the two helped is not known.
-* A real graphics card of Apple's, and an Intel Mac, have not shown anything yet: the one game on an Intel Mac ended while it opened its window. A person with a Mac has to look.
+* No Mac with a real graphics card has shown anything yet. A person with a Mac has to look.
+
+**Every kind of Mac that GitHub gives for nothing, 2026-12-25.** No others are free: the "large" ones cost money, and macOS 14 is gone.
+
+| Label | macOS | Processor |
+|---|---|---|
+| `macos-26`, `macos-latest` | 26.7 | Apple M1, virtual |
+| `macos-15` | 15.8 | Apple M1, virtual |
+| `xcode-27` | 27.0 | Apple M1, virtual |
+| `macos-26-intel` | 26.7 | Intel |
+| `macos-15-intel` | 15.8 | Intel |
+
+Whole games, drawn without a graphics card. Every game with the released code of 1.0-dev.54 and of 1.0-dev.55 is counted (84 to 86 things to be right; 20 in 1.8.9):
+
+| Game | 1.0-dev.54 | 1.0-dev.55 |
+|---|---|---|
+| 1.8.9 Fabric | right (d) | - |
+| 1.8.9 Forge | right (e) | - |
+| 1.21.11 Fabric | right (a) | - |
+| 1.21.11 Forge | KillAura (c) | right (b) |
+| 1.21.11 NeoForge | right (b) | - |
+| 26.1.2 Fabric | right (e) | - |
+| 26.1.2 Forge | - | right (a) |
+| 26.1.2 NeoForge | edges, lag (d); right (d) | - |
+| 26.2 Fabric | - | right (b) |
+| 26.2 Forge | right (e); right (e) | - |
+| 26.2 NeoForge | lag (d); lag (d) | lag (a); right (a) |
+| 26.3 Fabric | edges (d); right (d) | - |
+| 26.3 Forge | key (e); right (e) | - |
+| 26.3 NeoForge | - | right (a) |
+| 26.4 Fabric | mace (d); edges, mace, stun slam (d) | right (a) |
+| 26.4 Forge | - | right (b) |
+| 26.4 NeoForge | key, mace (e); edges (e) | lag (b); right (a) |
+| 26.4.1 Fabric | right (c) | - |
+| 26.4.1 Forge | right (b) | - |
+| 26.4.1 NeoForge | right (a) | - |
+
+(a) `macos-26`, (b) `macos-15`, (c) `xcode-27`, (d) `macos-26-intel`, (e) `macos-15-intel`. A dash: not played.
+
+* **The Intel Macs are too slow** for some of the checks: 2 to 9 pictures a second when the game begins. "edges", "mace" and "stun slam" are bots that were not noticed, "key" is the menu's key that
+  went by between two pictures. On Apple silicon none of these happened in these games.
+* **"lag"**: FakeLag did not notice the bot that holds its steps back in fights. That is not slowness: it happened with 29 pictures a second and no tick left out too. The bot is held back
+  one to four times in each of five short fights, and with few of them that is not enough to tell it from chance.
+* **"KillAura"**: an honest player with a very bad connection was suspected (74 %, "Hit Dev1 while aiming 50° away"), with 29 pictures a second. It did not come again in the one game with 1.0-dev.55.
+* **1.8.9 with Fabric on macOS 27**: in the first game, with a build on the way to 1.0-dev.54, the window stayed grey from beginning to end, while Vigil and the game went on. In the second one with Vigil and in two
+  without it everything was drawn. Why is not known.
+* From 26.2 on the game tries Vulkan first. On GitHub's Intel Macs that ends the whole game before it has a window (`abort()` in the virtual card's Metal), without Vigil too.
+* The first key that a program gets there can be lost: macOS then loads what it needs for text, and the key is up again before the game has looked. The test presses F13 first.
+* Two faults of Vigil's were found this way and corrected in 1.0-dev.54, for Linux too: copying and pasting in the menu did nothing in any version, and in 1.8.9 Vigil's questions to the internet were not answered.
+* With two pixels a point ("Retina", a virtual display) the menu and the clicks in it and in the shop are in the right places (1.21.11 with Fabric, 26.3 with Forge).
