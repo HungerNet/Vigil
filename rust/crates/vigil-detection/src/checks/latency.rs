@@ -132,10 +132,10 @@ const RUN: f64 = 0.42;
 const PUSHED: f64 = 0.8;
 const FAR: f64 = 8.0;
 
-/// How long the last hits took to be answered, and whether each came while they were in the air.
+/// How long the last hits took to be answered, whether each came while they were in the air, and whether the push can only be its own.
 #[derive(Debug, Default)]
 pub struct Answers {
-    last: VecDeque<(i32, bool)>,
+    last: VecDeque<(i32, bool, bool)>,
 }
 
 /// One answer that was late.
@@ -145,6 +145,8 @@ pub struct Late {
     pub times: i32,
     /// How many were quick, and how long those take.
     pub quick: i32,
+    /// How many of the quick ones cannot have been the push of the hit before.
+    pub own: i32,
     pub usual: i32,
     /// Whether hardly any were neither quick nor late. Software holds a push back or it does not; a connection that comes and goes takes every
     /// time in between as well.
@@ -153,6 +155,8 @@ pub struct Late {
 
 /// So many answers are remembered.
 const ANSWERS: usize = 24;
+/// So many that came with the hit itself are no jumps at the right moment any more.
+const AT_ONCE: usize = 2;
 /// An uneven connection makes the slower answers the rarer ones, so that at least every second slow one is only a little late. So unlikely must
 /// it be that so few were.
 const BY_CHANCE: f64 = 0.03;
@@ -171,21 +175,27 @@ impl Answers {
     }
 
     /// Notes one that was late by `more` ticks or was not.
-    pub fn note(&mut self, late: i32, in_the_air: bool, more: i32) -> Option<Late> {
-        self.last.push_back((late, in_the_air));
+    pub fn note(&mut self, late: i32, in_the_air: bool, own: bool, more: i32) -> Option<Late> {
+        self.last.push_back((late, in_the_air, own));
         while self.last.len() > ANSWERS {
             self.last.pop_front();
         }
+        // A push is on its way for a tick at the least. What comes with a hit answers the one before it, on a connection so slow that nobody can
+        // tell which push is whose.
+        if self.last.iter().filter(|x| x.0 <= 0).count() >= AT_ONCE {
+            return None;
+        }
         // (One quick answer can be a jump at the right moment.)
         let usual = *self.sorted().get(2)?;
-        let (mut times, mut quick, mut slow, mut between, mut anew) = (0, 0, 0, 0, true);
-        for &(x, in_the_air) in &self.last {
+        let (mut times, mut quick, mut its_own, mut slow, mut between, mut anew) = (0, 0, 0, 0, 0, true);
+        for &(x, in_the_air, own) in &self.last {
             if x >= usual + more {
                 times += i32::from(anew);
                 slow += i32::from(!in_the_air);
                 anew = false;
             } else if x <= usual + 1 {
                 quick += 1;
+                its_own += i32::from(own);
                 anew = true;
             } else {
                 // (In the air software holds a push back too, but not for as long.)
@@ -195,6 +205,7 @@ impl Answers {
         (late >= usual + more).then_some(Late {
             times,
             quick,
+            own: its_own,
             usual,
             apart: chance_of(slow, slow + between, 0.5) <= BY_CHANCE,
         })
@@ -239,4 +250,27 @@ pub fn chance_of(n: i32, all: i32, p: f64) -> f64 {
         one *= p / (1.0 - p) * f64::from(all - k) / f64::from(k + 1);
     }
     (1.0 - fewer).max(0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is said of the last of these answers, all on the ground and surely those of their own hits.
+    fn last_of(late: &[i32]) -> Option<Late> {
+        let mut answers = Answers::default();
+        late.iter().map(|&late| answers.note(late, false, true, 4)).last().flatten()
+    }
+
+    #[test]
+    fn late_answers() {
+        // Software holds back every second push.
+        let held = last_of(&[1, 7, 1, 7, 1, 7, 1, 7, 1, 7, 1, 7]).unwrap();
+        assert_eq!(held, Late { times: 6, quick: 6, own: 6, usual: 1, apart: true });
+        // One came with the hit itself: a jump. Two did: the pushes of the hits before, on a slow connection.
+        assert!(last_of(&[0, 7, 1, 7, 1, 7, 1, 7, 1, 7, 1, 7]).is_some());
+        assert_eq!(last_of(&[0, 7, 1, 7, 1, 7, 0, 7, 1, 7, 1, 7]), None);
+        // A connection that comes and goes takes every time in between as well.
+        assert!(!last_of(&[1, 7, 2, 4, 1, 3, 1, 7, 4, 1, 5, 7]).unwrap().apart);
+    }
 }

@@ -43,7 +43,11 @@ const TOGETHER: usize = 3;
 const STRICTER: f64 = 20.0;
 /// So long after a hit its push is looked for, and so many late ones make a habit.
 const ANSWERED: Tick = 14;
+/// So long a connection must have been even (ticks).
+const LATELY: Tick = 200;
 const LATE: i32 = 3;
+/// So many quick ones must be surely those of their own hits. (One can be a jump at the right moment.)
+const ITS_OWN: i32 = 2;
 /// So many pushes on the ground and in the air are remembered and are needed of each, and so much later must those on the ground be (ticks).
 const OF_EACH: usize = 14;
 const ENOUGH: usize = 5;
@@ -102,6 +106,8 @@ struct FakeLagState {
     fights: VecDeque<Fight>,
     /// Hits on them whose push has not been looked for, with the way that leads away from who hit.
     taken: VecDeque<(Tick, Vec3)>,
+    /// The last hit whose push was not seen before the next one came.
+    owed: Option<Tick>,
     answers: Answers,
     /// How long the pushes took that reached them on the ground, and in the air.
     ground: VecDeque<i32>,
@@ -522,6 +528,7 @@ impl FakeLag {
         let ex = ctx.exemptions(t);
         if ex.stall || ex.teleport || ex.riding || ex.dead || ex.liquid || ex.web || ex.climbing || ex.fresh {
             st.taken.clear();
+            st.owed = None;
             return;
         }
         let now = ctx.tick();
@@ -539,19 +546,28 @@ impl FakeLag {
                     self.on_the_ground(ctx, t, st);
                 }
             }
-            let Some((late, steady)) = answer(t, hit, dir, until) else { continue };
+            // A push that comes soon after this hit can be that of the one before, if that was not seen to push them.
+            let owed = st.owed.take().filter(|&before| hit - before <= ANSWERED);
+            let Some((late, steady)) = answer(t, hit, dir, until) else {
+                st.owed = Some(hit);
+                continue;
+            };
             // (Who stands still sends nothing, and the first step after that says little.)
             if steady && air == Some(false) {
                 st.ground.push_back(late);
                 self.on_the_ground(ctx, t, st);
             }
             let more = ctx.config().i(self.late);
-            let found = st.answers.note(late, air == Some(true), more);
+            let found = st.answers.note(late, air == Some(true), owed.is_none(), more);
             if ctx.debug_enabled() {
                 ctx.debug(t, fmt!("a hit pushed them after %d ticks, steady: %d", late, i32::from(steady)));
             }
-            let Some(Late { times: slow, quick, usual, apart }) = found else { continue };
-            if !steady || !apart || slow < LATE || quick < LATE {
+            let Some(Late { times: slow, quick, own, usual, apart }) = found else { continue };
+            // As late as that is after the next hit, if there is one, and then it looks like a quick answer to that.
+            let mixed_up = late >= mc::HURT_TIME_MAX && own < ITS_OWN;
+            // A connection that held up anything else lately does it to a push as well.
+            let uneven = t.held_up(now - LATELY, now);
+            if uneven || mixed_up || !steady || !apart || slow < LATE || quick < LATE {
                 continue;
             }
             ctx.emit(

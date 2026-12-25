@@ -1123,6 +1123,10 @@ fn stun_slam() {
 
 /// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.
 fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
+    breaks_in(6, turned, block)
+}
+
+fn breaks_in(ticks: i32, turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
     observer(&mut w);
@@ -1133,10 +1137,10 @@ fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame))
     for n in 0..4 {
         for t in 0..40 {
             // Two blocks ahead (south) on the ground: 40 degrees below the eyes.
-            let mut mining = Mining { at: [0, 64, 2], stage: (t * 10 / 6).min(9) as u8, enclosed: false };
+            let mut mining = Mining { at: [0, 64, 2], stage: (t * 10 / ticks).min(9) as u8, enclosed: false };
             (w[who].f.yaw, w[who].f.pitch) = (turned, 35.0);
             block(n, t, &mut mining, &mut w[who].f);
-            let mining = (t < 6).then_some(mining);
+            let mining = (t < ticks).then_some(mining);
             w.engine.set_bodies(vec![(2, Body { mining, ..body::of_1_8_9(&w[who].f) })]);
             w.frame();
         }
@@ -1161,6 +1165,15 @@ fn nuker() {
     assert_eq!(breaks(0.0, &|_, _, m, _| m.enclosed = true), [0, 4], "it looks at what it breaks, and nobody could");
     // One that stays as it is says nothing: somebody went away from it, and the game still shows it.
     assert_eq!(breaks(180.0, &|_, _, m, _| m.stage = 4), [0, 0]);
+    // The server was told of the end too early and goes on alone, from the beginning, while they turn away or are far away.
+    let again = |t: i32| if t < 16 { t / 4 } else { (t - 16).min(9) } as u8;
+    let alone = |_: i32, t: i32, m: &mut Mining, f: &mut PlayerFrame| {
+        (m.stage, f.yaw) = (again(t), if t < 8 { 0.0 } else { 180.0 });
+    };
+    assert_eq!(breaks_in(30, 180.0, &alone), [0, 0]);
+    assert_eq!(breaks(180.0, &|_, _, m, _| m.at[2] = 20), [0, 0], "out of everybody's reach");
+    // Software that begins anew does not look at it either.
+    assert_eq!(breaks_in(30, 180.0, &|_, t, m, _| m.stage = again(t)), [8, 0]);
 }
 
 /// Somebody hits another every two seconds and is `height(tick since the hit)` above the ground around it; a third player stands or hops beside
