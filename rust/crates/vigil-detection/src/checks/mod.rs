@@ -17,6 +17,8 @@ pub mod nuker;
 pub mod reach;
 pub mod safewalk;
 pub mod scaffold;
+pub mod shieldbreaker;
+mod silence;
 pub mod speed;
 pub mod velocity;
 
@@ -33,6 +35,7 @@ pub fn create_modern_checks() -> Vec<Check> {
         fakelag::make(),
         crystalaura::make(),
         safewalk::make(),
+        shieldbreaker::make(),
     ]
 }
 

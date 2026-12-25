@@ -116,7 +116,7 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 | Criticals (**since 1.0-dev.53**, for newer versions, on trial) | critical hits without having jumped or fallen; only where nobody else near the victim did | Low |
 | Breaking beds through blocks (**Nuker, since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
 | Blink, FakeLag (**since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the position stands still and then jumps, always in fights and never elsewhere; long silences one right after another | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
-| KnockbackDelay (**since 1.0-dev.55**, part of FakeLag) | the push after a hit always begins late, or together with the next hit | Medium |
+| KnockbackDelay (**since 1.0-dev.55**, part of FakeLag) | some pushes begin late and others at once, or hits on the ground push later than hits in the air | Medium |
 | Velocity, the push cut short (**since 1.0-dev.55**, part of Velocity) | the push begins as it should and is gone a moment later, hit after hit | Medium |
 | AutoBlock, the block raised just in time (**since 1.0-dev.55**, part of AutoBlock) | the sword goes up right before the hit arrives, and down after it, every time | Medium |
 | SafeWalk (**since 1.0-dev.55**) | walks to the very edge and stops there without sneaking, again and again | Medium |
@@ -128,6 +128,9 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 Tried in a world of our own on 2026-12-24 against a cheat client that hides itself, and left out, because honest players look the same: a push that is
 made only a little smaller (a fifth or less), a delayed push of one that is not hit again soon, hits less than a quarter of a second into the past, a single
 held-back moment, and a sword that is blocked with a key by hand. A check for these would accuse the wrong people.
+
+Since 1.21.11 also: software that charges and sets off a respawn anchor, and software that hits an end crystal as soon as it is there. Their keys come at the
+same times as those of a practised hand: the glowstone is in the hand for 2 to 4 ticks with software and for 2 to 5 by hand.
 
 ## 6. No text is cut off
 

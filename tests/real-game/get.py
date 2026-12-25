@@ -151,7 +151,9 @@ def others(names: list[str], loader: str, version: str, to: Path) -> list[Path]:
 
 def runtime(component: str, to: Path) -> tuple[list, Path]:
     """The files of Mojang's Java for this system, and its program."""
-    about = json.loads(read(RUNTIMES))[JAVAS][component][0]
+    there = json.loads(read(RUNTIMES))
+    # (There is no Java 8 for Apple silicon: such a Mac runs the one for Intel, as with Mojang's launcher.)
+    about = (there[JAVAS][component] or there["mac-os"][component])[0]
     listed = read(about["manifest"]["url"])
     if sha1(listed) != about["manifest"]["sha1"]:
         raise SystemExit("the list of Java's files is not the one its publisher describes")
@@ -162,6 +164,13 @@ def runtime(component: str, to: Path) -> tuple[list, Path]:
         if not (home / name).resolve().is_relative_to(home):
             raise SystemExit(f"{name} would be written outside of {home}")
     return [(f["url"], home / name, f["sha1"]) for name, f in raw.items()], home / JAVA
+
+
+def may_run(java: Path) -> None:
+    """The programs of the Java that `runtime` brought."""
+    for program in java.parent.parent.glob("**/*"):
+        if program.parent.name == "bin" or program.name in ("jexec", "jspawnhelper"):
+            program.chmod(0o755)
 
 
 def main() -> None:
@@ -210,9 +219,7 @@ def main() -> None:
     with concurrent.futures.ThreadPoolExecutor(12) as pool:
         size = sum(pool.map(lambda j: fetch(*j), first + jobs + brings))
     if java:
-        for program in java.parent.parent.glob("**/*"):
-            if program.parent.name == "bin" or program.name in ("jexec", "jspawnhelper"):
-                program.chmod(0o755)
+        may_run(java)
     print(f"{len(first) + len(jobs) + len(brings)} files, {size / 1e6:.1f} MB downloaded")
     jars, own_start = [p for _, p, _ in first + jobs if p.suffix == ".jar"], {}
     installs = args.neoforge or args.forge

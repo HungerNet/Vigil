@@ -25,12 +25,13 @@ fn with_a_java(f: impl FnOnce(&dyn Jni)) {
     }
 }
 
+/// In Java's folder; Java 8, which Minecraft 1.8.9 runs on, has it at the second place.
 #[cfg(windows)]
-const LIBRARY: &str = "bin/server/jvm.dll";
+const LIBRARIES: [&str; 2] = ["bin/server/jvm.dll", "jre/bin/server/jvm.dll"];
 #[cfg(target_os = "linux")]
-const LIBRARY: &str = "lib/server/libjvm.so";
+const LIBRARIES: [&str; 2] = ["lib/server/libjvm.so", "jre/lib/amd64/server/libjvm.so"];
 #[cfg(target_os = "macos")]
-const LIBRARY: &str = "lib/server/libjvm.dylib";
+const LIBRARIES: [&str; 2] = ["lib/server/libjvm.dylib", "jre/lib/server/libjvm.dylib"];
 
 #[cfg(windows)]
 fn create_of(library: &Path) -> *const c_void {
@@ -76,7 +77,8 @@ struct InitArgs {
 fn start_java() -> Option<usize> {
     let home = std::env::var_os("JAVA_HOME").filter(|h| !h.is_empty())?;
     let start = move || {
-        let create = create_of(&Path::new(&home).join(LIBRARY));
+        let library = LIBRARIES.map(|l| Path::new(&home).join(l)).into_iter().find(|l| l.is_file());
+        let create = library.map_or(std::ptr::null(), |l| create_of(&l));
         assert!(!create.is_null(), "no Java in {}", Path::new(&home).display());
         // SAFETY: `JNI_CreateJavaVM(JavaVM**, void**, void*)`, as `jni.h` has it.
         let create: unsafe extern "system" fn(*mut usize, *mut usize, *const InitArgs) -> i32 =
@@ -177,7 +179,8 @@ fn a_server_that_is_not_there_is_a_failure_in_javas_words() {
 #[test]
 fn java_takes_the_sounds() {
     with_a_java(|env| {
-        assert!(play(env, b"no sound").unwrap_err().contains("UnsupportedAudioFile"));
+        let why = play(env, &[b'x'; 4096]).unwrap_err(); // (With less, Java 8 only says that the file ends.)
+        assert!(why.contains("UnsupportedAudioFile"), "{why}");
         let wav = synthesize_sound(Sound::Saved, 0.0);
         match play(env, &wav) {
             Ok(clip) => silence(env, clip),
