@@ -389,6 +389,8 @@ impl Engine {
         for &id in &all {
             let t = self.tracked.get_mut(&id).expect("tracked");
             Self::compute_exemptions(t, tick, &self.config, &self.p, self.stall_until);
+            // (1.8.9 has nothing that throws anybody like that.)
+            t.ex.thrown = self.rules.game != Game::V1_8_9 && tick - t.track.last_throw_tick() <= 20;
             Self::update_relay_floor(&mut self.relay_floor, &t.track);
         }
         let nearest: Vec<f64> = all

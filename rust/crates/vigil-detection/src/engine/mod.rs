@@ -16,7 +16,7 @@ mod people;
 
 use crate::body::Body;
 use crate::check::{Check, Exemptions};
-use crate::checks::{create_all_checks, create_modern_checks};
+use crate::checks::{create_all_checks, create_modern_checks, create_newer_checks};
 use crate::clock::Clock;
 use crate::combat::{CombatEvent, CombatResolver};
 use crate::config::{ConfigRead, NO_PARAM, ParamId, SchemaBuilder, WarnFn, range};
@@ -163,26 +163,34 @@ impl Default for Engine {
 }
 
 impl Engine {
-    /// `Engine()` + `initialize()`: creates the checks, declares every parameter, starts on the
-    /// schema's defaults.
+    /// Creates the checks, declares every parameter, starts on the
+    /// schema's defaults. With the first engine's checks only, whose results are kept to compare with; what is played has
+    /// [`Engine::of`].
     pub fn new() -> Engine {
-        Self::of(Game::V1_8_9)
+        Self::with(create_all_checks(false))
     }
 
-    /// The engine whose declaration (the bytes of its schema's document) this is: 1.8.9's or that of the newer versions.
+    /// The engine whose declaration (the bytes of its schema's document) this is.
     pub fn declared_as(document: &[u8]) -> Option<Engine> {
-        [Game::V1_8_9, Game::V1_21_11].into_iter().map(Self::of).find(|e| e.schema().to_json() == document)
+        let all = std::iter::once_with(Self::new).chain([Game::V1_8_9, Game::V1_21_11].into_iter().map(Self::of));
+        all.into_iter().find(|e| e.schema().to_json() == document)
     }
 
     /// With the checks that this version of Minecraft has: 1.8.9's, and from 1.21.11 on those for what has come since. (How they judge is
     /// told by [`Engine::set_rules`].)
     pub fn of(game: Game) -> Engine {
-        let mut schema = SchemaBuilder::default();
-        let p = register_global_params(&mut schema);
-        let mut checks = create_all_checks();
+        let mut checks = create_all_checks(true);
         if game != Game::V1_8_9 {
             checks.extend(create_modern_checks());
+        } else {
+            checks.extend(create_newer_checks());
         }
+        Self::with(checks)
+    }
+
+    fn with(mut checks: Vec<Check>) -> Engine {
+        let mut schema = SchemaBuilder::default();
+        let p = register_global_params(&mut schema);
         for (i, c) in checks.iter_mut().enumerate() {
             c.base.index = i as i32;
             c.register_all(&mut schema);
@@ -435,6 +443,14 @@ impl Engine {
         self.stall_until
     }
 
+    /// What a check remembers of an entity.
+    #[cfg(test)]
+    pub(crate) fn remembered<S: Any>(&self, entity_id: i32, check: &str) -> &S {
+        let k = self.checks.iter().position(|c| c.base.id == check).expect("a check of this engine");
+        self.tracked.get(&entity_id).expect("an entity that is tracked").states[k]
+            .downcast_ref()
+            .expect("its own state")
+    }
     pub fn track(&self, entity_id: i32) -> Option<&PlayerTrack> {
         self.tracked.get(&entity_id).map(|t| &t.track)
     }

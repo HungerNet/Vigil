@@ -1363,7 +1363,7 @@ mod tests {
     #[rustfmt::skip]
     const NOT_THE_GAMES: &[&str] = &[
         "addShutdownHook", "currentThread", "fromString", "get", "getAllStackTraces", "getClass", "getClassLoader", "getContextClassLoader", "getRuntime",
-        "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString",
+        "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString", "values",
         // authlib's GameProfile
         "getId", "getProperties",
         "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilShopScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",

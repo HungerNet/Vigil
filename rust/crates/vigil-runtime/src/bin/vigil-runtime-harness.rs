@@ -212,6 +212,8 @@ fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
     };
     let mut plans = PlanReader::new(input);
     let mut probe = vigil_runtime::host::EngineHost::new();
+    // The sessions' settings are those of the engine that they are compared with.
+    probe.set_careful(false);
     probe.initialize();
     let schema = probe.schema().clone();
     let dir = work.join("host");

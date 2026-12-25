@@ -87,6 +87,9 @@ impl Game {
                 Standing::Trial("How often honest connections pause in fights is not measured well enough yet.")
             }
             "crystalaura" => Standing::Trial("How honest players fight with end crystals is not measured yet."),
+            "shieldbreaker" => {
+                Standing::Trial("How fast honest players change to the axe and back is not measured well enough yet.")
+            }
             "nuker" => Standing::Trial("Where honest players look while they break a block is not measured yet."),
             "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
@@ -94,7 +97,9 @@ impl Game {
             "killaura" => Standing::Trial("Turning and hitting work as in 1.8.9, but are not confirmed here yet."),
             "noslow" => Standing::Trial("Each item has a slowdown of its own here."),
             "reach" => Standing::Trial("Each weapon has a reach of its own here."),
-            "keepy" | "flatscaff" | "legitscaff" => Standing::Trial("There are new ways to build a bridge here."),
+            "keepy" | "flatscaff" | "legitscaff" | "safewalk" => {
+                Standing::Trial("There are new ways to build a bridge here.")
+            }
             "speed" | "bhop" => Standing::Trial("There are new ways to be fast here."),
             "velocity" => Standing::Trial("Knockback has new rules here."),
             _ => Standing::Trial("Its limits are not confirmed in this version yet."),

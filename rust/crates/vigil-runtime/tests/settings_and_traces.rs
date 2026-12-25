@@ -6,6 +6,9 @@ mod common;
 
 use common::{Dir, golden, repo, serial};
 use std::path::Path;
+use vigil_detection::config::ParamView;
+use vigil_detection::engine::Engine;
+use vigil_detection::rules::Game;
 use vigil_formats::config::{EngineConfig, ParamType, Schema};
 use vigil_formats::json;
 use vigil_formats::trace::{TraceHeader, WorldFrame, frame_line};
@@ -91,10 +94,24 @@ fn run_golden(frames: &[WorldFrame], config: Option<&EngineConfig>) -> Vec<u8> {
 
 // ── The declaration in the registry ──────────────────────────────────────────────────────────
 
-/// The registry's defaults are the engine's, and its warnings ask the engine's predicates.
+/// The registry's defaults are the engine's, and its warnings ask the engine's predicates: those of the engine that is played, and through the
+/// library those of the first one.
 #[test]
 fn the_registry_declares_the_engines_defaults() {
-    let (host, mut s) = host_and_registry();
+    let played = Engine::of(Game::V1_8_9);
+    let warns = |n: usize, value: f64| played.warn_predicates()[n].is_some_and(|f| f(ParamView { value }));
+    let (host, s) = host_and_registry();
+    declares_the_defaults(&host, s, &warns);
+    let mut first = EngineHost::new();
+    first.set_careful(false);
+    first.initialize();
+    let mut s = Settings::new(b"test");
+    register_engine_settings(&mut s, first.schema());
+    declares_the_defaults(&first, s, &rust_warns);
+    assert!(first.schema().params.len() < host.schema().params.len());
+}
+
+fn declares_the_defaults(host: &EngineHost, mut s: Settings, warns: &dyn Fn(usize, f64) -> bool) {
     let schema = host.schema();
     assert!((0..schema.params.len()).all(|i| schema.find(&schema.params[i].key) == Some(i)), "each key once");
     assert_eq!(s.all().len(), schema.params.len());
@@ -107,7 +124,7 @@ fn the_registry_declares_the_engines_defaults() {
         for v in [s.get(i).value, p.min, p.max, 0.0, 1.0] {
             s.set(i, v);
             let value = s.get(i).value;
-            assert_eq!(s.warning_active(i), rust_warns(n, value), "{} at {value}", s.get(i).key);
+            assert_eq!(s.warning_active(i), warns(n, value), "{} at {value}", s.get(i).key);
             shown += usize::from(s.warning_active(i));
         }
     }

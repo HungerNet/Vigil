@@ -370,7 +370,7 @@ impl EngineHost {
 
     /// `initialize`: the declaration for the version that [`EngineHost::set_rules`] named, or none (with the reason logged).
     pub fn initialize(&mut self) {
-        match engine_declaration(self.rules.game) {
+        match engine_declaration(self.rules.game, !self.careful || !crate::replay::newer_checks()) {
             Ok(schema) => {
                 self.schema = schema;
                 self.declaration = "rust".into();

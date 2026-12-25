@@ -9,7 +9,8 @@
 //!   vigil-app-preview … --core V            with modern OpenGL of version V (32 for 3.2), in a context that has only that
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
 //!   vigil-app-preview … --game G            as in that game, and not as a preview: "inject lunar none 1.8.9", "mod vanilla fabric 26.4.1"
-//!   vigil-app-preview … --rules R           with the checks and the combat of a newer version: "26.4.1 modern", "1.21.11 1.8"
+//!   vigil-app-preview … --rules R           with the checks and the combat of a version as it is played: "26.4.1 modern", "1.21.11 1.8",
+//!                                           "1.8.9 1.8" (without it: the checks that the C++ engine had)
 //!   vigil-app-preview --declarations out.txt
 //!
 //! Exit codes: 0 written or closed, 1 an output error, 2 usage, 77 no OpenGL framebuffer objects (CTest skips).
@@ -1044,8 +1045,8 @@ pub fn main() -> ExitCode {
     log::write(b"runtime", b"window procedure hooked");
     let mut rules = Rules::default();
     if let Some((game, combat)) = o.rules.split_once(' ') {
-        let Some(game) = Game::of_version(game.as_bytes()).filter(|g| *g != Game::V1_8_9) else {
-            eprintln!("--rules needs a newer version than 1.8.9 that Vigil knows");
+        let Some(game) = Game::of_version(game.as_bytes()) else {
+            eprintln!("--rules needs a version that Vigil knows");
             return ExitCode::from(2);
         };
         rules = Rules {

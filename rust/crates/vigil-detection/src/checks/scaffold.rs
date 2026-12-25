@@ -3,7 +3,7 @@
 use super::prelude::*;
 use crate::types::speed_multiplier;
 
-fn placement_swing(t: &PlayerTrack, min_pitch: f64) -> bool {
+pub fn placement_swing(t: &PlayerTrack, min_pitch: f64) -> bool {
     let f = t.cur();
     t.swing_started() && mc::is_block_item(f.held_item) && f64::from(f.pitch) >= min_pitch
 }
@@ -279,21 +279,47 @@ impl CheckImpl for FlatScaffold {
 
 // ── LegitScaff (automated edge sneaking) ─────────────────────────────────────────────────────
 
+/// Where the sneaking begins, from the edge of the block on (blocks): right when the middle of the player has left it, as far as others see it,
+/// up to where they would fall. (At the least it is 0.147: they slide on. 1.8.9 rounds that down to four steps of 32.)
+const AT_THE_EDGE: std::ops::RangeInclusive<f64> = 0.12..=0.32;
+/// So many of these are looked at together, so many may be elsewhere, and so many must be new.
+const EDGES: usize = 16;
+const ELSEWHERE: usize = 1;
+const NEW_EDGES: i32 = 8;
+/// All of them in a strip as narrow as this (blocks): software measures where it is, and only its clock and the connection blur that. (Vape v4
+/// stays within 0.12; people are spread over half a block.)
+const STRIP: f64 = 0.13;
+
 struct EagleState {
     sneak_start: Tick,
     taps: VecDeque<Tick>,
     durations: VecDeque<i32>,
     last_placement: Tick,
+    /// Where the sneaking that goes on began, and where it did the last times.
+    began: Option<f64>,
+    edges: VecDeque<f64>,
+    new_edges: i32,
 }
 
 impl Default for EagleState {
     fn default() -> Self {
-        EagleState { sneak_start: -1, taps: VecDeque::new(), durations: VecDeque::new(), last_placement: -10000 }
+        EagleState {
+            sneak_start: -1,
+            taps: VecDeque::new(),
+            durations: VecDeque::new(),
+            last_placement: -10000,
+            began: None,
+            edges: VecDeque::new(),
+            new_edges: 0,
+        }
     }
 }
 
 #[derive(Debug, Default)]
 struct LegitScaff {
+    /// What the C++ engine did not look at.
+    newer: bool,
+    i_edge: i32,
     i_taps: i32,
     taps: ParamId,
     max_tap: ParamId,
@@ -301,7 +327,19 @@ struct LegitScaff {
     pitch: ParamId,
 }
 
-pub fn make_legit() -> Check {
+/// How far behind the edge of a block somebody is who goes straight along one axis; `None`: they do not.
+pub fn past_edge(t: &PlayerTrack, back: i32) -> Option<f64> {
+    if !t.has(back) {
+        return None;
+    }
+    let way = pos(t.cur()) - pos(t.back(back));
+    let (along, across, at) =
+        if way.x.abs() > way.z.abs() { (way.x, way.z, t.cur().pos[0]) } else { (way.z, way.x, t.cur().pos[2]) };
+    let straight = along.abs() > 0.2 && across.abs() < 0.35 * along.abs();
+    straight.then(|| (at * along.signum()).rem_euclid(1.0))
+}
+
+pub fn make_legit(newer: bool) -> Check {
     let mut b = CheckBase::new(
         "legitscaff",
         "LegitScaff",
@@ -312,7 +350,7 @@ pub fn make_legit() -> Check {
     b.def_alert = 75.0;
     b.def_half_life = 40.0;
     b.def_min_evidence = 3;
-    Check::new(b, Box::new(LegitScaff::default()))
+    Check::new(b, Box::new(LegitScaff { newer, ..LegitScaff::default() }))
 }
 
 impl CheckImpl for LegitScaff {
@@ -358,6 +396,14 @@ impl CheckImpl for LegitScaff {
             "Detection",
             true,
         );
+        if self.newer {
+            self.i_edge = r.indicator(
+                "edge",
+                "Always right at the edge",
+                "Sneaks in the very moment in which they leave the block, never a little early, block after block.",
+                1.5,
+            );
+        }
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
@@ -380,6 +426,9 @@ impl CheckImpl for LegitScaff {
 
         if f.sneaking && !p.sneaking {
             st.sneak_start = now;
+        }
+        if self.newer {
+            self.edges(ctx, t, st);
         }
         if !f.sneaking && p.sneaking && st.sneak_start >= 0 {
             let dur = (now - st.sneak_start) as i32;
@@ -446,5 +495,57 @@ impl CheckImpl for LegitScaff {
             st.taps.clear();
             st.durations.clear();
         }
+    }
+}
+
+impl LegitScaff {
+    /// Looks where the sneaking begins. Hands begin too early now and then, for who begins too late falls down.
+    fn edges(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut EagleState) {
+        let (f, now) = (t.cur(), ctx.tick());
+        if f.sneaking && !t.back(1).sneaking {
+            let bridging =
+                f.on_ground && mc::is_block_item(f.held_item) && f64::from(f.pitch) >= ctx.config().value(self.pitch);
+            st.began = if bridging { past_edge(t, 6) } else { None };
+        }
+        if f.sneaking || !t.back(1).sneaking {
+            return;
+        }
+        let Some(began) = st.began.take() else { return };
+        if now - st.last_placement > 6 {
+            return;
+        }
+        st.edges.push_back(began);
+        st.new_edges += 1;
+        while st.edges.len() > EDGES {
+            st.edges.pop_front();
+        }
+        let elsewhere = st.edges.iter().filter(|x| !AT_THE_EDGE.contains(x)).count();
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!("sneaked %.2f past the edge, %d of %d elsewhere", began, elsewhere as i32, st.edges.len() as i32),
+            );
+        }
+        if st.edges.len() < EDGES || st.new_edges < NEW_EDGES || elsewhere > ELSEWHERE {
+            return;
+        }
+        st.new_edges = 0;
+        let (first, last) = st.edges.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+        let severity = if last - first <= STRIP { 1.0 } else { 0.43 };
+        ctx.emit(
+            t,
+            self.i_edge,
+            if elsewhere == 0 { severity } else { 0.32 },
+            fmt!("Sneaked right at the edge of %d of %d blocks", (EDGES - elsewhere) as i32, EDGES as i32),
+            text(
+                "Each time it began just after they had left the block and just before they would have fallen, which is less than a tenth of a second. People who bridge begin too early every few blocks.",
+            ),
+            vec![
+                V::plain("Right at the edge", (EDGES - elsewhere) as f64, "blocks"),
+                V::plain("Of the last", EDGES as f64, "blocks"),
+                V::plain("All within", last - first, "blocks"),
+            ],
+            none(),
+        );
     }
 }

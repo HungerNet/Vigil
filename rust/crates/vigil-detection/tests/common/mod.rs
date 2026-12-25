@@ -11,6 +11,7 @@
 //! * [`TempFile`] / [`temp_dir`] — files under `%TEMP%` removed afterwards.
 #![allow(dead_code, unused_macros)]
 
+pub mod duel;
 pub mod scenarios;
 pub mod sim;
 

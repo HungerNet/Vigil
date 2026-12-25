@@ -8,12 +8,18 @@ pub mod bhop;
 pub mod criticals;
 pub mod crystalaura;
 pub mod fakelag;
+mod flight;
 pub mod fly;
 pub mod killaura;
+mod latency;
+mod memory;
 pub mod noslow;
 pub mod nuker;
 pub mod reach;
+pub mod safewalk;
 pub mod scaffold;
+pub mod shieldbreaker;
+mod silence;
 pub mod speed;
 pub mod velocity;
 
@@ -29,23 +35,30 @@ pub fn create_modern_checks() -> Vec<Check> {
         criticals::make(),
         fakelag::make(),
         crystalaura::make(),
+        safewalk::make(),
+        shieldbreaker::make(),
     ]
 }
 
-/// `createAllChecks` (checks/registry.cpp): every check, in display order.
-pub fn create_all_checks() -> Vec<Check> {
+/// Those that came after the C++ engine, for 1.8.9 as well; behind the others.
+pub fn create_newer_checks() -> Vec<Check> {
+    vec![fakelag::make(), nuker::make(), safewalk::make()]
+}
+
+/// `createAllChecks` (checks/registry.cpp): every check, in display order; `newer`: with what they learned since the C++ engine.
+pub fn create_all_checks(newer: bool) -> Vec<Check> {
     vec![
         killaura::make(),
         reach::make(),
         autoclicker::make(),
-        velocity::make(),
-        autoblock::make(),
+        velocity::make(newer),
+        autoblock::make(newer),
         speed::make(),
         bhop::make(),
         noslow::make(),
         scaffold::make_keep_y(),
         scaffold::make_flat(),
-        scaffold::make_legit(),
+        scaffold::make_legit(newer),
     ]
 }
 

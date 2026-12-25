@@ -819,6 +819,11 @@ fn autototem() {
     assert_eq!(totems(&[6, 9, 7, 14, 8, 6], 0, 1.0, true), 0);
     assert_eq!(totems(&[7, 1, 9, 6, 2, 8], 0, 1.0, true), 0);
     assert_eq!(totems(&[9, 8, 10, 9, 8, 9], 140, 1.0, true), 0);
+    // Slow enough for a person, but always after the same time.
+    let alike = [12, 12, 12, 15, 12, 12, 17, 12, 12, 17, 12, 12, 12, 12];
+    assert!(totems(&alike, 100, 1.0, true) >= 3);
+    assert_eq!(totems(&[12, 15, 11, 14, 12, 18, 13, 12, 16, 11, 12, 14, 13, 12], 100, 1.0, true), 0);
+    assert_eq!(totems(&[12, 12, 13, 12, 14, 12], 100, 1.0, true), 0, "too few of them");
     // A totem that is only put away and taken again saved nobody.
     assert_eq!(totems(&[1; 6], 0, 1.0, false), 0, "not hurt");
     assert_eq!(totems(&[1; 6], 0, 18.0, true), 0, "in good health");
@@ -958,6 +963,117 @@ fn automace() {
     assert_eq!(maces(&[None; 6], modern, 2), 0);
 }
 
+/// Somebody has a wind charge in the hand and changes to these for so many ticks each, one after the other, swinging as they do.
+fn hands(each: &[&[(i32, i64)]], swings: bool, back_to: i32) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Swapper"));
+    for weapons in each {
+        let show = |w: &mut World, held: i32, ticks: i64, swing: bool| {
+            for _ in 0..ticks {
+                w[who].f.held_item = held;
+                w[who].f.swing_in_progress = swing;
+                w.frame();
+            }
+        };
+        show(&mut w, 332, 20, false);
+        for (weapon, ticks) in *weapons {
+            show(&mut w, *weapon, *ticks, swings);
+        }
+        show(&mut w, back_to, 5, false);
+    }
+    w.indicator_count(who, "automace", "hands")
+}
+
+/// Bounces across the world with a mace or wind charges: up at `up` blocks a tick and forward at `ahead`, every so many ticks.
+fn thrown_about(up: f64, ahead: f64, every: i32) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bouncer"));
+    let (mut x, mut y, mut vy) = (0.0, 64.0, 0.0);
+    for t in 0..900 {
+        if y <= 64.0 && t % every == 0 {
+            vy = up;
+        }
+        y = f64::max(64.0, y + vy);
+        let ground = y <= 64.0;
+        vy = if ground { 0.0 } else { (vy - 0.08) * 0.98 };
+        x = (x + if ground { 0.0 } else { ahead }) % 40.0;
+        w[who].set_pos(v3(x, y, 6.0));
+        w[who].f.on_ground = ground;
+        w.frame();
+    }
+    w.evidence(who, "speed") + w.evidence(who, "bhop")
+}
+
+#[test]
+fn a_wind_charge_is_neither_speed_nor_bhop() {
+    assert_eq!(thrown_about(1.2, 0.6, 30), 0);
+    assert!(thrown_about(0.42, 0.6, 12) > 3, "with a jump it is");
+}
+
+#[test]
+fn weapons_that_are_back_at_once() {
+    use body::{AXE, MACE, SPEAR};
+    // As Vape v4 does it: a spear for one tick, a mace for three, an axe for one and then the mace.
+    let software: &[&[(i32, i64)]] =
+        &[&[(SPEAR, 1)], &[(SPEAR, 1)], &[(MACE, 3)], &[(SPEAR, 1)], &[(AXE, 1), (MACE, 3)]];
+    let long: Vec<_> = software.iter().copied().cycle().take(30).collect();
+    assert!(hands(&long, true, 332) >= 5);
+    assert_eq!(hands(software, true, 332), 0, "too few to say anything");
+    // As a practiced player does it (measured): five to twelve ticks, now and then two or three.
+    let person: Vec<Vec<(i32, i64)>> = [7, 8, 5, 8, 3, 7, 10, 2, 6, 8, 5, 12, 7, 2, 9]
+        .iter()
+        .flat_map(|n| [vec![(MACE, *n)], vec![(SPEAR, n + 2)]])
+        .collect();
+    let person: Vec<&[(i32, i64)]> = person.iter().map(Vec::as_slice).cycle().take(120).collect();
+    assert_eq!(hands(&person, true, 332), 0);
+    // Scrolled past, without a hit; or another thing is in the hand afterwards; or it was only an axe, with which people fight as well.
+    assert_eq!(hands(&long, false, 332), 0);
+    assert_eq!(hands(&long, true, 276), 0);
+    assert_eq!(hands(&[&[(AXE, 1)][..]; 30], true, 332), 0);
+}
+
+/// Somebody with a sword takes another's shield down with an axe, which is in the hand from the tick before on, for so many ticks.
+fn shields(held: &[i32], back: i32, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let (who, other) = (w.add(Sim::new(2, "Breaker")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    w[other].f.yaw = 180.0;
+    for held in held {
+        for t in -60..50 {
+            let (mut a, mut b) = (w[who].f.clone(), w[other].f.clone());
+            a.held_item = match t {
+                _ if t < -1 => 276,
+                _ if t < held - 1 => body::AXE,
+                _ => back,
+            };
+            b.blocking = t < 0;
+            shape(t, &mut a, &mut b);
+            (w[who].f, w[other].f) = (a, b);
+            w.frame();
+        }
+    }
+    w.evidence(who, "shieldbreaker")
+}
+
+#[test]
+fn an_axe_only_for_the_shield() {
+    let same = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
+    // Vape v4: two ticks, every time.
+    assert_eq!(shields(&[2; 12], 276, &same), 3);
+    // A quick hand (played with the times of one): seldom under four.
+    assert_eq!(shields(&[7, 5, 5, 4, 6, 5, 4, 5, 3, 5, 4, 5, 2, 4, 3, 6], 276, &same), 0);
+    // No shield was up, or it was not against them; or a mace followed, which is AutoMace.
+    assert_eq!(shields(&[2; 12], 276, &|_, _, b| b.blocking = false), 0);
+    assert_eq!(shields(&[2; 12], 276, &|_, _, b| b.yaw = 0.0), 0);
+    assert_eq!(shields(&[2; 12], body::MACE, &same), 0);
+}
+
 /// Somebody takes another's shield down with an axe and hurts them with a mace so many ticks later, each time as `after` says. The game says
 /// nothing of that hit; the victim's health falls. `shape` changes what is seen: the ticks since the shield went down, attacker, victim.
 fn stun_slams(after: &[i32], sees_one_in: i64, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
@@ -994,7 +1110,7 @@ fn stun_slam() {
     assert_eq!(stun_slams(&[3, 0, 4, 2, 1, 5], 1, &nothing), 0);
     // The shield did not stand between them, or was only being raised.
     assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.yaw = 0.0), 0, "they looked away");
-    assert_eq!(stun_slams(&[0; 6], 1, &|since, _, b| b.blocking &= since > -4), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|since, _, b| b.blocking &= since > -2), 0);
     assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.pos[2] = 9.0), 0, "far away");
     // Somebody else's axe, or somebody else's blow; or nobody was hurt; or the server hides everybody's health.
     assert_eq!(stun_slams(&[0; 6], 1, &|_, a, _| a.held_item = body::MACE), 0);
@@ -1007,6 +1123,10 @@ fn stun_slam() {
 
 /// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.
 fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
+    breaks_in(6, turned, block)
+}
+
+fn breaks_in(ticks: i32, turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::OneEight });
     observer(&mut w);
@@ -1017,10 +1137,10 @@ fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame))
     for n in 0..4 {
         for t in 0..40 {
             // Two blocks ahead (south) on the ground: 40 degrees below the eyes.
-            let mut mining = Mining { at: [0, 64, 2], stage: (t * 10 / 6).min(9) as u8, enclosed: false };
+            let mut mining = Mining { at: [0, 64, 2], stage: (t * 10 / ticks).min(9) as u8, enclosed: false };
             (w[who].f.yaw, w[who].f.pitch) = (turned, 35.0);
             block(n, t, &mut mining, &mut w[who].f);
-            let mining = (t < 6).then_some(mining);
+            let mining = (t < ticks).then_some(mining);
             w.engine.set_bodies(vec![(2, Body { mining, ..body::of_1_8_9(&w[who].f) })]);
             w.frame();
         }
@@ -1045,6 +1165,15 @@ fn nuker() {
     assert_eq!(breaks(0.0, &|_, _, m, _| m.enclosed = true), [0, 4], "it looks at what it breaks, and nobody could");
     // One that stays as it is says nothing: somebody went away from it, and the game still shows it.
     assert_eq!(breaks(180.0, &|_, _, m, _| m.stage = 4), [0, 0]);
+    // The server was told of the end too early and goes on alone, from the beginning, while they turn away or are far away.
+    let again = |t: i32| if t < 16 { t / 4 } else { (t - 16).min(9) } as u8;
+    let alone = |_: i32, t: i32, m: &mut Mining, f: &mut PlayerFrame| {
+        (m.stage, f.yaw) = (again(t), if t < 8 { 0.0 } else { 180.0 });
+    };
+    assert_eq!(breaks_in(30, 180.0, &alone), [0, 0]);
+    assert_eq!(breaks(180.0, &|_, _, m, _| m.at[2] = 20), [0, 0], "out of everybody's reach");
+    // Software that begins anew does not look at it either.
+    assert_eq!(breaks_in(30, 180.0, &|_, t, m, _| m.stage = again(t)), [8, 0]);
 }
 
 /// Somebody hits another every two seconds and is `height(tick since the hit)` above the ground around it; a third player stands or hops beside
@@ -1224,9 +1353,25 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
     let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
     assert_eq!(old.len(), 11);
+    // Those that came later are behind them in 1.8.9 as well.
+    let played = ids(&Engine::of(Game::V1_8_9));
+    assert_eq!((&played[..11], &played[11..]), (&old[..], &["fakelag", "nuker", "safewalk"][..]));
     assert_eq!(
         (&new[..11], &new[11..]),
-        (&old[..], &["autototem", "fly", "automace", "nuker", "criticals", "fakelag", "crystalaura"][..])
+        (
+            &old[..],
+            &[
+                "autototem",
+                "fly",
+                "automace",
+                "nuker",
+                "criticals",
+                "fakelag",
+                "crystalaura",
+                "safewalk",
+                "shieldbreaker"
+            ][..]
+        )
     );
 }
 
