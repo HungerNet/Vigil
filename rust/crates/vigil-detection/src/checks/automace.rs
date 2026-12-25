@@ -163,7 +163,7 @@ impl CheckImpl for AutoMace {
         );
         self.i_hands = r.indicator(
             "hands",
-            "Weapon back at once, every time",
+            "Swaps back at once",
             "A mace or a spear is taken, hits, and what was in the hand before is back within a moment, again and again.",
             2.0,
         );

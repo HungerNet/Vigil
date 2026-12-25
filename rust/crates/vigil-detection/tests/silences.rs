@@ -1,4 +1,4 @@
-//! Software that holds back everything its owner sends leaves one silence after the other (FakeLag, "Silence after silence"). Connections that break
+//! Software that holds back everything its owner sends leaves one silence after the other (FakeLag, "Freezes again and again"). Connections that break
 //! and computers that hang do not.
 
 mod common;
