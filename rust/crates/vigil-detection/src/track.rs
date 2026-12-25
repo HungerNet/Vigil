@@ -160,6 +160,14 @@ fn empty_frame() -> &'static PlayerFrame {
     EMPTY.get_or_init(PlayerFrame::default)
 }
 
+/// Somebody can catch up so many ticks at once whom their connection held back, and it is looked for in so many ticks before (`leads`).
+const CATCH_UP: f64 = 10.0;
+const FELL_BEHIND: Tick = 60;
+/// Positions come every second tick, or a tick later; after a longer silence (ticks) with a way in it (blocks a tick) a connection held them up.
+/// Who stood still and was pushed then comes less far.
+const HELD_UP: Tick = 4;
+const MEANWHILE: f64 = 0.12;
+
 impl PlayerTrack {
     pub fn entity_id(&self) -> i32 {
         self.entity_id
@@ -284,6 +292,54 @@ impl PlayerTrack {
         let windows = window..=if self.careful { window + 4 } else { window };
         (self.ground_ticks >= *windows.end())
             .then(|| windows.map(|w| self.horizontal_speed_fresh(w)).fold(f64::INFINITY, f64::min))
+    }
+
+    /// Newer than 1.8.9: how many ticks somebody is ahead of the fastest that anybody can go, at the end of each way that began in the last
+    /// `most` ticks; with how long that way took, the shortest first. `limit` is how fast that is (blocks a tick) between two positions, the
+    /// older one first. What a connection does is not counted: one leap in the way, and what they fell behind before it.
+    pub fn leads(&self, most: Tick, limit: impl Fn(&PlayerFrame, &PlayerFrame) -> f64) -> Vec<(Tick, f64)> {
+        let (mut leads, mut k, mut ahead, mut leap) = (Vec::new(), 0, 0.0, 0.0f64);
+        let arrived = |k: i32| self.update_tick_at(k);
+        while let Some(before) = (k + 1..self.size()).find(|&b| arrived(b) != arrived(k)) {
+            let (from, to) = (self.back(before), self.back(k));
+            let gained =
+                (pos(to) - pos(from)).horizontal_length() / limit(from, to) - (arrived(k) - arrived(before)) as f64;
+            (ahead, leap, k) = (ahead + gained, leap.max(gained), before);
+            let took = arrived(0) - arrived(k);
+            if took > most + FELL_BEHIND {
+                break;
+            }
+            leads.push((took, ahead - leap));
+        }
+        let without = |i: usize| {
+            let (took, ahead) = leads[i];
+            let before = leads[i..].iter().take_while(|x| x.0 <= took + FELL_BEHIND).map(|x| x.1);
+            (took, before.fold(f64::INFINITY, f64::min).max(ahead - CATCH_UP))
+        };
+        (0..leads.len()).map(without).take_while(|x| x.0 <= most).collect()
+    }
+
+    /// How far they came since all of this has been so, but for what is unusual about the greatest step, and in how many ticks.
+    pub fn way_while(&self, so: impl Fn(&PlayerFrame) -> bool) -> (f64, Tick) {
+        let since = (0..self.size()).take_while(|&k| so(self.back(k))).last().unwrap_or(0);
+        let mut steps: Vec<f64> =
+            (0..since).map(|k| (pos(self.back(k)) - pos(self.back(k + 1))).horizontal_length()).collect();
+        steps.sort_by(f64::total_cmp);
+        if let [.., usual, last] = &mut steps[..] {
+            *last = *usual;
+        }
+        (steps.iter().sum(), self.tick_at(0) - self.tick_at(since))
+    }
+
+    /// Newer than 1.8.9: whether something arrived from tick `from` to tick `to` that the connection had held up. What they did meanwhile came
+    /// at once, and of the things that were changed twice in that time only the last is seen.
+    pub fn held_up(&self, from: Tick, to: Tick) -> bool {
+        (0..self.size() - 1).take_while(|&k| self.tick_at(k) >= from).any(|k| {
+            let (at, last) = (self.update_tick_at(k), self.update_tick_at(k + 1));
+            at <= to
+                && at - last >= HELD_UP
+                && (pos(self.back(k)) - pos(self.back(k + 1))).horizontal_length() > MEANWHILE * (at - last) as f64
+        })
     }
 
     pub fn velocity_fresh(&self, k: i32, span: i32) -> Vec3 {

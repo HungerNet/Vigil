@@ -31,8 +31,10 @@ addresses lead nowhere.
 | `get.py` | Downloads the game and its Java from Mojang (and Fabric's loader, or NeoForge or Forge with its own installer), each file checked against its publisher's SHA-1 |
 | `play.py` | The script, and what must come of it |
 | `driver/Driver.java` | Runs inside each client and follows orders: presses keys, moves the mouse, plays the bots |
+| `driver/Relay.java` | Stands between the second client and the server, and makes its connection a bad one |
 | `driver/Names.java` | Calls the game by Mojang's names, whatever names it has |
-| `windows.py` | Windows, pictures of them, and the memory limit |
+| `windows.py`, `linux.py`, `mac.py` | Windows, pictures of them, and the memory limit |
+| `mac-opengl.m` | OpenGL for a Mac without a graphics card |
 
 Leave the computer alone while it runs, and compile nothing: the clients and their server share it, and a step that comes late looks like
 a longer one to the checks. The answer to each order says how many of its ticks a client left out, because it could not keep up.
@@ -49,6 +51,11 @@ handles; the second game, without Vigil, shows what the game itself does. From t
 Vulkan without a graphics card (26.4 and later; 26.2 and 26.3 have Vulkan, but no such switch): `preferredGraphicsBackend:"vulkan"` in the game's options, a software driver such as Mesa's lavapipe
 (`VK_DRIVER_FILES`), and `JAVA_TOOL_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=1`: without that the game passes over such a driver and quietly takes
 OpenGL. The game's log says which it took ("Using graphics backend").
+
+On a Mac without a graphics card (GitHub's have a virtual one that knows no OpenGL): build `mac-opengl.m` as its second line says, and start the script with
+`JAVA_TOOL_OPTIONS="-agentpath:…/libsoftgl.dylib -Dorg.lwjgl.vulkan.libname=/no/vulkan"`, `SDL_VULKAN_LIBRARY=/no/vulkan` and `preferredGraphicsBackend:"opengl"`. Without the
+last three GitHub's Intel Macs end the game from 26.2 on, before it has a window: it tries Vulkan first, and the virtual card's Metal calls `abort()`. One processor
+draws everything then, 3 to 10 pictures a second at 960 × 540: `mac.SLOW = 3` holds the keys longer, and smaller windows after the shop make the rest quick enough.
 
 `--game-input` takes keys, text and the mouse from the game instead of the window ([LINUX_MACOS.md](../../docs/plans/LINUX_MACOS.md), X3), as it is where
 Vigil has no hook of the window; 1.21.11 and later. The menu opens with F9 then, for what is typed in the chat goes to the game alone. No recording either.

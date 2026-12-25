@@ -16,11 +16,12 @@ description: |
 
   **Fairer to bad connections, in 1.21.11 and later**
   - FakeLag compares each fight with the time right before and after it, so a connection that gets worse during a match is not held against anybody
-  - BHop leaves out jumps whose beginning never arrived, and KillAura turns that a connection held up
+  - It judges the last fights together too: a few pauses in each short fight and none elsewhere are enough
+  - BHop, Speed, NoSlow, AutoBlock and Velocity leave out what a connection held up or lost on the way, and KillAura turns that arrived late
 
-  **Corrected: the Vigil mod in Minecraft 1.8.9, on Linux and macOS**
-  - Vigil's questions to the internet were never answered there, so the Bordic API did not work and new notes about compatibility did not arrive
+  **Corrected: the Vigil mod on Linux and macOS**
   - Copying and pasting in Vigil's menu did nothing
+  - In Minecraft 1.8.9, Vigil's questions to the internet were never answered, so the Bordic API did not work and new notes about compatibility did not arrive
 
   **The Vigil mod on macOS**
   - It now starts in 1.8.9 too. On macOS most versions should work but were not tried by anybody yet; https://vigilclient.com/compatibility says which
@@ -32,4 +33,4 @@ description: |
 
   **Two files, take one of them**
   - **Vigil Inject**, `Vigil-1.0-dev.54.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.54.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows and Linux
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.54.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

@@ -2,7 +2,7 @@
 
 use super::prelude::*;
 use crate::body::USE_SPEED;
-use crate::types::PlayerFrame;
+use crate::rules::Game;
 
 struct NoSlowState {
     sprint_using_ticks: i32,
@@ -25,6 +25,11 @@ impl Default for NoSlowState {
 }
 
 const GROUND_FRICTION: f64 = 0.546;
+/// Newer than 1.8.9: so fast anybody is while they use something, and a little (blocks a tick), and so far they slide before that (blocks).
+const SLOWED: f64 = 0.06;
+const SLIDE: f64 = 0.45;
+/// So much can a connection hold back, which comes all at once (ticks).
+const HELD_BACK: Tick = 10;
 
 fn slowing_item_in_use(f: &PlayerFrame) -> bool {
     if !f.using_item {
@@ -99,9 +104,12 @@ impl CheckImpl for NoSlow {
             st.speed_at_use_start = t.horizontal_speed_fresh(4);
         }
 
+        let newer = ctx.game() != Game::V1_8_9;
         if f.sprinting {
             st.sprint_using_ticks += 1;
-            if st.sprint_using_ticks >= cfg.i(self.sprint_ticks) && now - st.last_sprint_evidence > 40 {
+            // (Newer than 1.8.9: and something still comes from them. That they stopped is held back as well.)
+            let heard = !newer || t.update_tick_at(0) - st.use_start >= Tick::from(cfg.i(self.sprint_ticks) - 2);
+            if st.sprint_using_ticks >= cfg.i(self.sprint_ticks) && now - st.last_sprint_evidence > 40 && heard {
                 st.last_sprint_evidence = now;
                 ctx.emit(
                     t,
@@ -137,7 +145,12 @@ impl CheckImpl for NoSlow {
             // Momentum from before the use decays by ground friction each tick (4-tick window).
             let carry = st.speed_at_use_start * GROUND_FRICTION.powf(cpp::max::<Tick>(0, using_for - 4) as f64);
             let limit = cpp::max(cfg.value(self.speed_limit) * mult * (use_speed / USE_SPEED), carry);
-            if q >= 0.6 && sp > limit {
+            // Newer than 1.8.9: and farther in all than somebody comes who is slowed, however late they are shown.
+            let too_far = || {
+                let (way, ticks) = t.way_while(|f| f.on_ground && slowing_item_in_use(f));
+                way > (SLOWED * (use_speed / USE_SPEED) * (ticks + HELD_BACK) as f64 + SLIDE) * mult
+            };
+            if q >= 0.6 && sp > limit && (!newer || too_far()) {
                 st.last_speed_evidence = now;
                 ctx.emit(
                     t,
