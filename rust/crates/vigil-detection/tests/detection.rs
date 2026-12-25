@@ -1968,3 +1968,133 @@ fn marks() {
     expect!(x, back.find(b"k1").is_none(), "unwatching an unconfirmed player removes the mark");
     x.finish();
 }
+
+/// Connections: one that holds back each packet for another time, one that breaks off every three seconds, one that fills up and empties.
+const BAD: [fn(i64) -> i64; 3] =
+    [|t| t * 7919 % 13 * 8 / 12, |t| (14 - t % 60).max(0), |t| if t % 80 < 40 { t % 80 / 4 } else { 20 - t % 80 / 4 }];
+const GOOD: fn(i64) -> i64 = |_| 1;
+
+/// A world of 1.21.11 with an observer in it.
+fn newer_world() -> World {
+    let mut w = World::with(Engine::of(Game::V1_21_11));
+    w.engine.set_rules(Rules { game: Game::V1_21_11, trial_alerts: true, ..Rules::default() });
+    observer(&mut w);
+    w
+}
+
+/// Evidence of (Speed, BHop, NoSlow) against somebody who runs and jumps, `faster` than anybody can, and who eats every third second.
+fn runs(late: fn(i64) -> i64, faster: f64, slowed: bool) -> [i32; 3] {
+    let mut w = newer_world();
+    let r = w.add(Sim::new(2, "Runner"));
+    w.connect(r, late);
+    for i in 0..20 * 120 {
+        let eats = i % 120 >= 80;
+        w[r].f.held_item = if eats { 322 } else { 0 };
+        w[r].f.using_item = eats;
+        w[r].move_yaw += 1.5;
+        let before = w[r].pos();
+        w[r].step_s(if eats && slowed { 0.2 } else { 1.0 }, !eats, !eats || !slowed);
+        if faster > 1.0 && !eats {
+            let way = w[r].pos() - before;
+            w[r].set_pos(before + Vec3::new(way.x * faster, way.y, way.z * faster));
+        }
+        w.frame();
+    }
+    ["speed", "bhop", "noslow"].map(|c| w.evidence(r, c))
+}
+
+#[test]
+fn a_bad_connection_is_no_speed() {
+    for (n, late) in BAD.into_iter().chain([GOOD]).enumerate() {
+        assert_eq!(runs(late, 1.0, true), [0; 3], "somebody honest, connection {n}");
+        let fast = runs(late, 1.5, true);
+        assert!(fast[0] >= 8, "somebody who is faster, connection {n}: {fast:?}");
+        let eats = runs(late, 1.0, false);
+        assert!(eats[2] >= 8, "somebody whom nothing slows down, connection {n}: {eats:?}");
+    }
+}
+
+/// Evidence of Velocity against somebody who is hit every second, eight times in a row. `late`: after how many ticks each hit is seen to push
+/// them, unless it does not.
+fn pushed_late(late: impl Fn(i64) -> Option<i64>) -> i32 {
+    let mut w = newer_world();
+    let a = w.add(Sim::new(2, "Hitter"));
+    let v = w.add(Sim::new(3, "Victim"));
+    w[v].cadence = 2;
+    for fight in 0..6 {
+        for t in 0..200 {
+            let (hit, since) = (t / 20, t % 20);
+            let p = w[v].pos();
+            w[a].set_pos(v3(p.x, 64.0, p.z - 2.6));
+            w.look_at(a, v);
+            if hit < 8 && since == 0 {
+                w[a].swing();
+            }
+            if hit < 8 && since == 1 {
+                w[v].hurt();
+            }
+            w[a].tick_animations();
+            let push = (0..8).any(|h| late(fight * 8 + h).is_some_and(|l| t == h * 20 + 1 + l));
+            let vv = &mut w[v];
+            if push {
+                vv.motion = v3(0.0, 0.4, 0.4);
+            }
+            if vv.f.on_ground && !push {
+                vv.motion.z = -0.1;
+            }
+            vv.f.on_ground &= !push;
+            vv.set_pos(vv.pos() + vv.motion);
+            if !vv.f.on_ground {
+                vv.motion.z *= 0.91;
+                vv.motion.y = (vv.motion.y - 0.08) * 0.98;
+                if vv.f.pos[1] <= vv.ground_y {
+                    vv.f.pos[1] = vv.ground_y;
+                    vv.motion.y = 0.0;
+                    vv.f.on_ground = true;
+                }
+            }
+            vv.f.hurt_time = (vv.f.hurt_time - 1).max(0);
+            w.frame();
+        }
+    }
+    w.evidence(v, "velocity")
+}
+
+#[test]
+fn a_push_that_comes_late() {
+    assert_eq!(pushed_late(|_| Some(2)), 0, "a good connection");
+    assert_eq!(pushed_late(|n| Some(1 + n * 5 % 23)), 0, "one that holds up some of the pushes");
+    let never = pushed_late(|_| None);
+    assert!(never >= 40, "somebody whom no hit moves: {never}");
+    let some = pushed_late(|n| (n % 3 != 1).then_some(2));
+    assert!(some >= 8, "somebody whom every third hit does not move: {some}");
+}
+
+/// Evidence of AutoBlock against somebody who hits every twelve ticks and is seen to block from `from` to `to` ticks after each hit.
+fn blocks(ping: i32, from: i32, to: i32) -> i32 {
+    let mut w = newer_world();
+    let b = w.add(Sim::new(2, "Blocker"));
+    w[b].f.held_item = 276;
+    w[b].f.ping_ms = ping;
+    for t in 0..20 * 30 {
+        let since = t % 12;
+        if since == 0 {
+            w[b].swing();
+        }
+        w[b].f.blocking = (from..=to).contains(&since) || (from..=to).contains(&(since + 12));
+        w[b].step(1.0, false);
+        w.frame();
+    }
+    w.evidence(b, "autoblock")
+}
+
+#[test]
+fn a_block_that_the_server_ended_too_late() {
+    assert_eq!(blocks(50, 3, 8), 0, "somebody who lets go before each hit");
+    let always = blocks(50, 0, 12);
+    assert!(always >= 40, "somebody who never lets go: {always}");
+    // The server heard of their last block that it was over, but not of this one, and they hit.
+    assert_eq!(blocks(400, 5, 13), 0, "their own game knows that too late");
+    let known = blocks(50, 5, 13);
+    assert!(known >= 40, "it does not take that long on a good connection: {known}");
+}
