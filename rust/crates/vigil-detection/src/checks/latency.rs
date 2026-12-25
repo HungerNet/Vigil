@@ -43,17 +43,41 @@ fn rise_after(dy: f64, ticks: i32) -> f64 {
     dy / f64::from(ticks) - 0.075 * f64::from(ticks - 1) / 2.0
 }
 
-/// How much sooner a push must turn somebody than their keys could (blocks a tick).
+/// How much sooner a push must turn somebody than their keys could (blocks a tick), and somebody in the air, whom it may not lift.
 const TURN: f64 = 0.15;
+const TURN_IN_AIR: f64 = 0.2;
+/// So fast a push carries somebody away who came running (blocks a tick). Who only stops, or lands, does not go back.
+const AWAY: f64 = 0.1;
 const LIFT: f64 = 0.2;
+
+/// Until when a push is that of the hit at `hit`: what comes after the next hurt can be its own doing, whoever did it.
+fn until_the_next(t: &PlayerTrack, hit: Tick, until: Tick) -> Tick {
+    let hurt = |k: i32| t.back(k).hurt_time > t.back(k + 1).hurt_time && t.back(k).hurt_time >= mc::HURT_TIME_MAX - 2;
+    let next = (0..mc::HURT_TIME_MAX * 2).rev().find(|&k| t.has(k + 1) && t.tick_at(k) > hit && hurt(k));
+    next.map_or(until, |k| until.min(t.tick_at(k)))
+}
+
+/// Whether they were in the air when the hit at `hit` came. `None`: not known.
+pub fn in_the_air(t: &PlayerTrack, hit: Tick) -> Option<bool> {
+    let k = t.exactly_at(hit).filter(|k| t.has(k + 1))?;
+    Some(!t.back(k).on_ground && !t.back(k + 1).on_ground)
+}
+
+/// In how many ticks after the hit at `hit` it turned somebody who was in the air: no key does that there. `None`: it was not seen, or their
+/// positions did not come without a pause until then.
+pub fn answer_in_air(t: &PlayerTrack, hit: Tick, dir: Vec3, until: Tick) -> Option<i32> {
+    let until = until_the_next(t, hit, until);
+    let all = steps(t, (t.tick_at(0) - hit) as i32 + 8);
+    let along = |s: &Step| s.way.dot(&dir) / f64::from(s.ticks);
+    let turned = |w: &&[Step]| w[1].at >= hit && along(&w[1]) > AWAY && along(&w[1]) - along(&w[0]) > TURN_IN_AIR;
+    let steady = |w: &&[Step]| w[1].at < hit || w[1].at <= until && w[1].ticks <= 3;
+    all.windows(2).take_while(steady).find(turned).map(|w| (w[1].at - hit) as i32)
+}
 
 /// In how many ticks after the hit at `hit` the push reached them; `dir` leads away from whoever hit. `None`: it was not seen. The second
 /// value: whether positions came without a pause until then.
 pub fn answer(t: &PlayerTrack, hit: Tick, dir: Vec3, until: Tick) -> Option<(i32, bool)> {
-    // What comes after the next hurt can be its own doing, whoever did it.
-    let hurt = |k: i32| t.back(k).hurt_time > t.back(k + 1).hurt_time && t.back(k).hurt_time >= mc::HURT_TIME_MAX - 2;
-    let next = (0..mc::HURT_TIME_MAX * 2).rev().find(|&k| t.has(k + 1) && t.tick_at(k) > hit && hurt(k));
-    let until = next.map_or(until, |k| until.min(t.tick_at(k)));
+    let until = until_the_next(t, hit, until);
     let all = steps(t, (t.tick_at(0) - hit) as i32 + 8);
     let (mut steady, mut seen) = (true, 0);
     for w in all.windows(2) {
@@ -108,46 +132,99 @@ const RUN: f64 = 0.42;
 const PUSHED: f64 = 0.8;
 const FAR: f64 = 8.0;
 
-/// How long the last hits took to be answered.
+/// How long the last hits took to be answered, and whether each came while they were in the air.
 #[derive(Debug, Default)]
 pub struct Answers {
-    last: VecDeque<i32>,
+    last: VecDeque<(i32, bool)>,
+}
+
+/// One answer that was late.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Late {
+    /// How often that came anew after a quick one. (A connection that is slow for a while makes a row of late ones, and that is one time.)
+    pub times: i32,
+    /// How many were quick, and how long those take.
+    pub quick: i32,
+    pub usual: i32,
+    /// Whether hardly any were neither quick nor late. Software holds a push back or it does not; a connection that comes and goes takes every
+    /// time in between as well.
+    pub apart: bool,
 }
 
 /// So many answers are remembered.
-const ANSWERS: usize = 16;
+const ANSWERS: usize = 24;
+/// An uneven connection makes the slower answers the rarer ones, so that at least every second slow one is only a little late. So unlikely must
+/// it be that so few were.
+const BY_CHANCE: f64 = 0.03;
 
 impl Answers {
     /// How long it usually takes, once enough is known.
     pub fn usual(&self) -> Option<i32> {
-        let mut sorted: Vec<i32> = self.last.iter().copied().collect();
-        sorted.sort_unstable();
+        let sorted = self.sorted();
         (sorted.len() >= 4).then(|| sorted[sorted.len() / 2])
     }
 
-    /// Notes one that was late by `more` ticks or was not. If it was: how often that came anew after a quick one, how many were quick, and how
-    /// long those take. (A connection that is slow for a while makes a row of late ones, and that is one time.)
-    pub fn note(&mut self, late: i32, more: i32) -> Option<(i32, i32, i32)> {
-        self.last.push_back(late);
+    fn sorted(&self) -> Vec<i32> {
+        let mut sorted: Vec<i32> = self.last.iter().map(|x| x.0).collect();
+        sorted.sort_unstable();
+        sorted
+    }
+
+    /// Notes one that was late by `more` ticks or was not.
+    pub fn note(&mut self, late: i32, in_the_air: bool, more: i32) -> Option<Late> {
+        self.last.push_back((late, in_the_air));
         while self.last.len() > ANSWERS {
             self.last.pop_front();
         }
-        let mut sorted: Vec<i32> = self.last.iter().copied().collect();
-        sorted.sort_unstable();
         // (One quick answer can be a jump at the right moment.)
-        let usual = *sorted.get(2)?;
-        let (mut times, mut quick, mut anew) = (0, 0, true);
-        for &x in &self.last {
+        let usual = *self.sorted().get(2)?;
+        let (mut times, mut quick, mut slow, mut between, mut anew) = (0, 0, 0, 0, true);
+        for &(x, in_the_air) in &self.last {
             if x >= usual + more {
                 times += i32::from(anew);
+                slow += i32::from(!in_the_air);
                 anew = false;
             } else if x <= usual + 1 {
                 quick += 1;
                 anew = true;
+            } else {
+                // (In the air software holds a push back too, but not for as long.)
+                between += i32::from(!in_the_air);
             }
         }
-        (late >= usual + more).then_some((times, quick, usual))
+        (late >= usual + more).then_some(Late {
+            times,
+            quick,
+            usual,
+            apart: chance_of(slow, slow + between, 0.5) <= BY_CHANCE,
+        })
     }
+}
+
+/// How likely numbers as high as `these` are among `these` and `those` together, if it makes no difference which is which: of all ways to pick as
+/// many of them, the share in which their ranks are as high. (For a few dozen of them.)
+pub fn chance_of_higher(these: &[i32], those: &[i32]) -> f64 {
+    let all: Vec<i32> = these.iter().chain(those).copied().collect();
+    // Twice the middle rank, a whole number where some are equal too.
+    let rank = |x: i32| all.iter().map(|&y| if y < x { 2 } else { usize::from(y == x) }).sum::<usize>();
+    let seen: usize = these.iter().map(|&x| rank(x)).sum();
+    // ways[k][s]: in how many ways k of them have the ranks s together.
+    let most = 2 * all.len() * these.len();
+    let mut ways = vec![vec![0.0f64; most + 1]; these.len() + 1];
+    ways[0][0] = 1.0;
+    for &x in &all {
+        let r = rank(x);
+        for k in (0..these.len()).rev() {
+            for s in (0..=most.saturating_sub(r)).rev() {
+                let more = ways[k][s];
+                if more > 0.0 {
+                    ways[k + 1][s + r] += more;
+                }
+            }
+        }
+    }
+    let last = &ways[these.len()];
+    last[seen.min(most)..].iter().sum::<f64>() / last.iter().sum::<f64>()
 }
 
 /// How likely at least `n` of `all` are where each is with a chance of `p` (binomial).

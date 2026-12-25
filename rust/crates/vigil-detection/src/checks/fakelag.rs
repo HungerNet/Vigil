@@ -1,6 +1,6 @@
 //! Movements that are held back and then come all at once, in fights and nowhere else.
 
-use super::latency::{Answers, answer, rushed};
+use super::latency::{Answers, Late, answer, answer_in_air, chance_of_higher, in_the_air, rushed};
 use super::prelude::*;
 use super::silence::{Silence, Silences, hurt_at};
 use crate::combat;
@@ -36,6 +36,10 @@ const FIGHTS: usize = 6;
 /// So long after a hit its push is looked for, and so many late ones make a habit.
 const ANSWERED: Tick = 14;
 const LATE: i32 = 3;
+/// So many pushes on the ground and in the air are remembered and are needed of each, and so much later must those on the ground be (ticks).
+const OF_EACH: usize = 14;
+const ENOUGH: usize = 5;
+const LATER: f64 = 1.75;
 /// Hits and jumps ahead that are remembered (ticks on the watch, and hits), and how many jumps with a hit make a habit.
 const HITS: usize = 60;
 const WITH_HITS: i32 = 4;
@@ -69,6 +73,9 @@ struct FakeLagState {
     /// Hits on them whose push has not been looked for, with the way that leads away from who hit.
     taken: VecDeque<(Tick, Vec3)>,
     answers: Answers,
+    /// How long the pushes took that reached them on the ground, and in the air.
+    ground: VecDeque<i32>,
+    air: VecDeque<i32>,
     /// Their own hits, and whether they jumped ahead in the same moment; and every such jump near an opponent.
     given: VecDeque<(Tick, bool)>,
     rushes: VecDeque<Tick>,
@@ -111,6 +118,7 @@ impl FakeLagState {
 struct FakeLag {
     i_fights: i32,
     i_push: i32,
+    i_ground: i32,
     i_hits: i32,
     i_past: i32,
     i_silence: i32,
@@ -198,7 +206,13 @@ impl CheckImpl for FakeLag {
             "push",
             "Late pushes",
             "Some hits push them at once and others much later, while their own movements arrive without a pause.",
-            1.4,
+            1.8,
+        );
+        self.i_ground = r.indicator(
+            "ground",
+            "Pushed later on the ground",
+            "Hits on the ground push them clearly later than hits in the air. A connection knows nothing of the ground.",
+            2.0,
         );
         self.i_hits = r.indicator(
             "hits",
@@ -421,14 +435,26 @@ impl FakeLag {
                 break;
             }
             st.taken.pop_front();
+            let air = in_the_air(t, hit);
+            if air == Some(true) {
+                if let Some(late) = answer_in_air(t, hit, dir, until) {
+                    st.air.push_back(late);
+                    self.on_the_ground(ctx, t, st);
+                }
+            }
             let Some((late, steady)) = answer(t, hit, dir, until) else { continue };
+            // (Who stands still sends nothing, and the first step after that says little.)
+            if steady && air == Some(false) {
+                st.ground.push_back(late);
+                self.on_the_ground(ctx, t, st);
+            }
             let more = ctx.config().i(self.late);
-            let found = st.answers.note(late, more);
+            let found = st.answers.note(late, air == Some(true), more);
             if ctx.debug_enabled() {
                 ctx.debug(t, fmt!("a hit pushed them after %d ticks, steady: %d", late, i32::from(steady)));
             }
-            let Some((slow, quick, usual)) = found else { continue };
-            if !steady || slow < LATE || quick < LATE {
+            let Some(Late { times: slow, quick, usual, apart }) = found else { continue };
+            if !steady || !apart || slow < LATE || quick < LATE {
                 continue;
             }
             ctx.emit(
@@ -448,6 +474,64 @@ impl FakeLag {
                 ],
                 none(),
             );
+        }
+    }
+
+    /// Whether hits on the ground push them later than hits in the air. A connection knows nothing of the ground.
+    fn on_the_ground(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
+        for one in [&mut st.ground, &mut st.air] {
+            while one.len() > OF_EACH {
+                one.pop_front();
+            }
+        }
+        if st.ground.len() < ENOUGH || st.air.len() < ENOUGH {
+            return;
+        }
+        let middle = |all: &VecDeque<i32>| {
+            let mut sorted: Vec<i32> = all.iter().copied().collect();
+            sorted.sort_unstable();
+            f64::from(sorted[(sorted.len() - 1) / 2] + sorted[sorted.len() / 2]) / 2.0
+        };
+        let (ground, air) = (middle(&st.ground), middle(&st.air));
+        let likely = chance_of_higher(st.ground.make_contiguous(), st.air.make_contiguous());
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!(
+                    "pushed after %.1f ticks on the ground (%d), %.1f in the air (%d), chance %.5f",
+                    ground,
+                    st.ground.len() as i32,
+                    air,
+                    st.air.len() as i32,
+                    likely
+                ),
+            );
+        }
+        if ground - air < LATER || likely > ctx.config().value(self.chance) / 400.0 {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_ground,
+            cpp::clamp(0.6 + 0.1 * (ground - air), 0.8, 1.0) as f32,
+            fmt!("Pushed %.0f ms after hits on the ground, %.0f ms in the air", ground * 50.0, air * 50.0),
+            fmt!(
+                "Their last %d pushes on the ground came later than their last %d in the air. A connection delays both alike; software that holds pushes back does not.",
+                st.ground.len() as i32,
+                st.air.len() as i32
+            ),
+            vec![
+                V::limited("On the ground", ground * 50.0, "ms", (air + LATER) * 50.0),
+                V::plain("In the air", air * 50.0, "ms"),
+                V::plain("Likely by chance", likely * 100.0, "%"),
+            ],
+            none(),
+        );
+        // The next time goes by other hits.
+        for one in [&mut st.ground, &mut st.air] {
+            while one.len() > ENOUGH - 2 {
+                one.pop_front();
+            }
         }
     }
 

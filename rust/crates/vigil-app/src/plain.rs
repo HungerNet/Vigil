@@ -24,6 +24,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("autoblock", "timed") => "Raises the sword right before each hit",
         ("automace", "hands") => "Weapon is back at once, every time",
         ("fakelag", "push") => "Is pushed late by some hits only",
+        ("fakelag", "ground") => "Is pushed later on the ground than in air",
         ("fakelag", "hits") => "Jumps ahead whenever they hit",
         ("fakelag", "past") => "Hits people where they were long ago",
         ("fakelag", "silence") => "Freezes and jumps ahead, over and over",
@@ -70,7 +71,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 45);
+        assert_eq!(n, 46);
         assert_eq!(what("reach", "none"), None);
     }
 }
