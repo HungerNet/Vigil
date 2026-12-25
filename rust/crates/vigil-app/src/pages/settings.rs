@@ -133,6 +133,7 @@ pub fn reveal_setting(ctx: &mut Ctx<'_>, key: &str) {
         }
         ctx.navigate(Page::Checks);
     } else if (st.group == "Utilities" || st.group == "Identity") && st.ty != SettingType::Key {
+        ctx.state.utility_tab = crate::pages::utilities::tab_of(key);
         ctx.navigate(Page::Utilities);
     } else {
         ctx.navigate(Page::Settings);

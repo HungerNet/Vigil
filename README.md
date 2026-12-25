@@ -175,7 +175,7 @@ docs/            architecture, validation, release process, audits and reports
 
 **How it works:** [Architecture](docs/ARCHITECTURE.md) · [Detection framework](docs/DETECTION_FRAMEWORK.md) · [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md)
 
-**How it is checked:** [Validation](docs/VALIDATION.md) · [Live validation](docs/LIVE_VALIDATION.md) · [Release process](docs/RELEASE_PROCESS.md) · [Tech debt](docs/TECH_DEBT.md)
+**How it is checked:** [Validation](docs/VALIDATION.md) · [Live validation](docs/LIVE_VALIDATION.md) · [Tried against](docs/TRIED_AGAINST.md) · [Release process](docs/RELEASE_PROCESS.md) · [Tech debt](docs/TECH_DEBT.md)
 
 **Where it goes:** [Roadmap](ROADMAP.md) · [after that](FUTURE_ROADMAP.md) · [plans](docs/plans/) · [finished plans and reports](docs/history/README.md)
 

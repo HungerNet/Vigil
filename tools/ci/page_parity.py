@@ -90,6 +90,8 @@ VIEWS = [
     ("confirmed-half-screen", ["--page", "records", "--option", "records=0", "--size", "960x1080"], []),
     ("saved-half-screen", ["--page", "records", "--option", "records=3", "--size", "960x1080"], []),
     ("utilities", ["--page", "utilities"], []),
+    ("utilities-below", [*"--page utilities --mouse 900,700 --wheel -12 --frames 60".split()], []),
+    ("utilities-everywhere", ["--page", "utilities", "--option", "utility-tab=1"], []),
     ("status", ["--page", "status"], []),
     ("status-diagnostics", ["--page", "status", "--mouse", "900,700", "--wheel", "-12", "--frames", "60"], []),
     ("search-empty", ["--page", "overview", "--search", "-"], []),

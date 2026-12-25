@@ -379,7 +379,7 @@ impl CheckImpl for FakeLag {
         r.preset(self.late, 5.0, 4.0, 3.0);
         self.i_silence = r.indicator(
             "silence",
-            "Silence after silence",
+            "Freezes again and again",
             "Nothing at all comes from them for half a second or longer, then everything at once, and the next silence begins, as long as the last.",
             1.4,
         );
@@ -398,7 +398,7 @@ impl CheckImpl for FakeLag {
         );
         self.i_past = r.indicator(
             "past",
-            "Hits into the past",
+            "Hits where somebody was",
             "Hits land where somebody was long ago, and their own connection is not slow enough for that.",
             1.4,
         );

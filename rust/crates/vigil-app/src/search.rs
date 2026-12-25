@@ -318,15 +318,15 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
     }
     // Utilities and investigation tools.
     let tools = [
-        ("Auto Who", Icon::Chat, "who utility bed wars game start", "utilities.autoWho"),
-        ("Fast Buy", Icon::Shop, "quick buy shop utility instant", "utilities.fastBuy"),
-        ("Party Detector", Icon::Party, "party lobby joined quit utility", "utilities.partyChat"),
-        ("Party Queue Detector", Icon::Queue, "party queue entity id utility", "utilities.partyQueue"),
+        ("Auto Who", Icon::Chat, "who hypixel utility bed wars game start", "utilities.autoWho"),
+        ("Fast Buy", Icon::Shop, "quick buy shop hypixel utility instant", "utilities.fastBuy"),
+        ("Party Detector", Icon::Party, "party lobby joined quit hypixel utility", "utilities.partyChat"),
+        ("Party Queue Detector", Icon::Queue, "party queue entity id hypixel utility", "utilities.partyQueue"),
         ("Skin denicker", Icon::Mask, "denick nick skin identity investigation tool", "identity.skinDenick"),
         (
             "Number denicker",
             Icon::Mask,
-            "denick nick final bed number bordic identity investigation tool",
+            "denick nick final bed number bordic hypixel identity investigation tool",
             "identity.numberDenick",
         ),
     ];

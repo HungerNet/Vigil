@@ -1,6 +1,7 @@
 //! The optional Bed Wars helpers (Auto Who, Fast Buy, Party Detector,
 //! Party Queue Detector) and the identity tools. Each card says what the tool does, whether it is doing
-//! anything right now, how to toggle it from the game, and what it did recently.
+//! anything right now, how to toggle it from the game, and what it did recently. What works on Hypixel only
+//! has a tab of its own.
 
 use vigil_ui::anim::motion;
 use vigil_ui::cpp::maxf;
@@ -9,14 +10,14 @@ use vigil_ui::gfx::Rect;
 use vigil_ui::icons::{Icon, draw_icon};
 use vigil_ui::widgets::{
     begin_scroll, card, divider, end_scroll, hash_id, hash_id_seed, key_name, keycap, keycap_width, mix_id,
-    scroll_to_flash, section_header, status_dot, toggle,
+    scroll_to_flash, section_header, status_dot, tabs, toggle,
 };
 
 use crate::common::{epoch_ago_label, page_header, page_purpose};
 use crate::host::{self, ActivityKind, LiveState, kind_name};
 use crate::pages::settings::reveal_setting;
 use crate::rows::{setting_row, setting_row_height};
-use crate::state::{Ctx, Page, txt, txta};
+use crate::state::{Ctx, Page, lh, txt, txta};
 
 struct UtilityInfo {
     kind: ActivityKind,
@@ -181,124 +182,81 @@ fn utility_card(ctx: &mut Ctx<'_>, u: &UtilityInfo, rc: Rect, live: &LiveState) 
     y
 }
 
-fn identity_tools(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+/// One denicker's card, and beneath it what was looked up: the number denicker, for Hypixel, or the skin denicker.
+fn identity_tool(ctx: &mut Ctx<'_>, hypixel: bool, live: &LiveState, x: f32, y: f32, w: f32) -> f32 {
     let t = ctx.ui.th();
     let st = host::identity_stats(ctx.host);
-    let nicked = host::identity_nicked(ctx.host).len();
     let mut y = y;
-    section_header(ctx.ui, x + 4.0, y, "IDENTITY TOOLS", "denickers \u{b7} only for nicked players");
+    section_header(ctx.ui, x + 4.0, y, "IDENTITY TOOL", "only for nicked players");
     y += 24.0;
-    let gap = 14.0f32;
-    let cw = (w - gap) * 0.5;
-    let skin = ctx.settings.index_of("identity.skinDenick");
-    let auto = ctx.settings.index_of("identity.autoLookup");
-    let announce = ctx.settings.index_of("identity.announce");
-    let number = ctx.settings.index_of("identity.numberDenick");
-    let bordic = ctx.settings.index_of("identity.bordicKey");
-    let skin_on = skin.is_some_and(|i| ctx.settings.get(i).b());
-    let num_on = number.is_some_and(|i| ctx.settings.get(i).b());
-    let has_key = bordic.is_some_and(|i| !ctx.settings.get(i).text.is_empty());
-    struct Tool {
-        name: &'static str,
-        icon: Icon,
-        enabled: Option<usize>,
-        options: Vec<Option<usize>>,
-        status: String,
-        problem: bool,
+    let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
+    let enabled = k(ctx, if hypixel { "identity.numberDenick" } else { "identity.skinDenick" });
+    let on = enabled.is_some_and(|i| ctx.settings.get(i).b());
+    let (name, icon, options, status, problem);
+    if hypixel {
+        let bordic = k(ctx, "identity.bordicKey");
+        let has_key = bordic.is_some_and(|i| !ctx.settings.get(i).text.is_empty());
+        let away = live.hosted && !live.hypixel;
+        (name, icon, options) = ("Number denicker", Icon::Identity, vec![bordic]);
+        status = if !on {
+            "Off".into()
+        } else if !has_key {
+            "Needs your Bordic API key".into()
+        } else if away {
+            "Waiting for Hypixel".into()
+        } else {
+            "Ready \u{b7} watches Bed Wars counters".to_string()
+        };
+        problem = on && (!has_key || away);
+    } else {
+        let nicked = host::identity_nicked(ctx.host).len();
+        (name, icon) = ("Skin denicker", Icon::Mask);
+        options = vec![k(ctx, "identity.autoLookup"), k(ctx, "identity.announce")];
+        status = if !on {
+            "Off".into()
+        } else if nicked == 0 {
+            "Ready \u{b7} no nicked players yet".into()
+        } else {
+            format!("{nicked} nicked this session")
+        };
+        problem = false;
     }
-    let tools = [
-        Tool {
-            name: "Skin denicker",
-            icon: Icon::Mask,
-            enabled: skin,
-            options: vec![auto, announce],
-            status: if !skin_on {
-                "Off".into()
-            } else if nicked == 0 {
-                "Ready \u{b7} no nicked players yet".into()
-            } else {
-                format!("{nicked} nicked this session")
-            },
-            problem: false,
-        },
-        Tool {
-            name: "Number denicker",
-            icon: Icon::Identity,
-            enabled: number,
-            options: vec![bordic],
-            status: if !num_on {
-                "Off".into()
-            } else if !has_key {
-                "Needs your Bordic API key".into()
-            } else {
-                "Ready \u{b7} watches Bed Wars counters".into()
-            },
-            problem: num_on && !has_key,
-        },
-    ];
-    let mut tallest = 0f32;
-    for (i, tool) in tools.iter().enumerate() {
-        let opt_h: f32 =
-            tool.options.iter().flatten().map(|&s| setting_row_height(ctx.ui, ctx.settings, s, cw - 30.0)).sum();
-        let ch = 150.0 + opt_h;
-        tallest = maxf(tallest, ch);
-        let rc = Rect::new(x + (cw + gap) * i as f32, y, cw, ch);
-        let on = tool.enabled.is_some_and(|e| ctx.settings.get(e).b());
-        let id = hash_id_seed(tool.name, 6161);
-        let ui = &mut *ctx.ui;
-        card(ui, rc, false, -1.0);
-        if on {
-            ui.r.round_rect_stroke(rc, t.radius_card, 1.0, t.accent.with_alpha(0.35));
-        }
-        let ic = Rect::new(rc.x + 20.0, rc.y + 20.0, 40.0, 40.0);
-        ui.r.round_rect(
-            ic,
-            11.0,
-            (if on { t.accent } else { t.text_faint }).with_alpha(if t.light { 0.10 } else { 0.13 }),
-        );
-        draw_icon(&mut ui.r, tool.icon, ic.x + 10.0, ic.y + 10.0, 20.0, if on { t.accent } else { t.text_muted }, 1.6);
-        txt(ui, ty::TITLE, ic.r() + 14.0, rc.y + 20.0, tool.name, t.text);
-        status_dot(
-            ui,
-            ic.r() + 18.0,
-            rc.y + 50.0,
-            if !on {
-                t.text_faint
-            } else if tool.problem {
-                t.sev_notice
-            } else {
-                t.sev_clear
-            },
-            false,
-        );
-        txta(
-            ui,
-            ty::SMALL,
-            ic.r() + 28.0,
-            rc.y + 43.0,
-            &tool.status,
-            if on { t.text } else { t.text_faint },
-            Align::Left,
-            rc.w - 160.0,
-        );
-        if let Some(en) = tool.enabled {
-            if toggle(ui, mix_id(id, 2), Rect::new(rc.r() - 60.0, rc.y + 26.0, 40.0, 22.0), on) {
-                ctx.settings.set(ctx.host, en, if on { 0.0 } else { 1.0 });
-            }
-        }
-        let ui = &mut *ctx.ui;
-        let mut yy = rc.y + 74.0;
-        if let Some(en) = tool.enabled {
-            let tip = ctx.settings.get(en).tooltip.clone();
-            yy +=
-                ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 20.0, yy, rc.w - 40.0, &tip, t.text_muted, 3.0, 2)
-                    + 10.0;
-        }
-        for &s in tool.options.iter().flatten() {
-            yy += setting_row(ctx.ui, ctx.settings, ctx.host, s, rc.x + 10.0, yy, rc.w - 30.0).0;
+    let opt_h: f32 = options.iter().flatten().map(|&s| setting_row_height(ctx.ui, ctx.settings, s, w - 30.0)).sum();
+    let tip = enabled.map(|i| ctx.settings.get(i).tooltip.clone()).unwrap_or_default();
+    let ui = &mut *ctx.ui;
+    let tip_h = ui.fonts.wrap(&ty::SMALL, &tip, w - 40.0).len() as f32 * (lh(ui, ty::SMALL) + 3.0);
+    let rc = Rect::new(x, y, w, 74.0 + tip_h + 10.0 + opt_h + 14.0);
+    let id = hash_id_seed(name, 6161);
+    card(ui, rc, false, -1.0);
+    if on {
+        ui.r.round_rect_stroke(rc, t.radius_card, 1.0, t.accent.with_alpha(0.35));
+    }
+    let ic = Rect::new(rc.x + 20.0, rc.y + 20.0, 40.0, 40.0);
+    ui.r.round_rect(ic, 11.0, (if on { t.accent } else { t.text_faint }).with_alpha(if t.light { 0.10 } else { 0.13 }));
+    draw_icon(&mut ui.r, icon, ic.x + 10.0, ic.y + 10.0, 20.0, if on { t.accent } else { t.text_muted }, 1.6);
+    txt(ui, ty::TITLE, ic.r() + 14.0, rc.y + 20.0, name, t.text);
+    let dot = if !on {
+        t.text_faint
+    } else if problem {
+        t.sev_notice
+    } else {
+        t.sev_clear
+    };
+    status_dot(ui, ic.r() + 18.0, rc.y + 50.0, dot, false);
+    let c = if on { t.text } else { t.text_faint };
+    txta(ui, ty::SMALL, ic.r() + 28.0, rc.y + 43.0, &status, c, Align::Left, rc.w - 160.0);
+    if let Some(en) = enabled {
+        if toggle(ui, mix_id(id, 2), Rect::new(rc.r() - 60.0, rc.y + 26.0, 40.0, 22.0), on) {
+            ctx.settings.set(ctx.host, en, if on { 0.0 } else { 1.0 });
         }
     }
-    y += tallest + 10.0;
+    let ui = &mut *ctx.ui;
+    let mut yy = rc.y + 74.0;
+    yy += ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 20.0, yy, rc.w - 40.0, &tip, t.text_muted, 3.0, 0) + 10.0;
+    for &s in options.iter().flatten() {
+        yy += setting_row(ctx.ui, ctx.settings, ctx.host, s, rc.x + 10.0, yy, rc.w - 30.0).0;
+    }
+    y += rc.h + 10.0;
     let lookups = format!(
         "{}{} this session{}{}",
         st.requests,
@@ -323,10 +281,33 @@ fn identity_tools(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     y + 30.0
 }
 
+/// The tab that has this setting: the skin denicker alone works everywhere.
+pub fn tab_of(key: &str) -> i32 {
+    i32::from(matches!(key, "identity.skinDenick" | "identity.autoLookup" | "identity.announce"))
+}
+
 pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
-    let t = ctx.ui.th();
     let top = page_header(ctx.ui, area, "Utilities", page_purpose(Page::Utilities));
     let live = host::live_state(ctx.host);
+    let labels = ["Hypixel".to_string(), "Every server".to_string()];
+    tabs(ctx.ui, hash_id("utility-tabs"), area.x + 6.0, top + 2.0, &labels, &mut ctx.state.utility_tab);
+    divider(ctx.ui, area.x, area.r() - 8.0, top + 30.0);
+    let view = Rect::new(area.x, top + 42.0, area.w, area.b() - top - 42.0);
+    if ctx.state.utility_tab == 0 {
+        hypixel(ctx, &live, view);
+    } else {
+        let sid = hash_id("utilities-everywhere-scroll");
+        let y0 = view.y + begin_scroll(ctx.ui, sid, view);
+        let y = identity_tool(ctx, false, &live, view.x, y0 + 6.0, view.w - 8.0);
+        scroll_to_flash(ctx.ui, sid, view, y0);
+        end_scroll(ctx.ui, sid, view, y - y0);
+    }
+}
+
+/// What only Hypixel has a use for: its Bed Wars helpers, the number denicker, and what they did.
+fn hypixel(ctx: &mut Ctx<'_>, live: &LiveState, view: Rect) {
+    let t = ctx.ui.th();
+    let (area, top) = (view, view.y);
     let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
     let list = [
         UtilityInfo {
@@ -363,7 +344,6 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         },
     ];
     let sid = hash_id("utilities-scroll");
-    let view = Rect::new(area.x, top, area.w, area.b() - top);
     let off = begin_scroll(ctx.ui, sid, view);
     let mut y = top + off;
     let gap = 14.0f32;
@@ -375,11 +355,11 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
     for (i, u) in list.iter().enumerate() {
         let rc = Rect::new(area.x + (cw + gap) * (i % 2) as f32, y + (ch + gap) * (i / 2) as f32, cw, ch);
-        utility_card(ctx, u, rc, &live);
+        utility_card(ctx, u, rc, live);
     }
     y += (ch + gap) * 2.0;
 
-    y = identity_tools(ctx, area.x, y + 6.0, area.w - 8.0) + gap;
+    y = identity_tool(ctx, true, live, area.x, y + 6.0, area.w - 8.0) + gap;
 
     if let Some(a) = k(ctx, "utilities.announce") {
         let row_h = setting_row_height(ctx.ui, ctx.settings, a, area.w - 42.0);

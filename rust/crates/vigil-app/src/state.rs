@@ -111,6 +111,8 @@ pub struct AppState {
 
     // Records.
     pub records_tab: i32,
+    /// Utilities: 0 what works on Hypixel only, 1 on every server.
+    pub utility_tab: i32,
     pub records_search: String,
     pub selected_record: Text,
     pub add_open: bool,
@@ -178,6 +180,7 @@ impl Default for AppState {
             confirm_reasons: BTreeSet::new(),
             more_key: Text::new(),
             records_tab: 0,
+            utility_tab: 0,
             records_search: String::new(),
             selected_record: Text::new(),
             add_open: false,

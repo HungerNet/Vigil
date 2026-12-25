@@ -1,26 +1,16 @@
 run: true
-version: '1.0-dev.56'
+version: '1.0-dev.57'
 description: |
-  **A second try at what a cheat client hides**
-  - Everything below was seen in worlds of our own against the real client. Honest play beside it, and the recorded matches, brought up nothing new
-  - **Velocity**: a push of only half its size is found now, in 1.8.9 and in newer versions
-  - **AutoBlock** in 1.8.9: a sword that is held up for exactly as long, block after block
-  - **FakeLag**: somebody who is cut off for seconds in fight after fight, but never elsewhere; who is silent for seconds and yet knew of the hits meanwhile; and whom every hit pushes much later than their ping
-  - **LegitScaff** needs fewer blocks to be sure
+  **Utilities have two tabs**
+  - **Hypixel**: Auto Who, Fast Buy, the party detectors and the number denicker. They do nothing on other servers
+  - **Every server**: the skin denicker
+  - The number denicker says that it waits for Hypixel while you play somewhere else
 
-  **In 1.21.11 and later, on trial**
-  - **CrystalAura**: turns to one crystal after the other and aims at exactly the same height of each; or blows them up as evenly as a machine
-  - **AutoTotem**, **ShieldBreaker**, and stun slams and shield drains of **AutoMace** speak sooner when it is the same tick every time
-
-  **Fairer to honest players**
-  - **Velocity** in newer versions knows how much of a push netherite armor takes away. In full netherite, honest players brought up evidence before; now they do not
-
-  **The menu**
-  - In narrow windows the text is only as large as the columns have room for, and filters and reasons go on in a second row instead of being cut off
-
-  **What stays unnoticed on purpose**
-  - Blocking with a key by hand, and a connection that is held back evenly, look exactly like honest play
+  **Three findings have clearer names**
+  - **FakeLag**: “Freezes again and again” and “Hits where somebody was”
+  - **AutoMace**: “Swaps back at once”
+  - What the checks look for has not changed
 
   **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.56.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.56.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject**, `Vigil-1.0-dev.57.exe`: for Windows
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.57.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

@@ -1,0 +1,204 @@
+# What the checks were tried against
+
+Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
+the checks of 1.0-dev.56 and their delivered settings. This list is for whoever works on the checks: Vigil itself does not show it.
+
+* **Alert**: enough for an alert. In 1.21.11 and newer these checks are on trial, so there it alerts only if the player switched that on.
+* **Evidence**: written down in the player's profile, but too little for an alert.
+* **Unnoticed**: nothing was written down. The last column says why.
+* For honest play, **Silent** is right and **Wrong** is not.
+
+No cheat client has a name here. Many clients have the same modules, and Vigil only sees how somebody moves and hits. What stays unnoticed is told in
+words, never as a setting to copy.
+
+## The modules
+
+| Module | What it does for its owner |
+|---|---|
+| Velocity | Takes away the push of a hit, all of it or a part. |
+| KnockbackDelay | Holds back the push of a hit and lets it come later. |
+| FakeLag | Holds back its owner's movements, so that others see them late. |
+| Blink | Sends nothing for a while, and then everything at once. |
+| BackTrack | Hits opponents where they were a moment ago. |
+| BlockHit | Raises the sword between its owner's own hits. |
+| Scaffold | Builds the bridge under its owner. |
+| SafeWalk | Stops its owner at edges without sneaking. |
+| BedBreaker | Breaks beds through the blocks around them. |
+| AutoMace | Takes the mace for the blow and puts the old item back. |
+| SpearLunge | Takes a spear for the lunge and puts the old item back. |
+| ShieldBreaker | Takes an axe when a shield is up, and puts the old item back. |
+| AutoAnchor | Charges respawn anchors and sets them off by itself. |
+| CrystalAura | Places crystals and blows them up by itself. |
+| AutoTotem | Puts the next totem into the other hand by itself. |
+
+## Minecraft 1.8.9
+
+### KillAura
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| FakeLag | Lags only to keep others at a distance | Alert | 7 | 1 | 72 |  |
+| Honest play | A connection that jumps by two fifths of a second | Wrong | 5 | 1 | 36 | Hits arrive with an old view then. Look at how somebody's connection is before you judge. |
+| Honest play | A connection that freezes for a second now and then | Wrong | 1 | 0 | 84 |  |
+
+### Reach
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BackTrack | Far back, up to half a second | Evidence | 3 | 0 | 36 |  |
+| BackTrack | A little back | Unnoticed | 0 | 0 | 31 | Many honest connections are that slow, and their hits look the same. |
+| FakeLag | Lags only to keep others at a distance, for longer | Evidence | 7 | 0 | 144 |  |
+| FakeLag | The same delay all the time | Evidence | 3 | 0 | 72 |  |
+| Honest play | A connection that jumps by two fifths of a second | Wrong | 2 | 0 | 36 |  |
+
+### Velocity
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| Velocity | No push at all | Alert | 22 | 1 | 13 |  |
+| Velocity | Lifted, but not pushed back | Alert | 10 | 1 | 15 |  |
+| Velocity | The same, at two of five hits | Evidence | 3 | 0 | 31 |  |
+| Velocity | Pushed back half as far | Alert | 6 | 1 | 15 |  |
+| Velocity | Pushed back a little less | Unnoticed | 0 | 0 | 15 | A step against the push, or a hit taken while running, looks the same. |
+| Honest play | A connection that jumps by two fifths of a second | Silent | 0 | 0 | 36 |  |
+| Honest play | A connection that jumps by a sixth of a second | Wrong | 1 | 0 | 72 |  |
+
+### AutoBlock
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BlockHit | The sword stays up while hitting | Alert | 32 | 2 | 29 |  |
+| BlockHit | The sword goes up when a hit is about to land | Alert | 12 | 1 | 29 |  |
+| BlockHit | The sword goes up with a key, by hand | Unnoticed | 0 | 0 | 29 | Good players block like that without any help. |
+| Honest play | Blocks by hand between the hits | Silent | 0 | 0 | 31 |  |
+
+### FakeLag
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| KnockbackDelay | At every hit, through a long fight | Alert | 16 | 3 | 101 |  |
+| KnockbackDelay | A fifth of a second late, at two of five hits | Alert | 4 | 1 | 31 |  |
+| KnockbackDelay | At every other hit, in a short fight | Unnoticed | 0 | 0 | 36 | Too few late pushes to tell them from a connection that stutters. |
+| KnockbackDelay | At every hit, and no other follows soon | Unnoticed | 0 | 0 | 16 | Every push is late by the same time then, as with a slow connection. |
+| FakeLag | Uneven, up to half a second | Alert | 12 | 1 | 72 |  |
+| FakeLag | Uneven, up to a quarter of a second | Evidence | 4 | 0 | 72 |  |
+| FakeLag | Only to keep others at a distance | Evidence | 3 | 0 | 144 |  |
+| FakeLag | The same delay all the time | Unnoticed | 0 | 0 | 72 | That is what a slow connection is. |
+| Blink | Silent again and again, for a second or two | Alert | 6 | 1 | 72 |  |
+| Blink | Silent again and again, for shorter | Alert | 10 | 1 | 36 |  |
+| Blink | Silent for seconds, now and then | Evidence | 1 | 0 | 98 | It counts only while they are hit: a lost connection is silent too. |
+| BackTrack | Far back, up to half a second | Unnoticed | 0 | 0 | 36 | Hits on you also carry the delay of your own connection. Reach sees some of them. |
+| Honest play | A slow connection | Silent | 0 | 0 | 36 |  |
+| Honest play | A connection that freezes for a second now and then | Silent | 0 | 0 | 84 |  |
+| Honest play | A connection that is gone for seconds | Silent | 0 | 0 | 91 |  |
+
+### KeepY
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| Scaffold | Jumps while it builds | Unnoticed | 0 | 0 | 13 | The bridges of this try were too short to say anything. |
+
+### LegitScaff
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| Scaffold | Sneaks at every edge by itself | Alert | 3 | 1 | 13 |  |
+
+### SafeWalk
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| SafeWalk | At every edge | Alert | 7 | 1 | 15 |  |
+
+### Nuker
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BedBreaker | A bed under wool | Evidence | 1 | 0 | 6 | One observation for each bed; an alert needs several. |
+| Honest play | The cover first, then the bed | Silent | 0 | 0 | 11 |  |
+
+## Minecraft 1.21.11
+
+### Reach
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BackTrack | Far back, up to half a second | Evidence | 8 | 0 | 90 |  |
+| BackTrack | A little back | Unnoticed | 0 | 0 | 90 | Many honest connections are that slow, and their hits look the same. |
+
+### Velocity
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| Velocity | Half the push, in full netherite | Alert | 5 | 1 | 92 |  |
+| Honest play | Full netherite, which takes two fifths of each push | Silent | 0 | 0 | 90 |  |
+
+### FakeLag
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BackTrack | Far back, up to half a second | Alert | 6 | 1 | 90 |  |
+| BackTrack | A little back | Unnoticed | 0 | 0 | 90 | Many honest connections are that slow, and their hits look the same. |
+| KnockbackDelay | At every hit, through a long fight | Evidence | 3 | 0 | 101 |  |
+| KnockbackDelay | At two of five hits | Evidence | 2 | 0 | 81 |  |
+| Blink | Silent again and again, for two seconds | Evidence | 2 | 0 | 46 |  |
+| Blink | Silent for seconds, in one fight after the other | Evidence | 1 | 0 | 195 | It takes about four fights. |
+| FakeLag | Uneven, or only to keep others at a distance | Unnoticed | 0 | 0 | 191 | It stops for a moment, a few times a minute. Honest connections do so as often. |
+| Honest play | A fight by hand | Silent | 0 | 0 | 80 |  |
+
+### LegitScaff
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| Scaffold | Sneaks at every edge by itself | Alert | 11 | 1 | 27 |  |
+
+### SafeWalk
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| SafeWalk | At every edge | Alert | 6 | 1 | 17 |  |
+
+### Nuker
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BedBreaker | Beds through their cover | Not tried yet | | | | |
+
+### AutoMace
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| AutoMace | Fights of a real player, with everything on | Alert | 29 | 10 | 900 |  |
+| AutoMace | Slams and Wind Burst in a row, with lunges in between | Alert | 6 | 1 | 50 |  |
+| AutoMace | Against a raised shield, blow after blow | Alert | 4 | 1 | 34 |  |
+| AutoMace | The axe on the shield, then the mace, a few times | Evidence | 1 | 0 | 25 |  |
+| AutoMace | Single slams, seconds apart | Unnoticed | 0 | 0 | 51 | Too few in a row to tell a practised hand from a program. |
+| SpearLunge | Lunges only | Unnoticed | 0 | 0 | 35 | A practised hand changes to the spear and back as quickly. |
+| Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
+
+### ShieldBreaker
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| ShieldBreaker | At every raised shield | Alert | 4 | 1 | 55 |  |
+| Honest play | The axe by hand, as fast as it goes | Silent | 0 | 0 | 65 |  |
+
+### CrystalAura
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| CrystalAura | Places and blows up by itself, as fast as it can | Alert | 7 | 1 | 41 |  |
+| CrystalAura | Places and blows up by itself, a little slower | Evidence | 3 | 0 | 62 |  |
+| CrystalAura | Only helps its owner with the crystals | Unnoticed | 0 | 0 | 31 | A practised hand is as quick. |
+| AutoAnchor | Charges and sets off respawn anchors | Unnoticed | 0 | 0 | 27 | Its keys come at the same times as those of a practised hand. |
+
+### AutoTotem
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| AutoTotem | The next totem at once | Alert | 6 | 1 | 28 |  |
+
+## After a try
+
+Add a line for each way in which a module was set up, also where nothing was found, and honest play that looks like it. After a change to a check, measure
+the lines of that check again: a result belongs to the checks it was measured with.
