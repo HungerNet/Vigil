@@ -1,5 +1,6 @@
 //! `checks/velocity.cpp` — players who do not move when hit (anti-knockback).
 
+use super::flight::{self, Step};
 use super::prelude::*;
 use crate::crowd::Moved;
 use crate::rules::{Combat, Game};
@@ -19,9 +20,23 @@ struct Pending {
     ping: i32,
 }
 
+/// Somebody who stood on the ground was hit: the way through the air that follows.
+struct Flight {
+    hurt: Tick,
+    y0: f64,
+    /// The last position that arrived, and when.
+    at: (Vec3, Tick),
+    /// The first step up, and what of it was left in the next.
+    first: Option<Step>,
+    peak: f64,
+    walls: u8,
+    judged: bool,
+}
+
 #[derive(Default)]
 struct VelocityState {
     pending: Vec<Pending>,
+    flight: Option<Flight>,
 }
 
 const UNKNOWN_PING_DELAY: i32 = 6;
@@ -30,6 +45,12 @@ const MAX_DELAY: i32 = 12;
 /// push, so half of it is much.
 const USUAL_RISE: f64 = 0.4;
 const USUAL_PUSH: f64 = 0.5;
+/// So long after a hit the push must have arrived (ticks): a connection of about half a second.
+const ARRIVES: Tick = 14;
+/// Less than this nobody can tell (blocks).
+const LITTLE: f64 = 0.15;
+/// Positions come every second tick; behind a longer pause nobody knows what was left out.
+const PAUSE: Tick = 4;
 
 fn response_delay(ping_ms: i32) -> i32 {
     if ping_ms < 0 {
@@ -65,9 +86,13 @@ struct Velocity {
     eval_ticks: ParamId,
     min_rise: ParamId,
     min_push: ParamId,
+    /// What the C++ engine did not look at.
+    newer: bool,
+    i_cut: i32,
+    min_kept: ParamId,
 }
 
-pub fn make() -> Check {
+pub fn make(newer: bool) -> Check {
     let mut b = CheckBase::new(
         "velocity",
         "Velocity",
@@ -78,7 +103,7 @@ pub fn make() -> Check {
     b.def_alert = 70.0;
     b.def_half_life = 45.0;
     b.def_min_evidence = 3;
-    Check::new(b, Box::new(Velocity::default()))
+    Check::new(b, Box::new(Velocity { newer, ..Velocity::default() }))
 }
 
 impl CheckImpl for Velocity {
@@ -124,6 +149,23 @@ impl CheckImpl for Velocity {
             "Displacement away from the attacker below which the push counts as cancelled.",
         );
         r.preset(self.min_push, 0.08, 0.15, 0.22);
+        if !self.newer {
+            return;
+        }
+        self.i_cut = r.indicator(
+            "cut",
+            "Push cut short",
+            "The push began as usual and then stopped in the air, where no key can stop it.",
+            1.2,
+        );
+        self.min_kept = r.float(
+            "minKept",
+            "Least that is left",
+            50.0,
+            range(10.0, 90.0, 5.0, 0, "%"),
+            "How much of a push must be left after its first moment, of the least that Minecraft leaves to somebody who steers against it and hits back.",
+        );
+        r.preset(self.min_kept, 35.0, 50.0, 60.0);
     }
 
     fn on_hit_taken(
@@ -170,6 +212,9 @@ impl CheckImpl for Velocity {
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<VelocityState>(s);
+        if self.newer {
+            self.fly(ctx, t, &mut st.flight);
+        }
         if st.pending.is_empty() {
             return;
         }
@@ -189,6 +234,131 @@ impl CheckImpl for Velocity {
 }
 
 impl Velocity {
+    /// Follows somebody through the air after a hit: how the push begins is the server's doing, how it goes on is Minecraft's.
+    fn fly(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, flight: &mut Option<Flight>) {
+        let now = ctx.tick();
+        let here = pos(t.cur());
+        if t.hurt_started() {
+            let before = t.back(1);
+            // (A second hit pushes them again: what is left of the first is nothing that anybody can tell.)
+            *flight = (t.has(1) && before.on_ground && !before.burning && !before.riding).then(|| Flight {
+                hurt: now,
+                y0: 0.0,
+                at: (pos(before), t.update_tick_at(1)),
+                first: None,
+                peak: 0.0,
+                walls: 0,
+                judged: false,
+            });
+        }
+        let Some(f) = flight.as_mut() else { return };
+        let ex = ctx.exemptions(t);
+        if now - f.hurt > ARRIVES + 12
+            || ex.liquid
+            || ex.web
+            || ex.climbing
+            || ex.riding
+            || ex.teleport
+            || ex.dead
+            || ex.stall
+            || mc::is_solidish(t.cur().block_above_head)
+        {
+            *flight = None;
+            return;
+        }
+        f.walls |= t.cur().wall_mask;
+        if !t.position_updated() {
+            return;
+        }
+        let step = Step { way: here - f.at.0, ticks: (now - f.at.1) as i32 };
+        f.at = (here, now);
+        let Some(first) = f.first else {
+            if step.way.y > 0.2 && !t.cur().on_ground {
+                if now - f.hurt > ARRIVES {
+                    *flight = None;
+                } else {
+                    // (Between the hit and the push they can have come to stand elsewhere.)
+                    (f.y0, f.peak) = (here.y - step.way.y, step.way.y);
+                    f.first = Some(step);
+                }
+            }
+            return;
+        };
+        f.peak = cpp::max(f.peak, here.y - f.y0);
+        if Tick::from(step.ticks) > PAUSE {
+            *flight = None;
+            return;
+        }
+        let limit = ctx.config().value(self.min_kept) / 100.0;
+        if !f.judged && !t.cur().on_ground {
+            f.judged = true;
+            let hits = (0..=step.ticks + 2).any(|k| t.back(k).swing_in_progress);
+            let dir = first.way.horizontal();
+            let oct = octant_of(dir.x, dir.z);
+            let blocking = ((1u32 << oct) | (1u32 << ((oct + 1) & 7)) | (1u32 << ((oct + 7) & 7))) as u8;
+            if let Some((kept, least)) = flight::kept(first, step, hits)
+                && least >= LITTLE
+            {
+                if ctx.debug_enabled() {
+                    ctx.debug(t, fmt!("push of %.2f kept %.2f of at least %.2f", dir.horizontal_length(), kept, least));
+                }
+                if kept < limit && f.walls & blocking == 0 {
+                    let left = step.way.dot(&dir) / dir.horizontal_length();
+                    ctx.emit(
+                        t,
+                        self.i_cut,
+                        cpp::clamp(1.0 - kept, 0.5, 1.0) as f32,
+                        fmt!("The push stopped after %.2f blocks", dir.horizontal_length()),
+                        fmt!(
+                            "A hit moved %s by %.2f blocks, and then by only %.2f more in the next %d ticks, in the air. Whoever steers against it with all their might is still carried on by at least %.2f.",
+                            t.name(),
+                            dir.horizontal_length(),
+                            cpp::max(0.0, left),
+                            step.ticks,
+                            least
+                        ),
+                        vec![
+                            V::limited("Carried on", cpp::max(0.0, left), "blocks", least * limit),
+                            V::expected("The least in Minecraft", least, "blocks"),
+                            V::plain("First moment of the push", dir.horizontal_length(), "blocks"),
+                        ],
+                        none(),
+                    );
+                    *flight = None;
+                    return;
+                }
+            }
+        }
+        // Down again where they were: how high they came is settled.
+        if t.cur().on_ground {
+            let settled = here.y <= f.y0 + 0.02;
+            if let Some(peak) = flight::peak(first.way.y)
+                && settled
+                && f.peak < peak * limit
+            {
+                ctx.emit(
+                    t,
+                    self.i_cut,
+                    cpp::clamp(1.0 - f.peak / peak, 0.5, 1.0) as f32,
+                    fmt!("Fell back after rising %.2f blocks", f.peak),
+                    fmt!(
+                        "A hit lifted %s by %.2f blocks in its first moment. From there Minecraft carries everybody to at least %.2f; they came down again at %.2f, with nothing above them.",
+                        t.name(),
+                        first.way.y,
+                        peak,
+                        f.peak
+                    ),
+                    vec![
+                        V::limited("Highest point", f.peak, "blocks", peak * limit),
+                        V::expected("In Minecraft", peak, "blocks"),
+                    ],
+                    none(),
+                );
+            }
+            *flight = None;
+        }
+    }
+
     fn evaluate(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, p: &Pending) {
         let cfg = ctx.config();
         let now = ctx.tick();

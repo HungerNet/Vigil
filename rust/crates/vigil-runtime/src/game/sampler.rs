@@ -6,8 +6,9 @@ use super::jvm::jstring_to_utf8;
 use super::mc::{resolve_field, resolve_field_flex, resolve_instance_method, resolve_static_method};
 use super::minecraft_util::{entity_team_color_name, strip_minecraft_formatting};
 use crate::log;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ffi::CStr;
+use vigil_detection::body::{self, Body, Mining};
 use vigil_detection::hashorder::HashOrder;
 use vigil_detection::types::mc as dmc;
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
@@ -164,6 +165,18 @@ struct Ids {
     m_get_player_info: Mid,
     m_response_time: Mid,
     m_burning: Mid,
+    /// Who breaks which block: RenderGlobal's list, and what stands in it.
+    f_render_global: Fid,
+    f_damaged: Fid,
+    m_map_empty: Mid,
+    m_map_values: Mid,
+    f_miner: Fid,
+    f_mined_at: Fid,
+    f_mined_to: Fid,
+    m_pos_x: Mid,
+    m_pos_y: Mid,
+    m_pos_z: Mid,
+    m_opaque: Mid,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -189,6 +202,9 @@ pub struct Sampler {
     faces: HashMap<Vec<u8>, u32>,
     seen_ids: HashMap<i32, bool>,
     spawns: Vec<i32>,
+    /// What each player breaks, and the bodies of those who do.
+    mining: BTreeMap<i32, Mining>,
+    bodies: Vec<(i32, Body)>,
     block_cache: HashMap<i64, CachedBlock>,
     ids: Ids,
 }
@@ -235,6 +251,10 @@ impl Sampler {
     /// The spawns not yet taken.
     pub fn spawns(&self) -> &[i32] {
         &self.spawns
+    }
+    /// The bodies of those who break a block, as of the last frame.
+    pub fn take_bodies(&mut self) -> Vec<(i32, Body)> {
+        std::mem::take(&mut self.bodies)
     }
     /// `takeSpawns`: the entity ids first seen since the last call.
     pub fn take_spawns(&mut self) -> Vec<i32> {
@@ -410,6 +430,9 @@ impl Sampler {
                 Some(c"getIdFromBlock"),
                 None,
             );
+        }
+        if crate::replay::newer_checks() {
+            self.resolve_mining(env, mc, &mut d);
         }
         let gp = env.find_class(c"com/mojang/authlib/GameProfile");
         if !gp.is_null() {
@@ -671,6 +694,8 @@ impl Sampler {
         self.faces.clear(); // texture ids may be reused after a world change
         self.seen_ids.clear();
         self.spawns.clear();
+        self.mining.clear();
+        self.bodies.clear();
         self.block_cache.clear();
     }
 
@@ -749,6 +774,129 @@ impl Sampler {
                 }
             }
         }
+    }
+
+    fn resolve_mining(&mut self, env: &dyn Jni, mc: Obj, d: &mut Ids) {
+        let mc_class = env.get_object_class(mc);
+        d.f_render_global = resolve_field_flex(
+            env,
+            mc_class,
+            Some(c"renderGlobal"),
+            Some(c"g"),
+            &[c"Lnet/minecraft/client/renderer/RenderGlobal;"],
+        );
+        env.delete_local_ref(mc_class);
+        let renderer = find_class(env, c"net/minecraft/client/renderer/RenderGlobal");
+        let progress = find_class(env, c"net/minecraft/client/renderer/DestroyBlockProgress");
+        let place = find_class(env, c"net/minecraft/util/Vec3i");
+        if !renderer.is_null() && !progress.is_null() && !place.is_null() && !d.cls_block.is_null() {
+            d.f_damaged = self.field(env, renderer, c"damagedBlocks", c"Ljava/util/Map;", Some(c"x"));
+            d.f_miner = self.field(env, progress, c"miningPlayerEntId", c"I", Some(c"a"));
+            d.f_mined_at = self.field(env, progress, c"position", c"Lnet/minecraft/util/BlockPos;", Some(c"b"));
+            d.f_mined_to = self.field(env, progress, c"partialBlockProgress", c"I", Some(c"c"));
+            d.m_pos_x = self.method(env, place, c"getX", c"()I", Some(c"n"));
+            d.m_pos_y = self.method(env, place, c"getY", c"()I", Some(c"o"));
+            d.m_pos_z = self.method(env, place, c"getZ", c"()I", Some(c"p"));
+            d.m_opaque = self.method(env, d.cls_block, c"isOpaqueCube", c"()Z", Some(c"c"));
+        }
+        for class in [renderer, progress, place] {
+            if !class.is_null() {
+                env.delete_local_ref(class);
+            }
+        }
+        let map = env.find_class(c"java/util/Map");
+        if !map.is_null() {
+            d.m_map_empty = env.get_method_id(map, c"isEmpty", c"()Z");
+            d.m_map_values = env.get_method_id(map, c"values", c"()Ljava/util/Collection;");
+            env.delete_local_ref(map);
+        }
+        jni_failed(env);
+    }
+
+    /// Who breaks which block, as the server tells it to everybody else.
+    fn who_mines(&mut self, env: &dyn Jni, mc: Obj, world: Obj) {
+        let before = std::mem::take(&mut self.mining);
+        let d = &self.ids;
+        let all = [d.f_miner, d.f_mined_at, d.f_mined_to, d.f_damaged, d.f_render_global];
+        let ways = [d.m_pos_x, d.m_pos_y, d.m_pos_z, d.m_map_empty, d.m_map_values, d.m_to_array];
+        if !self.signals.blocks || all.iter().any(|f| f.is_null()) || ways.iter().any(|m| m.is_null()) {
+            return;
+        }
+        if env.push_local_frame(64) != 0 {
+            jni_failed(env);
+            return;
+        }
+        let renderer = env.get_object_field(mc, d.f_render_global);
+        let map = if renderer.is_null() { Obj::NULL } else { env.get_object_field(renderer, d.f_damaged) };
+        if !map.is_null() && !env.call_boolean_method(map, d.m_map_empty, &[]) && !jni_failed(env) {
+            let values = env.call_object_method(map, d.m_map_values, &[]);
+            let list = if values.is_null() || jni_failed(env) {
+                Obj::NULL
+            } else {
+                env.call_object_method(values, d.m_to_array, &[])
+            };
+            let n = if list.is_null() || jni_failed(env) { 0 } else { env.get_array_length(list).min(64) };
+            for i in 0..n {
+                let d = &self.ids;
+                let one = env.get_object_array_element(list, i);
+                if one.is_null() || jni_failed(env) {
+                    continue;
+                }
+                let place = env.get_object_field(one, d.f_mined_at);
+                let (who, stage) = (env.get_int_field(one, d.f_miner), env.get_int_field(one, d.f_mined_to));
+                env.delete_local_ref(one);
+                if place.is_null() || jni_failed(env) {
+                    continue;
+                }
+                let at = [d.m_pos_x, d.m_pos_y, d.m_pos_z].map(|m| env.call_int_method(place, m, &[]));
+                env.delete_local_ref(place);
+                let (false, Ok(stage @ 0..=9)) = (jni_failed(env), u8::try_from(stage)) else { continue };
+                // What is around it is looked at again whenever it is a little more broken.
+                let known = before.get(&who).filter(|m| m.at == at && m.stage == stage);
+                let enclosed = known.map_or_else(|| self.is_enclosed(env, world, at), |m| m.enclosed);
+                self.mining.insert(who, Mining { at, stage, enclosed });
+            }
+        }
+        jni_failed(env);
+        env.pop_local_frame(Obj::NULL);
+    }
+
+    /// Whether whole blocks are on every side of a block; of a bed, of both its halves.
+    fn is_enclosed(&self, env: &dyn Jni, world: Obj, at: [i32; 3]) -> bool {
+        const SIDES: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
+        const BED: i32 = 26;
+        let beside = |[x, y, z]: [i32; 3], [dx, dy, dz]: [i32; 3]| [x + dx, y + dy, z + dz];
+        let is_bed = |[x, y, z]: [i32; 3]| self.probe_block(env, world, x, y, z) == BED;
+        let mut parts = vec![at];
+        if is_bed(at) {
+            parts.extend(SIDES[..4].iter().map(|side| beside(at, *side)).find(|place| is_bed(*place)));
+        }
+        parts.iter().all(|part| {
+            let mut around = SIDES.iter().map(|side| beside(*part, *side)).filter(|place| !parts.contains(place));
+            around.all(|place| self.is_whole(env, world, place))
+        })
+    }
+
+    /// Whether a block fills its whole place, so that nothing behind it can be reached.
+    fn is_whole(&self, env: &dyn Jni, world: Obj, [x, y, z]: [i32; 3]) -> bool {
+        let d = &self.ids;
+        if d.m_opaque.is_null() {
+            return false;
+        }
+        let pos = env.new_object(d.cls_block_pos, d.m_block_pos_ctor, &[Arg::I(x), Arg::I(y), Arg::I(z)]);
+        let pos = if jni_failed(env) { Obj::NULL } else { pos };
+        let state =
+            if pos.is_null() { Obj::NULL } else { env.call_object_method(world, d.m_get_block_state, &[Arg::L(pos)]) };
+        let state = if jni_failed(env) { Obj::NULL } else { state };
+        let block = if state.is_null() { Obj::NULL } else { env.call_object_method(state, d.m_state_block, &[]) };
+        let block = if jni_failed(env) { Obj::NULL } else { block };
+        let whole = !block.is_null() && env.call_boolean_method(block, d.m_opaque, &[]) && !jni_failed(env);
+        for local in [block, state, pos] {
+            if !local.is_null() {
+                env.delete_local_ref(local);
+            }
+        }
+        whole
     }
 
     fn block_at(&mut self, env: &dyn Jni, world: Obj, x: f64, y: f64, z: f64) -> i32 {
@@ -1168,6 +1316,15 @@ impl Sampler {
         }
         if !net_handler.is_null() {
             env.delete_local_ref(net_handler);
+        }
+        self.bodies.clear();
+        if crate::replay::newer_checks() {
+            self.who_mines(env, mc, world);
+            for f in &out.players {
+                if let Some(&mining) = self.mining.get(&f.entity_id) {
+                    self.bodies.push((f.entity_id, Body { mining: Some(mining), ..body::of_1_8_9(f) }));
+                }
+            }
         }
         if self.tick % 200 == 0 {
             let present: Vec<i32> = out.players.iter().map(|p| p.entity_id).collect();

@@ -1,7 +1,7 @@
 //! The mace is in the hand only for the hit. Only from 1.21.11 on: 1.8.9 has no mace.
 
 use super::prelude::*;
-use crate::body::{AXE, MACE};
+use crate::body::{AXE, MACE, SPEAR};
 
 /// So long after a hit it is known when the mace left the hand.
 const SETTLED: Tick = 6;
@@ -11,14 +11,23 @@ const BESIDE: Tick = 2;
 const LONG: i32 = 12;
 /// Hits that are remembered.
 const REMEMBERED: usize = 6;
-/// A shield that was up for so long before the hit was not just being raised.
-const GUARDED: Tick = 6;
+/// A shield that was up for so long before the hit stood between them.
+const GUARDED: Tick = 2;
 /// So many ticks a blow after the blocked one hurts without the news of a hit.
 const PROTECTED: Tick = 10;
 /// Farther than this nobody's axe reaches (blocks, from middle to middle).
 const NEAR: f64 = 6.0;
 /// A mace that hits so soon after the shield went down was not taken by hand.
 const AT_ONCE: Tick = 1;
+/// What it counts when a weapon was in the hand for 1, 2, 3 or 4 ticks and the same thing as before is back in it. (Vape v4 holds a mace for 2
+/// to 4 and a spear for 1 or 2; a practiced player held a mace for 5 to 12, and for less than 4 at 3 of 52 hits.)
+const QUICK: [f64; 4] = [2.0, 1.0, 0.6, -0.5];
+/// What it takes away when that lasted longer. Fast hands manage a quick one now and then, but not one after the other.
+const BY_HAND: f64 = 2.5;
+/// Somebody who keeps the weapon for longer than this (ticks) fights with it.
+const KEPT: Tick = 20;
+/// Changes of the hand that are told of.
+const TOLD: usize = 12;
 
 #[derive(Default)]
 struct MaceState {
@@ -28,14 +37,21 @@ struct MaceState {
     shown: VecDeque<i32>,
     /// How long after the axe took the shield down the mace hit (ticks).
     after_axe: VecDeque<Tick>,
+    /// A weapon was taken: what was in the hand before, since when it is not, how many weapons it were, and whether the hand swung.
+    taken: Option<(i32, Tick, i32, bool)>,
+    /// How long each was in the hand, of the last times that the same thing was back afterwards (ticks); and what that counts together.
+    quick: VecDeque<i32>,
+    points: f64,
 }
 
 #[derive(Debug, Default)]
 struct AutoMace {
     i_swap: i32,
     i_stun: i32,
+    i_hands: i32,
     longest: ParamId,
     share: ParamId,
+    points: ParamId,
 }
 
 pub fn make() -> Check {
@@ -121,6 +137,12 @@ impl CheckImpl for AutoMace {
             "Again and again an axe took somebody's shield down, and the mace hit within the same moment.",
             1.0,
         );
+        self.i_hands = r.indicator(
+            "hands",
+            "Weapon back at once, every time",
+            "A mace or a spear is taken, hits, and what was in the hand before is back within a moment, again and again.",
+            1.0,
+        );
         self.longest = r.int(
             "maxTicks",
             "Time in the hand",
@@ -141,6 +163,14 @@ impl CheckImpl for AutoMace {
             "Detection",
             true,
         );
+        self.points = r.float(
+            "minPoints",
+            "Quick changes",
+            8.0,
+            range(4.0, 20.0, 0.5, 1, "points"),
+            "How much quick changes of the weapon must add up to. One that lasts 50 ms counts 2, one of 100 ms 1, one of 150 ms 0.6. One of 200 ms takes 0.5 away, a longer one 2.5.",
+        );
+        r.preset(self.points, 12.0, 8.0, 6.0);
     }
 
     fn on_combat(
@@ -158,6 +188,7 @@ impl CheckImpl for AutoMace {
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         self.on_shields(ctx, t, s);
+        self.on_hands(ctx, t, s);
         let st = state::<MaceState>(s);
         let Some(&hit) = st.waiting.front() else { return };
         if ctx.tick() - hit < SETTLED + Tick::from(LONG) {
@@ -205,6 +236,77 @@ impl CheckImpl for AutoMace {
 }
 
 impl AutoMace {
+    /// A mace or a spear in the hand only for its hit, whatever it hit. (Of a hit that a shield stops the game tells nobody, nor of a lunge.)
+    fn on_hands(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+        let st = state::<MaceState>(s);
+        let now = ctx.tick();
+        if !t.has(1) || t.tick_at(1) != now - 1 || t.cur().is_local {
+            st.taken = None;
+            return;
+        }
+        let (was, is) = (t.back(1).held_item, t.cur().held_item);
+        let quick = |item: i32| item == MACE || item == SPEAR;
+        let swings = t.cur().swing_in_progress;
+        if let Some((_, _, _, swung)) = &mut st.taken {
+            *swung |= swings;
+        }
+        if was == is {
+            return;
+        }
+        let Some((before, since, weapons, swung)) = st.taken else {
+            if (quick(is) || is == AXE) && !quick(was) && was != AXE {
+                st.taken = Some((was, now, if quick(is) { 1 } else { -1 }, swings));
+            }
+            return;
+        };
+        if quick(is) || is == AXE {
+            // (Below zero as long as it was only an axe, with which people fight as well.)
+            let more = weapons.abs() + 1;
+            st.taken = Some((before, since, if weapons > 0 || quick(is) { more } else { -more }, swung));
+            return;
+        }
+        st.taken = None;
+        let lasted = now - since;
+        if is != before || weapons < 0 || !swung || lasted > KEPT {
+            return;
+        }
+        // An axe for the shield and then the mace are two changes: a tick for each further one.
+        let each = (lasted as i32 - (weapons - 1)).max(1);
+        st.quick.push_back(each);
+        while st.quick.len() > TOLD {
+            st.quick.pop_front();
+        }
+        st.points = match QUICK.get(each as usize - 1) {
+            Some(more) => (st.points + more).max(0.0),
+            None => (st.points - BY_HAND).max(0.0),
+        };
+        let wanted = ctx.config().value(self.points);
+        if ctx.debug_enabled() {
+            ctx.debug(t, fmt!("a weapon in the hand for %d ticks, %.1f points of %.1f", each, st.points, wanted));
+        }
+        if st.points < wanted || each as usize > QUICK.len() {
+            return;
+        }
+        // The next one needs new ones.
+        st.points -= wanted / 2.0;
+        let (all, short) =
+            (st.quick.len() as i32, st.quick.iter().filter(|n| **n as usize <= QUICK.len()).count() as i32);
+        let usual = f64::from(st.quick.iter().sum::<i32>()) * 50.0 / f64::from(all);
+        ctx.emit(
+            t,
+            self.i_hands,
+            0.85,
+            fmt!("Weapon in the hand for only %.0f ms, again and again", usual),
+            fmt!(
+                "Of the last %d times a mace or a spear was taken for one hit, the former item was back within 200 ms %d times. By hand that works now and then, but not every time.",
+                all,
+                short
+            ),
+            vec![V::plain("Time in the hand", usual, "ms"), V::limited("Quick changes", f64::from(short), "", f64::from(all))],
+            none(),
+        );
+    }
+
     fn on_shields(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         // (Everything around that tick has to be seen.)
         let down = ctx.tick() - PROTECTED - 2;

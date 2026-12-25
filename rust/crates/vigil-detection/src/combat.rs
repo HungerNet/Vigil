@@ -77,6 +77,21 @@ fn hittable(victim: &PlayerTrack, k: i32, attacker: &PlayerTrack, a: i32) -> Box
     BoxAabb::player(&pos(victim.back(k)), &victim.body(k), attacker.body(a).margin)
 }
 
+/// How many ticks before the hit in tick `tick` the victim was last within reach of where the attacker stood when it landed; `None`: not within
+/// `most` ticks, or not known.
+pub fn ticks_back(attacker: &PlayerTrack, victim: &PlayerTrack, game: Game, tick: Tick, most: i32) -> Option<i32> {
+    let (a, v) = (index_for_tick(attacker, game, tick), index_for_tick(victim, game, tick));
+    let near = |k: i32, a: i32| {
+        attacker.has(a)
+            && hittable(victim, k, attacker, a).distance_to(&eye_of(attacker, a)) <= attacker.body(a).reach + ROUGH
+    };
+    // (Where they stood a moment before and after counts as well: positions of others come every second tick.)
+    (0..=most).find(|&k| victim.has(v + k) && (cpp::max(0, a - 1)..=a + 2).any(|a| near(v + k, a)))
+}
+
+/// Positions of others are this inexact, at both ends (blocks).
+const ROUGH: f64 = 0.05;
+
 /// How far beside the one it hits a sword's sweep reaches (a block, and the width of two players).
 const SWEEP: f64 = 1.7;
 

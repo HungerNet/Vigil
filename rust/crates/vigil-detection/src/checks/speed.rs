@@ -112,6 +112,10 @@ impl CheckImpl for Speed {
         }
         let f = t.cur();
         let now = ctx.tick();
+        // On a slow computer the averages reach farther back than a second: no flight may be in them.
+        if ctx.game() != Game::V1_8_9 && t.last_launch_tick().max(t.last_throw_tick()) >= t.tick_at(20) {
+            return;
+        }
         let mult = t.max_speed_multiplier(MULTIPLIER_WINDOW);
         let under_ceiling = now - t.last_ceiling_tick() <= CEILING_GRACE_TICKS;
         let stepping_up = now - t.last_step_up_tick() <= STEP_UP_GRACE_TICKS;

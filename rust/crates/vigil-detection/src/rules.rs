@@ -94,7 +94,9 @@ impl Game {
             "killaura" => Standing::Trial("Turning and hitting work as in 1.8.9, but are not confirmed here yet."),
             "noslow" => Standing::Trial("Each item has a slowdown of its own here."),
             "reach" => Standing::Trial("Each weapon has a reach of its own here."),
-            "keepy" | "flatscaff" | "legitscaff" => Standing::Trial("There are new ways to build a bridge here."),
+            "keepy" | "flatscaff" | "legitscaff" | "safewalk" => {
+                Standing::Trial("There are new ways to build a bridge here.")
+            }
             "speed" | "bhop" => Standing::Trial("There are new ways to be fast here."),
             "velocity" => Standing::Trial("Knockback has new rules here."),
             _ => Standing::Trial("Its limits are not confirmed in this version yet."),

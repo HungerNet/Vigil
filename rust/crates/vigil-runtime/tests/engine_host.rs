@@ -339,7 +339,7 @@ fn the_runtimes_reads_are_the_engines() {
     let _serial = serial();
     let dir = Dir::new("host-queries");
     let frames = golden();
-    let mut direct = Engine::new();
+    let mut direct = Engine::of(Game::V1_8_9);
     direct.reset_session(frames[0].time_ms);
     let (mut compared, mut with_alerts, mut marked) = (0, 0, 0);
     let r = run(&dir.0, |host, i| {
@@ -490,10 +490,11 @@ fn each_version_gets_its_own_checks() {
 fn the_declaration_comes_from_rust() {
     let document = rust_declaration().expect("the library gives its declaration");
     let mut host = EngineHost::new();
+    host.set_careful(false);
     host.initialize();
     assert!(host.status().declaration == "rust" && host.schema().params.len() > 100);
     assert_eq!(host.schema().to_json(), document);
-    assert_eq!(engine_declaration(Game::V1_8_9).as_ref(), Ok(host.schema()));
+    assert_eq!(engine_declaration(Game::V1_8_9, true).as_ref(), Ok(host.schema()));
     let warned = host.schema().params.iter().filter(|p| p.warns).count();
     assert!(warned > 0 && !rust_warns(1 << 30, 1.0), "an unknown parameter has no warning");
 

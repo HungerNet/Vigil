@@ -89,6 +89,7 @@ pub fn check_icon(id: &str) -> Icon {
         "bhop" => Icon::BHop,
         "noslow" => Icon::NoSlow,
         "keepy" => Icon::KeepY,
+        "safewalk" => Icon::FlatScaffold,
         "flatscaff" => Icon::FlatScaffold,
         "legitscaff" => Icon::LegitScaff,
         _ => Icon::Checks,

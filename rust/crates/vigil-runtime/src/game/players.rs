@@ -40,9 +40,9 @@ impl Players {
     pub fn take_spawns(&mut self) -> Vec<i32> {
         if is_modern() { self.modern.take_spawns() } else { self.old.take_spawns() }
     }
-    /// The bodies of the players of the last frame; in 1.8.9 they are all alike, and none are given.
+    /// The bodies of the players of the last frame; in 1.8.9 they are all alike, and only those who break a block are given.
     pub fn take_bodies(&mut self) -> Vec<(i32, Body)> {
-        if is_modern() { self.modern.take_bodies() } else { Vec::new() }
+        if is_modern() { self.modern.take_bodies() } else { self.old.take_bodies() }
     }
     /// How many attacks a second the server lets this player make at full strength, as of the last frame; nothing in 1.8.9.
     pub fn attack_speed(&self) -> Option<f64> {

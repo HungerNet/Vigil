@@ -65,6 +65,8 @@ pub struct Exemptions {
     pub teleport: bool,
     pub riding: bool,
     pub launched: bool,
+    /// Thrown up by a wind charge or a mace with Wind Burst, and not yet a second back on the ground. (Fly does without it.)
+    pub thrown: bool,
     pub liquid: bool,
     pub climbing: bool,
     pub web: bool,
@@ -84,6 +86,7 @@ impl Default for Exemptions {
             teleport: false,
             riding: false,
             launched: false,
+            thrown: false,
             liquid: false,
             climbing: false,
             web: false,
@@ -104,6 +107,7 @@ impl Exemptions {
             || self.teleport
             || self.riding
             || self.launched
+            || self.thrown
             || self.liquid
             || self.climbing
             || self.web
@@ -120,6 +124,7 @@ impl Exemptions {
             (self.teleport, "teleport"),
             (self.riding, "riding"),
             (self.launched, "gliding or launched"),
+            (self.thrown, "thrown up"),
             (self.liquid, "in liquid"),
             (self.climbing, "climbing"),
             (self.web, "in cobweb"),
@@ -621,6 +626,7 @@ static NO_EXEMPTIONS: Exemptions = Exemptions {
     teleport: false,
     riding: false,
     launched: false,
+    thrown: false,
     liquid: false,
     climbing: false,
     web: false,

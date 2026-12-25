@@ -958,6 +958,79 @@ fn automace() {
     assert_eq!(maces(&[None; 6], modern, 2), 0);
 }
 
+/// Somebody has a wind charge in the hand and changes to these for so many ticks each, one after the other, swinging as they do.
+fn hands(each: &[&[(i32, i64)]], swings: bool, back_to: i32) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Swapper"));
+    for weapons in each {
+        let show = |w: &mut World, held: i32, ticks: i64, swing: bool| {
+            for _ in 0..ticks {
+                w[who].f.held_item = held;
+                w[who].f.swing_in_progress = swing;
+                w.frame();
+            }
+        };
+        show(&mut w, 332, 20, false);
+        for (weapon, ticks) in *weapons {
+            show(&mut w, *weapon, *ticks, swings);
+        }
+        show(&mut w, back_to, 5, false);
+    }
+    w.indicator_count(who, "automace", "hands")
+}
+
+/// Bounces across the world with a mace or wind charges: up at `up` blocks a tick and forward at `ahead`, every so many ticks.
+fn thrown_about(up: f64, ahead: f64, every: i32) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bouncer"));
+    let (mut x, mut y, mut vy) = (0.0, 64.0, 0.0);
+    for t in 0..900 {
+        if y <= 64.0 && t % every == 0 {
+            vy = up;
+        }
+        y = f64::max(64.0, y + vy);
+        let ground = y <= 64.0;
+        vy = if ground { 0.0 } else { (vy - 0.08) * 0.98 };
+        x = (x + if ground { 0.0 } else { ahead }) % 40.0;
+        w[who].set_pos(v3(x, y, 6.0));
+        w[who].f.on_ground = ground;
+        w.frame();
+    }
+    w.evidence(who, "speed") + w.evidence(who, "bhop")
+}
+
+#[test]
+fn a_wind_charge_is_neither_speed_nor_bhop() {
+    assert_eq!(thrown_about(1.2, 0.6, 30), 0);
+    assert!(thrown_about(0.42, 0.6, 12) > 3, "with a jump it is");
+}
+
+#[test]
+fn weapons_that_are_back_at_once() {
+    use body::{AXE, MACE, SPEAR};
+    // As Vape v4 does it: a spear for one tick, a mace for three, an axe for one and then the mace.
+    let software: &[&[(i32, i64)]] =
+        &[&[(SPEAR, 1)], &[(SPEAR, 1)], &[(MACE, 3)], &[(SPEAR, 1)], &[(AXE, 1), (MACE, 3)]];
+    let long: Vec<_> = software.iter().copied().cycle().take(30).collect();
+    assert!(hands(&long, true, 332) >= 5);
+    assert_eq!(hands(software, true, 332), 0, "too few to say anything");
+    // As a practiced player does it (measured): five to twelve ticks, now and then two or three.
+    let person: Vec<Vec<(i32, i64)>> = [7, 8, 5, 8, 3, 7, 10, 2, 6, 8, 5, 12, 7, 2, 9]
+        .iter()
+        .flat_map(|n| [vec![(MACE, *n)], vec![(SPEAR, n + 2)]])
+        .collect();
+    let person: Vec<&[(i32, i64)]> = person.iter().map(Vec::as_slice).cycle().take(120).collect();
+    assert_eq!(hands(&person, true, 332), 0);
+    // Scrolled past, without a hit; or another thing is in the hand afterwards; or it was only an axe, with which people fight as well.
+    assert_eq!(hands(&long, false, 332), 0);
+    assert_eq!(hands(&long, true, 276), 0);
+    assert_eq!(hands(&[&[(AXE, 1)][..]; 30], true, 332), 0);
+}
+
 /// Somebody takes another's shield down with an axe and hurts them with a mace so many ticks later, each time as `after` says. The game says
 /// nothing of that hit; the victim's health falls. `shape` changes what is seen: the ticks since the shield went down, attacker, victim.
 fn stun_slams(after: &[i32], sees_one_in: i64, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
@@ -994,7 +1067,7 @@ fn stun_slam() {
     assert_eq!(stun_slams(&[3, 0, 4, 2, 1, 5], 1, &nothing), 0);
     // The shield did not stand between them, or was only being raised.
     assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.yaw = 0.0), 0, "they looked away");
-    assert_eq!(stun_slams(&[0; 6], 1, &|since, _, b| b.blocking &= since > -4), 0);
+    assert_eq!(stun_slams(&[0; 6], 1, &|since, _, b| b.blocking &= since > -2), 0);
     assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.pos[2] = 9.0), 0, "far away");
     // Somebody else's axe, or somebody else's blow; or nobody was hurt; or the server hides everybody's health.
     assert_eq!(stun_slams(&[0; 6], 1, &|_, a, _| a.held_item = body::MACE), 0);
@@ -1220,9 +1293,12 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
     let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
     assert_eq!(old.len(), 11);
+    // Those that came later are behind them in 1.8.9 as well.
+    let played = ids(&Engine::of(Game::V1_8_9));
+    assert_eq!((&played[..11], &played[11..]), (&old[..], &["fakelag", "nuker", "safewalk"][..]));
     assert_eq!(
         (&new[..11], &new[11..]),
-        (&old[..], &["autototem", "fly", "automace", "nuker", "criticals", "fakelag", "crystalaura"][..])
+        (&old[..], &["autototem", "fly", "automace", "nuker", "criticals", "fakelag", "crystalaura", "safewalk"][..])
     );
 }
 

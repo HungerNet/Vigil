@@ -79,6 +79,9 @@ VIEWS = [
     ("checks-modern", ["--page", "checks", "--rules", "26.4.1 modern"], []),
     ("checks-modern-resting", ["--page", "checks", "--rules", "26.4.1 modern", "--option", "check=2"], []),
     ("checks-modern-old-combat", ["--page", "checks", "--rules", "1.21.11 1.8", "--mouse", "470,500", "--wheel", "-3", "--frames", "60"], []),
+    # 1.8.9 as it is played: with the checks and indicators that the C++ engine did not have.
+    ("checks-played", ["--page", "checks", "--rules", "1.8.9 1.8", "--mouse", "470,500", "--wheel", "-6", "--frames", "60"], []),
+    ("checks-played-newest", ["--page", "checks", "--rules", "1.8.9 1.8", "--option", "check=11"], []),
     # The game in one half of the screen.
     ("checks-half-screen", ["--page", "checks", "--size", "960x1080"], []),
     ("status-half-screen", ["--page", "status", "--size", "960x1080"], []),

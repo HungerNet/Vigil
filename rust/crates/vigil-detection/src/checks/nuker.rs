@@ -1,5 +1,4 @@
-//! Blocks that are broken without being looked at, or through others: beds above all. Only from 1.21.11 on, whose reader says who breaks what
-//! ([`Mining`]).
+//! Blocks that are broken without being looked at, or through others: beds above all. The reader says who breaks what ([`Mining`]).
 
 use super::prelude::*;
 use crate::body::Mining;
