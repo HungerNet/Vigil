@@ -9,6 +9,7 @@ public final class Agent {
     private static final String[] GAMES = {
         "net.minecraft.client.", "net.minecraft.launchwrapper.Launch", "com.moonsworth.lunar.", "net.fabricmc.loader.impl.launch.knot.KnotClient",
         "cpw.mods.", "net.neoforged.fml.startup.Client", "net.minecraftforge.bootstrap.", "org.prismlauncher.", "org.multimc.",
+        "com.modrinth.theseus.",
     };
 
     private Agent() {

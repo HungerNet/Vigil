@@ -7,13 +7,20 @@ use std::{fs, io};
 /// The file that this program carries; empty when it was built without (build.rs).
 const INSIDE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/Vigil.jar"));
 
+const MISSING: &str = "Vigil-Mod-<version>.jar has to be in the same folder as this program";
+
 /// Where the file is now. Java needs one on the disk, and the launcher's line (`-javaagent:`) one that stays where it is.
 pub fn bring() -> Result<PathBuf, String> {
-    if INSIDE.is_empty() {
-        return beside().ok_or_else(|| "Vigil-Mod-<version>.jar has to be in the same folder as this program".into());
-    }
+    // (Also the one beside the program is copied: macOS asks the player whether the game may look into the downloads, and the launcher's line needs a
+    // file that nobody tidies away.)
+    let beside = if INSIDE.is_empty() { beside().and_then(|f| fs::read(f).ok()) } else { None };
+    let file = match &beside {
+        Some(file) => file,
+        None if INSIDE.is_empty() => return Err(MISSING.into()),
+        None => INSIDE,
+    };
     let folder = data_folder(|name| std::env::var_os(name)).ok_or("this user has no home folder")?;
-    put(INSIDE, &folder).map_err(|e| format!("{}: {e}", folder.display()))
+    put(file, &folder).map_err(|e| format!("{}: {e}", folder.display()))
 }
 
 /// Vigil's folder, as `Library.java` has it.

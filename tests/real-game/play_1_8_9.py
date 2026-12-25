@@ -4,7 +4,7 @@
   play_1_8_9.py --exe Vigil.exe --to DIR --work DIR [--java java.exe] [--forge | --fabric]
   play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR [--java java.exe] [--fabric]
   play_1_8_9.py --agent Vigil-mod.jar --to DIR --work DIR [--java java.exe]      Java starts Vigil before the game, without a mod loader
-          … --inject vigil-inject       or this program finds the open game and brings it in
+  play_1_8_9.py --inject vigil-inject --to DIR --work DIR [--java java] [--forge | --fabric]      Vigil Inject for Linux or macOS finds the open game
 
 It brings the game (get.py: from Mojang and Forge, each file checked), starts it, lets it join a server of its own on this computer
 (server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge or Fabric and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
@@ -351,9 +351,9 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
 
     threading.Thread(target=alive, daemon=True).start()
     if args.inject:
-        p = subprocess.run([args.inject.resolve(), "--file", args.agent.resolve()], capture_output=True, text=True, timeout=90)
+        p = subprocess.run([args.inject.resolve()], capture_output=True, text=True, timeout=90)
         t.check(p.returncode == 0, f"{args.inject.name}: {(p.stdout + p.stderr).strip()}")
-    if args.mod or args.agent:
+    if args.mod or args.agent or args.inject:
         wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
     else:
         connect(t, args)
@@ -437,11 +437,10 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     way = ap.add_mutually_exclusive_group(required=True)
-    for a in ("--exe", "--mod", "--agent"):
+    for a in ("--exe", "--mod", "--agent", "--inject"):
         way.add_argument(a, type=Path)
     for a in ("--to", "--work"):
         ap.add_argument(a, type=Path, required=True)
-    ap.add_argument("--inject", type=Path, help="with --agent: the program that brings it into the open game")
     ap.add_argument("--java", type=Path)
     loader = ap.add_mutually_exclusive_group()
     loader.add_argument("--forge", action="store_true")
@@ -477,7 +476,7 @@ def main() -> int:
     if args.mod:
         (work / "game" / "mods").mkdir(parents=True)
         shutil.copy(args.mod, work / "game" / "mods")
-    if args.agent and not args.inject:
+    if args.agent:
         files["jvm"] = [f"-javaagent:{args.agent.resolve()}"]
     if args.time:
         os.environ["VIGIL_TIME_FRAMES"] = "1"

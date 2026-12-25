@@ -2,27 +2,48 @@
 //! shown but the version.
 
 /// Classes that a game starts with; mod loaders bring their own.
-const STARTS: [&str; 7] = [
+const STARTS: [&str; 9] = [
     "net.minecraft.client.main.Main",
     "net.minecraft.launchwrapper.Launch",
     "net.fabricmc.loader.impl.launch.knot.KnotClient",
     "cpw.mods.bootstraplauncher.BootstrapLauncher",
     "net.neoforged.fml.startup.Client",
     "net.minecraftforge.bootstrap.ForgeBootstrap",
-    "com.moonsworth.lunar.genesis.Genesis",
+    LUNAR,
+    // These launchers tell their own beginning the rest without writing it on the line, so the version is not known.
+    "org.prismlauncher.EntryPoint",
+    "org.multimc.EntryPoint",
 ];
 
-/// The game's version ("" when it does not say), if this is a game. `arguments`: the program and what it was started with.
-pub fn version<'a>(arguments: impl IntoIterator<Item = &'a str>) -> Option<String> {
+/// Lunar Client's launcher forbids its Java to let anything in while the game runs. Vigil respects that: there it comes in with the game's start only.
+const LUNAR: &str = "com.moonsworth.lunar.genesis.Genesis";
+
+/// What the line of a game says.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Said {
+    /// "26.4.1", or empty when it does not say.
+    pub version: String,
+    /// Its Java lets nothing in while it runs.
+    pub closed: bool,
+    /// Its Java is not prepared for the signal with which tools ask, and would end of it.
+    pub deaf: bool,
+}
+
+/// What is known of it, if this is a game. `arguments`: the program and what it was started with.
+pub fn said<'a>(arguments: impl IntoIterator<Item = &'a str>) -> Option<Said> {
     let (mut game, mut is_next, mut version) = (false, false, None);
+    let mut said = Said::default();
     for a in arguments {
         if std::mem::take(&mut is_next) {
             version.get_or_insert_with(|| number(a));
         }
         game |= STARTS.contains(&a);
+        said.closed |= a == LUNAR || a == "-XX:+DisableAttachMechanism";
+        said.deaf |= a == "-Xrs" || a == "-XX:+ReduceSignalUsage";
         is_next = a == "--version";
     }
-    game.then(|| version.unwrap_or_default())
+    said.version = version.unwrap_or_default();
+    game.then_some(said)
 }
 
 /// "1.21.11" of "fabric-loader-0.18.4-1.21.11" and "1.8.9" of "1.8.9-forge1.8.9-11.15.1.2318": the first part that begins as versions of the game do.
@@ -37,6 +58,10 @@ fn number(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn version<'a>(arguments: impl IntoIterator<Item = &'a str>) -> Option<String> {
+        said(arguments).map(|s| s.version)
+    }
 
     #[test]
     fn games_are_known_by_their_start() {
@@ -56,6 +81,17 @@ mod tests {
         assert_eq!(number("1.8.9-forge1.8.9-11.15.1.2318-1.8.9"), "1.8.9");
         assert_eq!(number("a name of the player's"), "");
         assert_eq!(version(["java", "net.minecraft.client.main.Main"]).as_deref(), Some(""));
+        // Prism Launcher and MultiMC tell their own beginning everything else.
+        assert_eq!(version(["java", "-Xmx2G", "-cp", "a.jar", "org.prismlauncher.EntryPoint"]).as_deref(), Some(""));
+    }
+
+    #[test]
+    fn who_lets_nothing_in_is_known_before_it_is_asked() {
+        let of = |more: &'static [&str]| said(["java"].into_iter().chain(more.iter().copied())).unwrap();
+        assert!(of(&["com.moonsworth.lunar.genesis.Genesis", "--version", "1.8.9"]).closed);
+        assert!(of(&["-XX:+DisableAttachMechanism", "net.minecraft.client.main.Main"]).closed);
+        let open = of(&["-XX:+PerfDisableSharedMem", "net.minecraft.client.main.Main"]);
+        assert!(!open.closed && !open.deaf && of(&["-Xrs", "net.minecraft.client.main.Main"]).deaf);
     }
 
     #[test]

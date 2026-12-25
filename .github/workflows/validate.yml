@@ -348,7 +348,10 @@ jobs:
           cp rust/target/x86_64-unknown-linux-musl/release/vigil-inject "$program"
           strip "$program"
           test "$("$program" --version)" = "Vigil Inject $VIGIL_VERSION"
-          python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --inject "$program" --work "$RUNNER_TEMP/inject" --java "$JAVA_HOME/bin/java"
+          # (For a game in a container, as Flatpak has it. This Ubuntu lets no program make one unless it is told to.)
+          sudo apt-get install -y -q bubblewrap
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+          python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --inject "$program" --container --work "$RUNNER_TEMP/inject" --java "$JAVA_HOME/bin/java"
           cp mac/vigil-inject "$FILE" inject/mac
           chmod +x inject/mac/vigil-inject
           (cd inject/mac && zip -q "../Vigil-Inject-$VIGIL_VERSION-macos.zip" ./*)

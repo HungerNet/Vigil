@@ -182,7 +182,7 @@ def is_loaded(p: Program, file: Path) -> bool:
     return any(os.path.normcase(m) == os.path.normcase(file) for m in modules(p.p.pid))
 
 
-def with_a_harmless_library(java: str, work: Path, inject: Path | None) -> None:
+def with_a_harmless_library(java: str, work: Path, inject: Path | None, container: bool) -> None:
     # Any library will do for what happens before Vigil: one of the system's own, which does nothing by itself.
     own = Path(os.environ["SystemRoot"]) / "System32" / "version.dll" if WINDOWS else Path("/lib/x86_64-linux-gnu/libz.so.1")
     if MAC:  # (whose own are not files)
@@ -230,6 +230,7 @@ def with_a_harmless_library(java: str, work: Path, inject: Path | None) -> None:
     if inject:
         by_program(java, jar, inject, work)
         by_program(java, make(b"no library", work / "wrong.jar"), inject, work, works=False)
+        finds_games(java, jar, inject, work, container)
 
     p = Program(java, make(b"MZ, and nothing more", work / "broken.jar"), work / "broken")
     check(p.started and len(p.said()) == 1 and "could not be loaded" in p.said()[0], f"broken: {p.said()}")
@@ -274,6 +275,49 @@ def by_program(java: str, jar: Path, inject: Path, work: Path, works: bool = Tru
         check(p.poll() is None, "by program: the program goes on")
         said = p.communicate("\n", timeout=30)[1]
         check(p.returncode == 0, f"by program: it ends as it should ({said.strip()[-300:]})")
+
+
+def finds_games(java: str, jar: Path, inject: Path, work: Path, container: bool) -> None:
+    """vigil-inject without --pid: which programs it takes for a game, and how it comes into each."""
+    out = work / "games"
+    for main in ("net.minecraft.client.main.Main", "org.prismlauncher.EntryPoint"):
+        package, _, simple = main.rpartition(".")
+        source = out / f"{main.replace('.', '/')}.java"
+        source.parent.mkdir(parents=True)
+        source.write_text(f"package {package}; public class {simple} {{ public static void main(String[] a) throws Exception {{ System.in.read(); }} }}",
+                          encoding="utf-8")
+        subprocess.run([str(Path(java).with_name("javac" + Path(java).suffix)), "-d", str(out), str(source)], check=True)
+    away = work / "outside"  # what a container does not show
+    away.mkdir()
+    shutil.copy(jar, away / "Vigil.jar")
+    ways: list[tuple[str, list[str], list[str], str, bool]] = [
+        ("Vanilla", [], ["-XX:+PerfDisableSharedMem"], "net.minecraft.client.main.Main", True),
+        ("Prism Launcher", [], [], "org.prismlauncher.EntryPoint", True),
+        ("a Java that lets nothing in", [], ["-XX:+DisableAttachMechanism"], "net.minecraft.client.main.Main", False),
+    ]
+    if container:  # as a launcher from Flatpak: other folders, and other numbers for the programs
+        box = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/tmp", "--tmpfs", str(away), "--bind", str(work / "data-games"), str(work / "data-games"),
+               "--unshare-pid", "--proc", "/proc", "--die-with-parent"]
+        ways.append(("a container", box, [], "net.minecraft.client.main.Main", True))
+    for n, (what, before, options, main, works) in enumerate(ways):
+        data = work / "data-games" / str(n)
+        data.mkdir(parents=True)
+        with subprocess.Popen([*before, java, "-Xmx128m", *options, "-cp", str(out), main, "--version", "26.4.1"], stdin=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, env={**os.environ, "VIGIL_DATA_DIR": str(data)}) as p:
+            time.sleep(3)
+            began = time.monotonic()
+            asked = subprocess.run([str(inject), "--file", str(away / "Vigil.jar")], capture_output=True, text=True, timeout=90)
+            said = (asked.stdout + asked.stderr).strip()
+            found = [x.name for x in data.rglob("libVigil*")]
+            if works:
+                check(asked.returncode == 0 and "is in the game" in said, f"{what}: {said}")
+                check(found == [FILE.replace("libVigil-mod", "libVigil-start")], f"{what}: {found}")
+            else:
+                check(asked.returncode == 1 and "-javaagent:" in said and time.monotonic() - began < 10, f"{what}: says so at once ({said})")
+                check(not found, f"{what}: and is left alone")
+            check(p.poll() is None, f"{what}: the program goes on")
+            said = p.communicate("\n", timeout=30)[1]
+            check(p.returncode == 0, f"{what}: it ends as it should ({said.strip()[-300:]})")
 
 
 def alone(java: str, dll: Path, work: Path) -> None:
@@ -326,14 +370,14 @@ def published(pid: int) -> list[str]:
     return text.split("\n")
 
 
-def loads(dll: Path, work: Path, java: str, inject: Path | None) -> None:
+def loads(dll: Path, work: Path, java: str, inject: Path | None, container: bool) -> None:
     def part(of: Callable, *args: object) -> None:
         try:
             of(java, *args)
         except Exception as e:  # noqa: BLE001 (whatever it is, the other part goes on)
             check(False, f"{of.__name__} did not run to its end: {e!r}")
 
-    parts = [threading.Thread(target=part, args=x) for x in ((with_a_harmless_library, work, inject), (alone, dll, work))]
+    parts = [threading.Thread(target=part, args=x) for x in ((with_a_harmless_library, work, inject, container), (alone, dll, work))]
     for t in parts:
         t.start()
     for t in parts:
@@ -383,6 +427,7 @@ def main() -> int:
         ap.add_argument(given, type=Path, help="with carried: a file as it is published")
     ap.add_argument("--java")
     ap.add_argument("--inject", type=Path, help="with loads, not on Windows: vigil-inject, which is tried as well")
+    ap.add_argument("--container", action="store_true", help="with --inject on Linux: also into a game in a container (needs bwrap)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.what == "carried":
@@ -409,7 +454,7 @@ def main() -> int:
         if java is None:
             print("no JDK found: skipped")
             return 77
-        loads(library.resolve(), work, java, a.inject and a.inject.resolve())
+        loads(library.resolve(), work, java, a.inject and a.inject.resolve(), a.container)
     print(f"{len(wrong)} WRONG" if wrong else "all as it must be")
     return 1 if wrong else 0
 

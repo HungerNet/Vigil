@@ -47,7 +47,7 @@ runs:
           others=$(otool -L "$RUNNER_TEMP/one.dylib" | tail -n +2 | grep -v -e libVigil-mod -e /usr/lib/ -e /System/Library/ || true)
           test -z "$others" || { echo "$processor asks for: $others"; exit 1; }
         done
-    - name: The program for a game without a mod loader (docs/plans/INJECT_LINUX_MACOS.md; not in a release yet)
+    - name: The program for a game without a mod loader (docs/plans/INJECT_LINUX_MACOS.md)
       shell: bash -e {0}
       run: |
         lipo -create -output library/vigil-inject rust/target/{aarch64,x86_64}-apple-darwin/release/vigil-inject

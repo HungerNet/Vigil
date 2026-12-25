@@ -1,6 +1,6 @@
 [package]
 name = "vigil-attach"
-description = "Vigil Inject for Linux and macOS, a first version (docs/plans/INJECT_LINUX_MACOS.md): finds the running game and asks its Java to start Vigil, by Java's own way for tools. Not part of a release"
+description = "Vigil Inject for Linux and macOS (docs/plans/INJECT_LINUX_MACOS.md): finds the running game and asks its Java to start Vigil, by Java's own way for tools"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

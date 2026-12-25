@@ -3,6 +3,8 @@
 use crate::{game, protocol, sys};
 use std::fs;
 use std::io::{Read, Write};
+#[cfg(target_os = "linux")]
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -16,8 +18,7 @@ const ANSWER: Duration = Duration::from_secs(60);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Game {
     pub pid: u32,
-    /// "26.4.1", or empty.
-    pub version: String,
+    pub said: game::Said,
 }
 
 /// The games of this user that run now.
@@ -32,7 +33,11 @@ pub fn games() -> Vec<Game> {
             }
             let line = fs::read(p.path().join("cmdline")).ok()?;
             let parts: Vec<&str> = line.split(|b| *b == 0).filter_map(|a| std::str::from_utf8(a).ok()).collect();
-            Some(Game { pid, version: game::version(parts)? })
+            // (A program that starts the game and stays, such as gamescope, has the game's whole line behind its own.)
+            if !Path::new(parts.first()?).file_name()?.to_str()?.starts_with("java") {
+                return None;
+            }
+            Some(Game { pid, said: game::said(parts)? })
         })
         .collect();
     all.sort_by_key(|g| g.pid);
@@ -50,7 +55,7 @@ pub fn games() -> Vec<Game> {
     // (Words that a path with spaces falls apart into do no harm: a game's class and version have none.)
     let of = |line: &str| {
         let (pid, command) = line.trim().split_once(' ')?;
-        Some(Game { pid: pid.parse().ok()?, version: game::version(command.split_whitespace())? })
+        Some(Game { pid: pid.parse().ok()?, said: game::said(command.split_whitespace())? })
     };
     String::from_utf8_lossy(&all.stdout).lines().filter_map(of).collect()
 }
@@ -58,6 +63,8 @@ pub fn games() -> Vec<Game> {
 /// Has the Java of this process start Vigil's file. `options`: what [`protocol::start`] says.
 pub fn start(pid: u32, file: &Path, options: &str) -> Result<(), String> {
     let file = file.canonicalize().map_err(|e| format!("{}: {e}", file.display()))?;
+    #[cfg(target_os = "linux")]
+    let file = where_it_sees(pid, &file)?;
     // (Java ends the file's name at the first "=".)
     let file =
         file.to_str().filter(|f| !f.contains('=')).ok_or("the file's folder has a name that Java cannot be told")?;
@@ -69,6 +76,29 @@ pub fn start(pid: u32, file: &Path, options: &str) -> Result<(), String> {
     let mut answer = Vec::new();
     socket.read_to_end(&mut answer).map_err(said)?;
     protocol::started(&String::from_utf8_lossy(&answer))
+}
+
+/// The file as the game sees it. A launcher from Flatpak keeps its games in a container with folders of its own: there the file is brought in, into the
+/// container's folder for temporary files. Nothing else of it is touched.
+#[cfg(target_os = "linux")]
+fn where_it_sees(pid: u32, file: &Path) -> Result<PathBuf, String> {
+    let folders = |of: &str| fs::read_link(format!("/proc/{of}/ns/mnt")).ok();
+    if folders("self") == folders(&pid.to_string()) {
+        return Ok(file.to_path_buf());
+    }
+    let root = PathBuf::from(format!("/proc/{pid}/root"));
+    let inside = |path: &Path| root.join(path.strip_prefix("/").unwrap_or(path));
+    let vigil = fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    if fs::read(inside(file)).is_ok_and(|there| there == vigil) {
+        return Ok(file.to_path_buf());
+    }
+    // (A name for each game: an earlier one may have its file open.)
+    let to = PathBuf::from(format!("/tmp/Vigil-Inject-{pid}.jar"));
+    let there = inside(&to);
+    let _ = fs::remove_file(&there);
+    let new = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&there);
+    let written = new.and_then(|mut f| f.write_all(&vigil));
+    written.map(|()| to).map_err(|e| format!("the game runs in a container that Vigil cannot reach: {e}"))
 }
 
 /// Where a Java and its tools meet.
@@ -97,7 +127,8 @@ impl Place {
         })
     }
 
-    /// Elsewhere a Java is known by the file in which it counts for its tools; without one it is left alone.
+    /// Elsewhere a Java is known by the file in which it counts for its tools. Some launchers' settings leave that out: then by its line, which
+    /// says that it is a game, and nothing of the signal. Anything else is left alone.
     #[cfg(not(target_os = "linux"))]
     fn of(pid: u32) -> Result<Place, String> {
         #[cfg(target_os = "macos")]
@@ -107,7 +138,8 @@ impl Place {
         let counts = fs::read_dir(&tmp).into_iter().flatten().flatten().any(|d| {
             d.file_name().to_string_lossy().starts_with("hsperfdata_") && d.path().join(pid.to_string()).is_file()
         });
-        if !counts {
+        let known = || games().iter().any(|g| g.pid == pid && !g.said.deaf);
+        if !counts && !known() {
             return Err("this program is not prepared for tools (no Java, or one that does not say so)".into());
         }
         Ok(Place { socket: tmp.join(format!(".java_pid{pid}")), asks: vec![tmp.join(format!(".attach_pid{pid}"))] })
@@ -171,5 +203,14 @@ mod tests {
         let error = start(std::process::id(), Path::new("/"), "").unwrap_err();
         assert!(error.contains("not prepared"), "{error}");
         assert!(games().iter().all(|g| g.pid != std::process::id()));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_game_with_the_same_folders_sees_the_same_file() {
+        assert_eq!(
+            where_it_sees(std::process::id(), Path::new("/a b/Vigil.jar")).unwrap(),
+            Path::new("/a b/Vigil.jar")
+        );
     }
 }
