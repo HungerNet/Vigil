@@ -1,16 +1,24 @@
 run: true
-version: '1.0-dev.58'
+version: '1.0-dev.59'
 description: |
-  **Vigil Inject for Linux and macOS**
-  - Vigil no longer needs a mod loader there: it connects to the game that is open, as on Windows. With Fabric, NeoForge or Forge, Vigil Mod stays the easier way
-  - Minecraft 1.8.9, 1.21.11 and 26.1.2 to 26.4.1
-  - Or let your launcher start Vigil with every game: run the program once with `--install`, and write the line it shows into the launcher's JVM arguments
-  - Lunar Client lets Vigil in only by that line. Nobody has tried it there yet
-  - Tried by GitHub's computers in the real game, and not yet by a person: tell us how it goes
-  - macOS refuses the program the first time, because Vigil is not registered with Apple. How to allow it, and everything else: [README](https://github.com/HungerNet/Vigil#vigil-inject-on-linux)
+  **Checks**
+  - AutoMace goes by the view now: it finds who snaps onto somebody in the last moment before the mace hits, again and again. How long the mace is in the hand no longer counts, because quick swapping is fair play
+  - ShieldBreaker no longer goes by how briefly the axe is in the hand either. It finds who breaks one shield after another after exactly the same moments
+  - Fly leaves you alone while the server lets you fly
+  - Velocity no longer blames somebody who takes a hit behind a shield, and BHop nobody whom a mace or a wind charge beside them throws up
+  - Your own hits are judged by the view that the server was told, as everybody else's
+
+  **Beta checks**
+  - From Minecraft 1.21.11 on the checks are called what they are: in beta. A switch in the side bar and a note in the overview turn their alerts on
+  - "Analyze yourself" and "Analyze teammates" are on by default, also for those who used Vigil before
+
+  **Help improve the checks**
+  - Status has "Record this session" at the top, for up to 45 minutes
+  - "Make a copy to send" makes a small zip file of it without names and chat. Vigil sends nothing itself: attach it to an [issue](https://github.com/HungerNet/Vigil/issues) and say who cheated
+  - Recordings also hold armor, items and whatever flies about, so that new checks can be made with them
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.58.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.58-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.58-macos.zip`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.58.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.59.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.59-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.59-macos.zip`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.59.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

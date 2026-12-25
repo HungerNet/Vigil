@@ -131,6 +131,14 @@ bindings! {
     }
     c"net/minecraft/world/entity/player/Player" {
         method profile = c"getGameProfile" c"()Lcom/mojang/authlib/GameProfile;";
+        method abilities = c"getAbilities" c"()Lnet/minecraft/world/entity/player/Abilities;";
+    }
+    c"net/minecraft/world/entity/player/Abilities" {
+        field may_fly = c"mayfly" c"Z";
+    }
+    c"net/minecraft/client/player/LocalPlayer" {
+        field told_yaw = c"yRotLast" c"F";
+        field told_pitch = c"xRotLast" c"F";
     }
     c"net/minecraft/network/syncher/SynchedEntityData" {
         method data_value = c"get" c"(Lnet/minecraft/network/syncher/EntityDataAccessor;)Ljava/lang/Object;";
@@ -703,7 +711,7 @@ impl Reader {
             who.teammate = !team.is_empty() && team != b"white" && team == self.local_team;
         }
         let d = &self.ids;
-        let list_due = !is_local && self.signals.tab_list && self.tick - who.list_at >= 10;
+        let list_due = self.signals.tab_list && self.tick - who.list_at >= 10;
         let skin_due = self.signals.skins && self.tick - who.skin_at >= if who.skin_texture != 0 { 400 } else { 40 };
         if connection.is_null() || who.id.is_null() || !(list_due || skin_due) {
             return;
@@ -749,6 +757,11 @@ impl Reader {
         f.yaw = float(env, e, d.y_rot, &[]).unwrap_or(0.0);
         f.pitch = float(env, e, d.x_rot, &[]).unwrap_or(0.0);
         if f.is_local {
+            // What the server was told, as of everybody else. It is what is on the screen unless some software says something else to the
+            // server than it shows. (Who rides tells it in another way.)
+            if !yes(env, e, d.riding) && !d.told_yaw.is_null() && !d.told_pitch.is_null() {
+                (f.yaw, f.pitch) = (env.get_float_field(e, d.told_yaw), env.get_float_field(e, d.told_pitch));
+            }
             return;
         }
         if self.signals.server_positions {
@@ -775,6 +788,11 @@ impl Reader {
             float(env, object(env, smoothing, d.target, &[]), d.place_x_rot, &[]) // null: it has arrived
         };
         f.pitch = pitch.unwrap_or(f.pitch);
+    }
+
+    fn i_may_fly(&self, env: &dyn Jni, me: Obj) -> bool {
+        let abilities = object(env, me, self.ids.abilities, &[]);
+        !abilities.is_null() && !self.ids.may_fly.is_null() && env.get_boolean_field(abilities, self.ids.may_fly)
     }
 
     /// Whether the arm swings, and since how many ticks.
@@ -1090,7 +1108,8 @@ impl Reader {
         f.tab_known = !is_local && who.list_at > LONG_AGO;
         f.tab_listed = is_local || who.listed;
         f.ping_ms = if who.listed { who.ping_ms } else { -1 };
-        let may_fly = who.may_fly;
+        // (Servers tell only those whom it concerns that they may fly outside of creative mode.)
+        let may_fly = who.may_fly || is_local && self.i_may_fly(env, e);
         self.identities.insert(f.entity_id, who);
 
         self.place_and_turn(env, e, &mut f);

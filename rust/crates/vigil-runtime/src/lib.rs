@@ -12,6 +12,7 @@ pub use vigil_rs;
 pub mod clock;
 pub mod combat_rules;
 pub mod compatibility;
+pub mod copy_to_send;
 pub mod cost;
 pub mod declarations;
 pub mod env;

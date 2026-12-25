@@ -192,6 +192,7 @@ net/minecraft/entity/Entity pk net/minecraft/class_864
 net/minecraft/entity/EntityLivingBase pr net/minecraft/class_1699
   getActivePotionEffects ()Ljava/util/Collection; bl func_70651_bq method_6120
   getEntityAttribute (Lnet/minecraft/entity/ai/attributes/IAttribute;)Lnet/minecraft/entity/ai/attributes/IAttributeInstance; a func_110148_a method_6110
+  getEquipmentInSlot (I)Lnet/minecraft/item/ItemStack; p func_71124_b method_4484
   getHealth ()F bn func_110143_aJ method_6122
   getHeldItem ()Lnet/minecraft/item/ItemStack; bA func_70694_bm method_2640
   getMaxHealth ()F bu func_110138_aP method_6125
@@ -229,8 +230,14 @@ net/minecraft/entity/boss/IBossDisplayData uc net/minecraft/class_1408
   getDisplayName ()Lnet/minecraft/util/IChatComponent; f_ func_145748_c_ method_6344
   getHealth ()F bn func_110143_aJ method_6122
   getMaxHealth ()F bu func_110138_aP method_6125
+net/minecraft/entity/item/EntityEnderCrystal uf net/minecraft/class_958
+net/minecraft/entity/item/EntityEnderEye wr net/minecraft/class_991
+net/minecraft/entity/item/EntityEnderPearl xa net/minecraft/class_998
+net/minecraft/entity/item/EntityExpBottle xb net/minecraft/class_999
+net/minecraft/entity/item/EntityFireworkRocket wt net/minecraft/class_1415
 net/minecraft/entity/item/EntityMinecart$EnumMinecartType va$a net/minecraft/class_965$class_2638
   getName ()Ljava/lang/String; b func_180040_b method_11174
+net/minecraft/entity/item/EntityTNTPrimed vj net/minecraft/class_966
 net/minecraft/entity/player/EntityPlayer wn net/minecraft/class_988
   getGameProfile ()Lcom/mojang/authlib/GameProfile; cd func_146103_bH method_8429
   getWorldScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; cp func_96123_co method_5445
@@ -238,6 +245,14 @@ net/minecraft/entity/player/EntityPlayer wn net/minecraft/class_988
   isBlocking ()Z bW func_70632_aY method_2611
   isUsingItem ()Z bS func_71039_bw method_3193
 net/minecraft/entity/player/InventoryPlayer wm net/minecraft/class_987
+net/minecraft/entity/projectile/EntityArrow wq net/minecraft/class_990
+net/minecraft/entity/projectile/EntityEgg wz net/minecraft/class_997
+net/minecraft/entity/projectile/EntityFishHook ur net/minecraft/class_993
+net/minecraft/entity/projectile/EntityLargeFireball wu net/minecraft/class_1416
+net/minecraft/entity/projectile/EntityPotion xc net/minecraft/class_1000
+net/minecraft/entity/projectile/EntitySmallFireball ww net/minecraft/class_994
+net/minecraft/entity/projectile/EntitySnowball wx net/minecraft/class_995
+net/minecraft/entity/projectile/EntityWitherSkull xd net/minecraft/class_1418
 net/minecraft/event/ClickEvent et net/minecraft/class_1980
   getValue ()Ljava/lang/String; b func_150668_b method_7462
 net/minecraft/inventory/Container xi net/minecraft/class_1002

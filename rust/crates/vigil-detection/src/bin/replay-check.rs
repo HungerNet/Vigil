@@ -8,7 +8,7 @@
 //! writers produce), byte for byte. `--engine`: the Rust engine replays the trace (under the
 //! default configuration, or `--config`) and its outcome must agree with the given one
 //! (`compareOutcomes`); with `--strict` its outcome file must also be byte-identical to the given
-//! one. `--trial`: checks on trial in the trace's version of Minecraft count as well. `--write` saves the Rust engine's outcome (as `VigilReplay --json` did until the P7D completion).
+//! one. `--trial`: checks in beta in the trace's version of Minecraft count as well. `--write` saves the Rust engine's outcome (as `VigilReplay --json` did until the P7D completion).
 //! Exit 0 consistent · 1 inconsistent · 2 usage or unreadable.
 
 use std::collections::BTreeSet;

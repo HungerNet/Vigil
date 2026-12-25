@@ -181,6 +181,8 @@ net/minecraft/client/particle/TrackingEmitter hmu net/minecraft/class_733
   entity Lnet/minecraft/world/entity/Entity; a field_3894
   particleType Lnet/minecraft/core/particles/ParticleOptions; d field_3893
 net/minecraft/client/player/LocalPlayer hnh net/minecraft/class_746
+  xRotLast F cR field_3925
+  yRotLast F cQ field_3941
 net/minecraft/client/renderer/GameRenderer hob net/minecraft/class_757
   bobHurt (Lcom/mojang/blaze3d/vertex/PoseStack;F)V a method_3198
   bobView (Lcom/mojang/blaze3d/vertex/PoseStack;F)V b method_3186
@@ -231,6 +233,7 @@ net/minecraft/core/particles/ParticleTypes ly net/minecraft/class_2398
 net/minecraft/core/particles/SimpleParticleType md net/minecraft/class_2400
 net/minecraft/core/registries/BuiltInRegistries mi net/minecraft/class_7923
   BLOCK Lnet/minecraft/core/DefaultedRegistry; e field_41175
+  ENTITY_TYPE Lnet/minecraft/core/DefaultedRegistry; g field_41177
   ITEM Lnet/minecraft/core/DefaultedRegistry; h field_41178
 net/minecraft/network/chat/ClickEvent yf net/minecraft/class_2558
 net/minecraft/network/chat/ClickEvent$RunCommand yf$g net/minecraft/class_2558$class_10609
@@ -289,6 +292,7 @@ net/minecraft/world/entity/Entity cgk net/minecraft/class_1297
   getPosition (F)Lnet/minecraft/world/phys/Vec3; p method_30950
   getPositionCodec ()Lnet/minecraft/network/protocol/game/VecDeltaCodec; ax method_43389
   getTeam ()Lnet/minecraft/world/scores/PlayerTeam; cI method_5781
+  getType ()Lnet/minecraft/world/entity/EntityType; ay method_5864
   getXRot ()F ee method_36455
   getYRot ()F ec method_36454
   isInLava ()Z bN method_5771
@@ -304,6 +308,12 @@ net/minecraft/world/entity/Entity cgk net/minecraft/class_1297
   position Lnet/minecraft/world/phys/Vec3; aV field_22467
   stuckSpeedMultiplier Lnet/minecraft/world/phys/Vec3; ai field_17046
   tickCount I at field_6012
+net/minecraft/world/entity/EntityType cgu net/minecraft/class_1299
+net/minecraft/world/entity/EquipmentSlot cgv net/minecraft/class_1304
+  CHEST Lnet/minecraft/world/entity/EquipmentSlot; e field_6174
+  FEET Lnet/minecraft/world/entity/EquipmentSlot; c field_6166
+  HEAD Lnet/minecraft/world/entity/EquipmentSlot; f field_6169
+  LEGS Lnet/minecraft/world/entity/EquipmentSlot; d field_6172
 net/minecraft/world/entity/InterpolationHandler chf net/minecraft/class_10584
   xRot ()F c method_66269
 net/minecraft/world/entity/LivingEntity chl net/minecraft/class_1309
@@ -312,6 +322,7 @@ net/minecraft/world/entity/LivingEntity chl net/minecraft/class_1309
   getActiveEffects ()Ljava/util/Collection; eW method_6026
   getAttribute (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/ai/attributes/AttributeInstance; h method_5996
   getHealth ()F eZ method_6032
+  getItemBySlot (Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/world/item/ItemStack; a method_6118
   getLastDamageSource ()Lnet/minecraft/world/damagesource/DamageSource; fb method_6081
   getMainHandItem ()Lnet/minecraft/world/item/ItemStack; fx method_6047
   getMaxHealth ()F fq method_6063
@@ -339,13 +350,17 @@ net/minecraft/world/entity/ai/attributes/Attributes cis net/minecraft/class_5134
   ENTITY_INTERACTION_RANGE Lnet/minecraft/core/Holder; l field_47759
   GRAVITY Lnet/minecraft/core/Holder; p field_49078
   JUMP_STRENGTH Lnet/minecraft/core/Holder; q field_23728
+  KNOCKBACK_RESISTANCE Lnet/minecraft/core/Holder; r field_23718
   MOVEMENT_SPEED Lnet/minecraft/core/Holder; x field_23719
   SCALE Lnet/minecraft/core/Holder; A field_47760
   SNEAKING_SPEED Lnet/minecraft/core/Holder; B field_51584
   STEP_HEIGHT Lnet/minecraft/core/Holder; D field_47761
 net/minecraft/world/entity/boss/enderdragon/EndCrystal cyb net/minecraft/class_1511
+net/minecraft/world/entity/player/Abilities ddi net/minecraft/class_1656
+  mayfly Z c field_7478
 net/minecraft/world/entity/player/Inventory ddl net/minecraft/class_1661
 net/minecraft/world/entity/player/Player ddm net/minecraft/class_1657
+  getAbilities ()Lnet/minecraft/world/entity/player/Abilities; gL method_31549
   getGameProfile ()Lcom/mojang/authlib/GameProfile; gI method_7334
   getInventory ()Lnet/minecraft/world/entity/player/Inventory; gK method_31548
 net/minecraft/world/entity/player/PlayerSkin ddq net/minecraft/class_8685

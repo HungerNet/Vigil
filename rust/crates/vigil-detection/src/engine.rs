@@ -20,7 +20,7 @@ use std::time::Instant;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::json::{self, Value};
 
-use crate::body::{self, Body};
+use crate::body::{self, Body, MACE, WIND_CHARGE};
 use crate::check::{Action, Check, Ctx, Exemptions};
 use crate::checks::{create_all_checks, create_modern_checks, create_newer_checks};
 use crate::clock::Clock;
@@ -41,6 +41,12 @@ use crate::session::{Alert, ConfidencePoint, DebugLine, PlayerRecord, Session, T
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
 use crate::types::{GameContext, Tick, Vec3, WorldFrame, pos};
+
+/// So far away a mace or a wind charge can still lift somebody (blocks): a charge flies on before it bursts.
+const SMASHED: f64 = 8.0;
+const CHARGED: f64 = 12.0;
+/// And so long afterwards (ticks).
+const BURST_ARRIVES: Tick = 10;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EngineStats {
@@ -107,7 +113,9 @@ struct GlobalParams {
     run_lobby: ParamId,
     run_replay: ParamId,
     analyze_self: ParamId,
-    ignore_teammates: ParamId,
+    /// Whether to judge teammates; [`Engine::new`] has the C++ engine's setting, which says the opposite.
+    teammates: ParamId,
+    teammates_as_cpp: bool,
     kb_ticks: ParamId,
     teleport_ticks: ParamId,
     ice_ticks: ParamId,
@@ -143,6 +151,8 @@ pub struct Engine {
     alert_seq: u64,
     relay_floor: i32,
     crowd: Crowd,
+    /// Newer than 1.8.9: where a mace or a wind charge has just thrown up whoever stood near.
+    bursts: Vec<(Tick, Vec3, f64)>,
     last_history_flush_ms: f64,
     stall_until: Tick,
     no_update_run: i32,
@@ -170,7 +180,7 @@ impl Engine {
     /// schema's defaults. With the checks of the C++ engine only, whose results are kept to compare with; what is played has
     /// [`Engine::of`].
     pub fn new() -> Engine {
-        Self::with(create_all_checks(false))
+        Self::with(create_all_checks(false), true)
     }
 
     /// The engine whose declaration (the bytes of its schema's document) this is.
@@ -188,12 +198,12 @@ impl Engine {
         } else {
             checks.extend(create_newer_checks());
         }
-        Self::with(checks)
+        Self::with(checks, false)
     }
 
-    fn with(mut checks: Vec<Check>) -> Engine {
+    fn with(mut checks: Vec<Check>, as_cpp: bool) -> Engine {
         let mut schema = SchemaBuilder::default();
-        let p = register_global_params(&mut schema);
+        let p = register_global_params(&mut schema, as_cpp);
         for (i, c) in checks.iter_mut().enumerate() {
             c.base.index = i as i32;
             c.register_all(&mut schema);
@@ -224,6 +234,7 @@ impl Engine {
             alert_seq: 0,
             relay_floor: 0,
             crowd: Crowd::default(),
+            bursts: Vec::new(),
             last_history_flush_ms: 0.0,
             stall_until: -1,
             no_update_run: 0,
@@ -280,7 +291,7 @@ impl Engine {
     pub fn set_bodies(&mut self, bodies: Vec<(i32, Body)>) {
         self.bodies = bodies.into_iter().collect();
     }
-    /// The check only collects evidence: it is on trial, and the user has not asked for alerts from such checks.
+    /// The check only collects evidence: it is in beta, and the user has not asked for alerts from such checks.
     pub fn only_collects(&self, check: usize) -> bool {
         matches!(self.checks[check].base.standing, Standing::Trial(_)) && !self.rules.trial_alerts
     }
@@ -432,7 +443,7 @@ impl Engine {
             in_this_game: self.in_this_game(r),
             judged: !exempt
                 && (!r.local || c.b(self.p.analyze_self))
-                && (!r.teammate || !c.b(self.p.ignore_teammates) || self.context == GameContext::Replay),
+                && (!r.teammate || self.judges_teammates() || self.context == GameContext::Replay),
         }
     }
 
@@ -462,6 +473,7 @@ impl Engine {
         self.combat.reset();
         self.recent_combat.clear();
         self.crowd.clear();
+        self.bursts.clear();
         self.filtered.clear();
         self.local_id = -1;
         self.no_update_run = 0;
@@ -496,6 +508,7 @@ impl Engine {
         self.stats = EngineStats::default();
         self.relay_floor = 0;
         self.crowd.clear();
+        self.bursts.clear();
     }
 
     /// `flushHistory`: writes history/players.json (`data.history` on and a path set).
@@ -536,6 +549,25 @@ impl Engine {
         let look_back = if f.invisible { 10 } else { 20 };
         if tr.airborne() && tr.air_ticks() > flight_ticks && tr.size() > look_back {
             e.flying = tr.back(0).pos[1] >= tr.back(look_back).pos[1] - if f.invisible { 0.3 } else { 0.5 };
+        }
+    }
+
+    /// A smash with a mace pushes away those beside whom it strikes, with Wind Burst also up, and so does a wind charge. It does not hurt them:
+    /// nothing else says why somebody leaves the ground without a jump.
+    fn follow_bursts(&mut self) {
+        if self.rules.game == Game::V1_8_9 {
+            return;
+        }
+        let tick = self.tick;
+        self.bursts.retain(|b| b.0 <= tick && tick - b.0 <= BURST_ARRIVES);
+        for t in self.tracked.values().filter(|t| t.last_seen == tick && t.is_player() && t.track.swing_started()) {
+            let f = t.track.cur();
+            let held = [f.held_item, if t.track.has(1) { t.track.back(1).held_item } else { 0 }];
+            if held.contains(&MACE) && !f.on_ground {
+                self.bursts.push((tick, pos(f), SMASHED));
+            } else if held.contains(&WIND_CHARGE) {
+                self.bursts.push((tick, pos(f), CHARGED));
+            }
         }
     }
 
@@ -681,13 +713,17 @@ impl Engine {
         });
     }
 
+    fn judges_teammates(&self) -> bool {
+        self.config.b(self.p.teammates) != self.p.teammates_as_cpp
+    }
+
     fn should_analyze(&self, id: i32) -> bool {
         let t = self.tracked.get(&id).expect("tracked");
         let f = t.track.cur();
         if f.is_local && !self.config.b(self.p.analyze_self) {
             return false;
         }
-        if f.is_teammate && self.config.b(self.p.ignore_teammates) && self.context != GameContext::Replay {
+        if f.is_teammate && !self.judges_teammates() && self.context != GameContext::Replay {
             return false;
         }
         if !t.record_key.is_empty() && self.marks.exempt(&t.record_key) {
@@ -1023,10 +1059,15 @@ impl Engine {
         }
 
         self.detect_stall();
+        self.follow_bursts();
         let all: Vec<i32> =
             self.tracked.iter().filter(|(_, t)| t.last_seen == tick && t.is_player()).map(|(&id, _)| id).collect();
         for &id in &all {
             let t = self.tracked.get_mut(&id).expect("tracked");
+            let here = pos(t.track.cur());
+            if self.bursts.iter().any(|(_, at, far)| (here - *at).length() <= *far) {
+                t.track.beside_a_burst();
+            }
             Self::compute_exemptions(t, tick, &self.config, &self.p, self.stall_until);
             // (1.8.9 has nothing that throws anybody like that.)
             t.ex.thrown = self.rules.game != Game::V1_8_9 && tick - t.track.last_throw_tick() <= 20;
@@ -1426,8 +1467,8 @@ impl Engine {
     }
 }
 
-/// `Engine::registerGlobalParams`.
-fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
+/// `Engine::registerGlobalParams`; `as_cpp`: with whom the C++ engine judged, else everybody, the user and their team as well.
+fn register_global_params(s: &mut SchemaBuilder, as_cpp: bool) -> GlobalParams {
     let mut p = GlobalParams {
         monitoring: s.add_bool(
             "general.monitoring",
@@ -1476,22 +1517,43 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "Lobby mechanics (launch pads, parkour, double jump) produce movement that resembles cheats.",
         |v| v.b(),
     );
-    p.analyze_self = s.add_bool(
-        "general.analyzeSelf",
-        "Analyze yourself",
-        false,
-        "Runs every check on your own player. Use it to calibrate thresholds: anything Vigil reports about you while playing legitimately is a false positive.",
-        "Calibration",
-        false,
-    );
-    p.ignore_teammates = s.add_bool(
-        "exempt.teammates",
-        "Ignore teammates",
-        true,
-        "Skip players on your team (resolved from scoreboard team colors).",
-        "Exemptions",
-        false,
-    );
+    p.teammates_as_cpp = as_cpp;
+    if as_cpp {
+        p.analyze_self = s.add_bool(
+            "general.analyzeSelf",
+            "Analyze yourself",
+            false,
+            "Runs every check on your own player. Use it to calibrate thresholds: anything Vigil reports about you while playing legitimately is a false positive.",
+            "Calibration",
+            false,
+        );
+        p.teammates = s.add_bool(
+            "exempt.teammates",
+            "Ignore teammates",
+            true,
+            "Skip players on your team (resolved from scoreboard team colors).",
+            "Exemptions",
+            false,
+        );
+    } else {
+        // (Keys of their own: the old ones are in every configuration file, with the old defaults.)
+        p.analyze_self = s.add_bool(
+            "general.judge.self",
+            "Analyze yourself",
+            true,
+            "Runs every check on your own player as well. What Vigil reports about you while you play by hand is a false alarm.",
+            "Who is analyzed",
+            false,
+        );
+        p.teammates = s.add_bool(
+            "general.judge.teammates",
+            "Analyze teammates",
+            true,
+            "Runs every check on the players of your team as well (known by the colors of the scoreboard).",
+            "Who is analyzed",
+            false,
+        );
+    }
     p.kb_ticks = s.add_int(
         "exempt.knockbackTicks",
         "Knockback grace",

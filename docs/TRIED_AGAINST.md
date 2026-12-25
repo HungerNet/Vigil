@@ -1,9 +1,9 @@
 # What the checks were tried against
 
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
-the checks of 1.0-dev.56 and their delivered settings. This list is for whoever works on the checks: Vigil itself does not show it.
+the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand). This list is for whoever works on the checks: Vigil itself does not show it.
 
-* **Alert**: enough for an alert. In 1.21.11 and newer these checks are on trial, so there it alerts only if the player switched that on.
+* **Alert**: enough for an alert. In 1.21.11 and newer these checks are in beta, so there it alerts only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
 * **Unnoticed**: nothing was written down. The last column says why.
 * For honest play, **Silent** is right and **Wrong** is not.
@@ -24,7 +24,7 @@ words, never as a setting to copy.
 | Scaffold | Builds the bridge under its owner. |
 | SafeWalk | Stops its owner at edges without sneaking. |
 | BedBreaker | Breaks beds through the blocks around them. |
-| AutoMace | Takes the mace for the blow and puts the old item back. |
+| AutoMace | Turns to the target in the last moment, takes the mace for the blow and puts the old item back. |
 | SpearLunge | Takes a spear for the lunge and puts the old item back. |
 | ShieldBreaker | Takes an axe when a shield is up, and puts the old item back. |
 | AutoAnchor | Charges respawn anchors and sets them off by itself. |
@@ -168,9 +168,9 @@ words, never as a setting to copy.
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
-| AutoMace | Fights of a real player, with everything on | Alert | 29 | 10 | 900 |  |
-| AutoMace | Slams and Wind Burst in a row, with lunges in between | Alert | 6 | 1 | 50 |  |
-| AutoMace | Against a raised shield, blow after blow | Alert | 4 | 1 | 34 |  |
+| AutoMace | Fights of a real player, with everything on | Alert | 22 | 8 | 900 |  |
+| AutoMace | Slams and Wind Burst in a row, with lunges in between | Alert | 5 | 1 | 50 |  |
+| AutoMace | Against a raised shield, blow after blow | Evidence | 2 | 0 | 34 | A longer fight alerts. |
 | AutoMace | The axe on the shield, then the mace, a few times | Evidence | 1 | 0 | 25 |  |
 | AutoMace | Single slams, seconds apart | Unnoticed | 0 | 0 | 51 | Too few in a row to tell a practised hand from a program. |
 | SpearLunge | Lunges only | Unnoticed | 0 | 0 | 35 | A practised hand changes to the spear and back as quickly. |
@@ -180,7 +180,7 @@ words, never as a setting to copy.
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
-| ShieldBreaker | At every raised shield | Alert | 4 | 1 | 55 |  |
+| ShieldBreaker | At every raised shield, ten in all | Evidence | 1 | 0 | 55 | It is equally quick to the tick; more shields alert. |
 | Honest play | The axe by hand, as fast as it goes | Silent | 0 | 0 | 65 |  |
 
 ### CrystalAura

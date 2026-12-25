@@ -45,6 +45,7 @@ pub enum Action {
     NewSession = 12,
     SetTrace = 13,
     Log = 14,
+    CopyTrace = 15,
     IdentityRequest = 20,
     ActivityAdd = 21,
 }
@@ -260,6 +261,18 @@ impl RuntimeStatus {
     }
 }
 
+/// The copy of a recording that can be given away.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum CopyState {
+    #[default]
+    Idle,
+    /// So many percent are done.
+    Working(i32),
+    /// Where it is.
+    Done(String),
+    Failed(String),
+}
+
 /// `TraceInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TraceInfo {
@@ -269,6 +282,7 @@ pub struct TraceInfo {
     pub frames: i32,
     pub bytes: u64,
     pub stop_reason: String,
+    pub copy: CopyState,
 }
 
 /// `identity::SkinKind`.
@@ -564,6 +578,16 @@ pub fn trace_info(h: &mut dyn Host) -> TraceInfo {
             frames: r.i32()?,
             bytes: r.u64()?,
             stop_reason: r.string()?,
+            // Nothing is said about a copy that nobody made: recordings of the interface from before there were any hold just that.
+            copy: if r.done() {
+                CopyState::Idle
+            } else {
+                match (r.i32()?, r.i32()?, r.string()?) {
+                    (1, percent, _) => CopyState::Working(percent),
+                    (2, _, path) => CopyState::Done(path),
+                    (_, _, why) => CopyState::Failed(why),
+                }
+            },
         })
     })
 }
@@ -707,6 +731,11 @@ pub fn open_folder(h: &mut dyn Host, path: &str) {
 
 pub fn new_session(h: &mut dyn Host) {
     h.action(Action::NewSession, &[], 0.0);
+}
+
+/// Begins the copy of the last recording that can be given away. False: there is none, or one is being made.
+pub fn copy_trace(h: &mut dyn Host) -> bool {
+    h.action(Action::CopyTrace, &[], 0.0) != 0
 }
 
 pub fn set_trace_recording(h: &mut dyn Host, on: bool) -> bool {

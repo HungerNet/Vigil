@@ -209,7 +209,7 @@ pub struct Sampler {
     ids: Ids,
 }
 
-fn global_class(env: &dyn Jni, name: &CStr) -> Obj {
+pub(super) fn global_class(env: &dyn Jni, name: &CStr) -> Obj {
     let local = find_class(env, name);
     if local.is_null() {
         return Obj::NULL;

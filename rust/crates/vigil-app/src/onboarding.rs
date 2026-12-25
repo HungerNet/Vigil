@@ -281,8 +281,10 @@ fn welcome(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
         },
         match trial {
             0 => format!("{on} checks are on"),
-            n if n == on => format!("{on} checks are on trial: they collect evidence and do not alert yet"),
-            n => format!("{on} checks are on, {n} of them on trial"),
+            n if n == on => {
+                format!("{on} checks are in beta: they collect evidence and alert only if you switch that on")
+            }
+            n => format!("{on} checks are on, {n} of them in beta"),
         },
         "Watching starts by itself when you join a game".to_string(),
     ];

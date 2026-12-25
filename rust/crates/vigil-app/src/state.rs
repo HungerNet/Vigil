@@ -151,6 +151,8 @@ pub struct AppState {
     // Status → Diagnostics: the last action's note (function statics in C++).
     pub diag_note: String,
     pub diag_note_at: f64,
+    pub record_note: &'static str,
+    pub record_note_at: f64,
     // Records: the note being edited (`noteField`'s statics) and the picker's hand-off (`g_pick`).
     pub note_owner: String,
     pub note_buffer: String,
@@ -205,6 +207,8 @@ impl Default for AppState {
             onboarding_step_at: 0.0,
             diag_note: String::new(),
             diag_note_at: -100.0,
+            record_note: "",
+            record_note_at: -100.0,
             note_owner: String::new(),
             note_buffer: String::new(),
             pick: None,

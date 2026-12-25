@@ -4,7 +4,7 @@
 //!
 //! It is as strict as Java's checker (`-Xcheck:jni`): a call must fit the object and the type, and none may be made with an exception pending.
 
-use super::{client, highlight, input, picture, reader, shop};
+use super::{client, extras, highlight, input, picture, reader, shop};
 use crate::names::{Naming, in_the_game};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -223,7 +223,7 @@ impl Fake {
         };
         add("java/lang/Class", of_class.map(|(name, kind)| (name, kind, Of::Object)).to_vec());
         let asked = reader::ASKED.iter().chain(client::ASKED).chain(highlight::ASKED).chain(shop::ASKED);
-        for (class, members) in asked.chain(picture::ASKED).chain(input::ASKED) {
+        for (class, members) in asked.chain(picture::ASKED).chain(input::ASKED).chain(extras::ASKED) {
             let of = |kind: &str| if matches!(kind, "static_method" | "value") { Of::Class } else { Of::Object };
             let there = || members.iter().filter(|m| m.3.has(naming.game()));
             if there().next().is_none() {

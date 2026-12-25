@@ -234,7 +234,7 @@ class Server:
                 self.send(kind, data)
         for p in players:
             self.send(0x25, varint(p.id) + place(0, 0, 0) + b"\x0a")
-            self.send(0x13, varint(1) + varint(p.id))
+            self.send(0x13, varint(2) + varint(p.id) + varint(100_000 + p.id))
             self.send(0x38, varint(4) + varint(1) + p.uuid)
         return late
 
@@ -245,6 +245,10 @@ class Server:
         at = [math.floor(v * 32) for v in (p.x, p.y, p.z)]
         self.send(0x0C, varint(p.id) + p.uuid + struct.pack(">iiiBBh", *at, angle(p.yaw), angle(p.pitch), p.held) + self._metadata(p))
         self.send(0x04, varint(p.id) + struct.pack(">hhbh", 0, p.held, 1, 0) + b"\0")
+        self.send(0x04, varint(p.id) + struct.pack(">hhbh", 4, 310, 1, 0) + b"\0")
+        # A snowball that somebody threw high over them.
+        up = [at[0], at[1] + 32 * 12, at[2]]
+        self.send(0x0E, varint(100_000 + p.id) + b"\x3d" + struct.pack(">iiibbi", *up, 0, 0, 0))
         return {"at": at, "flags": p.flags}
 
     @staticmethod
