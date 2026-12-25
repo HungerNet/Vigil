@@ -8,7 +8,7 @@ use crate::combat;
 /// So near is somebody whom they fight (blocks).
 const NEAR: f64 = 6.0;
 /// So many silences make a row, and so long altogether (ticks). In so many of them something else must have come from the server, so many must have
-/// brought them further than a computer that hangs does, or so many of their hits must have come with the end of one.
+/// brought them further than a computer that hangs does, or so many and every second must have ended with one of their hits.
 const IN_A_ROW: usize = 5;
 const ALTOGETHER: i32 = 100;
 const KNOWN: usize = 2;
@@ -231,7 +231,7 @@ impl CheckImpl for FakeLag {
         self.i_silence = r.indicator(
             "silence",
             "Silence after silence",
-            "Nothing at all comes from them for half a second or longer, then everything at once, and with it the next silence begins, equally long.",
+            "Nothing at all comes from them for half a second or longer, then everything at once, and the next silence begins, as long as the last.",
             1.4,
         );
         self.i_past = r.indicator(
@@ -397,7 +397,7 @@ impl FakeLag {
                 ),
             );
         }
-        let more = far >= TOO_FAR || hits >= WITH_THE_END;
+        let more = far >= TOO_FAR || hits >= WITH_THE_END && hits * 2 >= row.len();
         if row.len() < IN_A_ROW || silent < ALTOGETHER || !alike || known < KNOWN || !more {
             return;
         }
