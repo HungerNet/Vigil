@@ -537,6 +537,7 @@ public final class Driver {
                 Object menu = Names.call(shown("screen"), "getMenu"), slot = ((List<?>) Names.get(menu, "slots")).get(Integer.parseInt(w[1]));
                 say("holds " + Names.call(Names.call(menu, "getCarried"), "getCount") + " and " + Names.call(Names.call(slot, "getItem"), "getCount"));
             });
+            case "fps" -> onClient(() -> say("fps " + Names.call(mc, "getFps")));
             case "suggest" -> onClient(() -> say("suggested: " + suggested(w[1])));
             case "slot" -> onClient(() -> Names.call(Names.call(field("player"), "getInventory"), "setSelectedSlot", Integer.parseInt(w[1])));
             case "bot" -> bot(w[1].split(" "));

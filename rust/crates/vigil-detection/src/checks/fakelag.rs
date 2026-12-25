@@ -5,10 +5,18 @@ use super::latency::{
 };
 use super::memory::{LONG, Stretches, forget, remember};
 use super::prelude::*;
+use super::silence::{Silence, Silences, hurt_at};
 use crate::combat;
 
 /// So near is somebody whom they fight (blocks).
 const NEAR: f64 = 6.0;
+/// So many silences make a row, and so long altogether (ticks). In so many of them something else must have come from the server, so many must have
+/// brought them further than a computer that hangs does, or so many and every second must have ended with one of their hits.
+const IN_A_ROW: usize = 5;
+const ALTOGETHER: i32 = 100;
+const KNOWN: usize = 2;
+const TOO_FAR: usize = 2;
+const WITH_THE_END: usize = 4;
 /// The way before a pause that says how fast they were (ticks).
 const BEFORE: i32 = 8;
 /// Slower than this nobody's pause is told from standing still, and no jump ahead is seen (blocks a tick, blocks).
@@ -26,8 +34,11 @@ const AROUND: i32 = 160;
 const REMEMBERED: i32 = 1200;
 /// Shorter than this it was no fight (ticks on the move).
 const A_FIGHT: i32 = 60;
-/// Fights that are remembered.
+/// Fights that are remembered, and how many it takes at the least to judge them together.
 const FIGHTS: usize = 6;
+const TOGETHER: usize = 3;
+/// Together they must be less likely than one alone by so much: they are looked at after every fight.
+const STRICTER: f64 = 20.0;
 /// So long after a hit its push is looked for, and so many late ones make a habit.
 const ANSWERED: Tick = 14;
 const LATE: i32 = 3;
@@ -47,10 +58,6 @@ const WITH_HITS: i32 = 4;
 const PAST: i32 = 14;
 const LAST_HITS: usize = 40;
 const INTO_THE_PAST: i32 = 3;
-/// A silence is this long at least (ticks), at most so many positions come between two of a row, and so many make one.
-const SILENCE: i32 = 20;
-const BETWEEN: i32 = 4;
-const IN_A_ROW: i32 = 5;
 
 /// Ticks on the move, and pauses in them.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -66,14 +73,36 @@ impl Time {
     }
 }
 
+/// What came of a fight: whether it stood out, how often they were held back, and how often anybody with their connection would have been.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Fight {
+    stood_out: bool,
+    held: i32,
+    usual: f64,
+}
+
+/// How likely all of the last fights together are. Nothing (1) unless it was in more than one of them, and in most: whose connection breaks off
+/// once has many pauses in one fight.
+fn together(fights: &VecDeque<Fight>) -> f64 {
+    let such = fights.iter().filter(|x| x.held > 0 && f64::from(x.held) > 2.0 * x.usual).count();
+    if such < TOGETHER || such * 4 < fights.len() * 3 {
+        return 1.0;
+    }
+    // (No fight counts for more than the others have: one bad moment is one moment.)
+    let mut held: Vec<i32> = fights.iter().map(|x| x.held).collect();
+    held.sort_unstable();
+    let most = held[held.len() / 2];
+    chance(held.iter().map(|x| (*x).min(most)).sum(), fights.iter().map(|x| x.usual).sum())
+}
+
 /// A connection changes, so every fight is compared with the time right before it and right after it, and not with a whole match.
 #[derive(Default)]
 struct FakeLagState {
     before: Time,
     fight: Time,
     after: Time,
-    /// Whether the last fights stood out.
-    stood_out: VecDeque<bool>,
+    /// The last fights.
+    fights: VecDeque<Fight>,
     /// Hits on them whose push has not been looked for, with the way that leads away from who hit.
     taken: VecDeque<(Tick, Vec3)>,
     answers: Answers,
@@ -87,9 +116,7 @@ struct FakeLagState {
     near: Stretches,
     /// How many ticks back their last hits landed.
     past: VecDeque<i32>,
-    /// Long silences in a row, each with all of the way at its end, and the positions that came since the last one.
-    silences: i32,
-    since: i32,
+    silences: Silences,
 }
 
 impl FakeLagState {
@@ -169,6 +196,19 @@ fn all_paused(ctx: &Ctx<'_>, t: &PlayerTrack, from: Tick, to: Tick) -> bool {
     on_the_move.peek().is_some() && !on_the_move.any(|o| moved(o, from + 1..to - 1))
 }
 
+/// Whether something else came from the server while nothing came from this one: then it was not Vigil's own connection that paused.
+fn others_went_on(ctx: &Ctx<'_>, t: &PlayerTrack, s: &Silence) -> bool {
+    let inside = |x: Tick| x > s.from + 2 && x < s.to - 1;
+    let back = (t.tick_at(0) - s.from) as i32;
+    ctx.everybody().any(|o| {
+        let moves = o.entity_id() != t.entity_id() && !o.cur().is_local;
+        (0..back).take_while(|&k| o.has(k + 1)).any(|k| {
+            let moved = moves && inside(o.update_tick_at(k)) && o.update_tick_at(k) > o.first_tick();
+            moved || inside(o.tick_at(k)) && hurt_at(o, k)
+        })
+    })
+}
+
 impl CheckImpl for FakeLag {
     fn create_state(&self) -> Box<dyn Any> {
         Box::new(FakeLagState::default())
@@ -224,8 +264,8 @@ impl CheckImpl for FakeLag {
         self.i_silence = r.indicator(
             "silence",
             "Silence after silence",
-            "Nothing arrives for a second or longer, then the whole way at once, and right after it the next silence begins.",
-            1.0,
+            "Nothing at all comes from them for half a second or longer, then everything at once, and the next silence begins, as long as the last.",
+            1.4,
         );
         self.i_past = r.indicator(
             "past",
@@ -271,6 +311,7 @@ impl CheckImpl for FakeLag {
         let st = state::<FakeLagState>(s);
         self.pushes(ctx, t, st);
         self.near(ctx, t, st);
+        self.silences(ctx, t, st);
         if !t.position_updated() || !t.has(2) {
             return;
         }
@@ -285,7 +326,6 @@ impl CheckImpl for FakeLag {
         if pause < 1 || jump / f64::from(pause) > FAST {
             return;
         }
-        self.silences(ctx, t, pause, jump, last, now, st);
         let near = ex.nearest_opponent <= NEAR;
         let least = ctx.config().i(self.pause);
         let time = if pause < least {
@@ -302,31 +342,37 @@ impl CheckImpl for FakeLag {
         };
         let Some((fight, around)) = st.note(near, time) else { return };
         let usual = (f64::from(around.held + 1) / f64::from(around.moved)).max(USUAL);
-        let likely = chance(fight.held, usual * f64::from(fight.moved));
+        let expected = usual * f64::from(fight.moved);
+        let likely = chance(fight.held, expected);
         let limit = ctx.config().value(self.chance) / 100.0;
-        st.stood_out.push_back(likely <= limit);
-        while st.stood_out.len() > FIGHTS {
-            st.stood_out.pop_front();
+        st.fights.push_back(Fight { stood_out: likely <= limit, held: fight.held, usual: expected });
+        while st.fights.len() > FIGHTS {
+            st.fights.pop_front();
         }
-        let (all, such) = (st.stood_out.len(), st.stood_out.iter().filter(|x| **x).count());
+        let (all, such) = (st.fights.len(), st.fights.iter().filter(|x| x.stood_out).count());
+        let in_all = together(&st.fights) * STRICTER;
         if ctx.debug_enabled() && fight.held + around.held > 0 {
             ctx.debug(
                 t,
                 fmt!(
-                    "held back %d times in %d ticks of a fight, %d times in %d around it, chance %.4f; %d of %d fights",
+                    "held back %d times in %d ticks of a fight, %d times in %d around it, chance %.4f; %d of %d fights, together %.5f",
                     fight.held,
                     fight.moved,
                     around.held,
                     around.moved,
                     likely,
                     such as i32,
-                    all as i32
+                    all as i32,
+                    in_all / STRICTER
                 ),
             );
         }
-        if likely > limit || such < 2 || such * 2 < all {
+        let alone = likely <= limit && such >= 2 && such * 2 >= all;
+        if !alone && (in_all > limit || fight.held == 0) {
             return;
         }
+        let likely = if alone { likely } else { in_all };
+        let such = if alone { such } else { st.fights.iter().filter(|x| x.held > 0).count() };
         let a_minute = |x: Time| f64::from(x.held) * 1200.0 / f64::from(x.moved.max(1));
         ctx.emit(
             t,
@@ -351,51 +397,63 @@ impl CheckImpl for FakeLag {
 }
 
 impl FakeLag {
-    /// Counts long silences that follow each other. A connection that comes back after one stays for a while.
-    #[allow(clippy::too_many_arguments)]
-    fn silences(
-        &self,
-        ctx: &mut Ctx<'_>,
-        t: &PlayerTrack,
-        pause: i32,
-        jump: f64,
-        last: Tick,
-        now: Tick,
-        st: &mut FakeLagState,
-    ) {
-        if pause < SILENCE {
-            st.since += 1;
-            if st.since > BETWEEN {
-                st.silences = 0;
-            }
+    /// Looks at silences that follow each other. A connection that comes back after one stays for a while, and one that is as bad as that has them of
+    /// any length.
+    fn silences(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
+        let ex = ctx.exemptions(t);
+        if ex.stall || ex.riding || ex.launched || ex.fresh || ex.dead || t.body(0).may_fly {
+            st.silences = Silences::default();
             return;
         }
-        st.since = 0;
-        if jump < SHORT || all_paused(ctx, t, last, now) {
-            st.silences = 0;
+        let Some(s) = st.silences.note(t) else { return };
+        if s.way / f64::from(s.ticks()) > FAST || all_paused(ctx, t, s.from, s.to) {
+            st.silences.row.clear();
             return;
         }
-        st.silences += 1;
+        if let Some(last) = st.silences.row.back_mut() {
+            last.known = others_went_on(ctx, t, &s);
+        }
+        let row = &st.silences.row;
+        let silent: i32 = row.iter().map(Silence::ticks).sum();
+        let (known, far) = (row.iter().filter(|s| s.known).count(), row.iter().filter(|s| s.far).count());
+        // (Who only stands there and hits whenever their weapon is ready is silent in between as well.)
+        let with_a_hit = |s: &&Silence| s.way > SHORT && st.given.iter().any(|h| (s.to - 1..=s.to + 2).contains(&h.0));
+        let hits = row.iter().filter(with_a_hit).count();
+        let alike = st.silences.alike();
         if ctx.debug_enabled() {
-            ctx.debug(t, fmt!("silent for %d ticks, then %.1f blocks at once, %d in a row", pause, jump, st.silences));
+            ctx.debug(
+                t,
+                fmt!(
+                    "silent for %d ticks, then %.1f blocks; %d in a row: %d ticks, alike %d, %d known, %d too far, %d with a hit",
+                    s.ticks(),
+                    s.way,
+                    row.len() as i32,
+                    silent,
+                    i32::from(alike),
+                    known as i32,
+                    far as i32,
+                    hits as i32
+                ),
+            );
         }
-        if st.silences < IN_A_ROW {
+        let more = far >= TOO_FAR || hits >= WITH_THE_END && hits * 2 >= row.len();
+        if row.len() < IN_A_ROW || silent < ALTOGETHER || !alike || known < KNOWN || !more {
             return;
         }
         ctx.emit(
             t,
             self.i_silence,
-            0.7,
-            fmt!("%d silences in a row, the last of %.1f s", st.silences, f64::from(pause) / 20.0),
+            cpp::clamp(0.1 * row.len() as f64, 0.5, 1.0) as f32,
+            fmt!("%d silences in a row, the last of %.1f s", row.len() as i32, f64::from(s.ticks()) / 20.0),
             fmt!(
-                "Again and again nothing arrives from them for a second or longer, and then %.1f blocks at once. In between at most %d positions came. After a real break a connection works again for a while.",
-                jump,
-                BETWEEN
+                "Again and again nothing at all comes from them, no step, no turn and no swing, and then everything at once. The next silence begins with it, and nearly all are equally long. The last time they were %.1f blocks further, and %d of these silences ended with a hit of theirs. After a real break a connection works again for a while.",
+                s.way,
+                hits as i32
             ),
             vec![
-                V::plain("Silent for", f64::from(pause) / 20.0, "s"),
-                V::plain("Then at once", jump, "blocks"),
-                V::plain("In a row", f64::from(st.silences), ""),
+                V::plain("Silent for", f64::from(s.ticks()) / 20.0, "s"),
+                V::plain("Then further", s.way, "blocks"),
+                V::plain("In a row", row.len() as f64, ""),
             ],
             none(),
         );
@@ -666,6 +724,15 @@ mod tests {
         near(chance(4, 1.0), 0.018_99);
         near(chance(6, 12.0), 0.979_66);
         near(chance(9, 0.0), 0.0);
+    }
+
+    #[test]
+    fn fights_together() {
+        let fights = |held: &[i32]| held.iter().map(|&held| Fight { stood_out: false, held, usual: 0.2 }).collect();
+        assert_eq!(together(&fights(&[3, 2])), 1.0, "two are too few");
+        assert!(together(&fights(&[3, 2, 2])) < 1e-4);
+        assert_eq!(together(&fights(&[9, 0, 0, 1])), 1.0, "one bad moment");
+        assert!(together(&fights(&[9, 1, 1])) > 0.01, "nor does it count for more than the others");
     }
 
     #[test]
