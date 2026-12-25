@@ -31,6 +31,12 @@ words, never as a setting to copy.
 | CrystalAura | Places crystals and blows them up by itself. |
 | AutoTotem | Puts the next totem into the other hand by itself. |
 
+## Looked into, and not built
+
+| Module | What it does for its owner | Why there is no check |
+|---|---|---|
+| KeepSprint | Keeps its owner's speed when they hit somebody while sprinting; the game takes 40 % of it away. | On the ground honest players are between 0.3 and 1.5 times as fast after such a hit as before it, because they turn, let go and press again: nothing stands out. In the air it would, but only while nobody hits them back. In about 11 minutes of real matches in 1.8.9 (139 hits) that happened three times, to three players: never often enough to say anything of one of them. (2026-12-25) |
+
 ## Minecraft 1.8.9
 
 ### KillAura
