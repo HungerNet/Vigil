@@ -1295,6 +1295,21 @@ fn fakelag() {
     }
 }
 
+/// Cut off for four seconds twice in a quarter of a minute.
+#[test]
+fn cut_off_for_long() {
+    let long = |t: i32| (40..120).contains(&(t % 150));
+    for seen in [1, 2] {
+        assert_eq!(lags(|_, fights, t| fights && long(t), false, false, seen), 4, "from the third fight on");
+        assert_eq!(lags(|_, _, t| long(t), false, false, seen), 0, "a connection breaks off everywhere");
+        assert_eq!(lags(|_, fights, t| !fights && long(t), false, false, seen), 0);
+        assert_eq!(lags(|_, fights, t| fights && long(t), true, false, seen), 0, "everybody's");
+        assert_eq!(lags(|_, fights, t| fights && long(t), false, true, seen), 0, "they stop, and go on from there");
+        assert_eq!(lags(|n, fights, t| n < 2 && fights && long(t), false, false, seen), 0, "two fights");
+        assert_eq!(lags(|n, fights, t| (fights || n % 2 == 0) && long(t), false, false, seen), 0, "often alone too");
+    }
+}
+
 /// Somebody blows up a crystal two blocks ahead every second, so many ticks after it was set down, turned this far away from it. `ping` says
 /// what the server tells of their connection at each tick, `show` changes what others see. How often: not looked at, and before it was seen.
 fn crystals(turned: f32, ticks: i32, ping: fn(i32) -> i32, show: &dyn Fn(i32, i32, &mut PlayerFrame)) -> [i32; 2] {
@@ -1379,6 +1394,47 @@ fn one_crystal_like_the_other() {
     // A practiced hand: nearly as fast, but now a tick sooner and now two later.
     let by_hand = [(3, 11), (4, 13), (3, 10), (5, 12), (3, 14), (4, 11), (3, 12), (6, 16), (4, 11), (3, 13)];
     assert_eq!(rows_of_crystals(&by_hand.repeat(4)), 0);
+}
+
+/// Somebody blows up crystals around them and turns to each. `aim` says how far up or down they look (degrees), by which crystal it is, and by what
+/// would be exactly at the top of its block. How often that was too even.
+fn crystals_around(aim: impl Fn(i32, f64) -> f64, turns: bool) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bomber"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    for _ in 0..100 {
+        w.frame();
+    }
+    let around = [(3, 0), (0, 3), (-2, 2), (2, -2), (-3, 0), (2, 2), (0, -3), (-2, -2)];
+    for n in 0..24 {
+        let (x, z) = if turns { around[(n * 5 % 8) as usize] } else { (3, 0) };
+        let (dx, dz) = (f64::from(x), f64::from(z));
+        let exact = 0.62f64.atan2(dx.hypot(dz)).to_degrees();
+        let steps = |a: f64| ((a * 256.0 / 360.0).floor() * 360.0 / 256.0) as f32;
+        let after = 11 + n * 7 % 5;
+        for t in 1..=after {
+            let since = t - after + 2;
+            (w[who].f.swing_in_progress, w[who].f.swing_progress) = (since >= 0, since.max(0));
+            (w[who].f.yaw, w[who].f.pitch) = (steps((-dx).atan2(dz).to_degrees()), steps(aim(n, exact)));
+            let blew_up = (t == after).then_some(Crystal { at: [x, 65, z], ticks: 3 + n % 3 });
+            w.engine.set_bodies(vec![(2, Body { blew_up, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "crystalaura", "height")
+}
+
+#[test]
+fn every_crystal_at_the_same_height() {
+    assert_eq!(crystals_around(|_, exact| exact, true), 4, "software");
+    assert_eq!(crystals_around(|_, exact| exact, false), 0, "they need not turn");
+    // A steady hand: a few degrees up or down with each turn.
+    let hand = [0.0, 3.1, -1.8, 4.9, 1.2, -3.6, 6.0, 0.4, -5.2, 2.3, 7.4];
+    assert_eq!(crystals_around(|n, exact| exact + hand[(n % 11) as usize], true), 0);
+    // Two of three as exactly as software.
+    assert_eq!(crystals_around(|n, exact| exact + if n % 3 == 0 { 4.0 } else { 0.0 }, true), 0);
 }
 
 /// 1.8.9 has the checks that it always had, with the same numbers in both.

@@ -146,8 +146,9 @@ fn push(game: Game, away: Vec3, sprinting: bool, on_ground: bool, resists: f64) 
         (true, true) => (0.9, 0.5),
         (true, false) => (0.4, 0.4),
         // The second push of a sprinting hit leaves half of the first; and nobody in the air is lifted.
-        (false, true) => (0.7 * rest, if on_ground { (0.7 * rest).min(0.4) } else { 0.0 }),
-        (false, false) => (0.4 * rest, if on_ground { 0.4 * rest } else { 0.0 }),
+        // (Who stands is pulled down by 0.0784 all the while, and half of that is left as well.)
+        (false, true) => (0.7 * rest, if on_ground { (0.7 * rest - 0.0196).min(0.4) } else { 0.0 }),
+        (false, false) => (0.4 * rest, if on_ground { 0.4 * rest - 0.0392 } else { 0.0 }),
     };
     let away = away * (flat / away.length().max(1e-6));
     v3(away.x, up, away.z)

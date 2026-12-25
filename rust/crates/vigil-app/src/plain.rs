@@ -29,11 +29,16 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("fakelag", "hits") => "Jumps ahead whenever they hit",
         ("fakelag", "past") => "Hits people where they were long ago",
         ("fakelag", "silence") => "Freezes and jumps ahead, over and over",
+        ("fakelag", "aware") => "Freezes, yet knows of the hits meanwhile",
+        ("fakelag", "ping") => "Is pushed much later than their ping",
+        ("autoblock", "length") => "Blocks for exactly as long every time",
         ("legitscaff", "edge") => "Never sneaks too early at an edge",
         ("safewalk", "edge") => "Stops at edges without sneaking",
         ("criticals", "flat") => "Critical hits without jumping",
         ("crystalaura", "elsewhere") => "Blows up crystals without looking at them",
         ("crystalaura", "early") => "Blows up crystals before seeing them",
+        ("crystalaura", "rhythm") => "Blows up crystals as evenly as a machine",
+        ("crystalaura", "height") => "Aims at the same height of every crystal",
         ("shieldbreaker", "swap") => "Holds the axe only for the shield",
         ("automace", "swap") => "Holds the mace only for the hit",
         ("automace", "stun") => "Hits with the mace right after the axe",
@@ -73,7 +78,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 48);
+        assert_eq!(n, 53);
         assert_eq!(what("reach", "none"), None);
     }
 }

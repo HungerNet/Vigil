@@ -54,6 +54,13 @@ const A_FIGHT: i32 = 60;
 /// Fights that are remembered, and how many it takes at the least to judge them together.
 const FIGHTS: usize = 6;
 const TOGETHER: usize = 3;
+/// Whoever is cut off for as long as `LONG_SILENCE` is so just as often with nobody near. So many fights are remembered for this, no fight counts for
+/// more than so many of them, and so many it takes.
+const FIGHTS_WITH_LONG: usize = 10;
+const LONG_IN_ONE: i32 = 2;
+const LONG_ONES: i32 = 5;
+/// So far they were moved by something else (blocks): a warp, or a pearl.
+const WARPED: f64 = 7.0;
 /// Together they must be less likely than one alone by so much: they are looked at after every fight.
 const STRICTER: f64 = 20.0;
 /// So long after a hit its push is looked for, and so many late ones make a habit.
@@ -106,12 +113,15 @@ const NEW_WITH_PING: usize = 4;
 struct Time {
     moved: i32,
     held: i32,
+    /// Those that were longer than anybody stands still for, wherever they were afterwards.
+    long: i32,
 }
 
 impl Time {
     fn add(&mut self, more: Time) {
         self.moved += more.moved;
         self.held += more.held;
+        self.long += more.long;
     }
 }
 
@@ -145,6 +155,10 @@ struct FakeLagState {
     after: Time,
     /// The last fights.
     fights: VecDeque<Fight>,
+    /// The last fights, each with the time before it.
+    with_long: VecDeque<(Time, Time)>,
+    /// Whether somebody was near when they last took a step.
+    was_near: bool,
     /// Hits on them whose push has not been looked for, with the way that leads away from who hit.
     taken: VecDeque<(Tick, Vec3)>,
     /// The last hit whose push was not seen before the next one came.
@@ -191,7 +205,12 @@ impl FakeLagState {
         self.after.add(time);
         if known || self.after.moved < AROUND {
             if self.after.moved > REMEMBERED {
-                self.after = Time { moved: self.after.moved / 2, held: self.after.held / 2 };
+                let half = |x: i32| x / 2;
+                self.after = Time {
+                    moved: half(self.after.moved),
+                    held: half(self.after.held),
+                    long: half(self.after.long + 1),
+                };
             }
             return None;
         }
@@ -440,31 +459,39 @@ impl CheckImpl for FakeLag {
             return;
         }
         let ex = ctx.exemptions(t);
-        if ex.teleport || ex.riding || ex.launched || ex.flying || ex.fresh || ex.dead || ex.stall || t.body(0).may_fly
-        {
+        if ex.riding || ex.launched || ex.fresh || ex.dead || ex.stall || t.body(0).may_fly {
             return;
         }
         let (now, last) = (t.update_tick_at(0), t.update_tick_at(1));
         let pause = (now - last) as i32;
         let jump = (pos(t.cur()) - pos(t.back(1))).horizontal_length();
+        let long = pause >= LONG_SILENCE && jump > SHORT && jump < WARPED;
+        // (Who was cut off in the air seems to have flown all the while, and what they come back with looks like a teleport.)
+        if !long && (ex.teleport || ex.flying) {
+            return;
+        }
         if pause < 1 || jump / f64::from(pause) > FAST {
             return;
         }
-        let near = ex.nearest_opponent <= NEAR;
+        // (Meanwhile they may have run away, or their opponent.)
+        let near = ex.nearest_opponent <= NEAR || long && st.was_near;
+        st.was_near = ex.nearest_opponent <= NEAR;
         let least = ctx.config().i(self.pause);
         let time = if pause < least {
-            Time { moved: if jump / f64::from(pause) > SLOW { pause } else { 0 }, held: 0 }
+            Time { moved: if jump / f64::from(pause) > SLOW { pause } else { 0 }, ..Time::default() }
         } else {
             let Some(k) = t.exactly_at(last).filter(|k| t.has(k + BEFORE)) else { return };
             let before = (pos(t.back(k)) - pos(t.back(k + BEFORE))).horizontal_length()
                 / (t.tick_at(k) - t.tick_at(k + BEFORE)).max(1) as f64;
             let went_on = jump > SHORT && jump > 0.7 * before * f64::from(pause);
-            if before < SLOW || !went_on || all_paused(ctx, t, last, now) {
+            let held = before >= SLOW && went_on && !ex.teleport && !ex.flying;
+            if !held && !long || all_paused(ctx, t, last, now) {
                 return;
             }
-            Time { moved: pause, held: 1 }
+            Time { moved: if long { 0 } else { pause }, held: i32::from(held), long: i32::from(long) }
         };
         let Some((fight, around)) = st.note(near, time) else { return };
+        self.long_ones(ctx, t, st, fight);
         let usual = (f64::from(around.held + 1) / f64::from(around.moved)).max(USUAL);
         let expected = usual * f64::from(fight.moved);
         let likely = chance(fight.held, expected);
@@ -521,6 +548,57 @@ impl CheckImpl for FakeLag {
 }
 
 impl FakeLag {
+    /// Looks whether they are cut off for seconds only while they fight. How often a connection breaks off plays no part: that it knows of the
+    /// fights does.
+    fn long_ones(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState, fight: Time) {
+        st.with_long.push_back((fight, st.before));
+        while st.with_long.len() > FIGHTS_WITH_LONG {
+            st.with_long.pop_front();
+        }
+        let all = &st.with_long;
+        let such: i32 = all.iter().map(|x| x.0.long.min(LONG_IN_ONE)).sum();
+        let elsewhere: i32 = all.iter().map(|x| x.1.long).sum();
+        let (near, away) = all.iter().fold((0, 0), |a, x| (a.0 + x.0.moved, a.1 + x.1.moved));
+        let likely = chance_of(such, such + elsewhere, f64::from(near) / f64::from((near + away).max(1)));
+        let fights = all.iter().filter(|x| x.0.long > 0).count();
+        if ctx.debug_enabled() && such + elsewhere > 0 {
+            ctx.debug(
+                t,
+                fmt!(
+                    "cut off for long %d times in %d of %d fights (%d ticks), %d times elsewhere (%d ticks): chance %.5f",
+                    such,
+                    fights as i32,
+                    all.len() as i32,
+                    near,
+                    elsewhere,
+                    away,
+                    likely
+                ),
+            );
+        }
+        let limit = ctx.config().value(self.chance) / 100.0;
+        if fight.long == 0 || fights < TOGETHER || such < LONG_ONES || likely > limit {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_fights,
+            if likely < limit / 50.0 { 0.9 } else { 0.6 },
+            fmt!("Cut off for seconds %d times, and %d of them in fights", such + elsewhere, such),
+            fmt!(
+                "In %d of their last %d fights nothing came from them for %.1f s or longer, and then they were elsewhere at once. They fought for %d s and were on the move with nobody near for %d s, and there it happened %d times. A connection that breaks off does so in both.",
+                fights as i32,
+                all.len() as i32,
+                f64::from(LONG_SILENCE) / 20.0,
+                near / 20,
+                away / 20,
+                elsewhere
+            ),
+            vec![V::plain("In fights", f64::from(such), ""), V::plain("Elsewhere", f64::from(elsewhere), "")],
+            none(),
+        );
+    }
+
     /// Looks at silences that follow each other. A connection that comes back after one stays for a while, and one that is as bad as that has them of
     /// any length.
     fn silences(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
@@ -1077,7 +1155,7 @@ mod tests {
 
     #[test]
     fn a_fight_is_compared_with_what_is_around_it() {
-        let time = |moved: i32, held: i32| Time { moved, held };
+        let time = |moved: i32, held: i32| Time { moved, held, long: 0 };
         let mut st = FakeLagState::default();
         assert_eq!(st.note(true, time(300, 9)), None);
         assert_eq!(st.note(false, time(200, 0)), None, "nothing is known of the time before it");

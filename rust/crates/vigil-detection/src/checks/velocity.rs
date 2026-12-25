@@ -32,6 +32,8 @@ struct Flight {
     peak: f64,
     walls: u8,
     judged: bool,
+    /// Newer than 1.8.9: whether that was looked at how soon they fell.
+    fell: bool,
     /// The way that leads away from who hit, where that is known.
     away: Option<Vec3>,
     /// How they moved in the last step before the push (blocks a tick).
@@ -67,6 +69,8 @@ struct VelocityState {
     flight: Option<Flight>,
     /// Which of the last pushes that could be judged were cut short.
     cuts: VecDeque<bool>,
+    /// Newer than 1.8.9: after which of them they fell sooner than any push lets somebody fall.
+    falls: VecDeque<bool>,
 }
 
 const UNKNOWN_PING_DELAY: i32 = 6;
@@ -101,6 +105,8 @@ const ROUGHLY: f64 = 0.6;
 /// Of so many pushes, so many that were cut short are no accident.
 const PUSHES: usize = 12;
 const AGAIN: usize = 3;
+/// Newer than 1.8.9: who is lower than this below the lowest that is possible fell too soon (blocks).
+const TOO_LOW: f64 = 0.03;
 /// Who was slower than this (blocks a tick) when their positions stopped coming stood still from then on: that is why none came.
 const STANDS: f64 = 0.1;
 
@@ -273,7 +279,7 @@ impl CheckImpl for Velocity {
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<VelocityState>(s);
         if self.newer {
-            self.fly(ctx, t, &mut st.flight, &mut st.cuts, st.lifted);
+            self.fly(ctx, t, &mut st.flight, &mut st.cuts, &mut st.falls, st.lifted);
         }
         let now = ctx.tick();
         let waits = self.newer || ctx.game() != Game::V1_8_9;
@@ -381,6 +387,7 @@ impl Velocity {
         t: &PlayerTrack,
         flight: &mut Option<Flight>,
         cuts: &mut VecDeque<bool>,
+        falls: &mut VecDeque<bool>,
         lifted: Tick,
     ) {
         let now = ctx.tick();
@@ -400,6 +407,7 @@ impl Velocity {
                 peak: 0.0,
                 walls: 0,
                 judged: false,
+                fell: false,
                 away: away(ctx, t),
                 run: Vec3::default(),
                 opponent: Vec::new(),
@@ -514,6 +522,16 @@ impl Velocity {
                 }
             }
         }
+        if ctx.game() != Game::V1_8_9 {
+            if !f.fell {
+                f.fell = true;
+                self.fell(ctx, t, first, step, falls);
+            }
+            if t.cur().on_ground {
+                *flight = None;
+            }
+            return;
+        }
         // Down again where they were: how high they came is settled.
         if t.cur().on_ground {
             let settled = here.y <= f.y0 + 0.02;
@@ -542,6 +560,56 @@ impl Velocity {
             }
             *flight = None;
         }
+    }
+
+    /// Whether somebody fell sooner after a push than any push lets them. One such step can hold a tick more than it seems to; but not most of them.
+    fn fell(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, first: Step, then: Step, falls: &mut VecDeque<bool>) {
+        if first.ticks > flight::MOST || then.ticks > flight::MOST {
+            return;
+        }
+        let Some(lowest) = flight::lowest(first, then.ticks) else { return };
+        let low = then.way.y < lowest - TOO_LOW;
+        falls.push_back(low);
+        while falls.len() > PUSHES {
+            falls.pop_front();
+        }
+        let (all, such) = (falls.len(), falls.iter().filter(|x| **x).count());
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!(
+                    "rose %.3f, then %.3f, at least %.3f: %d of %d",
+                    first.way.y,
+                    then.way.y,
+                    lowest,
+                    such as i32,
+                    all as i32
+                ),
+            );
+        }
+        if !low || such < AGAIN || such * 2 < all {
+            return;
+        }
+        ctx.emit(
+            t,
+            self.i_cut,
+            ROUGHLY as f32,
+            fmt!("Fell too soon after rising %.2f blocks", first.way.y),
+            fmt!(
+                "A hit lifted %s by %.2f blocks, and in the next %d ticks they came down by %.2f. No push in Minecraft lets anybody fall so soon, also through netherite. It was so after %d of their last %d pushes.",
+                t.name(),
+                first.way.y,
+                then.ticks,
+                -then.way.y,
+                such as i32,
+                all as i32
+            ),
+            vec![
+                V::limited("Then", then.way.y, "blocks", lowest),
+                V::plain("After so many pushes", such as f64, ""),
+            ],
+            none(),
+        );
     }
 
     /// What a hit did to them, where that was too little.

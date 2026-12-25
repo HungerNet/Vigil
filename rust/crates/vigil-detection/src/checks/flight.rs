@@ -117,6 +117,18 @@ pub fn kept(first: Step, then: Step, hits: bool, run: Vec3) -> Option<Kept> {
     found
 }
 
+/// Newer than 1.8.9, where positions are exact: the least that somebody rises in the step after one that a hit lifted them in, or the most that they
+/// fall, in `then` ticks or fewer: a connection stretches them. Full netherite leaves a push of 0.2, and nothing leaves less. `None`: no push lifts
+/// like that.
+pub fn lowest(first: Step, then: i32) -> Option<f64> {
+    let after = (1..=first.ticks.clamp(2, MOST)).filter_map(|n| {
+        let v = first_step(first.way.y, n);
+        let on = climb(v, n).1;
+        (0.19..=0.5).contains(&v).then(|| (1..=then).map(|m| climb(on, m).0).fold(f64::MAX, f64::min))
+    });
+    after.reduce(f64::min)
+}
+
 /// How high somebody comes who rose by `dy` at first; `None`: no push lifts like that, or more ticks came in one than anybody can tell.
 pub fn peak(dy: f64) -> Option<f64> {
     let mut v = (1..=MOST).map(|n| first_step(dy, n)).find(|v| (0.2..=0.5).contains(v))?;

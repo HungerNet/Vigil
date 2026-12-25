@@ -28,6 +28,14 @@ const AS_LONG: f64 = 0.6;
 const AS_SOON: f64 = 0.5;
 /// So unlikely both together must be.
 const UNLIKELY: f64 = 1e-3;
+/// So far somebody must have turned from one crystal to the next to have aimed anew (degrees), and so close to it (blocks) a degree hardly matters.
+const TURNED: f64 = 20.0;
+const CLOSE: f64 = 1.0;
+/// The game tells the turn of others in steps of so many degrees, always the lower one; and it comes a little before or after their steps.
+const STEP: f64 = 360.0 / 256.0;
+const LOOSE: f64 = 0.5;
+/// So many of a person's crystals are aimed at within so little of the same height. (Hardly any step of the mouse goes exactly sideways: it is fewer.)
+const AS_HIGH: f64 = 0.5;
 /// The share of them that must have been like the last one.
 const MOST: f64 = 0.75;
 
@@ -41,6 +49,11 @@ struct CrystalState {
     /// The last ones: when they went off, and for how long they were there; and how many of them are new.
     times: VecDeque<(Tick, i32)>,
     new: usize,
+    /// Of those that they had to turn to: between which heights above its block they looked at each (blocks); how many of them are new, and which way
+    /// they looked for the last one (degrees).
+    heights: VecDeque<(f64, f64)>,
+    new_heights: usize,
+    way: Option<f64>,
 }
 
 #[derive(Debug, Default)]
@@ -48,6 +61,7 @@ struct CrystalAura {
     i_elsewhere: i32,
     i_early: i32,
     i_rhythm: i32,
+    i_height: i32,
     angle: ParamId,
     share: ParamId,
 }
@@ -146,6 +160,12 @@ impl CheckImpl for CrystalAura {
             "One crystal after the other is there for equally long, to the tick, and the next one follows as evenly.",
             1.6,
         );
+        self.i_height = r.indicator(
+            "height",
+            "Every crystal at the same height",
+            "Turns from one crystal to the other and aims at exactly the same height of each.",
+            1.6,
+        );
         self.angle = r.float(
             "angle",
             "Angle beside the crystal",
@@ -174,6 +194,7 @@ impl CheckImpl for CrystalAura {
             return;
         }
         self.rhythm(ctx, t, st, crystal.ticks);
+        self.height(ctx, t, st, crystal.at);
         let Some(past) = past(t, crystal.at) else { return };
         let (limit, share) = (ctx.config().value(self.angle), ctx.config().value(self.share));
         let ping = st.best_ping(ctx.tick());
@@ -236,7 +257,74 @@ fn as_alike(times: &VecDeque<(Tick, i32)>) -> f64 {
     chance_of(most as i32, times.len() as i32, AS_LONG) * chance_of(near as i32, apart.len() as i32, AS_SOON)
 }
 
+/// Between which heights above the block of a crystal somebody looks, right above its middle, and which way it is to it (degrees).
+fn looks_at(t: &PlayerTrack, [x, y, z]: [i32; 3]) -> Option<((f64, f64), f64)> {
+    let (eye, f) = (pos(t.cur()) + Vec3::new(0.0, t.body(0).eye, 0.0), t.cur());
+    let to = Vec3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5) - eye;
+    let far = to.horizontal_length();
+    if !(CLOSE..=HAND).contains(&far) {
+        return None;
+    }
+    let at = |pitch: f64| -to.y - far * pitch.to_radians().tan();
+    let pitch = f64::from(f.pitch);
+    Some(((at(pitch + STEP + LOOSE), at(pitch - LOOSE)), (-to.x).atan2(to.z).to_degrees()))
+}
+
+/// How many of these have a height in common, and which.
+fn in_common(heights: &VecDeque<(f64, f64)>) -> (usize, f64) {
+    let with = |h: f64| heights.iter().filter(|x| x.0 <= h && h <= x.1).count();
+    heights.iter().map(|x| (with(x.0), x.0)).max_by_key(|x| x.0).unwrap_or_default()
+}
+
 impl CrystalAura {
+    /// Whether they look at the same height of every crystal, however far they turn to it.
+    fn height(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut CrystalState, at: [i32; 3]) {
+        let Some((height, way)) = looks_at(t, at) else { return };
+        let turned = st.way.is_none_or(|last| ((way - last + 540.0).rem_euclid(360.0) - 180.0).abs() >= TURNED);
+        if !turned {
+            return;
+        }
+        st.way = Some(way);
+        st.heights.push_back(height);
+        st.new_heights += 1;
+        while st.heights.len() > COMPARED {
+            st.heights.pop_front();
+        }
+        let (n, h) = in_common(&st.heights);
+        let all = st.heights.len();
+        let likely = chance_of(n as i32, all as i32, AS_HIGH);
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!(
+                    "turned to a crystal and aimed %.2f to %.2f above, %d of %d alike, chance %.6f",
+                    height.0,
+                    height.1,
+                    n as i32,
+                    all as i32,
+                    likely
+                ),
+            );
+        }
+        if all < TIMES || st.new_heights < NEW || likely > UNLIKELY {
+            return;
+        }
+        st.new_heights = 0;
+        ctx.emit(
+            t,
+            self.i_height,
+            if likely < UNLIKELY / 50.0 { 1.0 } else { 0.6 },
+            fmt!("Turned to %d crystals and aimed at the same height of %d", all as i32, n as i32),
+            fmt!(
+                "They turned at least %.0f° for each of them, and yet they looked at a point %.2f blocks above its block nearly every time, as exactly as the server tells it. No hand moves a mouse exactly sideways.",
+                TURNED,
+                h
+            ),
+            vec![V::plain("Same height", n as f64, ""), V::plain("Of the last", all as f64, "")],
+            none(),
+        );
+    }
+
     /// Whether one crystal goes like the other.
     fn rhythm(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut CrystalState, there: i32) {
         let now = ctx.tick();
