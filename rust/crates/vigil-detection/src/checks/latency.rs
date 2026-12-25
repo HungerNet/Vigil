@@ -184,6 +184,8 @@ pub struct Answer {
     /// Whether it came while they were in the air, and whether their own movements paused meanwhile.
     pub in_the_air: bool,
     pub paused: bool,
+    /// Whether the push can only be that of this hit.
+    pub own: bool,
 }
 
 /// How the last hits were answered.
@@ -199,6 +201,8 @@ pub struct Late {
     pub times: i32,
     /// How many were quick, and how long those take.
     pub quick: i32,
+    /// How many of the quick ones cannot have been the push of the hit before.
+    pub own: i32,
     pub usual: i32,
     /// All late ones, all that are remembered, and in how many of these their own movements paused.
     pub such: i32,
@@ -213,6 +217,8 @@ pub struct Late {
 
 /// So many answers are remembered.
 const ANSWERS: usize = 24;
+/// So many that came with the hit itself are no jumps at the right moment any more.
+const AT_ONCE: usize = 2;
 /// An uneven connection makes the slower answers the rarer ones, so that at least every second slow one is only a little late. So unlikely must
 /// it be that so few were.
 const BY_CHANCE: f64 = 0.03;
@@ -236,10 +242,15 @@ impl Answers {
         while self.last.len() > ANSWERS {
             self.last.pop_front();
         }
+        // A push is on its way for a tick at the least. What comes with a hit answers the one before it, on a connection so slow that nobody can
+        // tell which push is whose.
+        if self.last.iter().filter(|x| x.late <= 0).count() >= AT_ONCE {
+            return None;
+        }
         // (One quick answer can be a jump at the right moment.)
         let usual = *self.sorted().get(2)?;
-        let (mut times, mut quick, mut such, mut slow, mut between, mut anew) = (0, 0, 0, 0, 0, true);
-        for &Answer { late: x, in_the_air, .. } in &self.last {
+        let (mut times, mut quick, mut its_own, mut such, mut slow, mut between, mut anew) = (0, 0, 0, 0, 0, 0, true);
+        for &Answer { late: x, in_the_air, own, .. } in &self.last {
             if x >= usual + more {
                 such += 1;
                 times += i32::from(anew);
@@ -247,6 +258,7 @@ impl Answers {
                 anew = false;
             } else if x <= usual + 1 {
                 quick += 1;
+                its_own += i32::from(own);
                 anew = true;
             } else {
                 // (In the air software holds a push back too, but not for as long.)
@@ -259,6 +271,7 @@ impl Answers {
         (one.late >= usual + more).then_some(Late {
             times,
             quick,
+            own: its_own,
             usual,
             such,
             all: self.last.len() as i32,
@@ -313,4 +326,29 @@ pub fn chance_of(n: i32, all: i32, p: f64) -> f64 {
         one *= p / (1.0 - p) * f64::from(all - k) / f64::from(k + 1);
     }
     (1.0 - fewer).max(0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is said of the last of these answers, all on the ground and surely those of their own hits.
+    fn last_of(late: &[i32]) -> Option<Late> {
+        let mut answers = Answers::default();
+        let one = |&late: &i32| Answer { late, in_the_air: false, paused: false, own: true };
+        late.iter().map(|x| answers.note(one(x), 4)).last().flatten()
+    }
+
+    #[test]
+    fn late_answers() {
+        // Software holds back every second push.
+        let held = last_of(&[1, 7, 1, 7, 1, 7, 1, 7, 1, 7, 1, 7]).unwrap();
+        let wanted = Late { times: 6, quick: 6, own: 6, usual: 1, such: 6, all: 12, paused: 0, astray: 0, apart: true };
+        assert_eq!(held, wanted);
+        // One came with the hit itself: a jump. Two did: the pushes of the hits before, on a slow connection.
+        assert!(last_of(&[0, 7, 1, 7, 1, 7, 1, 7, 1, 7, 1, 7]).is_some());
+        assert_eq!(last_of(&[0, 7, 1, 7, 1, 7, 0, 7, 1, 7, 1, 7]), None);
+        // A connection that comes and goes takes every time in between as well.
+        assert!(!last_of(&[1, 7, 2, 4, 1, 3, 1, 7, 4, 1, 5, 7]).unwrap().apart);
+    }
 }

@@ -657,7 +657,7 @@ class Play:
                 self.two.ask("bot free 12 turn=2.4 hold=up,sprint" + elsewhere, "bot", 60)
                 if n < 5:
                     self.place(3)
-                    answer = self.two.ask(f"bot legit 8 seed={n + 3} lag=7:20", "bot", 60)
+                    answer = self.two.ask(f"bot legit 12 seed={n + 3} lag=7:20", "bot", 60)
             time.sleep(0.5)
             self.report(name, answer, wanted)
         for name, bot, wanted in [("digging", "digger", None), ("digging without looking", "nuker", "nuker"), ("digging through", "tunnel", "nuker")]:
