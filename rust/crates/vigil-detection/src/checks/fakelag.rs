@@ -14,6 +14,11 @@ const ALTOGETHER: i32 = 100;
 const KNOWN: usize = 2;
 const TOO_FAR: usize = 2;
 const WITH_THE_END: usize = 4;
+/// Without that they must be regular: so many, so long altogether, and in so many of them something else must have come from the server. (In a duel
+/// that is little, but nothing at all does while Vigil's own connection pauses.)
+const REGULAR: usize = 7;
+const REGULAR_ALTOGETHER: i32 = 160;
+const REGULAR_KNOWN: usize = 3;
 /// The way before a pause that says how fast they were (ticks).
 const BEFORE: i32 = 8;
 /// Slower than this nobody's pause is told from standing still, and no jump ahead is seen (blocks a tick, blocks).
@@ -109,6 +114,8 @@ struct FakeLagState {
     /// How many ticks back their last hits landed.
     past: VecDeque<i32>,
     silences: Silences,
+    /// The same with shorter ones.
+    regular: Option<Silences>,
 }
 
 impl FakeLagState {
@@ -394,9 +401,10 @@ impl FakeLag {
     fn silences(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
         let ex = ctx.exemptions(t);
         if ex.stall || ex.riding || ex.launched || ex.fresh || ex.dead || t.body(0).may_fly {
-            st.silences = Silences::default();
+            (st.silences, st.regular) = (Silences::default(), None);
             return;
         }
+        self.regular(ctx, t, st);
         let Some(s) = st.silences.note(t) else { return };
         if s.way / f64::from(s.ticks()) > FAST || all_paused(ctx, t, s.from, s.to) {
             st.silences.row.clear();
@@ -432,6 +440,10 @@ impl FakeLag {
         if row.len() < IN_A_ROW || silent < ALTOGETHER || !alike || known < KNOWN || !more {
             return;
         }
+        // (These have spoken.)
+        if let Some(regular) = &mut st.regular {
+            regular.row.clear();
+        }
         ctx.emit(
             t,
             self.i_silence,
@@ -446,6 +458,60 @@ impl FakeLag {
                 V::plain("Silent for", f64::from(s.ticks()) / 20.0, "s"),
                 V::plain("Then further", s.way, "blocks"),
                 V::plain("In a row", row.len() as f64, ""),
+            ],
+            none(),
+        );
+    }
+
+    /// Looks at silences that say it by their regularity alone, shorter ones as well. (A computer that shows two pictures a second for a long time, and
+    /// all of them equally late, looks the same. So a minute of it is no alert yet.)
+    fn regular(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut FakeLagState) {
+        let silences = st.regular.get_or_insert_with(Silences::shorter);
+        let Some(s) = silences.note(t) else { return };
+        if s.way / f64::from(s.ticks()) > FAST || all_paused(ctx, t, s.from, s.to) {
+            silences.row.clear();
+            return;
+        }
+        if let Some(last) = silences.row.back_mut() {
+            last.known = others_went_on(ctx, t, &s);
+        }
+        let n = silences.row.len();
+        let silent: i32 = silences.row.iter().map(Silence::ticks).sum();
+        let known = silences.row.iter().filter(|s| s.known).count();
+        let everything = silences.row.iter().filter(|s| s.everything).count();
+        let regular = silences.regular();
+        if ctx.debug_enabled() && n >= IN_A_ROW {
+            ctx.debug(
+                t,
+                fmt!(
+                    "%d silences of %d ticks altogether, regular %d, %d known, %d with everything",
+                    n as i32,
+                    silent,
+                    i32::from(regular),
+                    known as i32,
+                    everything as i32
+                ),
+            );
+        }
+        if n < REGULAR || silent < REGULAR_ALTOGETHER || !regular || known < REGULAR_KNOWN || everything * 4 < n * 3 {
+            return;
+        }
+        // The next time goes by others.
+        silences.row.clear();
+        ctx.emit(
+            t,
+            self.i_silence,
+            0.5,
+            fmt!("%d silences in a row, all of about %.1f s", n as i32, f64::from(silent) / 20.0 / n as f64),
+            fmt!(
+                "For %.0f s nothing at all came from them but every %.1f s, and then their steps, turns and swings at once. A connection that breaks does so for longer and shorter, and works again in between.",
+                f64::from(silent) / 20.0,
+                f64::from(silent) / 20.0 / n as f64
+            ),
+            vec![
+                V::plain("Silent for", f64::from(s.ticks()) / 20.0, "s"),
+                V::plain("In a row", n as f64, ""),
+                V::plain("Altogether", f64::from(silent) / 20.0, "s"),
             ],
             none(),
         );
