@@ -407,6 +407,14 @@ impl Engine {
     pub fn stall_until(&self) -> Tick {
         self.stall_until
     }
+    /// What a check remembers of an entity.
+    #[cfg(test)]
+    pub(crate) fn remembered<S: Any>(&self, entity_id: i32, check: &str) -> &S {
+        let k = self.checks.iter().position(|c| c.base.id == check).expect("a check of this engine");
+        self.tracked.get(&entity_id).expect("an entity that is tracked").states[k]
+            .downcast_ref()
+            .expect("its own state")
+    }
     pub fn track(&self, entity_id: i32) -> Option<&PlayerTrack> {
         self.tracked.get(&entity_id).map(|t| &t.track)
     }

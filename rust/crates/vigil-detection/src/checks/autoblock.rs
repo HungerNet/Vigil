@@ -1,6 +1,7 @@
 //! `checks/autoblock.cpp` — attacking while continuously blocking.
 
 use super::latency::chance_of;
+use super::memory::{LONG, Stretches, forget, remember};
 use super::prelude::*;
 
 /// Who is this near can hit (blocks).
@@ -9,8 +10,9 @@ const NEAR: f64 = 6.0;
 const IN_TIME: Tick = 4;
 /// Who hits blocks right afterwards, by habit; where both hit in turn, that is always just as long before the next hit on them.
 const HABIT: Tick = 5;
-/// The own hits are known so much later (ticks).
+/// The own hits are known so much later (ticks), and of no use after so long.
 const KNOWN: Tick = 8;
+const OLD: Tick = 40;
 /// So many hits on them are remembered, and so many are needed.
 const HITS: usize = 30;
 const LEAST: usize = 10;
@@ -18,7 +20,7 @@ const LEAST: usize = 10;
 #[derive(Default)]
 struct AutoBlockState {
     /// In a fight with a sword in hand: every tick, and those in which it was raised.
-    fight: VecDeque<Tick>,
+    fight: Stretches,
     raised: VecDeque<Tick>,
     /// Hits that they landed, and hits on them that wait to be looked at.
     landed: VecDeque<Tick>,
@@ -87,7 +89,9 @@ impl CheckImpl for AutoBlock {
     }
 
     fn on_combat(&self, _: &mut Ctx<'_>, ev: &CombatEvent, _: &PlayerTrack, _: &PlayerTrack, s: &mut dyn Any) {
-        state::<AutoBlockState>(s).landed.push_back(ev.tick);
+        if self.newer {
+            remember(&mut state::<AutoBlockState>(s).landed, ev.tick, OLD);
+        }
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
@@ -128,9 +132,9 @@ impl AutoBlock {
         let (now, f) = (ctx.tick(), t.cur());
         let ex = ctx.exemptions(t);
         if !f.is_local && mc::is_sword(f.held_item) && ex.nearest_opponent <= NEAR && t.has(1) {
-            st.fight.push_back(now);
+            st.fight.remember(now);
             if f.blocking && !t.back(1).blocking {
-                st.raised.push_back(now);
+                remember(&mut st.raised, now, LONG);
             }
             if t.hurt_started() {
                 st.waiting.push_back(now);
@@ -151,14 +155,11 @@ impl AutoBlock {
         while st.taken.len() > HITS {
             st.taken.pop_front();
         }
-        let since = st.taken.front().map_or(hit, |x| x.0) - IN_TIME;
-        for old in [&mut st.fight, &mut st.raised, &mut st.landed] {
-            while old.front().is_some_and(|&x| x < since - HABIT) {
-                old.pop_front();
-            }
-        }
+        let since = st.taken.front().map_or(hit, |x| x.0) - IN_TIME - HABIT;
+        st.fight.forget(since);
+        forget(&mut st.raised, since);
         // How many it would be if they blocked as often, but whenever they like.
-        let rate = (st.raised.len() as f64 / (st.fight.len() as f64).max(1.0)).min(1.0);
+        let rate = (st.raised.len() as f64 / st.fight.ticks().max(1.0)).min(1.0);
         let usual = 1.0 - (1.0 - rate).powi(IN_TIME as i32 + 1);
         let (all, such) = (st.taken.len() as i32, st.taken.iter().filter(|x| x.1).count() as i32);
         let likely = chance_of(such, all, usual);
@@ -187,5 +188,25 @@ impl AutoBlock {
             ],
             none(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_remembered_does_not_grow_with_the_match() {
+        let of = |ticks: Tick| {
+            let fight = crate::checks::memory::tests::an_endless_fight(ticks);
+            let st: &AutoBlockState = fight.remembered(2, "autoblock");
+            (st.fight.ticks(), st.fight.kept(), st.raised.len(), st.landed.len())
+        };
+        let (fight, stretches, raised, landed) = of(LONG);
+        assert!(fight > 0.9 * LONG as f64 && stretches < 5, "{fight} {stretches}");
+        assert!(raised > 1500 && (1..=5).contains(&landed), "{raised} {landed}");
+        let (longer, stretches, more, landed) = of(3 * LONG);
+        assert!(longer <= LONG as f64 + 1.0 && stretches < 5, "{longer} {stretches}");
+        assert!(more <= raised + 5 && landed <= 5, "{more} {landed}");
     }
 }

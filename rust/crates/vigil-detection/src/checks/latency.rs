@@ -10,9 +10,12 @@ use crate::types::{Tick, Vec3, mc, pos, speed_multiplier};
 #[derive(Clone, Copy, Debug)]
 struct Step {
     at: Tick,
+    /// How high they are now.
+    y: f64,
     way: Vec3,
     ticks: i32,
     from_ground: bool,
+    in_the_air: bool,
 }
 
 /// The positions that arrived in the last `back` ticks, the oldest first.
@@ -30,7 +33,9 @@ fn steps(t: &PlayerTrack, back: i32) -> Vec<Step> {
             break;
         }
         let ticks = (at - t.update_tick_at(b)) as i32;
-        found.push(Step { at, way: pos(t.back(k)) - pos(t.back(b)), ticks, from_ground: t.back(b).on_ground });
+        let (now, before) = (t.back(k), t.back(b));
+        let way = pos(now) - pos(before);
+        found.push(Step { at, y: now.pos[1], way, ticks, from_ground: before.on_ground, in_the_air: !now.on_ground });
         k = b;
     }
     found.reverse();
@@ -41,6 +46,52 @@ fn steps(t: &PlayerTrack, back: i32) -> Vec<Step> {
 fn rise_after(dy: f64, ticks: i32) -> f64 {
     // The middle of the way, and from there on down with everybody's weight.
     dy / f64::from(ticks) - 0.075 * f64::from(ticks - 1) / 2.0
+}
+
+/// How far somebody who went through the air like this rises in the next ticks.
+fn goes_on(before: &Step, ticks: i32) -> f64 {
+    let mut v = rise_after(before.way.y, before.ticks);
+    let mut y = 0.0;
+    for _ in 0..ticks {
+        v = (v - 0.08) * 0.98;
+        y += v;
+    }
+    y
+}
+
+/// How high somebody is above the ground in each tick of a jump, and by how much that can be wrong: positions come in steps of a 32nd of a block.
+/// (A push lifts by 0.4 blocks in its first tick, and by 0.5 if whoever hit was sprinting.)
+const JUMP: [f64; 8] = [0.42, 0.7532, 1.0013, 1.1661, 1.2492, 1.2522, 1.1768, 1.0244];
+const EXACT: f64 = 0.0145;
+
+/// In which tick of a jump somebody is at the height `y`, who took off at most `ticks` ticks ago: off the ground at `from`, if that is known.
+/// Otherwise the ground is at a whole or at half a block, as nearly everywhere.
+fn tick_of_jump(y: f64, from: Option<f64>, ticks: i32) -> Option<usize> {
+    (0..=ticks as usize).find(|&k| {
+        let Some(up) = JUMP.get(k) else { return false };
+        let ground = y - up;
+        (ground - from.unwrap_or((ground * 2.0).round() / 2.0)).abs() < EXACT
+    })
+}
+
+/// How far they would have risen in the last of these two steps without any push.
+fn alone(before: &Step, now: &Step) -> f64 {
+    if now.from_ground {
+        return 0.0;
+    }
+    // (Who jumped in the step before did not rise evenly in it.)
+    let was = now.y - now.way.y;
+    let from = before.from_ground.then_some(was - before.way.y);
+    let jump = tick_of_jump(was, from, before.ticks).and_then(|k| Some(JUMP.get(k + now.ticks as usize)? - JUMP[k]));
+    goes_on(before, now.ticks).max(jump.unwrap_or(f64::MIN))
+}
+
+/// Whether they jumped in the last of these two steps: off where they stood, or, if they came down in between, off the ground there.
+fn jumped(before: &Step, now: &Step) -> bool {
+    let was = now.y - now.way.y;
+    let Some(k) = tick_of_jump(now.y, now.from_ground.then_some(was), now.ticks) else { return false };
+    let ground = now.y - JUMP[k];
+    now.from_ground || was > ground - EXACT && was + goes_on(before, now.ticks - k as i32) < ground + LIFT
 }
 
 /// How much sooner a push must turn somebody than their keys could (blocks a tick).
@@ -65,20 +116,13 @@ pub fn answer(t: &PlayerTrack, hit: Tick, dir: Vec3, until: Tick) -> Option<(i32
             break;
         }
         let (rose, along) = (now.way.y, now.way.dot(&dir) / f64::from(now.ticks));
-        let expected = if now.from_ground {
-            0.0
-        } else {
-            let mut v = rise_after(before.way.y, before.ticks);
-            let mut y = 0.0;
-            for _ in 0..now.ticks {
-                v = (v - 0.08) * 0.98;
-                y += v;
-            }
-            y
-        };
-        let lifted = rose > LIFT && rose - expected > LIFT;
+        let lifted = rose > LIFT && rose - alone(&before, &now) > LIFT && now.in_the_air;
         let turned = along - before.way.dot(&dir) / f64::from(before.ticks) > TURN;
         if lifted && turned {
+            // (Then nobody can tell whether it was the push, nor whose doing the next step up is.)
+            if jumped(&before, &now) {
+                return None;
+            }
             let late = (now.at - hit) as i32;
             return Some((late, steady && (seen > 0 || late <= 4)));
         }
@@ -108,10 +152,24 @@ const RUN: f64 = 0.42;
 const PUSHED: f64 = 0.8;
 const FAR: f64 = 8.0;
 
-/// How long the last hits took to be answered.
+/// How long the last hits took to be answered, and whether somebody's own movements paused meanwhile.
 #[derive(Debug, Default)]
 pub struct Answers {
-    last: VecDeque<i32>,
+    last: VecDeque<(i32, bool)>,
+}
+
+/// An answer was late: what the last ones say to that.
+#[derive(Debug, PartialEq)]
+pub struct Late {
+    /// How often that came anew after a quick one. (A connection that is slow for a while makes a row of late ones, and that is one time.)
+    pub times: i32,
+    /// How many were quick, and how long those take.
+    pub quick: i32,
+    pub usual: i32,
+    /// All late ones, all that are remembered, and in how many of these their own movements paused.
+    pub such: i32,
+    pub all: i32,
+    pub paused: i32,
 }
 
 /// So many answers are remembered.
@@ -120,25 +178,28 @@ const ANSWERS: usize = 16;
 impl Answers {
     /// How long it usually takes, once enough is known.
     pub fn usual(&self) -> Option<i32> {
-        let mut sorted: Vec<i32> = self.last.iter().copied().collect();
-        sorted.sort_unstable();
+        let sorted = self.sorted();
         (sorted.len() >= 4).then(|| sorted[sorted.len() / 2])
     }
 
-    /// Notes one that was late by `more` ticks or was not. If it was: how often that came anew after a quick one, how many were quick, and how
-    /// long those take. (A connection that is slow for a while makes a row of late ones, and that is one time.)
-    pub fn note(&mut self, late: i32, more: i32) -> Option<(i32, i32, i32)> {
-        self.last.push_back(late);
+    fn sorted(&self) -> Vec<i32> {
+        let mut sorted: Vec<i32> = self.last.iter().map(|x| x.0).collect();
+        sorted.sort_unstable();
+        sorted
+    }
+
+    /// Notes one that was late by `more` ticks or was not, and whether their own movements paused in that time.
+    pub fn note(&mut self, late: i32, more: i32, paused: bool) -> Option<Late> {
+        self.last.push_back((late, paused));
         while self.last.len() > ANSWERS {
             self.last.pop_front();
         }
-        let mut sorted: Vec<i32> = self.last.iter().copied().collect();
-        sorted.sort_unstable();
         // (One quick answer can be a jump at the right moment.)
-        let usual = *sorted.get(2)?;
-        let (mut times, mut quick, mut anew) = (0, 0, true);
-        for &x in &self.last {
+        let usual = *self.sorted().get(2)?;
+        let (mut times, mut quick, mut such, mut anew) = (0, 0, 0, true);
+        for &(x, _) in &self.last {
             if x >= usual + more {
+                such += 1;
                 times += i32::from(anew);
                 anew = false;
             } else if x <= usual + 1 {
@@ -146,7 +207,8 @@ impl Answers {
                 anew = true;
             }
         }
-        (late >= usual + more).then_some((times, quick, usual))
+        let paused = self.last.iter().filter(|x| x.1).count() as i32;
+        (late >= usual + more).then_some(Late { times, quick, usual, such, all: self.last.len() as i32, paused })
     }
 }
 
