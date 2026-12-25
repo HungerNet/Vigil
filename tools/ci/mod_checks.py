@@ -42,7 +42,7 @@ import make_mod  # noqa: E402
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.dylib" if MAC else "libVigil-mod.so"
 FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "pack.mcmeta", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png",
-         *(f"vigil/mod/{c}.class" for c in ("Fabric", "Forge", "Library", "NeoForge"))}
+         *(f"vigil/mod/{c}.class" for c in ("Agent", "Fabric", "Forge", "Library", "NeoForge"))}
 wrong: list[str] = []
 
 
@@ -182,7 +182,7 @@ def is_loaded(p: Program, file: Path) -> bool:
     return any(os.path.normcase(m) == os.path.normcase(file) for m in modules(p.p.pid))
 
 
-def with_a_harmless_library(java: str, work: Path) -> None:
+def with_a_harmless_library(java: str, work: Path, inject: Path | None, container: bool) -> None:
     # Any library will do for what happens before Vigil: one of the system's own, which does nothing by itself.
     own = Path(os.environ["SystemRoot"]) / "System32" / "version.dll" if WINDOWS else Path("/lib/x86_64-linux-gnu/libz.so.1")
     if MAC:  # (whose own are not files)
@@ -226,9 +226,98 @@ def with_a_harmless_library(java: str, work: Path) -> None:
     p = Program(java, newer_jar, data)
     check(p.end() and not file.parent.exists(), "two: the old version is removed when nobody uses it")
 
+    by_java(java, jar, work)
+    if inject:
+        by_program(java, jar, inject, work)
+        by_program(java, make(b"no library", work / "wrong.jar"), inject, work, works=False)
+        finds_games(java, jar, inject, work, container)
+
     p = Program(java, make(b"MZ, and nothing more", work / "broken.jar"), work / "broken")
     check(p.started and len(p.said()) == 1 and "could not be loaded" in p.said()[0], f"broken: {p.said()}")
     check(p.end(), "broken: the program goes on")
+
+
+def by_java(java: str, jar: Path, work: Path) -> None:
+    """`-javaagent:`: Java starts Vigil before a game, and leaves other programs alone."""
+    name = FILE.replace("libVigil-mod", "libVigil-start")
+    out = work / "programs"
+    for main in ("net.minecraft.client.main.Main", "some.other.Program"):
+        package, _, simple = main.rpartition(".")
+        source = out / f"{main.replace('.', '/')}.java"
+        source.parent.mkdir(parents=True)
+        # (Then a mod loader starts the mod as well.)
+        source.write_text(f"package {package}; public class {simple} {{ public static void main(String[] a) throws Exception {{"
+                          ' Class.forName("vigil.mod.NeoForge").getConstructor().newInstance(); System.out.println("ended"); } }', encoding="utf-8")
+        subprocess.run([str(Path(java).with_name("javac" + Path(java).suffix)), "-d", str(out), str(source)], check=True)
+        data = work / f"by-java-{simple}"
+        p = subprocess.run([java, "-Xmx128m", f"-javaagent:{jar}", "-cp", str(out), main, "--accessToken", "0"], capture_output=True, text=True,
+                           env={**os.environ, "VIGIL_DATA_DIR": str(data)}, timeout=60)
+        found = sorted(x.name for x in data.rglob("*") if x.is_file()) if data.is_dir() else []
+        check(p.returncode == 0 and p.stdout.split() == ["ended"], f"by Java: {simple} runs to its end ({(p.stdout + p.stderr).strip()[-200:]})")
+        wanted = name if simple == "Main" else FILE
+        check(found == [wanted], f"by Java: {simple} has {found}, once")
+        check("agent" not in p.stderr.lower(), "by Java: no warning about agents")
+
+
+def by_program(java: str, jar: Path, inject: Path, work: Path, works: bool = True) -> None:
+    """vigil-inject (Linux, macOS): brings Vigil into a program that runs."""
+    data, source = work / f"by-program-{works}", work / "programs" / "Waits.java"
+    source.write_text("public class Waits { public static void main(String[] a) throws Exception { System.in.read(); } }", encoding="utf-8")
+    with subprocess.Popen([java, "-Xmx128m", str(source)], stdin=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          env={**os.environ, "VIGIL_DATA_DIR": str(data)}) as p:
+        time.sleep(3)
+        for turn in ("once", "twice"):  # (The second time there is nothing left to do.)
+            asked = subprocess.run([str(inject), "--pid", str(p.pid), "--file", str(jar)], capture_output=True, text=True, timeout=90)
+            said = (asked.stdout + asked.stderr).strip()
+            check(asked.returncode == 0 and "is in the game" in said if works else "log says why" in said, f"by program: {turn} ({said})")
+        found = [x.name for x in data.rglob("libVigil*")]
+        check(found == [FILE.replace("libVigil-mod", "libVigil-start")], f"by program: {found}")
+        check(p.poll() is None, "by program: the program goes on")
+        said = p.communicate("\n", timeout=30)[1]
+        check(p.returncode == 0, f"by program: it ends as it should ({said.strip()[-300:]})")
+
+
+def finds_games(java: str, jar: Path, inject: Path, work: Path, container: bool) -> None:
+    """vigil-inject without --pid: which programs it takes for a game, and how it comes into each."""
+    out = work / "games"
+    for main in ("net.minecraft.client.main.Main", "org.prismlauncher.EntryPoint"):
+        package, _, simple = main.rpartition(".")
+        source = out / f"{main.replace('.', '/')}.java"
+        source.parent.mkdir(parents=True)
+        source.write_text(f"package {package}; public class {simple} {{ public static void main(String[] a) throws Exception {{ System.in.read(); }} }}",
+                          encoding="utf-8")
+        subprocess.run([str(Path(java).with_name("javac" + Path(java).suffix)), "-d", str(out), str(source)], check=True)
+    away = work / "outside"  # what a container does not show
+    away.mkdir()
+    shutil.copy(jar, away / "Vigil.jar")
+    ways: list[tuple[str, list[str], list[str], str, bool]] = [
+        ("Vanilla", [], ["-XX:+PerfDisableSharedMem"], "net.minecraft.client.main.Main", True),
+        ("Prism Launcher", [], [], "org.prismlauncher.EntryPoint", True),
+        ("a Java that lets nothing in", [], ["-XX:+DisableAttachMechanism"], "net.minecraft.client.main.Main", False),
+    ]
+    if container:  # as a launcher from Flatpak: other folders, and other numbers for the programs
+        box = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/tmp", "--tmpfs", str(away), "--bind", str(work / "data-games"), str(work / "data-games"),
+               "--unshare-pid", "--proc", "/proc", "--die-with-parent"]
+        ways.append(("a container", box, [], "net.minecraft.client.main.Main", True))
+    for n, (what, before, options, main, works) in enumerate(ways):
+        data = work / "data-games" / str(n)
+        data.mkdir(parents=True)
+        with subprocess.Popen([*before, java, "-Xmx128m", *options, "-cp", str(out), main, "--version", "26.4.1"], stdin=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, env={**os.environ, "VIGIL_DATA_DIR": str(data)}) as p:
+            time.sleep(3)
+            began = time.monotonic()
+            asked = subprocess.run([str(inject), "--file", str(away / "Vigil.jar")], capture_output=True, text=True, timeout=90)
+            said = (asked.stdout + asked.stderr).strip()
+            found = [x.name for x in data.rglob("libVigil*")]
+            if works:
+                check(asked.returncode == 0 and "is in the game" in said, f"{what}: {said}")
+                check(found == [FILE.replace("libVigil-mod", "libVigil-start")], f"{what}: {found}")
+            else:
+                check(asked.returncode == 1 and "-javaagent:" in said and time.monotonic() - began < 10, f"{what}: says so at once ({said})")
+                check(not found, f"{what}: and is left alone")
+            check(p.poll() is None, f"{what}: the program goes on")
+            said = p.communicate("\n", timeout=30)[1]
+            check(p.returncode == 0, f"{what}: it ends as it should ({said.strip()[-300:]})")
 
 
 def alone(java: str, dll: Path, work: Path) -> None:
@@ -281,14 +370,14 @@ def published(pid: int) -> list[str]:
     return text.split("\n")
 
 
-def loads(dll: Path, work: Path, java: str) -> None:
+def loads(dll: Path, work: Path, java: str, inject: Path | None, container: bool) -> None:
     def part(of: Callable, *args: object) -> None:
         try:
             of(java, *args)
         except Exception as e:  # noqa: BLE001 (whatever it is, the other part goes on)
             check(False, f"{of.__name__} did not run to its end: {e!r}")
 
-    parts = [threading.Thread(target=part, args=x) for x in ((with_a_harmless_library, work), (alone, dll, work))]
+    parts = [threading.Thread(target=part, args=x) for x in ((with_a_harmless_library, work, inject, container), (alone, dll, work))]
     for t in parts:
         t.start()
     for t in parts:
@@ -296,6 +385,20 @@ def loads(dll: Path, work: Path, java: str) -> None:
     for p in Program.all:
         if p.poll() is None:
             p.kill()
+
+
+def carried(mod: Path, linux: Path, macos: Path) -> None:
+    """Vigil Inject for Linux has the mod's file inside; the one for macOS lies beside it in the .zip."""
+    jar, program = mod.read_bytes(), linux.read_bytes()
+    check(program[:5] == b"\x7fELF\x02" and program[18:20] == b"\x3e\x00", f"{linux.name} is a program for Linux x64")
+    check(program.count(jar) == 1, f"it carries {mod.name}")
+    with zipfile.ZipFile(macos) as z:
+        inside = {i.filename: i for i in z.infolist()}
+        check(z.testzip() is None and sorted(inside) == sorted([mod.name, "vigil-inject"]), f"{macos.name} has {', '.join(sorted(inside))}")
+        check(z.read(mod.name) == jar, "the mod's file is the same there")
+        # (cafebabe: one program for both processors.)
+        check(z.read("vigil-inject")[:8] == bytes.fromhex("cafebabe00000002"), "its program is for both kinds of Mac")
+        check(inside["vigil-inject"].external_attr >> 16 & 0o111 == 0o111, "and may be started")
 
 
 def find_java(given: str | None) -> str | None:
@@ -315,14 +418,27 @@ def find_java(given: str | None) -> str | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["file", "loads"])
+    ap.add_argument("what", choices=["file", "loads", "carried"])
     ap.add_argument("--dll", type=Path)
     ap.add_argument("--so", type=Path)
     ap.add_argument("--dylib", type=Path)
-    ap.add_argument("--work", type=Path, required=True)
+    ap.add_argument("--work", type=Path, help="for file and loads")
+    for given in ("--mod", "--linux", "--macos"):
+        ap.add_argument(given, type=Path, help="with carried: a file as it is published")
     ap.add_argument("--java")
+    ap.add_argument("--inject", type=Path, help="with loads, not on Windows: vigil-inject, which is tried as well")
+    ap.add_argument("--container", action="store_true", help="with --inject on Linux: also into a game in a container (needs bwrap)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if a.what == "carried":
+        if None in (a.mod, a.linux, a.macos):
+            ap.error("--mod, --linux and --macos")
+        print(a.what, flush=True)
+        carried(a.mod, a.linux, a.macos)
+        print(f"{len(wrong)} WRONG" if wrong else "all as it must be")
+        return 1 if wrong else 0
+    if a.work is None:
+        ap.error("--work")
     work = a.work.resolve()
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
@@ -338,7 +454,7 @@ def main() -> int:
         if java is None:
             print("no JDK found: skipped")
             return 77
-        loads(library.resolve(), work, java)
+        loads(library.resolve(), work, java, a.inject and a.inject.resolve(), a.container)
     print(f"{len(wrong)} WRONG" if wrong else "all as it must be")
     return 1 if wrong else 0
 

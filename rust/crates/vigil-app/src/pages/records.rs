@@ -266,8 +266,12 @@ fn record_list(ctx: &mut Ctx<'_>, rc: Rect) {
         ctx.ui.tooltip(
             hash_id("records-import-tip"),
             &Rect::new(rc.x + 14.0, ay, bw, 30.0),
-            "Imports a profile file copied in Explorer (Ctrl+C), a copied path, or files in the imports folder."
-                .to_string(),
+            if cfg!(windows) {
+                "Imports a profile file copied in Explorer (Ctrl+C), a copied path, or files in the imports folder."
+            } else {
+                "Imports the profile file whose path you copied, or files in the imports folder."
+            }
+            .to_string(),
         );
         if icon_button(
             ctx.ui,

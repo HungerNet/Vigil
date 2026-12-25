@@ -19,7 +19,7 @@ TEXT_LIMIT = 200
 KEYS = {
     "file": ("schema updated about support testing editions systems loaders clients minecraft checks issues combinations", ""),
     "support": ("name text", ""), "testing": ("name rank text", ""), "editions": ("name file text systems", ""),
-    "edition's system": ("support", "note"), "systems": ("name", ""), "loaders": ("name", ""), "clients": ("name support", "note"),
+    "edition's system": ("support", "file note"), "systems": ("name", ""), "loaders": ("name", ""), "clients": ("name support", "note"),
     "minecraft": ("version support checks", "note"), "issue": ("text", "editions systems minecraft clients loaders since fixedIn"),
     "combination": ("minecraft client loader edition support", "since until testing note"), "test": ("level", "vigil date note"),
 }

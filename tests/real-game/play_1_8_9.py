@@ -3,6 +3,8 @@
 
   play_1_8_9.py --exe Vigil.exe --to DIR --work DIR [--java java.exe] [--forge | --fabric]
   play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR [--java java.exe] [--fabric]
+  play_1_8_9.py --agent Vigil-mod.jar --to DIR --work DIR [--java java.exe]      Java starts Vigil before the game, without a mod loader
+  play_1_8_9.py --inject vigil-inject --to DIR --work DIR [--java java] [--forge | --fabric]      Vigil Inject for Linux or macOS finds the open game
 
 It brings the game (get.py: from Mojang and Forge, each file checked), starts it, lets it join a server of its own on this computer
 (server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge or Fabric and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
@@ -141,7 +143,7 @@ def start_game(game: dict, home: Path, port: int, data: Path) -> subprocess.Pope
     (home / "options.txt").write_text(
         "maxFps:30\nrenderDistance:4\nfancyGraphics:false\nao:0\nrenderClouds:false\nparticles:2\nsoundCategory_master:0.0\npauseOnLostFocus:false\n"
         "enableVsync:false\nguiScale:2\nsnooperEnabled:false\n", encoding="utf-8")
-    command = [game["java"], "-Xmx1200m", f"-Djava.library.path={natives}", "-Dfml.ignoreInvalidMinecraftCertificates=true", "-cp",
+    command = [game["java"], "-Xmx1200m", f"-Djava.library.path={natives}", "-Dfml.ignoreInvalidMinecraftCertificates=true", *game.get("jvm", []), "-cp",
                os.pathsep.join(map(str, game["jars"])), game["main"], "--username", "Dev1", "--version", VERSION, "--gameDir", home,
                "--assetsDir", game["assets"], "--assetIndex", game["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userProperties", "{}",
                "--userType", "legacy", "--width", "960", "--height", "540", "--server", "127.0.0.1", "--port", str(port), *game["more"]]
@@ -348,13 +350,17 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
             server.send(0x00, b"\x07")
 
     threading.Thread(target=alive, daemon=True).start()
-    if args.mod:
+    if args.inject:
+        p = subprocess.run([args.inject.resolve()], capture_output=True, text=True, timeout=90)
+        t.check(p.returncode == 0, f"{args.inject.name}: {(p.stdout + p.stderr).strip()}")
+    if args.mod or args.agent or args.inject:
         wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
     else:
         connect(t, args)
     kind = "Forge" if args.forge else "Fabric" if args.fabric else "Vanilla"
     names = "the game has Fabric 1.8.9's names" if args.fabric else f"the game has {kind}'s names"
-    t.check(names in t.log("vigil.log"), f"Vigil is in {kind} 1.8.9, brought by {'its mod' if args.mod else 'Vigil.exe'}, and knows the game's names")
+    by = "its mod" if args.mod else args.inject.name if args.inject else "Java" if args.agent else "Vigil.exe"
+    t.check(names in t.log("vigil.log"), f"Vigil is in {kind} 1.8.9, brought by {by}, and knows the game's names")
 
     windows.key(window, MENU_KEY)
     time.sleep(3)
@@ -418,7 +424,11 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     log = t.log("runtime.log")
     t.check("In game (BED WARS)" in log + t.log("vigil.log"), "the sidebar says which game is played")
     if os.environ.get(ONLINE):
-        t.check("(fetched)" in t.log("vigil.log"), "Vigil's request to GitHub is answered")
+        said = t.log("vigil.log")
+        if "could not be fetched: 5" in said and "(fetched)" not in said:
+            print("  --    GitHub itself had a fault when Vigil asked it, and Vigil says so", flush=True)
+        else:
+            t.check("(fetched)" in said, "Vigil's request to GitHub is answered")
     t.check("missing" not in "".join(x for x in log.splitlines() if "class " in x or "method " in x or "field " in x), "nothing that Vigil looks for is missing")
     windows.key(window, MENU_KEY)
     time.sleep(2)
@@ -431,7 +441,7 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     way = ap.add_mutually_exclusive_group(required=True)
-    for a in ("--exe", "--mod"):
+    for a in ("--exe", "--mod", "--agent", "--inject"):
         way.add_argument(a, type=Path)
     for a in ("--to", "--work"):
         ap.add_argument(a, type=Path, required=True)
@@ -470,11 +480,13 @@ def main() -> int:
     if args.mod:
         (work / "game" / "mods").mkdir(parents=True)
         shutil.copy(args.mod, work / "game" / "mods")
+    if args.agent:
+        files["jvm"] = [f"-javaagent:{args.agent.resolve()}"]
     if args.time:
         os.environ["VIGIL_TIME_FRAMES"] = "1"
     server = Server()
     game = start_game(files, work / "game", server.port, t.data)
-    if args.mod and hasattr(windows, "keep_out"):  # (with --exe, Vigil.exe itself has to come in)
+    if not args.exe and hasattr(windows, "keep_out"):  # (with --exe, Vigil.exe itself has to come in)
         windows.keep_out(game.pid)
     try:
         play(t, args, server, game)

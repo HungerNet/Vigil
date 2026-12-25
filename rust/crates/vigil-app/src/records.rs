@@ -255,9 +255,12 @@ impl RecordsService {
         // Nothing to import: show where profiles go.
         let _ = std::fs::create_dir_all(self.store.imports_dir());
         host::open_folder(h, &self.store.imports_dir().to_string_lossy());
-        res.message =
+        res.message = if cfg!(windows) {
             "Copy a profile file in Explorer (Ctrl+C), or place it in the imports folder that just opened, then Import again."
-                .into();
+        } else {
+            "Place a profile file in the imports folder that just opened, or copy its path, then Import again."
+        }
+        .into();
         res
     }
 
