@@ -824,6 +824,9 @@ fn autototem() {
     assert!(totems(&alike, 100, 1.0, true) >= 3);
     assert_eq!(totems(&[12, 15, 11, 14, 12, 18, 13, 12, 16, 11, 12, 14, 13, 12], 100, 1.0, true), 0);
     assert_eq!(totems(&[12, 12, 13, 12, 14, 12], 100, 1.0, true), 0, "too few of them");
+    // Most of them in the very tick of the quickest one: a hand is never at its limit so often.
+    assert!(totems(&[9, 9, 9, 10, 9, 9], 100, 1.0, true) > 0);
+    assert_eq!(totems(&[9, 11, 10, 9, 12, 10, 9, 11], 100, 1.0, true), 0);
     // A totem that is only put away and taken again saved nobody.
     assert_eq!(totems(&[1; 6], 0, 1.0, false), 0, "not hurt");
     assert_eq!(totems(&[1; 6], 0, 18.0, true), 0, "in good health");
@@ -1345,6 +1348,37 @@ fn crystalaura() {
     assert_eq!(crystals(180.0, 5, |_| 40, &same), [5, 0], "each one from the fourth on");
     assert_eq!(crystals(0.0, 0, |_| 200, &same), [0, 5]);
     assert_eq!(crystals(90.0, 1, |_| 300, &same), [5, 5]);
+}
+
+/// Somebody blows up one crystal after the other: how long each is there, and how many ticks after the last it goes. How often it was found to be
+/// too even.
+fn rows_of_crystals(row: &[(i32, i32)]) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bomber"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    for _ in 0..100 {
+        w.frame();
+    }
+    for &(ticks, after) in row {
+        for t in 1..=after {
+            let since = t - after + 2;
+            (w[who].f.swing_in_progress, w[who].f.swing_progress) = (since >= 0, since.max(0));
+            let blew_up = (t == after).then_some(Crystal { at: [0, 64, 3], ticks });
+            w.engine.set_bodies(vec![(2, Body { blew_up, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "crystalaura", "rhythm")
+}
+
+#[test]
+fn one_crystal_like_the_other() {
+    assert!(rows_of_crystals(&[(3, 11); 20]) >= 1);
+    // A practiced hand: nearly as fast, but now a tick sooner and now two later.
+    let by_hand = [(3, 11), (4, 13), (3, 10), (5, 12), (3, 14), (4, 11), (3, 12), (6, 16), (4, 11), (3, 13)];
+    assert_eq!(rows_of_crystals(&by_hand.repeat(4)), 0);
 }
 
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
@@ -2207,6 +2241,63 @@ fn pushed_late(late: impl Fn(i64) -> Option<i64>) -> i32 {
         }
     }
     w.evidence(v, "velocity")
+}
+
+/// Somebody with this ping, as the server tells it now and then, is hit every three seconds, and each hit pushes them so many ticks later. How
+/// often that did not go together.
+fn pushed_later_than_their_ping(ping: fn(i64) -> i32, late: fn(i64) -> i64) -> i32 {
+    let mut w = newer_world();
+    let a = w.add(Sim::new(2, "Hitter"));
+    let v = w.add(Sim::new(3, "Victim"));
+    for hit in 0..40 {
+        for t in 0..60 {
+            let p = w[v].pos();
+            w[a].set_pos(v3(p.x, 64.0, p.z - 2.6));
+            w.look_at(a, v);
+            if t == 9 {
+                w[a].swing();
+            }
+            if t == 10 {
+                w[v].hurt();
+            }
+            w[a].tick_animations();
+            let vv = &mut w[v];
+            vv.f.ping_ms = ping(hit);
+            if t == 10 + late(hit) {
+                // (As it goes on after the first tick: that alone could be a jump.)
+                vv.motion = v3(0.0, 0.36, 0.4);
+                vv.f.on_ground = false;
+            }
+            if vv.f.on_ground {
+                vv.motion.z = if hit % 2 == 0 { -0.1 } else { 0.1 };
+            }
+            if vv.f.on_ground {
+                vv.motion.z = -0.1;
+            }
+            vv.set_pos(vv.pos() + vv.motion);
+            if !vv.f.on_ground {
+                vv.motion = v3(0.0, (vv.motion.y - 0.08) * 0.98, vv.motion.z * 0.91);
+                if vv.f.pos[1] <= vv.ground_y {
+                    vv.f.pos[1] = vv.ground_y;
+                    vv.motion = v3(0.0, 0.0, 0.0);
+                    vv.f.on_ground = true;
+                }
+            }
+            vv.f.hurt_time = (vv.f.hurt_time - 1).max(0);
+            w.frame();
+        }
+    }
+    w.indicator_count(v, "fakelag", "ping")
+}
+
+#[test]
+fn a_push_that_does_not_fit_the_ping() {
+    let near = |n: i64| 40 + (n / 10 * 7 % 20) as i32;
+    assert!(pushed_later_than_their_ping(near, |n| 7 + n % 2) >= 1, "KnockbackDelay with 350 ms and more");
+    assert_eq!(pushed_later_than_their_ping(near, |n| 1 + n % 3), 0, "a good connection");
+    assert_eq!(pushed_later_than_their_ping(|n| 330 + (n / 10 * 7 % 40) as i32, |n| 7 + n % 2), 0, "a slow one");
+    assert_eq!(pushed_later_than_their_ping(near, |n| if n % 4 == 0 { 9 } else { 2 }), 0, "a bad one");
+    assert_eq!(pushed_later_than_their_ping(|_| 1, |n| 7 + n % 2), 0, "a server that hides it, as Hypixel does");
 }
 
 #[test]

@@ -188,3 +188,53 @@ fn honest_silences() {
         }
     }
 }
+
+/// Somebody runs along and is hit every eleven ticks while nothing comes from them for three seconds, once in twenty. A hit throws them up, and back in 1.8.9:
+/// in their own game at once (`blinks`: only what they send waits), or when their connection works again.
+fn hit_in_a_silence(game: Game, blinks: bool) -> i32 {
+    let mut w = World::with(Engine::of(game));
+    let combat = if game == Game::V1_8_9 { Combat::OneEight } else { Combat::Modern };
+    w.engine.set_rules(Rules { game, trial_alerts: true, combat });
+    let mut local = Sim::new(1, "Observer");
+    setup_local(&mut local);
+    local.set_pos(v3(0.0, 64.0, 0.0));
+    w.add(local);
+    let who = w.add(Sim::new(2, "Sender"));
+    let other = w.add(Sim::new(3, "Other"));
+    let (mut at, mut motion, mut told) = (v3(4.0, 64.0, 4.0), v3(0.0, 0.0, 0.0), false);
+    for t in 0..2400 {
+        let silent = (0..60).contains(&(t % 400)) && t >= 400;
+        // (The last hit lands a while before the end, and the next long after it.)
+        let hit = silent && t % 400 % 11 == 5 && t % 400 < 45;
+        w[who].tick_animations();
+        if hit {
+            w[who].hurt();
+            told = true;
+        }
+        if told && (blinks || !silent) {
+            (motion, told) = (v3(if game == Game::V1_8_9 { -0.5 } else { 0.5 }, 0.36, 0.0), false);
+        }
+        let ground = at.y <= 64.0 && motion.y <= 0.0;
+        motion = if ground { v3(0.2, 0.0, 0.0) } else { motion };
+        at = at + motion;
+        at.y = at.y.max(64.0);
+        motion = v3(motion.x * 0.91, (motion.y - 0.08) * 0.98, 0.0);
+        if !silent {
+            w[who].set_pos(at);
+            w[who].f.on_ground = ground;
+        }
+        let a = f64::from(t) * 0.05;
+        w[other].set_pos(at + v3(4.0 * a.cos(), 64.0 - at.y, 6.0 + 4.0 * a.sin()));
+        w.frame();
+    }
+    w.indicator_count(who, "fakelag", "aware")
+}
+
+#[test]
+fn hits_that_somebody_knew_of() {
+    for game in GAMES {
+        let found = hit_in_a_silence(game, true);
+        assert!(found >= 3, "{game:?}: {found}");
+        assert_eq!(hit_in_a_silence(game, false), 0, "{game:?}: a connection that was gone");
+    }
+}

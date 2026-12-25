@@ -10,7 +10,7 @@ use vigil_detection::rules::Game;
 use vigil_testgen::rng::Mt19937;
 use vigil_testgen::sim::{Sim, v3};
 
-const ALL: [(&str, &str); 11] = [
+const ALL: [(&str, &str); 12] = [
     ("velocity", "cut"),
     ("velocity", "vertical"),
     ("velocity", "horizontal"),
@@ -20,6 +20,7 @@ const ALL: [(&str, &str); 11] = [
     ("fakelag", "hits"),
     ("fakelag", "past"),
     ("fakelag", "silence"),
+    ("fakelag", "aware"),
     ("autoblock", "timed"),
     ("reach", "reach"),
 ];
@@ -83,6 +84,7 @@ fn people_are_not_suspected() {
         ("fakelag", "hits", 1),
         ("fakelag", "past", 1),
         ("fakelag", "silence", 0),
+        ("fakelag", "aware", 0),
         ("autoblock", "timed", 0),
     ];
     let mut cases = Vec::new();
@@ -154,6 +156,16 @@ fn pushes_that_are_cut_short() {
     }
 }
 
+/// Half of every push is gone (Velocity with 50 %): that takes a while, but it adds up. In netherite as well.
+#[test]
+fn pushes_that_are_halved() {
+    let halved = Software { velocity: Some((0.5, 1.0)), ..Software::default() };
+    for (game, ways) in [(GAMES[0], PLAIN), (GAMES[1], PLAIN), (GAMES[1], NETHERITE)] {
+        let said = fights(("velocity", "cut"), game, GOOD, halved, [ways, PLAIN], 0..6);
+        assert!(said.iter().map(|x| x.0).sum::<i32>() >= 6, "{game:?} {ways:?}: {said:?}");
+    }
+}
+
 #[test]
 fn pushes_that_wait() {
     // (KnockbackDelay with 200 ms and more: five ticks, and not every time.)
@@ -189,6 +201,20 @@ fn silences_one_after_the_other() {
     for game in GAMES {
         let said = fights(("fakelag", "silence"), game, USUAL, blinks, [PLAIN, FLEES], 0..6);
         assert!(said.iter().filter(|x| x.0 > 0).count() >= 5, "{game:?}: {said:?}");
+    }
+}
+
+/// When their connection is really gone for three seconds now and then, the pushes of the hits that landed meanwhile come after it.
+#[test]
+fn connections_that_are_gone_for_a_while() {
+    let gone = Software { cut_off: 60, ..Software::default() };
+    for game in GAMES {
+        for net in [GOOD, USUAL, BAD] {
+            for ways in [[PLAIN, PLAIN], [FLEES, PLAIN]] {
+                let honest = fights(("fakelag", "aware"), game, net, gone, ways, 0..6);
+                assert!(honest.iter().all(|x| x.0 == 0 && !x.1), "{game:?} {net:?} {ways:?}: {honest:?}");
+            }
+        }
     }
 }
 

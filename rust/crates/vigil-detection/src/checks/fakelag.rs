@@ -7,6 +7,7 @@ use super::memory::{LONG, Stretches, forget, remember};
 use super::prelude::*;
 use super::silence::{Silence, Silences, hurt_at};
 use crate::combat;
+use crate::rules::Game;
 
 /// So near is somebody whom they fight (blocks).
 const NEAR: f64 = 6.0;
@@ -32,6 +33,7 @@ const MOVES: usize = 3;
 /// So much faster or slower from one step to the next (blocks a tick), or up by so much (blocks), nobody goes on their own but with a jump.
 const PUSHED: f64 = 0.22;
 const LIFTED: f64 = 0.2;
+const RISEN: f64 = 0.1;
 /// The way before a pause that says how fast they were (ticks).
 const BEFORE: i32 = 8;
 /// Slower than this nobody's pause is told from standing still, and no jump ahead is seen (blocks a tick, blocks).
@@ -277,25 +279,30 @@ fn own_delay(hits: &VecDeque<u32>) -> Option<i32> {
 
 /// How many hits landed on somebody in these ticks.
 fn hits_in(t: &PlayerTrack, when: std::ops::Range<Tick>) -> usize {
-    (0..t.size() - 1).take_while(|&k| t.tick_at(k) >= when.start).filter(|&k| when.contains(&t.tick_at(k)) && hurt_at(t, k)).count()
+    (0..t.size() - 1)
+        .take_while(|&k| t.tick_at(k) >= when.start)
+        .filter(|&k| when.contains(&t.tick_at(k)) && hurt_at(t, k))
+        .count()
 }
 
-/// Whether something moved somebody after the tick `from` that was not they themselves: a push, or what looks like one. `None`: they hardly moved
-/// at all, so nothing is known.
-fn pushed_after(t: &PlayerTrack, from: Tick) -> Option<bool> {
+/// Whether something moved somebody after a silence that ended in tick `from`, and it was not they themselves: a push, or what looks like one.
+/// `lifts`: a hit that waited for them would have lifted them off the ground. `None`: they hardly moved at all, so nothing is known.
+fn pushed_after(t: &PlayerTrack, from: Tick, lifts: bool) -> Option<bool> {
     let arrived = |k: &i32| t.update_tick_at(*k) == t.tick_at(*k) && t.update_tick_at(k + 1) != t.tick_at(*k);
     let mut steps = (0..t.size() - 1).take_while(|&k| t.tick_at(k) >= from).filter(arrived).map(|k| {
         let took = (t.update_tick_at(k) - t.update_tick_at(k + 1)).max(1) as f64;
         (pos(t.back(k)) - pos(t.back(k + 1))) * (1.0 / took)
     });
     let mut after = steps.next()?;
-    // (The oldest of them is what had been held back.)
-    let (mut found, mut seen) = (false, 0);
+    let (mut found, mut seen, mut turned, mut rose) = (false, 0, false, 0.0);
     for step in steps {
         seen += 1;
-        found |= after.y > LIFTED && step.y < LIFTED || (after - step).horizontal_length() > PUSHED;
+        found |= turned || after.y > LIFTED && step.y < LIFTED;
+        (turned, rose) = ((after - step).horizontal_length() > PUSHED, after.y);
         after = step;
     }
+    // (The oldest of them is what had been held back: a long way in the middle. Going on elsewhere from there is no push yet, but going up is.)
+    found |= if lifts { rose > RISEN } else { turned };
     (found || seen >= MOVES).then_some(found)
 }
 
@@ -361,7 +368,8 @@ impl CheckImpl for FakeLag {
             "aware",
             "Silent, but not cut off",
             "Nothing came from them for seconds while they were hit, and then the pushes of these hits were already behind them. Who is really cut off does not know of a hit until the connection is back, and is pushed only then.",
-            2.5,
+            // (Now and then both directions of a connection come back a second apart, and that looks the same: once does not say much.)
+            1.3,
         );
         self.i_ping = r.indicator(
             "ping",
@@ -596,11 +604,17 @@ impl FakeLag {
             return;
         }
         st.swallowed = None;
-        let pushed = pushed_after(t, s.to);
+        let pushed = pushed_after(t, s.to, ctx.game() == Game::V1_8_9);
         if ctx.debug_enabled() {
             ctx.debug(
                 t,
-                fmt!("silent for %d ticks with %d hits, %d ticks later pushed: %d", s.ticks(), hits as i32, (now - s.to) as i32, pushed.map_or(-1, i32::from)),
+                fmt!(
+                    "silent for %d ticks with %d hits, %d ticks later pushed: %d",
+                    s.ticks(),
+                    hits as i32,
+                    (now - s.to) as i32,
+                    pushed.map_or(-1, i32::from)
+                ),
             );
         }
         if now - s.to < WAITS.0 || pushed != Some(false) {
@@ -986,7 +1000,16 @@ impl FakeLag {
         let limit = usual + own + ctx.config().i(self.past);
         let such = st.past.iter().filter(|&&x| x >= limit).count() as i32;
         if ctx.debug_enabled() {
-            ctx.debug(a, fmt!("hit %d ticks into the past, pushed after %d, own connection %d, %d such hits", back, usual, own, such));
+            ctx.debug(
+                a,
+                fmt!(
+                    "hit %d ticks into the past, pushed after %d, own connection %d, %d such hits",
+                    back,
+                    usual,
+                    own,
+                    such
+                ),
+            );
         }
         let nearly = st.past.iter().filter(|&&x| x >= limit - NEARLY).count() as i32;
         let likely = chance_of(nearly, st.past.len() as i32, HONEST_PAST);

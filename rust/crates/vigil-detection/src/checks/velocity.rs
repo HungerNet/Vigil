@@ -438,7 +438,11 @@ impl Velocity {
                 // (Newer than 1.8.9: who still comes nearer to whoever hit them has not been pushed yet.)
                 // (What comes with the news of the hit was on its way before it: that was a jump.)
                 let jump = ctx.game() != Game::V1_8_9 && flight::is_jump(step.way.y);
-                if jump || now == f.hurt || now - f.hurt > ARRIVES || f.away.is_some_and(|away| step.way.dot(&away) < 0.0) {
+                if jump
+                    || now == f.hurt
+                    || now - f.hurt > ARRIVES
+                    || f.away.is_some_and(|away| step.way.dot(&away) < 0.0)
+                {
                     *flight = None;
                 } else {
                     // (Between the hit and the push they can have come to stand elsewhere.)
@@ -463,7 +467,8 @@ impl Velocity {
             f.judged = true;
             // (Whoever hits somebody slows down. For that somebody must be near enough, and their opponent has just been left behind.)
             let swings = (0..=step.ticks + 2).any(|k| t.back(k).swing_in_progress);
-            let hits = swings && f.opponent.iter().rev().take((first.ticks + step.ticks + 1) as usize).any(|&x| x <= OWN_HIT);
+            let hits =
+                swings && f.opponent.iter().rev().take((first.ticks + step.ticks + 1) as usize).any(|&x| x <= OWN_HIT);
             let dir = first.way.horizontal();
             let oct = octant_of(dir.x, dir.z);
             let blocking = ((1u32 << oct) | (1u32 << ((oct + 1) & 7)) | (1u32 << ((oct + 7) & 7))) as u8;

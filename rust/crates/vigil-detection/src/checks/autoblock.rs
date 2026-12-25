@@ -182,7 +182,7 @@ fn same_again(let_go: &VecDeque<(Tick, Tick)>) -> f64 {
         let_go.iter().map(|x| let_go.iter().filter(|y| of(y) == of(x)).count()).max().unwrap_or(0)
     };
     let as_long = most(|x| x.1) as f64 / let_go.len() as f64;
-    chance_of(most(|x| x.0) as i32, let_go.len() as i32, as_long.max(SAME_BY_CHANCE).min(0.99))
+    chance_of(most(|x| x.0) as i32, let_go.len() as i32, as_long.clamp(SAME_BY_CHANCE, 0.99))
 }
 
 impl AutoBlock {
@@ -247,7 +247,17 @@ impl AutoBlock {
         let same = same_again(&st.let_go);
         let likely = chance_of(such, all, usual) * same;
         if ctx.debug_enabled() {
-            ctx.debug(t, fmt!("raised in time for %d of %d hits, usual %.2f, let go alike %.4f, chance %.6f", such, all, usual, same, likely));
+            ctx.debug(
+                t,
+                fmt!(
+                    "raised in time for %d of %d hits, usual %.2f, let go alike %.4f, chance %.6f",
+                    such,
+                    all,
+                    usual,
+                    same,
+                    likely
+                ),
+            );
         }
         let share = f64::from(such) / f64::from(all);
         let limit = ctx.config().value(self.min_timed) / 100.0;
