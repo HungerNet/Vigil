@@ -53,4 +53,7 @@ OpenGL. The game's log says which it took ("Using graphics backend").
 `--game-input` takes keys, text and the mouse from the game instead of the window ([LINUX_MACOS.md](../../docs/plans/LINUX_MACOS.md), X3), as it is where
 Vigil has no hook of the window; 1.21.11 and later. The menu opens with F9 then, for what is typed in the chat goes to the game alone. No recording either.
 
+With the variable `VIGIL_COMPATIBILITY_DOWNLOAD=1` Vigil also fetches `compatibility.json` from GitHub, as it does for a player, and the scripts say whether that
+was answered. Nothing else goes online.
+
 `run\1\vigil` holds Vigil's logs and the recording, `run\*.png` the pictures. The game's files belong to Mojang: never commit them.

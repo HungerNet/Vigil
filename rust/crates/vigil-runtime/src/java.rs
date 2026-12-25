@@ -1,7 +1,10 @@
 //! What Java does for Vigil where there is no Windows (docs/plans/LINUX_MACOS.md, X4): it asks web servers and plays sounds, and the game's
 //! own code has the clipboard. Java is spoken to through whatever [`Jni`] the caller has; `sys::java` gives any thread one.
+//!
+//! 1.8.9 runs on Java 8: only what that has can be asked for here.
 
 use crate::game::jvm;
+use crate::names;
 use crate::sys::http::Response;
 use std::ffi::CStr;
 use vigil_jni::jni::{Arg, Jni, Mid, Obj, jstring_to_utf8};
@@ -153,10 +156,7 @@ fn ask(java: &Java<'_>, url: &str, agent: &str, timeout_ms: i32) -> Answer<Respo
     let mut body = Vec::new();
     if !stream.is_null() {
         // (No stream: a refusal without a word.)
-        let bytes = java.object(stream, (c"java/io/InputStream", c"readNBytes", c"(I)[B"), &[Arg::I(MAX_BODY)])?;
-        let encoding = Arg::L(java.string("ISO-8859-1")?);
-        let text = java.make(c"java/lang/String", c"([BLjava/lang/String;)V", &[Arg::L(bytes), encoding])?;
-        body = units(&jstring_to_utf8(java.0, text)).into_iter().map(|u| u as u8).collect();
+        body = read(java, stream)?;
     }
     if body.len() as i32 == MAX_BODY {
         java.void(asking, (ASKING, c"disconnect", c"()V"), &[])?; // the rest need not come
@@ -166,13 +166,48 @@ fn ask(java: &Java<'_>, url: &str, agent: &str, timeout_ms: i32) -> Answer<Respo
     Ok(Response { status, body, error: String::new() })
 }
 
-/// The game's clipboard, on its own thread.
-fn keyboard(java: &Java<'_>) -> Answer<Obj> {
+/// What a stream has, up to [`MAX_BODY`] bytes.
+fn read(java: &Java<'_>, stream: Obj) -> Answer<Vec<u8>> {
+    const KEPT: &CStr = c"java/io/ByteArrayOutputStream";
+    const PART: i32 = 8192;
+    let (part, kept) = (java.bytes(&[0; PART as usize])?, java.make(KEPT, c"()V", &[])?);
+    let next = java.method(stream, (c"java/io/InputStream", c"read", c"([BII)I"))?;
+    let keep = java.method(kept, (KEPT, c"write", c"([BII)V"))?;
+    let mut size = 0;
+    while size < MAX_BODY {
+        let room = Arg::I(PART.min(MAX_BODY - size));
+        let came = java.checked(java.0.call_int_method(stream, next, &[Arg::L(part), Arg::I(0), room]))?;
+        if came < 0 {
+            break;
+        }
+        java.0.call_void_method(kept, keep, &[Arg::L(part), Arg::I(0), Arg::I(came)]);
+        java.checked(())?;
+        size += came;
+    }
+    let text = (KEPT, c"toString", c"(Ljava/lang/String;)Ljava/lang/String;");
+    let text = java.object(kept, text, &[Arg::L(java.string("ISO-8859-1")?)])?;
+    Ok(units(&jstring_to_utf8(java.0, text)).into_iter().map(|u| u as u8).collect())
+}
+
+/// The game, on its own thread.
+fn game(java: &Java<'_>) -> Answer<(Obj, Obj)> {
     let class = jvm::globals().mc_class;
     let game = jvm::minecraft(java.0);
-    if class.is_null() || game.is_null() {
-        return Err("no game".into());
-    }
+    if class.is_null() || game.is_null() { Err("no game".into()) } else { Ok((class, game)) }
+}
+
+const CLIPBOARD: &CStr = c"java/awt/datatransfer/Clipboard";
+
+/// Java's own clipboard, which is the one that 1.8.9 uses itself.
+fn javas_clipboard(java: &Java<'_>) -> Answer<Obj> {
+    const TOOLKIT: &CStr = c"java/awt/Toolkit";
+    let toolkit = java.static_object((TOOLKIT, c"getDefaultToolkit", c"()Ljava/awt/Toolkit;"), &[])?;
+    java.object(toolkit, (TOOLKIT, c"getSystemClipboard", c"()Ljava/awt/datatransfer/Clipboard;"), &[])
+}
+
+/// What has the clipboard in 1.21.11 and later.
+fn keyboard(java: &Java<'_>) -> Answer<Obj> {
+    let (class, game) = game(java)?;
     let id = java.0.get_field_id(class, c"keyboardHandler", c"Lnet/minecraft/client/KeyboardHandler;");
     let id = java.checked(id)?;
     java.checked(java.0.get_object_field(game, id))
@@ -189,6 +224,16 @@ fn keyboards_method(java: &Java<'_>, keyboard: Obj, name: &CStr, kind: &CStr) ->
 
 pub fn clipboard(env: &dyn Jni) -> Answer<String> {
     let java = Java(env);
+    if !names::is_modern() {
+        game(&java)?;
+        let clipboard = javas_clipboard(&java)?;
+        let class = java.class(c"java/awt/datatransfer/DataFlavor")?;
+        let id = env.get_static_field_id(class, c"stringFlavor", c"Ljava/awt/datatransfer/DataFlavor;");
+        let id = java.checked(id)?;
+        let words = Arg::L(java.checked(env.get_static_object_field(class, id))?);
+        let get = c"(Ljava/awt/datatransfer/DataFlavor;)Ljava/lang/Object;";
+        return Ok(java.text(java.object(clipboard, (CLIPBOARD, c"getData", get), &[words])?));
+    }
     let keyboard = keyboard(&java)?;
     let get = keyboards_method(&java, keyboard, c"getClipboard", c"()Ljava/lang/String;")?;
     let text = java.checked(env.call_object_method(keyboard, get, &[]))?;
@@ -197,6 +242,14 @@ pub fn clipboard(env: &dyn Jni) -> Answer<String> {
 
 pub fn copy(env: &dyn Jni, text: &str) -> Answer<()> {
     let java = Java(env);
+    if !names::is_modern() {
+        game(&java)?;
+        let words = &[Arg::L(java.string(text)?)];
+        let words = java.make(c"java/awt/datatransfer/StringSelection", c"(Ljava/lang/String;)V", words)?;
+        let set = c"(Ljava/awt/datatransfer/Transferable;Ljava/awt/datatransfer/ClipboardOwner;)V";
+        let nobody = Arg::L(Obj::NULL);
+        return java.void(javas_clipboard(&java)?, (CLIPBOARD, c"setContents", set), &[Arg::L(words), nobody]);
+    }
     let keyboard = keyboard(&java)?;
     let set = keyboards_method(&java, keyboard, c"setClipboard", c"(Ljava/lang/String;)V")?;
     env.call_void_method(keyboard, set, &[Arg::L(java.string(text)?)]);
