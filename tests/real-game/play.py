@@ -497,7 +497,7 @@ class Play:
         """Dev2 hits with a mace, as the server tells it: with the target in view all the time, or looking elsewhere until the tick of the hit."""
         self.place(2.5)
         self.journal()
-        look = "execute as Dev2 at @s facing entity Dev1 eyes run tp @s ~ ~ ~ "
+        look = "execute as Dev2 at @s anchored eyes facing entity Dev1 eyes run tp @s ~ ~ ~ "
         hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
         for n in range(times):
             self.commands(hand + "mace")
