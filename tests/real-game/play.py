@@ -466,7 +466,8 @@ class Play:
             self.two.ask("bot free 8 turn=1.6 hold=up,sprint pulse=jump:24:48", "bot", 60)
             self.two.order("connection ")
             time.sleep(1.5)
-            self.report(name, answer, None)
+            # (One push that came a second late is two pieces for Velocity: up and along the ground. That says nothing of anybody yet.)
+            self.report(name, answer, None, pieces=2)
 
     def totems(self, name: str, times: int, wait: float, wanted: str | None) -> None:
         """Dev2 is saved by the totem in the other hand again and again, and has the next one after so many seconds. (The check remembers six:
@@ -546,7 +547,8 @@ class Play:
         elif word not in ("up", "horse"):
             self.commands(text)
 
-    def report(self, name: str, answer: str, wanted: str | None) -> None:
+    def report(self, name: str, answer: str, wanted: str | None, pieces: int = 1) -> None:
+        """What was found has to be `wanted`; without that nothing may be said of them, and no check may have more than so many pieces of evidence."""
         found: dict[str, list[dict]] = {}
         detected = False
         for e in self.journal():
@@ -560,7 +562,7 @@ class Play:
             said = sum("said by the server" in x for x in hits)
             self.check(said == len(hits) > 5, f"the server says who hit whom ({said} of {len(hits)} hits)")
             self.check("context: a fight between players" in self.log("runtime.log"), "a fight shows where a match is on an unknown server")
-        clean = not detected and all(len(l) == 1 for l in found.values())
+        clean = not detected and all(len(l) <= pieces for l in found.values())
         text = f"{name}: {'; '.join(each) or 'nothing found'}  [{answer}]"
         frames = re.search(r"(\d+) frames a second", answer)
         if wanted == "autoclicker" and wanted not in found and frames and int(frames[1]) < 40:
@@ -626,11 +628,11 @@ class Play:
             self.report(name, answer, wanted)
         for name, elsewhere, wanted in [("lag in fights", "", "fakelag"), ("a bad connection", " lag=7:20", None)]:
             self.journal()
-            for n in range(4):  # (Three fights, with the time before and after each.)
+            for n in range(6):  # (Five fights, with the time before and after each: in three such short ones there is not always enough to see.)
                 self.place(14)
                 # (A narrow circle: this world shows nobody farther away than 32 blocks.)
                 self.two.ask("bot free 12 turn=2.4 hold=up,sprint" + elsewhere, "bot", 60)
-                if n < 3:
+                if n < 5:
                     self.place(3)
                     answer = self.two.ask(f"bot legit 8 seed={n + 3} lag=7:20", "bot", 60)
             time.sleep(0.5)
