@@ -74,6 +74,9 @@ pub fn open_search(ui: &mut Ui, state: &mut AppState) {
     ui.popup = 0;
 }
 
+/// So wide (at the scale 1) the window must be for the pages with two columns.
+const NARROWEST: f32 = 1040.0;
+
 /// The interface (`App`).
 pub struct App {
     pub ui: Ui,
@@ -395,7 +398,10 @@ impl App {
             // By the height, and in a window that is not much wider than high (the game beside another program) by the width, so that the
             // pages keep enough room for their columns.
             let fits = minf(height as f32 / 920.0, width as f32 / 1120.0);
-            let raw = clampf(fits, 0.8, 1.8) * self.applied_user_scale;
+            let fits = clampf(fits, 0.8, 1.8);
+            // Whoever wants everything larger gets it as far as there is room: below NARROWEST the columns lie on top of each other.
+            let most = maxf(fits, width as f32 / NARROWEST);
+            let raw = minf(fits * self.applied_user_scale, most);
             let scale = maxf(0.5, (raw * 20.0).round() / 20.0);
             if (scale - self.scale).abs() > 1e-4 || width != self.last_w || height != self.last_h {
                 if self.last_w != 0 && (scale - self.scale).abs() > 1e-4 {

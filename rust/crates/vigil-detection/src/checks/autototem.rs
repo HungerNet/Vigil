@@ -8,12 +8,14 @@ const BELONGS_TO_IT: Tick = 100;
 /// Totems whose replacement is remembered.
 const REMEMBERED: usize = 6;
 /// The same for how alike they are, and how many it takes.
-const ALIKE: usize = 14;
-const ENOUGH: usize = 8;
+const ALIKE: usize = 20;
+const ENOUGH: usize = 6;
 /// So long takes who opens the inventory, moves the mouse to a totem and presses a key (ticks). They never take equally long: at most so many
 /// of them end in the same tick.
 const BY_HAND: i32 = 9;
 const SAME_TICK: f64 = 0.25;
+/// Software has a quickest time, and takes just that whenever nothing is in its way. So many of a person's end in the tick of their quickest one.
+const QUICKEST_TICK: f64 = 0.12;
 
 #[derive(Default)]
 struct TotemState {
@@ -33,7 +35,10 @@ fn most_alike(took: &VecDeque<i32>) -> (i32, i32, f64) {
     let mut each: Vec<i32> = took.iter().copied().collect();
     each.sort_unstable();
     each.dedup();
-    (ticks, alike(ticks), chance_of(alike(ticks), took.len() as i32, SAME_TICK) * each.len() as f64)
+    let all = took.len() as i32;
+    let at_random = chance_of(alike(ticks), all, SAME_TICK) * each.len() as f64;
+    let quickest = if each.first() == Some(&ticks) { chance_of(alike(ticks), all, QUICKEST_TICK) } else { 1.0 };
+    (ticks, alike(ticks), at_random.min(quickest))
 }
 
 #[derive(Debug, Default)]
@@ -81,7 +86,7 @@ impl CheckImpl for AutoTotem {
             "alike",
             "Always after the same time",
             "Nearly every used up totem was replaced after the same time to the tick. Hands take a different time each time.",
-            1.0,
+            2.0,
         );
         self.quickest = r.int(
             "maxTicks",

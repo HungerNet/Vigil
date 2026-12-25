@@ -664,7 +664,11 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
         card(ctx.ui, c, false, -1.0);
         let mut cy = c.y + 18.0;
         if cur.confirmed {
-            section_header(ctx.ui, x, cy, "YOUR CONCLUSION", "never set by Vigil, never read by a check");
+            let title = "YOUR CONCLUSION";
+            let room = iw - tw(ctx.ui, ty::OVERLINE, title) - 10.0;
+            let aside = "never set by Vigil, never read by a check";
+            let aside = if tw(ctx.ui, ty::CAPTION, aside) > room { "never set by Vigil" } else { aside };
+            section_header(ctx.ui, x, cy, title, aside);
             cy += 28.0;
             let mut when = format!("Confirmed {}", epoch_ago_label(cur.confirmed_at_epoch_ms));
             if cur.origin == b"name" {

@@ -1,5 +1,6 @@
 //! The mace is in the hand only for the hit. Only from 1.21.11 on: 1.8.9 has no mace.
 
+use super::latency::chance_of;
 use super::prelude::*;
 use crate::body::{AXE, MACE, SPEAR};
 
@@ -28,6 +29,14 @@ pub(super) const BY_HAND: f64 = 2.5;
 const KEPT: Tick = 20;
 /// Changes of the hand that are told of.
 const TOLD: usize = 12;
+/// Software takes equally long each time, to the tick. Of at least so many changes a person has so many alike by chance (Vape v4: 56 of 66, a
+/// practiced player: 5 of 32); if it is less likely than this, half of the points are enough.
+const TO_COMPARE: usize = 8;
+const ALIKE_BY_CHANCE: f64 = 0.45;
+const UNLIKELY: f64 = 3e-3;
+/// So often a person hits with the mace right after the axe, at the most, and so unlikely it must be that all of theirs were by hand.
+const AT_ONCE_BY_HAND: f64 = 0.15;
+const NOT_BY_HAND: f64 = 5e-3;
 
 #[derive(Default)]
 struct MaceState {
@@ -77,6 +86,12 @@ fn shown(t: &PlayerTrack, hit: Tick) -> Option<i32> {
     // (A tick that was not seen counts as one with it.)
     let more = |way: Tick| (1..=Tick::from(LONG)).take_while(|n| held(first + way * n).unwrap_or(true)).count() as i32;
     Some(1 + more(-1) + more(1))
+}
+
+/// Whether nearly all of the last changes lasted equally long, to the tick.
+pub(super) fn all_alike(held: &VecDeque<i32>) -> bool {
+    let most = held.iter().map(|x| held.iter().filter(|y| *y == x).count()).max().unwrap_or(0);
+    held.len() >= TO_COMPARE && chance_of(most as i32, held.len() as i32, ALIKE_BY_CHANCE) <= UNLIKELY
 }
 
 /// Whether `down` is the first tick without the shield, which was up against this attacker's axe.
@@ -144,13 +159,13 @@ impl CheckImpl for AutoMace {
             "stun",
             "Mace right after the axe",
             "Again and again an axe took somebody's shield down, and the mace hit within the same moment.",
-            1.0,
+            2.2,
         );
         self.i_hands = r.indicator(
             "hands",
             "Weapon back at once, every time",
             "A mace or a spear is taken, hits, and what was in the hand before is back within a moment, again and again.",
-            1.0,
+            2.0,
         );
         self.longest = r.int(
             "maxTicks",
@@ -289,7 +304,8 @@ impl AutoMace {
             Some(more) => (st.points + more).max(0.0),
             None => (st.points - BY_HAND).max(0.0),
         };
-        let wanted = ctx.config().value(self.points);
+        let alike = all_alike(&st.quick);
+        let wanted = ctx.config().value(self.points) * if alike { 0.5 } else { 1.0 };
         if ctx.debug_enabled() {
             ctx.debug(t, fmt!("a weapon in the hand for %d ticks, %.1f points of %.1f", each, st.points, wanted));
         }
@@ -307,9 +323,10 @@ impl AutoMace {
             0.85,
             fmt!("Weapon in the hand for only %.0f ms, again and again", usual),
             fmt!(
-                "Of the last %d times a mace or a spear was taken for one hit, the former item was back within 200 ms %d times. By hand that works now and then, but not every time.",
+                "Of the last %d times a mace or a spear was taken for one hit, the former item was back within 200 ms %d times. By hand that works now and then, but not every time%s.",
                 all,
-                short
+                short,
+                if alike { ", and never for equally long each time" } else { "" }
             ),
             vec![V::plain("Time in the hand", usual, "ms"), V::limited("Quick changes", f64::from(short), "", f64::from(all))],
             none(),
@@ -339,13 +356,20 @@ impl AutoMace {
         let at_once = st.after_axe.iter().filter(|n| **n <= AT_ONCE).count() as i32;
         let all = st.after_axe.len() as i32;
         let share = f64::from(at_once) / f64::from(all);
-        if after > AT_ONCE || all < 3 || share < ctx.config().value(self.share) {
+        let likely = chance_of(at_once, all, AT_ONCE_BY_HAND);
+        if after > AT_ONCE || all < 3 || share < ctx.config().value(self.share) || likely > NOT_BY_HAND {
             return;
         }
         ctx.emit(
             t,
             self.i_stun,
-            0.85,
+            if likely <= NOT_BY_HAND / 50.0 {
+                1.0
+            } else if likely <= NOT_BY_HAND / 5.0 {
+                0.85
+            } else {
+                0.6
+            },
             fmt!("Hit with a mace %d ms after their axe took the shield down", after as i32 * 50),
             fmt!(
                 "At %d of the last %d such attacks the mace came within %d ms. To change from the axe to the mace and hit by hand takes longer.",
