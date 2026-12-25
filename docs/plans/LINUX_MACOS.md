@@ -138,8 +138,8 @@ places, and the bot stands for two ticks: noticed in 54 of 54 rounds. A real pla
 
 * **1.0-dev.53 with its seven new checks**, the whole of `play.py`: 1.21.11 with Fabric and Forge, 26.1.2, 26.2, 26.4 and 26.4.1 with NeoForge, 26.3 with Forge, 26.4.1 with Fabric, and
   1.8.9 with Forge and Fabric had nothing wrong. 26.3 with Forge needed a second game: at 30 frames a second only half of the hits with a mace have every tick around
-  them seen, AutoMace needs five, and the test gave it 12 (now 24). 26.4.1 with Forge did not get to its end: Forge's own code for what a broken block drops failed
-  on the server's side, and the other game lost its connection (seen once).
+  them seen, AutoMace needs five, and the test gave it 12 (now 24). 26.4.1 with Forge did not get to its end. That was Vigil's fault, on Windows too: the mod's file had no
+  `pack.mcmeta`, and Forge then left out what it has for a world itself, so that blocks dropped nothing (corrected in 1.0-dev.54; `play.py` asks for the loot of a block now).
 
 **X6, what GitHub's Macs can show** (2026-12-24, Apple silicon): Vigil starts, finds every class and member, draws through the game, suggests `/vigil`, notices a task that the
 game threw away, and stops with the game (26.4.1 with Fabric and NeoForge, 26.4 with NeoForge). One whole game of `play.py` had nothing wrong: 26.4.1 with Fabric and

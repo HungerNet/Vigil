@@ -317,6 +317,13 @@ class Play:
                 windows.key(window, 0x1B)
                 time.sleep(0.6)
 
+    def drops(self) -> None:
+        """What a mod's file lacks can keep a loader from reading the world's rules: then blocks drop nothing."""
+        self.commands("loot give Dev2 loot minecraft:blocks/dirt")
+        time.sleep(0.5)
+        self.check("Dropped 1 [" in self.one.log.read_text(encoding="utf-8", errors="replace"), "a block drops what it should")
+        self.commands("clear Dev2 minecraft:dirt")
+
     def shop(self) -> None:
         """Fast Buy, in a chest that looks like the shop's Quick Buy page. In creative, where the middle button takes a stack and leaves what is
         there: so a purchase can be told from the game's own click, which would empty the place."""
@@ -699,6 +706,8 @@ class Play:
                    f"the match was recorded ({', '.join(f'{len(m) - 1} ticks' for m in matches) or 'no recording'})")
         crashed = [p for c in (self.one, self.two) for p in [*c.home.glob("hs_err*"), *c.home.glob("crash-reports/*")]]
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
+        failed = [x for x in self.one.log.read_text(encoding="utf-8", errors="replace").splitlines() if "Uncaught exception in server thread" in x]
+        self.check(not failed, "the world closes without an error")
         bad = [x for x in self.log("runtime.log").splitlines() if "took" in x or "texture of Vigil's" in x or "cannot be seen" in x]
         self.check(not bad, "\n".join(bad) or "nothing went wrong in drawing")
         if harness is None or self.game_draws() or "input comes from the game" in self.log("runtime.log"):
@@ -807,6 +816,7 @@ def main() -> int:
         play.menu()
         play.shop()
         play.lost_task()
+        play.drops()
         if args.long:
             play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd" + Path(args.javac).suffix))
         else:

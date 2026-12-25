@@ -11,6 +11,13 @@ description: |
   **AutoMace sees the stun slam**
   - An axe that takes the shield down and a mace that hits within the same moment, again and again. On trial like the rest
 
+  **Corrected: the Vigil mod with Forge, 1.21.11 and later**
+  - In your own worlds, blocks dropped nothing when they were broken, and the world closed with an error. Servers and Vigil Inject were not affected
+
+  **Fairer to bad connections, in 1.21.11 and later**
+  - FakeLag compares each fight with the time right before and after it, so a connection that gets worse during a match is not held against anybody
+  - BHop leaves out jumps whose beginning never arrived, and KillAura turns that a connection held up
+
   **Smaller things**
   - The first picture after Vigil starts can no longer be left out
 

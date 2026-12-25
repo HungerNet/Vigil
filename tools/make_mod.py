@@ -26,7 +26,9 @@ DESCRIPTION = "Cheat detection and player analysis: watches the players around y
 WINDOWS, LINUX, MAC = "vigil/windows-x64/Vigil.dll", "vigil/linux-x64/libvigil.so", "vigil/macos/libvigil.dylib"
 # Each description's name in the mod's file.
 META = {"fabric.mod.json": "fabric.mod.json", "neoforge.mods.toml": "META-INF/neoforge.mods.toml",
-        "mods.toml": "META-INF/mods.toml", "mcmod.info": "mcmod.info"}
+        "mods.toml": "META-INF/mods.toml", "mcmod.info": "mcmod.info",
+        # Without it Forge leaves out the resources of all mods in a world, its own too: then blocks drop nothing.
+        "pack.mcmeta": "pack.mcmeta"}
 
 
 def vigils_version() -> str:
