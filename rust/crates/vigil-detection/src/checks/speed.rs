@@ -9,11 +9,14 @@ struct SpeedState {
     last_ground: Tick,
     last_burst: Tick,
     last_run: Tick,
+    /// The last tick in which something else than their own feet can have moved them.
+    carried: Tick,
 }
 
 impl Default for SpeedState {
     fn default() -> Self {
-        SpeedState { last_sustained: -10000, last_ground: -10000, last_burst: -10000, last_run: -10000 }
+        let never = -10000;
+        SpeedState { last_sustained: never, last_ground: never, last_burst: never, last_run: never, carried: never }
     }
 }
 
@@ -24,6 +27,9 @@ const MULTIPLIER_WINDOW: i32 = 30;
 /// So often one of a player's runs is remembered, for the others to be compared with, and what is one: walking is not.
 const RUN_EVERY: Tick = 40;
 const RUN: f64 = 0.8;
+/// Newer than 1.8.9: somebody too fast is so many ticks ahead of the limit, at the end of a way that took so many ticks at most.
+const AHEAD: f64 = 3.0;
+const LONGEST: Tick = 100;
 
 /// What raises the limit where the others are faster than in Minecraft as well.
 fn like_the_others(pace: f64) -> String {
@@ -104,14 +110,15 @@ impl CheckImpl for Speed {
         let st = state::<SpeedState>(s);
         let cfg = ctx.config();
         let ex = ctx.exemptions(t);
+        let now = ctx.tick();
         if ex.movement() || ex.ice || ex.slime {
+            st.carried = now;
             return;
         }
         if t.size() < 24 {
             return;
         }
         let f = t.cur();
-        let now = ctx.tick();
         // On a slow computer the averages reach farther back than a second: no flight may be in them.
         if ctx.game() != Game::V1_8_9 && t.last_launch_tick().max(t.last_throw_tick()) >= t.tick_at(20) {
             return;
@@ -122,10 +129,20 @@ impl CheckImpl for Speed {
         let terrain = if stepping_up { STEP_UP_TOLERANCE } else { 1.0 };
         let modifier = speed_multiplier_source(f);
 
+        // Newer than 1.8.9: a position that comes late, or several that come at once, look like speed as well. Who is faster gets ahead of
+        // everybody else, on their own feet, and farther than a connection can hold anything back.
+        let game = ctx.game();
+        let own_way = now - st.carried - 1;
+        let gets_ahead = |least: Tick, most: Tick, last: Tick, limit: &dyn Fn(&PlayerFrame, &PlayerFrame) -> f64| {
+            let most = most.min(own_way).min(now - last).min(LONGEST);
+            game == Game::V1_8_9 || t.leads(most, limit).iter().any(|x| x.0 >= least && x.1 > AHEAD)
+        };
+
         // Sustained (20 ticks). Head-hitter jumping legitimately exceeds the envelope.
         let avg = t.horizontal_speed_fresh(20);
         let q20 = t.data_quality(20);
         let mut limit = cfg.value(self.air_limit) * mult * terrain;
+        let in_the_air = limit;
         if ctx.game() != Game::V1_8_9 && !under_ceiling && q20 >= 0.3 && now - st.last_run >= RUN_EVERY {
             let pace = avg / (mc::SPRINT_JUMP_AVERAGE * mult * terrain);
             if pace >= RUN {
@@ -135,12 +152,16 @@ impl CheckImpl for Speed {
         }
         // Where the others are faster than Minecraft allows as well, it is the server's doing, and this player may be, too.
         let mut pace = 1.0;
-        let mut too_fast = !under_ceiling && q20 >= 0.3 && avg > limit && now - st.last_sustained >= 20;
+        let mut too_fast = !under_ceiling
+            && q20 >= 0.3
+            && avg > limit
+            && now - st.last_sustained >= 20
+            && gets_ahead(20, LONGEST, st.last_sustained, &|_, _| limit);
         if too_fast {
-            st.last_sustained = now;
             pace = ctx.usual_pace(t);
             limit *= pace;
-            too_fast = avg > limit;
+            too_fast = avg > limit && (pace <= 1.0 || gets_ahead(20, LONGEST, st.last_sustained, &|_, _| limit));
+            st.last_sustained = now;
         }
         if too_fast {
             let sev = cpp::clamp((avg / limit - 1.0) / 0.25 + 0.3, 0.3, 1.0) as f32 * (0.6f32 + 0.4f32 * q20);
@@ -173,12 +194,18 @@ impl CheckImpl for Speed {
             let q12 = t.data_quality(12);
             let mut glimit = cfg.value(self.ground_limit) * mult;
             let mut pace = 1.0;
-            let mut too_fast = q12 >= 0.3 && g > glimit && now - st.last_ground >= 20;
+            let here = |glimit: f64| {
+                let of = move |a: &PlayerFrame, b: &PlayerFrame| {
+                    if a.on_ground && b.on_ground { glimit } else { in_the_air.max(glimit) }
+                };
+                gets_ahead(12, Tick::from(t.ground_ticks() - 4), st.last_ground, &of)
+            };
+            let mut too_fast = q12 >= 0.3 && g > glimit && now - st.last_ground >= 20 && here(glimit);
             if too_fast {
-                st.last_ground = now;
                 pace = ctx.usual_pace(t);
                 glimit *= pace;
-                too_fast = g > glimit;
+                too_fast = g > glimit && (pace <= 1.0 || here(glimit));
+                st.last_ground = now;
             }
             if too_fast {
                 let sev = cpp::clamp((g / glimit - 1.0) / 0.25 + 0.35, 0.35, 1.0) as f32 * (0.6f32 + 0.4f32 * q12);
@@ -209,7 +236,11 @@ impl CheckImpl for Speed {
         // Burst (4 ticks), only on regular data: a burst is exactly what a lag catch-up looks like.
         let b = t.horizontal_speed_fresh(4);
         let mut blimit = cfg.value(self.burst_limit) * mult;
-        let mut too_far = t.data_quality(8) >= 0.9 && b > blimit && b < 4.0 && now - st.last_burst >= 40;
+        let mut too_far = t.data_quality(8) >= 0.9
+            && b > blimit
+            && b < 4.0
+            && now - st.last_burst >= 40
+            && gets_ahead(4, 12, st.last_burst, &|_, _| in_the_air);
         if too_far {
             st.last_burst = now;
             blimit *= ctx.usual_pace(t);

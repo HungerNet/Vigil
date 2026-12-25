@@ -225,6 +225,33 @@ impl CombatResolver {
     }
 }
 
+/// Somebody whose connection holds things up sees the others where they were so long ago (ticks).
+const BEHIND: i32 = 24;
+
+/// How far off the victim the aim of somebody with a slow connection was at the nearest: the turns between two that arrived are not seen, so it
+/// is looked at on its way from each to the next, and they see the victim where that was up to `behind` ticks ago.
+fn swept(att: &PlayerTrack, vic: &PlayerTrack, a_hit: i32, v_hit: i32, settle: i32, behind: i32) -> f64 {
+    let mut least = f64::MAX;
+    for ka in cpp::max(0, a_hit - settle)..=cpp::min(att.size() - 2, a_hit + 1) {
+        let (to, from) = (att.back(ka), att.back(ka + 1));
+        let (yaw, pitch) = (wrap_degrees(f64::from(to.yaw - from.yaw)), f64::from(to.pitch - from.pitch));
+        for n in 0..STEPS {
+            let part = f64::from(n) / f64::from(STEPS);
+            let (yaw, pitch) = (f64::from(from.yaw) + yaw * part, f64::from(from.pitch) + pitch * part);
+            for kv in cpp::max(0, v_hit - 1)..=cpp::min(vic.size() - 1, v_hit + behind) {
+                for k in [ka, ka + 1] {
+                    let aim = angle_outside_box(&eye_of(att, k), yaw, pitch, &hittable(vic, kv, att, k));
+                    least = cpp::min(least, aim);
+                }
+            }
+        }
+    }
+    least
+}
+
+/// So many turns are looked at between two.
+const STEPS: i32 = 8;
+
 fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
     let (Some(att), Some(vic)) = (find_track(tracks, p.ev.attacker), find_track(tracks, p.ev.victim)) else {
         p.ev.attacker = -1;
@@ -266,6 +293,13 @@ fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
             kv += 1;
         }
         ka += 1;
+    }
+    if s.game != Game::V1_8_9 {
+        let held = att.held_up(p.ev.tick - Tick::from(BEHIND), p.ev.tick + Tick::from(s.settle_ticks));
+        let behind = if held { BEHIND } else { (af_hit.ping_ms / 50 + 3).min(BEHIND) };
+        if behind > s.compensation_ticks {
+            min_aim = min_aim.min(swept(att, vic, a_hit, v_hit, s.settle_ticks, behind));
+        }
     }
     p.ev.reach = min_reach;
     p.ev.aim_outside = min_aim;
