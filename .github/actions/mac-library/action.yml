@@ -31,7 +31,7 @@ runs:
       run: |
         VIGIL_BUILD_ID="${GITHUB_SHA:0:10}.$(date -u +%Y%m%d%H%M%S)"
         export VIGIL_BUILD_ID
-        for target in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release -p vigil-dll --target "$target"; done
+        for target in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release -p vigil-dll -p vigil-attach --target "$target"; done
         mkdir -p "$GITHUB_WORKSPACE/library/symbols"
         cd "$GITHUB_WORKSPACE/library"
         lipo -create -output symbols/libvigil.dylib "$GITHUB_WORKSPACE"/rust/target/{aarch64,x86_64}-apple-darwin/release/libvigil_dll.dylib
@@ -47,9 +47,17 @@ runs:
           others=$(otool -L "$RUNNER_TEMP/one.dylib" | tail -n +2 | grep -v -e libVigil-mod -e /usr/lib/ -e /System/Library/ || true)
           test -z "$others" || { echo "$processor asks for: $others"; exit 1; }
         done
+    - name: The program for a game without a mod loader (docs/plans/INJECT_LINUX_MACOS.md)
+      shell: bash -e {0}
+      run: |
+        lipo -create -output library/vigil-inject rust/target/{aarch64,x86_64}-apple-darwin/release/vigil-inject
+        strip library/vigil-inject
+        codesign --force --sign - library/vigil-inject
+        codesign --verify --strict library/vigil-inject
+        library/vigil-inject --version
     - name: A Java that starts it
       shell: bash -e {0}
-      run: python3 tools/ci/mod_checks.py loads --dylib library/libvigil.dylib --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
+      run: python3 tools/ci/mod_checks.py loads --dylib library/libvigil.dylib --inject library/vigil-inject --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
     - name: The frozen recordings of 1.8.9 replay without a difference
       shell: bash -e {0}
       run: |
@@ -58,7 +66,9 @@ runs:
     - uses: actions/upload-artifact@v7
       with:
         name: vigil-mac
-        path: library/libvigil.dylib
+        path: |
+          library/libvigil.dylib
+          library/vigil-inject
         if-no-files-found: error
         retention-days: 14
     - uses: actions/upload-artifact@v7

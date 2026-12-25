@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 45
     env:
       # As in validate.yml.
-      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-runtime -p vigil-dll
+      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-runtime -p vigil-dll -p vigil-attach
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
       - uses: actions/checkout@v7
@@ -51,10 +51,10 @@ jobs:
           cargo test --release --no-fail-fast $CRATES --lib --test '*'
       - name: A Java that starts the library
         run: |
-          (cd rust && cargo build --release -p vigil-dll)
+          (cd rust && cargo build --release -p vigil-dll -p vigil-attach)
           cp rust/target/release/libvigil_dll.dylib libvigil.dylib
           codesign --force --sign - libvigil.dylib
-          python3 tools/ci/mod_checks.py loads --dylib libvigil.dylib --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
+          python3 tools/ci/mod_checks.py loads --dylib libvigil.dylib --inject rust/target/release/vigil-inject --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
       - name: The frozen recordings of 1.8.9 replay without a difference
         run: |
           (cd rust && cargo build --release -p vigil-runtime --bin vigil-runtime-harness)

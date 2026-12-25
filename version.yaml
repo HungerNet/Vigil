@@ -1,16 +1,16 @@
 run: true
-version: '1.0-dev.57'
+version: '1.0-dev.58'
 description: |
-  **Utilities have two tabs**
-  - **Hypixel**: Auto Who, Fast Buy, the party detectors and the number denicker. They do nothing on other servers
-  - **Every server**: the skin denicker
-  - The number denicker says that it waits for Hypixel while you play somewhere else
+  **Vigil Inject for Linux and macOS**
+  - Vigil no longer needs a mod loader there: it connects to the game that is open, as on Windows. With Fabric, NeoForge or Forge, Vigil Mod stays the easier way
+  - Minecraft 1.8.9, 1.21.11 and 26.1.2 to 26.4.1
+  - Or let your launcher start Vigil with every game: run the program once with `--install`, and write the line it shows into the launcher's JVM arguments
+  - Lunar Client lets Vigil in only by that line. Nobody has tried it there yet
+  - Tried by GitHub's computers in the real game, and not yet by a person: tell us how it goes
+  - macOS refuses the program the first time, because Vigil is not registered with Apple. How to allow it, and everything else: [README](https://github.com/HungerNet/Vigil#vigil-inject-on-linux)
 
-  **Three findings have clearer names**
-  - **FakeLag**: “Freezes again and again” and “Hits where somebody was”
-  - **AutoMace**: “Swaps back at once”
-  - What the checks look for has not changed
-
-  **Two files, take one of them**
-  - **Vigil Inject**, `Vigil-1.0-dev.57.exe`: for Windows
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.57.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  **Take one of these files**
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.58.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.58-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.58-macos.zip`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.58.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

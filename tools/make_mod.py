@@ -58,7 +58,9 @@ def entries(libraries: dict[str, bytes], version: str, versions: list[str]) -> d
         **dict.fromkeys(("@NEOFORGE_MINECRAFT@", "@FORGE_MINECRAFT@"), ",".join(f"[{v}]" for v in modern)),
     }
     files = {"META-INF/MANIFEST.MF":
-             f"Manifest-Version: 1.0\r\nImplementation-Title: Vigil\r\nImplementation-Version: {version}\r\n\r\n".encode()}
+             f"Manifest-Version: 1.0\r\nImplementation-Title: Vigil\r\nImplementation-Version: {version}\r\n"
+             # (Java's own two starts of it, without a mod loader: docs/plans/INJECT_LINUX_MACOS.md.)
+             "Premain-Class: vigil.mod.Agent\r\nAgent-Class: vigil.mod.Agent\r\n\r\n".encode()}
     for source, name in META.items():
         text = (MOD / "meta" / source).read_text(encoding="utf-8")
         for word, value in words.items():

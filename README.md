@@ -13,17 +13,20 @@ the measured values, the limits they were compared against and the reasoning tha
 
 Vigil comes in two versions, which do the same in the game. Take one of them.
 
-| | **Vigil injection** | **Vigil mod** |
+| | **Vigil Inject** | **Vigil Mod** |
 |---|---|---|
-| File | `Vigil-<version>.exe` | `Vigil-Mod-<version>.jar` |
 | What it is | A program that connects to the game while it runs | A mod that the game loads when it starts |
 | For | Vanilla, Lunar Client, or any mod loader | Fabric or Forge (1.8.9, and 1.21.11 and later), NeoForge (1.21.11 and later) |
-| System | Windows | Windows and Linux |
+| Windows | `Vigil-<version>.exe` | `Vigil-Mod-<version>.jar` |
+| Linux (x64) | `Vigil-Inject-<version>-linux` | the same file |
+| macOS | `Vigil-Inject-<version>-macos.zip` | the same file |
 
-Both have the same version number and are in the same [release](https://github.com/HungerNet/Vigil/releases). Having both does no harm: the injection leaves
-a game alone that already has the mod.
+On Linux and macOS, take the mod if you have a mod loader: it is easier to set up there.
 
-## Use the Vigil injection
+All have the same version number and are in the same [release](https://github.com/HungerNet/Vigil/releases). Having both does no harm: Vigil starts only
+once in a game.
+
+## Vigil Inject on Windows
 
 1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
@@ -38,13 +41,43 @@ a game alone that already has the mod.
 Installing copies the one file to `%LOCALAPPDATA%\Programs\Vigil`; it needs no administrator rights, and Windows' list of
 apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (Settings → Data opens it).
 
-## Use the Vigil mod
+## Vigil Inject on Linux
+
+1. Download **`Vigil-Inject-<version>-linux`** and allow it to run: `chmod +x Vigil-Inject-*-linux`, or right click → Properties → Executable.
+2. Start it, best in a terminal. It waits for Minecraft, connects once the game is open, and ends. Vigil stays in the game until you close that.
+3. In game, press **Right Shift** (rebindable) or type `/vigil`.
+
+Start it again for the next game, or let your launcher do it: [each time by itself](#each-time-by-itself-on-linux-and-macos). Lunar Client lets Vigil in only that way (not tried yet).
+`--list` shows the games that are open, and `--pid NUMBER` chooses one of several. Vigil's settings and data are in `~/.local/share/Vigil`.
+
+## Vigil Inject on macOS
+
+1. Download **`Vigil-Inject-<version>-macos.zip`** and open it. Leave the two files in it together.
+2. Open `vigil-inject`. macOS refuses the first time, because Vigil is not registered with Apple: open System Settings → Privacy & Security, choose
+   **Open Anyway**, and open it again.
+3. From here on as on Linux. Vigil's settings and data are in `~/Library/Application Support/Vigil`.
+
+## Each time by itself, on Linux and macOS
+
+Java can start Vigil together with the game. Run the program once with `--install` in a terminal. It puts Vigil's file where it stays and shows a line such as
+
+```
+-javaagent:/home/you/.local/share/Vigil/Vigil-Inject.jar
+```
+
+Write that line into your launcher's **JVM arguments** (in the settings of the installation or profile), behind what is there already and with a space before it.
+To update, run the new version with `--install`; the line stays the same.
+
+**To remove Vigil, take the line out first**, and only then delete the file: Java does not start a game whose file is missing.
+
+## Vigil Mod
 
 1. Install [Fabric](https://fabricmc.net/use/), [NeoForge](https://neoforged.net/) or [Forge](https://files.minecraftforge.net/) for your Minecraft version. For 1.8.9, Fabric comes from [Legacy Fabric](https://legacyfabric.net/). Vigil needs no other mod.
 2. Put **`Vigil-Mod-<version>.jar`** into the folder `mods` of your game, and start the game.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
-To update, replace the file. To remove Vigil, delete it. On Linux, Vigil's settings and data are in `~/.local/share/Vigil`.
+To update, replace the file. To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
+`~/Library/Application Support/Vigil`.
 
 ## In game
 
