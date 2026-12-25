@@ -12,7 +12,6 @@ description: |
   - **Velocity** also sees a push that begins as it should and is gone a moment later
   - **AutoBlock** also sees a sword that goes up right before each hit
   - **LegitScaff** also sees somebody who always sneaks in the same narrow strip past the edge
-  - Everything that 1.8.9 already had works as before
 
   **New in 1.21.11 and later, on trial**
   - All of the above, and **ShieldBreaker**: an axe that is in the hand only while it takes a shield down
@@ -21,6 +20,7 @@ description: |
 
   **Fairer to bad connections**
   - Late pushes and blocks broken unseen are told from a connection that holds everything up. In 85 minutes of honest play over very bad connections, in a newer version, nobody got an alert
+  - **Velocity** in 1.8.9 waits for a push that arrives late, as it already does in newer versions. In simulated fights over lines that break off, honest players bring up 2 alerts instead of 35, and whoever cancels pushes is found as before
 
   **Two files, take one of them**
   - **Vigil Inject**, `Vigil-1.0-dev.55.exe`: for Windows

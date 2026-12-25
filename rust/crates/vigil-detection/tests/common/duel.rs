@@ -59,6 +59,10 @@ pub struct Software {
     pub blinks: i32,
     /// So much of a push is left after its first tick: along the ground, and up (Velocity).
     pub velocity: Option<(f64, f64)>,
+    /// So much of a push is taken at all: along the ground, and up (Velocity, in other clients).
+    pub takes: Option<(f64, f64)>,
+    /// A push does nothing at all, with this chance (Velocity).
+    pub cancels: f64,
     /// The sword goes up right before the opponent can hit again, and down after it (BlockHit, "Predict").
     pub blocks_in_time: bool,
 }
@@ -248,6 +252,7 @@ impl Duel {
         let f = &mut self.fighters[i];
         while let Some(told) = f.into.arrived(now) {
             match told {
+                Told::Push(_) if f.software.cancels > 0.0 && dice.canonical() < f.software.cancels => {}
                 Told::Push(p) => {
                     let waits = f.software.push_waits.filter(|x| dice.canonical() < x.1).map_or(0, |x| x.0);
                     f.pushes.push_back((now + waits, p));
@@ -281,7 +286,9 @@ impl Duel {
             f.cut = false;
         }
         if f.pushes.front().is_some_and(|x| x.0 <= now) {
-            f.home.motion = f.pushes.pop_front().expect("one").1;
+            let push = f.pushes.pop_front().expect("one").1;
+            let (flat, up) = f.software.takes.unwrap_or((1.0, 1.0));
+            f.home.motion = v3(push.x * flat, push.y * up, push.z * flat);
             f.cut = f.software.velocity.is_some();
             if dice.canonical() < f.way.jump_resets && f.home.f.on_ground {
                 jumps = true;

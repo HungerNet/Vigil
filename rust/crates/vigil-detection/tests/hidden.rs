@@ -103,7 +103,8 @@ fn people_are_not_suspected() {
                         let count = d.count(check, indicator);
                         assert!(count <= most, "{check} {indicator}: {count} times, {whose}");
                     }
-                    // (An older part of "velocity" does take a push for missing now and then, when a connection breaks just then.)
+                    // ("velocity" does take a push for missing now and then, when several come at once after a connection broke off:
+                    // [`pushes_that_come_after_a_break`].)
                     for check in ["fakelag", "autoblock"] {
                         assert_eq!(d.w.detections(d.who[0], check), 0, "{check}: an alert, {whose}");
                     }
@@ -111,6 +112,35 @@ fn people_are_not_suspected() {
             });
         }
     });
+}
+
+/// A connection breaks off when somebody is hit, again and again, and the push comes a second later: it was not cancelled. (Where a
+/// single push is seen after three hits, at the time that is usual for the last of them, nobody can tell.)
+#[test]
+fn pushes_that_come_after_a_break() {
+    let far = Net { way: 3, lost: 0.04, again: 7 };
+    for (net, most) in [(BREAKS, 2), (far, 0)] {
+        for game in GAMES {
+            for ways in [[PLAIN, PLAIN], [RESETS, PLAIN]] {
+                let said = fights(("velocity", "vertical"), game, net, Software::default(), ways, 0..4);
+                assert!(said.iter().filter(|x| x.1).count() <= most, "{game:?} {net:?} {ways:?}: {said:?}");
+            }
+        }
+    }
+}
+
+/// Who cancels pushes is found over the same connections, also if they jump at their opponent all the time: a jump is no push that came late.
+#[test]
+fn pushes_that_never_come() {
+    let cancels = |cancels: f64| Software { cancels, ..Software::default() };
+    is_found(("velocity", "vertical"), cancels(1.0), &[GOOD, USUAL, FAR, BAD, BREAKS], [PLAIN, PLAIN]);
+    is_found(("velocity", "vertical"), cancels(0.4), &[GOOD, USUAL, BAD, BREAKS], [PLAIN, PLAIN]);
+    let hopping: Vec<_> = [USUAL, BAD]
+        .map(|net| fights(("velocity", "horizontal"), Game::V1_8_9, net, cancels(1.0), [HOPS, PLAIN], 0..6))
+        .into_iter()
+        .flatten()
+        .collect();
+    assert!(hopping.iter().filter(|x| x.1).count() >= 9, "{hopping:?}");
 }
 
 #[test]
@@ -280,6 +310,13 @@ fn survey() {
         ("velocity 1 0", of(|s| s.velocity = Some((1.0, 0.0)))),
         ("velocity 0 0", of(|s| s.velocity = Some((0.0, 0.0)))),
         ("velocity .5 1", of(|s| s.velocity = Some((0.5, 1.0)))),
+        ("takes 0 1", of(|s| s.takes = Some((0.0, 1.0)))),
+        ("takes .2 1", of(|s| s.takes = Some((0.2, 1.0)))),
+        ("takes 1 0", of(|s| s.takes = Some((1.0, 0.0)))),
+        ("takes .2 .2", of(|s| s.takes = Some((0.2, 0.2)))),
+        ("cancels all", of(|s| s.cancels = 1.0)),
+        ("cancels 70%", of(|s| s.cancels = 0.7)),
+        ("cancels 40%", of(|s| s.cancels = 0.4)),
         ("blocks", of(|s| s.blocks_in_time = true)),
     ];
     let game = if std::env::var("MODERN").is_ok() { Game::V26_4_1 } else { Game::V1_8_9 };
