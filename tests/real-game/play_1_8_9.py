@@ -424,7 +424,11 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     log = t.log("runtime.log")
     t.check("In game (BED WARS)" in log + t.log("vigil.log"), "the sidebar says which game is played")
     if os.environ.get(ONLINE):
-        t.check("(fetched)" in t.log("vigil.log"), "Vigil's request to GitHub is answered")
+        said = t.log("vigil.log")
+        if "could not be fetched: 5" in said and "(fetched)" not in said:
+            print("  --    GitHub itself had a fault when Vigil asked it, and Vigil says so", flush=True)
+        else:
+            t.check("(fetched)" in said, "Vigil's request to GitHub is answered")
     t.check("missing" not in "".join(x for x in log.splitlines() if "class " in x or "method " in x or "field " in x), "nothing that Vigil looks for is missing")
     windows.key(window, MENU_KEY)
     time.sleep(2)

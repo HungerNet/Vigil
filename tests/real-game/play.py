@@ -142,6 +142,11 @@ class Client:
         return windows.game_window(self.process.pid)
 
 
+def by_hand(about: float, n: int) -> float:
+    """How long a person takes the n-th time (seconds): never as long as the time before. Always the same to the tick is what software does."""
+    return about * (1, 1.3, 0.9, 1.6, 1.1, 1.4, 1.2)[n % 7]
+
+
 class Play:
     one: Client
     two: Client
@@ -478,32 +483,32 @@ class Play:
         totem = "item replace entity Dev2 weapon.offhand with minecraft:totem_of_undying"
         self.commands(totem)
         self.journal()
-        for _ in range(times):
+        for n in range(times):
             time.sleep(1)
             self.commands("damage Dev2 1000")
-            time.sleep(wait)
+            time.sleep(wait if wanted else by_hand(wait, n))
             self.commands(totem)
         time.sleep(0.5)
-        self.report(name, f"{times} totems, each replaced after {wait} s", wanted)
+        self.report(name, f"{times} totems, each replaced after {'' if wanted else 'about '}{wait} s", wanted)
         # (A totem takes the effects away.)
         self.commands("item replace entity Dev2 weapon.offhand with minecraft:air", *PROTECTION)
 
-    def maces(self, name: str, times: int, by_hand: bool, wanted: str | None) -> None:
+    def maces(self, name: str, times: int, wanted: str | None) -> None:
         """Dev2 hits with a mace, as the server tells it: with the mace in the hand for a while, or there and back within one tick. (As with the
         totems: more by software than are remembered.)"""
         self.place(2.5)
         self.journal()
-        for _ in range(times):
+        for n in range(times):
             hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
-            if by_hand:
+            if not wanted:
                 self.commands(hand + "mace")
-                time.sleep(0.3)
+                time.sleep(by_hand(0.3, n))
             self.commands("damage Dev1 4 minecraft:mace_smash by Dev2")
-            time.sleep(0.3)
+            time.sleep(0.3 if wanted else by_hand(0.3, n + 3))
             self.commands(hand + "iron_sword")
             time.sleep(0.9)
         time.sleep(0.5)
-        self.report(name, f"{times} hits with a mace {'that is in the hand for a while' if by_hand else 'that nobody sees'}", wanted)
+        self.report(name, f"{times} hits with a mace {'that nobody sees' if wanted else 'that is in the hand for a while'}", wanted)
 
     def stun_slams(self, name: str, times: int, apart: float, wanted: str | None) -> None:
         """Dev2 takes Dev1's raised shield down with an axe and hits with a mace so many seconds later. A shield rests after an axe, each kind
@@ -521,14 +526,14 @@ class Play:
             blows = ["damage Dev1 4 minecraft:player_attack by Dev2", f"{hand}mace && damage Dev1 4 minecraft:mace_smash by Dev2"]
             if apart:
                 self.commands(blows[0])
-                time.sleep(apart)
+                time.sleep(apart if wanted else by_hand(apart, n))
                 self.commands(blows[1])
             else:
                 self.commands(" && ".join(blows))
             time.sleep(0.8)
         self.one.order("release use")
         time.sleep(0.5)
-        self.report(name, f"{times} times an axe on the shield and the mace {apart} s later", wanted)
+        self.report(name, f"{times} times an axe on the shield and the mace {'' if wanted else 'about '}{apart} s later", wanted)
         self.commands(hand + "iron_sword", "item replace entity Dev1 weapon.offhand with minecraft:air", *PROTECTION)
 
     def axes(self, name: str, times: int, kept: float, wanted: str | None) -> None:
@@ -543,12 +548,12 @@ class Play:
             self.commands(shield % f"{name.replace(' ', '_')}_{n}")
             time.sleep(1.2)
             self.commands(f"{hand}iron_axe && damage Dev1 4 minecraft:player_attack by Dev2")
-            time.sleep(kept)
+            time.sleep(kept if wanted else by_hand(kept, n))
             self.commands(hand + "iron_sword")
             time.sleep(0.8)
         self.one.order("release use")
         time.sleep(0.5)
-        self.report(name, f"{times} times an axe on the shield, in the hand for {kept} s", wanted)
+        self.report(name, f"{times} times an axe on the shield, in the hand for {'' if wanted else 'about '}{kept} s", wanted)
         self.commands("item replace entity Dev1 weapon.offhand with minecraft:air", *PROTECTION)
 
     def crystals(self) -> None:
@@ -638,9 +643,9 @@ class Play:
         rules = [x.split("combat rules: ")[1].strip() for x in self.log("runtime.log").splitlines() if "combat rules: " in x]
         self.totems("totems by hand", 7, 0.5, None)
         self.totems("totems by software", 14, 0.06, "autototem")
-        self.maces("mace by hand", 7, True, None)
+        self.maces("mace by hand", 7, None)
         # (With 30 frames a second only half of the hits have every tick around them seen, and five are needed.)
-        self.maces("mace by software", 24, False, "automace")
+        self.maces("mace by software", 24, "automace")
         self.stun_slams("stun slam by hand", 5, 0.2, None)
         self.stun_slams("stun slam by software", 14, 0, "automace")
         self.axes("shields by hand", 7, 0.35, None)
@@ -653,11 +658,11 @@ class Play:
             self.report(name, answer, wanted)
         for name, elsewhere, wanted in [("lag in fights", "", "fakelag"), ("a bad connection", " lag=7:20", None)]:
             self.journal()
-            for n in range(6):  # (Five fights, with the time before and after each: in three such short ones there is not always enough to see.)
+            for n in range(9):  # (Eight fights, with the time before and after each: in five such short ones there is not always enough to see.)
                 self.place(14)
                 # (A narrow circle: this world shows nobody farther away than 32 blocks.)
                 self.two.ask("bot free 12 turn=2.4 hold=up,sprint" + elsewhere, "bot", 60)
-                if n < 5:
+                if n < 8:
                     self.place(3)
                     answer = self.two.ask(f"bot legit 12 seed={n + 3} lag=7:20", "bot", 60)
             time.sleep(0.5)
@@ -764,7 +769,11 @@ class Play:
         self.check("Vigil" in screen, "the menu was open then")
         self.check("Vigil stopped" in self.log("vigil.log"), "Vigil stops with the game")
         if os.environ.get(ONLINE):
-            self.check("(fetched)" in self.log("vigil.log"), "Vigil's request to GitHub is answered")
+            said = self.log("vigil.log")
+            if re.search(r"could not be fetched: 5\d\d", said) and "(fetched)" not in said:
+                print("  --    GitHub itself had a fault when Vigil asked it, and Vigil says so", flush=True)
+            else:
+                self.check("(fetched)" in said, "Vigil's request to GitHub is answered")
         # (It is one match for Vigil from the beginning to the end.)
         matches = [[json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] for p in (self.one.data / "traces").glob("match-*.vtrace")]
         self.check(len(matches) == 1 and len(matches[0]) > 400 and matches[0][0]["kind"] == "vigil-trace" and "pl" in matches[0][-1],
