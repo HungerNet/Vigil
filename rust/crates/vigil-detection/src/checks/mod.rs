@@ -17,6 +17,7 @@ pub mod nuker;
 pub mod reach;
 pub mod safewalk;
 pub mod scaffold;
+mod silence;
 pub mod speed;
 pub mod velocity;
 
