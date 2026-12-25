@@ -64,7 +64,7 @@ To update, replace the file. To remove Vigil, delete it. On Linux, Vigil's setti
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
   player's real movement modifiers; measurements account for latency, lag catch-ups and server
   stalls. In 1.21.11 and later the checks are on trial: they collect evidence, but alert only if you switch that on (Settings → Alerts).
-- **Five more for newer versions:** Fly, AutoTotem, AutoMace, CrystalAura and Criticals, from Minecraft 1.21.11 on and on trial as well.
+- **Six more for newer versions:** Fly, AutoTotem, AutoMace, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on and on trial as well.
   Which checks fit a server's combat, 1.8's or modern, Vigil finds out itself, or you choose.
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
