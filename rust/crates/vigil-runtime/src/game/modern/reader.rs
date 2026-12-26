@@ -1179,6 +1179,7 @@ impl Reader {
             reach: number(weapon, d.longest, &[Arg::L(e)], usual.reach).max(usual.reach),
             margin: number(weapon, d.hit_margin, &[], usual.margin).max(usual.margin),
             use_speed: number(effects, d.use_speed, &[], USE_SPEED),
+            threw: false,
             launched: yes(env, e, d.gliding) || yes(env, e, d.spinning) || lunges,
             hurt_by,
             smashed,

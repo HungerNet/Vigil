@@ -1,5 +1,6 @@
 //! What a recording of Minecraft 1.8.9 holds beside what the checks know, as `modern/extras.rs` does for newer versions: what is worn, and what
-//! flies about. Items have their numbers for a name. It is read only while something is recorded.
+//! flies about. Items have their numbers for a name. It is read only while something is recorded; the potions also when somebody may have
+//! thrown one (`throws.rs`).
 
 use super::class_finder::find_class;
 use super::sampler::global_class;
@@ -123,6 +124,32 @@ impl Extras {
     /// Another recording begins: it has to say everything once.
     pub fn begin(&mut self) {
         self.told.clear();
+    }
+
+    /// The splash potions that fly about, by the entities' numbers.
+    pub fn potions(&mut self, env: &dyn Jni, mc: Obj) -> Vec<(i32, [f64; 3])> {
+        let ids = self.ids.get_or_insert_with(|| Ids::find(env));
+        let mut potions = Vec::new();
+        let needed = [ids.world, ids.everything, ids.entity_id];
+        let Some((potion, _)) = ids.kinds.iter().find(|k| k.1 == "potion") else { return potions };
+        if needed.iter().any(|f| f.is_null()) || ids.size.is_null() || ids.get.is_null() {
+            return potions;
+        }
+        let world = env.get_object_field(mc, ids.world);
+        if world.is_null() {
+            return potions;
+        }
+        each(env, ids, world, ids.everything, |e| {
+            if env.is_instance_of(e, *potion)
+                && let Some(pos) = ids.place(env, e)
+            {
+                potions.push((env.get_int_field(e, ids.entity_id), pos));
+            }
+            potions.len() < MOST_RECORDED
+        });
+        env.delete_local_ref(world);
+        jni_failed(env);
+        potions
     }
 
     /// What there is to say beside this frame.

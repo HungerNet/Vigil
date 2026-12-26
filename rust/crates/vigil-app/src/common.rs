@@ -72,6 +72,28 @@ pub fn checks_running(e: &Engine, c: &EngineConfig) -> (usize, usize) {
     on.fold((0, 0), |(on, trial), i| (on + 1, trial + usize::from(e.only_collects(i))))
 }
 
+/// The checks in beta here, and whether that is every one that runs.
+pub fn beta_checks(e: &Engine) -> (Vec<&'static str>, bool) {
+    let names = |trial: bool| {
+        let such = e.checks().iter().filter(move |c| match c.base.standing {
+            Standing::Trial(_) => trial,
+            Standing::On => !trial,
+            Standing::Off(_) => false,
+        });
+        such.map(|c| c.base.name)
+    };
+    (names(true).collect(), names(false).next().is_none())
+}
+
+/// What a line that says how many checks run adds for those that only collect evidence.
+pub fn in_beta(on: usize, trial: usize) -> String {
+    match trial {
+        0 => String::new(),
+        n if n == on => "in beta".to_string(),
+        n => format!("{n} in beta"),
+    }
+}
+
 /// Whether the user has switched the beta checks on; `None` in a version whose checks are all confirmed.
 pub fn beta(e: &Engine, s: &Settings) -> Option<bool> {
     let any = e.checks().iter().any(|c| matches!(c.base.standing, Standing::Trial(_)));
@@ -96,6 +118,7 @@ pub fn check_icon(id: &str) -> Icon {
         "automace" => Icon::Bolt,
         "shieldbreaker" => Icon::Shield,
         "nuker" => Icon::Layers,
+        "throwpot" => Icon::Bolt,
         "fakelag" => Icon::Pulse,
         "criticals" => Icon::Spark,
         "crystalaura" => Icon::Target,

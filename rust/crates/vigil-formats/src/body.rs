@@ -17,6 +17,8 @@ pub struct Body {
     pub use_speed: f64,
     /// Something other than the legs moves this player: an elytra, a riptide trident, the lunge of a spear.
     pub launched: bool,
+    /// A splash potion just left this player's hand.
+    pub threw: bool,
     /// Who hurt this player last, as the server told it.
     pub hurt_by: HurtBy,
     /// That hit was the blow of a mace after a fall.
@@ -91,6 +93,11 @@ pub enum Below {
 }
 
 impl Body {
+    /// What moves this player, and what they just threw.
+    pub(crate) fn flags(&self) -> u8 {
+        u8::from(self.launched) | u8::from(self.threw) << 1
+    }
+
     /// What is only said when there is something to say: the totems, what is below, who may fly, the blow of a mace, and a
     /// critical hit.
     pub(crate) fn more(&self) -> u8 {
@@ -172,7 +179,7 @@ const THING: usize = 1 + 4 * 4;
 
 impl Body {
     /// From [`Body::numbers`]. Nothing of a player is negative or that large.
-    pub(crate) fn of(numbers: [f64; 6], launched: bool, hurt_by: HurtBy) -> Result<Body, String> {
+    pub(crate) fn of(numbers: [f64; 6], flags: u8, hurt_by: HurtBy) -> Result<Body, String> {
         if let Some(v) = numbers.iter().find(|v| !(0.0..=1000.0).contains(*v)) {
             return Err(format!("bodies: {v} is no size, reach or speed"));
         }
@@ -184,7 +191,8 @@ impl Body {
             reach,
             margin,
             use_speed,
-            launched,
+            launched: flags & 1 != 0,
+            threw: flags & 2 != 0,
             hurt_by,
             smashed: false,
             critical: false,
@@ -209,7 +217,7 @@ pub fn encode(bodies: &[(i32, Body)]) -> Vec<u8> {
         for v in body.numbers() {
             out.extend_from_slice(&v.to_le_bytes());
         }
-        out.push(u8::from(body.launched));
+        out.push(body.flags());
         out.extend_from_slice(&body.hurt_by.number().to_le_bytes());
         out.push(body.more());
         for thing in [body.mining.map(|m| m.numbers()), body.blew_up.map(|c| c.numbers())] {
@@ -236,7 +244,7 @@ pub fn decode(record: &[u8]) -> Result<Vec<(i32, Body)>, String> {
         }
         let (b, things) = b.split_at(SIZE - 2 * THING);
         let end = b.len();
-        let body = Body::of(v, b[end - 6] != 0, HurtBy::of(whole(end - 5))?)?.with_more(b[end - 1]);
+        let body = Body::of(v, b[end - 6], HurtBy::of(whole(end - 5))?)?.with_more(b[end - 1]);
         let thing = |n: usize| {
             let of = &things[n * THING..];
             let number = |i: usize| i32::from_le_bytes(std::array::from_fn(|k| of[1 + i * 4 + k]));
@@ -263,6 +271,7 @@ mod tests {
             margin: 0.1,
             use_speed: 0.2,
             launched: false,
+            threw: false,
             hurt_by: HurtBy::Unsaid,
             smashed: false,
             critical: false,
@@ -278,6 +287,7 @@ mod tests {
             reach: 4.5,
             use_speed: 1.0,
             launched: true,
+            threw: true,
             hurt_by: HurtBy::Melee(42),
             smashed: true,
             totems: Totems { off_hand: true, ..Totems::default() },
@@ -287,8 +297,12 @@ mod tests {
             blew_up: Some(Crystal { at: [-31, -64, 7], ticks: 3 }),
             ..usual
         };
-        let bodies =
-            vec![(42, usual), (-7, gliding), (8, Body { hurt_by: HurtBy::NoMelee, below: Below::Liquid, ..usual })];
+        let bodies = vec![
+            (42, usual),
+            (-7, gliding),
+            (9, Body { threw: true, ..usual }),
+            (8, Body { hurt_by: HurtBy::NoMelee, below: Below::Liquid, ..usual }),
+        ];
         for more in (0..=255).filter(|m| m >> 3 & 3 != 3) {
             assert_eq!(usual.with_more(more).more(), more);
         }

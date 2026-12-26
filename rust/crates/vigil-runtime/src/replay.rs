@@ -47,7 +47,9 @@ use vigil_jni::taps::{callback as cb, entry, platform as pop};
 /// 2: `ui.toastSize`, `ui.hintsSeen`
 ///
 /// 3: `general.compatibility`
-pub(crate) const SETTINGS: u32 = 3;
+///
+/// 4: `alerts.trial` in 1.8.9 as well
+pub(crate) const SETTINGS: u32 = 4;
 
 /// What the build that recorded a tape did differently from this one.
 #[derive(Clone, Copy, Debug)]
@@ -65,6 +67,8 @@ struct Build {
     /// Its engine for 1.8.9 has checks and indicators that the C++ engine did not have, and it reads who breaks which block. Not up to
     /// 1.0-dev.53.
     newer_checks: bool,
+    /// It reads who throws which potion. Not up to 1.0-dev.59.
+    sees_throws: bool,
     /// The skin denicker was on until the user turned it off. Up to 1.0-dev.36.
     skin_denicker_on: bool,
     settings: u32,
@@ -78,6 +82,7 @@ impl Build {
         knows_other_names: true,
         knows_no_team: true,
         newer_checks: true,
+        sees_throws: true,
         skin_denicker_on: false,
         settings: SETTINGS,
     };
@@ -111,6 +116,10 @@ pub(crate) fn knows_no_team() -> bool {
 /// Whether 1.8.9 has the newer checks: always, but for the replay of an older tape.
 pub(crate) fn newer_checks() -> bool {
     BUILD.get().newer_checks
+}
+
+pub(crate) fn sees_throws() -> bool {
+    BUILD.get().sees_throws
 }
 
 /// Whether the skin denicker is on until the user turns it off: never outside the replay of an older tape.
@@ -390,6 +399,7 @@ pub fn run(tape: Tape, work: &Path) -> std::io::Result<Outcome> {
         knows_other_names: tape.header_field("knowsOtherNames").is_some(),
         knows_no_team: tape.header_field("knowsNoTeam").is_some(),
         newer_checks: tape.header_field("newerChecks").is_some(),
+        sees_throws: tape.header_field("seesThrows").is_some(),
         settings: tape.header_field("settings").and_then(|n| n.parse().ok()).unwrap_or(1),
     });
     paths::set_override(Some(data.clone()));

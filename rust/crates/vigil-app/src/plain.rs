@@ -39,6 +39,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("crystalaura", "early") => "Blows up crystals before seeing them",
         ("crystalaura", "rhythm") => "Blows up crystals as evenly as a machine",
         ("crystalaura", "height") => "Aims at the same height of every crystal",
+        ("throwpot", "unseen") => "Throws potions before they are seen",
         ("shieldbreaker", "swap") => "Breaks shields as evenly as a machine",
         ("automace", "jump") => "Aim jumps to a player as the mace hits",
         ("automace", "stun") => "Hits with the mace right after the axe",
@@ -65,20 +66,22 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
     use vigil_detection::engine::Engine;
+    use vigil_detection::rules::Game;
 
     /// A new check or indicator needs its sentence.
     #[test]
     fn every_kind_of_evidence_has_its_sentence() {
-        let e = Engine::of(vigil_detection::rules::Game::V26_4_1);
-        let mut n = 0;
-        for c in e.checks() {
-            for i in &c.base.indicators {
-                let text = what(c.base.id, i.id);
-                assert!(text.is_some_and(|t| t.len() <= 42), "{}.{}: {text:?}", c.base.id, i.id);
-                n += 1;
+        let mut all = std::collections::BTreeSet::new();
+        for e in [Engine::of(Game::V1_8_9), Engine::of(Game::V26_4_1)] {
+            for c in e.checks() {
+                for i in &c.base.indicators {
+                    let text = what(c.base.id, i.id);
+                    assert!(text.is_some_and(|t| t.len() <= 42), "{}.{}: {text:?}", c.base.id, i.id);
+                    all.insert((c.base.id, i.id));
+                }
             }
         }
-        assert_eq!(n, 53);
+        assert_eq!(all.len(), 54);
         assert_eq!(what("reach", "none"), None);
     }
 }
