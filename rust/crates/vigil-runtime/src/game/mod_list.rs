@@ -136,18 +136,26 @@ impl Java<'_> {
     /// The path of the mod's file, as an object of Java's.
     fn file(&self) -> Option<Obj> {
         if let Some(fabric) = self.class(FABRIC) {
-            let origin = self.call(self.in_fabric(fabric)?, c"getOrigin", c"()Lnet/fabricmc/loader/api/metadata/ModOrigin;", &[])?;
+            let origin = self.call(
+                self.in_fabric(fabric)?,
+                c"getOrigin",
+                c"()Lnet/fabricmc/loader/api/metadata/ModOrigin;",
+                &[],
+            )?;
             let paths = self.call(origin, c"getPaths", c"()Ljava/util/List;", &[])?;
             return self.call(paths, c"get", c"(I)Ljava/lang/Object;", &[Arg::I(0)]);
         }
         if let Some(about) = self.of_the_newer() {
-            let spi = |neo: &'static CStr, forge: &'static CStr| if self.class(NEWER[0].0).is_some() { neo } else { forge };
+            let spi =
+                |neo: &'static CStr, forge: &'static CStr| if self.class(NEWER[0].0).is_some() { neo } else { forge };
             let owner = spi(
                 c"()Lnet/neoforged/neoforgespi/language/IModFileInfo;",
                 c"()Lnet/minecraftforge/forgespi/language/IModFileInfo;",
             );
-            let file =
-                spi(c"()Lnet/neoforged/neoforgespi/locating/IModFile;", c"()Lnet/minecraftforge/forgespi/locating/IModFile;");
+            let file = spi(
+                c"()Lnet/neoforged/neoforgespi/locating/IModFile;",
+                c"()Lnet/minecraftforge/forgespi/locating/IModFile;",
+            );
             let file = self.call(self.call(about, c"getOwningFile", owner, &[])?, c"getFile", file, &[])?;
             return self.call(file, c"getFilePath", c"()Ljava/nio/file/Path;", &[]);
         }
