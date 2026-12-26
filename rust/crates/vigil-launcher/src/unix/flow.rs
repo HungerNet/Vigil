@@ -305,6 +305,8 @@ mod tests {
         Env {
             data_dir: std::env::temp_dir().join(format!("vigil-flow-{}-{name}", std::process::id())),
             waits: true,
+            // (A build for tests has no version of its own.)
+            version: "1.0-dev.2".into(),
             ..Env::product()
         }
     }
