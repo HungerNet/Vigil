@@ -1,0 +1,11 @@
+2026-12-26 18:49:53  runtime 0.0-unbuilt (build unbuilt) loaded from /usr/lib/jvm/java-8-openjdk-amd64/jre/lib/amd64/libawt_xawt.so
+2026-12-26 18:49:53  attached to JVM (attempt 1)
+2026-12-26 18:49:53  the game has Forge's names
+2026-12-26 18:49:53  mod loader: forge
+2026-12-26 18:49:53  Vigil starting
+2026-12-26 18:49:53  config: loaded 19 values from /home/runner/work/_temp/work/vigil/config.json
+2026-12-26 18:49:53  runtime initialized
+2026-12-26 18:49:53  the list of mods names version 0.0-unbuilt (the mod's file: 1.0-alpha.1)
+2026-12-26 18:49:56  Vigil ready
+2026-12-26 18:50:14  compatibility.json of 2026-12-25 (fetched) is used
+2026-12-26 19:01:58  Vigil stopped

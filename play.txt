@@ -1,0 +1,54 @@
+57 files, 54.5 MB downloaded
+  ok    Vigil is in Forge 1.8.9, brought by its mod, and knows the game's names
+  ok    the menu opens with its key
+  ok    "Record this session" records
+  ok    Escape closes it
+  ok    /vigil opens the menu
+  ok    the server does not see /vigil
+  ok    its key opens the menu over the pause menu
+  ok    but not over the chat
+  ok    Runner: nothing found  [0 steps late]
+  ok    Jumper: nothing found  [0 steps late]
+  ok    JumperTwo: nothing found  [0 steps late]
+  ok    Clicker: nothing found  [0 steps late]
+  --    EvenClicks: nothing found. a client takes its 20 steps a second between two frames; with few frames even clicks arrive unevenly
+  ok    Speeder: speed (11, 93 %; 0.49 b/tick without leaving the ground)  [0 steps late]
+  ok    LowHops: speed (4, 38 %; Averaged 0.45 b/tick for a second)  [0 steps late]
+  ok    Eater: noslow (2, 37 %; Moved 0.28 b/tick while using an item)  [0 steps late]
+  ok    Bridger: keepy (13, 85 %; Placed 3 blocks in one jump at 0.34 b/tick)  [0 steps late]
+  ok    BridgerTwo: keepy (11, 81 %; Placed 3 blocks in one jump at 0.25 b/tick)  [0 steps late]
+  ok    Fair: nothing found  [0 steps late]
+  ok    FairTwo: nothing found  [0 steps late]
+  ok    FarAway: nothing found  [0 steps late]
+  ok    FairThree: killaura (1, 21 %; snap: Snapped 175° onto FarAway)  [0 steps late]
+  ok    LatePushes: fakelag (12, 99 %; push: Pushed 450 ms after a hit, usually after 100 ms); velocity (1, 16 %; cut: The push stopped after 1.24 blocks)  [0 steps late]
+  ok    FairFour: nothing found  [0 steps late]
+  ok    CutAlong: velocity (9, 83 %; cut: The push stopped after 0.80 blocks)  [0 steps late]
+  ok    FairFive: killaura (1, 21 %; snap: Snapped 175° onto CutAlong)  [0 steps late]
+  ok    CutAll: velocity (38, 96 %; cut: Fell back after rising 0.50 blocks)  [0 steps late]
+  ok    FairSix: killaura (1, 21 %; snap: Snapped 178° onto CutAll)  [0 steps late]
+  ok    BlocksOften: nothing found  [0 steps late]
+  ok    HitsOne: nothing found  [0 steps late]
+  ok    BlocksInTime: autoblock (25, 94 %; timed: Raised the sword just in time for 9 of 10 hits)  [0 steps late]
+  ok    HitsTwo: nothing found  [0 steps late]
+  ok    Digger: nothing found  [0 steps late]
+  ok    Nuker: nuker (13, 97 %; elsewhere: Broke a block 74° beside their crosshair)  [0 steps late]
+  ok    Through: nuker (13, 97 %; through: Broke a block that is covered on every side)  [0 steps late]
+  ok    ThrowsByHand: nothing found  [0 steps late]
+  --    Throwpot: nothing found. 22 potions in a row were not seen in the hand, but the pauses after them not evenly enough
+  ok    SneaksByHand: nothing found  [0 steps late]
+  ok    RunsOn: nothing found  [0 steps late]
+  ok    LegitScaff: legitscaff (13, 96 %; edge: 10 blocks in a row sneaked and stood up at the same moment)  [0 steps late]
+  ok    SafeWalk: safewalk (11, 92 %; edge: Held at the edge 13 of 14 times without sneaking)  [0 steps late]
+  ok    the sidebar says which game is played
+  ok    Vigil's request to GitHub is answered
+  ok    nothing that Vigil looks for is missing
+  ok    the menu is open when the window is closed
+  ok    the copy to send has 11513 ticks and 34 players without their names
+  ok    it holds what everybody wore (257, 267, 310, 322, 35, 373) and what flew about (potion, snowball)
+  ok    the list of who is who is beside it
+  ok    without a world the menu opens over the list of servers, and what is behind the menu is not black (56)
+  ok    the game ends 0.8 s after its window was closed (exit 0)
+  ok    Vigil stops with the game
+0 problems; (1194, 0) MB at most (one program, all)
+exit 0
