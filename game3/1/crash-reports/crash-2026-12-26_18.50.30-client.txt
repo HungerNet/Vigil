@@ -1,0 +1,264 @@
+---- Minecraft Crash Report ----
+// I let you down. Sorry :(
+
+Time: 2026-12-26 18:50:30
+Description: a test
+
+java.lang.RuntimeException: a test
+	at driver.Driver.lambda$follow$20(Driver.java:615) ~[classes/:?]
+	at driver.Driver.lambda$onClient$0(Driver.java:37) ~[classes/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:174) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:23) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:148) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:128) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.runTick(Minecraft.java:1206) [forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.run(Minecraft.java:939) [forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.main.Main.main(Main.java:283) [forge-26.4.1-68.0.2-client.jar!/:?]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at SECURE-BOOTSTRAP/net.minecraftforge.fmlloader@26.4.1-68.0.2/net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:96) [fmlloader-26.4.1-68.0.2.jar!/:?]
+	at SECURE-BOOTSTRAP/net.minecraftforge.fmlloader@26.4.1-68.0.2/net.minecraftforge.fml.loading.targets.CommonLaunchHandler.lambda$makeService$0(CommonLaunchHandler.java:79) [fmlloader-26.4.1-68.0.2.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:84) [modlauncher-10.2.6.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:104) [modlauncher-10.2.6.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.Launcher.run(Launcher.java:151) [modlauncher-10.2.6.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.Launcher.main(Launcher.java:110) [modlauncher-10.2.6.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.BootstrapEntry.main(BootstrapEntry.java:17) [modlauncher-10.2.6.jar!/:?]
+	at net.minecraftforge.bootstrap@2.1.7/net.minecraftforge.bootstrap.Bootstrap.moduleMain(Bootstrap.java:188) [bootstrap-2.1.8.jar!/:?]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at net.minecraftforge.bootstrap.Bootstrap.bootstrapMain(Bootstrap.java:133) [bootstrap-2.1.8.jar:2.1.8]
+	at net.minecraftforge.bootstrap.Bootstrap.start(Bootstrap.java:53) [bootstrap-2.1.8.jar:2.1.8]
+	at net.minecraftforge.bootstrap.ForgeBootstrap.main(ForgeBootstrap.java:19) [bootstrap-2.1.8.jar:2.1.8]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at driver.Driver.main(Driver.java:670) [classes/:?]
+Transformer Audit:
+  net.minecraft.client.Minecraft
+    REASON: classloading
+    PLUGIN: accesstransformer:BEFORE
+  net.minecraft.client.main.Main
+    REASON: classloading
+  net.minecraft.util.thread.BlockableEventLoop
+    REASON: classloading
+    PLUGIN: accesstransformer:BEFORE
+  net.minecraft.util.thread.ReentrantBlockableEventLoop
+    REASON: classloading
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Render thread
+Suspected Mods: NONE
+Stacktrace:
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.fillReport(Minecraft.java:2499) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+Transformer Audit:
+  net.minecraft.client.Minecraft
+    REASON: classloading
+    PLUGIN: accesstransformer:BEFORE
+-- Uptime --
+Details:
+	JVM uptime: 14.499s
+	Wall uptime: 8.407s
+	High-res time: 8.210s
+	Client ticks: 149 ticks / 7.450s
+Stacktrace:
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.fillReport(Minecraft.java:2499) [forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.delayCrash(Minecraft.java:976) [forge-26.4.1-68.0.2-client.jar!/:?]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at driver.Names.invoke(Names.java:207) ~[classes/:?]
+	at driver.Names.call(Names.java:214) ~[classes/:?]
+	at driver.Driver.lambda$follow$20(Driver.java:615) ~[classes/:?]
+	at driver.Driver.lambda$onClient$0(Driver.java:37) ~[classes/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:174) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:23) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:148) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:128) ~[forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.runTick(Minecraft.java:1206) [forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.run(Minecraft.java:939) [forge-26.4.1-68.0.2-client.jar!/:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.main.Main.main(Main.java:283) [forge-26.4.1-68.0.2-client.jar!/:?]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at SECURE-BOOTSTRAP/net.minecraftforge.fmlloader@26.4.1-68.0.2/net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:96) [fmlloader-26.4.1-68.0.2.jar!/:?]
+	at SECURE-BOOTSTRAP/net.minecraftforge.fmlloader@26.4.1-68.0.2/net.minecraftforge.fml.loading.targets.CommonLaunchHandler.lambda$makeService$0(CommonLaunchHandler.java:79) [fmlloader-26.4.1-68.0.2.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:84) [modlauncher-10.2.6.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:104) [modlauncher-10.2.6.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.Launcher.run(Launcher.java:151) [modlauncher-10.2.6.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.Launcher.main(Launcher.java:110) [modlauncher-10.2.6.jar!/:?]
+	at SECURE-BOOTSTRAP/cpw.mods.modlauncher@10.2.6/cpw.mods.modlauncher.BootstrapEntry.main(BootstrapEntry.java:17) [modlauncher-10.2.6.jar!/:?]
+	at net.minecraftforge.bootstrap@2.1.7/net.minecraftforge.bootstrap.Bootstrap.moduleMain(Bootstrap.java:188) [bootstrap-2.1.8.jar!/:?]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at net.minecraftforge.bootstrap.Bootstrap.bootstrapMain(Bootstrap.java:133) [bootstrap-2.1.8.jar:2.1.8]
+	at net.minecraftforge.bootstrap.Bootstrap.start(Bootstrap.java:53) [bootstrap-2.1.8.jar:2.1.8]
+	at net.minecraftforge.bootstrap.ForgeBootstrap.main(ForgeBootstrap.java:19) [bootstrap-2.1.8.jar:2.1.8]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at driver.Driver.main(Driver.java:670) [classes/:?]
+Transformer Audit:
+  net.minecraft.client.Minecraft
+    REASON: classloading
+    PLUGIN: accesstransformer:BEFORE
+  net.minecraft.client.main.Main
+    REASON: classloading
+  net.minecraft.util.thread.BlockableEventLoop
+    REASON: classloading
+    PLUGIN: accesstransformer:BEFORE
+  net.minecraft.util.thread.ReentrantBlockableEventLoop
+    REASON: classloading
+
+
+-- Window --
+Details:
+	Error section: Pre render
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla, mod:forge, mod:vigil
+
+-- Uptime --
+Details:
+	JVM uptime: 14.876s
+	Wall uptime: 8.784s
+	High-res time: 8.587s
+	Client ticks: 149 ticks / 7.450s
+
+-- Window --
+Details:
+	Error section: Pre render
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla, mod:forge, mod:vigil
+
+-- System Details --
+Details:
+	Minecraft Version: 26.4.1
+	Minecraft Version ID: 26.4.1
+	Operating System: Linux (amd64) version 7.0.0-1024-azure
+	Java Version: 25.0.5.1, Microsoft
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode), Microsoft
+	Memory: 191240240 bytes (182 MiB) / 506462208 bytes (483 MiB) up to 1572864000 bytes (1500 MiB)
+	Memory (heap): init: 250MiB, used: 299MiB, committed: 483MiB, max: 1500MiB
+	Memory (non-heap): init: 007MiB, used: 192MiB, committed: 194MiB, max: 000MiB
+	CPUs: 4
+	hardware: ~~ERROR~~ IllegalStateException: No SystemInfoProvider found. Add oshi-core or oshi-core-ffm as a dependency, or use oshi-common alone if on Linux or NetBSD (native-free provider).
+	software: ~~ERROR~~ IllegalStateException: No SystemInfoProvider found. Add oshi-core or oshi-core-ffm as a dependency, or use oshi-common alone if on Linux or NetBSD (native-free provider).
+	JVM Flags: 3 total; -Xmx1500m -XX:+UseCompactObjectHeaders -XX:StackShadowPages=32
+	Debug Flags: 0 total; 
+	Launched Version: 26.4.1
+	Backend library: LWJGL version 3.4.3+4
+	Window size: 960x540
+	Surface Info: IMMEDIATE, 960 x 540
+	SDL Platform: Linux
+	Graphics Device: llvmpipe (LLVM 22.1.2, 256 bits)
+	Graphics Backend: OpenGL
+	Graphics Vendor: Mesa
+	Graphics Drivers: 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1
+	Graphics Device Extensions: GL_ARB_multi_draw_indirect, GL_ARB_buffer_storage, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	Graphics Device Type: CPU
+	Graphics Device Features: DeviceFeatures[dxgiSurface=false, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=false, multiDrawDirectSeparate=true, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	Backend failure message: No Vulkan capable devices
+	Backend failure reason: vulkan_no_device
+	Backend failure missing capabilities: 
+	GFX debug messages: 
+	Is Modded: Definitely; Client brand changed to 'forge'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Narrator config: OFF
+	Narrator status: false
+	Resource Packs: vanilla, mod_resources
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale: en
+	System encoding: UTF-8
+	File encoding: UTF-8
+	CPU: <unknown>
+	Launched Version: 26.4.1
+	Backend library: LWJGL version 3.4.3+4
+	Window size: 960x540
+	Surface Info: IMMEDIATE, 960 x 540
+	SDL Platform: Linux
+	Graphics Device: llvmpipe (LLVM 22.1.2, 256 bits)
+	Graphics Backend: OpenGL
+	Graphics Vendor: Mesa
+	Graphics Drivers: 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1
+	Graphics Device Extensions: GL_ARB_multi_draw_indirect, GL_ARB_buffer_storage, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	Graphics Device Type: CPU
+	Graphics Device Features: DeviceFeatures[dxgiSurface=false, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=false, multiDrawDirectSeparate=true, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	Backend failure message: No Vulkan capable devices
+	Backend failure reason: vulkan_no_device
+	Backend failure missing capabilities: 
+	GFX debug messages: 
+	Is Modded: Definitely; Client brand changed to 'forge'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Narrator config: OFF
+	Narrator status: false
+	Resource Packs: vanilla, mod_resources
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale: en
+	System encoding: UTF-8
+	File encoding: UTF-8
+	CPU: <unknown>
+	ModLauncher: 10.2
+	ModLauncher launch target: forge_client
+	ModLauncher naming: mcp
+	ModLauncher services: 
+		/ slf4jfixer PLUGINSERVICE 
+		/ runtimedistcleaner PLUGINSERVICE 
+		/ runtime_enum_extender PLUGINSERVICE 
+		/ capability_token_subclass PLUGINSERVICE 
+		/ accesstransformer PLUGINSERVICE 
+		/ mixin PLUGINSERVICE 
+		/ fml TRANSFORMATIONSERVICE 
+		/ forge TRANSFORMATIONSERVICE 
+		/ mixin TRANSFORMATIONSERVICE 
+	FML Language Providers: 
+		minecraft@68.0.1
+		lowcodefml@68.0.1
+		javafml@68.0.1
+	Mod List: 
+		forge-26.4.1-68.0.2-client.jar                    |Minecraft                     |minecraft                     |26.4.1              |DONE      |Manifest: NOSIGNATURE
+		forge-26.4.1-68.0.2-universal.jar                 |Forge                         |forge                         |68.0.2              |DONE      |Manifest: 84:CE:76:E8:45:35:E4:0E:63:86:DF:47:59:80:0F:67:6C:C1:5F:6E:5F:4D:B3:54:47:1A:9F:7F:ED:5E:F2:90
+		Vigil-Mod-1.0-dev.1.jar                           |Vigil                         |vigil                         |1.0-alpha.1         |DONE      |Manifest: NOSIGNATURE
+	Crash Report UUID: edbe21da-ed9d-40e2-b616-ab290e2ad77f
+	FML: 68.0.2
+	Forge: net.minecraftforge:68.0.2
+	ModLauncher: 10.2
+	ModLauncher launch target: forge_client
+	ModLauncher naming: mcp
+	ModLauncher services: 
+		/ slf4jfixer PLUGINSERVICE 
+		/ runtimedistcleaner PLUGINSERVICE 
+		/ runtime_enum_extender PLUGINSERVICE 
+		/ capability_token_subclass PLUGINSERVICE 
+		/ accesstransformer PLUGINSERVICE 
+		/ mixin PLUGINSERVICE 
+		/ fml TRANSFORMATIONSERVICE 
+		/ forge TRANSFORMATIONSERVICE 
+		/ mixin TRANSFORMATIONSERVICE 
+	FML Language Providers: 
+		minecraft@68.0.1
+		lowcodefml@68.0.1
+		javafml@68.0.1
+	Mod List: 
+		forge-26.4.1-68.0.2-client.jar                    |Minecraft                     |minecraft                     |26.4.1              |DONE      |Manifest: NOSIGNATURE
+		forge-26.4.1-68.0.2-universal.jar                 |Forge                         |forge                         |68.0.2              |DONE      |Manifest: 84:CE:76:E8:45:35:E4:0E:63:86:DF:47:59:80:0F:67:6C:C1:5F:6E:5F:4D:B3:54:47:1A:9F:7F:ED:5E:F2:90
+		Vigil-Mod-1.0-dev.1.jar                           |Vigil                         |vigil                         |1.0-alpha.1         |DONE      |Manifest: NOSIGNATURE
+	Crash Report UUID: 46029dfc-b7e7-4863-882d-7e6d937b6901
+	FML: 68.0.2
+	Forge: net.minecraftforge:68.0.2

@@ -1,0 +1,5 @@
+Java 25.0.5.1-1
+243 files, 250.5 MB downloaded
+Forge 68.0.2
+/home/runner/work/_temp/mc/26.4.1/launch-forge.json
+exit 0
