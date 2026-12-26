@@ -14,8 +14,8 @@ use vigil_ui::widgets::{
 };
 
 use crate::common::{
-    HealthLevel, ago_label, beta, check_icon, compute_health, health_color, page_header, page_purpose, player_avatar,
-    presence_label, set_beta, sorted_players, sparkline,
+    HealthLevel, ago_label, beta, beta_checks, check_icon, compute_health, health_color, page_header, page_purpose,
+    player_avatar, presence_label, set_beta, sorted_players, sparkline,
 };
 use crate::state::{Ctx, Page, ProfileTab, lh, s, tw, txt, txta};
 use crate::suspicion::{mark_chip, mark_chip_width, marks_of, suspicion_label};
@@ -156,7 +156,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
 
     // ── Beta checks, while they keep to themselves what they find ──
     let top = hero.b() + 14.0;
-    let top = if beta(ctx.e, ctx.settings) == Some(false) { beta_banner(ctx, area.x, top, area.w) } else { top };
+    let silent = beta(ctx.e, ctx.settings) == Some(false) && beta_checks(ctx.e).1;
+    let top = if silent { beta_banner(ctx, area.x, top, area.w) } else { top };
 
     // ── Who is worth a look ──
     let list = Rect::new(area.x, top, area.w, area.b() - top);

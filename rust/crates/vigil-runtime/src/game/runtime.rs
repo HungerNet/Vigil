@@ -851,8 +851,8 @@ impl Runtime {
         let schema = c.host.schema().clone();
         register_engine_settings(&mut c.settings, &schema);
         register_runtime_settings(&mut c.settings);
+        register_trial_setting(&mut c.settings);
         if crate::names::is_modern() {
-            register_trial_setting(&mut c.settings);
             register_combat_setting(&mut c.settings);
             register_recorder_setting(&mut c.settings);
         }

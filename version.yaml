@@ -1,24 +1,12 @@
 run: true
-version: '1.0-dev.59'
+version: '1.0-dev.60'
 description: |
-  **Checks**
-  - AutoMace goes by the view now: it finds who snaps onto somebody in the last moment before the mace hits, again and again. How long the mace is in the hand no longer counts, because quick swapping is fair play
-  - ShieldBreaker no longer goes by how briefly the axe is in the hand either. It finds who breaks one shield after another after exactly the same moments
-  - Fly leaves you alone while the server lets you fly
-  - Velocity no longer blames somebody who takes a hit behind a shield, and BHop nobody whom a mace or a wind charge beside them throws up
-  - Your own hits are judged by the view that the server was told, as everybody else's
-
-  **Beta checks**
-  - From Minecraft 1.21.11 on the checks are called what they are: in beta. A switch in the side bar and a note in the overview turn their alerts on
-  - "Analyze yourself" and "Analyze teammates" are on by default, also for those who used Vigil before
-
-  **Help improve the checks**
-  - Status has "Record this session" at the top, for up to 45 minutes
-  - "Make a copy to send" makes a small zip file of it without names and chat. Vigil sends nothing itself: attach it to an [issue](https://github.com/HungerNet/Vigil/issues) and say who cheated
-  - Recordings also hold armor, items and whatever flies about, so that new checks can be made with them
+  **Beta checks in Minecraft 1.8.9**
+  - LegitScaff, FakeLag, Nuker and SafeWalk are in beta now: they collect evidence as before, but alert only while "Beta checks" is on. The other ten alert as always
+  - The switch is in the side bar of the menu in every version of Minecraft. It names the checks that are in beta, and each of them says so under Checks
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.59.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.59-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.59-macos.zip`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.59.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.60.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.60-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.60-macos.zip`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.60.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

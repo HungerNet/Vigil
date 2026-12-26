@@ -14,7 +14,7 @@ use vigil_ui::widgets::{
 };
 
 use crate::common::{
-    HealthLevel, checks_running, compute_health, health_color, page_header, page_purpose, tick_cost_micros,
+    HealthLevel, checks_running, compute_health, health_color, in_beta, page_header, page_purpose, tick_cost_micros,
 };
 use crate::compatibility;
 use crate::host::{self, CopyState, HostState, RuntimeStatus};
@@ -965,7 +965,11 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.w,
             if enabled > 0 { State::Ok } else { State::Warn },
             "Checks enabled",
-            &format!("{enabled} of {}{}", e.checks().len(), if trial > 0 { " \u{b7} in beta" } else { "" }),
+            &format!(
+                "{enabled} of {}{}",
+                e.checks().len(),
+                if trial > 0 { format!(" \u{b7} {}", in_beta(enabled, trial)) } else { String::new() }
+            ),
         );
         ry = status_row(
             ui,

@@ -53,6 +53,8 @@ VIEWS = [
     ("overview-reduced-motion", ["--page", "overview", "--frames", "30"], ["0 set ui.motion 1"]),
     ("overview-beta-off", ["--page", "overview", "--rules", "26.4.1 modern"], []),
     ("overview-beta-on", ["--page", "overview", "--rules", "26.4.1 modern"], ["0 set alerts.trial 1"]),
+    ("overview-played", ["--page", "overview", "--rules", "1.8.9 1.8"], []),
+    ("overview-played-beta-on", ["--page", "overview", "--rules", "1.8.9 1.8"], ["0 set alerts.trial 1"]),
     ("overview-focus", ["--page", "overview", "--option", "tab=4"], []),
     ("overview-focus-always", ["--page", "overview"], ["0 set ui.focusRing 1", "2 key 9"]),
     ("menu-opening", ["--page", "overview", "--frames", "6"], []),

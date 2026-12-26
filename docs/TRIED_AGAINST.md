@@ -3,7 +3,7 @@
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
 the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand). This list is for whoever works on the checks: Vigil itself does not show it.
 
-* **Alert**: enough for an alert. In 1.21.11 and newer these checks are in beta, so there it alerts only if the player switched that on.
+* **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; LegitScaff, FakeLag, Nuker and SafeWalk in 1.8.9) alert only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
 * **Unnoticed**: nothing was written down. The last column says why.
 * For honest play, **Silent** is right and **Wrong** is not.

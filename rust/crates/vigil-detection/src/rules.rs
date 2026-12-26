@@ -75,7 +75,22 @@ impl Game {
     /// Where the check `id` stands in this game.
     pub fn standing(self, id: &str) -> Standing {
         if self == Game::V1_8_9 {
-            return Standing::On;
+            // (Asked for on 2026-12-25: those that are new or were given another way of judging lately.)
+            return match id {
+                "legitscaff" => {
+                    Standing::Trial("How evenly careful players sneak at the edges is not measured well enough yet.")
+                }
+                "fakelag" => {
+                    Standing::Trial("How often honest connections pause in fights is not measured well enough yet.")
+                }
+                "nuker" => Standing::Trial(
+                    "Where honest players look while they break a block is not measured well enough yet.",
+                ),
+                "safewalk" => {
+                    Standing::Trial("How often honest players stop at an edge by hand is not measured well enough yet.")
+                }
+                _ => Standing::On,
+            };
         }
         match id {
             "autototem" => Standing::Trial("How fast honest players take the next totem is not measured yet."),
@@ -175,11 +190,18 @@ mod tests {
     use crate::engine::Engine;
 
     #[test]
-    fn every_check_is_on_in_1_8_9_and_has_a_reason_elsewhere() {
+    fn what_is_in_beta_has_a_reason() {
+        for c in Engine::of(Game::V1_8_9).checks() {
+            let id = c.base.id;
+            let beta = ["legitscaff", "fakelag", "nuker", "safewalk"].contains(&id);
+            assert_eq!(matches!(c.base.standing, Standing::Trial(why) if why.ends_with('.')), beta, "{id}");
+            assert!(beta || c.base.standing == Standing::On);
+            assert_eq!(Game::V1_8_9.standing_with(id, Combat::Modern), c.base.standing);
+        }
+        // The C++ engine's checks judge as they did there.
+        assert!(Engine::new().checks().iter().all(|c| c.base.standing == Standing::On));
         for c in Engine::of(Game::V26_4_1).checks() {
             let id = c.base.id;
-            assert_eq!(Game::V1_8_9.standing(id), Standing::On);
-            assert_eq!(Game::V1_8_9.standing_with(id, Combat::Modern), Standing::On);
             for game in &Game::ALL[1..] {
                 let version = game.version();
                 match game.standing(id) {
