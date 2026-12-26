@@ -9,8 +9,8 @@ use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::Rect;
 use vigil_ui::icons::{Icon, draw_icon, draw_logo};
 use vigil_ui::widgets::{
-    ButtonKind, Ui, begin_scroll, button, button_width, card, chip, chip_width, end_scroll, format_duration,
-    format_number, hash_id, hash_id_seed, icon_button,
+    ButtonKind, Ui, begin_scroll, button, button_width, card, chip, chip_width, divider, end_scroll, format_duration,
+    format_number, hash_id, hash_id_seed, icon_button, toggle,
 };
 
 use crate::common::{
@@ -644,6 +644,13 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     } else {
         match &ti.copy {
             CopyState::Working(percent) => ("Making the copy", format!("{percent} %"), t.text_muted),
+            CopyState::Done(_) if ctx.state.copied_names => (
+                "Your copy is ready",
+                "The names of all players are in it: send it only to somebody you trust with them, not to a public page. Open the folder for the \
+                 zip file, and say who cheated."
+                    .to_string(),
+                t.sev_clear,
+            ),
             CopyState::Done(_) => (
                 "Your copy is ready",
                 "Open the folder and attach the zip file to an issue on Vigil's GitHub page, or send it to whoever asked for it. \
@@ -654,7 +661,7 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             CopyState::Failed(why) => ("The copy could not be made", why.clone(), t.sev_notice),
             CopyState::Idle => (
                 "Help improve the checks",
-                "Record a session and send a copy of it. The copy holds no names and no chat, and Vigil sends nothing itself."
+                "Record a session and send a copy of it. The copy holds no chat, and names only if you want. Vigil sends nothing itself."
                     .to_string(),
                 t.text_muted,
             ),
@@ -664,13 +671,14 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let (note, color) = if fresh { (ctx.state.record_note.to_string(), t.sev_notice) } else { (note, color) };
     let lines = ui.fonts.wrap(&ty::CAPTION, &note, words).len() as f32;
     let text_h = 24.0 + lines * (ty::CAPTION.size + 5.0);
-    let h = if beside { f32::max(76.0, text_h + 32.0) } else { text_h + 32.0 + 42.0 };
+    let above = if beside { f32::max(76.0, text_h + 32.0) } else { text_h + 32.0 + 42.0 };
+    let h = above + 44.0;
     let c = Rect::new(x, y, w, h);
     card(ui, c, false, -1.0);
-    let top = if beside { c.cy() - text_h * 0.5 } else { c.y + 16.0 };
+    let top = if beside { c.y + (above - text_h) * 0.5 } else { c.y + 16.0 };
     txt(ui, ty::BODY_STRONG, c.x + 20.0, top, title, t.text);
     ui.fonts.draw_wrapped(&mut ui.r, &ty::CAPTION, c.x + 20.0, top + 24.0, words, &note, color, 3.0, 0);
-    let by = if beside { c.cy() - 16.0 } else { c.b() - 48.0 };
+    let by = if beside { c.y + above * 0.5 - 16.0 } else { c.y + above - 48.0 };
     let mut bx = if beside { c.r() - 20.0 - buttons } else { c.x + 20.0 };
     let (kind, icon) = if ti.active { (ButtonKind::Danger, Icon::Close) } else { (ButtonKind::Secondary, Icon::Dot) };
     if button(ui, hash_id("record"), Rect::new(bx, by, b1, 32.0), record, kind, Some(icon)) {
@@ -684,18 +692,24 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     );
     bx += b1 + 8.0;
     let kind = if ti.active || working { ButtonKind::Ghost } else { ButtonKind::Secondary };
-    if button(ctx.ui, hash_id("record-send"), Rect::new(bx, by, b2, 32.0), send, kind, Some(Icon::Copy))
-        && !working
-        && !host::copy_trace(ctx.host)
-    {
-        ctx.state.record_note = if ti.active { "Stop the recording first." } else { "There is no recording yet." };
-        ctx.state.record_note_at = ctx.ui.time;
+    if button(ctx.ui, hash_id("record-send"), Rect::new(bx, by, b2, 32.0), send, kind, Some(Icon::Copy)) && !working {
+        let names = ctx.state.copy_names;
+        if host::copy_trace(ctx.host, names) {
+            ctx.state.copied_names = names;
+        } else {
+            ctx.state.record_note = if ti.active { "Stop the recording first." } else { "There is no recording yet." };
+            ctx.state.record_note_at = ctx.ui.time;
+        }
     }
     ctx.ui.tooltip(
         hash_id("record-send-tip"),
         &Rect::new(bx, by, b2, 32.0),
-        "Makes a small copy of your last recording: names become Player1, Player2 and so on, and the chat is left out."
-            .to_string(),
+        if ctx.state.copy_names {
+            "Makes a small copy of your last recording, with the players' names. The chat is left out."
+        } else {
+            "Makes a small copy of your last recording: names become Player1, Player2 and so on, and the chat is left out."
+        }
+        .to_string(),
     );
     bx += b2 + 8.0;
     let at = Rect::new(bx, by + 1.0, 30.0, 30.0);
@@ -706,6 +720,27 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         }
         let _ = std::fs::create_dir_all(&dir);
         host::open_folder(ctx.host, &dir.to_string_lossy());
+    }
+    // What the copy holds, for the next one that is made.
+    let (names, ui) = (ctx.state.copy_names, &mut *ctx.ui);
+    let (id, ty_) = (hash_id("record-names"), c.y + above + 2.0);
+    divider(ui, c.x + 20.0, c.r() - 20.0, ty_ - 2.0);
+    let what = "Player names in the copy";
+    let ww = txt(ui, ty::SMALL, c.x + 66.0, ty_ + 9.0, what, if names { t.text } else { t.text_muted });
+    let says = if names { "Everybody who gets the copy can read them." } else { "Off: everybody is a number in it." };
+    let sx = c.x + 66.0 + ww + 14.0;
+    txta(
+        ui,
+        ty::CAPTION,
+        sx,
+        ty_ + 10.0,
+        says,
+        if names { t.sev_notice } else { t.text_faint },
+        Align::Left,
+        c.r() - 20.0 - sx,
+    );
+    if toggle(ui, id, Rect::new(c.x + 20.0, ty_ + 6.0, 38.0, 22.0), names) {
+        ctx.state.copy_names = !names;
     }
     h + 14.0
 }

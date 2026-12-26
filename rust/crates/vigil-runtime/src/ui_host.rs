@@ -61,8 +61,8 @@ pub trait Host {
     fn player_face(&mut self, key: &[u8]) -> Option<FaceTexture>;
     fn trace_info(&self) -> TraceInfo;
     fn set_trace_recording(&mut self, on: bool) -> bool;
-    /// Begins a copy of the last recording to give away.
-    fn copy_trace(&mut self) -> bool;
+    /// Begins a copy of the last recording to give away, with the players' names or without.
+    fn copy_trace(&mut self, names: bool) -> bool;
 }
 
 /// What the interface's callbacks reach (`RustUi::Impl::answer` and `perform`).
@@ -340,7 +340,7 @@ pub fn perform(h: &mut dyn Host, kind: u32, arg: &[u8], number: f64) -> i32 {
             }
             1
         }
-        15 => i32::from(h.copy_trace()),
+        15 => i32::from(h.copy_trace(number != 0.0)),
         20 => {
             h.services().request_skin_lookup(arg);
             1
