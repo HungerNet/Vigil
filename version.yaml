@@ -1,10 +1,21 @@
 run: true
 version: '1.0-alpha.1'
 description: |
-  **Vigil Mod can replace its own file**
-  - Settings → Data → "Replace the file in mods, too": once a new version has worked for a whole game, it takes the place of the file in your folder `mods` when the game closes, with the version in its name. So your launcher shows the right one
-  - It is off until you switch it on. Leave it off in a modpack: some launchers put the old file back, or call the new one damaged
-  - A file that you gave a name of your own keeps that name. A link to a file is left alone
+  **The first alpha of Vigil 1.0.** It is ready for more people to try, and mistakes are still to be expected: look at the evidence before you accuse anybody
+
+  **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it. 1.0-dev.67 and later do
+
+  **AutoMace is noticed in short matches too**
+  - Vigil now remembers how somebody uses the mace, the spear and the pearl from one match to the next. Before, it began anew with each match, and in duels it never saw enough
+  - New sign: the mace is in the hand for exactly as long every time. How short that is still does not count
+  - Your own hits are judged correctly on servers that do not tell your ping
+
+  **The menu outside of a world**
+  - Behind Vigil's menu there is the game's blurred background now, not black (in 1.8.9 the menu that you came from)
+
+  **Still open**
+  - Vigil Inject for Linux and macOS was tried on GitHub's computers only
+  - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
   - **Vigil Inject** for Windows: `Vigil-1.0-alpha.1.exe`

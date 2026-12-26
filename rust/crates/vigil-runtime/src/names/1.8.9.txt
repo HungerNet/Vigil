@@ -75,6 +75,7 @@ net/minecraft/client/gui/GuiNewChat avt net/minecraft/class_357
   printChatMessage (Lnet/minecraft/util/IChatComponent;)V a func_146227_a method_6690
 net/minecraft/client/gui/GuiOptions axn net/minecraft/class_383
 net/minecraft/client/gui/GuiScreen axu net/minecraft/class_388
+  drawScreen (IIF)V a func_73863_a method_1025
   handleKeyboardInput ()V l func_146282_l method_6755
   handleMouseInput ()V k func_146274_d method_1035
   initGui ()V b func_73866_w_ method_1044
@@ -83,7 +84,9 @@ net/minecraft/client/gui/GuiScreen axu net/minecraft/class_388
   onGuiClosed ()V m func_146281_b method_1030
   sendChatMessage (Ljava/lang/String;)V f func_175275_f method_9587
   sendChatMessage (Ljava/lang/String;Z)V b func_175281_b method_9583
+  setWorldAndResolution (Lnet/minecraft/client/Minecraft;II)V a func_146280_a method_1028
 net/minecraft/client/gui/GuiSlot awi net/minecraft/class_390
+  drawScreen (IIF)V a func_148128_a method_1053
   handleMouseInput ()V p func_178039_p method_9529
 net/minecraft/client/gui/GuiTextField avw net/minecraft/class_367
   getText ()Ljava/lang/String; b func_146179_b method_924

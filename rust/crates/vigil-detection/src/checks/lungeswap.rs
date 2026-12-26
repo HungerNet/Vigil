@@ -53,6 +53,10 @@ impl CheckImpl for LungeSwap {
     fn supports_tick_sampling(&self) -> bool {
         false
     }
+    fn remembers(&self, s: &mut dyn Any) -> bool {
+        state::<LungeState>(s).spear = None;
+        true
+    }
     fn requirements(&self) -> Vec<&'static str> {
         vec!["Held items"]
     }

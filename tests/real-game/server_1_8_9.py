@@ -111,6 +111,10 @@ class Server:
             if self.joined.is_set():
                 return self.gone.set()
 
+    def leave(self) -> None:
+        """The server ends the connection; the game has no world any more."""
+        self.client.shutdown(socket.SHUT_RDWR)
+
     def _need(self, n: int) -> None:
         while len(self.buffer) < n:
             got = self.client.recv(65536)

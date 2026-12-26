@@ -1,5 +1,6 @@
-//! Software that hits with a mace: the view jumps onto the target right before the blow, or the mace follows the axe within the same tick. How
-//! long the mace is in the hand says nothing: to take it only for the hit is a good way to fight by hand. Only from 1.21.11 on: 1.8.9 has no mace.
+//! Software that hits with a mace: the view jumps onto the target right before the blow, or the mace follows the axe within the same tick, or
+//! the mace is in the hand for equally long every time. How short that is says nothing: to take it only for the hit is a good way to fight by hand.
+//! Only from 1.21.11 on: 1.8.9 has no mace.
 
 use super::latency::chance_of;
 use super::prelude::*;
@@ -12,6 +13,10 @@ const REMEMBERED: usize = 6;
 /// every other tick and after the hit.
 const BEFORE: Tick = 4;
 const AFTER: Tick = 3;
+/// On a server that does not tell one's own ping it is not known how late the news of one's own hits come. Then the view is looked at from so many
+/// ticks before the mace was taken, if that was not longer ago than the second (ticks).
+const BEFORE_MACE: Tick = 3;
+const MACE_WAS_TAKEN: Tick = 12;
 /// Closer than this (blocks) a small step changes the angle by as much as a turn does.
 const TOO_NEAR: f64 = 2.0;
 /// Such a jump ends on the target, or this close beside it (degrees).
@@ -32,6 +37,25 @@ const AT_ONCE: Tick = 1;
 /// So often a person hits with the mace right after the axe, at the most, and so unlikely it must be that all of theirs were by hand.
 const AT_ONCE_BY_HAND: f64 = 0.15;
 const NOT_BY_HAND: f64 = 5e-3;
+/// So many times that the mace was in the hand are remembered, and so many of them the next word needs anew.
+const TIMES: usize = 24;
+const ANEW: usize = 2;
+/// Somebody who keeps the mace for longer than the first (ticks) fights with it; for longer than the second it is there by hand, however evenly.
+const KEPT: Tick = 20;
+const EVEN: i32 = 4;
+/// How unlikely it must be that a hand was so even. (By hand, with every trick: 11 of 54 alike. The same person with Vape v4: 65 of 73, and 86 of
+/// 90 in their own hand.)
+const EVEN_BY_CHANCE: f64 = 3e-3;
+
+/// How often a quick hand that aims at so many ticks gets exactly them, at the most: the fewer, the less a tick shows of how uneven it is.
+fn alike_by_hand(ticks: i32) -> f64 {
+    match ticks {
+        ..=1 => 0.8,
+        2 => 0.7,
+        3 => 0.55,
+        _ => 0.45,
+    }
+}
 
 #[derive(Default)]
 struct MaceState {
@@ -39,14 +63,22 @@ struct MaceState {
     jumps: VecDeque<bool>,
     /// How long after the axe took the shield down the mace hit (ticks).
     after_axe: VecDeque<Tick>,
+    /// Since when the mace is in the hand, and whether the hand swung with it.
+    mace: Option<(Tick, bool)>,
+    /// How long it was there, the last times (ticks).
+    times: VecDeque<i32>,
+    /// How many of them were there since the last word about them.
+    anew: usize,
 }
 
 #[derive(Debug, Default)]
 struct AutoMace {
     i_jump: i32,
     i_stun: i32,
+    i_even: i32,
     jump: ParamId,
     share: ParamId,
+    even: ParamId,
 }
 
 pub fn make() -> Check {
@@ -55,10 +87,10 @@ pub fn make() -> Check {
         "AutoMace",
         CheckCategory::Combat,
         "The view snaps onto whoever the mace hits",
-        "A mace hits hardest after a long fall, and for that everything has to be right in one moment. Software turns the view onto the target in one jump when it is in reach. Vigil looks at the last moments before each such hit: whoever falls onto somebody by hand has them in view on the way down and follows them in small steps. How long the mace is in the hand does not count: to take it only for the hit is a good way to fight.",
+        "A mace hits hardest after a long fall, and for that everything has to be right in one moment. Software turns the view onto the target in one jump when it is in reach. Vigil looks at the last moments before each such hit: whoever falls onto somebody by hand has them in view on the way down and follows them in small steps. How short the mace is in the hand does not count: to take it only for the hit is a good way to fight. But a hand never needs exactly as long every time.",
     );
     b.def_alert = 75.0;
-    b.def_half_life = 120.0;
+    b.def_half_life = 240.0;
     b.def_min_evidence = 3;
     Check::new(b, Box::new(AutoMace::default()))
 }
@@ -79,6 +111,16 @@ fn beside(eye: &Vec3, yaw: f32, pitch: f32, b: &BoxAabb) -> f64 {
         best = best.max((to.x * view.x + to.y * view.y + to.z * view.z) / away);
     }
     best.clamp(-1.0, 1.0).acos().to_degrees()
+}
+
+/// How long before the news of a hit to begin looking, where nobody knows how late they come: a little before the mace of that hit was taken.
+fn since_the_mace(attacker: &PlayerTrack, hit: Tick) -> Tick {
+    let has = |ago: Tick| attacker.exactly_at(hit - ago).is_some_and(|k| attacker.back(k).held_item == MACE);
+    let Some(last) = (0..=MACE_WAS_TAKEN).find(|&ago| has(ago)) else { return BEFORE };
+    match (last..=MACE_WAS_TAKEN).find(|&ago| !has(ago)) {
+        Some(without) => BEFORE.max(without - 1 + BEFORE_MACE),
+        None => BEFORE,
+    }
 }
 
 /// By how much (degrees) the largest single turn before the hit brought the view closer to the victim, if it ended on them. None when not
@@ -156,6 +198,10 @@ impl CheckImpl for AutoMace {
     fn supports_tick_sampling(&self) -> bool {
         false
     }
+    fn remembers(&self, s: &mut dyn Any) -> bool {
+        state::<MaceState>(s).mace = None;
+        true
+    }
     fn requirements(&self) -> Vec<&'static str> {
         vec!["Held items", "Hurt animations"]
     }
@@ -172,6 +218,12 @@ impl CheckImpl for AutoMace {
             "Mace right after the axe",
             "Again and again an axe took somebody's shield down, and the mace hit within the same moment.",
             2.2,
+        );
+        self.i_even = r.indicator(
+            "even",
+            "Mace always for equally long",
+            "The mace is taken, hits and is put away after exactly the same few ticks, again and again.",
+            2.4,
         );
         self.jump = r.float(
             "minJump",
@@ -191,6 +243,14 @@ impl CheckImpl for AutoMace {
             "Detection",
             true,
         );
+        self.even = r.float(
+            "minEven",
+            "Equal times",
+            8.0,
+            range(8.0, 20.0, 1.0, 0, "times"),
+            "At how many of the last 24 times the mace must have been in the hand for exactly as long.",
+        );
+        r.preset(self.even, 12.0, 8.0, 8.0);
     }
 
     fn on_combat(
@@ -206,7 +266,9 @@ impl CheckImpl for AutoMace {
         }
         // (Of one's own hits the server tells as much later as the connection takes.)
         let later = if attacker.cur().is_local { Tick::from(attacker.cur().ping_ms.clamp(0, 500) / 50) } else { 0 };
-        let Some(jump) = jump_onto(attacker, victim, ev.tick, BEFORE + later) else { return };
+        let unknown = attacker.cur().is_local && attacker.cur().ping_ms < 0;
+        let before = if unknown { since_the_mace(attacker, ev.tick) } else { BEFORE + later };
+        let Some(jump) = jump_onto(attacker, victim, ev.tick, before) else { return };
         let wanted = ctx.config().value(self.jump);
         if ctx.debug_enabled() {
             ctx.debug(
@@ -249,11 +311,79 @@ impl CheckImpl for AutoMace {
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+        self.on_times(ctx, t, s);
         self.on_shields(ctx, t, s);
     }
 }
 
 impl AutoMace {
+    /// As LungeSwap does with a spear.
+    fn on_times(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+        let st = state::<MaceState>(s);
+        let now = ctx.tick();
+        if !t.has(1) || t.tick_at(1) != now - 1 {
+            st.mace = None;
+            return;
+        }
+        let (was, is, swings) = (t.back(1).held_item, t.cur().held_item, t.cur().swing_in_progress);
+        // (One's own swing is seen the tick after.)
+        if let Some((_, swung)) = &mut st.mace {
+            *swung |= swings;
+        }
+        if was == is {
+            return;
+        }
+        if is == MACE {
+            st.mace = Some((now, swings));
+            return;
+        }
+        let Some((since, swung)) = st.mace.take() else { return };
+        if !swung || now - since > KEPT {
+            return;
+        }
+        let lasted = (now - since) as i32;
+        st.times.push_back(lasted);
+        st.anew += 1;
+        while st.times.len() > TIMES {
+            st.times.pop_front();
+        }
+        let (such, all) = (st.times.iter().filter(|n| **n == lasted).count() as i32, st.times.len() as i32);
+        let wanted = ctx.config().value(self.even);
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!(
+                    "a mace in the hand for %d ticks; so at %d of the last %d (limit %.0f)",
+                    lasted,
+                    such,
+                    all,
+                    wanted
+                ),
+            );
+        }
+        let likely = chance_of(such, all, alike_by_hand(lasted));
+        if lasted > EVEN || st.anew < ANEW || f64::from(such) < wanted || likely > EVEN_BY_CHANCE {
+            return;
+        }
+        st.anew = 0;
+        ctx.emit(
+            t,
+            self.i_even,
+            if likely <= EVEN_BY_CHANCE / 10.0 { 1.0 } else { 0.6 },
+            fmt!("Mace in the hand for exactly %d ms, again and again", lasted * 50),
+            fmt!(
+                "At %d of the last %d times the mace was in the hand for exactly as long. A quick hand is quick, but never equally quick every time.",
+                such,
+                all
+            ),
+            vec![
+                V::plain("Time in the hand", f64::from(lasted) * 50.0, "ms"),
+                V::limited("Hits like this", f64::from(such), "", f64::from(all)),
+            ],
+            none(),
+        );
+    }
+
     fn on_shields(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         // (Everything around that tick has to be seen.)
         let down = ctx.tick() - PROTECTED - 2;

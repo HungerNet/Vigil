@@ -187,6 +187,7 @@ words, never as a setting to copy.
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
 | AutoMace | Fights of a real player, with everything on | Alert | 22 | 8 | 900 |  |
+| AutoMace | 21 short duels, one after the other, two to nine blows each, seen by the same player's own Vigil | Alert | 52 | 11 | 2820 | From 1.0-alpha.1 on, which remembers a player from match to match; before, nothing was said. The mace was in the hand for exactly three ticks at 86 of 90 blows. Nothing was said of the 227 others. |
 | AutoMace | Slams and Wind Burst in a row, with lunges in between | Alert | 5 | 1 | 50 |  |
 | AutoMace | Against a raised shield, blow after blow | Evidence | 2 | 0 | 34 | A longer fight alerts. |
 | AutoMace | The axe on the shield, then the mace, a few times | Evidence | 1 | 0 | 25 |  |

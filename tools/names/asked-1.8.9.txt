@@ -73,6 +73,7 @@ displayGuiScreen (Lnet/minecraft/client/gui/GuiScreen;)V
 displayHeight I
 displayWidth I
 drawOutlinedBoundingBox (Lnet/minecraft/util/AxisAlignedBB;IIII)V
+drawScreen (IIF)V
 entityId I
 formatPlayerName (Lnet/minecraft/scoreboard/Team;Ljava/lang/String;)Ljava/lang/String;
 fromString (Ljava/lang/String;)Ljava/util/UUID;
@@ -221,6 +222,7 @@ serverIP Ljava/lang/String;
 serverPosX I
 serverPosY I
 serverPosZ I
+setWorldAndResolution (Lnet/minecraft/client/Minecraft;II)V
 size ()I
 slotNumber I
 swingProgressInt I

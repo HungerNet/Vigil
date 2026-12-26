@@ -1463,9 +1463,13 @@ mod tests {
         has(&classes, &["bfr", "VigilHitboxInstaller", "java/lang/Runnable"]);
         has(&methods, &["copyRenderGlobalFields (Lbfr;Lbfr;)V", "run ()V"]);
 
-        let (classes, uses, _) = parts(&in_their_names(&vanilla, VIGIL_MENU_SCREEN).unwrap());
-        assert_eq!(classes, ["VigilMenuScreen", "axu"].map(String::from).into());
-        assert_eq!(uses, ["axu.<init> ()V".to_owned()].into());
+        let (classes, uses, methods) = parts(&in_their_names(&vanilla, VIGIL_MENU_SCREEN).unwrap());
+        assert_eq!(classes, ["VigilMenuScreen", "axu", "ave", "java/lang/RuntimeException"].map(String::from).into());
+        has(&uses, &["axu.<init> ()V", "axu.a (IIF)V", "axu.a (Lave;II)V"]);
+        has(&methods, &["a (IIF)V", "a (Lave;II)V"]);
+        assert!(uses.iter().chain(&methods).all(|t| !t.contains("net/minecraft")), "{uses:?} {methods:?}");
+        let (_, _, methods) = parts(&in_their_names(&forge, VIGIL_MENU_SCREEN).unwrap());
+        has(&methods, &["func_73863_a (IIF)V", "func_146280_a (Lnet/minecraft/client/Minecraft;II)V"]);
 
         // Where Vigil has no hook: each of them overrides methods, some of a class further up.
         for (class, (v, f)) in [
@@ -1528,7 +1532,8 @@ mod tests {
         ] {
             let names = Names::of(naming);
             let (classes, uses, methods) = parts(&in_their_names(&names, VIGIL_MODERN_SCREEN).unwrap());
-            assert_eq!(classes, ["VigilModernScreen", screen, component].map(String::from).into());
+            let minecraft = names.class("net/minecraft/client/Minecraft");
+            assert_eq!(classes, ["VigilModernScreen", screen, component, minecraft].map(String::from).into());
             let text = names.class("net/minecraft/network/chat/MutableComponent");
             has(&uses, &[&format!("{component}.{literal} (Ljava/lang/String;)L{text};")]);
             has(&uses, &[&format!("{screen}.<init> (L{component};)V")]);
@@ -1563,12 +1568,9 @@ mod tests {
         }
 
         // Nothing of the game in them, or already in its names.
-        for (names, class) in [
-            (&vanilla, VIGIL_CLIENT_PUMP),
-            (&vanilla, VIGIL_SHUTDOWN),
-            (&forge, VIGIL_MENU_SCREEN),
-            (&forge, VIGIL_HITBOX_INSTALLER),
-        ] {
+        for (names, class) in
+            [(&vanilla, VIGIL_CLIENT_PUMP), (&vanilla, VIGIL_SHUTDOWN), (&forge, VIGIL_HITBOX_INSTALLER)]
+        {
             assert!(in_their_names(names, class).is_none());
         }
         // Damaged ones are left to Java.

@@ -92,8 +92,39 @@ impl Tracked {
     }
 }
 
-fn fresh_states(t: &mut Tracked, checks: &[Check]) {
+/// With the numbers of their checks.
+type States = Vec<(usize, Box<dyn Any + Send + Sync>)>;
+/// Of so many players who left something is remembered.
+const LEFT: usize = 128;
+
+/// What the checks know of a player who comes: of a new one nothing.
+fn fresh_states(t: &mut Tracked, checks: &[Check], uuid: &Text, left: &mut VecDeque<(Text, States)>) {
     t.states = checks.iter().map(|c| c.imp.create_state()).collect();
+    if let Some(at) = left.iter().rposition(|l| !uuid.is_empty() && l.0 == *uuid)
+        && let Some((_, known)) = left.remove(at)
+    {
+        for (check, state) in known {
+            t.states[check] = state;
+        }
+    }
+}
+
+/// What remains of a player who goes ([`CheckImpl::remembers`](crate::check::CheckImpl::remembers)).
+fn leaves(t: &mut Tracked, checks: &[Check], left: &mut VecDeque<(Text, States)>) {
+    if t.track.is_empty() || t.track.cur().uuid.is_empty() {
+        return;
+    }
+    let states = std::mem::take(&mut t.states).into_iter().enumerate();
+    let known: States = states.filter_map(|(i, mut s)| checks[i].imp.remembers(s.as_mut()).then_some((i, s))).collect();
+    if known.is_empty() {
+        return;
+    }
+    let uuid = t.track.cur().uuid.clone();
+    left.retain(|l| l.0 != uuid);
+    left.push_back((uuid, known));
+    if left.len() > LEFT {
+        left.pop_front();
+    }
 }
 
 #[derive(Debug, Default)]
@@ -130,6 +161,8 @@ pub struct Engine {
     alerts: VecDeque<Alert>,
     debug_log: Fifo<DebugLine>,
     recent_combat: Vec<CombatEvent>,
+    /// What some checks still know of players who are not there any more, by their UUID; the one who left last is the last.
+    left: VecDeque<(Text, States)>,
     filtered: Vec<FilteredEntity>,
     stats: EngineStats,
     tick: Tick,
@@ -213,6 +246,7 @@ impl Engine {
             alerts: VecDeque::new(),
             debug_log: Fifo::new(),
             recent_combat: Vec::new(),
+            left: VecDeque::new(),
             filtered: Vec::new(),
             stats: EngineStats::default(),
             tick: 0,
@@ -490,6 +524,9 @@ impl Engine {
 
     /// Entity ids become invalid; the session continues.
     pub fn on_world_changed(&mut self) {
+        for id in self.tracked.keys() {
+            leaves(self.tracked.get_mut(&id).expect("tracked"), &self.checks, &mut self.left);
+        }
         self.tracked.clear();
         self.combat.reset();
         self.recent_combat.clear();
@@ -522,6 +559,7 @@ impl Engine {
         self.flush_history();
         self.session.reset(now_ms, self.checks.len(), self.clock.now_ms());
         self.tracked.clear();
+        self.left.clear();
         self.combat.reset();
         self.alerts.clear();
         self.debug_log.clear();

@@ -1,3 +1,4 @@
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -18,8 +19,32 @@ public final class VigilOldInputScreen extends GuiScreen {
     private static final int CTRL = 2;
     private static final int COMMAND = 8;
 
+    // As VigilMenuScreen has it.
+    private GuiScreen behind = Minecraft.getMinecraft().currentScreen;
+    private boolean open;
+
     public VigilOldInputScreen() {
         super();
+    }
+
+    @Override
+    public void setWorldAndResolution(Minecraft game, int width, int height) {
+        super.setWorldAndResolution(game, width, height);
+        if (open && behind != null && game.theWorld == null) {
+            behind.setWorldAndResolution(game, width, height); // the window has another size now
+        }
+        open = true;
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (behind != null && Minecraft.getMinecraft().theWorld == null) {
+            try {
+                behind.drawScreen(-1, -1, partialTicks);
+            } catch (RuntimeException e) {
+                behind = null; // it may rely on being the open one
+            }
+        }
     }
 
     @Override

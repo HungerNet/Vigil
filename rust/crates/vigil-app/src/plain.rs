@@ -44,6 +44,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("throwpot", "unseen") => "Throws potions before they are seen",
         ("shieldbreaker", "swap") => "Breaks shields as evenly as a machine",
         ("automace", "jump") => "Aim jumps to a player as the mace hits",
+        ("automace", "even") => "Uses the mace as evenly as a machine",
         ("automace", "stun") => "Hits with the mace right after the axe",
         ("fly", "hover") => "Stays in the air without falling",
         ("fly", "water") => "Walks on water",
@@ -83,7 +84,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(all.len(), 56);
+        assert_eq!(all.len(), 57);
         assert_eq!(what("reach", "none"), None);
     }
 }

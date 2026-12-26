@@ -1,6 +1,6 @@
 //! One tick of the game: who is in it, what may be judged in it, and the checks that judge it.
 
-use super::{Engine, FilteredEntity, GlobalParams, Tracked, fresh_states};
+use super::{Engine, FilteredEntity, GlobalParams, Tracked, fresh_states, leaves};
 use crate::body::{self, MACE, WIND_CHARGE};
 use crate::check::{Action, Check, Ctx};
 use crate::combat::{CombatEvent, CombatSettings};
@@ -340,12 +340,12 @@ impl Engine {
             let checks = &self.checks;
             let t = self.tracked.entry_or_insert_with(pf.entity_id, Tracked::default);
             if t.states.is_empty() {
-                fresh_states(t, checks);
+                fresh_states(t, checks, &pf.uuid, &mut self.left);
             }
             // Entity id reuse with a different identity → start fresh.
             if !t.track.is_empty() && !pf.uuid.is_empty() && t.track.cur().uuid != pf.uuid {
                 *t = Tracked::default();
-                fresh_states(t, checks);
+                fresh_states(t, checks, &pf.uuid, &mut self.left);
             }
             if t.track.is_empty() {
                 t.first_pos = pos(pf);
@@ -386,6 +386,7 @@ impl Engine {
                         self.session.bump();
                     }
                 }
+                leaves(self.tracked.get_mut(&id).expect("tracked"), &self.checks, &mut self.left);
                 self.tracked.remove(&id);
             }
         }

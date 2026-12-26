@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "ci"), str(Path(__file__).resolve().parent)]
+import look  # noqa: E402
 import make_mod  # noqa: E402
 import play  # noqa: E402
 import sign_update  # noqa: E402
@@ -71,7 +72,7 @@ def main() -> int:
     data.mkdir()
 
     def wants(replaced: bool) -> None:
-        settings = {"ui.onboarded": True, "mod.replacesFile": replaced}
+        settings = {"ui.onboarded": True, "mod.replacesFile": replaced, "ui.menuKey": play.MENU_KEY}
         (data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
 
     def put(folder: str, content: bytes, of: str) -> None:
@@ -123,6 +124,16 @@ def main() -> int:
     c, listed = game(version)
     check(listed.startswith(f"{version} | "), f"the list of mods names it ({listed[:60]}…)")
     check(said("next") == f"{version} 1", "while it runs its start is counted")
+    # (No world was open yet: play.py cannot see this.)
+    shown = work / "menu.png"
+    play.windows.key(c.window(), play.MENU_KEY)
+    time.sleep(3)
+    opened = c.ask("screen", "screen")
+    play.windows.picture(c.window(), shown)
+    bright = look.beside_the_menu(shown)
+    check("Vigil" in opened and bright > 12, f"its menu opens over the main menu, and what is behind it is not black ({opened}, {bright})")
+    play.windows.key(c.window(), 0x1B)
+    time.sleep(1)
     closes(c, "stop")
     check(said("next") is None and said("next", "worked") == version, "the game was closed: it did well")
     time.sleep(3)

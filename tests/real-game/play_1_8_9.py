@@ -31,6 +31,7 @@ elif sys.platform == "darwin":
     import mac as windows
 else:
     import linux as windows
+import look
 from get import ASSETS, MANIFEST, fetch, maven_path, may_run, read, runtime
 from scenes_1_8_9 import SCENES
 from server_1_8_9 import GRAVITY, Player, Server
@@ -501,6 +502,17 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     time.sleep(8)
     windows.picture(window, t.work / "copy.png")
     copied(t)
+    # Without a world there is only what Vigil draws again: the screen that was open.
+    windows.key(window, 0x1B)
+    time.sleep(1)
+    server.leave()
+    time.sleep(3)
+    windows.picture(window, t.work / "no-world.png")
+    windows.key(window, MENU_KEY)
+    time.sleep(3)
+    windows.picture(window, t.work / "menu-no-world.png")
+    bright = look.beside_the_menu(t.work / "menu-no-world.png")
+    t.check(bright > 12, f"without a world, what is behind the menu is not black ({bright})")
     closes(t, args, game, window)
     t.check("Vigil stopped" in t.log("vigil.log"), "Vigil stops with the game")
 

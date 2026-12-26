@@ -1,3 +1,4 @@
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -23,10 +24,16 @@ public final class VigilInputScreen extends Screen {
     // As VigilModernScreen's.
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (Minecraft.getInstance().level == null) {
+            super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        }
     }
 
     @Override
     public void extractBackground(GuiGraphics graphics) {
+        if (Minecraft.getInstance().level == null) {
+            super.extractBackground(graphics);
+        }
     }
 
     @Override
