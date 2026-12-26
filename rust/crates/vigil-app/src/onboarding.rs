@@ -666,7 +666,7 @@ struct Extra {
     text: &'static str,
 }
 
-const EXTRA: [Extra; 5] = [
+const EXTRA: [Extra; 6] = [
     Extra {
         icon: Icon::Chat,
         keys: &["utilities.autoWho"],
@@ -696,6 +696,13 @@ const EXTRA: [Extra; 5] = [
         keys: &["general.compatibility"],
         name: "What Vigil works with",
         text: "Gets the newest list from GitHub, once a day. It sends nothing about you.",
+    },
+    // Only the mod has it.
+    Extra {
+        icon: Icon::Bell,
+        keys: &["mod.looksForUpdates"],
+        name: "New versions",
+        text: "Tells you when there is a newer Vigil. It asks GitHub, and sends nothing about you.",
     },
 ];
 

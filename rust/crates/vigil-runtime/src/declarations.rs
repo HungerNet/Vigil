@@ -16,7 +16,7 @@ use vigil_detection::rules::Game;
 use vigil_formats::config::{ParamType, Schema};
 use vigil_formats::json::format_g;
 
-const VK_RSHIFT: i32 = 0xA1;
+pub const VK_RSHIFT: i32 = 0xA1;
 
 pub(crate) fn range(min: f64, max: f64, step: f64, decimals: i32, unit: &'static str) -> SettingRange {
     SettingRange { min, max, step, decimals, unit }
@@ -417,6 +417,29 @@ pub fn register_trial_setting(s: &mut Settings) {
          evidence. On: they alert and highlight as well; expect more false alarms.",
     );
     grp(s, i, "Alerts", false);
+}
+
+/// The mod's own: `start::waits_for_key` reads it before anything else of Vigil runs.
+pub const WAITS: &str = "mod.waitsForKey";
+
+/// Only for the Vigil mod, which starts with the game. (Vigil.exe asks before it connects.)
+pub fn register_mod_settings(s: &mut Settings) {
+    let i = s.add_bool(
+        WAITS,
+        "Wait for the key that opens Vigil",
+        false,
+        "Vigil leaves the game untouched until you press that key, for when other programs have to be in the game first. Its button in your \
+         list of mods starts it as well. This counts from the next start of the game.",
+    );
+    grp(s, i, "Start", false);
+    let i = s.add_bool(
+        "mod.looksForUpdates",
+        "Tell me about new versions",
+        true,
+        "Every few hours of play, asks GitHub for the newest version of Vigil. Settings \u{203a} About has its download page. Nothing about you is \
+         sent, and nothing is installed.",
+    );
+    grp(s, i, "Online", false);
 }
 
 /// Only in a version whose servers fight in either way; in 1.8.9 there is one.

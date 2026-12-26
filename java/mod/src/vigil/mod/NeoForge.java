@@ -11,6 +11,6 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public final class NeoForge {
     public NeoForge(ModContainer container) {
         Library.load();
-        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, before) -> (Screen) Config.screen(before));
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, before) -> (Screen) Config.screen(before, false));
     }
 }

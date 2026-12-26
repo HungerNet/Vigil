@@ -142,7 +142,7 @@ def shape(dll: Path) -> list[str]:
             wrong.append(what)
 
     exports = pe.exports()
-    check("exports", sorted(exports) == ["DllMain", "Java_vigil_mod_Config_make"], ", ".join(exports[:6]) or "none")
+    check("exports", sorted(exports) == ["DllMain", *(f"Java_vigil_mod_Config_{name}" for name in ("make", "start", "waits"))], ", ".join(exports[:6]) or "none")
     check("TLS callbacks", pe.tls_callbacks() == 0, pe.tls_callbacks())
     new = sorted(pe.imports() - LIBRARIES)
     check("libraries Vigil did not use before", not new, ", ".join(new) or "none")

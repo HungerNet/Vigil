@@ -10,6 +10,7 @@
 //! | [`profile`] | `vigil-profile` 1 (saved profiles) | `src/detection/snapshot.*` |
 //! | [`config`] | `vigil-engine-schema` 1, `vigil-engine-config` 1 | `src/detection/config.*` |
 //! | [`catalog`] | check and indicator ids in index order | `CheckCatalog` |
+//! | [`version`] | the names of versions, and the one in a release's `SHA256SUMS` | none |
 //! | [`share`], [`zip`] | a recording to give away: without names and chat, in a zip file | none |
 //!
 //! Every reader *normalizes* exactly like its C++ counterpart (defaults, clamps, bounds, unknown
@@ -34,6 +35,7 @@ pub mod outcome;
 pub mod profile;
 pub mod share;
 pub mod trace;
+pub mod version;
 pub mod zip;
 
 use json::Text;

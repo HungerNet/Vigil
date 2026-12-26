@@ -79,6 +79,9 @@ fn run() {
     if !entries::start(&own, HOOKS) {
         return failed(COULD_NOT_START);
     }
+    if by_mod {
+        crate::wait::for_the_player();
+    }
     if let Err(failure) = entries::attach(true) {
         return failed(message(failure));
     }

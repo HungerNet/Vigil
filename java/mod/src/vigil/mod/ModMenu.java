@@ -13,7 +13,7 @@ public final class ModMenu implements ModMenuApi {
         return (ConfigScreenFactory<?>) Proxy.newProxyInstance(factory.getClassLoader(), new Class<?>[] {factory}, (self, method, given) -> {
             switch (method.getName()) {
                 case "create":
-                    return Config.screen(given[0]);
+                    return Config.screen(given[0], true);
                 case "equals":
                     return self == given[0];
                 case "hashCode":

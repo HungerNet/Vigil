@@ -35,8 +35,8 @@ use super::world_render::{is_render_global_hook_installed, render_suspect_highli
 use crate::combat_rules::{self, CombatRules, Wanted};
 use crate::copy_to_send::{self, CopyToSend};
 use crate::declarations::{
-    register_combat_setting, register_engine_settings, register_interface_settings, register_recorder_setting,
-    register_runtime_settings, register_trial_setting,
+    register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
+    register_recorder_setting, register_runtime_settings, register_trial_setting,
 };
 use crate::env::{Env, Platform};
 use crate::game::failure;
@@ -401,6 +401,7 @@ impl Core {
             combat: self.combat.rules(),
         });
         crate::compatibility::allow(self.on("general.compatibility") && self.on("ui.onboarded"));
+        crate::new_version::allow(self.on("mod.looksForUpdates") && self.on("ui.onboarded"));
         if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
             self.host.set_config(&config);
             *self.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = self.identity_config();
@@ -904,6 +905,9 @@ impl Runtime {
             register_recorder_setting(&mut c.settings);
         }
         register_interface_settings(&mut c.settings);
+        if crate::names::place().by_mod {
+            register_mod_settings(&mut c.settings);
+        }
         let s = &mut c.settings;
         s.set_path(&c.data_dir.join("config.json"));
         if !s.load() {
@@ -988,6 +992,9 @@ impl Runtime {
         app!(self, start());
         if !vigil_jni::record::replaying() {
             crate::compatibility::start(&self.core.data_dir);
+            if self.core.settings.find("mod.looksForUpdates").is_some() {
+                crate::new_version::start(&self.core.data_dir);
+            }
         }
         self.initialized = true;
     }
@@ -1089,6 +1096,14 @@ impl Runtime {
             c.utilities.on_spawns(caller, &spawns, now);
             c.announce_match(env, mc);
             c.record_matches(now);
+            // (Only the mod looks for one. A tape would not know why this is said.)
+            if !vigil_jni::record::active()
+                && let Some(newer) = crate::new_version::to_tell()
+            {
+                let line =
+                    format!("\u{a7}fVigil {newer} is out. \u{a7}7Settings \u{203a} About has its download page.");
+                print_chat(env, mc, &cat(&[&chat_prefix(), line.as_bytes()]));
+            }
         }
         {
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);

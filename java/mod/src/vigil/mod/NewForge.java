@@ -15,7 +15,7 @@ final class NewForge {
 
     static void addButton() {
         try {
-            BiFunction<Object, Object, Object> screen = (game, before) -> Config.screen(before);
+            BiFunction<Object, Object, Object> screen = (game, before) -> Config.screen(before, false);
             Optional<?> vigil = mod("vigil");
             ((ModContainer) vigil.get()).registerExtensionPoint(ConfigScreenFactory.class, () -> new ConfigScreenFactory(screen));
         } catch (Throwable problem) {

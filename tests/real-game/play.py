@@ -264,6 +264,24 @@ class Play:
             time.sleep(1)
             quick = quick + 1 if int(self.one.ask("fps", "fps").split()[1]) >= 5 else 0
 
+    def waits(self) -> None:
+        """The mod was told to wait for its key: until then nothing of Vigil is in the game. (In Windows the test's keys are only for the
+        window, and Vigil asks for real ones there: so the button in the list of mods starts it.)"""
+        time.sleep(3)
+        log = self.log("vigil.log")
+        self.check("waiting: Vigil starts when" in log and "attached to JVM" not in log, "the mod waits, and does nothing in the game")
+        if sys.platform == "win32":
+            self.one.order("menu TitleScreen")
+            for _ in range(2):  # Mod Menu asks once when it opens; the second time is the player's click.
+                self.one.order("configuration")
+                time.sleep(1)
+            self.one.order("close")
+        else:
+            windows.key(self.one.window(), MENU_KEY)
+        time.sleep(1)
+        started = "the player starts Vigil: the " + ("button" if sys.platform == "win32" else "key")
+        self.check(started in self.log("vigil.log"), f"its {started.rsplit(' ', 1)[1]} starts it")
+
     def by_key(self) -> bool:
         return "input comes from the game" in self.log("runtime.log")
 
@@ -868,6 +886,7 @@ def main() -> int:
     ap.add_argument("--game-draws", action="store_true", help="1.21.11 and later: the game draws Vigil's picture, also where it has OpenGL")
     ap.add_argument("--game-input", action="store_true", help="1.21.11 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
     ap.add_argument("--long", type=float, metavar="MINUTES", help="whether the memory grows, instead of the honest ways to play and the cheats")
+    ap.add_argument("--waits", action="store_true", help="with --mod: it waits for its key before it does anything")
     ap.add_argument("--now", action="store_true", help="start and go on also while somebody uses the computer")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -904,6 +923,8 @@ def main() -> int:
         extra["VIGIL_INPUT_FROM_GAME"] = "1"
     if args.game_input or sys.platform != "win32":
         settings["ui.menuKey"] = MENU_KEY
+    if args.waits:
+        settings["mod.waitsForKey"] = True
     clients: list[Client] = []
     # (The game is started by the driver here, a name that Vigil does not know.)
     first = {**launch, "jvm": [f"-javaagent:{args.agent.resolve()}=always", *launch.get("jvm", [])]} if args.agent else launch
@@ -947,6 +968,8 @@ def main() -> int:
         play.two.wait_for("ready", 120)
         play.prepare()
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
+        if args.waits:
+            play.waits()
         play.names(args.dll and args.dll.resolve(), args.game_draws)
         play.settle()
         play.menu()

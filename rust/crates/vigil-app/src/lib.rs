@@ -19,6 +19,7 @@ pub mod compatibility;
 pub mod host;
 pub mod hud;
 pub mod marked;
+pub mod new_version;
 pub mod onboarding;
 pub mod pages;
 pub mod plain;
