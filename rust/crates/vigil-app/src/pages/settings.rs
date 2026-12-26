@@ -720,7 +720,7 @@ fn own_servers_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         (ctx.ui.focus, ctx.ui.kb_focus) = (0, 0);
         edited = true;
     }
-    let about = "Vigil observes there by itself: on an SMP as soon as you join, on a PvP server from the first hit on.";
+    let about = "An SMP is watched as soon as you join, a PvP server from the first hit on.";
     txta(ctx.ui, ty::SMALL, left, yy, about, t.text_muted, Align::Left, inner);
     let lbl = "Add a server profile";
     let bw = button_width(ctx.ui, lbl, true);
