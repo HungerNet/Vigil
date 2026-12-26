@@ -76,7 +76,8 @@ def main() -> int:
 
     def put(folder: str, content: bytes, of: str) -> None:
         to = data / "mod" / folder
-        shutil.rmtree(to, ignore_errors=True)
+        if to.exists():
+            shutil.rmtree(to)
         to.mkdir(parents=True)
         file = mod(content, of).read_bytes()
         (to / "Vigil-Mod.jar").write_bytes(file)
@@ -135,6 +136,8 @@ def main() -> int:
     closes(c, "crash")
     check(bool(list((c.home / "crash-reports").glob("crash-*"))), "the game crashes")
     check(said("next") == f"{version} 2", f"and that counts too ({said('next')})")
+    # (It is this very build under another name here, and would take itself for the version that did well.)
+    wants(False)
     c, _ = game(EARLIER)
     check(said("good") == f"{EARLIER} 1" and said("next") == f"{version} 2", "after both the last good version is used")
     closes(c, "stop")
@@ -146,6 +149,7 @@ def main() -> int:
     time.sleep(2)
     check(c.process.poll() is None and "listed" in c.ask("listed", "listed"), "the game goes on")
     closes(c, "stop")
+    wants(True)
     c, listed = game(version)
     closes(c, "stop")
     check(said("next") is None, "and it starts again where it is known")
