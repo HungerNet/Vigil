@@ -1,0 +1,66 @@
+Fabric loader 0.20.1
+49 files, 27.2 MB downloaded
+  ok    Vigil is in Fabric 1.8.9, brought by its mod, and knows the game's names
+  ok    the menu opens with its key
+  ok    "Record this session" records
+  ok    Escape closes it
+  ok    /vigil opens the menu
+  ok    the server does not see /vigil
+  ok    its key opens the menu over the pause menu
+  ok    but not over the chat
+  ok    Runner: nothing found  [0 steps late]
+  ok    Jumper: nothing found  [0 steps late]
+  ok    JumperTwo: nothing found  [0 steps late]
+  ok    Clicker: nothing found  [0 steps late]
+  --    EvenClicks: nothing found. a client takes its 20 steps a second between two frames; with few frames even clicks arrive unevenly
+  ok    Speeder: speed (11, 92 %; 0.49 b/tick without leaving the ground)  [0 steps late]
+  ok    LowHops: speed (5, 55 %; Averaged 0.40 b/tick for a second)  [0 steps late]
+  ok    Eater: noslow (11, 92 %; Moved 0.28 b/tick while using an item)  [0 steps late]
+  ok    Bridger: keepy (13, 85 %; Placed 3 blocks in one jump at 0.31 b/tick)  [0 steps late]
+  ok    BridgerTwo: keepy (10, 77 %; Placed 3 blocks in one jump at 0.30 b/tick)  [0 steps late]
+  ok    Fair: nothing found  [0 steps late]
+  ok    FairTwo: nothing found  [0 steps late]
+  ok    FarAway: nothing found  [0 steps late]
+  ok    FairThree: nothing found  [0 steps late]
+  ok    LatePushes: fakelag (10, 99 %; push: Pushed 300 ms after a hit, usually after 100 ms)  [0 steps late]
+  ok    FairFour: nothing found  [0 steps late]
+  ok    CutAlong: velocity (9, 83 %; cut: The push stopped after 0.80 blocks)  [0 steps late]
+  ok    FairFive: killaura (1, 21 %; snap: Snapped 176° onto CutAlong); velocity (1, 24 %; horizontal: Pushed 0.10 blocks by CutAlong's hit)  [0 steps late]
+  ok    CutAll: velocity (37, 96 %; cut: Fell back after rising 0.50 blocks)  [0 steps late]
+  ok    FairSix: killaura (1, 21 %; snap: Snapped 179° onto CutAll)  [0 steps late]
+  ok    BlocksOften: nothing found  [0 steps late]
+  ok    HitsOne: nothing found  [0 steps late]
+  ok    BlocksInTime: autoblock (24, 94 %; timed: Raised the sword just in time for 9 of 10 hits)  [0 steps late]
+  ok    HitsTwo: nothing found  [0 steps late]
+  ok    Digger: nothing found  [0 steps late]
+  ok    Nuker: nuker (14, 98 %; elsewhere: Broke a block 76° beside their crosshair)  [0 steps late]
+  ok    Through: nuker (13, 97 %; through: Broke a block that is covered on every side)  [0 steps late]
+  ok    ThrowsByHand: nothing found  [0 steps late]
+  ok    Throwpot: throwpot (3, 80 %; unseen: Threw 12 potions in a row that nobody saw in the hand)  [0 steps late]
+  ok    SneaksByHand: nothing found  [0 steps late]
+  ok    RunsOn: nothing found  [0 steps late]
+  ok    LegitScaff: legitscaff (12, 91 %; edge: 10 blocks in a row sneaked and stood up at the same moment)  [0 steps late]
+  ok    SafeWalk: safewalk (13, 95 %; edge: Held at the edge 14 of 14 times without sneaking)  [0 steps late]
+  ok    the sidebar says which game is played
+  ok    Vigil's request to GitHub is answered
+  ok    nothing that Vigil looks for is missing
+  ok    the menu is open when the window is closed
+  ok    the copy to send has 11461 ticks and 34 players without their names
+  ok    it holds what everybody wore (257, 267, 310, 322, 35, 373) and what flew about (potion, snowball)
+  ok    the list of who is who is beside it
+Traceback (most recent call last):
+  File "/home/runner/work/Vigil/Vigil/tests/real-game/play_1_8_9.py", line 587, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/runner/work/Vigil/Vigil/tests/real-game/play_1_8_9.py", line 571, in main
+    play(t, args, server, game)
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Vigil/Vigil/tests/real-game/play_1_8_9.py", line 514, in play
+    bright = look.beside_the_menu(t.work / "menu-no-world.png")
+  File "/home/runner/work/Vigil/Vigil/tests/real-game/look.py", line 42, in beside_the_menu
+    each, lines = rows(path)
+                  ~~~~^^^^^^
+  File "/home/runner/work/Vigil/Vigil/tests/real-game/look.py", line 18, in rows
+    raise ValueError(f"{path.name}: {depth} bits, colours {colours}")
+ValueError: menu-no-world.png: 8 bits, colours 3
+exit 1
