@@ -50,6 +50,8 @@ def check(ok: bool, what: str) -> None:
     print(("  ok    " if ok else "  WRONG ") + what, flush=True)
     if not ok:
         wrong.append(what)
+        if "GITHUB_ACTIONS" in os.environ:
+            print(f"::error::{what}", flush=True)
 
 
 def make(library: bytes, out: Path) -> Path:

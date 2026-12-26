@@ -22,6 +22,8 @@ def check(ok: bool, what: str) -> bool:
     print(("  ok     " if ok else "  WRONG  ") + what, flush=True)
     if not ok:
         wrong.append(what)
+        if "GITHUB_ACTIONS" in os.environ:
+            print(f"::error::{what}", flush=True)  # What a failed job shows to everybody; its log is only for who is signed in.
     return ok
 
 
