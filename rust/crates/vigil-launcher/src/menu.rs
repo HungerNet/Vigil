@@ -172,12 +172,12 @@ impl Sheet {
     /// Rows from the bottom, 4 bytes a pixel, blue first: as Windows takes them.
     pub fn draw(&mut self, menu: &Menu, picked: Option<usize>, border: bool) -> Vec<u8> {
         let (w, h) = self.pixels(menu);
-        self.soft.resize(w, h);
-        self.soft.clear([0, 0, 0, 255]);
+        self.soft.canvas().resize(w, h);
+        self.soft.canvas().clear([0, 0, 0, 255]);
         self.renderer.begin(w, h, self.scale, true);
         menu.draw(&mut self.renderer, &mut self.fonts, picked, border);
         self.renderer.end();
-        let mut pixels = self.soft.read();
+        let mut pixels = self.soft.canvas().read();
         for p in pixels.chunks_exact_mut(4) {
             p.swap(0, 2);
         }

@@ -99,7 +99,9 @@ version checks, cleanup), find the game (window search and score), start inside 
 (`CreateRemoteThread(LoadLibraryW)`), come online (the handshake in `guard.rs`). The worker and the window
 loop each run behind a panic boundary. Before the game is touched its version is checked (`vigil_handshake::score`), and only
 one Vigil.exe at a time prepares files and loads into a game (named mutexes, `guard::take_turn`). `Vigil.exe --background`
-is the icon beside the clock (`sys/tray.rs`): every two seconds `background.rs` looks at the list of windows, `watch.rs` picks
+is the icon beside the clock (`sys/tray.rs`). Its menu is drawn in memory (`menu.rs`) and shown in a small window of its own
+(`sys/tray_menu.rs`); where a screen reader runs or Windows shows a high contrast it is Windows' own menu, and on Linux and macOS the
+desktop draws it. Every two seconds `background.rs` looks at the list of windows, `watch.rs` picks
 each supported game once, and `flow.rs` does the same work as for the window. `install.rs` puts the program, the shortcut and
 the registry's entries into their places and removes them, `ask.rs` is what the window asks before that, and `update.rs` looks for
 a signed newer version (`sys/http.rs`, `sys/crypto.rs`). The plan with its reasons: [INSTALLING.md](plans/INSTALLING.md). The rest: the taskbar label (`taskbar.rs`), `launcher.log`, the 2.0

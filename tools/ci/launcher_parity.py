@@ -29,6 +29,8 @@ for byte, tolerance 0):
   render     every scene of tests/launcher/scenes.json and every page that asks something, at every scale: raw pixels
              and probes (buttons, wrapped lines). The frames are drawn in memory, the same on every computer, and equal the
              references (render.json); where there is a graphics card its frames must be close to them
+  menu       the window of the menu beside the clock, opened 200 times outside of the screen: what the mouse and the keys choose,
+             and that it gives its memory and Windows' objects back
   flows      every scenario of tests/launcher/flows.json: steps, outcome, files, log lines, shortcuts
   background the Vigil that waits beside the clock, with probes as games: each supported game is connected to once, one
              after the other, also when two are open; another version is left alone; a failure is told once; the window
