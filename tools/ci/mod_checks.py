@@ -45,7 +45,7 @@ import sign_update  # noqa: E402
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.dylib" if MAC else "libVigil-mod.so"
 FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "pack.mcmeta", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png", "vigil/version",
-         *(f"vigil/mod/{c}.class" for c in ("Agent", "Config", "Fabric", "Forge", "Library", "ModMenu", "NeoForge", "NewForge", "Newer"))}
+         *(f"vigil/mod/{c}.class" for c in ("Agent", "Config", "Fabric", "Forge", "Library", "ModMenu", "NeoForge", "NewForge", "Newer", "Swap"))}
 wrong: list[str] = []
 
 
@@ -129,6 +129,45 @@ def fetched(java: str, library: bytes, newer: bytes, work: Path) -> None:
     case("it needs other classes", good, classes=sign_update.mods_classes() + 1, lines=0)
     case("Vigil's own offer", good, classes=0, tries="99.0 9")
     case("it cannot be loaded", wrong_one, tries="99.0 1", lines=2)
+
+
+def swapped(java: str, library: bytes, work: Path) -> None:
+    """The program that puts a fetched file in the place of the mod's own."""
+    name = make_mod.WINDOWS if WINDOWS else make_mod.MAC if MAC else make_mod.LINUX
+
+    def mod(version: str) -> bytes:
+        out = work / "swapped" / "files" / f"{version}.jar"
+        make_mod.write(make_mod.entries({name: library}, version, make_mod.minecrafts()), out)
+        return out.read_bytes()
+
+    old, new = mod("1.0-dev.1"), mod("99.0")
+    source = work / "swapped" / "files" / "99.0.jar"
+
+    def case(what: str, called: str, then: str | None, content: bytes = old, *, sum_: str = "", used: bool = False) -> None:
+        folder = work / "swapped" / what.replace(" ", "-")
+        folder.mkdir(parents=True)
+        (folder / called).write_bytes(content)
+        (folder / "other.jar").write_bytes(b"another mod")
+        said = folder.parent / f"{folder.name}.txt"
+        holds = (folder / called).open("rb") if used else None  # (Python's hold on Windows is as Java's: nobody may delete or replace the file.)
+        p = subprocess.Popen([java, "-Xmx128m", "-cp", str(source), "vigil.mod.Swap", str(folder / called), str(source),
+                              sum_ or hashlib.sha256(new).hexdigest(), "99.0", str(said)])
+        if holds:
+            time.sleep(3)
+            if WINDOWS:
+                check(p.poll() is None and (folder / called).read_bytes() == content, f"swapped: {what}: it waits, and the old file is whole")
+            holds.close()
+        check(p.wait(60) == 0, f"swapped: {what}: {said.read_text(encoding='utf-8')}")
+        there = {f.name: f.read_bytes() for f in folder.iterdir()}
+        check(there == {(then or called): new if then else content, "other.jar": b"another mod"}, f"swapped: {what}: {sorted(there)}")
+
+    case("its own name", "Vigil-Mod-1.0-dev.1.jar", "Vigil-Mod-99.0.jar")
+    case("another name", "vigil (1).jar", "vigil (1).jar")
+    case("in use", "Vigil-Mod-1.0-dev.1.jar", "Vigil-Mod-99.0.jar", used=True)
+    case("another file", "Vigil-Mod-1.0-dev.1.jar", None, sum_="0" * 64)
+    with zipfile.ZipFile(work / "strange.jar", "w") as jar:
+        jar.writestr("fabric.mod.json", "{}")
+    case("another mod", "Vigil-Mod-1.0-dev.1.jar", None, (work / "strange.jar").read_bytes())
 
 
 def make_with(libraries: dict[str, bytes], out: Path) -> Path:
@@ -310,6 +349,7 @@ def with_a_harmless_library(java: str, work: Path, inject: Path | None, containe
         finds_games(java, jar, inject, work, container)
 
     fetched(java, library, newer, work)
+    swapped(java, library, work)
     p = Program(java, make(b"MZ, and nothing more", work / "broken.jar"), work / "broken")
     check(p.started and len(p.said()) == 1 and "could not be loaded" in p.said()[0], f"broken: {p.said()}")
     check(p.end(), "broken: the program goes on")

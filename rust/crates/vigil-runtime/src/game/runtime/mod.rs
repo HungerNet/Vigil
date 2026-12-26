@@ -736,6 +736,11 @@ impl Runtime {
         self.core.settings.unknown_bool("diagnostics.shutdownHook").unwrap_or(true)
     }
 
+    /// Whether a fetched version is to take the place of the mod's own file.
+    pub fn replaces_the_mods_file(&self) -> bool {
+        self.initialized && self.core.on("mod.replacesFile")
+    }
+
     /// The game ends: what is unsaved is written, and no entry does anything after it. No call into Java. The services
     /// hold nothing to save, and stopping them would wait for a request on its way: they end with the process.
     pub fn shutdown(&mut self) {

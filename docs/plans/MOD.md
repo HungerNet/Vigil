@@ -123,8 +123,11 @@ the library and loads it, so a newer library can come from somewhere else.
 
 `tools/ci/mod_checks.py loads` goes through the loading with a key of its own, and `tests/real-game/updates.py` through all of it in a real game.
 
-**Why the file itself is not replaced:** Windows keeps it locked while the game runs, so another program would have to do it afterwards; launchers and modpacks know their
-files by their contents, and would put the old one back or call it damaged; and it is what Vigil goes back to when nothing else works.
+**The file itself** is replaced only if the player switched that on ("Replace the file in mods, too", since 1.0-dev.68; the user's wish of 2026-12-26). Launchers and
+modpacks know their files by their contents, and may put the old one back or call the new one damaged; and it is what Vigil goes back to when nothing else works. So only a
+version that did well takes its place, and only when a game with it has ended well. Windows keeps the file locked while the game runs: therefore Vigil starts a small program
+at the end, `Swap.java` out of the fetched file, with the game's own Java. It waits up to two minutes, puts the new file in the old one's place in one step, and then changes
+the name, if that was `Vigil-Mod-<version>.jar`. A link, or a file that is not the mod's, is left alone. What came of it is in the next game's log.
 
 Off for a file from a site that keeps its mods up to date itself, once there is one (Modrinth, CurseForge): the launcher does it there. Their rules, read on 2026-12-26,
 do not forbid it.

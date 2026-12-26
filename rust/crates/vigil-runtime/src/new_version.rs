@@ -348,12 +348,15 @@ pub fn in_a_world(data: &Path, now: f64) {
 }
 
 /// The game ends, and Java still has the time to say so. That is not the end of a game that was killed, or whose program crashed; one that
-/// closed itself after an error of its own has written a report of it into its folder `reports`.
-pub fn it_ended(data: &Path, reports: &Path) {
+/// closed itself after an error of its own has written a report of it into its folder `reports`. Whether it ended well.
+pub fn it_ended(data: &Path, reports: &Path) -> bool {
     let next = Next::of(data);
     // Both were written when this game started.
     let started = [next.tries(), next.good().tries()].iter().filter_map(|f| changed(f)).max();
-    let Some(started) = started else { return does_well(data) };
+    let Some(started) = started else {
+        does_well(data);
+        return true;
+    };
     let crashed = std::fs::read_dir(reports).is_ok_and(|all| {
         all.flatten()
             .any(|f| f.file_name().to_string_lossy().starts_with("crash-") && changed(&f.path()) > Some(started))
@@ -362,6 +365,54 @@ pub fn it_ended(data: &Path, reports: &Path) {
         log::write_line(b"vigil", b"the game crashed");
     } else {
         does_well(data);
+    }
+    !crashed
+}
+
+/// The mod's file and this Java's folder, when the Vigil in that file is another one.
+static FILE: Mutex<Option<(PathBuf, PathBuf)>> = Mutex::new(None);
+
+/// At the start: what [`replace_the_file`] will need, and what came of it the last time.
+pub fn note_the_file(data: &Path, ask: impl FnOnce() -> Option<(String, String)>) {
+    let before = data.join("mod").join("replaced");
+    if let Ok(said) = std::fs::read_to_string(&before) {
+        log::write_line(b"vigil", said.as_bytes());
+        let _ = std::fs::remove_file(before);
+    }
+    if [String::new(), VERSION.into()].contains(&of_the_file(data)) {
+        return;
+    }
+    // (1.8.9's Forge names it from the game's folder.)
+    let found = ask().and_then(|(file, java)| Some((std::path::absolute(file).ok()?, PathBuf::from(java))));
+    *FILE.lock().unwrap_or_else(PoisonError::into_inner) = found;
+}
+
+/// When the game has ended well: a program of its own, out of the fetched file, puts that in the place of the mod's own as soon as the game is
+/// gone (`Swap.java`).
+pub fn replace_the_file(data: &Path) {
+    let Some((old, java)) = FILE.lock().unwrap_or_else(PoisonError::into_inner).take() else { return };
+    let next = Next::of(data);
+    let Some(new) = [next.good(), next].into_iter().find(|one| one.is_this() && one.worked().is_file()) else { return };
+    let started = (|| {
+        let offer = new.offered().ok_or("its offer is gone")?;
+        // (What Java will run has to be the signed file still.)
+        let file = std::fs::read(new.file()).map_err(|e| e.to_string())?;
+        if !sha256::hex(&file).eq_ignore_ascii_case(&offer.sha256) {
+            return Err("the fetched file has changed".to_string());
+        }
+        let program = java.join("bin").join(if cfg!(windows) { "javaw.exe" } else { "java" });
+        let mut command = std::process::Command::new(program);
+        command.args(["-Xmx128m", "-cp"]).arg(new.file()).arg("vigil.mod.Swap").arg(&old).arg(new.file());
+        command.args([&offer.sha256, &offer.version]).arg(data.join("mod").join("replaced")).current_dir(data);
+        for options in ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"] {
+            command.env_remove(options);
+        }
+        let nothing = std::process::Stdio::null;
+        command.stdin(nothing()).stdout(nothing()).stderr(nothing()).spawn().map(drop).map_err(|e| e.to_string())
+    })();
+    match started {
+        Ok(()) => log::write_line(b"vigil", b"the mod's file is replaced once the game is gone"),
+        Err(why) => log::write_line(b"vigil", format!("the mod's file is not replaced: {why}").as_bytes()),
     }
 }
 

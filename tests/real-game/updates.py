@@ -72,7 +72,10 @@ def main() -> int:
 
     data, turns = work / "data", iter(range(1, 100))
     data.mkdir()
-    (data / "config.json").write_text(json.dumps({"settings": {"ui.onboarded": True}}), encoding="utf-8")
+
+    def wants(replaced: bool) -> None:
+        settings = {"ui.onboarded": True, "mod.replacesFile": replaced}
+        (data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
 
     def put(folder: str, content: bytes, of: str) -> None:
         to = data / "mod" / folder
@@ -111,7 +114,11 @@ def main() -> int:
         c.process.wait(90)
         c.out.close()
 
+    def mods(c: play.Client) -> list[str]:
+        return sorted(f.name for f in (c.home / "mods").iterdir() if f.name.startswith("Vigil"))
+
     own = mod(library, OWN)
+    wants(False)
     put("good", library + b"\0" * 16, EARLIER)
     put("next", library, version)
     c, listed = game(version)
@@ -119,9 +126,13 @@ def main() -> int:
     check(said("next") == f"{version} 1", "while it runs its start is counted")
     closes(c, "stop")
     check(said("next") is None and said("next", "worked") == version, "the game was closed: it did well")
+    time.sleep(3)
+    check(mods(c) == [f"Vigil-Mod-{OWN}.jar"], "the mod's file stays as it is")
+    wants(True)
     c, _ = game(version)
     closes(c, "killed")
     check(said("next") == f"{version} 1", "a game that was killed counts")
+    check(mods(c) == [f"Vigil-Mod-{OWN}.jar"], "and leaves the mod's file alone")
     c, _ = game(version)
     closes(c, "crash")
     check(bool(list((c.home / "crash-reports").glob("crash-*"))), "the game crashes")
@@ -141,6 +152,12 @@ def main() -> int:
     c, listed = game(version)
     closes(c, "stop")
     check(said("next") is None, "and it starts again where it is known")
+    end = time.monotonic() + 30
+    while said(".", "replaced") is None and time.monotonic() < end:
+        time.sleep(0.5)
+    check(mods(c) == [f"Vigil-Mod-{version}.jar"], f"its file has replaced the mod's own, as the player wants ({said('.', 'replaced')})")
+    file = c.home / "mods" / f"Vigil-Mod-{version}.jar"
+    check(file.is_file() and file.read_bytes() == (data / "mod/next/Vigil-Mod.jar").read_bytes(), "whole")
     print(f"{len(wrong)} wrong" if wrong else "all right")
     return 1 if wrong else 0
 
