@@ -45,7 +45,7 @@ def until(what, seconds: float = 25):
 def vigils() -> list[tuple[int, str, str]]:
     """The running ones: number, file and arguments."""
     found = []
-    for line in subprocess.run(["ps", "-axww", "-o", "pid=,args="], capture_output=True, text=True, check=False).stdout.splitlines():
+    for line in subprocess.run(["ps", "-axww", "-o", "pid=", "-o", "args="], capture_output=True, text=True, check=False).stdout.splitlines():
         number, _, command = line.strip().partition(" ")
         file, there, arguments = command.partition(PROGRAM)
         if there and command.startswith("/"):
