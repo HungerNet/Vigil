@@ -886,6 +886,18 @@ def inst_update(t: Tools, a) -> None:
     version, _ = t.rust.about()
     exe = t.rust.exe.read_bytes()
     news = ["One thing", "Another \u00fc"]
+    text = keys[0].read_text(encoding="ascii")
+    lines = text.split("\n")
+    for name, as_pasted in {"as it is": text, "in one line": text.replace("\n", " "), "with what a terminal shows": "$ cat private.pem\r\n" + text.replace("\n", "\r\n") + "$ ", "indented": "\n".join("   " + x for x in lines), "without line ends": text.replace("\n", ""), "with written ones": text.replace("\n", "\\n")}.items():
+        if sign_update.pasted(as_pasted) != text:
+            fail(f"update: the key pasted {name} is not the key")
+    for no_key in ("", "abc", text.replace(" EC PRIVATE", " PUBLIC"), "\n".join(lines[:2])):
+        try:
+            sign_update.pasted(no_key)
+            fail("update: what is no private key was taken for one")
+        except ValueError as e:
+            if any(x in str(e) for x in lines[1:-2]):
+                fail("update: the key is in the message")
     good = sign_update.offer_line(exe, version, news)
     damaged = exe[:-1000] + bytes(1000)
     no_program = b"MZ" + bytes(5000)
