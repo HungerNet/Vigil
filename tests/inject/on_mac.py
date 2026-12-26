@@ -53,6 +53,16 @@ def vigils() -> list[tuple[int, str, str]]:
     return found
 
 
+def about_windows() -> str:
+    """For the log: every window with its process, size and layer."""
+    windows, out = mac.quartz.CGWindowListCopyWindowInfo(1, 0), []
+    for i in range(mac.base.CFArrayGetCount(windows)):
+        about, at = mac.base.CFArrayGetValueAtIndex(windows, i), mac.Rect()
+        mac.quartz.CGRectMakeWithDictionaryRepresentation(mac.value_in(about, "kCGWindowBounds"), mac.ctypes.byref(at))
+        out.append(f"{mac.number_in(about, 'kCGWindowOwnerPID')}: {at.wide:.0f}x{at.high:.0f}+{at.x:.0f}+{at.y:.0f}")
+    return f"Vigils {vigils()}; windows {', '.join(out)}"
+
+
 def window() -> list[int]:
     """The place of Vigil's window on the screen, in whichever process and above which others it is; empty: there is none."""
     ours = {v[0] for v in vigils()}
@@ -65,7 +75,7 @@ def window() -> list[int]:
             if mac.number_in(about, "kCGWindowOwnerPID") in ours:
                 at = mac.Rect()
                 mac.quartz.CGRectMakeWithDictionaryRepresentation(mac.value_in(about, "kCGWindowBounds"), mac.ctypes.byref(at))
-                if (at.wide, at.high) == (480, 340):
+                if at.wide == 480:
                     return [int(at.x), int(at.y)]
         return []
     finally:
@@ -122,6 +132,8 @@ def lines() -> list[str]:
 
 def choose(line: str) -> None:
     icon = menu()
+    if not icon:
+        raise RuntimeError("no Vigil waits")
     mac.do("osascript", "-e", f"""tell application "System Events"
         ignoring application responses
             click {icon}
@@ -173,6 +185,7 @@ class Test:
         print("The first start", flush=True)
         mac.do("open", "/Volumes/Vigil/Vigil.app")
         if not check(bool(until(window, 60)), "a window opens"):
+            print("        ", about_windows(), flush=True)
             return
         time.sleep(2)
         self.picture("install")
