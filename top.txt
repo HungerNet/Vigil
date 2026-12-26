@@ -1,0 +1,56 @@
+Sat Dec 26 19:34:06 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 458 total, 5 running, 453 sleeping, 1538 threads 
+2026/12/26 19:34:07
+Load Avg: 8.32, 12.06, 6.06 
+CPU usage: 82.74% user, 6.38% sys, 10.86% idle 
+SharedLibs: 603M resident, 160M data, 109M linkedit.
+MemRegions: 107 total, 3552K resident, 386M private, 469M shared.
+PhysMem: 6084M used (810M wired, 300M compressor), 1072M unused.
+VM: 180T vsize, 5703M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 703578/995M in, 24754/3114K out.
+Disks: 174124/5822M read, 66257/7166M written.
+
+PID   COMMAND          %CPU  MEM    #TH  
+3963  java             239.3 409M+  29/5 
+3971  top              3.1   3521K+ 1/1  
+984   Runner.Listener  1.4   74M+   18   
+0     kernel_task      0.4   2416K  166/3
+998   Runner.Worker    0.4   90M    18/2 
+163   airportd         0.2   5681K  6    
+1     launchd          0.1   17M    5    
+109   mds              0.1   29M    11   
+86    fseventsd        0.1   3953K  10   
+979   provjobd19227809 0.1   16M    10   
+311   cfprefsd         0.1   3153K  4    
+141   notifyd          0.0   2833K  2    
+341   Finder           0.0   17M-   4    
+150   loginwindow      0.0   16M+   4    
+Sat Dec 26 19:34:52 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 461 total, 4 running, 1 stuck, 456 sleeping, 1603 threads 
+2026/12/26 19:34:53
+Load Avg: 5.64, 10.85, 5.92 
+CPU usage: 80.6% user, 7.55% sys, 12.38% idle 
+SharedLibs: 602M resident, 160M data, 109M linkedit.
+MemRegions: 219 total, 8256K resident, 391M private, 490M shared.
+PhysMem: 6127M used (814M wired, 305M compressor), 1024M unused.
+VM: 181T vsize, 5703M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 704106/995M in, 25248/3254K out.
+Disks: 178001/5880M read, 67994/7249M written.
+
+PID   COMMAND          %CPU  MEM    #TH  
+4647  java             213.1 415M+  29/2 
+130   dasd             4.0   7713K+ 5    
+358   suggestd         2.9   11M+   4    
+4770  top              2.8   3617K+ 1/1  
+0     kernel_task      1.4   8336K- 166/3
+1     launchd          1.2   17M    5    
+408   corespotlightd   0.8   14M+   5    
+761   generativeexperi 0.8   6209K+ 4    
+149   cfprefsd         0.5   3073K  4    
+311   cfprefsd         0.4   3137K  4    
+82    logd             0.3   16M+   5    
+122   launchservicesd  0.3   4593K  6    
+326   UserEventAgent   0.3   6625K+ 3    
+148   tccd             0.3   4529K  5    

@@ -1,0 +1,7 @@
+2026-12-26 19:34:49  Vigil stopped
+2026-12-26 19:34:55  runtime 1.0-alpha.1 (build try) loaded from /Users/runner/work/_temp/work/data/mod/b9adb789c2adb8aa/libVigil-mod.dylib
+2026-12-26 19:34:55  attached to JVM (attempt 1)
+2026-12-26 19:34:55  waiting for the game to start
+2026-12-26 19:34:56  the game says it is "26.4.1"; Vigil knows 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4, 26.4.1
+2026-12-26 19:34:56  startup failed: Minecraft#getMinecraft was not found
+2026-12-26 19:34:56  the list of mods names version 1.0-alpha.1 (the mod's file: 1.0-dev.1)

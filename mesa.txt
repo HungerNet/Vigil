@@ -1,0 +1,154 @@
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest mesa (26.3.2)
+✔︎ Bottle Manifest vulkan-loader (1.4.363.0)
+✔︎ Bottle Manifest vulkan-tools (1.4.363.0)
+[34m==>[0m [1mWould install 3 formulae:[0m
+mesa           26.3.2     (12.9MB)
+vulkan-loader  1.4.363.0  (406KB)
+vulkan-tools   1.4.363.0  (1.2MB)
+[34m==>[0m [1mWould install 8 dependencies for mesa:[0m
+libclc                 23.1.7
+libxfixes              6.0.2
+z3                     5.5.0
+llvm                   23.1.7_1
+spirv-llvm-translator  23.1.4
+spirv-tools            1.4.363.0
+xcb-util-keysyms       0.4.1
+molten-vk              1.4.2
+[34m==>[0m [1mWould install 1 dependency for vulkan-loader:[0m
+vulkan-headers 1.4.363.0
+[34m==>[0m [1mWould install 6 dependencies for vulkan-tools:[0m
+spirv-headers   1.4.363.0
+spirv-tools     1.4.363.0
+glslang         16.7.0
+vulkan-headers  1.4.363.0
+vulkan-loader   1.4.363.0
+molten-vk       1.4.2
+[32m==>[0m [1mFetching downloads for: [32mmesa[39m, [32mvulkan-loader[39m and [32mvulkan-tools[39m[0m
+✔︎ Bottle Manifest libclc (23.1.7)
+✔︎ Bottle Manifest libxfixes (6.0.2)
+✔︎ Bottle Manifest z3 (5.5.0)
+✔︎ Bottle Manifest llvm (23.1.7_1)
+✔︎ Bottle Manifest spirv-llvm-translator (23.1.4)
+✔︎ Bottle Manifest spirv-tools (1.4.363.0)
+✔︎ Bottle vulkan-tools (1.4.363.0)
+✔︎ Bottle vulkan-loader (1.4.363.0)
+✔︎ Bottle libxfixes (6.0.2)
+✔︎ Bottle Manifest xcb-util-keysyms (0.4.1)
+✔︎ Bottle mesa (26.3.2)
+✔︎ Bottle Manifest molten-vk (1.4.2)
+✔︎ Bottle Manifest vulkan-headers (1.4.363.0)
+✔︎ Bottle z3 (5.5.0)
+✔︎ Bottle Manifest spirv-headers (1.4.363.0)
+✔︎ Bottle libclc (23.1.7)
+✔︎ Bottle Manifest glslang (16.7.0)
+✔︎ Bottle spirv-llvm-translator (23.1.4)
+✔︎ Bottle spirv-tools (1.4.363.0)
+✔︎ Bottle xcb-util-keysyms (0.4.1)
+✔︎ Bottle vulkan-headers (1.4.363.0)
+✔︎ Bottle spirv-headers (1.4.363.0)
+✔︎ Bottle molten-vk (1.4.2)
+✔︎ Bottle glslang (16.7.0)
+✔︎ Bottle llvm (23.1.7_1)
+[32m==>[0m [1mInstalling dependencies for mesa:[0m [32mlibclc[39m, [32mlibxfixes[39m, [32mz3[39m, [32mllvm[39m, [32mspirv-llvm-translator[39m, [32mspirv-tools[39m, [32mxcb-util-keysyms[39m and [32mmolten-vk[39m[0m
+[32m==>[0m [1mInstalling mesa dependency: [32mlibclc[39m (23.1.7)[0m
+[34m==>[0m [1mPouring libclc--23.1.7.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/libclc/23.1.7: 18 files, 73.7MB
+[32m==>[0m [1mInstalling mesa dependency: [32mlibxfixes[39m (6.0.2)[0m
+[34m==>[0m [1mPouring libxfixes--6.0.2.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/libxfixes/6.0.2: 13 files, 127.8KB
+[32m==>[0m [1mInstalling mesa dependency: [32mz3[39m (5.5.0)[0m
+[34m==>[0m [1mPouring z3--5.5.0.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/z3/5.5.0: 173 files, 48.9MB
+[32m==>[0m [1mInstalling mesa dependency: [32mllvm[39m (23.1.7_1)[0m
+[34m==>[0m [1mPouring llvm--23.1.7_1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/llvm/23.1.7_1: 9,338 files, 1.9GB
+[32m==>[0m [1mInstalling mesa dependency: [32mspirv-llvm-translator[39m (23.1.4)[0m
+[34m==>[0m [1mPouring spirv-llvm-translator--23.1.4.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/spirv-llvm-translator/23.1.4: 12 files, 4.2MB
+[32m==>[0m [1mInstalling mesa dependency: [32mspirv-tools[39m (1.4.363.0)[0m
+[34m==>[0m [1mPouring spirv-tools--1.4.363.0.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/spirv-tools/1.4.363.0: 52 files, 10.5MB
+[32m==>[0m [1mInstalling mesa dependency: [32mxcb-util-keysyms[39m (0.4.1)[0m
+[34m==>[0m [1mPouring xcb-util-keysyms--0.4.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/xcb-util-keysyms/0.4.1: 12 files, 73.3KB
+[32m==>[0m [1mInstalling mesa dependency: [32mmolten-vk[39m (1.4.2)[0m
+[34m==>[0m [1mPouring molten-vk--1.4.2.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/molten-vk/1.4.2: 84 files, 87.3MB
+[32m==>[0m [1mInstalling [32mmesa[39m[0m
+[34m==>[0m [1mPouring mesa--26.3.2.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/mesa/26.3.2: 66 files, 69.6MB
+[32m==>[0m [1mInstalling vulkan-loader dependency: [32mvulkan-headers[39m (1.4.363.0)[0m
+[34m==>[0m [1mPouring vulkan-headers--1.4.363.0.all.bottle.1.tar.gz[0m
+🍺  /opt/homebrew/Cellar/vulkan-headers/1.4.363.0: 72 files, 42.4MB
+[32m==>[0m [1mInstalling [32mvulkan-loader[39m[0m
+[34m==>[0m [1mPouring vulkan-loader--1.4.363.0.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/vulkan-loader/1.4.363.0: 15 files, 1.4MB
+[32m==>[0m [1mInstalling dependencies for vulkan-tools:[0m [32mspirv-headers[39m and [32mglslang[39m[0m
+[32m==>[0m [1mInstalling vulkan-tools dependency: [32mspirv-headers[39m (1.4.363.0)[0m
+[34m==>[0m [1mPouring spirv-headers--1.4.363.0.all.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/spirv-headers/1.4.363.0: 98 files, 3.8MB
+[32m==>[0m [1mInstalling vulkan-tools dependency: [32mglslang[39m (16.7.0)[0m
+[34m==>[0m [1mPouring glslang--16.7.0.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/glslang/16.7.0: 36 files, 3.3MB
+[32m==>[0m [1mInstalling [32mvulkan-tools[39m[0m
+[34m==>[0m [1mPouring vulkan-tools--1.4.363.0.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/vulkan-tools/1.4.363.0: 32 files, 4.2MB
+/opt/homebrew/lib/libEGL.1.dylib
+/opt/homebrew/lib/libEGL.dylib
+/opt/homebrew/lib/libvulkan_lvp.dylib
+/opt/homebrew/lib/libvulkan_lvp.dylib
+/opt/homebrew/lib/libvulkan.1.4.363.dylib
+/opt/homebrew/lib/libvulkan.1.dylib
+/opt/homebrew/lib/libvulkan.dylib
+
+/opt/homebrew/share/vulkan/icd.d:
+lvp_icd.aarch64.json
+==========
+VULKANINFO
+==========
+
+Vulkan Instance Version: 1.4.363
+
+
+Instance Extensions: count = 17
+-------------------------------
+VK_EXT_debug_report                    : extension revision 10
+VK_EXT_debug_utils                     : extension revision 2
+VK_EXT_headless_surface                : extension revision 1
+VK_EXT_metal_surface                   : extension revision 1
+VK_EXT_surface_maintenance1            : extension revision 1
+VK_EXT_swapchain_colorspace            : extension revision 5
+VK_KHR_device_group_creation           : extension revision 1
+VK_KHR_external_fence_capabilities     : extension revision 1
+VK_KHR_external_memory_capabilities    : extension revision 1
+VK_KHR_external_semaphore_capabilities : extension revision 1
+VK_KHR_get_physical_device_properties2 : extension revision 2
+VK_KHR_get_surface_capabilities2       : extension revision 1
+VK_KHR_portability_enumeration         : extension revision 1
+VK_KHR_surface                         : extension revision 25
+VK_KHR_surface_maintenance1            : extension revision 1
+VK_KHR_surface_protected_capabilities  : extension revision 1
+VK_LUNARG_direct_driver_loading        : extension revision 1
+
+Instance Layers: count = 3
+--------------------------
+VK_LAYER_MESA_overlay           Mesa Overlay layer    1.4.303  version 1
+VK_LAYER_MESA_screenshot        Mesa Screenshot layer 1.4.303  version 1
+VK_LAYER_MESA_vram_report_limit Limit reported VRAM   1.4.303  version 1
+
+Devices:
+========
+GPU0:
+	apiVersion         = 1.4.363
+	driverVersion      = 26.3.2
+	vendorID           = 0x10005
+	deviceID           = 0x0000
+	deviceType         = PHYSICAL_DEVICE_TYPE_CPU
+	deviceName         = llvmpipe (LLVM 23.1.7, 128 bits)
+	driverID           = DRIVER_ID_MESA_LLVMPIPE
+	driverName         = llvmpipe
+	driverInfo         = Mesa 26.3.2 (LLVM 23.1.7)
+	conformanceVersion = 1.3.1.1
+	deviceUUID         = 6d657361-3236-2e33-2e32-000000000000
+	driverUUID         = 6c6c766d-7069-7065-5555-494400000000

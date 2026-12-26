@@ -1,0 +1,13 @@
+   Compiling vigil-formats v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-formats)
+   Compiling vigil-jni v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-jni)
+   Compiling vigil-dll v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-dll)
+   Compiling vigil-detection v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-detection)
+   Compiling vigil-services v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-services)
+   Compiling vigil-ui v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-ui)
+   Compiling vigil-app v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-app)
+   Compiling vigil-runtime v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-runtime)
+   Compiling vigil-handshake v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-handshake)
+    Finished `release` profile [optimized] target(s) in 29.52s
+   Compiling vigil-runtime v0.1.0 (/Users/runner/work/Vigil/Vigil/rust/crates/vigil-runtime)
+    Finished `release` profile [optimized] target(s) in 0.52s
+exit 0
