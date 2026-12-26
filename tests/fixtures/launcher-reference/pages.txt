@@ -213,3 +213,18 @@ scene page-removed@2 960x680
 scene page-removed-in-use@2 960x680
   button 1 434.000 18.000 28.000 28.000
   button 1 378.000 282.000 72.000 32.000
+scene menu@1 335x318
+scene menu-line@1 335x318
+scene menu-switch@1 335x318
+scene menu@1.25 408x398
+scene menu-line@1.25 408x398
+scene menu-switch@1.25 408x398
+scene menu@1.5 507x477
+scene menu-line@1.5 507x477
+scene menu-switch@1.5 507x477
+scene menu@1.75 581x557
+scene menu-line@1.75 581x557
+scene menu-switch@1.75 581x557
+scene menu@2 658x636
+scene menu-line@2 658x636
+scene menu-switch@2 658x636
