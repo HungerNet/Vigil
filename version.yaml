@@ -1,19 +1,13 @@
 run: true
-version: '1.0-dev.67'
+version: '1.0-dev.68'
 description: |
-  **Vigil Mod updates itself more safely**
-  - If the game crashes or is stopped twice in a row with a new version, also after it had started, Vigil goes back to the last version that worked, and says so. About can try the new one again
-  - The game's list of mods names the Vigil that runs, not the one the file came with
-  - Two games that share Vigil's folder, one with an older file of the mod: the newer one no longer deletes the update that the older one uses
-
-  - Vigil knows that an alpha comes after every dev version
-
-  **New versions of Minecraft**
-  - From 26.1.2 on, the mod's file no longer stops a Minecraft that Vigil does not know yet from starting. Vigil does nothing there, says so in the list of mods, and still looks for a version that does
-  - For this and for going back to the last working version, put this file into `mods` once by hand. Later ones come by themselves if you switched that on
+  **Vigil Mod can replace its own file**
+  - Settings → Data → "Replace the file in mods, too": once a new version has worked for a whole game, it takes the place of the file in your folder `mods` when the game closes, with the version in its name. So your launcher shows the right one
+  - It is off until you switch it on. Leave it off in a modpack: some launchers put the old file back, or call the new one damaged
+  - A file that you gave a name of your own keeps that name. A link to a file is left alone
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.67.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.67-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.67-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.67.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.68.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.68-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.68-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.68.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
