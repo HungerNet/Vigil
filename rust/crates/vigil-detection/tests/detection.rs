@@ -1065,6 +1065,44 @@ fn spears_for_equally_long() {
     assert_eq!(lunges_of(true, SPEAR, &person, true), 0);
 }
 
+/// Somebody who catches pearls: with this in the hand before and after, the pearl and the wind charge for so many ticks each.
+fn catches(oneself: bool, with: i32, each: &[(i64, i64)]) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    let who = if oneself { observer(&mut w) } else { w.add(Sim::new(2, "Catcher")) };
+    if !oneself {
+        observer(&mut w);
+    }
+    for (pearl, charge) in each {
+        for (held, ticks) in [(with, 30), (368, *pearl), (332, *charge), (with, 1)] {
+            for _ in 0..ticks {
+                w[who].f.held_item = held;
+                w.frame();
+            }
+        }
+    }
+    w.evidence(who, "autopearlcatch")
+}
+
+#[test]
+fn pearls_caught_within_a_tick() {
+    const SWORD: i32 = 276;
+    const CHARGE: i32 = 332;
+    for oneself in [false, true] {
+        // Vape v4 at once, with a wait before the wind charge, and with the wind charge in the hand all along.
+        assert!(catches(oneself, SWORD, &[(1, 1); 12]) >= 3);
+        assert!(catches(oneself, SWORD, &[(5, 1), (4, 1), (5, 2), (6, 1)].repeat(4)) >= 3);
+        assert!(catches(oneself, CHARGE, &[(1, 0); 12]) >= 3);
+        assert_eq!(catches(oneself, SWORD, &[(1, 1); 4]), 0, "too few to say anything");
+        // By hand: fast, now and then that fast, or with the wind charge kept.
+        let person = [(3, 4), (2, 3), (1, 5), (4, 2), (3, 3), (5, 1), (2, 6), (3, 2)].repeat(6);
+        assert_eq!(catches(oneself, SWORD, &person), 0);
+        assert_eq!(catches(oneself, CHARGE, &[(3, 0), (4, 0), (1, 0), (3, 0), (5, 0)].repeat(8)), 0);
+    }
+    // Any other thing that is there for a tick is none of this check's business.
+    assert_eq!(catches(false, SWORD, &[(1, 0); 12]), 0);
+}
+
 /// Somebody with a sword takes another's shield down with an axe, which is in the hand from the tick before on, for so many ticks.
 fn shields(held: &[i32], back: i32, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
@@ -1537,7 +1575,8 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
                 "crystalaura",
                 "safewalk",
                 "shieldbreaker",
-                "lungeswap"
+                "lungeswap",
+                "autopearlcatch"
             ][..]
         )
     );

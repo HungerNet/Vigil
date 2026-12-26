@@ -3,6 +3,7 @@
 pub mod autoblock;
 pub mod autoclicker;
 pub mod automace;
+pub mod autopearlcatch;
 pub mod autototem;
 pub mod bhop;
 pub mod criticals;
@@ -40,6 +41,7 @@ pub fn create_modern_checks() -> Vec<Check> {
         safewalk::make(),
         shieldbreaker::make(),
         lungeswap::make(),
+        autopearlcatch::make(),
     ]
 }
 

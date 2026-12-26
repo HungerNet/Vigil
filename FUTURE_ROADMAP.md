@@ -92,7 +92,7 @@ how evenly it happens.
 | Elytra | Elytra swap | chestplate and elytra changed in one tick, again and again | Medium |
 | Aim | TriggerBot | each hit falls the same short time after the opponent is under the crosshair and in reach | **High**: turns arrive coarse and late. Blatant settings, which hit at once and equally soon every time, may alert (settled on 2026-12-26); the rest is evidence only |
 | | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
-| Pearl | — ender pearls | the pearl is in the hand for one tick and the former item is back, every time (one of Vape v4's modules: at 51 of 51; by hand 3 ticks or more) | To be measured |
+| Pearl | AutoPearlCatch (**since 1.0-dev.63**, in beta) | the pearl, or the wind charge that catches it, is in the hand for a single tick, every time (Vape v4's PearlCatch: at 51 of 51; by hand 3 ticks or more) | Medium: a legitimate technique, but no hand is that fast in a row |
 | Spear | LungeSwap (**since 1.0-dev.55** in AutoMace, a check of its own since 1.0-dev.63, in beta) | the spear is in the hand for equally long, to the tick, every time | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
 
 How it is built: 1.8.9 keeps the checks it has. Since 1.0-dev.55 FakeLag, Nuker and SafeWalk stand behind them, and some of the old ones have one indicator more.

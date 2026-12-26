@@ -5,6 +5,9 @@ description: |
   - It finds spears that are in the hand for exactly as long at every lunge. Until now this was a part of AutoMace, which is about the mace alone again
   - ShieldBreaker judges you like everybody else too
 
+  **AutoPearlCatch, a new check in 1.21.11 and newer, in beta**
+  - It finds ender pearls that are caught with a wind charge faster than a hand can: one of the two is in the hand for a single tick, again and again
+
   **Take one of these files**
   - **Vigil Inject** for Windows: `Vigil-1.0-dev.63.exe`
   - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.63-linux`
