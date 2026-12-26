@@ -3,8 +3,8 @@
 //!
 //! 1. Vigil is running: with what, how many checks, and the key that opens it.
 //! 2. A sample alert, where a real one would appear, and what opens from it. The engine knows nothing of the sample.
-//! 3. The user's choices: which alerts, where, how sensitive, which theme.
-//! 4. The helpers, and what goes online.
+//! 3. The user's choices: which alerts, where, how sensitive, the beta checks, which theme.
+//! 4. The helpers, new versions of the mod, and what goes online.
 
 use vigil_detection::check::Check;
 use vigil_detection::session::ConfidencePoint;
@@ -19,10 +19,11 @@ use vigil_ui::widgets::{
     hash_id_seed, keybind, keycap, keycap_width, mix_id, segmented, toggle, vk,
 };
 
-use crate::common::{checks_running, key_label, sparkline};
+use crate::common::{beta, checks_running, key_label, set_beta, sparkline};
 use crate::host::{self, NullHost};
 use crate::hud::{AlertCard, draw_alert_card, toast_rect};
 use crate::pages::checks::{apply_preset, setting_for};
+use crate::pages::settings::reveal_setting;
 use crate::state::{AppState, Ctx, Page, lh, tw, txt, txta};
 use crate::suspicion::{HaloStyle, PlayerMarks, player_halo, suspicion_label};
 
@@ -549,7 +550,40 @@ fn common_preset(ctx: &Ctx<'_>) -> i32 {
     if (0..=2).contains(&first) && all.all(|p| p == first) { first } else { -1 }
 }
 
+/// The switch for the beta checks; returns the height it took. `all`: every check is one, so that without it nobody is ever reported.
+fn beta_choice(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32, on: bool, all: bool) -> f32 {
+    let ui = &mut *ctx.ui;
+    let t = ui.th();
+    txt(ui, ty::BODY_STRONG, x, y + 2.0, "Beta checks", t.text);
+    let (cx, cw) = (x + 150.0, w - 150.0);
+    let name = if on { "They alert, too" } else { "They only collect evidence" };
+    let label = Rect::new(cx + 42.0, y - 4.0, 4.0 + tw(ui, ty::BODY, name), 30.0);
+    let turned = switch(ui, "onb-beta", Rect::new(cx, y, 38.0, 22.0), label, on);
+    txt(ui, ty::BODY, cx + 46.0, y + 2.0, name, if on { t.text } else { t.text_muted });
+    let words = match (all, on) {
+        (true, false) => {
+            "In this version of Minecraft all checks are in beta: as long as this is off, you get no alerts."
+        }
+        (true, true) => "All checks are in beta in this version of Minecraft. Expect some false alarms.",
+        (false, false) => {
+            "Checks whose limits are not confirmed yet. Switched on, they alert as well, with more false alarms."
+        }
+        (false, true) => "Their limits are not confirmed yet: expect some false alarms.",
+    };
+    // (Always as high as two lines: nothing below it moves when it is switched.)
+    ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, cx, y + 30.0, cw, words, t.text_muted, 3.0, 2);
+    let height = 30.0 + 2.0 * (lh(ui, ty::SMALL) + 3.0) + 14.0;
+    if turned {
+        set_beta(ctx, !on);
+    }
+    height
+}
+
 fn choices(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
+    let live = ctx.live();
+    let (checks, trial) = checks_running(ctx.e, &live);
+    let beta = beta(ctx.e, ctx.settings).filter(|_| trial > 0);
+    let all_beta = trial == checks;
     let ui = &mut *ctx.ui;
     let t = ui.th();
     let mut y = heading(
@@ -564,6 +598,10 @@ fn choices(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
     y += 24.0;
     let cx = x + 150.0;
 
+    if let (Some(on), true) = (beta, all_beta) {
+        y += beta_choice(ctx, x, y, w, on, true);
+    }
+    let ui = &mut *ctx.ui;
     txt(ui, ty::BODY_STRONG, x, y + 2.0, "Alerts", t.text);
     let mut ax = cx;
     ax += named_toggle(ctx, "alerts.toast", ax, y, "On the screen") + 26.0;
@@ -629,6 +667,9 @@ fn choices(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
     txta(ui, ty::SMALL, cx, y + 42.0, words, t.text_muted, Align::Left, w - 150.0);
     y += 78.0;
 
+    if let (Some(on), false) = (beta, all_beta) {
+        y += beta_choice(ctx, x, y, w, on, false);
+    }
     let ui = &mut *ctx.ui;
     txt(ui, ty::BODY_STRONG, x, y + 6.0, "Look", t.text);
     if let Some(ti) = ctx.settings.index_of("ui.theme") {
@@ -666,7 +707,7 @@ struct Extra {
     text: &'static str,
 }
 
-const EXTRA: [Extra; 6] = [
+const EXTRA: [Extra; 4] = [
     Extra {
         icon: Icon::Chat,
         keys: &["utilities.autoWho"],
@@ -686,25 +727,79 @@ const EXTRA: [Extra; 6] = [
         text: "Show who joined a Bed Wars lobby together.",
     },
     Extra {
-        icon: Icon::Mask,
-        keys: &["identity.skinDenick"],
-        name: "Skin denicker",
-        text: "Finds who a nicked player is by their skin. It asks Mojang whose skin it is.",
-    },
-    Extra {
         icon: Icon::Database,
         keys: &["general.compatibility"],
         name: "What Vigil works with",
         text: "Gets the newest list from GitHub, once a day. It sends nothing about you.",
     },
-    // Only the mod has it.
-    Extra {
-        icon: Icon::Bell,
-        keys: &["mod.looksForUpdates"],
-        name: "New versions",
-        text: "Asks GitHub every few hours, and tells you when there is one.",
-    },
 ];
+
+/// How the mod gets new versions, from two of its settings; returns the height it took. Vigil Inject has none of this: its window offers a new
+/// version before it connects.
+fn new_versions(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let (Some(tells), Some(by_itself)) =
+        (ctx.settings.index_of("mod.looksForUpdates"), ctx.settings.index_of("mod.updatesItself"))
+    else {
+        return 0.0;
+    };
+    let mut way = match (ctx.settings.get(tells).b(), ctx.settings.get(by_itself).b()) {
+        (false, _) => 0,
+        (true, false) => 1,
+        (true, true) => 2,
+    };
+    let ui = &mut *ctx.ui;
+    let t = ui.th();
+    let tile = Rect::new(x, y + 6.0, 36.0, 36.0);
+    let k = ui.anim(hash_id("onb-updates-tile"), if way > 0 { 1.0 } else { 0.0 }, motion::SELECT);
+    ui.r.round_rect(tile, 10.0, t.inset.mix(&t.accent_soft(), k));
+    draw_icon(&mut ui.r, Icon::Bell, tile.x + 9.0, tile.y + 9.0, 18.0, t.text_muted.mix(&t.accent, k), 1.6);
+    txt(ui, ty::BODY_STRONG, x + 50.0, y + 6.0, "New versions", t.text);
+    let words = match way {
+        0 => "Vigil does not ask for them.",
+        1 => "Asks GitHub every few hours.",
+        _ => "Gets them, for your next game.",
+    };
+    let ways = ["Off", "Tell me", "By itself"].map(String::from);
+    let bar = Rect::new(x + w - 270.0, y + 8.0, 270.0, 32.0);
+    txta(ui, ty::SMALL, x + 50.0, y + 25.0, words, t.text_muted, Align::Left, bar.x - x - 60.0);
+    if segmented(ui, hash_id("onb-updates"), bar, &ways, &mut way) {
+        ctx.settings.set(ctx.host, tells, if way > 0 { 1.0 } else { 0.0 });
+        ctx.settings.set(ctx.host, by_itself, if way > 1 { 1.0 } else { 0.0 });
+    }
+    52.0
+}
+
+/// Where the user's own servers are entered. Only in versions that are played on them. Returns the height it took.
+fn own_servers(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    if ctx.settings.index_of("servers.own").is_none() || ctx.settings.index_of("combat.rules").is_none() {
+        return 0.0;
+    }
+    let ui = &mut *ctx.ui;
+    let t = ui.th();
+    let tile = Rect::new(x, y + 6.0, 36.0, 36.0);
+    ui.r.round_rect(tile, 10.0, t.inset);
+    draw_icon(&mut ui.r, Icon::Globe, tile.x + 9.0, tile.y + 9.0, 18.0, t.text_muted, 1.6);
+    let label = "Add your servers";
+    let bw = button_width(ui, label, false);
+    let at = Rect::new(x + w - bw, y + 8.0, bw, 32.0);
+    let words = at.x - x - 60.0;
+    txt(ui, ty::BODY_STRONG, x + 50.0, y + 6.0, "Do you play on an SMP or a PvP server?", t.text);
+    txta(
+        ui,
+        ty::SMALL,
+        x + 50.0,
+        y + 25.0,
+        "Say which: they are judged differently.",
+        t.text_muted,
+        Align::Left,
+        words,
+    );
+    if button(ui, hash_id("onb-servers"), at, label, ButtonKind::Secondary, None) {
+        finish(ctx);
+        reveal_setting(ctx, "servers.smp");
+    }
+    52.0
+}
 
 fn extras(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
     let ui = &mut *ctx.ui;
@@ -740,6 +835,8 @@ fn extras(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
         }
         y += 52.0;
     }
+    y += new_versions(ctx, x, y, w);
+    y += own_servers(ctx, x, y, w);
     y += 10.0;
     let ui = &mut *ctx.ui;
     divider(ui, x, x + w, y);

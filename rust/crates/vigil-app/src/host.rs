@@ -731,9 +731,10 @@ pub fn new_session(h: &mut dyn Host) {
     h.action(Action::NewSession, &[], 0.0);
 }
 
-/// Begins the copy of the last recording that can be given away. False: there is none, or one is being made.
-pub fn copy_trace(h: &mut dyn Host) -> bool {
-    h.action(Action::CopyTrace, &[], 0.0) != 0
+/// Begins the copy of the last recording that can be given away, with the players' names in it or without. False: there is none, or one is being
+/// made.
+pub fn copy_trace(h: &mut dyn Host, names: bool) -> bool {
+    h.action(Action::CopyTrace, &[], if names { 1.0 } else { 0.0 }) != 0
 }
 
 pub fn set_trace_recording(h: &mut dyn Host, on: bool) -> bool {

@@ -28,8 +28,8 @@ use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
 use vigil_runtime::declarations::{
-    dump, register_engine_settings, register_interface_settings, register_mod_settings, register_runtime_settings,
-    register_trial_setting,
+    dump, register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
+    register_runtime_settings, register_trial_setting,
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
@@ -533,8 +533,8 @@ impl Host for Preview {
         self.actions.push(if on { b"trace on".to_vec() } else { b"trace off".to_vec() });
         false
     }
-    fn copy_trace(&mut self) -> bool {
-        self.actions.push(b"copy a trace".to_vec());
+    fn copy_trace(&mut self, names: bool) -> bool {
+        self.actions.push(if names { b"copy a trace with names".to_vec() } else { b"copy a trace".to_vec() });
         false
     }
 }
@@ -1086,6 +1086,9 @@ pub fn main() -> ExitCode {
         register_runtime_settings(&mut p.settings);
         if !o.rules.is_empty() {
             register_trial_setting(&mut p.settings);
+        }
+        if !o.rules.is_empty() && !o.rules.starts_with("1.8.9 ") {
+            register_combat_setting(&mut p.settings);
         }
     }
     register_interface_settings(&mut p.settings);

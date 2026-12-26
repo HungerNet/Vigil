@@ -1,25 +1,23 @@
 run: true
-version: '1.0-alpha.1'
+version: '1.0-alpha.2'
 description: |
-  **The first alpha of Vigil 1.0.** It is ready for more people to try, and mistakes are still to be expected: look at the evidence before you accuse anybody
+  **The tour asks what matters**
+  - Beta checks: in versions of Minecraft where all checks are in beta, you get no alerts until you switch them on. The tour now says so and has the switch
+  - Vigil Mod: whether it tells you about new versions, or gets them by itself
+  - Minecraft 1.21.11 and later: the way to your own SMP and PvP servers, which are judged differently
+  - You find the tour again in Settings, About
 
-  **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it. 1.0-dev.67 and later do
+  **Recordings to send**
+  - Status, "Player names in the copy": off, everybody is a number in it, as before. On, the names stay, for somebody you trust with them. It is off again after each start of the game, and the chat is never in a copy
 
-  **AutoMace is noticed in short matches too**
-  - Vigil now remembers how somebody uses the mace, the spear and the pearl from one match to the next. Before, it began anew with each match, and in duels it never saw enough
-  - New sign: the mace is in the hand for exactly as long every time. How short that is still does not count
-  - Your own hits are judged correctly on servers that do not tell your ping
-
-  **The menu outside of a world**
-  - Behind Vigil's menu there is the blurred background of the game's main menu now, not black (in 1.8.9 the menu that you came from)
-  - Vigil's button in the list of mods works at once, also before the menu was opened with its key
+  **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-alpha.1.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.1-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.1-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.1.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-alpha.2.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.2-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.2-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.2.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

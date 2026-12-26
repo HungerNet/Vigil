@@ -152,6 +152,10 @@ pub struct AppState {
     pub diag_note_at: f64,
     pub record_note: &'static str,
     pub record_note_at: f64,
+    /// Whether the next copy of a recording keeps the players' names. Asked anew after each start of the game.
+    pub copy_names: bool,
+    /// Whether the last one has them.
+    pub copied_names: bool,
     // Records: the note being edited (`noteField`'s statics) and the picker's hand-off (`g_pick`).
     pub note_owner: String,
     pub note_buffer: String,
@@ -224,6 +228,8 @@ impl Default for AppState {
             diag_note_at: -100.0,
             record_note: "",
             record_note_at: -100.0,
+            copy_names: false,
+            copied_names: false,
             note_owner: String::new(),
             note_buffer: String::new(),
             pick: None,

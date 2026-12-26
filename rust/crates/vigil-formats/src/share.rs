@@ -1,7 +1,7 @@
 //! A recording that can be given away: what everybody did is all there, who they are is not.
 //!
 //! Names and account numbers become "Player1", "Player2" and so on, the same for the same player throughout. The chat is left out, and of the
-//! server only whether it was Hypixel.
+//! server only whether it was Hypixel. If whoever recorded it wants, the names stay; the account numbers never do.
 
 use std::collections::BTreeMap;
 
@@ -12,6 +12,7 @@ use crate::trace::{self, TraceHeader};
 pub struct Cleaner {
     /// By the account's number: which player that is, and the name.
     players: BTreeMap<Text, (usize, Text)>,
+    names: bool,
 }
 
 /// Whether a server's address is one of Hypixel's.
@@ -23,6 +24,11 @@ fn is_hypixel(server: &[u8]) -> bool {
 }
 
 impl Cleaner {
+    /// One that leaves the players their names.
+    pub fn that_keeps_names() -> Self {
+        Cleaner { names: true, ..Cleaner::default() }
+    }
+
     /// The first line of the copy. Only the day is left of the time.
     pub fn header(&self, h: &TraceHeader) -> Vec<u8> {
         const DAY: f64 = 86_400_000.0;
@@ -48,7 +54,9 @@ impl Cleaner {
             let next = self.players.len() + 1;
             let key = if p.uuid.is_empty() { p.name.clone() } else { p.uuid.clone() };
             let (n, _) = *self.players.entry(key).or_insert_with(|| (next, p.name.clone()));
-            p.name = name_of(&p.name, n);
+            if !self.names || !is_players(&p.name) {
+                p.name = name_of(&p.name, n);
+            }
             p.uuid = uuid_of(&p.uuid, n);
         }
         Ok(trace::frame_line_more(&frame, &bodies, &more))
@@ -74,10 +82,13 @@ fn registered(name: &mut Text) {
     }
 }
 
+fn is_players(name: &[u8]) -> bool {
+    (1..=16).contains(&name.len()) && name.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+}
+
 /// Vigil tells players from a server's own figures by what a name looks like, so that has to stay.
 fn name_of(name: &[u8], n: usize) -> Text {
-    let is_players = (1..=16).contains(&name.len()) && name.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_');
-    if is_players {
+    if is_players(name) {
         return format!("Player{n}").into_bytes();
     }
     String::from_utf8_lossy(name).chars().map(|c| if c.is_alphanumeric() { 'x' } else { c }).collect::<String>().into()
@@ -157,6 +168,22 @@ mod tests {
         // What they did is all there.
         assert_eq!(back.frames[0].players[0].pos, [1.5, 64.0, -3.0]);
         assert_eq!((back.frames[1].tick, back.frames[1].context_detail.as_slice()), (2, b"Bed Wars".as_slice()));
+    }
+
+    #[test]
+    fn names_stay_when_they_are_wanted_and_nothing_else() {
+        let id = "0a1b2c3d-1111-4222-9333-444455556666";
+        let f = WorldFrame {
+            players: vec![someone(5, "Annabel", id), someone(6, "Buy at my-shop.net!", "")],
+            chat: vec![b"hello".to_vec()],
+            ..WorldFrame::default()
+        };
+        let copy = Cleaner::that_keeps_names().frame(&trace::frame_line_with(&f, &[])).unwrap();
+        let back = trace::parse_frame(&copy).unwrap();
+        assert_eq!(back.players[0].name, b"Annabel");
+        assert_eq!(back.players[1].name, b"xxx xx xx-xxxx.xxx!");
+        let shown = String::from_utf8_lossy(&copy);
+        assert!(!shown.contains("0a1b2c3d") && !shown.contains("hello"), "{shown}");
     }
 
     #[test]

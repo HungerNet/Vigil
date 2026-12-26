@@ -75,7 +75,7 @@ every call of the runtime, §17.)
 A recording also holds what no check uses yet, for whoever makes a new one (`trace::More`): of a player `x`, the items in
 both hands and on head, chest, legs and feet, when they change; of the user `sv`, the turn on the screen where the server was told another
 one, and `kr`, the knockback resistance; of the frame `th`, crystals, charges, pearls and the like nearby. (1.8.9: `x` with the numbers of the items, and `th`.) A copy to send
-(`vigil_formats::share`) has "Player1" for a name and no chat, and gives the same outcome.
+(`vigil_formats::share`) has "Player1" for a name, unless the user wants the names in it, and no chat, and gives the same outcome.
 
 ```powershell
 replay-check trace.vtrace expected.json --strict --engine                 # compare (exit 1 on a difference)
