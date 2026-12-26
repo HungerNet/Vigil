@@ -349,9 +349,9 @@ def copied(t: Test) -> None:
     t.check("Player1 = " in next(made[0].parent.glob("*who is who.txt")).read_text(encoding="utf-8"), "the list of who is who is beside it")
 
 
-def waits(t: Test, inject: Path) -> None:
-    """The Vigil that waits finds the game, connects by itself, and ends when it is told to."""
-    env = {**os.environ, "VIGIL_DATA_DIR": str(t.data)}
+def waits(t: Test, inject: Path, data: Path) -> None:
+    """The Vigil that waits finds the game, connects by itself, and ends when it is told to. (play.py uses it too.)"""
+    env = {**os.environ, "VIGIL_DATA_DIR": str(data)}
     waiting = subprocess.Popen([inject, "--background"], env=env)
     try:
         wait("Vigil runs in the game", lambda: "Vigil runs in the game" in t.log("launcher.log"), 60)
@@ -382,7 +382,7 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
 
     threading.Thread(target=alive, daemon=True).start()
     if args.inject:
-        waits(t, args.inject.resolve())
+        waits(t, args.inject.resolve(), t.data)
     elif args.mod or args.agent:
         wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
     else:
