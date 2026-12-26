@@ -1079,7 +1079,7 @@ pub fn main() -> ExitCode {
     register_engine_settings(&mut p.settings, &schema);
     if o.declarations.is_empty() {
         register_runtime_settings(&mut p.settings);
-        if rules.game != Game::V1_8_9 {
+        if !o.rules.is_empty() {
             register_trial_setting(&mut p.settings);
         }
     }

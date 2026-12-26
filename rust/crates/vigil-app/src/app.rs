@@ -18,7 +18,9 @@ use vigil_ui::widgets::{
     mix_id, status_dot, toggle, vk,
 };
 
-use crate::common::{HealthLevel, beta, compute_health, health_color, page_icon, page_section, page_title, set_beta};
+use crate::common::{
+    HealthLevel, beta, beta_checks, compute_health, health_color, page_icon, page_section, page_title, set_beta,
+};
 use crate::host::{self, Host};
 use crate::hud::{Hud, HudCtx};
 use crate::marked::Marked;
@@ -1084,16 +1086,26 @@ fn beta_switch(ctx: &mut Ctx<'_>, rc: Rect, on: bool) {
     ui.r.round_rect(rc, 12.0, t.inset.alpha(if t.light { 0.9 } else { 0.7 }).mix(&t.accent_soft(), k));
     ui.r.round_rect_stroke(rc, 12.0, 1.0, t.border.mix(&t.accent.with_alpha(0.6), k));
     txt(ui, ty::BODY_STRONG, rc.x + 14.0, rc.y + 6.0, "Beta checks", t.text);
-    let state = if on { "On: they alert" } else { "Off: no alerts" };
-    txt(ui, ty::CAPTION, rc.x + 14.0, rc.y + 24.0, state, if on { t.accent } else { t.text_muted });
+    let (names, all) = beta_checks(ctx.e);
+    let state = match (on, all) {
+        (true, _) => "On: they alert".to_string(),
+        (false, true) => "Off: no alerts".to_string(),
+        (false, false) => format!("Off: {} stay silent", names.len()),
+    };
+    txt(ui, ty::CAPTION, rc.x + 14.0, rc.y + 24.0, &state, if on { t.accent } else { t.text_muted });
     let switched = toggle(ui, mix_id(id, 3), Rect::new(rc.r() - 54.0, rc.cy() - 11.0, 40.0, 22.0), on);
     let version = ctx.e.rules().game.version();
+    let which = if all {
+        format!("The checks for Minecraft {version} are in beta")
+    } else {
+        format!("In beta for Minecraft {version}: {}", names.join(", "))
+    };
     ctx.ui.tooltip(
         mix_id(id, 4),
         &rc,
         format!(
-            "The checks for Minecraft {version} are in beta: their limits are not confirmed yet. Off: they only collect evidence. On: they \
-             alert and highlight players; expect more false alarms."
+            "{which}. Their limits are not confirmed yet. Off: they only collect evidence. On: they alert and highlight players; expect more \
+             false alarms."
         ),
     );
     if switched {

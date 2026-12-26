@@ -92,11 +92,11 @@ To update, replace the file. To remove Vigil, delete it. Vigil's settings and da
 
 ## What's inside
 
-- **Fourteen checks on one framework:** KillAura, Reach, AutoClicker, Velocity, AutoBlock, FakeLag, Speed,
-  BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat), LegitScaff, SafeWalk and Nuker, each with independent
+- **Fifteen checks on one framework:** KillAura, Reach, AutoClicker, Velocity, AutoBlock, FakeLag, Speed,
+  BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat), LegitScaff, SafeWalk, Nuker and Throwpot, each with independent
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
   player's real movement modifiers; measurements account for latency, lag catch-ups and server
-  stalls. In 1.21.11 and later the checks are in beta: they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
+  stalls. In 1.8.9, LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot are in beta, and in 1.21.11 and later all of them (Throwpot is in 1.8.9 only): they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
 - **Six more for newer versions:** Fly, AutoTotem, AutoMace, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on and in beta as well.
   Which checks fit a server's combat, 1.8's or modern, Vigil finds out itself, or you choose.
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows

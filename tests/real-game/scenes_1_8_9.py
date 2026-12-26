@@ -157,6 +157,28 @@ def digs(p: Digger) -> None:
         p.digs = (at, stage)
 
 
+# ── Potions ──────────────────────────────────────────────────────────────────────────────────────
+class Thrower(Player):
+    """Throws a splash potion every second. By software nobody ever sees it in the hand, and the sword is back after the same time (Throwpot);
+    by hand it is there for a moment, now and then too short to be seen."""
+
+    def __init__(self, number: int, name: str, software: bool) -> None:
+        super().__init__(number, name, throws)
+        self.software, self.x, self.z, self.pitch = software, 6.0, 14.0, 80.0
+        self.at, self.shows, self.back = 20, 0, 3
+
+
+def throws(p: Thrower) -> None:
+    p.go(0, 0, 0)
+    if p.tick == p.at - p.shows:
+        p.held = 373
+    if p.tick == p.at:
+        p.held, p.throws = 0, True
+    if p.tick == p.at + p.back:
+        p.held, p.at = SWORD, p.at + 20
+        p.shows, p.back = (0, 3) if p.software else (p.random.choice((0, 1, 1, 2)), p.random.randint(2, 5))
+
+
 SCENES = [
     # who plays, seconds, whom Vigil should find and by what (nobody else)
     (lambda: fight(("Fair", "FairTwo")), 40, {}),
@@ -169,6 +191,8 @@ SCENES = [
     (lambda: [Digger(0, "Digger", "looks")], 13, {}),
     (lambda: [Digger(0, "Nuker", "elsewhere")], 13, {"Nuker": "nuker"}),
     (lambda: [Digger(0, "Through", "through")], 13, {"Through": "nuker"}),
+    (lambda: [Thrower(0, "ThrowsByHand", False)], 34, {}),
+    (lambda: [Thrower(0, "Throwpot", True)], 34, {"Throwpot": "throwpot"}),
     (lambda: [Builder(0, "SneaksByHand", "hands")], 30, {}),
     (lambda: [Builder(0, "RunsOn", "runs")], 15, {}),
     (lambda: [Builder(0, "LegitScaff", "eagle")], 30, {"LegitScaff": "legitscaff"}),

@@ -405,13 +405,13 @@ pub fn register_interface_settings(s: &mut Settings) {
     register_identity_settings(s);
 }
 
-/// Only in a version in which checks are in beta ([`vigil_detection::rules`]); elsewhere the file keeps the value it has.
+/// Some checks are in beta in every version, from 1.21.11 on all of them ([`vigil_detection::rules`]).
 pub fn register_trial_setting(s: &mut Settings) {
     let i = s.add_bool(
         "alerts.trial",
         "Beta checks",
         false,
-        "In this version of Minecraft the checks are in beta: their limits are not confirmed yet. Off: they only collect \
+        "Checks marked \u{201c}Beta\u{201d} have limits that are not confirmed yet in this version of Minecraft. Off: they only collect \
          evidence. On: they alert and highlight as well; expect more false alarms.",
     );
     grp(s, i, "Alerts", false);
@@ -430,7 +430,7 @@ pub fn register_combat_setting(s: &mut Settings) {
     grp(s, i, "Where checks run", false);
 }
 
-/// Only in a version in which checks are in beta, for the same reason as [`register_trial_setting`].
+/// Only in a version in which all checks are in beta.
 pub fn register_recorder_setting(s: &mut Settings) {
     let i = s.add_bool(
         crate::match_recorder::SETTING,

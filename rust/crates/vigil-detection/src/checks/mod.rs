@@ -21,6 +21,7 @@ pub mod scaffold;
 pub mod shieldbreaker;
 mod silence;
 pub mod speed;
+pub mod throwpot;
 pub mod velocity;
 
 use crate::check::Check;
@@ -40,9 +41,10 @@ pub fn create_modern_checks() -> Vec<Check> {
     ]
 }
 
-/// Those that came after the C++ engine, for 1.8.9 as well; behind the others.
+/// Those that came after the C++ engine, in 1.8.9; behind the others. (Throwpot is only here: in 1.21.11 its software is no more even than a
+/// fast hand, see docs/TRIED_AGAINST.md.)
 pub fn create_newer_checks() -> Vec<Check> {
-    vec![fakelag::make(), nuker::make(), safewalk::make()]
+    vec![fakelag::make(), nuker::make(), safewalk::make(), throwpot::make()]
 }
 
 /// `createAllChecks` (checks/registry.cpp): every check, in display order; `newer`: with what they learned since the C++ engine.

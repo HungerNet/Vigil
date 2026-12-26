@@ -203,7 +203,7 @@ impl Engine {
         let clock = Clock::system();
         let mut session = Session::default();
         session.reset(0.0, checks.len(), clock.now_ms());
-        Engine {
+        let mut engine = Engine {
             checks,
             tracked: HashOrder::new(),
             combat: CombatResolver::default(),
@@ -239,7 +239,9 @@ impl Engine {
             rules: Rules::default(),
             bodies: FastMap::default(),
             careful: true,
-        }
+        };
+        engine.follow_rules();
+        engine
     }
 
     // ── Configuration ────────────────────────────────────────────────────────────────────────
@@ -272,8 +274,14 @@ impl Engine {
             return;
         }
         self.rules = rules;
+        self.follow_rules();
+    }
+    fn follow_rules(&mut self) {
+        let rules = self.rules;
+        // (The C++ engine knew no beta.)
+        let all_on = self.p.teammates_as_cpp && rules.game == Game::V1_8_9;
         for c in &mut self.checks {
-            c.base.standing = rules.game.standing_with(c.base.id, rules.combat);
+            c.base.standing = if all_on { Standing::On } else { rules.game.standing_with(c.base.id, rules.combat) };
             for i in &mut c.base.indicators {
                 i.unavailable = rules.game.missing(c.base.id, i.id);
             }

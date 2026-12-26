@@ -287,7 +287,7 @@ fn player_json(p: &PlayerFrame, body: Option<&Body>) -> Value {
     }
     if let Some(body) = body {
         let numbers = body.numbers().map(Value::Number);
-        let mut all: Vec<Value> = numbers.into_iter().chain([Value::from(i32::from(body.launched))]).collect();
+        let mut all: Vec<Value> = numbers.into_iter().chain([Value::from(i32::from(body.flags()))]).collect();
         let more = body.more() != 0 || body.mining.is_some() || body.blew_up.is_some();
         if body.hurt_by != HurtBy::Unsaid || more {
             all.push(Value::from(body.hurt_by.number()));
@@ -315,7 +315,8 @@ fn body_from(j: &Value) -> Result<Option<Body>, String> {
         _ => return Err("malformed body".into()),
     };
     let more = if b.size() >= 9 { to_i32(b.at(8).as_number_or(0.0)).clamp(0, 255) as u8 } else { 0 };
-    let body = Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), b.at(6).as_number() != 0.0, hurt_by)?;
+    let flags = to_i32(b.at(6).as_number()).clamp(0, 255) as u8;
+    let body = Body::of(std::array::from_fn(|i| b.at(i).as_number_or(-1.0)), flags, hurt_by)?;
     let four = |from: usize| std::array::from_fn(|i| to_i32(b.at(from + i).as_number_or(-1.0)));
     let blew_up = if b.size() == 17 { Some(Crystal::of(four(13))?) } else { None };
     let mines = b.size() == 13 || (blew_up.is_some() && four(9)[3] != -1);
@@ -653,6 +654,7 @@ mod tests {
             margin: 0.125,
             use_speed: 1.0 / 3.0,
             launched: true,
+            threw: true,
             hurt_by: HurtBy::Unsaid,
             smashed: false,
             critical: false,

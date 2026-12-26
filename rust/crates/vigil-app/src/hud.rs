@@ -15,7 +15,7 @@ use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon, draw_logo, logo_dot_center, logo_dot_radius};
 use vigil_ui::widgets::{Ui, chip, chip_width, divider, hash_bytes, hash_id, keycap, keycap_width, mix_id};
 
-use crate::common::{checks_running, sparkline, trend_label};
+use crate::common::{checks_running, in_beta, sparkline, trend_label};
 use crate::host::{self, Host};
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{lh, s, tw, txt, txta};
@@ -521,7 +521,11 @@ impl Hud {
         };
         let items = [
             if rs.hosted { rs.place.game_in_short() } else { "Attached to the game".to_string() },
-            format!("Detection engine \u{b7} {enabled} checks{}", if trial > 0 { " in beta" } else { "" }),
+            match in_beta(enabled, trial).as_str() {
+                "" => format!("Detection engine \u{b7} {enabled} checks"),
+                all if trial == enabled => format!("Detection engine \u{b7} {enabled} checks {all}"),
+                some => format!("Detection engine \u{b7} {enabled} checks, {some}"),
+            },
             where_,
             "Interface ready".to_string(),
         ];

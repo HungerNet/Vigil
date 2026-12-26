@@ -1096,6 +1096,54 @@ fn an_axe_for_equally_long_at_every_shield() {
     assert_eq!(shields(&[2; 12], body::MACE, &same), 0);
 }
 
+/// Somebody throws potions. Of each: for how many ticks it is in the hand for all to see, and how many ticks later the sword is back (0: the
+/// next potion follows from the empty hand).
+fn potions(throws: &[(i32, i32)]) -> i32 {
+    let mut w = World::with(Engine::of(Game::V1_8_9));
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Thrower"));
+    for (seen, back) in throws {
+        for t in -20..if *back == 0 { 3 } else { 20 } {
+            if *back != 0 || t >= -seen {
+                w[who].f.held_item = match t {
+                    _ if t < -seen || (t >= *back && *back != 0) => 276,
+                    _ if t < 0 => body::POTION,
+                    _ => body::NOTHING,
+                };
+            }
+            if t == 0 {
+                w.engine.set_bodies(vec![(2, Body { threw: true, ..body::of_1_8_9(&w[who].f) })]);
+            }
+            if *back != 0 || t >= -seen {
+                w.frame();
+            }
+        }
+    }
+    w.evidence(who, "throwpot")
+}
+
+#[test]
+fn potions_that_nobody_sees_in_the_hand() {
+    // Software, with a second one now and then: nobody ever sees the potion.
+    assert_eq!(potions(&[(0, 3); 11]), 0, "too few to say anything");
+    assert_eq!(potions(&[(0, 3); 20]), 3);
+    // (As in a recording of one.)
+    let one = [(0, 3), (0, 0), (0, 3), (0, 3), (0, 3), (0, 3), (0, 3), (0, 2), (0, 3), (0, 0), (0, 3), (0, 3)];
+    assert_eq!(potions(&one.repeat(3)), 6);
+    // By hand: normally, fast, and faster than any that was measured.
+    let hand = [(1, 4), (1, 3), (2, 3), (1, 5), (1, 2), (3, 4)];
+    assert_eq!(potions(&hand.repeat(5)), 0);
+    let fast = [(0, 3), (1, 2), (0, 2), (0, 3), (0, 4), (1, 3), (0, 2), (0, 3), (0, 2), (1, 2)];
+    assert_eq!(potions(&fast.repeat(4)), 0);
+    // Hardly ever seen in the hand, but the sword is back as unevenly as with a hand (as in a recording of one).
+    let uneven = [(0, 2), (0, 3), (0, 3), (0, 2), (0, 3), (0, 3), (0, 4), (0, 3), (0, 2)];
+    assert_eq!(potions(&uneven.repeat(5)), 0);
+    // One of twelve was seen.
+    let mut one = vec![(0, 3); 22];
+    (one[5], one[15]) = ((1, 3), (1, 3));
+    assert_eq!(potions(&one), 0);
+}
+
 /// Somebody takes another's shield down with an axe and hurts them with a mace so many ticks later, each time as `after` says. The game says
 /// nothing of that hit; the victim's health falls. `shape` changes what is seen: the ticks since the shield went down, attacker, victim.
 fn stun_slams(after: &[i32], sees_one_in: i64, shape: &impl Fn(i32, &mut PlayerFrame, &mut PlayerFrame)) -> i32 {
@@ -1464,7 +1512,7 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
     assert_eq!(old.len(), 11);
     // Those that came later are behind them in 1.8.9 as well.
     let played = ids(&Engine::of(Game::V1_8_9));
-    assert_eq!((&played[..11], &played[11..]), (&old[..], &["fakelag", "nuker", "safewalk"][..]));
+    assert_eq!((&played[..11], &played[11..]), (&old[..], &["fakelag", "nuker", "safewalk", "throwpot"][..]));
     assert_eq!(
         (&new[..11], &new[11..]),
         (
