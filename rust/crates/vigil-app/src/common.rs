@@ -454,12 +454,7 @@ pub fn compute_health(ctx: &mut Ctx<'_>) -> Health {
     } else if e.active() {
         h.level = HealthLevel::Active;
         h.title = "Monitoring".into();
-        let d = e.context_detail();
-        h.detail = format!(
-            "{}{}",
-            game_phase_name(e.phase()),
-            if d.is_empty() { String::new() } else { format!(" \u{b7} {}", String::from_utf8_lossy(d)) }
-        );
+        h.detail = game_name(e.phase(), e.context_detail());
     } else if e.phase() == GamePhase::Queue {
         h.level = HealthLevel::Standby;
         h.title = "In the queue".into();
@@ -483,6 +478,16 @@ pub fn compute_health(ctx: &mut Ctx<'_>) -> Health {
     h
 }
 
+/// What is being played, as the pages say it: `Match \u{b7} Bed Wars`. An SMP has no matches.
+pub fn game_name(phase: GamePhase, mode: &[u8]) -> String {
+    let (phase_name, mode_name) = (game_phase_name(phase), String::from_utf8_lossy(mode));
+    match mode {
+        b"" => phase_name.into(),
+        b"SMP" if phase == GamePhase::Match => mode_name.into(),
+        _ => format!("{phase_name} \u{b7} {mode_name}"),
+    }
+}
+
 pub fn health_color(t: &Theme, l: HealthLevel) -> Color {
     match l {
         HealthLevel::Active => t.sev_clear,
@@ -495,6 +500,14 @@ pub fn health_color(t: &Theme, l: HealthLevel) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_smp_has_no_matches() {
+        assert_eq!(game_name(GamePhase::Match, b"Bed Wars"), "Match \u{b7} Bed Wars");
+        assert_eq!(game_name(GamePhase::Match, b""), "Match");
+        assert_eq!(game_name(GamePhase::Match, b"SMP"), "SMP");
+        assert_eq!(game_name(GamePhase::Lobby, b"SMP"), "Lobby \u{b7} SMP");
+    }
 
     #[test]
     fn a_chart_keeps_what_can_be_seen() {
