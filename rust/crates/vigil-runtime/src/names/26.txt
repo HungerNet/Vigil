@@ -154,11 +154,13 @@ net/minecraft/client/gui/screens/PauseScreen net/minecraft/client/gui/screens/Pa
 net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
   extractBackground (Lnet/minecraft/client/gui/GuiGraphics;)V - - - extractBackground extractBackground
+  extractPanorama (Lnet/minecraft/client/gui/GuiGraphics;)V - - - extractPanorama extractPanorama
   getTitle ()Lnet/minecraft/network/chat/Component; getTitle getTitle getTitle getTitle getTitle
   isPauseScreen ()Z isPauseScreen isPauseScreen isPauseScreen isPauseScreen isPauseScreen
   removed ()V removed removed removed removed removed
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractRenderState extractRenderState extractRenderState - -
   renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractBackground extractBackground extractBackground - -
+  renderPanorama (Lnet/minecraft/client/gui/GuiGraphics;F)V extractPanorama extractPanorama extractPanorama - -
 net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
   getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget; - - - getHoveredSlot getHoveredSlot

@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 use vigil_formats::json::{self, Value};
+use vigil_formats::version::version_order;
 
 /// The project's file as it was when this version was built.
 static BUILT_IN: &[u8] = include_bytes!("../../../../compatibility.json");
@@ -129,21 +130,13 @@ fn text(v: &Value) -> String {
     s.chars().filter(|c| !c.is_control()).take(TEXT_LIMIT).collect()
 }
 
-/// "1.0-dev.45" in an order. A version without `-dev` comes after all of its dev versions.
-fn order(version: &str) -> Option<([u32; 3], u32)> {
-    let (numbers, dev) = match version.split_once("-dev.") {
-        Some((numbers, dev)) => (numbers, dev.parse().ok()?),
-        None => (version, u32::MAX),
-    };
-    let mut out = [0; 3];
-    let parts: Vec<&str> = numbers.split('.').collect();
-    if !(2..=3).contains(&parts.len()) {
-        return None;
-    }
-    for (to, part) in out.iter_mut().zip(parts) {
-        *to = part.parse().ok()?;
-    }
-    Some((out, dev))
+type Order = (Vec<u64>, bool, Vec<u64>);
+
+/// Where a version stands in the order of releases; nothing for a text that is no version, such as "unknown".
+fn order(version: &str) -> Option<Order> {
+    let numbers = version.split('-').next()?;
+    let is_one = (2..=3).contains(&numbers.split('.').count()) && numbers.split('.').all(|n| n.parse::<u32>().is_ok());
+    is_one.then(|| version_order(version))
 }
 
 /// The file, once it was found to be one that this Vigil can read.
@@ -215,8 +208,8 @@ impl File {
                 && among("clients", client)
                 && among("loaders", place.loader.id())
                 && among("minecraft", &place.minecraft);
-            let begun = order(&text(issue.get("since"))).is_none_or(|v| now.is_none_or(|now| now >= v));
-            let fixed = order(&text(issue.get("fixedIn"))).is_some_and(|v| now.is_some_and(|now| now >= v));
+            let begun = order(&text(issue.get("since"))).is_none_or(|v| now.as_ref().is_none_or(|now| *now >= v));
+            let fixed = order(&text(issue.get("fixedIn"))).is_some_and(|v| now.as_ref().is_some_and(|now| *now >= v));
             if concerns && begun && !fixed && out.issues.len() < ISSUES_SHOWN {
                 out.issues.push(text(issue.get("text")));
             }
@@ -274,9 +267,15 @@ mod tests {
         assert_eq!(t.issues, ["one", "three"]);
         assert!(t.in_full().ends_with("Known problem: one. Known problem: three."), "{}", t.in_full());
         // An issue counts from its beginning until it is corrected.
-        for (version, issues) in
-            [("1.0-dev.9", 1), ("1.0-dev.10", 2), ("1.0-dev.12", 1), ("1.0", 1), ("0.9", 1), ("unknown", 2)]
-        {
+        for (version, issues) in [
+            ("1.0-dev.9", 1),
+            ("1.0-dev.10", 2),
+            ("1.0-dev.12", 1),
+            ("1.0-alpha.1", 1),
+            ("1.0", 1),
+            ("0.9", 1),
+            ("unknown", 2),
+        ] {
             assert_eq!(file.about(&fabric, version).issues.len(), issues, "{version}");
         }
         // A level or a combination that this Vigil does not know.

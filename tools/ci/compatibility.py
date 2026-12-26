@@ -13,7 +13,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-VIGIL = re.compile(r"\d+\.\d+(\.\d+)?(-dev\.\d+)?")
+VIGIL = re.compile(r"\d+\.\d+(\.\d+)?(-(dev|alpha|beta|rc)\.\d+)?")
 TEXT_LIMIT = 200
 # What each part has to have, and what it may have.
 KEYS = {

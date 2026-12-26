@@ -5,7 +5,7 @@ use super::super::chat_language::{HighlightStyle, highlight_style};
 use super::super::class_finder::find_class;
 use super::super::mc::{
     add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, is_menu_screen,
-    menu_host_ready, new_blank_screen, print_chat, send_chat_message,
+    new_blank_screen, print_chat, send_chat_message,
 };
 use super::super::modern::input;
 use super::super::world_render::render_suspect_highlights;
@@ -102,7 +102,9 @@ impl Runtime {
         } else if open_reason != 0 && !self.core.menu_on_screen {
             let what = if open_reason == 1 { "key binding" } else { "chat command" };
             logf(b"runtime", format!("menu open request: {what}"));
-            let blank = new_blank_screen(env);
+            // (Its key lets it open only over some screens. Not back to the chat that a command was typed in.)
+            let before = if open_reason == 1 { screen } else { Obj::NULL };
+            let blank = new_blank_screen(env, !before.is_null());
             if blank.is_null() {
                 log::write(b"runtime", b"menu open failed: could not create the host screen");
                 let line = cat(&[
@@ -111,8 +113,6 @@ impl Runtime {
                 ]);
                 print_chat(env, mc, &line);
             } else if display_screen(env, mc, blank) {
-                // (Its key lets it open only over some screens. Not back to the chat that a command was typed in.)
-                let before = if open_reason == 1 { screen } else { Obj::NULL };
                 if !self.core.keep_menu_screen(env, blank, before) {
                     log::write(b"runtime", b"menu open failed: NewGlobalRef(host screen) returned null");
                     display_screen(env, mc, Obj::NULL);
@@ -174,11 +174,11 @@ impl Runtime {
 
     /// For a mod list (`sys/entries.rs`): a new screen for the menu, which opens once the game shows it; null when there is no menu.
     pub fn screen_for_a_mod_list(&mut self, env: &dyn Jni, before: Obj) -> Obj {
-        if !self.initialized || !menu_host_ready() || !self.ui.available() {
+        if !self.initialized || !self.ui.available() {
             return Obj::NULL;
         }
         self.core.offer(env, before);
-        new_blank_screen(env)
+        new_blank_screen(env, true)
     }
 
     /// `onRenderEntities`: the suspect highlight in the world pass.

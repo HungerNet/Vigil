@@ -1,7 +1,9 @@
 //! Member resolution by MCP and obfuscated names, chat output, sounds and screens. In a 1.21.11 the calls that ask or
 //! tell the game something go to [`modern`].
 
-use super::bytecode::{VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_OLD_INPUT_SCREEN};
+use super::bytecode::{
+    VIGIL_INPUT_SCREEN, VIGIL_MENU_OVER_SCREEN, VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_OLD_INPUT_SCREEN,
+};
 use super::class_finder::find_class;
 use super::jvm::{globals, jstring_to_utf8};
 use super::modern::client::Client;
@@ -124,24 +126,32 @@ pub fn somebody_is_there(env: &dyn Jni, mc: Obj) {
     }
 }
 
-/// The menu's screen: its class's name, and the class as Java has it.
-fn menu_screen_class() -> (&'static CStr, &'static str, &'static [u8]) {
+/// The menu's screen: its class's name, and the class as Java has it. `over`: it opens over another screen.
+fn menu_screen_class(over: bool) -> (&'static CStr, &'static str, &'static [u8]) {
     if input::from_the_game() && !names::is_modern() {
         (c"VigilOldInputScreen", "VigilOldInputScreen", VIGIL_OLD_INPUT_SCREEN)
     } else if input::from_the_game() {
         (c"VigilInputScreen", "VigilInputScreen", VIGIL_INPUT_SCREEN)
     } else if names::is_modern() {
         (c"VigilModernScreen", "VigilModernScreen", VIGIL_MODERN_SCREEN)
+    } else if over {
+        (c"VigilMenuOverScreen", "VigilMenuOverScreen", VIGIL_MENU_OVER_SCREEN)
     } else {
         (c"VigilMenuScreen", "VigilMenuScreen", VIGIL_MENU_SCREEN)
     }
 }
 
-/// The `VigilMenuScreen` class (a global reference) once defined.
-static MENU_SCREEN_CLASS: Mutex<Obj> = Mutex::new(Obj(0));
+/// The classes of `menu_screen_class` (global references) once defined: the plain one, and the one for over another screen. Only 1.8.9 with
+/// Vigil's hooks has two.
+static MENU_SCREEN_CLASSES: Mutex<[Obj; 2]> = Mutex::new([Obj(0); 2]);
 
-fn menu_class() -> Obj {
-    *MENU_SCREEN_CLASS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+fn menu_classes() -> [Obj; 2] {
+    *MENU_SCREEN_CLASSES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Which of the two it is.
+fn menu_class_place(over: bool) -> usize {
+    usize::from(over && !input::from_the_game() && !names::is_modern())
 }
 
 /// `logJavaException`: the pending exception's `toString()` logged with the stage, and cleared.
@@ -181,13 +191,13 @@ pub fn log_java_exception(env: &dyn Jni, stage: &str) {
     log::write(b"runtime", &m);
 }
 
-fn load_vigil_menu_screen_class(env: &dyn Jni) -> Obj {
+fn load_vigil_menu_screen_class(env: &dyn Jni, over: bool) -> Obj {
     let loader = globals().inject_class_loader;
     if loader.is_null() {
         rlog("menu screen load failed: Minecraft class loader is unavailable");
         return Obj::NULL;
     }
-    let (class, called, bytes) = menu_screen_class();
+    let (class, called, bytes) = menu_screen_class(over);
     rlog(&format!("defining {called} with loader={}", pointer_text(loader)));
     let mut cls = env.define_class(class, loader, bytes);
     if env.exception_check() || cls.is_null() {
@@ -233,7 +243,7 @@ fn load_vigil_menu_screen_class(env: &dyn Jni) -> Obj {
         }
     }
     let g = env.new_global_ref(cls);
-    *MENU_SCREEN_CLASS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = g;
+    MENU_SCREEN_CLASSES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)[menu_class_place(over)] = g;
     env.delete_local_ref(cls);
     if g.is_null() || env.exception_check() {
         if env.exception_check() {
@@ -313,13 +323,12 @@ pub fn chat_gui_object(env: &dyn Jni, mc: Obj) -> Obj {
 
 /// `menuHostReady`.
 pub fn menu_host_ready() -> bool {
-    !menu_class().is_null()
+    menu_classes().iter().any(|c| !c.is_null())
 }
 
 /// Whether this screen is one of Vigil's for its menu.
 pub fn is_menu_screen(env: &dyn Jni, screen: Obj) -> bool {
-    let class = menu_class();
-    !screen.is_null() && !class.is_null() && env.is_instance_of(screen, class)
+    !screen.is_null() && menu_classes().into_iter().any(|class| !class.is_null() && env.is_instance_of(screen, class))
 }
 
 /// `printChat`: a legacy-formatted line in the chat.
@@ -634,16 +643,16 @@ pub fn display_screen(env: &dyn Jni, mc: Obj, screen: Obj) -> bool {
     true
 }
 
-/// `newBlankScreen`: a `VigilMenuScreen` (a local reference), defining its class the first time.
-pub fn new_blank_screen(env: &dyn Jni) -> Obj {
-    let mut cls = menu_class();
+/// `newBlankScreen`: a `VigilMenuScreen` (a local reference), defining its class the first time. `over`: it opens over another screen.
+pub fn new_blank_screen(env: &dyn Jni, over: bool) -> Obj {
+    let mut cls = menu_classes()[menu_class_place(over)];
     if cls.is_null() {
-        cls = load_vigil_menu_screen_class(env);
+        cls = load_vigil_menu_screen_class(env, over);
     }
     if cls.is_null() {
         return Obj::NULL;
     }
-    let called = menu_screen_class().1;
+    let called = menu_screen_class(over).1;
     let ctor = env.get_method_id(cls, c"<init>", c"()V");
     if ctor.is_null() || env.exception_check() {
         if env.exception_check() {

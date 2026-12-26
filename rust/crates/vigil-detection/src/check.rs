@@ -377,6 +377,11 @@ pub trait CheckImpl: std::fmt::Debug + Send + Sync {
     fn supports_tick_sampling(&self) -> bool {
         true
     }
+    /// Whether what is known of a player still counts when they are met again, in the next match or back in view: true for a check that counts
+    /// habits. It then lets go of what belongs to the moment.
+    fn remembers(&self, _state: &mut dyn Any) -> bool {
+        false
+    }
     fn requirements(&self) -> Vec<&'static str> {
         Vec::new()
     }

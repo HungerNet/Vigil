@@ -985,13 +985,19 @@ fn lunges(with: i32, each: &[i64], swings: bool) -> i32 {
 }
 
 fn lunges_of(oneself: bool, with: i32, each: &[i64], swings: bool) -> i32 {
+    swaps("lungeswap", oneself, with, each, swings, usize::MAX)
+}
+
+/// The same with a new world after so many of them, in which everybody is again.
+fn swaps(check: &str, oneself: bool, with: i32, each: &[i64], swings: bool, a_match: usize) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
     let who = if oneself { observer(&mut w) } else { w.add(Sim::new(2, "Swapper")) };
     if !oneself {
         observer(&mut w);
     }
-    for ticks in each {
+    for (n, ticks) in each.iter().enumerate() {
+        w.world_changed = n > 0 && n % a_match == 0;
         for (held, ticks, swing) in [(332, 20, false), (with, *ticks, swings), (332, 5, swings && oneself)] {
             for tick in 0..ticks {
                 w[who].f.held_item = held;
@@ -1001,7 +1007,70 @@ fn lunges_of(oneself: bool, with: i32, each: &[i64], swings: bool) -> i32 {
             }
         }
     }
-    w.evidence(who, "lungeswap")
+    w.evidence(who, check)
+}
+
+#[test]
+fn a_mace_for_equally_long() {
+    use body::MACE;
+    let times = |each: &[i64]| swaps("automace", false, MACE, each, true, usize::MAX);
+    // Somebody fights by hand with every trick (measured), then the same person with software.
+    let person = [
+        7, 14, 8, 9, 10, 1, 9, 8, 8, 11, 8, 9, 10, 11, 7, 7, 8, 10, 7, 8, 10, 5, 6, 7, 8, 8, 4, 5, 7, 7, 3, 4, 8, 8,
+        12, 7, 6, 5, 5, 8, 5, 7, 10, 6, 6, 7, 3,
+    ];
+    let software =
+        [5, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 3, 3, 3, 3, 3];
+    assert_eq!(times(&person), 0);
+    assert!(times(&software) >= 4);
+    assert_eq!(times(&software[..9]), 0, "too few to say anything");
+    // A quick hand, however quick; one that is quick to the tick for a while; and one that fights with the mace.
+    let quick: Vec<i64> = (0..80).map(|n| [2, 3, 2, 1, 3, 2, 4, 2, 3, 3][n % 10]).collect();
+    assert_eq!(times(&quick), 0);
+    assert_eq!(times(&[1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1]), 0);
+    assert_eq!(times(&[8; 40]), 0);
+    assert_eq!(swaps("automace", false, MACE, &software, false, usize::MAX), 0, "it hits nobody");
+    // In short matches one after the other; one's own hand as well.
+    for oneself in [false, true] {
+        assert!(swaps("automace", oneself, MACE, &software, true, 3) >= 4, "{oneself}");
+        assert_eq!(swaps("automace", oneself, MACE, &person, true, 3), 0, "{oneself}");
+    }
+    assert!(swaps("lungeswap", false, body::SPEAR, &[1; 30], true, 3) >= 3);
+}
+
+/// One's own mace on a server that does not tell the ping: the news of the hit comes this many ticks after it, the turn is right before it.
+fn own_smashes(late: i32, turns: bool) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    let who = observer(&mut w);
+    let other = w.add(Sim::new(3, "Target"));
+    w[other].set_pos(v3(0.0, 64.0, 4.0));
+    w[who].set_pos(v3(0.0, 64.0, 0.0));
+    w[who].f.pitch = 10.0;
+    w[who].f.ping_ms = -1;
+    for n in 0..18 {
+        for t in 0..40 {
+            let (hit, news) = (t - 15, t - 15 - late);
+            // (In steps it is on the target long before.)
+            w[who].f.yaw =
+                if turns { if hit < -1 { 40.0 } else { 0.0 } } else { (-6 * (hit + 1)).clamp(0, 30 + n) as f32 };
+            w[who].f.held_item = if (0..2).contains(&hit) { body::MACE } else { 276 };
+            w[other].f.hurt_time = if (0..10).contains(&news) { 10 - news } else { 0 };
+            let hurt_by = if (0..3).contains(&news) { HurtBy::Melee(1) } else { HurtBy::Unsaid };
+            let hurt = Body { hurt_by, smashed: hurt_by != HurtBy::Unsaid, ..body::of_1_8_9(&w[other].f) };
+            w.engine.set_bodies(vec![(3, hurt)]);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "automace", "jump")
+}
+
+#[test]
+fn automace_without_a_ping() {
+    for late in [0, 2, 4, 6] {
+        assert!(own_smashes(late, true) >= 5, "{late}");
+        assert_eq!(own_smashes(late, false), 0, "{late}");
+    }
 }
 
 /// Bounces across the world with a mace or wind charges: up at `up` blocks a tick and forward at `ahead`, every so many ticks.

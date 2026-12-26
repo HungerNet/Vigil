@@ -143,6 +143,7 @@ net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
   removed ()V aZ_ method_25432
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V a method_25394
   renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V b method_25420
+  renderPanorama (Lnet/minecraft/client/gui/GuiGraphics;F)V a method_57728
 net/minecraft/client/gui/screens/TitleScreen gsd net/minecraft/class_442
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen gti net/minecraft/class_465
   getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; F method_17577

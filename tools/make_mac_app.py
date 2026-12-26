@@ -32,12 +32,16 @@ def do(*command: object) -> str:
     return done.stdout
 
 
+BEFORE = ("dev", "alpha", "beta", "rc")
+
+
 def numbers(version: str) -> str:
-    """macOS wants three numbers: 1.0.61 for 1.0-dev.61, and more than any of those for 1.0."""
-    found = re.fullmatch(r"(\d+)\.(\d+)(?:-dev\.(\d+))?", version)
+    """macOS wants three numbers: 1.0.61 for 1.0-dev.61, 1.0.1002 for 1.0-alpha.2, and more than any of those for 1.0."""
+    found = re.fullmatch(rf"(\d+)\.(\d+)(?:-({'|'.join(BEFORE)})\.(\d+))?", version)
     if not found:
         sys.exit(f"{version} is not a version of Vigil's")
-    return f"{found[1]}.{found[2]}.{found[3] or 9999}"
+    last = 1000 * BEFORE.index(found[3]) + int(found[4]) if found[3] else 9999
+    return f"{found[1]}.{found[2]}.{last}"
 
 
 def icon(out: pathlib.Path, work: pathlib.Path) -> None:

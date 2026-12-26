@@ -21,6 +21,12 @@ public abstract class Screen {
     public void extractBackground(GuiGraphics graphics) {
     }
 
+    protected void renderPanorama(GuiGraphics graphics, float partialTick) {
+    }
+
+    protected void extractPanorama(GuiGraphics graphics) {
+    }
+
     public boolean keyPressed(KeyEvent event) {
         return false;
     }
