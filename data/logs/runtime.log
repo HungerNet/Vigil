@@ -1,0 +1,59 @@
+2026-12-26 18:26:58  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:26:58  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:26:58  interface: the Rust UI draws
+2026-12-26 18:26:59  window hook target: hwnd=00000000000A01E6 pid=7860 class=SDL_app title=Minecraft NeoForge* 26.4.1
+2026-12-26 18:26:59  present hook: 1 import slots patched
+2026-12-26 18:26:59  client: 68 of 68
+2026-12-26 18:26:59  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:26:59  reader: resolved=true, 136 of 136
+2026-12-26 18:26:59  UI render path active (window=00000000000A01E6, size=960x540)
+2026-12-26 18:27:06  menu key received
+2026-12-26 18:27:07  menu open request: key binding
+2026-12-26 18:27:07  defining VigilModernScreen with loader=000001AF75F89882
+2026-12-26 18:27:07  VigilModernScreen class loaded and retained
+2026-12-26 18:27:07  VigilModernScreen constructor resolved
+2026-12-26 18:27:07  displayGuiScreen(host screen) completed
+2026-12-26 18:27:07  menu opened successfully
+2026-12-26 18:27:07  menu render state changed: visible (960x540)
+2026-12-26 18:27:11  menu render state changed: hidden (960x540)
+2026-12-26 18:27:11  displayGuiScreen(host screen) completed
+2026-12-26 18:27:12  engine host: the Rust engine stopped with the game (0 frames, 563 runtime queries, 0 restarts)
+2026-12-26 18:27:29  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:27:29  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:27:29  interface: the Rust UI draws
+2026-12-26 18:27:29  window hook target: hwnd=00000000000D01E6 pid=10016 class=SDL_app title=Minecraft NeoForge* 26.4.1
+2026-12-26 18:27:29  present hook: 1 import slots patched
+2026-12-26 18:27:30  client: 68 of 68
+2026-12-26 18:27:30  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:27:30  reader: resolved=true, 136 of 136
+2026-12-26 18:27:30  UI render path active (window=00000000000D01E6, size=960x540)
+2026-12-26 18:27:51  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:27:51  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:27:51  interface: the Rust UI draws
+2026-12-26 18:27:51  window hook target: hwnd=0000000000080020 pid=4972 class=SDL_app title=Minecraft NeoForge* 26.4.1
+2026-12-26 18:27:51  present hook: 1 import slots patched
+2026-12-26 18:27:52  client: 68 of 68
+2026-12-26 18:27:52  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:27:52  reader: resolved=true, 136 of 136
+2026-12-26 18:27:52  UI render path active (window=0000000000080020, size=960x540)
+2026-12-26 18:28:01  engine host: the Rust engine stopped with the game (0 frames, 452 runtime queries, 0 restarts)
+2026-12-26 18:28:15  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:28:15  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:28:15  interface: the Rust UI draws
+2026-12-26 18:28:15  window hook target: hwnd=0000000000060090 pid=10220 class=SDL_app title=Minecraft NeoForge* 26.4.1
+2026-12-26 18:28:15  present hook: 1 import slots patched
+2026-12-26 18:28:16  client: 68 of 68
+2026-12-26 18:28:16  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:28:16  reader: resolved=true, 136 of 136
+2026-12-26 18:28:17  UI render path active (window=0000000000060090, size=960x540)
+2026-12-26 18:28:24  engine host: the Rust engine stopped with the game (0 frames, 454 runtime queries, 0 restarts)
+2026-12-26 18:29:04  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:29:04  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:29:04  interface: the Rust UI draws
+2026-12-26 18:29:05  window hook target: hwnd=00000000001801E6 pid=3048 class=SDL_app title=Minecraft NeoForge* 26.4.1
+2026-12-26 18:29:05  present hook: 1 import slots patched
+2026-12-26 18:29:06  client: 68 of 68
+2026-12-26 18:29:06  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:29:06  reader: resolved=true, 136 of 136
+2026-12-26 18:29:08  UI render path active (window=00000000001801E6, size=960x540)
+2026-12-26 18:29:12  engine host: the Rust engine stopped with the game (0 frames, 411 runtime queries, 0 restarts)

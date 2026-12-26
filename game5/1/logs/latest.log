@@ -1,0 +1,184 @@
+[26Dec2026 18:28:26.528] [main/INFO] [net.neoforged.fml.startup.Entrypoint/]: JVM Uptime at startup: 195ms
+[26Dec2026 18:28:27.026] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]: Starting FancyModLoader version 13.0.5 (CLIENT in PROD)
+[26Dec2026 18:28:27.026] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]: Game directory: D:\a\_temp\work\game5\1
+[26Dec2026 18:28:27.126] [main/INFO] [net.neoforged.fml.loading.EarlyServiceDiscovery/]: Found 2 early service jars (out of 93) in 66ms
+[26Dec2026 18:28:27.127] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]: Loading FML Early Services:
+[26Dec2026 18:28:27.128] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]:  - D:/a/_temp/mc/26.4.1/neoforge/libraries/net/neoforged/fancymodloader/loader/13.0.5/loader-13.0.5.jar
+[26Dec2026 18:28:27.129] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]:  - D:/a/_temp/mc/26.4.1/neoforge/libraries/net/neoforged/fancymodloader/earlydisplay/13.0.5/earlydisplay-13.0.5.jar
+[26Dec2026 18:28:27.137] [main/INFO] [net.neoforged.fml.loading.ImmediateWindowHandler/]: Loading ImmediateWindowProvider fmlearlywindow
+[26Dec2026 18:28:27.144] [main/INFO] [EARLYDISPLAY/]: Detected CI environment, disabling ELS
+[26Dec2026 18:28:27.144] [main/INFO] [net.neoforged.fml.loading.ImmediateWindowHandler/]: ImmediateWindowProvider fmlearlywindow cannot run in the current environment, disabling
+[26Dec2026 18:28:27.160] [ForkJoinPool.commonPool-worker-1/INFO] [net.neoforged.fml.loading.moddiscovery.locators.GameLocator/]: Marking unmodified client jar as claimed to prevent loading: D:\a\_temp\mc\26.4.1\client.jar
+[26Dec2026 18:28:27.168] [ForkJoinPool.commonPool-worker-1/INFO] [net.neoforged.fml.loading.moddiscovery.locators.GameLocator/]: Failed to find common Minecraft classes and resources on the classpath. Assuming we're launching production.
+[26Dec2026 18:28:27.551] [ForkJoinPool.commonPool-worker-1/INFO] [net.neoforged.fml.loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[26Dec2026 18:28:27.554] [ForkJoinPool.commonPool-worker-1/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Minecraft 26.4.1 (minecraft)
+		NeoForge 26.4.1.7-beta (neoforge)
+		Vigil 1.0-dev.1 (vigil)
+[26Dec2026 18:28:27.986] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/D:/a/_temp/mc/26.4.1/neoforge/libraries/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar Service=FML Env=CLIENT
+[26Dec2026 18:28:28.037] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]: Loading FML Plugins:
+[26Dec2026 18:28:28.037] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]:  - ~libraries/net/neoforged/neoforge/26.4.1.7-beta/neoforge-26.4.1.7-beta-universal.jar > net.neoforged.neoforge-coremods-26.4.1.7-beta.jar
+[26Dec2026 18:28:28.163] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]: Building game content classloader:
+ - minecraft (jar(~libraries/net/neoforged/minecraft-client-patched/26.4.1.7-beta/minecraft-client-patched-26.4.1.7-beta.jar))
+ - mixinextras.neoforge (jar(~libraries/net/neoforged/neoforge/26.4.1.7-beta/neoforge-26.4.1.7-beta-universal.jar > mixinextras-neoforge-0.5.5.jar))
+ - neoforge (jar(~libraries/net/neoforged/neoforge/26.4.1.7-beta/neoforge-26.4.1.7-beta-universal.jar))
+ - net.neoforged.fml.generated (empty(VirtualJar/net.neoforged.fml.generated))
+ - vigil (jar(mods/Vigil-Mod-1.0-dev.1.jar))
+[26Dec2026 18:28:28.193] [main/INFO] [net.neoforged.fml.loading.FMLLoader/]: Built game content classloader in 50ms
+[26Dec2026 18:28:31.114] [Datafixer Bootstrap #0/INFO] [com.mojang.datafixers.DataFixerBuilder/]: 316 Datafixer optimizations took 833 milliseconds
+[26Dec2026 18:28:31.309] [pool-6-thread-1/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[26Dec2026 18:28:36.881] [modloading-worker-1/INFO] [net.neoforged.neoforge.common.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 26.4.1.7-beta, for MC 26.4.1
+[26Dec2026 18:28:37.684] [Render thread/INFO] [com.mojang.authlib.services.MinecraftServicesDiscoveryService/]: Environment: Environment[discoveryUrl=https://discovery.minecraftservices.com/minecraft/client, name=PROD]
+[26Dec2026 18:28:37.708] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Setting user: Dev1
+[26Dec2026 18:28:37.829] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Backend library: LWJGL version 3.4.3+4
+[26Dec2026 18:28:37.862] [Render thread/INFO] [com.mojang.blaze3d.platform.SdlDebug/]: SDL [SYSTEM]: App name: Minecraft
+[26Dec2026 18:28:37.862] [Render thread/INFO] [com.mojang.blaze3d.platform.SdlDebug/]: SDL [SYSTEM]: App version: 26.4.1
+[26Dec2026 18:28:37.863] [Render thread/INFO] [com.mojang.blaze3d.platform.SdlDebug/]: SDL [SYSTEM]: App ID: com.mojang.minecraft
+[26Dec2026 18:28:37.863] [Render thread/INFO] [com.mojang.blaze3d.platform.SdlDebug/]: SDL [SYSTEM]: SDL revision: SDL-3.4.14-62f10da
+[26Dec2026 18:28:37.935] [Render thread/ERROR] [net.minecraft.client.Minecraft/]: Failed to create backend Vulkan
+com.mojang.renderpearl.api.device.BackendCreationException: Vulkan is not supported: Installed Vulkan doesn't implement the VK_KHR_surface extension
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.renderpearl.backend.vulkan.VulkanBackend.loadLibrary(VulkanBackend.java:83) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.<init>(Minecraft.java:488) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.main.Main.main(Main.java:282) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-13.0.5.jar:13.0]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at driver.Driver.main(Driver.java:670) [classes/:?]
+[26Dec2026 18:28:38.106] [Download-2/ERROR] [net.minecraft.client.Minecraft/]: Failed to fetch user properties
+com.mojang.authlib.exceptions.InvalidCredentialsException: Status: 401
+	at com.mojang.authlib.exceptions.MinecraftClientHttpException.toAuthenticationException(MinecraftClientHttpException.java:67) ~[authlib-13.0.85.jar:?]
+	at com.mojang.authlib.services.MinecraftServicesUserApiService.fetchProperties(MinecraftServicesUserApiService.java:165) ~[authlib-13.0.85.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.lambda$new$1(Minecraft.java:426) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1789) [?:?]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) [?:?]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) [?:?]
+	at java.base/java.lang.Thread.run(Thread.java:1474) [?:?]
+Caused by: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=ErrorResponse[path=/player/attributes, error=null, errorMessage=null, details=null]]
+	at com.mojang.authlib.minecraft.client.MinecraftClient.buildHttpException(MinecraftClient.java:186) ~[authlib-13.0.85.jar:?]
+	at com.mojang.authlib.minecraft.client.MinecraftClient.readServiceResponse(MinecraftClient.java:163) ~[authlib-13.0.85.jar:?]
+	at com.mojang.authlib.minecraft.client.MinecraftClient.getWithEtag(MinecraftClient.java:101) ~[authlib-13.0.85.jar:?]
+	at com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:85) ~[authlib-13.0.85.jar:?]
+	at com.mojang.authlib.services.MinecraftServicesUserApiService.fetchProperties(MinecraftServicesUserApiService.java:115) ~[authlib-13.0.85.jar:?]
+	... 5 more
+[26Dec2026 18:28:38.262] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Using graphics backend OpenGL, using drivers: 4.6 (Core Profile) Mesa 26.3.2 (git-fe31263565)
+[26Dec2026 18:28:38.262] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Using graphics device: llvmpipe (LLVM 23.1.7, 256 bits) (Mesa)
+[26Dec2026 18:28:38.263] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Using graphics device extensions: GL_ARB_multi_draw_indirect, GL_ARB_buffer_storage, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+[26Dec2026 18:28:38.285] [Render thread/INFO] [com.mojang.blaze3d.platform.Window/]: Created window using SDL video driver: windows
+[26Dec2026 18:28:38.704] [Download-2/INFO] [com.mojang.realmsclient.client.RealmsClient/]: Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: 0
+[26Dec2026 18:28:38.705] [Download-2/ERROR] [com.mojang.realmsclient.client.RealmsClient/]: Failed to fetch Realms feature flags
+com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: 0'
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:703) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:680) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.realmsclient.client.RealmsClient.fetchFeatureFlags(RealmsClient.java:195) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1789) [?:?]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) [?:?]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) [?:?]
+	at java.base/java.lang.Thread.run(Thread.java:1474) [?:?]
+[26Dec2026 18:28:38.851] [modloading-worker-1/INFO] [net.neoforged.neoforge.common.VersionChecker/]: No mods enabled for version check
+[26Dec2026 18:28:38.905] [Render thread/INFO] [net.minecraft.server.packs.resources.ReloadableResourceManager/]: Reloading ResourceManager: vanilla, vanilla, mod_resources, mod/vigil, mod/neoforge
+[26Dec2026 18:28:39.664] [Worker-Main-2/INFO] [net.minecraft.client.gui.font.providers.UnihexProvider/]: Found unifont_all_no_pua-17.0.01.hex, loading
+[26Dec2026 18:28:39.686] [Worker-Main-3/INFO] [net.minecraft.client.gui.font.providers.UnihexProvider/]: Found unifont_pua-17.0.01.hex, loading
+[26Dec2026 18:28:39.984] [Worker-Main-2/INFO] [net.minecraft.client.gui.font.providers.UnihexProvider/]: Found unifont_jp_patch-17.0.01.hex, loading
+[26Dec2026 18:28:41.462] [Signaling/WARN] [com.mojang.authlib.services.signaling.MinecraftServicesSignalingService/]: Signaling authentication rejected; reconnect disabled for this service
+java.util.concurrent.CompletionException: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=null]
+	at java.base/java.util.concurrent.CompletableFuture.wrapInCompletionException(CompletableFuture.java:323) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture.encodeThrowable(CompletableFuture.java:359) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture.completeThrowable(CompletableFuture.java:364) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniApply.tryFire(CompletableFuture.java:670) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:531) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:635) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniWhenComplete.tryFire(CompletableFuture.java:865) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$Completion.exec(CompletableFuture.java:504) ~[?:?]
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511) ~[?:?]
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450) ~[?:?]
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019) ~[?:?]
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187) ~[?:?]
+Caused by: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=null]
+	at com.mojang.authlib.services.signaling.MinecraftServicesSignalingService.lambda$fetchConfiguration$2(MinecraftServicesSignalingService.java:332) ~[authlib-13.0.85.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniApply.tryFire(CompletableFuture.java:667) ~[?:?]
+	... 8 more
+[26Dec2026 18:28:42.631] [Render thread/WARN] [net.minecraft.client.resources.language.ClientLanguage/]: Failed to load translations for en_us from pack vanilla
+java.nio.file.NoSuchFileException: D:\a\_temp\mc\assets\objects\a1\a1260ad0107b49e9ea070a1ed87934b50d6caefd
+	at java.base/sun.nio.fs.WindowsException.translateToIOException(WindowsException.java:85) ~[?:?]
+	at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:103) ~[?:?]
+	at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:108) ~[?:?]
+	at java.base/sun.nio.fs.WindowsFileSystemProvider.newByteChannel(WindowsFileSystemProvider.java:231) ~[?:?]
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:357) ~[?:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.server.packs.linkfs.LinkFSProvider.newByteChannel(LinkFSProvider.java:66) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:357) ~[?:?]
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:399) ~[?:?]
+	at java.base/java.nio.file.spi.FileSystemProvider.newInputStream(FileSystemProvider.java:371) ~[?:?]
+	at java.base/java.nio.file.Files.newInputStream(Files.java:154) ~[?:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.server.packs.resources.IoSupplier.lambda$create$0(IoSupplier.java:13) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.server.packs.resources.Resource.open(Resource.java:46) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.resources.language.ClientLanguage.appendFrom(ClientLanguage.java:81) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.resources.language.ClientLanguage.loadFrom(ClientLanguage.java:58) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.resources.language.LanguageManager.onResourceManagerReload(LanguageManager.java:73) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.server.packs.resources.ResourceManagerReloadListener.lambda$reload$0(ResourceManagerReloadListener.java:21) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniRun.tryFire(CompletableFuture.java:808) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:503) ~[?:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.server.packs.resources.SimpleReloadInstance.lambda$prepareTasks$3(SimpleReloadInstance.java:75) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:165) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:140) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:121) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.runTick(Minecraft.java:1218) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.run(Minecraft.java:951) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.main.Main.main(Main.java:296) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-13.0.5.jar:13.0]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at driver.Driver.main(Driver.java:670) [classes/:?]
+[26Dec2026 18:28:42.669] [Render thread/ERROR] [net.minecraft.client.sounds.SoundEngine/SOUNDS]: Error starting SoundSystem. Turning off sounds & music
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.blaze3d.audio.Library.openDeviceOrFallback(Library.java:185) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.blaze3d.audio.Library.init(Library.java:66) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.sounds.SoundEngine.loadLibrary(SoundEngine.java:105) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.sounds.SoundEngine.reload(SoundEngine.java:96) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.sounds.SoundManager.apply(SoundManager.java:110) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.sounds.SoundManager.apply(SoundManager.java:42) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.server.packs.resources.SimplePreparableReloadListener.lambda$reload$1(SimplePreparableReloadListener.java:19) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:739) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:503) ~[?:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.server.packs.resources.SimpleReloadInstance.lambda$prepareTasks$3(SimpleReloadInstance.java:75) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:165) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:140) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:121) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.runTick(Minecraft.java:1218) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.run(Minecraft.java:951) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.main.Main.main(Main.java:296) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-13.0.5.jar:13.0]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?]
+	at driver.Driver.main(Driver.java:670) [classes/:?]
+[26Dec2026 18:28:42.672] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[26Dec2026 18:28:42.781] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[26Dec2026 18:28:42.782] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[26Dec2026 18:28:42.785] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[26Dec2026 18:28:42.807] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[26Dec2026 18:28:42.810] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[26Dec2026 18:28:42.812] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x0 minecraft:textures/atlas/blocks.png-atlas
+[26Dec2026 18:28:42.928] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[26Dec2026 18:28:42.964] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[26Dec2026 18:28:42.983] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[26Dec2026 18:28:42.989] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[26Dec2026 18:28:42.995] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[26Dec2026 18:28:43.111] [Render thread/INFO] [net.neoforged.neoforge.client.entity.animation.json.AnimationLoader/]: Loaded 0 entity animations
+[26Dec2026 18:28:43.479] [Download-2/INFO] [com.mojang.realmsclient.client.RealmsClient/]: Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: 0
+[26Dec2026 18:28:43.479] [Download-2/ERROR] [com.mojang.realmsclient.RealmsAvailability/]: Couldn't connect to realms
+com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: 0'
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:703) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:680) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.realmsclient.client.RealmsClient.clientCompatible(RealmsClient.java:355) ~[minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at TRANSFORMER/minecraft@26.4.1/com.mojang.realmsclient.RealmsAvailability.lambda$check$0(RealmsAvailability.java:50) [minecraft-client-patched-26.4.1.7-beta.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1789) [?:?]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) [?:?]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) [?:?]
+	at java.base/java.lang.Thread.run(Thread.java:1474) [?:?]
+[26Dec2026 18:28:49.361] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Stopping!
+[26Dec2026 18:28:50.082] [Render thread/INFO] [net.neoforged.fml.loading.FMLLoader/]: Closing FML Loader 6247c08c
+[26Dec2026 18:28:50.082] [Render thread/INFO] [net.neoforged.fml.ModLoader/]: Clearing ModLoader

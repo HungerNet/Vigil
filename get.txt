@@ -1,0 +1,5 @@
+Java 25.0.5.1-1
+505 files, 238.3 MB downloaded
+NeoForge 26.4.1.7-beta
+D:\a\_temp\mc\26.4.1\launch-neoforge.json
+exit 0
