@@ -7,7 +7,9 @@
 //! Until there is such a key, Vigil only tells of a new version: its name comes from the release's `SHA256SUMS`, nothing is fetched, and the
 //! player opens the download page.
 
-use crate::sys::{NoErrorBoxes, crypto, http};
+#[cfg(windows)]
+use crate::sys::NoErrorBoxes;
+use crate::sys::{crypto, http};
 use crate::{install, logfile, sha256};
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
@@ -30,7 +32,9 @@ pub struct Source {
 
 impl Source {
     pub fn product() -> Source {
-        Source { releases: RELEASES.to_string(), key: from_hex(KEY) }
+        // Only the program for Windows is signed for: elsewhere the player gets a new version by hand.
+        let key = if cfg!(windows) { from_hex(KEY) } else { None };
+        Source { releases: RELEASES.to_string(), key }
     }
 
     /// Where a person gets that version.
@@ -125,6 +129,7 @@ pub fn fetch(source: &Source, offer: &Offer, progress: &mut dyn FnMut(usize) -> 
 }
 
 /// Whether the program in `file` finds itself complete, and is `version`.
+#[cfg(windows)]
 pub fn passes_its_own_check(file: &Path, version: &str) -> Result<(), String> {
     let failed = || "The new version does not work on this computer.".to_string();
     let report = std::env::temp_dir().join(format!("Vigil-update-check-{}.json", std::process::id()));
@@ -253,11 +258,16 @@ mod tests {
     use super::*;
 
     /// RFC 6979, A.2.5: P-256, SHA-256, the message "sample".
+    #[cfg(windows)]
     const X: &str = "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6";
+    #[cfg(windows)]
     const Y: &str = "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299";
+    #[cfg(windows)]
     const R: &str = "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716";
+    #[cfg(windows)]
     const S: &str = "f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8";
 
+    #[cfg(windows)]
     #[test]
     fn signatures() {
         let key = from_hex(&[X, Y].concat()).unwrap();
@@ -284,7 +294,7 @@ mod tests {
             assert_eq!(from_hex::<2>(bad), None, "{bad}");
         }
         assert!(
-            KEY.is_empty() || Source::product().key.is_some(),
+            KEY.is_empty() || cfg!(unix) || Source::product().key.is_some(),
             "a mistyped key would switch updates off without a word"
         );
     }

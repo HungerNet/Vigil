@@ -3,7 +3,8 @@ name = "vigil-handshake"
 description = "What Vigil.exe and Vigil.dll agree on (RUST_PLAN.md P10, P10_PLAN.md D2): the claim on a game, the shared blocks and events, and how a window is recognised as the game's"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# The locks on files are younger than what the other crates need.
+rust-version = "1.89"
 publish.workspace = true
 
 # No dependencies: the launcher must not link the runtime, nor the runtime the launcher.

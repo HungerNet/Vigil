@@ -193,11 +193,7 @@ pub fn draw_frame(
             }
         }
     } else {
-        let what = if snap.waits {
-            "You can close this window. Vigil goes on beside the clock."
-        } else {
-            "Keep this window open until Vigil is active."
-        };
+        let what = if snap.waits { crate::words::GOES_ON } else { "Keep this window open until Vigil is active." };
         fonts.draw(renderer, &type_::SMALL, 30.0, h - 40.0, what, t.text_faint, Align::Left, 0.0);
     }
     renderer.pop_alpha();

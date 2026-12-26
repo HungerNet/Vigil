@@ -241,11 +241,11 @@ extern "system" fn tray_proc(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> is
 }
 
 /// Shows the icon and runs until `TrayIcon::close`. `tick` is called every `interval` milliseconds, first at once.
-pub fn run(owner: Box<dyn Owner>, icon: u16, interval: u32) {
+pub fn run(owner: Box<dyn Owner>, interval: u32) {
     let inst = exe_module();
     let class = wide("VigilTray");
     // SAFETY: MAKEINTRESOURCE id of this module's icon.
-    let icon = unsafe { LoadIconW(inst, icon as usize as *const u16) };
+    let icon = unsafe { LoadIconW(inst, crate::res::APP_ICON as usize as *const u16) };
     let wc = WndClassW {
         style: 0,
         wnd_proc: tray_proc,

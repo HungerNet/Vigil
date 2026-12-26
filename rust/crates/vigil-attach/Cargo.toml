@@ -6,6 +6,9 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[dependencies]
+vigil-handshake = { path = "../vigil-handshake" }
+
 # As vigil-handshake: unsafe only in sys.rs, which binds the C library.
 [lints.rust]
 unsafe_code = "deny"
@@ -15,7 +18,3 @@ unsafe_op_in_unsafe_fn = "deny"
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 undocumented_unsafe_blocks = "warn"
-
-[[bin]]
-name = "vigil-inject"
-path = "src/main.rs"

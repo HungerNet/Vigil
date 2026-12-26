@@ -5,16 +5,45 @@
 use std::ffi::{CStr, OsStr, c_char, c_void};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::sync::Once;
+use std::sync::{Once, OnceLock};
 use std::time::Duration;
+use vigil_handshake::elsewhere::Claim;
+use vigil_handshake::unix::meeting_folder;
+use vigil_runtime::game::bootstrap::fail;
 use vigil_runtime::sys::entries::{self, Hooks};
+use vigil_runtime::ui_host::{BUILD_ID, VERSION};
 use vigil_runtime::{log, names, replay};
 
 const JNI_VERSION_1_6: i32 = 0x0001_0006;
 
-/// Nobody waits for an answer, and nothing is hooked.
-const HOOKS: Hooks =
-    Hooks { signal_launcher: || false, present_hook_slots: || 0, window_hook_active: || false, game_window: || 0 };
+/// What this game says of its Vigil, for vigil-inject. It stays as long as the game.
+static CLAIM: OnceLock<Claim> = OnceLock::new();
+
+/// Nothing is hooked.
+const HOOKS: Hooks = Hooks {
+    signal_launcher: || CLAIM.get().map(Claim::ready).is_some(),
+    present_hook_slots: || 0,
+    window_hook_active: || false,
+    game_window: || 0,
+};
+
+const COULD_NOT_START: &str = "Vigil could not start inside Minecraft.";
+
+/// What the player reads in vigil-inject's window.
+fn message(failure: i32) -> &'static str {
+    match failure {
+        fail::JVM => "Vigil could not attach to the game's Java runtime.",
+        fail::MINECRAFT_CLASS => "Vigil could not find Minecraft after waiting for startup. The log says more.",
+        fail::GET_MINECRAFT => "Vigil does not support this Minecraft version.",
+        _ => COULD_NOT_START,
+    }
+}
+
+fn failed(why: &str) {
+    if let Some(claim) = CLAIM.get() {
+        claim.failed(why);
+    }
+}
 
 /// Java calls it once for each library that it loads.
 #[unsafe(no_mangle)]
@@ -23,7 +52,9 @@ extern "system" fn JNI_OnLoad(vm: usize, _reserved: *mut c_void) -> i32 {
     START.call_once(|| {
         vigil_runtime::vigil_jni::sys::set_java_vm(vm);
         let run = || {
-            let _ = std::panic::catch_unwind(run);
+            if std::panic::catch_unwind(run).is_err() {
+                failed(COULD_NOT_START);
+            }
         };
         let _ = std::thread::Builder::new().name("vigil".into()).spawn(run);
     });
@@ -40,14 +71,22 @@ fn run() {
     ]);
     // Here Vigil always comes before the game's own thread: with a mod loader, or with Java itself (java/mod/src/vigil/mod/Agent.java).
     let own = own_path();
-    if !entries::start(&own, HOOKS) || entries::attach(true).is_err() {
-        return;
+    let by_mod = !is_javas(&own);
+    // (Without the file the game has its Vigil all the same.)
+    if let Ok(claim) = Claim::take(&meeting_folder(), VERSION, BUILD_ID, by_mod) {
+        let _ = CLAIM.set(claim);
     }
-    names::note_mod(!is_javas(&own));
+    if !entries::start(&own, HOOKS) {
+        return failed(COULD_NOT_START);
+    }
+    if let Err(failure) = entries::attach(true) {
+        return failed(message(failure));
+    }
+    names::note_mod(by_mod);
     if !entries::initialize(0) {
         log::write(b"vigil", b"startup failed: the runtime could not initialize");
         entries::detach();
-        return;
+        return failed(COULD_NOT_START);
     }
     log::write(b"vigil", b"runtime initialized");
     entries::add_shutdown_hook();
