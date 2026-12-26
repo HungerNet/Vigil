@@ -1,0 +1,186 @@
+---- Minecraft Crash Report ----
+// Ooh. Shiny.
+
+Time: 2026-12-26 16:55:57
+Description: a test
+
+java.lang.RuntimeException: a test
+	at driver.Driver.lambda$follow$20(Driver.java:615)
+	at driver.Driver.lambda$onClient$0(Driver.java:37)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:174)
+	at knot//net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:23)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:148)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:128)
+	at knot//net.minecraft.client.Minecraft.runTick(Minecraft.java:1260)
+	at knot//net.minecraft.client.Minecraft.run(Minecraft.java:983)
+	at knot//net.minecraft.client.main.Main.main(Main.java:290)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at driver.Driver.main(Driver.java:670)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Render thread
+Stacktrace:
+	at knot//net.minecraft.client.Minecraft.fillReport(Minecraft.java:2573)
+
+-- Uptime --
+Details:
+	JVM uptime: 12.870s
+	Wall uptime: 7.414s
+	High-res time: 7.111s
+	Client ticks: 130 ticks / 6.500s
+Stacktrace:
+	at knot//net.minecraft.client.Minecraft.fillReport(Minecraft.java:2573)
+	at knot//net.minecraft.client.Minecraft.delayCrash(Minecraft.java:1022)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at driver.Names.invoke(Names.java:207)
+	at driver.Names.call(Names.java:214)
+	at driver.Driver.lambda$follow$20(Driver.java:615)
+	at driver.Driver.lambda$onClient$0(Driver.java:37)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:174)
+	at knot//net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:23)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:148)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:128)
+	at knot//net.minecraft.client.Minecraft.runTick(Minecraft.java:1260)
+	at knot//net.minecraft.client.Minecraft.run(Minecraft.java:983)
+	at knot//net.minecraft.client.main.Main.main(Main.java:290)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at driver.Driver.main(Driver.java:670)
+
+-- Window --
+Details:
+	Error section: Pre render
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla
+
+-- Uptime --
+Details:
+	JVM uptime: 13.220s
+	Wall uptime: 7.765s
+	High-res time: 7.462s
+	Client ticks: 130 ticks / 6.500s
+
+-- Window --
+Details:
+	Error section: Pre render
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla
+
+-- System Details --
+Details:
+	Minecraft Version: 26.4.1
+	Minecraft Version ID: 26.4.1
+	Operating System: Linux (amd64) version 7.0.0-1024-azure
+	Java Version: 25.0.5.1, Microsoft
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode), Microsoft
+	Memory: 67108864 bytes (64 MiB) / 424673280 bytes (405 MiB) up to 1572864000 bytes (1500 MiB)
+	Memory (heap): init: 250MiB, used: 339MiB, committed: 405MiB, max: 1500MiB
+	Memory (non-heap): init: 007MiB, used: 170MiB, committed: 173MiB, max: 000MiB
+	CPUs: 4
+	Processor Vendor: AuthenticAMD
+	Processor Name: AMD EPYC 9V45 96-Core Processor
+	Identifier: AuthenticAMD Family 26 Model 2 Stepping 1
+	Microarchitecture: Zen 5
+	Frequency (GHz): -0.00
+	Number of physical packages: 1
+	Number of physical CPUs: 2
+	Number of logical CPUs: 4
+	Virtual memory max (MiB): 11063.50
+	Virtual memory used (MiB): 2338.46
+	Swap memory total (MiB): 3072.00
+	Swap memory used (MiB): 0.00
+	Space in storage for jna.tmpdir (MiB): available: 86507.31, total: 147813.48
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): available: 86507.31, total: 147813.48
+	Space in storage for io.netty.native.workdir (MiB): available: 86507.31, total: 147813.48
+	Space in storage for java.io.tmpdir (MiB): available: 86507.31, total: 147813.48
+	Space in storage for workdir (MiB): available: 86507.31, total: 147813.48
+	Operating System Version: GNU/Linux Ubuntu 26.04.1 LTS (Resolute Raccoon) build 7.0.0-1024-azure
+	Process Elevated: false
+	Process Loads: Uptime: 13s, user: 28s (206.15%), kernel: 1s (6.46%), total: 29s (212.61%)
+	Process Virtual Size (MiB): 5908.70
+	Process Resident Size (MiB): 1060.29
+	Process Resident Private Size (MiB): 908.00
+	JVM Flags: 1 total; -Xmx1500m
+	Debug Flags: 0 total; 
+	Launched Version: 26.4.1
+	Backend library: LWJGL version 3.4.3-snapshot
+	Window size: 960x540
+	Surface Info: IMMEDIATE, 960 x 540
+	SDL Platform: Linux
+	Graphics Device: llvmpipe (LLVM 22.1.2, 256 bits)
+	Graphics Backend: OpenGL
+	Graphics Vendor: Mesa
+	Graphics Drivers: 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1
+	Graphics Device Extensions: GL_ARB_multi_draw_indirect, GL_ARB_buffer_storage, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	Graphics Device Type: CPU
+	Graphics Device Features: DeviceFeatures[dxgiSurface=false, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=false, multiDrawDirectSeparate=true, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	Backend failure message: No Vulkan capable devices
+	Backend failure reason: vulkan_no_device
+	Backend failure missing capabilities: 
+	GFX debug messages: 
+	Is Modded: Definitely; Client brand changed to 'fabric'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Narrator config: OFF
+	Narrator status: false
+	Resource Packs: vanilla
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale: en
+	System encoding: UTF-8
+	File encoding: UTF-8
+	CPU: 4x AMD EPYC 9V45 96-Core Processor
+	Launched Version: 26.4.1
+	Backend library: LWJGL version 3.4.3-snapshot
+	Window size: 960x540
+	Surface Info: IMMEDIATE, 960 x 540
+	SDL Platform: Linux
+	Graphics Device: llvmpipe (LLVM 22.1.2, 256 bits)
+	Graphics Backend: OpenGL
+	Graphics Vendor: Mesa
+	Graphics Drivers: 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1
+	Graphics Device Extensions: GL_ARB_multi_draw_indirect, GL_ARB_buffer_storage, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	Graphics Device Type: CPU
+	Graphics Device Features: DeviceFeatures[dxgiSurface=false, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=false, multiDrawDirectSeparate=true, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	Backend failure message: No Vulkan capable devices
+	Backend failure reason: vulkan_no_device
+	Backend failure missing capabilities: 
+	GFX debug messages: 
+	Is Modded: Definitely; Client brand changed to 'fabric'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Narrator config: OFF
+	Narrator status: false
+	Resource Packs: vanilla
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale: en
+	System encoding: UTF-8
+	File encoding: UTF-8
+	CPU: 4x AMD EPYC 9V45 96-Core Processor

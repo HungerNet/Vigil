@@ -1,0 +1,10 @@
+2026-12-26 16:55:28  Vigil stopped
+2026-12-26 16:55:37  runtime 1.0-dev.68 (build try) loaded from /home/runner/work/_temp/work/data/mod/e0068a1dbe5fad75/libVigil-mod.so
+2026-12-26 16:55:37  attached to JVM (attempt 1)
+2026-12-26 16:55:37  the game has Minecraft 26.4.1's names
+2026-12-26 16:55:37  mod loader: fabric
+2026-12-26 16:55:37  Vigil starting
+2026-12-26 16:55:37  config: loaded 2 values from /home/runner/work/_temp/work/data/config.json
+2026-12-26 16:55:37  runtime initialized
+2026-12-26 16:55:37  the list of mods names version 1.0-dev.68 (the mod's file: 1.0-dev.1)
+2026-12-26 16:55:40  Vigil ready
