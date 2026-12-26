@@ -63,6 +63,13 @@ def about_windows() -> str:
     return f"Vigils {vigils()}; windows {', '.join(out)}"
 
 
+def ordinary_windows() -> list[int]:
+    """The processes of the ordinary windows, from the front to the back."""
+    windows = mac.quartz.CGWindowListCopyWindowInfo(1, 0)
+    all_of_them = [mac.base.CFArrayGetValueAtIndex(windows, i) for i in range(mac.base.CFArrayGetCount(windows))]
+    return [mac.number_in(w, "kCGWindowOwnerPID") for w in all_of_them if mac.number_in(w, "kCGWindowLayer") == 0]
+
+
 def window() -> list[int]:
     """The place of Vigil's window on the screen, in whichever process and above which others it is; empty: there is none."""
     ours = {v[0] for v in vigils()}
@@ -173,7 +180,7 @@ class Test:
 
     def opens(self) -> None:
         print("The disk image", flush=True)
-        mac.do("hdiutil", "attach", "-nobrowse", self.image)
+        mac.do("hdiutil", "attach", self.image)
         volume = Path("/Volumes/Vigil")
         check(sorted(p.name for p in volume.iterdir() if not p.name.startswith(".")) == ["Applications", "Vigil.app"], "it has the application and the folder")
         said = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(volume / "Vigil.app")], capture_output=True, text=True, check=False)
@@ -183,15 +190,19 @@ class Test:
 
     def installs(self) -> None:
         print("The first start", flush=True)
-        mac.do("open", "/Volumes/Vigil/Vigil.app")
+        # As with a double click in the disk image's window, which must not cover Vigil's.
+        mac.do("osascript", "-e", 'tell application "Finder"', "-e", "activate", "-e", 'open (POSIX file "/Volumes/Vigil" as alias)', "-e", "delay 2",
+               "-e", 'open (POSIX file "/Volumes/Vigil/Vigil.app" as alias)', "-e", "end tell")
         if not check(bool(until(window, 60)), "a window opens"):
             print("        ", about_windows(), flush=True)
             return
         time.sleep(2)
         self.picture("install")
         check(not APP.exists(), "nothing is installed before it was asked")
-        in_front = until(lambda: mac.in_front()[0] in [v[0] for v in vigils()], 6)
-        check(in_front, f"it is in front ({mac.in_front()}; {mac.do('lsappinfo', 'front').strip()}; {vigils()})")
+        # (Who is "frontmost" for System Events is only noted: on GitHub's Macs it went on saying Finder while the menu bar was Vigil's and the keys
+        # came to it, as the next check shows.)
+        order = ordinary_windows()
+        check(len(order) > 1 and order[0] in [v[0] for v in vigils()], f"it is in front of Finder's window ({order}; {mac.in_front()})")
         key(ENTER)
         check(bool(until(lambda: (APP / PROGRAM).is_file() and START.is_file())), "Enter installs it, and it starts with the login")
         check(bool(until(lambda: [v[1:] for v in vigils()] == [(str(APP / PROGRAM), "")] and window())), f"the installed one is open now ({vigils()})")
