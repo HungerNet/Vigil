@@ -1,0 +1,5 @@
+Java 21.0.13.1-1
+506 files, 223.4 MB downloaded
+Forge 61.2.6
+D:\a\_temp\mc\1.21.11\launch-forge.json
+exit 0

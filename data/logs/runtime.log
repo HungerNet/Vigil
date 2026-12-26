@@ -1,0 +1,39 @@
+2026-12-26 16:08:42  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 16:08:42  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 16:08:42  interface: the Rust UI draws
+2026-12-26 16:08:42  window hook target: hwnd=00000000000C00B2 pid=4628 class=GLFW30 title=Minecraft* Forge 1.21.11
+2026-12-26 16:08:42  present hook: 1 import slots patched
+2026-12-26 16:08:43  client: 66 of 66
+2026-12-26 16:08:43  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 16:08:43  reader: resolved=true, 132 of 132
+2026-12-26 16:08:43  UI render path active (window=00000000000C00B2, size=960x540)
+2026-12-26 16:08:52  engine host: the Rust engine stopped with the game (0 frames, 569 runtime queries, 0 restarts)
+2026-12-26 16:09:07  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 16:09:07  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 16:09:07  interface: the Rust UI draws
+2026-12-26 16:09:07  window hook target: hwnd=0000000000090206 pid=7524 class=GLFW30 title=Minecraft* Forge 1.21.11
+2026-12-26 16:09:07  present hook: 1 import slots patched
+2026-12-26 16:09:07  client: 66 of 66
+2026-12-26 16:09:07  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 16:09:07  reader: resolved=true, 132 of 132
+2026-12-26 16:09:08  UI render path active (window=0000000000090206, size=960x540)
+2026-12-26 16:09:27  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 16:09:27  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 16:09:27  interface: the Rust UI draws
+2026-12-26 16:09:27  window hook target: hwnd=0000000000070026 pid=4120 class=GLFW30 title=Minecraft* Forge 1.21.11
+2026-12-26 16:09:27  present hook: 1 import slots patched
+2026-12-26 16:09:28  client: 66 of 66
+2026-12-26 16:09:28  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 16:09:28  reader: resolved=true, 132 of 132
+2026-12-26 16:09:28  UI render path active (window=0000000000070026, size=960x540)
+2026-12-26 16:09:36  engine host: the Rust engine stopped with the game (0 frames, 593 runtime queries, 0 restarts)
+2026-12-26 16:09:48  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 16:09:48  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 16:09:48  interface: the Rust UI draws
+2026-12-26 16:09:48  window hook target: hwnd=00000000000700A2 pid=7044 class=GLFW30 title=Minecraft* Forge 1.21.11
+2026-12-26 16:09:48  present hook: 1 import slots patched
+2026-12-26 16:09:50  client: 66 of 66
+2026-12-26 16:09:50  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 16:09:50  reader: resolved=true, 132 of 132
+2026-12-26 16:09:50  UI render path active (window=00000000000700A2, size=960x540)
+2026-12-26 16:09:58  engine host: the Rust engine stopped with the game (0 frames, 569 runtime queries, 0 restarts)

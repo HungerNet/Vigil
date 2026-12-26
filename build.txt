@@ -1,0 +1,40 @@
+-- Building for: Visual Studio 18 2026
+-- The CXX compiler identification is MSVC 19.52.37032.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found Python3: C:/hostedtoolcache/windows/Python/3.15.3/x64/python3.exe (found version "3.15.3") found components: Interpreter
+-- Found JNI: C:/hostedtoolcache/windows/Java_Temurin-Hotspot_jdk/17.0.21-100000002/x64/include  found components: AWT JVM
+-- Configuring done (20.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: D:/a/Vigil/Vigil/build
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule D:/a/Vigil/Vigil/CMakeLists.txt
+  vigil_dll_res.vcxproj -> D:\a\Vigil\Vigil\build\vigil_dll_res.dir\Release\vigil_dll_res.lib
+  cargo build -p vigil-dll (Vigil.dll
+     Compiling vigil-formats v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-formats)
+     Compiling vigil-dll v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-dll)
+     Compiling vigil-jni v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-jni)
+     Compiling vigil-handshake v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-handshake)
+     Compiling vigil-detection v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-detection)
+     Compiling vigil-services v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-services)
+     Compiling vigil-ui v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-ui)
+     Compiling vigil-platform v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-platform)
+     Compiling vigil-app v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-app)
+     Compiling vigil-runtime v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-runtime)
+      Finished `dll` profile [optimized] target(s) in 49.21s
+  Building Custom Rule D:/a/Vigil/Vigil/CMakeLists.txt
+   Compiling vigil-formats v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-formats)
+   Compiling vigil-jni v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-jni)
+   Compiling vigil-detection v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-detection)
+   Compiling vigil-services v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-services)
+   Compiling vigil-ui v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-ui)
+   Compiling vigil-app v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-app)
+   Compiling vigil-runtime v0.1.0 (D:\a\Vigil\Vigil\rust\crates\vigil-runtime)
+    Finished `release` profile [optimized] target(s) in 47.68s
+exit 0

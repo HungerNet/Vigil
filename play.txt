@@ -1,0 +1,27 @@
+Note: D:\a\Vigil\Vigil\tests\real-game\driver\Driver.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+  ok    version 1.0-dev.68 starts
+  ok    the list of mods names it (1.0-dev.68 | Cheat detection and player analysis: watches th…)
+  ok    while it runs its start is counted
+  ok    the game was closed: it did well
+  ok    the mod's file stays as it is
+  ok    version 1.0-dev.68 starts
+  ok    a game that was killed counts
+  ok    and leaves the mod's file alone
+  ok    version 1.0-dev.68 starts
+  ok    the game crashes
+  ok    and that counts too (1.0-dev.68 2)
+  ok    version 1.0-dev.2 starts
+  ok    after both the last good version is used
+Traceback (most recent call last):
+  File "D:\a\_temp/run.py", line 8, in <module>
+    sys.exit(updates.main())
+             ^^^^^^^^^^^^^^
+  File "D:\a/Vigil/Vigil/tests/real-game\updates.py", line 142, in main
+    put("next", library, version)
+  File "D:\a/Vigil/Vigil/tests/real-game\updates.py", line 80, in put
+    to.mkdir(parents=True)
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1311, in mkdir
+    os.mkdir(self, mode)
+FileExistsError: [WinError 183] Cannot create a file when that file already exists: 'D:\\a\\_temp\\work\\data\\mod\\next'
+exit 1
