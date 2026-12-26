@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -53,6 +54,23 @@ def public_key(key: Path) -> str:
     if len(der) != 91 or der[26] != 4:
         raise ValueError("not a P-256 key")
     return der[27:].hex()
+
+
+def pasted(text: str) -> str:
+    """The private key in what somebody pasted into the secret: without what stands around it, and with the line ends that a PEM file needs."""
+    text = text.replace("\\r", "").replace("\\n", "\n")
+    kind, body = next(iter(re.findall(r"-----\s*BEGIN ((?:EC )?PRIVATE KEY)\s*-----(.*?)-----\s*END \1\s*-----", text, re.S)), ("", ""))
+    if not kind:
+        what = "a public key, not the private one" if "PUBLIC KEY" in text else "nothing" if not text.strip() else "no whole private key: it begins with -----BEGIN EC PRIVATE KEY----- and ends with -----END EC PRIVATE KEY-----"
+        raise ValueError("the secret VIGIL_UPDATE_KEY holds " + what)
+    body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+    return "\n".join([f"-----BEGIN {kind}-----", *(body[i:i + 64] for i in range(0, len(body), 64)), f"-----END {kind}-----", ""])
+
+
+def refuse(why: str) -> int:
+    """Says it where everybody can read it: a run's full log only shows to who is signed in. (Nothing of the key is in it.)"""
+    print("::error::The update was not signed: " + why if os.environ.get("GITHUB_ACTIONS") else why, file=sys.stdout if os.environ.get("GITHUB_ACTIONS") else sys.stderr, flush=True)
+    return 1
 
 
 def raw_signature(der: bytes) -> str:
@@ -99,8 +117,15 @@ def main() -> int:
         return 0
     if not (a.exe and a.version and a.out):
         ap.error("sign needs --exe, --version and --out")
-    if public_key(Path(a.key)) != accepted_key():
-        sys.exit("this is not the key that Vigil.exe accepts (vigil-launcher/src/update.rs)")
+    try:
+        Path(a.key).write_text(pasted(Path(a.key).read_text(encoding="utf-8-sig")), encoding="ascii", newline="\n")
+        mine = public_key(Path(a.key))
+    except ValueError as e:
+        return refuse(str(e))
+    except (OSError, subprocess.CalledProcessError):
+        return refuse("OpenSSL cannot read the private key in VIGIL_UPDATE_KEY; a part of it is missing or changed")
+    if mine != accepted_key():
+        return refuse(f"VIGIL_UPDATE_KEY is another key: its public half begins with {mine[:12]}, and Vigil.exe accepts {accepted_key()[:12]}")
     line = offer_line(Path(a.exe).read_bytes(), a.version, news_of(Path(a.news)))
     Path(a.out).write_bytes(signed(line, Path(a.key)))
     print(line.decode())

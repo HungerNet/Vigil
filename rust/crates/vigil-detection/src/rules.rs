@@ -113,6 +113,10 @@ impl Game {
             "lungeswap" => Standing::Trial(
                 "How evenly honest players change to the spear and back is not measured well enough yet.",
             ),
+            "autopearlcatch" => {
+                Standing::Trial("How fast honest players catch their pearls is not measured well enough yet.")
+            }
+            "triggerbot" => Standing::Trial("How evenly honest players hit is not measured well enough yet."),
             "nuker" => Standing::Trial("Where honest players look while they break a block is not measured yet."),
             "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
@@ -134,6 +138,9 @@ impl Game {
         match (id, combat) {
             ("autoclicker", Combat::Modern) if self != Game::V1_8_9 => {
                 Standing::Off("Attacks are followed by a pause here, so nobody gains from clicking fast and evenly.")
+            }
+            ("triggerbot", Combat::OneEight) if self != Game::V1_8_9 => {
+                Standing::Off("With 1.8's combat nobody waits for a weapon. AutoClicker looks at the clicks there.")
             }
             ("automace", Combat::OneEight) if self != Game::V1_8_9 => {
                 Standing::Off("Nobody fights with a mace where 1.8's combat is used.")
@@ -220,7 +227,7 @@ mod tests {
                 let modern = game.standing_with(id, Combat::Modern);
                 assert_eq!(matches!(modern, Standing::Off(_)), id == "autoclicker", "{id} in {version}");
                 let old = game.standing_with(id, Combat::OneEight);
-                let rests = ["automace", "crystalaura"].contains(&id);
+                let rests = ["automace", "crystalaura", "triggerbot"].contains(&id);
                 assert_eq!(matches!(old, Standing::Off(_)), rests, "{id} in {version}");
                 assert!(rests || old == game.standing(id));
             }
