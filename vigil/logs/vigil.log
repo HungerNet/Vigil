@@ -1,0 +1,11 @@
+2026-12-26 18:50:18  runtime 0.0-unbuilt (build unbuilt) loaded from /usr/lib/jvm/java-8-openjdk-amd64/jre/lib/amd64/libawt_xawt.so
+2026-12-26 18:50:18  attached to JVM (attempt 1)
+2026-12-26 18:50:18  the game has Fabric 1.8.9's names
+2026-12-26 18:50:18  mod loader: fabric
+2026-12-26 18:50:18  Vigil starting
+2026-12-26 18:50:18  config: loaded 19 values from /home/runner/work/_temp/work/vigil/config.json
+2026-12-26 18:50:18  runtime initialized
+2026-12-26 18:50:18  the list of mods names version 0.0-unbuilt (the mod's file: 1.0-alpha.1)
+2026-12-26 18:50:22  Vigil ready
+2026-12-26 18:50:38  compatibility.json of 2026-12-25 (fetched) is used
+2026-12-26 19:02:26  Vigil stopped
