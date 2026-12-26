@@ -1,0 +1,59 @@
+2026-12-26 18:25:09  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:25:09  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:25:09  interface: the Rust UI draws
+2026-12-26 18:25:10  the game draws Vigil's picture, together with its own interface
+2026-12-26 18:25:10  input comes from the game
+2026-12-26 18:25:10  client: 68 of 68
+2026-12-26 18:25:10  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:25:10  reader: resolved=true, 136 of 136
+2026-12-26 18:25:14  UI render path active (window=0000000000000000, size=960x540)
+2026-12-26 18:25:18  menu key received
+2026-12-26 18:25:19  menu open request: key binding
+2026-12-26 18:25:19  defining VigilInputScreen with loader=00007FFBCC133C5A
+2026-12-26 18:25:19  VigilInputScreen class loaded and retained
+2026-12-26 18:25:19  VigilInputScreen constructor resolved
+2026-12-26 18:25:19  displayGuiScreen(host screen) completed
+2026-12-26 18:25:19  menu opened successfully
+2026-12-26 18:25:19  menu render state changed: visible (960x540)
+2026-12-26 18:25:23  menu render state changed: hidden (960x540)
+2026-12-26 18:25:23  displayGuiScreen(host screen) completed
+2026-12-26 18:25:25  engine host: the Rust engine stopped with the game (0 frames, 652 runtime queries, 0 restarts)
+2026-12-26 18:25:39  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:25:39  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:25:39  interface: the Rust UI draws
+2026-12-26 18:25:40  the game draws Vigil's picture, together with its own interface
+2026-12-26 18:25:40  input comes from the game
+2026-12-26 18:25:40  client: 68 of 68
+2026-12-26 18:25:40  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:25:40  reader: resolved=true, 136 of 136
+2026-12-26 18:25:45  UI render path active (window=0000000000000000, size=960x540)
+2026-12-26 18:25:59  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:25:59  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:25:59  interface: the Rust UI draws
+2026-12-26 18:26:00  the game draws Vigil's picture, together with its own interface
+2026-12-26 18:26:00  input comes from the game
+2026-12-26 18:26:00  client: 68 of 68
+2026-12-26 18:26:00  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:26:00  reader: resolved=true, 136 of 136
+2026-12-26 18:26:05  UI render path active (window=0000000000000000, size=960x540)
+2026-12-26 18:26:10  engine host: the Rust engine stopped with the game (0 frames, 485 runtime queries, 0 restarts)
+2026-12-26 18:26:21  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:26:21  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:26:21  interface: the Rust UI draws
+2026-12-26 18:26:22  the game draws Vigil's picture, together with its own interface
+2026-12-26 18:26:22  input comes from the game
+2026-12-26 18:26:22  client: 68 of 68
+2026-12-26 18:26:22  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:26:22  reader: resolved=true, 136 of 136
+2026-12-26 18:26:26  UI render path active (window=0000000000000000, size=960x540)
+2026-12-26 18:26:31  engine host: the Rust engine stopped with the game (0 frames, 477 runtime queries, 0 restarts)
+2026-12-26 18:27:05  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:27:05  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:27:05  interface: the Rust UI draws
+2026-12-26 18:27:06  the game draws Vigil's picture, together with its own interface
+2026-12-26 18:27:06  input comes from the game
+2026-12-26 18:27:06  client: 68 of 68
+2026-12-26 18:27:06  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:27:06  reader: resolved=true, 136 of 136
+2026-12-26 18:27:11  UI render path active (window=0000000000000000, size=960x540)
+2026-12-26 18:27:15  engine host: the Rust engine stopped with the game (0 frames, 487 runtime queries, 0 restarts)
