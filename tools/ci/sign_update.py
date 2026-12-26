@@ -12,6 +12,7 @@ environment and is made once with: openssl ecparam -name prime256v1 -genkey -noo
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -56,13 +57,47 @@ def public_key(key: Path) -> str:
     return der[27:].hex()
 
 
+# How a P-256 key begins in base64, how long it is there and in bytes, and the bytes that every one begins with.
+KINDS = {"EC PRIVATE KEY": ("MHcCAQEE", 164, 121, "30770201010420"),
+         "PRIVATE KEY": ("MIGHAgEAMBMG", 184, 138, "308187020100301306072a8648ce3d020106082a8648ce3d030107046d306b0201010420")}
+
+
+def without_its_frame(text: str) -> tuple[str, str]:
+    """A whole key whose line BEGIN or END was not copied."""
+    text = re.sub(r"\s", "", text)
+    for kind, (start, letters, size, always) in KINDS.items():
+        at = text.find(start)
+        body = text[at:at + letters] if at >= 0 else ""
+        if len(body) == letters and re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", body):
+            der = base64.b64decode(body)
+            if len(der) == size and der.hex().startswith(always):
+                return kind, body
+    return "", ""
+
+
+def what_it_is(text: str) -> str:
+    """What was pasted instead of the private key, without a letter of it."""
+    if "PUBLIC KEY" in text:
+        return "a public key, not the private one"
+    if not text.strip():
+        return "nothing"
+    if re.fullmatch(r"\s*[0-9a-fA-F]{128}\s*", text):
+        return "the 128 digits of the public half, not the private key"
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    there = [word for word in ("BEGIN", "END") if word in text]
+    begun = " A key begins in it, but not all of it is there." if any(k[0] in re.sub(r"\s", "", text) for k in KINDS.values()) else ""
+    return (f"no whole private key, but {len(text.strip())} characters in {len(lines)} line{'s'[:len(lines) != 1]}, {'with ' + ' and '.join(there) if there else 'without BEGIN and END'}.{begun}"
+            " The key has 226 characters in 5 lines, from -----BEGIN EC PRIVATE KEY----- to -----END EC PRIVATE KEY-----")
+
+
 def pasted(text: str) -> str:
     """The private key in what somebody pasted into the secret: without what stands around it, and with the line ends that a PEM file needs."""
     text = text.replace("\\r", "").replace("\\n", "\n")
     kind, body = next(iter(re.findall(r"-----\s*BEGIN ((?:EC )?PRIVATE KEY)\s*-----(.*?)-----\s*END \1\s*-----", text, re.S)), ("", ""))
     if not kind:
-        what = "a public key, not the private one" if "PUBLIC KEY" in text else "nothing" if not text.strip() else "no whole private key: it begins with -----BEGIN EC PRIVATE KEY----- and ends with -----END EC PRIVATE KEY-----"
-        raise ValueError("the secret VIGIL_UPDATE_KEY holds " + what)
+        kind, body = without_its_frame(text)
+    if not kind:
+        raise ValueError("the secret VIGIL_UPDATE_KEY holds " + what_it_is(text))
     body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
     return "\n".join([f"-----BEGIN {kind}-----", *(body[i:i + 64] for i in range(0, len(body), 64)), f"-----END {kind}-----", ""])
 
