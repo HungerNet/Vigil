@@ -1,21 +1,19 @@
 run: true
-version: '1.0-dev.61'
+version: '1.0-dev.62'
 description: |
-  **Vigil Inject on Linux and macOS is now the same as on Windows**
-  - It opens Vigil's own window instead of a terminal, and shows what it does
-  - It installs itself if you want: then it waits in the background, connects to each new game by itself, can ask before it connects, and tells of new versions
-  - Its icon is beside the clock, on a Mac in the menu bar, with the same menu as on Windows. Some Linux desktops, such as GNOME, show no such icons; a right click on Vigil in the applications menu does the same there
-  - For macOS it is one application in a disk image. macOS still asks once whether you want to open it: System Settings → Privacy & Security → Open Anyway
-  - Lunar Client lets no program connect on these systems. The README says how it starts Vigil by itself
+  **Vigil's key works in more places**
+  - Right Shift now opens Vigil over the title screen, the pause menu, the settings and the server list too, and closing it goes back there. Not where you type, and not over a chest
+  - Vigil Mod has a button in the list of mods that opens Vigil: in Fabric with Mod Menu, in NeoForge, and in Forge for the newer versions
 
-  **Vigil on Windows can update itself**
-  - From this version on, an installed Vigil offers to take a new version by itself: one click, and only a version signed with this project's own key. Download this one by hand one last time
+  **Vigil Mod**
+  - It can wait: with Settings → General → Wait for the key that opens Vigil, it leaves the game untouched until you press that key. For when other programs have to be in the game first
+  - It tells you when there is a new version. Settings → About then has a button to its page, and Settings → Data switches this off
 
-  **Fixed**
-  - Minecraft 1.8.9 with Forge or OptiFine: Vigil's sound and its own lines in the chat were missing
+  **AutoMace, in 1.21.11 and newer**
+  - It says of yourself too when the spear of your lunges is always in the hand for equally long, to the tick. Until now it said that only of others
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.61.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.61-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.61-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.61.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.62.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.62-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.62-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.62.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

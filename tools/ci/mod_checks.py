@@ -42,7 +42,7 @@ import make_mod  # noqa: E402
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.dylib" if MAC else "libVigil-mod.so"
 FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "pack.mcmeta", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png",
-         *(f"vigil/mod/{c}.class" for c in ("Agent", "Fabric", "Forge", "Library", "NeoForge"))}
+         *(f"vigil/mod/{c}.class" for c in ("Agent", "Config", "Fabric", "Forge", "Library", "ModMenu", "NeoForge", "NewForge"))}
 wrong: list[str] = []
 
 
@@ -249,7 +249,8 @@ def by_java(java: str, jar: Path, work: Path) -> None:
         source.parent.mkdir(parents=True)
         # (Then a mod loader starts the mod as well.)
         source.write_text(f"package {package}; public class {simple} {{ public static void main(String[] a) throws Exception {{"
-                          ' Class.forName("vigil.mod.NeoForge").getConstructor().newInstance(); System.out.println("ended"); } }', encoding="utf-8")
+                          ' java.lang.reflect.Method load = Class.forName("vigil.mod.Library").getDeclaredMethod("load"); load.setAccessible(true);'
+                          ' load.invoke(null); System.out.println("ended"); } }', encoding="utf-8")
         subprocess.run([str(Path(java).with_name("javac" + Path(java).suffix)), "-d", str(out), str(source)], check=True)
         data = work / f"by-java-{simple}"
         p = subprocess.run([java, "-Xmx128m", f"-javaagent:{jar}", "-cp", str(out), main, "--accessToken", "0"], capture_output=True, text=True,

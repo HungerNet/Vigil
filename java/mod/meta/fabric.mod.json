@@ -14,7 +14,8 @@
   "icon": "vigil/icon.png",
   "environment": "client",
   "entrypoints": {
-    "client": ["vigil.mod.Fabric"]
+    "client": ["vigil.mod.Fabric"],
+    "modmenu": ["vigil.mod.ModMenu"]
   },
   "depends": {
     "fabricloader": ">=0.15.0",

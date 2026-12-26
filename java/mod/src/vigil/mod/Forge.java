@@ -12,6 +12,7 @@ public final class Forge {
     public Forge() {
         if (!tellsWhenLoaded()) {
             Library.load();
+            NewForge.addButton();
         }
     }
 

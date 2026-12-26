@@ -1183,7 +1183,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.x,
             ry + 2.0,
             inr.w,
-            "No analytics or telemetry. Online only for the above and the compatibility list.",
+            "No analytics or telemetry. Online only for the above and what Settings \u{203a} Data has switched on.",
             t.text_faint,
             3.0,
             0,

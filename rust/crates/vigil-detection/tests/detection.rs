@@ -981,15 +981,22 @@ fn automace() {
 
 /// Somebody has a wind charge in the hand and takes this instead for so many ticks each time, swinging as they do.
 fn lunges(with: i32, each: &[i64], swings: bool) -> i32 {
+    lunges_of(false, with, each, swings)
+}
+
+fn lunges_of(oneself: bool, with: i32, each: &[i64], swings: bool) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
-    observer(&mut w);
-    let who = w.add(Sim::new(2, "Swapper"));
+    let who = if oneself { observer(&mut w) } else { w.add(Sim::new(2, "Swapper")) };
+    if !oneself {
+        observer(&mut w);
+    }
     for ticks in each {
-        for (held, ticks, swing) in [(332, 20, false), (with, *ticks, swings), (332, 5, false)] {
-            for _ in 0..ticks {
+        for (held, ticks, swing) in [(332, 20, false), (with, *ticks, swings), (332, 5, swings && oneself)] {
+            for tick in 0..ticks {
                 w[who].f.held_item = held;
-                w[who].f.swing_in_progress = swing;
+                // (One's own swing begins the tick after what it was made with.)
+                w[who].f.swing_in_progress = swing && !(oneself && held == with && tick == 0);
                 w.frame();
             }
         }
@@ -1053,6 +1060,9 @@ fn spears_for_equally_long() {
     // Scrolled past, without a lunge; and a mace that is there only for the hit is a good way to fight.
     assert_eq!(lunges(SPEAR, &software, false), 0);
     assert_eq!(lunges(MACE, &software, true), 0);
+    // One's own hand is judged like everybody's. (Recorded with Vape v4: one tick at 80 of 80 lunges.)
+    assert!(lunges_of(true, SPEAR, &[1; 30], true) >= 3);
+    assert_eq!(lunges_of(true, SPEAR, &person, true), 0);
 }
 
 /// Somebody with a sword takes another's shield down with an axe, which is in the hand from the tick before on, for so many ticks.

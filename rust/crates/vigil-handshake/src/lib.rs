@@ -27,6 +27,8 @@ pub use windows::*;
 pub mod elsewhere;
 #[cfg(unix)]
 pub mod unix;
+#[cfg(unix)]
+pub mod x11;
 
 pub const INFO_SIZE: usize = 256;
 pub const REASON_SIZE: usize = 512;

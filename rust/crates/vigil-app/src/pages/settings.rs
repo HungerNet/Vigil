@@ -16,6 +16,7 @@ use vigil_ui::widgets::{
 
 use crate::common::{page_header, page_purpose};
 use crate::host;
+use crate::new_version;
 use crate::onboarding;
 use crate::rows::{setting_row, setting_row_height};
 use crate::settings::{Setting, SettingType};
@@ -32,7 +33,7 @@ const SECTIONS: [Section; 10] = [
     Section {
         name: "General",
         icon: Icon::Pulse,
-        groups: &["Monitoring", "Where checks run", "Who is analyzed"],
+        groups: &["Monitoring", "Where checks run", "Who is analyzed", "Start"],
         blurb: "Where Vigil observes.",
     },
     Section {
@@ -702,10 +703,18 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     ) {
         onboarding::repeat(ctx);
     }
+    if let Some(newer) = new_version::get() {
+        let ui = &mut *ctx.ui;
+        let label = format!("Get version {newer}");
+        let at = Rect::new(x + 20.0 + bw, yy, button_width(ui, &label, true), 34.0);
+        if button(ui, hash_id("new-version"), at, &label, ButtonKind::Primary, Some(Icon::ArrowRight)) {
+            host::open_folder(ctx.host, &new_version::page(&newer));
+        }
+    }
     yy += 54.0;
     let paras = [
         "Vigil observes the players around you, measures their behavior against what vanilla Minecraft allows, and reports only what it can explain. Every detection is backed by recorded evidence with the measured values, the limits they were compared against and the reasoning that connects them.",
-        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network only for the identity tools you enable (Mojang's public profile service and, with your key, Bordic), and only for nicked players.",
+        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network for the identity tools you enable (Mojang's public profile service and, with your key, Bordic; only for nicked players), and GitHub for what is switched on under Data.",
         "Typography: Inter, by Rasmus Andersson and the Inter Project Authors, used under the SIL Open Font License 1.1.",
     ];
     let ui = &mut *ctx.ui;

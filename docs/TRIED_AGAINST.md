@@ -191,7 +191,8 @@ words, never as a setting to copy.
 | AutoMace | Against a raised shield, blow after blow | Evidence | 2 | 0 | 34 | A longer fight alerts. |
 | AutoMace | The axe on the shield, then the mace, a few times | Evidence | 1 | 0 | 25 |  |
 | AutoMace | Single slams, seconds apart | Unnoticed | 0 | 0 | 51 | Too few in a row to tell a practised hand from a program. |
-| SpearLunge | Lunges only | Unnoticed | 0 | 0 | 35 | A practised hand changes to the spear and back as quickly. |
+| SpearLunge | Lunges only | Unnoticed | 0 | 0 | 35 | Too few of them. |
+| SpearLunge, AutoMace | Both together in duels, seen by the same player's own Vigil | Alert | 14 | 2 | 587 | The spear was in the hand for exactly one tick at 80 of 80 lunges; of two others who lunged, at 5 of 23 and at 1 of 65, and nothing was said of them. Every observation is the spear's: the view came onto the target in small steps, and three axes are too few. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
 
 ### ShieldBreaker

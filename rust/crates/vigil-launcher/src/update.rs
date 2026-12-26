@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use vigil_formats::json::{self, Value};
+use vigil_formats::version::{is_plain, version_in_sums};
 
 /// The public key of who may sign updates, 128 hex digits from `tools/ci/sign_update.py public` (docs/RELEASE_PROCESS.md §7). It is no
 /// secret. Empty: there is no such key, and Vigil says that there is a new version, but puts none into its place.
@@ -84,19 +85,6 @@ pub fn read_offer(file: &[u8], key: &[u8; 64]) -> Result<Offer, String> {
     };
     let good = text(doc.get("program")) == "Vigil" && is_plain(&offer.version) && (1..=MOST).contains(&offer.size);
     if good { Ok(offer) } else { Err(unreadable()) }
-}
-
-/// A version becomes part of an address and of texts.
-fn is_plain(v: &str) -> bool {
-    !v.is_empty() && v.len() < 40 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
-}
-
-/// The version that a release's `SHA256SUMS` names: `<hash>  Vigil-<version>.exe`.
-pub fn version_in_sums(file: &[u8]) -> Option<String> {
-    let text = std::str::from_utf8(file).ok()?;
-    let version =
-        |l: &str| Some(l.split_whitespace().nth(1)?.strip_prefix("Vigil-")?.strip_suffix(".exe")?.to_string());
-    text.lines().find_map(version).filter(|v| is_plain(v))
 }
 
 /// The newest version, if it is newer than `version`.
@@ -301,17 +289,6 @@ mod tests {
 
     #[test]
     fn without_a_key_a_version_is_named_and_never_fetched() {
-        let hash = "0".repeat(64);
-        let named = |name: &str| version_in_sums(format!("{hash}  {name}\n").as_bytes());
-        assert_eq!(named("Vigil-1.0-dev.39.exe").as_deref(), Some("1.0-dev.39"));
-        let two = format!("{hash}  Vigil.jar\r\n{hash}  Vigil-2.0.exe\r\n");
-        assert_eq!(version_in_sums(two.as_bytes()).as_deref(), Some("2.0"));
-        for bad in ["Vigil-.exe", "Vigil-2.0/../../x.exe", "Vigil-2.0", "Other-2.0.exe", "Vigil-2.0?a=b.exe"] {
-            assert_eq!(named(bad), None, "{bad}");
-        }
-        assert_eq!(version_in_sums(b"<html>Sign in to the wireless network</html>"), None);
-        assert_eq!(version_in_sums(&[0xff, 0xfe]), None);
-
         let source = Source { releases: "http://127.0.0.1:1".into(), key: None };
         let offer = Offer { version: "2.0".into(), ..Offer::default() };
         assert_eq!(source.page_of(&offer), "http://127.0.0.1:1/tag/2.0");

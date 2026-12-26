@@ -83,16 +83,20 @@ way. To update, run the new version with `--install`; the line stays the same.
 
 1. Install [Fabric](https://fabricmc.net/use/), [NeoForge](https://neoforged.net/) or [Forge](https://files.minecraftforge.net/) for your Minecraft version. For 1.8.9, Fabric comes from [Legacy Fabric](https://legacyfabric.net/). Vigil needs no other mod.
 2. Put **`Vigil-Mod-<version>.jar`** into the folder `mods` of your game, and start the game.
-3. In game, press **Right Shift** (rebindable) or type `/vigil`.
+3. In game, press **Right Shift** (rebindable) or type `/vigil`. Vigil's button in the list of mods opens it too (in Fabric with
+   [Mod Menu](https://modrinth.com/mod/modmenu), in NeoForge, and in Forge for the newer versions).
 
-To update, replace the file. To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
+If other programs have to be in the game first, switch on **Settings → General → Wait for the key that opens Vigil**: from the next start of the game on, Vigil leaves
+the game untouched until you press that key.
+
+Vigil tells you in the chat when there is a new version; Settings → About has its download page. To update, replace the file. To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
 `~/Library/Application Support/Vigil`.
 
 ## In game
 
 | In game | |
 |---|---|
-| Right Shift | Open Vigil. While a detection notification is on screen, opens that player. |
+| Right Shift | Open Vigil: in a world, or over the title screen, the pause menu, the settings and the server list. While a detection notification is on screen, opens that player. |
 | `/vigil <player>` | Investigate a player (searches if they weren't observed this session) |
 | `/vigil search <text>` | Search players, checks, settings and evidence |
 | `/vigil status` · `/vigil records` · `/vigil reset` | Open Status · open Records · start a new session |
@@ -147,6 +151,7 @@ nothing about you, and Settings → Data switches it off.
 An installed Vigil can look for a new version every few hours: it fetches one small file from this project's releases on GitHub
 and sends nothing about you. You are asked before, and the menu of Vigil's icon switches it off. On Windows, Vigil then takes the new version
 from the same place once you choose **Update**, but only if it is signed with this project's own key. On Linux and macOS it opens the download page.
+Vigil Mod asks for the same small file every few hours of play; Settings → Data switches it off.
 
 Everything in full, also what is stored where and how to delete it: [privacy policy](docs/PRIVACY.md).
 
