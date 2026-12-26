@@ -29,6 +29,7 @@ use super::modern::highlight::Highlight;
 use super::modern::input::{self, Input, Keyboard};
 use super::modern::picture::{self, Picture};
 use super::players::Players;
+use super::servers::Servers;
 use super::throws::Throws;
 use super::utilities_runtime::{UtilitiesRuntime, bought};
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
@@ -60,6 +61,7 @@ use vigil_app::host::{
     EngineInfo, FaceTexture, HostState, InterfaceInfo, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
 };
 use vigil_detection::rules::{Combat, Game, Rules};
+use vigil_formats::servers::Kind;
 use vigil_formats::trace::{GameContext, TraceHeader, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 use vigil_services::service::{Config, FetchResult};
@@ -129,6 +131,7 @@ pub struct Core {
     started_ms: f64,
     in_pump: bool,
     server_host: Vec<u8>,
+    servers: Servers,
     hypixel: bool,
     combat: CombatRules,
     recorder: MatchRecorder,
@@ -282,6 +285,7 @@ impl Core {
             started_ms: 0.0,
             in_pump: false,
             server_host: Vec::new(),
+            servers: Servers::default(),
             hypixel: false,
             combat: CombatRules::default(),
             recorder: MatchRecorder::default(),
@@ -333,7 +337,10 @@ impl Core {
         if !crate::names::is_modern() {
             return;
         }
-        let wanted = Wanted::of(self.settings.get_number(combat_rules::SETTING, 0.0));
+        let wanted = match (Wanted::of(self.settings.get_number(combat_rules::SETTING, 0.0)), self.servers.combat()) {
+            (Wanted::Automatic, Some(there)) => Wanted::There(there),
+            (wanted, _) => wanted,
+        };
         if self.combat.follow(wanted, self.hypixel, self.sampler.attack_speed(), now) {
             logf(b"runtime", format!("combat rules: {} ({})", self.combat.rules().name(), self.combat.why()));
         }
@@ -908,6 +915,9 @@ impl Runtime {
         if crate::names::place().by_mod && crate::replay::has_settings_of(5) {
             register_mod_settings(&mut c.settings);
         }
+        if crate::replay::has_settings_of(6) {
+            c.servers = Servers::load(&c.data_dir);
+        }
         let s = &mut c.settings;
         s.set_path(&c.data_dir.join("config.json"));
         if !s.load() {
@@ -1032,7 +1042,10 @@ impl Runtime {
         env.delete_local_ref(mc_class);
         jni_failed(env);
         c.hypixel = is_hypixel_server_active();
-        let allowed = c.hypixel || c.on("general.anyServer");
+        if crate::replay::has_settings_of(6) && c.servers.follow(&c.settings, &c.server_host) {
+            logf(b"runtime", format!("server profile: {}", c.servers.name()));
+        }
+        let allowed = c.hypixel || c.servers.are_wanted() || c.on("general.anyServer");
         if allowed {
             c.context.poll(env, mc, now);
         }
@@ -1068,7 +1081,9 @@ impl Runtime {
             }
             let (context, detail) = if !allowed {
                 (GameContext::Unknown, &b""[..])
-            } else if c.hypixel || !crate::names::is_modern() {
+            } else if c.servers.kind() == Kind::Smp && !c.hypixel {
+                c.context.of_an_smp()
+            } else if c.hypixel || !c.servers.are_wanted() && !crate::names::is_modern() {
                 c.context.of_this_world()
             } else {
                 c.context.anywhere(&frame, &bodies)

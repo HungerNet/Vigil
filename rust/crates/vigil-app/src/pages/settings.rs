@@ -33,7 +33,7 @@ const SECTIONS: [Section; 10] = [
     Section {
         name: "General",
         icon: Icon::Pulse,
-        groups: &["Monitoring", "Where checks run", "Who is analyzed", "Start"],
+        groups: &["Monitoring", "Where checks run", "Your servers", "Who is analyzed", "Start"],
         blurb: "Where Vigil observes.",
     },
     Section {

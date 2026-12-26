@@ -51,7 +51,9 @@ use vigil_jni::taps::{callback as cb, entry, platform as pop};
 /// 4: `alerts.trial` in 1.8.9 as well
 ///
 /// 5: the mod's own; and Vigil's key opens the menu over some screens of the game
-pub(crate) const SETTINGS: u32 = 5;
+///
+/// 6: `servers.smp`, `servers.pvp`; and what kind of server it is decides where checks run
+pub(crate) const SETTINGS: u32 = 6;
 
 /// What the build that recorded a tape did differently from this one.
 #[derive(Clone, Copy, Debug)]

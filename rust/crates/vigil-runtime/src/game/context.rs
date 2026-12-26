@@ -68,6 +68,10 @@ impl ContextDetector {
             known => known,
         }
     }
+    /// The same on an SMP. It has no lobby and no match: whoever is in its world is in the game.
+    pub fn of_an_smp(&self) -> (GameContext, &[u8]) {
+        if self.left { (GameContext::Unknown, b"") } else { (GameContext::InGame, b"SMP") }
+    }
     pub fn world_changed(&mut self) {
         self.fought = false;
         self.left = crate::replay::context_ends_with_world();
@@ -358,6 +362,17 @@ mod tests {
         assert_eq!(after(HurtBy::Melee(2), 9, NPC, false, Unknown), Unknown);
         assert_eq!(after(HurtBy::Unsaid, 9, PERSON, false, Unknown), Unknown);
         assert_eq!(after(HurtBy::Unsaid, 0, PERSON, true, Unknown), Unknown);
+    }
+
+    #[test]
+    fn an_smp_has_no_lobby() {
+        let mut d =
+            ContextDetector { context: GameContext::Lobby, detail: b"X".to_vec(), ..ContextDetector::default() };
+        assert_eq!(d.of_an_smp(), (GameContext::InGame, &b"SMP"[..]));
+        d.world_changed();
+        assert_eq!(d.of_an_smp().0, GameContext::Unknown, "until the new world is there");
+        assert!(d.due(1000.0));
+        assert_eq!(d.of_an_smp().0, GameContext::InGame);
     }
 
     #[test]
