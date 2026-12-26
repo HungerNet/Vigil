@@ -100,6 +100,13 @@ mod system {
         }
     }
 
+    /// (Not left to the closing of the file: a program that is being started at this moment has it open too until it runs, and with it the lock.)
+    impl Drop for Signal {
+        fn drop(&mut self) {
+            let _ = self.0.as_ref().map(File::unlock);
+        }
+    }
+
     /// Whether somebody has this signal.
     pub fn exists(name: &str) -> bool {
         let _door = door();
@@ -114,7 +121,13 @@ mod system {
 
     /// What only one program has at a time.
     #[derive(Debug)]
-    pub struct Only(#[expect(dead_code, reason = "held, not used")] Option<File>);
+    pub struct Only(Option<File>);
+
+    impl Drop for Only {
+        fn drop(&mut self) {
+            let _ = self.0.as_ref().map(File::unlock);
+        }
+    }
 
     /// None: another one has it.
     pub fn only_one(name: &str) -> Option<Only> {
@@ -145,5 +158,28 @@ mod tests {
         assert!(only_one(&name).is_none());
         drop(one);
         assert!(only_one(&name).is_some());
+    }
+
+    /// A program that is started has every file open for a moment.
+    #[cfg(unix)]
+    #[test]
+    fn it_is_gone_at_once_while_programs_are_started() {
+        let name = format!(r"Local\Vigil-signal-start-{}", std::process::id());
+        let done = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                    let _ = std::process::Command::new("true").status();
+                }
+            });
+            let left = (0..2000)
+                .filter(|_| {
+                    drop((Signal::create(&name), only_one(&name)));
+                    exists(&name) || only_one(&name).is_none()
+                })
+                .count();
+            done.store(true, std::sync::atomic::Ordering::Relaxed);
+            assert_eq!(left, 0);
+        });
     }
 }
