@@ -1,0 +1,197 @@
+---- Minecraft Crash Report ----
+// Don't do that.
+
+Time: 2026-12-26 18:53:07
+Description: a test
+
+java.lang.RuntimeException: a test
+	at driver.Driver.lambda$follow$20(Driver.java:615)
+	at driver.Driver.lambda$onClient$0(Driver.java:37)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:174)
+	at knot//net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:23)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:148)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:128)
+	at knot//net.minecraft.client.Minecraft.runTick(Minecraft.java:1260)
+	at knot//net.minecraft.client.Minecraft.run(Minecraft.java:983)
+	at knot//net.minecraft.client.main.Main.main(Main.java:290)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at driver.Driver.main(Driver.java:670)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Render thread
+Stacktrace:
+	at knot//net.minecraft.client.Minecraft.fillReport(Minecraft.java:2573)
+
+-- Uptime --
+Details:
+	JVM uptime: 20.330s
+	Wall uptime: 10.606s
+	High-res time: 9.820s
+	Client ticks: 139 ticks / 6.950s
+Stacktrace:
+	at knot//net.minecraft.client.Minecraft.fillReport(Minecraft.java:2573)
+	at knot//net.minecraft.client.Minecraft.delayCrash(Minecraft.java:1022)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at driver.Names.invoke(Names.java:207)
+	at driver.Names.call(Names.java:214)
+	at driver.Driver.lambda$follow$20(Driver.java:615)
+	at driver.Driver.lambda$onClient$0(Driver.java:37)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:174)
+	at knot//net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:23)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:148)
+	at knot//net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:128)
+	at knot//net.minecraft.client.Minecraft.runTick(Minecraft.java:1260)
+	at knot//net.minecraft.client.Minecraft.run(Minecraft.java:983)
+	at knot//net.minecraft.client.main.Main.main(Main.java:290)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at driver.Driver.main(Driver.java:670)
+
+-- Window --
+Details:
+	Error section: Pre render
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla
+
+-- Uptime --
+Details:
+	JVM uptime: 20.794s
+	Wall uptime: 11.071s
+	High-res time: 10.284s
+	Client ticks: 139 ticks / 6.950s
+
+-- Window --
+Details:
+	Error section: Pre render
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla
+
+-- System Details --
+Details:
+	Minecraft Version: 26.4.1
+	Minecraft Version ID: 26.4.1
+	Operating System: Windows Server 2025 (amd64) version 10.0
+	Java Version: 25.0.5.1, Microsoft
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode), Microsoft
+	Memory: 124175744 bytes (118 MiB) / 408944640 bytes (390 MiB) up to 1572864000 bytes (1500 MiB)
+	Memory (heap): init: 256MiB, used: 270MiB, committed: 390MiB, max: 1500MiB
+	Memory (non-heap): init: 007MiB, used: 170MiB, committed: 174MiB, max: 000MiB
+	CPUs: 4
+	Processor Vendor: AuthenticAMD
+	Processor Name: AMD EPYC 7763 64-Core Processor                
+	Identifier: AuthenticAMD Family 25 Model 1 Stepping 1
+	Microarchitecture: Zen 3
+	Frequency (GHz): 2.44
+	Number of physical packages: 1
+	Number of physical CPUs: 2
+	Number of logical CPUs: 4
+	Graphics card #0 name: Microsoft Hyper-V Video
+	Graphics card #0 vendor: Microsoft
+	Graphics card #0 VRAM (MiB): 0.00
+	Graphics card #0 deviceId: unknown
+	Graphics card #0 versionInfo: DriverVersion=10.0.26100.1150
+	Memory slot #0 capacity (MiB): 1024.00
+	Memory slot #0 clockSpeed (GHz): 0.00
+	Memory slot #0 type: Unknown
+	Memory slot #1 capacity (MiB): 15360.00
+	Memory slot #1 clockSpeed (GHz): 0.00
+	Memory slot #1 type: Unknown
+	Virtual memory max (MiB): 19322.75
+	Virtual memory used (MiB): 3665.92
+	Swap memory total (MiB): 2944.00
+	Swap memory used (MiB): 0.00
+	Space in storage for jna.tmpdir (MiB): available: 149364.31, total: 153598.00
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): available: 149364.31, total: 153598.00
+	Space in storage for io.netty.native.workdir (MiB): available: 149364.31, total: 153598.00
+	Space in storage for java.io.tmpdir (MiB): available: 27748.69, total: 153483.98
+	Space in storage for workdir (MiB): available: 149364.31, total: 153598.00
+	Operating System Version: Microsoft Windows Server 2025 (Datacenter) build 26100
+	Process Elevated: true
+	Process Loads: Uptime: 20s, user: 54s (266.01%), kernel: 2s (11.62%), total: 56s (277.62%)
+	Process Virtual Size (MiB): 3926.21
+	Process Resident Size (MiB): 954.91
+	Process Resident Private Size (MiB): 876.35
+	JVM Flags: 1 total; -Xmx1500m
+	Debug Flags: 0 total; 
+	Launched Version: 26.4.1
+	Backend library: LWJGL version 3.4.3-snapshot
+	Window size: 960x540
+	Surface Info: IMMEDIATE, 960 x 540
+	SDL Platform: Windows
+	Graphics Device: llvmpipe (LLVM 23.1.7, 256 bits)
+	Graphics Backend: OpenGL
+	Graphics Vendor: Mesa
+	Graphics Drivers: 4.6 (Core Profile) Mesa 26.3.2 (git-fe31263565)
+	Graphics Device Extensions: GL_ARB_multi_draw_indirect, GL_ARB_buffer_storage, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	Graphics Device Type: CPU
+	Graphics Device Features: DeviceFeatures[dxgiSurface=false, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=false, multiDrawDirectSeparate=true, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	Backend failure message: Vulkan is not supported: Installed Vulkan doesn't implement the VK_KHR_surface extension
+	Backend failure reason: platform_error
+	Backend failure missing capabilities: 
+	GFX debug messages: 
+	Is Modded: Definitely; Client brand changed to 'fabric'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Narrator config: OFF
+	Narrator status: true
+	Resource Packs: vanilla
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale: en_US
+	System encoding: Cp1252
+	File encoding: UTF-8
+	CPU: 4x AMD EPYC 7763 64-Core Processor 
+	Launched Version: 26.4.1
+	Backend library: LWJGL version 3.4.3-snapshot
+	Window size: 960x540
+	Surface Info: IMMEDIATE, 960 x 540
+	SDL Platform: Windows
+	Graphics Device: llvmpipe (LLVM 23.1.7, 256 bits)
+	Graphics Backend: OpenGL
+	Graphics Vendor: Mesa
+	Graphics Drivers: 4.6 (Core Profile) Mesa 26.3.2 (git-fe31263565)
+	Graphics Device Extensions: GL_ARB_multi_draw_indirect, GL_ARB_buffer_storage, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	Graphics Device Type: CPU
+	Graphics Device Features: DeviceFeatures[dxgiSurface=false, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=false, multiDrawDirectSeparate=true, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	Backend failure message: Vulkan is not supported: Installed Vulkan doesn't implement the VK_KHR_surface extension
+	Backend failure reason: platform_error
+	Backend failure missing capabilities: 
+	GFX debug messages: 
+	Is Modded: Definitely; Client brand changed to 'fabric'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Narrator config: OFF
+	Narrator status: true
+	Resource Packs: vanilla
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale: en_US
+	System encoding: Cp1252
+	File encoding: UTF-8
+	CPU: 4x AMD EPYC 7763 64-Core Processor 
