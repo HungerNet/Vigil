@@ -422,6 +422,8 @@ pub fn register_trial_setting(s: &mut Settings) {
 /// The addresses of the user's own servers (`game/servers.rs`).
 pub const SMPS: &str = "servers.smp";
 pub const PVP_SERVERS: &str = "servers.pvp";
+/// The profiles that the user made, as `vigil_formats::servers` writes them.
+pub const OWN_SERVERS: &str = "servers.own";
 
 /// The mod's own: `start::waits_for_key` reads it before anything else of Vigil runs.
 pub const WAITS: &str = "mod.waitsForKey";
@@ -574,6 +576,13 @@ pub fn register_runtime_settings(s: &mut Settings) {
             &format!("Vigil observes here too. The checks begin with the first hit between two players. {TYPED}"),
         );
         grp(s, i, "Your servers", false);
+        let i = s.add_text(
+            OWN_SERVERS,
+            "Your server profiles",
+            b"",
+            "Servers with a name of their own: whether it is an SMP or a server for PvP, how people fight there, and its addresses.",
+        );
+        grp(s, i, "Your servers", false);
     }
     if crate::replay::has_settings_of(3) {
         let i = s.add_bool(
@@ -668,7 +677,7 @@ mod tests {
         // The runtime's own come after (Runtime::initialize's order) and are idempotent.
         let before = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 15);
+        assert_eq!(s.all().len(), before + 16);
         let any = s.index("general.anyServer").unwrap();
         assert!(!s.warning_active(any));
         s.set(any, 1.0);

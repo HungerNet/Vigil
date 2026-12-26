@@ -316,7 +316,7 @@ pub fn setting_row(
                 "Not set",
                 if secret { Icon::Keyboard } else { Icon::Search },
                 masked,
-                96,
+                if s.key.starts_with("servers.") { 1000 } else { 96 },
             ) {
                 settings.set_text(h, i, &text);
                 edited = true;

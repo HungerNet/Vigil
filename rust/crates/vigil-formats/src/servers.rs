@@ -117,8 +117,13 @@ impl Profiles {
     }
 }
 
-/// The user's own profiles, as they are kept. What cannot be read is left out, one by one.
-pub fn from_value(v: &Value) -> Vec<Profile> {
+/// The user's own profiles from the text of the setting that keeps them.
+pub fn from_text(text: &[u8]) -> Vec<Profile> {
+    crate::json::parse(text).map(|v| from_value(&v)).unwrap_or_default()
+}
+
+/// What cannot be read is left out, one by one.
+fn from_value(v: &Value) -> Vec<Profile> {
     let mut all: Vec<Profile> = Vec::new();
     for one in v.get("profiles").items().iter().take(MOST) {
         let name = String::from_utf8_lossy(one.get("name").as_bytes()).trim().chars().take(40).collect::<String>();
@@ -139,7 +144,7 @@ pub fn from_value(v: &Value) -> Vec<Profile> {
     all
 }
 
-pub fn to_value(own: &[Profile]) -> Value {
+fn to_value(own: &[Profile]) -> Value {
     let mut list = Value::array();
     for p in own {
         let mut one = Value::object();
@@ -161,9 +166,9 @@ pub fn to_value(own: &[Profile]) -> Value {
     v
 }
 
-/// The same as text.
+/// The text that [`from_text`] reads; none without a profile.
 pub fn to_text(own: &[Profile]) -> Text {
-    crate::json::write(&to_value(own), 1)
+    if own.is_empty() { Text::new() } else { crate::json::write(&to_value(own), -1) }
 }
 
 #[cfg(test)]
@@ -225,8 +230,9 @@ mod tests {
             },
             Profile { name: "Arena".into(), kind: Kind::Pvp, addresses: Vec::new(), combat: Combat::Automatic },
         ];
-        assert_eq!(from_value(&crate::json::parse(&to_text(&own)).unwrap()), own);
-        let of = |s: &str| from_value(&crate::json::parse(s.as_bytes()).unwrap());
+        assert_eq!(from_text(&to_text(&own)), own);
+        assert!(to_text(&[]).is_empty() && from_text(b"").is_empty() && from_text(b"{\"profiles\":").is_empty());
+        let of = |s: &str| from_text(s.as_bytes());
         for nothing in ["{}", "[]", "1", r#"{"profiles":7}"#, r#"{"profiles":[1,{},{"name":" "}]}"#] {
             assert!(of(nothing).is_empty(), "{nothing}");
         }

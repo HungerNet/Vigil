@@ -123,6 +123,14 @@ WORKFLOWS = {
         + ["66 key 49 ctrl", "74 search Settle", "84 key 13"],  # Overview; a setting from the search: opens the section
         [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 8 ")],
     ),
+    "settings-own-servers": (
+        ["--page", "settings", "--section", "general"],
+        ["5 move 900 600", "6 wheel -12"]
+        + click(40, 808, 852) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
+        + click(90, 1300, 701)           # PvP
+        + click(98, 1000, 743) + ["104 char play.example.net:25565,10.0.0.7"],
+        [("settings.txt", 'servers.own = 0 text {"profiles":[{"name":"Friends","kind":"pvp","combat":"automatic","addresses":["play.example.net","10.0.0.7"]}]}')],
+    ),
     "keybind-capture": (
         ["--page", "settings", "--section", "keybinds"],
         click(6, 1305, 397) + ["12 key 74"]      # Toggle Auto Who: J

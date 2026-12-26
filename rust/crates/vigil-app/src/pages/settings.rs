@@ -3,6 +3,7 @@
 //! advanced settings and about.
 
 use vigil_detection::marks::MarkKind;
+use vigil_formats::servers::{self, Combat, Kind, Profile};
 use vigil_ui::anim::motion;
 use vigil_ui::cpp::{clampi, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
@@ -11,7 +12,7 @@ use vigil_ui::icons::{Icon, draw_icon, draw_logo};
 use vigil_ui::theme::{CustomTheme, Theme, accent_choices, derive_custom_theme, hsv, themes};
 use vigil_ui::widgets::{
     ButtonKind, Id, begin_scroll, button, button_width, card, end_scroll, hash_id, hash_id_seed, icon_button,
-    info_icon, keycap, keycap_width, mix_id, scroll_to_flash, section_header,
+    info_icon, keycap, keycap_width, mix_id, scroll_to_flash, section_header, segmented, text_field,
 };
 
 use crate::common::{page_header, page_purpose};
@@ -20,7 +21,10 @@ use crate::new_version;
 use crate::onboarding;
 use crate::rows::{setting_row, setting_row_height};
 use crate::settings::{Setting, SettingType};
-use crate::state::{Ctx, MarkEdit, Page, lh, s, tw, txt, txta};
+use crate::state::{Ctx, MarkEdit, Page, ServerDraft, lh, s, tw, txt, txta};
+
+/// The setting that keeps the user's server profiles (vigil-runtime's declarations.rs).
+const OWN_SERVERS: &str = "servers.own";
 
 struct Section {
     name: &'static str,
@@ -161,7 +165,7 @@ fn of_group(ctx: &Ctx<'_>, group: &str, advanced: bool) -> Vec<usize> {
     let shown = |st: &Setting| {
         st.group == group
             && in_advanced(st) == advanced
-            && !matches!(st.key.as_str(), "ui.theme" | "ui.accent")
+            && !matches!(st.key.as_str(), "ui.theme" | "ui.accent" | OWN_SERVERS)
             && !st.key.starts_with("checks.")
     };
     (0..ctx.settings.all().len()).filter(|&i| shown(ctx.settings.get(i))).collect()
@@ -615,6 +619,129 @@ fn exempt_players_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     c.h + 14.0
 }
 
+fn draft_of(p: &Profile, number: u64) -> ServerDraft {
+    ServerDraft {
+        name: p.name.clone(),
+        kind: i32::from(p.kind != Kind::Smp),
+        combat: match p.combat {
+            Combat::Automatic => 0,
+            Combat::OneEight => 1,
+            Combat::Modern => 2,
+        },
+        addresses: p.addresses.join(", "),
+        number,
+    }
+}
+
+/// What a draft still needs before Vigil can use it.
+fn needs(drafts: &[ServerDraft], i: usize) -> Option<&'static str> {
+    let name = drafts[i].name.trim();
+    if name.is_empty() {
+        Some("Give it a name.")
+    } else if drafts[..i].iter().any(|d| d.name.trim() == name) {
+        Some("Another one has this name already.")
+    } else if servers::addresses(drafts[i].addresses.as_bytes()).is_empty() {
+        Some("Add its address, for example play.example.net.")
+    } else {
+        None
+    }
+}
+
+/// The profiles as they are kept. (One without an address stays: somebody is still typing it.)
+fn text_of(drafts: &[ServerDraft]) -> String {
+    let mut own: Vec<Profile> = Vec::new();
+    for d in drafts {
+        let name = d.name.trim().to_string();
+        if name.is_empty() || own.iter().any(|p| p.name == name) {
+            continue;
+        }
+        own.push(Profile {
+            name,
+            kind: if d.kind == 0 { Kind::Smp } else { Kind::Pvp },
+            combat: [Combat::Automatic, Combat::OneEight, Combat::Modern][d.combat.clamp(0, 2) as usize],
+            addresses: servers::addresses(d.addresses.as_bytes()),
+        });
+    }
+    s(&servers::to_text(&own)).into_owned()
+}
+
+/// The server profiles that the user makes: a name, an SMP or a server for PvP, how people fight there, and the addresses.
+fn own_servers_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let Some(kept) = ctx.settings.find(OWN_SERVERS).map(|st| st.text.clone()) else { return 0.0 };
+    if ctx.state.own_servers_text != kept {
+        let own = servers::from_text(kept.as_bytes());
+        ctx.state.own_servers = own.iter().enumerate().map(|(i, p)| draft_of(p, i as u64)).collect();
+        ctx.state.own_servers_text = kept;
+    }
+    let t = ctx.ui.th();
+    // (1.8.9 has only its own way to fight.)
+    let has_combat = ctx.settings.find("combat.rules").is_some();
+    let mut drafts = std::mem::take(&mut ctx.state.own_servers);
+    let missing: Vec<_> = (0..drafts.len()).map(|i| needs(&drafts, i)).collect();
+    let height = |m: &Option<&str>| if m.is_some() { 110.0 } else { 90.0 };
+    let c = Rect::new(x, y, w, 118.0 + missing.iter().map(height).sum::<f32>());
+    card(ctx.ui, c, false, -1.0);
+    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "YOUR SERVER PROFILES", "asked before the lists above");
+    let (left, inner) = (c.x + 22.0, c.w - 44.0);
+    let mut yy = c.y + 44.0;
+    let (mut edited, mut gone) = (false, None);
+    for (i, d) in drafts.iter_mut().enumerate() {
+        let ui = &mut *ctx.ui;
+        let id = |part: &str| hash_id_seed(part, d.number);
+        let (kinds_w, combat_w) = (130.0, if has_combat { 230.0 } else { 0.0 });
+        let right = left + inner - 32.0;
+        let combat_x = right - combat_w - if has_combat { 10.0 } else { 0.0 };
+        let kinds_x = combat_x - kinds_w - 10.0;
+        let name = Rect::new(left, yy, kinds_x - left - 10.0, 30.0);
+        edited |=
+            text_field(ui, id("server-name"), name, &mut d.name, "Name, for example My SMP", Icon::Edit, false, 40);
+        let kinds = ["SMP".to_string(), "PvP".to_string()];
+        edited |= segmented(ui, id("server-kind"), Rect::new(kinds_x, yy, kinds_w, 30.0), &kinds, &mut d.kind);
+        if has_combat {
+            let ways = ["Automatic", "1.8", "Modern"].map(String::from);
+            edited |= segmented(ui, id("server-combat"), Rect::new(combat_x, yy, combat_w, 30.0), &ways, &mut d.combat);
+        }
+        let bin = Rect::new(right + 2.0, yy, 30.0, 30.0);
+        if icon_button(ui, id("server-remove"), bin, Icon::Trash, "Remove this profile", false) {
+            gone = Some(i);
+        }
+        let addresses = Rect::new(left, yy + 38.0, inner - 32.0, 30.0);
+        let hint = "Addresses, with commas between them";
+        edited |= text_field(ui, id("server-addresses"), addresses, &mut d.addresses, hint, Icon::Globe, false, 1000);
+        if let Some(what) = missing[i] {
+            let tone = if t.light { t.sev_notice.darker(0.2) } else { t.sev_notice };
+            draw_icon(&mut ui.r, Icon::Warning, left, yy + 75.0, 14.0, t.sev_notice, 1.5);
+            txta(ui, ty::SMALL, left + 20.0, yy + 74.0, what, tone, Align::Left, inner - 60.0);
+        }
+        yy += height(&missing[i]);
+    }
+    if let Some(i) = gone {
+        drafts.remove(i);
+        (ctx.ui.focus, ctx.ui.kb_focus) = (0, 0);
+        edited = true;
+    }
+    let about = "Vigil observes there by itself: on an SMP as soon as you join, on a PvP server from the first hit on.";
+    txta(ctx.ui, ty::SMALL, left, yy, about, t.text_muted, Align::Left, inner);
+    let lbl = "Add a server profile";
+    let bw = button_width(ctx.ui, lbl, true);
+    let add = Rect::new(left, yy + 26.0, bw, 32.0);
+    if button(ctx.ui, hash_id("server-add"), add, lbl, ButtonKind::Secondary, Some(Icon::Plus)) {
+        let number = drafts.iter().map(|d| d.number + 1).max().unwrap_or(0);
+        drafts.push(ServerDraft { number, ..ServerDraft::default() });
+        ctx.ui.focus = hash_id_seed("server-name", number);
+        ctx.ui.kb_focus = ctx.ui.focus;
+    }
+    if edited {
+        let text = text_of(&drafts);
+        if let (true, Some(i)) = (text != ctx.state.own_servers_text, ctx.settings.index_of(OWN_SERVERS)) {
+            ctx.settings.set_text(ctx.host, i, &text);
+            ctx.state.own_servers_text = text;
+        }
+    }
+    ctx.state.own_servers = drafts;
+    c.h + 14.0
+}
+
 fn keybinds(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let t = ctx.ui.th();
     let keys: Vec<usize> =
@@ -797,6 +924,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
     for g in sec.groups {
         y += group_card(ctx, g, panel.x, y, w);
+        if *g == "Your servers" {
+            y += own_servers_card(ctx, panel.x, y, w);
+        }
     }
     if name == "Advanced" {
         y += advanced(ctx, panel.x, y, w);

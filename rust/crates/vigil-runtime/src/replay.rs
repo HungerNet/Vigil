@@ -52,7 +52,7 @@ use vigil_jni::taps::{callback as cb, entry, platform as pop};
 ///
 /// 5: the mod's own; and Vigil's key opens the menu over some screens of the game
 ///
-/// 6: `servers.smp`, `servers.pvp`; and what kind of server it is decides where checks run
+/// 6: `servers.smp`, `servers.pvp`, `servers.own`; and what kind of server it is decides where checks run
 pub(crate) const SETTINGS: u32 = 6;
 
 /// What the build that recorded a tape did differently from this one.

@@ -700,7 +700,7 @@ impl Host for Core {
         if crate::names::is_modern() {
             (st.combat, st.combat_why) = (self.combat.in_short(), self.combat.why().into());
         }
-        st.server = text(&self.server_host);
+        st.server = self.servers.shown(&text(&self.server_host));
         st.chat_reader = self.chat.available();
         st.chat_lines = self.chat.lines_read();
         st.data_dir = self.data_dir.to_string_lossy().into_owned();
@@ -914,9 +914,6 @@ impl Runtime {
         register_interface_settings(&mut c.settings);
         if crate::names::place().by_mod && crate::replay::has_settings_of(5) {
             register_mod_settings(&mut c.settings);
-        }
-        if crate::replay::has_settings_of(6) {
-            c.servers = Servers::load(&c.data_dir);
         }
         let s = &mut c.settings;
         s.set_path(&c.data_dir.join("config.json"));
