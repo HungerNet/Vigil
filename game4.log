@@ -1,0 +1,13 @@
+2026-12-26 16:58:38  Vigil stopped
+2026-12-26 16:58:38  the game crashed
+2026-12-26 16:58:51  runtime 1.0-dev.68 (build fe94ab9767.20261226165450) loaded from D:\a\_temp\work\data\mod\c82a3e0762105e2b\Vigil-mod.dll
+2026-12-26 16:58:51  attached to JVM (attempt 1)
+2026-12-26 16:58:51  waiting for the game to start
+2026-12-26 16:58:51  the game has Minecraft 26.4.1's names
+2026-12-26 16:58:51  mod loader: neoforge
+2026-12-26 16:58:51  waiting for game window (attempt 1/6000)
+2026-12-26 16:58:52  Vigil starting
+2026-12-26 16:58:52  config: loaded 2 values from D:\a\_temp\work\data\config.json
+2026-12-26 16:58:53  runtime initialized
+2026-12-26 16:58:53  the list of mods names version 1.0-dev.68 (the mod's file: 1.0-dev.1)
+2026-12-26 16:58:54  Vigil ready
