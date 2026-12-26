@@ -358,7 +358,7 @@ jobs:
           python3 tools/ci/mod_checks.py carried --mod "$FILE" --linux "$program" --macos "inject/Vigil-Inject-$VIGIL_VERSION-macos.dmg"
       - name: Vigil Inject, as a player uses it on Linux
         run: |
-          sudo apt-get install -y -q xvfb openbox xdotool imagemagick dbus python3-dbus python3-gi desktop-file-utils
+          sudo apt-get install -y -q xvfb openbox xdotool imagemagick dbus python3-dbus python3-gi desktop-file-utils x11-xserver-utils
           /usr/bin/python3 tests/inject/on_linux.py --inject inject/Vigil-Inject-*-linux --java "$JAVA_HOME/bin/java" --work "$RUNNER_TEMP/window"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
