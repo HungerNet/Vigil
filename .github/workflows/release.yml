@@ -152,7 +152,7 @@ jobs:
         run: |
           if (-not $env:UPDATE_KEY) {
             # A Vigil that knows a key hears only of signed versions: without the signature nobody would be told of this one.
-            if (Select-String -Quiet -Path rust/crates/vigil-launcher/src/update.rs -Pattern '^\s*"[0-9a-f]{128}";') { throw "Vigil.exe expects a signed offer, but the environment has no VIGIL_UPDATE_KEY." }
+            if (Select-String -Quiet -Path rust/crates/vigil-launcher/src/update.rs -Pattern 'pub const KEY: &str = "[0-9a-f]{128}";') { throw "Vigil.exe expects a signed offer, but the environment has no VIGIL_UPDATE_KEY." }
             "### No Vigil.update: the environment has no key. Installed copies do not hear of this version." >> $env:GITHUB_STEP_SUMMARY
             exit 0
           }
