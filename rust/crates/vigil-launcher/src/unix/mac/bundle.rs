@@ -77,13 +77,16 @@ impl Places {
         self.agents.join(format!("{NAME}.plist"))
     }
 
+    /// ("AbandonProcessGroup": otherwise macOS ends the windows that the waiting Vigil opened together with it, also the one that removes Vigil
+    /// and ends the waiting one for it.)
     pub fn start_text(&self) -> String {
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
              <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
              <plist version=\"1.0\">\n<dict>\n\t<key>Label</key>\n\t<string>{NAME}</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\
              \t\t<string>{}</string>\n\t\t<string>--background</string>\n\t</array>\n\t<key>RunAtLoad</key>\n\t<true/>\n\
-             \t<key>ProcessType</key>\n\t<string>Interactive</string>\n\t<key>LimitLoadToSessionType</key>\n\t<string>Aqua</string>\n</dict>\n</plist>\n",
+             \t<key>ProcessType</key>\n\t<string>Interactive</string>\n\t<key>LimitLoadToSessionType</key>\n\t<string>Aqua</string>\n\
+             \t<key>AbandonProcessGroup</key>\n\t<true/>\n</dict>\n</plist>\n",
             escaped(&self.exe().to_string_lossy())
         )
     }
