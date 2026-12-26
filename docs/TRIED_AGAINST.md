@@ -191,8 +191,37 @@ words, never as a setting to copy.
 | AutoMace | Against a raised shield, blow after blow | Evidence | 2 | 0 | 34 | A longer fight alerts. |
 | AutoMace | The axe on the shield, then the mace, a few times | Evidence | 1 | 0 | 25 |  |
 | AutoMace | Single slams, seconds apart | Unnoticed | 0 | 0 | 51 | Too few in a row to tell a practised hand from a program. |
+| Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
+
+### LungeSwap
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
 | SpearLunge | Lunges only | Unnoticed | 0 | 0 | 35 | Too few of them. |
-| SpearLunge, AutoMace | Both together in duels, seen by the same player's own Vigil | Alert | 14 | 2 | 587 | The spear was in the hand for exactly one tick at 80 of 80 lunges; of two others who lunged, at 5 of 23 and at 1 of 65, and nothing was said of them. Every observation is the spear's: the view came onto the target in small steps, and three axes are too few. |
+| SpearLunge, AutoMace | Both together in duels, seen by the same player's own Vigil | Alert | 14 | 4 | 587 | The spear was in the hand for exactly one tick at 80 of 80 lunges; of two others who lunged, at 5 of 23 and at 1 of 65, and nothing was said of them. Every observation is the spear's: the view came onto the target in small steps, and three axes are too few. |
+| Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
+
+### TriggerBot
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| TriggerBot | At once, normal randomization, the target always under the crosshair | Alert | 9 | 1 | 30 | 46 of 46 pauses between two hits were 13 ticks long. |
+| TriggerBot | At once, its strongest randomization | Unnoticed | 0 | 0 | 35 | Up to 9 of 12 pauses are equal; Strict tells of 9. |
+| TriggerBot | At once, the target under the crosshair every two seconds only | Unnoticed | 0 | 0 | 100 | See below. |
+| Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 | At most 4 of 12 pauses are equal. |
+| Honest play | Four players on a server, each with 13 to 163 hits | Silent | 0 | 0 | 587 | At most 5 of 12. |
+
+What does not work: how soon somebody hits after the target is under the crosshair and in reach. Software did it 0 to 5 ticks later, 47 of 47 times; an honest
+player who clicks while turning did so 0 to 4 ticks later, 19 of 19 times. That software never hits at nobody says little as well: an honest player hit 17 times in a row without a miss.
+
+### AutoPearlCatch
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| PearlCatch | In duels, the wind charge at once, seen by the same player's own Vigil | Alert | 21 | 7 | 587 | The pearl was in the hand for exactly one tick at 51 of 51 throws. Nothing was said of the others. |
+| PearlCatch | Fights of a real player, with everything on | Alert | 10 | 2 | 900 |  |
+| PearlCatch | The wind charge three ticks later, five times | Evidence | 1 | 0 | 15 | The wind charge is there for a single tick instead. More catches alert. |
+| PearlCatch | The wind charge three ticks later, with another one in the hand all along | Unnoticed | 0 | 0 | 12 | The pearl is there for four to six ticks, like in a fast hand. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
 
 ### ShieldBreaker

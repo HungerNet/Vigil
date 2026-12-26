@@ -1,19 +1,18 @@
 run: true
-version: '1.0-dev.62'
+version: '1.0-dev.63'
 description: |
-  **Vigil's key works in more places**
-  - Right Shift now opens Vigil over the title screen, the pause menu, the settings and the server list too, and closing it goes back there. Not where you type, and not over a chest
-  - Vigil Mod has a button in the list of mods that opens Vigil: in Fabric with Mod Menu, in NeoForge, and in Forge for the newer versions
+  **LungeSwap is a check of its own, in 1.21.11 and newer**
+  - It finds spears that are in the hand for exactly as long at every lunge. Until now this was a part of AutoMace, which is about the mace alone again
+  - ShieldBreaker judges you like everybody else too
 
-  **Vigil Mod**
-  - It can wait: with Settings → General → Wait for the key that opens Vigil, it leaves the game untouched until you press that key. For when other programs have to be in the game first
-  - It tells you when there is a new version. Settings → About then has a button to its page, and Settings → Data switches this off
+  **TriggerBot, a new check in 1.21.11 and newer, in beta**
+  - It finds hits in the rhythm of a machine: the pause between two hits is the same to the tick, again and again. Only for modern combat, where a weapon has to recover
 
-  **AutoMace, in 1.21.11 and newer**
-  - It says of yourself too when the spear of your lunges is always in the hand for equally long, to the tick. Until now it said that only of others
+  **AutoPearlCatch, a new check in 1.21.11 and newer, in beta**
+  - It finds ender pearls that are caught with a wind charge faster than a hand can: one of the two is in the hand for a single tick, again and again
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.62.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.62-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.62-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.62.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.63.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.63-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.63-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.63.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

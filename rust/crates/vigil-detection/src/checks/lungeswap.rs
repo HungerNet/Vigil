@@ -1,0 +1,139 @@
+//! A spear that is in the hand for equally long at every lunge. To take it only for the lunge is a good way to move by hand, however quickly; to
+//! be equally quick to the tick each time is not what a hand does. Only from 1.21.11 on: 1.8.9 has no spears.
+
+use super::latency::chance_of;
+use super::prelude::*;
+use crate::body::SPEAR;
+
+/// Somebody who keeps the spear for longer than this (ticks) fights with it.
+const KEPT: Tick = 20;
+/// A spear that is in the hand for longer than this around a lunge may be there by hand, however evenly (ticks).
+const LUNGE: i32 = 4;
+/// Lunges that are told of, and how many of them the next word needs anew.
+const TOLD: usize = 12;
+const ANEW: usize = 4;
+/// Of at least so many lunges a person has so many alike by chance; if it is less likely than this, no hand did it. (Vape v4: 56 of 66, and
+/// 80 of 80 in somebody's own hand; practised players: 5 of 32, 8 of 23, 19 of 65.)
+const TO_COMPARE: usize = 8;
+const ALIKE_BY_CHANCE: f64 = 0.45;
+const UNLIKELY: f64 = 3e-3;
+
+#[derive(Default)]
+struct LungeState {
+    /// Since when a spear is in the hand, and whether the hand swung with it.
+    spear: Option<(Tick, bool)>,
+    /// How long it was there, the last times (ticks).
+    lunges: VecDeque<i32>,
+}
+
+#[derive(Debug, Default)]
+struct LungeSwap {
+    i_alike: i32,
+    alike: ParamId,
+}
+
+pub fn make() -> Check {
+    let mut b = CheckBase::new(
+        "lungeswap",
+        "LungeSwap",
+        CheckCategory::Movement,
+        "Lunges with a spear as evenly as a machine",
+        "A spear with Lunge throws its owner forward. Software takes the spear, lunges and has the former item back after exactly the same time, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to move.",
+    );
+    b.def_alert = 70.0;
+    b.def_half_life = 240.0;
+    b.def_min_evidence = 3;
+    Check::new(b, Box::new(LungeSwap::default()))
+}
+
+impl CheckImpl for LungeSwap {
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::new(LungeState::default())
+    }
+    fn supports_tick_sampling(&self) -> bool {
+        false
+    }
+    fn requirements(&self) -> Vec<&'static str> {
+        vec!["Held items"]
+    }
+
+    fn register(&mut self, r: &mut Registrar<'_>) {
+        self.i_alike = r.indicator(
+            "alike",
+            "Spear always for equally long",
+            "The spear of a lunge is in the hand for the same few ticks, again and again.",
+            1.6,
+        );
+        self.alike = r.float(
+            "minAlike",
+            "Equal times",
+            8.0,
+            range(8.0, 12.0, 1.0, 0, "lunges"),
+            "At how many of the last 12 lunges the spear must have been in the hand for exactly the same time.",
+        );
+        r.preset(self.alike, 11.0, 8.0, 8.0);
+    }
+
+    /// (Of a lunge the game tells nobody but by the hand.)
+    fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
+        let st = state::<LungeState>(s);
+        let now = ctx.tick();
+        if !t.has(1) || t.tick_at(1) != now - 1 {
+            st.spear = None;
+            return;
+        }
+        let (was, is, swings) = (t.back(1).held_item, t.cur().held_item, t.cur().swing_in_progress);
+        // (One's own swing is seen the tick after the spear, when that is gone already.)
+        if let Some((_, swung)) = &mut st.spear {
+            *swung |= swings;
+        }
+        if was == is {
+            return;
+        }
+        if is == SPEAR {
+            st.spear = Some((now, swings));
+            return;
+        }
+        let Some((since, swung)) = st.spear.take() else { return };
+        if !swung || now - since > KEPT {
+            return;
+        }
+        let lasted = (now - since) as i32;
+        st.lunges.push_back(lasted);
+        while st.lunges.len() > TOLD {
+            st.lunges.pop_front();
+        }
+        let (such, all) = (st.lunges.iter().filter(|n| **n == lasted).count() as i32, st.lunges.len() as i32);
+        let wanted = ctx.config().value(self.alike);
+        if ctx.debug_enabled() {
+            ctx.debug(
+                t,
+                fmt!(
+                    "a spear in the hand for %d ticks; so at %d of the last %d (limit %.0f)",
+                    lasted,
+                    such,
+                    all,
+                    wanted
+                ),
+            );
+        }
+        let likely = chance_of(such, all, ALIKE_BY_CHANCE);
+        if lasted > LUNGE || st.lunges.len() < TO_COMPARE || f64::from(such) < wanted || likely > UNLIKELY {
+            return;
+        }
+        st.lunges.drain(..ANEW);
+        ctx.emit(
+            t,
+            self.i_alike,
+            if likely <= UNLIKELY / 10.0 { 1.0 } else { 0.85 },
+            fmt!("Spear in the hand for exactly %d ms, again and again", lasted * 50),
+            fmt!(
+                "At %d of the last %d lunges the spear was in the hand for exactly as long. A quick hand is quick, but never equally quick every time.",
+                such,
+                all
+            ),
+            vec![V::plain("Time in the hand", f64::from(lasted) * 50.0, "ms"), V::limited("Lunges like this", f64::from(such), "", f64::from(all))],
+            none(),
+        );
+    }
+}
