@@ -247,7 +247,8 @@ def by_java(java: str, jar: Path, work: Path) -> None:
         source.parent.mkdir(parents=True)
         # (Then a mod loader starts the mod as well.)
         source.write_text(f"package {package}; public class {simple} {{ public static void main(String[] a) throws Exception {{"
-                          ' Class.forName("vigil.mod.NeoForge").getConstructor().newInstance(); System.out.println("ended"); } }', encoding="utf-8")
+                          ' java.lang.reflect.Method load = Class.forName("vigil.mod.Library").getDeclaredMethod("load"); load.setAccessible(true);'
+                          ' load.invoke(null); System.out.println("ended"); } }', encoding="utf-8")
         subprocess.run([str(Path(java).with_name("javac" + Path(java).suffix)), "-d", str(out), str(source)], check=True)
         data = work / f"by-java-{simple}"
         p = subprocess.run([java, "-Xmx128m", f"-javaagent:{jar}", "-cp", str(out), main, "--accessToken", "0"], capture_output=True, text=True,
