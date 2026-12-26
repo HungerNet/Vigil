@@ -663,7 +663,7 @@ fn a_bad_script_changes_nothing() {
 }
 
 mod identity {
-    use super::Failed;
+    use super::{Failed, serial};
     use std::sync::{Arc, Condvar, Mutex};
     use std::time::{Duration, Instant};
     use vigil_runtime::parts::services::{Identity, IdentityHooks};
