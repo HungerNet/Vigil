@@ -1,0 +1,65 @@
+2026-12-26 18:50:48  JNI miss class net/minecraft/client/Minecraft (ClassLoader (miss))
+2026-12-26 18:50:49  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:50:49  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:50:49  interface: the Rust UI draws
+2026-12-26 18:50:49  window hook target: hwnd=0000000000020196 pid=2516 class=GLFW30 title=Minecraft* 1.21.11
+2026-12-26 18:50:49  present hook: 1 import slots patched
+2026-12-26 18:50:49  client: 66 of 66
+2026-12-26 18:50:49  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:50:49  reader: resolved=true, 132 of 132
+2026-12-26 18:50:50  UI render path active (window=0000000000020196, size=960x540)
+2026-12-26 18:50:55  menu key received
+2026-12-26 18:50:55  menu open request: key binding
+2026-12-26 18:50:55  defining VigilModernScreen with loader=0000027C3C60DF12
+2026-12-26 18:50:55  VigilModernScreen class loaded and retained
+2026-12-26 18:50:55  VigilModernScreen constructor resolved
+2026-12-26 18:50:55  displayGuiScreen(host screen) completed
+2026-12-26 18:50:55  menu opened successfully
+2026-12-26 18:50:55  menu render state changed: visible (960x540)
+2026-12-26 18:50:59  menu render state changed: hidden (960x540)
+2026-12-26 18:50:59  displayGuiScreen(host screen) completed
+2026-12-26 18:51:00  engine host: the Rust engine stopped with the game (0 frames, 757 runtime queries, 0 restarts)
+2026-12-26 18:51:16  JNI miss class net/minecraft/client/Minecraft (ClassLoader (miss))
+2026-12-26 18:51:17  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:51:17  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:51:17  interface: the Rust UI draws
+2026-12-26 18:51:17  window hook target: hwnd=0000000000030198 pid=6788 class=GLFW30 title=Minecraft* 1.21.11
+2026-12-26 18:51:17  present hook: 1 import slots patched
+2026-12-26 18:51:17  client: 66 of 66
+2026-12-26 18:51:17  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:51:17  reader: resolved=true, 132 of 132
+2026-12-26 18:51:17  UI render path active (window=0000000000030198, size=960x540)
+2026-12-26 18:51:34  JNI miss class net/minecraft/client/Minecraft (ClassLoader (miss))
+2026-12-26 18:51:35  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:51:35  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:51:35  interface: the Rust UI draws
+2026-12-26 18:51:35  window hook target: hwnd=00000000000C009C pid=9440 class=GLFW30 title=Minecraft* 1.21.11
+2026-12-26 18:51:35  present hook: 1 import slots patched
+2026-12-26 18:51:35  client: 66 of 66
+2026-12-26 18:51:35  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:51:35  reader: resolved=true, 132 of 132
+2026-12-26 18:51:35  UI render path active (window=00000000000C009C, size=960x540)
+2026-12-26 18:51:41  engine host: the Rust engine stopped with the game (0 frames, 489 runtime queries, 0 restarts)
+2026-12-26 18:51:53  JNI miss class net/minecraft/client/Minecraft (ClassLoader (miss))
+2026-12-26 18:51:55  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:51:55  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:51:55  interface: the Rust UI draws
+2026-12-26 18:51:55  window hook target: hwnd=00000000001D016E pid=8816 class=GLFW30 title=Minecraft* 1.21.11
+2026-12-26 18:51:55  present hook: 1 import slots patched
+2026-12-26 18:51:55  client: 66 of 66
+2026-12-26 18:51:55  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:51:55  reader: resolved=true, 132 of 132
+2026-12-26 18:51:55  UI render path active (window=00000000001D016E, size=960x540)
+2026-12-26 18:52:01  engine host: the Rust engine stopped with the game (0 frames, 474 runtime queries, 0 restarts)
+2026-12-26 18:52:13  JNI miss class net/minecraft/client/Minecraft (ClassLoader (miss))
+2026-12-26 18:52:35  JNI miss class net/minecraft/client/Minecraft (ClassLoader (miss))
+2026-12-26 18:52:37  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:52:37  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:52:37  interface: the Rust UI draws
+2026-12-26 18:52:37  window hook target: hwnd=00000000000C0210 pid=3616 class=GLFW30 title=Minecraft* 1.21.11
+2026-12-26 18:52:37  present hook: 1 import slots patched
+2026-12-26 18:52:37  client: 66 of 66
+2026-12-26 18:52:37  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:52:37  reader: resolved=true, 132 of 132
+2026-12-26 18:52:37  UI render path active (window=00000000000C0210, size=960x540)
+2026-12-26 18:52:43  engine host: the Rust engine stopped with the game (0 frames, 489 runtime queries, 0 restarts)
