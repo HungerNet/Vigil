@@ -1,0 +1,19 @@
+Note: /Users/runner/work/Vigil/Vigil/tests/real-game/driver/Driver.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+Traceback (most recent call last):
+  File "/Users/runner/work/_temp/run.py", line 8, in <module>
+    sys.exit(updates.main())
+             ~~~~~~~~~~~~^^
+  File "/Users/runner/work/Vigil/Vigil/tests/real-game/updates.py", line 123, in main
+    c, listed = game(version)
+                ~~~~^^^^^^^^^
+  File "/Users/runner/work/Vigil/Vigil/tests/real-game/updates.py", line 95, in game
+    c.wait_for("ready", 240)
+    ~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Users/runner/work/_temp/run.py", line 5, in <lambda>
+    play.Client.wait_for = lambda self, start, timeout: wait(self, start, timeout * 3)
+                                                        ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/Vigil/Vigil/tests/real-game/play.py", line 121, in wait_for
+    raise RuntimeError(f"{self.name} ended (exit {self.process.wait(30)}); see {self.log}")
+RuntimeError: Dev1 ended (exit -6); see /Users/runner/work/_temp/work/game1/1/game.log
+exit 1

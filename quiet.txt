@@ -1,0 +1,9 @@
+2026-12-26 17:11:45.026 mdutil[2312:10290] mdutil disabling Spotlight: / -> kMDConfigSearchLevelFSSearchOnly
+2026-12-26 17:11:45.275 mdutil[2312:10290] mdutil disabling Spotlight: /System/Volumes/Data -> kMDConfigSearchLevelFSSearchOnly
+2026-12-26 17:11:45.874 mdutil[2312:10290] mdutil disabling Spotlight: /System/Volumes/Preboot -> kMDConfigSearchLevelFSSearchOnly
+/:
+	Indexing disabled.
+/System/Volumes/Data:
+	Indexing disabled.
+/System/Volumes/Preboot:
+	Indexing disabled.
