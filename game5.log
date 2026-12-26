@@ -1,0 +1,6 @@
+2026-12-26 16:08:24  Vigil stopped
+2026-12-26 16:08:34  runtime 0.0-unbuilt (build unbuilt) loaded from /home/runner/work/_temp/work/data/mod/25d023ff62f35dac/libVigil-mod.so
+2026-12-26 16:08:34  attached to JVM (attempt 1)
+2026-12-26 16:08:34  the game says it is "26.4.1"; Vigil knows 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4, 26.4.1
+2026-12-26 16:08:34  startup failed: Minecraft#getMinecraft was not found
+2026-12-26 16:08:34  the list of mods names version 0.0-unbuilt (the mod's file: 1.0-dev.1)

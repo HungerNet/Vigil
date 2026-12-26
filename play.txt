@@ -1,0 +1,25 @@
+Note: /home/runner/work/Vigil/Vigil/tests/real-game/driver/Driver.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+  ok    version 1.0-dev.68 starts
+  WRONG the list of mods names it (0.0-unbuilt | Cheat detection and player analysis: watches t…)
+  ok    while it runs its start is counted
+  WRONG the game was closed: it did well
+  ok    the mod's file stays as it is
+  ok    version 1.0-dev.68 starts
+  WRONG a game that was killed counts
+  ok    and leaves the mod's file alone
+  WRONG version 1.0-dev.68 starts
+  ok    the game crashes
+  ok    and that counts too (1.0-dev.68 2)
+  ok    version 1.0-dev.2 starts
+  WRONG after both the last good version is used
+  ok    version 1.0-dev.68 starts
+  ok    in a Minecraft it does not know, the list of mods says so (0.0-unbuilt | Vigil 0.0-unbuilt does not know Minecraft 26.4.1 yet, so it is not running. Look for a newer version on github.com/HungerNet/Vigil/releases.)
+  WRONG which says nothing against the version
+  ok    the game goes on
+  ok    version 1.0-dev.68 starts
+  WRONG and it starts again where it is known
+  WRONG its file has replaced the mod's own, as the player wants (None)
+  WRONG whole
+9 wrong
+exit 1
