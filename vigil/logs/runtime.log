@@ -1,0 +1,50 @@
+2026-12-26 18:25:06  engine host: the Rust engine runs (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:25:06  services: the Rust services drive (vigil-rs 0.1.0 (Vigil Rust engine, C ABI 8))
+2026-12-26 18:25:06  interface: the Rust UI draws
+2026-12-26 18:25:08  Vigil draws into the game's picture, when the game has drawn its own
+2026-12-26 18:25:08  input comes from the game
+2026-12-26 18:25:08  chat reader: resolved=1 (lines=1 component=1 text=1)
+2026-12-26 18:25:08  sampler: resolved=1 serverPos=1 head=1 attribute=1 potions=1 particles=1 blocks=1 item=1 swing=1 hurt=1 profiles=1 skins=1 tab=1 latency=1 burning=1
+2026-12-26 18:25:09  context: In game (BED WARS)
+2026-12-26 18:25:09  UI render path active (window=0000000000000000, size=960x540)
+2026-12-26 18:25:14  menu key received
+2026-12-26 18:25:14  menu open request: key binding
+2026-12-26 18:25:14  defining VigilOldInputScreen with loader=00007FDD8C63DCB8
+2026-12-26 18:25:14  VigilOldInputScreen class loaded and retained
+2026-12-26 18:25:14  VigilOldInputScreen constructor resolved
+2026-12-26 18:25:14  displayGuiScreen(host screen) completed
+2026-12-26 18:25:14  menu opened successfully
+2026-12-26 18:25:14  menu render state changed: visible (960x540)
+2026-12-26 18:25:21  trace recording started: /home/runner/work/_temp/work/vigil/traces/trace-20261226-182521.vtrace
+2026-12-26 18:25:26  menu render state changed: hidden (960x540)
+2026-12-26 18:25:26  displayGuiScreen(null) completed
+2026-12-26 18:25:29  displayGuiScreen(host screen) completed
+2026-12-26 18:25:32  received /vigil command from chat
+2026-12-26 18:25:32  menu open request: chat command
+2026-12-26 18:25:32  VigilOldInputScreen constructor resolved
+2026-12-26 18:25:32  displayGuiScreen(host screen) completed
+2026-12-26 18:25:32  menu opened successfully
+2026-12-26 18:25:32  menu render state changed: visible (960x540)
+2026-12-26 18:25:35  menu render state changed: hidden (960x540)
+2026-12-26 18:25:35  displayGuiScreen(null) completed
+2026-12-26 18:25:40  menu key received
+2026-12-26 18:25:40  menu open request: key binding
+2026-12-26 18:25:40  VigilOldInputScreen constructor resolved
+2026-12-26 18:25:40  displayGuiScreen(host screen) completed
+2026-12-26 18:25:40  menu opened successfully
+2026-12-26 18:25:40  menu render state changed: visible (960x540)
+2026-12-26 18:25:43  menu render state changed: hidden (960x540)
+2026-12-26 18:25:43  displayGuiScreen(host screen) completed
+2026-12-26 18:25:48  displayGuiScreen(host screen) completed
+2026-12-26 18:27:01  world highlight needed (Speeder); installing the RenderGlobal hook
+2026-12-26 18:27:01  [OK] RenderGlobal hook installed
+2026-12-26 18:27:01  [OK] Hitbox JNI resolved
+2026-12-26 18:36:45  menu key received
+2026-12-26 18:36:45  menu open request: key binding
+2026-12-26 18:36:45  VigilOldInputScreen constructor resolved
+2026-12-26 18:36:45  displayGuiScreen(host screen) completed
+2026-12-26 18:36:45  menu opened successfully
+2026-12-26 18:36:45  menu render state changed: visible (960x540)
+2026-12-26 18:36:49  trace recording stopped: 11435 frames, 5605242 bytes
+2026-12-26 18:36:59  menu render state changed: hidden (960x540)
+2026-12-26 18:36:59  displayGuiScreen(null) completed

@@ -1,0 +1,397 @@
+[18:24:59] [main/DEBUG] [FML/]: Injecting tracing printstreams for STDOUT/STDERR.
+[18:24:59] [main/INFO] [FML/]: Forge Mod Loader version 11.15.1.2318 for Minecraft 1.8.9 loading
+[18:24:59] [main/INFO] [FML/]: Java is OpenJDK 64-Bit Server VM, version 1.8.0_514, running on Linux:amd64:7.0.0-1024-azure, installed at /usr/lib/jvm/java-8-openjdk-amd64/jre
+[18:24:59] [main/DEBUG] [FML/]: Java classpath at launch is /home/runner/work/_temp/mc/1.8.9/libs/forge-universal.jar:/home/runner/work/_temp/mc/1.8.9/libs/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/ow2/asm/asm-all/5.0.3/asm-all-5.0.3.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/typesafe/akka/akka-actor_2.11/2.3.3/akka-actor_2.11-2.3.3.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/typesafe/config/1.2.1/config-1.2.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-actors-migration_2.11/1.1.0/scala-actors-migration_2.11-1.1.0.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-compiler/2.11.1/scala-compiler-2.11.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/plugins/scala-continuations-library_2.11/1.0.2/scala-continuations-library_2.11-1.0.2.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/plugins/scala-continuations-plugin_2.11.1/1.0.2/scala-continuations-plugin_2.11.1-1.0.2.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-library/2.11.1/scala-library-2.11.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-parser-combinators_2.11/1.0.1/scala-parser-combinators_2.11-1.0.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-reflect/2.11.1/scala-reflect-2.11.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-swing_2.11/1.0.1/scala-swing_2.11-1.0.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-xml_2.11/1.0.2/scala-xml_2.11-1.0.2.jar:/home/runner/work/_temp/mc/1.8.9/libs/lzma/lzma/0.0.1/lzma-0.0.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/java3d/vecmath/1.5.2/vecmath-1.5.2.jar:/home/runner/work/_temp/mc/1.8.9/libs/net/sf/trove4j/trove4j/3.0.3/trove4j-3.0.3.jar:/home/runner/work/_temp/mc/1.8.9/client.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/mojang/netty/1.8.8/netty-1.8.8.jar:/home/runner/work/_temp/mc/1.8.9/libs/oshi-project/oshi-core/1.1/oshi-core-1.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/net/java/dev/jna/jna/3.4.0/jna-3.4.0.jar:/home/runner/work/_temp/mc/1.8.9/libs/net/java/dev/jna/platform/3.4.0/platform-3.4.0.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/ibm/icu/icu4j-core-mojang/51.2/icu4j-core-mojang-51.2.jar:/home/runner/work/_temp/mc/1.8.9/libs/net/sf/jopt-simple/jopt-simple/4.6/jopt-simple-4.6.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/codecjorbis/20101023/codecjorbis-20101023.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/codecwav/20101023/codecwav-20101023.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/libraryjavasound/20101123/libraryjavasound-20101123.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/soundsystem/20120107/soundsystem-20120107.jar:/home/runner/work/_temp/mc/1.8.9/libs/io/netty/netty-all/4.0.23.Final/netty-all-4.0.23.Final.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/google/guava/guava/17.0/guava-17.0.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/apache/commons/commons-lang3/3.3.2/commons-lang3-3.3.2.jar:/home/runner/work/_temp/mc/1.8.9/libs/commons-io/commons-io/2.4/commons-io-2.4.jar:/home/runner/work/_temp/mc/1.8.9/libs/commons-codec/commons-codec/1.9/commons-codec-1.9.jar:/home/runner/work/_temp/mc/1.8.9/libs/net/java/jinput/jinput/2.0.5/jinput-2.0.5.jar:/home/runner/work/_temp/mc/1.8.9/libs/net/java/jutils/jutils/1.0.0/jutils-1.0.0.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/google/code/gson/gson/2.2.4/gson-2.2.4.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/mojang/authlib/1.5.21/authlib-1.5.21.jar:/home/runner/work/_temp/mc/1.8.9/libs/com/mojang/realms/1.7.59/realms-1.7.59.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/apache/commons/commons-compress/1.8.1/commons-compress-1.8.1.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/apache/httpcomponents/httpclient/4.3.3/httpclient-4.3.3.jar:/home/runner/work/_temp/mc/1.8.9/libs/commons-logging/commons-logging/1.1.3/commons-logging-1.1.3.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/apache/httpcomponents/httpcore/4.3.2/httpcore-4.3.2.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/apache/logging/log4j/log4j-api/2.0-beta9/log4j-api-2.0-beta9.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/apache/logging/log4j/log4j-core/2.0-beta9/log4j-core-2.0-beta9.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar:/home/runner/work/_temp/mc/1.8.9/libs/org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar:/home/runner/work/_temp/mc/1.8.9/libs/tv/twitch/twitch/6.5/twitch-6.5.jar
+[18:24:59] [main/DEBUG] [FML/]: Java library path at launch is /home/runner/work/_temp/work/game/natives
+[18:24:59] [main/DEBUG] [FML/]: Enabling runtime deobfuscation
+[18:24:59] [main/DEBUG] [FML/]: Instantiating coremod class FMLCorePlugin
+[18:24:59] [main/DEBUG] [FML/]: Added access transformer class net.minecraftforge.fml.common.asm.transformers.AccessTransformer to enqueued access transformers
+[18:24:59] [main/DEBUG] [FML/]: Enqueued coremod FMLCorePlugin
+[18:24:59] [main/DEBUG] [FML/]: Instantiating coremod class FMLForgePlugin
+[18:24:59] [main/DEBUG] [FML/]: Enqueued coremod FMLForgePlugin
+[18:24:59] [main/DEBUG] [FML/]: All fundamental core mods are successfully located
+[18:24:59] [main/DEBUG] [FML/]: Attempting to load commandline specified mods, relative to /home/runner/work/_temp/work/game
+[18:24:59] [main/DEBUG] [FML/]: Discovering coremods
+[18:24:59] [main/DEBUG] [FML/]: Examining for coremod candidacy Vigil-mod.jar
+[18:24:59] [main/DEBUG] [FML/]: Not found coremod data in Vigil-mod.jar
+[18:24:59] [main/INFO] [LaunchWrapper/]: Loading tweak class name net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[18:24:59] [main/INFO] [LaunchWrapper/]: Loading tweak class name net.minecraftforge.fml.common.launcher.FMLDeobfTweaker
+[18:24:59] [main/INFO] [LaunchWrapper/]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[18:24:59] [main/INFO] [LaunchWrapper/]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[18:24:59] [main/INFO] [LaunchWrapper/]: Calling tweak class net.minecraftforge.fml.relauncher.CoreModManager$FMLPluginWrapper
+[18:24:59] [main/DEBUG] [FML/]: Injecting coremod FMLCorePlugin {net.minecraftforge.fml.relauncher.FMLCorePlugin} class transformers
+[18:24:59] [main/TRACE] [FML/]: Registering transformer net.minecraftforge.fml.common.asm.transformers.BlamingTransformer
+[18:24:59] [main/TRACE] [FML/]: Registering transformer net.minecraftforge.fml.common.asm.transformers.SideTransformer
+[18:24:59] [main/TRACE] [FML/]: Registering transformer net.minecraftforge.fml.common.asm.transformers.EventSubscriptionTransformer
+[18:24:59] [main/TRACE] [FML/]: Registering transformer net.minecraftforge.fml.common.asm.transformers.EventSubscriberTransformer
+[18:24:59] [main/DEBUG] [FML/]: Injection complete
+[18:24:59] [main/DEBUG] [FML/]: Running coremod plugin for FMLCorePlugin {net.minecraftforge.fml.relauncher.FMLCorePlugin}
+[18:24:59] [main/DEBUG] [FML/]: Running coremod plugin FMLCorePlugin
+[18:25:00] [main/DEBUG] [FML/]: Read 825 binary patches
+[18:25:00] [main/DEBUG] [FML/]: Loading deobfuscation resource /deobfuscation_data-1.8.9.lzma with 27891 records
+[18:25:00] [main/INFO] [FML/]: Found valid fingerprint for Minecraft. Certificate fingerprint cd99959656f753dc28d863b46769f7f8fbaefcfc
+[18:25:00] [main/ERROR] [FML/]: FML appears to be missing any signature data. This is not a good thing
+[18:25:00] [main/DEBUG] [FML/]: Coremod plugin class FMLCorePlugin run successfully
+[18:25:00] [main/INFO] [LaunchWrapper/]: Calling tweak class net.minecraftforge.fml.relauncher.CoreModManager$FMLPluginWrapper
+[18:25:00] [main/DEBUG] [FML/]: Injecting coremod FMLForgePlugin {net.minecraftforge.classloading.FMLForgePlugin} class transformers
+[18:25:00] [main/DEBUG] [FML/]: Injection complete
+[18:25:00] [main/DEBUG] [FML/]: Running coremod plugin for FMLForgePlugin {net.minecraftforge.classloading.FMLForgePlugin}
+[18:25:00] [main/DEBUG] [FML/]: Running coremod plugin FMLForgePlugin
+[18:25:00] [main/DEBUG] [FML/]: Coremod plugin class FMLForgePlugin run successfully
+[18:25:00] [main/INFO] [LaunchWrapper/]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLDeobfTweaker
+[18:25:00] [main/DEBUG] [FML/]: Loaded 165 rules from AccessTransformer config file forge_at.cfg
+[18:25:00] [main/DEBUG] [FML/]: Validating minecraft
+[18:25:00] [main/DEBUG] [FML/]: Minecraft validated, launching...
+[18:25:00] [main/INFO] [LaunchWrapper/]: Loading tweak class name net.minecraftforge.fml.common.launcher.TerminalTweaker
+[18:25:00] [main/INFO] [LaunchWrapper/]: Calling tweak class net.minecraftforge.fml.common.launcher.TerminalTweaker
+[18:25:00] [main/INFO] [LaunchWrapper/]: Launching wrapped minecraft {net.minecraft.client.main.Main}
+[18:25:03] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - LanguageManager took 0.004s
+[18:25:03] [Client thread/INFO] [FML/]: Could not load splash.properties, will create a default one
+[18:25:03] [Client thread/INFO] [STDOUT/]: [net.minecraftforge.fml.client.SplashProgress:start:246]: ---- Minecraft Crash Report ----
+// Why is it breaking :(
+
+Time: 12/26/26 6:25 PM
+Description: Loading screen debug info
+
+This is just a prompt for computer specs to be printed. THIS IS NOT A ERROR
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- System Details --
+Details:
+	Minecraft Version: 1.8.9
+	Operating System: Linux (amd64) version 7.0.0-1024-azure
+	Java Version: 1.8.0_514, Ubuntu
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode), Ubuntu
+	Memory: 372714832 bytes (355 MB) / 552599552 bytes (527 MB) up to 1118830592 bytes (1067 MB)
+	JVM Flags: 1 total; -Xmx1200m
+	IntCache: cache: 0, tcache: 0, allocated: 0, tallocated: 0
+	FML: 
+	Loaded coremods (and transformers): 
+	GL info: ' Vendor: 'Mesa' Version: '4.6 (Compatibility Profile) Mesa 26.2.4-1ubuntu1~26.04.1' Renderer: 'llvmpipe (LLVM 22.1.2, 256 bits)'
+[18:25:03] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - Animation took 0.000s
+[18:25:03] [Client thread/INFO] [FML/]: MinecraftForge v11.15.1.2318 Initialized
+[18:25:03] [Client thread/INFO] [FML/]: Replaced 229 ore recipies
+[18:25:04] [Client thread/DEBUG] [FML/]: File /home/runner/work/_temp/work/game/config/injectedDependencies.json not found. No dependencies injected
+[18:25:04] [Client thread/DEBUG] [FML/]: Building injected Mod Containers [net.minecraftforge.fml.common.FMLContainer, net.minecraftforge.common.ForgeModContainer]
+[18:25:04] [Client thread/DEBUG] [FML/]: Attempting to load mods contained in the minecraft jar file and associated classes
+[18:25:04] [Client thread/DEBUG] [FML/]: Found a minecraft related file at /home/runner/work/_temp/mc/1.8.9/libs/forge-universal.jar, examining for mod candidates
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/ow2/asm/asm-all/5.0.3/asm-all-5.0.3.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/typesafe/akka/akka-actor_2.11/2.3.3/akka-actor_2.11-2.3.3.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/typesafe/config/1.2.1/config-1.2.1.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-actors-migration_2.11/1.1.0/scala-actors-migration_2.11-1.1.0.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-compiler/2.11.1/scala-compiler-2.11.1.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/plugins/scala-continuations-library_2.11/1.0.2/scala-continuations-library_2.11-1.0.2.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/plugins/scala-continuations-plugin_2.11.1/1.0.2/scala-continuations-plugin_2.11.1-1.0.2.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-library/2.11.1/scala-library-2.11.1.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-parser-combinators_2.11/1.0.1/scala-parser-combinators_2.11-1.0.1.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-reflect/2.11.1/scala-reflect-2.11.1.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-swing_2.11/1.0.1/scala-swing_2.11-1.0.1.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/scala-lang/scala-xml_2.11/1.0.2/scala-xml_2.11-1.0.2.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/lzma/lzma/0.0.1/lzma-0.0.1.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/java3d/vecmath/1.5.2/vecmath-1.5.2.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/net/sf/trove4j/trove4j/3.0.3/trove4j-3.0.3.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: Found a minecraft related file at /home/runner/work/_temp/mc/1.8.9/client.jar, examining for mod candidates
+[18:25:04] [Client thread/DEBUG] [FML/]: Found a minecraft related file at /home/runner/work/_temp/mc/1.8.9/libs/com/mojang/netty/1.8.8/netty-1.8.8.jar, examining for mod candidates
+[18:25:04] [Client thread/DEBUG] [FML/]: Found a minecraft related file at /home/runner/work/_temp/mc/1.8.9/libs/oshi-project/oshi-core/1.1/oshi-core-1.1.jar, examining for mod candidates
+[18:25:04] [Client thread/DEBUG] [FML/]: Found a minecraft related file at /home/runner/work/_temp/mc/1.8.9/libs/net/java/dev/jna/jna/3.4.0/jna-3.4.0.jar, examining for mod candidates
+[18:25:04] [Client thread/DEBUG] [FML/]: Found a minecraft related file at /home/runner/work/_temp/mc/1.8.9/libs/net/java/dev/jna/platform/3.4.0/platform-3.4.0.jar, examining for mod candidates
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/ibm/icu/icu4j-core-mojang/51.2/icu4j-core-mojang-51.2.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/net/sf/jopt-simple/jopt-simple/4.6/jopt-simple-4.6.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/codecjorbis/20101023/codecjorbis-20101023.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/codecwav/20101023/codecwav-20101023.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: Found a minecraft related file at /home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/libraryjavasound/20101123/libraryjavasound-20101123.jar, examining for mod candidates
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/paulscode/soundsystem/20120107/soundsystem-20120107.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/io/netty/netty-all/4.0.23.Final/netty-all-4.0.23.Final.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/google/guava/guava/17.0/guava-17.0.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/apache/commons/commons-lang3/3.3.2/commons-lang3-3.3.2.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/commons-io/commons-io/2.4/commons-io-2.4.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/commons-codec/commons-codec/1.9/commons-codec-1.9.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/net/java/jinput/jinput/2.0.5/jinput-2.0.5.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/net/java/jutils/jutils/1.0.0/jutils-1.0.0.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/google/code/gson/gson/2.2.4/gson-2.2.4.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/mojang/authlib/1.5.21/authlib-1.5.21.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/com/mojang/realms/1.7.59/realms-1.7.59.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/apache/commons/commons-compress/1.8.1/commons-compress-1.8.1.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/apache/httpcomponents/httpclient/4.3.3/httpclient-4.3.3.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/commons-logging/commons-logging/1.1.3/commons-logging-1.1.3.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/apache/httpcomponents/httpcore/4.3.2/httpcore-4.3.2.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/apache/logging/log4j/log4j-api/2.0-beta9/log4j-api-2.0-beta9.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/apache/logging/log4j/log4j-core/2.0-beta9/log4j-core-2.0-beta9.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar
+[18:25:04] [Client thread/TRACE] [FML/]: Skipping known library file /home/runner/work/_temp/mc/1.8.9/libs/tv/twitch/twitch/6.5/twitch-6.5.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: Minecraft jar mods loaded successfully
+[18:25:04] [Client thread/INFO] [FML/]: Found 0 mods from the command line. Injecting into mod discoverer
+[18:25:04] [Client thread/INFO] [FML/]: Searching /home/runner/work/_temp/work/game/mods for mods
+[18:25:04] [Client thread/DEBUG] [FML/]: Found a candidate zip or jar file Vigil-mod.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: Examining file forge-universal.jar for potential mods
+[18:25:04] [Client thread/DEBUG] [FML/]: The mod container forge-universal.jar appears to be missing an mcmod.info file
+[18:25:04] [Client thread/DEBUG] [FML/]: Examining file client.jar for potential mods
+[18:25:04] [Client thread/DEBUG] [FML/]: The mod container client.jar appears to be missing an mcmod.info file
+[18:25:04] [Client thread/DEBUG] [FML/]: Examining file netty-1.8.8.jar for potential mods
+[18:25:04] [Client thread/DEBUG] [FML/]: The mod container netty-1.8.8.jar appears to be missing an mcmod.info file
+[18:25:04] [Client thread/DEBUG] [FML/]: Examining file oshi-core-1.1.jar for potential mods
+[18:25:04] [Client thread/DEBUG] [FML/]: The mod container oshi-core-1.1.jar appears to be missing an mcmod.info file
+[18:25:04] [Client thread/DEBUG] [FML/]: Examining file jna-3.4.0.jar for potential mods
+[18:25:04] [Client thread/DEBUG] [FML/]: The mod container jna-3.4.0.jar appears to be missing an mcmod.info file
+[18:25:04] [Client thread/DEBUG] [FML/]: Examining file platform-3.4.0.jar for potential mods
+[18:25:04] [Client thread/DEBUG] [FML/]: The mod container platform-3.4.0.jar appears to be missing an mcmod.info file
+[18:25:04] [Client thread/DEBUG] [FML/]: Examining file libraryjavasound-20101123.jar for potential mods
+[18:25:04] [Client thread/DEBUG] [FML/]: The mod container libraryjavasound-20101123.jar appears to be missing an mcmod.info file
+[18:25:04] [Client thread/DEBUG] [FML/]: Examining file Vigil-mod.jar for potential mods
+[18:25:04] [Client thread/TRACE] [FML/]: Located mcmod.info file in file Vigil-mod.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: Identified a mod of type Lnet/minecraftforge/fml/common/Mod; (vigil.mod.Forge) - loading
+[18:25:04] [Client thread/TRACE] [vigil/]: Parsed dependency info : [] [] []
+[18:25:04] [Client thread/DEBUG] [vigil/]: Attempting to load the file version.properties from Vigil-mod.jar to locate a version number for vigil
+[18:25:04] [Client thread/WARN] [vigil/]: Mod vigil is missing the required element 'version' and a version.properties file could not be found. Falling back to metadata version 1.0-alpha.1
+[18:25:04] [Client thread/INFO] [FML/]: Forge Mod Loader has identified 4 mods to load
+[18:25:04] [Client thread/TRACE] [FML/]: Received a system property request ''
+[18:25:04] [Client thread/TRACE] [FML/]: System property request managing the state of 0 mods
+[18:25:04] [Client thread/DEBUG] [FML/]: After merging, found state information for 0 mods
+[18:25:04] [Client thread/DEBUG] [FML/]: Found translations in forge-universal.jar [af_ZA, ar_SA, br_FR, ca_ES, cs_CZ, da_DK, de_DE, el_GR, en_US, es_ES, fa_IR, fi_FI, fr_FR, he_IL, hu_HU, it_IT, ja_JP, ko_KR, lt_LT, nb_NO, nl_NL, nn_NO, no_NO, pl_PL, pt_BR, pt_PT, ro_RO, ru_RU, sl_SI, sr_SP, sv_SE, tr_TR, uk_UA, vi_VN, zh_CN, zh_TW]
+[18:25:04] [Client thread/DEBUG] [FML/]: Found translations in forge-universal.jar [af_ZA, ar_SA, br_FR, ca_ES, cs_CZ, da_DK, de_DE, el_GR, en_US, es_ES, fa_IR, fi_FI, fr_FR, he_IL, hu_HU, it_IT, ja_JP, ko_KR, lt_LT, nb_NO, nl_NL, nn_NO, no_NO, pl_PL, pt_BR, pt_PT, ro_RO, ru_RU, sl_SI, sr_SP, sv_SE, tr_TR, uk_UA, vi_VN, zh_CN, zh_TW]
+[18:25:04] [Client thread/DEBUG] [vigil/]: Enabling mod vigil
+[18:25:04] [Client thread/TRACE] [FML/]: Verifying mod requirements are satisfied
+[18:25:04] [Client thread/TRACE] [FML/]: All mod requirements are satisfied
+[18:25:04] [Client thread/TRACE] [FML/]: Sorting mods into an ordered list
+[18:25:04] [Client thread/TRACE] [FML/]: Mod sorting completed successfully
+[18:25:04] [Client thread/DEBUG] [FML/]: Mod sorting data
+[18:25:04] [Client thread/DEBUG] [FML/]: 	vigil(Vigil:1.0-alpha.1): Vigil-mod.jar ()
+[18:25:04] [Client thread/TRACE] [mcp/mcp]: Sending event FMLConstructionEvent to mod mcp
+[18:25:04] [Client thread/TRACE] [mcp/mcp]: Sent event FMLConstructionEvent to mod mcp
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Construction - Minecraft Coder Pack took 0.002s
+[18:25:04] [Client thread/TRACE] [FML/FML]: Sending event FMLConstructionEvent to mod FML
+[18:25:04] [Client thread/TRACE] [FML/FML]: Mod FML is using network checker : Invoking method checkModLists
+[18:25:04] [Client thread/TRACE] [FML/FML]: Testing mod FML to verify it accepts its own version in a remote connection
+[18:25:04] [Client thread/TRACE] [FML/FML]: The mod FML accepts its own version (8.0.99.99)
+[18:25:04] [Client thread/INFO] [FML/FML]: Attempting connection with missing mods [mcp, FML, Forge, vigil] at CLIENT
+[18:25:04] [Client thread/INFO] [FML/FML]: Attempting connection with missing mods [mcp, FML, Forge, vigil] at SERVER
+[18:25:04] [Client thread/TRACE] [FML/FML]: Sent event FMLConstructionEvent to mod FML
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Construction - Forge Mod Loader took 0.145s
+[18:25:04] [Client thread/TRACE] [Forge/Forge]: Sending event FMLConstructionEvent to mod Forge
+[18:25:04] [Client thread/TRACE] [FML/Forge]: Mod Forge is using network checker : No network checking performed
+[18:25:04] [Client thread/TRACE] [FML/Forge]: Testing mod Forge to verify it accepts its own version in a remote connection
+[18:25:04] [Client thread/TRACE] [FML/Forge]: The mod Forge accepts its own version (11.15.1.2318)
+[18:25:04] [Client thread/TRACE] [Forge/Forge]: Sent event FMLConstructionEvent to mod Forge
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Construction - Minecraft Forge took 0.005s
+[18:25:04] [Client thread/TRACE] [vigil/vigil]: Sending event FMLConstructionEvent to mod vigil
+[18:25:04] [Client thread/TRACE] [FML/vigil]: Mod vigil is using network checker : Accepting version 1.0-alpha.1
+[18:25:04] [Client thread/TRACE] [FML/vigil]: Testing mod vigil to verify it accepts its own version in a remote connection
+[18:25:04] [Client thread/TRACE] [FML/vigil]: The mod vigil accepts its own version (1.0-alpha.1)
+[18:25:04] [Client thread/DEBUG] [FML/vigil]: Attempting to inject @SidedProxy classes into vigil
+[18:25:04] [Client thread/TRACE] [vigil/vigil]: Sent event FMLConstructionEvent to mod vigil
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Construction - Vigil took 0.009s
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Finished: Construction took 0.161s
+[18:25:04] [Client thread/DEBUG] [FML/]: Mod signature data
+[18:25:04] [Client thread/DEBUG] [FML/]:  	Valid Signatures:
+[18:25:04] [Client thread/DEBUG] [FML/]:  	Missing Signatures:
+[18:25:04] [Client thread/DEBUG] [FML/]: 		mcp	(Minecraft Coder Pack	9.19)	minecraft.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: 		FML	(Forge Mod Loader	8.0.99.99)	forge-universal.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: 		Forge	(Minecraft Forge	11.15.1.2318)	forge-universal.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: 		vigil	(Vigil	1.0-alpha.1)	Vigil-mod.jar
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - Default took 0.002s
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - FMLFileResourcePack:Forge Mod Loader took 0.001s
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - FMLFileResourcePack:Minecraft Forge took 0.001s
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - FMLFileResourcePack:Vigil took 0.000s
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Finished: Reloading took 0.010s
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - Reloading listeners took 0.010s
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resources took 0.014s
+[18:25:04] [Client thread/DEBUG] [Forge Mod Loader/]: Mod Forge Mod Loader is missing a pack.mcmeta file, substituting a dummy one
+[18:25:04] [Client thread/DEBUG] [Minecraft Forge/]: Mod Minecraft Forge is missing a pack.mcmeta file, substituting a dummy one
+[18:25:04] [Client thread/INFO] [FML/]: Processing ObjectHolder annotations
+[18:25:04] [Client thread/INFO] [FML/]: Found 384 ObjectHolder annotations
+[18:25:04] [Client thread/INFO] [FML/]: Identifying ItemStackHolder annotations
+[18:25:04] [Client thread/INFO] [FML/]: Found 0 ItemStackHolder annotations
+[18:25:04] [Client thread/TRACE] [mcp/mcp]: Sending event FMLPreInitializationEvent to mod mcp
+[18:25:04] [Client thread/TRACE] [mcp/mcp]: Sent event FMLPreInitializationEvent to mod mcp
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: PreInitialization - Minecraft Coder Pack took 0.001s
+[18:25:04] [Client thread/TRACE] [FML/FML]: Sending event FMLPreInitializationEvent to mod FML
+[18:25:04] [Client thread/TRACE] [FML/FML]: Sent event FMLPreInitializationEvent to mod FML
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: PreInitialization - Forge Mod Loader took 0.006s
+[18:25:04] [Client thread/TRACE] [Forge/Forge]: Sending event FMLPreInitializationEvent to mod Forge
+[18:25:04] [Client thread/INFO] [FML/Forge]: Configured a dormant chunk cache size of 0
+[18:25:04] [Client thread/TRACE] [Forge/Forge]: Sent event FMLPreInitializationEvent to mod Forge
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: PreInitialization - Minecraft Forge took 0.027s
+[18:25:04] [Forge Version Check/INFO] [ForgeVersionCheck/Forge]: [Forge] Starting version check at http://files.minecraftforge.net/maven/net/minecraftforge/forge/promotions_slim.json
+[18:25:04] [Client thread/TRACE] [vigil/vigil]: Sending event FMLPreInitializationEvent to mod vigil
+[18:25:04] [Client thread/TRACE] [vigil/vigil]: Sent event FMLPreInitializationEvent to mod vigil
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Step: PreInitialization - Vigil took 0.000s
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Finished: PreInitialization took 0.035s
+[18:25:04] [Client thread/INFO] [FML/]: Applying holder lookups
+[18:25:04] [Client thread/INFO] [FML/]: Holder lookups applied
+[18:25:04] [Client thread/INFO] [FML/]: Injecting itemstacks
+[18:25:04] [Client thread/INFO] [FML/]: Itemstack injection complete
+[18:25:04] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - TextureManager took 0.000s
+[18:25:04] [Client thread/INFO] [STDOUT/]: [tv.twitch.StandardCoreAPI:<init>:16]: If on Windows, make sure to provide all of the necessary dll's as specified in the twitchsdk README. Also, make sure to set the PATH environment variable to point to the directory containing the dll's.
+[18:25:04] [Forge Version Check/DEBUG] [ForgeVersionCheck/Forge]: [Forge] Received version check data:
+Moved Permanently
+[18:25:04] [Forge Version Check/DEBUG] [ForgeVersionCheck/Forge]: Failed to process update information
+com.google.gson.JsonSyntaxException: java.lang.IllegalStateException: Expected BEGIN_OBJECT but was STRING at line 1 column 1
+	at com.google.gson.Gson.fromJson(Gson.java:815) ~[Gson.class:?]
+	at com.google.gson.Gson.fromJson(Gson.java:768) ~[Gson.class:?]
+	at com.google.gson.Gson.fromJson(Gson.java:717) ~[Gson.class:?]
+	at com.google.gson.Gson.fromJson(Gson.java:689) ~[Gson.class:?]
+	at net.minecraftforge.common.ForgeVersion$1.process(ForgeVersion.java:156) [ForgeVersion$1.class:?]
+	at net.minecraftforge.common.ForgeVersion$1.run(ForgeVersion.java:131) [ForgeVersion$1.class:?]
+Caused by: java.lang.IllegalStateException: Expected BEGIN_OBJECT but was STRING at line 1 column 1
+	at com.google.gson.stream.JsonReader.beginObject(JsonReader.java:374) ~[JsonReader.class:?]
+	at com.google.gson.internal.bind.MapTypeAdapterFactory$Adapter.read(MapTypeAdapterFactory.java:183) ~[MapTypeAdapterFactory$Adapter.class:?]
+	at com.google.gson.internal.bind.MapTypeAdapterFactory$Adapter.read(MapTypeAdapterFactory.java:145) ~[MapTypeAdapterFactory$Adapter.class:?]
+	at com.google.gson.Gson.fromJson(Gson.java:803) ~[Gson.class:?]
+	... 5 more
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - SoundHandler took 0.158s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - FontRenderer took 0.003s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - FontRenderer took 0.002s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - GrassColorReloadListener took 0.004s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - FoliageColorReloadListener took 0.005s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Step: Rendering Setup - GL Setup took 0.000s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Step: Rendering Setup - Loading Texture Map took 0.005s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - B3DLoader took 0.000s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - OBJLoader took 0.000s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - ModelFluid$FluidLoader took 0.000s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - ItemLayerModel$Loader took 0.000s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - MultiLayerModel$Loader took 0.000s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - ModelDynBucket$LoaderDynBucket took 0.000s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: ModelLoader: blocks took 0.508s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: ModelLoader: items took 0.094s
+[18:25:05] [Client thread/INFO] [FML/]: Max texture size: 16384
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Texture stitching - missingno took 0.001s
+[18:25:05] [Client thread/DEBUG] [FML/]: Bar Finished: Texture creation took 0.002s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - ModelManager took 0.947s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Rendering Setup - Loading Model Manager took 0.979s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - RenderItem took 0.003s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Rendering Setup - Loading Item Renderer took 0.321s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - EntityRenderer took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - BlockRendererDispatcher took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resource - RenderGlobal took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Rendering Setup - Loading Entity Renderer took 0.118s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: Rendering Setup took 1.423s
+[18:25:06] [Client thread/TRACE] [mcp/mcp]: Sending event FMLInitializationEvent to mod mcp
+[18:25:06] [Client thread/TRACE] [mcp/mcp]: Sent event FMLInitializationEvent to mod mcp
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Initialization - Minecraft Coder Pack took 0.000s
+[18:25:06] [Client thread/TRACE] [FML/FML]: Sending event FMLInitializationEvent to mod FML
+[18:25:06] [Client thread/TRACE] [FML/FML]: Sent event FMLInitializationEvent to mod FML
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Initialization - Forge Mod Loader took 0.000s
+[18:25:06] [Client thread/TRACE] [Forge/Forge]: Sending event FMLInitializationEvent to mod Forge
+[18:25:06] [Client thread/TRACE] [Forge/Forge]: Sent event FMLInitializationEvent to mod Forge
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Initialization - Minecraft Forge took 0.000s
+[18:25:06] [Client thread/TRACE] [vigil/vigil]: Sending event FMLInitializationEvent to mod vigil
+[18:25:06] [Client thread/TRACE] [vigil/vigil]: Sent event FMLInitializationEvent to mod vigil
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Initialization - Vigil took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: Initialization took 0.001s
+[18:25:06] [Client thread/TRACE] [FML/]: Attempting to deliver 0 IMC messages to mod mcp
+[18:25:06] [Client thread/TRACE] [mcp/mcp]: Sending event IMCEvent to mod mcp
+[18:25:06] [Client thread/TRACE] [mcp/mcp]: Sent event IMCEvent to mod mcp
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: InterModComms$IMC - Minecraft Coder Pack took 0.002s
+[18:25:06] [Client thread/TRACE] [FML/]: Attempting to deliver 0 IMC messages to mod FML
+[18:25:06] [Client thread/TRACE] [FML/FML]: Sending event IMCEvent to mod FML
+[18:25:06] [Client thread/TRACE] [FML/FML]: Sent event IMCEvent to mod FML
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: InterModComms$IMC - Forge Mod Loader took 0.000s
+[18:25:06] [Client thread/TRACE] [FML/]: Attempting to deliver 0 IMC messages to mod Forge
+[18:25:06] [Client thread/TRACE] [Forge/Forge]: Sending event IMCEvent to mod Forge
+[18:25:06] [Client thread/TRACE] [Forge/Forge]: Sent event IMCEvent to mod Forge
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: InterModComms$IMC - Minecraft Forge took 0.000s
+[18:25:06] [Client thread/TRACE] [FML/]: Attempting to deliver 0 IMC messages to mod vigil
+[18:25:06] [Client thread/TRACE] [vigil/vigil]: Sending event IMCEvent to mod vigil
+[18:25:06] [Client thread/TRACE] [vigil/vigil]: Sent event IMCEvent to mod vigil
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: InterModComms$IMC - Vigil took 0.001s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: InterModComms$IMC took 0.004s
+[18:25:06] [Client thread/INFO] [FML/]: Injecting itemstacks
+[18:25:06] [Client thread/INFO] [FML/]: Itemstack injection complete
+[18:25:06] [Client thread/TRACE] [mcp/mcp]: Sending event FMLPostInitializationEvent to mod mcp
+[18:25:06] [Client thread/TRACE] [mcp/mcp]: Sent event FMLPostInitializationEvent to mod mcp
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: PostInitialization - Minecraft Coder Pack took 0.000s
+[18:25:06] [Client thread/TRACE] [FML/FML]: Sending event FMLPostInitializationEvent to mod FML
+[18:25:06] [Client thread/TRACE] [FML/FML]: Sent event FMLPostInitializationEvent to mod FML
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: PostInitialization - Forge Mod Loader took 0.000s
+[18:25:06] [Client thread/TRACE] [Forge/Forge]: Sending event FMLPostInitializationEvent to mod Forge
+[18:25:06] [Client thread/TRACE] [Forge/Forge]: Sent event FMLPostInitializationEvent to mod Forge
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: PostInitialization - Minecraft Forge took 0.045s
+[18:25:06] [Client thread/TRACE] [vigil/vigil]: Sending event FMLPostInitializationEvent to mod vigil
+[18:25:06] [Client thread/TRACE] [vigil/vigil]: Sent event FMLPostInitializationEvent to mod vigil
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: PostInitialization - Vigil took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: PostInitialization took 0.046s
+[18:25:06] [Client thread/TRACE] [mcp/mcp]: Sending event FMLLoadCompleteEvent to mod mcp
+[18:25:06] [Client thread/TRACE] [mcp/mcp]: Sent event FMLLoadCompleteEvent to mod mcp
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: LoadComplete - Minecraft Coder Pack took 0.000s
+[18:25:06] [Client thread/TRACE] [FML/FML]: Sending event FMLLoadCompleteEvent to mod FML
+[18:25:06] [Client thread/TRACE] [FML/FML]: Sent event FMLLoadCompleteEvent to mod FML
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: LoadComplete - Forge Mod Loader took 0.000s
+[18:25:06] [Client thread/TRACE] [Forge/Forge]: Sending event FMLLoadCompleteEvent to mod Forge
+[18:25:06] [Client thread/DEBUG] [FML/Forge]: Forge RecipeSorter Baking:
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   14: RecipeEntry("Before", UNKNOWN, )
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   13: RecipeEntry("minecraft:shaped", SHAPED, net.minecraft.item.crafting.ShapedRecipes) Before: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   12: RecipeEntry("forge:shapedore", SHAPED, net.minecraftforge.oredict.ShapedOreRecipe) Before: minecraft:shapeless After: minecraft:shaped
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   11: RecipeEntry("minecraft:mapextending", SHAPED, net.minecraft.item.crafting.RecipesMapExtending) Before: minecraft:shapeless After: minecraft:shaped
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   10: RecipeEntry("minecraft:shapeless", SHAPELESS, net.minecraft.item.crafting.ShapelessRecipes) After: minecraft:shaped
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   9: RecipeEntry("minecraft:repair", SHAPELESS, net.minecraft.item.crafting.RecipeRepairItem) After: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   8: RecipeEntry("forge:shapelessore", SHAPELESS, net.minecraftforge.oredict.ShapelessOreRecipe) After: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   7: RecipeEntry("minecraft:armordyes", SHAPELESS, net.minecraft.item.crafting.RecipesArmorDyes) After: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   6: RecipeEntry("minecraft:fireworks", SHAPELESS, net.minecraft.item.crafting.RecipeFireworks) After: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   5: RecipeEntry("minecraft:pattern_add", SHAPELESS, net.minecraft.item.crafting.RecipesBanners$RecipeAddPattern) After: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   4: RecipeEntry("minecraft:pattern_dupe", SHAPELESS, net.minecraft.item.crafting.RecipesBanners$RecipeDuplicatePattern) After: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   3: RecipeEntry("minecraft:bookcloning", SHAPELESS, net.minecraft.item.crafting.RecipeBookCloning) After: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   2: RecipeEntry("minecraft:mapcloning", SHAPELESS, net.minecraft.item.crafting.RecipesMapCloning) After: minecraft:shapeless
+[18:25:06] [Client thread/DEBUG] [FML/Forge]:   1: RecipeEntry("After", UNKNOWN, )
+[18:25:06] [Client thread/DEBUG] [FML/Forge]: Sorting recipies
+[18:25:06] [Client thread/TRACE] [Forge/Forge]: Sent event FMLLoadCompleteEvent to mod Forge
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: LoadComplete - Minecraft Forge took 0.005s
+[18:25:06] [Client thread/TRACE] [vigil/vigil]: Sending event FMLLoadCompleteEvent to mod vigil
+[18:25:06] [Client thread/TRACE] [vigil/vigil]: Sent event FMLLoadCompleteEvent to mod vigil
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: LoadComplete - Vigil took 0.092s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: LoadComplete took 0.098s
+[18:25:06] [Client thread/DEBUG] [FML/]: Freezing block and item id maps
+[18:25:06] [Client thread/INFO] [FML/]: Forge Mod Loader has successfully loaded 4 mods
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - Default took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - FMLFileResourcePack:Forge Mod Loader took 0.001s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - FMLFileResourcePack:Minecraft Forge took 0.001s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - FMLFileResourcePack:Vigil took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Reloading Texture Manager - minecraft:textures/atlas/blocks.png took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Reloading Texture Manager - minecraft:textures/font/ascii.png took 0.002s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Reloading Texture Manager - minecraft:dynamic/lightMap_1 took 0.000s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Reloading Texture Manager - minecraft:textures/misc/forcefield.png took 0.001s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Step: Reloading Texture Manager - minecraft:textures/font/ascii_sga.png took 0.002s
+[18:25:06] [Client thread/DEBUG] [FML/]: Bar Finished: Reloading Texture Manager took 0.005s
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Finished: ModelLoader: blocks took 0.289s
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Finished: ModelLoader: items took 0.079s
+[18:25:07] [Client thread/INFO] [FML/]: Max texture size: 16384
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Finished: Texture stitching took 0.121s
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Finished: Mipmap generation took 0.073s
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Finished: Texture stitching took 0.011s
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Finished: Texture creation took 0.021s
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Finished: Reloading took 0.947s
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Step: Loading Resources - Reloading listeners took 0.947s
+[18:25:07] [Client thread/DEBUG] [FML/]: Bar Finished: Loading Resources took 0.948s
+[18:25:07] [Client thread/DEBUG] [Forge Mod Loader/]: Mod Forge Mod Loader is missing a pack.mcmeta file, substituting a dummy one
+[18:25:07] [Client thread/DEBUG] [Minecraft Forge/]: Mod Minecraft Forge is missing a pack.mcmeta file, substituting a dummy one
+[18:25:08] [Client thread/DEBUG] [FML/]: Bar Finished: Loading took 4.257s
+[18:25:08] [Netty Epoll Client IO #0/TRACE] [FML/]: Handshake channel activating
+[18:25:08] [Netty Epoll Client IO #0/DEBUG] [FML/]: FMLHandshakeClientState: null->FMLHandshakeClientState$1:START
+[18:25:08] [Netty Epoll Client IO #0/DEBUG] [FML/]:   Next: HELLO
+[18:25:08] [Netty Epoll Client IO #0/DEBUG] [FML/]: FMLHandshakeClientState: null->FMLHandshakeClientState$2:HELLO
+[18:25:08] [Netty Epoll Client IO #0/INFO] [FML/]: Aborting client handshake "VANILLA"
+[18:25:08] [Netty Epoll Client IO #0/INFO] [FML/]: [Netty Epoll Client IO #0] Client side vanilla connection established
+[18:25:08] [Netty Epoll Client IO #0/DEBUG] [FML/]:   Next: DONE
+[18:25:08] [Client thread/DEBUG] [FML/]: Overriding dimension: using 0
+[18:37:00] [Client thread/DEBUG] [FML/]: Reverting to frozen data state.
+[18:37:00] [Client thread/TRACE] [mcp/mcp]: Sending event FMLModIdMappingEvent to mod mcp
+[18:37:00] [Client thread/TRACE] [mcp/mcp]: Sent event FMLModIdMappingEvent to mod mcp
+[18:37:00] [Client thread/DEBUG] [FML/]: Bar Step: ModIdMapping - Minecraft Coder Pack took 0.001s
+[18:37:00] [Client thread/TRACE] [FML/FML]: Sending event FMLModIdMappingEvent to mod FML
+[18:37:00] [Client thread/TRACE] [FML/FML]: Sent event FMLModIdMappingEvent to mod FML
+[18:37:00] [Client thread/DEBUG] [FML/]: Bar Step: ModIdMapping - Forge Mod Loader took 0.000s
+[18:37:00] [Client thread/TRACE] [Forge/Forge]: Sending event FMLModIdMappingEvent to mod Forge
+[18:37:00] [Client thread/TRACE] [Forge/Forge]: Sent event FMLModIdMappingEvent to mod Forge
+[18:37:00] [Client thread/DEBUG] [FML/]: Bar Step: ModIdMapping - Minecraft Forge took 0.000s
+[18:37:00] [Client thread/TRACE] [vigil/vigil]: Sending event FMLModIdMappingEvent to mod vigil
+[18:37:00] [Client thread/TRACE] [vigil/vigil]: Sent event FMLModIdMappingEvent to mod vigil
+[18:37:00] [Client thread/DEBUG] [FML/]: Bar Step: ModIdMapping - Vigil took 0.000s
+[18:37:00] [Client thread/DEBUG] [FML/]: Bar Finished: ModIdMapping took 0.001s
+[18:37:00] [Client thread/INFO] [FML/]: Applying holder lookups
+[18:37:00] [Client thread/INFO] [FML/]: Holder lookups applied
+[18:37:00] [Client thread/DEBUG] [FML/]: Frozen state restored.
