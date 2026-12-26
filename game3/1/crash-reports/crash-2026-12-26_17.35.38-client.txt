@@ -1,0 +1,219 @@
+---- Minecraft Crash Report ----
+// I just don't know what went wrong :(
+
+Time: 2026-12-26 17:35:38
+Description: a test
+
+java.lang.RuntimeException: a test
+	at driver.Driver.lambda$follow$20(Driver.java:615) ~[classes/:?] {}
+	at driver.Driver.lambda$onClient$0(Driver.java:37) ~[classes/:?] {}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:165) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:140) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:121) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.runTick(Minecraft.java:1218) [minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.run(Minecraft.java:951) [minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.main.Main.main(Main.java:296) [minecraft-client-patched-26.4.1.7-beta.jar:?] {}
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-13.0.5.jar:13.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at driver.Driver.main(Driver.java:670) [classes/:?] {}
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Render thread
+Stacktrace:
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.fillReport(Minecraft.java:2540) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+-- Uptime --
+Details:
+	JVM uptime: 21.956s
+	Wall uptime: 11.352s
+	High-res time: 11.014s
+	Client ticks: 168 ticks / 8.400s
+Stacktrace:
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.fillReport(Minecraft.java:2540) [minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.delayCrash(Minecraft.java:988) [minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at driver.Names.invoke(Names.java:207) ~[classes/:?] {}
+	at driver.Names.call(Names.java:214) ~[classes/:?] {}
+	at driver.Driver.lambda$follow$20(Driver.java:615) ~[classes/:?] {}
+	at driver.Driver.lambda$onClient$0(Driver.java:37) ~[classes/:?] {}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:165) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:140) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:121) ~[minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.runTick(Minecraft.java:1218) [minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.run(Minecraft.java:951) [minecraft-client-patched-26.4.1.7-beta.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@26.4.1/net.minecraft.client.main.Main.main(Main.java:296) [minecraft-client-patched-26.4.1.7-beta.jar:?] {}
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-13.0.5.jar:13.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at driver.Driver.main(Driver.java:670) [classes/:?] {}
+
+
+-- Window --
+Details:
+	Error section: Pre render
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla, mod_resources, mod/vigil, mod/neoforge
+
+-- Uptime --
+Details:
+	JVM uptime: 22.565s
+	Wall uptime: 11.960s
+	High-res time: 11.622s
+	Client ticks: 168 ticks / 8.400s
+
+-- Window --
+Details:
+	Error section: Pre render
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla, mod_resources, mod/vigil, mod/neoforge
+
+-- System Details --
+Details:
+	Minecraft Version: 26.4.1
+	Minecraft Version ID: 26.4.1
+	Operating System: Mac OS X (aarch64) version 15.8.3
+	Java Version: 25.0.5.1, Microsoft
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode), Microsoft
+	Memory: 218958256 bytes (208 MiB) / 519045120 bytes (495 MiB) up to 1577058304 bytes (1504 MiB)
+	Memory (heap): init: 112MiB, used: 284MiB, committed: 495MiB, max: 1504MiB
+	Memory (non-heap): init: 007MiB, used: 190MiB, committed: 194MiB, max: 000MiB
+	CPUs: 3
+	Processor Vendor: Apple Inc.
+	Processor Name: Apple M1 (Virtual)
+	Identifier: Apple Inc. Family 0x00000000 Model 0 Stepping 0
+	Microarchitecture: unknown
+	Frequency (GHz): 2.40
+	Number of physical packages: 1
+	Number of physical CPUs: 3
+	Number of logical CPUs: 3
+	Memory slot #0 capacity (MiB): 7168.00
+	Memory slot #0 clockSpeed (GHz): 0.00
+	Memory slot #0 type: Unknown
+	Virtual memory max (MiB): 7168.00
+	Virtual memory used (MiB): 4098.75
+	Swap memory total (MiB): 0.00
+	Swap memory used (MiB): 0.00
+	Space in storage for jna.tmpdir (MiB): available: 42847.12, total: 327180.00
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): available: 42847.12, total: 327180.00
+	Space in storage for io.netty.native.workdir (MiB): available: 42847.12, total: 327180.00
+	Space in storage for java.io.tmpdir (MiB): available: 42847.12, total: 327180.00
+	Space in storage for workdir (MiB): available: 42847.12, total: 327180.00
+	Operating System Version: Apple macOS 15.8.3 (Sequoia) build 24H241
+	Process Elevated: false
+	Process Loads: Uptime: 22s, user: 41s (186.35%), kernel: 3s (13.49%), total: 44s (199.85%)
+	Process Virtual Size (MiB): 405766.94
+	Process Resident Size (MiB): 1498.08
+	Process Resident Private Size (MiB): 1147.04
+	JVM Flags: 1 total; -Xmx1500m
+	Debug Flags: 0 total; 
+	Launched Version: 26.4.1
+	Backend library: LWJGL version 3.4.3+4
+	Window size: 960x540
+	Surface Info: IMMEDIATE, 960 x 540
+	SDL Platform: macOS
+	Graphics Device: llvmpipe (LLVM 23.1.7, 128 bits)
+	Graphics Backend: Vulkan
+	Graphics Vendor: 0x10005
+	Graphics Drivers: 1.4.363 llvmpipe Mesa 26.3.2 (LLVM 23.1.7)
+	Graphics Device Extensions: VK_EXT_calibrated_timestamps (D), VK_KHR_synchronization2 (D), VK_EXT_metal_surface (I), VK_EXT_multi_draw (D), VK_EXT_vertex_attribute_divisor (D), VK_KHR_portability_enumeration (I), VK_KHR_swapchain (D), VK_KHR_surface (I), VK_EXT_debug_utils (I)
+	Graphics Device Type: CPU
+	Graphics Device Features: DeviceFeatures[dxgiSurface=false, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=true, multiDrawDirectSeparate=false, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	GFX debug messages: 
+	Is Modded: Definitely; Client brand changed to 'neoforge'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Narrator config: OFF
+	Narrator status: true
+	Resource Packs: vanilla, mod_resources, mod/vigil, mod/neoforge (incompatible)
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale: en_US
+	System encoding: UTF-8
+	File encoding: UTF-8
+	CPU: 3x Apple M1 (Virtual)
+	Launched Version: 26.4.1
+	Backend library: LWJGL version 3.4.3+4
+	Window size: 960x540
+	Surface Info: IMMEDIATE, 960 x 540
+	SDL Platform: macOS
+	Graphics Device: llvmpipe (LLVM 23.1.7, 128 bits)
+	Graphics Backend: Vulkan
+	Graphics Vendor: 0x10005
+	Graphics Drivers: 1.4.363 llvmpipe Mesa 26.3.2 (LLVM 23.1.7)
+	Graphics Device Extensions: VK_EXT_calibrated_timestamps (D), VK_KHR_synchronization2 (D), VK_EXT_metal_surface (I), VK_EXT_multi_draw (D), VK_EXT_vertex_attribute_divisor (D), VK_KHR_portability_enumeration (I), VK_KHR_swapchain (D), VK_KHR_surface (I), VK_EXT_debug_utils (I)
+	Graphics Device Type: CPU
+	Graphics Device Features: DeviceFeatures[dxgiSurface=false, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=true, multiDrawDirectSeparate=false, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	GFX debug messages: 
+	Is Modded: Definitely; Client brand changed to 'neoforge'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Narrator config: OFF
+	Narrator status: true
+	Resource Packs: vanilla, mod_resources, mod/vigil, mod/neoforge (incompatible)
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale: en_US
+	System encoding: UTF-8
+	File encoding: UTF-8
+	CPU: 3x Apple M1 (Virtual)
+	Class Processors: 
+		04.80%: neoforge:access_transformer
+		00.00%: neoforge:mixin_frame_context
+		00.00%: neoforge:computing_frames (marker)
+		00.00%: neoforge:runtime_enum_extender
+		00.05%: neoforge:mixin
+		00.00%: neoforge:simple_processors_default (marker)
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.entity.entity
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.biome.biome
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.block.entity.blockentity
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.block.flowerpotblock
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.levelgen.structure.structure
+		00.22%: neoforge.coremods:method_redirector
+	Mod List: 
+		minecraft-client-patched-26.4.1.7-beta.jar        |Minecraft                     |minecraft                     |26.4.1              |Manifest: ed4f59d1b8c444e9a52c46d89b6cb37ea2c9b01297af2a69ca1bef6b06dbd1d4
+		neoforge-26.4.1.7-beta-universal.jar              |NeoForge                      |neoforge                      |26.4.1.7-beta       |Manifest: 01ba08068992f699eebd9d4051c89d829c7b13c6dc8401398b0ee621d9792867
+		Vigil-Mod-1.0-dev.1.jar                           |Vigil                         |vigil                         |1.0-dev.68          |Manifest: ae693c4c5f0b3c923ee9cc71ebfa6ef705c6daa774eb51b233d14eab7f1c15c6
+	Crash Report UUID: 2a9f1cb9-e7f2-41fa-9ec9-ef1588ba6fef
+	FML: 13.0.5
+	NeoForge: 26.4.1.7-beta
+	Class Processors: 
+		04.80%: neoforge:access_transformer
+		00.00%: neoforge:mixin_frame_context
+		00.00%: neoforge:computing_frames (marker)
+		00.00%: neoforge:runtime_enum_extender
+		00.05%: neoforge:mixin
+		00.00%: neoforge:simple_processors_default (marker)
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.entity.entity
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.biome.biome
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.block.entity.blockentity
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.block.flowerpotblock
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.levelgen.structure.structure
+		00.22%: neoforge.coremods:method_redirector
+	Mod List: 
+		minecraft-client-patched-26.4.1.7-beta.jar        |Minecraft                     |minecraft                     |26.4.1              |Manifest: ed4f59d1b8c444e9a52c46d89b6cb37ea2c9b01297af2a69ca1bef6b06dbd1d4
+		neoforge-26.4.1.7-beta-universal.jar              |NeoForge                      |neoforge                      |26.4.1.7-beta       |Manifest: 01ba08068992f699eebd9d4051c89d829c7b13c6dc8401398b0ee621d9792867
+		Vigil-Mod-1.0-dev.1.jar                           |Vigil                         |vigil                         |1.0-dev.68          |Manifest: ae693c4c5f0b3c923ee9cc71ebfa6ef705c6daa774eb51b233d14eab7f1c15c6
+	Crash Report UUID: eddb41a8-36c9-449f-8484-60ad9725342e
+	FML: 13.0.5
+	NeoForge: 26.4.1.7-beta
