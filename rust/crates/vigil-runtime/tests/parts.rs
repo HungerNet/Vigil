@@ -139,6 +139,7 @@ fn refusals_say_why_and_change_nothing() {
 
 #[test]
 fn a_panic_stays_in_the_engine() {
+    let _turn = serial(); // The last panic's words are the same for all parts.
     let mut e = engine();
     assert!(!e.selftest_panic() && e.panicked());
     assert!(e.failure().contains("self-test panic (expected)"), "{}", e.failure());
@@ -639,6 +640,7 @@ fn.mode 446f75626c6573\nid.reset\nid.final\n";
 
 #[test]
 fn a_bad_script_changes_nothing() {
+    let _turn = serial();
     let mut u = utilities();
     assert!(u.run(b"aw.enable 1\n").is_some());
     let before = u.run(b"aw.due x0000000000000000\n");
@@ -775,6 +777,7 @@ eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIz
 
     #[test]
     fn a_panic_stays_in_the_identity_tools() {
+        let _turn = serial();
         let none = Identity::default();
         assert_eq!((none.observe(b"", b"", b"", b""), none.view()), (Err(Failed::Refused), Err(Failed::Refused)));
         let seen = Arc::new(Seen::default());
