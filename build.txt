@@ -1,0 +1,95 @@
+6e10094 1.0-alpha.1: AutoMace knows a mace that is always in the hand for equally long and remembers players across matches; the menu without a world is not black
+-- Building for: Visual Studio 18 2026
+-- The CXX compiler identification is MSVC 19.52.37032.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found Python3: C:/hostedtoolcache/windows/Python/3.15.3/x64/python3.exe (found version "3.15.3") found components: Interpreter
+-- Found JNI: C:/hostedtoolcache/windows/Java_Temurin-Hotspot_jdk/17.0.21-100000002/x64/include  found components: AWT JVM
+-- Configuring done (22.2s)
+-- Generating done (0.2s)
+-- Build files have been written to: D:/a/_temp/exe/build
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  cargo build (rust/)
+  vigil_dll_res.vcxproj -> D:\a\_temp\exe\build\vigil_dll_res.dir\Release\vigil_dll_res.lib
+     Compiling vigil-formats v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-formats)
+     Compiling vigil-handshake v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-handshake)
+     Compiling vigil-launcher v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-launcher)
+     Compiling vigil-jni v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-jni)
+     Compiling vigil-detection v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-detection)
+     Compiling vigil-services v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-services)
+     Compiling vigil-ui v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-ui)
+     Compiling vigil-testgen v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-testgen)
+     Compiling vigil-app v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-app)
+     Compiling vigil-runtime v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-runtime)
+     Compiling vigil-testgame v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-testgame)
+      Finished `release` profile [optimized] target(s) in 1m 20s
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  cargo build -p vigil-dll (Vigil.dll
+     Compiling vigil-formats v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-formats)
+     Compiling vigil-jni v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-jni)
+     Compiling vigil-dll v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-dll)
+     Compiling vigil-handshake v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-handshake)
+     Compiling vigil-platform v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-platform)
+     Compiling vigil-detection v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-detection)
+     Compiling vigil-services v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-services)
+     Compiling vigil-ui v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-ui)
+     Compiling vigil-app v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-app)
+     Compiling vigil-runtime v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-runtime)
+      Finished `dll` profile [optimized] target(s) in 1m 06s
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  Generating vigil-mod.stamp
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  vigil_launcher_res.vcxproj -> D:\a\_temp\exe\build\vigil_launcher_res.dir\Release\vigil_launcher_res.lib
+  D:\a\_temp\exe\build\Release\Vigil-mod.jar: Vigil 1.0-alpha.1 for Minecraft 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4, 26.4.1; 21 files, 3118498 bytes
+  cargo build -p vigil-launcher (Vigil.exe
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+     Compiling vigil-formats v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-formats)
+     Compiling vigil-launcher v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-launcher)
+     Compiling vigil-handshake v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-handshake)
+     Compiling vigil-detection v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-detection)
+     Compiling vigil-ui v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-ui)
+      Finished `launcher` profile [optimized] target(s) in 27.27s
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  cargo build -p vigil-testgame (VigilLauncherProbe.exe)
+     Compiling vigil-testgame v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-testgame)
+      Finished `launcher` profile [optimized] target(s) in 0.75s
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  test_runtime.cpp
+  test_runtime.cpp
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  overlay.cpp
+  test_runtime.cpp
+  test_runtime.cpp
+  probe_host.cpp
+     Creating library D:/a/_temp/exe/build/Release/VigilTestOverlay.lib and object D:/a/_temp/exe/build/Release/VigilTestOverlay.exp
+  cargo rustc -p vigil-jni (vigil_jni.lib, for the JNI tests)
+  VigilTestOverlay.vcxproj -> D:\a\_temp\exe\build\Release\VigilTestOverlay.dll
+  VigilTestRuntimeOld.vcxproj -> D:\a\_temp\exe\build\Release\VigilTestRuntimeOld.dll
+  VigilTestRuntimeOtherBuild.vcxproj -> D:\a\_temp\exe\build\Release\VigilTestRuntimeOtherBuild.dll
+     Compiling vigil-jni v0.1.0 (D:\a\_temp\exe\rust\crates\vigil-jni)
+  VigilTestRuntimeBare.vcxproj -> D:\a\_temp\exe\build\Release\VigilTestRuntimeBare.dll
+  VigilTestRuntime.vcxproj -> D:\a\_temp\exe\build\Release\VigilTestRuntime.dll
+      Finished `release` profile [optimized] target(s) in 6.73s
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+     Creating library D:/a/_temp/exe/build/Release/VigilProbeHost.lib and object D:/a/_temp/exe/build/Release/VigilProbeHost.exp
+  VigilProbeHost.vcxproj -> D:\a\_temp\exe\build\Release\VigilProbeHost.dll
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+  jni_forwarding.cpp
+  jni_layout.cpp
+  jni_layout.vcxproj -> D:\a\_temp\exe\build\Release\jni_layout.exe
+  jni_forwarding.vcxproj -> D:\a\_temp\exe\build\Release\jni_forwarding.exe
+  Building Custom Rule D:/a/_temp/exe/CMakeLists.txt
+exit 0

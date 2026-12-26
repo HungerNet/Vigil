@@ -1,0 +1,10 @@
+2026-12-26 18:28:30  runtime 1.0-alpha.1 (build 00ce07bcac.20261226182428) loaded from C:\Users\runneradmin\AppData\Local\Vigil\runtime\Vigil-1.0-alpha.1.dll
+2026-12-26 18:28:30  recording the runtime tape to D:\a\_temp\work\vigil\tapes\20261226-182830-rust.vtape (at most 10 minutes or 256 MB)
+2026-12-26 18:28:30  attached to JVM (attempt 1)
+2026-12-26 18:28:30  the game has Forge's names
+2026-12-26 18:28:30  mod loader: forge
+2026-12-26 18:28:30  Vigil starting
+2026-12-26 18:28:30  config: loaded 19 values from D:\a\_temp\work\vigil\config.json
+2026-12-26 18:28:30  runtime initialized
+2026-12-26 18:28:30  Vigil ready
+2026-12-26 18:40:12  Vigil stopped
