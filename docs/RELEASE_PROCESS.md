@@ -32,7 +32,7 @@ push to master
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)
              download artifact → self-check again → same runtime hash and version
-             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + Vigil-Inject-<version>-linux and -macos.zip + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
+             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + Vigil-Inject-<version>-linux and -macos.dmg + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
 ```
 
 Pull requests and other branches run Validate only (read-only token). Releases are serialized
@@ -65,8 +65,8 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 |---|---|
 | `Vigil-<version>.exe` | **Vigil injection**: the only file its users run (Windows) |
 | `Vigil-Mod-<version>.jar` | **Vigil mod**: goes into the folder `mods` of Fabric, NeoForge or Forge (Windows, Linux, macOS) |
-| `Vigil-Inject-<version>-linux` | **Vigil injection** for Linux x64: one program, with the mod's file inside |
-| `Vigil-Inject-<version>-macos.zip` | **Vigil injection** for macOS: the program for both kinds of Mac, and the mod's file beside it |
+| `Vigil-Inject-<version>-linux` | **Vigil injection** for Linux x64: one program, with the mod's file inside. It installs itself (`~/.local/lib/vigil`) |
+| `Vigil-Inject-<version>-macos.dmg` | **Vigil injection** for macOS: a disk image with `Vigil.app` for both kinds of Mac (`tools/make_mac_app.py`), which installs itself. Signed by nobody: macOS asks at its first start |
 | `SHA256SUMS` | `sha256  <file>` for each of the four, verifiable with `Get-FileHash` or `sha256sum -c` |
 | `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
 
@@ -78,6 +78,9 @@ concerns only one of them. `Vigil-<version>.exe` keeps its name: installed copie
 `%20` in links, and underscores read poorly next to version dots. A hyphen is safe everywhere,
 sorts by version and reads naturally. Vigil never depends on its own file name (renaming the file is
 harmless; the runtime is extracted under its version, not the exe's name).
+
+**Linux and macOS.** One file for Linux, not a Flatpak: from inside its box a program may not ask the Java of another one, which is all that this one does. An AppImage or a
+`.deb` would add nothing, since the program needs nothing from the system and puts its own entry among the applications.
 
 ## 5. Runtime version protection (what users see)
 

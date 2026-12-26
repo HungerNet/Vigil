@@ -4,7 +4,7 @@
   play_1_8_9.py --exe Vigil.exe --to DIR --work DIR [--java java.exe] [--forge | --fabric]
   play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR [--java java.exe] [--fabric]
   play_1_8_9.py --agent Vigil-mod.jar --to DIR --work DIR [--java java.exe]      Java starts Vigil before the game, without a mod loader
-  play_1_8_9.py --inject vigil-inject --to DIR --work DIR [--java java] [--forge | --fabric]      Vigil Inject for Linux or macOS finds the open game
+  play_1_8_9.py --inject vigil-inject --to DIR --work DIR [--java java] [--forge | --fabric]      Vigil Inject for Linux or macOS, waiting, finds the game
 
 It brings the game (get.py: from Mojang and Forge, each file checked), starts it, lets it join a server of its own on this computer
 (server_1_8_9.py) and starts Vigil.exe beside it, as a player does; with --mod, the game is Forge or Fabric and brings Vigil along. Then honest and cheating players run past, one after the other. java.exe: of
@@ -349,6 +349,18 @@ def copied(t: Test) -> None:
     t.check("Player1 = " in next(made[0].parent.glob("*who is who.txt")).read_text(encoding="utf-8"), "the list of who is who is beside it")
 
 
+def waits(t: Test, inject: Path) -> None:
+    """The Vigil that waits finds the game, connects by itself, and ends when it is told to."""
+    env = {**os.environ, "VIGIL_DATA_DIR": str(t.data)}
+    waiting = subprocess.Popen([inject, "--background"], env=env)
+    try:
+        wait("Vigil runs in the game", lambda: "Vigil runs in the game" in t.log("launcher.log"), 60)
+        subprocess.run([inject, "--quit"], env=env, check=False, timeout=20)
+        t.check(waiting.wait(20) == 0, "the waiting Vigil connected by itself, and ended when it was told to")
+    finally:
+        waiting.kill()
+
+
 def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Popen) -> None:
     wait("the game joins the server", lambda: server.joined.is_set() or game.poll() is not None, 400)
     if game.poll() is not None:
@@ -370,9 +382,8 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
 
     threading.Thread(target=alive, daemon=True).start()
     if args.inject:
-        p = subprocess.run([args.inject.resolve()], capture_output=True, text=True, timeout=90)
-        t.check(p.returncode == 0, f"{args.inject.name}: {(p.stdout + p.stderr).strip()}")
-    if args.mod or args.agent or args.inject:
+        waits(t, args.inject.resolve())
+    elif args.mod or args.agent:
         wait("Vigil is ready", lambda: "Vigil ready" in t.log("vigil.log"), 60)
     else:
         connect(t, args)

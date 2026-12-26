@@ -133,7 +133,8 @@ def choose(line: str) -> None:
 
 
 class Test:
-    def __init__(self, image: Path, java: str, work: Path) -> None:
+    def __init__(self, image: Path, java: str, work: Path, one_kind: bool) -> None:
+        self.one_kind = one_kind
         self.image, self.java, self.work, self.pictures, self.games = image, java, work, 0, []
         source = work / "games/net/minecraft/client/main/Main.java"
         source.parent.mkdir(parents=True)
@@ -166,7 +167,7 @@ class Test:
         said = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(volume / "Vigil.app")], capture_output=True, text=True, check=False)
         check(said.returncode == 0, f"the application is whole {said.stderr.strip()}")
         said = mac.do("lipo", "-archs", volume / "Vigil.app" / PROGRAM).split()
-        check(sorted(said) == ["arm64", "x86_64"], f"it is for both kinds of Mac ({said})")
+        check(self.one_kind or sorted(said) == ["arm64", "x86_64"], f"it is for both kinds of Mac ({said})")
 
     def installs(self) -> None:
         print("The first start", flush=True)
@@ -284,6 +285,7 @@ def main() -> int:
     ap.add_argument("--image", type=Path, required=True)
     ap.add_argument("--java", default="java")
     ap.add_argument("--work", type=Path, required=True)
+    ap.add_argument("--one-kind", action="store_true", help="the program is only for this kind of Mac")
     ap.add_argument("--here", action="store_true", help="use this Mac's own folders")
     a = ap.parse_args()
     if not a.here:
@@ -294,7 +296,7 @@ def main() -> int:
     work = a.work.resolve()
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    test = Test(a.image.resolve(), shutil.which(a.java) or a.java, work)
+    test = Test(a.image.resolve(), shutil.which(a.java) or a.java, work, a.one_kind)
     try:
         for part in (test.opens, test.installs, test.icon, test.starts_with_the_login, test.connects, test.asks, test.removes):
             try:
