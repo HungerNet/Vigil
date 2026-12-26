@@ -294,6 +294,14 @@ fn find_minecraft(env: &dyn Jni) -> Obj {
     Obj::NULL
 }
 
+/// What the game said it is, when Vigil does not know that version.
+static UNKNOWN: Mutex<String> = Mutex::new(String::new());
+
+/// The version of Minecraft that Vigil is in and does not know; empty: it knows it, or never got to ask.
+pub fn unknown_version() -> String {
+    UNKNOWN.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
 /// The version that a modern game says it is; empty when it does not say.
 fn modern_version(env: &dyn Jni) -> String {
     let mut version = String::new();
@@ -377,12 +385,15 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
             sleep(RETRY_MS);
             version = modern_version(env);
         }
-        if !names::settle(&version) {
+        // (For the test of what happens then: there is no Minecraft yet that Vigil does not know.)
+        let is_known = std::env::var_os("VIGIL_UNKNOWN_MINECRAFT").is_none() && names::settle(&version);
+        if !is_known {
             let known: Vec<&str> = Game::ALL.iter().map(|g| g.version()).collect();
             log::write(
                 b"vigil",
                 format!("the game says it is {version:?}; Vigil knows {}", known.join(", ")).as_bytes(),
             );
+            *UNKNOWN.lock().unwrap_or_else(PoisonError::into_inner) = version;
             missing = true;
         }
     }

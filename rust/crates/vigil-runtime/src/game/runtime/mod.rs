@@ -649,6 +649,7 @@ impl Runtime {
             }
             c.host.set_bodies(bodies);
             c.host.frame(&frame);
+            crate::new_version::in_a_world(&c.data_dir, now);
             c.follow_engine();
             let spawns = c.sampler.take_spawns();
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);

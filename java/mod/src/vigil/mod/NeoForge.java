@@ -11,6 +11,11 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public final class NeoForge {
     public NeoForge(ModContainer container) {
         Library.load();
-        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, before) -> (Screen) Config.screen(before, false));
+        try {
+            container.registerExtensionPoint(IConfigScreenFactory.class, (mod, before) -> (Screen) Config.screen(before, false));
+        } catch (Throwable problem) {
+            // A later NeoForge may do this in another way. The game must start all the same.
+            System.out.println("[Vigil] no button in the list of mods: " + problem);
+        }
     }
 }

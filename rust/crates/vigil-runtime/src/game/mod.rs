@@ -13,6 +13,7 @@ pub mod hookless;
 pub mod jvm;
 pub mod mc;
 pub mod minecraft_util;
+pub mod mod_list;
 pub mod modern;
 pub mod players;
 pub mod runtime;

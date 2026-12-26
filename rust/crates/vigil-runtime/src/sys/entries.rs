@@ -11,10 +11,12 @@ use crate::cost::{self, Part};
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::mc::{menu_host_ready, new_blank_screen};
+use crate::game::mod_list::{self, Say};
 use crate::game::modern::{input, picture, shop};
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::{self, Named};
-use crate::{log, start, sys};
+use crate::ui_host::VERSION;
+use crate::{log, new_version, start, sys};
 use std::panic::catch_unwind;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -336,7 +338,7 @@ extern "system" fn native_install_render_global(env: usize, _cls: usize) {
 /// entry. Err: a startup failure ([`bootstrap::fail`]; its log line is written, the user's message is the platform's).
 /// `game_starts`: the game may have only begun (the mod), so its thread is waited for longer. That is outside the tape.
 pub fn attach(game_starts: bool) -> Result<(), i32> {
-    failure::attempt(e::ATTACH, || {
+    let done = failure::attempt(e::ATTACH, || {
         let real_env = std::cell::Cell::new(0);
         let make = |real: usize| {
             real_env.set(real);
@@ -357,7 +359,51 @@ pub fn attach(game_starts: bool) -> Result<(), i32> {
         bootstrap::note_the_loader(&unsafe { RawJni::new(real_env.get()) });
         Ok(())
     })
-    .unwrap_or(Err(bootstrap::fail::JVM))
+    .unwrap_or(Err(bootstrap::fail::JVM));
+    if done.is_err() && game_starts {
+        let _ = catch_unwind(look_for_a_version_that_works);
+    }
+    done
+}
+
+/// The mod cannot run in this game. A newer version may, so it is looked for as if this one ran; and the list of mods is the only place
+/// where the player can read why there is no Vigil.
+fn look_for_a_version_that_works() {
+    let data = start::data_dir();
+    let config = std::fs::read(data.join("config.json")).unwrap_or_default();
+    let game = bootstrap::unknown_version();
+    if !game.is_empty() {
+        new_version::forgive(&data);
+        let help = if new_version::wanted(&config).1 {
+            "It gets a version that does by itself, once there is one."
+        } else {
+            "Look for a newer version on github.com/HungerNet/Vigil/releases."
+        };
+        let text = format!("Vigil {VERSION} does not know Minecraft {game} yet, so it is not running. {help}");
+        // (Not on the tape, whose start has ended with the failure.)
+        let vm = bootstrap::vm();
+        let (rc, env) = vigil_jni::sys::vm_attach_current_thread(vm);
+        if rc == 0 && env != 0 {
+            // SAFETY: the environment AttachCurrentThread has just given this thread.
+            tell_the_mod_list(&unsafe { RawJni::new(env) }, Some(&text));
+            vigil_jni::sys::vm_detach_current_thread(vm);
+        }
+    }
+    new_version::look_without_a_runtime(&data, &config);
+}
+
+/// Has the game's list of mods name the Vigil that runs: its own file can be of an earlier version.
+fn tell_the_mod_list(env: &dyn Jni, description: Option<&str>) {
+    let of_the_file = new_version::of_the_file(&start::data_dir());
+    let version = (!of_the_file.is_empty() && of_the_file != VERSION).then_some(VERSION);
+    if version.is_none() && description.is_none() {
+        return;
+    }
+    let line = match mod_list::say(env, Say { version, description }) {
+        Ok(()) => format!("the list of mods names version {VERSION} (the mod's file: {of_the_file})"),
+        Err(why) => format!("the list of mods stays as it is: {why}"),
+    };
+    log::write_line(b"vigil", line.as_bytes()); // not on the tape: it changes nothing that Vigil sees
 }
 
 /// Detaches the bootstrap thread, when the bootstrap ends after a successful attach.
@@ -389,8 +435,14 @@ pub fn schedule_pump() {
 /// attached, inside the platform's tape record: the replay answers it whole, so its calls into Java are not on the tape.
 pub fn add_shutdown_hook() {
     let _ = catch_unwind(|| {
+        let (rc, env) = vigil_jni::sys::vm_get_env(bootstrap::vm());
+        if rc == 0 && env != 0 && names::is_the_mods() {
+            // SAFETY: this thread's environment, as Java just gave it.
+            tell_the_mod_list(&unsafe { RawJni::new(env) }, None);
+        }
         if !WANTS_SHUTDOWN_HOOK.load(Ordering::Relaxed) {
             log::write(b"vigil", b"shutdown hook off (diagnostics.shutdownHook)");
+            new_version::the_end_is_unseen(&start::data_dir());
             return;
         }
         let (rc, env) = vigil_jni::sys::vm_get_env(bootstrap::vm());
@@ -402,6 +454,7 @@ pub fn add_shutdown_hook() {
             Err("this thread is not Java's")
         };
         if let Err(why) = added {
+            new_version::the_end_is_unseen(&start::data_dir());
             log::write(
                 b"vigil",
                 format!("no shutdown hook ({why}): Vigil saves only when the window closes").as_bytes(),
@@ -444,6 +497,10 @@ fn close(limit: Duration) -> bool {
                 rt.shutdown();
             }
         });
+        // (A Vigil that had to stop itself does not count as one that did well.)
+        if clean.is_ok() && !failure::stopped() {
+            new_version::it_ended(&start::data_dir(), Path::new("crash-reports"));
+        }
         if clean.is_err() {
             log::write(b"vigil", b"Vigil could not stop cleanly when the game closed");
         }

@@ -204,6 +204,19 @@ public final class Driver {
         }
     }
 
+    /** What the mod loader says about Vigil: its version, then its description. */
+    static String listed() throws Exception {
+        String id = "vigil", fabric = "net.fabricmc.loader.api.FabricLoader";
+        if (Names.exists(fabric)) {
+            Object of = Names.call(((java.util.Optional<?>) Names.call(Names.in(fabric, "getInstance"), "getModContainer", id)).get(), "getMetadata");
+            return Names.call(Names.call(of, "getVersion"), "getFriendlyString") + " | " + Names.call(of, "getDescription");
+        }
+        Object mod = Names.exists("net.neoforged.fml.ModList")
+            ? Names.call(Names.in("net.neoforged.fml.ModList", "get"), "getModContainerById", id) : forgesMod("net.minecraftforge.fml.ModList", id);
+        Object of = Names.call(((java.util.Optional<?>) mod).get(), "getModInfo");
+        return Names.call(of, "getVersion") + " | " + Names.call(of, "getDescription");
+    }
+
     /** (Forge's list was an object once, and is now the class itself.) */
     static Object forgesMod(String list, String id) throws Exception {
         Object mods;
@@ -597,6 +610,9 @@ public final class Driver {
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
             case "menu" -> menu(w[1]);
             case "configuration" -> configuration();
+            case "listed" -> say("listed " + listed());
+            // As the game does after an error of its own: it writes a report and closes.
+            case "crash" -> onClient(() -> Names.call(mc, "delayCrash", Names.make("net.minecraft.CrashReport", "a test", new RuntimeException("a test"))));
             case "close" -> screen(null);
             case "screen" -> say("screen " + Names.shortName(shown("screen")));
             // The game does this once when a player leaves a server; here for so long that no waiting task gets through.

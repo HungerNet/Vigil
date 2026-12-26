@@ -1,6 +1,9 @@
 //! The names of Vigil's versions, for whoever looks whether there is a newer one: vigil-inject, Vigil.exe and the mod.
 
-/// A version in the order of releases: 1.0-dev.9 < 1.0-dev.36 < 1.0 < 1.0.1.
+/// What comes before a version, from the earliest on. (Until 1.0-dev.66 only the numbers counted: those take 1.0-alpha.1 for older than themselves.)
+const BEFORE: [&str; 4] = ["dev", "alpha", "beta", "rc"];
+
+/// A version in the order of releases: 1.0-dev.9 < 1.0-dev.36 < 1.0-alpha.1 < 1.0 < 1.0.1. `Newer.java` has the same.
 pub fn version_order(v: &str) -> (Vec<u64>, bool, Vec<u64>) {
     let numbers = |s: &str| -> Vec<u64> {
         s.split(|c: char| !c.is_ascii_digit())
@@ -13,7 +16,9 @@ pub fn version_order(v: &str) -> (Vec<u64>, bool, Vec<u64>) {
     while main.last() == Some(&0) {
         main.pop();
     }
-    (main, before.is_none(), numbers(before.unwrap_or("")))
+    let Some(before) = before else { return (main, true, Vec::new()) };
+    let kind = BEFORE.iter().position(|b| before.starts_with(b)).unwrap_or(0) as u64;
+    (main, false, std::iter::once(kind).chain(numbers(before)).collect())
 }
 
 /// A version becomes part of an address and of texts.
@@ -36,7 +41,22 @@ mod tests {
     #[test]
     fn versions_in_the_order_of_releases() {
         for order in [
-            &["", "1.0-dev.9", "1.0-dev.36", "1.0-dev.37", "1.0", "1.0.1", "1.1-dev.1", "1.1", "2.0", "10.0"][..],
+            &[
+                "",
+                "1.0-dev.9",
+                "1.0-dev.36",
+                "1.0-dev.37",
+                "1.0-alpha.1",
+                "1.0-alpha.2",
+                "1.0-beta.1",
+                "1.0-rc.1",
+                "1.0",
+                "1.0.1",
+                "1.1-dev.1",
+                "1.1",
+                "2.0",
+                "10.0",
+            ][..],
             &["2.0", "99999999999999999999.0"][..],
         ] {
             for pair in order.windows(2) {

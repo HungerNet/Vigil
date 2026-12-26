@@ -48,14 +48,22 @@ def minecrafts() -> list[str]:
     return versions
 
 
+def allowed(versions: list[str]) -> tuple[list[str], str]:
+    """The versions of Minecraft in which a mod loader may load the file: Fabric's list, and the range of the two others. From the first 26 on
+    all of them: a newer Vigil, which this file starts, may know one that this one does not, and until then Vigil says so and does nothing."""
+    before = [v for v in versions if v.startswith("1.")]
+    since = versions[len(before)]
+    return [*before, f">={since}"], ",".join([*(f"[{v}]" for v in before if v != FORGE), f"[{since},)"])
+
+
 def entries(libraries: dict[str, bytes], version: str, versions: list[str]) -> dict[str, bytes]:
     """`libraries`: by their names in the file."""
-    modern = [v for v in versions if v != FORGE]
+    fabric, forge = allowed(versions)
     words = {
         "@VERSION@": version,
         "@DESCRIPTION@": DESCRIPTION,
-        "@FABRIC_MINECRAFT@": "[" + ", ".join(f'"{v}"' for v in versions) + "]",  # (1.8.9: Legacy Fabric)
-        **dict.fromkeys(("@NEOFORGE_MINECRAFT@", "@FORGE_MINECRAFT@"), ",".join(f"[{v}]" for v in modern)),
+        "@FABRIC_MINECRAFT@": "[" + ", ".join(f'"{v}"' for v in fabric) + "]",  # (1.8.9: Legacy Fabric)
+        **dict.fromkeys(("@NEOFORGE_MINECRAFT@", "@FORGE_MINECRAFT@"), forge),
     }
     files = {"META-INF/MANIFEST.MF":
              f"Manifest-Version: 1.0\r\nImplementation-Title: Vigil\r\nImplementation-Version: {version}\r\n"

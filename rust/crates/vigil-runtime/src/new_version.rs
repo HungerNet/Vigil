@@ -6,6 +6,10 @@
 //! When the player wants it, the newer mod's file and its signed offer are put into `mod/next/`, and the mod loads the library in it at the next
 //! start: only if Vigil's owner has signed the offer, which the mod's own classes look at (`java/mod/src/vigil/mod/Newer.java`,
 //! docs/plans/MOD.md). A release without such an offer is only told of, by the version in its `SHA256SUMS`.
+//!
+//! Those classes count each start of a fetched version, and leave it alone after two that did not end well. What "well" means is said here:
+//! the game was closed without a crash, or had been played for a while ([`it_ended`], [`in_a_world`]). The last version that did well is kept
+//! in `mod/good/` for that case.
 
 use crate::sys::http;
 use crate::ui_host::VERSION;
@@ -32,7 +36,7 @@ static ALLOWED: AtomicBool = AtomicBool::new(false);
 /// A new version is to be fetched without being asked for, and now is a good moment: nobody plays a match.
 static BY_ITSELF: AtomicBool = AtomicBool::new(false);
 /// What the player is to be told.
-static TO_TELL: Mutex<Option<(String, &str)>> = Mutex::new(None);
+static TO_TELL: Mutex<Option<(String, String)>> = Mutex::new(None);
 
 /// Whether the player lets Vigil look, as the settings say now.
 pub fn allow(on: bool) {
@@ -44,7 +48,7 @@ pub fn fetch_by_itself(now: bool) {
 }
 
 /// What the player was not told yet about a new version, once.
-pub fn to_tell() -> Option<(String, &'static str)> {
+pub fn to_tell() -> Option<(String, String)> {
     TO_TELL.lock().unwrap_or_else(PoisonError::into_inner).take()
 }
 
@@ -56,6 +60,8 @@ struct Memory {
     /// The newest has an offer for the mod that is here.
     can_be_fetched: bool,
     told: String,
+    /// The version that did not do well here, once the player was told.
+    went_back_from: String,
 }
 
 impl Memory {
@@ -67,6 +73,7 @@ impl Memory {
             newest: text("newest"),
             can_be_fetched: doc.get("canBeFetched").as_bool(),
             told: text("told"),
+            went_back_from: text("wentBackFrom"),
         }
     }
 
@@ -76,6 +83,7 @@ impl Memory {
         doc.set("newest", Value::str(&self.newest));
         doc.set("canBeFetched", Value::Bool(self.can_be_fetched));
         doc.set("told", Value::str(&self.told));
+        doc.set("wentBackFrom", Value::str(&self.went_back_from));
         json::write(&doc, 2)
     }
 
@@ -123,24 +131,71 @@ fn read_offer(file: &[u8]) -> Option<Offer> {
     good.then_some(offer)
 }
 
-/// The folder in which the mod's classes look for a newer version, `mod/next/`, as `Newer.java` has it.
+/// So many starts that did not end well are enough, and with this number the mod's classes have refused the file itself.
+const TRIES: u32 = 2;
+const REFUSED: u32 = 9;
+
+/// A folder in which the mod's classes look for a newer version, as `Newer.java` has it: `mod/next/`, then `mod/good/`.
 struct Next {
     /// The mod's folder.
     all: PathBuf,
+    name: &'static str,
 }
 
 impl Next {
     fn of(data: &Path) -> Next {
-        Next { all: data.join("mod") }
+        Next { all: data.join("mod"), name: "next" }
+    }
+    /// The last version that did well.
+    fn good(&self) -> Next {
+        Next { all: self.all.clone(), name: "good" }
+    }
+    fn folder(&self) -> PathBuf {
+        self.all.join(self.name)
     }
     fn offer(&self) -> PathBuf {
-        self.all.join("next").join("Vigil-Mod.update")
+        self.folder().join("Vigil-Mod.update")
     }
     fn file(&self) -> PathBuf {
-        self.all.join("next").join("Vigil-Mod.jar")
+        self.folder().join("Vigil-Mod.jar")
     }
     fn tries(&self) -> PathBuf {
-        self.all.join("next").join("tries")
+        self.folder().join("tries")
+    }
+    /// It is there when the version in this folder has done well once.
+    fn worked(&self) -> PathBuf {
+        self.folder().join("worked")
+    }
+
+    /// Whether this Vigil came out of this folder, as far as can be known.
+    fn is_this(&self) -> bool {
+        self.file().is_file() && self.offered().is_some_and(|o| o.version == VERSION)
+    }
+
+    /// Nothing more is held against this Vigil.
+    fn forgive(&self) {
+        if (1..REFUSED).contains(&self.tries_of(VERSION)) {
+            let _ = std::fs::remove_file(self.tries());
+        }
+    }
+
+    /// Before another version takes this one's place: it goes to `good`, unless it has yet to do well and one that did is there.
+    fn keep_this_one(&self) -> Result<(), String> {
+        let good = self.good();
+        if !self.is_this() || good.file().is_file() && !self.worked().is_file() {
+            return Ok(());
+        }
+        std::fs::create_dir_all(good.folder()).map_err(|e| e.to_string())?;
+        // (The file goes first and comes last: without it nobody looks at the rest.)
+        gone(&good.file())?;
+        for (from, to) in [(self.tries(), good.tries()), (self.worked(), good.worked()), (self.offer(), good.offer())] {
+            gone(&to)?;
+            match std::fs::rename(from, to) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+                _ => {}
+            }
+        }
+        std::fs::rename(self.file(), good.file()).map_err(|e| e.to_string())
     }
 
     /// The number of the classes that have loaded this Vigil; 0: they know nothing of newer versions.
@@ -153,7 +208,7 @@ impl Next {
         read_offer(&std::fs::read(self.offer()).ok()?)
     }
 
-    /// How often `version` was started without a sign of life, as the mod's classes count it.
+    /// How often in a row `version` was started and did not end well, as the mod's classes count it.
     fn tries_of(&self, version: &str) -> u32 {
         let text = std::fs::read_to_string(self.tries()).unwrap_or_default();
         let Some((of, n)) = text.trim().split_once(' ') else { return 0 };
@@ -164,8 +219,11 @@ impl Next {
 
     /// How the player gets the newest version.
     fn how(&self, newest: &str, can_be_fetched: bool) -> How {
-        if self.tries_of(newest) >= 2 {
+        let tries = self.tries_of(newest);
+        if tries >= REFUSED {
             How::ByHand
+        } else if tries >= TRIES {
+            How::DidNotWork
         } else if self.offered().is_some_and(|o| o.version == newest) && self.file().is_file() {
             How::Ready
         } else if can_be_fetched {
@@ -192,7 +250,7 @@ impl Next {
         if offer.classes > self.classes() {
             return Err("this version needs a new file of the mod".into());
         }
-        let folder = self.all.join("next");
+        let folder = self.folder();
         std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
         let part = folder.join(format!("Vigil-Mod-{}.part", std::process::id()));
         let put = || -> Result<(), String> {
@@ -203,13 +261,13 @@ impl Next {
             if came.len() != offer.size || !sha256::hex(&came).eq_ignore_ascii_case(&offer.sha256) {
                 return Err("the download is not the file that was signed".into());
             }
+            if let Err(why) = self.keep_this_one() {
+                log::write_line(b"vigil", format!("version {VERSION} could not be kept: {why}").as_bytes());
+            }
             // A game that starts now finds either nothing or both: without the file nobody looks at the offer.
-            let gone = |file: PathBuf| match std::fs::remove_file(file) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-                _ => Ok(()),
-            };
-            gone(self.file())?;
-            gone(self.tries())?;
+            for file in [self.file(), self.tries(), self.worked()] {
+                gone(&file)?;
+            }
             std::fs::write(self.offer(), signed.as_deref().unwrap_or_default()).map_err(|e| e.to_string())?;
             std::fs::rename(&part, self.file()).map_err(|e| e.to_string())
         };
@@ -219,24 +277,133 @@ impl Next {
     }
 }
 
-/// This Vigil draws. If it is one that was fetched, the mod may go on using it: it takes one that never came so far for broken.
-pub fn it_draws(data: &Path) {
-    let next = Next::of(data);
-    if next.tries_of(VERSION) == 1 || next.tries_of(VERSION) == 2 {
-        let _ = std::fs::remove_file(next.tries());
+fn gone(file: &Path) -> Result<(), String> {
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
     }
+}
+
+/// Which version the mod's own file has, as its classes say; empty: they say nothing.
+pub fn of_the_file(data: &Path) -> String {
+    let about = std::fs::read_to_string(data.join("mod").join("loader")).unwrap_or_default();
+    about.split_once(' ').map(|(_, version)| version.trim().to_string()).unwrap_or_default()
+}
+
+/// Nobody will say when this game ends: then a version that draws has to be good enough.
+static END_IS_UNSEEN: AtomicBool = AtomicBool::new(false);
+static DRAWS: AtomicBool = AtomicBool::new(false);
+
+pub fn the_end_is_unseen(data: &Path) {
+    END_IS_UNSEEN.store(true, Ordering::Relaxed);
+    if DRAWS.load(Ordering::Relaxed) {
+        does_well(data);
+    }
+}
+
+/// This Vigil draws.
+pub fn it_draws(data: &Path) {
+    DRAWS.store(true, Ordering::Relaxed);
+    if END_IS_UNSEEN.load(Ordering::Relaxed) {
+        does_well(data);
+    }
+}
+
+/// If this Vigil is one that was fetched, the mod may go on using it, and go back to it from a later one.
+fn does_well(data: &Path) {
+    forgive(data);
+    let next = Next::of(data);
+    if next.is_this() {
+        let _ = std::fs::write(next.worked(), VERSION);
+    }
+}
+
+/// So long somebody plays before a crash says nothing against this version any more (milliseconds).
+const LONG_ENOUGH: f64 = 10.0 * 60.0 * 1000.0;
+
+/// How long the player has been in worlds in this game, and when that was last looked at.
+#[derive(Debug, Default)]
+struct Played {
+    ms: f64,
+    last: f64,
+}
+
+impl Played {
+    /// Whether it is long enough now, once.
+    fn goes_on(&mut self, now: f64) -> bool {
+        let before = self.ms;
+        // (Between two worlds nothing is played, nor while the game hangs.)
+        self.ms += (now - self.last).clamp(0.0, 1000.0);
+        self.last = now;
+        before < LONG_ENOUGH && self.ms >= LONG_ENOUGH
+    }
+}
+
+/// The player is in a world, and Vigil has done its part there; `now` in milliseconds.
+pub fn in_a_world(data: &Path, now: f64) {
+    static PLAYED: Mutex<Played> = Mutex::new(Played { ms: 0.0, last: 0.0 });
+    if PLAYED.lock().unwrap_or_else(PoisonError::into_inner).goes_on(now) {
+        does_well(data);
+    }
+}
+
+/// The game ends, and Java still has the time to say so. That is not the end of a game that was killed, or whose program crashed; one that
+/// closed itself after an error of its own has written a report of it into its folder `reports`.
+pub fn it_ended(data: &Path, reports: &Path) {
+    let next = Next::of(data);
+    // Both were written when this game started.
+    let started = [next.tries(), next.good().tries()].iter().filter_map(|f| changed(f)).max();
+    let Some(started) = started else { return does_well(data) };
+    let crashed = std::fs::read_dir(reports).is_ok_and(|all| {
+        all.flatten()
+            .any(|f| f.file_name().to_string_lossy().starts_with("crash-") && changed(&f.path()) > Some(started))
+    });
+    if crashed {
+        log::write_line(b"vigil", b"the game crashed");
+    } else {
+        does_well(data);
+    }
+}
+
+fn changed(file: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(file).and_then(|m| m.modified()).ok()
+}
+
+/// Vigil does not know this game's version of Minecraft: that says nothing against a version that was fetched.
+pub fn forgive(data: &Path) {
+    for one in [Next::of(data), Next::of(data).good()] {
+        one.forgive();
+    }
+}
+
+/// Vigil cannot run in this game, and still looks for a newer version, as the player's settings in `config` have it.
+pub fn look_without_a_runtime(data: &Path, config: &[u8]) {
+    let (looks, by_itself) = wanted(config);
+    allow(looks);
+    fetch_by_itself(by_itself);
+    start(data);
+}
+
+/// The two switches, before there is a registry and with its defaults: whether to look, and whether to fetch.
+pub fn wanted(config: &[u8]) -> (bool, bool) {
+    let root = json::parse(config).unwrap_or_else(|_| Value::object());
+    let of = |key: &str| root.get("settings").get(key);
+    let looks =
+        of("ui.onboarded").as_bool() && (!of("mod.looksForUpdates").is_bool() || of("mod.looksForUpdates").as_bool());
+    (looks, looks && of("mod.updatesItself").as_bool())
 }
 
 /// Runs `wait`, in which this Vigil does nothing yet: a game that ends meanwhile says nothing against a version that was fetched.
 pub fn while_nothing_is_tried<T>(data: &Path, wait: impl FnOnce() -> T) -> T {
-    let next = Next::of(data);
-    let before = std::fs::read(next.tries()).ok().filter(|_| next.tries_of(VERSION) > 0);
-    if before.is_some() {
-        let _ = std::fs::remove_file(next.tries());
+    let both = [Next::of(data), Next::of(data).good()];
+    let before = both.each_ref().map(|one| std::fs::read(one.tries()).ok().filter(|_| one.tries_of(VERSION) > 0));
+    let counted = || both.iter().zip(&before).filter_map(|(one, before)| Some((one.tries(), before.as_ref()?)));
+    for (file, _) in counted() {
+        let _ = std::fs::remove_file(file);
     }
     let done = wait();
-    if let Some(before) = before {
-        let _ = std::fs::write(next.tries(), before);
+    for (file, before) in counted() {
+        let _ = std::fs::write(file, before);
     }
     done
 }
@@ -283,12 +450,27 @@ fn run(data: &Path, releases: &str) {
                 log::write_line(b"vigil", format!("there is a new version: {newest}").as_bytes());
             }
             let result = tried.as_ref().filter(|(version, _)| *version == newest).map(|(_, result)| result.clone());
-            if how == How::Fetch && (asked || result.is_none() && BY_ITSELF.load(Ordering::Relaxed)) {
+            let wanted = match how {
+                How::Fetch => asked || result.is_none() && BY_ITSELF.load(Ordering::Relaxed),
+                // Only because the player says so.
+                How::DidNotWork => asked,
+                _ => false,
+            };
+            if how == How::DidNotWork && !wanted && memory.went_back_from != newest {
+                log::write_line(
+                    b"vigil",
+                    format!("version {newest} did not end well {TRIES} times in a row").as_bytes(),
+                );
+                memory.went_back_from = newest.clone();
+                tell = true;
+            }
+            if wanted {
                 new_version::set(&newest, How::Fetching);
                 match next.fetch(releases, ask, save) {
                     Ok(version) => {
                         log::write_line(b"vigil", format!("version {version} starts with the next game").as_bytes());
                         (memory.newest, memory.told) = (version.clone(), version);
+                        memory.went_back_from.clear();
                         (how, tell) = (How::Ready, true);
                     }
                     Err(why) => {
@@ -297,7 +479,7 @@ fn run(data: &Path, releases: &str) {
                     }
                 }
                 tried = Some((newest, how.clone()));
-            } else if let (How::Fetch, Some(failed)) = (&how, result) {
+            } else if let (How::Fetch | How::DidNotWork, Some(failed @ How::Failed(_))) = (&how, result) {
                 how = failed;
             }
             if tell {
@@ -313,11 +495,12 @@ fn run(data: &Path, releases: &str) {
 }
 
 /// What the chat says after "Vigil 1.0-dev.66".
-fn words(how: &How) -> &'static str {
+fn words(how: &How) -> String {
     match how {
-        How::Ready => "is ready. \u{a7}7It starts with your next game.",
-        How::ByHand => "is out. \u{a7}7Settings \u{203a} About has its download page.",
-        _ => "is out. \u{a7}7Settings \u{203a} About gets it for you.",
+        How::Ready => "is ready. \u{a7}7It starts with your next game.".into(),
+        How::ByHand => "is out. \u{a7}7Settings \u{203a} About has its download page.".into(),
+        How::DidNotWork => format!("did not run well here. \u{a7}7This is {VERSION} again."),
+        _ => "is out. \u{a7}7Settings \u{203a} About gets it for you.".into(),
     }
 }
 
@@ -352,7 +535,7 @@ mod tests {
 
     #[test]
     fn each_version_is_told_once() {
-        let mut m = Memory { looked_at: 1000, newest: "1.0-dev.62".into(), can_be_fetched: true, told: String::new() };
+        let mut m = Memory { looked_at: 1000, newest: "1.0-dev.62".into(), can_be_fetched: true, ..Memory::default() };
         assert_eq!(m.news("1.0-dev.61"), Some(("1.0-dev.62".into(), true)));
         assert_eq!(m.news("1.0-dev.61"), Some(("1.0-dev.62".into(), false)));
         assert_eq!((m.news("1.0-dev.62"), m.news("1.0")), (None, None));
@@ -436,20 +619,134 @@ mod tests {
         assert_eq!(next.how("2.0", true), How::Fetch, "its file is not there");
         std::fs::write(next.file(), "12345").expect("written");
         assert_eq!((next.how("2.0", true), next.how("2.1", true)), (How::Ready, How::Fetch));
-        for (tries, how) in [("2.0 1", How::Ready), ("2.0 2", How::ByHand), ("? 9", How::ByHand), ("1.9 2", How::Ready)]
+        for (tries, how) in
+            [("2.0 1", How::Ready), ("2.0 2", How::DidNotWork), ("? 9", How::ByHand), ("1.9 2", How::Ready)]
         {
             std::fs::write(next.tries(), tries).expect("written");
             assert_eq!(next.how("2.0", true), how, "{tries}");
         }
-        // This Vigil says that it lives, and only for itself.
-        it_draws(&data);
-        assert!(next.tries().is_file());
-        let mine = format!("{VERSION} 1");
-        std::fs::write(next.tries(), &mine).expect("written");
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    /// A data folder in which this Vigil is one that was fetched, started for the `tries`-th time.
+    fn fetched(name: &str, tries: u32) -> (PathBuf, Next) {
+        let data = std::env::temp_dir().join(format!("vigil-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        let next = Next::of(&data);
+        std::fs::create_dir_all(next.folder()).expect("a folder");
+        std::fs::create_dir_all(data.join("reports")).expect("a folder");
+        std::fs::write(data.join("mod/loader"), "1 1.0-dev.1").expect("written");
+        std::fs::write(next.offer(), offer(VERSION, 1)).expect("written");
+        std::fs::write(next.file(), "this").expect("written");
+        std::fs::write(next.tries(), format!("{VERSION} {tries}")).expect("written");
+        (data, next)
+    }
+
+    #[test]
+    fn only_a_good_end_speaks_for_a_version() {
+        let (data, next) = fetched("end", 1);
+        assert_eq!(of_the_file(&data), "1.0-dev.1");
+        let reports = data.join("reports");
+        let (old, new) = (reports.join("crash-1-client.txt"), reports.join("crash-2-client.txt"));
+        std::fs::write(&old, "").expect("written");
+        let set = |file: &Path, seconds: u64| {
+            let time = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000 + seconds);
+            std::fs::File::options().write(true).open(file).and_then(|f| f.set_modified(time)).expect("its time");
+        };
+        set(&old, 1);
+        set(&next.tries(), 2);
         while_nothing_is_tried(&data, || assert!(!next.tries().is_file()));
-        assert_eq!(std::fs::read_to_string(next.tries()).ok(), Some(mine));
-        it_draws(&data);
+        assert_eq!(next.tries_of(VERSION), 1, "waiting for the player is no try");
+        set(&next.tries(), 2);
+
+        std::fs::write(&new, "").expect("written");
+        set(&new, 3);
+        it_ended(&data, &reports);
+        assert!(next.tries().is_file() && !next.worked().is_file(), "a crash in this game");
+        std::fs::remove_file(&new).expect("removed");
+        it_ended(&data, &reports);
+        assert!(!next.tries().is_file() && next.worked().is_file(), "the crash was in an earlier game");
+
+        // What is said of another version, or of a file that was refused, stays.
+        for other in ["1.0-dev.2 1".to_string(), format!("{VERSION} {REFUSED}")] {
+            std::fs::write(next.tries(), &other).expect("written");
+            it_ended(&data, &reports);
+            assert_eq!(std::fs::read_to_string(next.tries()).ok(), Some(other));
+        }
+        std::fs::write(next.tries(), format!("{VERSION} 2")).expect("written");
+        forgive(&data);
         assert!(!next.tries().is_file());
         let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_long_game_speaks_for_a_version_too() {
+        let mut played = Played::default();
+        let mut now = 5e9;
+        assert!(!played.goes_on(now) && played.ms <= 1000.0, "the time before the first world does not count");
+        now += 3_600_000.0;
+        assert!(!played.goes_on(now) && played.ms <= 2000.0, "nor an hour outside");
+        let steps = (0..20_000).filter(|_| {
+            now += 50.0;
+            played.goes_on(now)
+        });
+        assert_eq!(steps.count(), 1);
+    }
+
+    #[test]
+    fn the_version_that_did_well_is_kept() {
+        let sum = sha256::hex(b"12345");
+        let get = |next: &Next, version: &str| {
+            let offer = offer(version, 1).replace(&"0".repeat(64), &sum);
+            next.fetch(
+                "R",
+                |_| Ok(Some(offer.clone().into_bytes())),
+                |_, _, to| std::fs::write(to, "12345").map_err(|e| e.to_string()),
+            )
+        };
+        for (worked, another, kept) in [(true, true, true), (false, true, false), (false, false, true)] {
+            let (data, next) = fetched("keep", 1);
+            let good = next.good();
+            if worked {
+                std::fs::write(next.worked(), VERSION).expect("written");
+            }
+            if another {
+                std::fs::create_dir_all(good.folder()).expect("a folder");
+                std::fs::write(good.offer(), offer("1.0-dev.3", 1)).expect("written");
+                std::fs::write(good.file(), "before").expect("written");
+                std::fs::write(good.tries(), "1.0-dev.3 2").expect("written");
+            }
+            assert_eq!(get(&next, "99.0").as_deref(), Ok("99.0"));
+            let what = std::fs::read(good.file()).expect("there");
+            assert_eq!(what, if kept { &b"this"[..] } else { b"before" }, "{worked} {another}");
+            assert_eq!(good.is_this(), kept);
+            assert_eq!(good.tries_of(VERSION), u32::from(kept), "its count comes along");
+            assert_eq!(good.worked().is_file(), worked);
+            assert!(next.how("99.0", true) == How::Ready && !next.worked().is_file() && !next.tries().is_file());
+            // Another version is fetched, and this Vigil, which is `good` now, stays there.
+            assert_eq!(get(&next, "99.1").as_deref(), Ok("99.1"));
+            assert_eq!(std::fs::read(good.file()).expect("there"), what);
+            if kept {
+                does_well(&data);
+                assert!(!good.tries().is_file() && !next.worked().is_file());
+            }
+            let _ = std::fs::remove_dir_all(&data);
+        }
+    }
+
+    #[test]
+    fn the_switches_without_a_registry() {
+        for (config, both) in [
+            ("", (false, false)),
+            (r#"{"settings":{"mod.updatesItself":true}}"#, (false, false)),
+            (r#"{"settings":{"ui.onboarded":true}}"#, (true, false)),
+            (r#"{"settings":{"ui.onboarded":true,"mod.updatesItself":true}}"#, (true, true)),
+            (
+                r#"{"settings":{"ui.onboarded":true,"mod.updatesItself":true,"mod.looksForUpdates":false}}"#,
+                (false, false),
+            ),
+        ] {
+            assert_eq!(wanted(config.as_bytes()), both, "{config}");
+        }
     }
 }

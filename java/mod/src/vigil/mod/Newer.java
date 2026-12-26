@@ -23,7 +23,9 @@ import java.util.zip.ZipInputStream;
  * A newer Vigil than the one in this file, which Vigil has fetched because the player wanted it (vigil-runtime's new_version.rs): the file of the
  * newer mod and its offer lie in Vigil's folder, and the library in it is loaded instead of this file's own. These classes stay as they are.
  *
- * <p>Anything could have been put into that folder. So nothing in it is used before the offer's signature is Vigil's owner's, and the file is
+ * <p>There are two such folders: {@code next} has the newest version, {@code good} the last one that did well, for when the newest does not.
+ *
+ * <p>Anything could have been put into them. So nothing in it is used before the offer's signature is Vigil's owner's, and the file is
  * exactly the one that was signed for (docs/plans/MOD.md).
  */
 final class Newer {
@@ -37,14 +39,14 @@ final class Newer {
     private static final String KIND = "3059301306072a8648ce3d020106082a8648ce3d03010703420004";
 
     private static final int MOST = 64 << 20;
-    /** So often a version may be tried that never drew anything. */
+    /** So often in a row a version may be started without a good end: Vigil takes the count away then (new_version.rs says when). */
     private static final int TRIES = 2;
     private static final int REFUSED = 9;
 
     private final Path offer, file, tries;
 
-    Newer(Path all) {
-        Path folder = all.resolve("next");
+    Newer(Path all, String name) {
+        Path folder = all.resolve(name);
         offer = folder.resolve("Vigil-Mod.update");
         file = folder.resolve("Vigil-Mod.jar");
         tries = folder.resolve("tries");
@@ -63,8 +65,8 @@ final class Newer {
                 throw new IOException("it is not signed for the mod");
             }
             if (order(version, own) <= 0) {
-                // This file of the mod is as new, or newer. (An old version is signed too, and may have an old fault.)
-                remove();
+                // This file of the mod is as new, or newer. (An old version is signed too, and may have an old fault.) It stays there: the
+                // player can have another game with an older file.
                 return null;
             }
             if (Integer.parseInt(word(line, "\"classes\": ([0-9]{1,6})")) > CLASSES) {
@@ -92,16 +94,6 @@ final class Newer {
             Files.deleteIfExists(file);
         } catch (IOException ignored) {
             // Then it is looked at again at the next start.
-        }
-    }
-
-    private void remove() {
-        for (Path one : new Path[] {file, offer, tries}) {
-            try {
-                Files.deleteIfExists(one);
-            } catch (IOException ignored) {
-                // At the next start.
-            }
         }
     }
 
@@ -194,14 +186,29 @@ final class Newer {
         return all.toByteArray();
     }
 
-    /** In the order of releases, as vigil-formats' version.rs has it: 1.0-dev.9, 1.0-dev.36, 1.0, 1.0.1. */
+    private static final String[] BEFORE = {"dev", "alpha", "beta", "rc"};
+
+    /** In the order of releases, as vigil-formats' version.rs has it: 1.0-dev.9, 1.0-dev.36, 1.0-alpha.1, 1.0, 1.0.1. */
     static int order(String a, String b) {
         String[] one = a.split("-", 2), two = b.split("-", 2);
         int main = compare(numbers(one[0], true), numbers(two[0], true));
         if (main != 0 || one.length != two.length) {
             return main != 0 ? main : two.length - one.length;
         }
-        return one.length < 2 ? 0 : compare(numbers(one[1], false), numbers(two[1], false));
+        if (one.length < 2) {
+            return 0;
+        }
+        int kind = kind(one[1]) - kind(two[1]);
+        return kind != 0 ? kind : compare(numbers(one[1], false), numbers(two[1], false));
+    }
+
+    private static int kind(String before) {
+        for (int i = 0; i < BEFORE.length; i++) {
+            if (before.startsWith(BEFORE[i])) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     private static List<Long> numbers(String text, boolean withoutLastZeros) {
