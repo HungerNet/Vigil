@@ -1,0 +1,22 @@
+D:\a\_temp/mesa.7z: OK
+
+7-Zip 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+
+Scanning the drive for archives:
+1 file, 66302820 bytes (64 MiB)
+
+Extracting archive: D:\a\_temp\mesa.7z
+--
+Path = D:\a\_temp\mesa.7z
+Type = 7z
+Physical Size = 66302820
+Headers Size = 1142
+Method = LZMA2:28 LZMA:20 BCJ2
+Solid = +
+Blocks = 2
+
+Everything is Ok
+
+Files: 29
+Size:       325187253
+Compressed: 66302820
