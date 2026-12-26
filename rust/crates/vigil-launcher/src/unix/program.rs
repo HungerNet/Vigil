@@ -27,7 +27,7 @@ pub fn main() {
     let after = |name: &str| arguments.iter().position(|a| a == name).and_then(|i| arguments.get(i + 1));
     let pid = |name: &str| after(name).and_then(|n| n.parse::<u32>().ok()).filter(|n| *n != 0);
     let what = if has("--version") {
-        println!("Vigil Inject {}", vigil_launcher::VERSION);
+        println!("Vigil Inject {} (build {})", vigil_launcher::VERSION, vigil_launcher::BUILD_ID);
         return;
     } else if has("--quit") {
         std::process::exit(i32::from(!background::stop(background::NAME)));

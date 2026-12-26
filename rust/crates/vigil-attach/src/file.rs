@@ -7,7 +7,7 @@ use std::{fs, io};
 /// The file that this program carries; empty when it was built without (build.rs).
 const INSIDE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/Vigil.jar"));
 
-const MISSING: &str = "Vigil-Mod-<version>.jar has to be in the same folder as this program";
+const MISSING: &str = "this copy of Vigil Inject is incomplete: download it again";
 
 /// Where the file is now. Java needs one on the disk, and the launcher's line (`-javaagent:`) one that stays where it is.
 pub fn bring() -> Result<PathBuf, String> {

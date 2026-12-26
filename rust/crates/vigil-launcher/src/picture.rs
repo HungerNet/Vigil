@@ -159,7 +159,8 @@ mod tests {
             assert_eq!(at(size / 2, size / 8)[3], 255);
             assert!(at(size * 65 / 100, size * 45 / 100)[0] > 150, "the mark is light: {size}");
             if let Some(folder) = std::env::var_os("VIGIL_ICON_TO") {
-                let png = vigil_ui::png::encode(size, size, &icon);
+                let from_the_bottom: Vec<u8> = icon.chunks_exact(size * 4).rev().flatten().copied().collect();
+                let png = vigil_ui::png::encode(size, size, &from_the_bottom);
                 std::fs::write(std::path::Path::new(&folder).join(format!("icon-{size}.png")), png).unwrap();
             }
         }

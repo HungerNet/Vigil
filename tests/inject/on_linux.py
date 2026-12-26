@@ -107,17 +107,19 @@ class Test:
         self.data = self.home / ".local/share/Vigil"
         source = work / "games/net/minecraft/client/main/Main.java"
         source.parent.mkdir(parents=True)
-        source.write_text("package net.minecraft.client.main; public class Main { public static void main(String[] a) throws Exception { System.in.read(); } }")
+        source.write_text("""package net.minecraft.client.main; public class Main { public static void main(String[] a) throws Exception {
+            for (int c = System.in.read(); c >= 0; c = System.in.read()) if (c == 'g') { Thread t = new Thread(() -> { try { Thread.sleep(Long.MAX_VALUE); }
+            catch (InterruptedException e) { } }, "Render thread"); t.setDaemon(true); t.start(); } } }""")
         subprocess.run([str(Path(java).with_name("javac")), "-d", str(work / "games"), str(source)], check=True)
 
     def game(self, version: str = "26.4.1") -> subprocess.Popen:
-        p = subprocess.Popen([self.java, "-Xmx128m", "-cp", str(self.work / "games"), "net.minecraft.client.main.Main", "--version", version],
+        p = subprocess.Popen([self.java, "-Xmx128m", f"-Duser.home={self.home}", "-cp", str(self.work / "games"), "net.minecraft.client.main.Main", "--version", version],
                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.games.append(p)
         return p
 
     def end(self, game: subprocess.Popen) -> None:
-        game.communicate(b"\n", timeout=30)
+        game.communicate(b"", timeout=30)
 
     def picture(self, name: str) -> None:
         self.pictures += 1
@@ -202,7 +204,9 @@ class Test:
         loaded = lambda: "libVigil-start" in Path(f"/proc/{game.pid}/maps").read_text(errors="replace")
         check(bool(until(loaded)), "Vigil is in the game")
         # The program has none of Minecraft's classes: Vigil gives up, and says why.
-        check(bool(until(lambda: desktop.notes, 150)), "its failure is told")
+        game.stdin.write(b"g")
+        game.stdin.flush()
+        check(bool(until(lambda: desktop.notes, 120)), f"its failure is told ({desktop.notes})")
         print("        ", desktop.notes, desktop.tip(), flush=True)
         subprocess.Popen([str(self.installed)])
         until(self.windows)
