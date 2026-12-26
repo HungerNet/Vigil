@@ -1,0 +1,45 @@
+D:\a\_temp/mesa.7z: OK
+
+7-Zip 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+
+Scanning the drive for archives:
+1 file, 66302820 bytes (64 MiB)
+
+Extracting archive: D:\a\_temp\mesa.7z
+--
+Path = D:\a\_temp\mesa.7z
+Type = 7z
+Physical Size = 66302820
+Headers Size = 1142
+Method = LZMA2:28 LZMA:20 BCJ2
+Solid = +
+Blocks = 2
+
+Everything is Ok
+
+Files: 29
+Size:       325187253
+Compressed: 66302820
+total 317566
+drwxr-xr-x 1 runneradmin 197121         0 Dec 26 16:06 .
+drwxr-xr-x 1 runneradmin 197121         0 Dec 26 16:06 ..
+-rwxr-xr-x 1 runneradmin 197121 123920384 Dec 15 17:20 clon12compiler.dll
+-rwxr-xr-x 1 runneradmin 197121   2070824 Dec 13 14:58 dxil.dll
+-rw-r--r-- 1 runneradmin 197121       173 Dec 15 17:24 dzn_icd.x86_64.json
+-rwxr-xr-x 1 runneradmin 197121    283648 Dec 15 17:24 libEGL.dll
+-rwxr-xr-x 1 runneradmin 197121    119808 Dec 15 17:24 libGLESv1_CM.dll
+-rwxr-xr-x 1 runneradmin 197121    142848 Dec 15 17:24 libGLESv2.dll
+-rwxr-xr-x 1 runneradmin 197121  61729280 Dec 15 17:22 libgallium_wgl.dll
+-rw-r--r-- 1 runneradmin 197121       173 Dec 15 17:24 lvp_icd.x86_64.json
+-rwxr-xr-x 1 runneradmin 197121  11064320 Dec 15 17:24 msav1enchmft.dll
+-rwxr-xr-x 1 runneradmin 197121  11086848 Dec 15 17:24 msh264enchmft.dll
+-rwxr-xr-x 1 runneradmin 197121  11080192 Dec 15 17:24 msh265enchmft.dll
+-rwxr-xr-x 1 runneradmin 197121   4282368 Dec 15 12:53 openclon12.dll
+-rwxr-xr-x 1 runneradmin 197121    139264 Dec 15 17:24 opengl32.dll
+-rwxr-xr-x 1 runneradmin 197121  10138112 Dec 15 17:24 spirv2dxil.exe
+-rwxr-xr-x 1 runneradmin 197121  10107904 Dec 15 17:24 spirv_to_dxil.dll
+-rwxr-xr-x 1 runneradmin 197121    386048 Dec 15 14:34 va.dll
+-rwxr-xr-x 1 runneradmin 197121    107520 Dec 15 14:34 va_win32.dll
+-rwxr-xr-x 1 runneradmin 197121  10947584 Dec 15 17:24 vaon12_drv_video.dll
+-rwxr-xr-x 1 runneradmin 197121  11585536 Dec 15 17:24 vulkan_dzn.dll
+-rwxr-xr-x 1 runneradmin 197121  55954944 Dec 15 17:24 vulkan_lvp.dll
