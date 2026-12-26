@@ -89,10 +89,10 @@ how evenly it happens.
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
 | Shields | Shield Drain (**since 1.0-dev.55**, part of AutoMace, in beta) | the axe and the mace follow each other within a tick or two, and the item from before is back at once | Medium |
 | | ShieldBreaker (**since 1.0-dev.55**, in beta) | the axe is in the hand for one to three ticks when it takes a shield down, every time | Medium: a hand manages it now and then, not in a row |
-| | AutoShield | the shield is up right before each hit, and only then | Medium |
-| Elytra | Elytra swap | chestplate and elytra changed in one tick, again and again | Medium |
+| | AutoShield (**waits for recordings**) | the shield is up right before each hit, and only then. A hit on a shield hurts nobody, so it has to be known some other way | Medium |
+| Elytra | Elytra swap (**waits for recordings**: there is none yet in which somebody changes them) | the item is in the hand for the same single tick at every change. The change itself takes one tick for everybody, with a click of the right button | Medium |
 | Aim | TriggerBot (**since 1.0-dev.63**, in beta) | the pause between two hits is the same to the tick, every time (Vape v4: 46 of 46; players: at most 5 of 12). How soon it hits after the opponent is under the crosshair cannot be told from a hand | Medium: only blatant settings show it |
-| | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
+| | AimAssist (**measured on 2026-12-26, left out**) | turns that follow the opponent too smoothly. A good hand follows as closely, and others see a player turn only every second tick | **High** |
 | Pearl | AutoPearlCatch (**since 1.0-dev.63**, in beta) | the pearl, or the wind charge that catches it, is in the hand for a single tick, every time (Vape v4's PearlCatch: at 51 of 51; by hand 3 ticks or more) | Medium: a legitimate technique, but no hand is that fast in a row |
 | Spear | LungeSwap (**since 1.0-dev.55** in AutoMace, a check of its own since 1.0-dev.63, in beta) | the spear is in the hand for equally long, to the tick, every time | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
 
@@ -130,7 +130,7 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 | AutoBlock, the block raised just in time (**since 1.0-dev.55**, part of AutoBlock) | the sword goes up right before the hit arrives, and down after it, every time. Since 1.0-dev.56 also: it is up for exactly as long, block after block | Medium |
 | SafeWalk (**since 1.0-dev.55**) | walks to the very edge and stops there without sneaking, again and again | Medium |
 | Backtrack (**since 1.0-dev.55**, part of FakeLag) | hits on where the opponent was, more often than the connection explains | **High**: below a quarter of a second it looks like any other connection, and stays unnoticed |
-| AimAssist | as above | **High**. Evidence only |
+| AimAssist | as above, left out | **High** |
 
 ### What stays unnoticed on purpose
 
