@@ -855,9 +855,9 @@ fn in_their_names(names: &Names, bytes: &[u8]) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
     use crate::game::bytecode::{
-        VIGIL_CHAT_SCREEN, VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_INPUT_SCREEN, VIGIL_MENU_SCREEN,
-        VIGIL_MODERN_SCREEN, VIGIL_NOTES, VIGIL_OLD_CHAT_SCREEN, VIGIL_OLD_INPUT_SCREEN, VIGIL_OLD_SHOP_SCREEN,
-        VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHOP_SCREEN, VIGIL_SHUTDOWN, VIGIL_TOASTS,
+        VIGIL_CHAT_SCREEN, VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_INPUT_SCREEN, VIGIL_MENU_OVER_SCREEN,
+        VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_NOTES, VIGIL_OLD_CHAT_SCREEN, VIGIL_OLD_INPUT_SCREEN,
+        VIGIL_OLD_SHOP_SCREEN, VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHOP_SCREEN, VIGIL_SHUTDOWN, VIGIL_TOASTS,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeSet;
@@ -1177,7 +1177,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (294, 294));
+        assert_eq!((count(&vanilla), count(&fabric)), (295, 295));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1222,7 +1222,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [297, 296, 301, 302, 302]);
+        assert_eq!(each.collect::<Vec<_>>(), [298, 297, 302, 303, 303]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
@@ -1377,7 +1377,8 @@ mod tests {
         "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString", "values",
         // authlib's GameProfile
         "getId", "getProperties",
-        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilShopScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
+        "VigilClientPump", "VigilHitboxInstaller", "VigilMenuOverScreen",
+        "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilShopScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
         "VigilNotes", "VigilOldInputScreen", "VigilOldChatScreen", "VigilOldShopScreen", "nativeDraw",
         "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeChat", "nativeClientPump", "nativeInput", "nativeInstallRenderGlobal", "nativeShop", "nativeShutdown",
     ];
@@ -1463,12 +1464,19 @@ mod tests {
         has(&classes, &["bfr", "VigilHitboxInstaller", "java/lang/Runnable"]);
         has(&methods, &["copyRenderGlobalFields (Lbfr;Lbfr;)V", "run ()V"]);
 
-        let (classes, uses, methods) = parts(&in_their_names(&vanilla, VIGIL_MENU_SCREEN).unwrap());
-        assert_eq!(classes, ["VigilMenuScreen", "axu", "ave", "java/lang/RuntimeException"].map(String::from).into());
+        let (classes, uses, _) = parts(&in_their_names(&vanilla, VIGIL_MENU_SCREEN).unwrap());
+        assert_eq!(classes, ["VigilMenuScreen", "axu"].map(String::from).into());
+        assert_eq!(uses, ["axu.<init> ()V".to_owned()].into());
+
+        let (classes, uses, methods) = parts(&in_their_names(&vanilla, VIGIL_MENU_OVER_SCREEN).unwrap());
+        assert_eq!(
+            classes,
+            ["VigilMenuOverScreen", "axu", "ave", "java/lang/RuntimeException"].map(String::from).into()
+        );
         has(&uses, &["axu.<init> ()V", "axu.a (IIF)V", "axu.a (Lave;II)V"]);
         has(&methods, &["a (IIF)V", "a (Lave;II)V"]);
         assert!(uses.iter().chain(&methods).all(|t| !t.contains("net/minecraft")), "{uses:?} {methods:?}");
-        let (_, _, methods) = parts(&in_their_names(&forge, VIGIL_MENU_SCREEN).unwrap());
+        let (_, _, methods) = parts(&in_their_names(&forge, VIGIL_MENU_OVER_SCREEN).unwrap());
         has(&methods, &["func_73863_a (IIF)V", "func_146280_a (Lnet/minecraft/client/Minecraft;II)V"]);
 
         // Where Vigil has no hook: each of them overrides methods, some of a class further up.
@@ -1568,9 +1576,12 @@ mod tests {
         }
 
         // Nothing of the game in them, or already in its names.
-        for (names, class) in
-            [(&vanilla, VIGIL_CLIENT_PUMP), (&vanilla, VIGIL_SHUTDOWN), (&forge, VIGIL_HITBOX_INSTALLER)]
-        {
+        for (names, class) in [
+            (&forge, VIGIL_MENU_SCREEN),
+            (&vanilla, VIGIL_CLIENT_PUMP),
+            (&vanilla, VIGIL_SHUTDOWN),
+            (&forge, VIGIL_HITBOX_INSTALLER),
+        ] {
             assert!(in_their_names(names, class).is_none());
         }
         // Damaged ones are left to Java.

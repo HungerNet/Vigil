@@ -10,11 +10,11 @@ public class VigilModernScreen extends Screen {
     }
 
     // The game would blur and darken the world behind it; Vigil's menu draws its own background. Without a world there is nothing behind it (the
-    // main menu is not drawn any more): then the game draws what is behind all of its menus.
+    // main menu is not drawn any more): then the game draws the panorama of its main menu, on which that background goes as on a world.
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (Minecraft.getInstance().level == null) {
-            super.renderBackground(graphics, mouseX, mouseY, partialTick);
+            renderPanorama(graphics, partialTick);
         }
     }
 
@@ -22,7 +22,7 @@ public class VigilModernScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphics graphics) {
         if (Minecraft.getInstance().level == null) {
-            super.extractBackground(graphics);
+            extractPanorama(graphics);
         }
     }
 }

@@ -19,7 +19,7 @@ public final class VigilOldInputScreen extends GuiScreen {
     private static final int CTRL = 2;
     private static final int COMMAND = 8;
 
-    // As VigilMenuScreen has it.
+    // As VigilMenuOverScreen has it.
     private GuiScreen behind = Minecraft.getMinecraft().currentScreen;
     private boolean open;
 

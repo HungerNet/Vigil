@@ -17,6 +17,7 @@ net/minecraft/client/gui/components/ChatComponent
 net/minecraft/client/gui/screens/Screen
   = render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractRenderState
   = renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractBackground
+  = renderPanorama (Lnet/minecraft/client/gui/GuiGraphics;F)V extractPanorama
 net/minecraft/client/multiplayer/MultiPlayerGameMode
   = handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V handleContainerInput
 net/minecraft/world/entity/LivingEntity
@@ -151,6 +152,8 @@ net/minecraft/commands/CommandBox
 net/minecraft/client/gui/screens/Screen
   - render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
   - renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
+  - renderPanorama (Lnet/minecraft/client/gui/GuiGraphics;F)V
   + extractBackground (Lnet/minecraft/client/gui/GuiGraphics;)V
+  + extractPanorama (Lnet/minecraft/client/gui/GuiGraphics;)V
 
 version 26.4.1

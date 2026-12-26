@@ -25,14 +25,14 @@ public final class VigilInputScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (Minecraft.getInstance().level == null) {
-            super.renderBackground(graphics, mouseX, mouseY, partialTick);
+            renderPanorama(graphics, partialTick);
         }
     }
 
     @Override
     public void extractBackground(GuiGraphics graphics) {
         if (Minecraft.getInstance().level == null) {
-            super.extractBackground(graphics);
+            extractPanorama(graphics);
         }
     }
 

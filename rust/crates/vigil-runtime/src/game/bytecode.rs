@@ -8,6 +8,8 @@ macro_rules! class_bytes {
 }
 
 pub static VIGIL_MENU_SCREEN: &[u8] = class_bytes!("VigilMenuScreen.class");
+/// The same over another screen, which it draws again without a world.
+pub static VIGIL_MENU_OVER_SCREEN: &[u8] = class_bytes!("VigilMenuOverScreen.class");
 /// The menu's screen in 1.21.11.
 pub static VIGIL_MODERN_SCREEN: &[u8] = class_bytes!("VigilModernScreen.class");
 /// The same where the game gives Vigil its input (`modern/input.rs`).
@@ -38,6 +40,7 @@ mod tests {
     fn classes_are_java_8() {
         for bytes in [
             VIGIL_MENU_SCREEN,
+            VIGIL_MENU_OVER_SCREEN,
             VIGIL_MODERN_SCREEN,
             VIGIL_INPUT_SCREEN,
             VIGIL_CHAT_SCREEN,

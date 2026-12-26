@@ -7,16 +7,18 @@ from pathlib import Path
 
 def rows(path: Path) -> tuple[int, list[bytes]]:
     """How many bytes a pixel has, and the lines of a PNG."""
-    data, at, packed = path.read_bytes(), 8, b""
+    data, at, packed, palette = path.read_bytes(), 8, b"", b""
     width = height = each = 0
     while at < len(data):
         size, kind = struct.unpack(">I4s", data[at:at + 8])
         part = data[at + 8:at + 8 + size]
         if kind == b"IHDR":
             width, height, depth, colours, _, _, woven = struct.unpack(">IIBBBBB", part)
-            if depth not in (8, 16) or colours not in (0, 2, 4, 6) or woven:
+            if depth not in (8, 16) or woven:
                 raise ValueError(f"{path.name}: {depth} bits, colours {colours}")
-            each = {0: 1, 2: 3, 4: 2, 6: 4}[colours] * depth // 8
+            each = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[colours] * depth // 8
+        elif kind == b"PLTE":
+            palette = part
         elif kind == b"IDAT":
             packed += part
         at += size + 12
@@ -34,6 +36,8 @@ def rows(path: Path) -> tuple[int, list[bytes]]:
             now[x] = now[x] + add & 255
         out.append(bytes(now))
         above = now
+    if palette and each == 1:
+        return 3, [b"".join(palette[3 * i:3 * i + 3] for i in line) for line in out]
     return each, out
 
 

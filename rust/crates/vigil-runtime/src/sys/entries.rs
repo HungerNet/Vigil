@@ -239,7 +239,7 @@ pub fn screen_for_a_mod_list(env: usize, before: usize) -> usize {
         let screen = failure::contain(e::INPUT, Obj::NULL, || {
             // (Vigil itself may be the one who shows the mod list again, which then asks whether there is a screen.)
             runtime::with_runtime(|rt| rt.screen_for_a_mod_list(&jni, Obj(before)))
-                .unwrap_or_else(|| if menu_host_ready() { new_blank_screen(&jni) } else { Obj::NULL })
+                .unwrap_or_else(|| if menu_host_ready() { new_blank_screen(&jni, true) } else { Obj::NULL })
         });
         failure::release_after_stop(&jni);
         screen.0

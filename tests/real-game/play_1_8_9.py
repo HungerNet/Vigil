@@ -44,6 +44,7 @@ FABRICS = "https://meta.legacyfabric.net/v2/versions/loader/1.8.9"
 MENU_KEY = 0x78  # F9
 # In the menu, in a window of 960 x 540: the card that opens Status, and two buttons there.
 STATUS, RECORD, COPY = (112, 474), (647, 242), (790, 242)
+BACK = (480, 316)  # "Back to server list", when the server has ended the connection
 HELMET = "310"  # What everybody wears (server_1_8_9.py): of diamond.
 ONLINE = "VIGIL_COMPATIBILITY_DOWNLOAD"  # with this variable Vigil fetches compatibility.json from GitHub, as it does for a player
 # As Mojang calls this system, and what the files of LWJGL's libraries end with.
@@ -492,8 +493,8 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     t.check("missing" not in "".join(x for x in log.splitlines() if "class " in x or "method " in x or "field " in x), "nothing that Vigil looks for is missing")
     windows.key(window, MENU_KEY)
     time.sleep(2)
-    shown = [x for x in t.log("runtime.log").splitlines() if "menu render state changed" in x]
-    t.check(bool(shown) and "visible" in shown[-1], "the menu is open when the window is closed")
+    states = [x for x in t.log("runtime.log").splitlines() if "menu render state changed" in x]
+    t.check(bool(states) and "visible" in states[-1], "the menu is open when the window is closed")
     windows.click(window, *STATUS)
     time.sleep(1)
     windows.click(window, *RECORD)
@@ -502,17 +503,20 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
     time.sleep(8)
     windows.picture(window, t.work / "copy.png")
     copied(t)
-    # Without a world there is only what Vigil draws again: the screen that was open.
+    # Without a world there is only what Vigil draws again: the screen that was open, here the list of servers.
     windows.key(window, 0x1B)
     time.sleep(1)
     server.leave()
     time.sleep(3)
+    windows.click(window, *BACK)
+    time.sleep(3)
     windows.picture(window, t.work / "no-world.png")
+    before = shown()
     windows.key(window, MENU_KEY)
     time.sleep(3)
     windows.picture(window, t.work / "menu-no-world.png")
     bright = look.beside_the_menu(t.work / "menu-no-world.png")
-    t.check(bright > 12, f"without a world, what is behind the menu is not black ({bright})")
+    t.check(shown() == before + 1 and bright > 12, f"without a world the menu opens over the list of servers, and what is behind the menu is not black ({bright})")
     closes(t, args, game, window)
     t.check("Vigil stopped" in t.log("vigil.log"), "Vigil stops with the game")
 

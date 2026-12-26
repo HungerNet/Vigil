@@ -11,7 +11,8 @@ description: |
   - Your own hits are judged correctly on servers that do not tell your ping
 
   **The menu outside of a world**
-  - Behind Vigil's menu there is the game's blurred background now, not black (in 1.8.9 the menu that you came from)
+  - Behind Vigil's menu there is the blurred background of the game's main menu now, not black (in 1.8.9 the menu that you came from)
+  - Vigil's button in the list of mods works at once, also before the menu was opened with its key
 
   **Still open**
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only

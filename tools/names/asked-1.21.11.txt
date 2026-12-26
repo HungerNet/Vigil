@@ -305,6 +305,7 @@ net/minecraft/client/gui/screens/Screen
   <init> (Lnet/minecraft/network/chat/Component;)V
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
   renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V
+  renderPanorama (Lnet/minecraft/client/gui/GuiGraphics;F)V
   isPauseScreen ()Z
   removed ()V
 

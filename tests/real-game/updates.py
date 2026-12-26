@@ -125,6 +125,15 @@ def main() -> int:
     check(listed.startswith(f"{version} | "), f"the list of mods names it ({listed[:60]}…)")
     check(said("next") == f"{version} 1", "while it runs its start is counted")
     # (No world was open yet: play.py cannot see this.)
+    if "forge" in launch["loader"]:
+        # (Nobody has opened it by its key yet.)
+        c.order("configuration")
+        time.sleep(3)
+        opened = c.ask("screen", "screen")
+        play.windows.picture(c.window(), work / "configuration.png")
+        check("Vigil" in opened, f"the list of mods opens its menu ({opened})")
+        play.windows.key(c.window(), 0x1B)
+        time.sleep(1)
     shown = work / "menu.png"
     play.windows.key(c.window(), play.MENU_KEY)
     time.sleep(3)
