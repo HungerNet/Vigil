@@ -186,14 +186,29 @@ final class Newer {
         return all.toByteArray();
     }
 
-    /** In the order of releases, as vigil-formats' version.rs has it: 1.0-dev.9, 1.0-dev.36, 1.0, 1.0.1. */
+    private static final String[] BEFORE = {"dev", "alpha", "beta", "rc"};
+
+    /** In the order of releases, as vigil-formats' version.rs has it: 1.0-dev.9, 1.0-dev.36, 1.0-alpha.1, 1.0, 1.0.1. */
     static int order(String a, String b) {
         String[] one = a.split("-", 2), two = b.split("-", 2);
         int main = compare(numbers(one[0], true), numbers(two[0], true));
         if (main != 0 || one.length != two.length) {
             return main != 0 ? main : two.length - one.length;
         }
-        return one.length < 2 ? 0 : compare(numbers(one[1], false), numbers(two[1], false));
+        if (one.length < 2) {
+            return 0;
+        }
+        int kind = kind(one[1]) - kind(two[1]);
+        return kind != 0 ? kind : compare(numbers(one[1], false), numbers(two[1], false));
+    }
+
+    private static int kind(String before) {
+        for (int i = 0; i < BEFORE.length; i++) {
+            if (before.startsWith(BEFORE[i])) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     private static List<Long> numbers(String text, boolean withoutLastZeros) {

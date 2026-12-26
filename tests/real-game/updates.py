@@ -53,9 +53,6 @@ def main() -> int:
     sign_update.new_key(key)
     real, test = sign_update.mods_key().encode(), sign_update.public_key(key).encode()
     version, library = make_mod.vigils_version(), args.dll.read_bytes()
-    # The same library, for a Minecraft of another number.
-    here = launch["version"].encode()
-    strange = library.replace(here, here[:-1] + (b"8" if here[-1:] != b"8" else b"7"))
     wrong: list[str] = []
 
     def check(right: bool, what: str) -> None:
@@ -89,7 +86,8 @@ def main() -> int:
     def game(starts: str, runs: bool = True) -> tuple[play.Client, str]:
         """A game with the mod's own file. Vigil's folder is the same for all of them."""
         home = work / f"game{next(turns)}"
-        c = play.Client(1, launch, launch["runtime"], classes, home, {}, own, {"VIGIL_DATA_DIR": str(data)})
+        c = play.Client(1, launch, launch["runtime"], classes, home, {}, own,
+                        {"VIGIL_DATA_DIR": str(data), **({} if runs else {"VIGIL_UNKNOWN_MINECRAFT": "1"})})
         c.wait_for("ready", 240)
         sign = "Vigil ready" if runs else "the list of mods"
         end = time.monotonic() + 90
@@ -130,14 +128,13 @@ def main() -> int:
     check(said("good") == f"{EARLIER} 1" and said("next") == f"{version} 2", "after both the last good version is used")
     closes(c, "stop")
 
-    put("next", strange, version)
+    put("next", library, version)
     c, listed = game(version, runs=False)
     check(f"does not know Minecraft {launch['version']} yet" in listed, f"in a Minecraft it does not know, the list of mods says so ({listed})")
     check(said("next") is None, "which says nothing against the version")
     time.sleep(2)
     check(c.process.poll() is None and "listed" in c.ask("listed", "listed"), "the game goes on")
     closes(c, "stop")
-    put("next", library, version)
     c, listed = game(version)
     closes(c, "stop")
     check(said("next") is None, "and it starts again where it is known")
