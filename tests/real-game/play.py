@@ -154,6 +154,7 @@ class Play:
     def __init__(self, work: Path, version: str) -> None:
         self.work = work
         self.version = version
+        self.short = False  # without the cheats
         self.problems: list[str] = []
         self.read = 0
 
@@ -850,7 +851,8 @@ class Play:
         lines = [x for m in matches for x in m[1:]]
         items = {i for x in lines for p in x.get("pl", []) for i in p.get("x", []) if i}
         about = {t[0] for x in lines for t in x.get("th", [])}
-        self.check({"iron_sword", "mace", "shield"} <= items and "end_crystal" in about,
+        wanted, near = ({"iron_sword"}, set()) if self.short else ({"iron_sword", "mace", "shield"}, {"end_crystal"})
+        self.check(wanted <= items and near <= about,
                    f"it holds what everybody had and what was about ({len(items)} items, {', '.join(sorted(about)) or 'nothing'})")
         crashed = [p for c in (self.one, self.two) for p in [*c.home.glob("hs_err*"), *c.home.glob("crash-reports/*")]]
         self.check(not crashed, "no crash reports" if not crashed else f"crash reports: {crashed}")
@@ -913,7 +915,7 @@ def main() -> int:
     work.mkdir(parents=True)
     mark.touch()
     subprocess.run([args.javac, "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
-    settings = {"general.anyServer": True, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
+    settings = {"general.anyServer": True, "ui.menuKey": MENU_KEY, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "data.recordMatches": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
@@ -924,8 +926,6 @@ def main() -> int:
         extra["MALLOC_ARENA_MAX"] = "1"  # Linux: all of it in one place, where it can be counted
     if args.game_input:
         extra["VIGIL_INPUT_FROM_GAME"] = "1"
-    if args.game_input or sys.platform != "win32":
-        settings["ui.menuKey"] = MENU_KEY
     if args.waits:
         settings["mod.waitsForKey"] = True
     clients: list[Client] = []
@@ -982,6 +982,7 @@ def main() -> int:
         if args.long:
             play.long(args.long, Path(shutil.which(args.javac) or args.javac).with_name("jcmd" + Path(args.javac).suffix))
         else:
+            play.short = bool(args.only)
             play.honest(args.only)
             play.connections(args.only)
             if not args.only:
