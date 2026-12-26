@@ -1,0 +1,424 @@
+2026-12-26T16:07:44.224416817Z main WARN Advanced terminal features are not available in this environment
+[16:07:44] [main/INFO] [ne.ne.fm.st.Entrypoint/]: JVM Uptime at startup: 116ms
+[16:07:44] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Starting FancyModLoader version 10.0.36 (CLIENT in PROD)
+[16:07:44] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Game directory: /home/runner/work/_temp/work/game3/1
+[16:07:44] [main/INFO] [ne.ne.fm.lo.EarlyServiceDiscovery/]: Found 2 early service jars (out of 88) in 29ms
+[16:07:44] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Loading FML Early Services:
+[16:07:44] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - /home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/fancymodloader/loader/10.0.36/loader-10.0.36.jar
+[16:07:44] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - /home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/fancymodloader/earlydisplay/10.0.36/earlydisplay-10.0.36.jar
+[16:07:44] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: Loading ImmediateWindowProvider fmlearlywindow
+[16:07:44] [ForkJoinPool.commonPool-worker-3/INFO] [ne.ne.fm.lo.mo.lo.GameLocator/]: Marking obfuscated client jar as claimed to prevent loading: /home/runner/work/_temp/mc/1.21.11/client.jar
+[16:07:44] [ForkJoinPool.commonPool-worker-3/INFO] [ne.ne.fm.lo.mo.lo.GameLocator/]: Failed to find common Minecraft classes and resources on the classpath. Assuming we're launching production.
+[16:07:44] [fml-loadingscreen/INFO] [ne.ne.fm.ea.re.LoadingScreenRenderer/]: GL info: llvmpipe (LLVM 22.1.2, 256 bits) GL version 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1, Mesa
+[16:07:44] [ForkJoinPool.commonPool-worker-3/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[16:07:44] [ForkJoinPool.commonPool-worker-3/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Minecraft 1.21.11 (minecraft)
+		NeoForge 21.11.48 (neoforge)
+		Vigil 1.0-dev.1 (vigil)
+[16:07:45] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/fabricmc/sponge-mixin/0.16.5+mixin.0.8.7/sponge-mixin-0.16.5+mixin.0.8.7.jar Service=FML Env=CLIENT
+[16:07:45] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Loading FML Plugins:
+[16:07:45] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - ~libraries/net/neoforged/neoforge/21.11.48/neoforge-21.11.48-universal.jar > net.neoforged.neoforge-coremods-21.11.48.jar
+[16:07:45] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Building game content classloader:
+ - minecraft (jar(~libraries/net/neoforged/minecraft-client-patched/21.11.48/minecraft-client-patched-21.11.48.jar))
+ - mixinextras.neoforge (jar(~libraries/net/neoforged/neoforge/21.11.48/neoforge-21.11.48-universal.jar > mixinextras-neoforge-0.5.3.jar))
+ - neoforge (jar(~libraries/net/neoforged/neoforge/21.11.48/neoforge-21.11.48-universal.jar))
+ - net.neoforged.fml.generated (empty(VirtualJar/net.neoforged.fml.generated))
+ - vigil (jar(mods/Vigil-Mod-1.0-dev.1.jar))
+[16:07:45] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Built game content classloader in 26ms
+[16:07:46] [Datafixer Bootstrap/INFO] [mojang/DataFixerBuilder]: 290 Datafixer optimizations took 427 milliseconds
+[16:07:46] [pool-6-thread-1/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.3).
+[16:07:51] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.11.48, for MC 1.21.11
+[Vigil] starting version 1.0-dev.2, which was fetched
+[16:07:51] [Render thread/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=http://127.0.0.1:9, servicesHost=http://127.0.0.1:9, profilesHost=http://127.0.0.1:9, name=properties]
+[16:07:51] [Render thread/INFO] [minecraft/Minecraft]: Setting user: Dev1
+[16:07:51] [Download-2/ERROR] [minecraft/Minecraft]: Failed to fetch user properties
+com.mojang.authlib.exceptions.AuthenticationUnavailableException: null
+	at com.mojang.authlib.exceptions.MinecraftClientException.toAuthenticationException(MinecraftClientException.java:29) ~[authlib-7.0.61.jar:?] {}
+	at com.mojang.authlib.yggdrasil.YggdrasilUserApiService.fetchProperties(YggdrasilUserApiService.java:154) ~[authlib-7.0.61.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.lambda$new$1(Minecraft.java:429) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?] {}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+[16:07:51] [Yggdrasil Key Fetcher/ERROR] [mojang/YggdrasilServicesKeyInfo]: Failed to request yggdrasil public key
+com.mojang.authlib.exceptions.MinecraftClientException: Failed to read from http://127.0.0.1:9/publickeys due to Connection refused (connect failed)
+	at com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:111) ~[authlib-7.0.61.jar:?] {}
+	at com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:56) ~[authlib-7.0.61.jar:?] {}
+	at com.mojang.authlib.yggdrasil.YggdrasilServicesKeyInfo.fetch(YggdrasilServicesKeyInfo.java:114) ~[authlib-7.0.61.jar:?] {}
+	at com.mojang.authlib.yggdrasil.YggdrasilServicesKeyInfo$1.run(YggdrasilServicesKeyInfo.java:89) ~[authlib-7.0.61.jar:?] {}
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572) ~[?:?] {}
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317) ~[?:?] {}
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:304) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?] {}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+Caused by: java.net.ConnectException: Connection refused (connect failed)
+	at java.base/sun.nio.ch.Net.pollConnect(Native Method) ~[?:?] {}
+	at java.base/sun.nio.ch.Net.pollConnectNow(Net.java:694) ~[?:?] {}
+	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(NioSocketImpl.java:542) ~[?:?] {}
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:592) ~[?:?] {}
+	at java.base/java.net.Socket.connect(Socket.java:751) ~[?:?] {}
+	at java.base/sun.net.NetworkClient.doConnect(NetworkClient.java:178) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:539) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:644) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.<init>(HttpClient.java:290) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.New(HttpClient.java:394) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.New(HttpClient.java:416) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getNewHttpClient(HttpURLConnection.java:1327) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect0(HttpURLConnection.java:1305) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect(HttpURLConnection.java:1146) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.connect(HttpURLConnection.java:1075) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream0(HttpURLConnection.java:1707) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream(HttpURLConnection.java:1632) ~[?:?] {}
+	at java.base/java.net.HttpURLConnection.getResponseCode(HttpURLConnection.java:531) ~[?:?] {}
+	at com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:82) ~[authlib-7.0.61.jar:?] {}
+	... 9 more
+[16:07:51] [Download-1/WARN] [mojang/YggdrasilMinecraftSessionService]: Couldn't look up profile properties for 00000000-0000-3000-8000-000000000001
+com.mojang.authlib.exceptions.MinecraftClientException: Failed to read from http://127.0.0.1:9/session/minecraft/profile/00000000000030008000000000000001?unsigned=false due to Connection refused (connect failed)
+	at com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:111) ~[authlib-7.0.61.jar:?] {}
+	at com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:56) ~[authlib-7.0.61.jar:?] {}
+	at com.mojang.authlib.yggdrasil.YggdrasilMinecraftSessionService.fetchProfileUncached(YggdrasilMinecraftSessionService.java:197) ~[authlib-7.0.61.jar:?] {}
+	at com.mojang.authlib.yggdrasil.YggdrasilMinecraftSessionService.fetchProfile(YggdrasilMinecraftSessionService.java:167) ~[authlib-7.0.61.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.lambda$new$0(Minecraft.java:425) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?] {}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+Caused by: java.net.ConnectException: Connection refused (connect failed)
+	at java.base/sun.nio.ch.Net.pollConnect(Native Method) ~[?:?] {}
+	at java.base/sun.nio.ch.Net.pollConnectNow(Net.java:694) ~[?:?] {}
+	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(NioSocketImpl.java:542) ~[?:?] {}
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:592) ~[?:?] {}
+	at java.base/java.net.Socket.connect(Socket.java:751) ~[?:?] {}
+	at java.base/sun.net.NetworkClient.doConnect(NetworkClient.java:178) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:539) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:644) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.<init>(HttpClient.java:290) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.New(HttpClient.java:394) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.New(HttpClient.java:416) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getNewHttpClient(HttpURLConnection.java:1327) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect0(HttpURLConnection.java:1305) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect(HttpURLConnection.java:1146) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.connect(HttpURLConnection.java:1075) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream0(HttpURLConnection.java:1707) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream(HttpURLConnection.java:1632) ~[?:?] {}
+	at java.base/java.net.HttpURLConnection.getResponseCode(HttpURLConnection.java:531) ~[?:?] {}
+	at com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:82) ~[authlib-7.0.61.jar:?] {}
+	... 8 more
+[16:07:51] [Render thread/INFO] [minecraft/Minecraft]: Backend library: LWJGL version 3.3.3+5
+[16:07:51] [Render thread/INFO] [minecraft/Minecraft]: Using optional rendering extensions: GL_ARB_buffer_storage, GL_KHR_debug, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+[16:07:52] [Render thread/ERROR] [mojang/Narrator]: Error while loading the narrator
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+	at com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:81) ~[text2speech-1.18.11.jar:?] {}
+	at com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.18.11.jar:?] {}
+	at com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.18.11.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.GameNarrator.<init>(GameNarrator.java:22) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.<init>(Minecraft.java:666) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.main.Main.main(Main.java:214) [minecraft-client-patched-21.11.48.jar:?] {}
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-10.0.36.jar:10.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+	at driver.Driver.main(Driver.java:670) [classes/:?] {}
+Caused by: java.lang.UnsatisfiedLinkError: Unable to load library 'flite':
+libflite.so: cannot open shared object file: No such file or directory
+libflite.so: cannot open shared object file: No such file or directory
+Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/_temp/work/classes:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/fancymodloader/earlydisplay/10.0.36/earlydisplay-10.0.36.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/fancymodloader/loader/10.0.36/loader-10.0.36.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/accesstransformers/11.0.2/accesstransformers-11.0.2.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm-commons/9.8/asm-commons-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/mergetool/2.0.0/mergetool-2.0.0-api.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm-util/9.8/asm-util-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm-analysis/9.8/asm-analysis-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm-tree/9.8/asm-tree-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/bus/8.0.5/bus-8.0.5.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm/9.8/asm-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/electronwill/night-config/toml/3.8.3/toml-3.8.3.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/electronwill/night-config/core/3.8.3/core-3.8.3.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/JarJarSelector/0.5.0/JarJarSelector-0.5.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/JarJarMetadata/0.5.0/JarJarMetadata-0.5.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/apache/maven/maven-artifact/3.9.9/maven-artifact-3.9.9.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/jodah/typetools/0.6.3/typetools-0.6.3.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/minecrell/terminalconsoleappender/1.3.0/terminalconsoleappender-1.3.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/fabricmc/sponge-mixin/0.16.5+mixin.0.8.7/sponge-mixin-0.16.5+mixin.0.8.7.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/accesstransformers/at-parser/11.0.2/at-parser-11.0.2.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/jline/jline-reader/3.20.0/jline-reader-3.20.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/jline/jline-terminal/3.20.0/jline-terminal-3.20.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/google/errorprone/error_prone_annotations/2.41.0/error_prone_annotations-2.41.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/google/j2objc/j2objc-annotations/3.1/j2objc-annotations-3.1.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/codehaus/plexus/plexus-utils/3.5.1/plexus-utils-3.5.1.jar:/home/runner/work/_temp/mc/1.21.11/libs/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/azure/azure-json/1.4.0/azure-json-1.4.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/github/oshi/oshi-core/6.9.0/oshi-core-6.9.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/google/guava/guava/33.5.0-jre/guava-33.5.0-jre.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/ibm/icu/icu4j/77.1/icu4j-77.1.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/microsoft/azure/msal4j/1.23.1/msal4j-1.23.1.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/authlib/7.0.61/authlib-7.0.61.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/datafixerupper/9.0.19/datafixerupper-9.0.19.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/jtracy/1.0.37/jtracy-1.0.37.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/jtracy/1.0.37/jtracy-1.0.37-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/logging/1.6.11/logging-1.6.11.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/text2speech/1.18.11/text2speech-1.18.11.jar:/home/runner/work/_temp/mc/1.21.11/libs/commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/commons-io/commons-io/2.20.0/commons-io-2.20.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-buffer/4.2.7.Final/netty-buffer-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-codec-base/4.2.7.Final/netty-codec-base-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-codec-compression/4.2.7.Final/netty-codec-compression-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-codec-http/4.2.7.Final/netty-codec-http-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-common/4.2.7.Final/netty-common-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-handler/4.2.7.Final/netty-handler-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-resolver/4.2.7.Final/netty-resolver-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport-classes-epoll/4.2.7.Final/netty-transport-classes-epoll-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport-classes-kqueue/4.2.7.Final/netty-transport-classes-kqueue-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final-linux-x86_64.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport-native-unix-common/4.2.7.Final/netty-transport-native-unix-common-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport/4.2.7.Final/netty-transport-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar:/home/runner/work/_temp/mc/1.21.11/libs/net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/commons/commons-lang3/3.19.0/commons-lang3-3.19.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/logging/log4j/log4j-api/2.25.2/log4j-api-2.25.2.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/logging/log4j/log4j-core/2.25.2/log4j-core-2.25.2.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/logging/log4j/log4j-slf4j2-impl/2.25.2/log4j-slf4j2-impl-2.25.2.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar:/home/runner/work/_temp/mc/1.21.11/client.jar)
+	at com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:325) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+	at com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+	at com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+	at com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:79) ~[text2speech-1.18.11.jar:?] {}
+	... 9 more
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at com.sun.jna.Native.open(Native Method) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:213) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:79) ~[text2speech-1.18.11.jar:?] {}
+		at com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.18.11.jar:?] {}
+		at com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.18.11.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.GameNarrator.<init>(GameNarrator.java:22) [minecraft-client-patched-21.11.48.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.<init>(Minecraft.java:666) [minecraft-client-patched-21.11.48.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.main.Main.main(Main.java:214) [minecraft-client-patched-21.11.48.jar:?] {}
+		at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-10.0.36.jar:10.0] {}
+		at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+		at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+		at driver.Driver.main(Driver.java:670) [classes/:?] {}
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at com.sun.jna.Native.open(Native Method) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:226) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:79) ~[text2speech-1.18.11.jar:?] {}
+		at com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.18.11.jar:?] {}
+		at com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.18.11.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.GameNarrator.<init>(GameNarrator.java:22) [minecraft-client-patched-21.11.48.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.<init>(Minecraft.java:666) [minecraft-client-patched-21.11.48.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.main.Main.main(Main.java:214) [minecraft-client-patched-21.11.48.jar:?] {}
+		at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-10.0.36.jar:10.0] {}
+		at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+		at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+		at driver.Driver.main(Driver.java:670) [classes/:?] {}
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/_temp/work/classes:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/fancymodloader/earlydisplay/10.0.36/earlydisplay-10.0.36.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/fancymodloader/loader/10.0.36/loader-10.0.36.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/accesstransformers/11.0.2/accesstransformers-11.0.2.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm-commons/9.8/asm-commons-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/mergetool/2.0.0/mergetool-2.0.0-api.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm-util/9.8/asm-util-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm-analysis/9.8/asm-analysis-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm-tree/9.8/asm-tree-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/bus/8.0.5/bus-8.0.5.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/ow2/asm/asm/9.8/asm-9.8.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/electronwill/night-config/toml/3.8.3/toml-3.8.3.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/electronwill/night-config/core/3.8.3/core-3.8.3.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/JarJarSelector/0.5.0/JarJarSelector-0.5.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/JarJarMetadata/0.5.0/JarJarMetadata-0.5.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/apache/maven/maven-artifact/3.9.9/maven-artifact-3.9.9.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/jodah/typetools/0.6.3/typetools-0.6.3.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/minecrell/terminalconsoleappender/1.3.0/terminalconsoleappender-1.3.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/fabricmc/sponge-mixin/0.16.5+mixin.0.8.7/sponge-mixin-0.16.5+mixin.0.8.7.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/neoforged/accesstransformers/at-parser/11.0.2/at-parser-11.0.2.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/jline/jline-reader/3.20.0/jline-reader-3.20.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/jline/jline-terminal/3.20.0/jline-terminal-3.20.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/google/errorprone/error_prone_annotations/2.41.0/error_prone_annotations-2.41.0.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/com/google/j2objc/j2objc-annotations/3.1/j2objc-annotations-3.1.jar:/home/runner/work/_temp/mc/1.21.11/neoforge/libraries/org/codehaus/plexus/plexus-utils/3.5.1/plexus-utils-3.5.1.jar:/home/runner/work/_temp/mc/1.21.11/libs/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/azure/azure-json/1.4.0/azure-json-1.4.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/github/oshi/oshi-core/6.9.0/oshi-core-6.9.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/google/guava/guava/33.5.0-jre/guava-33.5.0-jre.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/ibm/icu/icu4j/77.1/icu4j-77.1.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/microsoft/azure/msal4j/1.23.1/msal4j-1.23.1.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/authlib/7.0.61/authlib-7.0.61.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/datafixerupper/9.0.19/datafixerupper-9.0.19.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/jtracy/1.0.37/jtracy-1.0.37.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/jtracy/1.0.37/jtracy-1.0.37-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/logging/1.6.11/logging-1.6.11.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/_temp/mc/1.21.11/libs/com/mojang/text2speech/1.18.11/text2speech-1.18.11.jar:/home/runner/work/_temp/mc/1.21.11/libs/commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/commons-io/commons-io/2.20.0/commons-io-2.20.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-buffer/4.2.7.Final/netty-buffer-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-codec-base/4.2.7.Final/netty-codec-base-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-codec-compression/4.2.7.Final/netty-codec-compression-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-codec-http/4.2.7.Final/netty-codec-http-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-common/4.2.7.Final/netty-common-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-handler/4.2.7.Final/netty-handler-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-resolver/4.2.7.Final/netty-resolver-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport-classes-epoll/4.2.7.Final/netty-transport-classes-epoll-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport-classes-kqueue/4.2.7.Final/netty-transport-classes-kqueue-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final-linux-x86_64.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport-native-unix-common/4.2.7.Final/netty-transport-native-unix-common-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/io/netty/netty-transport/4.2.7.Final/netty-transport-4.2.7.Final.jar:/home/runner/work/_temp/mc/1.21.11/libs/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar:/home/runner/work/_temp/mc/1.21.11/libs/net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/commons/commons-lang3/3.19.0/commons-lang3-3.19.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/logging/log4j/log4j-api/2.25.2/log4j-api-2.25.2.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/logging/log4j/log4j-core/2.25.2/log4j-core-2.25.2.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/apache/logging/log4j/log4j-slf4j2-impl/2.25.2/log4j-slf4j2-impl-2.25.2.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/_temp/mc/1.21.11/libs/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar:/home/runner/work/_temp/mc/1.21.11/client.jar)
+		at com.sun.jna.Native.extractFromResourcePath(Native.java:1141) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:297) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.17.0.jar:5.17.0 (b0)] {}
+		at com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:79) ~[text2speech-1.18.11.jar:?] {}
+		at com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.18.11.jar:?] {}
+		at com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.18.11.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.GameNarrator.<init>(GameNarrator.java:22) [minecraft-client-patched-21.11.48.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.<init>(Minecraft.java:666) [minecraft-client-patched-21.11.48.jar:?] {}
+		at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.main.Main.main(Main.java:214) [minecraft-client-patched-21.11.48.jar:?] {}
+		at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-10.0.36.jar:10.0] {}
+		at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+		at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+		at driver.Driver.main(Driver.java:670) [classes/:?] {}
+[16:07:52] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/vigil, mod/neoforge
+[16:07:52] [Render thread/ERROR] [mojang/Window]: ########## GL ERROR ##########
+[16:07:52] [Render thread/ERROR] [mojang/Window]: @ Pre render
+[16:07:52] [Render thread/ERROR] [mojang/Window]: 65547: X11: Standard cursor shape unavailable
+[16:07:52] [Download-1/INFO] [mojang/RealmsClient]: Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: 0
+[16:07:52] [Download-1/ERROR] [mojang/RealmsClient]: Failed to fetch Realms feature flags
+com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: 0'
+	at TRANSFORMER/minecraft@1.21.11/com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:512) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/com.mojang.realmsclient.client.RealmsClient.fetchFeatureFlags(RealmsClient.java:160) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?] {}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+[16:07:53] [Worker-Main-2/INFO] [minecraft/UnihexProvider]: Found unifont_all_no_pua-17.0.01.hex, loading
+[16:07:53] [Worker-Main-1/INFO] [minecraft/UnihexProvider]: Found unifont_pua-17.0.01.hex, loading
+[16:07:53] [Worker-Main-2/INFO] [minecraft/UnihexProvider]: Found unifont_jp_patch-17.0.01.hex, loading
+[16:07:54] [Render thread/WARN] [minecraft/ClientLanguage]: Failed to load translations for en_us from pack vanilla
+java.nio.file.NoSuchFileException: /home/runner/work/_temp/mc/assets/objects/a1/a1260ad0107b49e9ea070a1ed87934b50d6caefd
+	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92) ~[?:?] {}
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106) ~[?:?] {}
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111) ~[?:?] {}
+	at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:261) ~[?:?] {}
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:380) ~[?:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.server.packs.linkfs.LinkFSProvider.newByteChannel(LinkFSProvider.java:66) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:380) ~[?:?] {}
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:432) ~[?:?] {}
+	at java.base/java.nio.file.spi.FileSystemProvider.newInputStream(FileSystemProvider.java:420) ~[?:?] {}
+	at java.base/java.nio.file.Files.newInputStream(Files.java:160) ~[?:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.server.packs.resources.IoSupplier.lambda$create$0(IoSupplier.java:13) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.server.packs.resources.Resource.open(Resource.java:45) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.resources.language.ClientLanguage.appendFrom(ClientLanguage.java:68) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.resources.language.ClientLanguage.loadFrom(ClientLanguage.java:50) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.resources.language.LanguageManager.onResourceManagerReload(LanguageManager.java:66) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.server.packs.resources.ResourceManagerReloadListener.lambda$reload$0(ResourceManagerReloadListener.java:18) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$UniRun.tryFire(CompletableFuture.java:787) ~[?:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.server.packs.resources.SimpleReloadInstance.lambda$prepareTasks$2(SimpleReloadInstance.java:71) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:157) [minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:131) [minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:116) [minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.runTick(Minecraft.java:1284) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.run(Minecraft.java:918) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.main.Main.main(Main.java:229) [minecraft-client-patched-21.11.48.jar:?] {}
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-10.0.36.jar:10.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+	at driver.Driver.main(Driver.java:670) [classes/:?] {}
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[16:07:54] [Render thread/ERROR] [minecraft/SoundEngine]: Error starting SoundSystem. Turning off sounds & music
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at TRANSFORMER/minecraft@1.21.11/com.mojang.blaze3d.audio.Library.openDeviceOrFallback(Library.java:202) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/com.mojang.blaze3d.audio.Library.init(Library.java:71) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.sounds.SoundEngine.loadLibrary(SoundEngine.java:110) ~[minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.sounds.SoundEngine.reload(SoundEngine.java:102) ~[minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.sounds.SoundManager.apply(SoundManager.java:120) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.sounds.SoundManager.apply(SoundManager.java:43) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.server.packs.resources.SimplePreparableReloadListener.lambda$reload$1(SimplePreparableReloadListener.java:16) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.server.packs.resources.SimpleReloadInstance.lambda$prepareTasks$2(SimpleReloadInstance.java:71) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:157) [minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:131) [minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:116) [minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.runTick(Minecraft.java:1284) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.run(Minecraft.java:918) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.main.Main.main(Main.java:229) [minecraft-client-patched-21.11.48.jar:?] {}
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-10.0.36.jar:10.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+	at driver.Driver.main(Driver.java:670) [classes/:?] {}
+[16:07:54] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[16:07:54] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[16:07:54] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[16:07:54] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[16:07:54] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[16:07:54] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 1024x512x0 minecraft:textures/atlas/blocks.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 512x512x0 minecraft:textures/atlas/beds.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 512x256x0 minecraft:textures/atlas/signs.png-atlas
+[16:07:55] [Render thread/INFO] [minecraft/TextureAtlas]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[16:07:55] [Render thread/INFO] [ne.ne.ne.cl.en.an.js.AnimationLoader/]: Loaded 0 entity animations
+[16:07:55] [IO-Worker-1/INFO] [mojang/RealmsClient]: Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: 0
+[16:07:55] [IO-Worker-1/ERROR] [mojang/RealmsAvailability]: Couldn't connect to realms
+com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: 0'
+	at TRANSFORMER/minecraft@1.21.11/com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:512) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/com.mojang.realmsclient.client.RealmsClient.clientCompatible(RealmsClient.java:283) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/com.mojang.realmsclient.RealmsAvailability.lambda$check$0(RealmsAvailability.java:50) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?] {}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+[16:07:55] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
+DRIVER ready
+DRIVER listed 0.0-unbuilt | Cheat detection and player analysis: watches the players around you and shows the evidence for what it reports.
+DRIVER done: listed
+DRIVER done: crash
+[16:08:00] [Render thread/FATAL] [ne.ne.ne.co.NeoForgeMod/]: Preparing crash report with UUID b56883a3-6d19-4c1d-9ef6-a335fbc83c79
+---- Minecraft Crash Report ----
+// Don't be sad, have a hug! <3
+
+Time: 2026-12-26 16:08:00
+Description: a test
+
+java.lang.RuntimeException: a test
+	at driver.Driver.lambda$follow$20(Driver.java:615) ~[classes/:?] {}
+	at driver.Driver.lambda$onClient$0(Driver.java:37) ~[classes/:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:157) ~[minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24) ~[minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:131) ~[minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.runAllTasks(BlockableEventLoop.java:116) ~[minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.runTick(Minecraft.java:1284) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.run(Minecraft.java:918) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.main.Main.main(Main.java:229) [minecraft-client-patched-21.11.48.jar:?] {}
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-10.0.36.jar:10.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+	at driver.Driver.main(Driver.java:670) [classes/:?] {}
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Render thread
+Stacktrace:
+	at driver.Driver.lambda$follow$20(Driver.java:615) ~[classes/:?] {}
+	at driver.Driver.lambda$onClient$0(Driver.java:37) [classes/:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:157) ~[minecraft-client-patched-21.11.48.jar:?] {neoforge:access_transformer}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24) ~[minecraft-client-patched-21.11.48.jar:?] {}
+-- Uptime --
+Details:
+	JVM uptime: 16.909s
+	Wall uptime: 9.041s
+	High-res time: 16.016s
+	Client ticks: 145 ticks / 7.250s
+Stacktrace:
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.fillReport(Minecraft.java:2409) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.lambda$delayCrash$16(Minecraft.java:967) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.handleDelayedCrash(Minecraft.java:976) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.Minecraft.run(Minecraft.java:909) [minecraft-client-patched-21.11.48.jar:?] {}
+	at TRANSFORMER/minecraft@1.21.11/net.minecraft.client.main.Main.main(Main.java:229) [minecraft-client-patched-21.11.48.jar:?] {}
+	at net.neoforged.fml.startup.Client.main(Client.java:19) [loader-10.0.36.jar:10.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+	at driver.Driver.main(Driver.java:670) [classes/:?] {}
+
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, mod_resources, mod/vigil, mod/neoforge
+
+-- System Details --
+Details:
+	Minecraft Version: 1.21.11
+	Minecraft Version ID: 1.21.11
+	Operating System: Linux (amd64) version 7.0.0-1024-azure
+	Java Version: 21.0.13.1, Microsoft
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode), Microsoft
+	Memory: 11259752 bytes (10 MiB) / 423624704 bytes (404 MiB) up to 1572864000 bytes (1500 MiB)
+	CPUs: 4
+	Processor Vendor: AuthenticAMD
+	Processor Name: AMD EPYC 9V74 80-Core Processor
+	Identifier: AuthenticAMD Family 25 Model 17 Stepping 1
+	Microarchitecture: Zen 3
+	Frequency (GHz): -0.00
+	Number of physical packages: 1
+	Number of physical CPUs: 2
+	Number of logical CPUs: 4
+	Graphics card #0 name: hyperv_drmdrmfb
+	Graphics card #0 vendor: unknown
+	Graphics card #0 VRAM (MiB): 0.00
+	Graphics card #0 deviceId: unknown
+	Graphics card #0 versionInfo: unknown
+	Virtual memory max (MiB): 11063.50
+	Virtual memory used (MiB): 2401.48
+	Swap memory total (MiB): 3072.00
+	Swap memory used (MiB): 0.00
+	Space in storage for jna.tmpdir (MiB): available: 86504.49, total: 147813.48
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): available: 86504.49, total: 147813.48
+	Space in storage for io.netty.native.workdir (MiB): available: 86504.49, total: 147813.48
+	Space in storage for java.io.tmpdir (MiB): available: 86504.49, total: 147813.48
+	Space in storage for workdir (MiB): available: 86504.49, total: 147813.48
+	JVM Flags: 1 total; -Xmx1500m
+	Debug Flags: 0 total; 
+	Launched Version: 1.21.11
+	Backend library: LWJGL version 3.3.3+5
+	Backend API: llvmpipe (LLVM 22.1.2, 256 bits) GL version 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1, Mesa
+	Window size: 960x540
+	GFLW Platform: x11
+	Render Extensions: GL_ARB_buffer_storage, GL_KHR_debug, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	GL debug messages: 
+	Is Modded: Definitely; Client brand changed to 'neoforge'
+	Universe: 400921fb54442d18
+	Type: Client (map_client.txt)
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Resource Packs: vanilla, mod_resources, mod/vigil, mod/neoforge (incompatible)
+	Current Language: en_us
+	Locale: en
+	System encoding: UTF-8
+	File encoding: UTF-8
+	CPU: 4x AMD EPYC 9V74 80-Core Processor
+	Class Processors: 
+		00.00%: neoforge:computing_frames (marker)
+		00.00%: neoforge:runtime_enum_extender
+		05.32%: neoforge:access_transformer
+		00.06%: neoforge:mixin
+		00.00%: neoforge:simple_processors_default (marker)
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.biome.biome
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.block.flowerpotblock
+		00.01%: neoforge.coremods:field_to_getter.net.minecraft.world.level.levelgen.structure.structure
+		00.27%: neoforge.coremods:method_redirector
+	Mod List: 
+		minecraft-client-patched-21.11.48.jar             |Minecraft                     |minecraft                     |1.21.11             |Manifest: 55f9848bfd0ec0562b1de17cdbba519d8b6895f232469684128a51c3d87437aa
+		neoforge-21.11.48-universal.jar                   |NeoForge                      |neoforge                      |21.11.48            |Manifest: 95882e7dda195b8cdf8c7fcddd69c32b9163ca1c84cd33ea47a1afc9e51960a6
+		Vigil-Mod-1.0-dev.1.jar                           |Vigil                         |vigil                         |0.0-unbuilt         |Manifest: 02cd2ca9efa2805f721c6ba7072ba2f55b4f0cea89db960cf6fa1c0988781ad8
+	Crash Report UUID: b56883a3-6d19-4c1d-9ef6-a335fbc83c79
+	FML: 10.0.36
+	NeoForge: 21.11.48
+[16:08:00] [Render thread/FATAL] [ne.ne.ne.co.NeoForgeMod/]: Preparing crash report with UUID 596ee18b-75c9-4c1e-95db-3909b07dd98d
+#@!@# Game crashed! Crash report saved to: #@!@# /home/runner/work/_temp/work/game3/1/crash-reports/crash-2026-12-26_16.08.00-client.txt

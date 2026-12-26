@@ -1,0 +1,7 @@
+2026-12-26 16:08:16  Vigil stopped
+2026-12-26 16:08:25  runtime 0.0-unbuilt (build unbuilt) loaded from /home/runner/work/_temp/mc/java/java-runtime-delta/lib/libawt_xawt.so
+2026-12-26 16:08:25  attached to JVM (attempt 1)
+2026-12-26 16:08:25  waiting for the game to start
+2026-12-26 16:08:26  the game says it is "1.21.11"; Vigil knows 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4, 26.4.1
+2026-12-26 16:08:26  startup failed: Minecraft#getMinecraft was not found
+2026-12-26 16:08:26  the list of mods names version 0.0-unbuilt (the mod's file: 1.0-dev.1)
