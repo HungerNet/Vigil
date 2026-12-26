@@ -16,6 +16,8 @@ mod places;
 mod places;
 
 pub use places::Places;
+#[cfg(test)]
+pub use places::program_for_tests;
 
 /// What is installed: its version and build.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

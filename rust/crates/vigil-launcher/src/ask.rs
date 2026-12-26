@@ -371,11 +371,17 @@ mod tests {
     fn setting(name: &str) -> (PathBuf, Setting) {
         let root = std::env::temp_dir().join(format!("vigil-ask-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let exe = root.join("downloads/Vigil.exe");
-        std::fs::create_dir_all(root.join("downloads/vigil")).unwrap();
-        std::fs::write(&exe, b"a Vigil").unwrap();
-        std::fs::write(root.join("downloads/vigil/config.json"), b"{\"old\": 1}").unwrap();
         let places = Places::in_folder(&root);
+        // Before 2.0 the settings were beside the program; that Vigil was only for Windows.
+        let settings = if cfg!(windows) { root.join("downloads/vigil") } else { places.data.clone() };
+        std::fs::create_dir_all(&settings).unwrap();
+        std::fs::write(settings.join("config.json"), b"{\"old\": 1}").unwrap();
+        #[cfg(windows)]
+        let exe = root.join("downloads/Vigil.exe");
+        #[cfg(windows)]
+        std::fs::write(&exe, b"a Vigil").unwrap();
+        #[cfg(unix)]
+        let exe = install::program_for_tests(&root.join("downloads"), b"a Vigil", "1.0-dev.40");
         let waiting = format!("Vigil-Background-ask-test-{}-{name}", std::process::id());
         (root, Setting { places, exe, version: "1.0-dev.40".into(), waiting, source: None })
     }
@@ -500,11 +506,12 @@ mod tests {
     #[test]
     fn a_failure_is_said_and_can_be_tried_again() {
         let (root, s) = setting("failure");
-        std::fs::write(root.join("Programs"), b"a file where the folder goes").unwrap();
+        let folder = s.places.program.parent().unwrap();
+        std::fs::write(folder, b"a file where the folder goes").unwrap();
         let mut ask = Ask::at_start(&s, &Installed::Nothing).unwrap();
         assert_eq!(finish(&mut ask), Next::Stay);
         assert!(ask.page.problem.starts_with("Vigil could not write to"), "{}", ask.page.problem);
-        std::fs::remove_file(root.join("Programs")).unwrap();
+        std::fs::remove_file(folder).unwrap();
         assert_eq!(finish(&mut ask), Next::Start(s.places.exe()));
         assert_eq!(ask.page.problem, "");
         std::fs::remove_dir_all(root).unwrap();

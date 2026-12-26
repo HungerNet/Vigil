@@ -176,7 +176,9 @@ mod tests {
         assert!(is_runtime_module(&w(MOD_FILE)), "an older launcher finds it among the game's modules");
         let is = |path: &str| is_the_mods(std::path::Path::new(path));
         assert!(is("C:/Users/x/AppData/Local/Vigil/mod/0123456789abcdef/vigil-MOD.dll"));
-        assert!(!is("C:/Users/x/AppData/Local/Vigil/runtime/Vigil.dll") && !is("C:/Vigil-mod.dll/Vigil.dll") && !is(""));
+        assert!(
+            !is("C:/Users/x/AppData/Local/Vigil/runtime/Vigil.dll") && !is("C:/Vigil-mod.dll/Vigil.dll") && !is("")
+        );
     }
 
     /// The bytes C++'s `snprintf(view, 256, "%s\n%s\n", version, build)` left, which older launchers read.
