@@ -4,7 +4,7 @@
   python platform_checks.py shape  --dll Vigil.dll
   python platform_checks.py unload --dll Vigil.dll --work DIR [--runs 10]
 
-shape   (V10) exports DllMain and nothing else; no TLS callback (Windows would call it for every thread of the game);
+shape   (V10) exports DllMain, what the mod's Java asks for a screen (vigil.mod.Config), and nothing else; no TLS callback (Windows would call it for every thread of the game);
         only system libraries Vigil has always used; four fonts; a version and a build; where its symbols are, without
         a path of the computer that built it.
 unload  (V5) a start that is refused or fails, each in throwaway processes that play the game and the launcher:
@@ -142,7 +142,7 @@ def shape(dll: Path) -> list[str]:
             wrong.append(what)
 
     exports = pe.exports()
-    check("exports", exports == ["DllMain"], ", ".join(exports[:6]) or "none")
+    check("exports", sorted(exports) == ["DllMain", "Java_vigil_mod_Config_make"], ", ".join(exports[:6]) or "none")
     check("TLS callbacks", pe.tls_callbacks() == 0, pe.tls_callbacks())
     new = sorted(pe.imports() - LIBRARIES)
     check("libraries Vigil did not use before", not new, ", ".join(new) or "none")

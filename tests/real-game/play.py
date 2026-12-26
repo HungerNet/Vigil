@@ -72,8 +72,8 @@ class Client:
         self.data = self.home / "vigil"
         self.data.mkdir(parents=True)
         (self.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
-        beside = launch.get("mods", [])  # in both games: some add something to the world, and a player without them may not join
-        for file in [*beside, *([mod] if mod else [])]:
+        self.mod, self.beside = mod, launch.get("mods", [])  # in both games: some add something to the world, and a player without them may not join
+        for file in [*self.beside, *([mod] if mod else [])]:
             (self.home / "mods").mkdir(exist_ok=True)
             shutil.copy(file, self.home / "mods")
         (self.home / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items()), encoding="utf-8")
@@ -365,6 +365,17 @@ class Play:
             self.check(after == before != "screen none" or ("Chat" in before and "Chat" in after), f"but not over {before[7:]} ({after})")
             self.one.order("close")
             time.sleep(0.3)
+        if self.one.mod:
+            self.one.order("menu TitleScreen")
+            before = "ModsScreen" if any("modmenu" in Path(m).name.lower() for m in self.one.beside) else "TitleScreen"
+            self.one.order("configuration")
+            time.sleep(1.5)
+            opened = self.one.ask("screen", "screen")
+            self.shot("configuration")
+            after, log = self.leave_menu(), self.log("runtime.log")
+            self.check("Vigil" in opened and before in after and "menu opened from a list of mods" in log,
+                       f"the button in the list of mods opens it, and it goes back there ({opened}, {after})")
+            self.one.order("close")
 
     def drops(self) -> None:
         """What a mod's file lacks can keep a loader from reading the world's rules: then blocks drop nothing."""

@@ -16,9 +16,9 @@ use super::class_finder::find_class;
 use super::context::ContextDetector;
 use super::jvm::{globals, minecraft};
 use super::mc::{
-    add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, lets_vigil_open,
-    menu_host_ready, new_blank_screen, offer_command, play_sound, print_chat, print_json_chat, send_chat_message,
-    somebody_is_there,
+    add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, is_menu_screen,
+    lets_vigil_open, menu_host_ready, new_blank_screen, offer_command, play_sound, print_chat, print_json_chat,
+    send_chat_message, somebody_is_there,
 };
 use super::minecraft_util::{
     is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
@@ -144,6 +144,8 @@ pub struct Core {
     menu_screen: Obj,
     /// The screen that the menu was opened over, to go back to: a global reference, or null.
     screen_before: Obj,
+    /// The same for the screen that a mod list was given last, which the game may show or not.
+    before_offered: Obj,
     menu_on_screen: bool,
     open_request: u32,
     menu_visible: bool,
@@ -200,6 +202,32 @@ macro_rules! app {
 }
 
 impl Core {
+    fn offer(&mut self, env: &dyn Jni, before: Obj) {
+        if !self.before_offered.is_null() {
+            env.delete_global_ref(self.before_offered);
+        }
+        self.before_offered = if before.is_null() { Obj::NULL } else { env.new_global_ref(before) };
+    }
+
+    /// The menu's screen is this one now, and `before` the one to go back to. Whether Java keeps it.
+    fn keep_menu_screen(&mut self, env: &dyn Jni, screen: Obj, before: Obj) -> bool {
+        let kept = env.new_global_ref(screen);
+        if kept.is_null() || env.exception_check() {
+            jni_failed(env);
+            return false;
+        }
+        if !self.menu_screen.is_null() {
+            env.delete_global_ref(self.menu_screen);
+        }
+        self.menu_screen = kept;
+        self.menu_on_screen = true;
+        self.forget_the_screen_before(env);
+        if !before.is_null() {
+            self.screen_before = env.new_global_ref(before);
+        }
+        true
+    }
+
     fn forget_the_screen_before(&mut self, env: &dyn Jni) {
         if !self.screen_before.is_null() {
             env.delete_global_ref(self.screen_before);
@@ -268,6 +296,7 @@ impl Core {
             activation_chat_pending: false,
             menu_screen: Obj::NULL,
             screen_before: Obj::NULL,
+            before_offered: Obj::NULL,
             menu_on_screen: false,
             open_request: 0,
             menu_visible: false,
@@ -842,6 +871,7 @@ impl Runtime {
             c.menu_screen = Obj::NULL;
         }
         c.forget_the_screen_before(env);
+        c.offer(env, Obj::NULL);
     }
 
     /// `initialize`: on the bootstrap thread, holding the runtime's lock.
@@ -1187,6 +1217,16 @@ impl Runtime {
         for name in reports {
             send_chat_message(env, mc, &cat(&[b"/wdr ", &name]));
         }
+        if !self.core.menu_on_screen && self.ui.available() && is_menu_screen(env, screen) {
+            let before = std::mem::replace(&mut self.core.before_offered, Obj::NULL);
+            if self.core.keep_menu_screen(env, screen, before) {
+                log::write(b"runtime", b"menu opened from a list of mods");
+                app!(self, open());
+            }
+            if !before.is_null() {
+                env.delete_global_ref(before);
+            }
+        }
         let open_reason = std::mem::take(&mut self.core.open_request);
         let refused = open_reason != 0 && !self.core.menu_on_screen && !self.ui.available();
         if refused {
@@ -1212,11 +1252,9 @@ impl Runtime {
                 ]);
                 print_chat(env, mc, &line);
             } else if display_screen(env, mc, blank) {
-                let retained = env.new_global_ref(blank);
-                if retained.is_null() || env.exception_check() {
-                    if env.exception_check() {
-                        jni_failed(env);
-                    }
+                // (Not back to the chat that a command was typed in.)
+                let before = if lets_vigil_open(env, screen) { screen } else { Obj::NULL };
+                if !self.core.keep_menu_screen(env, blank, before) {
                     log::write(b"runtime", b"menu open failed: NewGlobalRef(host screen) returned null");
                     display_screen(env, mc, Obj::NULL);
                     let line = cat(&[
@@ -1225,17 +1263,6 @@ impl Runtime {
                     ]);
                     print_chat(env, mc, &line);
                 } else {
-                    let c = &mut self.core;
-                    if !c.menu_screen.is_null() {
-                        env.delete_global_ref(c.menu_screen);
-                    }
-                    c.menu_screen = retained;
-                    c.forget_the_screen_before(env);
-                    // (Not the chat that a command was typed in.)
-                    if !screen.is_null() && lets_vigil_open(env, screen) {
-                        c.screen_before = env.new_global_ref(screen);
-                    }
-                    c.menu_on_screen = true;
                     app!(self, open());
                     log::write(b"runtime", b"menu opened successfully");
                     if !self.core.focus_request.is_empty() {
@@ -1283,6 +1310,15 @@ impl Runtime {
         if !screen.is_null() {
             env.delete_local_ref(screen);
         }
+    }
+
+    /// For a mod list (`sys/entries.rs`): a new screen for the menu, which opens once the game shows it; null when there is no menu.
+    pub fn screen_for_a_mod_list(&mut self, env: &dyn Jni, before: Obj) -> Obj {
+        if !self.initialized || !menu_host_ready() || !self.ui.available() {
+            return Obj::NULL;
+        }
+        self.core.offer(env, before);
+        new_blank_screen(env)
     }
 
     /// `onRenderEntities`: the suspect highlight in the world pass.

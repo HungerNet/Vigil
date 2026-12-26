@@ -316,6 +316,12 @@ pub fn menu_host_ready() -> bool {
     !menu_class().is_null()
 }
 
+/// Whether this screen is one of Vigil's for its menu.
+pub fn is_menu_screen(env: &dyn Jni, screen: Obj) -> bool {
+    let class = menu_class();
+    !screen.is_null() && !class.is_null() && env.is_instance_of(screen, class)
+}
+
 /// `printChat`: a legacy-formatted line in the chat.
 pub fn print_chat(env: &dyn Jni, mc: Obj, legacy: &[u8]) -> bool {
     if mc.is_null() || legacy.is_empty() {

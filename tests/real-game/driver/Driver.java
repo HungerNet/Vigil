@@ -178,6 +178,43 @@ public final class Driver {
         }));
     }
 
+    /** What the loader's list of mods does when its button for Vigil's configuration is clicked; in Fabric's Mod Menu, from its own screen. */
+    static void configuration() throws Exception {
+        String id = "vigil";
+        try {
+            String menu = "com.terraformersmc.modmenu.";
+            Names.type(menu + "ModMenu");
+            onClient(() -> Names.call(shows(), "setScreen", Names.make(menu + "gui.ModsScreen", shown("screen"))));
+            onClient(() -> Names.call(shows(), "setScreen", Names.in(menu + "ModMenu", "getConfigScreen", id, shown("screen"))));
+            return;
+        } catch (ClassNotFoundException other) {
+            // NeoForge or Forge.
+        }
+        Object before = shown("screen");
+        try {
+            String neo = "net.neoforged.";
+            Object of = ((java.util.Optional<?>) Names.call(Names.in(neo + "fml.ModList", "get"), "getModContainerById", id)).get();
+            Object factory = ((java.util.Optional<?>) Names.in(neo + "neoforge.client.gui.IConfigScreenFactory", "getForMod", Names.call(of, "getModInfo"))).get();
+            onClient(() -> Names.call(shows(), "setScreen", Names.call(factory, "createScreen", of, before)));
+        } catch (ClassNotFoundException other) {
+            String forge = "net.minecraftforge.";
+            Object of = ((java.util.Optional<?>) forgesMod(forge + "fml.ModList", id)).get();
+            Object factory = ((java.util.Optional<?>) Names.in(forge + "client.ConfigScreenHandler", "getScreenFactoryFor", Names.call(of, "getModInfo"))).get();
+            onClient(() -> Names.call(shows(), "setScreen", ((java.util.function.BiFunction<Object, Object, Object>) factory).apply(mc, before)));
+        }
+    }
+
+    /** (Forge's list was an object once, and is now the class itself.) */
+    static Object forgesMod(String list, String id) throws Exception {
+        Object mods;
+        try {
+            mods = Names.in(list, "get");
+        } catch (NoSuchMethodException now) {
+            return Names.in(list, "getModContainerById", id);
+        }
+        return Names.call(mods, "getModContainerById", id);
+    }
+
     static void join(int port) throws Exception {
         String at = "127.0.0.1:" + port, data = CLIENT + "multiplayer.ServerData";
         onClient(() -> Names.in(CLIENT + "gui.screens.ConnectScreen", "startConnecting", shown("screen"), mc,
@@ -559,6 +596,7 @@ public final class Driver {
             case "load" -> System.load(w[1]);
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
             case "menu" -> menu(w[1]);
+            case "configuration" -> configuration();
             case "close" -> screen(null);
             case "screen" -> say("screen " + Names.shortName(shown("screen")));
             // The game does this once when a player leaves a server; here for so long that no waiting task gets through.

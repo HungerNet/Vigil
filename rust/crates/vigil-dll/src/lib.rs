@@ -11,3 +11,9 @@ mod elsewhere;
 mod join;
 #[cfg(windows)]
 mod windows;
+
+/// Java calls it for `vigil.mod.Config`, as it is named: a mod list asks for the screen that is Vigil's configuration.
+#[unsafe(no_mangle)]
+extern "system" fn Java_vigil_mod_Config_make(env: usize, _class: usize, before: usize) -> usize {
+    vigil_runtime::sys::entries::screen_for_a_mod_list(env, before)
+}
