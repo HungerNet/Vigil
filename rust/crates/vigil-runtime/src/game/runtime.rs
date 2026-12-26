@@ -1010,9 +1010,11 @@ impl Runtime {
         if sampled {
             frame.time_ms = now;
             let mut bodies = c.sampler.take_bodies();
-            if crate::replay::sees_throws() && c.throws.may_have_thrown(&frame, world_changed) {
-                let potions =
-                    if crate::names::is_modern() { c.extras.potions(env, mc) } else { c.extras_1_8_9.potions(env, mc) };
+            if !crate::names::is_modern()
+                && crate::replay::sees_throws()
+                && c.throws.may_have_thrown(&frame, world_changed)
+            {
+                let potions = c.extras_1_8_9.potions(env, mc);
                 c.throws.tell(&frame, &potions, &mut bodies);
             }
             let (context, detail) = if !allowed {

@@ -111,9 +111,6 @@ impl Game {
                 Standing::Trial("How evenly honest players change to the axe and back is not measured well enough yet.")
             }
             "nuker" => Standing::Trial("Where honest players look while they break a block is not measured yet."),
-            "throwpot" => {
-                Standing::Trial("How quickly honest players throw their potions is not measured well enough yet.")
-            }
             "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
             "autoclicker" => Standing::Trial("Attacks have a cooldown here, which changes how people click."),

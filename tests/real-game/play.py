@@ -563,26 +563,6 @@ class Play:
         self.report(name, f"{times} times an axe on the shield, in the hand for {'' if wanted else 'about '}{kept} s", wanted)
         self.commands("item replace entity Dev1 weapon.offhand with minecraft:air", *PROTECTION)
 
-    def potions(self, name: str, times: int, wanted: str | None) -> None:
-        """Dev2 throws splash potions. By software nobody sees them in the hand, and the sword is back after the same tick of the server each time."""
-        self.place(6)
-        self.journal()
-        hand = "item replace entity Dev2 weapon.mainhand with minecraft:"
-        throw = f"{hand}air && execute at Dev2 run summon minecraft:splash_potion ~ ~1.5 ~"
-        self.commands(hand + "iron_sword")
-        for n in range(times):
-            if wanted:
-                self.commands(f"{throw} && wait 3 && {hand}iron_sword")
-            else:
-                self.commands(hand + "splash_potion")
-                time.sleep(by_hand(0.11, n))
-                self.commands(throw)
-                time.sleep(by_hand(0.15, n + 3))
-                self.commands(hand + "iron_sword")
-            time.sleep(0.7)
-        time.sleep(0.5)
-        self.report(name, f"{times} splash potions, {'never seen in the hand' if wanted else 'by hand'}", wanted)
-
     def crystals(self) -> None:
         """Dev2 has end crystals, on ground that carries them and that they do not break; their explosions move nobody and kill nobody."""
         self.floor("obsidian", 2)
@@ -677,8 +657,6 @@ class Play:
         self.stun_slams("stun slam by software", 14, 0, "automace")
         self.axes("shields by hand", 12, 0.15, None)
         self.axes("shields by software", 24, 0.1, "shieldbreaker")
-        self.potions("potions by hand", 16, None)
-        self.potions("potions by software", 40, "throwpot")
         for name, bot, wanted in [("critical hits", "jumpcrits", None), ("critical hits without a jump", "crits", "criticals")]:
             self.place(2)
             self.journal()
@@ -876,7 +854,7 @@ def main() -> int:
                 "data.recordMatches": True,
                 "highlight.enabled": True, "utilities.fastBuy": True,
                 # (What these checks measured is in detections.log then.)
-                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura", "shieldbreaker", "throwpot")}}
+                **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura", "shieldbreaker")}}
     extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"

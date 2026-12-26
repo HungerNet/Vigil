@@ -45,14 +45,7 @@ fn world(java: &Fake) -> Obj {
             &[("getId", V::I(id)), ("getType", V::L(kind)), ("position", at)],
         )
     };
-    let all = [
-        me,
-        flying(90, 1, "wind_charge", 3.0),
-        flying(91, 1, "wind_charge", 300.0),
-        flying(92, 2, "cow", 2.0),
-        flying(93, 3, "splash_potion", 90.0),
-        flying(94, 4, "lingering_potion", 1.0),
-    ];
+    let all = [me, flying(90, 1, "wind_charge", 3.0), flying(91, 1, "wind_charge", 300.0), flying(92, 2, "cow", 2.0)];
     java.set(me, "getType", V::L(java.of(all[3], "getType")));
     java.set(me, "position", V::L(java.vec3([0.0, 65.0, 0.0])));
     let level = java.add(
@@ -75,10 +68,7 @@ fn items_the_screen_and_what_flies_about() {
         let mut extras = Extras::new(finder);
         let more = extras.read(&java, mc, &frame);
         let thing = Thing { kind: b"wind_charge".to_vec(), id: 90, pos: [3.0, 65.5, 0.0] };
-        let potion = Thing { kind: b"lingering_potion".to_vec(), id: 94, pos: [1.0, 65.5, 0.0] };
-        assert_eq!(more.things, [thing, potion], "{naming:?}");
-        // The potions alone: whoever asks for them knows who is near.
-        assert_eq!(extras.potions(&java, mc), [(93, [90.0, 65.5, 0.0]), (94, [1.0, 65.5, 0.0])], "{naming:?}");
+        assert_eq!(more.things, [thing], "{naming:?}");
         let [(7, look)] = &more.players[..] else { panic!("{naming:?}: {more:?}") };
         assert_eq!(look.items.as_ref().unwrap()[..2], [b"mace".to_vec(), vec![]]);
         assert_eq!((look.screen, look.resistance), (Some([10.0, 20.0]), Some(0.4)));
@@ -95,7 +85,6 @@ fn items_the_screen_and_what_flies_about() {
         for (_, name, ..) in ASKED.iter().flat_map(|(_, m)| *m).filter(|m| m.0 == "method") {
             java.0.throws.borrow_mut().push(name.to_str().unwrap());
             extras.read(&java, mc, &frame);
-            extras.potions(&java, mc);
             assert!(!java.exception_check(), "{name:?}");
             extras.release(&java);
             assert_eq!(java.0.kept.get(), 0, "{name:?}");

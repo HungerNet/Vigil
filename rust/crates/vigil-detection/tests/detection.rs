@@ -1098,8 +1098,8 @@ fn an_axe_for_equally_long_at_every_shield() {
 
 /// Somebody throws potions. Of each: for how many ticks it is in the hand for all to see, and how many ticks later the sword is back (0: the
 /// next potion follows from the empty hand).
-fn potions(game: Game, throws: &[(i32, i32)]) -> i32 {
-    let mut w = World::with(Engine::of(game));
+fn potions(throws: &[(i32, i32)]) -> i32 {
+    let mut w = World::with(Engine::of(Game::V1_8_9));
     observer(&mut w);
     let who = w.add(Sim::new(2, "Thrower"));
     for (seen, back) in throws {
@@ -1124,26 +1124,24 @@ fn potions(game: Game, throws: &[(i32, i32)]) -> i32 {
 
 #[test]
 fn potions_that_nobody_sees_in_the_hand() {
-    for game in [Game::V1_8_9, Game::V26_4_1] {
-        // Software, with a second one now and then: nobody ever sees the potion.
-        assert_eq!(potions(game, &[(0, 3); 11]), 0, "too few to say anything");
-        assert_eq!(potions(game, &[(0, 3); 20]), 3);
-        // (As in a recording of one.)
-        let one = [(0, 3), (0, 0), (0, 3), (0, 3), (0, 3), (0, 3), (0, 3), (0, 2), (0, 3), (0, 0), (0, 3), (0, 3)];
-        assert_eq!(potions(game, &one.repeat(3)), 6);
-        // By hand: normally, fast, and faster than any that was measured.
-        let hand = [(1, 4), (1, 3), (2, 3), (1, 5), (1, 2), (3, 4)];
-        assert_eq!(potions(game, &hand.repeat(5)), 0);
-        let fast = [(0, 3), (1, 2), (0, 2), (0, 3), (0, 4), (1, 3), (0, 2), (0, 3), (0, 2), (1, 2)];
-        assert_eq!(potions(game, &fast.repeat(4)), 0);
-        // Hardly ever seen in the hand, but the sword is back as unevenly as with a hand (as in a recording of one).
-        let uneven = [(0, 2), (0, 3), (0, 3), (0, 2), (0, 3), (0, 3), (0, 4), (0, 3), (0, 2)];
-        assert_eq!(potions(game, &uneven.repeat(5)), 0);
-        // One of twelve was seen.
-        let mut one = vec![(0, 3); 22];
-        (one[5], one[15]) = ((1, 3), (1, 3));
-        assert_eq!(potions(game, &one), 0);
-    }
+    // Software, with a second one now and then: nobody ever sees the potion.
+    assert_eq!(potions(&[(0, 3); 11]), 0, "too few to say anything");
+    assert_eq!(potions(&[(0, 3); 20]), 3);
+    // (As in a recording of one.)
+    let one = [(0, 3), (0, 0), (0, 3), (0, 3), (0, 3), (0, 3), (0, 3), (0, 2), (0, 3), (0, 0), (0, 3), (0, 3)];
+    assert_eq!(potions(&one.repeat(3)), 6);
+    // By hand: normally, fast, and faster than any that was measured.
+    let hand = [(1, 4), (1, 3), (2, 3), (1, 5), (1, 2), (3, 4)];
+    assert_eq!(potions(&hand.repeat(5)), 0);
+    let fast = [(0, 3), (1, 2), (0, 2), (0, 3), (0, 4), (1, 3), (0, 2), (0, 3), (0, 2), (1, 2)];
+    assert_eq!(potions(&fast.repeat(4)), 0);
+    // Hardly ever seen in the hand, but the sword is back as unevenly as with a hand (as in a recording of one).
+    let uneven = [(0, 2), (0, 3), (0, 3), (0, 2), (0, 3), (0, 3), (0, 4), (0, 3), (0, 2)];
+    assert_eq!(potions(&uneven.repeat(5)), 0);
+    // One of twelve was seen.
+    let mut one = vec![(0, 3); 22];
+    (one[5], one[15]) = ((1, 3), (1, 3));
+    assert_eq!(potions(&one), 0);
 }
 
 /// Somebody takes another's shield down with an axe and hurts them with a mace so many ticks later, each time as `after` says. The game says
@@ -1528,8 +1526,7 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
                 "fakelag",
                 "crystalaura",
                 "safewalk",
-                "shieldbreaker",
-                "throwpot"
+                "shieldbreaker"
             ][..]
         )
     );

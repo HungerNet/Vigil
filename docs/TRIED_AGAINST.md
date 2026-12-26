@@ -3,7 +3,7 @@
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
 the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand). This list is for whoever works on the checks: Vigil itself does not show it.
 
-* **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; LegitScaff, FakeLag, Nuker and SafeWalk in 1.8.9) alert only if the player switched that on.
+* **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot in 1.8.9) alert only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
 * **Unnoticed**: nothing was written down. The last column says why.
 * For honest play, **Silent** is right and **Wrong** is not.
@@ -37,6 +37,7 @@ words, never as a setting to copy.
 | Module | What it does for its owner | Why there is no check |
 |---|---|---|
 | KeepSprint | Keeps its owner's speed when they hit somebody while sprinting; the game takes 40 % of it away. | On the ground honest players are between 0.3 and 1.5 times as fast after such a hit as before it, because they turn, let go and press again: nothing stands out. In the air it would, but only while nobody hits them back. In about 11 minutes of real matches in 1.8.9 (139 hits) that happened three times, to three players: never often enough to say anything of one of them. (2026-12-25) |
+| Throwpot, in 1.21.11 | Takes healing potions, throws them and puts the old item back. | There is a check in 1.8.9. In 1.21.11 nobody sees the potions in the hand either (at 50 of 52), but a quick hand hides 12 of 16 as well, and whoever holds the key down can hide more. What gives it away in 1.8.9, the next thing after the same time, is missing here: it follows after 2 to 4 ticks (3 at 34 and 38 of 51 and 52), and even with a fixed time and a direct connection after 3 or 4 (30 and 20 of 52). A hand is as even as that. If it scrolls to the potions, everybody sees them. (2026-12-25) |
 
 ## Minecraft 1.8.9
 
@@ -129,7 +130,7 @@ words, never as a setting to copy.
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
 | Throwpot | As it is delivered, 42 potions | Alert | 7 | 1 | 36 |  |
-| Throwpot | As it is delivered, 28 potions | Evidence | 2 | 0 | 27 | It takes about 16 potions in a row, and 8 more for an alert. |
+| Throwpot | As it is delivered, 28 potions | Evidence | 2 | 0 | 27 | It takes about 16 potions in a row, and 8 more for an alert. Tried right beside the server: an uneven connection hides it. |
 | Throwpot | Uneven, up to a fifth of a second, 35 potions | Unnoticed | 0 | 0 | 26 | Nobody sees the potions in the hand, but the next thing follows as unevenly as with a hand. |
 | Honest play | By hand, a tenth of a second between key and click | Silent | 0 | 0 | 21 | Played with a hand's times by a program. |
 | Honest play | By hand, faster than most people can | Silent | 0 | 0 | 44 | Nobody sees these potions in the hand either, but the next thing follows unevenly. |

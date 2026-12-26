@@ -11,7 +11,7 @@ pub const MACE: i32 = 285;
 pub const WIND_CHARGE: i32 = 332;
 /// Nothing in the hand.
 pub const NOTHING: i32 = -1;
-/// Any potion, in every version.
+/// Any potion of 1.8.9.
 pub const POTION: i32 = 373;
 /// Any axe, in newer versions: it takes a raised shield down. (The number of 1.8.9's diamond axe.)
 pub const AXE: i32 = 279;

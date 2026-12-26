@@ -3,6 +3,7 @@ version: '1.0-dev.60'
 description: |
   **Beta checks in Minecraft 1.8.9**
   - LegitScaff, FakeLag, Nuker and SafeWalk are in beta now: they collect evidence as before, but alert only while "Beta checks" is on. The other ten alert as always
+  - New, in beta as well: Throwpot. It looks for many healing potions in a row that nobody saw in the hand, with the next item after the same moment each time. A few potions say nothing
   - The switch is in the side bar of the menu in every version of Minecraft. It names the checks that are in beta, and each of them says so under Checks
 
   **Take one of these files**
