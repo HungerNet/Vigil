@@ -172,6 +172,11 @@ pub fn note_mod(by_mod: bool) {
     BY_MOD.store(by_mod, Ordering::Relaxed);
 }
 
+/// Also while a tape is recorded, for what no tape has: [`place`] does not say it then.
+pub fn is_the_mods() -> bool {
+    BY_MOD.load(Ordering::Relaxed)
+}
+
 pub fn note_loader(loader: Loader) {
     LOADER.store(loader as u8, Ordering::Relaxed);
 }
@@ -1116,7 +1121,7 @@ mod tests {
         assert_eq!(entity_id("net.minecraft.entity.Entity"), Fid(802));
     }
 
-    /// The texts `c"…"` in the runtime's source for 1.8.9, without its tests.
+    /// The texts `c"…"` in the runtime's source for 1.8.9, without its tests. (`mod_list.rs` speaks to the mod loaders alone.)
     fn literals() -> BTreeSet<String> {
         fn files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
             for entry in std::fs::read_dir(dir).unwrap().flatten() {
@@ -1125,7 +1130,7 @@ mod tests {
                     if path.file_name().is_some_and(|n| n != "modern") {
                         files(&path, out);
                     }
-                } else if path.extension().is_some_and(|e| e == "rs") {
+                } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("mod_list.rs") {
                     out.push(path);
                 }
             }

@@ -436,7 +436,7 @@ pub fn schedule_pump() {
 pub fn add_shutdown_hook() {
     let _ = catch_unwind(|| {
         let (rc, env) = vigil_jni::sys::vm_get_env(bootstrap::vm());
-        if rc == 0 && env != 0 && names::place().by_mod {
+        if rc == 0 && env != 0 && names::is_the_mods() {
             // SAFETY: this thread's environment, as Java just gave it.
             let env = unsafe { RawJni::new(env) };
             tell_the_mod_list(&env, None);

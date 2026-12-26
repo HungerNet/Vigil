@@ -95,6 +95,10 @@ impl Java<'_> {
         self.0.set_object_field(on, field, value);
         !jni_failed(self.0)
     }
+    /// (What Forge knows of a mod is a Java record since 1.21.11, whose fields are called like its methods.)
+    fn set_either(&self, on: Obj, names: [&CStr; 2], kind: &CStr, value: Obj) -> bool {
+        names.into_iter().any(|name| self.set(on, name, kind, value))
+    }
 
     fn say(&self, what: Say<'_>) -> Result<(), &'static str> {
         // What the loader knows of the mod, the kind of its version, and how a version is made.
@@ -116,13 +120,13 @@ impl Java<'_> {
         };
         if let Some(version) = version {
             let version = version.ok_or("the version is not one for the mod loader")?;
-            if !self.set(about, c"version", kind, version) {
+            if !self.set_either(about, [c"version", c"getVersion"], kind, version) {
                 return Err("the version is not where it was");
             }
         }
         if let Some(text) = what.description {
             let text = self.text(text).ok_or("no text")?;
-            if !self.set(about, c"description", TEXT, text) {
+            if !self.set_either(about, [c"description", c"getDescription"], TEXT, text) {
                 return Err("the description is not where it was");
             }
         }

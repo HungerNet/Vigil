@@ -385,7 +385,9 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
             sleep(RETRY_MS);
             version = modern_version(env);
         }
-        if !names::settle(&version) {
+        // (For the test of what happens then: there is no Minecraft yet that Vigil does not know.)
+        let is_known = std::env::var_os("VIGIL_UNKNOWN_MINECRAFT").is_none() && names::settle(&version);
+        if !is_known {
             let known: Vec<&str> = Game::ALL.iter().map(|g| g.version()).collect();
             log::write(
                 b"vigil",

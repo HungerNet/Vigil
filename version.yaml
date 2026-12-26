@@ -6,6 +6,8 @@ description: |
   - The game's list of mods names the Vigil that runs, not the one the file came with
   - Two games that share Vigil's folder, one with an older file of the mod: the newer one no longer deletes the update that the older one uses
 
+  - Vigil knows that an alpha comes after every dev version
+
   **New versions of Minecraft**
   - From 26.1.2 on, the mod's file no longer stops a Minecraft that Vigil does not know yet from starting. Vigil does nothing there, says so in the list of mods, and still looks for a version that does
   - For this and for going back to the last working version, put this file into `mods` once by hand. Later ones come by themselves if you switched that on
