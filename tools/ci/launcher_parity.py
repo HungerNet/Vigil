@@ -332,6 +332,16 @@ def inst_render(t: Tools, a) -> None:
         print(f"  {len(want)} captures equal to the references")
 
 
+def inst_menu(t: Tools, a) -> None:
+    """The window of the menu beside the clock: opened again and again, outside of the screen."""
+    print("menu")
+    r = run([t.rust.harness, "--menu-window", "200", "--fonts-exe", t.rust.exe], timeout=300)
+    for line in r.stdout.decode("utf-8", "replace").strip().splitlines():
+        print(f"  {line.strip()}")
+    if r.returncode != 0:
+        fail(f"menu: exit {r.returncode}: {r.stderr.decode(errors='replace')}")
+
+
 def machine_key(renderer: str) -> str:
     """The renderer and the CPU: a frozen frame cost is comparable only on the machine it was measured on."""
     import winreg
@@ -1081,7 +1091,7 @@ def main() -> int:
     ap.add_argument("--rust-dir", required=True)
     ap.add_argument("--refs", default=str(REPO / "tests" / "fixtures" / "launcher-reference"))
     ap.add_argument("--scratch", required=True)
-    ap.add_argument("--only", default="about,selfcheck,render,flows,background,update,score,catalog")
+    ap.add_argument("--only", default="about,selfcheck,render,menu,flows,background,update,score,catalog")
     ap.add_argument("--flow", default="", help="run only these flow scenarios (no reference check)")
     ap.add_argument("--cpp-dir", default="", help="a build with the C++ launcher (1.0-dev.31) to compare with")
     ap.add_argument("--freeze", action="store_true")
@@ -1095,7 +1105,7 @@ def main() -> int:
     t = Tools(a)
     t.scratch.mkdir(parents=True, exist_ok=True)
     only = a.only.split(",") + (["perf"] if (a.time or a.freeze_perf) and "perf" not in a.only else [])
-    for name, fn in [("about", inst_about), ("selfcheck", inst_selfcheck), ("render", inst_render), ("flows", inst_flows),
+    for name, fn in [("about", inst_about), ("selfcheck", inst_selfcheck), ("render", inst_render), ("menu", inst_menu), ("flows", inst_flows),
                      ("background", inst_background), ("update", inst_update), ("score", inst_score), ("catalog", inst_catalog), ("perf", inst_perf)]:
         if name in only:
             fn(t, a)

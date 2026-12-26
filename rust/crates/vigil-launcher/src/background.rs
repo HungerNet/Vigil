@@ -337,17 +337,17 @@ impl Owner for Icon {
     }
 
     fn menu(&mut self) -> Vec<Item> {
-        let item = |id, text: &str| Item { id, text: text.to_string(), checked: false };
+        let item = |id, text: &str| Item { id, text: text.to_string(), switch: None };
         let mut all = vec![item(0, &self.background.status()), Item::default(), item(OPEN, "Open Vigil")];
-        all.push(Item { checked: !self.background.paused, ..item(CONNECT, "Connect by itself") });
-        let checked = Memory::read(&self.background.env.data_dir).asks;
-        all.push(Item { checked, ..item(ASK_FIRST, "Ask before connecting") });
+        all.push(Item { switch: Some(!self.background.paused), ..item(CONNECT, "Connect by itself") });
+        let on = Memory::read(&self.background.env.data_dir).asks;
+        all.push(Item { switch: Some(on), ..item(ASK_FIRST, "Ask before connecting") });
         if let Some(places) = &self.places {
-            let checked = install::starts_itself(places);
-            all.push(Item { checked, ..item(BY_ITSELF, words::STARTS_ITSELF) });
+            let on = install::starts_itself(places);
+            all.push(Item { switch: Some(on), ..item(BY_ITSELF, words::STARTS_ITSELF) });
             if self.updates {
-                let checked = Memory::read(&places.data).looks;
-                all.push(Item { checked, ..item(LOOK_REGULARLY, "Look for a new version every few hours") });
+                let on = Memory::read(&places.data).looks;
+                all.push(Item { switch: Some(on), ..item(LOOK_REGULARLY, "Look for a new version every few hours") });
                 all.push(item(LOOK_NOW, "Look for a new version now"));
             }
             all.push(item(REMOVE, "Remove Vigil\u{2026}"));

@@ -5,19 +5,12 @@
 #[path = "dbus.rs"]
 mod dbus;
 
+pub use crate::menu::Item;
 use crate::picture;
 use dbus::{Bus, CALL, ERROR, Message, SIGNAL, Value, named, text};
 use std::cell::RefCell;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
-
-/// A line of the menu; `id` 0 cannot be chosen, an empty text is a separator.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Item {
-    pub id: u32,
-    pub text: String,
-    pub checked: bool,
-}
 
 /// What the icon asks its program.
 pub trait Owner {
@@ -98,7 +91,7 @@ fn properties(item: &Item) -> Value {
     }
     // (An underscore marks the letter that chooses the line.)
     let mut all = vec![("label", text(item.text.replace('_', "__"))), ("enabled", Value::Bool(item.id != 0))];
-    if item.checked {
+    if item.is_on() {
         all.push(("toggle-type", text("checkmark")));
         all.push(("toggle-state", Value::Int(1)));
     }
@@ -419,9 +412,9 @@ mod tests {
     #[test]
     fn the_menu_as_the_desktop_reads_it() {
         let menu = [
-            Item { id: 0, text: "Waiting".into(), checked: false },
+            Item { id: 0, text: "Waiting".into(), switch: None },
             Item::default(),
-            Item { id: 7, text: "Ask_first".into(), checked: true },
+            Item { id: 7, text: "Ask_first".into(), switch: Some(true) },
         ];
         let layout = layout(&menu);
         let [Value::Int(0), _, Value::List(_, lines)] = layout.items() else { panic!("{layout:?}") };

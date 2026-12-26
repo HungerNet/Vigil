@@ -17,6 +17,7 @@ pub mod crypto;
 pub mod http;
 pub mod registry;
 pub mod tray;
+pub mod tray_menu;
 
 /// A Win32 handle or pointer-sized value (`HANDLE`, `HWND`, `HMODULE`, …); 0 = none.
 pub type Handle = isize;
@@ -690,10 +691,10 @@ pub fn create_launcher_window(proc_: WndProc, icon: u16, title: &str, x: i32, y:
     }
 }
 
-/// `DwmSetWindowAttribute` with a 4-byte value (corner preference 33, dark mode 20).
-pub fn dwm_set_u32(hwnd: Handle, attr: u32, value: u32) {
+/// `DwmSetWindowAttribute` with a 4-byte value (corner preference 33, dark mode 20). False: this Windows does not know it.
+pub fn dwm_set_u32(hwnd: Handle, attr: u32, value: u32) -> bool {
     // SAFETY: `value` is a 4-byte value valid for the call.
-    unsafe { DwmSetWindowAttribute(hwnd, attr, (&value as *const u32).cast::<c_void>(), 4) };
+    unsafe { DwmSetWindowAttribute(hwnd, attr, (&value as *const u32).cast::<c_void>(), 4) == 0 }
 }
 
 pub fn show(hwnd: Handle) {

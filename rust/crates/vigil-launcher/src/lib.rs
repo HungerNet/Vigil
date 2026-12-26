@@ -7,6 +7,7 @@
 //!   background the Vigil that waits beside the clock and connects by itself
 //!   flow       the worker: the four steps, extraction, detection, injection, the handshake
 //!   games      the games that are open
+//!   menu       the lines of the menu beside the clock, and their picture
 //!   guard      which runtime a game already has (the handshake itself: `vigil-handshake`)
 //!   selfcheck  `--self-check` and `--version`
 //!   signals    what one running Vigil tells another
@@ -36,6 +37,7 @@ pub mod guard;
 pub mod install;
 pub mod kept;
 pub mod logfile;
+pub mod menu;
 #[cfg_attr(unix, path = "unix/paths.rs")]
 pub mod paths;
 pub mod picture;

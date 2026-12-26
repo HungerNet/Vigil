@@ -3,18 +3,11 @@
 use super::objc::{
     Id, Image, Point, Pool, Told, application, ask_for_notes, class, listener, next_event, send, string, text_of, told,
 };
+pub use crate::menu::Item;
 use crate::picture;
 use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::time::{Duration, Instant};
-
-/// A line of the menu; `id` 0 cannot be chosen, an empty text is a separator.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Item {
-    pub id: u32,
-    pub text: String,
-    pub checked: bool,
-}
 
 /// What the icon asks its program.
 pub trait Owner {
@@ -83,7 +76,7 @@ impl TrayIcon {
             send!(item, "setTarget:", Id = listener => ());
             send!(item, "setTag:", isize = line.id as isize => ());
             send!(item, "setEnabled:", bool = line.id != 0 => ());
-            send!(item, "setState:", isize = line.checked.into() => ());
+            send!(item, "setState:", isize = line.is_on().into() => ());
         }
         send!(self.item, "setMenu:", Id = menu => ());
         send!(menu, "release" => ());
