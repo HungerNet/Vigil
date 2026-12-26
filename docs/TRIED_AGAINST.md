@@ -27,6 +27,7 @@ words, never as a setting to copy.
 | AutoMace | Turns to the target in the last moment, takes the mace for the blow and puts the old item back. |
 | SpearLunge | Takes a spear for the lunge and puts the old item back. |
 | ShieldBreaker | Takes an axe when a shield is up, and puts the old item back. |
+| Throwpot | Takes healing potions, throws them and puts the old item back. |
 | AutoAnchor | Charges respawn anchors and sets them off by itself. |
 | CrystalAura | Places crystals and blows them up by itself. |
 | AutoTotem | Puts the next totem into the other hand by itself. |
@@ -122,6 +123,16 @@ words, never as a setting to copy.
 |---|---|---|---:|---:|---:|---|
 | BedBreaker | A bed under wool | Evidence | 1 | 0 | 6 | One observation for each bed; an alert needs several. |
 | Honest play | The cover first, then the bed | Silent | 0 | 0 | 11 |  |
+
+### Throwpot
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| Throwpot | As it is delivered, 42 potions | Alert | 7 | 1 | 36 |  |
+| Throwpot | As it is delivered, 28 potions | Evidence | 2 | 0 | 27 | It takes about 16 potions in a row, and 8 more for an alert. |
+| Throwpot | Uneven, up to a fifth of a second, 35 potions | Unnoticed | 0 | 0 | 26 | Nobody sees the potions in the hand, but the next thing follows as unevenly as with a hand. |
+| Honest play | By hand, a tenth of a second between key and click | Silent | 0 | 0 | 21 | Played with a hand's times by a program. |
+| Honest play | By hand, faster than most people can | Silent | 0 | 0 | 44 | Nobody sees these potions in the hand either, but the next thing follows unevenly. |
 
 ## Minecraft 1.21.11
 

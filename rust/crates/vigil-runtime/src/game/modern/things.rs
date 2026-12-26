@@ -40,7 +40,7 @@ pub fn item(name: &str, is_block: bool) -> i32 {
         "snowball" | "wind_charge" => 332,
         "egg" | "blue_egg" | "brown_egg" => 344,
         "ender_pearl" => 368,
-        "potion" | "ominous_bottle" | "honey_bottle" => 373,
+        "potion" | "splash_potion" | "lingering_potion" | "ominous_bottle" | "honey_bottle" => 373,
         "totem_of_undying" => TOTEM,
         "mace" => MACE,
         "end_crystal" => CRYSTAL,

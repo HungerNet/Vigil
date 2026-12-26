@@ -39,6 +39,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("crystalaura", "early") => "Blows up crystals before seeing them",
         ("crystalaura", "rhythm") => "Blows up crystals as evenly as a machine",
         ("crystalaura", "height") => "Aims at the same height of every crystal",
+        ("throwpot", "unseen") => "Throws potions before they are seen",
         ("shieldbreaker", "swap") => "Breaks shields as evenly as a machine",
         ("automace", "jump") => "Aim jumps to a player as the mace hits",
         ("automace", "stun") => "Hits with the mace right after the axe",
@@ -78,7 +79,7 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 53);
+        assert_eq!(n, 54);
         assert_eq!(what("reach", "none"), None);
     }
 }

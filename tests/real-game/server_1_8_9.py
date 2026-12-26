@@ -50,6 +50,7 @@ class Player:
         self.vx = self.vy = self.vz = 0.0
         self.yaw, self.pitch, self.on_ground = 0.0, 0.0, True
         self.flags, self.held, self.swings = 0, 267, False  # an iron sword
+        self.throws = False  # a splash potion leaves their hand in this tick
         self.team = "red"
         self.hurts = False  # somebody hit them in this tick
         self.digs: tuple | None = None  # the block that they broke a little more in this tick, and how far (0 to 9)
@@ -208,7 +209,7 @@ class Server:
         late, due = 0, time.perf_counter() + 1
         for tick in range(int(seconds * 20)):
             for p in players:
-                p.tick, p.swings, p.hurts, p.digs = tick, False, False, None
+                p.tick, p.swings, p.hurts, p.digs, p.throws = tick, False, False, None, False
             for p in players:
                 p.move(p)
             wait = due - time.perf_counter()
@@ -219,6 +220,17 @@ class Server:
             packets = [(0x0B, varint(p.id) + b"\0") for p in players if p.swings]
             packets += [(0x1A, struct.pack(">ib", p.id, 2)) for p in players if p.hurts]
             for p, was in zip(players, seen):
+                if p.throws:
+                    was["potion"] = was.get("potion", 200_000 + 1000 * p.id) + 1
+                    eyes = [math.floor(v * 32) for v in (p.x, p.y + 1.52, p.z)]
+                    packets.append((0x0E, varint(was["potion"]) + b"\x49" + struct.pack(">iiibbihhh", *eyes, 0, 0, 16421, 0, -2000, 0)))
+                    was["breaks"] = tick + 3
+                if was.get("breaks") == tick:
+                    packets.append((0x13, varint(1) + varint(was["potion"])))
+                if p.held != was["held"]:
+                    was["held"] = p.held
+                    item = struct.pack(">hbh", p.held, 1, 16421 if p.held == 373 else 0) + b"\0" if p.held > 0 else struct.pack(">h", -1)
+                    packets.append((0x04, varint(p.id) + struct.pack(">h", 0) + item))
                 if p.digs:
                     packets.append((0x25, varint(p.id) + place(*p.digs[0]) + bytes([p.digs[1]])))
                 # (A server tells where somebody is every second tick, and as soon as something else about them changes.)
@@ -249,7 +261,7 @@ class Server:
         # A snowball that somebody threw high over them.
         up = [at[0], at[1] + 32 * 12, at[2]]
         self.send(0x0E, varint(100_000 + p.id) + b"\x3d" + struct.pack(">iiibbi", *up, 0, 0, 0))
-        return {"at": at, "flags": p.flags}
+        return {"at": at, "flags": p.flags, "held": p.held}
 
     @staticmethod
     def _moves(p: Player, was: dict) -> list[tuple]:

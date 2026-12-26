@@ -118,6 +118,7 @@ pub fn check_icon(id: &str) -> Icon {
         "automace" => Icon::Bolt,
         "shieldbreaker" => Icon::Shield,
         "nuker" => Icon::Layers,
+        "throwpot" => Icon::Bolt,
         "fakelag" => Icon::Pulse,
         "criticals" => Icon::Spark,
         "crystalaura" => Icon::Target,

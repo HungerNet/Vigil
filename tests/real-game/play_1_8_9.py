@@ -506,7 +506,7 @@ def main() -> int:
                 "data.journal": True, "diagnostics.recordTape": not args.time,
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoblock", "autoclicker", "bhop", "fakelag", "keepy", "legitscaff",
-                                                                     "noslow", "nuker", "safewalk", "speed", "velocity")}}
+                                                                     "noslow", "nuker", "safewalk", "speed", "throwpot", "velocity")}}
     (t.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
     files = bring(args.to, args.forge, args.fabric, args.java)
     args.java = files["java"]

@@ -1,6 +1,6 @@
 //! What a recording holds beside what the checks know (`vigil_formats::trace::More`): the items in the hands and on the body, the turn on the
-//! screen where the server was told another one, and what flies about. It is read only while something is recorded: nothing of it is needed to
-//! play, and going through all that is in the world takes a while.
+//! screen where the server was told another one, and what flies about. It is read only while something is recorded: going through all that is in
+//! the world takes a while. Only the potions are looked at when somebody may have thrown one (`throws.rs`).
 
 use super::ids::{Find, bindings, float, int, object, text, yes};
 use crate::game::sampler::BindingReport;
@@ -142,6 +142,23 @@ impl Extras {
         self.told.clear();
     }
 
+    /// The splash potions that fly about, by the entities' numbers.
+    pub fn potions(&mut self, env: &dyn Jni, mc: Obj) -> Vec<(i32, [f64; 3])> {
+        let find = self.find;
+        let d = *self.ids.get_or_insert_with(|| Ids::find(env, find, &mut BindingReport::default()));
+        if d.level.is_null() {
+            return Vec::new();
+        }
+        let level = env.get_object_field(mc, d.level);
+        if level.is_null() {
+            return Vec::new();
+        }
+        let potions = self.things(env, &d, level, &|kind, _| kind.ends_with(b"potion"));
+        env.delete_local_ref(level);
+        jni_failed(env);
+        potions.into_iter().map(|t| (t.id, t.pos)).collect()
+    }
+
     /// What there is to say beside this frame.
     pub fn read(&mut self, env: &dyn Jni, mc: Obj, frame: &WorldFrame) -> More {
         let find = self.find;
@@ -176,7 +193,8 @@ impl Extras {
         }
         let here = frame.players.iter().find(|p| p.is_local).map(|p| p.pos);
         if let Some(here) = here {
-            self.things(env, &d, level, here, &mut more);
+            let near = |_: &[u8], pos: [f64; 3]| pos.iter().zip(here).all(|(a, b)| (a - b).abs() <= NEAR);
+            more.things = self.things(env, &d, level, &near);
         }
         for local in [players, me, level] {
             env.delete_local_ref(local);
@@ -217,14 +235,16 @@ impl Extras {
         })
     }
 
-    fn things(&mut self, env: &dyn Jni, d: &Ids, level: Obj, here: [f64; 3], more: &mut More) {
+    /// Those of [`KINDS`] that are wanted, by their kind and where they are.
+    fn things(&mut self, env: &dyn Jni, d: &Ids, level: Obj, wanted: &dyn Fn(&[u8], [f64; 3]) -> bool) -> Vec<Thing> {
+        let mut things = Vec::new();
         let all = object(env, level, d.everything, &[]);
         let all_of = object(env, all, d.iterator, &[]);
         if all_of.is_null() {
-            return;
+            return things;
         }
         for _ in 0..MOST_THINGS {
-            if more.things.len() >= MOST_RECORDED || !yes(env, all_of, d.has_next) || env.push_local_frame(16) != 0 {
+            if things.len() >= MOST_RECORDED || !yes(env, all_of, d.has_next) || env.push_local_frame(16) != 0 {
                 break;
             }
             let e = object(env, all_of, d.next, &[]);
@@ -237,10 +257,10 @@ impl Extras {
                 });
                 if let Some(kind) = known.as_ref().filter(|_| !yes(env, e, d.removed))
                     && let Some(pos) = place(env, d, e)
-                    && pos.iter().zip(here).all(|(a, b)| (a - b).abs() <= NEAR)
+                    && wanted(kind, pos)
                     && let Some(id) = int(env, e, d.entity_id, &[])
                 {
-                    more.things.push(Thing { kind: kind.clone(), id, pos });
+                    things.push(Thing { kind: kind.clone(), id, pos });
                 }
             }
             env.pop_local_frame(Obj::NULL);
@@ -248,6 +268,7 @@ impl Extras {
         for local in [all_of, all] {
             env.delete_local_ref(local);
         }
+        things
     }
 }
 

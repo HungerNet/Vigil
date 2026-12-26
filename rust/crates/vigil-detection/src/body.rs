@@ -9,6 +9,10 @@ pub const USE_SPEED: f64 = 0.2;
 pub const MACE: i32 = 285;
 /// A wind charge, in newer versions. (The number of a snowball, which has it there too.)
 pub const WIND_CHARGE: i32 = 332;
+/// Nothing in the hand.
+pub const NOTHING: i32 = -1;
+/// Any potion, in every version.
+pub const POTION: i32 = 373;
 /// Any axe, in newer versions: it takes a raised shield down. (The number of 1.8.9's diamond axe.)
 pub const AXE: i32 = 279;
 /// Any spear. (The number of a golden shovel.)
@@ -23,6 +27,7 @@ pub fn of_1_8_9(f: &PlayerFrame) -> Body {
         margin: mc::HITBOX_BORDER,
         use_speed: USE_SPEED,
         launched: false,
+        threw: false,
         hurt_by: HurtBy::Unsaid,
         smashed: false,
         critical: false,

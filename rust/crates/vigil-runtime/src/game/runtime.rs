@@ -28,6 +28,7 @@ use super::modern::highlight::Highlight;
 use super::modern::input::{self, Input, Keyboard};
 use super::modern::picture::{self, Picture};
 use super::players::Players;
+use super::throws::Throws;
 use super::utilities_runtime::{UtilitiesRuntime, bought};
 use super::world_render::{is_render_global_hook_installed, render_suspect_highlights, try_install_render_global_hook};
 use crate::combat_rules::{self, CombatRules, Wanted};
@@ -103,6 +104,7 @@ pub struct Core {
     last_trace_path: String,
     extras: Extras,
     extras_1_8_9: super::extras::Extras,
+    throws: Throws,
     copy: CopyToSend,
     pending_world_change: bool,
     sampler: Players,
@@ -218,6 +220,7 @@ impl Core {
             last_trace_path: String::new(),
             extras: Extras::new(find_class),
             extras_1_8_9: super::extras::Extras::default(),
+            throws: Throws::default(),
             copy: CopyToSend::default(),
             pending_world_change: false,
             sampler: Players::default(),
@@ -851,7 +854,9 @@ impl Runtime {
         let schema = c.host.schema().clone();
         register_engine_settings(&mut c.settings, &schema);
         register_runtime_settings(&mut c.settings);
-        register_trial_setting(&mut c.settings);
+        if crate::names::is_modern() || crate::replay::has_settings_of(4) {
+            register_trial_setting(&mut c.settings);
+        }
         if crate::names::is_modern() {
             register_combat_setting(&mut c.settings);
             register_recorder_setting(&mut c.settings);
@@ -1004,7 +1009,12 @@ impl Runtime {
         }
         if sampled {
             frame.time_ms = now;
-            let bodies = c.sampler.take_bodies();
+            let mut bodies = c.sampler.take_bodies();
+            if crate::replay::sees_throws() && c.throws.may_have_thrown(&frame, world_changed) {
+                let potions =
+                    if crate::names::is_modern() { c.extras.potions(env, mc) } else { c.extras_1_8_9.potions(env, mc) };
+                c.throws.tell(&frame, &potions, &mut bodies);
+            }
             let (context, detail) = if !allowed {
                 (GameContext::Unknown, &b""[..])
             } else if c.hypixel || !crate::names::is_modern() {
