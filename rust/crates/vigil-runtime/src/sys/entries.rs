@@ -438,7 +438,10 @@ pub fn add_shutdown_hook() {
         let (rc, env) = vigil_jni::sys::vm_get_env(bootstrap::vm());
         if rc == 0 && env != 0 && names::is_the_mods() {
             // SAFETY: this thread's environment, as Java just gave it.
-            tell_the_mod_list(&unsafe { RawJni::new(env) }, None);
+            let env = unsafe { RawJni::new(env) };
+            tell_the_mod_list(&env, None);
+            // (Asked for now: when the game ends, nothing may call into Java any more.)
+            new_version::note_the_file(&start::data_dir(), || mod_list::file_and_java(&env));
         }
         if !WANTS_SHUTDOWN_HOOK.load(Ordering::Relaxed) {
             log::write(b"vigil", b"shutdown hook off (diagnostics.shutdownHook)");
@@ -488,18 +491,23 @@ fn close(limit: Duration) -> bool {
     let in_time = within(limit, || {
         // Before the runtime is taken: a game that draws on finds it busy and gets nothing from it, which a replay cannot know.
         record::stop(GAME_CLOSED);
-        let clean = catch_unwind(|| {
+        let replaces = std::cell::Cell::new(false);
+        let clean = catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut guard = runtime::lock();
             if failure::planted() == Some(e::SHUTDOWN) {
                 panic!("planted by the probe");
             }
             if let Some(rt) = guard.as_mut() {
+                replaces.set(rt.replaces_the_mods_file());
                 rt.shutdown();
             }
-        });
+        }));
         // (A Vigil that had to stop itself does not count as one that did well.)
         if clean.is_ok() && !failure::stopped() {
-            new_version::it_ended(&start::data_dir(), Path::new("crash-reports"));
+            let data = start::data_dir();
+            if new_version::it_ended(&data, Path::new("crash-reports")) && replaces.get() {
+                new_version::replace_the_file(&data);
+            }
         }
         if clean.is_err() {
             log::write(b"vigil", b"Vigil could not stop cleanly when the game closed");

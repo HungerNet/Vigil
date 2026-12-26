@@ -452,6 +452,14 @@ pub fn register_mod_settings(s: &mut Settings) {
          game crashes with it twice in a row, the last version that worked starts again.",
     );
     grp(s, i, "Online", false);
+    let i = s.add_bool(
+        "mod.replacesFile",
+        "Replace the file in mods, too",
+        false,
+        "Once a new version has worked for a whole game, it also takes the place of the mod's file when the game closes, so that your launcher \
+         shows it. Leave this off in a modpack: some launchers put the old file back, or call the new one damaged.",
+    );
+    grp(s, i, "Online", false);
 }
 
 /// Only in a version whose servers fight in either way; in 1.8.9 there is one.

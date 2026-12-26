@@ -6,7 +6,7 @@
 
 use super::class_finder;
 use std::ffi::CStr;
-use vigil_jni::jni::{Arg, Jni, Obj, jni_failed};
+use vigil_jni::jni::{Arg, Jni, Obj, jni_failed, jstring_to_utf8};
 
 /// What to change; None stays.
 #[derive(Clone, Copy, Debug, Default)]
@@ -25,6 +25,19 @@ pub fn say(env: &dyn Jni, what: Say<'_>) -> Result<(), &'static str> {
     env.exception_clear();
     env.pop_local_frame(Obj::NULL);
     done
+}
+
+/// Where the mod's file is and which Java this is, for the program that replaces that file when the game is gone.
+pub fn file_and_java(env: &dyn Jni) -> Option<(String, String)> {
+    if env.push_local_frame(32) != 0 {
+        env.exception_clear();
+        return None;
+    }
+    let java = Java(env);
+    let found = java.file().and_then(|file| Some((java.said(file)?, java.home()?)));
+    env.exception_clear();
+    env.pop_local_frame(Obj::NULL);
+    found
 }
 
 /// Calls that answer None instead of null and of an exception, which does not stay.
@@ -120,11 +133,55 @@ impl Java<'_> {
         Ok(())
     }
 
-    fn of_fabric(&self, loader: Obj) -> Option<Obj> {
+    /// The path of the mod's file, as an object of Java's.
+    fn file(&self) -> Option<Obj> {
+        if let Some(fabric) = self.class(FABRIC) {
+            let origin = self.call(
+                self.in_fabric(fabric)?,
+                c"getOrigin",
+                c"()Lnet/fabricmc/loader/api/metadata/ModOrigin;",
+                &[],
+            )?;
+            let paths = self.call(origin, c"getPaths", c"()Ljava/util/List;", &[])?;
+            return self.call(paths, c"get", c"(I)Ljava/lang/Object;", &[Arg::I(0)]);
+        }
+        if let Some(about) = self.of_the_newer() {
+            let spi =
+                |neo: &'static CStr, forge: &'static CStr| if self.class(NEWER[0].0).is_some() { neo } else { forge };
+            let owner = spi(
+                c"()Lnet/neoforged/neoforgespi/language/IModFileInfo;",
+                c"()Lnet/minecraftforge/forgespi/language/IModFileInfo;",
+            );
+            let file = spi(
+                c"()Lnet/neoforged/neoforgespi/locating/IModFile;",
+                c"()Lnet/minecraftforge/forgespi/locating/IModFile;",
+            );
+            let file = self.call(self.call(about, c"getOwningFile", owner, &[])?, c"getFile", file, &[])?;
+            return self.call(file, c"getFilePath", c"()Ljava/nio/file/Path;", &[]);
+        }
+        self.call(self.in_1_8_9(self.class(FORGE_1_8_9)?)?, c"getSource", c"()Ljava/io/File;", &[])
+    }
+
+    fn home(&self) -> Option<String> {
+        let system = self.ok(self.0.find_class(c"java/lang/System"))?;
+        let name = [Arg::L(self.text("java.home")?)];
+        self.said(self.call_static(system, c"getProperty", c"(Ljava/lang/String;)Ljava/lang/String;", &name)?)
+    }
+
+    fn said(&self, of: Obj) -> Option<String> {
+        let text = self.call(of, c"toString", c"()Ljava/lang/String;", &[])?;
+        String::from_utf8(jstring_to_utf8(self.0, text)).ok()
+    }
+
+    fn in_fabric(&self, loader: Obj) -> Option<Obj> {
         let this = self.call_static(loader, c"getInstance", c"()Lnet/fabricmc/loader/api/FabricLoader;", &[])?;
         let id = Arg::L(self.text_of_the_id()?);
         let maybe = self.call(this, c"getModContainer", c"(Ljava/lang/String;)Ljava/util/Optional;", &[id])?;
-        self.call(self.of(maybe)?, c"getMetadata", c"()Lnet/fabricmc/loader/api/metadata/ModMetadata;", &[])
+        self.of(maybe)
+    }
+
+    fn of_fabric(&self, loader: Obj) -> Option<Obj> {
+        self.call(self.in_fabric(loader)?, c"getMetadata", c"()Lnet/fabricmc/loader/api/metadata/ModMetadata;", &[])
     }
 
     fn of_the_newer(&self) -> Option<Obj> {
@@ -140,12 +197,15 @@ impl Java<'_> {
         self.call(self.of(maybe?)?, c"getModInfo", info, &[])
     }
 
-    fn of_1_8_9(&self, loader: Obj) -> Option<Obj> {
+    fn in_1_8_9(&self, loader: Obj) -> Option<Obj> {
         let this = self.call_static(loader, c"instance", c"()Lnet/minecraftforge/fml/common/Loader;", &[])?;
         let all = self.call(this, c"getIndexedModList", c"()Ljava/util/Map;", &[])?;
         let id = Arg::L(self.text_of_the_id()?);
-        let vigil = self.call(all, c"get", c"(Ljava/lang/Object;)Ljava/lang/Object;", &[id])?;
-        self.call(vigil, c"getMetadata", c"()Lnet/minecraftforge/fml/common/ModMetadata;", &[])
+        self.call(all, c"get", c"(Ljava/lang/Object;)Ljava/lang/Object;", &[id])
+    }
+
+    fn of_1_8_9(&self, loader: Obj) -> Option<Obj> {
+        self.call(self.in_1_8_9(loader)?, c"getMetadata", c"()Lnet/minecraftforge/fml/common/ModMetadata;", &[])
     }
 
     fn text_of_the_id(&self) -> Option<Obj> {

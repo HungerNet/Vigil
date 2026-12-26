@@ -89,7 +89,7 @@ way. To update, run the new version with `--install`; the line stays the same.
 If other programs have to be in the game first, switch on **Settings → General → Wait for the key that opens Vigil**: from the next start of the game on, Vigil leaves
 the game untouched until you press that key.
 
-Vigil tells you in the chat when there is a new version, and Settings → About gets it for you: it starts with your next game. With "Update by itself" on, you need not even ask. (Now and then a version needs a new file of the mod; then Vigil opens its download page.) To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
+Vigil tells you in the chat when there is a new version, and Settings → About gets it for you: it starts with your next game. With "Update by itself" on, you need not even ask. The file in `mods` stays as it is, unless you switch on "Replace the file in mods, too". (Now and then a version needs a new file of the mod; then Vigil opens its download page.) To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
 `~/Library/Application Support/Vigil`.
 
 ## In game
