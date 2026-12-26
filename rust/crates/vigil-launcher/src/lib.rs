@@ -45,7 +45,7 @@ pub mod picture;
 pub mod progress;
 #[cfg(windows)]
 pub mod selfcheck;
-pub mod sha256;
+pub use vigil_formats::sha256;
 pub mod signals;
 #[cfg_attr(unix, path = "unix/sys.rs")]
 pub mod sys;

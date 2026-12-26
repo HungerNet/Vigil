@@ -409,6 +409,7 @@ impl Core {
         });
         crate::compatibility::allow(self.on("general.compatibility") && self.on("ui.onboarded"));
         crate::new_version::allow(self.on("mod.looksForUpdates") && self.on("ui.onboarded"));
+        crate::new_version::fetch_by_itself(self.on("mod.updatesItself") && !self.host.query_state().in_match);
         if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
             self.host.set_config(&config);
             *self.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = self.identity_config();
@@ -1110,10 +1111,9 @@ impl Runtime {
             c.record_matches(now);
             // (Only the mod looks for one. A tape would not know why this is said.)
             if !vigil_jni::record::active()
-                && let Some(newer) = crate::new_version::to_tell()
+                && let Some((newer, words)) = crate::new_version::to_tell()
             {
-                let line =
-                    format!("\u{a7}fVigil {newer} is out. \u{a7}7Settings \u{203a} About has its download page.");
+                let line = format!("\u{a7}fVigil {newer} {words}");
                 print_chat(env, mc, &cat(&[&chat_prefix(), line.as_bytes()]));
             }
         }
@@ -1467,6 +1467,7 @@ impl Runtime {
             app!(self, show_activation());
             failure::plant_inside(failure::entry::SWAP_BUFFERS);
             self.core.env.signal_launcher();
+            crate::new_version::it_draws(&self.core.data_dir);
             // Last: after a failure on the way here the next frame does it.
             self.core.launcher_signaled = true;
             self.core.activation_chat_pending = true;

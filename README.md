@@ -89,7 +89,7 @@ way. To update, run the new version with `--install`; the line stays the same.
 If other programs have to be in the game first, switch on **Settings → General → Wait for the key that opens Vigil**: from the next start of the game on, Vigil leaves
 the game untouched until you press that key.
 
-Vigil tells you in the chat when there is a new version; Settings → About has its download page. To update, replace the file. To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
+Vigil tells you in the chat when there is a new version, and Settings → About gets it for you: it starts with your next game. With "Update by itself" on, you need not even ask. (Now and then a version needs a new file of the mod; then Vigil opens its download page.) To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
 `~/Library/Application Support/Vigil`.
 
 ## In game
@@ -152,7 +152,8 @@ nothing about you, and Settings → Data switches it off.
 An installed Vigil can look for a new version every few hours: it fetches one small file from this project's releases on GitHub
 and sends nothing about you. You are asked before, and the menu of Vigil's icon switches it off. On Windows, Vigil then takes the new version
 from the same place once you choose **Update**, but only if it is signed with this project's own key. On Linux and macOS it opens the download page.
-Vigil Mod asks for the same small file every few hours of play; Settings → Data switches it off.
+Vigil Mod asks for a small file of the same kind every few hours of play; Settings → Data switches it off. It takes the new version when you choose
+**Update to …**, or by itself if you switched that on, and starts only one that is signed with the same key.
 
 Everything in full, also what is stored where and how to delete it: [privacy policy](docs/PRIVACY.md).
 

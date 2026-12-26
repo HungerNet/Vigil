@@ -33,6 +33,11 @@ pub fn for_the_player() {
     if let Err(why) = &keys {
         log::write(b"vigil", format!("only by the button: {why}").as_bytes());
     }
+    vigil_runtime::new_version::while_nothing_is_tried(&start::data_dir(), || until_asked(&mut keys));
+    WAITING.store(false, Ordering::Relaxed);
+}
+
+fn until_asked(keys: &mut Result<system::Keys, String>) {
     loop {
         if ASKED.load(Ordering::Relaxed) {
             break log::write(b"vigil", b"the player starts Vigil: the button");
@@ -41,13 +46,12 @@ pub fn for_the_player() {
             Ok(Some(true)) => break log::write(b"vigil", b"the player starts Vigil: the key"),
             Ok(None) => {
                 log::write(b"vigil", b"only by the button from now on: the keyboard does not answer");
-                keys = Err(String::new());
+                *keys = Err(String::new());
             }
             Ok(Some(false)) | Err(_) => {}
         }
         std::thread::sleep(Duration::from_millis(30));
     }
-    WAITING.store(false, Ordering::Relaxed);
 }
 
 #[cfg(windows)]

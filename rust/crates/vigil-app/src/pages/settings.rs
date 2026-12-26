@@ -17,7 +17,7 @@ use vigil_ui::widgets::{
 
 use crate::common::{page_header, page_purpose};
 use crate::host;
-use crate::new_version;
+use crate::new_version::{self, How};
 use crate::onboarding;
 use crate::rows::{setting_row, setting_row_height};
 use crate::settings::{Setting, SettingType};
@@ -830,12 +830,30 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     ) {
         onboarding::repeat(ctx);
     }
-    if let Some(newer) = new_version::get() {
+    if let Some(news) = new_version::get() {
         let ui = &mut *ctx.ui;
-        let label = format!("Get version {newer}");
-        let at = Rect::new(x + 20.0 + bw, yy, button_width(ui, &label, true), 34.0);
-        if button(ui, hash_id("new-version"), at, &label, ButtonKind::Primary, Some(Icon::ArrowRight)) {
-            host::open_folder(ctx.host, &new_version::page(&newer));
+        let version = &news.version;
+        let (label, note) = match &news.how {
+            How::ByHand => (format!("Get version {version}"), String::new()),
+            How::Fetch => (format!("Update to {version}"), String::new()),
+            How::Fetching => (String::new(), format!("Getting version {version}\u{2026}")),
+            How::Failed(why) => (format!("Try again: {version}"), format!("It could not be fetched: {why}.")),
+            How::Ready => (String::new(), format!("Version {version} is ready. It starts with your next game.")),
+        };
+        if !label.is_empty() {
+            let at = Rect::new(x + 20.0 + bw, yy, button_width(ui, &label, true), 34.0);
+            if button(ui, hash_id("new-version"), at, &label, ButtonKind::Primary, Some(Icon::ArrowRight)) {
+                if news.how == How::ByHand {
+                    host::open_folder(ctx.host, &new_version::page(version));
+                } else {
+                    new_version::ask();
+                }
+            }
+        }
+        if !note.is_empty() {
+            let ui = &mut *ctx.ui;
+            yy += 46.0;
+            yy += ui.fonts.draw_wrapped(&mut ui.r, &ty::BODY, x + 10.0, yy, w - 20.0, &note, t.text, 5.0, 0) - 40.0;
         }
     }
     yy += 54.0;

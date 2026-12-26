@@ -29,7 +29,12 @@ fn record_tape(config: &[u8]) -> bool {
 
 /// The key (Windows' number) that the player wants the mod to wait for, if any: before the registry exists, by its rules.
 pub fn waits_for_key() -> Option<i32> {
-    key_to_wait_for(&std::fs::read(paths::data_directory(&dll_dir()).join("config.json")).ok()?)
+    key_to_wait_for(&std::fs::read(data_dir().join("config.json")).ok()?)
+}
+
+/// Where Vigil keeps everything, before there is a runtime.
+pub fn data_dir() -> PathBuf {
+    paths::data_directory(&dll_dir())
 }
 
 fn key_to_wait_for(config: &[u8]) -> Option<i32> {

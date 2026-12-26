@@ -7,6 +7,7 @@ use crate::game::jvm;
 use crate::names;
 use crate::sys::http::Response;
 use std::ffi::CStr;
+use std::path::Path;
 use vigil_jni::jni::{Arg, Jni, Mid, Obj, jstring_to_utf8};
 
 /// What Java answered, or what it threw, in its own words.
@@ -126,15 +127,22 @@ fn units(bytes: &[u8]) -> Vec<u16> {
 }
 
 /// Asks a web server, as `http/winhttp.rs` does on Windows. A limit in milliseconds for connecting and for each wait after that.
-pub fn get(env: &dyn Jni, url: &str, agent: &str, timeout_ms: i32) -> Result<Response, Response> {
-    ask(&Java(env), url, agent, timeout_ms).map_err(|why| Response {
+pub fn get(
+    env: &dyn Jni,
+    url: &str,
+    agent: &str,
+    timeout_ms: i32,
+    to: Option<(usize, &Path)>,
+) -> Result<Response, Response> {
+    ask(&Java(env), url, agent, timeout_ms, to).map_err(|why| Response {
         status: 0,
         body: Vec::new(),
         error: format!("request failed ({why})"),
     })
 }
 
-fn ask(java: &Java<'_>, url: &str, agent: &str, timeout_ms: i32) -> Answer<Response> {
+/// `to`: a file for what comes, and how much of it; else it is in the answer.
+fn ask(java: &Java<'_>, url: &str, agent: &str, timeout_ms: i32, to: Option<(usize, &Path)>) -> Answer<Response> {
     const ASKING: &CStr = c"java/net/HttpURLConnection";
     const ANSWER: &CStr = c"()Ljava/io/InputStream;";
     let address = java.static_object(
@@ -153,12 +161,23 @@ fn ask(java: &Java<'_>, url: &str, agent: &str, timeout_ms: i32) -> Answer<Respo
     let status = java.int(asking, (ASKING, c"getResponseCode", c"()I"), &[])?;
     let way = if status >= 400 { c"getErrorStream" } else { c"getInputStream" };
     let stream = java.object(asking, (ASKING, way, ANSWER), &[])?;
-    let mut body = Vec::new();
+    let (mut body, mut size, mut most) = (Vec::new(), 0, MAX_BODY);
     if !stream.is_null() {
         // (No stream: a refusal without a word.)
-        body = read(java, stream)?;
+        if let Some((up_to, file)) = to {
+            const FILE: &CStr = c"java/io/FileOutputStream";
+            most = i32::try_from(up_to).unwrap_or(i32::MAX);
+            let name = file.to_str().ok_or("the folder's name is no text")?;
+            let file = java.make(FILE, c"(Ljava/lang/String;)V", &[Arg::L(java.string(name)?)])?;
+            let copied = pour(java, stream, file, most);
+            java.void(file, (FILE, c"close", c"()V"), &[])?;
+            size = copied?;
+        } else {
+            body = read(java, stream)?;
+            size = body.len() as i32;
+        }
     }
-    if body.len() as i32 == MAX_BODY {
+    if size == most {
         java.void(asking, (ASKING, c"disconnect", c"()V"), &[])?; // the rest need not come
     } else if !stream.is_null() {
         java.void(stream, (c"java/io/InputStream", c"close", c"()V"), &[])?;
@@ -169,24 +188,31 @@ fn ask(java: &Java<'_>, url: &str, agent: &str, timeout_ms: i32) -> Answer<Respo
 /// What a stream has, up to [`MAX_BODY`] bytes.
 fn read(java: &Java<'_>, stream: Obj) -> Answer<Vec<u8>> {
     const KEPT: &CStr = c"java/io/ByteArrayOutputStream";
-    const PART: i32 = 8192;
-    let (part, kept) = (java.bytes(&[0; PART as usize])?, java.make(KEPT, c"()V", &[])?);
-    let next = java.method(stream, (c"java/io/InputStream", c"read", c"([BII)I"))?;
-    let keep = java.method(kept, (KEPT, c"write", c"([BII)V"))?;
-    let mut size = 0;
-    while size < MAX_BODY {
-        let room = Arg::I(PART.min(MAX_BODY - size));
-        let came = java.checked(java.0.call_int_method(stream, next, &[Arg::L(part), Arg::I(0), room]))?;
-        if came < 0 {
-            break;
-        }
-        java.0.call_void_method(kept, keep, &[Arg::L(part), Arg::I(0), Arg::I(came)]);
-        java.checked(())?;
-        size += came;
-    }
+    let kept = java.make(KEPT, c"()V", &[])?;
+    pour(java, stream, kept, MAX_BODY)?;
     let text = (KEPT, c"toString", c"(Ljava/lang/String;)Ljava/lang/String;");
     let text = java.object(kept, text, &[Arg::L(java.string("ISO-8859-1")?)])?;
     Ok(units(&jstring_to_utf8(java.0, text)).into_iter().map(|u| u as u8).collect())
+}
+
+/// Up to `most` bytes from Java's one stream into the other, and how many there were.
+fn pour(java: &Java<'_>, from: Obj, to: Obj, most: i32) -> Answer<i32> {
+    const PART: i32 = 8192;
+    let part = java.bytes(&[0; PART as usize])?;
+    let next = java.method(from, (c"java/io/InputStream", c"read", c"([BII)I"))?;
+    let keep = java.method(to, (c"java/io/OutputStream", c"write", c"([BII)V"))?;
+    let mut size = 0;
+    while size < most {
+        let room = Arg::I(PART.min(most - size));
+        let came = java.checked(java.0.call_int_method(from, next, &[Arg::L(part), Arg::I(0), room]))?;
+        if came < 0 {
+            break;
+        }
+        java.0.call_void_method(to, keep, &[Arg::L(part), Arg::I(0), Arg::I(came)]);
+        java.checked(())?;
+        size += came;
+    }
+    Ok(size)
 }
 
 /// The game, on its own thread.
