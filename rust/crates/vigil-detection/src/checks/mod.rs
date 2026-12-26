@@ -24,6 +24,7 @@ pub mod shieldbreaker;
 mod silence;
 pub mod speed;
 pub mod throwpot;
+pub mod triggerbot;
 pub mod velocity;
 
 use crate::check::Check;
@@ -42,6 +43,7 @@ pub fn create_modern_checks() -> Vec<Check> {
         shieldbreaker::make(),
         lungeswap::make(),
         autopearlcatch::make(),
+        triggerbot::make(),
     ]
 }
 

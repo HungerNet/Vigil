@@ -1065,6 +1065,43 @@ fn spears_for_equally_long() {
     assert_eq!(lunges_of(true, SPEAR, &person, true), 0);
 }
 
+/// Somebody who hits a player beside them with this in the hand, after these pauses.
+fn hits_after(held: i32, combat: Combat, beside: f64, pauses: &[i32]) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat });
+    observer(&mut w);
+    let (who, other) = (w.add(Sim::new(2, "Hitter")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, beside));
+    w[who].f.held_item = held;
+    for pause in pauses {
+        w[who].swing();
+        for _ in 0..*pause {
+            w[who].tick_animations();
+            w.frame();
+        }
+    }
+    w.evidence(who, "triggerbot")
+}
+
+#[test]
+fn hits_in_the_rhythm_of_a_machine() {
+    const SWORD: i32 = 276;
+    let hits = |pauses: &[i32]| hits_after(SWORD, Combat::Modern, 2.5, pauses);
+    // Vape v4: 13 ticks at 46 of 46; and as another player may see it, with a tick more or less now and then.
+    assert!(hits(&[13; 40]) >= 3);
+    let relayed: Vec<i32> = (0..60).map(|n| if n % 9 == 4 { 12 } else { 13 }).collect();
+    assert!(hits(&relayed) >= 3);
+    assert_eq!(hits(&[13; 12]), 0, "too few to say anything");
+    // Players: about as soon as the sword is ready; the pauses of the most even one that was recorded.
+    let person: Vec<i32> = [12, 13, 12, 14, 12, 15, 13, 12, 11, 13, 12, 17, 12, 14].repeat(8);
+    assert_eq!(hits(&person), 0);
+    // Clicking as fast as it goes, with nobody near, with a tool, or where nobody waits for a weapon.
+    assert_eq!(hits(&[7; 60]), 0);
+    assert_eq!(hits_after(SWORD, Combat::Modern, 9.0, &[13; 40]), 0);
+    assert_eq!(hits_after(278, Combat::Modern, 2.5, &[13; 40]), 0);
+    assert_eq!(hits_after(SWORD, Combat::OneEight, 2.5, &[13; 40]), 0);
+}
+
 /// Somebody who catches pearls: with this in the hand before and after, the pearl and the wind charge for so many ticks each.
 fn catches(oneself: bool, with: i32, each: &[(i64, i64)]) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
@@ -1576,7 +1613,8 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
                 "safewalk",
                 "shieldbreaker",
                 "lungeswap",
-                "autopearlcatch"
+                "autopearlcatch",
+                "triggerbot"
             ][..]
         )
     );
