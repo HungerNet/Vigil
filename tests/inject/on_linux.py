@@ -305,11 +305,13 @@ def main() -> int:
         again = [sys.executable, __file__, *sys.argv[1:], "--inside"]
         return subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1000x700x24", "dbus-run-session", "--", *again], env=env, check=False).returncode
     desktop = Desktop()
-    manager = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)
+    ready = work / "desktop-is-there"
+    manager = subprocess.Popen(["openbox", "--startup", f"touch {ready}"], stderr=subprocess.DEVNULL)
     subprocess.run(["xsetroot", "-solid", "#506070"], check=False)
     test = Test(a.inject.resolve(), shutil.which(a.java) or a.java, work)
-    # Without it no window has the keyboard. Where it was never started before, it takes a few seconds.
-    check(bool(until(lambda: test.do("get_num_desktops"))), "the desktop is there")
+    # Without it no window has the keyboard. On a computer where it was never started before it takes a few seconds.
+    if not check(bool(until(ready.exists, 60)), "the desktop is there"):
+        return 1
     try:
         for part in (test.installs, lambda: test.icon(desktop), lambda: test.connects(desktop), lambda: test.asks(desktop), test.words, test.updates, test.removes):
             try:
