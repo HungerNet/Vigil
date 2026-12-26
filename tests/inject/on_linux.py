@@ -308,6 +308,8 @@ def main() -> int:
     manager = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)
     subprocess.run(["xsetroot", "-solid", "#506070"], check=False)
     test = Test(a.inject.resolve(), shutil.which(a.java) or a.java, work)
+    # Without it no window has the keyboard. Where it was never started before, it takes a few seconds.
+    check(bool(until(lambda: test.do("get_num_desktops"))), "the desktop is there")
     try:
         for part in (test.installs, lambda: test.icon(desktop), lambda: test.connects(desktop), lambda: test.asks(desktop), test.words, test.updates, test.removes):
             try:
