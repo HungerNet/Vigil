@@ -1,9 +1,10 @@
 //! The HTTPS transport (`src/net/http.cpp`, P9_PLAN.md D9), ported call for call: WinHTTP, HTTPS only,
-//! no cookies, the agent `Vigil/<version>`, one timeout for every stage, at most 1 MB of body, and the
+//! no cookies, the agent `Vigil/<version>`, one timeout for every stage, at most 1 MB of body (but for a file that is saved), and the
 //! same failure texts. Used by the identity tools on their worker thread.
 
 use super::Response;
 use std::ffi::c_void;
+use std::path::Path;
 
 type Hinternet = *mut c_void;
 
@@ -105,6 +106,19 @@ fn last_error(stage: &str) -> String {
 /// `net::get(url, out, timeoutMs)`: Ok on a response (any status), Err on a transport failure (status 0).
 /// `version` is `VIGIL_VERSION_STRING`.
 pub fn get(url: &[u8], version: &[u8], timeout_ms: i32) -> Result<Response, Response> {
+    get_up_to(MAX_BODY, url, version, timeout_ms)
+}
+
+/// A file of up to `most` bytes, which is written to `to`. The answer comes without it.
+pub fn save(url: &[u8], version: &[u8], timeout_ms: i32, most: usize, to: &Path) -> Result<Response, Response> {
+    let mut answer = get_up_to(most, url, version, timeout_ms)?;
+    match std::fs::write(to, std::mem::take(&mut answer.body)) {
+        Ok(()) => Ok(answer),
+        Err(why) => Err(Response { status: 0, body: Vec::new(), error: why.to_string() }),
+    }
+}
+
+fn get_up_to(most: usize, url: &[u8], version: &[u8], timeout_ms: i32) -> Result<Response, Response> {
     let fail = |error: String| Err(Response { status: 0, body: Vec::new(), error });
     let wurl = widen(url);
     let mut host = [0u16; 256];
@@ -212,8 +226,8 @@ pub fn get(url: &[u8], version: &[u8], timeout_ms: i32) -> Result<Response, Resp
             break;
         }
         out.body.extend_from_slice(&buf[..read as usize]);
-        if out.body.len() > MAX_BODY {
-            break; // responses are small; never buffer more than 1 MB
+        if out.body.len() > most {
+            break; // never buffer more than was expected
         }
     }
     Ok(out)

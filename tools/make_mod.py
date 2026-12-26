@@ -72,6 +72,7 @@ def entries(libraries: dict[str, bytes], version: str, versions: list[str]) -> d
         files[path.relative_to(MOD / "classes").as_posix()] = path.read_bytes()
     for name in ("LICENSE", "ADDITIONAL_PERMISSION.md"):
         files[name] = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+    files["vigil/version"] = version.encode()
     files["vigil/icon.png"] = (ROOT / "assets/brand/vigil-app-icon.png").read_bytes()
     return files | libraries
 

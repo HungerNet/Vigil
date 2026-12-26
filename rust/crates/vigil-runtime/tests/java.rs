@@ -144,7 +144,7 @@ fn java_asks_a_web_server() {
             answer("200 OK", &long),
         ];
         let (address, server) = server(answers);
-        let ask = || get(env, &address, "Vigil/1.0", 5000).unwrap();
+        let ask = || get(env, &address, "Vigil/1.0", 5000, None).unwrap();
         assert_eq!(ask(), Response { status: 200, body: all, error: String::new() });
         assert_eq!(ask(), Response { status: 404, body: b"{}".to_vec(), error: String::new() });
         assert_eq!((ask().status, ask().body.len()), (429, MAX_BODY));
@@ -153,6 +153,24 @@ fn java_asks_a_web_server() {
             assert!(asked.contains("User-Agent: Vigil/1.0\r\n"), "{asked}");
             assert!(asked.contains("Accept: application/json\r\n") && !asked.contains("Cookie"), "{asked}");
         }
+    });
+}
+
+#[test]
+fn java_saves_a_file_up_to_its_size() {
+    with_a_java(|env| {
+        let file = std::env::temp_dir().join(format!("vigil-java-{}.part", std::process::id()));
+        // (Longer than what an answer may be, and every kind of byte.)
+        let long: Vec<u8> = (0..MAX_BODY + 70_000).map(|i| (i * 7 % 251 + i % 5) as u8).collect();
+        let (address, server) = server(vec![answer("200 OK", &long), answer("200 OK", &long), answer("404 No", b"no")]);
+        let save = |most| get(env, &address, "Vigil/1.0", 5000, Some((most, &file))).unwrap();
+        assert_eq!(save(long.len() + 1), Response { status: 200, body: Vec::new(), error: String::new() });
+        assert!(std::fs::read(&file).unwrap() == long, "it is the same file");
+        save(1000);
+        assert_eq!(std::fs::read(&file).unwrap(), &long[..1000]);
+        assert_eq!(save(1000).status, 404);
+        server.join().unwrap();
+        let _ = std::fs::remove_file(&file);
     });
 }
 
@@ -166,11 +184,11 @@ fn a_server_that_is_not_there_is_a_failure_in_javas_words() {
             [(gone, "java.net.ConnectException"), (silent.local_addr().unwrap(), "java.net.SocketTimeoutException")];
         // (Windows asks a closed port again for two seconds before it says so.)
         for ((address, words), limit) in cases.into_iter().zip([10_000, 300]) {
-            let failed = get(env, &format!("http://{address}/"), "a", limit).unwrap_err();
+            let failed = get(env, &format!("http://{address}/"), "a", limit, None).unwrap_err();
             assert_eq!((failed.status, failed.body.len()), (0, 0));
             assert!(failed.error.starts_with(&format!("request failed ({words}")), "{}", failed.error);
         }
-        assert!(get(env, "https://a b/", "a", 300).unwrap_err().error.contains("IllegalArgumentException"));
+        assert!(get(env, "https://a b/", "a", 300, None).unwrap_err().error.contains("IllegalArgumentException"));
         assert!(!env.exception_check());
     });
 }

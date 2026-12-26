@@ -10,7 +10,7 @@
 //!   vigil-app-preview … --core V            with modern OpenGL of version V (32 for 3.2), in a context that has only that
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
 //!   vigil-app-preview … --game G            as in that game, and not as a preview: "inject lunar none 1.8.9", "mod vanilla fabric 26.4.1"
-//!   vigil-app-preview … --newer V           with a newer version of Vigil, as the mod tells of it
+//!   vigil-app-preview … --newer V[=fetch|fetching|failed|ready]   with a newer version of Vigil, as the mod tells of it
 //!   vigil-app-preview … --rules R           with the checks and the combat of a version as it is played: "26.4.1 modern", "1.21.11 1.8",
 //!                                           "1.8.9 1.8" (without it: the checks that the C++ engine had)
 //!   vigil-app-preview --declarations out.txt
@@ -1094,7 +1094,16 @@ pub fn main() -> ExitCode {
         register_mod_settings(&mut p.settings);
     }
     if !o.newer.is_empty() {
-        vigil_app::new_version::set(&o.newer);
+        use vigil_app::new_version::How;
+        let (version, how) = o.newer.split_once('=').unwrap_or((&o.newer, ""));
+        let how = match how {
+            "fetch" => How::Fetch,
+            "fetching" => How::Fetching,
+            "failed" => How::Failed("GitHub answers 503".into()),
+            "ready" => How::Ready,
+            _ => How::ByHand,
+        };
+        vigil_app::new_version::set(version, how);
     }
     if !o.declarations.is_empty() {
         return ExitCode::from(u8::from(std::fs::write(&o.declarations, dump(&p.settings)).is_err()));

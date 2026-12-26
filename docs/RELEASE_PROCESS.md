@@ -32,7 +32,7 @@ push to master
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)
              download artifact → self-check again → same runtime hash and version
-             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + Vigil-Inject-<version>-linux and -macos.dmg + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
+             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + Vigil-Inject-<version>-linux and -macos.dmg + SHA256SUMS (+ Vigil.update, Vigil-Mod.update, §7) → GitHub release → verify assets and size
 ```
 
 Pull requests and other branches run Validate only (read-only token). Releases are serialized
@@ -69,6 +69,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | `Vigil-Inject-<version>-macos.dmg` | **Vigil injection** for macOS: a disk image with `Vigil.app` for both kinds of Mac (`tools/make_mac_app.py`), which installs itself. Signed by nobody: macOS asks at its first start |
 | `SHA256SUMS` | `sha256  <file>` for each of the four, verifiable with `Get-FileHash` or `sha256sum -c` |
 | `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
+| `Vigil-Mod.update` | The same for the mod, whose key is in `java/mod/src/vigil/mod/Newer.java` ([MOD.md](plans/MOD.md)) |
 
 **One version for all.** The injection and the mod carry the same library, and every release publishes them with one number, also when a change
 concerns only one of them. `Vigil-<version>.exe` keeps its name: installed copies look for exactly that in `SHA256SUMS`.
@@ -110,8 +111,8 @@ ID (`<commit>.<UTC configure time>`) stamped into both binaries' version resourc
 
 An installed Vigil takes a new version only when the release has a `Vigil.update` that is signed with Vigil's own key (ECDSA P-256;
 [INSTALLING.md](plans/INSTALLING.md) I8). It costs nothing and is not a Windows certificate. There is one since 2026-12-25: its public half is `KEY` in
-`rust/crates/vigil-launcher/src/update.rs` from 1.0-dev.61 on, and a release without the private half fails. Linux and macOS only tell of a new version and open its
-page, whose name they read from the newest release's `SHA256SUMS`.
+`rust/crates/vigil-launcher/src/update.rs` from 1.0-dev.61 on, and a release without the private half fails. The mod has the same key in `Newer.java`, since 1.0-dev.65. Vigil Inject for Linux and macOS only tells of a new version and opens its
+page, whose name it reads from the newest release's `SHA256SUMS`.
 
 How the owner of the repository made it, and makes another one if need be:
 

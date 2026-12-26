@@ -442,8 +442,16 @@ pub fn register_mod_settings(s: &mut Settings) {
         "mod.looksForUpdates",
         "Tell me about new versions",
         true,
-        "Every few hours of play, asks GitHub for the newest version of Vigil. Settings \u{203a} About has its download page. Nothing about you is \
-         sent, and nothing is installed.",
+        "Every few hours of play, asks GitHub for the newest version of Vigil. Settings \u{203a} About gets it for you. Nothing about you is \
+         sent, and nothing is installed until you say so.",
+    );
+    grp(s, i, "Online", false);
+    let i = s.add_bool(
+        "mod.updatesItself",
+        "Update by itself",
+        false,
+        "Gets a new version as soon as Vigil hears of it, outside matches. It starts with your next game, if it is signed by Vigil's owner; if it does \
+         not work there, the version in the mod's own file starts again.",
     );
     grp(s, i, "Online", false);
 }

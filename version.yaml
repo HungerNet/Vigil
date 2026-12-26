@@ -1,14 +1,14 @@
 run: true
-version: '1.0-dev.64'
+version: '1.0-dev.65'
 description: |
-  **Vigil knows more servers than Hypixel**
-  - Settings → General → Your servers: type the addresses of the SMPs and PvP servers you play on, and Vigil observes there by itself. PvP Club is known already
-  - Make profiles of your own: a name, SMP or PvP, 1.8 or modern combat, and the addresses
-  - On an SMP there are no lobbies and no matches: whoever is there is in the game from the moment you join. On PvP servers the first hit between two players begins it
-  - Status shows which profile is used
+  **Vigil Mod updates itself**
+  - Settings → About → "Update to …" gets the new version, and it starts with your next game. The file in your mods folder can stay as it is
+  - Settings → Data → "Update by itself" does it without asking you, outside matches. It is off until you switch it on
+  - Only a version that is signed with Vigil's own key is started. If one does not work on your computer, the version in your mods folder starts again
+  - This is the first version that can do it: take this file by hand once more
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.64.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.64-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.64-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.64.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.65.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.65-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.65-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.65.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
