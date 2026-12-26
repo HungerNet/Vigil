@@ -39,8 +39,8 @@ C++ file each part was ported from; those files are in the git history (the last
 | `vigil-services` | `vigil-formats`, `vigil-detection` | std, one worker thread | A transport of its own (the runtime injects it) |
 | `vigil-app` | `vigil-ui`, `vigil-detection`, `vigil-formats` | The host bridge's queries and actions | `unsafe`; JNI |
 | `vigil-ui` | `vigil-detection` (printf) | OpenGL (`gl1.rs`, old, and `gl3.rs`, 3.2 core and newer, only: shapes and text write a list of triangles, a back end draws it), GDI, winmm, the clipboard | `unsafe` outside `sys.rs` and its part `sys/modern.rs` |
-| `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats` | Win32, COM, version.dll, WinHTTP and CNG (updates) | JNI; anything of the game's process; `unsafe` outside `sys.rs` and `sys/` |
-| `vigil-attach` | — | Unix sockets and a signal: the program `vigil-inject` for Linux and macOS ([plans/INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md)) | The game's memory; what the game was started with, but for its version; `unsafe` outside `sys.rs` |
+| `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats`; on Linux and macOS `vigil-attach` | Windows: Win32, COM, version.dll, WinHTTP and CNG (updates). Linux: X11 and D-Bus over their sockets. macOS: AppKit | JNI; anything of the game's process; `unsafe` outside `sys.rs`, `sys/` and `unix/mac/objc.rs` |
+| `vigil-attach` | `vigil-handshake` | Unix sockets and a signal: how Vigil Inject comes into a game on Linux and macOS ([plans/INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md)) | The game's memory; what the game was started with, but for its version; `unsafe` outside `sys.rs` |
 
 **The platform (`vigil-platform`).** It knows the runtime only as the trait `Runtime`: start, attach, detach,
 initialize, schedule the pump, swap, window message, the log line and the tape's marks. `vigil-dll/src/join.rs` implements it
@@ -105,6 +105,8 @@ each supported game once, and `flow.rs` does the same work as for the window. `i
 the registry's entries into their places and removes them, `ask.rs` is what the window asks before that, and `update.rs` looks for
 a signed newer version (`sys/http.rs`, `sys/crypto.rs`). The plan with its reasons: [INSTALLING.md](plans/INSTALLING.md). The rest: the taskbar label (`taskbar.rs`), `launcher.log`, the 2.0
 migration (`paths.rs`), `--self-check` and `--version` (`selfcheck.rs`), the frame on `vigil-ui` (`view.rs`).
+On Linux and macOS the same crate is `vigil-inject`: the window's course (`window.rs`), the questions, the waiting Vigil and the updates are the same code;
+`src/unix` has the way into the game, the window, the icon and the installation ([INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md)).
 
 ## 2. Data flow (one client tick)
 
@@ -201,6 +203,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `logs/<channel>.log` | `log.rs` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
 | `mod/<hash>/Vigil-mod.dll` | the Vigil mod ([MOD.md](plans/MOD.md)) | the same runtime, for Java to load | Compared with the mod's own copy at every start; earlier versions' are removed |
+| `run/` | Vigil Inject on Linux and macOS | empty files, held locked | What one running Vigil tells another (`signals.rs`); Windows has named events for it |
 | `launcher.json` | launcher | `{looksForUpdates, lookedAt, told}` | Only an installed Vigil that can update. The start with Windows is not here: the registry's entry is the switch |
 
 **When the game ends.** `config.json` is written a second after a change and the history once a minute. What is newer is
@@ -227,7 +230,7 @@ killed keeps what was written before. `"diagnostics.shutdownHook": false` in `co
 | `vigil-runtime/src/replay.rs`, `vigil-jni/src/{tape,record,session,replay,hygiene}.rs` | The runtime tape: recording, strict replay, the JNI rules checked on a tape |
 | `vigil-ffi/src/{abi,handle}.rs` | The component boundary (§1) |
 | `rust/crates/vigil-app` | The interface: pages, HUD, onboarding, shell, records, search; the host bridge (`host.rs`, `wire.rs`), the marks edits |
-| `rust/crates/vigil-launcher` | `Vigil.exe`; `vigil-launcher-harness` |
+| `rust/crates/vigil-launcher` | `Vigil.exe`; `vigil-inject` for Linux and macOS; `vigil-launcher-harness` |
 | `assets/resources.h` | Resource ids shared by the `.rc` scripts and their readers: the fonts, the icon, the embedded runtime (twin: `vigil-launcher/src/lib.rs` `res`) |
 | `vigil-runtime-harness` | A tape dumped, checked, summarized or replayed; the engine host, services, text, registry and transport instruments (VALIDATION.md §17) |
 | `vigil-app-preview` | The interface outside the game: a simulated arena under the engine host; a window, captures, scripts, probes, planted failures (VALIDATION.md §15) |

@@ -2,7 +2,8 @@
 //! Start menu, an entry in Windows' list of apps, and, if wanted, the start with Windows.
 
 use crate::guard::{RuntimeInfo, read_module_version};
-use crate::{logfile, paths, sha256, sys};
+pub use crate::version::{Installed, version_order};
+use crate::{kept, logfile, paths, sha256, sys};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -10,26 +11,6 @@ pub const PROGRAM: &str = "Vigil.exe";
 /// The version before the last update.
 pub const PREVIOUS: &str = "Vigil.previous.exe";
 const NEW: &str = "Vigil.new.exe";
-/// What Vigil keeps in its data folder (docs/ARCHITECTURE.md §4). Removing the data deletes these and the folder, if nothing else is in it.
-const DATA: [&str; 14] = [
-    "config.json",
-    "config.json.tmp",
-    "diagnostics",
-    "exports",
-    "history",
-    "launcher.json",
-    "logs",
-    "mod",
-    "profiles",
-    "runtime",
-    "sessions",
-    "shadow",
-    "tapes",
-    "traces",
-];
-/// Goes only when it is empty: what is in it, the player put there.
-const IMPORTS: &str = "imports";
-
 /// The user's part of the registry, below one key. Tests have one in memory and never touch the real one.
 #[derive(Clone, Debug)]
 pub enum Registry {
@@ -100,6 +81,12 @@ pub struct Places {
 }
 
 impl Places {
+    /// Everything in one folder: a test's, or a picture's.
+    pub fn in_folder(root: &Path) -> Places {
+        let [program, start_menu, data] = [r"Programs\Vigil", "Start Menu", "Vigil"].map(|p| root.join(p));
+        Places { program, start_menu, registry: Registry::Memory(Arc::default()), data }
+    }
+
     /// None: Windows does not say where the user's folders are.
     pub fn product() -> Option<Places> {
         let local = sys::local_app_data()?;
@@ -118,35 +105,6 @@ impl Places {
     fn shortcut(&self) -> PathBuf {
         self.start_menu.join("Vigil.lnk")
     }
-}
-
-/// A version in the order of releases: 1.0-dev.9 < 1.0-dev.36 < 1.0 < 1.0.1.
-pub fn version_order(v: &str) -> (Vec<u64>, bool, Vec<u64>) {
-    let numbers = |s: &str| -> Vec<u64> {
-        s.split(|c: char| !c.is_ascii_digit())
-            .filter(|p| !p.is_empty())
-            .map(|p| p.parse().unwrap_or(u64::MAX))
-            .collect()
-    };
-    let (main, before) = v.split_once('-').map_or((v, None), |(m, b)| (m, Some(b)));
-    let mut main = numbers(main);
-    while main.last() == Some(&0) {
-        main.pop();
-    }
-    (main, before.is_none(), numbers(before.unwrap_or("")))
-}
-
-/// What is installed, seen from this executable.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Installed {
-    Nothing,
-    /// This very file runs.
-    This,
-    /// Another file with this version and build.
-    Same,
-    Older(String),
-    /// A newer one, or another build of the same version.
-    Other(String),
 }
 
 pub fn installed(places: &Places, exe: &Path, version: &str, build: &str) -> Installed {
@@ -213,10 +171,13 @@ fn write_through(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// Installs the running `exe`, or replaces an installed one with it. What fails after the program is in its place (the shortcut, the entry in
 /// the list of apps) is logged: Vigil runs without it.
 pub fn install(places: &Places, exe: &Path, version: &str, with_windows: bool) -> Result<(), String> {
+    // Settings beside this file, from before Vigil had a folder for them: the installed copy does not look here.
+    let beside = exe.parent().map(|p| p.join("vigil")).unwrap_or_default();
+    paths::migrate_legacy_data(&beside, &places.data);
     let bytes = std::fs::read(exe).map_err(|e| format!("Vigil could not read its own file ({e})."))?;
     put_program(places, &bytes, |_| Ok(()))?;
     register(places, version, bytes.len());
-    set_start_with_windows(places, with_windows)?;
+    set_starts_itself(places, with_windows)?;
     logfile::launcher(&format!("installed Vigil {version} in {}", places.program.display()));
     Ok(())
 }
@@ -272,11 +233,11 @@ fn run_command(places: &Places) -> String {
     format!("\"{}\" --background", places.exe().display())
 }
 
-pub fn starts_with_windows(places: &Places) -> bool {
+pub fn starts_itself(places: &Places) -> bool {
     places.registry.get(RUN, "Vigil").is_some_and(|v| v.eq_ignore_ascii_case(&run_command(places)))
 }
 
-pub fn set_start_with_windows(places: &Places, on: bool) -> Result<(), String> {
+pub fn set_starts_itself(places: &Places, on: bool) -> Result<(), String> {
     if on {
         places.registry.set(RUN, "Vigil", &run_command(places))
     } else {
@@ -295,17 +256,12 @@ pub fn uninstall(places: &Places, exe: &Path, with_data: bool) -> Vec<PathBuf> {
             left.push(p);
         }
     };
-    if starts_with_windows(places) {
+    if starts_itself(places) {
         let _ = places.registry.delete_value(RUN, "Vigil");
     }
     remove(places.shortcut());
     if with_data {
-        for name in DATA {
-            remove(places.data.join(name));
-        }
-        for folder in [places.data.join(IMPORTS), places.data.clone()] {
-            let _ = std::fs::remove_dir(folder); // Only when it is empty.
-        }
+        kept::remove(&places.data, &mut remove);
     } else {
         remove(places.data.join("runtime"));
     }
@@ -328,12 +284,6 @@ pub fn uninstall(places: &Places, exe: &Path, with_data: bool) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Places in a folder that the test makes, with a registry in memory.
-    fn places(root: &Path) -> Places {
-        let [program, start_menu, data] = ["Programs/Vigil", "Start Menu", "Vigil"].map(|p| root.join(p));
-        Places { program, start_menu, registry: Registry::Memory(Arc::default()), data }
-    }
 
     fn folder(name: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!("vigil-install-{name}-{}", std::process::id()));
@@ -364,39 +314,9 @@ mod tests {
     }
 
     #[test]
-    fn versions_in_the_order_of_releases() {
-        for order in [
-            &["", "1.0-dev.9", "1.0-dev.36", "1.0-dev.37", "1.0", "1.0.1", "1.1-dev.1", "1.1", "2.0", "10.0"][..],
-            &["2.0", "99999999999999999999.0"][..],
-        ] {
-            for pair in order.windows(2) {
-                assert!(version_order(pair[0]) < version_order(pair[1]), "{pair:?}");
-            }
-        }
-        assert_eq!(version_order("1.0"), version_order("1.0.0"));
-    }
-
-    #[test]
-    fn everything_that_vigil_keeps_can_be_removed() {
-        let doc = include_str!("../../../../docs/ARCHITECTURE.md");
-        let table = doc.split("## 4. Persistence").nth(1).unwrap().split("\n## ").next().unwrap();
-        let mut named: Vec<&str> = table
-            .lines()
-            .filter_map(|l| l.strip_prefix("| ")?.split_once(" |"))
-            .flat_map(|(first, _)| first.split('`').skip(1).step_by(2))
-            .map(|path| path.split('/').next().unwrap())
-            .collect();
-        named.dedup();
-        assert!(named.len() > 10, "{named:?}");
-        for name in named {
-            assert!(name == IMPORTS || DATA.contains(&name), "{name} would stay after Vigil and its data are removed");
-        }
-    }
-
-    #[test]
     fn install_replace_remove() {
         let root = folder("whole");
-        let p = &places(&root);
+        let p = &Places::in_folder(&root);
         let one = file(&root, "downloads/Vigil.exe", b"the first Vigil");
         let two = file(&root, "downloads/Vigil (1).exe", b"the second Vigil, longer");
         file(&root, "Vigil/config.json", b"{}");
@@ -404,11 +324,11 @@ mod tests {
         file(&root, "Vigil/runtime/Vigil-1.dll", b"dll");
         file(&root, "Vigil/something of the user.txt", b"mine");
         file(&root, "Vigil/exports/a player.json", b"{}");
-        std::fs::create_dir_all(p.data.join(IMPORTS)).unwrap();
+        std::fs::create_dir_all(p.data.join("imports")).unwrap();
 
         install(p, &one, "1.0-dev.40", true).unwrap();
         assert_eq!(std::fs::read(p.exe()).unwrap(), b"the first Vigil");
-        assert!(starts_with_windows(p));
+        assert!(starts_itself(p));
         let app = |name: &str| p.registry.get(APP, name);
         assert_eq!(app("DisplayVersion").as_deref(), Some("1.0-dev.40"));
         assert_eq!(app("UninstallString"), Some(format!("\"{}\" --uninstall", p.exe().display())));
@@ -420,7 +340,7 @@ mod tests {
         install(p, &two, "1.0-dev.41", false).unwrap();
         assert_eq!(std::fs::read(p.exe()).unwrap(), b"the second Vigil, longer");
         assert_eq!(std::fs::read(p.program.join(PREVIOUS)).unwrap(), b"the first Vigil");
-        assert!(!starts_with_windows(p));
+        assert!(!starts_itself(p));
         assert_eq!(app("DisplayVersion").as_deref(), Some("1.0-dev.41"));
 
         // Removed from the installed copy itself, without the data.
@@ -443,7 +363,7 @@ mod tests {
         install(p, &one, "1.0-dev.40", true).unwrap();
         assert_eq!(uninstall(p, &one, true), Vec::<PathBuf>::new());
         assert_eq!(files(&root), [&["Vigil/something of the user.txt"], &downloads[..]].concat());
-        assert!(!p.data.join(IMPORTS).exists());
+        assert!(!p.data.join("imports").exists());
         assert_eq!(p.registry.get(RUN, "Vigil"), None);
         // Once more: nothing there, nothing wrong.
         assert_eq!(uninstall(p, &one, true), Vec::<PathBuf>::new());
@@ -453,9 +373,9 @@ mod tests {
     #[test]
     fn another_programs_start_with_windows_stays() {
         let root = folder("other");
-        let p = &places(&root);
+        let p = &Places::in_folder(&root);
         p.registry.set(RUN, "Vigil", r"C:\Another\Vigil.exe").unwrap();
-        assert!(!starts_with_windows(p));
+        assert!(!starts_itself(p));
         uninstall(p, &p.exe(), false);
         assert_eq!(p.registry.get(RUN, "Vigil").as_deref(), Some(r"C:\Another\Vigil.exe"));
         std::fs::remove_dir_all(root).unwrap();
@@ -465,7 +385,7 @@ mod tests {
     fn a_failure_leaves_the_old_program() {
         use std::os::windows::fs::OpenOptionsExt;
         let root = folder("failure");
-        let p = &places(&root);
+        let p = &Places::in_folder(&root);
         let one = file(&root, "downloads/one.exe", b"one");
         install(p, &one, "1", false).unwrap();
 

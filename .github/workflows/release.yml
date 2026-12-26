@@ -1,4 +1,4 @@
-# Release — publishes the Vigil injection (Vigil-<version>.exe; Vigil-Inject-<version>-linux and -macos.zip) and
+# Release — publishes the Vigil injection (Vigil-<version>.exe; Vigil-Inject-<version>-linux and -macos.dmg) and
 # the Vigil mod (Vigil-Mod-<version>.jar) with one version number, only after the Validate workflow succeeded in this same run, and only from the exact
 # artifacts Validate built and checked.
 #
@@ -78,7 +78,7 @@ jobs:
       ASSET: ${{ needs.validate.outputs.asset }}
       MOD: ${{ needs.validate.outputs.mod_asset }}
       FOR_LINUX: Vigil-Inject-${{ needs.validate.outputs.version }}-linux
-      FOR_MACOS: Vigil-Inject-${{ needs.validate.outputs.version }}-macos.zip
+      FOR_MACOS: Vigil-Inject-${{ needs.validate.outputs.version }}-macos.dmg
     steps:
       - uses: actions/checkout@v7
 
@@ -131,7 +131,7 @@ jobs:
           } finally {
             $jar.Dispose()
           }
-          # Both carry the mod's file as it is published: the program for Linux inside, the one for macOS beside it.
+          # The program for Linux carries the mod's file as it is published; the disk image for macOS was made and tried on a Mac.
           Copy-Item "./validated-inject/$env:FOR_LINUX" $env:FOR_LINUX
           Copy-Item "./validated-inject/$env:FOR_MACOS" $env:FOR_MACOS
           python tools/ci/mod_checks.py carried --mod $env:MOD --linux $env:FOR_LINUX --macos $env:FOR_MACOS
@@ -151,6 +151,8 @@ jobs:
           UPDATE_KEY: ${{ secrets.VIGIL_UPDATE_KEY }}
         run: |
           if (-not $env:UPDATE_KEY) {
+            # A Vigil that knows a key hears only of signed versions: without the signature nobody would be told of this one.
+            if (Select-String -Quiet -Path rust/crates/vigil-launcher/src/update.rs -Pattern 'pub const KEY: &str = "[0-9a-f]{128}";') { throw "Vigil.exe expects a signed offer, but the environment has no VIGIL_UPDATE_KEY." }
             "### No Vigil.update: the environment has no key. Installed copies do not hear of this version." >> $env:GITHUB_STEP_SUMMARY
             exit 0
           }

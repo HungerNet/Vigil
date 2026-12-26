@@ -3,10 +3,11 @@
 
 use crate::flow::{self, Env, Shared};
 use crate::install::{self, Installed, Places};
+use crate::signals::{self, Only, Signal};
 use crate::sys::tray::{Item, Owner, TrayIcon};
 use crate::update::{Memory, Regular, Source};
-use crate::watch::{self, Process, Watch, Window};
-use crate::{guard, logfile, sys};
+use crate::watch::{self, Watch, Window};
+use crate::{games, guard, logfile, sys, words};
 use std::path::PathBuf;
 use std::process::Child;
 use std::sync::Arc;
@@ -14,7 +15,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use vigil_handshake::score;
-use vigil_handshake::sys::{create_event, create_mutex, open_event};
 
 /// The product's name for `claim`, `is_waiting` and `stop`; a test takes another one.
 pub const NAME: &str = "Vigil-Background";
@@ -23,14 +23,14 @@ const INTERVAL_MS: u32 = 2000;
 /// The one waiting Vigil of this user's session.
 #[derive(Debug)]
 pub struct Claim {
-    _mutex: sys::OwnedHandle,
-    stop: sys::OwnedHandle,
+    _only: Only,
+    stop: Signal,
 }
 
 impl Claim {
     /// Whether it is to end: `stop` was called.
     pub fn is_over(&self) -> bool {
-        vigil_handshake::sys::is_set(&self.stop)
+        self.stop.is_set()
     }
 }
 
@@ -40,33 +40,24 @@ fn stop_name(name: &str) -> String {
 
 /// None: another one waits already.
 pub fn claim(name: &str) -> Option<Claim> {
-    let (mutex, existed) = create_mutex(&format!(r"Local\{name}"));
-    (!existed).then(|| Claim { _mutex: mutex, stop: create_event(&stop_name(name)) })
+    let only = signals::only_one(&format!(r"Local\{name}"))?;
+    Some(Claim { _only: only, stop: Signal::create(&stop_name(name)) })
 }
 
 pub fn is_waiting(name: &str) -> bool {
-    open_event(&stop_name(name)).is_valid()
+    signals::exists(&stop_name(name))
 }
 
 /// Ends the waiting Vigil, so that its file can be replaced or removed. False: it still runs.
 pub fn stop(name: &str) -> bool {
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(8) {
-        let event = open_event(&stop_name(name));
-        if !event.is_valid() {
+        if !signals::set(&stop_name(name)) {
             return true;
         }
-        vigil_handshake::sys::SetEvent(event.get());
-        drop(event);
         std::thread::sleep(Duration::from_millis(50));
     }
     !is_waiting(name)
-}
-
-impl Process for sys::OwnedHandle {
-    fn ended(&self) -> bool {
-        sys::WaitForSingleObject(self.get(), 0) == sys::WAIT_OBJECT_0
-    }
 }
 
 #[derive(Debug)]
@@ -80,7 +71,7 @@ struct Busy {
 /// The same text is not told again before this: whatever goes wrong in one game after the other, it is one piece of news.
 const SAME_AGAIN: Duration = Duration::from_secs(30 * 60);
 
-/// A text for Windows' notifications.
+/// A text for the system's notifications.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
     pub title: String,
@@ -113,7 +104,7 @@ pub struct Background {
     env: Env,
     /// Only these processes are looked at: a test's, never the player's game.
     only: Option<Vec<u32>>,
-    watch: Watch<sys::OwnedHandle>,
+    watch: Watch<games::Held>,
     busy: Option<Busy>,
     /// Asks before it connects, when the player wants that.
     pub asker: Option<Asker>,
@@ -133,7 +124,7 @@ pub struct Background {
 impl Background {
     pub fn new(env: Env, only: Option<Vec<u32>>, regular: Option<Regular>) -> Background {
         logfile::init(env.data_dir.join("logs"));
-        logfile::launcher(&format!("Vigil.exe {} (build {}) waits for the game", env.version, env.build));
+        logfile::launcher(&format!("{} {} (build {}) waits for the game", words::PROGRAM, env.version, env.build));
         let env = Env { waits: true, ..env };
         Background {
             env,
@@ -155,28 +146,9 @@ impl Background {
         self.only = Some(pids);
     }
 
-    fn windows(&self) -> Vec<Window> {
-        let mut all = Vec::new();
-        sys::enum_windows(|hwnd| {
-            if sys::IsWindowVisible(hwnd) == 0 {
-                return;
-            }
-            let class = sys::class_name_a(hwnd);
-            if !score::is_game_class(&class) {
-                return;
-            }
-            let pid = sys::window_pid(hwnd);
-            if self.only.as_ref().is_none_or(|only| only.contains(&pid)) {
-                let title = watch::title_of(hwnd, &class);
-                all.push(Window { pid, class, title });
-            }
-        });
-        all
-    }
-
     /// This game was refused already, in a window.
     pub fn leave(&mut self, pid: u32) {
-        self.watch.leave(pid, hold(pid));
+        self.watch.leave(pid, games::hold(pid));
         self.last = Some((pid, false, NOT_CONNECTED.to_string()));
     }
 
@@ -190,7 +162,7 @@ impl Background {
         self.last = Some((pid, false, NOT_CONNECTED.to_string()));
         let name = windows.iter().find(|w| w.pid == pid).map(|w| watch::name_of(&w.title)).unwrap_or_default();
         let mut note = Note { title: format!("{name} is open"), text: String::new(), update: false };
-        if open_event(&asker.window).is_valid() {
+        if signals::exists(&asker.window) {
             return Some(note); // Without a text it is not shown: the open window asks.
         }
         let mut command = std::process::Command::new(&asker.program);
@@ -210,9 +182,8 @@ impl Background {
     /// Brings the open question to the front. False: none is open.
     pub fn show_question(&self) -> bool {
         let Some((pid, child)) = &self.asking else { return false };
-        sys::AllowSetForegroundWindow(child.id());
-        let event = open_event(&question_name(*pid));
-        event.is_valid() && vigil_handshake::sys::SetEvent(event.get()) != 0
+        sys::let_come_to_front(child.id());
+        signals::set(&question_name(*pid))
     }
 
     /// The note, unless it was told a short time ago.
@@ -250,8 +221,8 @@ impl Background {
         let found = if self.asking.is_some() {
             None
         } else {
-            let windows = if self.paused { Vec::new() } else { self.windows() };
-            self.watch.next(&windows, hold).map(|pid| (pid, self.ask(pid, &windows)))
+            let windows = if self.paused { Vec::new() } else { games::windows(self.only.as_deref()) };
+            self.watch.next(&windows, games::hold).map(|pid| (pid, self.ask(pid, &windows)))
         };
         if let Some((_, Some(question))) = found {
             note = note.or(Some(question).filter(|q| !q.text.is_empty()));
@@ -295,11 +266,6 @@ impl Background {
     }
 }
 
-fn hold(pid: u32) -> Option<sys::OwnedHandle> {
-    let process = sys::OwnedHandle(sys::OpenProcess(sys::SYNCHRONIZE, 0, pid));
-    process.is_valid().then_some(process)
-}
-
 /// The icon's program.
 #[derive(Debug)]
 pub struct Icon {
@@ -316,7 +282,7 @@ pub struct Icon {
 }
 
 const OPEN: u32 = 1;
-const WITH_WINDOWS: u32 = 2;
+const BY_ITSELF: u32 = 2;
 const REMOVE: u32 = 3;
 const QUIT: u32 = 4;
 const LOOK_NOW: u32 = 5;
@@ -324,10 +290,13 @@ const LOOK_REGULARLY: u32 = 6;
 const CONNECT: u32 = 7;
 const ASK_FIRST: u32 = 8;
 
-/// Starts Vigil.exe again, with other work.
+/// Starts Vigil again, with other work.
 pub fn start(exe: &std::path::Path, arguments: &[&str]) {
-    if let Err(e) = std::process::Command::new(exe).args(arguments).spawn() {
-        logfile::launcher(&format!("could not start {}: {e}", exe.display()));
+    match std::process::Command::new(exe).args(arguments).spawn() {
+        // Elsewhere somebody has to take note of its end.
+        Ok(mut child) if cfg!(unix) => drop(std::thread::spawn(move || child.wait())),
+        Ok(_) => {}
+        Err(e) => logfile::launcher(&format!("could not start {}: {e}", exe.display())),
     }
 }
 
@@ -335,7 +304,7 @@ pub fn start(exe: &std::path::Path, arguments: &[&str]) {
 pub fn run(refused: Option<u32>) {
     let Some(claim) = claim(NAME) else { return };
     let env = Env::product();
-    let exe = sys::exe_path().1;
+    let exe = sys::own_program();
     let mine = |p: &Places| install::installed(p, &exe, &env.version, &env.build) == Installed::This;
     let places = Places::product().filter(mine);
     let source = places.is_some().then(Source::product);
@@ -347,7 +316,7 @@ pub fn run(refused: Option<u32>) {
         background.leave(pid);
     }
     let icon = Icon { background, claim, exe, places, updates, tip: String::new(), told_update: false };
-    sys::tray::run(Box::new(icon), crate::res::APP_ICON, INTERVAL_MS);
+    sys::tray::run(Box::new(icon), INTERVAL_MS);
 }
 
 impl Owner for Icon {
@@ -374,8 +343,8 @@ impl Owner for Icon {
         let checked = Memory::read(&self.background.env.data_dir).asks;
         all.push(Item { checked, ..item(ASK_FIRST, "Ask before connecting") });
         if let Some(places) = &self.places {
-            let checked = install::starts_with_windows(places);
-            all.push(Item { checked, ..item(WITH_WINDOWS, "Start with Windows") });
+            let checked = install::starts_itself(places);
+            all.push(Item { checked, ..item(BY_ITSELF, words::STARTS_ITSELF) });
             if self.updates {
                 let checked = Memory::read(&places.data).looks;
                 all.push(Item { checked, ..item(LOOK_REGULARLY, "Look for a new version every few hours") });
@@ -409,10 +378,10 @@ impl Owner for Icon {
             }
             REMOVE => start(&self.exe, &["--uninstall"]),
             QUIT => icon.close(),
-            WITH_WINDOWS => {
+            BY_ITSELF => {
                 let Some(places) = &self.places else { return };
-                let on = !install::starts_with_windows(places);
-                if let Err(e) = install::set_start_with_windows(places, on) {
+                let on = !install::starts_itself(places);
+                if let Err(e) = install::set_starts_itself(places, on) {
                     logfile::launcher(&e);
                     icon.notify("Not changed", &e);
                 }

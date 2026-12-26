@@ -5,7 +5,7 @@
           [--game-draws]
   play.py LAUNCH.json --mod Vigil-mod.jar …
   play.py LAUNCH.json --agent Vigil-mod.jar …                 Java starts Vigil before the game, without a mod loader (Linux, macOS)
-  play.py LAUNCH.json --inject vigil-inject …                 Vigil Inject for Linux or macOS asks the Java of the game that is open
+  play.py LAUNCH.json --inject vigil-inject …                 Vigil Inject for Linux or macOS, waiting, finds the game that is open
   play.py LAUNCH.json --exe Vigil.exe …                       Vigil.exe finds the game and connects, as for a player
   xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (1.21.11 and later), on a screen of its own
 
@@ -897,9 +897,8 @@ def main() -> int:
             if args.exe:
                 play.connect(args.exe.resolve(), args.title)
             else:
-                command = [args.inject.resolve(), "--pid", str(one.process.pid)]
-                p = subprocess.run(command, capture_output=True, text=True, timeout=90)
-                play.check(p.returncode == 0, f"{args.inject.name}: {(p.stdout + p.stderr).strip()}")
+                import play_1_8_9 as old
+                old.waits(play, args.inject.resolve(), one.data)
             play.two = start(2)
         else:
             play.two = start(2)

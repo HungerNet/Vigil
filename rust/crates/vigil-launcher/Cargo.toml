@@ -15,6 +15,10 @@ vigil-ui = { path = "../vigil-ui", default-features = false }
 vigil-formats = { path = "../vigil-formats" }
 vigil-handshake = { path = "../vigil-handshake" }
 
+# Vigil Inject for Linux and macOS: the way into the game there.
+[target.'cfg(unix)'.dependencies]
+vigil-attach = { path = "../vigil-attach" }
+
 # The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one
 # module that binds Win32, COM, the version and resource APIs (src/sys.rs) can allow it, as vigil-ui's
 # sys.rs and vigil-ffi's abi.rs do. Every unsafe block there carries a SAFETY note.
@@ -30,6 +34,10 @@ undocumented_unsafe_blocks = "warn"
 [[bin]]
 name = "vigil-launcher"
 path = "src/bin/vigil-launcher.rs"
+
+[[bin]]
+name = "vigil-inject"
+path = "src/bin/vigil-inject.rs"
 
 [[bin]]
 name = "vigil-launcher-harness"

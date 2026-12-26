@@ -32,7 +32,7 @@ push to master
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)
              download artifact → self-check again → same runtime hash and version
-             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + Vigil-Inject-<version>-linux and -macos.zip + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
+             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + Vigil-Inject-<version>-linux and -macos.dmg + SHA256SUMS (+ Vigil.update, §7) → GitHub release → verify assets and size
 ```
 
 Pull requests and other branches run Validate only (read-only token). Releases are serialized
@@ -65,8 +65,8 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 |---|---|
 | `Vigil-<version>.exe` | **Vigil injection**: the only file its users run (Windows) |
 | `Vigil-Mod-<version>.jar` | **Vigil mod**: goes into the folder `mods` of Fabric, NeoForge or Forge (Windows, Linux, macOS) |
-| `Vigil-Inject-<version>-linux` | **Vigil injection** for Linux x64: one program, with the mod's file inside |
-| `Vigil-Inject-<version>-macos.zip` | **Vigil injection** for macOS: the program for both kinds of Mac, and the mod's file beside it |
+| `Vigil-Inject-<version>-linux` | **Vigil injection** for Linux x64: one program, with the mod's file inside. It installs itself (`~/.local/lib/vigil`) |
+| `Vigil-Inject-<version>-macos.dmg` | **Vigil injection** for macOS: a disk image with `Vigil.app` for both kinds of Mac (`tools/make_mac_app.py`), which installs itself. Signed by nobody: macOS asks at its first start |
 | `SHA256SUMS` | `sha256  <file>` for each of the four, verifiable with `Get-FileHash` or `sha256sum -c` |
 | `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
 
@@ -78,6 +78,9 @@ concerns only one of them. `Vigil-<version>.exe` keeps its name: installed copie
 `%20` in links, and underscores read poorly next to version dots. A hyphen is safe everywhere,
 sorts by version and reads naturally. Vigil never depends on its own file name (renaming the file is
 harmless; the runtime is extracted under its version, not the exe's name).
+
+**Linux and macOS.** One file for Linux, not a Flatpak: from inside its box a program may not ask the Java of another one, which is all that this one does. An AppImage or a
+`.deb` would add nothing, since the program needs nothing from the system and puts its own entry among the applications.
 
 ## 5. Runtime version protection (what users see)
 
@@ -106,19 +109,19 @@ ID (`<commit>.<UTC configure time>`) stamped into both binaries' version resourc
 ## 7. The key for updates
 
 An installed Vigil takes a new version only when the release has a `Vigil.update` that is signed with Vigil's own key (ECDSA P-256;
-[INSTALLING.md](plans/INSTALLING.md) I8). It costs nothing and is not a Windows certificate. **Until the steps below are done, Vigil only
-tells of a new version and opens its page**, whose name it reads from the newest release's `SHA256SUMS`: `KEY` in
-`rust/crates/vigil-launcher/src/update.rs` is empty. With the key, README's section on privacy and [PRIVACY.md](PRIVACY.md) say so too.
+[INSTALLING.md](plans/INSTALLING.md) I8). It costs nothing and is not a Windows certificate. There is one since 2026-12-25: its public half is `KEY` in
+`rust/crates/vigil-launcher/src/update.rs` from 1.0-dev.61 on, and a release without the private half fails. Linux and macOS only tell of a new version and open its
+page, whose name they read from the newest release's `SHA256SUMS`.
 
-Once, by the owner of the repository:
+How the owner of the repository made it, and makes another one if need be:
 
-1. On your own computer, in Git Bash: `openssl ecparam -name prime256v1 -genkey -noout -out private.pem`
+1. In Git Bash or any Linux: `openssl ecparam -name prime256v1 -genkey -noout -out private.pem`
 2. `python tools/ci/sign_update.py public --key private.pem` prints 128 digits: the public key. It goes into `KEY`, and is no secret.
 3. On GitHub: Settings → Environments → New environment, named `release`. *Required reviewers*: yourself. *Deployment branches*: `master` only.
    Add the secret `VIGIL_UPDATE_KEY` with the whole text of `private.pem`.
 4. Keep `private.pem` where you keep passwords, and delete the file. Never put it into the repository, a message or a screenshot.
 
-From then on each release waits for your click before it is signed and published (`release.yml`, job Publish).
+With a required reviewer each release waits for that click before it is signed and published (`release.yml`, job Publish).
 
 * **The key is lost:** make a new one the same way. Installed copies stay on their version, because they know only the old key; the release notes ask
   people to download the next version by hand.

@@ -9,6 +9,7 @@ use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use vigil_handshake::elsewhere::{self, Told};
 
 /// How long a Java may take to open its socket. (A game that loads a world lets it wait.)
 const SOCKET: Duration = Duration::from_secs(20);
@@ -101,6 +102,18 @@ fn where_it_sees(pid: u32, file: &Path) -> Result<PathBuf, String> {
     written.map(|()| to).map_err(|e| format!("the game runs in a container that Vigil cannot reach: {e}"))
 }
 
+/// What the Vigil in this process says of itself.
+pub fn vigil_in(pid: u32) -> Option<Told> {
+    #[cfg(target_os = "linux")]
+    let (folder, own) = {
+        let status = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+        (PathBuf::from(format!("/proc/{pid}/root/tmp")), own_number(&status).unwrap_or(pid))
+    };
+    #[cfg(not(target_os = "linux"))]
+    let (folder, own) = (vigil_handshake::unix::meeting_folder(), pid);
+    elsewhere::told(&folder.join(elsewhere::name(own)))
+}
+
 /// Where a Java and its tools meet.
 #[derive(Debug)]
 struct Place {
@@ -131,10 +144,7 @@ impl Place {
     /// says that it is a game, and nothing of the signal. Anything else is left alone.
     #[cfg(not(target_os = "linux"))]
     fn of(pid: u32) -> Result<Place, String> {
-        #[cfg(target_os = "macos")]
-        let tmp = sys::temporary_folder();
-        #[cfg(not(target_os = "macos"))]
-        let tmp = PathBuf::from("/tmp");
+        let tmp = vigil_handshake::unix::meeting_folder();
         let counts = fs::read_dir(&tmp).into_iter().flatten().flatten().any(|d| {
             d.file_name().to_string_lossy().starts_with("hsperfdata_") && d.path().join(pid.to_string()).is_file()
         });

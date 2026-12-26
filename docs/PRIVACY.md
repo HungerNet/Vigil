@@ -10,7 +10,7 @@ stays in one folder on your computer, and it asks the internet for four things o
 | Skin denicker | A nicked player is in your game. Off until you turn it on | The account number that the player's skin names, normally once per player | Mojang (`sessionserver.mojang.com`), the service the game itself uses for skins | The first start and Utilities → Skin denicker |
 | Number denicker | A nicked player's final kill or bed is announced with its number. Off until you turn it on and enter your own Bordic key | That number, and your key | Bordic (`bordic.xyz`) | Utilities → Number denicker |
 | What Vigil works with | Once a day while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches [one file](../compatibility.json) of this project, which says how far Vigil was tried in each version of the game | GitHub (`raw.githubusercontent.com`) | The last page of the introduction, or Settings → Data → Look up what Vigil works with. Vigil then shows the list it came with |
-| Look for a new version | Every few hours while it waits beside the clock, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. A click then opens the download page in your browser | GitHub (`github.com`) | The menu of the icon beside the clock |
+| Look for a new version | Every few hours while it waits in the background, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update** on Windows, it also fetches the new version from there; elsewhere a click opens the download page in your browser | GitHub (`github.com`) | The menu of Vigil's icon |
 
 Every request goes over HTTPS, names itself "Vigil", carries no cookies and says nothing about you. As with every request on the internet, the other side sees your
 internet address; what it does with it is written in its own policy
@@ -46,7 +46,7 @@ Look into a file before you attach it to a public bug report. The diagnostics re
 
 ## How to delete it
 
-Close the game and delete the folder. Or, if you installed Vigil: remove it in Windows' list of apps, or with the icon beside the clock, and tick
+Close the game and delete the folder. Or, if you installed Vigil: remove it with the menu of its icon, in Windows' list of apps, or on Linux with a right click in the applications menu, and tick
 "Delete settings, records and history too". The Vigil mod is removed by deleting its file from the folder `mods`. On Linux and macOS, if you wrote Vigil's line
 `-javaagent:…` into your launcher, take that out first: without the file the game does not start. Files that you put into `imports` yourself stay.
 

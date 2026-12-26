@@ -7,7 +7,7 @@ use std::{fs, io};
 /// The file that this program carries; empty when it was built without (build.rs).
 const INSIDE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/Vigil.jar"));
 
-const MISSING: &str = "Vigil-Mod-<version>.jar has to be in the same folder as this program";
+const MISSING: &str = "this copy of Vigil Inject is incomplete: download it again";
 
 /// Where the file is now. Java needs one on the disk, and the launcher's line (`-javaagent:`) one that stays where it is.
 pub fn bring() -> Result<PathBuf, String> {
@@ -34,7 +34,7 @@ fn file_folder(variable: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 }
 
 /// Vigil's folder, as `Library.java` has it.
-fn data_folder(variable: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+pub fn data_folder(variable: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     let given = |name| variable(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     if let Some(folder) = given("VIGIL_DATA_DIR") {
         return Some(folder);
@@ -63,10 +63,11 @@ fn put(file: &[u8], folder: &Path) -> io::Result<PathBuf> {
     done.map(|()| to)
 }
 
-/// Vigil's file in this program's folder; of several, the one that was put there last.
+/// Vigil's file in this program's folder, or in a Mac application's folder for such; of several, the one that was put there last.
 fn beside() -> Option<PathBuf> {
     let folder = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let all = fs::read_dir(folder).ok()?.flatten();
+    let all =
+        [folder.join("../Resources"), folder].into_iter().filter_map(|f| fs::read_dir(f).ok()).flatten().flatten();
     all.filter(|f| f.file_name().to_str().is_some_and(|n| n.starts_with("Vigil-") && n.ends_with(".jar")))
         .max_by_key(|f| f.metadata().and_then(|m| m.modified()).ok())
         .map(|f| f.path())

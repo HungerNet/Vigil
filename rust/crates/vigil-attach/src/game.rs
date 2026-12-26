@@ -10,7 +10,7 @@ const STARTS: [&str; 9] = [
     "net.neoforged.fml.startup.Client",
     "net.minecraftforge.bootstrap.ForgeBootstrap",
     LUNAR,
-    // These launchers tell their own beginning the rest without writing it on the line, so the version is not known.
+    // These launchers tell their own beginning the rest without writing it on the line.
     "org.prismlauncher.EntryPoint",
     "org.multimc.EntryPoint",
 ];
@@ -23,6 +23,8 @@ const LUNAR: &str = "com.moonsworth.lunar.genesis.Genesis";
 pub struct Said {
     /// "26.4.1", or empty when it does not say.
     pub version: String,
+    /// It is Lunar Client's.
+    pub lunar: bool,
     /// Its Java lets nothing in while it runs.
     pub closed: bool,
     /// Its Java is not prepared for the signal with which tools ask, and would end of it.
@@ -32,17 +34,24 @@ pub struct Said {
 /// What is known of it, if this is a game. `arguments`: the program and what it was started with.
 pub fn said<'a>(arguments: impl IntoIterator<Item = &'a str>) -> Option<Said> {
     let (mut game, mut is_next, mut version) = (false, false, None);
-    let mut said = Said::default();
+    let (mut said, mut line) = (Said::default(), String::new());
     for a in arguments {
         if std::mem::take(&mut is_next) {
             version.get_or_insert_with(|| number(a));
         }
         game |= STARTS.contains(&a);
+        said.lunar |= a == LUNAR;
+        if a.contains(".jar") {
+            line.push(' ');
+            line.push_str(&a.replace(':', ";"));
+        }
         said.closed |= a == LUNAR || a == "-XX:+DisableAttachMechanism";
         said.deaf |= a == "-Xrs" || a == "-XX:+ReduceSignalUsage";
         is_next = a == "--version";
     }
-    said.version = version.unwrap_or_default();
+    // A modpack is called as its maker likes, and some launchers say nothing: then the name of the game's own file counts.
+    let by_file = || vigil_handshake::score::version_in_start(&line).unwrap_or_default().to_string();
+    said.version = version.filter(|v| !v.is_empty()).unwrap_or_else(|| if game { by_file() } else { String::new() });
     game.then_some(said)
 }
 
@@ -83,12 +92,18 @@ mod tests {
         assert_eq!(version(["java", "net.minecraft.client.main.Main"]).as_deref(), Some(""));
         // Prism Launcher and MultiMC tell their own beginning everything else.
         assert_eq!(version(["java", "-Xmx2G", "-cp", "a.jar", "org.prismlauncher.EntryPoint"]).as_deref(), Some(""));
+        let jars =
+            "/p/NewLaunch.jar:/p/libraries/com/mojang/minecraft/1.21.11/minecraft-1.21.11-client.jar:/p/x-26.2.jar";
+        assert_eq!(version(["java", "-cp", jars, "org.prismlauncher.EntryPoint"]).as_deref(), Some("1.21.11"));
+        let pack = ["java", "-cp", "/m/versions/26.4.1/26.4.1.jar:/m/a.jar", STARTS[2], "--version", "My pack"];
+        assert_eq!(version(pack).as_deref(), Some("26.4.1"));
     }
 
     #[test]
     fn who_lets_nothing_in_is_known_before_it_is_asked() {
         let of = |more: &'static [&str]| said(["java"].into_iter().chain(more.iter().copied())).unwrap();
-        assert!(of(&["com.moonsworth.lunar.genesis.Genesis", "--version", "1.8.9"]).closed);
+        let lunar = of(&["com.moonsworth.lunar.genesis.Genesis", "--version", "1.8.9"]);
+        assert!(lunar.closed && lunar.lunar);
         assert!(of(&["-XX:+DisableAttachMechanism", "net.minecraft.client.main.Main"]).closed);
         let open = of(&["-XX:+PerfDisableSharedMem", "net.minecraft.client.main.Main"]);
         assert!(!open.closed && !open.deaf && of(&["-Xrs", "net.minecraft.client.main.Main"]).deaf);

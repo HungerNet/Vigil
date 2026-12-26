@@ -50,6 +50,8 @@ def check(ok: bool, what: str) -> None:
     print(("  ok    " if ok else "  WRONG ") + what, flush=True)
     if not ok:
         wrong.append(what)
+        if "GITHUB_ACTIONS" in os.environ:
+            print(f"::error::{what}", flush=True)
 
 
 def make(library: bytes, out: Path) -> Path:
@@ -388,17 +390,16 @@ def loads(dll: Path, work: Path, java: str, inject: Path | None, container: bool
 
 
 def carried(mod: Path, linux: Path, macos: Path) -> None:
-    """Vigil Inject for Linux has the mod's file inside; the one for macOS lies beside it in the .zip."""
+    """Vigil Inject for Linux has the mod's file inside. For macOS there is a disk image; what is in it, only a Mac can see (tests/inject/on_mac.py)."""
     jar, program = mod.read_bytes(), linux.read_bytes()
     check(program[:5] == b"\x7fELF\x02" and program[18:20] == b"\x3e\x00", f"{linux.name} is a program for Linux x64")
     check(program.count(jar) == 1, f"it carries {mod.name}")
-    with zipfile.ZipFile(macos) as z:
-        inside = {i.filename: i for i in z.infolist()}
-        check(z.testzip() is None and sorted(inside) == sorted([mod.name, "vigil-inject"]), f"{macos.name} has {', '.join(sorted(inside))}")
-        check(z.read(mod.name) == jar, "the mod's file is the same there")
-        # (cafebabe: one program for both processors.)
-        check(z.read("vigil-inject")[:8] == bytes.fromhex("cafebabe00000002"), "its program is for both kinds of Mac")
-        check(inside["vigil-inject"].external_attr >> 16 & 0o111 == 0o111, "and may be started")
+    image = macos.read_bytes()
+    # (Its end describes it: where the data is and how long it is, and where the list of its parts is.)
+    end = image[-512:]
+    data, long, parts, much = (int.from_bytes(end[at : at + 8], "big") for at in (24, 32, 216, 224))
+    check(end[:4] == b"koly" and macos.suffix == ".dmg", f"{macos.name} is a disk image")
+    check(data + long <= len(image) - 512 and image[parts : parts + much].lstrip().startswith(b"<?xml") and len(image) > 2_000_000, "and is whole")
 
 
 def find_java(given: str | None) -> str | None:
