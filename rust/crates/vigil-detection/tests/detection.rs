@@ -1847,6 +1847,52 @@ fn snap_after_a_pause(pause: i32, step: f64) -> i32 {
     w.indicator_count(a, "killaura", "snap")
 }
 
+/// Hits outside the view of somebody whose opponent goes round them, 7° a tick. `looks`: where they look, from the tick and where the
+/// opponent stood so many ticks ago (degrees).
+fn turns_after(looks: fn(i32, &dyn Fn(i32) -> f32) -> f32) -> i32 {
+    let (mut w, a, v) = duel_world("Laggy", "Victim", false);
+    w.engine.set_rules(Rules { game: Game::V1_21_11, trial_alerts: true, ..Rules::default() });
+    let middle = w[a].pos();
+    // (To and fro, as people do.)
+    let way = |t: i32| f64::from(if t / 60 % 2 == 0 { t % 60 } else { 60 - t % 60 } * 7).to_radians();
+    for t in 40..600 {
+        w[v].set_pos(middle + v3(-way(t).sin() * 2.4, 0.0, way(t).cos() * 2.4));
+        w[a].f.yaw = looks(t, &|ago| way(t - ago).to_degrees() as f32);
+        w[a].f.pitch = 10.0;
+        // (Once they have been seen for long enough.)
+        if t > 80 && t % 12 == 0 {
+            w[a].swing();
+            w[v].hurt();
+        }
+        w[a].tick_animations();
+        let vv = &mut w[v];
+        if vv.f.hurt_time > 0 {
+            vv.f.hurt_time -= 1;
+        }
+        w.frame();
+    }
+    w.indicator_count(a, "killaura", "outside_view")
+}
+
+#[test]
+fn an_evenly_slow_connection_looks_where_the_opponent_was() {
+    for looks in [
+        |_, was: &dyn Fn(i32) -> f32| was(0),
+        |_, was: &dyn Fn(i32) -> f32| was(12),
+        |_, was: &dyn Fn(i32) -> f32| was(20),
+    ] {
+        assert_eq!(turns_after(looks), 0);
+    }
+    // By hand it is not exact, and not always equally late.
+    assert_eq!(turns_after(|t, was| was(13 + t / 5 % 3) + (t % 7) as f32 - 3.0), 0);
+    let elsewhere = turns_after(|_, was| was(0) + 140.0);
+    assert!(elsewhere >= 20, "looks away all the time: {elsewhere}");
+    let rests = turns_after(|_, _| -120.0);
+    assert!(rests >= 20, "does not turn at all: {rests}");
+    let turns = turns_after(|t, _| (t * 11) as f32);
+    assert!(turns >= 10, "turns by themselves: {turns}");
+}
+
 #[test]
 fn a_turn_after_a_pause_of_the_connection() {
     assert_eq!(snap_after_a_pause(7, 0.8), 0, "everything comes at once");

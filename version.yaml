@@ -5,6 +5,9 @@ description: |
   - Hits with an axe, a mace or a spear while the shield is still up, which the game lets nobody do. With a sword Vigil saw this before
   - Somebody who drops an item swings their arm too: that is left out
 
+  **KillAura accuses fewer people with a slow connection**
+  - In newer versions of Minecraft: a view that goes exactly where the opponent was a moment ago is a slow connection, and is not held against anybody
+
   **Vigil's code is tidied up**
   - Large files are divided by what they do, and a layer from the time of the old C++ code is gone. Everything should look and work as before: if something does not, please tell
 

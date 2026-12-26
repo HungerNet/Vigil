@@ -678,8 +678,9 @@ class Play:
             ("clicker", "clicker", "autoclicker", 2, 14, ["attribute Dev1 minecraft:attack_speed base set 1024"]),
             ("autoblock", "autoblock", "autoblock", 2, 8, ["attribute Dev1 minecraft:attack_speed base set 4",
                                                           "item replace entity Dev2 weapon.offhand with minecraft:shield"]),
+            ("axe behind a shield", "autoblock", "autoblock", 2, 8, [hand + "netherite_axe"]),
             # (A client is not told that somebody resists knockback: what it sees is what it would see of the cheat.)
-            ("velocity", "legit", "velocity", 2, 10, ["item replace entity Dev2 weapon.offhand with minecraft:air",
+            ("velocity", "legit", "velocity", 2, 10, ["sword", "item replace entity Dev2 weapon.offhand with minecraft:air",
                                                        "attribute Dev2 minecraft:knockback_resistance base set 1"]),
             ("speed", "speed", "speed", 6, 10, ["attribute Dev2 minecraft:knockback_resistance base set 0"]),
             ("fly", "fly", "fly", 6, 7, []),

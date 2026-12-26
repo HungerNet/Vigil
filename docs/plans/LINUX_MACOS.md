@@ -196,7 +196,7 @@ Whole games, drawn without a graphics card. Every game with the released code of
   went by between two pictures. On Apple silicon none of these happened in these games.
 * **"lag"**: FakeLag did not notice the bot that holds its steps back in fights. That is not slowness: it happened with 29 pictures a second and no tick left out too. The bot is held back
   one to four times in each of five short fights, and with few of them that is not enough to tell it from chance.
-* **"KillAura"**: an honest player with a very bad connection was suspected (74 %, "Hit Dev1 while aiming 50° away"), with 29 pictures a second. It did not come again in the one game with 1.0-dev.55.
+* **"KillAura"**: an honest player with a very bad connection was suspected (74 %, "Hit Dev1 while aiming 50° away"), with 29 pictures a second. It did not come again in the one game with 1.0-dev.55. Seen once more on 2026-12-26 with a connection that is slow without a pause: the view followed the opponent 19 to 22 ticks late. Corrected in 1.0-dev.66.
 * **1.8.9 with Fabric on macOS 27**: in the first game, with a build on the way to 1.0-dev.54, the window stayed grey from beginning to end, while Vigil and the game went on. In the second one with Vigil and in two
   without it everything was drawn. Why is not known.
 * From 26.2 on the game tries Vulkan first. On GitHub's Intel Macs that ends the whole game before it has a window (`abort()` in the virtual card's Metal), without Vigil too.
