@@ -145,8 +145,8 @@ Once a day, Vigil gets the newest [list of what it works with](docs/COMPATIBILIT
 nothing about you, and Settings → Data switches it off.
 
 An installed Vigil can look for a new version every few hours: it fetches one small file from this project's releases on GitHub
-and sends nothing about you. You are asked before, and the menu of Vigil's icon switches it off. Vigil tells you of a new version
-and opens the download page when you click; it does not replace itself.
+and sends nothing about you. You are asked before, and the menu of Vigil's icon switches it off. On Windows, Vigil then takes the new version
+from the same place once you choose **Update**, but only if it is signed with this project's own key. On Linux and macOS it opens the download page.
 
 Everything in full, also what is stored where and how to delete it: [privacy policy](docs/PRIVACY.md).
 

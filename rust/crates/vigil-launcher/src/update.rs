@@ -4,8 +4,8 @@
 //! exactly that line. Only the owner of the key can write one, and it names the program's bytes; so neither the page, nor the way
 //! here, nor a stolen login can put another program into Vigil's place.
 //!
-//! Until there is such a key, Vigil only tells of a new version: its name comes from the release's `SHA256SUMS`, nothing is fetched, and the
-//! player opens the download page.
+//! Without a key (on Linux and macOS, and in a build whose `KEY` is empty) Vigil only tells of a new version: its name comes from the release's
+//! `SHA256SUMS`, nothing is fetched, and the player opens the download page.
 
 #[cfg(windows)]
 use crate::sys::NoErrorBoxes;
@@ -16,9 +16,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use vigil_formats::json::{self, Value};
 
-/// The public key of who may sign updates, 128 hex digits from `tools/ci/sign_update.py public` (docs/RELEASE_PROCESS.md §7). Empty: there is no
-/// such key yet, and Vigil says that there is a new version, but puts none into its place.
-pub const KEY: &str = "";
+/// The public key of who may sign updates, 128 hex digits from `tools/ci/sign_update.py public` (docs/RELEASE_PROCESS.md §7). It is no
+/// secret. Empty: there is no such key, and Vigil says that there is a new version, but puts none into its place.
+pub const KEY: &str = "6937e8339be06ca70f2bc23bb45d7366029b525927b1c06665e06e0f6d7461ae506162fb2e153fd911ebb7220092ac4d0aaff13e41e27cc1af5920b34e9dce44";
 const RELEASES: &str = "https://github.com/HungerNet/Vigil/releases";
 const MOST: usize = 64 << 20;
 
