@@ -115,6 +115,7 @@ Vigil tells you in the chat when there is a new version; Settings → About has 
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
   match briefing names the players worth knowing about.
+- **SMPs and PvP servers:** type their addresses in Settings, or make a profile for them, and Vigil observes there by itself. PvP Club is known already.
 - **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
   hit between two players, because nobody can fight in a lobby.
 - **Your matches, recorded if you want:** in 1.21.11 and later "Record my matches" writes down what Vigil saw of each match. The files stay on your
