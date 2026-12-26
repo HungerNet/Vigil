@@ -339,8 +339,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.menuKey",
         "Open Vigil",
         VK_RSHIFT,
-        "Opens Vigil in a world, and over the title screen, the pause menu, the settings and the server list. Pressing it while a \
-         detection notification is visible opens that player. You can also type /vigil in chat.",
+        "Opens Vigil in a world and over the title screen, pause menu, settings and server list, or a notification's player. \
+         /vigil in chat works too.",
     );
     grp(s, i, "Keybinds", false);
     let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");

@@ -72,7 +72,7 @@ class Client:
         self.data = self.home / "vigil"
         self.data.mkdir(parents=True)
         (self.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
-        self.mod, self.beside = mod, launch.get("mods", [])  # in both games: some add something to the world, and a player without them may not join
+        self.loader, self.mod, self.beside = launch["loader"], mod, launch.get("mods", [])  # in both games: some add something to the world, and a player without them may not join
         for file in [*self.beside, *([mod] if mod else [])]:
             (self.home / "mods").mkdir(exist_ok=True)
             shutil.copy(file, self.home / "mods")
@@ -383,9 +383,11 @@ class Play:
             self.check(after == before != "screen none" or ("Chat" in before and "Chat" in after), f"but not over {before[7:]} ({after})")
             self.one.order("close")
             time.sleep(0.3)
-        if self.one.mod:
+        listed = any("modmenu" in Path(m).name.lower() for m in self.one.beside)
+        # (Fabric has no list of mods of its own.)
+        if self.one.mod and (listed or "forge" in self.one.loader):
             self.one.order("menu TitleScreen")
-            before = "ModsScreen" if any("modmenu" in Path(m).name.lower() for m in self.one.beside) else "TitleScreen"
+            before = "ModsScreen" if listed else "TitleScreen"
             self.one.order("configuration")
             time.sleep(1.5)
             opened = self.one.ask("screen", "screen")

@@ -905,7 +905,7 @@ impl Runtime {
             register_recorder_setting(&mut c.settings);
         }
         register_interface_settings(&mut c.settings);
-        if crate::names::place().by_mod {
+        if crate::names::place().by_mod && crate::replay::has_settings_of(5) {
             register_mod_settings(&mut c.settings);
         }
         let s = &mut c.settings;
@@ -1232,7 +1232,8 @@ impl Runtime {
         for name in reports {
             send_chat_message(env, mc, &cat(&[b"/wdr ", &name]));
         }
-        if !self.core.menu_on_screen && self.ui.available() && is_menu_screen(env, screen) {
+        let from_a_list = crate::names::place().by_mod && !self.core.menu_on_screen && self.ui.available();
+        if from_a_list && is_menu_screen(env, screen) {
             let before = std::mem::replace(&mut self.core.before_offered, Obj::NULL);
             if self.core.keep_menu_screen(env, screen, before) {
                 log::write(b"runtime", b"menu opened from a list of mods");
@@ -1267,8 +1268,8 @@ impl Runtime {
                 ]);
                 print_chat(env, mc, &line);
             } else if display_screen(env, mc, blank) {
-                // (Not back to the chat that a command was typed in.)
-                let before = if lets_vigil_open(env, screen) { screen } else { Obj::NULL };
+                // (Its key lets it open only over some screens. Not back to the chat that a command was typed in.)
+                let before = if open_reason == 1 { screen } else { Obj::NULL };
                 if !self.core.keep_menu_screen(env, blank, before) {
                     log::write(b"runtime", b"menu open failed: NewGlobalRef(host screen) returned null");
                     display_screen(env, mc, Obj::NULL);
@@ -1310,7 +1311,8 @@ impl Runtime {
         }
         if app!(self, close_finished()) {
             if self.core.menu_on_screen && !display_screen(env, mc, self.core.screen_before) {
-                log::write(b"runtime", b"menu close failed: Minecraft did not accept the screen before");
+                let which = if self.core.screen_before.is_null() { "a null screen" } else { "the screen before" };
+                logf(b"runtime", format!("menu close failed: Minecraft did not accept {which}"));
             }
             self.core.forget_the_screen_before(env);
             app!(self, acknowledge_closed());
@@ -1637,7 +1639,7 @@ impl Runtime {
                 if !mc.is_null() {
                     let screen = current_screen(env, mc);
                     screen_open = !screen.is_null();
-                    may_open = lets_vigil_open(env, screen);
+                    may_open = !screen_open || crate::replay::has_settings_of(5) && lets_vigil_open(env, screen);
                     if !screen.is_null() {
                         env.delete_local_ref(screen);
                     }

@@ -9,6 +9,9 @@ description: |
   - It can wait: with Settings → General → Wait for the key that opens Vigil, it leaves the game untouched until you press that key. For when other programs have to be in the game first
   - It tells you when there is a new version. Settings → About then has a button to its page, and Settings → Data switches this off
 
+  **AutoMace, in 1.21.11 and newer**
+  - It says of yourself too when the spear of your lunges is always in the hand for equally long, to the tick. Until now it said that only of others
+
   **Take one of these files**
   - **Vigil Inject** for Windows: `Vigil-1.0-dev.62.exe`
   - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.62-linux`

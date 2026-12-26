@@ -782,7 +782,7 @@ alerts.briefing	type=3	label=Match briefing	group=Alerts	advanced=0	deferred=0	d
 	tooltip=At the start of a match, lists the players to look out for: confirmed, watched, detected before or nicked.
 	warning=
 ui.menuKey	type=4	label=Open Vigil	group=Keybinds	advanced=0	deferred=0	def=161	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Opens Vigil in a world, and over the title screen, the pause menu, the settings and the server list. Pressing it while a detection notification is visible opens that player. You can also type /vigil in chat.
+	tooltip=Opens Vigil in a world and over the title screen, pause menu, settings and server list, or a notification's player. /vigil in chat works too.
 	warning=
 ui.onboarded	type=0	label=Introduction seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Whether the first-run introduction was shown.
