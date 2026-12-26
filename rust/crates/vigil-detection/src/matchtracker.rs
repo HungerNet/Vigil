@@ -1,4 +1,4 @@
-//! `src/detection/match.{h,cpp}`: game phases and scenes.
+//! Game phases and scenes.
 
 use crate::types::GameContext;
 

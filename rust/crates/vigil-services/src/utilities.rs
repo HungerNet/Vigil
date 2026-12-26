@@ -1,4 +1,4 @@
-//! `src/utilities/utilities.{h,cpp}`: the optional Bed Wars helpers, without the settings registry
+//! The optional Bed Wars helpers, without the settings registry
 //! binding (the values arrive as arguments, as `game/utilities_runtime.cpp` passes them).
 //!
 //! * Auto Who — sends `/who` when a game starts ([`AutoWho`], [`matches_who_trigger`]);
@@ -52,9 +52,8 @@ pub struct ActivityEntry {
     pub highlight: bool,
 }
 
-/// `utilities::Activity`: the newest 200 entries, newest first, and a counter per kind. The C++
-/// class reads the wall clock itself and locks a mutex; here the time is an argument and the owner
-/// decides how to share it.
+/// The newest 200 entries, newest first, and a counter per kind. The time is an argument, and the owner decides how to share
+/// it.
 #[derive(Clone, Debug, Default)]
 pub struct Activity {
     pub(crate) entries: VecDeque<ActivityEntry>,
@@ -484,8 +483,7 @@ impl QueuePartyDetector {
                 let len = max.min(j - c);
                 if len >= 2 {
                     let p = QueueParty { size: len as i32, min_id: ids[c], max_id: ids[c + len - 1] };
-                    // C++ loops `for (int id = minId; id <= maxId; ++id)`, which never ends when
-                    // maxId is INT_MAX (P6_PLAN.md A5); this range always does.
+                    // A range of ids ends even when the last one is the largest integer.
                     for id in p.min_id..=p.max_id {
                         self.announced.insert(id);
                     }

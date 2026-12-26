@@ -1,4 +1,4 @@
-//! `src/ui/search.cpp`: global search — one palette over pages, players, checks, settings, evidence,
+//! Global search — one palette over pages, players, checks, settings, evidence,
 //! themes, utilities, investigation tools and actions. Ctrl+K or "/" anywhere in Vigil.
 
 use vigil_detection::check::category_name;
@@ -514,7 +514,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
     trimmed
 }
 
-/// Runs a result's action (the C++ lambdas).
+/// Runs a result's action.
 pub fn run(ctx: &mut Ctx<'_>, act: Act) {
     match act {
         Act::OpenPlayer(key, tab) => ctx.open_player(&key, tab),
@@ -758,7 +758,7 @@ pub fn draw(ctx: &mut Ctx<'_>, win: Rect) {
     ui.r.pop_alpha();
 }
 
-/// Results as text lines (kind, title, subtitle), for the comparison with the C++ palette (V4).
+/// Results as text lines (kind, title, subtitle), for the comparison with the frozen search results.
 pub fn result_lines(results: &[Result]) -> Vec<String> {
     results
         .iter()

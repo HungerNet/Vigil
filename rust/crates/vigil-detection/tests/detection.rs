@@ -1,4 +1,4 @@
-//! The C++ suite `detection`, mirrored test for test (P3B_PLAN.md §3.1): synthetic traces built
+//! The C++ suite `detection`, mirrored test for test: synthetic traces built
 //! from vanilla 1.8.9 movement physics drive the real engine exactly as the game adapter does;
 //! legitimate behavior stays quiet, cheating behavior produces detections. Each test carries its
 //! C++ name and counts its expectations like `EXPECT`; the scenarios draw the same random numbers
@@ -1847,6 +1847,52 @@ fn snap_after_a_pause(pause: i32, step: f64) -> i32 {
     w.indicator_count(a, "killaura", "snap")
 }
 
+/// Hits outside the view of somebody whose opponent goes round them, 7° a tick. `looks`: where they look, from the tick and where the
+/// opponent stood so many ticks ago (degrees).
+fn turns_after(looks: fn(i32, &dyn Fn(i32) -> f32) -> f32) -> i32 {
+    let (mut w, a, v) = duel_world("Laggy", "Victim", false);
+    w.engine.set_rules(Rules { game: Game::V1_21_11, trial_alerts: true, ..Rules::default() });
+    let middle = w[a].pos();
+    // (To and fro, as people do.)
+    let way = |t: i32| f64::from(if t / 60 % 2 == 0 { t % 60 } else { 60 - t % 60 } * 7).to_radians();
+    for t in 40..600 {
+        w[v].set_pos(middle + v3(-way(t).sin() * 2.4, 0.0, way(t).cos() * 2.4));
+        w[a].f.yaw = looks(t, &|ago| way(t - ago).to_degrees() as f32);
+        w[a].f.pitch = 10.0;
+        // (Once they have been seen for long enough.)
+        if t > 80 && t % 12 == 0 {
+            w[a].swing();
+            w[v].hurt();
+        }
+        w[a].tick_animations();
+        let vv = &mut w[v];
+        if vv.f.hurt_time > 0 {
+            vv.f.hurt_time -= 1;
+        }
+        w.frame();
+    }
+    w.indicator_count(a, "killaura", "outside_view")
+}
+
+#[test]
+fn an_evenly_slow_connection_looks_where_the_opponent_was() {
+    for looks in [
+        |_, was: &dyn Fn(i32) -> f32| was(0),
+        |_, was: &dyn Fn(i32) -> f32| was(12),
+        |_, was: &dyn Fn(i32) -> f32| was(20),
+    ] {
+        assert_eq!(turns_after(looks), 0);
+    }
+    // By hand it is not exact, and not always equally late.
+    assert_eq!(turns_after(|t, was| was(13 + t / 5 % 3) + (t % 7) as f32 - 3.0), 0);
+    let elsewhere = turns_after(|_, was| was(0) + 140.0);
+    assert!(elsewhere >= 20, "looks away all the time: {elsewhere}");
+    let rests = turns_after(|_, _| -120.0);
+    assert!(rests >= 20, "does not turn at all: {rests}");
+    let turns = turns_after(|t, _| (t * 11) as f32);
+    assert!(turns >= 10, "turns by themselves: {turns}");
+}
+
 #[test]
 fn a_turn_after_a_pause_of_the_connection() {
     assert_eq!(snap_after_a_pause(7, 0.8), 0, "everything comes at once");
@@ -2523,12 +2569,17 @@ fn a_push_that_comes_late() {
 
 /// Evidence of AutoBlock against somebody who hits every twelve ticks and is seen to block from `from` to `to` ticks after each hit.
 fn blocks(ping: i32, from: i32, to: i32) -> i32 {
+    blocks_with(ping, from, to, |_| 276)
+}
+
+/// The same with this in the hand, so many ticks after each hit.
+fn blocks_with(ping: i32, from: i32, to: i32, item: fn(i32) -> i32) -> i32 {
     let mut w = newer_world();
     let b = w.add(Sim::new(2, "Blocker"));
-    w[b].f.held_item = 276;
     w[b].f.ping_ms = ping;
     for t in 0..20 * 30 {
         let since = t % 12;
+        w[b].f.held_item = item(since);
         if since == 0 {
             w[b].swing();
         }
@@ -2548,6 +2599,20 @@ fn a_block_that_the_server_ended_too_late() {
     assert_eq!(blocks(400, 5, 13), 0, "their own game knows that too late");
     let known = blocks(50, 5, 13);
     assert!(known >= 40, "it does not take that long on a good connection: {known}");
+}
+
+#[test]
+fn a_shield_stays_up_beside_an_axe_or_a_mace() {
+    use vigil_detection::body::{AXE, MACE, NOTHING, SPEAR};
+    let up: [fn(i32) -> i32; 3] = [|_| AXE, |_| MACE, |_| SPEAR];
+    for (n, item) in up.into_iter().enumerate() {
+        assert!(blocks_with(50, 0, 12, item) >= 40, "never lets go, {n}");
+        assert_eq!(blocks_with(50, 3, 8, item), 0, "lets go before each hit, {n}");
+    }
+    // What is dropped swings the arm too; that the hand is empty is seen at once or a tick later.
+    assert_eq!(blocks_with(50, 0, 12, |t| if t < 6 { NOTHING } else { AXE }), 0, "dropped");
+    assert_eq!(blocks_with(50, 0, 12, |t| if (1..6).contains(&t) { NOTHING } else { AXE }), 0, "dropped, seen later");
+    assert_eq!(blocks_with(50, 0, 12, |_| 322), 0, "something that is no weapon");
 }
 
 /// Somebody holds their sword up a hundred times, a second apart, each time for so many ticks; `cut` says which of these blocks a hit ends. How

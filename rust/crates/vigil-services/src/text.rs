@@ -1,8 +1,7 @@
-//! Text helpers of `src/utilities/utilities.cpp` and the C library classifications the services
-//! use, in the `"C"` locale `Vigil.dll` runs in (static CRT; Vigil never calls `setlocale`).
+//! Text helpers, with the classifications of the C library's `"C"` locale.
 //!
-//! Every function works on bytes: chat lines arrive as UTF-8 (JNI modified UTF-8) and are never
-//! validated by the C++ code. Bytes ≥ 0x80 are never letters, digits or spaces in the `"C"` locale,
+//! Every function works on bytes: chat lines arrive as UTF-8 (JNI modified UTF-8) and are not
+//! validated. Bytes ≥ 0x80 are never letters, digits or spaces in the `"C"` locale,
 //! and `std::regex` (MSVC, ECMAScript) classifies `\w`, `\s`, `\d` and `icase` the same way — both
 //! measured on all 256 byte values (tests/fixtures/services/parsers.txt).
 
@@ -49,8 +48,7 @@ pub fn trim(s: &[u8]) -> &[u8] {
     &s[a..b]
 }
 
-/// `utilities::stripFormatting`: removes `§x` codes (`§` is `C2 A7`); a `§` without a following
-/// code byte is kept, as in C++ (`i + 2 < size`).
+/// Removes `§x` codes (`§` is `C2 A7`); a `§` without a following code byte is kept.
 pub fn strip_formatting(s: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len());
     let mut i = 0;
@@ -81,7 +79,7 @@ pub fn find_byte(hay: &[u8], c: u8) -> Option<usize> {
     hay.iter().position(|&x| x == c)
 }
 
-/// `std::max(a, b)` on doubles: `(a < b) ? b : a` (NaN and signed zeros as in C++).
+/// `(a < b) ? b : a`: NaN and signed zeros come out differently than from `f64::max`, and the frozen reference has them.
 pub fn cpp_max(a: f64, b: f64) -> f64 {
     if a < b { b } else { a }
 }

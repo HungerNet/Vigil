@@ -5,7 +5,9 @@
 use crate::clock::{micros, steady_now};
 use crate::host::EngineHost;
 use crate::log;
-use crate::sys::ui::{EngineHandle, RustUi};
+use crate::parts::View;
+use crate::parts::engine::Handle;
+use crate::parts::interface::RustUi;
 use crate::ui_host::UiHost;
 use vigil_app::host::InterfaceInfo;
 use vigil_app::marked::Marked;
@@ -30,19 +32,18 @@ pub enum Cursor {
     Resize,
 }
 
-/// The engine the interface reads during a frame: its handle (null when it is not running) and
-/// generation (`engineHandle()`, `engineHost_->engineGeneration()`).
-#[derive(Clone, Copy, Debug)]
+/// The engine that the interface reads during a frame (none when it does not run), and which one it is.
+#[derive(Debug)]
 pub struct EngineRef {
-    pub handle: EngineHandle,
+    pub engine: View<Handle>,
     pub generation: u64,
 }
 
 impl EngineRef {
     /// The engine host's engine as it is now.
     pub fn of(host: &mut EngineHost) -> EngineRef {
-        let handle = if host.running() { host.rust().handle() } else { std::ptr::null_mut() };
-        EngineRef { handle: EngineHandle(handle), generation: host.engine_generation() }
+        let engine = if host.running() { host.rust().view() } else { View::default() };
+        EngineRef { engine, generation: host.engine_generation() }
     }
 }
 
@@ -349,7 +350,7 @@ impl UiDriver {
     pub fn render(
         &mut self,
         host: &mut dyn UiHost,
-        engine: EngineRef,
+        engine: &EngineRef,
         width: i32,
         height: i32,
         now_ms: f64,
@@ -360,14 +361,15 @@ impl UiDriver {
             return;
         }
         let t0 = steady_now();
-        if self.rust.render(host, engine.handle, engine.generation, width, height, now_ms, hud) {
+        if self.rust.render(host, &engine.engine, engine.generation, width, height, now_ms, hud) {
             match self.rust.state(host) {
                 Some(st) => self.was_open = st.open,
                 None => self.fail_current(host),
             }
         } else {
             self.fail_current(host);
-            if self.available() && !self.rust.render(host, engine.handle, engine.generation, width, height, now_ms, hud)
+            if self.available()
+                && !self.rust.render(host, &engine.engine, engine.generation, width, height, now_ms, hud)
             {
                 self.fail_current(host);
             }
@@ -375,7 +377,7 @@ impl UiDriver {
         self.finish_frame(t0);
     }
 
-    /// The frame timing after `noteExternalChange` (the C++ reads the clock after it).
+    /// The frame's timing: the clock is read last.
     fn finish_frame(&mut self, t0: i64) {
         let us = micros(t0, steady_now());
         self.frames += 1;
@@ -393,7 +395,7 @@ impl UiDriver {
 
     /// `highlightColors`: (severity, verdict); neutral grey when the library refuses.
     pub fn highlight_colors(&mut self, confidence: f32) -> (u32, u32) {
-        if let Some(c) = crate::sys::ui::theme_highlight(confidence) {
+        if let Some(c) = crate::parts::interface::theme_highlight(confidence) {
             return c;
         }
         if !self.highlight_refused_logged {
@@ -418,7 +420,7 @@ impl UiDriver {
         }
     }
 
-    pub fn trace(&mut self, host: &mut dyn UiHost, engine: EngineHandle, kind: u32, arg: &[u8]) -> Vec<u8> {
+    pub fn trace(&mut self, host: &mut dyn UiHost, engine: &View<Handle>, kind: u32, arg: &[u8]) -> Vec<u8> {
         if !self.available() {
             return Vec::new();
         }

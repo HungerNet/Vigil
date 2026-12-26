@@ -1,4 +1,4 @@
-//! The runtime's failure policy (P9_PLAN.md D11). A caught panic in any runtime entry restarts the
+//! The runtime's failure policy. A caught panic in any runtime entry restarts the
 //! runtime once per game start: the adapter's caches and bindings are dropped and resolved again, and
 //! the engine, services, interface and registry are kept. A second failure stops it: the entries return
 //! at once, the window procedure passes every message to the game, the natives return, and the menu host

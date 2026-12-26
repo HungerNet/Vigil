@@ -1,14 +1,13 @@
-//! The C++ `tests/services_generator.h`: sessions for the services (`VigilServices --plans`), driven the way
-//! Vigil.dll drives them, with every event and its result. A utility session makes the calls
-//! `UtilitiesRuntime` makes; an identity session observes players and chat on the threaded identity
-//! service with a scripted transport (good, malformed, hostile, refused and failed answers).
+//! Sessions for the services, driven the way Vigil.dll drives them, with every event and its result. A utility session makes the
+//! calls the runtime's utilities make; an identity session observes players and chat on the threaded identity service with a
+//! scripted transport (good, malformed, hostile, refused and failed answers).
 //!
 //! An even identity session is quiescent: the worker finishes before the next action and one counting
 //! clock runs, so it is the same in every run, line for line. An odd one is free-running: its actions
 //! race the worker, and only the actions are the same.
 //!
-//! Every draw keeps its place: MSVC evaluates call arguments and the operands of a chain of string `+`
-//! right to left, so there the last part is drawn first ([`joined`], and the comments).
+//! Every draw keeps its place: the frozen reference was drawn right to left in calls and in chains of `+`, so there the last part is
+//! drawn first ([`joined`], and the comments).
 
 use std::collections::HashMap;
 use std::io::{self, Write};

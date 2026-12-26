@@ -1,14 +1,18 @@
 run: true
-version: '1.0-dev.65'
+version: '1.0-dev.66'
 description: |
-  **Vigil Mod updates itself**
-  - Settings → About → "Update to …" gets the new version, and it starts with your next game. The file in your mods folder can stay as it is
-  - Settings → Data → "Update by itself" does it without asking you, outside matches. It is off until you switch it on
-  - Only a version that is signed with Vigil's own key is started. If one does not work on your computer, the version in your mods folder starts again
-  - This is the first version that can do it: take this file by hand once more
+  **AutoBlock sees shields beside every weapon**
+  - Hits with an axe, a mace or a spear while the shield is still up, which the game lets nobody do. With a sword Vigil saw this before
+  - Somebody who drops an item swings their arm too: that is left out
+
+  **KillAura accuses fewer people with a slow connection**
+  - In newer versions of Minecraft: a view that goes exactly where the opponent was a moment ago is a slow connection, and is not held against anybody
+
+  **Vigil's code is tidied up**
+  - Large files are divided by what they do, and a layer from the time of the old C++ code is gone. Everything should look and work as before: if something does not, please tell
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.65.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.65-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.65-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.65.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.66.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.66-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.66-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.66.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

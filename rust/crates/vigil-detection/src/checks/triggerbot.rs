@@ -47,7 +47,7 @@ pub fn make() -> Check {
 }
 
 impl CheckImpl for TriggerBot {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(RhythmState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

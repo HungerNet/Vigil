@@ -2,7 +2,7 @@
 
 > Written before any code changed in this pass. Earlier plans are kept in
 > [`docs/history/`](./) (2.0 rebuild, polish & maturity pass). Outcomes are recorded in
-> [`docs/QUALITY_REPORT.md`](../QUALITY_REPORT.md).
+> [`docs/history/QUALITY_REPORT.md`](QUALITY_REPORT.md).
 
 The overhaul made Vigil a product, and the polish pass made it feel finished. This pass asks a
 different question: **is Vigil looking at the right players, for the right reasons, and saying so

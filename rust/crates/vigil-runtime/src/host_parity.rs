@@ -1,4 +1,4 @@
-//! The engine host and the runtime's decisions, offline (P9_PLAN.md §4.5, V10, V11). `vigil-testgen host` writes the
+//! The engine host and the runtime's decisions, offline. `vigil-testgen host` writes the
 //! sessions (the trace, the corpus and the generated sessions with their host events, marks, history and
 //! settings), and every session runs through this runtime's engine host (`host.rs`). `host` folds what the
 //! engine concluded after every frame, at the end and in its files into the session line of
@@ -14,7 +14,7 @@ use crate::game::chat_language::{
 };
 use crate::host::{EngineHost, EngineState, HostFiles, HostOptions, HostStatus, RuntimePlayer};
 use crate::log;
-use crate::sys::engine::{MarkEdit, RustEngine};
+use crate::parts::engine::{MarkEdit, RustEngine};
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::path::Path;
@@ -408,8 +408,8 @@ pub fn run_host(s: &Session, dir: &Path, schema: &Schema, obs: &mut dyn Observer
     };
     host.start(files, HostOptions { restarts: 0, log: None }, first.time_ms);
 
-    // The marks the user sees (the engine's, or the interface's standby store once none runs): read as
-    // the C++ harness reads them, so the engine sees the same calls.
+    // The marks the user sees (the engine's, or the interface's standby store once none runs), read in the order of the frozen
+    // sessions, so the engine sees the same calls.
     let mut standby = RustEngine::default();
     let note_marks = |host: &mut EngineHost| {
         if host.running() {
@@ -560,8 +560,8 @@ fn style_text(s: Option<&HighlightStyle>) -> Vec<u8> {
     .into_bytes()
 }
 
-/// An alert that opens Vigil, as the C++ runtime wrote it when the reference was recorded: its click went to the
-/// server instead (fixed in 1.0-dev.37), and its last line named the command. Nothing else may differ.
+/// An alert that opens Vigil, as it was written when the reference was recorded: its click went to the server instead (fixed in
+/// 1.0-dev.37), and its last line named the command. Nothing else may differ.
 fn as_recorded(json: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(json);
     let once = |text: &str, now: &str, then: &str| {

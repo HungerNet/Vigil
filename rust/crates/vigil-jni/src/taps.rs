@@ -1,10 +1,11 @@
-//! The operation codes of the tape's channels other than `jni` and `vm` (P9_PLAN.md §4.2): one code per
-//! boundary call of the runtime. Records of the `abi` and `callback` channels are made inside vigil-ffi's
-//! functions and host bridges; the platform's are made in `vigil-dll` (`join.rs`).
+//! The operation codes of the tape's channels other than `jni` and `vm`: one code per
+//! boundary call of the runtime. Records of the `abi` and `callback` channels are made in the
+//! runtime's `parts`; the platform's are made in `vigil-dll` (`join.rs`).
 
 use crate::tape::tag;
 
-/// `abi`: the component C ABI (`vigil_rs_*`, ABI 1-8), one code per export, in the order of `abi.rs`.
+/// `abi`: the calls into the engine, the services and the interface, one code each. The names are those of the C interface
+/// (`vigil_rs_*`, version 8) these calls went through when the frozen tapes were recorded.
 /// The memory and answer helpers (`buffer_free`, `out_put`, `identity_config_put`, `fetch_put`) are not
 /// recorded: they carry nothing the runtime decides.
 pub mod abi {
@@ -164,8 +165,7 @@ pub mod platform {
     pub const ADD_SHUTDOWN_HOOK: u16 = 10;
 }
 
-/// `log`: a line given to the runtime's one log writer (`vigil-runtime` `log.rs`, P9_PLAN.md D10): the
-/// channel and the message, as bytes. The C++ runtime's lines reach it through `core/log`'s forwarding.
+/// `log`: a line given to the runtime's one log writer (`vigil-runtime` `log.rs`): the channel and the message, as bytes.
 pub mod log {
     pub const WRITE: u16 = 1;
 }
@@ -270,8 +270,7 @@ pub fn name(tag: u8, op: u16) -> Option<&'static str> {
     OPS.iter().find(|(t, o, _)| *t == tag && *o == op).map(|(_, _, n)| *n)
 }
 
-/// Masks the Bordic key in a request URL (`key=` up to the next `&`), as the services script does
-/// (P9_PLAN.md D15).
+/// Masks the Bordic key in a request URL (`key=` up to the next `&`), as the services script does.
 pub fn mask_url(url: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(url.len());
     let mut i = 0;

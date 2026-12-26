@@ -1,4 +1,4 @@
-//! `src/game/utilities_runtime.cpp`: Auto Who, the party detectors and Fast Buy in the game. The
+//! Auto Who, the party detectors and Fast Buy in the game. The
 //! detectors run in the services library, reached through the caller the runtime passes in.
 
 use super::alerts::chat_prefix;
@@ -30,7 +30,7 @@ fn tick_ms() -> i64 {
     clock::tick_count64() as i64
 }
 
-/// The Fast Buy state the window thread shares with the Minecraft thread (the C++ atomics).
+/// The Fast Buy state the window thread shares with the Minecraft thread.
 #[derive(Debug, Default)]
 pub struct FastBuyInput {
     quick_buy_open: AtomicBool,
@@ -341,7 +341,7 @@ impl UtilitiesRuntime {
                     if !result.is_null() {
                         env.delete_local_ref(result);
                     }
-                    // The C++ reports the slot even when the click failed (the caller ignores it then).
+                    // The slot is told even when the click failed (the caller ignores it then).
                     ok = clicked.then_some(slot_number);
                 }
             }

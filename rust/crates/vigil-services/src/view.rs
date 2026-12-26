@@ -1,4 +1,4 @@
-//! The view of the identity service (P7_PLAN.md §3.4): what a host that shows the service's state —
+//! The view of the identity service: what a host that shows the service's state —
 //! the runtime, through its façade (vigil-runtime `services.rs`) — needs after each section to hold an exact copy
 //! of it.
 //!
@@ -128,7 +128,7 @@ pub fn full(s: &State, in_flight: Option<&Job>) -> String {
     out
 }
 
-// ── Reading a view (the Rust twin of the C++ reader: tests and tools) ────────────────────────
+// ── Reading a view (tests and tools) ───────────────────────────────────────────────────────────
 
 struct Toks<'a>(std::slice::Split<'a, u8, fn(&u8) -> bool>);
 
@@ -204,9 +204,8 @@ fn lookup(v: i64) -> Result<Lookup, String> {
     })
 }
 
-/// Applies a view to `s` (and the job in flight): what the C++ façade does with it. Returns the
-/// touched keys in order and the name entry (the scope of the section's digest) and whether it was
-/// a full view.
+/// Applies a view to `s` (and the job in flight), as a host's façade does. Returns the touched keys in order and the name entry
+/// (the scope of the section's digest) and whether it was a full view.
 #[allow(clippy::type_complexity)]
 pub fn apply(
     view: &[u8],

@@ -56,7 +56,7 @@ fn was_critical(victim: &PlayerTrack, hit: Tick) -> bool {
 }
 
 impl CheckImpl for Criticals {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(CriticalState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

@@ -1,7 +1,6 @@
-//! Binary state digests (P4_PLAN.md §3.4, shadow mode: the Rust engine beside the C++ one), whose values the
-//! frozen engine sessions hold: the fields, their order and the hash cannot change.
+//! Binary state digests, whose values the frozen engine sessions hold: the fields, their order and the hash cannot change.
 //!
-//! The `VigilParity` dump (`parity.rs`) is the exact description of an engine's state, but it is
+//! The dump of `parity.rs` is the exact description of an engine's state, but it is
 //! text and grows to megabytes in a long session; these digests are taken every frame instead:
 //!
 //! * **pulse** — everything in the dump that is not an unbounded list (engine, statistics, match and
@@ -29,7 +28,7 @@ pub const KIND_SWEEP_SLOTS: u32 = 2;
 pub const KIND_SWEEP: u32 = 3;
 pub const KIND_MARKS: u32 = 4;
 pub const KIND_CONFIG: u32 = 5;
-/// ABI 7 (P7D).
+/// What the other digests do not cover ([`extras`]).
 pub const KIND_EXTRAS: u32 = 6;
 
 const OFFSET: u64 = 1_469_598_103_934_665_603;
@@ -382,11 +381,9 @@ pub fn config(c: &EngineConfig) -> u64 {
     d.value()
 }
 
-/// The extras: what the other digests do not cover — the match tracker's whole state, the session's
-/// start, the marks' load state and the stall; the offline host harness folds its session line from
-/// it (P7D_PLAN.md §1.2). It was the twin of the C++ view's `EngineAccess::extrasDigest` until the
-/// P7D completion removed the view; the fold is unchanged (the load note is folded FNV-1a first), so
-/// the frozen host-sessions reference still applies.
+/// The extras: what the other digests do not cover — the match tracker's whole state, the session's start, the marks' load
+/// state and the stall (the load note is folded FNV-1a first). The offline host harness folds its session line from it, and the
+/// frozen host sessions hold the result.
 pub fn extras(e: &Engine) -> u64 {
     let mut d = Digest::default();
     let m = e.match_tracker().state();
@@ -413,7 +410,7 @@ pub fn extras(e: &Engine) -> u64 {
     d.value()
 }
 
-/// One digest by kind (the ABI's `vigil_rs_engine_digest`); `None` for an unknown kind.
+/// One digest by kind (the tape's numbers for them); `None` for an unknown kind.
 pub fn of(e: &Engine, kind: u32, slot: u64) -> Option<u64> {
     match kind {
         KIND_PULSE => Some(pulse(e)),

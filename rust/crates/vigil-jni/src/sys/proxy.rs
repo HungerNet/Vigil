@@ -1,16 +1,13 @@
-//! The recording JNI proxy (P9_PLAN.md §3, §4.1, §4.2): a `JNIEnv` whose function table forwards every
-//! call to the real JVM unchanged and records it on the tape. Both runtimes use it while a recording
-//! runs (the C++ runtime's entries wrapped their `JNIEnv*`; the Rust runtime calls through it), so one
-//! recorder writes both kinds of tapes. It makes no JNI call of its own.
+//! The recording JNI proxy: a `JNIEnv` whose function table forwards every call to the real JVM unchanged and records it on the tape.
+//! It makes no JNI call of its own.
 //!
-//! The C++ convenience calls arrive through the `…V` functions with a `va_list`. On x64 Windows a
-//! `va_list` is a pointer to 8-byte slots, one per argument, with C's default promotions: `jboolean`,
-//! `jbyte`, `jchar` and `jshort` were promoted to `int`, `jfloat` to `double`. The proxy decodes them by the
-//! method's signature (learned from `GetMethodID`/`GetStaticMethodID`, which is why recording starts at
-//! DLL load: G11) and forwards the same `va_list` to the real function. Rust calls the `…A` functions
-//! (a `jvalue` array), recorded the same way: the tape cannot tell the two apart.
+//! Rust calls the `…A` functions (arguments in a `jvalue` array). Calls through the `…V` functions, which C++ makes, are recorded the
+//! same way: on x64 Windows a `va_list` is a pointer to 8-byte slots, one per argument, with C's default promotions (`jboolean`,
+//! `jbyte`, `jchar` and `jshort` were promoted to `int`, `jfloat` to `double`). The proxy decodes them by the method's signature
+//! (learned from `GetMethodID`/`GetStaticMethodID`, which is why recording starts when the DLL loads) and forwards the same `va_list`
+//! to the real function.
 //!
-//! The 43 functions Vigil uses are recorded; every other slot forwards to the JVM's own function.
+//! The functions Vigil uses are recorded; every other slot forwards to the JVM's own function.
 //! The one exception to "unchanged" is the probe's planted failures (`plant`), off everywhere else.
 
 use super::{P, RawEnv, held, slots};

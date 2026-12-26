@@ -1,4 +1,4 @@
-//! `src/detection/roster.{h,cpp}`: who counts as a player.
+//! Who counts as a player.
 
 use crate::evidence::Text;
 use crate::types::PlayerFrame;

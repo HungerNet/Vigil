@@ -1,12 +1,12 @@
-//! The pinned-taskbar label (the C++ `updatePinnedTaskbarLabel`): a taskbar shortcut pinned to this
-//! executable is described and named "Vigil <version>", so the pinned button says which version it starts.
+//! The pinned-taskbar label: a taskbar shortcut pinned to this executable is described and named "Vigil <version>", so the
+//! pinned button says which version it starts.
 
 use crate::flow::Env;
 use crate::paths::lexically_normal;
 use crate::{logfile, sys};
 use std::path::{Path, PathBuf};
 
-/// An HRESULT as `%08lx` prints it (the "0x" is in the messages, as in the C++ format strings).
+/// An HRESULT as eight hex digits (the "0x" is in the messages).
 fn hr_text(hr: i32) -> String {
     format!("{:08x}", hr as u32)
 }

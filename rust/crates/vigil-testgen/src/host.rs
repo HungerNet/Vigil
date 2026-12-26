@@ -1,7 +1,6 @@
-//! The engine-host sessions (the C++ `VigilShadow --plans`): the fixed ones (a trace, the corpus) and
-//! the generated ones with what the runtime does between frames — a world change, a reset, the user's
-//! marks — and a marks and history file. One session is a block of lines; `vigil-runtime-harness host`
-//! and `runtime` read them.
+//! The engine-host sessions: the fixed ones (a trace, the corpus) and the generated ones with what the runtime does between
+//! frames (a world change, a reset, the user's marks), and a marks and history file. One session is a block of lines;
+//! `vigil-runtime-harness host` and `runtime` read them.
 
 use std::io::{self, Write};
 

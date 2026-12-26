@@ -1,19 +1,18 @@
-//! `identity::Service`: the denicker service (`src/identity/identity.cpp`).
+//! The denicker service.
 //!
-//! * [`State`] — everything the C++ service holds, and **every step it performs under its mutex**,
+//! * [`State`] — everything the service holds, and **every step it performs under its lock**,
 //!   as a method: a player observed, a lookup requested, a chat line, a new game, announcements
 //!   taken, a stop, a job taken by the worker, a request's URL, its start and end, its result. A step
 //!   receives the settings it reads ([`Config`]) and reads the clock through a closure, only where
-//!   C++ read it. The offline harness replays the C++ service's steps with the values
-//!   it read (`crate::script`); the threaded [`Service`] performs them with live values.
+//!   it needs it. The offline harness replays recorded steps with the values they read (`crate::script`);
+//!   the threaded [`Service`] performs them with live values.
 //! * [`Service`] — the same steps on a worker thread, with an injectable fetcher (the transport) and
-//!   clock, the same 150 ms pause between jobs, and the same stop semantics. Since the services switch
-//!   (RUST_PLAN.md P7A, P7_PLAN.md §3.3) it **drives** `Vigil.dll`'s identity tools through
-//!   `vigil-ffi` (the runtime's transport injected as the fetcher); a [`Tap`] hands the host every section as
+//!   clock, and a 150 ms pause between jobs. It **drives** `Vigil.dll`'s identity tools through
+//!   the runtime's `parts::services`; a [`Tap`] hands the host every section as
 //!   a services-script event with its result and the view of what it touched, so the interface can show
 //!   the state (a checked view) and the offline harness can replay it.
 //!
-//! Privacy (as in C++): requests only for nicked players, only to Mojang's session server and (with
+//! Privacy: requests only for nicked players, only to Mojang's session server and (with
 //! the user's own key) Bordic, from the worker thread.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -33,8 +32,7 @@ use crate::script::{self, Event};
 use crate::text::{is_alnum, lower};
 use crate::view;
 
-/// The identity settings one locked section of the C++ service reads (an unregistered setting reads
-/// as off / empty, exactly as the C++ null checks do).
+/// The identity settings one locked section reads (an unregistered setting reads as off / empty).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Config {
     pub skin_denick: bool,
@@ -135,7 +133,7 @@ fn int_text(v: i32) -> Vec<u8> {
     v.to_string().into_bytes()
 }
 
-/// "…" (U+2026) as the C++ literal `\xE2\x80\xA6`.
+/// "…" (U+2026).
 const ELLIPSIS: &[u8] = b"\xE2\x80\xA6";
 
 impl State {
@@ -164,8 +162,7 @@ impl State {
         true
     }
 
-    /// `Service::observe` (an empty key does nothing and takes no lock in C++). True when a lookup
-    /// was queued.
+    /// A player was seen (an empty key does nothing). True when a lookup was queued.
     pub fn observe(
         &mut self,
         key: &[u8],
@@ -306,7 +303,7 @@ impl State {
         self.stats.last_request_ms = now_ms;
     }
 
-    /// The second section of `Service::fetch` (C++ takes the lock only when it fails).
+    /// A request's end, noted under the lock only when it failed.
     pub fn request_end(&mut self, ok: bool, status: i32, error: &[u8]) {
         if !ok || status != 200 {
             self.stats.failures = self.stats.failures.wrapping_add(1);
@@ -315,8 +312,7 @@ impl State {
         }
     }
 
-    /// The last section of `runSkinJob` / `runNumberJob`: the result reaches the profile. Returns
-    /// the "identity" log line C++ writes, if any.
+    /// The end of a job: the result reaches the profile. Returns the line for the "identity" log, if any.
     pub fn complete(
         &mut self,
         job: &Job,
@@ -487,7 +483,7 @@ fn walk(x: &Value, names: &mut Vec<Vec<u8>>) {
     }
 }
 
-/// The C++ lambda `enc`: unreserved characters kept, everything else `%XX` (upper case).
+/// Unreserved characters kept, everything else `%XX` (upper case).
 pub fn url_encode(s: &[u8]) -> Vec<u8> {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut out = Vec::with_capacity(s.len());
@@ -503,13 +499,13 @@ pub fn url_encode(s: &[u8]) -> Vec<u8> {
 
 // ── The threaded service ─────────────────────────────────────────────────────────────────────
 
-/// Where the service's log lines go (C++: the "identity" channel of `core/log`).
+/// Where the service's log lines go (the "identity" channel).
 type LogSink = Box<dyn Fn(&[u8]) + Send + Sync>;
 
 /// Performs one HTTPS GET (`identity::Fetch`, the host's transport).
 pub type Fetch = Arc<dyn Fn(&[u8]) -> FetchResult + Send + Sync>;
 
-/// One section of the threaded service, as its tap receives it (P7_PLAN.md §3.3): the section as a
+/// One section of the threaded service, as its tap receives it: the section as a
 /// services-script event with what it read (settings, clock, fetch result), its result line with the
 /// state digest, and the view of what it touched (`crate::view`). The events of a run, in order, are a
 /// script whose results are these results.
@@ -529,8 +525,8 @@ struct Inner {
     stop: bool,
     running: bool,
     fetch: Option<Fetch>,
-    /// The job the worker took and whose result has not reached the state yet. Not part of C++'s
-    /// state; a host taking over from this service queues it again.
+    /// The job the worker took and whose result has not reached the state yet: a host taking over from this service queues it
+    /// again.
     in_flight: Option<Job>,
     tap: Option<Tap>,
     /// Why the worker stopped: a panic caught on its own thread (the host restarts the services).
@@ -546,8 +542,7 @@ struct Shared {
     clock: Box<dyn Fn() -> f64 + Send + Sync>,
     log: LogSink,
     pause: Duration,
-    /// Whether a tap is installed: read without the lock by `on_chat_line`'s early return, as C++'s
-    /// `tapping_`.
+    /// Whether a tap is installed: read without the lock by `on_chat_line`'s early return.
     tapping: AtomicBool,
 }
 
@@ -557,8 +552,7 @@ impl Shared {
     }
 }
 
-/// The clock as one section reads it: the reads are counted and the value kept (C++'s tap records the
-/// value a section read; a section reads it at most once).
+/// The clock as one section reads it: the reads are counted and the value kept (a section reads it at most once).
 struct Reads<'a> {
     clock: &'a (dyn Fn() -> f64 + Send + Sync),
     count: u32,
@@ -599,7 +593,7 @@ impl std::fmt::Debug for Service {
 }
 
 impl Service {
-    /// The C++ pause between jobs ("be gentle with public services").
+    /// The pause between jobs ("be gentle with public services").
     pub const PAUSE: Duration = Duration::from_millis(150);
 
     pub fn new(
@@ -721,8 +715,7 @@ impl Service {
     }
 
     pub fn on_chat_line(&self, clean_line: &[u8]) {
-        // C++ parses before it takes the lock and, for other lines, returns at once unless a tap
-        // records the line.
+        // Parsed before the lock is taken: other lines return at once unless a tap records them.
         let counter = parse_final_kill(clean_line).is_some() || parse_bed_break(clean_line).is_some();
         if !counter && !self.shared.tapping.load(Ordering::SeqCst) {
             return;
@@ -805,9 +798,9 @@ impl Service {
 }
 
 impl Drop for Service {
-    /// C++ `~Service`: never waits for the worker (it may run during process teardown, or a request
-    /// may be in flight); the queue is dropped and the thread detached. The worker finishes its
-    /// request, finds the stop flag and exits; it hands nothing more to the tap.
+    /// Never waits for the worker (this may run during process teardown, or a request may be in flight): the queue is dropped
+    /// and the thread detached. The worker finishes its request, finds the stop flag and exits; it hands nothing more to the
+    /// tap.
     fn drop(&mut self) {
         {
             let mut g = self.shared.lock();
@@ -831,7 +824,7 @@ fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
 }
 
 /// The worker thread: [`worker_loop`] inside `catch_unwind`, so that a panic ends this thread with
-/// its reason recorded instead of unwinding out of it (RUST_PLAN.md §5).
+/// its reason recorded instead of unwinding out of it.
 fn worker(shared: &Shared) {
     if let Err(p) = panic::catch_unwind(AssertUnwindSafe(|| worker_loop(shared))) {
         let mut g = shared.lock();
@@ -888,7 +881,7 @@ fn worker_loop(shared: &Shared) {
             Some(f) => f(&url),
             None => FetchResult { ok: false, status: 0, body: Vec::new(), error: b"no transport".to_vec() },
         };
-        // C++ takes the lock after the request when it failed, or (to record the step) when tapped.
+        // The lock is taken after the request when it failed, or (to record the step) when tapped.
         if !r.ok || r.status != 200 || shared.tapping.load(Ordering::SeqCst) {
             let mut g = shared.lock();
             g.state.request_end(r.ok, r.status, &r.error);

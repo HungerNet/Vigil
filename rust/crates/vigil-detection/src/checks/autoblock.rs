@@ -3,6 +3,7 @@
 use super::latency::chance_of;
 use super::memory::{LONG, Stretches, forget, remember};
 use super::prelude::*;
+use crate::body::{AXE, MACE, SPEAR};
 use crate::rules::Game;
 
 /// Somebody whose connection holds things up can be so many ticks behind the server (there and back).
@@ -19,6 +20,24 @@ fn told_to_let_go(now: Tick, t: &PlayerTrack) -> bool {
 
 /// So long after a swing the position that belongs to it has arrived (ticks).
 const WITH_IT: Tick = 2;
+
+/// A swing while blocking: when, for how long that had been, whether they can have let go meanwhile, and what was in the hand.
+struct Swung {
+    at: Tick,
+    held: Tick,
+    let_go: bool,
+    item: i32,
+}
+
+/// Newer than 1.8.9 a shield is up beside these, and nobody can hit with them then either.
+fn beside_a_shield(item: i32) -> bool {
+    [AXE, MACE, SPEAR].contains(&item)
+}
+
+/// Whether they had the same in the hand ever since. Who drops what they hold swings the arm, with the shield up too, and is without it at once.
+fn kept(t: &PlayerTrack, swung: &Swung) -> bool {
+    (0..t.size()).take_while(|&k| t.tick_at(k) >= swung.at).all(|k| t.back(k).held_item == swung.item)
+}
 
 /// A connection does not know when somebody blocks. Where the last so many silences were all in a block, software makes them.
 const SILENCES: usize = 10;
@@ -50,9 +69,8 @@ const NEW: usize = 3;
 
 #[derive(Default)]
 struct AutoBlockState {
-    /// Newer than 1.8.9: a swing while blocking, and for how long that had been, and whether they can have let go meanwhile, until it is known
-    /// whether their connection had held it up.
-    swung: VecDeque<(Tick, Tick, bool)>,
+    /// Newer than 1.8.9: swings while blocking, until it is known whether their connection had held them up.
+    swung: VecDeque<Swung>,
     /// Whether they were blocking in the last silences.
     silences: VecDeque<bool>,
     /// In a fight with a sword in hand: every tick, and those in which it was raised.
@@ -97,7 +115,7 @@ pub fn make(newer: bool) -> Check {
 }
 
 impl CheckImpl for AutoBlock {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(AutoBlockState::default())
     }
 
@@ -156,13 +174,12 @@ impl CheckImpl for AutoBlock {
             }
         }
         let at_will = st.silences.len() == SILENCES && st.silences.iter().all(|x| *x);
-        if let Some(&(at, held, let_go)) = st.swung.front()
-            && ctx.tick() - at >= WITH_IT
+        if st.swung.front().is_some_and(|s| ctx.tick() - s.at >= WITH_IT)
+            && let Some(s) = st.swung.pop_front()
+            && (mc::is_sword(s.item) || kept(t, &s))
+            && (at_will || !s.let_go && !t.held_up(s.at - 1, s.at + WITH_IT))
         {
-            st.swung.pop_front();
-            if at_will || !let_go && !t.held_up(at - 1, at + WITH_IT) {
-                self.swung(ctx, t, held);
-            }
+            self.swung(ctx, t, s.held, s.item);
         }
         let cfg = ctx.config();
         if !t.swing_started() || !t.has(1) {
@@ -170,7 +187,8 @@ impl CheckImpl for AutoBlock {
         }
         let f = t.cur();
         let p = t.back(1);
-        if !f.blocking || !p.blocking || !mc::is_sword(f.held_item) {
+        let shield = ctx.game() != Game::V1_8_9 && beside_a_shield(f.held_item) && f.held_item == p.held_item;
+        if !f.blocking || !p.blocking || !(shield || mc::is_sword(f.held_item)) {
             return;
         }
         let held = ctx.tick() - t.last_block_start_tick();
@@ -179,9 +197,10 @@ impl CheckImpl for AutoBlock {
         }
         // (Newer than 1.8.9: who lets go, hits and blocks again seems never to have let go where a connection brings it all at once.)
         if ctx.game() == Game::V1_8_9 {
-            self.swung(ctx, t, held);
+            self.swung(ctx, t, held, f.held_item);
         } else {
-            st.swung.push_back((ctx.tick(), held, told_to_let_go(ctx.tick(), t)));
+            let (at, let_go, item) = (ctx.tick(), told_to_let_go(ctx.tick(), t), f.held_item);
+            st.swung.push_back(Swung { at, held, let_go, item });
         }
     }
 }
@@ -263,14 +282,15 @@ impl AutoBlock {
         );
     }
 
-    fn swung(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, held: Tick) {
+    fn swung(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, held: Tick, item: i32) {
         ctx.emit(
             t,
             self.i_swing,
             cpp::clamp(held as f32 / 10.0, 0.5, 1.0),
             fmt!("Swung after blocking for %lld ticks", held),
             fmt!(
-                "Swung with the sword still raised after %lld ms. In vanilla the block has to be released before an attack.",
+                "Swung with the %s still raised after %lld ms. In vanilla the block has to be released before an attack.",
+                if mc::is_sword(item) { "sword" } else { "shield" },
                 held.wrapping_mul(50)
             ),
             vec![V::limited("Block held", held as f64, "ticks", f64::from(ctx.config().i(self.min_block)))],

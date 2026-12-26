@@ -14,7 +14,7 @@ publish.workspace = true
 cpp-tests = []
 
 # The workspace lints, except that this crate *denies* unsafe code instead of forbidding it, so the one
-# module that binds JNI and Win32 (src/sys/) can allow it, as vigil-ffi's abi.rs does. Every unsafe block
+# module that binds JNI and Win32 (src/sys/) can allow it. Every unsafe block
 # there carries a SAFETY note.
 [lints.rust]
 unsafe_code = "deny"

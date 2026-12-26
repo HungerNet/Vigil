@@ -1,7 +1,6 @@
-//! Planted JNI failures (tests only). `VIGIL_PROBE_JNI_FAULTS=<seed>` makes the recording proxy fail some
-//! of the runtime's calls into Java, chosen by the seed: a call throws instead of running, or a call or
-//! field that gives an object gives null. The tape holds what the runtime saw and what it did next, so a
-//! strict replay of the C++ runtime's tape compares how both runtimes handle every such failure.
+//! Planted JNI failures (tests only). `VIGIL_PROBE_JNI_FAULTS=<seed>` makes the recording proxy fail some of the runtime's calls into
+//! Java, chosen by the seed: a call throws instead of running, or a call or field that gives an object gives null. The tape holds
+//! what the runtime saw and what it did next, so a strict replay compares how two versions handle every such failure.
 //!
 //! Each member (a method or field, by operation) fails about once in its first 16 calls and then ever more
 //! rarely, so the reads of every frame do not drown the members called a few times.

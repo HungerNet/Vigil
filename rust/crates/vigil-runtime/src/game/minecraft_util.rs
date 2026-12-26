@@ -1,5 +1,4 @@
-//! `src/game/minecraft_util.{h,cpp}`: the text helpers, an entity's team colour and the Hypixel check. Only
-//! what the runtime reaches is ported (the C++ file also holds hitbox and Bed Wars helpers nothing calls).
+//! The text helpers, an entity's team colour and the Hypixel check.
 
 use super::class_finder::find_class;
 use super::jvm::jstring_to_utf8;
@@ -164,7 +163,7 @@ pub fn team_rgb_to_color_name(rgb: i32) -> &'static str {
     }
 }
 
-/// `getColorIndex()` of an `EnumChatFormatting` (released here), the C++ way: -1 when it cannot be read.
+/// `getColorIndex()` of an `EnumChatFormatting` (released here): -1 when it cannot be read.
 fn chat_format_color_index(env: &dyn Jni, formatting: Obj) -> i32 {
     let fmt_class = find_class(env, c"net/minecraft/util/EnumChatFormatting");
     let mid_idx =
@@ -690,8 +689,8 @@ pub fn entity_team_color_name(env: &dyn Jni, mc: Obj, mc_class: Obj, entity: Obj
     team_color_name(info.rgb, &info.prefix)
 }
 
-/// The name of a team's colour, or nothing for who has none. To C++ no colour was "black", which made everyone without a team a teammate of
-/// everyone else without one. A team that is black says so in its prefix.
+/// The name of a team's colour, or nothing for who has none: two players without a team are no teammates. A team that is black
+/// says so in its prefix.
 fn team_color_name(rgb: i32, prefix: &[u8]) -> &'static str {
     let from_rgb = if rgb == 0 && replay::knows_no_team() { "" } else { team_rgb_to_color_name(rgb) };
     if !from_rgb.is_empty() && from_rgb != "white" {

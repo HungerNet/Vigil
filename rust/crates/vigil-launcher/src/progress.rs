@@ -153,10 +153,9 @@ pub fn trunc_d(v: f64) -> i32 {
     if v.is_nan() || v <= -2_147_483_649.0 || v >= 2_147_483_648.0 { i32::MIN } else { v as i32 }
 }
 
-/// The worker's panic boundary (P8_PLAN.md §3.5): a panic in `f` is logged ("internal error: …") and ends
-/// the start with "Vigil could not start" / "Vigil hit an internal error. The log explains why." — the
-/// window then shows the failure and its buttons instead of the process ending. (The C++ launcher had no
-/// boundary: an exception on its worker thread terminated the process.)
+/// The worker's panic boundary: a panic in `f` is logged ("internal error: …") and ends the start with "Vigil could not start"
+/// / "Vigil hit an internal error. The log explains why." The window then shows the failure and its buttons instead of the
+/// process ending.
 pub fn run_guarded(g: &Shared, f: impl FnOnce()) {
     if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         logfile::launcher(&format!("internal error: {}", panic_text(e.as_ref())));
@@ -188,7 +187,7 @@ pub fn panic_text(e: &(dyn std::any::Any + Send)) -> String {
 mod tests {
     use super::*;
 
-    /// Both panic boundaries (P8_COMPLETION_PLAN.md C6), in one test: they share the log folder.
+    /// Both panic boundaries, in one test: they share the log folder.
     #[test]
     fn panic_boundaries_contain_and_report() {
         let dir = std::env::temp_dir().join(format!("vigil-launcher-panic-test-{}", std::process::id()));

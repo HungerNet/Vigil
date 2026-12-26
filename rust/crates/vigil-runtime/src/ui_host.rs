@@ -1,5 +1,5 @@
-//! The interface's host (`src/shadow/ui_host.h` and `rust_ui.cpp`'s `answer`/`perform`): the runtime
-//! answers `vigil-app`'s queries and actions with the same `wire` records, byte for byte (D7).
+//! The interface's host: the runtime answers `vigil-app`'s queries and actions with `wire` records, in the form of the frozen
+//! tapes.
 
 use crate::registry::{SettingType, Settings};
 use crate::services::ServicesDriver;
@@ -46,8 +46,7 @@ pub fn set_reference_mode(on: bool) {
     REFERENCE_MODE.store(on, Ordering::SeqCst);
 }
 
-/// `ui::Host`, with what the bridge reads from the C++ singletons (the settings, the identity
-/// service) and the marks path it was created with.
+/// What the bridge reads and does: the settings, the identity service, the marks path, and what is the runtime's alone.
 pub trait Host {
     fn settings(&mut self) -> &mut Settings;
     fn services(&self) -> &ServicesDriver;

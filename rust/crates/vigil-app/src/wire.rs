@@ -1,4 +1,4 @@
-//! The host's answers (P7C_PLAN.md §2.5): a record is a sequence of fields, each a little-endian
+//! The host's answers: a record is a sequence of fields, each a little-endian
 //! `u32` length and that many bytes. Numbers are fields of fixed size (`f64`, `u64`: 8 bytes; `i32`:
 //! 4; `bool`: 1). The writer is [`Writer`].
 //!

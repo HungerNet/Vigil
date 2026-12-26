@@ -1,8 +1,7 @@
 # Vigil — Rust workspace (RUST_PLAN.md §6.2).
 #
 # `vigil-dll` is Vigil.dll: `vigil-platform` (its entry thread and hooks) over `vigil-runtime` (the game runtime). In that:
-# `vigil-jni` (JNI bindings, the recording proxy, the runtime tape), `vigil-ffi` (the boundary between the runtime
-# and the components), and the components: `vigil-detection` (the engine), `vigil-services` (utilities and identity
+# `vigil-jni` (JNI bindings, the recording proxy, the runtime tape), and the components: `vigil-detection` (the engine), `vigil-services` (utilities and identity
 # tools), `vigil-app` (the interface) on `vigil-ui` (its toolkit), and `vigil-formats` (every file format).
 # `vigil-launcher` is Vigil.exe; `vigil-handshake` is what it and Vigil.dll agree on. CMake builds both products, under the
 # profiles `dll` and `launcher`, with the resources and the build's version. `vigil-testgen` writes the test sessions the
@@ -14,7 +13,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/vigil-attach", "crates/vigil-formats", "crates/vigil-handshake", "crates/vigil-platform", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ffi", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime", "crates/vigil-dll", "crates/vigil-testgen", "crates/vigil-testgame"]
+members = ["crates/vigil-attach", "crates/vigil-formats", "crates/vigil-handshake", "crates/vigil-platform", "crates/vigil-detection", "crates/vigil-services", "crates/vigil-ui", "crates/vigil-app", "crates/vigil-launcher", "crates/vigil-jni", "crates/vigil-runtime", "crates/vigil-dll", "crates/vigil-testgen", "crates/vigil-testgame"]
 
 [workspace.package]
 version = "0.1.0"
@@ -30,8 +29,8 @@ missing_debug_implementations = "warn"
 all = { level = "warn", priority = -1 }
 
 [profile.release]
-# RUST_PLAN.md §5: unwinding, never abort, so the component boundary (vigil-ffi) and the runtime's entries can
-# catch panics; it is checked (vigil_rs_panic_unwinds) before the engine starts.
+# RUST_PLAN.md §5: unwinding, never abort, so the runtime's guard around its parts (parts/mod.rs) and its entries can
+# catch panics; that module does not compile without it.
 panic = "unwind"
 
 # P3A: integer arithmetic wraps in every profile, as the C++ engine's does in practice (hostile

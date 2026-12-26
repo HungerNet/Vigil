@@ -1,4 +1,4 @@
-//! `src/detection/combat.{h,cpp}`: melee hit attribution.
+//! Melee hit attribution.
 
 use crate::body::HurtBy;
 use crate::cpp;
@@ -134,7 +134,7 @@ impl CombatResolver {
         self.ready.clear();
     }
 
-    /// Once per tick after all tracks were updated; `tracks` holds every player (C++ order).
+    /// Once per tick after all tracks were updated; `tracks` holds every player, in the engine's order ([`crate::hashorder`]).
     pub fn update(&mut self, tick: Tick, time_ms: f64, tracks: &[&PlayerTrack], s: &CombatSettings) {
         self.ready.clear();
 
@@ -252,6 +252,36 @@ fn swept(att: &PlayerTrack, vic: &PlayerTrack, turns: (i32, i32), v_hit: i32, be
 /// So many turns are looked at between two.
 const STEPS: i32 = 8;
 
+/// Whose view goes where the victim was, for so many ticks, always equally late: how close on average and at the farthest (degrees), and how far it
+/// must have turned meanwhile, for a view that rests fits many places.
+const FOLLOWS: i32 = 8;
+const CLOSE: (f64, f64) = (10.0, 20.0);
+const TURNED: f64 = 12.0;
+
+/// A connection can be slow without a pause, and the ping that the server tells comes late. Then the view follows the victim as any player's does,
+/// but where that was a while ago. How far off it was at the most; none: it does not follow them.
+fn follows_late(att: &PlayerTrack, vic: &PlayerTrack, a_hit: i32, v_hit: i32) -> Option<f64> {
+    let error = |from: i32, late: i32| -> Option<f64> {
+        let yaw = |k: i32| f64::from(att.back(from + k).yaw);
+        if from < 0
+            || !att.has(from + FOLLOWS - 1)
+            || !vic.has(v_hit - a_hit + from + FOLLOWS - 1 + late)
+            || (1..FOLLOWS).map(|k| wrap_degrees(yaw(k) - yaw(k - 1)).abs()).sum::<f64>() < TURNED
+        {
+            return None;
+        }
+        let (mut sum, mut most) = (0.0, 0.0f64);
+        for k in 0..FOLLOWS {
+            let there = pos(vic.back(cpp::max(0, v_hit - a_hit + from + k + late)));
+            let off = wrap_degrees(yaw_towards(&eye_of(att, from + k), &there) - yaw(k)).abs();
+            (sum, most) = (sum + off, most.max(off));
+        }
+        (sum / f64::from(FOLLOWS) <= CLOSE.0 && most <= CLOSE.1).then_some(most)
+    };
+    // (The turn made with the hit can come a tick after it.)
+    (0..=BEHIND).flat_map(|late| [error(a_hit, late), error(a_hit - 1, late)]).flatten().min_by(f64::total_cmp)
+}
+
 fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
     let (Some(att), Some(vic)) = (find_track(tracks, p.ev.attacker), find_track(tracks, p.ev.victim)) else {
         p.ev.attacker = -1;
@@ -303,6 +333,11 @@ fn finalize(p: &mut Pending, tracks: &[&PlayerTrack], s: &CombatSettings) {
         let behind = if held { BEHIND } else { (af_hit.ping_ms / 50 + 3).min(BEHIND) };
         if behind > s.compensation_ticks {
             min_aim = min_aim.min(swept(att, vic, turns, v_hit, behind + since));
+        }
+        if min_aim > CLOSE.1
+            && let Some(off) = follows_late(att, vic, a_hit, v_hit)
+        {
+            min_aim = min_aim.min(off);
         }
     }
     p.ev.reach = min_reach;

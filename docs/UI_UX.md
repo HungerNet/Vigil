@@ -5,7 +5,7 @@
 > interface in RUST_PLAN P7C-1, its drawing core with the C++ launcher at the P8 completion). The preview is
 > `vigil-app-preview` since the P9 completion.
 
-> **Update (1.0-dev.7):** the navigation was regrouped (Monitor · Investigate · Configure + Status), Evidence and Players merged into one profile, and the motion system was centralised in `src/ui/motion.h`. See [`PLAN.md`](../PLAN.md) §3–5 and [`POLISH_REPORT.md`](POLISH_REPORT.md) §4–5.
+> **Update (1.0-dev.7):** the navigation was regrouped (Monitor · Investigate · Configure + Status), Evidence and Players merged into one profile, and the motion system was centralised in `src/ui/motion.h`. See [`PLAN.md`](history/PLAN.md) §3–5 and [`POLISH_REPORT.md`](history/POLISH_REPORT.md) §4–5.
 
 ![Overview](images/overview.png)
 

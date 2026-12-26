@@ -68,7 +68,7 @@ fn past(t: &PlayerTrack, block: &BoxAabb) -> f64 {
 }
 
 impl CheckImpl for Nuker {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(NukerState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

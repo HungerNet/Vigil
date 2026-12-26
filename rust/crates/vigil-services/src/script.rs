@@ -1,4 +1,4 @@
-//! The services script (P6_PLAN.md §3.3): one text language for the runtime (`vigil_rs_services_run`),
+//! The services script: one text language for the runtime (`parts::services`),
 //! the offline harness (`vigil-runtime-harness services`) and the native runner (`vigil-services run`).
 //!
 //! A script is lines of **events**; running it gives one **result** line per event. Tokens are
@@ -29,13 +29,11 @@
 //! | `id.done <ok> <status> <body> <error> <cfg> <now>` | `id.done <log line> r<clock reads> <digest>` |
 //! | `id.final` | `id.final <digest of everything>` |
 //!
-//! `aw.state` and `qp.state` only read (P7A completion: with the C++ objects gone, the DLL's clients
-//! read the getters `UtilitiesRuntime` uses from the Rust state; P7A_COMPLETION_PLAN.md §3.2).
+//! `aw.state` and `qp.state` only read: the runtime's clients ask them for what the service holds.
 //!
 //! `<cfg>` is five tokens: skin denicker, look up automatically, number denicker, announce (`0`/`1`)
-//! and the Bordic key (bytes). `<now>` in an identity event is the clock value the C++ section read,
-//! or `-` when it read none; the result counts the reads this side made, so a read where C++ made
-//! none (or the reverse) is a difference.
+//! and the Bordic key (bytes). `<now>` in an identity event is the clock value the recorded section read,
+//! or `-` when it read none; the result counts the reads of this run, so a read too many or too few is a difference.
 
 use crate::digest;
 use crate::service::{Config, FetchResult, Job, JobType, State};
@@ -274,7 +272,7 @@ fn opt_num(v: Option<f64>) -> String {
 }
 
 /// The script line of an event (the inverse of [`parse_event`]). The threaded identity service writes
-/// its sections with it (P7_PLAN.md §3.3), so a tapped stream is a script.
+/// its sections with it, so a tapped stream is a script.
 pub fn event_line(e: &Event) -> String {
     match e {
         Event::Session(n) => format!("session {n}"),

@@ -1,11 +1,10 @@
-//! The input hook on real windows (P10_PLAN.md §4, I1): what happens to a message when other tools hook the game's
+//! The input hook on real windows: what happens to a message when other tools hook the game's
 //! window, when the window is destroyed or replaced, and when its thread is busy.
 //!
 //!     hook_scenarios           runs every scenario; exit code 1 when a message did not do what it must
 //!     hook_scenarios --lines   and prints what each message did
 //!
-//! "Vigil saw 1, the game saw 1" is what every message must do while Vigil is hooked, whoever else is. The first nine
-//! scenarios are those of the C++ platform's test, line for line (docs/RUST_P10_REPORT.md).
+//! "Vigil saw 1, the game saw 1" is what every message must do while Vigil is hooked, whoever else is.
 
 mod common;
 
@@ -252,7 +251,7 @@ const ALL: &[Scenario] = &[
         message("the first window again", a);
         message("the second window, still open", b);
     }),
-    // ── What the C++ platform did not do ─────────────────────────────────────────────────────
+    // ── Tools that do not pass everything on ─────────────────────────────────────────────────
     // The tool passes the game's messages on but not Vigil's question: Vigil hooks again on top of a tool that
     // calls it. With one procedure they would call each other for ever.
     ("tool-swallows-unknown", |g| {
@@ -284,7 +283,7 @@ const ALL: &[Scenario] = &[
         }
         hooked_later(1);
     }),
-    // P10_PLAN.md F11: a Unicode window stays one, and a character outside of the code page stays itself.
+    // A Unicode window stays one, and a character outside of the code page stays itself.
     ("characters", |g| {
         let a = g.window(TITLE);
         let _hook = install(a);
@@ -296,7 +295,7 @@ const ALL: &[Scenario] = &[
         let unicode = common::is_unicode(a);
         println!("  the window is a Unicode window: {unicode}{}", check(unicode));
     }),
-    // P10_PLAN.md D8.
+    // A panic in the runtime does not leave the hook: the message goes on to the game.
     ("panic", |g| {
         let a = g.window(TITLE);
         let _hook = install(a);

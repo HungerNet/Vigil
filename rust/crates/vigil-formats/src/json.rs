@@ -1,21 +1,18 @@
-//! A byte-exact mirror of `src/core/json.{h,cpp}`.
+//! The JSON of every Vigil file. Files of all versions must read and write to the same bytes, not merely "parse as JSON", so the form is
+//! fixed (tests/fixtures/formats):
 //!
-//! Every Vigil file is written by the C++ JSON layer, so a Rust reader and writer must agree with it
-//! byte for byte, not merely "parse JSON":
-//!
-//! * **Strings are bytes.** The C++ layer neither requires nor checks UTF-8 (chat lines arrive as
+//! * **Strings are bytes.** UTF-8 is neither required nor checked (chat lines arrive as
 //!   JNI *modified* UTF-8; profiles clip strings at a byte count). Strings are [`Text`] (`Vec<u8>`).
 //! * **Objects keep insertion order**; a repeated key overwrites the earlier value in place.
 //! * **Numbers** are written as `%.0f` (integers below 1e15), else `%.15g`, else `%.17g` when
 //!   `%.15g` does not read back exactly, and non-finite values as `0` ([`format_number`]).
-//! * The parser takes every decision the C++ one takes (escapes, surrogate arithmetic with unsigned
-//!   wrap-around, a nesting limit of 64, `strtod`-style decimal numbers including `inf`/`nan`).
-//!   One deliberate difference: hexadecimal floats (`0x1p3`), which `strtod` accepts and no Vigil
-//!   writer produces, are refused (P2_PLAN.md §2.1).
+//! * The parser accepts what the first Vigil's did (escapes, surrogate arithmetic with unsigned
+//!   wrap-around, a nesting limit of 64, `strtod`-style decimal numbers including `inf`/`nan`), but for hexadecimal floats
+//!   (`0x1p3`), which no Vigil writer produces.
 
 use std::fmt;
 
-/// A JSON string: raw bytes, as in the C++ layer.
+/// A JSON string: raw bytes.
 pub type Text = Vec<u8>;
 
 /// A JSON value. Objects are insertion-ordered `(key, value)` pairs.
@@ -131,8 +128,7 @@ impl Value {
         self.find(key).unwrap_or(&NULL)
     }
 
-    /// `operator[]` assignment: overwrites an existing key in place, else appends. A non-object
-    /// becomes an object first (as in C++).
+    /// Overwrites an existing key in place, else appends. A non-object becomes an object first.
     pub fn set(&mut self, key: impl AsRef<[u8]>, v: Value) {
         if !self.is_object() {
             *self = Value::object();
@@ -146,7 +142,7 @@ impl Value {
             }
         }
     }
-    /// `Value::push`: a non-array becomes an array first (as in C++).
+    /// A non-array becomes an array first.
     pub fn push(&mut self, v: Value) {
         if !self.is_array() {
             *self = Value::array();
@@ -193,7 +189,7 @@ impl From<&Text> for Value {
     }
 }
 
-/// A parse failure with the C++ parser's message.
+/// A parse failure and its message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParseError(pub &'static str);
 
@@ -231,7 +227,7 @@ impl Parser<'_> {
         }
     }
 
-    // The first failure wins, as in C++.
+    // The first failure wins.
     fn fail<T>(&mut self, m: &'static str) -> Option<T> {
         if self.err.is_none() {
             self.err = Some(m);
@@ -297,7 +293,7 @@ impl Parser<'_> {
                     {
                         self.i += 2;
                         let lo = self.hex4()?;
-                        // Unsigned 32-bit arithmetic, unvalidated, exactly as in C++.
+                        // Unsigned 32-bit arithmetic, unvalidated.
                         cp = 0x10000u32
                             .wrapping_add((cp.wrapping_sub(0xD800)) << 10)
                             .wrapping_add(lo.wrapping_sub(0xDC00));
@@ -401,7 +397,7 @@ impl Parser<'_> {
     }
 }
 
-// `appendUtf8` with the C++ byte truncation for out-of-range code points.
+// UTF-8 of a code point; one that is out of range is cut to its low bytes.
 fn append_utf8(out: &mut Vec<u8>, cp: u32) {
     if cp < 0x80 {
         out.push(cp as u8);
@@ -594,8 +590,8 @@ fn escape_into(s: &[u8], out: &mut Vec<u8>) {
     }
 }
 
-/// The C++ writer's number text: `%.0f` for integral values below 1e15 in magnitude, else `%.15g`
-/// if it reads back as the same double, else `%.17g`; non-finite values as `0`.
+/// A number's text: `%.0f` for integral values below 1e15 in magnitude, else `%.15g` if it reads back as the same double, else
+/// `%.17g`; non-finite values as `0`.
 pub fn format_number(d: f64) -> String {
     if !d.is_finite() {
         return "0".to_string();

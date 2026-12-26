@@ -1,4 +1,4 @@
-//! Vigil.exe's build inputs from CMake (P8_PLAN.md §3.2):
+//! Vigil.exe's build inputs from CMake:
 //!
 //!   VIGIL_VERSION       the product version ("1.0-dev.31"), as version.yaml gives it
 //!   VIGIL_BUILD_ID      the build ID both binaries carry ("<commit>.<UTC time>")
@@ -22,7 +22,7 @@ fn main() {
             println!("cargo:rerun-if-changed={file}");
             println!("cargo:rustc-link-arg-bin=vigil-launcher={file}");
         }
-        // The manifest is a resource (assets/vigil.exe.manifest via launcher.rc), as in the C++ build.
+        // The manifest is a resource (assets/vigil.exe.manifest via launcher.rc).
         println!("cargo:rustc-link-arg-bin=vigil-launcher=/MANIFEST:NO");
     }
 }

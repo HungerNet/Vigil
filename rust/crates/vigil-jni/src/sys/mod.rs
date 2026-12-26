@@ -1,4 +1,4 @@
-//! The JVM's C interfaces — the only module of `vigil-jni` with `unsafe` code (P9_PLAN.md §3): the
+//! The JVM's C interfaces — the only module of `vigil-jni` with `unsafe` code: the
 //! `JNINativeInterface_` function table by slot (`slots.rs`, checked against the JDK's `jni.h`), the
 //! `JNIInvokeInterface_` (attach, environment), `JNI_GetCreatedJavaVMs`, and the recording proxy
 //! (`proxy.rs`). What crosses out of this module is plain Rust data and opaque handles.
@@ -34,8 +34,8 @@ type P = *mut c_void;
 /// SAFETY (callers): `env` is a live `JNIEnv*` (or a table-compatible proxy) of the calling thread.
 #[inline]
 unsafe fn slot(env: RawEnv, i: usize) -> *const c_void {
-    // SAFETY: a JNIEnv* points to a struct whose first member is the table pointer (C and C++ layouts
-    // agree); the table has SLOT_COUNT entries and `i` is a valid index (slots.rs, checked by V1).
+    // SAFETY: a JNIEnv* points to a struct whose first member is the table pointer; the table has SLOT_COUNT entries and `i` is
+    // a valid index (slots.rs, checked against jni.h by a test).
     unsafe {
         let table = *(env as *const *const *const c_void);
         *table.add(i)
@@ -89,9 +89,9 @@ impl RawJni {
     }
 }
 
-// SAFETY (whole impl): every call passes this thread's JNIEnv and handles the runtime obtained from the
-// same JVM, as the C++ code did. JNI itself checks nulls where the C++ code relied on it; invalid
-// handles are a runtime bug exactly as they were in C++ (the probe game runs under -Xcheck:jni).
+// SAFETY (whole impl): every call passes this thread's JNIEnv and handles the runtime obtained from the same JVM. Nulls are
+// checked where the JVM does not check them; an invalid handle is a fault in the runtime (the probe game runs under -Xcheck:jni
+// to find such).
 impl Jni for RawJni {
     fn find_class(&self, name: &CStr) -> Obj {
         let f = jfn!(self.env, idx::FindClass, fn(*const c_char) -> usize);
@@ -395,8 +395,7 @@ pub fn vm_get_env(vm: RawVm) -> (i32, RawEnv) {
     (r, env)
 }
 
-/// `JavaVM::AttachCurrentThreadAsDaemon(&env, nullptr)`: a game whose `main` returns does not wait for this thread
-/// (P10_PLAN.md D12).
+/// `JavaVM::AttachCurrentThreadAsDaemon(&env, nullptr)`: a game whose `main` returns does not wait for this thread.
 pub fn vm_attach_current_thread(vm: RawVm) -> (i32, RawEnv) {
     // SAFETY: slot 7 is AttachCurrentThreadAsDaemon(JavaVM*, void**, void*).
     let f: unsafe extern "system" fn(RawVm, *mut RawEnv, P) -> i32 = unsafe { std::mem::transmute(vm_slot(vm, 7)) };

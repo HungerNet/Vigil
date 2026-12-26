@@ -1,5 +1,4 @@
-//! The registry-bound parts of `src/ui/widgets.cpp` (removed in P7C-1) that P7B left for the pages (P7B_PLAN.md D5):
-//! `formatSettingValue`, `keyConflict`, `settingRowHeight`, `settingRow`.
+//! A setting's row on a page: its value as text, its height, the row itself, and which other setting has the same key.
 
 use vigil_ui::anim::motion;
 use vigil_ui::cpp::{clampf, maxf, minf};

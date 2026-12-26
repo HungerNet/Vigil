@@ -214,6 +214,18 @@ words, never as a setting to copy.
 What does not work: how soon somebody hits after the target is under the crosshair and in reach. Software did it 0 to 5 ticks later, 47 of 47 times; an honest
 player who clicks while turning did so 0 to 4 ticks later, 19 of 19 times. That software never hits at nobody says little as well: an honest player hit 17 times in a row without a miss.
 
+### AimAssist
+
+There is no such check, on purpose.
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| AimAssist | Its highest speed, on top of a moving mouse, the target running to and fro | Unnoticed | 0 | 0 | 80 | See below. |
+
+What does not work: how closely the view follows the opponent. With the software it strayed by 10° around its place behind the target, without it, with the
+same movements of the mouse, by 18° to 22°. Two honest fights had 11° to 18°, so a good hand looks just like it. Others see a player's view only every second tick,
+which hides how smooth a turn was.
+
 ### AutoPearlCatch
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |

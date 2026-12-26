@@ -1,6 +1,5 @@
-//! The runtime as the platform calls it, and the platform as the runtime asks it. The platform's own work goes on the
-//! runtime's tape here: the kinds, order and values of the records are those of the C++ platform, whose tapes must
-//! replay on (P10_PLAN.md D13).
+//! The runtime as the platform calls it, and the platform as the runtime asks it. The platform's own work goes on the runtime's
+//! tape here: the kinds, order and values of the records are fixed, so that the frozen tapes replay on.
 
 use std::path::Path;
 use vigil_jni::record;
@@ -112,7 +111,7 @@ fn on_tape(piece: Piece) -> (u8, u16) {
 mod tests {
     use super::*;
 
-    /// The codes of the C++ platform, and one that came after it.
+    /// The codes the frozen tapes have, and one that came after them.
     #[test]
     fn the_records_keep_their_codes() {
         let pieces = [

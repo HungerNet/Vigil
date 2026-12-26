@@ -70,4 +70,4 @@ A chart's line was drawn point by point, each with two round ends, on top of eac
 band, with a round joint only where it turns sharply, and a chart draws only the points that can be told apart. This, and dots of eight corners,
 moves edges by a fraction of a pixel; everything before it was equal to the C++ toolkit's frames.
 
-The world highlight (`vigil-runtime/src/game/world_render.rs`) stays as it is until the first modern version needs it.
+The world highlight (`vigil-runtime/src/game/world_render/`) stays as it is until the first modern version needs it.

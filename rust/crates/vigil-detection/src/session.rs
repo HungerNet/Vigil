@@ -1,10 +1,8 @@
-//! `src/detection/session.{h,cpp}`: player records, timelines, behavior statistics, the
-//! cross-session history and the session journal.
+//! Player records, timelines, behavior statistics, the cross-session history and the session journal.
 //!
 //! The history (`history/players.json`) and the journal (`sessions/session-<epoch>.jsonl`) are
 //! persistence sinks: the history only fills a record's `prior*` fields (shown by the UI and saved
-//! in profiles), the journal is write-only. Neither influences a decision. Both write the C++
-//! bytes (P3B_PLAN.md §3.5).
+//! in profiles), the journal is write-only. Neither influences a decision.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -273,8 +271,7 @@ impl Default for Session {
 }
 
 impl Session {
-    /// `reset`. `epoch_ms` is the wall clock at the reset (`system_clock` in C++), which names the
-    /// session's journal file.
+    /// A new session. `epoch_ms` is the wall clock at the reset, which names the session's journal file.
     pub fn reset(&mut self, now_ms: f64, check_count: usize, epoch_ms: f64) {
         self.players.clear();
         self.index.clear();
@@ -294,8 +291,8 @@ impl Session {
 
     // ── Cross-session history ────────────────────────────────────────────────────────────────
 
-    /// `loadHistory` on a file with these bytes (`None`: the file could not be opened). Anything
-    /// that does not parse leaves the history empty; entries convert as C++ (`static_cast`).
+    /// The history from a file with these bytes (`None`: the file could not be opened). Anything that does not parse leaves the
+    /// history empty.
     pub fn load_history(&mut self, bytes: Option<&[u8]>) {
         self.history.clear();
         let Some(bytes) = bytes else { return };
@@ -357,7 +354,7 @@ impl Session {
         json::write(&root, 1)
     }
 
-    /// `saveHistory`: writes [`Session::history_json`] (directories created; not atomic, as C++).
+    /// Writes [`Session::history_json`] (directories created; not atomic).
     pub fn save_history(&self, path: &Path, now_epoch_ms: f64) {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);

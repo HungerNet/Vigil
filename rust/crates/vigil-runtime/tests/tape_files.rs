@@ -1,7 +1,6 @@
-//! What a recording keeps of the files and the key: every file the runtime writes is on the tape once, with
-//! the size and digest of the bytes it now holds (replace) or gained (append), as the C++ suite
-//! `host` checked through the C++ observer ("files written are reported"); and the user's Bordic key never is. Its own
-//! test binary with one test: the recorder is process-wide.
+//! What a recording keeps of the files and the key: every file the runtime writes is on the tape once, with the size and digest
+//! of the bytes it now holds (replace) or gained (append); and the user's Bordic key never is. Its own test binary with one
+//! test: the recorder is process-wide.
 
 mod common;
 
@@ -12,10 +11,10 @@ use vigil_jni::record;
 use vigil_jni::tape::{Tape, Value, tag, thread};
 use vigil_jni::taps::file as ops;
 use vigil_runtime::declarations::register_runtime_settings;
+use vigil_runtime::parts::services::IdentityHooks;
 use vigil_runtime::registry::{Settings, digest};
 use vigil_runtime::services::ServicesDriver;
 use vigil_runtime::support::TraceWriter;
-use vigil_runtime::sys::services::IdentityHooks;
 use vigil_services::service::{Config, FetchResult};
 
 const KEY: &str = "5ecret-b0rdic-key";

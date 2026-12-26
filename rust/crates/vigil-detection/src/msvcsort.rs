@@ -1,16 +1,15 @@
-//! `std::sort` exactly as the MSVC STL implements it (P3B_PLAN.md §2.2).
+//! `std::sort` exactly as the MSVC STL implements it.
 //!
 //! `std::sort` is not stable: above 32 elements the order of elements that compare equal depends
 //! on the algorithm itself. Vigil sorts with it where ties are possible — `Marks::all()` (marks
 //! updated in the same millisecond, files from older versions) and the saved-profile list
-//! (`SnapshotStore::refresh`: an imported copy keeps its original save time) — so a Rust port that
-//! sorted any other way would list the same records in a different order.
+//! (`SnapshotStore::refresh`: an imported copy keeps its original save time) — and the frozen references hold those lists.
 //!
 //! This is MSVC's introsort, function for function: insertion sort for ranges of at most 32
 //! elements; otherwise a "fat" three-way partition around a median guess (median of three, or
 //! Tukey's ninther above 40 elements), recursing into the smaller side, with a heap sort once
 //! `1.5 log2(n)` divisions are used up. Moves of a held value ("holes") are written as swaps, which
-//! leave every element where the C++ moves leave it. Proven against `std::sort` itself by
+//! leave every element in the same place. Proven against `std::sort` itself by
 //! `tests/fixtures/formats/sort-order.txt` (random ties, every size around the cut-offs, and
 //! McIlroy adversarial inputs that reach the heap sort).
 
@@ -81,8 +80,8 @@ fn insertion_sort<T>(v: &mut [T], first: usize, last: usize, less: &mut impl FnM
             // A new earliest element: everything before it moves up by one.
             v[first..=mid].rotate_right(1);
         } else {
-            // Look for the insertion point after `first` (the C++ loop relies on `*first` not
-            // being greater; the bound only matters for an inconsistent comparator).
+            // Look for the insertion point after `first` (`*first` is not greater; the bound only matters for an inconsistent
+            // comparator).
             let mut hole = mid;
             while hole > first + 1 && less(&v[mid], &v[hole - 1]) {
                 hole -= 1;

@@ -1,9 +1,9 @@
 //! A Java exception that Vigil has not looked at yet, kept outside Java.
 //!
-//! JNI allows few calls while an exception is pending. Vigil, as the C++ runtime before it, sometimes makes the next call and
-//! asks afterwards whether one of them failed, and the frozen tapes hold that order. So the call that failed clears
-//! the exception in Java at once ([`settle`]) and this thread remembers it until Vigil asks: the runtime and its tapes
-//! see what they always saw, and Java gets no call that it does not allow.
+//! JNI allows few calls while an exception is pending. Vigil sometimes makes the next call and asks afterwards whether one of them
+//! failed, and the frozen tapes hold that order. So the call that failed clears the exception in Java at once ([`settle`]) and this
+//! thread remembers it until Vigil asks: the runtime and its tapes see what they always saw, and Java gets no call that it does not
+//! allow.
 //!
 //! What nobody asked about goes when the game calls Vigil the next time ([`forget`]). The game itself never sees it.
 

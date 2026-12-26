@@ -1,4 +1,4 @@
-//! `src/ui/hud.{h,cpp}` (removed in P7C-1): the in-game HUD — detection notifications, the activation card shown after
+//! The in-game HUD — detection notifications, the activation card shown after
 //! injection, short notices (utility hotkeys) and the match briefing. Drawn only while the menu is
 //! closed.
 
@@ -626,7 +626,7 @@ impl Hud {
                 ty::CAPTION,
                 bx.x + 56.0,
                 y + 17.0,
-                &e.reason,
+                &s(&e.reason),
                 if t.light { rc.darker(0.1) } else { rc },
                 Align::Left,
                 w - 180.0,

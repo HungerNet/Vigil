@@ -1,4 +1,4 @@
-//! `src/ui/page_status.cpp`: is Vigil healthy? Injection and hooks, the detection engine, signals from
+//! Is Vigil healthy? Injection and hooks, the detection engine, signals from
 //! the game, services (utilities, chat, identity), data, diagnostics and a live runtime log.
 
 use vigil_detection::clock::{stamp_compact, stamp_log};
@@ -88,8 +88,8 @@ fn engine_value(rs: &RuntimeStatus) -> String {
     }
 }
 
-/// Diagnostics *Engine view*: how the interface and the runtime see the engine. Since the P7D completion
-/// both read the Rust engine directly (no copy of it exists to update or check).
+/// Diagnostics *Engine view*: how the interface and the runtime see the engine. Both read it directly; there is no copy to
+/// update or check.
 fn view_value(rs: &RuntimeStatus) -> String {
     let s = &rs.engine;
     if !rs.hosted {
@@ -138,7 +138,7 @@ fn services_cost(s: &host::ServicesInfo) -> String {
     )
 }
 
-/// P7C: which interface draws (Diagnostics *Interface*).
+/// Which interface draws (Diagnostics *Interface*).
 fn interface_value(rs: &RuntimeStatus) -> String {
     if !rs.hosted {
         return "in game only".into();
@@ -522,8 +522,8 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         ry += 26.0;
     }
     {
-        // P7C-1 (P7C_COMPLETION_PLAN.md §3.3): the interface's state. Stopped and Unavailable never
-        // show here (there is no interface to draw this page); they are in the log and in chat.
+        // The interface's state. Stopped and Unavailable never show here (there is no interface to draw this page); they are in
+        // the log and in chat.
         let s = &rs.interface;
         let st = if !rs.hosted {
             State::Off
@@ -1283,9 +1283,8 @@ mod tests {
         }
     }
 
-    /// The P7D completion (P7D_COMPLETION_PLAN.md A6): the *Engine view* row reports the direct read path
-    /// (no copy of the engine is left to update or check); the preview, which is not hosted, still reads
-    /// "in game only", so the frozen page references are unchanged.
+    /// The *Engine view* row reports the direct read path; the preview, which is not hosted, reads "in game only", so the page
+    /// references do not change.
     #[test]
     fn the_engine_view_row_reports_the_direct_read_path() {
         assert_eq!(view_value(&RuntimeStatus::default()), "in game only");

@@ -1,10 +1,8 @@
-//! The settings the runtime registers, in the C++ order, field for field (P9_PLAN.md D6):
+//! The settings the runtime registers, in the order the saved file and the frozen references have:
 //!
-//! * the engine's (`detection/config_binding.cpp` `registerEngineSettings`, from the Rust engine's own
-//!   declaration, which C++ read through `vigil_rs_schema_document`);
-//! * the interface's, the utilities' and the identity tools' (`shadow/ui_settings.cpp`,
-//!   `utilities/utilities.cpp`, `identity/identity.cpp`);
-//! * the runtime's own (`game/runtime.cpp` `Runtime::registerSettings`, with `core/diagnostics`).
+//! * the engine's, from the engine's own declaration;
+//! * the interface's, the utilities' and the identity tools';
+//! * the runtime's own.
 //!
 //! [`dump`] writes the preview's `--declarations` text, so the first two are checked against the frozen
 //! reference `tests/fixtures/ui-reference/settings-declarations.txt`.
@@ -45,12 +43,12 @@ fn intern(unit: &str) -> &'static str {
     u
 }
 
-/// `EngineHost::initialize`'s declaration: the Rust library's schema document (`rustDeclaration`), read and
+/// The engine's declaration: the Rust library's schema document (`rustDeclaration`), read and
 /// required to write back byte for byte. `Err` is the host's reason, after which no engine parameter is declared.
-/// The library declares the engine that the C++ one was (`first`), which is compared with it. What is played has more checks, and says so
+/// The library declares the first engine (`first`), whose results are kept to compare with. What is played has more checks, and says so
 /// itself.
 pub fn engine_declaration(game: Game, first: bool) -> Result<Schema, String> {
-    let mut document = crate::sys::engine::rust_declaration()?;
+    let mut document = crate::parts::engine::rust_declaration()?;
     if game != Game::V1_8_9 || !first {
         document = Engine::of(game).schema().to_json();
     }
@@ -62,8 +60,8 @@ pub fn engine_declaration(game: Game, first: bool) -> Result<Schema, String> {
     Ok(schema)
 }
 
-/// `registerEngineSettings(registry, schema)`. A parameter the document marks `warns` asks the Rust library
-/// (`rustWarns`), as the C++ host's predicates do.
+/// The engine's settings from its declaration. A parameter that the document marks `warns` asks the engine whether a value is
+/// worth a warning.
 pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
     // The library knows the first engine only.
     let document = schema.to_json();
@@ -92,7 +90,7 @@ pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
         if p.warns {
             m.warn_when = Some(match newer.get(n).copied().flatten() {
                 Some(warns) => Warn::new(move |reg, i| warns(ParamView { value: reg.get(i).value })),
-                None => Warn::new(move |reg, i| crate::sys::engine::rust_warns(n, reg.get(i).value)),
+                None => Warn::new(move |reg, i| crate::parts::engine::rust_warns(n, reg.get(i).value)),
             });
         }
     }
@@ -104,7 +102,7 @@ fn names(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_string()).collect()
 }
 
-/// `registerSoundSettings` (src/ui/sound.cpp, then ui_settings.cpp).
+/// The interface's sounds: whether, and how loud.
 fn register_sound_settings(s: &mut Settings) {
     let mode = s.add_choice(
         "ui.sounds",

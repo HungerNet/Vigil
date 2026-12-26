@@ -1,4 +1,4 @@
-//! `src/utilities/utilities.cpp`: the utilities' activity log and live state, which the UI host reads.
+//! The utilities' activity log and live state, which the UI host reads.
 //! The settings are declared in [`crate::declarations`]; the detectors run in vigil-services.
 
 use crate::clock;

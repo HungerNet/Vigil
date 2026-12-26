@@ -42,7 +42,6 @@ they check the Rust JNI layer against the JDK's own `jni.h` (§17).
 | `vigil-formats` | Every format, number and refusal against the C++ fixtures (§8) |
 | `vigil-services` | `features.rs`: the C++ `features` suite; `fixtures.rs`, `robustness.rs`, `tap.rs`, `queries.rs` (§13) |
 | `vigil-ui`, `vigil-app` | `fixtures.rs`, `gallery.rs`; `ui_logic.rs`: the C++ suite; `hostile_host.rs` (§14, §15) |
-| `vigil-ffi` | `abi.rs`, `ui_abi.rs`, `tape.rs`: the component boundary: hostile input refused, a panic caught, every call on the tape |
 | `vigil-jni` | The tape's format, recorder, replay and hygiene rules |
 | `vigil-runtime` | The settings and `config.json`, the engine host and its restart and stop, the services' and the interface's drivers, the log, the data folder, the entries and the swap's order of calls, the shims' bytes |
 | `vigil-launcher`, `vigil-handshake` | §16 |
@@ -263,7 +262,7 @@ user's edits.
 | The host's sessions | `host_parity.py --mode host` against `engine-reference/host-sessions.txt` | The golden trace, the corpus and 1 000 generated sessions with live-like host events (the user's marks edits between frames, configuration changes, world changes, session resets, a history file): every session's line — the pulse, the extras and the marks after every frame, every sweep slot and the full state at the end, the files written — equals the C++ engine's |
 | The runtime's decisions | `host_parity.py --mode runtime` against `runtime-outputs.txt` | On the same sessions, after every frame: the chat alerts in dispatch order (JSON with and without the report click, legacy; the click that opens Vigil is compared as it was recorded, up to 1.0-dev.36 it went to the server), the briefing clock and line, the highlight style of every entity under five settings, `/vigil` lookups, the records note: 28.5 million outputs, folded per session |
 | Restart and stop | `cargo test -p vigil-runtime` (`host.rs`), `runtime_ui_switch` (§15) | A panic: a fresh engine takes over in the same frame; a second one stops it; a marks edit after that is saved by the standby store |
-| The boundary | `cargo test -p vigil-ffi` | A frame through it drives the engine exactly as the frame itself (NaN, −0, infinities, non-UTF-8 names); hostile frames, documents, paths and edit records refused; a panic caught and the handle poisoned |
+| The guard | `vigil-runtime/tests/parts.rs` | A frame through it drives the engine exactly as the frame itself; odd frames (NaN, −0, infinities, non-UTF-8 names) never panic; refusals say why and change nothing; a panic caught, and every later call of that part refused |
 
 Every line of a reference must be met: a session the generator no longer writes fails too.
 
@@ -298,7 +297,7 @@ pass.
 ## 14. The UI toolkit (RUST_PLAN P7B)
 
 `rust/crates/vigil-ui` is the C++ UI toolkit (`src/ui`: `gfx`, `font`, `theme`, `icons`, `anim`/`motion`,
-`sound`, `widgets`) ported expression for expression ([P7B_PLAN.md](../P7B_PLAN.md)). It issues the same
+`sound`, `widgets`) ported expression for expression ([P7B_PLAN.md](history/P7B_PLAN.md)). It issues the same
 OpenGL 1.x calls with the same values in the same order, so on the same driver it draws the same
 pixels — and that is what is checked, with **no tolerance**. Since P7C it is linked into `Vigil.dll`
 under the Rust interface (§15), without its embedded fonts. **Since P7C-1** the C++ `widgets` and
@@ -316,7 +315,7 @@ references.
 | Modern OpenGL | `toolkit_parity.py --core 32,46` (CTest `toolkit_parity_core`; skipped without a graphics card) | The same scenes under two themes in contexts that have only the modern functions, as newer versions of Minecraft make them: the captures close to the ones in memory, every value afterwards as before, no OpenGL error |
 | Hostile scenes | `tests/fixtures/ui/hostile-scenes.txt`; `toolkit_parity.py` (the interpreter exits 1 with a message, nothing written), `vigil-ui/tests/gallery.rs` | 49 malformed scenes refused, never a crash; numbers are bounded (±100 000) and polygons ≤ 256 points, so no scene can ask for unbounded work |
 | CRT math | `tests/fixtures/ui/crt.txt` (written by `VigilUiFixtures` with the MSVC CRT; frozen since the P8 completion), `vigil-ui/tests/fixtures.rs` | Every `float` and `double` function the toolkit calls (`sinf`, `cosf`, `tanf`, `acosf`, `atan2f`, `powf`, `expf`, `sqrtf`, `fmodf`, `floorf`, `ceilf`, `roundf`, `lroundf` and their `double` forms) gives the same bits in Rust on 6 011 inputs, including the glyph gamma on every coverage level and the arc subdivisions |
-| Themes, sounds, motion, highlight | `themes.txt`, `motion.txt`, `highlight.txt` (same tool; frozen since the P8 completion), `sounds.txt` (frozen since P7C-1: its C++ generator was removed), `vigil-ui/tests/fixtures.rs`, `vigil-ffi/tests/ui_abi.rs` | The 9 built-in themes field by field, higher contrast, blends, 24 Custom themes, `hsv`, accents; every sound at six volumes (length, FNV-1a, header); easing curves, the approach, all seven springs at four frame rates and three motion levels, tweens — regenerated in Rust as the same text; the world highlight's severity and verdict colors (ABI 6 `vigil_rs_theme_highlight`) equal to what the runtime computed from the C++ theme, bit for bit, on 13 themes × 209 confidences, and independent of the accent and of higher contrast |
+| Themes, sounds, motion, highlight | `themes.txt`, `motion.txt`, `highlight.txt` (same tool; frozen since the P8 completion), `sounds.txt` (frozen since P7C-1: its C++ generator was removed), `vigil-ui/tests/fixtures.rs`, `vigil-runtime/tests/parts.rs` | The 9 built-in themes field by field, higher contrast, blends, 24 Custom themes, `hsv`, accents; every sound at six volumes (length, FNV-1a, header); easing curves, the approach, all seven springs at four frame rates and three motion levels, tweens — regenerated in Rust as the same text; the world highlight's severity and verdict colors (ABI 6 `vigil_rs_theme_highlight`) equal to what the runtime computed from the C++ theme, bit for bit, on 13 themes × 209 confidences, and independent of the accent and of higher contrast |
 | `ui_logic` | `vigil-app/tests/ui_logic.rs`, `test_parity.py` | The C++ suite is **retired** (P7C-1, with the C++ interface it tested): its last run (5 tests, 60 expectations, 1.0-dev.28) is recorded in `tests/test-parity.json`, and the 5 Rust twins must still count exactly those expectations |
 | Scene parser, PNG | `vigil-ui/tests/gallery.rs` | Every committed scene parses; the PNG writer's output decodes to the input |
 
@@ -343,9 +342,9 @@ became one band and small dots eight corners, which moves edges by a fraction of
 
 `rust/crates/vigil-app` is the C++ interface (`src/ui`: the pages, the HUD, onboarding, the shell,
 search, records, the suspicion language) ported expression for expression onto `vigil-ui`
-([P7C_PLAN.md](../P7C_PLAN.md), [report](RUST_P7C_REPORT.md)). It drives `Vigil.dll` (ABI 6). **Since
-P7C-1 it is Vigil's only interface** ([P7C_COMPLETION_PLAN.md](../P7C_COMPLETION_PLAN.md),
-[report](RUST_P7C_COMPLETION_REPORT.md)): the C++ interface, its fallback (`diagnostics.cppUi`) and
+([P7C_PLAN.md](history/P7C_PLAN.md), [report](history/RUST_P7C_REPORT.md)). It drives `Vigil.dll` (ABI 6). **Since
+P7C-1 it is Vigil's only interface** ([P7C_COMPLETION_PLAN.md](history/P7C_COMPLETION_PLAN.md),
+[report](history/RUST_P7C_COMPLETION_REPORT.md)): the C++ interface, its fallback (`diagnostics.cppUi`) and
 the take-over were removed, and every instrument that compared the two interfaces now compares the
 Rust interface with the C++ interface's **frozen references** (`tests/fixtures/ui-reference/`),
 recorded from 1.0-dev.28 before anything was removed, each freeze checked (C++ = Rust at freeze time;
@@ -363,7 +362,7 @@ ran).
 | Failure handling | `tools/ci/ui_switch.py` (CTest `runtime_ui_switch`) | The Rust interface draws by default; a panic injected in its frame, input or command → a fresh interface draws that very frame ("Rust · restarted"), the menu open again on Overview, the failing input (Ctrl+3) not replayed, the log naming the panic, the GL state after the failed frame equal to before it (stack depths, bindings, viewport, blend, scissor, depth); the fresh interface does not take the alerts the failed one took; a second panic → "Stopped" (nothing drawn, the menu closed, GL unchanged both times, the engine still running); a refused start → "Unavailable"; a panic while its marks edits are applied restarts the engine and nothing else; after an engine restart the interface takes the fresh engine's alerts (B1) |
 | Memory | `tools/ci/ui_memory.py` (CTest `runtime_ui_memory`, `runtime_ui_memory_core` with modern OpenGL; skipped without a graphics card) | Four pages for 300 and for 1500 frames: the most memory the program had at any time differs by at most 40 MB and stays under 500 MB ([why](plans/DRAWING.md)) |
 | `ui_logic` | `vigil-app/tests/ui_logic.rs`, `test_parity.py` | Retired C++ suite (§14): 5 tests by name, 60 = 60 expectations against the record |
-| Hostile records, ABI 6 | `vigil-app/tests/hostile_host.rs`, `vigil-ffi/tests/ui_abi.rs` | 210 hostile host records in every decoder and the settings cache: defaults, never a panic; null handles and outputs, null and oversized ranges, unknown kinds and commands, invalid UTF-8, extreme input: refused or accepted without poisoning; a panic in a call poisons the handle; the frame cache keeps answers until an action; `vigil_rs_theme_highlight` refuses null outputs and non-finite confidences |
+| Hostile records | `vigil-app/tests/hostile_host.rs`, `vigil-runtime/tests/parts.rs` | 210 hostile host records in every decoder and the settings cache: defaults, never a panic; unknown inputs and commands and extreme values accepted without ending the interface; a panic in a call ends it for good; the frame cache keeps answers until an action |
 
 ```powershell
 python tools\ci\page_parity.py --preview build\cargo\release\vigil-app-preview.exe --work page-parity            # --themes 0 --scales 1 --only players for a quick run
@@ -388,10 +387,10 @@ cost per capture, and `runtime_perf` (§17) bounds the frame's.
 
 `rust/crates/vigil-launcher` is `Vigil.exe`: the C++ launcher (`src/platform/launcher*.cpp` and the
 launcher's half of `runtime_guard.cpp`) ported expression for expression, its window drawn by `vigil-ui`
-([P8_PLAN.md](../P8_PLAN.md)). CMake compiles its resources (`assets/launcher.rc`: icon, fonts, manifest,
+([P8_PLAN.md](history/P8_PLAN.md)). CMake compiles its resources (`assets/launcher.rc`: icon, fonts, manifest,
 version information; the generated `301 RCDATA` line: `Vigil.dll`) and cargo links them in
 (`build.rs`, profile `launcher`); the result is copied to `build/<config>/Vigil.exe`, so every script that
-names that path is unchanged. **Since the P8 completion** ([P8_COMPLETION_PLAN.md](../P8_COMPLETION_PLAN.md);
+names that path is unchanged. **Since the P8 completion** ([P8_COMPLETION_PLAN.md](history/P8_COMPLETION_PLAN.md);
 L13 passed on 1.0-dev.31) the C++ launcher and its harness are gone: every instrument compares the Rust
 launcher with the references frozen from the C++ launcher, and `--cpp-dir` brings the C++ side back from
 a build of 1.0-dev.31 (commit 882a1ce) when one is wanted.
@@ -444,8 +443,8 @@ products, a game run as administrator (`OpenProcess` denied: not reproducible of
 
 ## 17. The game runtime (RUST_PLAN P9)
 
-`rust/crates/vigil-runtime` is the game runtime, ported from C++ ([P9_PLAN.md](../P9_PLAN.md) §4, §6;
-[report](RUST_P9_REPORT.md), [completion report](RUST_P9_COMPLETION_REPORT.md)). It drives since 1.0-dev.34, and
+`rust/crates/vigil-runtime` is the game runtime, ported from C++ ([P9_PLAN.md](history/P9_PLAN.md) §4, §6;
+[report](history/RUST_P9_REPORT.md), [completion report](history/RUST_P9_COMPLETION_REPORT.md)). It drives since 1.0-dev.34, and
 since 1.0-dev.35 it is the only one. What the C++ runtime did in the probe game is frozen: its tapes
 (`tests/fixtures/runtime-reference`), the game's events (`tests/probe-game/expected`), its text, log, transport
 answers, world-pass pixels and cost (`tests/fixtures/runtime`).
@@ -519,7 +518,7 @@ difference call by call.
 ## 18. The platform (RUST_PLAN P10)
 
 `rust/crates/vigil-platform` is what `Vigil.dll` does before and around the runtime: the thread `DllMain` starts, the window
-search and the two hooks. It is ported from C++ ([P10_PLAN.md](../P10_PLAN.md), [report](RUST_P10_REPORT.md)); the last commit with
+search and the two hooks. It is ported from C++ ([P10_PLAN.md](history/P10_PLAN.md), [report](history/RUST_P10_REPORT.md)); the last commit with
 the C++ code is `2d150be`.
 
 | Instrument | Where | Proves |

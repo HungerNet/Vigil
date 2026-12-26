@@ -1,17 +1,15 @@
-//! `vigil-runtime-harness services` (P9_PLAN.md §4.5, V11): the sessions of `vigil-testgen services` through
-//! this runtime's own utility clients and services driver, against what C++ did and the frozen reference
-//! (`tests/fixtures/services-reference`, P7A).
+//! `vigil-runtime-harness services`: the sessions of `vigil-testgen services` through this runtime's own utility clients and services
+//! driver, against the frozen reference (`tests/fixtures/services-reference`), which holds what the C++ runtime did.
 //!
-//! * a utility session: each event of the C++ clients is called on the Rust client of the same name; the
-//!   event it writes, the driver's result and the answer the client reads from it must be the same;
-//! * an identity session: the calls of the C++ façade's stream through [`ServicesDriver`], with the settings
-//!   and the transport's answers from the stream. A quiescent session (even numbers: the worker finishes
-//!   before the next call, one counting clock) must give the same events and results, line for line; a
-//!   free-running one must replay to its own results. In both every view is applied and checked, the façade
-//!   ends as the Rust state and the transport is asked for the URLs of the sections.
+//! * a utility session: each event is called on the client of the same name; the event it writes, the driver's result and the answer
+//!   the client reads from it must be the reference's;
+//! * an identity session: the calls of the stream through [`ServicesDriver`], with the settings and the transport's answers from the
+//!   stream. A quiescent session (even numbers: the worker finishes before the next call, one counting clock) must give the same
+//!   events and results, line for line; a free-running one must replay to its own results. In both every view is applied and checked,
+//!   the façade ends as the service's state and the transport is asked for the URLs of the sections.
 
+use crate::parts::services::IdentityHooks;
 use crate::services::{DriverState, ServicesCaller, ServicesDriver, client};
-use crate::sys::services::IdentityHooks;
 use std::collections::{HashMap, VecDeque};
 use std::io::BufRead;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -40,7 +38,7 @@ fn digest_line(kind: char, session: usize, lines: &[Line]) -> String {
     format!("{kind} {session} {} {e:016x} {r:016x}", lines.len())
 }
 
-/// The first line that differs from C++'s.
+/// The first line that differs from the reference's.
 fn first_difference(cpp: &[Line], ours: &[Line]) -> Option<String> {
     let none = (b"(none)".to_vec(), Vec::new());
     (0..cpp.len().max(ours.len())).find_map(|i| {
@@ -193,7 +191,7 @@ fn identity_session(session: usize, cpp: &[Line], t: &mut Totals) -> Result<Vec<
             let seen = Arc::clone(&seen);
             move |url: &[u8]| {
                 let url = tok_bytes(url).into_bytes();
-                // (A free-running session may ask for a URL C++'s did not: any answer will do.)
+                // (A free-running session may ask for a URL the reference's did not: any answer will do.)
                 let failed =
                     || FetchResult { error: b"request failed (error 12002)".to_vec(), ..FetchResult::default() };
                 let r = lock(&answers).get_mut(&url).and_then(VecDeque::pop_front).unwrap_or_else(failed);
@@ -201,7 +199,7 @@ fn identity_session(session: usize, cpp: &[Line], t: &mut Totals) -> Result<Vec<
                 r
             }
         })),
-        clock: quiescent.then(|| -> crate::sys::services::ClockHook {
+        clock: quiescent.then(|| -> crate::parts::services::ClockHook {
             Arc::new(move || 1.7e12 + ticks.fetch_add(1, Ordering::SeqCst) as f64)
         }),
         tap: Some(Arc::new({
@@ -243,7 +241,7 @@ fn identity_session(session: usize, cpp: &[Line], t: &mut Totals) -> Result<Vec<
             continue;
         }
         if !quiescent && std::mem::take(&mut worked) {
-            std::thread::sleep(Duration::from_micros(300)); // about where C++'s worker ran
+            std::thread::sleep(Duration::from_micros(300)); // about where the worker ran in the reference
         }
         if let Event::IdObserve { cfg, .. } | Event::IdRequest { cfg, .. } | Event::IdChat { cfg, .. } = &e {
             *lock(&config) = cfg.clone();
@@ -297,7 +295,7 @@ fn replays(lines: &[Line]) -> Result<(), String> {
     if got == join(|l| &l.1) { Ok(()) } else { Err("the stream does not replay to its results".into()) }
 }
 
-/// One session of the plans: ('u' or 'i', its number, C++'s lines).
+/// One session of the plans: ('u' or 'i', its number, the reference's lines).
 type Session = (char, usize, Vec<Line>);
 
 fn next_session(plans: &mut dyn BufRead) -> Result<Option<Session>, String> {

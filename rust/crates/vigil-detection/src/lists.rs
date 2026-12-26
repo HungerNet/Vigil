@@ -1,14 +1,10 @@
-//! Append-only lists (P5_PLAN.md §3.2): the engine's lists that have no ids of their own —
-//! timelines, debug lines, recent speeds and reaches, confidence histories — wrapped so that the
-//! only mutations are the ones the C++ engine performed on them.
+//! Append-only lists: the engine's lists that have no ids of their own — timelines, debug lines, recent speeds and reaches,
+//! confidence histories — wrapped so that nothing else can be done to them:
 //!
 //! * [`Fifo`] offers only `push_back`, `pop_front` and `clear`.
 //! * [`Series`] offers `push` and `replace` (the in-place compaction of a confidence history).
 //!
-//! Neither gives mutable access to its items (no `DerefMut`), so any other mutation is a compile
-//! error. Until the P7D completion (RUST_PLAN.md) they also counted pushes and replacements so that
-//! the engine view of P5 could be kept up to date incrementally; the view was removed with the C++
-//! engine model and the counters with it.
+//! Neither gives mutable access to its items (no `DerefMut`), so any other mutation is a compile error.
 
 use std::collections::VecDeque;
 use std::ops::Deref;

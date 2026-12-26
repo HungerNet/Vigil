@@ -1,4 +1,4 @@
-//! Strict replay (P9_PLAN.md §4.2; `vigil-runtime-harness replay <tape>`): this runtime runs against a tape
+//! Strict replay (`vigil-runtime-harness replay <tape>`): this runtime runs against a tape
 //! instead of the game. Each top-level inward record (an entry from the game or Windows, a component's
 //! callback) enters the runtime here, and every outward call the runtime makes is compared with the tape
 //! and answered from it ([`vigil_jni::session`]).
@@ -9,7 +9,7 @@
 //! data folder is a work folder holding the tape's initial `config.json`; file paths on the tape are
 //! relative to it (`record::data_relative`).
 //!
-//! A tape of 1.0-dev.34 or before was recorded with two settings that left with the C++ runtime
+//! A tape of 1.0-dev.34 or before was recorded with two settings that are gone since
 //! (`diagnostics.runtime`, `diagnostics.jniShadow`). They are in its counts, its saved settings and what the
 //! interface was told, so its replay declares them ([`old_switches`]); nothing reads them. Vigil itself never
 //! does: there they are unknown keys, kept and written back (`tests/settings_and_traces.rs`).
@@ -30,15 +30,15 @@
 use crate::env::Platform;
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::Named;
-use crate::{log, paths, sys};
-use std::cell::Cell;
+use crate::{log, paths};
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use vigil_app::wire::{Bad, Reader, Writer};
 use vigil_jni::jni::Jni;
 use vigil_jni::record;
 use vigil_jni::replay::ReplayJni;
-use vigil_jni::session::{Exchange, Inward, Outcome, Session, Stop};
+use vigil_jni::session::{Answers, Exchange, Inward, Outcome, Session, Stop};
 use vigil_jni::tape::{Tape, Value, tag};
 use vigil_jni::taps::{callback as cb, entry, platform as pop};
 
@@ -58,7 +58,7 @@ pub(crate) const SETTINGS: u32 = 6;
 /// What the build that recorded a tape did differently from this one.
 #[derive(Clone, Copy, Debug)]
 struct Build {
-    /// It declared the two switches of the C++ runtime (module docs).
+    /// It declared the two switches that are gone since 1.0-dev.35 (module docs).
     old_switches: bool,
     /// It saves when the game's window closes. Not up to 1.0-dev.36.
     saves_at_close: bool,
@@ -221,8 +221,8 @@ impl Harness {
 }
 
 impl Harness {
-    /// The end of an export the platform calls with its `JNIEnv` (`sys::entries::with_env`) on a tape the
-    /// Rust runtime recorded: the pending exception cleared. The C++ runtime's entries have no such step.
+    /// The end of an export the platform calls with its `JNIEnv` (`sys::entries::with_env`): the pending exception cleared. On
+    /// tapes up to 1.0-dev.34 the entries have no such step.
     fn export_exit(&self, jni: &dyn Jni) {
         if self.rust_tape && jni.exception_check() {
             jni.exception_clear();
@@ -303,7 +303,6 @@ impl Inward for Harness {
 
     fn enter(&self, _session: &Session, t: u8, op: u16, inputs: &[Value]) -> Vec<Value> {
         let u = |k: usize| inputs.get(k).map_or(0, Value::as_u64);
-        let bytes = |k: usize| inputs.get(k).map_or(&[][..], Value::as_bytes);
         match (t, op) {
             (tag::ENTRY, entry::BOOTSTRAP) => {
                 self.bootstrap();
@@ -337,8 +336,7 @@ impl Inward for Harness {
                 vec![Value::Bool(handled), Value::Long(result as i64)]
             }
             (tag::ENTRY, entry::SWAP_BUFFERS) => {
-                // sys::entries::swap (the C++ hookedSwapBuffers) inside the entry: the pump on the game's
-                // thread, then the frame.
+                // sys::entries::swap inside the entry: the pump on the game's thread, then the frame.
                 if bootstrap::current_env().is_some() {
                     with_jni(|jni| {
                         bootstrap::frame_pump(jni, |jni, mc| {
@@ -355,12 +353,7 @@ impl Inward for Harness {
                 runtime::with_runtime(|rt| rt.on_swap_buffers(1));
                 vec![]
             }
-            (tag::CALLBACK, cb::UI_QUERY) => vec![Value::bytes(&sys::ui::replay_query(u(0) as u32, bytes(1)))],
-            (tag::CALLBACK, cb::UI_ACTION) => {
-                let number = inputs.get(2).map_or(0.0, Value::as_f64);
-                vec![Value::Int(sys::ui::replay_action(u(0) as u32, bytes(1), number))]
-            }
-            (tag::CALLBACK, _) => sys::services::replay_identity(op, inputs),
+            (tag::CALLBACK, _) => crate::parts::services::replay_identity(op, inputs),
             _ => panic!("strict replay: no inward call {t}/{op}"),
         }
     }
@@ -376,11 +369,30 @@ impl Exchange for Owned {
     fn call(&self, t: u8, op: u16, outs: Vec<Value>) -> Vec<Value> {
         self.session.outward(&*self.harness, t, op, outs)
     }
+    fn call_answering(&self, t: u8, op: u16, outs: Vec<Value>, answers: Answers<'_>) -> Vec<Value> {
+        self.session.outward(&Answering(&self.harness, RefCell::new(answers)), t, op, outs)
+    }
+}
+
+/// The runtime while it waits for a call that asks it back.
+struct Answering<'a>(&'a Harness, RefCell<Answers<'a>>);
+
+impl Inward for Answering<'_> {
+    fn environment(&self, t: u8, op: u16, outs: &[Value]) {
+        self.0.environment(t, op, outs);
+    }
+    fn comparable(&self, t: u8, op: u16, inputs: &[Value], answer: Vec<Value>) -> Vec<Value> {
+        self.0.comparable(t, op, inputs, answer)
+    }
+    fn enter(&self, session: &Session, t: u8, op: u16, inputs: &[Value]) -> Vec<Value> {
+        let answer = if t == tag::CALLBACK { (self.1.borrow_mut())(op, inputs) } else { None };
+        answer.unwrap_or_else(|| self.0.enter(session, t, op, inputs))
+    }
 }
 
 /// The interface's fonts (Vigil.dll's resources 201-204), for a replay outside Vigil.dll.
 pub fn set_fonts(fonts: [&'static [u8]; 4]) {
-    crate::sys::ui::set_fonts(fonts);
+    crate::parts::interface::set_fonts(fonts);
 }
 
 /// Replays `tape` through this runtime, in `work` (its data folder `work\data`, with the tape's initial

@@ -106,6 +106,11 @@ pub fn current_thread_id() -> u64 {
     })
 }
 
+/// Without Windows' resources the library brings its fonts (`parts::interface::set_fonts`).
+pub fn font_resource(_id: u16) -> &'static [u8] {
+    &[]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

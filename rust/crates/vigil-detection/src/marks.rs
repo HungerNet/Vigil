@@ -1,5 +1,4 @@
-//! `src/detection/marks.{h,cpp}`: the user's own records about players — watching, confirmed by
-//! you, exempt — function for function (P3B_PLAN.md §3.3).
+//! The user's own records about players — watching, confirmed by you, exempt.
 //!
 //! Marks are the user's decisions, kept apart from Vigil's confidence: no check reads them and they
 //! never change evidence or confidence (exempt only decides whether checks run at all). Confirmed and
@@ -8,9 +7,9 @@
 //! (version-4) account with that name takes the mark over (`bind_name`). Nicks are never bound.
 //!
 //! Persistence: `history/marks.json`, format 2 (format 1 loads), through
-//! `vigil_formats::marks::MarksFile` (the same bytes as C++). A file written by a newer format or
+//! `vigil_formats::marks::MarksFile`. A file written by a newer format or
 //! one that cannot be read opens read-only and is never overwritten. Times come from the injected
-//! [`Clock`] (the wall clock by default, as `epochNowMs()`); they never influence a decision.
+//! [`Clock`] (the wall clock by default); they never influence a decision.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -27,7 +26,7 @@ pub const MARKS_FORMAT: i32 = 2;
 
 const UNREADABLE: &str = "marks.json could not be read; changes are not saved until it is fixed or removed";
 
-/// `MarkKind` (the values are the C++ enumerators, which `search` takes as an `int`).
+/// The kind of a mark (`search` takes the numbers).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MarkKind {
     Watch = 0,
@@ -80,8 +79,7 @@ impl Marks {
         self.clock = clock;
     }
 
-    /// The marks a file with these contents holds, without a path (nothing is saved): what
-    /// `setPath` loads. Kept for callers that only read marks (P3A).
+    /// The marks a file with these contents holds, without a path: nothing is saved. For callers that only read marks.
     pub fn load(file: &MarksFile) -> Marks {
         let mut m = Marks::default();
         m.apply_file(file);
@@ -180,9 +178,8 @@ impl Marks {
         self.save();
     }
 
-    /// The user's marks after an edit made in the C++ UI (P5_PLAN.md §3.4): replaces every mark,
-    /// keeps the path and the read-only state, and saves as any change does (`changed`). The UI's
-    /// operations ran on the C++ marks store the UI edits; this engine owns the file.
+    /// The user's marks after an edit made elsewhere: replaces every mark, keeps the path and the read-only state, and saves as
+    /// any change does (`changed`).
     pub fn replace_from_user(&mut self, marks: BTreeMap<Text, Mark>) {
         self.marks = marks;
         self.changed();
@@ -399,8 +396,8 @@ impl Marks {
         true
     }
 
-    /// Confirmed first, then watched, then exempt; newest first — with MSVC `std::sort`, so equal
-    /// times keep the order the C++ build gives them.
+    /// Confirmed first, then watched, then exempt; newest first. Equal times stand in the order that [`crate::msvcsort`] gives
+    /// them.
     pub fn all(&self) -> Vec<Mark> {
         let mut out: Vec<Mark> = self.marks.values().cloned().collect();
         let rank = |m: &Mark| {

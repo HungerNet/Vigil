@@ -1,7 +1,6 @@
-//! The JNI the runtime is written against (P9_PLAN.md §3, D3): the 43 functions Vigil uses, with the
-//! C++ code's semantics — each returns what the C++ code checks (a null handle, a jboolean as `bool`, a
-//! pending exception left pending), never a `Result`. The runtime is ported expression for expression
-//! in JNI call order over this trait, so the tape can compare it with the C++ runtime call by call.
+//! The JNI the runtime is written against: the functions Vigil uses, each returning what Vigil checks (a null handle, a jboolean as
+//! `bool`, a pending exception left pending), never a `Result`. What is called, and in which order, is what a tape records and a
+//! strict replay compares.
 //!
 //! Implementations: `sys::RawJni` (a real `JNIEnv*`: the JVM, or the recording proxy in front of it)
 //! and `replay::ReplayJni` (answers from a tape).
@@ -74,7 +73,7 @@ pub struct Native {
     pub fn_ptr: usize,
 }
 
-/// The JNI functions Vigil uses (the C++ `JNIEnv` methods of the same names).
+/// The JNI functions Vigil uses.
 pub trait Jni {
     fn find_class(&self, name: &CStr) -> Obj;
     fn get_object_class(&self, obj: Obj) -> Obj;
@@ -115,7 +114,7 @@ pub trait Jni {
     fn exception_clear(&self);
     fn exception_occurred(&self) -> Obj;
 
-    /// `NewStringUTF(s.c_str())`: the bytes up to the first NUL, as the C++ code passed them.
+    /// `NewStringUTF`: the bytes up to the first NUL.
     fn new_string_utf(&self, bytes: &[u8]) -> Obj;
     fn get_string_utf_chars(&self, s: Obj) -> Option<Utf>;
     fn release_string_utf_chars(&self, s: Obj, chars: &Utf);
@@ -136,7 +135,7 @@ pub trait Jni {
     fn pop_local_frame(&self, result: Obj) -> Obj;
 }
 
-/// `jniFailed(env)`: clears and reports a pending exception (src/game/jvm.h).
+/// `jniFailed(env)`: clears and reports a pending exception.
 pub fn jni_failed(env: &dyn Jni) -> bool {
     if env.exception_check() {
         env.exception_clear();

@@ -1,8 +1,7 @@
-//! The runtime's frozen fixtures recorded from C++ in Stage 1 (P9_PLAN.md §4.5), read by
-//! `vigil-runtime-harness text` and `config-scripts`: `tests/fixtures/runtime/text.txt` (V10: the pure text
-//! helpers, inputs and outputs) and `config-scripts.txt` (V12: the registry's `config.json` after each script).
-//! Both were written by the C++ tool `runtime_text`, whose corpus and scripts this module mirrors.
-//! `log.txt` (V12, `vigil-runtime-harness log`) holds the C++ log writer's lines, with the writes to repeat.
+//! The runtime's frozen fixtures, read by `vigil-runtime-harness text`, `config-scripts` and `log`:
+//! `tests/fixtures/runtime/text.txt` (the pure text helpers, inputs and outputs), `config-scripts.txt` (the registry's
+//! `config.json` after each script) and `log.txt` (the log writer's lines, with the writes to repeat). A C++ tool wrote the
+//! first two before the C++ runtime was removed; this module mirrors its corpus and scripts.
 
 use crate::host_parity::unhex;
 use crate::registry::{SettingRange, Settings};

@@ -1,4 +1,4 @@
-//! `src/ui/page_records.cpp`: the user's durable records about players — Confirmed, Watching, Exempt
+//! The user's durable records about players — Confirmed, Watching, Exempt
 //! and Saved (investigations frozen when saved; export and import). Anyone can be added: a player in
 //! this session, or any username (bound to the real account the first time Vigil sees it).
 

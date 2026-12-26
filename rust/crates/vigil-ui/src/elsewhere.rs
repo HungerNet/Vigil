@@ -185,7 +185,7 @@ mod tests {
         }
         let address = format!("file://{}", dir.join("zwei %C3%BC.json").display()).replace(' ', "%20");
         assert_eq!(import_of(format!("{}\n{address}\n", one.display())).files, [one.clone(), two.clone()]);
-        assert_eq!(import_of(format!("file://localhost{}", one.display())).files, [one.clone()]);
+        assert_eq!(import_of(format!("file://localhost{}", one.display())).files, std::slice::from_ref(&one));
         for text in ["", "{\"players\": []}", "/no/such/file", "file:///no/such%file", "one.json"] {
             let import = import_of(text.into());
             assert!(import.files.is_empty() && import.text == text.as_bytes(), "{text}");

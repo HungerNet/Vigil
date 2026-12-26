@@ -38,18 +38,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "vigil-ffi"
-version = "0.1.0"
-dependencies = [
- "vigil-app",
- "vigil-detection",
- "vigil-formats",
- "vigil-jni",
- "vigil-services",
- "vigil-ui",
-]
-
-[[package]]
 name = "vigil-formats"
 version = "0.1.0"
 
@@ -84,7 +72,6 @@ version = "0.1.0"
 dependencies = [
  "vigil-app",
  "vigil-detection",
- "vigil-ffi",
  "vigil-formats",
  "vigil-jni",
  "vigil-services",

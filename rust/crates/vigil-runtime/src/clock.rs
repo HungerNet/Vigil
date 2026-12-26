@@ -1,4 +1,4 @@
-//! The runtime's clock reads, each recorded on the tape as the C++ runtime's were.
+//! The runtime's clock reads, each recorded on the tape.
 
 use crate::sys;
 use vigil_jni::record;

@@ -1,4 +1,4 @@
-//! `src/ui/page_checks.cpp`: the module manager — category → check list → detail with sensitivity
+//! The module manager — category → check list → detail with sensitivity
 //! presets, indicators, thresholds, confidence behavior, sampling and debug. Every control is generated
 //! from the settings each check declares.
 
@@ -180,7 +180,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             {
                 continue;
             }
-            // `liveConfig` per row: a toggle in the row above shows on this frame, as in C++.
+            // Read for each row: a toggle in the row above shows on this frame.
             let on = {
                 let l = ctx.live();
                 c.base.enabled(&l)

@@ -1,19 +1,16 @@
-//! vigil-parity — the Rust half of the differential harness (RUST_PLAN P3A, P3A_PLAN.md §2).
+//! vigil-parity — what the engine makes of generated sessions, as text to compare.
 //!
 //!   vigil-parity <plan-dir> <out.txt> [--full <variant> <scenario> <dump.txt>]
 //!   vigil-parity --bench <corpus-plan-dir> <reps>      (tick cost)
 //!
-//! Reads `<plan-dir>/plan.jsonl` (written by `vigil-testgen corpus` or `vigil-testgen generated`),
-//! replays every run through the engine — the same trace, marks and configuration snapshots
-//! at the same frames — and writes the result in the format of `VigilParity`, the C++ engine's tool. The
-//! engine agrees with the C++ one when the output is the frozen one (tests/fixtures/engine-reference):
+//! Reads `<plan-dir>/plan.jsonl` (written by `vigil-testgen corpus` or `vigil-testgen generated`), replays every run through the
+//! engine — the same trace, marks and configuration snapshots at the same frames — and writes what came of it. The engine is
+//! unchanged when the output is the frozen one (tests/fixtures/engine-reference), which the C++ engine's tool wrote in this format:
 //!
-//! * corpus plans: the whole `VigilParity` output (registry declaration, corpus shapes, one
-//!   digest per run, full default dumps);
-//! * generated plans: one digest line, one summary line and (P3B) one `sinks` line per scenario
-//!   (`expected.txt`): the journal, the history file after every flush, the "detections" log, the
-//!   marks file, captured profiles and the records' history fields, written by the Rust sinks;
-//!   and (P4) one `shadow` line: the shadow-mode digests of every frame (`digest.rs`).
+//! * corpus plans: the registry declaration, the corpus' shapes, one digest per run, full default dumps;
+//! * generated plans: per scenario one digest line, one summary line, one `sinks` line (the journal, the history file after every
+//!   flush, the "detections" log, the marks file, captured profiles and the records' history fields) and one `shadow` line (the
+//!   digests of every frame, `digest.rs`).
 //!
 //! Exit 0 written · 2 usage or unreadable input.
 
@@ -35,8 +32,8 @@ use vigil_formats::json::{self, Text, Value};
 use vigil_formats::marks::MarksFile;
 use vigil_formats::trace::{self, WorldFrame};
 
-/// The wall clock of generated runs: 2100-01-01, one millisecond per read. Values from it are
-/// masked like the C++ tool masks its real wall-clock window.
+/// The wall clock of generated runs: 2100-01-01, one millisecond per read. Values from it are masked, as the frozen reference
+/// has them.
 const CLOCK_BASE: f64 = 4_102_444_800_000.0;
 const CLOCK_SPAN: f64 = 1e9;
 
@@ -58,7 +55,7 @@ struct Run {
     configs: Vec<(i64, EngineConfig)>,
 }
 
-/// Where a generated run's sinks write (`<plan>/rust-work`, apart from the C++ tool's `work`).
+/// Where a generated run's sinks write (`<plan>/rust-work`).
 struct Sinks {
     marks: PathBuf,
     history: PathBuf,
@@ -106,8 +103,8 @@ fn parse_run(v: &Value, schema: &vigil_formats::config::Schema) -> Result<Run, S
     })
 }
 
-/// Replays one run. With `sinks` (generated plans) the engine also writes its marks file, history,
-/// journal and log as the C++ tool's engine does; returns the history file after every flush.
+/// Replays one run. With `sinks` (generated plans) the engine also writes its marks file, history, journal and log; returns the
+/// history file after every flush.
 fn replay(
     dir: &Path,
     run: &Run,
@@ -115,7 +112,7 @@ fn replay(
     sinks: Option<&Sinks>,
 ) -> Result<(Engine, Vec<Vec<u8>>, ShadowRun), String> {
     let mut e = Engine::new();
-    e.set_careful(false); // as the C++ engine, whose results these are compared with
+    e.set_careful(false); // the frozen results are older than these corrections
     let mut flushes = Vec::new();
     let mut shadow = ShadowRun::default();
     match sinks {
@@ -184,7 +181,7 @@ fn replay(
     Ok((e, flushes, shadow))
 }
 
-/// The shadow-mode digests of one generated run (P4_PLAN.md §3.4): every frame's pulse and marks
+/// The shadow-mode digests of one generated run: every frame's pulse and marks
 /// digest, every configuration's digest, and every sweep slot at the end, each folded with the
 /// digests' own step (`parity.cpp` `Fold`).
 #[derive(Debug, Default)]
@@ -197,7 +194,7 @@ struct ShadowRun {
     slots: u64,
 }
 
-// ── Marks scripts (parity.cpp `marksScripts`, P3B_PLAN.md §3.6) ──────────────────────────────
+// ── Marks scripts (parity.cpp `marksScripts`) ──────────────────────────────
 
 /// Mark times as `@<action>` (each action of a script runs at its own injected time) or literally.
 struct TimeMap {

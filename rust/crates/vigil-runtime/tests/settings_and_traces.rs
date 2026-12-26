@@ -1,7 +1,6 @@
-//! The settings registry with the Rust engine's declaration, the settings reaching the engine through the
-//! host, the diagnostics settings, and the trace recorder. The expectations are those of the C++ suite `host`,
-//! which held them against the C++ registry; vigil-detection's tests of the same names use a stand-in of the
-//! registry. tests/test-parity.json ("removed") names what stands for each.
+//! The settings registry with the engine's declaration, the settings reaching the engine through the host, the diagnostics
+//! settings, and the trace recorder. The expectations come from the C++ suite `host`; vigil-detection's tests of the same names
+//! use a stand-in of the registry. tests/test-parity.json ("removed") names what stands for each.
 
 mod common;
 
@@ -15,9 +14,9 @@ use vigil_formats::json;
 use vigil_formats::trace::{More, TraceHeader, WorldFrame, frame_line};
 use vigil_runtime::declarations::{register_engine_settings, register_runtime_settings};
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions, config_digest};
+use vigil_runtime::parts::engine::rust_warns;
 use vigil_runtime::registry::Settings;
 use vigil_runtime::support::{SettingsSync, TraceWriter, config_from_settings};
-use vigil_runtime::sys::engine::rust_warns;
 
 const DIGEST_CONFIG: u32 = 5;
 
@@ -285,8 +284,8 @@ fn the_diagnostics_settings_load() {
     assert!(!s.get(i).b(), "the default");
 }
 
-/// The C++ runtime's switches in a config.json from 1.0-dev.34 or before: not declared, and kept as they are when
-/// the file is saved, so that an older Vigil still finds them.
+/// Two switches in a config.json from 1.0-dev.34 or before: not declared, and kept as they are when the file is saved, so that
+/// an older Vigil still finds them.
 #[test]
 fn the_old_runtime_switches_are_kept_and_ignored() {
     let _serial = serial();

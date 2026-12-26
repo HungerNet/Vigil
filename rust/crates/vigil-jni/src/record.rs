@@ -1,6 +1,6 @@
-//! The tape recorder (P9_PLAN.md §4.2): one per process, shared by every channel and both runtimes.
+//! The tape recorder: one per process, shared by every channel and both runtimes.
 //! JNI calls reach it through the recording proxy (`sys::proxy`), the components' C ABI calls from
-//! inside `vigil-ffi`, everything else through the runtimes' taps. It makes no JNI call of its own.
+//! in the runtime's `parts`, everything else through the runtimes' taps. It makes no JNI call of its own.
 //!
 //! Off unless started (`diagnostics.recordTape`, read at DLL load); the check on every call is one
 //! relaxed atomic load. A recording stops at its cap (10 minutes or 256 MB): a `Mark TRUNCATED` record is
@@ -98,9 +98,9 @@ fn substitute(units: &[u16], root: &[u16]) -> Option<Vec<u16>> {
     found.then_some(out)
 }
 
-/// `text` with every pointer printed as 16 hex digits (`%p`, `{:016X}`) that `name` knows as a JNI
-/// reference replaced by its tape identity `@N`. Reference addresses are the environment's (the C++
-/// runtime logs a real global reference, a replay its replay handle); the identity is the tape's.
+/// `text` with every pointer printed as 16 hex digits (`%p`, `{:016X}`) that `name` knows as a JNI reference replaced by its
+/// tape identity `@N`. Reference addresses are the environment's (a real global reference in the game, a handle in a replay);
+/// the identity is the tape's.
 pub fn pointer_names(text: &[u8], name: impl Fn(u64) -> Option<u64>) -> Vec<u8> {
     let hex = |b: u8| b.is_ascii_digit() || (b'A'..=b'F').contains(&b) || (b'a'..=b'f').contains(&b);
     let mut out = Vec::with_capacity(text.len());
@@ -224,13 +224,26 @@ pub fn replaying() -> bool {
 /// Replaying on this thread: the tape's answer to an outward call whose outputs `outs` builds (handles
 /// by their replay identity). `None` when not replaying (and `outs` is not run).
 pub fn replayed(tag: u8, op: u16, outs: impl FnOnce(&mut Handles) -> Vec<Value>) -> Option<Vec<Value>> {
+    replayed_answering(tag, op, outs, &mut |_, _| None)
+}
+
+/// [`replayed`] of a call during which `answers` answers the tape's callbacks.
+pub fn replayed_answering(
+    tag: u8,
+    op: u16,
+    outs: impl FnOnce(&mut Handles) -> Vec<Value>,
+    answers: crate::session::Answers<'_>,
+) -> Option<Vec<Value>> {
     let ex = REPLAY.with(|r| r.borrow().clone())?;
     let mut h = Handles { replay: true, ..Handles::default() };
     let outs = log_pointers(tag, file_values(tag, outs(&mut h)), crate::replay::issued);
     // The exports cannot unwind (extern "C"): a difference found here stops the replay at the runtime's
     // next outward call instead (the session refuses every call after its first difference), and the
     // export answers its defaults meanwhile.
-    Some(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ex.call(tag, op, outs))).unwrap_or_default())
+    Some(
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ex.call_answering(tag, op, outs, answers)))
+            .unwrap_or_default(),
+    )
 }
 
 /// One outward call: `outs` are the runtime's outputs, `live` the environment's answer. Replaying, the

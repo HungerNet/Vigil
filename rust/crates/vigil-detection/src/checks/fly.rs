@@ -49,7 +49,7 @@ fn lately(t: &PlayerTrack, ticks: i32) -> Option<Vec<(f64, Below)>> {
 }
 
 impl CheckImpl for Fly {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(FlyState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

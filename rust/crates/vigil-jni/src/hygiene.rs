@@ -1,4 +1,4 @@
-//! The tape's JNI hygiene invariants (P9_PLAN.md §4.2, V9), checked on one tape by itself:
+//! The tape's JNI hygiene invariants, checked on one tape by itself:
 //!
 //! * no call is made with an exception pending, except the calls JNI allows then (`ExceptionCheck`,
 //!   `ExceptionClear`, the deletes, ...), and every exception is cleared before the next such call;

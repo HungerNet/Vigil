@@ -1,11 +1,9 @@
-//! `src/detection/check.{h,cpp}`: the check interface, the parameters every check declares,
-//! indicators, Sensitivity presets, shared exemptions and the evaluation context.
+//! The check interface, the parameters every check declares, indicators, Sensitivity presets, shared exemptions and the evaluation
+//! context.
 //!
-//! **Context (P3_PLAN.md H11).** In C++ a check calls `ctx.emit()` / `ctx.debug()` while it holds
-//! references to tracks, and the engine mutates records inside the call. Checks never read
-//! anything those calls change (the context exposes tick, time, configuration, exemptions,
-//! tracks, the local track and the relay floor), so here the calls are queued in program order
-//! and the engine applies them as soon as the check returns — observably identical.
+//! **Context.** What a check emits is queued in program order while it holds references to tracks, and the engine applies it as soon
+//! as the check returns. Checks never read anything that this changes (the context exposes tick, time, configuration, exemptions,
+//! tracks, the local track and the relay floor).
 
 use std::any::Any;
 
@@ -371,9 +369,9 @@ impl Registrar<'_> {
 }
 
 /// One check's behavior (`Check`'s virtual functions). Parameters are declared in `register`.
-pub trait CheckImpl: std::fmt::Debug {
+pub trait CheckImpl: std::fmt::Debug + Send + Sync {
     fn register(&mut self, r: &mut Registrar<'_>);
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(())
     }
     fn supports_tick_sampling(&self) -> bool {

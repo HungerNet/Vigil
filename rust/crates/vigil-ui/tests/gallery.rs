@@ -1,6 +1,5 @@
-//! The gallery's scene language and the PNG writer, on every machine (no window, no OpenGL;
-//! P7B_PLAN.md V4, V7): every committed scene parses; every hostile scene of
-//! tests/fixtures/ui/hostile-scenes.txt is refused with a message (never a panic); the PNG writer
+//! The gallery's scene language and the PNG writer, on every machine (no window, no OpenGL): every committed scene parses;
+//! every hostile scene of tests/fixtures/ui/hostile-scenes.txt is refused with a message (never a panic); the PNG writer
 //! produces a valid image whose pixels are the input's, rows flipped to top-down.
 
 mod common;
@@ -23,7 +22,7 @@ fn every_committed_scene_parses() {
         }
     }
     names.sort();
-    // The scenes P7B_PLAN.md §3.2 names, and `lowfps` (springs at 25 fps, where their sub-steps differ from 60 fps).
+    // The scenes that must be there, and `lowfps` (springs at 25 fps, where their sub-steps differ from 60 fps).
     for want in
         ["backdrop", "controls", "icons", "interaction", "lowfps", "motion", "primitives", "scroll", "text", "themes"]
     {
@@ -58,7 +57,7 @@ fn hostile_scenes_are_refused_with_a_message() {
             Err(m) => assert!(!m.is_empty(), "refused without a message:\n{s}"),
         }
     }
-    // Text that cannot come from a file read as UTF-8 by the C++ side, refused here too.
+    // Text that is no UTF-8 and cannot come from a file.
     for s in ["size 10 10\ntext Body 1 2 left 0 text \"\\xff\"\n", "size 10 10\nrect \u{fffd} 1 2 3 accent\n"] {
         assert!(Scene::parse(s).is_err(), "accepted:\n{s}");
     }

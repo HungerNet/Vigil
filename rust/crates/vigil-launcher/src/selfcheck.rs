@@ -1,11 +1,10 @@
-//! Release validation (no window, no game, nothing written outside %TEMP%), as the C++ launcher does it:
+//! Release validation (no window, no game, nothing written outside %TEMP%):
 //!
 //!   Vigil.exe --self-check <report.json>   verifies that this executable and the runtime embedded in it
 //!                                           are the same version and build; exit code 0/1
 //!   Vigil.exe --version <out.txt>          writes "<version> <build>"
 //!
-//! The workflow runs both before publishing (docs/RELEASE_PROCESS.md); the report is byte-identical to
-//! the C++ launcher's (vigil-formats' JSON writer is core/json's).
+//! The workflow runs both before publishing (docs/RELEASE_PROCESS.md).
 
 use crate::guard::{self, RuntimeInfo};
 use crate::{sha256, sys};

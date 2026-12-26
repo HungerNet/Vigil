@@ -42,7 +42,7 @@ pub fn make_keep_y() -> Check {
 }
 
 impl CheckImpl for KeepY {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(KeepYState::default())
     }
     fn supports_tick_sampling(&self) -> bool {
@@ -192,7 +192,7 @@ pub fn make_flat() -> Check {
 }
 
 impl CheckImpl for FlatScaffold {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(FlatState::default())
     }
 
@@ -363,7 +363,7 @@ pub fn make_legit(newer: bool) -> Check {
 }
 
 impl CheckImpl for LegitScaff {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(EagleState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

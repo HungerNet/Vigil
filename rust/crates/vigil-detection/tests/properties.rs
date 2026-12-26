@@ -1,4 +1,4 @@
-//! Property tests for the invariants of docs/VALIDATION.md §5 (P3B_PLAN.md V9): each one checked
+//! Property tests for the invariants of docs/VALIDATION.md §5: each one checked
 //! over seeded random inputs — operation sequences on the confidence model, random simulated
 //! sessions through the engine, random marks actions and profiles — instead of the few fixed
 //! cases the C++ suites use. No dependency: a small seeded generator, so every failure reproduces.

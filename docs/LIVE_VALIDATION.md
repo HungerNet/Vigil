@@ -471,7 +471,7 @@ of the window and whether the previous release's `Vigil.exe` behaves the same.
 
 **Result (L13).** Passed on **1.0-dev.31** (the user's report): injection into Lunar Client works, every
 launcher function behaves normally, no regressions, no antivirus warning or block. The P8 completion
-([P8_COMPLETION_PLAN.md](../P8_COMPLETION_PLAN.md), [RUST_P8_COMPLETION_REPORT.md](RUST_P8_COMPLETION_REPORT.md))
+([P8_COMPLETION_PLAN.md](history/P8_COMPLETION_PLAN.md), [RUST_P8_COMPLETION_REPORT.md](history/RUST_P8_COMPLETION_REPORT.md))
 then removed the C++ launcher, its toolkit (`src/ui`) and the C++ side of the launcher instruments; the
 instruments check the Rust launcher against the frozen references. The completion adds **no live item**:
 `Vigil.exe` and `Vigil.dll` behave exactly as on 1.0-dev.31 (the DLL's imports and size unchanged; the
@@ -607,7 +607,7 @@ has both runtimes and reads the same files.
 
 In 1.0-dev.36 `Vigil.dll` has no C++ left: the thread that starts Vigil in the game, the search for the window and the two hooks
 (input and frame) are Rust. Offline they make the C++ platform's decisions, also beside a test overlay in every order
-([report](RUST_P10_REPORT.md)). What only live use can show is your own overlay, your graphics driver, and days instead of minutes.
+([report](history/RUST_P10_REPORT.md)). What only live use can show is your own overlay, your graphics driver, and days instead of minutes.
 
 Use Vigil as usual for a few days, at least five sessions. Once in them:
 

@@ -1,4 +1,4 @@
-//! The replay JNI (P9_PLAN.md §4.2): a `Jni` that answers every call from a tape. Each call becomes an
+//! The replay JNI: a `Jni` that answers every call from a tape. Each call becomes an
 //! outward `jni` call of the replay session (`Exchange`): the session compares the call and its arguments
 //! with the tape's next record on this thread, and returns the tape's answer. Handles are tape
 //! identities dressed as addresses (`MARK | id << 3`), so the runtime passes them back unchanged.

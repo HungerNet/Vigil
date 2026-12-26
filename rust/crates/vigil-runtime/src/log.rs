@@ -1,10 +1,9 @@
-//! The runtime's one log writer (`src/core/log.cpp`, P9_PLAN.md D10): each channel writes to
-//! `<data>/logs/<channel>.log`, rotated to `<channel>.log.old` above 4 MB; the newest 200 lines of all
-//! channels are kept in memory for the Status page.
+//! The runtime's one log writer: each channel writes to `<data>/logs/<channel>.log`, rotated to `<channel>.log.old` above 4 MB; the
+//! newest 200 lines of all channels are kept in memory for the Status page.
 //!
-//! The platform's lines come in through the trait `vigil_platform::Runtime`. The line formats are the C++ writer's, byte for byte:
-//! `YYYY-MM-DD HH:MM:SS  message\n` in the file, `HH:MM:SS  channel  message` in memory, both in local time.
-//! Channels and messages are bytes, as C++ had them.
+//! The platform's lines come in through the trait `vigil_platform::Runtime`. A line is `YYYY-MM-DD HH:MM:SS  message\n` in the file
+//! and `HH:MM:SS  channel  message` in memory, both in local time. Channels and messages are bytes: a player's name need not be
+//! UTF-8.
 
 use crate::sys;
 use std::collections::VecDeque;

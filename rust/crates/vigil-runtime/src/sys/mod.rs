@@ -4,21 +4,18 @@
 
 #![allow(unsafe_code)]
 
-pub mod engine;
 pub mod entries;
 pub mod http;
 pub mod java;
-pub mod services;
 #[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(not(windows), path = "elsewhere.rs")]
 mod system;
-pub mod ui;
 #[cfg_attr(not(windows), path = "win_elsewhere.rs")]
 pub mod win;
 
 pub use system::*;
 
-/// The local wall-clock time to the second (what `localtime_s(time(nullptr))` gave the C++ log).
+/// The local wall-clock time to the second.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LocalTime {
     pub year: u16,

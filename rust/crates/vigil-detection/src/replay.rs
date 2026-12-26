@@ -1,4 +1,4 @@
-//! `src/detection/replay.cpp`: an engine's state reduced to an outcome, and replaying frames.
+//! An engine's state reduced to an outcome, and replaying frames.
 
 use std::collections::BTreeMap;
 

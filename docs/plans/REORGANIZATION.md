@@ -19,11 +19,11 @@ sees changes in any of them.
 
 | | Part | Proof that nothing changed | Risk |
 |---|---|---|---|
-| T1 | Finished plans and reports to `docs/history`, with an index; references follow by a script | Links are checked (`tools/ci`); the built files are the same bytes but for the version | none |
-| T2 | Comments that name a plan's paragraph say the reason itself; the paragraph's number goes. File by file, only comments | The compiler's output is the same bytes | none |
-| T3 | `vigil-ffi` goes (below) | Tapes, old and new | the largest |
-| T4 | The five large files by what they do: a page's parts, a widget's kinds | Pictures of every page, the tapes | small |
-| T5 | One wording of suspicion instead of two; one style of line ends (`.gitattributes`) | Pictures reviewed; a commit of only line ends, named in `.git-blame-ignore-revs` | small |
+| T1 | **Done 2026-12-24**: finished plans and reports to [`docs/history`](../history/README.md), with an index; references follow by a script | Links are checked (`tools/ci`); the built files are the same bytes but for the version | none |
+| T2 | **Done 2026-12-24**: comments that name a plan's paragraph or "the C++ engine" say today's reason itself. C++ is named where its results are the contract: orders, arithmetic, number texts, frozen references | A script takes the comments out of every file before and after: the same code in all 189 | none |
+| T3 | **Done 2026-12-24**: `vigil-ffi` goes (below) | Tapes, old and new | the largest |
+| T4 | **Done 2026-12-24**: the five large files by what they do: a page's parts, a widget's kinds | Pictures of every page, the tapes | small |
+| T5 | **Done 2026-12-24**: one wording of suspicion for the chat and the menu (`vigil-app/src/language.rs`); one style of line ends (`.gitattributes`). A branch from before merges with `git merge -X renormalize` | Pictures of every page, the tapes, the frozen chat lines; a commit of only line ends, named in `.git-blame-ignore-revs` | small |
 | T6 | The crates into folders `core`, `game`, `platform`, `ui`, `app` | The tests | merges |
 
 **T6 is a question, not a plan.** The crates have good names already, and moving 200 files breaks every open branch and the history of
@@ -41,6 +41,10 @@ side the two halves can hand over the types themselves. What makes it more than 
    the component once, then stops it) moves with the call: `runtime_failure` plants one at each entry.
 3. `vigil-ffi`, its tests and the C layouts go. The tests of behaviour among them (not of layout) move to the crate they test.
 4. The cost per frame is measured before and after (`runtime_perf`): it should fall a little. If it rises, something is wrong.
+
+Done: `vigil-runtime/src/parts/` holds one guard for all three, in safe Rust. Any number may look at a part at once and nobody waits: while the interface
+reads the engine for a frame, what it asks for may ask the engine too. (The first version of the guard waited for itself there. The tapes did not show it, the pictures did.) All 38 tapes replay strictly (6 842 402 calls), so no new
+ones were needed. What was only about C shapes in the tests went with them; the rest is `vigil-runtime/tests/parts.rs`.
 
 ## What stays
 

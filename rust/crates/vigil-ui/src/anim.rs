@@ -1,5 +1,5 @@
-//! `src/ui/anim.h` and `motion.h` (removed at the P8 completion): easing curves, the exponential approach, sub-stepped springs, and
-//! the motion language's constants. The global motion level is `motionLevel()`.
+//! Easing curves, the exponential approach, sub-stepped springs, and the motion language's constants. The global motion level
+//! is `motion_level()`.
 
 use crate::cpp::{clampf, maxf, minf};
 use std::sync::atomic::{AtomicU32, Ordering};

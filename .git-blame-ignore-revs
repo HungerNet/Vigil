@@ -1,0 +1,3 @@
+# Commits that git blame passes over: git config blame.ignoreRevsFile .git-blame-ignore-revs (GitHub does it by itself)
+# One style of line ends
+ae0737d51840bbc4e85a80ab109ae19058a627b0

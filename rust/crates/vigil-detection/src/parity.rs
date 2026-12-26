@@ -1,9 +1,7 @@
-//! The format of `VigilParity` (the C++ engine's tool, removed), byte for byte: a digest of the engine's
-//! entire state, the registry declaration and the corpus shapes. Two engines agree when these
-//! texts are identical (P3A_PLAN.md §2).
+//! An engine's state as text: a digest of all of it, the registry declaration and the corpus shapes, in the format of the frozen
+//! references. Two engines agree when these texts are identical.
 //!
-//! Every line goes through `vsnprintf` into a 4096-byte buffer in C++, so long lines (confidence
-//! histories) are cut at 4095 bytes; [`Out::line`] does the same.
+//! A line is cut at 4095 bytes (long confidence histories), as the references have it ([`Out::line`]).
 
 use vigil_formats::config::ParamType;
 
@@ -449,7 +447,7 @@ pub fn dump_engine(e: &Engine, o: &mut Out) {
     }
 }
 
-// ── Persistence sinks of generated runs (P3B_PLAN.md §3.6; parity.cpp `sinksText`) ─────────────
+// ── Persistence sinks of generated runs (parity.cpp `sinksText`) ─────────────
 
 /// `maskTimes`: the number after `"<key>": ` becomes `NOW` when `lo <= value <= hi` (a wall-clock
 /// value of this run).
@@ -513,10 +511,9 @@ fn read_or_empty(p: &std::path::Path) -> Vec<u8> {
     std::fs::read(p).unwrap_or_default()
 }
 
-/// What a generated run's records hold beyond the engine state the digests cover (P3B_PLAN.md §3.6): the
-/// profiles captured from them as the Records page saves them (each through its own round trip) and
-/// their cross-session history fields. Part of [`sinks_text`]; since ABI 8 also what the engine host's
-/// harness reads through `vigil_rs_engine_parity` (the C++ engine model it used to read was removed).
+/// What a generated run's records hold beyond the engine state the digests cover: the profiles captured from them as the
+/// Records page saves them (each through its own round trip) and their cross-session history fields. Part of [`sinks_text`],
+/// and what the engine host's harness reads through the runtime's engine part.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct RecordsText {
     pub profiles: Vec<u8>,

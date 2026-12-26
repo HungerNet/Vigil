@@ -110,7 +110,7 @@ const AFTER_TWO_TICKS: f64 = 0.8;
 const SILENT: i32 = 3;
 
 impl CheckImpl for BHop {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(BHopState { last_chain_evidence: -10000, ..BHopState::default() })
     }
     fn supports_tick_sampling(&self) -> bool {

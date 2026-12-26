@@ -1,6 +1,5 @@
-//! `Vigil.dll`'s own work in the game's process (RUST_PLAN.md P10, P10_PLAN.md; in C++ until 1.0-dev.35): the
-//! bootstrap thread, the claim on the game, the search for its window, and the two hooks. It installs hooks and
-//! decides nothing about the game. What happens in them is the runtime's, behind the trait [`Runtime`].
+//! `Vigil.dll`'s own work in the game's process: the bootstrap thread, the claim on the game, the search for its window, and the two
+//! hooks. It installs hooks and decides nothing about the game. What happens in them is the runtime's, behind the trait [`Runtime`].
 //!
 //! | Module | What |
 //! |---|---|

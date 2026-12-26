@@ -1,4 +1,4 @@
-//! `src/detection/checks/*`: the eleven checks of 1.8.9, one module per C++ file, those of newer versions, and their registry.
+//! The eleven checks of 1.8.9, those of newer versions, and their registry.
 
 pub mod autoblock;
 pub mod autoclicker;

@@ -1,8 +1,7 @@
-//! A stand-in for the C++ settings registry, reduced to what three engine-facing tests need
-//! (P3B_PLAN.md §2.1): `registerEngineSettings` (how the registry stores each declared default),
-//! `Setting::set` (rounding, step snapping, clamping), `isDefault`, `configFromSettings`,
-//! `applyPreset` and `SettingsSync` (a snapshot reaches the engine only when the registry changed).
-//! The real registry is host code and stays in C++ (`core/settings`, `config_binding`).
+//! A stand-in for the settings registry, reduced to what three engine-facing tests need: how it stores each declared default,
+//! how it sets a value (rounding, step snapping, clamping), whether a value is the default, the engine's configuration from it,
+//! presets, and a snapshot that reaches the engine only when the registry changed. The real registry is the runtime's
+//! (`vigil-runtime` `registry.rs`).
 
 use vigil_detection::check::CheckBase;
 use vigil_detection::engine::Engine;

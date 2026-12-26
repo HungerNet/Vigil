@@ -1,15 +1,15 @@
-//! The services driver (`src/shadow/services_driver.cpp`), the identity façade's state
-//! (`identity::Service`, `ServicesAccess::applyView`) and the utilities' script clients
-//! (`services_script.cpp`), ported call for call: the utilities run as services scripts, the identity tools
+//! The services driver, the identity façade's state
+//! (`identity::Service`, `ServicesAccess::applyView`) and the utilities' script clients,
+//! ported call for call: the utilities run as services scripts, the identity tools
 //! as the Rust identity service whose every section's view the façade applies and checks.
 
 use crate::clock::{micros, steady_now};
 use crate::log;
+use crate::parts::Failed;
+use crate::parts::services::{Identity, IdentityHooks, Utilities};
 use crate::registry::Settings;
-use crate::sys::services::{IdentityHooks, RustIdentity, RustServices};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, Weak};
-use vigil_rs::STATUS_OK;
 use vigil_services::digest;
 use vigil_services::script::{Event, event_line};
 use vigil_services::service::{Config, Job, Profile, ServiceStats, State};
@@ -417,8 +417,8 @@ const MAX_RESTARTS: u32 = 1;
 struct Handles {
     generation: u64,
     restarts: u32,
-    utilities: Mutex<RustServices>,
-    identity: RustIdentity,
+    utilities: Mutex<Utilities>,
+    identity: Identity,
     hooks: IdentityHooks,
 }
 
@@ -486,11 +486,10 @@ impl Shared {
             u.destroy();
             return Err(h.identity.failure());
         }
-        let mut full = Vec::new();
-        let mut want = 0u64;
-        let ok = h.identity.view(&mut full) == STATUS_OK
-            && h.identity.digest(&mut want) == STATUS_OK
-            && lock(&self.facade).apply_view(&full) == Some(want);
+        let ok = h
+            .identity
+            .view()
+            .is_ok_and(|full| h.identity.digest().is_ok_and(|want| lock(&self.facade).apply_view(&full) == Some(want)));
         if !ok {
             let f = h.identity.failure();
             h.identity.destroy();
@@ -568,15 +567,19 @@ impl Shared {
     }
 
     /// `identityCall`.
-    fn identity_call(self: &Arc<Self>, f: impl FnOnce(&RustIdentity) -> i32) {
+    fn identity_call<R>(self: &Arc<Self>, f: impl FnOnce(&Identity) -> Result<R, Failed>) -> Option<R> {
         let (g, why) = {
             let h = self.read();
-            if !is_live(self.state.load(Ordering::SeqCst)) || f(&h.identity) == STATUS_OK {
-                return;
+            if !is_live(self.state.load(Ordering::SeqCst)) {
+                return None;
+            }
+            if let Ok(answer) = f(&h.identity) {
+                return Some(answer);
             }
             (h.generation, h.identity.failure())
         };
         self.fail(g, why);
+        None
     }
 }
 
@@ -656,21 +659,18 @@ impl ServicesDriver {
         self.shared.identity_call(|id| id.chat(clean_line));
     }
     pub fn reset_game(&self) {
-        self.shared.identity_call(|id| id.reset());
+        self.shared.identity_call(Identity::reset);
     }
     pub fn take_announcements(&self) -> Vec<Vec<u8>> {
-        let mut out = Vec::new();
-        self.shared.identity_call(|id| id.take(&mut out));
-        out
+        self.shared.identity_call(Identity::take).unwrap_or_default()
     }
     pub fn stop(&self) {
-        self.shared.identity_call(|id| id.stop());
+        self.shared.identity_call(Identity::stop);
     }
 
     /// The digest of the Rust identity service's whole state (`identityForTests().digest`).
     pub fn identity_digest(&self) -> Option<u64> {
-        let mut d = 0;
-        (self.shared.read().identity.digest(&mut d) == STATUS_OK).then_some(d)
+        self.shared.read().identity.digest().ok()
     }
 
     /// `flush`: once per pump — a broken view or a failed worker restarts the services.
@@ -689,7 +689,7 @@ impl ServicesDriver {
                 let v = lock(&sh.view);
                 if v.0 { v.1.clone() } else { String::new() }
             };
-            if why.is_empty() && h.identity.status() != STATUS_OK {
+            if why.is_empty() && h.identity.status().is_err() {
                 why = h.identity.failure();
             }
             (h.generation, why)
@@ -818,7 +818,7 @@ mod tests {
         assert!(read_poll(b"pc.poll 1 1 2 1 6869 d0000000000000000").is_some());
     }
 
-    // ── The C++ suite's (`services`) scenario and failure policy ─────────────────────────────────
+    // ── A scenario of the utilities and the services' failure policy ─────────────────────────────
 
     const TEXTURES: &[u8] = b"eyJwcm9maWxlSWQiOiIwNjlhNzlmNDQ0ZTk0NzI2YTViZWZjYTkwZTM4YWFmNSIsInByb2ZpbGVOYW1lIjoiTm90Y2giLCJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIzIn19fQ==";
     const NICK: &[u8] = b"0b4f2ba3-6c5d-1e8f-9a0b-1c2d3e4f5a6b";
@@ -968,7 +968,7 @@ mod tests {
         // The worker panics on its next job: the pump notices, the façade shows the fresh service.
         let (d, _) = driven(0);
         d.observe(b"real", b"RealPlayer", b"11111111-2222-4333-8444-555555555555", TEXTURES);
-        assert_eq!(d.shared.read().identity.selftest_panic(1), STATUS_OK);
+        assert_eq!(d.shared.read().identity.selftest_panic(1), Ok(()));
         d.observe(b"nick", b"Disguised", NICK, TEXTURES);
         assert!(wait(&d, || d.status().state == DriverState::Restarted), "{:?}", d.status());
         assert!(d.status().reason.contains("worker panicked"), "{:?}", d.status());
@@ -979,8 +979,7 @@ mod tests {
         // A view that is not the Rust state.
         let (d, _) = driven(0);
         d.observe(b"real", b"RealPlayer", b"11111111-2222-4333-8444-555555555555", b"");
-        let mut view = Vec::new();
-        assert_eq!(d.shared.read().identity.view(&mut view), STATUS_OK);
+        let view = d.shared.read().identity.view().expect("a view");
         d.shared.on_section(b"id.reset", b"id.reset d0000000000000000", &view);
         d.flush();
         let st = d.status();

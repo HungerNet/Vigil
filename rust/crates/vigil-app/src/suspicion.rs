@@ -1,11 +1,9 @@
-//! The suspicion language (ported from the C++ `src/ui/suspicion.{h,cpp}`; the chat's shapes are vigil-runtime's
-//! `game/chat_language.rs`) — one representation of "how suspicious is this player" (Vigil's confidence: the halo)
-//! and "what have I concluded about them" (the user's verdict: a badge in the theme's verdict color), shared by
-//! every surface.
+//! The suspicion language (its words and shapes: `language.rs`, shared with the game's chat): one representation of "how suspicious is this
+//! player" (Vigil's confidence: the halo) and "what have I concluded about them" (the user's verdict: a badge in the theme's
+//! verdict color), shared by every surface.
 
 use vigil_detection::check::CheckCategory;
 use vigil_detection::engine::Engine;
-use vigil_detection::evidence::Text;
 use vigil_detection::session::PlayerRecord;
 use vigil_ui::anim::motion;
 use vigil_ui::cpp::{clampf, maxf, minf};
@@ -17,33 +15,9 @@ use vigil_ui::theme::Theme;
 use vigil_ui::widgets::{Id, Ui, format_number, hash_id_seed};
 
 use crate::host::{self, Host};
+use crate::language::{self, Candidate, NickInfo};
+pub use crate::language::{Briefing, BriefingEntry, PlayerMarks, Tier, tier_of};
 use crate::state::{lh, s, tw, txt, txta};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Tier {
-    #[default]
-    Clear = 0,
-    Low = 1,
-    Elevated = 2,
-    High = 3,
-    Critical = 4,
-}
-
-pub fn tier_of(c: f32) -> Tier {
-    if c < 15.0 {
-        return Tier::Clear;
-    }
-    if c < 40.0 {
-        return Tier::Low;
-    }
-    if c < 65.0 {
-        return Tier::Elevated;
-    }
-    if c < 85.0 {
-        return Tier::High;
-    }
-    Tier::Critical
-}
 
 pub fn tier_name(t: Tier) -> &'static str {
     match t {
@@ -63,28 +37,6 @@ pub fn tier_color(t: &Theme, tier: Tier) -> Color {
         Tier::Critical => t.severity(96.0),
         Tier::Clear => t.text_faint,
     }
-}
-
-/// Shapes for surfaces Vigil cannot draw on (chat).
-pub fn tier_glyph(t: Tier) -> &'static str {
-    match t {
-        Tier::Elevated => "\u{25C7}",
-        Tier::High => "\u{25C6}",
-        Tier::Critical => "\u{26A0}",
-        _ => "",
-    }
-}
-pub const GLYPH_WATCHING: &str = "\u{25CE}";
-pub const GLYPH_CONFIRMED: &str = "\u{2716}";
-pub const GLYPH_NICKED: &str = "\u{2248}";
-pub const GLYPH_EXEMPT: &str = "\u{2298}";
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PlayerMarks {
-    pub watched: bool,
-    pub confirmed: bool,
-    pub exempt: bool,
-    pub nicked: bool,
 }
 
 pub fn marks_of(e: &Engine, h: &mut dyn Host, key: &[u8]) -> PlayerMarks {
@@ -331,85 +283,30 @@ pub fn mark_chip(ui: &mut Ui, x: f32, y: f32, m: &PlayerMarks) -> f32 {
 
 // ── Match briefing ────────────────────────────────────────────────────────────────────────────
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BriefingEntry {
-    pub key: Text,
-    pub name: Text,
-    pub suspicion: f32,
-    pub marks: PlayerMarks,
-    pub reason: String,
-    pub priority: i32,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Briefing {
-    pub players: i32,
-    pub entries: Vec<BriefingEntry>,
-}
-
 /// Who in the current game is worth knowing about.
 pub fn build_briefing(e: &Engine, h: &mut dyn Host) -> Briefing {
-    let mut b = Briefing::default();
-    for r in e.session().players() {
-        if r.local || !e.in_this_game(r) || !r.participant {
-            continue;
-        }
-        b.players += 1;
-        let mut be = BriefingEntry {
-            key: r.key.clone(),
-            name: r.name.clone(),
-            suspicion: r.suspicion,
-            marks: marks_of(e, h, &r.key),
-            ..BriefingEntry::default()
-        };
-        if be.marks.exempt {
-            continue;
-        }
-        if be.marks.confirmed {
-            be.priority = 0;
-            be.reason = "Confirmed by you".to_string();
-            if let Some(m) = e.marks().find(&r.key) {
-                if let Some(first) = m.reasons.first() {
-                    be.reason += &format!(" \u{b7} {}", s(first));
-                }
+    language::briefing(e.session().players().iter().filter(|r| !r.local && e.in_this_game(r) && r.participant).map(
+        |r| {
+            let (m, nick) = (marks_of(e, h, &r.key), host::identity_find(h, &r.key).unwrap_or_default());
+            Candidate {
+                key: &r.key,
+                name: &r.name,
+                suspicion: r.suspicion,
+                peak_suspicion: r.peak_suspicion,
+                prior_detections: r.prior_detections,
+                scenes_seen: r.scenes_seen,
+                watched: m.watched,
+                confirmed: m.confirmed,
+                exempt: m.exempt,
+                first_reason: e.marks().find(&r.key).and_then(|m| m.reasons.first()).map_or(b"", |t| t),
+                nick: NickInfo {
+                    nicked: m.nicked,
+                    real_name: nick.real_name.into_bytes(),
+                    candidates: nick.candidates.into_iter().map(String::into_bytes).collect(),
+                },
             }
-        } else if be.marks.watched {
-            be.priority = 1;
-            be.reason = "On your watchlist".to_string();
-        } else if r.prior_detections > 0 {
-            be.priority = 2;
-            be.reason = format!(
-                "Detected {}{} in earlier sessions",
-                r.prior_detections,
-                if r.prior_detections == 1 { " time" } else { " times" }
-            );
-        } else if r.peak_suspicion >= 65.0 && r.scenes_seen > 1 {
-            be.priority = 3;
-            be.reason = "High suspicion in an earlier game".to_string();
-        } else if be.marks.nicked {
-            be.priority = 4;
-            let ip = host::identity_find(h, &r.key).unwrap_or_default();
-            be.reason = if !ip.real_name.is_empty() {
-                format!("Nicked \u{b7} likely {}", ip.real_name)
-            } else if ip.candidates.len() == 1 {
-                format!("Nicked \u{b7} likely {}", ip.candidates[0])
-            } else {
-                "Nicked".to_string()
-            };
-        } else {
-            continue;
-        }
-        b.entries.push(be);
-    }
-    // std::stable_sort: a stable sort's order is unique, so Rust's stable sort gives the same.
-    b.entries.sort_by(|a, c| {
-        if a.priority != c.priority {
-            return a.priority.cmp(&c.priority);
-        }
-        // a.suspicion > c.suspicion first; equal (or NaN) keeps the order.
-        c.suspicion.partial_cmp(&a.suspicion).unwrap_or(std::cmp::Ordering::Equal)
-    });
-    b
+        },
+    ))
 }
 
 /// The suspicion label's text without drawing (tests).

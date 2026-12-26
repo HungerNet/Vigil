@@ -1,5 +1,5 @@
-//! The persistence sinks and the simulator, checked against committed C++ files and on their own
-//! (P3B_PLAN.md V4, V5, V7, V11). Differential parity of the sinks with the C++ engine over
+//! The persistence sinks and the simulator, checked against committed C++ files and on their own.
+//! Differential parity of the sinks with the C++ engine over
 //! generated sessions is `tools/ci/engine_parity.py` (the `sinks` lines).
 
 mod common;

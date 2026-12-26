@@ -1,10 +1,10 @@
-//! `vigil-profile` format 1 (saved profiles) — a mirror of `src/detection/snapshot.{h,cpp}`.
+//! `vigil-profile` format 1 (saved profiles).
 //!
 //! A profile references checks and indicators by **id**; reading resolves them against the
 //! [`CheckCatalog`] of the current build (unknown checks are dropped and listed), clamps values to
 //! their ranges and bounds every list, because imported files come from other people. Writing
 //! emits checks in catalog order and only those with data — so the canonical form of a profile
-//! depends on the catalog, exactly as in C++.
+//! depends on the catalog.
 
 use crate::catalog::CheckCatalog;
 use crate::json::{self, Text, Value};
@@ -478,7 +478,7 @@ pub fn from_json(text: &[u8], cat: &CheckCatalog) -> Result<Profile, String> {
             continue;
         };
         let cr = &mut r.checks[ci];
-        // ConfidenceModel::restore: clamped to 0..100 in float (NaN passes through, as in C++).
+        // Clamped to 0..100 in float (NaN passes through).
         cr.confidence = to_f32(c.get("confidence").as_number()).clamp(0.0, 100.0);
         cr.peak = to_f32(clamp(c.get("peak").as_number(), 0.0, 100.0));
         cr.evidence = to_i32(c.get("evidence").as_number());

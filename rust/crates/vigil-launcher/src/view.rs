@@ -1,6 +1,5 @@
-//! One frame of the launcher's window (the C++ `launcher_view.cpp`, removed at the P8 completion), drawn
-//! with `vigil-ui`, which is pixel-identical to the C++ toolkit (P7B). The launcher instruments compare
-//! these frames with the C++ launcher's frozen ones at tolerance 0 (P8_PLAN.md §4, V3).
+//! One frame of the launcher's window, drawn with `vigil-ui`. The launcher instruments compare these frames with frozen ones at
+//! tolerance 0.
 
 use crate::flow::{Progress, Step, StepState};
 use vigil_ui::anim::{ease, motion};
@@ -23,7 +22,7 @@ pub struct ButtonHit {
 pub const BUTTON_CLOSE: i32 = 1;
 pub const BUTTON_LOGS: i32 = 2;
 
-/// The C++ toolkit's default icon stroke.
+/// The toolkit's default icon stroke.
 const ICON_STROKE: f32 = 1.6;
 
 #[allow(clippy::too_many_arguments)]
@@ -33,7 +32,7 @@ fn draw_step(r: &mut Renderer, f: &mut Fonts, t: &Theme, x: f32, y: f32, s: &Ste
         StepState::Pending => r.ring(cx, cy, 8.0, 1.5, t.text_faint.alpha(0.6)),
         StepState::Active => {
             r.ring(cx, cy, 8.0, 2.0, t.accent.with_alpha(0.18));
-            // `%` on f64 is C's fmod; the C++ literal, not TAU (the spinner's phase must match it).
+            // `%` on f64 is C's fmod; this literal, not TAU: the frozen frames hold the spinner's phase it gives.
             #[allow(clippy::approx_constant)]
             let a = ((now * 5.0) % 6.2831853) as f32;
             r.arc(cx, cy, 8.0, 2.0, a, a + 1.9, t.accent, true);

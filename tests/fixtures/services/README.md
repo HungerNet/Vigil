@@ -1,8 +1,8 @@
 # Services fixtures (RUST_PLAN P6)
 
 What the C++ services computed, written by the C++ harness and read by the Rust tests
-([P6_PLAN.md](../../../P6_PLAN.md) §3.5, [docs/VALIDATION.md](../../../docs/VALIDATION.md) §13). Since the
-C++ services were removed (P7A completion, [P7A_COMPLETION_PLAN.md](../../../P7A_COMPLETION_PLAN.md)) and the C++
+([P6_PLAN.md](../../../docs/history/P6_PLAN.md) §3.5, [docs/VALIDATION.md](../../../docs/VALIDATION.md) §13). Since the
+C++ services were removed (P7A completion, [P7A_COMPLETION_PLAN.md](../../../docs/history/P7A_COMPLETION_PLAN.md)) and the C++
 settings registration with the C++ runtime (P9 Stage 3), all three files are **frozen**: they now describe the
 Rust services.
 

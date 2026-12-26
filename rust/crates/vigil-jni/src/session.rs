@@ -1,4 +1,4 @@
-//! Strict replay of a tape (P9_PLAN.md §4.2): the runtime under test runs against the tape instead of the
+//! Strict replay of a tape: the runtime under test runs against the tape instead of the
 //! game, and every one of its boundary calls is checked against what the recording runtime did.
 //!
 //! A tape is a sequence of BEGIN/END records per thread. On an **outward** channel (`jni`, `vm`, `abi`,
@@ -47,7 +47,15 @@ pub trait Inward {
 /// The runtime's outward calls, answered from a tape.
 pub trait Exchange {
     fn call(&self, tag: u8, op: u16, outs: Vec<Value>) -> Vec<Value>;
+
+    /// The same for a call during which the environment calls back: `answers` answers what it knows of that.
+    fn call_answering(&self, tag: u8, op: u16, outs: Vec<Value>, _answers: Answers<'_>) -> Vec<Value> {
+        self.call(tag, op, outs)
+    }
 }
+
+/// What a caller answers to callbacks (`tag::CALLBACK`) during its call: the operation and its inputs. None: not its own.
+pub type Answers<'a> = &'a mut dyn FnMut(u16, &[Value]) -> Option<Vec<Value>>;
 
 /// The panic payload that unwinds the runtime at the first difference.
 #[derive(Debug)]

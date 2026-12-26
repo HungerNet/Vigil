@@ -1,5 +1,4 @@
-//! `src/game/sampler.{h,cpp}`: one `WorldFrame` per game tick — every loaded player's state, read through
-//! JNI in the C++ order.
+//! One `WorldFrame` per game tick: every loaded player's state, read through JNI in the frozen tapes' order.
 
 use super::class_finder::find_class;
 use super::jvm::jstring_to_utf8;
@@ -197,7 +196,7 @@ pub struct Sampler {
     last_self: Obj,
     local_team: &'static str,
     local_team_at: i64,
-    /// In C++'s order: `reset` and the clean-up release the entries' references in it.
+    /// In a fixed order: `reset` and the clean-up release the entries' references in it.
     identities: HashOrder<i32, Identity>,
     faces: HashMap<Vec<u8>, u32>,
     seen_ids: HashMap<i32, bool>,

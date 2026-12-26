@@ -8,7 +8,6 @@ publish.workspace = true
 
 # Only the workspace's own crates (P3A_PLAN.md §1.1, P9_PLAN.md D2).
 [dependencies]
-vigil-ffi = { path = "../vigil-ffi" }
 vigil-jni = { path = "../vigil-jni" }
 vigil-detection = { path = "../vigil-detection" }
 vigil-formats = { path = "../vigil-formats" }

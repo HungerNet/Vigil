@@ -1,8 +1,7 @@
-//! vigil-app-preview — the interface through this runtime's own host and drivers, outside the game
-//! (P9_PLAN.md §4.5, V11): a simulated arena (legitimate players and players who cheat in known ways) under
-//! the engine host, and the interface behind the UI driver, as in Vigil.dll. The interface's instruments run
-//! it (`page_parity.py`, `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py`); its arena, demo data,
-//! command line and printed lines are those of the C++ preview that made their frozen references.
+//! vigil-app-preview — the interface through this runtime's own host and drivers, outside the game: a simulated arena (legitimate
+//! players and players who cheat in known ways) under the engine host, and the interface behind the UI driver, as in Vigil.dll. The
+//! interface's instruments run it (`page_parity.py`, `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py`): their frozen
+//! references depend on its arena, demo data, command line and printed lines.
 //!
 //!   vigil-app-preview                       an interactive window (Esc closes and opens the interface)
 //!   vigil-app-preview --shot … --soft       in memory, without a graphics card
@@ -34,10 +33,10 @@ use vigil_runtime::declarations::{
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
+use vigil_runtime::parts::services::IdentityHooks;
 use vigil_runtime::registry::{SettingType, Settings};
 use vigil_runtime::services::{ServicesDriver, identity_config};
 use vigil_runtime::support::SettingsSync;
-use vigil_runtime::sys::services::IdentityHooks;
 use vigil_runtime::ui_driver::{Cursor, EngineRef, UiDriver};
 use vigil_runtime::ui_host::{self, Host};
 use vigil_runtime::{clock, log, utilities};
@@ -438,7 +437,7 @@ fn make_face_texture(name: &[u8], stage: Option<&mut Stage>) -> u32 {
     }
 }
 
-/// `PreviewHost`, with what the C++ preview keeps in singletons: the settings and the services.
+/// The interface's host in the preview, with the settings and the services it needs.
 struct Preview {
     settings: Settings,
     services: ServicesDriver,
@@ -797,7 +796,7 @@ fn parse_options() -> Result<Options, u8> {
         restart_at: -1,
         ..Options::default()
     };
-    // As C++'s `main` gets them: in the ANSI code page (the search corpus has "é" and "—").
+    // In the ANSI code page, as the frozen search corpus was given ("é" and "—").
     let mut args = std::env::args_os().skip(1).map(|a| vigil_runtime::sys::ansi(Path::new(&a)));
     while let Some(a) = args.next() {
         let mut bytes = || args.next().unwrap_or_default();
@@ -946,8 +945,8 @@ fn emit_trace(ui: &mut UiDriver, p: &mut Preview, probe: &[u8]) {
         b"cuts" => (5, &b""[..]),
         _ => probe.strip_prefix(b"search:").map_or((3, &b""[..]), |q| (2, q)),
     };
-    let engine = EngineRef::of(&mut p.engine).handle;
-    let body = ui.trace(p, engine, kind, arg);
+    let engine = EngineRef::of(&mut p.engine).engine;
+    let body = ui.trace(p, &engine, kind, arg);
     let _ = std::io::stdout().lock().write_all(&[b"trace rust ", probe, b"\n", &body, b"end trace\n"].concat());
 }
 
@@ -1022,7 +1021,7 @@ fn window_event(ui: &mut UiDriver, p: &mut Preview, event: WindowEvent) {
 fn render_interface(ui: &mut UiDriver, p: &mut Preview, (w, h): (i32, i32), now: f64) {
     let engine = EngineRef::of(&mut p.engine);
     let available = ui.available();
-    ui.render(p, engine, w, h, now, true);
+    ui.render(p, &engine, w, h, now, true);
     if available {
         p.engine.note_external_change();
     }
@@ -1076,7 +1075,7 @@ pub fn main() -> ExitCode {
         game: o.game.clone(),
     };
     p.engine.set_rules(rules);
-    // What the pages show is compared with what they showed over the C++ engine, which knew 1.8.9 only.
+    // What the pages show is compared with what they showed before the later corrections, when Vigil knew 1.8.9 only.
     p.engine.set_careful(!o.rules.is_empty());
     p.engine.initialize();
     // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's. The declarations'

@@ -1,4 +1,4 @@
-//! The C++ suite `records`, mirrored test for test (P3B_PLAN.md §3.1): the user's durable records —
+//! The C++ suite `records`, mirrored test for test: the user's durable records —
 //! marks (watch, confirmed by you, exempt), players added by name, saved / exported / imported
 //! profiles, and the format guards that keep one Vigil version from destroying another version's
 //! files. `settings keep unknown keys` tested the settings registry only and

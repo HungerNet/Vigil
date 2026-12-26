@@ -1,6 +1,5 @@
-//! `src/game/class_finder.{h,cpp}`: Minecraft's classes through its own class loader (Lunar Client loads
-//! them in a custom loader), cached as global references, and member lookups that try several signatures.
-//! JNI calls in the C++ order, short-circuits included.
+//! Minecraft's classes through its own class loader (Lunar Client loads them in a custom loader), cached as global references,
+//! and member lookups that try several signatures. The order of the JNI calls is the frozen tapes', short-circuits included.
 
 use super::jvm::globals;
 use crate::log;

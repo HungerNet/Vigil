@@ -1,8 +1,7 @@
-//! The C++ `ui_logic` suite (removed with the C++ interface in P7C-1), mirrored by name with the same expectations
-//! (P7B_PLAN.md V3, P7C_PLAN.md V8; tests/test-parity.json has its last run): typed slider values, keyboard focus order,
-//! the words used for uncertain findings, interface sounds and the higher-contrast option. The suite
-//! lives in `vigil-app` since P7C: "uncertain finding language" tests the pages' `suspicion` module
-//! over the engine, the others the toolkit (`vigil-ui`) beneath it.
+//! The C++ interface's `ui_logic` suite, mirrored by name with the same expectations (tests/test-parity.json has its last run):
+//! typed slider values, keyboard focus order, the words used for uncertain findings, interface sounds and the higher-contrast
+//! option. "Uncertain finding language" tests the pages' `suspicion` module over the engine, the others the toolkit
+//! (`vigil-ui`) beneath it.
 
 #[macro_use]
 mod common;

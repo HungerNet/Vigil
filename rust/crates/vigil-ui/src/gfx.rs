@@ -1,12 +1,11 @@
 //! The 2D renderer: shapes, clipping and images as anti-aliased triangles, written into a list (`draw`) that a back end draws
-//! when the frame ends (`gl1`; docs/plans/DRAWING.md). Ported expression for expression from the C++ `src/ui/gfx.*` (P7B_PLAN.md
-//! §2.2), so the triangles are the ones it drew.
+//! when the frame ends (`gl1`; docs/plans/DRAWING.md).
 //!
 //! Coordinates are in density-independent units ("dp"); the renderer converts to device pixels with a
 //! global scale so every edge can be anti-aliased with an exact 1 px feather.
 
 use crate::cpp::{clampf, clampi, maxf, minf};
-use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::Mutex;
 
 use crate::draw::{Backend, Clip, Command, DrawList, Format, Frame, Shape, Texture, TextureId, TextureOp, Vertex};
@@ -143,21 +142,21 @@ pub const fn pt(x: f32, y: f32) -> Point {
 /// The sines and cosines of the points on arcs, kept by the number of points: a page asks for the same few thousands of times.
 #[derive(Debug, Default)]
 struct Arcs {
-    corners: Vec<Option<Rc<[[f32; 2]]>>>,
-    circles: Vec<Option<Rc<[[f32; 2]]>>>,
+    corners: Vec<Option<Arc<[[f32; 2]]>>>,
+    circles: Vec<Option<Arc<[[f32; 2]]>>>,
 }
 
 impl Arcs {
-    fn get(kept: &mut Vec<Option<Rc<[[f32; 2]]>>>, seg: i32, make: impl FnOnce() -> Vec<[f32; 2]>) -> Rc<[[f32; 2]]> {
+    fn get(kept: &mut Vec<Option<Arc<[[f32; 2]]>>>, seg: i32, make: impl FnOnce() -> Vec<[f32; 2]>) -> Arc<[[f32; 2]]> {
         let i = seg as usize;
         if kept.len() <= i {
             kept.resize(i + 1, None);
         }
-        Rc::clone(kept[i].get_or_insert_with(|| make().into()))
+        Arc::clone(kept[i].get_or_insert_with(|| make().into()))
     }
 
     /// The four corners of a rounded rectangle, `seg + 1` points each: cosine and sine.
-    fn corners(&mut self, seg: i32) -> Rc<[[f32; 2]]> {
+    fn corners(&mut self, seg: i32) -> Arc<[[f32; 2]]> {
         Arcs::get(&mut self.corners, seg, || {
             let starts = [3.141_592_65_f32, 4.712_388_98, 0.0, 1.570_796_33];
             let angle = |c: usize, i: i32| starts[c] + 1.570_796_33_f32 * i as f32 / seg as f32;
@@ -166,7 +165,7 @@ impl Arcs {
     }
 
     /// A circle, `seg + 1` points, the last on the first.
-    fn circle(&mut self, seg: i32) -> Rc<[[f32; 2]]> {
+    fn circle(&mut self, seg: i32) -> Arc<[[f32; 2]]> {
         Arcs::get(&mut self.circles, seg, || {
             (0..=seg).map(|i| 6.283_185_3_f32 * i as f32 / seg as f32).map(|a| [a.cos(), a.sin()]).collect()
         })
@@ -327,8 +326,8 @@ impl Renderer {
         self.active
     }
 
-    /// The frame was abandoned part-way (P7C: a panic caught at the C ABI): nothing of it is drawn. Its texture changes wait
-    /// for the next frame. Outside a frame it does nothing.
+    /// The frame was abandoned part-way (a panic the runtime caught): nothing of it is drawn. Its texture changes wait for the
+    /// next frame. Outside a frame it does nothing.
     pub fn abort_frame(&mut self) {
         if self.active {
             self.active = false;

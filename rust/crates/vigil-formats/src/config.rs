@@ -1,10 +1,10 @@
-//! Engine configuration documents (RUST_PLAN.md P1) — a mirror of `src/detection/config.{h,cpp}`.
+//! Engine configuration documents — a mirror of `src/detection/config.{h,cpp}`.
 //!
 //! * [`Schema`]: the engine's declaration of its parameters (`vigil-engine-schema` 1), as written
 //!   by `schemaToJson` (tests/fixtures/engine-schema.json).
 //! * [`EngineConfig`]: one value per parameter (`vigil-engine-config` 1), read and written exactly
 //!   like `configFromJson` / `configToJson`. This is the document a Rust engine receives across
-//!   the C ABI (RUST_PLAN.md §6.1).
+//!   the C ABI.
 
 use crate::json::{self, Text, Value};
 use crate::{show, to_i32};
@@ -60,7 +60,7 @@ pub struct ParamSpec {
     pub advanced: bool,
     pub tooltip: Text,
     pub warning: Text,
-    /// The C++ declaration carries a warning predicate (code; not serializable).
+    /// The declaration carries a warning predicate (code; not serializable).
     pub warns: bool,
 }
 

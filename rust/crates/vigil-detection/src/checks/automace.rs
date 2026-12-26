@@ -150,7 +150,7 @@ fn took_down(attacker: &PlayerTrack, victim: &PlayerTrack, down: Tick) -> Option
 }
 
 impl CheckImpl for AutoMace {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(MaceState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

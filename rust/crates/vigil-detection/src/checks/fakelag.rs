@@ -326,7 +326,7 @@ fn pushed_after(t: &PlayerTrack, from: Tick, lifts: bool) -> Option<bool> {
 }
 
 impl CheckImpl for FakeLag {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(FakeLagState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

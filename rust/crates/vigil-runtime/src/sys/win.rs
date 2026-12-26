@@ -1,4 +1,4 @@
-//! The window calls the runtime makes (`src/game/win_taps.h`'s Win32 side).
+//! The window calls the runtime makes.
 
 use std::ffi::c_void;
 

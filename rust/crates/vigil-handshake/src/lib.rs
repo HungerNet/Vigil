@@ -1,7 +1,6 @@
-//! What `Vigil.exe` and `Vigil.dll` agree on (P10_PLAN.md D2; before P10 each side had its half, the runtime's in
-//! C++). Three artifacts must be of one build: `Vigil.exe`, the `Vigil.dll` embedded in it, and the copy
-//! extracted to `%LOCALAPPDATA%\Vigil\runtime`. A fourth may exist: a runtime an earlier launch loaded into
-//! the game, possibly of another version (docs/RELEASE_PROCESS.md).
+//! What `Vigil.exe` and `Vigil.dll` agree on. Three artifacts must be of one build: `Vigil.exe`, the `Vigil.dll` embedded in it, and
+//! the copy extracted to `%LOCALAPPDATA%\Vigil\runtime`. A fourth may exist: a runtime an earlier launch loaded into the game,
+//! possibly of another version (docs/RELEASE_PROCESS.md).
 //!
 //! The kernel objects are `Local\Vigil.<kind>.<pid>`, `<pid>` being the game's:
 //!
@@ -183,7 +182,7 @@ mod tests {
         );
     }
 
-    /// The bytes C++'s `snprintf(view, 256, "%s\n%s\n", version, build)` left, which older launchers read.
+    /// The bytes older launchers read: "version\nbuild\n", and zeros after it.
     #[test]
     fn a_block_is_what_the_cpp_runtime_wrote() {
         let b = info_block("1.0-dev.35", "d525242afb.20261223011500", false, false);

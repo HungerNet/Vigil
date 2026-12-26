@@ -1,10 +1,9 @@
-//! The UI fixtures written by the C++ toolkit (`VigilUiFixtures generate tests/fixtures/ui`, P7B_PLAN.md
-//! V2, V4; frozen since the P8 completion removed the tool and the toolkit, after its last build,
-//! 1.0-dev.31, reproduced every committed file), checked against this crate on every machine (no window,
-//! no OpenGL). The files' header lines still name the generator: the text is compared whole:
+//! The UI fixtures that the C++ toolkit wrote before it was removed (its last build, 1.0-dev.31, reproduced every committed file),
+//! checked against this crate on every machine (no window, no OpenGL). The files' header lines still name the generator: the text
+//! is compared whole:
 //!
-//! * `crt.txt` — every row recomputed with the functions the Rust toolkit calls (`f32::sin`, `powf`,
-//!   `%` …): bit-identical to the MSVC CRT's results;
+//! * `crt.txt` — every row recomputed with the functions the toolkit calls (`f32::sin`, `powf`, `%` …): bit-identical to the
+//!   MSVC CRT's results;
 //! * `themes.txt`, `sounds.txt`, `motion.txt` — regenerated here as the same text and compared whole.
 
 #[macro_use]

@@ -1,5 +1,5 @@
 //! The slots of `JNINativeInterface_` (JDK 21 `jni.h`, 235 pointers), in order: generated from the JDK's
-//! header once and checked both ways (P9_PLAN.md §4.1, V1): `tests/jni/jni_slots.inc` must equal this table
+//! header once and checked both ways: `tests/jni/jni_slots.inc` must equal this table
 //! (`vigil-jni` test `slots_match_include`), and the C++ test `jni_layout` checks the include's indices
 //! against `offsetof` in the JDK's own header.
 

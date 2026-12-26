@@ -1,5 +1,4 @@
-//! `src/ui/pages.h` (removed in P7C-1): the information architecture, the state the shell and the pages share, and the
-//! context every page draws with.
+//! The information architecture, the state the shell and the pages share, and the context every page draws with.
 //!
 //! ```text
 //!   MONITOR      Overview
@@ -148,7 +147,7 @@ pub struct AppState {
     pub onboarding_step: i32,
     pub onboarding_step_at: f64,
 
-    // Status → Diagnostics: the last action's note (function statics in C++).
+    // Status → Diagnostics: the last action's note.
     pub diag_note: String,
     pub diag_note_at: f64,
     pub record_note: &'static str,
@@ -234,8 +233,7 @@ impl Default for AppState {
     }
 }
 
-/// A change to the user's marks, made in a frame and applied to the engine after it (P7C_PLAN.md D4).
-/// Each is one `Marks` call with the C++ UI's arguments.
+/// A change to the user's marks, made in a frame and applied to the engine after it. Each is one call of `Marks`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MarkEdit {
     Watch { key: Text, name: Text, on: bool },
@@ -248,7 +246,7 @@ pub enum MarkEdit {
     AddByName { name: Text, kind: MarkKind, known_key: Text },
 }
 
-/// Applies the edits in order (the C++ UI made each call when the user acted).
+/// Applies the edits in order.
 pub fn apply_edits(e: &mut Engine, edits: Vec<MarkEdit>) {
     let m = e.marks_mut();
     for ed in edits {
@@ -267,8 +265,7 @@ pub fn apply_edits(e: &mut Engine, edits: Vec<MarkEdit>) {
     }
 }
 
-/// A popover a page asked for this frame (`ui.addOverlay` in C++); the shell draws it with the frame's
-/// overlays.
+/// A popover a page asked for this frame; the shell draws it with the frame's overlays.
 #[derive(Clone, Debug)]
 pub enum Overlay {
     Confirm(crate::pages::players::ConfirmPopover),
@@ -399,7 +396,7 @@ pub fn play(settings: &Settings, snd: vigil_ui::sound::Sound) {
     vigil_ui::sound::play_sound(snd, enabled, volume);
 }
 
-// ── Drawing shorthands (the C++ default arguments) ─────────────────────────────────────────────
+// ── Drawing shorthands ─────────────────────────────────────────────────────────────────────────
 
 /// Bytes as text (player names and keys are bytes; invalid UTF-8 is drawn replaced).
 pub fn s(b: &[u8]) -> std::borrow::Cow<'_, str> {

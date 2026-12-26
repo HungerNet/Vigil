@@ -1,12 +1,10 @@
-//! Vigil's UI toolkit (RUST_PLAN.md P7B, docs/plans/DRAWING.md): shapes (`gfx`) and typography through GDI glyph
-//! outlines (`font`) write a list of triangles (`draw`), which a back end draws: old OpenGL (`gl1`), or in
-//! memory for the tests (`soft`; `stage` compares the two). Themes, icons, motion, sounds and the widget
-//! toolkit (`widgets`), first ported from the C++ toolkit in `src/ui`; and the gallery's scene language
-//! (`gallery`) that `vigil-preview` interprets.
+//! Vigil's UI toolkit (docs/plans/DRAWING.md): shapes (`gfx`) and typography (`font`) write a list of triangles (`draw`), which a
+//! back end draws: old OpenGL (`gl1`), modern OpenGL (`gl3`), the game itself, or memory for the tests (`soft`; `stage` compares two).
+//! Themes, icons, motion, sounds and the widget toolkit (`widgets`); and the gallery's scene language (`gallery`) that
+//! `vigil-preview` interprets.
 //!
-//! Since P7C it draws `Vigil.dll`'s interface under `vigil-app` (built there without the embedded
-//! fonts: the host passes the DLL's font resources). All `unsafe` code is in `sys` (the Win32, WGL,
-//! OpenGL, GDI, winmm, clipboard and CRT bindings).
+//! It draws `Vigil.dll`'s interface under `vigil-app` (built there without the embedded fonts: the host passes the DLL's font
+//! resources). All `unsafe` code is in `sys` (the Win32, WGL, OpenGL, GDI, winmm, clipboard and CRT bindings).
 
 pub mod anim;
 pub mod cpp;

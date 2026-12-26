@@ -93,8 +93,9 @@ fn catches_up(t: &PlayerTrack, tick: Tick) -> bool {
 }
 
 impl KillAura {
-    /// A rotation in the two ticks before frame `k` (counted back; `sooner` and `later` are the frames two ticks away from it), ending `error`
-    /// degrees from the victim, then a stop: evidence, and true. The yaw differences are float subtractions, promoted afterwards (as in C++).
+    /// A rotation in the two ticks before frame `k` (counted back; `sooner` and `later` are the frames two ticks away from it),
+    /// ending `error` degrees from the victim, then a stop: evidence, and true. The yaw differences are float subtractions,
+    /// promoted afterwards.
     fn judge_snap(
         &self,
         ctx: &mut Ctx<'_>,
@@ -135,7 +136,7 @@ impl KillAura {
 }
 
 impl CheckImpl for KillAura {
-    fn create_state(&self) -> Box<dyn Any> {
+    fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(KillAuraState::default())
     }
     fn supports_tick_sampling(&self) -> bool {

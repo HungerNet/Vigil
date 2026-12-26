@@ -1,5 +1,5 @@
-//! Operation codes of the `jni` and `vm` channels. A C++ `…V` call and a Rust `…A` call of the same
-//! function are the same operation: the tape compares what was called, not how the arguments travelled.
+//! Operation codes of the `jni` and `vm` channels. A `…V` call and an `…A` call of the same function are the same operation:
+//! the tape compares what was called, not how the arguments travelled.
 
 pub mod jni {
     pub const FIND_CLASS: u16 = 1;
@@ -99,9 +99,8 @@ pub mod jni {
         NAMES.get(op as usize).copied().unwrap_or(if op == UNEXPECTED { "Unexpected" } else { "?" })
     }
 
-    /// Reference management and exception bookkeeping: may be reordered by a port without changing
-    /// behaviour (P9_PLAN.md §4.2). The comparison of P9 is stricter (every call in order); this set is
-    /// what the hygiene report uses.
+    /// Reference management and exception bookkeeping. A replay compares every call in order; this set is what the hygiene
+    /// report uses.
     pub fn bookkeeping(op: u16) -> bool {
         matches!(
             op,

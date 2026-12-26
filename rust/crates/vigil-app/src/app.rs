@@ -1,4 +1,4 @@
-//! `src/ui/app.{h,cpp}`: the application shell — menu lifecycle, interface scale, the rail, the top
+//! The application shell — menu lifecycle, interface scale, the rail, the top
 //! bar, page transitions, alert intake, the match briefing, keyboard routing and Escape layering.
 //! Drawn natively with OpenGL inside the host's frame; the host forwards window input while the menu
 //! is open.
@@ -122,12 +122,12 @@ pub struct App {
     last_scene: i32,
     pending_tabs: i32,
     pending_edit: bool,
-    /// The marks and an empty session when no engine runs (P7C_PLAN.md D5).
+    /// The marks and an empty session when no engine runs.
     standby: Option<Engine>,
-    /// Fault injection (`vigil_rs_ui_selftest_panic`): the next menu frame panics after GL `begin`.
+    /// Fault injection (the runtime's failure tests): the next menu frame panics after GL `begin`.
     pub test_panic_in_frame: bool,
-    /// A fresh interface that replaced a failed one (command 17, P7C-1): its first frame adopts the
-    /// engine's alert sequence and match, so nothing already announced is announced again.
+    /// A fresh interface that replaced a failed one: its first frame adopts the engine's alert sequence and match, so nothing
+    /// already announced is announced again.
     resume_pending: bool,
 }
 
@@ -186,13 +186,13 @@ impl App {
         }
     }
 
-    /// This interface replaced one that failed (the UI driver's restart, P7C_COMPLETION_PLAN.md §3.3):
+    /// This interface replaced one that failed (the UI driver's restart):
     /// on its first frame it takes the engine's alerts and match briefing as already announced.
     pub fn resume(&mut self) {
         self.resume_pending = true;
     }
 
-    /// `initialize`: the settings the C++ side registered, the records folder, the version.
+    /// The settings the runtime registered, the records folder, the version.
     pub fn initialize(&mut self, h: &mut dyn Host) {
         if self.ready {
             return;
@@ -317,7 +317,7 @@ impl App {
     /// Renders with the GL context current: the menu when open, the in-game HUD otherwise. `engine` is
     /// the running Rust engine (None: the standby marks store); `generation` changes when a fresh
     /// engine replaced a failed one. Returns the marks edits of the frame, which the caller applies to
-    /// `engine` after it (P7C_PLAN.md D4); edits for the standby are applied here.
+    /// `engine` after it; edits for the standby are applied here.
     pub fn render(
         &mut self,
         h: &mut dyn Host,
@@ -342,7 +342,7 @@ impl App {
                 standby.as_ref().expect("standby")
             }
         };
-        // B1 (P7C_PLAN.md §1.5): a fresh engine's alerts start a new sequence; none that was already
+        // B1: a fresh engine's alerts start a new sequence; none that was already
         // shown is announced again, and none of the new engine's is missed.
         if generation != self.generation {
             self.generation = generation;
@@ -377,9 +377,8 @@ impl App {
             self.ui.time = now_sec;
             self.pull_alerts(e, h, in_game_hud);
             if self.hud.idle(now_sec) {
-                // The world highlight reads the theme (vigil_rs_theme_highlight, ABI 6; until P7C-1 the
-                // C++ App followed for it): the settings' theme from the first frame, and a crossfade
-                // started in the menu completes while it is closed. No GL state is touched.
+                // The world highlight reads the theme: the settings' theme from the first frame, and a crossfade started in the
+                // menu completes while it is closed. No GL state is touched.
                 self.apply_settings(now_sec);
                 return;
             }
@@ -481,7 +480,7 @@ impl App {
         if self.shell.open && menu_key != 0 && self.ui.consume_key(menu_key).is_some() && !self.text_input_active() {
             request_close(&mut self.shell, &mut self.ui, &mut self.state);
         }
-        // The pages' popovers (`ui.addOverlay` in C++), with the frame's other overlays.
+        // The pages' popovers, with the frame's other overlays.
         if !self.overlays.is_empty() {
             let overlays = std::mem::take(&mut self.overlays);
             let now = e.last_time_ms();
@@ -904,7 +903,7 @@ impl App {
         self.ui.r.abort_frame();
     }
 
-    /// Search results for a query as the palette lists them (tests, `vigil_rs_ui_trace`).
+    /// Search results for a query as the palette lists them (tests, `RustUi::trace`).
     pub fn search_results(&mut self, h: &mut dyn Host, e: &Engine, query: &str) -> Vec<search::Result> {
         let mut ctx = Ctx {
             ui: &mut self.ui,
@@ -924,7 +923,7 @@ impl App {
         search::results(&mut ctx, query)
     }
 
-    /// The words and judgements the pages show (trace 4, P7C_PLAN.md V8): per player the tier,
+    /// The words and judgements the pages show (trace 4): per player the tier,
     /// suspicion, concern, presence, marks and trend; the match briefing; the health summary.
     fn labels(&mut self, h: &mut dyn Host, e: &Engine) -> String {
         let f3 = |v: f32| vigil_ui::cpp::format_fixed(f64::from(v), 3);
@@ -963,21 +962,20 @@ impl App {
         let b = suspicion::build_briefing(e, ctx.host);
         out += &format!("briefing players {}\n", b.players);
         for en in &b.entries {
-            out += &format!("entry {}|{}|{}|{}\n", s(&en.name), en.reason, en.priority, f3(en.suspicion));
+            out += &format!("entry {}|{}|{}|{}\n", s(&en.name), s(&en.reason), en.priority, f3(en.suspicion));
         }
         let hl = common::compute_health(&mut ctx);
         out += &format!("health {} {}|{}|{}\n", hl.level as i32, hl.title, hl.detail, hl.issues);
         out
     }
 
-    /// What the test harness compares between the two interfaces (`vigil_rs_ui_trace`; the C++ twin is
-    /// `App::trace`): 1 the focus (the focused control and the focus order of the last frame), 2 the
-    /// search results for `arg`, 3 the navigation state, 4 the labels, 5 the texts that did not fit (tools/ci/ui_cuts.py).
+    /// What the tests ask about a frame: 1 the focus (the focused control and the focus order of the last frame), 2 the search
+    /// results for `arg`, 3 the navigation state, 4 the labels, 5 the texts that did not fit (tools/ci/ui_cuts.py).
     pub fn trace(&mut self, h: &mut dyn Host, engine: Option<&Engine>, kind: u32, arg: &str) -> String {
         let mut out = String::new();
         match kind {
             1 => {
-                // UCRT printf("%.1f") for every number, as the C++ twin writes them.
+                // One decimal for every number, as in the frozen page references.
                 let f = |v: f32| vigil_ui::cpp::format_fixed(f64::from(v), 1);
                 let r = self.ui.focus_rect();
                 out += &format!(
@@ -1311,7 +1309,7 @@ fn draw_top_bar(ctx: &mut Ctx<'_>, bar: Rect, want_close: &mut bool) {
     let id = hash_id("open-search");
     let (clicked, hovered, _) = ui.pressable(id, &sr);
     if clicked {
-        // `openSearch()` runs at once, as in C++: the rest of this frame sees the palette open.
+        // At once: the rest of this frame sees the palette open.
         open_search(ui, ctx.state);
     }
     let hv = ui.anim(mix_id(id, 1), if hovered { 1.0 } else { 0.0 }, motion::HOVER);
@@ -1393,9 +1391,8 @@ mod tests {
         }
     }
 
-    /// P7C D5, and since the P7D completion the only store without an engine (P7D_COMPLETION_PLAN.md C6):
-    /// when no engine runs (the engine host stopped or never started), the interface's standby store loads
-    /// the user's marks file and saves every edit — the C++ host's marks store of the view era is gone.
+    /// The only store without an engine: when none runs (the engine host stopped or never started), the interface's standby
+    /// store loads the user's marks file and saves every edit.
     #[test]
     fn without_an_engine_the_standby_store_saves_the_users_edits() {
         let dir = std::env::temp_dir().join(format!("vigil-app-standby-{}", std::process::id()));

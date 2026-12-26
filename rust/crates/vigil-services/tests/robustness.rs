@@ -1,6 +1,5 @@
-//! Hostile input never panics (RUST_PLAN.md §8 Reliability; P6_PLAN.md V2, V8): every parser and the
-//! script runner on seeded random bytes and on mutations of real inputs, and the bed-break matcher on
-//! lines that make MSVC's `std::regex` give up, in linear time.
+//! Hostile input never panics: every parser and the script runner on seeded random bytes and on mutations of real inputs, and
+//! the bed-break matcher on lines that make a backtracking `std::regex` give up, in linear time.
 
 use std::time::Instant;
 
@@ -82,7 +81,7 @@ fn parsers_never_panic() {
 
 #[test]
 fn bed_break_is_linear_on_hostile_lines() {
-    // ~1 000 unmatched candidates make MSVC throw error_complexity (P6_PLAN.md A10); 50 000 here.
+    // ~1 000 unmatched candidates make MSVC throw error_complexity; 50 000 here.
     let mut line = b"BED DESTRUCTION >".to_vec();
     for _ in 0..50_000 {
         line.extend_from_slice(b" bed #1,2 destroyed");

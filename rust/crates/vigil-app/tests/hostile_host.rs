@@ -1,6 +1,5 @@
-//! Hostile host records (P7C_PLAN.md V10): every record the C++ host bridge sends (`wire`) is read
-//! defensively. Truncated, oversized, wrong-count and random records give the decoders' defaults —
-//! never a panic, never an allocation sized by an untrusted count.
+//! Hostile host records: every record the host bridge sends (`wire`) is read defensively. Truncated, oversized, wrong-count and
+//! random records give the decoders' defaults — never a panic, never an allocation sized by an untrusted count.
 
 use vigil_app::host::{self, Action, ActivityKind, Host, Query};
 use vigil_app::settings::Settings;
