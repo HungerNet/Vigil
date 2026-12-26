@@ -1,0 +1,41 @@
+# A branch that is only tried out: it builds, tests and hands the output back on a branch of its own. Never merged.
+name: Try
+on:
+  push:
+    branches: ['try/**']
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        continue-on-error: true  # (its download service is away at times; GitHub's computers have a Java)
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and test
+        shell: bash
+        continue-on-error: true
+        run: bash .github/try.sh
+      - name: Hand the output back
+        if: always()
+        shell: bash
+        continue-on-error: true
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q .
+          git config user.name try
+          git config user.email try@users.noreply.github.com
+          git config core.autocrlf false
+          git add -A
+          git commit -qm "$GITHUB_SHA"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "HEAD:refs/heads/try-results/${GITHUB_REF_NAME#try/}"
