@@ -888,10 +888,11 @@ def inst_update(t: Tools, a) -> None:
     news = ["One thing", "Another \u00fc"]
     text = keys[0].read_text(encoding="ascii")
     lines = text.split("\n")
-    for name, as_pasted in {"as it is": text, "in one line": text.replace("\n", " "), "with what a terminal shows": "$ cat private.pem\r\n" + text.replace("\n", "\r\n") + "$ ", "indented": "\n".join("   " + x for x in lines), "without line ends": text.replace("\n", ""), "with written ones": text.replace("\n", "\\n")}.items():
+    for name, as_pasted in {"as it is": text, "in one line": text.replace("\n", " "), "with what a terminal shows": "$ cat private.pem\r\n" + text.replace("\n", "\r\n") + "$ ", "indented": "\n".join("   " + x for x in lines), "without line ends": text.replace("\n", ""), "with written ones": text.replace("\n", "\\n"),
+                             "without BEGIN and END": "\n".join(lines[1:-2]), "without END": "\n".join(lines[:-2]), "without BEGIN": "$ " + "\n".join(lines[1:])}.items():
         if sign_update.pasted(as_pasted) != text:
             fail(f"update: the key pasted {name} is not the key")
-    for no_key in ("", "abc", text.replace(" EC PRIVATE", " PUBLIC"), "\n".join(lines[:2])):
+    for no_key in ("", "abc", sign_update.openssl("ec", "-in", str(keys[0]), "-pubout").decode(), "\n".join(lines[:2]), "\n".join(lines[2:]), text[:40] + "?" + text[41:-60], "0f" * 64):
         try:
             sign_update.pasted(no_key)
             fail("update: what is no private key was taken for one")
