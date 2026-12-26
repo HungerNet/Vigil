@@ -1,0 +1,6 @@
+2026-12-26 16:59:15  Vigil stopped
+2026-12-26 16:59:34  runtime 1.0-dev.68 (build 371ef1c20f.20261226165501) loaded from D:\a\_temp\work\data\mod\2535a6151e0a8dfc\Vigil-mod.dll
+2026-12-26 16:59:34  attached to JVM (attempt 1)
+2026-12-26 16:59:34  the game says it is "1.21.11"; Vigil knows 1.8.9, 1.21.11, 26.1.2, 26.2, 26.3, 26.4, 26.4.1
+2026-12-26 16:59:34  startup failed: Minecraft#getMinecraft was not found
+2026-12-26 16:59:34  the list of mods names version 1.0-dev.68 (the mod's file: 1.0-dev.1)
