@@ -157,6 +157,22 @@ pub struct AppState {
     pub note_owner: String,
     pub note_buffer: String,
     pub pick: Option<(Text, Text)>,
+    // Settings: the user's server profiles as they are being typed, and the text that was made of them.
+    pub own_servers: Vec<ServerDraft>,
+    pub own_servers_text: String,
+}
+
+/// A server profile while somebody types it.
+#[derive(Clone, Debug, Default)]
+pub struct ServerDraft {
+    pub name: String,
+    /// 0 SMP, 1 PvP.
+    pub kind: i32,
+    /// 0 automatic, 1 with 1.8's rules, 2 modern.
+    pub combat: i32,
+    pub addresses: String,
+    /// Its controls' own number.
+    pub number: u64,
 }
 
 impl Default for AppState {
@@ -212,6 +228,8 @@ impl Default for AppState {
             note_owner: String::new(),
             note_buffer: String::new(),
             pick: None,
+            own_servers: Vec::new(),
+            own_servers_text: String::new(),
         }
     }
 }

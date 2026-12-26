@@ -18,6 +18,8 @@ pub enum Wanted {
     #[default]
     Automatic,
     Always(Combat),
+    /// The server's profile says it (`vigil_formats::servers`), and the user left it to Vigil.
+    There(Combat),
 }
 
 impl Wanted {
@@ -35,6 +37,7 @@ enum Why {
     #[default]
     NothingSeen,
     Chosen,
+    Profile,
     Hypixel,
     NoPause,
     Pause,
@@ -58,6 +61,7 @@ impl CombatRules {
         match self.why {
             Why::NothingSeen => "Nothing is known about this server yet.",
             Why::Chosen => "You chose these rules in Settings.",
+            Why::Profile => "The profile of this server says so.",
             Why::Hypixel => "Hypixel has 1.8's combat in every version.",
             Why::NoPause => "This server has taken away the pause between attacks.",
             Why::Pause => "On this server each attack is followed by a pause.",
@@ -69,6 +73,7 @@ impl CombatRules {
         let why = match self.why {
             Why::NothingSeen => "not seen yet",
             Why::Chosen => "your choice",
+            Why::Profile => "server profile",
             Why::Hypixel => "Hypixel",
             Why::NoPause => "no attack pause",
             Why::Pause => "attack pause",
@@ -83,6 +88,7 @@ impl CombatRules {
         (self.rules, self.why) = match (wanted, attack_speed) {
             (Wanted::Always(rules), _) => (rules, Why::Chosen),
             _ if hypixel => (Combat::OneEight, Why::Hypixel),
+            (Wanted::There(rules), _) => (rules, Why::Profile),
             (_, None) => before,
             (_, Some(speed)) if speed >= NO_PAUSE => (Combat::OneEight, Why::NoPause),
             (_, Some(_)) => {
@@ -121,6 +127,9 @@ mod tests {
         assert!(c.follow(Wanted::of(1.0), false, Some(1.6), 300.0));
         assert_eq!(c.rules(), Combat::OneEight);
         assert_eq!(Wanted::of(0.0), Wanted::Automatic);
+        assert!(c.follow(Wanted::There(Combat::Modern), false, Some(1024.0), 350.0));
+        assert_eq!((c.rules(), c.in_short().as_str()), (Combat::Modern, "Modern \u{b7} server profile"));
+        assert!(c.follow(Wanted::There(Combat::Modern), true, None, 400.0), "Hypixel is known better");
     }
 
     #[test]

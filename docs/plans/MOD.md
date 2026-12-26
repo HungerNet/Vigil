@@ -93,8 +93,20 @@ that runs in Wayland without X11 shows its keys to nobody: there the button in t
 opens, so only the second question of the same list counts as a click (`Config.java`).
 `play.py --mod … --waits` tries it.
 
-## Could it update itself?
+## How it is to update itself
 
-Looked into on 2026-12-25, not built. The mod's file cannot be replaced in a running game on Windows, and a second file beside it is a mistake for some loaders. But that
-file only unpacks the library and loads it: a running Vigil could fetch a newer library, check that the owner's key signed it, and put it where `Library.java` looks at the
-next start. The release would have to carry the signed libraries, `Library.java` would have to prefer a newer one that fits it, and go back when it does not start.
+The user wants it considered (2026-12-26). It can be done, and it is worth it: Vigil Inject updates itself, and most people never look for a new file of a mod. Not built yet.
+
+The mod's file cannot be replaced while a game runs on Windows, and a second file beside it is a mistake for some loaders. Neither is needed: that file only unpacks
+the library and loads it, so a newer library can come from somewhere else.
+
+1. **The release** has a second offer, `Vigil-Mod.update`, beside `Vigil.update`: version, size and SHA-256 of `Vigil-Mod-<version>.jar`, signed with the same key.
+2. **A running Vigil** already looks for a new version once a day (since 1.0-dev.62). Where the user wants it, it fetches the offer and that file, compares both, and keeps
+   them in its folder: `mod/next/`. It says "New version ready: it starts with your next game".
+3. **`Library.java`** looks there first at the next start. It checks the signature and the file itself, with Java's own `SHA256withECDSA`: whatever else could write into that
+   folder must not be able to have the game load something. A version that is not newer than the mod's own is deleted.
+4. **If it does not start**, the mod's own library is used from then on: `Library.java` leaves a mark before it loads the new one, and Vigil takes the mark away once it has drawn
+   its first frame. A mark that is still there at the next start means that the new version is not to be loaded again.
+5. **The mod's own Java classes stay old.** A version that needs new ones says so in its offer (`"java": 2`), and is then only told of, as today.
+
+Off for a file from a site that keeps its mods up to date itself (Modrinth, CurseForge): the launcher does it there. Their rules, read on 2026-12-26, do not forbid it.

@@ -47,14 +47,15 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
   counters), in every version of Minecraft. (Done.)
 * "Run outside Hypixel" goes away: Vigil runs everywhere.
 * **Next to Hypixel** (settled on 2026-12-26): **SMP** and **PvP**, two general ones to which everybody can add the addresses of their servers, and
-  **PvP Club**. Everybody can also make profiles of their own.
-* An SMP has no lobbies and no matches, so its profile looks for neither; a session lasts as long as one is on the server. Some have a place where nobody can
-  fight. There, as everywhere, fights are judged from the first hit between two players on.
+  **PvP Club** (mcpvp.club). Everybody can also make profiles of their own: a name, SMP or PvP, how one fights there, and the addresses. **Since 1.0-dev.64**, under
+  Settings → General → Your servers. Status names the profile that is used.
+* An SMP has no lobbies and no matches, so its profile looks for neither: the checks run from the moment one joins until one leaves. On a server for PvP they
+  begin with the first hit between two players, as with "Run outside Hypixel".
 
 **Settled:** some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
 the server, and a fight does that: nobody can hit anybody in a lobby. In newer versions, with "Run outside Hypixel" on, the checks begin with the first hit between two
 players and end with the change of the world or the server. A server's own figures, mobs and falls do not count, and neither does what the sidebar says, unless it names a
-match by itself. (Since 1.0-dev.54; 1.8.9 stays as it was.)
+match by itself. (Since 1.0-dev.54. In 1.8.9 only on servers that have a profile, since 1.0-dev.64.)
 
 ## 3. Better evidence for the checks there are
 

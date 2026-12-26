@@ -307,6 +307,7 @@ pub fn setting_row(
         SettingType::Text => {
             let mut text = s.text.clone();
             let secret = s.key.contains("Key") || s.key.contains("key");
+            let of_servers = s.key.starts_with("servers.");
             let masked = secret && ui.focus != mix_id(id, 6);
             if text_field(
                 ui,
@@ -314,9 +315,13 @@ pub fn setting_row(
                 Rect::new(cx, cy - 15.0, control_w, 30.0),
                 &mut text,
                 "Not set",
-                if secret { Icon::Keyboard } else { Icon::Search },
+                match () {
+                    _ if secret => Icon::Keyboard,
+                    _ if of_servers => Icon::Globe,
+                    _ => Icon::Search,
+                },
                 masked,
-                96,
+                if of_servers { 1000 } else { 96 },
             ) {
                 settings.set_text(h, i, &text);
                 edited = true;
