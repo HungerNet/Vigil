@@ -1,10 +1,9 @@
-//! Software that hits with a mace: the view jumps onto the target right before the blow, the mace follows the axe within the same tick, or the
-//! spear of a lunge is in the hand for equally long each time. How long the mace is in the hand says nothing: to take it only for the hit is
-//! a good way to fight by hand. Only from 1.21.11 on: 1.8.9 has no mace.
+//! Software that hits with a mace: the view jumps onto the target right before the blow, or the mace follows the axe within the same tick. How
+//! long the mace is in the hand says nothing: to take it only for the hit is a good way to fight by hand. Only from 1.21.11 on: 1.8.9 has no mace.
 
 use super::latency::chance_of;
 use super::prelude::*;
-use crate::body::{AXE, MACE, SPEAR};
+use crate::body::{AXE, MACE};
 
 /// Of so many smashes it is remembered whether the view jumped, and of so many shields how soon the mace followed.
 const SMASHES: usize = 24;
@@ -30,18 +29,6 @@ const PROTECTED: Tick = 10;
 const NEAR: f64 = 6.0;
 /// A mace that hits so soon after the shield went down was not taken by hand.
 const AT_ONCE: Tick = 1;
-/// Somebody who keeps the spear for longer than this (ticks) fights with it.
-const KEPT: Tick = 20;
-/// A spear that is in the hand for longer than this around a lunge may be there by hand, however evenly (ticks).
-const LUNGE: i32 = 4;
-/// Changes of the hand that are told of, and how many of them the next word needs anew.
-const TOLD: usize = 12;
-const ANEW: usize = 4;
-/// Software takes equally long each time, to the tick. Of at least so many changes a person has so many alike by chance (Vape v4: 56 of 66, a
-/// practiced player: 5 of 32); if it is less likely than this, no hand did it.
-const TO_COMPARE: usize = 8;
-const ALIKE_BY_CHANCE: f64 = 0.45;
-const UNLIKELY: f64 = 3e-3;
 /// So often a person hits with the mace right after the axe, at the most, and so unlikely it must be that all of theirs were by hand.
 const AT_ONCE_BY_HAND: f64 = 0.15;
 const NOT_BY_HAND: f64 = 5e-3;
@@ -52,17 +39,12 @@ struct MaceState {
     jumps: VecDeque<bool>,
     /// How long after the axe took the shield down the mace hit (ticks).
     after_axe: VecDeque<Tick>,
-    /// Since when a spear is in the hand, and whether the hand swung with it.
-    spear: Option<(Tick, bool)>,
-    /// How long it was there, the last times (ticks).
-    lunges: VecDeque<i32>,
 }
 
 #[derive(Debug, Default)]
 struct AutoMace {
     i_jump: i32,
     i_stun: i32,
-    i_lunge: i32,
     jump: ParamId,
     share: ParamId,
 }
@@ -122,12 +104,6 @@ fn jump_onto(attacker: &PlayerTrack, victim: &PlayerTrack, hit: Tick, before: Ti
         }
     }
     Some(best)
-}
-
-/// Whether nearly all of the last changes lasted equally long, to the tick.
-pub(super) fn all_alike(held: &VecDeque<i32>) -> bool {
-    let most = held.iter().map(|x| held.iter().filter(|y| *y == x).count()).max().unwrap_or(0);
-    held.len() >= TO_COMPARE && chance_of(most as i32, held.len() as i32, ALIKE_BY_CHANCE) <= UNLIKELY
 }
 
 /// Whether `down` is the first tick without the shield, which was up against this attacker's axe.
@@ -196,12 +172,6 @@ impl CheckImpl for AutoMace {
             "Mace right after the axe",
             "Again and again an axe took somebody's shield down, and the mace hit within the same moment.",
             2.2,
-        );
-        self.i_lunge = r.indicator(
-            "lunge",
-            "Spear always for equally long",
-            "The spear of a lunge is in the hand for the same few ticks, again and again.",
-            1.4,
         );
         self.jump = r.float(
             "minJump",
@@ -280,64 +250,10 @@ impl CheckImpl for AutoMace {
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         self.on_shields(ctx, t, s);
-        self.on_spear(ctx, t, s);
     }
 }
 
 impl AutoMace {
-    /// A spear that is taken for a lunge. To do that quickly is a good way to move; to do it for equally long to the tick, every time, is not
-    /// what a hand does. (Of a lunge the game tells nobody but by the hand.)
-    fn on_spear(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
-        let st = state::<MaceState>(s);
-        let now = ctx.tick();
-        if !t.has(1) || t.tick_at(1) != now - 1 {
-            st.spear = None;
-            return;
-        }
-        let (was, is, swings) = (t.back(1).held_item, t.cur().held_item, t.cur().swing_in_progress);
-        if let Some((_, swung)) = &mut st.spear {
-            *swung |= swings;
-        }
-        if was == is {
-            return;
-        }
-        if is == SPEAR {
-            st.spear = Some((now, swings));
-            return;
-        }
-        let Some((since, swung)) = st.spear.take() else { return };
-        if !swung || now - since > KEPT {
-            return;
-        }
-        let lasted = (now - since) as i32;
-        st.lunges.push_back(lasted);
-        while st.lunges.len() > TOLD {
-            st.lunges.pop_front();
-        }
-        if ctx.debug_enabled() {
-            ctx.debug(t, fmt!("a spear in the hand for %d ticks", lasted));
-        }
-        let such = st.lunges.iter().filter(|n| **n == lasted).count() as i32;
-        if lasted > LUNGE || !all_alike(&st.lunges) || such * 2 < st.lunges.len() as i32 {
-            return;
-        }
-        let all = st.lunges.len() as i32;
-        st.lunges.drain(..ANEW);
-        ctx.emit(
-            t,
-            self.i_lunge,
-            0.8,
-            fmt!("Spear in the hand for exactly %d ms, again and again", lasted * 50),
-            fmt!(
-                "At %d of the last %d lunges the spear was in the hand for exactly as long. A quick hand is quick, but never equally quick every time.",
-                such,
-                all
-            ),
-            vec![V::plain("Time in the hand", f64::from(lasted) * 50.0, "ms"), V::limited("Lunges like this", f64::from(such), "", f64::from(all))],
-            none(),
-        );
-    }
-
     fn on_shields(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         // (Everything around that tick has to be seen.)
         let down = ctx.tick() - PROTECTED - 2;

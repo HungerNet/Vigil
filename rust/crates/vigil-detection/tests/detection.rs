@@ -1001,7 +1001,7 @@ fn lunges_of(oneself: bool, with: i32, each: &[i64], swings: bool) -> i32 {
             }
         }
     }
-    w.indicator_count(who, "automace", "lunge")
+    w.evidence(who, "lungeswap")
 }
 
 /// Bounces across the world with a mace or wind charges: up at `up` blocks a tick and forward at `ahead`, every so many ticks.
@@ -1536,7 +1536,8 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
                 "fakelag",
                 "crystalaura",
                 "safewalk",
-                "shieldbreaker"
+                "shieldbreaker",
+                "lungeswap"
             ][..]
         )
     );

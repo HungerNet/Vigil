@@ -110,7 +110,7 @@ Vigil tells you in the chat when there is a new version; Settings → About has 
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
   player's real movement modifiers; measurements account for latency, lag catch-ups and server
   stalls. In 1.8.9, LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot are in beta, and in 1.21.11 and later all of them (Throwpot is in 1.8.9 only): they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
-- **Six more for newer versions:** Fly, AutoTotem, AutoMace, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on and in beta as well.
+- **Seven more for newer versions:** Fly, AutoTotem, AutoMace, LungeSwap, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on and in beta as well.
   Which checks fit a server's combat, 1.8's or modern, Vigil finds out itself, or you choose.
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short

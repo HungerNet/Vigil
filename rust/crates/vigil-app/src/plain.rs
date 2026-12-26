@@ -23,7 +23,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("fakelag", "fights") => "Lags only in fights",
         ("velocity", "cut") => "Stops in the air after being hit",
         ("autoblock", "timed") => "Raises the sword right before each hit",
-        ("automace", "lunge") => "Lunges with a spear as evenly as a machine",
+        ("lungeswap", "alike") => "Lunges with a spear as evenly as a machine",
         ("fakelag", "push") => "Is pushed late by some hits only",
         ("fakelag", "ground") => "Is pushed later on the ground than in air",
         ("fakelag", "hits") => "Jumps ahead whenever they hit",

@@ -110,6 +110,9 @@ impl Game {
             "shieldbreaker" => {
                 Standing::Trial("How evenly honest players change to the axe and back is not measured well enough yet.")
             }
+            "lungeswap" => Standing::Trial(
+                "How evenly honest players change to the spear and back is not measured well enough yet.",
+            ),
             "nuker" => Standing::Trial("Where honest players look while they break a block is not measured yet."),
             "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),

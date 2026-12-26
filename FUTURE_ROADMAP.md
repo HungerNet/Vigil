@@ -46,7 +46,10 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
 * Until then such settings say what they need: the number denicker and its Bordic key work only on Hypixel (its nicks, its Bed Wars messages, its lifetime
   counters), in every version of Minecraft. (Done.)
 * "Run outside Hypixel" goes away: Vigil runs everywhere.
-* Which servers get a profile next is decided by what is played.
+* **Next to Hypixel** (settled on 2026-12-26): **SMP** and **PvP**, two general ones to which everybody can add the addresses of their servers, and
+  **PvP Club**. Everybody can also make profiles of their own.
+* An SMP has no lobbies and no matches, so its profile looks for neither; a session lasts as long as one is on the server. Some have a place where nobody can
+  fight. There, as everywhere, fights are judged from the first hit between two players on.
 
 **Settled:** some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
 the server, and a fight does that: nobody can hit anybody in a lobby. In newer versions, with "Run outside Hypixel" on, the checks begin with the first hit between two
@@ -87,9 +90,10 @@ how evenly it happens.
 | | ShieldBreaker (**since 1.0-dev.55**, in beta) | the axe is in the hand for one to three ticks when it takes a shield down, every time | Medium: a hand manages it now and then, not in a row |
 | | AutoShield | the shield is up right before each hit, and only then | Medium |
 | Elytra | Elytra swap | chestplate and elytra changed in one tick, again and again | Medium |
-| Aim | TriggerBot | each hit falls the same short time after the opponent is under the crosshair | **High**: turns arrive coarse and late. Evidence only |
+| Aim | TriggerBot | each hit falls the same short time after the opponent is under the crosshair and in reach | **High**: turns arrive coarse and late. Blatant settings, which hit at once and equally soon every time, may alert (settled on 2026-12-26); the rest is evidence only |
 | | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
-| Spear | Lunge Swap (**since 1.0-dev.55**, counted by AutoMace, in beta) | the spear is in the hand for one to three ticks, every time; a hand needs nine to eighteen | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
+| Pearl | — ender pearls | the pearl is in the hand for one tick and the former item is back, every time (one of Vape v4's modules: at 51 of 51; by hand 3 ticks or more) | To be measured |
+| Spear | LungeSwap (**since 1.0-dev.55** in AutoMace, a check of its own since 1.0-dev.63, in beta) | the spear is in the hand for equally long, to the tick, every time | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
 
 How it is built: 1.8.9 keeps the checks it has. Since 1.0-dev.55 FakeLag, Nuker and SafeWalk stand behind them, and some of the old ones have one indicator more.
 From 1.21.11 on the engine has the new ones behind them, each in beta. AutoTotem watches the other
@@ -154,6 +158,5 @@ positions", and the folder's path under "Location", which runs over the edge of 
 
 ## To decide when it begins
 
-1. Which servers besides Hypixel come first?
-2. Attribute swapping and Stun Slams by hand are allowed on some servers. Does a profile say what its server allows?
-3. Do Records and history stay one list for all servers, or one for each?
+1. Attribute swapping and Stun Slams by hand are allowed on some servers. Does a profile say what its server allows?
+2. Do Records and history stay one list for all servers, or one for each?
