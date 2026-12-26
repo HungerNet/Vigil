@@ -81,4 +81,20 @@ those frames alone. That is needed with Vigil.exe too and is part of step 5.
    2026-12-23**. It is in the mod's file beside the licence. It holds only as long as every contributor agrees to it.
 2. **Modrinth and CurseForge.** Modrinth forbids mods that give an unfair advantage. Whether Fast Buy, the denickers and the highlight count
    is to be asked first (ROADMAP.md §5).
-3. **Updates.** Mods are updated by hand or by the launcher that installed them. Vigil's own check for updates must not offer Vigil.exe to someone who uses the mod.
+3. **Updates.** Mods are updated by hand or by the launcher that installed them. The mod looks for a newer version itself (vigil-runtime's `new_version.rs`) and opens
+   the release's page; it installs nothing.
+
+## Waiting for the key
+
+Some programs have to be in the game before Vigil. Vigil.exe can ask before it connects; the mod comes with the game, so it has the setting `mod.waitsForKey`. With it the
+library is loaded, claims the game and then only reads the keyboard (vigil-dll's `wait.rs`): on Windows `GetAsyncKeyState` while the game's window is in front, on Linux the
+display's own answer (vigil-handshake's `x11.rs`; no Xlib, whose errors end the program), on macOS Core Graphics. Nothing of the game is looked up before. A game
+that runs in Wayland without X11 shows its keys to nobody: there the button in the list of mods starts Vigil. Mod Menu asks every mod for its screen as soon as the list
+opens, so only the second question of the same list counts as a click (`Config.java`).
+`play.py --mod … --waits` tries it.
+
+## Could it update itself?
+
+Looked into on 2026-12-25, not built. The mod's file cannot be replaced in a running game on Windows, and a second file beside it is a mistake for some loaders. But that
+file only unpacks the library and loads it: a running Vigil could fetch a newer library, check that the owner's key signed it, and put it where `Library.java` looks at the
+next start. The release would have to carry the signed libraries, `Library.java` would have to prefer a newer one that fits it, and go back when it does not start.

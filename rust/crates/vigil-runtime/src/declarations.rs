@@ -339,8 +339,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.menuKey",
         "Open Vigil",
         VK_RSHIFT,
-        "Opens Vigil while no other screen is open. Pressing it while a detection notification is visible opens that \
-         player. You can also type /vigil in chat.",
+        "Opens Vigil in a world, and over the title screen, the pause menu, the settings and the server list. Pressing it while a \
+         detection notification is visible opens that player. You can also type /vigil in chat.",
     );
     grp(s, i, "Keybinds", false);
     let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");
@@ -428,8 +428,8 @@ pub fn register_mod_settings(s: &mut Settings) {
         WAITS,
         "Wait for the key that opens Vigil",
         false,
-        "Vigil leaves the game untouched until you press that key, for when other programs have to be in the game first. Its button in your \
-         list of mods starts it as well. This counts from the next start of the game.",
+        "Vigil leaves the game untouched until you press that key, for when other programs have to be in the game first. If your list of mods \
+         has a button for Vigil, that starts it too. This counts from the next start of the game.",
     );
     grp(s, i, "Start", false);
     let i = s.add_bool(

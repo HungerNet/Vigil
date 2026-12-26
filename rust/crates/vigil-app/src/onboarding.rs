@@ -702,7 +702,7 @@ const EXTRA: [Extra; 6] = [
         icon: Icon::Bell,
         keys: &["mod.looksForUpdates"],
         name: "New versions",
-        text: "Tells you when there is a newer Vigil. It asks GitHub, and sends nothing about you.",
+        text: "Asks GitHub every few hours, and tells you when there is one.",
     },
 ];
 

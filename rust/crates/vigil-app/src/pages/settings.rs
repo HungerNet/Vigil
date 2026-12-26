@@ -714,7 +714,7 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     yy += 54.0;
     let paras = [
         "Vigil observes the players around you, measures their behavior against what vanilla Minecraft allows, and reports only what it can explain. Every detection is backed by recorded evidence with the measured values, the limits they were compared against and the reasoning that connects them.",
-        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network only for the identity tools you enable (Mojang's public profile service and, with your key, Bordic), and only for nicked players.",
+        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network for the identity tools you enable (Mojang's public profile service and, with your key, Bordic; only for nicked players), and GitHub for what is switched on under Data.",
         "Typography: Inter, by Rasmus Andersson and the Inter Project Authors, used under the SIL Open Font License 1.1.",
     ];
     let ui = &mut *ctx.ui;
