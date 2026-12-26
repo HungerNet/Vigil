@@ -23,7 +23,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-VERSION_RE = re.compile(r"^\d+\.\d+(?:\.\d+)?(?:-dev\.\d+)?$")
+VERSION_RE = re.compile(r"^\d+\.\d+(?:\.\d+)?(?:-(?:dev|alpha|beta|rc)\.\d+)?$")
 
 
 def fail(problems):
@@ -57,7 +57,7 @@ def check_metadata(github_output):
         problems.append("version.yaml has no version")
     elif not VERSION_RE.match(version):
         problems.append(
-            f"version '{version}' is not in the form 1.0-dev.N or 1.0[.N]"
+            f"version '{version}' is not in the form 1.0-dev.N, 1.0-alpha.N, 1.0-beta.N, 1.0-rc.N or 1.0[.N]"
         )
 
     if run not in ("true", "false"):

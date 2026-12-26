@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-# ── Version: version.yaml is the single source ("1.0-dev.9" → 1.0.9) ─────────────────────────
+# ── Version: version.yaml is the single source ("1.0-dev.9" → 1.0.9, "1.0-alpha.2" → 1.0.1002) ─────────────────────────
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version.yaml" VIGIL_VERSION_YAML)
 string(REGEX MATCH "version:[ ]*'?([^'\r\n]+)'?" _ "${VIGIL_VERSION_YAML}")
 set(VIGIL_VERSION_STRING "${CMAKE_MATCH_1}")
@@ -16,6 +16,15 @@ endif()
 if(NOT VIGIL_VERSION_PATCH)
     set(VIGIL_VERSION_PATCH 0)
 endif()
+# As tools/make_mac_app.py: an alpha has a higher number than every dev version.
+foreach(before IN ITEMS alpha:1000 beta:2000 rc:3000)
+    string(REPLACE ":" ";" before "${before}")
+    list(GET before 0 kind)
+    list(GET before 1 more)
+    if(VIGIL_VERSION_STRING MATCHES "-${kind}\\.")
+        math(EXPR VIGIL_VERSION_PATCH "${VIGIL_VERSION_PATCH} + ${more}")
+    endif()
+endforeach()
 
 # ── Build ID: ties Vigil.exe to the Vigil.dll it embeds (docs/RELEASE_PROCESS.md) ─────────────
 # <commit>.<UTC configure time>. CI passes VIGIL_BUILD_COMMIT; locally git is asked.

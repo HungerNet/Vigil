@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.68'
+version: '1.0-alpha.1'
 description: |
   **Vigil Mod can replace its own file**
   - Settings → Data → "Replace the file in mods, too": once a new version has worked for a whole game, it takes the place of the file in your folder `mods` when the game closes, with the version in its name. So your launcher shows the right one
@@ -7,7 +7,7 @@ description: |
   - A file that you gave a name of your own keeps that name. A link to a file is left alone
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.68.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.68-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.68-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.68.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-alpha.1.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.1-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.1-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.1.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
