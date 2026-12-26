@@ -1,0 +1,112 @@
+---- Minecraft Crash Report ----
+// You're mean.
+
+Time: 2026-12-26 18:26:12
+Description: a test
+
+java.lang.RuntimeException: a test
+	at driver.Driver.lambda$follow$20(Driver.java:615)
+	at driver.Driver.lambda$onClient$0(Driver.java:37)
+	at knot//net.minecraft.class_1255.method_18859(class_1255.java:169)
+	at knot//net.minecraft.class_4093.method_18859(class_4093.java:23)
+	at knot//net.minecraft.class_1255.method_16075(class_1255.java:143)
+	at knot//net.minecraft.class_1255.method_5383(class_1255.java:124)
+	at knot//net.minecraft.class_310.method_1523(class_310.java:1339)
+	at knot//net.minecraft.class_310.method_1514(class_310.java:966)
+	at knot//net.minecraft.client.main.Main.main(Main.java:250)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at driver.Driver.main(Driver.java:670)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Render thread
+Stacktrace:
+	at driver.Driver.lambda$follow$20(Driver.java:615)
+	at driver.Driver.lambda$onClient$0(Driver.java:37)
+	at knot//net.minecraft.class_1255.method_18859(class_1255.java:169)
+	at knot//net.minecraft.class_4093.method_18859(class_4093.java:23)
+
+-- Uptime --
+Details:
+	JVM uptime: 23.409s
+	Wall uptime: 8.730s
+	High-res time: 8.178s
+	Client ticks: 151 ticks / 7.550s
+Stacktrace:
+	at knot//net.minecraft.class_310.method_1587(class_310.java:2477)
+	at knot//net.minecraft.class_310.method_43589(class_310.java:1016)
+	at knot//net.minecraft.class_310.method_54579(class_310.java:1029)
+	at knot//net.minecraft.class_310.method_1514(class_310.java:957)
+	at knot//net.minecraft.client.main.Main.main(Main.java:250)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at driver.Driver.main(Driver.java:670)
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla
+
+-- System Details --
+Details:
+	Minecraft Version: 1.21.11
+	Minecraft Version ID: 1.21.11
+	Operating System: Linux (amd64) version 7.0.0-1024-azure
+	Java Version: 21.0.13.1, Microsoft
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode), Microsoft
+	Memory: 274102728 bytes (261 MiB) / 558891008 bytes (533 MiB) up to 1572864000 bytes (1500 MiB)
+	CPUs: 4
+	Processor Vendor: AuthenticAMD
+	Processor Name: AMD EPYC 7763 64-Core Processor
+	Identifier: AuthenticAMD Family 25 Model 1 Stepping 1
+	Microarchitecture: Zen 3
+	Frequency (GHz): -0.00
+	Number of physical packages: 1
+	Number of physical CPUs: 2
+	Number of logical CPUs: 4
+	Graphics card #0 name: hyperv_drmdrmfb
+	Graphics card #0 vendor: unknown
+	Graphics card #0 VRAM (MiB): 0.00
+	Graphics card #0 deviceId: unknown
+	Graphics card #0 versionInfo: unknown
+	Virtual memory max (MiB): 11063.50
+	Virtual memory used (MiB): 2429.49
+	Swap memory total (MiB): 3072.00
+	Swap memory used (MiB): 0.00
+	Space in storage for jna.tmpdir (MiB): available: 86502.26, total: 147813.48
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): available: 86502.26, total: 147813.48
+	Space in storage for io.netty.native.workdir (MiB): available: 86502.26, total: 147813.48
+	Space in storage for java.io.tmpdir (MiB): available: 86502.26, total: 147813.48
+	Space in storage for workdir (MiB): available: 86502.26, total: 147813.48
+	JVM Flags: 1 total; -Xmx1500m
+	Debug Flags: 0 total; 
+	Launched Version: 1.21.11
+	Backend library: LWJGL version 3.3.3-snapshot
+	Backend API: llvmpipe (LLVM 22.1.2, 256 bits) GL version 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1, Mesa
+	Window size: 960x540
+	GFLW Platform: x11
+	Render Extensions: GL_ARB_buffer_storage, GL_KHR_debug, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	GL debug messages: 
+	Is Modded: Definitely; Client brand changed to 'fabric'
+	Universe: 400921fb54442d18
+	Type: Client (map_client.txt)
+	Transparency: regular
+	Render Distance: 2/2 chunks
+	Resource Packs: vanilla
+	Current Language: en_us
+	Locale: en
+	System encoding: UTF-8
+	File encoding: UTF-8
+	CPU: 4x AMD EPYC 7763 64-Core Processor

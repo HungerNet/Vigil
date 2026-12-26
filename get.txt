@@ -1,0 +1,5 @@
+Fabric Loader 0.20.1
+Java 21.0.13.1-1
+250 files, 237.4 MB downloaded
+/home/runner/work/_temp/mc/1.21.11/launch-fabric.json
+exit 0
