@@ -1,0 +1,12 @@
+2026-12-26 18:51:08  Vigil stopped
+2026-12-26 18:51:08  the game crashed
+2026-12-26 18:51:18  runtime 1.0-alpha.1 (build try) loaded from /home/runner/work/_temp/mc/java/java-runtime-delta/lib/libawt_xawt.so
+2026-12-26 18:51:18  attached to JVM (attempt 1)
+2026-12-26 18:51:18  waiting for the game to start
+2026-12-26 18:51:19  the game has Minecraft 1.21.11's names
+2026-12-26 18:51:19  mod loader: neoforge
+2026-12-26 18:51:19  Vigil starting
+2026-12-26 18:51:19  config: loaded 3 values from /home/runner/work/_temp/work/data/config.json
+2026-12-26 18:51:19  runtime initialized
+2026-12-26 18:51:19  the list of mods names version 1.0-alpha.1 (the mod's file: 1.0-dev.1)
+2026-12-26 18:51:23  Vigil ready
