@@ -33,6 +33,7 @@ pub mod json;
 pub mod marks;
 pub mod outcome;
 pub mod profile;
+pub mod servers;
 pub mod share;
 pub mod trace;
 pub mod version;
