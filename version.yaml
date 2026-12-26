@@ -11,6 +11,9 @@ description: |
   **Vigil on Windows can update itself**
   - From this version on, an installed Vigil offers to take a new version by itself: one click, and only a version signed with this project's own key. Download this one by hand one last time
 
+  **Fixed**
+  - Minecraft 1.8.9 with Forge or OptiFine: Vigil's sound and its own lines in the chat were missing
+
   **Take one of these files**
   - **Vigil Inject** for Windows: `Vigil-1.0-dev.61.exe`
   - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.61-linux`

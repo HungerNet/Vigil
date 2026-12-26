@@ -22,6 +22,8 @@ def check(ok: bool, what: str) -> bool:
     print(("  ok     " if ok else "  WRONG  ") + what, flush=True)
     if not ok:
         wrong.append(what)
+        if "GITHUB_ACTIONS" in os.environ:
+            print(f"::error::{what}", flush=True)  # What a failed job shows to everybody; its log is only for who is signed in.
     return ok
 
 
@@ -303,9 +305,13 @@ def main() -> int:
         again = [sys.executable, __file__, *sys.argv[1:], "--inside"]
         return subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1000x700x24", "dbus-run-session", "--", *again], env=env, check=False).returncode
     desktop = Desktop()
-    manager = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)
+    ready = work / "desktop-is-there"
+    manager = subprocess.Popen(["openbox", "--startup", f"touch {ready}"], stderr=subprocess.DEVNULL)
     subprocess.run(["xsetroot", "-solid", "#506070"], check=False)
     test = Test(a.inject.resolve(), shutil.which(a.java) or a.java, work)
+    # Without it no window has the keyboard. On a computer where it was never started before it takes a few seconds.
+    if not check(bool(until(ready.exists, 60)), "the desktop is there"):
+        return 1
     try:
         for part in (test.installs, lambda: test.icon(desktop), lambda: test.connects(desktop), lambda: test.asks(desktop), test.words, test.updates, test.removes):
             try:
