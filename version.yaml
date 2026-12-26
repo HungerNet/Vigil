@@ -1,13 +1,17 @@
 run: true
-version: '1.0-dev.60'
+version: '1.0-dev.61'
 description: |
-  **Beta checks in Minecraft 1.8.9**
-  - LegitScaff, FakeLag, Nuker and SafeWalk are in beta now: they collect evidence as before, but alert only while "Beta checks" is on. The other ten alert as always
-  - New, in beta as well: Throwpot. It looks for many healing potions in a row that nobody saw in the hand, with the next item after the same moment each time. A few potions say nothing
-  - The switch is in the side bar of the menu in every version of Minecraft. It names the checks that are in beta, and each of them says so under Checks
+  **Vigil Inject on Linux and macOS is now the same as on Windows**
+  - It opens Vigil's own window instead of a terminal, and shows what it does
+  - It installs itself if you want: then it waits in the background, connects to each new game by itself, can ask before it connects, and tells of new versions
+  - Its icon is beside the clock, on a Mac in the menu bar, with the same menu as on Windows. Some Linux desktops, such as GNOME, show no such icons; a right click on Vigil in the applications menu does the same there
+  - For macOS it is one application in a disk image. macOS still asks once whether you want to open it: System Settings → Privacy & Security → Open Anyway
+  - Lunar Client lets no program connect on these systems. The README says how it starts Vigil by itself
+
+  Nothing changes on Windows.
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.60.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.60-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.60-macos.zip`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.60.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.61.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.61-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.61-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.61.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
