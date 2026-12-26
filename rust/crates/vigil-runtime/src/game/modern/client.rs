@@ -128,6 +128,18 @@ bindings! {
         class chat_screen;
         field chat_field = c"input" c"Lnet/minecraft/client/gui/components/EditBox;";
     }
+    c"net/minecraft/client/gui/screens/TitleScreen" {
+        class title_screen;
+    }
+    c"net/minecraft/client/gui/screens/PauseScreen" {
+        class pause_screen;
+    }
+    c"net/minecraft/client/gui/screens/options/OptionsScreen" {
+        class options_screen;
+    }
+    c"net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen" {
+        class servers_screen;
+    }
     c"net/minecraft/client/gui/components/EditBox" {
         method field_text = c"getValue" c"()Ljava/lang/String;";
     }
@@ -481,6 +493,13 @@ impl Client {
 
     pub fn is_chat(&self, env: &dyn Jni, screen: Obj) -> bool {
         !self.ids.chat_screen.is_null() && env.is_instance_of(screen, self.ids.chat_screen)
+    }
+
+    /// `mc::lets_vigil_open`, for an open screen.
+    pub fn lets_vigil_open(&self, env: &dyn Jni, screen: Obj) -> bool {
+        let d = &self.ids;
+        let screens = [d.title_screen, d.pause_screen, d.options_screen, d.servers_screen];
+        screens.into_iter().any(|class| !class.is_null() && env.is_instance_of(screen, class))
     }
 
     /// What is typed in the chat.

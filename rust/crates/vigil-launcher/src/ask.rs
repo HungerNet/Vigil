@@ -4,7 +4,7 @@
 use crate::install::{self, Installed, Places};
 use crate::update::{self, Offer, Source};
 use crate::view::{BOX, BUTTON_CLOSE, Check, Page};
-use crate::{background, flow, logfile, paths};
+use crate::{background, flow, logfile, words};
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 
@@ -70,8 +70,7 @@ pub struct Ask {
     offer: Option<Offer>,
 }
 
-const WAIT: Check =
-    Check { label: "Connect by itself when the game starts", note: "Vigil then waits beside the clock.", on: true };
+const WAIT: Check = Check { label: "Connect by itself when the game starts", note: words::WAITS_WHERE, on: true };
 const LOOK: Check = Check {
     label: "Look for a new version every few hours",
     note: "Vigil asks GitHub. Nothing about you is sent.",
@@ -82,16 +81,11 @@ impl Ask {
     /// What a start without anything else asks. None: nothing, Vigil connects.
     pub fn at_start(setting: &Setting, installed: &Installed) -> Option<Ask> {
         let (headline, text, wait, action) = match installed {
-            Installed::Nothing => (
-                "Install Vigil?".to_string(),
-                "You then find it in the Start menu. It needs no administrator rights, and you can remove it in Windows' list of apps.",
-                true,
-                "Install",
-            ),
+            Installed::Nothing => ("Install Vigil?".to_string(), words::INSTALLS, true, "Install"),
             Installed::Older(v) => (
                 format!("Replace Vigil {v}?"),
                 "This Vigil is newer than the installed one. Settings, records and history stay as they are.",
-                install::starts_with_windows(&setting.places),
+                install::starts_itself(&setting.places),
                 "Replace",
             ),
             Installed::This | Installed::Same | Installed::Other(_) => return None,
@@ -128,7 +122,7 @@ impl Ask {
     pub fn removing(setting: &Setting) -> Ask {
         let page = Page {
             headline: "Remove Vigil?".to_string(),
-            text: "The program goes, with its place in the Start menu and its start with Windows.".to_string(),
+            text: words::REMOVES.to_string(),
             boxes: vec![Check {
                 label: "Delete settings, records and history too",
                 note: "They cannot be brought back.",
@@ -226,14 +220,11 @@ impl Ask {
                 Kind::Game => Err("Nothing to do.".to_string()),
                 Kind::Remove | Kind::Told => {
                     if !background::stop(&s.waiting) {
-                        return Err("The Vigil beside the clock does not end. Quit it there and try again.".to_string());
+                        return Err(words::DOES_NOT_END.to_string());
                     }
                     Ok(Done::Removed(install::uninstall(&s.places, &s.exe, on[0])))
                 }
                 Kind::Install => {
-                    // Settings beside this file, from before Vigil had a folder for them: the installed copy does not look here.
-                    let beside = s.exe.parent().map(|p| p.join("vigil")).unwrap_or_default();
-                    paths::migrate_legacy_data(&beside, &s.places.data);
                     install::install(&s.places, &s.exe, &s.version, on[0])?;
                     end_the_old_one(&s);
                     if s.source.is_some() {
@@ -295,9 +286,7 @@ impl Ask {
 /// The new one starts when the window closes. Only after the new program is in its place: a failure before that leaves everything running.
 fn end_the_old_one(s: &Setting) {
     if !background::stop(&s.waiting) {
-        logfile::launcher(
-            "the waiting Vigil of the old version did not end; it is replaced with the next start of Windows",
-        );
+        logfile::launcher(words::REPLACED_LATER);
     }
 }
 
@@ -343,12 +332,7 @@ fn removed(data: &Path, kept: bool, left: &[PathBuf]) -> Page {
 /// Every page, for the instruments that look at them (`vigil-launcher-harness --render`).
 pub fn samples() -> Vec<(&'static str, Page)> {
     let user = PathBuf::from(r"C:\Users\A player with a name\AppData\Local");
-    let places = Places {
-        program: user.join(r"Programs\Vigil"),
-        start_menu: user.join("Start Menu"),
-        registry: install::Registry::Memory(Default::default()),
-        data: user.join("Vigil"),
-    };
+    let places = Places::in_folder(&user);
     let source = Some(Source { releases: String::new(), key: Some([0; 64]) });
     let setting =
         Setting { places, exe: user.join("Vigil.exe"), version: "1.0".into(), waiting: String::new(), source };
@@ -382,22 +366,22 @@ pub fn samples() -> Vec<(&'static str, Page)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::install::Registry;
     use std::time::Duration;
 
     fn setting(name: &str) -> (PathBuf, Setting) {
         let root = std::env::temp_dir().join(format!("vigil-ask-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
+        let places = Places::in_folder(&root);
+        // Before 2.0 the settings were beside the program; that Vigil was only for Windows.
+        let settings = if cfg!(windows) { root.join("downloads/vigil") } else { places.data.clone() };
+        std::fs::create_dir_all(&settings).unwrap();
+        std::fs::write(settings.join("config.json"), b"{\"old\": 1}").unwrap();
+        #[cfg(windows)]
         let exe = root.join("downloads/Vigil.exe");
-        std::fs::create_dir_all(root.join("downloads/vigil")).unwrap();
+        #[cfg(windows)]
         std::fs::write(&exe, b"a Vigil").unwrap();
-        std::fs::write(root.join("downloads/vigil/config.json"), b"{\"old\": 1}").unwrap();
-        let places = Places {
-            program: root.join("Programs/Vigil"),
-            start_menu: root.join("Start Menu"),
-            registry: Registry::Memory(Default::default()),
-            data: root.join("Vigil"),
-        };
+        #[cfg(unix)]
+        let exe = install::program_for_tests(&root.join("downloads"), b"a Vigil", "1.0-dev.40");
         let waiting = format!("Vigil-Background-ask-test-{}-{name}", std::process::id());
         (root, Setting { places, exe, version: "1.0-dev.40".into(), waiting, source: None })
     }
@@ -500,7 +484,7 @@ mod tests {
         ask.clicked(BOX);
         assert_eq!(finish(&mut ask), Next::Start(s.places.exe()));
         assert_eq!(std::fs::read(s.places.exe()).unwrap(), b"a Vigil");
-        assert!(install::starts_with_windows(&s.places));
+        assert!(install::starts_itself(&s.places));
         assert_eq!(std::fs::read(s.places.data.join("config.json")).unwrap(), b"{\"old\": 1}", "carried over");
 
         let mut ask = Ask::removing(&s);
@@ -508,7 +492,7 @@ mod tests {
         assert_eq!(finish(&mut ask), Next::Stay);
         assert_eq!(ask.page.headline, "Vigil is removed");
         assert!(ask.page.text.contains(&s.places.data.display().to_string()));
-        assert!(!s.places.program.exists() && !install::starts_with_windows(&s.places));
+        assert!(!s.places.program.exists() && !install::starts_itself(&s.places));
         assert_eq!(ask.clicked(BUTTON_CLOSE), Next::Close);
 
         let mut ask = Ask::removing(&s);
@@ -522,11 +506,12 @@ mod tests {
     #[test]
     fn a_failure_is_said_and_can_be_tried_again() {
         let (root, s) = setting("failure");
-        std::fs::write(root.join("Programs"), b"a file where the folder goes").unwrap();
+        let folder = s.places.program.parent().unwrap();
+        std::fs::write(folder, b"a file where the folder goes").unwrap();
         let mut ask = Ask::at_start(&s, &Installed::Nothing).unwrap();
         assert_eq!(finish(&mut ask), Next::Stay);
         assert!(ask.page.problem.starts_with("Vigil could not write to"), "{}", ask.page.problem);
-        std::fs::remove_file(root.join("Programs")).unwrap();
+        std::fs::remove_file(folder).unwrap();
         assert_eq!(finish(&mut ask), Next::Start(s.places.exe()));
         assert_eq!(ask.page.problem, "");
         std::fs::remove_dir_all(root).unwrap();

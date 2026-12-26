@@ -46,12 +46,16 @@ clean, the checks are switched on; if not and it cannot be corrected, modern Hyp
 * Until then such settings say what they need: the number denicker and its Bordic key work only on Hypixel (its nicks, its Bed Wars messages, its lifetime
   counters), in every version of Minecraft. (Done.)
 * "Run outside Hypixel" goes away: Vigil runs everywhere.
-* Which servers get a profile next is decided by what is played.
+* **Next to Hypixel** (settled on 2026-12-26): **SMP** and **PvP**, two general ones to which everybody can add the addresses of their servers, and
+  **PvP Club** (mcpvp.club). Everybody can also make profiles of their own: a name, SMP or PvP, how one fights there, and the addresses. **Since 1.0-dev.64**, under
+  Settings → General → Your servers. Status names the profile that is used.
+* An SMP has no lobbies and no matches, so its profile looks for neither: the checks run from the moment one joins until one leaves. On a server for PvP they
+  begin with the first hit between two players, as with "Run outside Hypixel".
 
 **Settled:** some servers have lobbies full of people and NPCs without any match. What must not be analyzed there has to be recognized without knowing
 the server, and a fight does that: nobody can hit anybody in a lobby. In newer versions, with "Run outside Hypixel" on, the checks begin with the first hit between two
 players and end with the change of the world or the server. A server's own figures, mobs and falls do not count, and neither does what the sidebar says, unless it names a
-match by itself. (Since 1.0-dev.54; 1.8.9 stays as it was.)
+match by itself. (Since 1.0-dev.54. In 1.8.9 only on servers that have a profile, since 1.0-dev.64.)
 
 ## 3. Better evidence for the checks there are
 
@@ -85,11 +89,13 @@ how evenly it happens.
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
 | Shields | Shield Drain (**since 1.0-dev.55**, part of AutoMace, in beta) | the axe and the mace follow each other within a tick or two, and the item from before is back at once | Medium |
 | | ShieldBreaker (**since 1.0-dev.55**, in beta) | the axe is in the hand for one to three ticks when it takes a shield down, every time | Medium: a hand manages it now and then, not in a row |
-| | AutoShield | the shield is up right before each hit, and only then | Medium |
-| Elytra | Elytra swap | chestplate and elytra changed in one tick, again and again | Medium |
-| Aim | TriggerBot | each hit falls the same short time after the opponent is under the crosshair | **High**: turns arrive coarse and late. Evidence only |
-| | AimAssist | turns that follow the opponent too smoothly | **High**. Evidence only |
-| Spear | Lunge Swap (**since 1.0-dev.55**, counted by AutoMace, in beta) | the spear is in the hand for one to three ticks, every time; a hand needs nine to eighteen | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
+| | AutoBlock with a shield (**since 1.0-dev.66**, part of AutoBlock) | hits with an axe, a mace or a spear while the shield is up. With a sword it was seen before. What somebody drops swings the arm too, and is left out | Low: the game does not let anybody do it |
+| | AutoShield (**waits for recordings**) | the shield is up right before each hit, and only then. A hit on a shield hurts nobody, so it has to be known some other way | Medium |
+| Elytra | Elytra swap (**waits for recordings**: there is none yet in which somebody changes them) | the item is in the hand for the same single tick at every change. The change itself takes one tick for everybody, with a click of the right button | Medium |
+| Aim | TriggerBot (**since 1.0-dev.63**, in beta) | the pause between two hits is the same to the tick, every time (Vape v4: 46 of 46; players: at most 5 of 12). How soon it hits after the opponent is under the crosshair cannot be told from a hand | Medium: only blatant settings show it |
+| | AimAssist (**measured on 2026-12-26, left out**) | turns that follow the opponent too smoothly. A good hand follows as closely, and others see a player turn only every second tick | **High** |
+| Pearl | AutoPearlCatch (**since 1.0-dev.63**, in beta) | the pearl, or the wind charge that catches it, is in the hand for a single tick, every time (Vape v4's PearlCatch: at 51 of 51; by hand 3 ticks or more) | Medium: a legitimate technique, but no hand is that fast in a row |
+| Spear | LungeSwap (**since 1.0-dev.55** in AutoMace, a check of its own since 1.0-dev.63, in beta) | the spear is in the hand for equally long, to the tick, every time | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
 
 How it is built: 1.8.9 keeps the checks it has. Since 1.0-dev.55 FakeLag, Nuker and SafeWalk stand behind them, and some of the old ones have one indicator more.
 From 1.21.11 on the engine has the new ones behind them, each in beta. AutoTotem watches the other
@@ -125,7 +131,7 @@ Order: who hit whom (part 3), then the rows with low risk, then the rest. Every 
 | AutoBlock, the block raised just in time (**since 1.0-dev.55**, part of AutoBlock) | the sword goes up right before the hit arrives, and down after it, every time. Since 1.0-dev.56 also: it is up for exactly as long, block after block | Medium |
 | SafeWalk (**since 1.0-dev.55**) | walks to the very edge and stops there without sneaking, again and again | Medium |
 | Backtrack (**since 1.0-dev.55**, part of FakeLag) | hits on where the opponent was, more often than the connection explains | **High**: below a quarter of a second it looks like any other connection, and stays unnoticed |
-| AimAssist | as above | **High**. Evidence only |
+| AimAssist | as above, left out | **High** |
 
 ### What stays unnoticed on purpose
 
@@ -154,6 +160,5 @@ positions", and the folder's path under "Location", which runs over the edge of 
 
 ## To decide when it begins
 
-1. Which servers besides Hypixel come first?
-2. Attribute swapping and Stun Slams by hand are allowed on some servers. Does a profile say what its server allows?
-3. Do Records and history stay one list for all servers, or one for each?
+1. Attribute swapping and Stun Slams by hand are allowed on some servers. Does a profile say what its server allows?
+2. Do Records and history stay one list for all servers, or one for each?

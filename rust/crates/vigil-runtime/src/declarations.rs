@@ -14,7 +14,7 @@ use vigil_detection::rules::Game;
 use vigil_formats::config::{ParamType, Schema};
 use vigil_formats::json::format_g;
 
-const VK_RSHIFT: i32 = 0xA1;
+pub const VK_RSHIFT: i32 = 0xA1;
 
 pub(crate) fn range(min: f64, max: f64, step: f64, decimals: i32, unit: &'static str) -> SettingRange {
     SettingRange { min, max, step, decimals, unit }
@@ -337,8 +337,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.menuKey",
         "Open Vigil",
         VK_RSHIFT,
-        "Opens Vigil while no other screen is open. Pressing it while a detection notification is visible opens that \
-         player. You can also type /vigil in chat.",
+        "Opens Vigil in a world and over the title screen, pause menu, settings and server list, or a notification's player. \
+         /vigil in chat works too.",
     );
     grp(s, i, "Keybinds", false);
     let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");
@@ -415,6 +415,43 @@ pub fn register_trial_setting(s: &mut Settings) {
          evidence. On: they alert and highlight as well; expect more false alarms.",
     );
     grp(s, i, "Alerts", false);
+}
+
+/// The addresses of the user's own servers (`game/servers.rs`).
+pub const SMPS: &str = "servers.smp";
+pub const PVP_SERVERS: &str = "servers.pvp";
+/// The profiles that the user made, as `vigil_formats::servers` writes them.
+pub const OWN_SERVERS: &str = "servers.own";
+
+/// The mod's own: `start::waits_for_key` reads it before anything else of Vigil runs.
+pub const WAITS: &str = "mod.waitsForKey";
+
+/// Only for the Vigil mod, which starts with the game. (Vigil.exe asks before it connects.)
+pub fn register_mod_settings(s: &mut Settings) {
+    let i = s.add_bool(
+        WAITS,
+        "Wait for the key that opens Vigil",
+        false,
+        "Vigil leaves the game untouched until you press that key, for when other programs have to be in the game first. If your list of mods \
+         has a button for Vigil, that starts it too. This counts from the next start of the game.",
+    );
+    grp(s, i, "Start", false);
+    let i = s.add_bool(
+        "mod.looksForUpdates",
+        "Tell me about new versions",
+        true,
+        "Every few hours of play, asks GitHub for the newest version of Vigil. Settings \u{203a} About gets it for you. Nothing about you is \
+         sent, and nothing is installed until you say so.",
+    );
+    grp(s, i, "Online", false);
+    let i = s.add_bool(
+        "mod.updatesItself",
+        "Update by itself",
+        false,
+        "Gets a new version as soon as Vigil hears of it, outside matches. It starts with your next game, if it is signed by Vigil's owner; if it does \
+         not work there, the version in the mod's own file starts again.",
+    );
+    grp(s, i, "Online", false);
 }
 
 /// Only in a version whose servers fight in either way; in 1.8.9 there is one.
@@ -527,6 +564,32 @@ pub fn register_runtime_settings(s: &mut Settings) {
     let m = s.meta(i);
     m.warning = "Other servers use different scoreboards and mechanics; contexts may be misread.".into();
     m.warn_when = Some(Warn::new(|reg, i| reg.get(i).b()));
+    if crate::replay::has_settings_of(6) {
+        const TYPED: &str = "Several addresses with commas between them; example.net also stands for play.example.net.";
+        let i = s.add_text(
+            SMPS,
+            "SMP servers",
+            b"",
+            &format!(
+                "Vigil observes here too, from the moment you join: an SMP has no lobbies and no matches. {TYPED}"
+            ),
+        );
+        grp(s, i, "Your servers", false);
+        let i = s.add_text(
+            PVP_SERVERS,
+            "PvP servers",
+            b"",
+            &format!("Vigil observes here too. The checks begin with the first hit between two players. {TYPED}"),
+        );
+        grp(s, i, "Your servers", false);
+        let i = s.add_text(
+            OWN_SERVERS,
+            "Your server profiles",
+            b"",
+            "Servers with a name of their own: whether it is an SMP or a server for PvP, how people fight there, and its addresses.",
+        );
+        grp(s, i, "Your servers", false);
+    }
     if crate::replay::has_settings_of(3) {
         let i = s.add_bool(
             "general.compatibility",
@@ -620,7 +683,7 @@ mod tests {
         // The runtime's own come after (Runtime::initialize's order) and are idempotent.
         let before = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 13);
+        assert_eq!(s.all().len(), before + 16);
         let any = s.index("general.anyServer").unwrap();
         assert!(!s.warning_active(any));
         s.set(any, 1.0);

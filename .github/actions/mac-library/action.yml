@@ -22,7 +22,7 @@ runs:
       shell: bash -e {0}
       run: |
         # shellcheck disable=SC2086
-        cargo test --release --no-fail-fast $CRATES --lib --test '*'
+        python3 ../tools/ci/tells.py cargo test --release --no-fail-fast $CRATES --lib --test '*'
     - name: The library for both processors, with this build's version
       working-directory: rust
       env:
@@ -31,7 +31,7 @@ runs:
       run: |
         VIGIL_BUILD_ID="${GITHUB_SHA:0:10}.$(date -u +%Y%m%d%H%M%S)"
         export VIGIL_BUILD_ID
-        for target in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release -p vigil-dll -p vigil-attach --target "$target"; done
+        for target in aarch64-apple-darwin x86_64-apple-darwin; do python3 ../tools/ci/tells.py cargo build --release -p vigil-dll -p vigil-launcher --lib --bin vigil-inject --target "$target"; done
         mkdir -p "$GITHUB_WORKSPACE/library/symbols"
         cd "$GITHUB_WORKSPACE/library"
         lipo -create -output symbols/libvigil.dylib "$GITHUB_WORKSPACE"/rust/target/{aarch64,x86_64}-apple-darwin/release/libvigil_dll.dylib
@@ -55,20 +55,28 @@ runs:
         codesign --force --sign - library/vigil-inject
         codesign --verify --strict library/vigil-inject
         library/vigil-inject --version
+    # (Only with the library for macOS: the mod's file for all systems needs Windows' build, which comes later.)
+    - name: The application and its disk image
+      shell: bash -e {0}
+      run: |
+        python3 tools/make_mod.py --dylib library/libvigil.dylib --out "$RUNNER_TEMP/Vigil-Mod.jar"
+        python3 tools/make_mac_app.py --inject library/vigil-inject --mod "$RUNNER_TEMP/Vigil-Mod.jar" --out "library/Vigil-Inject-$VERSION-macos.dmg"
+      env:
+        VERSION: ${{ inputs.version }}
     - name: A Java that starts it
       shell: bash -e {0}
       run: python3 tools/ci/mod_checks.py loads --dylib library/libvigil.dylib --inject library/vigil-inject --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
     - name: The frozen recordings of 1.8.9 replay without a difference
       shell: bash -e {0}
       run: |
-        (cd rust && cargo build --release -p vigil-runtime --bin vigil-runtime-harness)
-        python3 tools/ci/runtime_parity.py replay --harness rust/target/release/vigil-runtime-harness --work "$RUNNER_TEMP/reference"
+        (cd rust && python3 ../tools/ci/tells.py cargo build --release -p vigil-runtime --bin vigil-runtime-harness)
+        python3 tools/ci/tells.py python3 tools/ci/runtime_parity.py replay --harness rust/target/release/vigil-runtime-harness --work "$RUNNER_TEMP/reference"
     - uses: actions/upload-artifact@v7
       with:
         name: vigil-mac
         path: |
           library/libvigil.dylib
-          library/vigil-inject
+          library/Vigil-Inject-*-macos.dmg
         if-no-files-found: error
         retention-days: 14
     - uses: actions/upload-artifact@v7

@@ -1,4 +1,4 @@
-# Release — publishes the Vigil injection (Vigil-<version>.exe; Vigil-Inject-<version>-linux and -macos.zip) and
+# Release — publishes the Vigil injection (Vigil-<version>.exe; Vigil-Inject-<version>-linux and -macos.dmg) and
 # the Vigil mod (Vigil-Mod-<version>.jar) with one version number, only after the Validate workflow succeeded in this same run, and only from the exact
 # artifacts Validate built and checked.
 #
@@ -78,7 +78,7 @@ jobs:
       ASSET: ${{ needs.validate.outputs.asset }}
       MOD: ${{ needs.validate.outputs.mod_asset }}
       FOR_LINUX: Vigil-Inject-${{ needs.validate.outputs.version }}-linux
-      FOR_MACOS: Vigil-Inject-${{ needs.validate.outputs.version }}-macos.zip
+      FOR_MACOS: Vigil-Inject-${{ needs.validate.outputs.version }}-macos.dmg
     steps:
       - uses: actions/checkout@v7
 
@@ -131,7 +131,7 @@ jobs:
           } finally {
             $jar.Dispose()
           }
-          # Both carry the mod's file as it is published: the program for Linux inside, the one for macOS beside it.
+          # The program for Linux carries the mod's file as it is published; the disk image for macOS was made and tried on a Mac.
           Copy-Item "./validated-inject/$env:FOR_LINUX" $env:FOR_LINUX
           Copy-Item "./validated-inject/$env:FOR_MACOS" $env:FOR_MACOS
           python tools/ci/mod_checks.py carried --mod $env:MOD --linux $env:FOR_LINUX --macos $env:FOR_MACOS
@@ -151,6 +151,8 @@ jobs:
           UPDATE_KEY: ${{ secrets.VIGIL_UPDATE_KEY }}
         run: |
           if (-not $env:UPDATE_KEY) {
+            # A Vigil that knows a key hears only of signed versions: without the signature nobody would be told of this one.
+            if (Select-String -Quiet -Path rust/crates/vigil-launcher/src/update.rs -Pattern 'pub const KEY: &str = "[0-9a-f]{128}";') { Write-Host "::error::Vigil.exe expects a signed offer, but there is no secret VIGIL_UPDATE_KEY (in the environment release, among its secrets, not its variables)."; exit 1 }
             "### No Vigil.update: the environment has no key. Installed copies do not hear of this version." >> $env:GITHUB_STEP_SUMMARY
             exit 0
           }
@@ -158,6 +160,8 @@ jobs:
           try {
             [IO.File]::WriteAllText($key, $env:UPDATE_KEY.Trim() + "`n")
             python tools/ci/sign_update.py sign --exe $env:ASSET --version $env:VERSION --key $key --out Vigil.update
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed." }
+            python tools/ci/sign_update.py sign --mod $env:MOD --version $env:VERSION --key $key --out Vigil-Mod.update
             if ($LASTEXITCODE -ne 0) { throw "Signing failed." }
           } finally {
             Remove-Item $key -ErrorAction SilentlyContinue
@@ -168,7 +172,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @($env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS, 'SHA256SUMS', 'Vigil.update') | Where-Object { Test-Path $_ }
+          $files = @($env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS, 'SHA256SUMS', 'Vigil.update', 'Vigil-Mod.update') | Where-Object { Test-Path $_ }
           gh release create `
             "${env:VERSION}" `
             @files `
@@ -183,7 +187,7 @@ jobs:
         run: |
           $rel = gh release view $env:VERSION --json assets | ConvertFrom-Json
           $names = $rel.assets | ForEach-Object { $_.name }
-          $wanted = @($env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS, 'SHA256SUMS') + @('Vigil.update' | Where-Object { Test-Path $_ })
+          $wanted = @($env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS, 'SHA256SUMS') + @('Vigil.update', 'Vigil-Mod.update' | Where-Object { Test-Path $_ })
           foreach ($want in $wanted) {
             if ($names -notcontains $want) { throw "Release is missing $want (has: $($names -join ', '))." }
           }

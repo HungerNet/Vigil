@@ -11,6 +11,8 @@ loads   a Java program starts the mod as a loader does, with a private data fold
           again    a damaged file is repaired, an older version's is removed, what is not Vigil's stays
           two      two games at once, then a third with another version: every one loads its own
           broken   a library that cannot be loaded is one line in the log, and the program goes on
+          fetched  a newer version that Vigil has fetched: used only when the owner has signed it and it is newer, twice without a sign of life,
+                   and whatever is wrong with it, the mod's own library is loaded
           alone    Vigil itself without a Minecraft: it waits for the game's thread; when there is one, but no game, it gives
                    up after 45 s and says so in its log and in its claim. It opens no
                    window, and the program goes on
@@ -38,11 +40,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import make_mod  # noqa: E402
+import sign_update  # noqa: E402
 
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 FILE = "Vigil-mod.dll" if WINDOWS else "libVigil-mod.dylib" if MAC else "libVigil-mod.so"
-FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "pack.mcmeta", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png",
-         *(f"vigil/mod/{c}.class" for c in ("Agent", "Fabric", "Forge", "Library", "NeoForge"))}
+FILES = {"META-INF/MANIFEST.MF", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json", "mcmod.info", "pack.mcmeta", "LICENSE", "ADDITIONAL_PERMISSION.md", "vigil/icon.png", "vigil/version",
+         *(f"vigil/mod/{c}.class" for c in ("Agent", "Config", "Fabric", "Forge", "Library", "ModMenu", "NeoForge", "NewForge", "Newer"))}
 wrong: list[str] = []
 
 
@@ -50,11 +53,69 @@ def check(ok: bool, what: str) -> None:
     print(("  ok    " if ok else "  WRONG ") + what, flush=True)
     if not ok:
         wrong.append(what)
+        if "GITHUB_ACTIONS" in os.environ:
+            print(f"::error::{what}", flush=True)
 
 
 def make(library: bytes, out: Path) -> Path:
     """The mod with `library` as the one for this system."""
     return make_with({make_mod.WINDOWS if WINDOWS else make_mod.MAC if MAC else make_mod.LINUX: library}, out)
+
+
+def fetched(java: str, library: bytes, newer: bytes, work: Path) -> None:
+    """The newer version in Vigil's folder. The key is the test's: a copy of the mod's class has it in the real one's place."""
+    ours, others = work / "ours.pem", work / "others.pem"
+    for key in (ours, others):
+        sign_update.new_key(key)
+    real, test, own = sign_update.mods_key().encode(), sign_update.public_key(ours).encode(), make_mod.vigils_version()
+    name = make_mod.WINDOWS if WINDOWS else make_mod.MAC if MAC else make_mod.LINUX
+
+    def mod(content: bytes, version: str, out: Path) -> Path:
+        files = make_mod.entries({name: content}, version, make_mod.minecrafts())
+        files["vigil/mod/Newer.class"] = files["vigil/mod/Newer.class"].replace(real, test)
+        make_mod.write(files, out)
+        return out
+
+    jar = mod(library, own, work / "fetched.jar")
+    check(test in zipfile.ZipFile(jar).read("vigil/mod/Newer.class"), "fetched: the test has its own key")
+    good = mod(newer, "99.0", work / "99.jar").read_bytes()
+    wrong_one = mod(b"MZ, and nothing more", "99.0", work / "99-broken.jar").read_bytes()
+
+    def case(what: str, file: bytes, version: str = "99.0", *, key: Path = ours, classes: int = 1, damage: bool = False, starts: int = 1,
+             uses_it: bool = False, tries: str | None = None, lines: int = 1) -> tuple[Path, Program]:
+        data = work / "fetched" / what.replace(" ", "-")
+        folder = data / "mod" / "next"
+        folder.mkdir(parents=True)
+        line = sign_update.offer_line(file, version, ['"version": "1.0"'], classes)
+        (folder / "Vigil-Mod.update").write_bytes(sign_update.signed(line, key))
+        (folder / "Vigil-Mod.jar").write_bytes(file[:-1] + b"!" if damage else file)
+        for _ in range(starts - 1):
+            Program(java, jar, data).end()
+        p = Program(java, jar, data)
+        wanted = place(data, newer if uses_it else library)
+        check(p.started and is_loaded(p, wanted), f"fetched: {what}: {'it' if uses_it else 'the own library'} is loaded ({p.said()})")
+        check(len(p.said()) == lines, f"fetched: {what}: {lines} lines in the log")
+        now = (folder / "tries").read_text(encoding="utf-8") if (folder / "tries").is_file() else None
+        check(now == tries, f"fetched: {what}: {now}")
+        check(p.end(), f"fetched: {what}: the program ends as it should")
+        return folder, p
+
+    folder, _ = case("a newer version", good, uses_it=True, tries="99.0 1")
+    check((folder.parent / "loader").read_text(encoding="utf-8") == f"{sign_update.mods_classes()} {own}", "fetched: Vigil can read what loads it")
+    (folder / "tries").unlink()  # (Vigil has drawn.)
+    p = Program(java, jar, folder.parents[1])
+    check(is_loaded(p, place(folder.parents[1], newer)) and p.end(), "fetched: it is used from then on")
+    case("the second try", good, starts=2, uses_it=True, tries="99.0 2")
+    case("it never drew", good, starts=3, tries="99.0 2", lines=0)
+    for what, options in (("signed by another", {"key": others, "tries": "? 9"}), ("another file", {"damage": True, "tries": "99.0 9"})):
+        folder, _ = case(what, good, **options)
+        check(not (folder / "Vigil-Mod.jar").exists(), f"fetched: {what}: its file is gone")
+    folder, _ = case("an older version", good, "0.9", lines=0)
+    check(not any(folder.iterdir()), "fetched: an older version: everything of it is gone")
+    case("the same version", good, own, lines=0)
+    case("it needs other classes", good, classes=sign_update.mods_classes() + 1, lines=0)
+    case("Vigil's own offer", good, classes=0, tries="99.0 9")
+    case("it cannot be loaded", wrong_one, tries="99.0 1", lines=2)
 
 
 def make_with(libraries: dict[str, bytes], out: Path) -> Path:
@@ -88,6 +149,8 @@ def file(libraries: dict[str, bytes], work: Path) -> None:
             check([(m["modId"], m["version"]) for m in about["mods"]] == [("vigil", version)], f"{loader}: Vigil {version}")
             needs = {d["modId"]: d["versionRange"] for d in about["dependencies"]["vigil"]}
             check(needs == {"minecraft": ",".join(f"[{v}]" for v in modern)}, f"{loader}: Minecraft {needs.get('minecraft')}")
+        check(sign_update.mods_key() == sign_update.accepted_key(), "the mod and Vigil.exe accept the same key")
+        check(sign_update.accepted_key().encode() in classes["vigil.mod.Newer"], "and so does the class")
         check(b"Lnet/neoforged/fml/common/Mod;" in classes["vigil.mod.NeoForge"], "NeoForge: a class has its mark")
         forge = json.loads(jar.read("mcmod.info"))
         check([(m["modid"], m["version"], m["mcversion"]) for m in forge] == [("vigil", version, "1.8.9")], f"Forge 1.8.9: Vigil {version}")
@@ -232,6 +295,7 @@ def with_a_harmless_library(java: str, work: Path, inject: Path | None, containe
         by_program(java, make(b"no library", work / "wrong.jar"), inject, work, works=False)
         finds_games(java, jar, inject, work, container)
 
+    fetched(java, library, newer, work)
     p = Program(java, make(b"MZ, and nothing more", work / "broken.jar"), work / "broken")
     check(p.started and len(p.said()) == 1 and "could not be loaded" in p.said()[0], f"broken: {p.said()}")
     check(p.end(), "broken: the program goes on")
@@ -247,12 +311,13 @@ def by_java(java: str, jar: Path, work: Path) -> None:
         source.parent.mkdir(parents=True)
         # (Then a mod loader starts the mod as well.)
         source.write_text(f"package {package}; public class {simple} {{ public static void main(String[] a) throws Exception {{"
-                          ' Class.forName("vigil.mod.NeoForge").getConstructor().newInstance(); System.out.println("ended"); } }', encoding="utf-8")
+                          ' java.lang.reflect.Method load = Class.forName("vigil.mod.Library").getDeclaredMethod("load"); load.setAccessible(true);'
+                          ' load.invoke(null); System.out.println("ended"); } }', encoding="utf-8")
         subprocess.run([str(Path(java).with_name("javac" + Path(java).suffix)), "-d", str(out), str(source)], check=True)
         data = work / f"by-java-{simple}"
         p = subprocess.run([java, "-Xmx128m", f"-javaagent:{jar}", "-cp", str(out), main, "--accessToken", "0"], capture_output=True, text=True,
                            env={**os.environ, "VIGIL_DATA_DIR": str(data)}, timeout=60)
-        found = sorted(x.name for x in data.rglob("*") if x.is_file()) if data.is_dir() else []
+        found = sorted(x.name for x in data.rglob("*") if x.is_file() and x.name != "loader") if data.is_dir() else []
         check(p.returncode == 0 and p.stdout.split() == ["ended"], f"by Java: {simple} runs to its end ({(p.stdout + p.stderr).strip()[-200:]})")
         wanted = name if simple == "Main" else FILE
         check(found == [wanted], f"by Java: {simple} has {found}, once")
@@ -388,17 +453,16 @@ def loads(dll: Path, work: Path, java: str, inject: Path | None, container: bool
 
 
 def carried(mod: Path, linux: Path, macos: Path) -> None:
-    """Vigil Inject for Linux has the mod's file inside; the one for macOS lies beside it in the .zip."""
+    """Vigil Inject for Linux has the mod's file inside. For macOS there is a disk image; what is in it, only a Mac can see (tests/inject/on_mac.py)."""
     jar, program = mod.read_bytes(), linux.read_bytes()
     check(program[:5] == b"\x7fELF\x02" and program[18:20] == b"\x3e\x00", f"{linux.name} is a program for Linux x64")
     check(program.count(jar) == 1, f"it carries {mod.name}")
-    with zipfile.ZipFile(macos) as z:
-        inside = {i.filename: i for i in z.infolist()}
-        check(z.testzip() is None and sorted(inside) == sorted([mod.name, "vigil-inject"]), f"{macos.name} has {', '.join(sorted(inside))}")
-        check(z.read(mod.name) == jar, "the mod's file is the same there")
-        # (cafebabe: one program for both processors.)
-        check(z.read("vigil-inject")[:8] == bytes.fromhex("cafebabe00000002"), "its program is for both kinds of Mac")
-        check(inside["vigil-inject"].external_attr >> 16 & 0o111 == 0o111, "and may be started")
+    image = macos.read_bytes()
+    # (Its end describes it: where the data is and how long it is, and where the list of its parts is.)
+    end = image[-512:]
+    data, long, parts, much = (int.from_bytes(end[at : at + 8], "big") for at in (24, 32, 216, 224))
+    check(end[:4] == b"koly" and macos.suffix == ".dmg", f"{macos.name} is a disk image")
+    check(data + long <= len(image) - 512 and image[parts : parts + much].lstrip().startswith(b"<?xml") and len(image) > 2_000_000, "and is whole")
 
 
 def find_java(given: str | None) -> str | None:

@@ -9,6 +9,7 @@
 //!   vigil-app-preview … --core V            with modern OpenGL of version V (32 for 3.2), in a context that has only that
 //!   vigil-app-preview --shot out.png [--page P] [--theme 0..8] [--size WxH] [--script file] [--trace probe] …
 //!   vigil-app-preview … --game G            as in that game, and not as a preview: "inject lunar none 1.8.9", "mod vanilla fabric 26.4.1"
+//!   vigil-app-preview … --newer V[=fetch|fetching|failed|ready]   with a newer version of Vigil, as the mod tells of it
 //!   vigil-app-preview … --rules R           with the checks and the combat of a version as it is played: "26.4.1 modern", "1.21.11 1.8",
 //!                                           "1.8.9 1.8" (without it: the checks that the C++ engine had)
 //!   vigil-app-preview --declarations out.txt
@@ -27,7 +28,8 @@ use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
 use vigil_runtime::declarations::{
-    dump, register_engine_settings, register_interface_settings, register_runtime_settings, register_trial_setting,
+    dump, register_engine_settings, register_interface_settings, register_mod_settings, register_runtime_settings,
+    register_trial_setting,
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
@@ -770,6 +772,8 @@ struct Options {
     fail_place: u32,
     unavailable: bool,
     game: String,
+    /// A version that the pages are to believe is out.
+    newer: String,
     rules: String,
     fixed_clock: bool,
     data: String,
@@ -853,6 +857,7 @@ fn parse_options() -> Result<Options, u8> {
             }
             "--unavailable" => o.unavailable = true,
             "--game" => o.game = next(),
+            "--newer" => o.newer = next(),
             "--rules" => o.rules = next(),
             "--fixed-clock" => o.fixed_clock = true,
             "--data" => o.data = next(),
@@ -1084,6 +1089,21 @@ pub fn main() -> ExitCode {
         }
     }
     register_interface_settings(&mut p.settings);
+    if place_of(&o.game).by_mod {
+        register_mod_settings(&mut p.settings);
+    }
+    if !o.newer.is_empty() {
+        use vigil_app::new_version::How;
+        let (version, how) = o.newer.split_once('=').unwrap_or((&o.newer, ""));
+        let how = match how {
+            "fetch" => How::Fetch,
+            "fetching" => How::Fetching,
+            "failed" => How::Failed("GitHub answers 503".into()),
+            "ready" => How::Ready,
+            _ => How::ByHand,
+        };
+        vigil_app::new_version::set(version, how);
+    }
     if !o.declarations.is_empty() {
         return ExitCode::from(u8::from(std::fs::write(&o.declarations, dump(&p.settings)).is_err()));
     }

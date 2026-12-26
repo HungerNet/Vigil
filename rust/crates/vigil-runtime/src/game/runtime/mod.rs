@@ -32,14 +32,15 @@ use super::modern::highlight::Highlight;
 use super::modern::input::{self, Keyboard};
 use super::modern::picture::Picture;
 use super::players::Players;
+use super::servers::Servers;
 use super::throws::Throws;
 use super::utilities_runtime::UtilitiesRuntime;
 use super::world_render::{is_render_global_hook_installed, try_install_render_global_hook};
 use crate::combat_rules::{self, CombatRules, Wanted};
 use crate::copy_to_send::CopyToSend;
 use crate::declarations::{
-    register_combat_setting, register_engine_settings, register_interface_settings, register_recorder_setting,
-    register_runtime_settings, register_trial_setting,
+    register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
+    register_recorder_setting, register_runtime_settings, register_trial_setting,
 };
 use crate::env::{Env, Platform};
 use crate::game::failure;
@@ -60,6 +61,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use vigil_app::host::InterfaceInfo;
 use vigil_detection::rules::Rules;
+use vigil_formats::servers::Kind;
 use vigil_formats::trace::{GameContext, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 use vigil_services::service::{Config, FetchResult};
@@ -130,6 +132,7 @@ pub struct Core {
     started_ms: f64,
     in_pump: bool,
     server_host: Vec<u8>,
+    servers: Servers,
     hypixel: bool,
     combat: CombatRules,
     pumps_in_window: i32,
@@ -142,6 +145,10 @@ pub struct Core {
     launcher_signaled: bool,
     activation_chat_pending: bool,
     menu_screen: Obj,
+    /// The screen that the menu was opened over, to go back to: a global reference, or null.
+    screen_before: Obj,
+    /// The same for the screen that a mod list was given last, which the game may show or not.
+    before_offered: Obj,
     menu_on_screen: bool,
     open_request: u32,
     menu_visible: bool,
@@ -190,6 +197,39 @@ pub fn with_runtime<R>(f: impl FnOnce(&mut Runtime) -> R) -> Option<R> {
 }
 
 impl Core {
+    fn offer(&mut self, env: &dyn Jni, before: Obj) {
+        if !self.before_offered.is_null() {
+            env.delete_global_ref(self.before_offered);
+        }
+        self.before_offered = if before.is_null() { Obj::NULL } else { env.new_global_ref(before) };
+    }
+
+    /// The menu's screen is this one now, and `before` the one to go back to. Whether Java keeps it.
+    fn keep_menu_screen(&mut self, env: &dyn Jni, screen: Obj, before: Obj) -> bool {
+        let kept = env.new_global_ref(screen);
+        if kept.is_null() || env.exception_check() {
+            jni_failed(env);
+            return false;
+        }
+        if !self.menu_screen.is_null() {
+            env.delete_global_ref(self.menu_screen);
+        }
+        self.menu_screen = kept;
+        self.menu_on_screen = true;
+        self.forget_the_screen_before(env);
+        if !before.is_null() {
+            self.screen_before = env.new_global_ref(before);
+        }
+        true
+    }
+
+    fn forget_the_screen_before(&mut self, env: &dyn Jni) {
+        if !self.screen_before.is_null() {
+            env.delete_global_ref(self.screen_before);
+            self.screen_before = Obj::NULL;
+        }
+    }
+
     fn highlight_settings(&self) -> HighlightSettings {
         HighlightSettings {
             threshold: self.settings.find("highlight.threshold").map_or(0.0, |s| s.f()),
@@ -238,6 +278,7 @@ impl Core {
             started_ms: 0.0,
             in_pump: false,
             server_host: Vec::new(),
+            servers: Servers::default(),
             hypixel: false,
             combat: CombatRules::default(),
             pumps_in_window: 0,
@@ -250,6 +291,8 @@ impl Core {
             launcher_signaled: false,
             activation_chat_pending: false,
             menu_screen: Obj::NULL,
+            screen_before: Obj::NULL,
+            before_offered: Obj::NULL,
             menu_on_screen: false,
             open_request: 0,
             menu_visible: false,
@@ -286,7 +329,10 @@ impl Core {
         if !crate::names::is_modern() {
             return;
         }
-        let wanted = Wanted::of(self.settings.get_number(combat_rules::SETTING, 0.0));
+        let wanted = match (Wanted::of(self.settings.get_number(combat_rules::SETTING, 0.0)), self.servers.combat()) {
+            (Wanted::Automatic, Some(there)) => Wanted::There(there),
+            (wanted, _) => wanted,
+        };
         if self.combat.follow(wanted, self.hypixel, self.sampler.attack_speed(), now) {
             logf(b"runtime", format!("combat rules: {} ({})", self.combat.rules().name(), self.combat.why()));
         }
@@ -300,6 +346,8 @@ impl Core {
             combat: self.combat.rules(),
         });
         crate::compatibility::allow(self.on("general.compatibility") && self.on("ui.onboarded"));
+        crate::new_version::allow(self.on("mod.looksForUpdates") && self.on("ui.onboarded"));
+        crate::new_version::fetch_by_itself(self.on("mod.updatesItself") && !self.host.query_state().in_match);
         if let Some(config) = self.settings_sync.sync(self.host.schema(), &self.settings) {
             self.host.set_config(&config);
             *self.identity_config.lock().unwrap_or_else(PoisonError::into_inner) = self.identity_config();
@@ -411,6 +459,9 @@ impl Runtime {
             register_recorder_setting(&mut c.settings);
         }
         register_interface_settings(&mut c.settings);
+        if crate::names::place().by_mod && crate::replay::has_settings_of(5) {
+            register_mod_settings(&mut c.settings);
+        }
         let s = &mut c.settings;
         s.set_path(&c.data_dir.join("config.json"));
         if !s.load() {
@@ -495,6 +546,9 @@ impl Runtime {
         app!(self, start());
         if !vigil_jni::record::replaying() {
             crate::compatibility::start(&self.core.data_dir);
+            if self.core.settings.find("mod.looksForUpdates").is_some() {
+                crate::new_version::start(&self.core.data_dir);
+            }
         }
         self.initialized = true;
     }
@@ -532,7 +586,10 @@ impl Runtime {
         env.delete_local_ref(mc_class);
         jni_failed(env);
         c.hypixel = is_hypixel_server_active();
-        let allowed = c.hypixel || c.on("general.anyServer");
+        if crate::replay::has_settings_of(6) && c.servers.follow(&c.settings, &c.server_host) {
+            logf(b"runtime", format!("server profile: {}", c.servers.name()));
+        }
+        let allowed = c.hypixel || c.servers.are_wanted() || c.on("general.anyServer");
         if allowed {
             c.context.poll(env, mc, now);
         }
@@ -568,7 +625,9 @@ impl Runtime {
             }
             let (context, detail) = if !allowed {
                 (GameContext::Unknown, &b""[..])
-            } else if c.hypixel || !crate::names::is_modern() {
+            } else if c.servers.kind() == Kind::Smp && !c.hypixel {
+                c.context.of_an_smp()
+            } else if c.hypixel || !c.servers.are_wanted() && !crate::names::is_modern() {
                 c.context.of_this_world()
             } else {
                 c.context.anywhere(&frame, &bodies)
@@ -596,6 +655,13 @@ impl Runtime {
             c.utilities.on_spawns(caller, &spawns, now);
             c.announce_match(env, mc);
             c.record_matches(now);
+            // (Only the mod looks for one. A tape would not know why this is said.)
+            if !vigil_jni::record::active()
+                && let Some((newer, words)) = crate::new_version::to_tell()
+            {
+                let line = format!("\u{a7}fVigil {newer} {words}");
+                print_chat(env, mc, &cat(&[&chat_prefix(), line.as_bytes()]));
+            }
         }
         {
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);

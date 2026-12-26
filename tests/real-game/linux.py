@@ -98,7 +98,7 @@ def picture(window: int, path: Path) -> None:
 def key(window: int, code: int) -> None:
     on_top(window)
     do("xdotool", "keydown", KEYS[code])
-    time.sleep(0.06)
+    time.sleep(0.15)  # As long as a person's. (Vigil asks for its menu's key once a tick, and a tick can be late here.)
     do("xdotool", "keyup", KEYS[code])
     time.sleep(0.1)
 

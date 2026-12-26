@@ -1,7 +1,5 @@
 //! Which game to connect to, for the Vigil that waits beside the clock (docs/plans/INSTALLING.md, I1 and I4).
 
-use crate::sys;
-use std::sync::Mutex;
 use vigil_handshake::score;
 
 /// A visible window: its process, class and title.
@@ -10,28 +8,6 @@ pub struct Window {
     pub pid: u32,
     pub class: Vec<u8>,
     pub title: Vec<u8>,
-}
-
-/// A window's title. Where it does not say that it is Minecraft, a mod may have changed it: then what the game was started as is in its place.
-/// Only a Java program is asked how it was started, once, and nothing but the version is kept: the line also has the player's sign-in.
-pub fn title_of(hwnd: sys::Handle, class: &[u8]) -> Vec<u8> {
-    static ASKED: Mutex<Vec<(sys::Handle, u32, Option<&'static str>)>> = Mutex::new(Vec::new());
-    let title = sys::window_text_a(hwnd);
-    if !score::hides_the_game(class, &title) {
-        return title;
-    }
-    let pid = sys::window_pid(hwnd);
-    let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
-    let known = asked.iter().find(|a| (a.0, a.1) == (hwnd, pid)).map(|a| a.2);
-    let version = known.unwrap_or_else(|| {
-        let version = sys::with_the_start_of_a_java_program(pid, score::version_in_start).flatten();
-        if asked.len() == 64 {
-            asked.remove(0);
-        }
-        asked.push((hwnd, pid, version));
-        version
-    });
-    version.map_or(title, |v| format!("Minecraft {v}").into_bytes())
 }
 
 /// The game's name in its window's title, without what the title says besides: "Minecraft 1.21.11" of "Minecraft* 1.21.11 - Multiplayer".

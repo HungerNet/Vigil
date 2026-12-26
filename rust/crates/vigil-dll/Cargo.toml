@@ -8,10 +8,10 @@ publish.workspace = true
 
 [dependencies]
 vigil-runtime = { path = "../vigil-runtime" }
+vigil-handshake = { path = "../vigil-handshake" }
 
 # What is Windows' own: the hooks, and the agreement with Vigil.exe.
 [target.'cfg(windows)'.dependencies]
-vigil-handshake = { path = "../vigil-handshake" }
 vigil-jni = { path = "../vigil-jni" }
 vigil-platform = { path = "../vigil-platform" }
 

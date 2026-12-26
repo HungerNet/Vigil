@@ -14,7 +14,8 @@ use vigil_ui::widgets::{
 };
 
 use crate::common::{
-    HealthLevel, checks_running, compute_health, health_color, in_beta, page_header, page_purpose, tick_cost_micros,
+    HealthLevel, checks_running, compute_health, game_name, health_color, in_beta, page_header, page_purpose,
+    tick_cost_micros,
 };
 use crate::compatibility;
 use crate::host::{self, CopyState, HostState, RuntimeStatus};
@@ -934,12 +935,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             "Monitoring",
             if mon { "on" } else { "paused" },
         );
-        let detail = e.context_detail();
-        let phase = format!(
-            "{}{}",
-            game_phase_name(e.phase()),
-            if detail.is_empty() { String::new() } else { format!(" \u{b7} {}", String::from_utf8_lossy(detail)) }
-        );
+        let phase = game_name(e.phase(), e.context_detail());
         ry = status_row(
             ui,
             inr.x,
@@ -1183,7 +1179,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.x,
             ry + 2.0,
             inr.w,
-            "No analytics or telemetry. Online only for the above and the compatibility list.",
+            "No analytics or telemetry. Online only for the above and what Settings \u{203a} Data has switched on.",
             t.text_faint,
             3.0,
             0,

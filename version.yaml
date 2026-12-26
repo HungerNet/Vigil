@@ -1,13 +1,15 @@
 run: true
-version: '1.0-dev.60'
+version: '1.0-dev.66'
 description: |
-  **Beta checks in Minecraft 1.8.9**
-  - LegitScaff, FakeLag, Nuker and SafeWalk are in beta now: they collect evidence as before, but alert only while "Beta checks" is on. The other ten alert as always
-  - New, in beta as well: Throwpot. It looks for many healing potions in a row that nobody saw in the hand, with the next item after the same moment each time. A few potions say nothing
-  - The switch is in the side bar of the menu in every version of Minecraft. It names the checks that are in beta, and each of them says so under Checks
+  **AutoBlock sees shields beside every weapon**
+  - Hits with an axe, a mace or a spear while the shield is still up, which the game lets nobody do. With a sword Vigil saw this before
+  - Somebody who drops an item swings their arm too: that is left out
+
+  **Vigil's code is tidied up**
+  - Large files are divided by what they do, and a layer from the time of the old C++ code is gone. Everything should look and work as before: if something does not, please tell
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-dev.60.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.60-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.60-macos.zip`
-  - **Vigil Mod**, `Vigil-Mod-1.0-dev.60.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-dev.66.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-dev.66-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-dev.66-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-dev.66.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

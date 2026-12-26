@@ -10,7 +10,8 @@ stays in one folder on your computer, and it asks the internet for four things o
 | Skin denicker | A nicked player is in your game. Off until you turn it on | The account number that the player's skin names, normally once per player | Mojang (`sessionserver.mojang.com`), the service the game itself uses for skins | The first start and Utilities → Skin denicker |
 | Number denicker | A nicked player's final kill or bed is announced with its number. Off until you turn it on and enter your own Bordic key | That number, and your key | Bordic (`bordic.xyz`) | Utilities → Number denicker |
 | What Vigil works with | Once a day while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches [one file](../compatibility.json) of this project, which says how far Vigil was tried in each version of the game | GitHub (`raw.githubusercontent.com`) | The last page of the introduction, or Settings → Data → Look up what Vigil works with. Vigil then shows the list it came with |
-| Look for a new version | Every few hours while it waits beside the clock, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. A click then opens the download page in your browser | GitHub (`github.com`) | The menu of the icon beside the clock |
+| Look for a new version | Every few hours while it waits in the background, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update** on Windows, it also fetches the new version from there; elsewhere a click opens the download page in your browser | GitHub (`github.com`) | The menu of Vigil's icon |
+| Look for a new version, Vigil Mod | Every few hours while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update to …**, or have switched on **Update by itself**, it also fetches the new version from there. **Get version …** opens the download page in your browser | GitHub (`github.com`) | The last page of the introduction, or Settings → Data → Tell me about new versions |
 
 Every request goes over HTTPS, names itself "Vigil", carries no cookies and says nothing about you. As with every request on the internet, the other side sees your
 internet address; what it does with it is written in its own policy
@@ -38,7 +39,7 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on ma
 | `compatibility.json` | The newest list of what Vigil works with. Nothing about you |
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |
 | `traces`, `tapes` | Recordings (Status → Record this session) for finding faults and for setting the checks right, only when you start them, or of each match if you switched on Settings → Data → Record my matches (Minecraft 1.21.11 and later; up to 500 MB, then the oldest go). **They hold player names, chat and the server's address.** "Make a copy to send" writes a copy without them to `traces/to send`, with a list of who is who beside it that is for you alone; Vigil sends neither |
-| `mod` | The Vigil library that the mod loads into the game. Nothing about you |
+| `mod` | The Vigil library that the mod loads into the game, and a newer version of the mod that it has fetched. Nothing about you |
 | `Vigil-Inject.jar` | Vigil Inject's file on Linux; on macOS it is in `~/Library/Vigil`. Nothing about you |
 | `diagnostics` | Reports that you saved. They hold no player names |
 
@@ -46,7 +47,7 @@ Look into a file before you attach it to a public bug report. The diagnostics re
 
 ## How to delete it
 
-Close the game and delete the folder. Or, if you installed Vigil: remove it in Windows' list of apps, or with the icon beside the clock, and tick
+Close the game and delete the folder. Or, if you installed Vigil: remove it with the menu of its icon, in Windows' list of apps, or on Linux with a right click in the applications menu, and tick
 "Delete settings, records and history too". The Vigil mod is removed by deleting its file from the folder `mods`. On Linux and macOS, if you wrote Vigil's line
 `-javaagent:…` into your launcher, take that out first: without the file the game does not start. Files that you put into `imports` yourself stay.
 

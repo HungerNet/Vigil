@@ -135,6 +135,7 @@ net/minecraft/client/gui/screens/ChatScreen gqy net/minecraft/class_408
   handleChatInput (Ljava/lang/String;Z)V b method_44056
   input Lnet/minecraft/client/gui/components/EditBox; b field_2382
   isDraft Z d field_62013
+net/minecraft/client/gui/screens/PauseScreen grx net/minecraft/class_433
 net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init>
   getTitle ()Lnet/minecraft/network/chat/Component; q method_25440
@@ -142,12 +143,15 @@ net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
   removed ()V aZ_ method_25432
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V a method_25394
   renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V b method_25420
+net/minecraft/client/gui/screens/TitleScreen gsd net/minecraft/class_442
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen gti net/minecraft/class_465
   getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; F method_17577
   hoveredSlot Lnet/minecraft/world/inventory/Slot; y field_2787
   slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V a method_2383
 net/minecraft/client/gui/screens/inventory/ContainerScreen gtw net/minecraft/class_476
   <init> (Lnet/minecraft/world/inventory/ChestMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V <init> <init>
+net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen gvp net/minecraft/class_500
+net/minecraft/client/gui/screens/options/OptionsScreen gwb net/minecraft/class_429
 net/minecraft/client/input/CharacterEvent gyy net/minecraft/class_11905
   codepoint ()I c comp_4793
 net/minecraft/client/input/KeyEvent gzb net/minecraft/class_11908

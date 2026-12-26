@@ -981,20 +981,27 @@ fn automace() {
 
 /// Somebody has a wind charge in the hand and takes this instead for so many ticks each time, swinging as they do.
 fn lunges(with: i32, each: &[i64], swings: bool) -> i32 {
+    lunges_of(false, with, each, swings)
+}
+
+fn lunges_of(oneself: bool, with: i32, each: &[i64], swings: bool) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));
     w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
-    observer(&mut w);
-    let who = w.add(Sim::new(2, "Swapper"));
+    let who = if oneself { observer(&mut w) } else { w.add(Sim::new(2, "Swapper")) };
+    if !oneself {
+        observer(&mut w);
+    }
     for ticks in each {
-        for (held, ticks, swing) in [(332, 20, false), (with, *ticks, swings), (332, 5, false)] {
-            for _ in 0..ticks {
+        for (held, ticks, swing) in [(332, 20, false), (with, *ticks, swings), (332, 5, swings && oneself)] {
+            for tick in 0..ticks {
                 w[who].f.held_item = held;
-                w[who].f.swing_in_progress = swing;
+                // (One's own swing begins the tick after what it was made with.)
+                w[who].f.swing_in_progress = swing && !(oneself && held == with && tick == 0);
                 w.frame();
             }
         }
     }
-    w.indicator_count(who, "automace", "lunge")
+    w.evidence(who, "lungeswap")
 }
 
 /// Bounces across the world with a mace or wind charges: up at `up` blocks a tick and forward at `ahead`, every so many ticks.
@@ -1053,6 +1060,84 @@ fn spears_for_equally_long() {
     // Scrolled past, without a lunge; and a mace that is there only for the hit is a good way to fight.
     assert_eq!(lunges(SPEAR, &software, false), 0);
     assert_eq!(lunges(MACE, &software, true), 0);
+    // One's own hand is judged like everybody's. (Recorded with Vape v4: one tick at 80 of 80 lunges.)
+    assert!(lunges_of(true, SPEAR, &[1; 30], true) >= 3);
+    assert_eq!(lunges_of(true, SPEAR, &person, true), 0);
+}
+
+/// Somebody who hits a player beside them with this in the hand, after these pauses.
+fn hits_after(held: i32, combat: Combat, beside: f64, pauses: &[i32]) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat });
+    observer(&mut w);
+    let (who, other) = (w.add(Sim::new(2, "Hitter")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, beside));
+    w[who].f.held_item = held;
+    for pause in pauses {
+        w[who].swing();
+        for _ in 0..*pause {
+            w[who].tick_animations();
+            w.frame();
+        }
+    }
+    w.evidence(who, "triggerbot")
+}
+
+#[test]
+fn hits_in_the_rhythm_of_a_machine() {
+    const SWORD: i32 = 276;
+    let hits = |pauses: &[i32]| hits_after(SWORD, Combat::Modern, 2.5, pauses);
+    // Vape v4: 13 ticks at 46 of 46; and as another player may see it, with a tick more or less now and then.
+    assert!(hits(&[13; 40]) >= 3);
+    let relayed: Vec<i32> = (0..60).map(|n| if n % 9 == 4 { 12 } else { 13 }).collect();
+    assert!(hits(&relayed) >= 3);
+    assert_eq!(hits(&[13; 12]), 0, "too few to say anything");
+    // Players: about as soon as the sword is ready; the pauses of the most even one that was recorded.
+    let person: Vec<i32> = [12, 13, 12, 14, 12, 15, 13, 12, 11, 13, 12, 17, 12, 14].repeat(8);
+    assert_eq!(hits(&person), 0);
+    // Clicking as fast as it goes, with nobody near, with a tool, or where nobody waits for a weapon.
+    assert_eq!(hits(&[7; 60]), 0);
+    assert_eq!(hits_after(SWORD, Combat::Modern, 9.0, &[13; 40]), 0);
+    assert_eq!(hits_after(278, Combat::Modern, 2.5, &[13; 40]), 0);
+    assert_eq!(hits_after(SWORD, Combat::OneEight, 2.5, &[13; 40]), 0);
+}
+
+/// Somebody who catches pearls: with this in the hand before and after, the pearl and the wind charge for so many ticks each.
+fn catches(oneself: bool, with: i32, each: &[(i64, i64)]) -> i32 {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    let who = if oneself { observer(&mut w) } else { w.add(Sim::new(2, "Catcher")) };
+    if !oneself {
+        observer(&mut w);
+    }
+    for (pearl, charge) in each {
+        for (held, ticks) in [(with, 30), (368, *pearl), (332, *charge), (with, 1)] {
+            for _ in 0..ticks {
+                w[who].f.held_item = held;
+                w.frame();
+            }
+        }
+    }
+    w.evidence(who, "autopearlcatch")
+}
+
+#[test]
+fn pearls_caught_within_a_tick() {
+    const SWORD: i32 = 276;
+    const CHARGE: i32 = 332;
+    for oneself in [false, true] {
+        // Vape v4 at once, with a wait before the wind charge, and with the wind charge in the hand all along.
+        assert!(catches(oneself, SWORD, &[(1, 1); 12]) >= 3);
+        assert!(catches(oneself, SWORD, &[(5, 1), (4, 1), (5, 2), (6, 1)].repeat(4)) >= 3);
+        assert!(catches(oneself, CHARGE, &[(1, 0); 12]) >= 3);
+        assert_eq!(catches(oneself, SWORD, &[(1, 1); 4]), 0, "too few to say anything");
+        // By hand: fast, now and then that fast, or with the wind charge kept.
+        let person = [(3, 4), (2, 3), (1, 5), (4, 2), (3, 3), (5, 1), (2, 6), (3, 2)].repeat(6);
+        assert_eq!(catches(oneself, SWORD, &person), 0);
+        assert_eq!(catches(oneself, CHARGE, &[(3, 0), (4, 0), (1, 0), (3, 0), (5, 0)].repeat(8)), 0);
+    }
+    // Any other thing that is there for a tick is none of this check's business.
+    assert_eq!(catches(false, SWORD, &[(1, 0); 12]), 0);
 }
 
 /// Somebody with a sword takes another's shield down with an axe, which is in the hand from the tick before on, for so many ticks.
@@ -1526,7 +1611,10 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
                 "fakelag",
                 "crystalaura",
                 "safewalk",
-                "shieldbreaker"
+                "shieldbreaker",
+                "lungeswap",
+                "autopearlcatch",
+                "triggerbot"
             ][..]
         )
     );
@@ -2435,12 +2523,17 @@ fn a_push_that_comes_late() {
 
 /// Evidence of AutoBlock against somebody who hits every twelve ticks and is seen to block from `from` to `to` ticks after each hit.
 fn blocks(ping: i32, from: i32, to: i32) -> i32 {
+    blocks_with(ping, from, to, |_| 276)
+}
+
+/// The same with this in the hand, so many ticks after each hit.
+fn blocks_with(ping: i32, from: i32, to: i32, item: fn(i32) -> i32) -> i32 {
     let mut w = newer_world();
     let b = w.add(Sim::new(2, "Blocker"));
-    w[b].f.held_item = 276;
     w[b].f.ping_ms = ping;
     for t in 0..20 * 30 {
         let since = t % 12;
+        w[b].f.held_item = item(since);
         if since == 0 {
             w[b].swing();
         }
@@ -2460,6 +2553,20 @@ fn a_block_that_the_server_ended_too_late() {
     assert_eq!(blocks(400, 5, 13), 0, "their own game knows that too late");
     let known = blocks(50, 5, 13);
     assert!(known >= 40, "it does not take that long on a good connection: {known}");
+}
+
+#[test]
+fn a_shield_stays_up_beside_an_axe_or_a_mace() {
+    use vigil_detection::body::{AXE, MACE, NOTHING, SPEAR};
+    let up: [fn(i32) -> i32; 3] = [|_| AXE, |_| MACE, |_| SPEAR];
+    for (n, item) in up.into_iter().enumerate() {
+        assert!(blocks_with(50, 0, 12, item) >= 40, "never lets go, {n}");
+        assert_eq!(blocks_with(50, 3, 8, item), 0, "lets go before each hit, {n}");
+    }
+    // What is dropped swings the arm too; that the hand is empty is seen at once or a tick later.
+    assert_eq!(blocks_with(50, 0, 12, |t| if t < 6 { NOTHING } else { AXE }), 0, "dropped");
+    assert_eq!(blocks_with(50, 0, 12, |t| if (1..6).contains(&t) { NOTHING } else { AXE }), 0, "dropped, seen later");
+    assert_eq!(blocks_with(50, 0, 12, |_| 322), 0, "something that is no weapon");
 }
 
 /// Somebody holds their sword up a hundred times, a second apart, each time for so many ticks; `cut` says which of these blocks a hit ends. How

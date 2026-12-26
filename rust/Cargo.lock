@@ -15,6 +15,9 @@ dependencies = [
 [[package]]
 name = "vigil-attach"
 version = "0.1.0"
+dependencies = [
+ "vigil-handshake",
+]
 
 [[package]]
 name = "vigil-detection"
@@ -50,6 +53,7 @@ version = "0.1.0"
 name = "vigil-launcher"
 version = "0.1.0"
 dependencies = [
+ "vigil-attach",
  "vigil-formats",
  "vigil-handshake",
  "vigil-ui",

@@ -1,7 +1,7 @@
 //! The keyboard and the mouse: what is Vigil's, and what the game keeps.
 
 use super::super::jvm::minecraft;
-use super::super::mc::{chat_input_text, current_screen, is_chat_screen};
+use super::super::mc::{chat_input_text, current_screen, is_chat_screen, lets_vigil_open};
 use super::super::minecraft_util::{lower_ascii, trim};
 use super::super::modern::input::{self, Input};
 use super::super::utilities_runtime::bought;
@@ -296,6 +296,7 @@ impl Runtime {
     /// A key that went down while the menu is closed. Whether Vigil took it.
     fn key_outside_the_menu(&mut self, vk: i32, repeat: bool) -> bool {
         let mut screen_open = self.core.screen_open;
+        let mut may_open = !screen_open;
         let menu_key = self.core.settings.find("ui.menuKey").map(|k| k.i());
         if menu_key == Some(vk) {
             self.core.env.with_current_env(&mut |env: &dyn Jni| {
@@ -303,6 +304,7 @@ impl Runtime {
                 if !mc.is_null() {
                     let screen = current_screen(env, mc);
                     screen_open = !screen.is_null();
+                    may_open = !screen_open || crate::replay::has_settings_of(5) && lets_vigil_open(env, screen);
                     if !screen.is_null() {
                         env.delete_local_ref(screen);
                     }
@@ -311,7 +313,7 @@ impl Runtime {
                 jni_failed(env);
             });
         }
-        if menu_key == Some(vk) && !screen_open {
+        if menu_key == Some(vk) && may_open {
             self.core.open_request = 1;
             log::write(b"runtime", b"menu key received");
             return true;

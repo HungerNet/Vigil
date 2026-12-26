@@ -19,26 +19,44 @@ Two ways, the same file and the same code behind both (decided on 2026-12-24):
 
 ## 1. The program
 
-`vigil-inject` ([vigil-attach](../../rust/crates/vigil-attach)) waits until one Minecraft of the player's own is open, and asks its Java to start Vigil's file. That is what Java's own tools do
-(`jcmd`): a file and a signal ask Java to open a socket, and an order goes through it. No other program's memory is touched, and no right is needed that the player does not
-have. Before the signal it looks whether the program is a Java that waits for it: any other would end of it. If Java refuses, the program says which line to write into the
-launcher (below).
+`vigil-inject` is the same program as `Vigil.exe` ([vigil-launcher](../../rust/crates/vigil-launcher)): the same window, the same questions, the same waiting Vigil with its
+icon, the same settings (`launcher.json`). Only what the system does is written for each: `src/windows`, `src/unix` and `src/unix/mac`.
 
-Vigil's file is inside the program (`VIGIL_FILE` when it is built), as `Vigil.dll` is inside `Vigil.exe`; it puts it into Vigil's folder as `Vigil-Inject.jar`. A program built without it
-looks for one in its own folder, and copies that: a file among the downloads is one that macOS asks about and that somebody tidies away. On macOS the copy is in
-`~/Library/Vigil`, because Vigil's own folder has a space in its name there, at which a launcher would cut the line below in two.
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| The way into the game | the launcher's own loader | Java's "attach" (below) | the same |
+| The window | OpenGL | X11, also on Wayland desktops (XWayland); drawn by the processor (`soft.rs`) | AppKit, drawn the same way |
+| The icon | beside the clock | StatusNotifierItem and its menu, over D-Bus (KDE, Cinnamon, Xfce, …; GNOME with an extension) | in the menu bar |
+| Notifications | Windows' | the desktop's, over D-Bus | macOS'; if Vigil may not, through `osascript` |
+| Installed as | `%LOCALAPPDATA%\Programs\Vigil` | `~/.local/lib/vigil`, an entry among the applications | `/Applications/Vigil.app`, or `~/Applications` without administrator's rights |
+| Starts with the login | registry | `~/.config/autostart/vigil.desktop` | `~/Library/LaunchAgents/io.github.hungernet.vigil.plist` |
+| What one Vigil tells another | named events | locked files in Vigil's folder `run` | the same |
+| What the Vigil in the game says | shared memory | a locked file `.vigil_pid<number>` beside Java's own (`vigil-handshake`, `elsewhere.rs`) | the same |
+| A new version | takes it, when there is a key | tells of it and opens the page | the same |
+
+The program for Linux is one file that needs nothing from the system, not even its C library: so it speaks X11 and D-Bus itself, over their sockets (`x11.rs`, `dbus.rs`), and
+asks `curl` or `wget` for the list of versions. Without a screen it does its work in words, as it does with `--pid`, `--list` and `--install`.
+
+**The way in** ([vigil-attach](../../rust/crates/vigil-attach)) is what Java's own tools do (`jcmd`): a file and a signal ask Java to open a socket, and an order goes through it.
+No other program's memory is touched, and no right is needed that the player does not have. Before the signal it looks whether the program is a Java that waits for it: any
+other would end of it.
+
+Vigil's file is inside the program for Linux (`VIGIL_FILE` when it is built), as `Vigil.dll` is inside `Vigil.exe`, and in `Contents/Resources` of the application for macOS. The
+program puts it into Vigil's folder as `Vigil-Inject.jar`. On macOS the copy is in `~/Library/Vigil`, because Vigil's own folder has a space in its name there, at which a launcher
+would cut the line below in two.
 
 **Which games it finds**: every Java of the player's own that was started with the game's class or a loader's (`game.rs`), also in a container (Flatpak's Minecraft or Prism
-Launcher: the program puts the file into the container's own folder for temporary files, where that game sees it). Prism Launcher and MultiMC do not say the game's version, so
-`--list` shows none for them.
+Launcher: the program puts the file into the container's own folder for temporary files, where that game sees it). A game whose version nobody can tell counts as one that Vigil
+knows: once inside, it looks itself.
 
 **Lunar Client** starts its Java with `-XX:+DisableAttachMechanism`: nothing is to come in while the game runs. Vigil respects that and does not look for a way around; the
-program says at once which line to write into the launcher. Any other game that is started like this gets the same answer.
+window says that the game is closed to it. Any other game that is started like this gets the same answer.
 
-For macOS the file lies beside the program, in one `.zip`: whatever is added to a finished program there breaks its signature, and only a Mac can link one. macOS also
-stops programs from the internet that Apple does not know, until the player allows them in the system's settings; there the second way may be the easier one.
+**macOS** gets a disk image with the application, made by [make_mac_app.py](../../tools/make_mac_app.py). Apple has not signed it (that costs a yearly fee), so macOS stops it once,
+until the player allows it in the system's settings.
 
-GitHub builds both with every push (`vigil-inject` among the results of `validate.yml`) and tries the Linux one in a Java.
+`tests/inject/on_linux.py` and `on_mac.py` do what a player does: open the window, install, use the icon's menu, start games, answer the question, remove it. GitHub runs the first
+with every push, and the second on Macs with Apple's processor.
 
 ## 2. The option
 
@@ -88,4 +106,5 @@ could write the line itself after asking, and take it out again.
 | J5 | 1.8.9 without a loader on Linux: Vigil's own classes stand where the game calls them, as in the mod for Forge | `play_1_8_9.py --agent` | Done on 2026-12-24: Vanilla 1.8.9, all as it should be |
 | J5b | The program, into the open game: each version with each loader; Java 8 to 25 in `mod_checks.py` | `--inject` in all three scripts | Done on 2026-12-25: all 27 on Linux; 21 of 27 on macOS, the others were still waiting for a Mac. Vigil was let in and drew in every one |
 | J6 | The words: README, `compatibility.json`, the site | | README and `compatibility.json` done with 1.0-dev.58; the site is open |
-| J7 | The file inside the program, or beside it for macOS; what macOS says to a program from the internet | `verify` of the release | The file is done. What macOS says needs a real Mac and a download: open |
+| J7 | What macOS says to an application from the internet | A real Mac and a download | Open |
+| J8 | The window, the icon, the installation and the waiting Vigil, as on Windows; the application for macOS in a disk image | `on_linux.py`, `on_mac.py`, and `play_1_8_9.py --inject`, which has the waiting Vigil find the game | With 1.0-dev.61 on GitHub's computers. Open: a person's own desktop, above all its icons, notifications and sizes of the screen |

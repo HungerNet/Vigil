@@ -3,6 +3,7 @@
 pub mod autoblock;
 pub mod autoclicker;
 pub mod automace;
+pub mod autopearlcatch;
 pub mod autototem;
 pub mod bhop;
 pub mod criticals;
@@ -12,6 +13,7 @@ mod flight;
 pub mod fly;
 pub mod killaura;
 mod latency;
+pub mod lungeswap;
 mod memory;
 pub mod noslow;
 pub mod nuker;
@@ -22,6 +24,7 @@ pub mod shieldbreaker;
 mod silence;
 pub mod speed;
 pub mod throwpot;
+pub mod triggerbot;
 pub mod velocity;
 
 use crate::check::Check;
@@ -38,6 +41,9 @@ pub fn create_modern_checks() -> Vec<Check> {
         crystalaura::make(),
         safewalk::make(),
         shieldbreaker::make(),
+        lungeswap::make(),
+        autopearlcatch::make(),
+        triggerbot::make(),
     ]
 }
 

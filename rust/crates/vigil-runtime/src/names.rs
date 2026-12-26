@@ -337,9 +337,10 @@ impl Names {
         self.members.get(&(class, name))?.iter().find(|(k, _)| *k == kind).map(|(_, theirs)| *theirs)
     }
 
-    /// Whether a class is the game's own, by its name. The scrambled ones are in no package, as Vigil's are.
+    /// Whether a class is the game's own, by its name. The scrambled ones are in no package, as Vigil's are. The launcher that Forge and OptiFine
+    /// start 1.8.9 with has the same first name, but it has its own names in every game: its class loader is what finds the game's classes.
     fn is_the_games(&self, class: &str) -> bool {
-        class.starts_with("net/minecraft/")
+        (class.starts_with("net/minecraft/") && !class.starts_with("net/minecraft/launchwrapper/"))
             || (self.naming.is_scrambled() && !class.contains('/') && !class.starts_with("Vigil"))
     }
 }
@@ -876,7 +877,12 @@ mod tests {
         assert_eq!(forge.member(ENTITY, "entityId", "I"), Some("field_145783_c"));
         assert_eq!(vanilla.member("pk", "entityId", "J"), None);
         assert_eq!(vanilla.member("bfr", "renderEntities", RENDER), Some("a"));
-        for (class, theirs) in [("pk", true), ("net/minecraft/client/main/Main", true), ("VigilMenuScreen", false)] {
+        for (class, theirs) in [
+            ("pk", true),
+            ("net/minecraft/client/main/Main", true),
+            ("VigilMenuScreen", false),
+            ("net/minecraft/launchwrapper/LaunchClassLoader", false),
+        ] {
             assert_eq!(vanilla.is_the_games(class), theirs, "{class}");
         }
         assert!(!vanilla.is_the_games("java/lang/Object") && !forge.is_the_games("pk") && forge.is_the_games(ENTITY));

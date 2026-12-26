@@ -4,8 +4,8 @@ use super::super::alerts::{chat_prefix, clicked_player};
 use super::super::chat_language::{HighlightStyle, highlight_style};
 use super::super::class_finder::find_class;
 use super::super::mc::{
-    add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, new_blank_screen, print_chat,
-    send_chat_message,
+    add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, is_menu_screen,
+    menu_host_ready, new_blank_screen, print_chat, send_chat_message,
 };
 use super::super::modern::input;
 use super::super::world_render::render_suspect_highlights;
@@ -14,7 +14,7 @@ use crate::game::failure;
 use crate::log;
 use crate::ui_driver::{EngineRef, UiState};
 use std::cell::RefCell;
-use vigil_jni::jni::{Jni, Obj, jni_failed};
+use vigil_jni::jni::{Jni, Obj};
 
 impl Runtime {
     /// After the policy's stop: the menu host screen's global reference is released (once).
@@ -24,6 +24,8 @@ impl Runtime {
             env.delete_global_ref(c.menu_screen);
             c.menu_screen = Obj::NULL;
         }
+        c.forget_the_screen_before(env);
+        c.offer(env, Obj::NULL);
     }
 
     fn clear_open_requests(&mut self) {
@@ -73,6 +75,17 @@ impl Runtime {
         for name in reports {
             send_chat_message(env, mc, &cat(&[b"/wdr ", &name]));
         }
+        let from_a_list = crate::names::place().by_mod && !self.core.menu_on_screen && self.ui.available();
+        if from_a_list && is_menu_screen(env, screen) {
+            let before = std::mem::replace(&mut self.core.before_offered, Obj::NULL);
+            if self.core.keep_menu_screen(env, screen, before) {
+                log::write(b"runtime", b"menu opened from a list of mods");
+                app!(self, open());
+            }
+            if !before.is_null() {
+                env.delete_global_ref(before);
+            }
+        }
         let open_reason = std::mem::take(&mut self.core.open_request);
         let refused = open_reason != 0 && !self.core.menu_on_screen && !self.ui.available();
         if refused {
@@ -98,11 +111,9 @@ impl Runtime {
                 ]);
                 print_chat(env, mc, &line);
             } else if display_screen(env, mc, blank) {
-                let retained = env.new_global_ref(blank);
-                if retained.is_null() || env.exception_check() {
-                    if env.exception_check() {
-                        jni_failed(env);
-                    }
+                // (Its key lets it open only over some screens. Not back to the chat that a command was typed in.)
+                let before = if open_reason == 1 { screen } else { Obj::NULL };
+                if !self.core.keep_menu_screen(env, blank, before) {
                     log::write(b"runtime", b"menu open failed: NewGlobalRef(host screen) returned null");
                     display_screen(env, mc, Obj::NULL);
                     let line = cat(&[
@@ -111,12 +122,6 @@ impl Runtime {
                     ]);
                     print_chat(env, mc, &line);
                 } else {
-                    let c = &mut self.core;
-                    if !c.menu_screen.is_null() {
-                        env.delete_global_ref(c.menu_screen);
-                    }
-                    c.menu_screen = retained;
-                    c.menu_on_screen = true;
                     app!(self, open());
                     log::write(b"runtime", b"menu opened successfully");
                     if !self.core.focus_request.is_empty() {
@@ -148,9 +153,11 @@ impl Runtime {
             app!(self, force_close());
         }
         if app!(self, close_finished()) {
-            if self.core.menu_on_screen && !display_screen(env, mc, Obj::NULL) {
-                log::write(b"runtime", b"menu close failed: Minecraft did not accept a null screen");
+            if self.core.menu_on_screen && !display_screen(env, mc, self.core.screen_before) {
+                let which = if self.core.screen_before.is_null() { "a null screen" } else { "the screen before" };
+                logf(b"runtime", format!("menu close failed: Minecraft did not accept {which}"));
             }
+            self.core.forget_the_screen_before(env);
             app!(self, acknowledge_closed());
             let c = &mut self.core;
             if !c.menu_screen.is_null() {
@@ -163,6 +170,15 @@ impl Runtime {
         if !screen.is_null() {
             env.delete_local_ref(screen);
         }
+    }
+
+    /// For a mod list (`sys/entries.rs`): a new screen for the menu, which opens once the game shows it; null when there is no menu.
+    pub fn screen_for_a_mod_list(&mut self, env: &dyn Jni, before: Obj) -> Obj {
+        if !self.initialized || !menu_host_ready() || !self.ui.available() {
+            return Obj::NULL;
+        }
+        self.core.offer(env, before);
+        new_blank_screen(env)
     }
 
     /// `onRenderEntities`: the suspect highlight in the world pass.
@@ -282,6 +298,7 @@ impl Runtime {
             app!(self, show_activation());
             failure::plant_inside(failure::entry::SWAP_BUFFERS);
             self.core.env.signal_launcher();
+            crate::new_version::it_draws(&self.core.data_dir);
             // Last: after a failure on the way here the next frame does it.
             self.core.launcher_signaled = true;
             self.core.activation_chat_pending = true;

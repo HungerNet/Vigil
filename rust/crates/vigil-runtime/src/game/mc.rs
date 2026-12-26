@@ -316,6 +316,12 @@ pub fn menu_host_ready() -> bool {
     !menu_class().is_null()
 }
 
+/// Whether this screen is one of Vigil's for its menu.
+pub fn is_menu_screen(env: &dyn Jni, screen: Obj) -> bool {
+    let class = menu_class();
+    !screen.is_null() && !class.is_null() && env.is_instance_of(screen, class)
+}
+
 /// `printChat`: a legacy-formatted line in the chat.
 pub fn print_chat(env: &dyn Jni, mc: Obj, legacy: &[u8]) -> bool {
     if mc.is_null() || legacy.is_empty() {
@@ -674,6 +680,32 @@ pub fn is_chat_screen(env: &dyn Jni, screen: Obj) -> bool {
     let is = env.is_instance_of(screen, chat);
     env.delete_local_ref(chat);
     is
+}
+
+/// Whether Vigil's menu may open over this screen (null: none is open): the title screen, the pause menu, the settings and the server list. Not
+/// where somebody types, as its key is Shift, and not over a chest or an inventory, which the server believes to be open.
+pub fn lets_vigil_open(env: &dyn Jni, screen: Obj) -> bool {
+    const SCREENS: [&std::ffi::CStr; 4] = [
+        c"net/minecraft/client/gui/GuiMainMenu",
+        c"net/minecraft/client/gui/GuiIngameMenu",
+        c"net/minecraft/client/gui/GuiOptions",
+        c"net/minecraft/client/gui/GuiMultiplayer",
+    ];
+    if screen.is_null() {
+        return true;
+    }
+    if let Some(game) = modern(env) {
+        return game.lets_vigil_open(env, screen);
+    }
+    SCREENS.iter().any(|name| {
+        let class = find_class(env, name);
+        if class.is_null() {
+            return false;
+        }
+        let is = env.is_instance_of(screen, class);
+        env.delete_local_ref(class);
+        is
+    })
 }
 
 /// `chatInputText`: what the chat screen's input field holds.

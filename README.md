@@ -19,9 +19,9 @@ Vigil comes in two versions, which do the same in the game. Take one of them.
 | For | Vanilla, Lunar Client, or any mod loader | Fabric or Forge (1.8.9, and 1.21.11 and later), NeoForge (1.21.11 and later) |
 | Windows | `Vigil-<version>.exe` | `Vigil-Mod-<version>.jar` |
 | Linux (x64) | `Vigil-Inject-<version>-linux` | the same file |
-| macOS | `Vigil-Inject-<version>-macos.zip` | the same file |
+| macOS | `Vigil-Inject-<version>-macos.dmg` | the same file |
 
-On Linux and macOS, take the mod if you have a mod loader: it is easier to set up there.
+On Linux and macOS, Lunar Client lets no program connect: [there the launcher starts Vigil](#lunar-client-on-linux-and-macos).
 
 All have the same version number and are in the same [release](https://github.com/HungerNet/Vigil/releases). Having both does no harm: Vigil starts only
 once in a game.
@@ -43,30 +43,39 @@ apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (S
 
 ## Vigil Inject on Linux
 
-1. Download **`Vigil-Inject-<version>-linux`** and allow it to run: `chmod +x Vigil-Inject-*-linux`, or right click → Properties → Executable.
-2. Start it, best in a terminal. It waits for Minecraft, connects once the game is open, and ends. Vigil stays in the game until you close that.
+1. Download **`Vigil-Inject-<version>-linux`** and allow it to run: right click → Properties → Executable, or `chmod +x Vigil-Inject-*-linux`.
+2. Open it. As on Windows it asks whether to install Vigil: then it is in your applications menu, waits in the background and connects by itself whenever
+   Minecraft starts. Or choose **Only this time**.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
-Start it again for the next game, or let your launcher do it: [each time by itself](#each-time-by-itself-on-linux-and-macos). Lunar Client lets Vigil in only that way (not tried yet).
-`--list` shows the games that are open, and `--pid NUMBER` chooses one of several. Vigil's settings and data are in `~/.local/share/Vigil`.
+While Vigil waits, its icon is beside the clock, with the menu you know from Windows (**Ask before connecting** is there). GNOME shows such icons only with the
+extension [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/); without it Vigil works all the same, and a right click on Vigil in the
+applications menu quits it, looks for a new version or removes it.
+
+The program is one file in `~/.local/lib/vigil` and needs no password. Vigil's settings and data are in `~/.local/share/Vigil`. In a terminal, `--list` shows the games
+that are open and `--pid NUMBER` connects to one of them without a window.
 
 ## Vigil Inject on macOS
 
-1. Download **`Vigil-Inject-<version>-macos.zip`** and open it. Leave the two files in it together.
-2. Open `vigil-inject`. macOS refuses the first time, because Vigil is not registered with Apple: open System Settings → Privacy & Security, choose
-   **Open Anyway**, and open it again.
-3. From here on as on Linux. Vigil's settings and data are in `~/Library/Application Support/Vigil`.
+1. Download **`Vigil-Inject-<version>-macos.dmg`** and open it, and then **Vigil** in it.
+2. macOS refuses the first time, because Vigil is not registered with Apple: open System Settings → Privacy & Security, choose **Open Anyway**, and open it again.
+3. It asks whether to install Vigil: then it is among your applications, waits in the menu bar and connects by itself whenever Minecraft starts. Or choose **Only this
+   time**.
+4. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
-## Each time by itself, on Linux and macOS
+The icon in the menu bar has the menu you know from Windows; **Remove Vigil…** is there too. Vigil's settings and data are in `~/Library/Application Support/Vigil`.
 
-Java can start Vigil together with the game. Run the program once with `--install` in a terminal. It puts Vigil's file where it stays and shows a line such as
+## Lunar Client on Linux and macOS
+
+Lunar Client is closed to programs that want to connect while it runs. There Java can start Vigil together with the game (not tried yet). Run the program once with
+`--install` in a terminal, on macOS `/Applications/Vigil.app/Contents/MacOS/vigil-inject --install`. It puts Vigil's file where it stays and shows a line such as
 
 ```
 -javaagent:/home/you/.local/share/Vigil/Vigil-Inject.jar
 ```
 
-Write that line into your launcher's **JVM arguments** (in the settings of the installation or profile), behind what is there already and with a space before it.
-To update, run the new version with `--install`; the line stays the same.
+Write that line into the launcher's **JVM arguments**, behind what is there already and with a space before it. This works for any other game that is closed in the same
+way. To update, run the new version with `--install`; the line stays the same.
 
 **To remove Vigil, take the line out first**, and only then delete the file: Java does not start a game whose file is missing.
 
@@ -74,16 +83,20 @@ To update, run the new version with `--install`; the line stays the same.
 
 1. Install [Fabric](https://fabricmc.net/use/), [NeoForge](https://neoforged.net/) or [Forge](https://files.minecraftforge.net/) for your Minecraft version. For 1.8.9, Fabric comes from [Legacy Fabric](https://legacyfabric.net/). Vigil needs no other mod.
 2. Put **`Vigil-Mod-<version>.jar`** into the folder `mods` of your game, and start the game.
-3. In game, press **Right Shift** (rebindable) or type `/vigil`.
+3. In game, press **Right Shift** (rebindable) or type `/vigil`. Vigil's button in the list of mods opens it too (in Fabric with
+   [Mod Menu](https://modrinth.com/mod/modmenu), in NeoForge, and in Forge for the newer versions).
 
-To update, replace the file. To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
+If other programs have to be in the game first, switch on **Settings → General → Wait for the key that opens Vigil**: from the next start of the game on, Vigil leaves
+the game untouched until you press that key.
+
+Vigil tells you in the chat when there is a new version, and Settings → About gets it for you: it starts with your next game. With "Update by itself" on, you need not even ask. (Now and then a version needs a new file of the mod; then Vigil opens its download page.) To remove Vigil, delete it. Vigil's settings and data are in `%LOCALAPPDATA%\Vigil`, on Linux in `~/.local/share/Vigil`, on macOS in
 `~/Library/Application Support/Vigil`.
 
 ## In game
 
 | In game | |
 |---|---|
-| Right Shift | Open Vigil. While a detection notification is on screen, opens that player. |
+| Right Shift | Open Vigil: in a world, or over the title screen, the pause menu, the settings and the server list. While a detection notification is on screen, opens that player. |
 | `/vigil <player>` | Investigate a player (searches if they weren't observed this session) |
 | `/vigil search <text>` | Search players, checks, settings and evidence |
 | `/vigil status` · `/vigil records` · `/vigil reset` | Open Status · open Records · start a new session |
@@ -97,11 +110,12 @@ To update, replace the file. To remove Vigil, delete it. Vigil's settings and da
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
   player's real movement modifiers; measurements account for latency, lag catch-ups and server
   stalls. In 1.8.9, LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot are in beta, and in 1.21.11 and later all of them (Throwpot is in 1.8.9 only): they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
-- **Six more for newer versions:** Fly, AutoTotem, AutoMace, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on and in beta as well.
+- **Nine more for newer versions:** Fly, AutoTotem, AutoMace, LungeSwap, AutoPearlCatch, TriggerBot, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on and in beta as well.
   Which checks fit a server's combat, 1.8's or modern, Vigil finds out itself, or you choose.
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
   match briefing names the players worth knowing about.
+- **SMPs and PvP servers:** type their addresses in Settings, or make a profile for them, and Vigil observes there by itself. PvP Club is known already.
 - **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
   hit between two players, because nobody can fight in a lobby.
 - **Your matches, recorded if you want:** in 1.21.11 and later "Record my matches" writes down what Vigil saw of each match. The files stay on your
@@ -136,8 +150,10 @@ Once a day, Vigil gets the newest [list of what it works with](docs/COMPATIBILIT
 nothing about you, and Settings → Data switches it off.
 
 An installed Vigil can look for a new version every few hours: it fetches one small file from this project's releases on GitHub
-and sends nothing about you. You are asked before, and the menu beside the clock switches it off. Vigil tells you of a new version
-and opens the download page when you click; it does not replace itself.
+and sends nothing about you. You are asked before, and the menu of Vigil's icon switches it off. On Windows, Vigil then takes the new version
+from the same place once you choose **Update**, but only if it is signed with this project's own key. On Linux and macOS it opens the download page.
+Vigil Mod asks for a small file of the same kind every few hours of play; Settings → Data switches it off. It takes the new version when you choose
+**Update to …**, or by itself if you switched that on, and starts only one that is signed with the same key.
 
 Everything in full, also what is stored where and how to delete it: [privacy policy](docs/PRIVACY.md).
 

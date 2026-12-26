@@ -27,6 +27,23 @@ fn record_tape(config: &[u8]) -> bool {
     on
 }
 
+/// The key (Windows' number) that the player wants the mod to wait for, if any: before the registry exists, by its rules.
+pub fn waits_for_key() -> Option<i32> {
+    key_to_wait_for(&std::fs::read(data_dir().join("config.json")).ok()?)
+}
+
+/// Where Vigil keeps everything, before there is a runtime.
+pub fn data_dir() -> PathBuf {
+    paths::data_directory(&dll_dir())
+}
+
+fn key_to_wait_for(config: &[u8]) -> Option<i32> {
+    let root = json::parse(config).ok()?;
+    let of = |key: &str| root.get("settings").get(key);
+    let key = of("ui.menuKey").as_number_or(f64::from(crate::declarations::VK_RSHIFT)) as i32;
+    (of(crate::declarations::WAITS).as_bool() && (1..256).contains(&key)).then_some(key)
+}
+
 static DLL_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 /// The folder the DLL was loaded from, as [`start`] was given it.
@@ -164,6 +181,20 @@ mod tests {
         }
         s.set_path(Path::new(""));
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn the_mod_waits_only_when_it_was_told_to() {
+        for (config, key) in [
+            ("", None),
+            (r#"{"settings":{}}"#, None),
+            (r#"{"settings":{"mod.waitsForKey":false,"ui.menuKey":45}}"#, None),
+            (r#"{"settings":{"mod.waitsForKey":true}}"#, Some(0xA1)),
+            (r#"{"settings":{"mod.waitsForKey":true,"ui.menuKey":45}}"#, Some(45)),
+            (r#"{"settings":{"mod.waitsForKey":true,"ui.menuKey":0}}"#, None),
+        ] {
+            assert_eq!(key_to_wait_for(config.as_bytes()), key, "{config}");
+        }
     }
 
     #[test]

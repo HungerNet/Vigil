@@ -8,6 +8,10 @@ net/minecraft/client/entity/AbstractClientPlayer
 net/minecraft/client/entity/EntityOtherPlayerMP
 net/minecraft/client/gui/ChatLine
 net/minecraft/client/gui/GuiChat
+net/minecraft/client/gui/GuiIngameMenu
+net/minecraft/client/gui/GuiMainMenu
+net/minecraft/client/gui/GuiMultiplayer
+net/minecraft/client/gui/GuiOptions
 net/minecraft/client/gui/GuiScreen
 net/minecraft/client/gui/achievement/GuiAchievement
 net/minecraft/client/gui/inventory/GuiChest

@@ -18,6 +18,7 @@ pub mod host;
 pub mod hud;
 pub mod language;
 pub mod marked;
+pub mod new_version;
 pub mod onboarding;
 pub mod pages;
 pub mod plain;

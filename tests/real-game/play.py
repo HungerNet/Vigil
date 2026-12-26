@@ -5,7 +5,7 @@
           [--game-draws]
   play.py LAUNCH.json --mod Vigil-mod.jar …
   play.py LAUNCH.json --agent Vigil-mod.jar …                 Java starts Vigil before the game, without a mod loader (Linux, macOS)
-  play.py LAUNCH.json --inject vigil-inject …                 Vigil Inject for Linux or macOS asks the Java of the game that is open
+  play.py LAUNCH.json --inject vigil-inject …                 Vigil Inject for Linux or macOS, waiting, finds the game that is open
   play.py LAUNCH.json --exe Vigil.exe …                       Vigil.exe finds the game and connects, as for a player
   xvfb-run play.py LAUNCH.json --dll libvigil_dll.so …        on Linux (1.21.11 and later), on a screen of its own
 
@@ -72,8 +72,8 @@ class Client:
         self.data = self.home / "vigil"
         self.data.mkdir(parents=True)
         (self.data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
-        beside = launch.get("mods", [])  # in both games: some add something to the world, and a player without them may not join
-        for file in [*beside, *([mod] if mod else [])]:
+        self.loader, self.mod, self.beside = launch["loader"], mod, launch.get("mods", [])  # in both games: some add something to the world, and a player without them may not join
+        for file in [*self.beside, *([mod] if mod else [])]:
             (self.home / "mods").mkdir(exist_ok=True)
             shutil.copy(file, self.home / "mods")
         (self.home / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items()), encoding="utf-8")
@@ -264,6 +264,24 @@ class Play:
             time.sleep(1)
             quick = quick + 1 if int(self.one.ask("fps", "fps").split()[1]) >= 5 else 0
 
+    def waits(self) -> None:
+        """The mod was told to wait for its key: until then nothing of Vigil is in the game. (In Windows the test's keys are only for the
+        window, and Vigil asks for real ones there: so the button in the list of mods starts it.)"""
+        time.sleep(3)
+        log = self.log("vigil.log")
+        self.check("waiting: Vigil starts when" in log and "attached to JVM" not in log, "the mod waits, and does nothing in the game")
+        if sys.platform == "win32":
+            self.one.order("menu TitleScreen")
+            for _ in range(2):  # Mod Menu asks once when it opens; the second time is the player's click.
+                self.one.order("configuration")
+                time.sleep(1)
+            self.one.order("close")
+        else:
+            windows.key(self.one.window(), MENU_KEY)
+        time.sleep(1)
+        started = "the player starts Vigil: the " + ("button" if sys.platform == "win32" else "key")
+        self.check(started in self.log("vigil.log"), f"its {started.rsplit(' ', 1)[1]} starts it")
+
     def by_key(self) -> bool:
         return "input comes from the game" in self.log("runtime.log")
 
@@ -330,11 +348,54 @@ class Play:
             time.sleep(1)
             screen = self.one.ask("screen", "screen")
             self.check("Vigil" in chat and "Input" in screen, f"/vigil opens the menu ({chat}, then {screen})")
-            for _ in range(3):
-                if self.one.ask("screen", "screen") == "screen none":
-                    break
-                windows.key(window, 0x1B)
-                time.sleep(0.6)
+            self.leave_menu()
+        self.other_menus()
+
+    def leave_menu(self) -> str:
+        """Escape until Vigil's menu is closed: which screen is there then."""
+        for _ in range(4):
+            screen = self.one.ask("screen", "screen")
+            if "Vigil" not in screen:
+                break
+            windows.key(self.one.window(), 0x1B)
+            time.sleep(0.6)
+        return screen
+
+    def other_menus(self) -> None:
+        """Vigil's key in the game's own menus, and back to them; but not over a chest or where somebody types."""
+        for name in ("TitleScreen", "PauseScreen", "OptionsScreen", "JoinMultiplayerScreen"):
+            self.one.order(f"menu {name}")
+            time.sleep(0.6)
+            before = self.one.ask("screen", "screen")
+            windows.key(self.one.window(), MENU_KEY)
+            time.sleep(1)
+            opened = self.one.ask("screen", "screen")
+            self.shot(f"over-{name}")
+            after = self.leave_menu()
+            self.check(name in before and "Vigil" in opened and after == before, f"its key opens the menu over {name}, and it goes back there ({opened}, {after})")
+        for name in ("chat ", "menu InventoryScreen"):
+            self.one.order(name)
+            time.sleep(0.6)
+            before = self.one.ask("screen", "screen")
+            windows.key(self.one.window(), MENU_KEY)
+            time.sleep(1)
+            after = self.one.ask("screen", "screen")
+            self.check(after == before != "screen none" or ("Chat" in before and "Chat" in after), f"but not over {before[7:]} ({after})")
+            self.one.order("close")
+            time.sleep(0.3)
+        listed = any("modmenu" in Path(m).name.lower() for m in self.one.beside)
+        # (Fabric has no list of mods of its own.)
+        if self.one.mod and (listed or "forge" in self.one.loader):
+            self.one.order("menu TitleScreen")
+            before = "ModsScreen" if listed else "TitleScreen"
+            self.one.order("configuration")
+            time.sleep(1.5)
+            opened = self.one.ask("screen", "screen")
+            self.shot("configuration")
+            after, log = self.leave_menu(), self.log("runtime.log")
+            self.check("Vigil" in opened and before in after and "menu opened from a list of mods" in log,
+                       f"the button in the list of mods opens it, and it goes back there ({opened}, {after})")
+            self.one.order("close")
 
     def drops(self) -> None:
         """What a mod's file lacks can keep a loader from reading the world's rules: then blocks drop nothing."""
@@ -827,6 +888,7 @@ def main() -> int:
     ap.add_argument("--game-draws", action="store_true", help="1.21.11 and later: the game draws Vigil's picture, also where it has OpenGL")
     ap.add_argument("--game-input", action="store_true", help="1.21.11 and later: keys and the mouse from the game, as where Vigil has no hook of the window")
     ap.add_argument("--long", type=float, metavar="MINUTES", help="whether the memory grows, instead of the honest ways to play and the cheats")
+    ap.add_argument("--waits", action="store_true", help="with --mod: it waits for its key before it does anything")
     ap.add_argument("--now", action="store_true", help="start and go on also while somebody uses the computer")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -863,6 +925,8 @@ def main() -> int:
         extra["VIGIL_INPUT_FROM_GAME"] = "1"
     if args.game_input or sys.platform != "win32":
         settings["ui.menuKey"] = MENU_KEY
+    if args.waits:
+        settings["mod.waitsForKey"] = True
     clients: list[Client] = []
     # (The game is started by the driver here, a name that Vigil does not know.)
     first = {**launch, "jvm": [f"-javaagent:{args.agent.resolve()}=always", *launch.get("jvm", [])]} if args.agent else launch
@@ -897,9 +961,8 @@ def main() -> int:
             if args.exe:
                 play.connect(args.exe.resolve(), args.title)
             else:
-                command = [args.inject.resolve(), "--pid", str(one.process.pid)]
-                p = subprocess.run(command, capture_output=True, text=True, timeout=90)
-                play.check(p.returncode == 0, f"{args.inject.name}: {(p.stdout + p.stderr).strip()}")
+                import play_1_8_9 as old
+                old.waits(play, args.inject.resolve(), one.data)
             play.two = start(2)
         else:
             play.two = start(2)
@@ -907,6 +970,8 @@ def main() -> int:
         play.two.wait_for("ready", 120)
         play.prepare()
         print(f"{launch['version']} ({launch['loader']}), ready after {time.monotonic() - began:.0f} s", flush=True)
+        if args.waits:
+            play.waits()
         play.names(args.dll and args.dll.resolve(), args.game_draws)
         play.settle()
         play.menu()

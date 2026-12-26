@@ -10,6 +10,7 @@
 use crate::cost::{self, Part};
 use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
+use crate::game::mc::{menu_host_ready, new_blank_screen};
 use crate::game::modern::{input, picture, shop};
 use crate::game::{bootstrap, runtime, world_render};
 use crate::names::{self, Named};
@@ -224,6 +225,24 @@ extern "system" fn native_chat(env: usize, _cls: usize, text: usize) -> u8 {
         taken
     });
     u8::from(taken.unwrap_or(false))
+}
+
+/// `vigil.mod.Config.make`, on the client thread: a mod list wants the screen that is this mod's configuration (a local reference), with the
+/// screen to go back to. Null when Vigil does not run. No tape runs then.
+pub fn screen_for_a_mod_list(env: usize, before: usize) -> usize {
+    forget_exception();
+    std::panic::catch_unwind(|| {
+        // SAFETY: the JVM's environment for this native call.
+        let jni = unsafe { game(env) };
+        let screen = failure::contain(e::INPUT, Obj::NULL, || {
+            // (Vigil itself may be the one who shows the mod list again, which then asks whether there is a screen.)
+            runtime::with_runtime(|rt| rt.screen_for_a_mod_list(&jni, Obj(before)))
+                .unwrap_or_else(|| if menu_host_ready() { new_blank_screen(&jni) } else { Obj::NULL })
+        });
+        failure::release_after_stop(&jni);
+        screen.0
+    })
+    .unwrap_or(0)
 }
 
 /// `VigilShopScreen.nativeShop`, on the client thread: whether Fast Buy has the page that is open; with a place of the chest, that this one is

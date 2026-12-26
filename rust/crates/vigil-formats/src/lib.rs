@@ -9,6 +9,7 @@
 //! | [`profile`] | `vigil-profile` 1 (saved profiles) |
 //! | [`config`] | `vigil-engine-schema` 1, `vigil-engine-config` 1 |
 //! | [`catalog`] | check and indicator ids in index order |
+//! | [`version`] | the names of versions, and the one in a release's `SHA256SUMS` |
 //! | [`share`], [`zip`] | a recording to give away: without names and chat, in a zip file |
 //!
 //! Every reader *normalizes* (defaults, clamps, bounds, unknown ids dropped). "Canonical form" = parse + write. The canonical forms
@@ -27,8 +28,11 @@ pub mod json;
 pub mod marks;
 pub mod outcome;
 pub mod profile;
+pub mod servers;
+pub mod sha256;
 pub mod share;
 pub mod trace;
+pub mod version;
 pub mod zip;
 
 use json::Text;

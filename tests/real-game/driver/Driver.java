@@ -155,6 +155,66 @@ public final class Driver {
         onClient(() -> Names.call(shows(), "setScreen", screen == null ? new Names.Null(CLIENT + "gui.screens.Screen") : screen));
     }
 
+    /** (26.1 and 26.2 also want to know whether it is shown in a world.) */
+    static Object options(String name, Object before) throws Exception {
+        Object options = Names.get(mc, "options");
+        try {
+            return Names.make(name, before, options);
+        } catch (NoSuchMethodException e) {
+            return Names.make(name, before, options, true);
+        }
+    }
+
+    /** One of the game's own menus. */
+    static void menu(String name) throws Exception {
+        String at = CLIENT + "gui.screens.";
+        Object none = new Names.Null(at + "Screen");
+        onClient(() -> Names.call(shows(), "setScreen", switch (name) {
+            case "TitleScreen" -> Names.make(at + name);
+            case "PauseScreen" -> Names.make(at + name, true);
+            case "OptionsScreen" -> options(at + "options." + name, none);
+            case "JoinMultiplayerScreen" -> Names.make(at + "multiplayer." + name, none);
+            default -> Names.make(at + "inventory." + name, field("player"));
+        }));
+    }
+
+    /** What the loader's list of mods does when its button for Vigil's configuration is clicked; in Fabric's Mod Menu, from its own screen. */
+    static void configuration() throws Exception {
+        String id = "vigil";
+        try {
+            String menu = "com.terraformersmc.modmenu.";
+            Names.type(menu + "ModMenu");
+            onClient(() -> Names.call(shows(), "setScreen", Names.make(menu + "gui.ModsScreen", shown("screen"))));
+            onClient(() -> Names.call(shows(), "setScreen", Names.in(menu + "ModMenu", "getConfigScreen", id, shown("screen"))));
+            return;
+        } catch (ClassNotFoundException other) {
+            // NeoForge or Forge.
+        }
+        Object before = shown("screen");
+        try {
+            String neo = "net.neoforged.";
+            Object of = ((java.util.Optional<?>) Names.call(Names.in(neo + "fml.ModList", "get"), "getModContainerById", id)).get();
+            Object factory = ((java.util.Optional<?>) Names.in(neo + "neoforge.client.gui.IConfigScreenFactory", "getForMod", Names.call(of, "getModInfo"))).get();
+            onClient(() -> Names.call(shows(), "setScreen", Names.call(factory, "createScreen", of, before)));
+        } catch (ClassNotFoundException other) {
+            String forge = "net.minecraftforge.";
+            Object of = ((java.util.Optional<?>) forgesMod(forge + "fml.ModList", id)).get();
+            Object factory = ((java.util.Optional<?>) Names.in(forge + "client.ConfigScreenHandler", "getScreenFactoryFor", Names.call(of, "getModInfo"))).get();
+            onClient(() -> Names.call(shows(), "setScreen", ((java.util.function.BiFunction<Object, Object, Object>) factory).apply(mc, before)));
+        }
+    }
+
+    /** (Forge's list was an object once, and is now the class itself.) */
+    static Object forgesMod(String list, String id) throws Exception {
+        Object mods;
+        try {
+            mods = Names.in(list, "get");
+        } catch (NoSuchMethodException now) {
+            return Names.in(list, "getModContainerById", id);
+        }
+        return Names.call(mods, "getModContainerById", id);
+    }
+
     static void join(int port) throws Exception {
         String at = "127.0.0.1:" + port, data = CLIENT + "multiplayer.ServerData";
         onClient(() -> Names.in(CLIENT + "gui.screens.ConnectScreen", "startConnecting", shown("screen"), mc,
@@ -535,6 +595,8 @@ public final class Driver {
             case "release" -> onClient(() -> key(w[1], false));
             case "load" -> System.load(w[1]);
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
+            case "menu" -> menu(w[1]);
+            case "configuration" -> configuration();
             case "close" -> screen(null);
             case "screen" -> say("screen " + Names.shortName(shown("screen")));
             // The game does this once when a player leaves a server; here for so long that no waiting task gets through.

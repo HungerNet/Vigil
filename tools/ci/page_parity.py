@@ -132,6 +132,8 @@ VIEWS = [
                                 "--frames", "70"], ["0 set ui.theme 9", "50 move 1217 360", "51 down 1217 360", "52 up 1217 360"]),
     ("settings-scrolled", ["--page", "settings", "--section", "general", "--mouse", "900,600", "--wheel", "-8",
                            "--frames", "60"], []),
+    ("settings-own-servers", ["--page", "settings", "--section", "general", "--mouse", "900,600", "--wheel", "-12", "--frames", "60"],
+     ['0 set servers.own {"profiles":[{"name":"Friends","kind":"smp","addresses":["play.example.net","10.0.0.7"]},{"name":"Arena","kind":"pvp"}]}']),
     ("settings-advanced-changed", ["--page", "settings", "--section", "advanced"],
      ["2 set combat.range 8", "5 move 900 600", "20 wheel -40"]),
     ("settings-focus", ["--page", "settings", "--section", "appearance", "--option", "tab=6"], []),

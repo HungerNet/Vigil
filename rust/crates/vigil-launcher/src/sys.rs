@@ -214,6 +214,11 @@ pub fn exe_path() -> (u32, PathBuf) {
     (n, path_of_wide(&from_wide_buf(&buf[..len])))
 }
 
+/// This program's own file.
+pub fn own_program() -> PathBuf {
+    exe_path().1
+}
+
 /// The bytes of an `RT_RCDATA` resource of this executable (`FindResourceW` … `LockResource`).
 pub fn rcdata(id: u16) -> Option<&'static [u8]> {
     rcdata_in(exe_module(), id)
@@ -698,6 +703,11 @@ pub fn show(hwnd: Handle) {
 /// Shows the window without giving it the keyboard.
 pub fn show_quietly(hwnd: Handle) {
     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+}
+
+/// Lets the window of this process come to the front by itself, which Windows allows only to whom the player has just clicked.
+pub fn let_come_to_front(pid: u32) {
+    AllowSetForegroundWindow(pid);
 }
 
 /// Puts the window above the others, a borderless fullscreen game too, and leaves the keyboard where it is. Windows

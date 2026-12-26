@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -65,18 +66,44 @@ final class Library {
             }
             // (On Windows this is not offered: Vigil.exe connects to a game without a mod loader.)
             String name = withJava ? mine[3].replace("libVigil-mod", "libVigil-start") : mine[3];
-            byte[] library = resource(mine[2]);
-            Path all = dataFolder(system).resolve("mod"), folder = all.resolve(hash(library));
-            Path file = folder.resolve(name);
-            put(library, file);
-            removeOthers(all, folder, name);
-            System.load(file.toAbsolutePath().toString());
+            Path all = dataFolder(system).resolve("mod");
+            if (withJava || !loadNewer(all, mine[2], name)) {
+                load(resource(mine[2]), all, name);
+            }
             return true;
         } catch (Throwable problem) {
             say("Vigil could not be loaded: " + problem);
             System.setProperty(ASKED, "failed");
             return false;
         }
+    }
+
+    /** The newer version that Vigil has fetched, if there is one. False: this file's own library is the one to load. */
+    private static boolean loadNewer(Path all, String resource, String name) {
+        String own = "";
+        Newer newer = new Newer(all);
+        try {
+            own = new String(resource("/vigil/version"), StandardCharsets.UTF_8).trim();
+            // For Vigil, which wants to know what it can fetch: the number of these classes.
+            byte[] about = (Newer.CLASSES + " " + own).getBytes(StandardCharsets.UTF_8);
+            put(about, all.resolve("loader"));
+            byte[] library = newer.library(resource, own);
+            if (library == null) {
+                return false;
+            }
+            load(library, all, name);
+            return true;
+        } catch (Throwable problem) {
+            say("the fetched version could not be loaded: " + problem);
+            return false;
+        }
+    }
+
+    private static void load(byte[] library, Path all, String name) throws Exception {
+        Path folder = all.resolve(hash(library)), file = folder.resolve(name);
+        put(library, file);
+        removeOthers(all, folder, name);
+        System.load(file.toAbsolutePath().toString());
     }
 
     private static byte[] resource(String name) throws IOException {
@@ -167,7 +194,7 @@ final class Library {
         }
     }
 
-    private static void say(String text) {
+    static void say(String text) {
         System.out.println("[Vigil] " + text);
     }
 }

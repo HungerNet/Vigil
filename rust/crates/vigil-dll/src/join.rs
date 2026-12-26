@@ -26,6 +26,9 @@ impl Runtime for Joined {
     }
 
     fn attach(&self, game_starts: bool) -> Result<(), StartFailure> {
+        if game_starts {
+            crate::wait::for_the_player();
+        }
         entries::attach(game_starts).map_err(|code| match code {
             fail::JVM => StartFailure::NoJvm,
             fail::MINECRAFT_CLASS => StartFailure::NoMinecraftClass,

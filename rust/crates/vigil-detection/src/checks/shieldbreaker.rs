@@ -81,7 +81,7 @@ impl CheckImpl for ShieldBreaker {
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<BreakerState>(s);
         let now = ctx.tick();
-        if !t.has(1) || t.tick_at(1) != now - 1 || t.cur().is_local {
+        if !t.has(1) || t.tick_at(1) != now - 1 {
             (st.taken, st.away) = (None, None);
             return;
         }
