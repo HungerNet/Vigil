@@ -448,8 +448,8 @@ pub fn register_mod_settings(s: &mut Settings) {
         "mod.updatesItself",
         "Update by itself",
         false,
-        "Gets a new version as soon as Vigil hears of it, outside matches. It starts with your next game, if it is signed by Vigil's owner; if it does \
-         not work there, the version in the mod's own file starts again.",
+        "Gets a new version as soon as Vigil hears of it, outside matches. It starts with your next game, if it is signed by Vigil's owner. If the \
+         game crashes with it twice in a row, the last version that worked starts again.",
     );
     grp(s, i, "Online", false);
 }

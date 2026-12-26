@@ -78,25 +78,30 @@ final class Library {
         }
     }
 
-    /** The newer version that Vigil has fetched, if there is one. False: this file's own library is the one to load. */
+    /** A newer version that Vigil has fetched, if there is one. False: this file's own library is the one to load. */
     private static boolean loadNewer(Path all, String resource, String name) {
-        String own = "";
-        Newer newer = new Newer(all);
+        String own;
         try {
             own = new String(resource("/vigil/version"), StandardCharsets.UTF_8).trim();
             // For Vigil, which wants to know what it can fetch: the number of these classes.
             byte[] about = (Newer.CLASSES + " " + own).getBytes(StandardCharsets.UTF_8);
             put(about, all.resolve("loader"));
-            byte[] library = newer.library(resource, own);
-            if (library == null) {
-                return false;
-            }
-            load(library, all, name);
-            return true;
-        } catch (Throwable problem) {
-            say("the fetched version could not be loaded: " + problem);
+        } catch (Exception problem) {
+            say("a fetched version is not looked for: " + problem);
             return false;
         }
+        for (String folder : new String[] {"next", "good"}) {
+            try {
+                byte[] library = new Newer(all, folder).library(resource, own);
+                if (library != null) {
+                    load(library, all, name);
+                    return true;
+                }
+            } catch (Throwable problem) {
+                say("the fetched version could not be loaded: " + problem);
+            }
+        }
+        return false;
     }
 
     private static void load(byte[] library, Path all, String name) throws Exception {

@@ -7,7 +7,7 @@ use std::time::Duration;
 /// How the player gets it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum How {
-    /// From the download page: Vigil cannot fetch this one, or it did not start here.
+    /// From the download page: Vigil cannot fetch this one, or its file was no good.
     #[default]
     ByHand,
     /// Vigil can fetch it.
@@ -17,6 +17,8 @@ pub enum How {
     Failed(String),
     /// It is here, and starts with the next game.
     Ready,
+    /// It was started here, and the games did not end well: an earlier version runs again.
+    DidNotWork,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

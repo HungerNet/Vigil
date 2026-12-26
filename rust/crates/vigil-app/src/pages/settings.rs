@@ -839,6 +839,13 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
             How::Fetching => (String::new(), format!("Getting version {version}\u{2026}")),
             How::Failed(why) => (format!("Try again: {version}"), format!("It could not be fetched: {why}.")),
             How::Ready => (String::new(), format!("Version {version} is ready. It starts with your next game.")),
+            How::DidNotWork => (
+                format!("Try {version} again"),
+                format!(
+                    "The game crashed or was stopped twice with version {version}, so Vigil went back to {}.",
+                    ctx.version
+                ),
+            ),
         };
         if !label.is_empty() {
             let at = Rect::new(x + 20.0 + bw, yy, button_width(ui, &label, true), 34.0);

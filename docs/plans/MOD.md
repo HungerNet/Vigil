@@ -105,14 +105,26 @@ the library and loads it, so a newer library can come from somewhere else.
    and "Update by itself" does the same without being asked, outside matches; it is off until the player switches it on. The file and its offer go to `mod/next/` in
    Vigil's folder, and Vigil says that the version starts with the next game.
 3. **`Newer.java`** looks there at the next start. It checks the signature of the offer and the file itself, with Java's own `SHA256withECDSA`: whatever else could write
-   into that folder must not be able to have the game load something. A version that is not newer than the mod's own is deleted.
-4. **If it does not start**, the mod's own library is used: `Newer.java` counts each start in `tries`, and Vigil takes the count away with its first frame. After two
-   starts without one, that version is not loaded again, and the player is shown the download page. While the mod waits for its key (`mod.waitsForKey`) nothing is counted.
-   A file that is damaged or not signed is refused at once.
+   into that folder must not be able to have the game load something. A version that is not newer than the mod's own is left where it is: another game of the player's may
+   have an older file of the mod.
+4. **If it does not do well**, an earlier one is used. `Newer.java` counts each start in `tries`, and Vigil takes the count away when the game ends well: Java's shutdown
+   hook runs, there is no new report in `crash-reports`, and Vigil had not stopped itself. Ten minutes in a world are enough too, so that a player who always kills the
+   game keeps the update. (Until 1.0-dev.66 the first frame was enough.) After two starts in a row without that, the next one that is newer than the mod's own file is
+   loaded: `mod/good/` has the last version that did well, moved there when the one after it is fetched, with a count of its own; then comes the file's own library. The
+   player is told in the chat, and About offers to fetch the version again. While the mod waits for its key (`mod.waitsForKey`), and in a Minecraft that Vigil does not
+   know, nothing is counted. A file that is damaged or not signed is refused at once.
 5. **The mod's own Java classes stay old.** They have a number (`Newer.CLASSES`), and the offer names the one that its library needs. A library that calls something new in
-   them raises it; players with an older file are then only told of that version. `loader` in the mod's folder tells Vigil which classes loaded it.
+   them raises it; players with an older file are then only told of that version. `loader` in the mod's folder tells Vigil which classes loaded it. (`good` came with
+   1.0-dev.67's classes. An older file of the mod goes back to its own library.)
+6. **The game's list of mods** has read the version from the mod's file. Vigil puts its own there (`game/mod_list.rs`), in what the mod loader keeps of the mod. The file is
+   not touched, so a launcher's list, which reads that, shows the old version.
+7. **A newer Minecraft** needs no new file: from 26.1.2 on the mod loaders may load it in every version. In one that Vigil does not know, Vigil does nothing in the game, writes
+   so into the list of mods, and looks for a newer version like everywhere else. (With a fixed list, as until 1.0-dev.66, the loader stops the game before Vigil could look.)
 
-`tools/ci/mod_checks.py loads` goes through all of this with a key of its own.
+`tools/ci/mod_checks.py loads` goes through the loading with a key of its own, and `tests/real-game/updates.py` through all of it in a real game.
+
+**Why the file itself is not replaced:** Windows keeps it locked while the game runs, so another program would have to do it afterwards; launchers and modpacks know their
+files by their contents, and would put the old one back or call it damaged; and it is what Vigil goes back to when nothing else works.
 
 Off for a file from a site that keeps its mods up to date itself, once there is one (Modrinth, CurseForge): the launcher does it there. Their rules, read on 2026-12-26,
 do not forbid it.

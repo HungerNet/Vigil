@@ -82,18 +82,26 @@ def fetched(java: str, library: bytes, newer: bytes, work: Path) -> None:
     wrong_one = mod(b"MZ, and nothing more", "99.0", work / "99-broken.jar").read_bytes()
 
     def case(what: str, file: bytes, version: str = "99.0", *, key: Path = ours, classes: int = 1, damage: bool = False, starts: int = 1,
-             uses_it: bool = False, tries: str | None = None, lines: int = 1) -> tuple[Path, Program]:
+             uses_it: bool = False, tries: str | None = None, lines: int = 1, earlier: bytes | None = None,
+             uses_earlier: bool = False, earlier_tries: str | None = None) -> tuple[Path, Program]:
         data = work / "fetched" / what.replace(" ", "-")
         folder = data / "mod" / "next"
-        folder.mkdir(parents=True)
-        line = sign_update.offer_line(file, version, ['"version": "1.0"'], classes)
-        (folder / "Vigil-Mod.update").write_bytes(sign_update.signed(line, key))
-        (folder / "Vigil-Mod.jar").write_bytes(file[:-1] + b"!" if damage else file)
+        for name, one, its in (("next", file, version), ("good", earlier, "98.0")):
+            if one is not None:
+                (folder.parent / name).mkdir(parents=True)
+                line = sign_update.offer_line(one, its, ['"version": "1.0"'], classes)
+                (folder.parent / name / "Vigil-Mod.update").write_bytes(sign_update.signed(line, key))
+                (folder.parent / name / "Vigil-Mod.jar").write_bytes(one[:-1] + b"!" if damage else one)
         for _ in range(starts - 1):
             Program(java, jar, data).end()
         p = Program(java, jar, data)
-        wanted = place(data, newer if uses_it else library)
-        check(p.started and is_loaded(p, wanted), f"fetched: {what}: {'it' if uses_it else 'the own library'} is loaded ({p.said()})")
+        wanted = place(data, newer if uses_it or uses_earlier else library)
+        which = "it" if uses_it else "the earlier one" if uses_earlier else "the own library"
+        check(p.started and is_loaded(p, wanted), f"fetched: {what}: {which} is loaded ({p.said()})")
+        if earlier is not None:
+            count = folder.parent / "good" / "tries"
+            now = count.read_text(encoding="utf-8") if count.is_file() else None
+            check(now == earlier_tries, f"fetched: {what}: the earlier one: {now}")
         check(len(p.said()) == lines, f"fetched: {what}: {lines} lines in the log")
         now = (folder / "tries").read_text(encoding="utf-8") if (folder / "tries").is_file() else None
         check(now == tries, f"fetched: {what}: {now}")
@@ -106,12 +114,17 @@ def fetched(java: str, library: bytes, newer: bytes, work: Path) -> None:
     p = Program(java, jar, folder.parents[1])
     check(is_loaded(p, place(folder.parents[1], newer)) and p.end(), "fetched: it is used from then on")
     case("the second try", good, starts=2, uses_it=True, tries="99.0 2")
-    case("it never drew", good, starts=3, tries="99.0 2", lines=0)
+    case("it never ended well", good, starts=3, tries="99.0 2", lines=0)
+    earlier = mod(newer, "98.0", work / "98.jar").read_bytes()
+    case("both do well", good, uses_it=True, tries="99.0 1", earlier=earlier)
+    case("back to the earlier one", good, starts=3, tries="99.0 2", earlier=earlier, uses_earlier=True, earlier_tries="98.0 1")
+    case("neither does well", good, starts=5, tries="99.0 2", lines=0, earlier=earlier, earlier_tries="98.0 2")
+    case("back at once", wrong_one, tries="99.0 1", lines=3, earlier=earlier, uses_earlier=True, earlier_tries="98.0 1")
     for what, options in (("signed by another", {"key": others, "tries": "? 9"}), ("another file", {"damage": True, "tries": "99.0 9"})):
         folder, _ = case(what, good, **options)
         check(not (folder / "Vigil-Mod.jar").exists(), f"fetched: {what}: its file is gone")
     folder, _ = case("an older version", good, "0.9", lines=0)
-    check(not any(folder.iterdir()), "fetched: an older version: everything of it is gone")
+    check(len(list(folder.iterdir())) == 2, "fetched: an older version: it stays for a game with an older file of the mod")
     case("the same version", good, own, lines=0)
     case("it needs other classes", good, classes=sign_update.mods_classes() + 1, lines=0)
     case("Vigil's own offer", good, classes=0, tries="99.0 9")
@@ -129,7 +142,8 @@ def file(libraries: dict[str, bytes], work: Path) -> None:
     one, two = make_with(libraries, work / "one.jar"), make_with(libraries, work / "two.jar")
     check(one.read_bytes() == two.read_bytes(), "made twice, the file is the same")
     version, versions = make_mod.vigils_version(), make_mod.minecrafts()
-    modern = [v for v in versions if v != make_mod.FORGE]
+    in_fabric, in_forge = make_mod.allowed(versions)
+    check(in_fabric == ["1.8.9", "1.21.11", ">=26.1.2"] and in_forge == "[1.21.11],[26.1.2,)", f"where it may be loaded: {in_fabric}, {in_forge}")
     with zipfile.ZipFile(one) as jar:
         names = jar.namelist()
         check(jar.testzip() is None and len(names) == len(set(names)), "the file is whole")
@@ -141,14 +155,14 @@ def file(libraries: dict[str, bytes], work: Path) -> None:
         check(all(c[:4] == b"\xca\xfe\xba\xbe" and c[4:8] == b"\0\0\0\x34" for c in classes.values()), "Java 8's bytecode")
         fabric = json.loads(jar.read("fabric.mod.json"))
         check((fabric["id"], fabric["version"], fabric["environment"]) == ("vigil", version, "client"), f"Fabric: Vigil {version}")
-        check(fabric["depends"]["minecraft"] == versions, f"Fabric: Minecraft {', '.join(fabric['depends']['minecraft'])}")
+        check(fabric["depends"]["minecraft"] == in_fabric, f"Fabric: Minecraft {', '.join(fabric['depends']['minecraft'])}")
         check(all(c in classes for c in fabric["entrypoints"]["client"]), "Fabric: the class it starts is there")
         check(b"net/fabricmc/api/ClientModInitializer" in classes["vigil.mod.Fabric"], "Fabric: and is one that Fabric can start")
         neo, newer = (tomllib.loads(jar.read(f"META-INF/{name}mods.toml").decode()) for name in ("neoforge.", ""))
         for loader, about in (("NeoForge", neo), ("Forge", newer)):
             check([(m["modId"], m["version"]) for m in about["mods"]] == [("vigil", version)], f"{loader}: Vigil {version}")
             needs = {d["modId"]: d["versionRange"] for d in about["dependencies"]["vigil"]}
-            check(needs == {"minecraft": ",".join(f"[{v}]" for v in modern)}, f"{loader}: Minecraft {needs.get('minecraft')}")
+            check(needs == {"minecraft": in_forge}, f"{loader}: Minecraft {needs.get('minecraft')}")
         check(sign_update.mods_key() == sign_update.accepted_key(), "the mod and Vigil.exe accept the same key")
         check(sign_update.accepted_key().encode() in classes["vigil.mod.Newer"], "and so does the class")
         check(b"Lnet/neoforged/fml/common/Mod;" in classes["vigil.mod.NeoForge"], "NeoForge: a class has its mark")

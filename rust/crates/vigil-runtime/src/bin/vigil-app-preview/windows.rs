@@ -1100,6 +1100,7 @@ pub fn main() -> ExitCode {
             "fetching" => How::Fetching,
             "failed" => How::Failed("GitHub answers 503".into()),
             "ready" => How::Ready,
+            "back" => How::DidNotWork,
             _ => How::ByHand,
         };
         vigil_app::new_version::set(version, how);

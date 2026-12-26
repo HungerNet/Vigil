@@ -23,7 +23,9 @@ import java.util.zip.ZipInputStream;
  * A newer Vigil than the one in this file, which Vigil has fetched because the player wanted it (vigil-runtime's new_version.rs): the file of the
  * newer mod and its offer lie in Vigil's folder, and the library in it is loaded instead of this file's own. These classes stay as they are.
  *
- * <p>Anything could have been put into that folder. So nothing in it is used before the offer's signature is Vigil's owner's, and the file is
+ * <p>There are two such folders: {@code next} has the newest version, {@code good} the last one that did well, for when the newest does not.
+ *
+ * <p>Anything could have been put into them. So nothing in it is used before the offer's signature is Vigil's owner's, and the file is
  * exactly the one that was signed for (docs/plans/MOD.md).
  */
 final class Newer {
@@ -37,14 +39,14 @@ final class Newer {
     private static final String KIND = "3059301306072a8648ce3d020106082a8648ce3d03010703420004";
 
     private static final int MOST = 64 << 20;
-    /** So often a version may be tried that never drew anything. */
+    /** So often in a row a version may be started without a good end: Vigil takes the count away then (new_version.rs says when). */
     private static final int TRIES = 2;
     private static final int REFUSED = 9;
 
     private final Path offer, file, tries;
 
-    Newer(Path all) {
-        Path folder = all.resolve("next");
+    Newer(Path all, String name) {
+        Path folder = all.resolve(name);
         offer = folder.resolve("Vigil-Mod.update");
         file = folder.resolve("Vigil-Mod.jar");
         tries = folder.resolve("tries");
@@ -63,8 +65,8 @@ final class Newer {
                 throw new IOException("it is not signed for the mod");
             }
             if (order(version, own) <= 0) {
-                // This file of the mod is as new, or newer. (An old version is signed too, and may have an old fault.)
-                remove();
+                // This file of the mod is as new, or newer. (An old version is signed too, and may have an old fault.) It stays there: the
+                // player can have another game with an older file.
                 return null;
             }
             if (Integer.parseInt(word(line, "\"classes\": ([0-9]{1,6})")) > CLASSES) {
@@ -92,16 +94,6 @@ final class Newer {
             Files.deleteIfExists(file);
         } catch (IOException ignored) {
             // Then it is looked at again at the next start.
-        }
-    }
-
-    private void remove() {
-        for (Path one : new Path[] {file, offer, tries}) {
-            try {
-                Files.deleteIfExists(one);
-            } catch (IOException ignored) {
-                // At the next start.
-            }
         }
     }
 
