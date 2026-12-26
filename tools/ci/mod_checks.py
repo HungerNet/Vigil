@@ -126,7 +126,10 @@ def fetched(java: str, library: bytes, newer: bytes, work: Path) -> None:
     folder, _ = case("an older version", good, "0.9", lines=0)
     check(len(list(folder.iterdir())) == 2, "fetched: an older version: it stays for a game with an older file of the mod")
     case("the same version", good, own, lines=0)
-    case("an alpha comes after every dev", good, own.split("-")[0] + "-alpha.1", uses_it=True, tries=own.split("-")[0] + "-alpha.1 1")
+    if "-" in own:  # (Its number is lower than this version's.)
+        numbers, before = own.split("-")
+        after = {"dev": f"{numbers}-alpha.1", "alpha": f"{numbers}-beta.1", "beta": f"{numbers}-rc.1", "rc": numbers}[before.split(".")[0]]
+        case("an alpha comes after every dev, and so on", good, after, uses_it=True, tries=f"{after} 1")
     case("it needs other classes", good, classes=sign_update.mods_classes() + 1, lines=0)
     case("Vigil's own offer", good, classes=0, tries="99.0 9")
     case("it cannot be loaded", wrong_one, tries="99.0 1", lines=2)
