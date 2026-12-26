@@ -66,10 +66,14 @@ net/minecraft/client/gui/GuiChat awv net/minecraft/class_359
   inputField Lnet/minecraft/client/gui/GuiTextField; a field_146415_a field_1066
 net/minecraft/client/gui/GuiIngame avo net/minecraft/class_371
   getChatGUI ()Lnet/minecraft/client/gui/GuiNewChat; d func_146158_b method_983
+net/minecraft/client/gui/GuiIngameMenu axp net/minecraft/class_385
+net/minecraft/client/gui/GuiMainMenu aya net/minecraft/class_624
+net/minecraft/client/gui/GuiMultiplayer azh net/minecraft/class_376
 net/minecraft/client/gui/GuiNewChat avt net/minecraft/class_357
   addToSentMessages (Ljava/lang/String;)V a func_146239_a method_903
   chatLines Ljava/util/List; h field_146252_h field_1059
   printChatMessage (Lnet/minecraft/util/IChatComponent;)V a func_146227_a method_6690
+net/minecraft/client/gui/GuiOptions axn net/minecraft/class_383
 net/minecraft/client/gui/GuiScreen axu net/minecraft/class_388
   handleKeyboardInput ()V l func_146282_l method_6755
   handleMouseInput ()V k func_146274_d method_1035

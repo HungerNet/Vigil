@@ -16,8 +16,9 @@ use super::class_finder::find_class;
 use super::context::ContextDetector;
 use super::jvm::{globals, minecraft};
 use super::mc::{
-    add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, menu_host_ready,
-    new_blank_screen, offer_command, play_sound, print_chat, print_json_chat, send_chat_message, somebody_is_there,
+    add_to_sent_history, chat_input_text, current_screen, display_screen, is_chat_screen, lets_vigil_open,
+    menu_host_ready, new_blank_screen, offer_command, play_sound, print_chat, print_json_chat, send_chat_message,
+    somebody_is_there,
 };
 use super::minecraft_util::{
     is_hypixel_server_active, is_valid_ign, lower_ascii, read_minecraft_server_host, trim,
@@ -141,6 +142,8 @@ pub struct Core {
     launcher_signaled: bool,
     activation_chat_pending: bool,
     menu_screen: Obj,
+    /// The screen that the menu was opened over, to go back to: a global reference, or null.
+    screen_before: Obj,
     menu_on_screen: bool,
     open_request: u32,
     menu_visible: bool,
@@ -197,6 +200,13 @@ macro_rules! app {
 }
 
 impl Core {
+    fn forget_the_screen_before(&mut self, env: &dyn Jni) {
+        if !self.screen_before.is_null() {
+            env.delete_global_ref(self.screen_before);
+            self.screen_before = Obj::NULL;
+        }
+    }
+
     fn highlight_settings(&self) -> HighlightSettings {
         HighlightSettings {
             threshold: self.settings.find("highlight.threshold").map_or(0.0, |s| s.f()),
@@ -257,6 +267,7 @@ impl Core {
             launcher_signaled: false,
             activation_chat_pending: false,
             menu_screen: Obj::NULL,
+            screen_before: Obj::NULL,
             menu_on_screen: false,
             open_request: 0,
             menu_visible: false,
@@ -830,6 +841,7 @@ impl Runtime {
             env.delete_global_ref(c.menu_screen);
             c.menu_screen = Obj::NULL;
         }
+        c.forget_the_screen_before(env);
     }
 
     /// `initialize`: on the bootstrap thread, holding the runtime's lock.
@@ -1218,6 +1230,11 @@ impl Runtime {
                         env.delete_global_ref(c.menu_screen);
                     }
                     c.menu_screen = retained;
+                    c.forget_the_screen_before(env);
+                    // (Not the chat that a command was typed in.)
+                    if !screen.is_null() && lets_vigil_open(env, screen) {
+                        c.screen_before = env.new_global_ref(screen);
+                    }
                     c.menu_on_screen = true;
                     app!(self, open());
                     log::write(b"runtime", b"menu opened successfully");
@@ -1250,9 +1267,10 @@ impl Runtime {
             app!(self, force_close());
         }
         if app!(self, close_finished()) {
-            if self.core.menu_on_screen && !display_screen(env, mc, Obj::NULL) {
-                log::write(b"runtime", b"menu close failed: Minecraft did not accept a null screen");
+            if self.core.menu_on_screen && !display_screen(env, mc, self.core.screen_before) {
+                log::write(b"runtime", b"menu close failed: Minecraft did not accept the screen before");
             }
+            self.core.forget_the_screen_before(env);
             app!(self, acknowledge_closed());
             let c = &mut self.core;
             if !c.menu_screen.is_null() {
@@ -1560,6 +1578,7 @@ impl Runtime {
     /// A key that went down while the menu is closed. Whether Vigil took it.
     fn key_outside_the_menu(&mut self, vk: i32, repeat: bool) -> bool {
         let mut screen_open = self.core.screen_open;
+        let mut may_open = !screen_open;
         let menu_key = self.core.settings.find("ui.menuKey").map(|k| k.i());
         if menu_key == Some(vk) {
             self.core.env.with_current_env(&mut |env: &dyn Jni| {
@@ -1567,6 +1586,7 @@ impl Runtime {
                 if !mc.is_null() {
                     let screen = current_screen(env, mc);
                     screen_open = !screen.is_null();
+                    may_open = lets_vigil_open(env, screen);
                     if !screen.is_null() {
                         env.delete_local_ref(screen);
                     }
@@ -1575,7 +1595,7 @@ impl Runtime {
                 jni_failed(env);
             });
         }
-        if menu_key == Some(vk) && !screen_open {
+        if menu_key == Some(vk) && may_open {
             self.core.open_request = 1;
             log::write(b"runtime", b"menu key received");
             return true;

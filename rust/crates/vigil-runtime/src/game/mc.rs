@@ -676,6 +676,32 @@ pub fn is_chat_screen(env: &dyn Jni, screen: Obj) -> bool {
     is
 }
 
+/// Whether Vigil's menu may open over this screen (null: none is open): the title screen, the pause menu, the settings and the server list. Not
+/// where somebody types, as its key is Shift, and not over a chest or an inventory, which the server believes to be open.
+pub fn lets_vigil_open(env: &dyn Jni, screen: Obj) -> bool {
+    const SCREENS: [&std::ffi::CStr; 4] = [
+        c"net/minecraft/client/gui/GuiMainMenu",
+        c"net/minecraft/client/gui/GuiIngameMenu",
+        c"net/minecraft/client/gui/GuiOptions",
+        c"net/minecraft/client/gui/GuiMultiplayer",
+    ];
+    if screen.is_null() {
+        return true;
+    }
+    if let Some(game) = modern(env) {
+        return game.lets_vigil_open(env, screen);
+    }
+    SCREENS.iter().any(|name| {
+        let class = find_class(env, name);
+        if class.is_null() {
+            return false;
+        }
+        let is = env.is_instance_of(screen, class);
+        env.delete_local_ref(class);
+        is
+    })
+}
+
 /// `chatInputText`: what the chat screen's input field holds.
 pub fn chat_input_text(env: &dyn Jni, chat_screen: Obj) -> Vec<u8> {
     if chat_screen.is_null() {

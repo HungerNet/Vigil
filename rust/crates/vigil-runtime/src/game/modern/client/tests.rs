@@ -146,6 +146,13 @@ fn what_vigil_asks_is_the_same_under_all_names() {
             assert_eq!(client.typed(java, screen), "/vigil \u{e9}".as_bytes());
             let other = java.0.add("net/minecraft/client/gui/screens/Screen", &[]);
             assert!(!client.is_chat(java, other));
+            // Its menu opens over these, and not where somebody types, or over a chest.
+            for name in ["TitleScreen", "PauseScreen", "options/OptionsScreen", "multiplayer/JoinMultiplayerScreen"] {
+                let menu = java.0.add(&format!("net/minecraft/client/gui/screens/{name}"), &[]);
+                assert!(client.lets_vigil_open(java, menu), "{naming:?}: {name}");
+            }
+            let chest = java.0.add("net/minecraft/client/gui/screens/inventory/ContainerScreen", &[]);
+            assert!(![screen, other, chest].into_iter().any(|s| client.lets_vigil_open(java, s)));
 
             java.0.set(mc, "player", V::L(Obj::NULL));
             assert_eq!(client.sidebar(java, mc), None, "no player");

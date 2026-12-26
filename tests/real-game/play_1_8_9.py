@@ -427,6 +427,21 @@ def play(t: Test, args: argparse.Namespace, server: Server, game: subprocess.Pop
         t.check(not [m for m in server.said if "vigil" in m.lower()], "the server does not see /vigil")
         windows.key(window, 0x1B)
         time.sleep(2)
+    # Over the pause menu, and back to it: the pictures show that; and not while something is typed in the chat.
+    shown = lambda: t.log("runtime.log").count("menu render state changed: visible")
+    before = shown()
+    for key, name in ((0x1B, "pause"), (MENU_KEY, "over-pause"), (0x1B, "pause-again"), (0x1B, "no-menu")):
+        windows.key(window, key)
+        time.sleep(2)
+        windows.picture(window, t.work / f"{name}.png")
+    t.check(shown() == before + 1, "its key opens the menu over the pause menu")
+    windows.text(window, "t")
+    time.sleep(1.5)
+    windows.key(window, MENU_KEY)
+    time.sleep(2)
+    t.check(shown() == before + 1, "but not over the chat")
+    windows.key(window, 0x1B)
+    time.sleep(1.5)
     stop.set()
 
     for n, (name, move, seconds, held, phase, wanted) in enumerate(PLAYED):

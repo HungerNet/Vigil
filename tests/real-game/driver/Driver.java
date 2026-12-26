@@ -155,6 +155,29 @@ public final class Driver {
         onClient(() -> Names.call(shows(), "setScreen", screen == null ? new Names.Null(CLIENT + "gui.screens.Screen") : screen));
     }
 
+    /** (26.1 and 26.2 also want to know whether it is shown in a world.) */
+    static Object options(String name, Object before) throws Exception {
+        Object options = Names.get(mc, "options");
+        try {
+            return Names.make(name, before, options);
+        } catch (NoSuchMethodException e) {
+            return Names.make(name, before, options, true);
+        }
+    }
+
+    /** One of the game's own menus. */
+    static void menu(String name) throws Exception {
+        String at = CLIENT + "gui.screens.";
+        Object none = new Names.Null(at + "Screen");
+        onClient(() -> Names.call(shows(), "setScreen", switch (name) {
+            case "TitleScreen" -> Names.make(at + name);
+            case "PauseScreen" -> Names.make(at + name, true);
+            case "OptionsScreen" -> options(at + "options." + name, none);
+            case "JoinMultiplayerScreen" -> Names.make(at + "multiplayer." + name, none);
+            default -> Names.make(at + "inventory." + name, field("player"));
+        }));
+    }
+
     static void join(int port) throws Exception {
         String at = "127.0.0.1:" + port, data = CLIENT + "multiplayer.ServerData";
         onClient(() -> Names.in(CLIENT + "gui.screens.ConnectScreen", "startConnecting", shown("screen"), mc,
@@ -535,6 +558,7 @@ public final class Driver {
             case "release" -> onClient(() -> key(w[1], false));
             case "load" -> System.load(w[1]);
             case "chat" -> screen(Names.make(CLIENT + "gui.screens.ChatScreen", w.length > 1 ? w[1] : "", false));
+            case "menu" -> menu(w[1]);
             case "close" -> screen(null);
             case "screen" -> say("screen " + Names.shortName(shown("screen")));
             // The game does this once when a player leaves a server; here for so long that no waiting task gets through.

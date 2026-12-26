@@ -330,11 +330,41 @@ class Play:
             time.sleep(1)
             screen = self.one.ask("screen", "screen")
             self.check("Vigil" in chat and "Input" in screen, f"/vigil opens the menu ({chat}, then {screen})")
-            for _ in range(3):
-                if self.one.ask("screen", "screen") == "screen none":
-                    break
-                windows.key(window, 0x1B)
-                time.sleep(0.6)
+            self.leave_menu()
+        self.other_menus()
+
+    def leave_menu(self) -> str:
+        """Escape until Vigil's menu is closed: which screen is there then."""
+        for _ in range(4):
+            screen = self.one.ask("screen", "screen")
+            if "Vigil" not in screen:
+                break
+            windows.key(self.one.window(), 0x1B)
+            time.sleep(0.6)
+        return screen
+
+    def other_menus(self) -> None:
+        """Vigil's key in the game's own menus, and back to them; but not over a chest or where somebody types."""
+        for name in ("TitleScreen", "PauseScreen", "OptionsScreen", "JoinMultiplayerScreen"):
+            self.one.order(f"menu {name}")
+            time.sleep(0.6)
+            before = self.one.ask("screen", "screen")
+            windows.key(self.one.window(), MENU_KEY)
+            time.sleep(1)
+            opened = self.one.ask("screen", "screen")
+            self.shot(f"over-{name}")
+            after = self.leave_menu()
+            self.check(name in before and "Vigil" in opened and after == before, f"its key opens the menu over {name}, and it goes back there ({opened}, {after})")
+        for name in ("chat ", "menu InventoryScreen"):
+            self.one.order(name)
+            time.sleep(0.6)
+            before = self.one.ask("screen", "screen")
+            windows.key(self.one.window(), MENU_KEY)
+            time.sleep(1)
+            after = self.one.ask("screen", "screen")
+            self.check(after == before != "screen none" or ("Chat" in before and "Chat" in after), f"but not over {before[7:]} ({after})")
+            self.one.order("close")
+            time.sleep(0.3)
 
     def drops(self) -> None:
         """What a mod's file lacks can keep a loader from reading the world's rules: then blocks drop nothing."""

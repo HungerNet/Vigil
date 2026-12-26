@@ -150,6 +150,7 @@ net/minecraft/client/gui/screens/ChatScreen net/minecraft/client/gui/screens/Cha
   handleChatInput (Ljava/lang/String;Z)V handleChatInput handleChatInput handleChatInput handleChatInput handleChatInput
   input Lnet/minecraft/client/gui/components/EditBox; input input input input input
   isDraft Z isDraft isDraft isDraft isDraft isDraft
+net/minecraft/client/gui/screens/PauseScreen net/minecraft/client/gui/screens/PauseScreen net/minecraft/client/gui/screens/PauseScreen net/minecraft/client/gui/screens/PauseScreen net/minecraft/client/gui/screens/PauseScreen net/minecraft/client/gui/screens/PauseScreen
 net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
   extractBackground (Lnet/minecraft/client/gui/GuiGraphics;)V - - - extractBackground extractBackground
@@ -158,6 +159,7 @@ net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/Screen 
   removed ()V removed removed removed removed removed
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractRenderState extractRenderState extractRenderState - -
   renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V extractBackground extractBackground extractBackground - -
+net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen net/minecraft/client/gui/screens/TitleScreen
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
   getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget; - - - getHoveredSlot getHoveredSlot
   getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; getMenu getMenu getMenu getMenu getMenu
@@ -166,6 +168,8 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen net/minecraft
   slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V slotClicked slotClicked slotClicked - -
 net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen net/minecraft/client/gui/screens/inventory/ContainerScreen
   <init> (Lnet/minecraft/world/inventory/ChestMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
+net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen
+net/minecraft/client/gui/screens/options/OptionsScreen net/minecraft/client/gui/screens/options/OptionsScreen net/minecraft/client/gui/screens/options/OptionsScreen net/minecraft/client/gui/screens/options/OptionsScreen net/minecraft/client/gui/screens/options/OptionsScreen net/minecraft/client/gui/screens/options/OptionsScreen
 net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent net/minecraft/client/input/CharacterEvent
   codepoint ()I codepoint codepoint codepoint codepoint codepoint
 net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent net/minecraft/client/input/KeyEvent
