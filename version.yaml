@@ -1,14 +1,10 @@
 run: true
-version: '1.0-alpha.2'
+version: '1.0-alpha.3'
 description: |
-  **The tour asks what matters**
-  - Beta checks: in versions of Minecraft where all checks are in beta, you get no alerts until you switch them on. The tour now says so and has the switch
-  - Vigil Mod: whether it tells you about new versions, or gets them by itself
-  - Minecraft 1.21.11 and later: the way to your own SMP and PvP servers, which are judged differently
-  - You find the tour again in Settings, About
-
-  **Recordings to send**
-  - Status, "Player names in the copy": off, everybody is a number in it, as before. On, the names stay, for somebody you trust with them. It is off again after each start of the game, and the chat is never in a copy
+  **The menu beside the clock (Vigil Inject for Windows)**
+  - A right click on Vigil's icon now opens a menu in Vigil's own look, with the status at the top
+  - What can be on or off has a switch, and the menu stays open while you switch it
+  - With a screen reader or a high contrast it is Windows' own menu, as before
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
@@ -17,7 +13,7 @@ description: |
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-alpha.2.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.2-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.2-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.2.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-1.0-alpha.3.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.3-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.3-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.3.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS

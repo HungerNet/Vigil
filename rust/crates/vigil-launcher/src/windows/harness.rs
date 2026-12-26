@@ -13,6 +13,9 @@
 //!        --fonts-exe takes the four faces from an executable's resources (RCDATA 201–204) with the
 //!        product's reader — the instruments pass Vigil.exe, so the frames use the fonts it ships;
 //!        --fonts names a folder of the four Inter files instead (assets/fonts).
+//!   --menu-window <times> [--fonts <dir> | --fonts-exe <Vigil.exe>] [--hold ms]
+//!        opens the menu of the icon this often outside of the screen, uses it with the mouse and the keys, and looks whether it
+//!        gives everything back; with --hold once on the screen, for a picture
 //!   --flow --work <dir> --embedded <file|none> --pid <n> [--inject-timeout ms] [--online-timeout ms]
 //!          [--quit-after ms] --out <transcript>
 //!        the launcher's real worker in <work>, looking only at <pid>'s windows
@@ -33,6 +36,8 @@ use std::time::{Duration, Instant};
 use vigil_formats::json::{self, Value};
 use vigil_launcher::flow::{self, Env, Progress, Shared, StepState};
 use vigil_launcher::install::{self, Places, Registry};
+use vigil_launcher::menu::{self, Item, Menu};
+use vigil_launcher::sys::tray_menu;
 use vigil_launcher::update::{self, Regular, Source};
 use vigil_launcher::{background, sha256, sys, view};
 use vigil_ui::font::{Fonts, type_};
@@ -77,6 +82,27 @@ fn load_fonts(dir: &Path) -> bool {
     }
     vigil_ui::font::set_font_data(faces);
     true
+}
+
+fn take_fonts(dir: Option<&Path>, exe: Option<&Path>) -> Result<(), i32> {
+    if let Some(exe) = exe {
+        // The fonts the product carries: Vigil.exe's RCDATA 201–204, through the product's own reader.
+        let module = sys::load_resources_of(exe);
+        let faces = vigil_launcher::fonts_of(module);
+        if module == 0 || faces.iter().any(|f| f.is_empty()) {
+            eprintln!("{}: no fonts in its resources", exe.display());
+            return Err(1);
+        }
+        vigil_ui::font::set_font_data(faces);
+    } else if let Some(dir) = dir {
+        if !load_fonts(dir) {
+            return Err(1);
+        }
+    } else {
+        eprintln!("--render needs --fonts <dir> (assets/fonts) or --fonts-exe <Vigil.exe>");
+        return Err(2);
+    }
+    Ok(())
 }
 
 extern "system" fn hidden_proc(h: sys::Handle, m: u32, w: usize, l: isize) -> isize {
@@ -157,22 +183,8 @@ fn render(
             return 1;
         }
     };
-    if let Some(exe) = fonts_exe {
-        // The fonts the product carries: Vigil.exe's RCDATA 201–204, through the product's own reader.
-        let module = sys::load_resources_of(exe);
-        let faces = vigil_launcher::fonts_of(module);
-        if module == 0 || faces.iter().any(|f| f.is_empty()) {
-            eprintln!("{}: no fonts in its resources", exe.display());
-            return 1;
-        }
-        vigil_ui::font::set_font_data(faces);
-    } else if let Some(dir) = fonts_dir {
-        if !load_fonts(dir) {
-            return 1;
-        }
-    } else {
-        eprintln!("--render needs --fonts <dir> (assets/fonts) or --fonts-exe <Vigil.exe>");
-        return 2;
+    if let Err(code) = take_fonts(fonts_dir, fonts_exe) {
+        return code;
     }
     vigil_ui::sys::limit_memory(1024);
     let version = text(doc.get("version"));
@@ -247,6 +259,24 @@ fn render(
             far += picture.take(&mut stage, &mut renderer, &mut fonts, &mut draw, &mut pages, &mut timing);
         }
     }
+    for scale_text in &scales {
+        let scale: f32 = scale_text.parse().unwrap_or(0.0);
+        fonts.set_scale(scale);
+        let menu = Menu::new(menu::sample(), &mut fonts);
+        let size = ((menu.size.0 * scale).ceil() as i32, (menu.size.1 * scale).ceil() as i32);
+        stage.resize(size.0, size.1);
+        for (name, picked, border) in
+            [("menu", None, false), ("menu-line", Some(2), false), ("menu-switch", Some(4), true)]
+        {
+            let name = format!("{name}@{scale_text}");
+            let mut draw = |r: &mut Renderer, f: &mut Fonts| {
+                menu.draw(r, f, picked, border);
+                Vec::new()
+            };
+            let mut picture = Picture { name: &name, out_dir, size, scale, card: place.card(), time_n: 0 };
+            far += picture.take(&mut stage, &mut renderer, &mut fonts, &mut draw, &mut pages, &mut timing);
+        }
+    }
     let _ = std::fs::write(out_dir.join("pages.txt"), pages);
     let _ = std::fs::write(out_dir.join("probes.txt"), probes);
     if time_n > 0 {
@@ -262,6 +292,96 @@ fn render(
         sys::DestroyWindow(hwnd);
     }
     i32::from(far > 0)
+}
+
+// ── --menu-window ──────────────────────────────────────────────────────────────────────────────
+
+thread_local! {
+    static CHOSEN: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Switches what was chosen, as the icon's program does.
+fn chosen(id: u32) -> Vec<Item> {
+    let all = CHOSEN.with_borrow_mut(|c| {
+        c.push(id);
+        c.clone()
+    });
+    let mut items = menu::sample();
+    for item in &mut items {
+        let times = all.iter().filter(|&&id| id == item.id).count();
+        item.switch = item.switch.map(|on| on != (times % 2 == 1));
+    }
+    items
+}
+
+fn menu_window(times: u32, hold: u32) -> i32 {
+    let (key_down, moved, released, left): (u32, u32, u32, u32) =
+        (sys::WM_KEYDOWN, sys::WM_MOUSEMOVE, sys::WM_LBUTTONUP, 0x02A3);
+    const AWAY: (i32, i32, i32, i32) = (-8000, -8000, -6000, -6000);
+    vigil_ui::sys::limit_memory(512);
+    sys::set_per_monitor_v2();
+    if hold > 0 {
+        let (_, _, right, bottom) = sys::work_area();
+        let shown = tray_menu::show(menu::sample(), (right - 200, bottom + 20), chosen, Some(sys::work_area()));
+        tray_menu::tell(key_down, 0x28, 0);
+        let start = Instant::now();
+        while shown && start.elapsed() < Duration::from_millis(hold.into()) {
+            sys::pump_messages();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        tray_menu::close();
+        return i32::from(!shown);
+    }
+    let scale = sys::GetDpiForSystem() as f32 / 96.0;
+    // "Connect by itself" is the second line that can be chosen.
+    let at = |line: f32| (((78.0 + 30.0 * line) * scale) as isize) << 16 | (60.0 * scale) as isize;
+    let mut wrong = Vec::new();
+    let mut check = |what: &str, ok: bool| {
+        if !ok && !wrong.contains(&what.to_string()) {
+            wrong.push(what.to_string());
+        }
+    };
+    let mut before = ((0, 0), 0);
+    for i in 0..times {
+        if i == times / 4 {
+            before = (tray_menu::objects(), vigil_ui::sys::peak_memory_mb());
+        }
+        CHOSEN.with_borrow_mut(Vec::clear);
+        check("it opens", tray_menu::show(menu::sample(), (-7000, -7000), chosen, Some(AWAY)) && tray_menu::is_open());
+        sys::pump_messages();
+        tray_menu::tell(moved, 0, at(1.0));
+        tray_menu::tell(released, 0, at(1.0));
+        check("a switch leaves it open", tray_menu::is_open());
+        tray_menu::tell(left, 0, 0);
+        for key in [0x28, 0x28, 0x28, 0x20] {
+            tray_menu::tell(key_down, key, 0); // Down three times, and the space bar: "Ask before connecting".
+        }
+        check("the keys switch too", CHOSEN.with_borrow(|c| *c == [2, 3]));
+        tray_menu::tell(released, 0, at(-2.0));
+        check("the status does nothing", tray_menu::is_open() && CHOSEN.with_borrow(|c| c.len() == 2));
+        match i % 3 {
+            0 => tray_menu::tell(key_down, 0x1B, 0),
+            1 => {
+                tray_menu::tell(key_down, 0x23, 0);
+                tray_menu::tell(key_down, 0x0D, 0);
+                check("the last line was chosen", CHOSEN.with_borrow(|c| *c == [2, 3, 8]));
+            }
+            _ => tray_menu::update(menu::sample()[..4].to_vec()),
+        }
+        check("it closes", !tray_menu::is_open());
+        sys::pump_messages();
+    }
+    let after = (tray_menu::objects(), vigil_ui::sys::peak_memory_mb());
+    println!(
+        "opened {times} times; objects {:?} -> {:?}; at most {} MB, before {} MB",
+        before.0, after.0, after.1, before.1
+    );
+    check("it gives its objects back", after.0.0 <= before.0.0 + 2 && after.0.1 <= before.0.1 + 2);
+    check("it gives its memory back", after.1 <= before.1 + 4);
+    for what in &wrong {
+        println!("WRONG: {what}");
+    }
+    i32::from(!wrong.is_empty())
 }
 
 // ── --flow ───────────────────────────────────────────────────────────────────────────────────
@@ -548,6 +668,11 @@ pub fn main() {
             opt("--fonts-exe").as_deref().map(Path::new),
             args.iter().find_map(|a| Place::of(a)).unwrap_or_default(),
         )
+    } else if has("--menu-window") {
+        match take_fonts(opt("--fonts").as_deref().map(Path::new), opt("--fonts-exe").as_deref().map(Path::new)) {
+            Ok(()) => menu_window(num("--menu-window", 100), num("--hold", 0)),
+            Err(code) => code,
+        }
     } else if has("--flow") || has("--background") {
         let work = PathBuf::from(opt("--work").unwrap_or_default());
         let embedded = opt("--embedded").unwrap_or_else(|| "none".to_string());

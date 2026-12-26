@@ -29,6 +29,8 @@ for byte, tolerance 0):
   render     every scene of tests/launcher/scenes.json and every page that asks something, at every scale: raw pixels
              and probes (buttons, wrapped lines). The frames are drawn in memory, the same on every computer, and equal the
              references (render.json); where there is a graphics card its frames must be close to them
+  menu       the window of the menu beside the clock, opened 200 times outside of the screen: what the mouse and the keys choose,
+             and that it gives its memory and Windows' objects back
   flows      every scenario of tests/launcher/flows.json: steps, outcome, files, log lines, shortcuts
   background the Vigil that waits beside the clock, with probes as games: each supported game is connected to once, one
              after the other, also when two are open; another version is left alone; a failure is told once; the window
@@ -330,6 +332,16 @@ def inst_render(t: Tools, a) -> None:
         fail(f"render: {len(diff)} of {len(want)} captures differ from the references: {diff[:8]}")
     else:
         print(f"  {len(want)} captures equal to the references")
+
+
+def inst_menu(t: Tools, a) -> None:
+    """The window of the menu beside the clock: opened again and again, outside of the screen."""
+    print("menu")
+    r = run([t.rust.harness, "--menu-window", "200", "--fonts-exe", t.rust.exe], timeout=300)
+    for line in r.stdout.decode("utf-8", "replace").strip().splitlines():
+        print(f"  {line.strip()}")
+    if r.returncode != 0:
+        fail(f"menu: exit {r.returncode}: {r.stderr.decode(errors='replace')}")
 
 
 def machine_key(renderer: str) -> str:
@@ -1081,7 +1093,7 @@ def main() -> int:
     ap.add_argument("--rust-dir", required=True)
     ap.add_argument("--refs", default=str(REPO / "tests" / "fixtures" / "launcher-reference"))
     ap.add_argument("--scratch", required=True)
-    ap.add_argument("--only", default="about,selfcheck,render,flows,background,update,score,catalog")
+    ap.add_argument("--only", default="about,selfcheck,render,menu,flows,background,update,score,catalog")
     ap.add_argument("--flow", default="", help="run only these flow scenarios (no reference check)")
     ap.add_argument("--cpp-dir", default="", help="a build with the C++ launcher (1.0-dev.31) to compare with")
     ap.add_argument("--freeze", action="store_true")
@@ -1095,7 +1107,7 @@ def main() -> int:
     t = Tools(a)
     t.scratch.mkdir(parents=True, exist_ok=True)
     only = a.only.split(",") + (["perf"] if (a.time or a.freeze_perf) and "perf" not in a.only else [])
-    for name, fn in [("about", inst_about), ("selfcheck", inst_selfcheck), ("render", inst_render), ("flows", inst_flows),
+    for name, fn in [("about", inst_about), ("selfcheck", inst_selfcheck), ("render", inst_render), ("menu", inst_menu), ("flows", inst_flows),
                      ("background", inst_background), ("update", inst_update), ("score", inst_score), ("catalog", inst_catalog), ("perf", inst_perf)]:
         if name in only:
             fn(t, a)

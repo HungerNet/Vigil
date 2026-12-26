@@ -1,7 +1,9 @@
-//! The icon beside the clock: a hidden window, the icon, its menu, notifications, and a timer. No drawing, no OpenGL.
+//! The icon beside the clock: a hidden window, the icon, its menu, notifications, and a timer. The menu has a window of its
+//! own (`tray_menu`), or is Windows' own where that serves better.
 
 use super::{DefWindowProcW, DestroyWindow, PostQuitMessage, SetForegroundWindow};
-use super::{Handle, Msg, Point, WndClassW, exe_module, wide};
+use super::{Handle, Msg, Point, WndClassW, exe_module, tray_menu, wide};
+pub use crate::menu::Item;
 use std::cell::RefCell;
 use std::ffi::c_void;
 
@@ -84,14 +86,6 @@ unsafe extern "system" {
 #[link(name = "shell32")]
 unsafe extern "system" {
     fn Shell_NotifyIconW(message: u32, data: *const NotifyIconDataW) -> i32;
-}
-
-/// A line of the menu; `id` 0 cannot be chosen, an empty text is a separator.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Item {
-    pub id: u32,
-    pub text: String,
-    pub checked: bool,
 }
 
 /// What the icon asks its program. Called on the thread that runs it, never two at once.
@@ -182,14 +176,27 @@ fn with<R>(f: impl FnOnce(&mut Running) -> R) -> Option<R> {
     RUNNING.with(|r| r.try_borrow_mut().ok().and_then(|mut r| r.as_mut().map(f)))
 }
 
-fn show_menu(hwnd: Handle) {
-    let Some(items) = with(|r| r.owner.menu()) else { return };
+fn lines() -> Vec<Item> {
+    with(|r| r.owner.menu()).unwrap_or_default()
+}
+
+/// What a line of the menu does, and the lines after it.
+fn choose(id: u32) -> Vec<Item> {
+    with(|r| r.owner.chosen(id, &r.icon.clone()));
+    lines()
+}
+
+fn show_menu(hwnd: Handle, at: (i32, i32)) {
+    let items = lines();
+    if items.is_empty() || (!tray_menu::windows_own_is_better() && tray_menu::show(items.clone(), at, choose, None)) {
+        return;
+    }
     let menu = CreatePopupMenu();
     for i in &items {
         let text = wide(&i.text);
         let flags = if i.text.is_empty() { MF_SEPARATOR } else { 0 }
             | if i.id == 0 { MF_GRAYED } else { 0 }
-            | if i.checked { MF_CHECKED } else { 0 };
+            | if i.is_on() { MF_CHECKED } else { 0 };
         // SAFETY: a menu made above and a NUL-terminated text, which is copied.
         unsafe { AppendMenuW(menu, flags, i.id as usize, text.as_ptr()) };
     }
@@ -203,7 +210,7 @@ fn show_menu(hwnd: Handle) {
     PostMessageW(hwnd, 0, 0, 0);
     DestroyMenu(menu);
     if id > 0 {
-        with(|r| r.owner.chosen(id as u32, &r.icon.clone()));
+        choose(id as u32);
     }
 }
 
@@ -212,11 +219,15 @@ extern "system" fn tray_proc(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> is
     let handled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match msg {
         WM_TIMER => {
             with(|r| r.owner.tick(&r.icon.clone()));
+            if tray_menu::is_open() {
+                tray_menu::update(lines());
+            }
             true
         }
         WM_ICON => {
             match (lp as u32) & 0xFFFF {
-                WM_CONTEXTMENU => show_menu(hwnd),
+                // Where the icon is, or the mouse on it.
+                WM_CONTEXTMENU => show_menu(hwnd, (i32::from(wp as u16 as i16), i32::from((wp >> 16) as u16 as i16))),
                 NIN_SELECT | NIN_KEYSELECT => drop(with(|r| r.owner.clicked(false))),
                 NIN_BALLOONUSERCLICK => drop(with(|r| r.owner.clicked(true))),
                 _ => {}
@@ -282,6 +293,7 @@ pub fn run(owner: Box<dyn Owner>, interval: u32) {
         // SAFETY: as above.
         unsafe { DispatchMessageW(&msg) };
     }
+    tray_menu::close();
     icon.send(NIM_DELETE, 0, |_| {});
     RUNNING.with(|r| r.borrow_mut().take());
     DestroyWindow(hwnd);

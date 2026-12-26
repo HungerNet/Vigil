@@ -107,6 +107,8 @@ pub fn main() {
         sys::set_per_monitor_v2();
         let pid = |i: usize| args.get(i).and_then(|a| a.to_str()).and_then(|a| a.parse().ok()).filter(|&pid| pid != 0);
         if is("--background") {
+            // The menu's fonts, from this executable's resources.
+            vigil_ui::font::set_font_data(vigil_launcher::fonts_of(sys::exe_module()));
             background::run(pid(3));
         } else if is("--ask") {
             if let Some(pid) = pid(2) {
