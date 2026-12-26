@@ -1,0 +1,420 @@
+Sat Dec 26 16:57:26 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 456 total, 2 running, 454 sleeping, 1518 threads 
+2026/12/26 16:57:28
+Load Avg: 13.02, 21.87, 11.60 
+CPU usage: 3.81% user, 7.20% sys, 88.98% idle 
+SharedLibs: 849M resident, 118M data, 71M linkedit.
+MemRegions: 25 total, 116K resident, 376M private, 667M shared.
+PhysMem: 7842M used (1295M wired, 0B compressor), 6488M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 281334/397M in, 28626/2891K out.
+Disks: 85129/4004M read, 49232/3505M written.
+
+PID   COMMAND          %CPU MEM    #TH  
+3376  top              13.4 2284K+ 1/1  
+133   dasd             2.9  3676K+ 4    
+500   nsurlsessiond    1.4  2408K+ 5    
+940   provjobd10089904 1.2  14M    11   
+153   runningboardd    1.2  2868K+ 6    
+124   launchservicesd  1.0  1992K  6    
+390   trustd           1.0  4008K  3    
+150   tccd             0.7  2304K  6    
+550   bird             0.6  1648K+ 5    
+155   WindowServer     0.5  136M   9    
+388   tccd             0.5  1972K  3    
+1     launchd          0.5  15M    8    
+154   loginwindow      0.4  6900K- 3    
+0     kernel_task      0.4  580K+  150/4
+Sat Dec 26 16:58:13 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 462 total, 3 running, 459 sleeping, 1612 threads 
+2026/12/26 16:58:14
+Load Avg: 6.98, 19.02, 11.07 
+CPU usage: 26.28% user, 32.21% sys, 41.50% idle 
+SharedLibs: 852M resident, 118M data, 71M linkedit.
+MemRegions: 102 total, 2800K resident, 381M private, 673M shared.
+PhysMem: 7891M used (1296M wired, 0B compressor), 6443M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 283530/399M in, 29730/3070K out.
+Disks: 86028/4009M read, 53409/3547M written.
+
+PID   COMMAND          %CPU MEM    #TH  
+474   triald           57.7 2816K+ 5/1  
+940   provjobd10089904 35.8 14M-   11   
+390   trustd           33.6 4212K  4    
+4143  top              15.1 2332K+ 1/1  
+0     kernel_task      3.4  588K   150/4
+153   runningboardd    1.5  2884K  7    
+83    logd             1.1  6564K+ 5    
+429   cloudd           1.1  4828K- 7    
+124   launchservicesd  0.8  1992K  6    
+150   tccd             0.8  2260K  4    
+2670  System Events    0.8  6364K  5    
+388   tccd             0.6  1976K  3    
+155   WindowServer     0.6  134M   9    
+962   Runner.Worker    0.5  44M    18   
+Sat Dec 26 16:58:59 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 464 total, 2 running, 462 sleeping, 1476 threads 
+2026/12/26 16:59:01
+Load Avg: 3.77, 16.49, 10.55 
+CPU usage: 2.65% user, 6.13% sys, 91.20% idle 
+SharedLibs: 853M resident, 119M data, 71M linkedit.
+MemRegions: 99 total, 2756K resident, 380M private, 673M shared.
+PhysMem: 7975M used (1295M wired, 0B compressor), 6357M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 296075/417M in, 30555/3181K out.
+Disks: 96419/4081M read, 56895/3786M written.
+
+PID   COMMAND          %CPU MEM    #TH  
+5120  top              14.0 2316K+ 1/1  
+155   WindowServer     0.9  135M+  12   
+940   provjobd10089904 0.8  14M    11   
+150   tccd             0.8  2292K  4    
+153   runningboardd    0.7  2888K  7    
+175   airportd         0.7  1920K- 9    
+124   launchservicesd  0.6  1940K  5    
+2670  System Events    0.6  6380K  6    
+388   tccd             0.6  1976K  3    
+0     kernel_task      0.4  756K-  150/4
+1     launchd          0.4  15M    8    
+390   trustd           0.3  4092K  4    
+83    logd             0.2  7080K+ 5    
+2679  java             0.2  593M   28   
+Sat Dec 26 16:59:46 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 470 total, 2 running, 468 sleeping, 1492 threads 
+2026/12/26 16:59:47
+Load Avg: 2.36, 14.36, 10.07 
+CPU usage: 0.59% user, 4.94% sys, 94.46% idle 
+SharedLibs: 869M resident, 121M data, 73M linkedit.
+MemRegions: 0 total, 0B resident, 389M private, 669M shared.
+PhysMem: 8115M used (1291M wired, 0B compressor), 6218M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 344154/486M in, 31470/3273K out.
+Disks: 97846/4116M read, 59422/3924M written.
+
+PID   COMMAND          %CPU MEM    #TH  
+5954  top              14.3 2304K+ 1/1  
+940   provjobd10089904 0.5  14M    11   
+1     launchd          0.4  16M    9    
+0     kernel_task      0.3  292K+  150/4
+122   opendirectoryd   0.2  3368K  7    
+2679  java             0.2  593M   28   
+962   Runner.Worker    0.2  44M    19   
+83    logd             0.1  7836K  5    
+144   notifyd          0.1  1084K  2    
+306   audioclocksyncd  0.0  3760K  3    
+2160  SafariBookmarksS 0.0  4956K+ 4    
+2670  System Events    0.0  6368K  6    
+111   mds              0.0  17M-   9    
+155   WindowServer     0.0  134M   9    
+Sat Dec 26 17:00:32 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 467 total, 2 running, 465 sleeping, 1453 threads 
+2026/12/26 17:00:34
+Load Avg: 1.60, 12.48, 9.60 
+CPU usage: 0.20% user, 4.40% sys, 95.38% idle 
+SharedLibs: 875M resident, 121M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 389M private, 669M shared.
+PhysMem: 8178M used (1298M wired, 0B compressor), 6152M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 344816/487M in, 31996/3340K out.
+Disks: 100041/4139M read, 61071/3992M written.
+
+PID   COMMAND          %CPU MEM    #TH  
+6809  top              14.2 2208K+ 1/1  
+940   provjobd10089904 0.7  14M    11   
+0     kernel_task      0.2  348K   150/4
+2679  java             0.2  593M   29   
+962   Runner.Worker    0.2  44M    18   
+306   audioclocksyncd  0.0  3760K  3    
+6619  symptomsd-diag   0.0  1764K  5    
+692   gamecontrollerag 0.0  996K   3    
+420   idleassetsd      0.0  3032K  3    
+170   mobileassetd     0.0  3556K+ 3    
+1     launchd          0.0  16M    8    
+472   nearbyd          0.0  1788K  4    
+144   notifyd          0.0  1084K  2    
+429   cloudd           0.0  4968K+ 7    
+Sat Dec 26 17:01:19 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 472 total, 2 running, 470 sleeping, 1477 threads 
+2026/12/26 17:01:20
+Load Avg: 0.99, 10.81, 9.13 
+CPU usage: 7.0% user, 25.26% sys, 67.72% idle 
+SharedLibs: 876M resident, 121M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 393M private, 670M shared.
+PhysMem: 8196M used (1300M wired, 0B compressor), 6135M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 344863/487M in, 32043/3353K out.
+Disks: 101068/4142M read, 63154/4012M written.
+
+PID   COMMAND          %CPU MEM    #TH  
+940   provjobd10089904 39.6 14M+   11   
+7673  top              14.4 2300K+ 1/1  
+0     kernel_task      1.7  440K-  150/4
+2679  java             0.2  593M   29   
+1     launchd          0.2  16M    7    
+962   Runner.Worker    0.1  44M-   18   
+83    logd             0.1  8232K  4    
+175   airportd         0.0  1896K  6    
+306   audioclocksyncd  0.0  3760K  3    
+144   notifyd          0.0  1084K  2    
+684   financed         0.0  3636K+ 3    
+459   sharingd         0.0  5428K+ 3    
+88    fseventsd        0.0  1868K  9    
+383   Finder           0.0  12M+   4    
+Sat Dec 26 17:02:05 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 471 total, 2 running, 469 sleeping, 1444 threads 
+2026/12/26 17:02:06
+Load Avg: 0.80, 9.24, 8.65 
+CPU usage: 0.39% user, 4.11% sys, 95.49% idle 
+SharedLibs: 877M resident, 121M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 392M private, 668M shared.
+PhysMem: 8192M used (1290M wired, 0B compressor), 6140M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 344892/487M in, 32069/3358K out.
+Disks: 101082/4142M read, 65898/4038M written.
+
+PID   COMMAND          %CPU MEM    #TH  
+8637  top              13.5 2248K+ 1/1  
+940   provjobd10089904 0.6  14M    11   
+0     kernel_task      0.2  188K+  150/4
+2679  java             0.2  593M   29   
+1     launchd          0.1  16M+   7    
+962   Runner.Worker    0.1  44M    18   
+175   airportd         0.0  1900K  6    
+306   audioclocksyncd  0.0  3760K  3    
+122   opendirectoryd   0.0  3620K+ 6    
+83    logd             0.0  8268K+ 3    
+144   notifyd          0.0  1084K  2    
+507   homed            0.0  8648K+ 3    
+534   amsengagementd   0.0  6344K  4    
+441   rapportd         0.0  3932K+ 3    
+Sat Dec 26 17:02:51 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 477 total, 2 running, 475 sleeping, 1427 threads 
+2026/12/26 17:02:53
+Load Avg: 0.72, 8.04, 8.23 
+CPU usage: 0.39% user, 9.41% sys, 90.19% idle 
+SharedLibs: 883M resident, 122M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 396M private, 671M shared.
+PhysMem: 8217M used (1289M wired, 0B compressor), 6114M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 344936/487M in, 32119/3371K out.
+Disks: 101846/4145M read, 68320/4064M written.
+
+PID   COMMAND          %CPU MEM    #TH  
+9528  top              13.2 2260K+ 1/1  
+111   mds              11.1 17M+   7    
+0     kernel_task      8.1  240K   150/4
+1     launchd          0.7  16M    7    
+940   provjobd10089904 0.6  14M    11   
+88    fseventsd        0.3  1868K  9    
+2679  java             0.1  593M   29   
+306   audioclocksyncd  0.0  3760K  4    
+962   Runner.Worker    0.0  45M    18   
+513   Spotlight        0.0  20M+   5    
+500   nsurlsessiond    0.0  2732K+ 7    
+144   notifyd          0.0  1088K  2    
+472   nearbyd          0.0  1788K  4    
+441   rapportd         0.0  3920K- 3    
+Sat Dec 26 17:03:38 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 480 total, 3 running, 477 sleeping, 1467 threads 
+2026/12/26 17:03:39
+Load Avg: 0.57, 6.98, 7.83 
+CPU usage: 5.26% user, 14.33% sys, 80.39% idle 
+SharedLibs: 884M resident, 122M data, 91M linkedit.
+MemRegions: 55 total, 9264K resident, 400M private, 673M shared.
+PhysMem: 8250M used (1300M wired, 0B compressor), 6080M unused.
+VM: 15T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 345375/487M in, 32461/3416K out.
+Disks: 102605/4151M read, 71823/4098M written.
+
+PID    COMMAND          %CPU MEM    #TH  
+10440  top              15.2 2336K+ 1/1  
+170    mobileassetd     13.4 3560K+ 7    
+0      kernel_task      10.8 340K-  150/5
+111    mds              8.7  19M+   9/1  
+227    nsurlsessiond    4.5  2776K+ 6    
+160    trustd           1.4  4264K+ 4    
+88     fseventsd        1.1  1868K  9    
+940    provjobd10089904 0.8  14M    12   
+83     logd             0.6  8480K+ 4    
+1      launchd          0.6  16M+   7    
+935    hosted-compute-a 0.4  6636K+ 13   
+175    airportd         0.4  1904K  5    
+174    nehelper         0.3  1588K  3    
+383    Finder           0.3  12M+   4    
+Sat Dec 26 17:04:25 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 497 total, 2 running, 495 sleeping, 1532 threads 
+2026/12/26 17:04:26
+Load Avg: 0.70, 6.13, 7.47 
+CPU usage: 18.33% user, 22.22% sys, 59.44% idle 
+SharedLibs: 885M resident, 122M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 410M private, 681M shared.
+PhysMem: 8512M used (1346M wired, 0B compressor), 5818M unused.
+VM: 16T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 346741/489M in, 32864/3468K out.
+Disks: 119042/4382M read, 90854/4301M written.
+
+PID    COMMAND          %CPU MEM    #TH  
+474    triald           67.2 2492K- 4    
+83     logd             27.4 8652K- 5    
+11440  top              16.4 2352K+ 1/1  
+0      kernel_task      15.1 408K   152/4
+88     fseventsd        6.5  1940K- 9    
+940    provjobd10089904 2.0  14M    11   
+2679   java             1.4  593M   29   
+835    triald_system    1.3  1304K+ 3    
+170    mobileassetd     1.1  3576K  4    
+111    mds              0.8  17M+   9    
+962    Runner.Worker    0.5  45M    19   
+133    dasd             0.4  3648K  4    
+958    Runner.Listener  0.3  34M    17   
+370    UserEventAgent   0.3  2632K  3    
+Sat Dec 26 17:05:11 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 505 total, 3 running, 502 sleeping, 1517 threads 
+2026/12/26 17:05:13
+Load Avg: 0.78, 5.41, 7.14 
+CPU usage: 4.85% user, 16.23% sys, 78.91% idle 
+SharedLibs: 887M resident, 122M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 416M private, 712M shared.
+PhysMem: 8667M used (1359M wired, 0B compressor), 5664M unused.
+VM: 16T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 346941/489M in, 33018/3502K out.
+Disks: 124555/4748M read, 94122/4343M written.
+
+PID    COMMAND          %CPU MEM    #TH  
+940    provjobd10089904 23.9 13M-   11/2 
+12591  top              13.8 2296K+ 1/1  
+0      kernel_task      1.2  508K   152/4
+111    mds              0.7  13M-   8    
+716    siriknowledged   0.6  4184K+ 5    
+431    BiomeAgent       0.2  4616K  2    
+133    dasd             0.2  3660K  4    
+2679   java             0.2  593M   29   
+962    Runner.Worker    0.1  45M    19   
+83     logd             0.1  8572K  4    
+500    nsurlsessiond    0.1  2756K- 8    
+488    contactsd        0.1  3048K  4    
+88     fseventsd        0.0  1900K  9    
+306    audioclocksyncd  0.0  3760K  4    
+Sat Dec 26 17:05:58 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 504 total, 3 running, 501 sleeping, 1479 threads 
+2026/12/26 17:05:59
+Load Avg: 0.81, 4.71, 6.78 
+CPU usage: 2.61% user, 4.47% sys, 92.91% idle 
+SharedLibs: 887M resident, 123M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 414M private, 710M shared.
+PhysMem: 8670M used (1356M wired, 0B compressor), 5663M unused.
+VM: 16T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 346970/489M in, 33045/3510K out.
+Disks: 126181/4760M read, 95458/4362M written.
+
+PID    COMMAND          %CPU MEM    #TH  
+13963  top              14.1 2384K+ 1/1  
+13105  ecosystemanalyti 8.3  5532K+ 3/1  
+940    provjobd10089904 2.2  14M    11   
+0      kernel_task      0.5  860K   152/4
+175    airportd         0.4  1924K  6    
+2679   java             0.2  593M   29   
+962    Runner.Worker    0.1  45M    18   
+11163  trustd           0.0  3180K  2    
+143    bluetoothd       0.0  3688K+ 2    
+306    audioclocksyncd  0.0  3760K  4    
+467    amsaccountsd     0.0  3204K+ 3    
+1      launchd          0.0  16M    7    
+227    nsurlsessiond    0.0  2660K+ 3    
+459    sharingd         0.0  5424K+ 3    
+Sat Dec 26 17:06:44 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 503 total, 2 running, 501 sleeping, 1518 threads 
+2026/12/26 17:06:46
+Load Avg: 1.08, 4.26, 6.51 
+CPU usage: 6.2% user, 5.82% sys, 88.14% idle 
+SharedLibs: 887M resident, 123M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 413M private, 709M shared.
+PhysMem: 8656M used (1344M wired, 0B compressor), 5676M unused.
+VM: 16T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 347064/489M in, 33117/3542K out.
+Disks: 126268/4761M read, 95997/4369M written.
+
+PID    COMMAND          %CPU MEM    #TH  
+523    NewsToday2       21.9 11M-   13   
+15065  top              14.9 2388K+ 1/1  
+940    provjobd10089904 0.8  14M    11   
+153    runningboardd    0.7  2976K- 5    
+0      kernel_task      0.7  920K   152/4
+501    chronod          0.6  7544K+ 7    
+407    containermanager 0.3  1740K+ 2    
+88     fseventsd        0.2  1888K  8    
+111    mds              0.2  13M-   7    
+392    filecoordination 0.1  1404K+ 5    
+2679   java             0.1  593M   29   
+962    Runner.Worker    0.1  45M    18   
+83     logd             0.1  8580K+ 4    
+540    newsd            0.1  4052K+ 5    
+Sat Dec 26 17:07:31 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 503 total, 2 running, 501 sleeping, 1465 threads 
+2026/12/26 17:07:32
+Load Avg: 0.91, 3.76, 6.20 
+CPU usage: 0.58% user, 4.46% sys, 94.95% idle 
+SharedLibs: 887M resident, 123M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 413M private, 709M shared.
+PhysMem: 8653M used (1352M wired, 0B compressor), 5677M unused.
+VM: 16T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 347082/489M in, 33134/3546K out.
+Disks: 127139/4763M read, 97502/4385M written.
+
+PID    COMMAND          %CPU MEM    #TH  
+16232  top              13.7 2392K+ 1/1  
+940    provjobd10089904 1.6  14M    11   
+0      kernel_task      0.2  1208K+ 152/4
+2679   java             0.1  593M   29   
+962    Runner.Worker    0.0  45M    18   
+306    audioclocksyncd  0.0  3760K  4    
+129    locationd        0.0  3720K  6    
+1939   amsondevicestora 0.0  2696K  3    
+512    searchpartyusera 0.0  6220K+ 4    
+155    WindowServer     0.0  135M+  7    
+1      launchd          0.0  16M    7    
+175    airportd         0.0  1952K  7    
+144    notifyd          0.0  1092K  2    
+461    imagent          0.0  4504K- 2    
+Sat Dec 26 17:08:17 UTC 2026
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Processes: 505 total, 2 running, 503 sleeping, 1468 threads 
+2026/12/26 17:08:19
+Load Avg: 0.84, 3.35, 5.93 
+CPU usage: 0.37% user, 4.29% sys, 95.32% idle 
+SharedLibs: 887M resident, 123M data, 91M linkedit.
+MemRegions: 0 total, 0B resident, 414M private, 709M shared.
+PhysMem: 8654M used (1343M wired, 0B compressor), 5681M unused.
+VM: 16T vsize, 5225M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 347110/489M in, 33168/3555K out.
+Disks: 127973/4765M read, 100264/4415M written.
+
+PID    COMMAND          %CPU MEM    #TH  
+17397  top              13.4 2360K+ 1/1  
+940    provjobd10089904 0.8  14M    11   
+175    airportd         0.4  1940K  6    
+0      kernel_task      0.2  1076K+ 152/4
+1      launchd          0.2  16M+   7    
+122    opendirectoryd   0.1  3640K+ 6    
+2679   java             0.1  593M   29   
+962    Runner.Worker    0.1  45M    19   
+144    notifyd          0.0  1092K  2    
+83     logd             0.0  8476K+ 3    
+11163  trustd           0.0  3184K  2    
+143    bluetoothd       0.0  3920K+ 2    
+306    audioclocksyncd  0.0  3760K  4    
+459    sharingd         0.0  5424K  3    
