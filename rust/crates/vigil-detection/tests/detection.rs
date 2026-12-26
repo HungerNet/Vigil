@@ -2523,12 +2523,17 @@ fn a_push_that_comes_late() {
 
 /// Evidence of AutoBlock against somebody who hits every twelve ticks and is seen to block from `from` to `to` ticks after each hit.
 fn blocks(ping: i32, from: i32, to: i32) -> i32 {
+    blocks_with(ping, from, to, |_| 276)
+}
+
+/// The same with this in the hand, so many ticks after each hit.
+fn blocks_with(ping: i32, from: i32, to: i32, item: fn(i32) -> i32) -> i32 {
     let mut w = newer_world();
     let b = w.add(Sim::new(2, "Blocker"));
-    w[b].f.held_item = 276;
     w[b].f.ping_ms = ping;
     for t in 0..20 * 30 {
         let since = t % 12;
+        w[b].f.held_item = item(since);
         if since == 0 {
             w[b].swing();
         }
@@ -2548,6 +2553,20 @@ fn a_block_that_the_server_ended_too_late() {
     assert_eq!(blocks(400, 5, 13), 0, "their own game knows that too late");
     let known = blocks(50, 5, 13);
     assert!(known >= 40, "it does not take that long on a good connection: {known}");
+}
+
+#[test]
+fn a_shield_stays_up_beside_an_axe_or_a_mace() {
+    use vigil_detection::body::{AXE, MACE, NOTHING, SPEAR};
+    let up: [fn(i32) -> i32; 3] = [|_| AXE, |_| MACE, |_| SPEAR];
+    for (n, item) in up.into_iter().enumerate() {
+        assert!(blocks_with(50, 0, 12, item) >= 40, "never lets go, {n}");
+        assert_eq!(blocks_with(50, 3, 8, item), 0, "lets go before each hit, {n}");
+    }
+    // What is dropped swings the arm too; that the hand is empty is seen at once or a tick later.
+    assert_eq!(blocks_with(50, 0, 12, |t| if t < 6 { NOTHING } else { AXE }), 0, "dropped");
+    assert_eq!(blocks_with(50, 0, 12, |t| if (1..6).contains(&t) { NOTHING } else { AXE }), 0, "dropped, seen later");
+    assert_eq!(blocks_with(50, 0, 12, |_| 322), 0, "something that is no weapon");
 }
 
 /// Somebody holds their sword up a hundred times, a second apart, each time for so many ticks; `cut` says which of these blocks a hit ends. How
