@@ -1,0 +1,11 @@
+pushes_now_and_then 1: Target fakelag/push x12 strength 12.000 peak 97.5 alerts 3 words 0726a511
+pushes_now_and_then 10: Hitter triggerbot/rhythm x5 strength 5.000 peak 81.4 alerts 3 words 8723e73b
+pushes_now_and_then 11: Hitter triggerbot/rhythm x5 strength 5.000 peak 81.4 alerts 3 words 8723e73b
+pushes_now_and_then 7: Target fakelag/push x11 strength 11.000 peak 97.4 alerts 3 words ddb071dc
+pushes_now_and_then 8: Hitter triggerbot/rhythm x5 strength 5.000 peak 81.4 alerts 3 words 8723e73b
+pushes_now_and_then 9: Hitter triggerbot/rhythm x5 strength 5.000 peak 81.4 alerts 3 words 8723e73b
+pushes_on_the_ground_and_in_the_air 1: Target fakelag/push x21 strength 16.800 peak 98.6 alerts 5 words 9a5a204f
+pushes_on_the_ground_and_in_the_air 1: Target fakelag/ground x5 strength 4.000 peak 98.6 alerts 5 words 23b77892
+pushes_on_the_ground_and_in_the_air 2: Target fakelag/ground x5 strength 4.300 peak 85.0 alerts 2 words 214cdadb
+pushes_on_the_ground_and_in_the_air 21: Target fakelag/ground x5 strength 4.000 peak 84.5 alerts 1 words 23b77892
+pushes_on_the_ground_and_in_the_air 22: Target fakelag/ground x5 strength 4.400 peak 87.6 alerts 1 words c81a9c2a

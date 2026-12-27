@@ -46,6 +46,12 @@ impl DerefMut for World {
     }
 }
 
+impl Drop for World {
+    fn drop(&mut self) {
+        super::outcomes::check(&self.engine);
+    }
+}
+
 impl World {
     pub fn new() -> World {
         Self::with(Engine::new())

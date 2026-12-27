@@ -37,13 +37,14 @@ same commit**, which says what changed and why, after a look at every line or pi
 |---|---|
 | `engine-schema.json`, `engine-config.default*.json`, `formats/check*.json` | `VIGIL_RECORD=1 cargo test -p vigil-detection --test declaration` |
 | `ui-reference/settings-declarations.txt` | `VIGIL_RECORD=1 cargo test -p vigil-runtime --lib declarations` |
+| `scenarios` | `VIGIL_RECORD=1 cargo test --release -p vigil-detection` |
 | `engine-reference/*.gz` | `engine_parity.py --record` |
 | `engine-reference/host-sessions.txt`, `runtime-outputs.txt` | `host_parity.py --record` |
 | `runtime-reference` | `runtime_parity.py record` (needs a JDK and a window) |
-| `ui-reference/gallery.json`, `pages.json` | `toolkit_parity.py --record`, `page_parity.py --record` |
+| `ui-reference/gallery.json`, `pages.json`, `workflows.json` | `toolkit_parity.py --record`, `page_parity.py --record`, `ui_workflows.py --record` |
 | `launcher-reference` | `launcher_parity.py --record` |
 | `tests/traces/golden-arena.expect.json` | `replay-check trace.vtrace expected.json --engine --write expected.json` |
-| `ui-reference/workflows.json`, `services-reference`, `formats/canon`, `runtime` | By hand; their README says how |
+| `services-reference`, `formats/canon`, `runtime` | By hand; their README says how |
 
 Some were recorded from the C++ program that Vigil was before ([HISTORY.md](HISTORY.md)), and hold because nothing has changed there since.
 
@@ -54,6 +55,7 @@ Some were recorded from the C++ program that Vigil was before ([HISTORY.md](HIST
 2. Show **both sides**: the honest variant stays quiet *and* the cheating one is caught. A correction of a false alarm without a cheat that is
    still caught is not accepted.
 3. The name says the behavior; a comment explains the scene.
+   What each `World` came to is compared with `tests/fixtures/scenarios` as well, to the last indicator: record a new one, and read its lines.
 4. **See it fail once**: take the change back, run the test, put it back.
 
 What always holds has tests of its own, with thousands of random sessions (`vigil-detection/tests/properties.rs`):

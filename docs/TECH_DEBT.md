@@ -38,12 +38,12 @@ results of the checks on the recordings stay the same.
 
 | Item | Why | When to revisit |
 |---|---|---|
-| The services' sessions, the workflows of the interface and the text functions were recorded from C++ and have no `--record` | Nothing has changed there since | With the first change that is meant |
+| The services' sessions and the text functions were recorded from C++ and have no `--record` | Nothing has changed there since | With the first change that is meant |
 | The probe game is informational in CI | It follows real-time timers and needs a window | Required after a stable streak |
 | The two cost budgets are **machine-bound** (`perf.json`), and only a machine with a graphics card compares its frames with the ones drawn in memory | Hosted runners have no usable OpenGL | The development machine's gate |
 | A cost budget of 1.10 × catches a regression beyond it, but one near it only usually (3 of 4 runs with a planted one) | Timing noise of a few per cent | — |
 | Strict replay does not compare the wall-clock stamps and addresses inside the Status page's log lines | Neither is on the tape, and the lines themselves are compared where they are written | — |
-| The probe game never presses *Copy report* or *Open folder*, nor switches the trace on; clipboard imports are proven by review | They would replace the clipboard and open Explorer on the machine that runs the tests | A clipboard seam in `vigil-ui::sys` |
+| Nothing presses *Open folder* in a real `Vigil.dll`, and the calls to Windows' own clipboard are proven by review | It would open Explorer, and replace the clipboard, on the machine that runs the tests. What the interface does with a clipboard is tested with one of its own (`use_own_clipboard`) | — |
 | Injection into the real game, real monitors, the taskbar and antivirus products are proven only live (LIVE_VALIDATION) | A real Lunar Client cannot run in the instruments | — |
 | The "Windows denied access to the game process" branch of the launcher is proven by review only | It needs another integrity level or account | — |
 | A trace (`*.vtrace`) cannot carry non-finite numbers and does not record marks that changed meanwhile | The marks name accounts. The runtime tape has them | — |

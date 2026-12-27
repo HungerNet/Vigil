@@ -1,0 +1,15 @@
+envelopes 1: Hopper speed/sustained x29 strength 29.000 peak 92.4 alerts 2 words 41d0d3d4
+envelopes 1: Hopper bhop/short_air x73 strength 25.550 peak 95.9 alerts 2 words 067f1b72
+envelopes 1: Hopper bhop/hop_speed x12 strength 12.000 peak 95.9 alerts 2 words 806793e6
+match_lifecycle 1: Hopper speed/sustained x20 strength 20.000 peak 92.3 alerts 1 words e12e571d
+match_lifecycle 1: Hopper bhop/short_air x50 strength 17.500 peak 95.8 alerts 1 words 99b65f25
+match_lifecycle 1: Hopper bhop/hop_speed x8 strength 8.000 peak 95.8 alerts 1 words 2f132098
+player_state_table 1: Plain speed/sustained x14 strength 14.000 peak 91.3 alerts 1 words 8af94c29
+player_state_table 1: Plain bhop/short_air x35 strength 12.250 peak 95.6 alerts 1 words e1744772
+player_state_table 1: Plain bhop/hop_speed x6 strength 6.000 peak 95.6 alerts 1 words f361dddb
+player_state_table 1: Mate speed/sustained x14 strength 14.000 peak 91.3 alerts 1 words 8af94c29
+player_state_table 1: Mate bhop/short_air x35 strength 12.250 peak 95.6 alerts 1 words e1744772
+player_state_table 1: Mate bhop/hop_speed x6 strength 6.000 peak 95.6 alerts 1 words f361dddb
+player_state_table 2: Plain speed/sustained x14 strength 14.000 peak 91.3 alerts 1 words 8af94c29
+player_state_table 2: Plain bhop/short_air x35 strength 12.250 peak 95.6 alerts 1 words e1744772
+player_state_table 2: Plain bhop/hop_speed x6 strength 6.000 peak 95.6 alerts 1 words f361dddb

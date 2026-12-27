@@ -10,6 +10,7 @@
 #![allow(dead_code, unused_macros)]
 
 pub mod duel;
+pub mod outcomes;
 pub mod sim;
 
 use std::path::{Path, PathBuf};
