@@ -32,7 +32,7 @@ push to master
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)
              download artifact → self-check again → same runtime hash and version
-             → Vigil-<version>.exe + Vigil-Mod-<version>.jar + Vigil-Inject-<version>-linux and -macos.dmg + SHA256SUMS (+ Vigil.update, Vigil-Mod.update, §7) → GitHub release → verify assets and size
+             → Vigil-Inject-<version>-windows.exe, -linux and -macos.dmg + Vigil-Mod-<version>.jar + SHA256SUMS (+ Vigil.update, Vigil-Mod.update, §7) → GitHub release → verify assets and size
 ```
 
 Pull requests and other branches run Validate only (read-only token). Releases are serialized
@@ -63,18 +63,24 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 
 | File | Purpose |
 |---|---|
-| `Vigil-<version>.exe` | **Vigil injection**: the only file its users run (Windows) |
+| `Vigil-Inject-<version>-windows.exe` | **Vigil injection** for Windows: the only file its users run |
+| `Vigil-<version>.exe` | The same file once more, for the updates of copies up to 1.0-alpha.3 |
 | `Vigil-Mod-<version>.jar` | **Vigil mod**: goes into the folder `mods` of Fabric, NeoForge or Forge (Windows, Linux, macOS) |
 | `Vigil-Inject-<version>-linux` | **Vigil injection** for Linux x64: one program, with the mod's file inside. It installs itself (`~/.local/lib/vigil`) |
 | `Vigil-Inject-<version>-macos.dmg` | **Vigil injection** for macOS: a disk image with `Vigil.app` for both kinds of Mac (`tools/make_mac_app.py`), which installs itself. Signed by nobody: macOS asks at its first start |
-| `SHA256SUMS` | `sha256  <file>` for each of the four, verifiable with `Get-FileHash` or `sha256sum -c` |
+| `SHA256SUMS` | `sha256  <file>` for each of the files above, verifiable with `Get-FileHash` or `sha256sum -c` |
 | `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
 | `Vigil-Mod.update` | The same for the mod, whose key is in `java/mod/src/vigil/mod/Newer.java` ([MOD.md](plans/MOD.md)) |
 
 **One version for all.** The injection and the mod carry the same library, and every release publishes them with one number, also when a change
-concerns only one of them. `Vigil-<version>.exe` keeps its name: installed copies look for exactly that in `SHA256SUMS`.
+concerns only one of them.
 
-**Why `Vigil-1.0-dev.9.exe`** (PLAN.md §10.2): GitHub replaces spaces in asset names with dots
+**One pattern for all:** `Vigil-<Inject or Mod>-<version>`, then the system for Vigil Inject, then the kind of file; the release's title is
+`Vigil <version>`. Up to 1.0-alpha.3 the file for Windows was `Vigil-<version>.exe`. Copies of those versions fetch exactly that name, so each release
+carries it too, and in `SHA256SUMS` before the new name, because they take the version from the first `.exe` there. `Vigil.update` and
+`Vigil-Mod.update` keep their names for the same reason. Without the second copy those versions could no longer update themselves.
+
+**Why hyphens** (PLAN.md §10.2): GitHub replaces spaces in asset names with dots
 (`Vigil 1.0-dev.9.exe` would download as `Vigil.1.0-dev.9.exe`), spaces need quoting in shells and
 `%20` in links, and underscores read poorly next to version dots. A hyphen is safe everywhere,
 sorts by version and reads naturally. Vigil never depends on its own file name (renaming the file is

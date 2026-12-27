@@ -131,8 +131,8 @@ Copy this block into the release's tracking issue and fill it in.
 
 ```
 Vigil <version> — live validation            tester: ____   date: ____   Lunar build: ____
-[ ] Downloaded Vigil-<version>.exe; SHA-256 matches SHA256SUMS
-[ ] Vigil-<version>.exe --self-check → "ok": true
+[ ] Downloaded Vigil-Inject-<version>-windows.exe; SHA-256 matches SHA256SUMS
+[ ] Vigil-Inject-<version>-windows.exe --self-check → "ok": true
 [ ] Fresh start: launcher reaches "Vigil is active"; activation card in game
 [ ] Status: no issues (or every issue explained below); Diagnostics report saved
 [ ] Game bindings: 0 missing   (if not: list them)
@@ -442,7 +442,7 @@ monitors, the taskbar and antivirus products. That is **L13**, and P8 is not com
 `Vigil.dll` is unchanged but for how it signals the launcher (the same events, now through one
 function in `runtime_guard.cpp`, since P10 `vigil-handshake`).
 
-**Have ready:** this release's `Vigil-<version>.exe`; an earlier release's `Vigil-<earlier>.exe` (for
+**Have ready:** this release's `Vigil-Inject-<version>-windows.exe`; an earlier release's `Vigil-<earlier>.exe` (for
 item 4; 1.0-dev.30 when L13 was first run); Lunar Client 1.8.9. If an item fails, run the previous
 release's `Vigil.exe` the same way and note whether it behaves differently — that tells a launcher
 regression from anything else. (For 1.0-dev.31 the C++ launcher of the same build was the CI artifact
@@ -659,7 +659,7 @@ than its end, so a change in the last second rests on the user's word and on the
 
 About ten minutes, with the game closed at first. If a step does not do what it says: `launcher.log`.
 
-1. Start the downloaded `Vigil-<version>.exe`. It asks whether to install Vigil. **Only this time**: the known window. Close it, start the file again, and
+1. Start the downloaded `Vigil-Inject-<version>-windows.exe`. It asks whether to install Vigil. **Only this time**: the known window. Close it, start the file again, and
    **Install**, with "Connect by itself" ticked. The window comes back, now from its new place.
 2. Close the window. The V is beside the clock (maybe under the small arrow); the text at the mouse says "Waiting for Minecraft 1.8.9".
 3. Start Lunar Client 1.8.9. Vigil is in the game without a click. Close the game and start it again: again.

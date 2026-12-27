@@ -1,6 +1,6 @@
 //! A new version: looking for it, and putting it into its place (docs/plans/INSTALLING.md, I8–I11).
 //!
-//! A release carries, beside `Vigil-<version>.exe`, the file `Vigil.update` of two lines: what is offered, as JSON, and the signature of
+//! A release carries, beside `Vigil-Inject-<version>-windows.exe`, the file `Vigil.update` of two lines: what is offered, as JSON, and the signature of
 //! exactly that line. Only the owner of the key can write one, and it names the program's bytes; so neither the page, nor the way
 //! here, nor a stolen login can put another program into Vigil's place.
 //!
@@ -108,7 +108,7 @@ pub fn fetch(source: &Source, offer: &Offer, progress: &mut dyn FnMut(usize) -> 
     if source.key.is_none() {
         return Err("Without a key, Vigil installs no new version by itself.".to_string());
     }
-    let url = format!("{0}/download/{1}/Vigil-{1}.exe", source.releases, offer.version);
+    let url = format!("{0}/download/{1}/Vigil-Inject-{1}-windows.exe", source.releases, offer.version);
     let bytes = http::get(&url, offer.size, progress).map_err(|e| format!("The download failed: {e}."))?;
     if bytes.len() != offer.size || !sha256::hex(&bytes).eq_ignore_ascii_case(&offer.sha256) {
         return Err("The download is not the version that was signed.".to_string());

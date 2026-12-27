@@ -1,7 +1,7 @@
 # What the checks were tried against
 
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
-the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand). This list is for whoever works on the checks: Vigil itself does not show it.
+the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand; lines with "Second client": 1.0-alpha.4). This list is for whoever works on the checks: Vigil itself does not show it.
 
 * **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot in 1.8.9) alert only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
@@ -27,10 +27,17 @@ words, never as a setting to copy.
 | AutoMace | Turns to the target in the last moment, takes the mace for the blow and puts the old item back. |
 | SpearLunge | Takes a spear for the lunge and puts the old item back. |
 | ShieldBreaker | Takes an axe when a shield is up, and puts the old item back. |
+| SilentAim | Turns the view onto the opponent for the hit only; its owner does not see it. |
+| Reach | Lets its owner hit from further away. |
 | Throwpot | Takes healing potions, throws them and puts the old item back. |
 | AutoAnchor | Charges respawn anchors and sets them off by itself. |
 | CrystalAura | Places crystals and blows them up by itself. |
-| AutoTotem | Puts the next totem into the other hand by itself. |
+| AutoTotem | Puts the next totem into the other hand by itself, or into both hands. |
+| HitCrystal | At a hit, places obsidian and a crystal and blows it up, in one go. |
+| TriggerBot | Hits by itself as soon as an opponent is under the crosshair. |
+| HitBoxes | Makes opponents wider, so that hits beside them count. |
+| BreachSwap | Takes the mace for the moment of a blow with the sword, and puts the sword back. |
+| PearlCatch | Throws an ender pearl and catches it with a wind charge. |
 
 ## Looked into, and not built
 
@@ -137,18 +144,29 @@ words, never as a setting to copy.
 
 ## Minecraft 1.21.11
 
+### KillAura
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| SilentAim | Second client, the view up to 32° beside the opponent | Alert | 10 | 2 | 46 | The view is on them for the hit and back within a quarter of a second. Whoever aims well by themselves gives it nothing to do, and nothing is seen. |
+| KillAura | Second client | Not measured | | | | It never hit anybody in our world. |
+| Honest play | Real matches with more than 150 players | Silent | 0 | 0 | | |
+
 ### Reach
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
 | BackTrack | Far back, up to half a second | Evidence | 8 | 0 | 90 |  |
 | BackTrack | A little back | Unnoticed | 0 | 0 | 90 | Many honest connections are that slow, and their hits look the same. |
+| BackTrack | Second client, close to half a second | Evidence | 2 | 0 | 46 |  |
+| Reach | Second client, two blocks more | Evidence | 2 | 0 | 33 | Hits from 4.2 and 5.1 blocks. |
 
 ### Velocity
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
 | Velocity | Half the push, in full netherite | Alert | 5 | 1 | 92 |  |
+| Velocity | Second client, no push at all | Alert | 8 | 1 | 33 |  |
 | Honest play | Full netherite, which takes two fifths of each push | Silent | 0 | 0 | 90 |  |
 
 ### FakeLag
@@ -162,6 +180,8 @@ words, never as a setting to copy.
 | Blink | Silent again and again, for two seconds | Evidence | 2 | 0 | 46 |  |
 | Blink | Silent for seconds, in one fight after the other | Evidence | 1 | 0 | 195 | It takes about four fights. |
 | FakeLag | Uneven, or only to keep others at a distance | Unnoticed | 0 | 0 | 191 | It stops for a moment, a few times a minute. Honest connections do so as often. |
+| BackTrack | Second client, close to half a second | Evidence | 4 | 0 | 46 |  |
+| FakeLag | Second client, for half a second to a second all the time | Unnoticed | 0 | 0 | 40 | 49 times in 40 seconds nothing came and then everything, but in and out of fights alike and never further than a computer that hangs: a broken connection looks the same. |
 | Honest play | A fight by hand | Silent | 0 | 0 | 80 |  |
 
 ### LegitScaff
@@ -192,6 +212,7 @@ words, never as a setting to copy.
 | AutoMace | Against a raised shield, blow after blow | Evidence | 2 | 0 | 34 | A longer fight alerts. |
 | AutoMace | The axe on the shield, then the mace, a few times | Evidence | 1 | 0 | 25 |  |
 | AutoMace | Single slams, seconds apart | Unnoticed | 0 | 0 | 51 | Too few in a row to tell a practised hand from a program. |
+| AutoMace | Second client, blow after blow | Alert | 5 | 1 | 45 |  |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
 
 ### LungeSwap
@@ -200,6 +221,7 @@ words, never as a setting to copy.
 |---|---|---|---:|---:|---:|---|
 | SpearLunge | Lunges only | Unnoticed | 0 | 0 | 35 | Too few of them. |
 | SpearLunge, AutoMace | Both together in duels, seen by the same player's own Vigil | Alert | 14 | 4 | 587 | The spear was in the hand for exactly one tick at 80 of 80 lunges; of two others who lunged, at 5 of 23 and at 1 of 65, and nothing was said of them. Every observation is the spear's: the view came onto the target in small steps, and three axes are too few. |
+| SpearLunge | Second client, 12 lunges | Evidence | 2 | 0 | 17 | The lunge comes in the same tick as the spear, which is gone two ticks later. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
 
 ### TriggerBot
@@ -209,11 +231,21 @@ words, never as a setting to copy.
 | TriggerBot | At once, normal randomization, the target always under the crosshair | Alert | 9 | 1 | 30 | 46 of 46 pauses between two hits were 13 ticks long. |
 | TriggerBot | At once, its strongest randomization | Unnoticed | 0 | 0 | 35 | Up to 9 of 12 pauses are equal; Strict tells of 9. |
 | TriggerBot | At once, the target under the crosshair every two seconds only | Unnoticed | 0 | 0 | 100 | See below. |
+| TriggerBot | Second client, at a full cooldown | Alert | 16 | 3 | 90 | Every pause within one tick, 36 in a row and more; it takes about half a minute for the first word. |
+| TriggerBot | Second client, as it is delivered | Unnoticed | 0 | 0 | 25 | The pauses differ by up to three ticks, like those of a hand. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 | At most 4 of 12 pauses are equal. |
 | Honest play | Four players on a server, each with 13 to 163 hits | Silent | 0 | 0 | 587 | At most 5 of 12. |
 
 What does not work: how soon somebody hits after the target is under the crosshair and in reach. Software did it 0 to 5 ticks later, 47 of 47 times; an honest
 player who clicks while turning did so 0 to 4 ticks later, 19 of 19 times. That software never hits at nobody says little as well: an honest player hit 17 times in a row without a miss.
+
+### HitBoxes
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| HitBoxes | Second client, three blocks wider | Alert | 9 | 1 | 46 |  |
+| HitBoxes | Second client, half a block to one and a half wider | Unnoticed | 0 | 0 | 46 | These hits are 0.2 to 0.35 blocks beside the body, and an honest connection does that too. |
+| Honest play | Real matches with more than 150 players | Silent | 0 | 0 | | With a weapon in the hand about one hit of 14 is beside the body, with pearls, wind charges and fists more. |
 
 ### AimAssist
 
@@ -235,13 +267,22 @@ which hides how smooth a turn was.
 | PearlCatch | Fights of a real player, with everything on | Alert | 10 | 2 | 900 |  |
 | PearlCatch | The wind charge three ticks later, five times | Evidence | 1 | 0 | 15 | The wind charge is there for a single tick instead. More catches alert. |
 | PearlCatch | The wind charge three ticks later, with another one in the hand all along | Unnoticed | 0 | 0 | 12 | The pearl is there for four to six ticks, like in a fast hand. |
+| PearlCatch | Second client | Alert | 8 | 1 | 45 | The view jumps up and is back within 14 ticks. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
+
+### BreachSwap
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BreachSwap | Second client | Alert | 5 | 1 | 19 | The mace is in the hand for equally long at every hit. |
+| BreachSwap | First client, 40 hits | Alert | 9 | 1 | 31 | For exactly two ticks each time; AutoMace says so too. |
 
 ### ShieldBreaker
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
 | ShieldBreaker | At every raised shield, ten in all | Evidence | 1 | 0 | 55 | It is equally quick to the tick; more shields alert. |
+| ShieldBreaker | Second client, nine shields | Evidence | 2 | 0 | 54 | The axe is in the hand before others can see the shield. |
 | Honest play | The axe by hand, as fast as it goes | Silent | 0 | 0 | 65 |  |
 
 ### CrystalAura
@@ -251,13 +292,23 @@ which hides how smooth a turn was.
 | CrystalAura | Places and blows up by itself, as fast as it can | Alert | 7 | 1 | 41 |  |
 | CrystalAura | Places and blows up by itself, a little slower | Evidence | 3 | 0 | 62 |  |
 | CrystalAura | Only helps its owner with the crystals | Unnoticed | 0 | 0 | 31 | A practised hand is as quick. |
-| AutoAnchor | Charges and sets off respawn anchors | Unnoticed | 0 | 0 | 27 | Its keys come at the same times as those of a practised hand. |
+| CrystalAura | Second client | Alert | 10 | 1 | 31 |  |
+| HitCrystal | Second client, key held down | Alert | 15 | 2 | 46 | Obsidian, crystal and explosion within four ticks. |
+
+### AutoAnchor
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| AutoAnchor | Second client, key held down | Alert | 14 | 3 | 97 | Anchor, glowstone and explosion within four ticks. |
+| AutoAnchor | Second client, items changed for the server only | Unnoticed | 0 | 0 | 111 | Nobody ever sees the anchor or the glowstone in the hand. |
+| AutoAnchor | Charges and sets off respawn anchors, with the pauses of a hand | Unnoticed | 0 | 0 | 27 | Its keys come at the same times as those of a practised hand. |
 
 ### AutoTotem
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
 | AutoTotem | The next totem at once | Alert | 6 | 1 | 28 |  |
+| AutoTotem | Second client | Alert | 11 | 1 | 28 |  |
 
 ## After a try
 

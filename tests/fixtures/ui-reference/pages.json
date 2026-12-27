@@ -58,63 +58,63 @@
   "checks-half-screen t7-s1.4": "f6a4a88424e9c837",
   "checks-half-screen t8-s0.8": "e296c08a723b6962",
   "checks-half-screen t8-s1.4": "c549029ed610c26b",
-  "checks-modern t0-s0.8": "6f13f7a1d182991f",
-  "checks-modern t0-s1": "5b9c5f4013128c23",
-  "checks-modern t0-s1.4": "8d21cb3280ed3815",
-  "checks-modern t1-s0.8": "eb233798c84da3c6",
-  "checks-modern t1-s1.4": "cbb88fe6f723c728",
-  "checks-modern t2-s0.8": "1e41bee5cfac8522",
-  "checks-modern t2-s1.4": "1d90a21b8c8572b6",
-  "checks-modern t3-s0.8": "344966db6d845be7",
-  "checks-modern t3-s1.4": "fa54fa6a9713da2f",
-  "checks-modern t4-s0.8": "e50d8bc249d2a57c",
-  "checks-modern t4-s1.4": "ee4676356bd64143",
-  "checks-modern t5-s0.8": "ddeee74d90b31294",
-  "checks-modern t5-s1.4": "1fd6cd2d504c25e3",
-  "checks-modern t6-s0.8": "939320ddb9215cf6",
-  "checks-modern t6-s1.4": "0337e0baabc15733",
-  "checks-modern t7-s0.8": "e6121c34ec7f7e81",
-  "checks-modern t7-s1.4": "4b9f6e1fabc4e08c",
-  "checks-modern t8-s0.8": "391b5bcf611ef562",
-  "checks-modern t8-s1.4": "2d0cbbe347aaf1f7",
-  "checks-modern-old-combat t0-s0.8": "d01023c528bef68c",
-  "checks-modern-old-combat t0-s1": "2368674e5fea23ac",
-  "checks-modern-old-combat t0-s1.4": "bdcd34987b5d38ba",
-  "checks-modern-old-combat t1-s0.8": "38c45291e4cb3b48",
-  "checks-modern-old-combat t1-s1.4": "02cd03da6dabd89f",
-  "checks-modern-old-combat t2-s0.8": "5c4d00497b6df701",
-  "checks-modern-old-combat t2-s1.4": "82b6497320c89b61",
-  "checks-modern-old-combat t3-s0.8": "4f3010246a0a24b5",
-  "checks-modern-old-combat t3-s1.4": "c812669b27b8809d",
-  "checks-modern-old-combat t4-s0.8": "c205d702c0309f99",
-  "checks-modern-old-combat t4-s1.4": "3b6990948f593b65",
-  "checks-modern-old-combat t5-s0.8": "73e9949c44ac2fd5",
-  "checks-modern-old-combat t5-s1.4": "5611439888a697f2",
-  "checks-modern-old-combat t6-s0.8": "3947fb2bd572b804",
-  "checks-modern-old-combat t6-s1.4": "0a1ff054ffd1fc08",
-  "checks-modern-old-combat t7-s0.8": "a6f780fc9b3e7b07",
-  "checks-modern-old-combat t7-s1.4": "8e692670707e97ec",
-  "checks-modern-old-combat t8-s0.8": "8a7379a9bbb3dcef",
-  "checks-modern-old-combat t8-s1.4": "69a35bf16d972b79",
-  "checks-modern-resting t0-s0.8": "4fa22a8ab186e92b",
-  "checks-modern-resting t0-s1": "b58744779543cb6e",
-  "checks-modern-resting t0-s1.4": "d0d2e9320a7d4d86",
-  "checks-modern-resting t1-s0.8": "6f290a4599fd5bc3",
-  "checks-modern-resting t1-s1.4": "5a46dd9247789f9a",
-  "checks-modern-resting t2-s0.8": "06f6df7a8075b8b0",
-  "checks-modern-resting t2-s1.4": "3eb43e0ce79849bb",
-  "checks-modern-resting t3-s0.8": "c4ff39ee0fec3cce",
-  "checks-modern-resting t3-s1.4": "00b5268169dbe8fc",
-  "checks-modern-resting t4-s0.8": "5edaec6222e918e1",
-  "checks-modern-resting t4-s1.4": "87767c20696459f0",
-  "checks-modern-resting t5-s0.8": "330f1de4e6143b98",
-  "checks-modern-resting t5-s1.4": "62c6ac3b598144e5",
-  "checks-modern-resting t6-s0.8": "6a6f9804326d2fa2",
-  "checks-modern-resting t6-s1.4": "b1a5da12e99ececd",
-  "checks-modern-resting t7-s0.8": "4bdfcebf1c66dd50",
-  "checks-modern-resting t7-s1.4": "027378b482a43627",
-  "checks-modern-resting t8-s0.8": "f7f850d4869d4877",
-  "checks-modern-resting t8-s1.4": "f6162f82556cdfe8",
+  "checks-modern t0-s0.8": "0f70d70fff41d7d9",
+  "checks-modern t0-s1": "1eb97249d183a746",
+  "checks-modern t0-s1.4": "0152d5139e0f136c",
+  "checks-modern t1-s0.8": "8cd1e267c9dcd9cc",
+  "checks-modern t1-s1.4": "31ff9cdb25ee74df",
+  "checks-modern t2-s0.8": "823c7a3d25ca6162",
+  "checks-modern t2-s1.4": "cd3875d57cd4b73c",
+  "checks-modern t3-s0.8": "9028353f0c552a0f",
+  "checks-modern t3-s1.4": "7ff3748eed3dbef0",
+  "checks-modern t4-s0.8": "3585b313fe977f42",
+  "checks-modern t4-s1.4": "8369416b7c4778c2",
+  "checks-modern t5-s0.8": "3d9304d7fc1dc3cc",
+  "checks-modern t5-s1.4": "95582ec1d9c60df4",
+  "checks-modern t6-s0.8": "2c51e815ed6c95a9",
+  "checks-modern t6-s1.4": "14df1d441bbb1a01",
+  "checks-modern t7-s0.8": "e9d6105dc0af3c36",
+  "checks-modern t7-s1.4": "ed28781609875a14",
+  "checks-modern t8-s0.8": "a728725bc0457741",
+  "checks-modern t8-s1.4": "e0d3acd3bf60a204",
+  "checks-modern-old-combat t0-s0.8": "17c531ce0a40cfc6",
+  "checks-modern-old-combat t0-s1": "1ee16518c2ef3ece",
+  "checks-modern-old-combat t0-s1.4": "cb274f1f7e16a545",
+  "checks-modern-old-combat t1-s0.8": "f91971c93d3558ea",
+  "checks-modern-old-combat t1-s1.4": "f1e0ae7988321a97",
+  "checks-modern-old-combat t2-s0.8": "7d8aa9d7e71ba855",
+  "checks-modern-old-combat t2-s1.4": "64a1ee58e7a8466b",
+  "checks-modern-old-combat t3-s0.8": "77950d93ade34765",
+  "checks-modern-old-combat t3-s1.4": "acad4283a87be63c",
+  "checks-modern-old-combat t4-s0.8": "84dd4c15be74f97f",
+  "checks-modern-old-combat t4-s1.4": "521fa4e4366f6f0a",
+  "checks-modern-old-combat t5-s0.8": "764a015d26507bfd",
+  "checks-modern-old-combat t5-s1.4": "626409176f12fa76",
+  "checks-modern-old-combat t6-s0.8": "5efb8cbe0a0157df",
+  "checks-modern-old-combat t6-s1.4": "f9ff09deb99a7c20",
+  "checks-modern-old-combat t7-s0.8": "1f7133f5ea83019c",
+  "checks-modern-old-combat t7-s1.4": "5c0fbb287884ceea",
+  "checks-modern-old-combat t8-s0.8": "bfaf90705e9fd2d4",
+  "checks-modern-old-combat t8-s1.4": "4bdb2839f900acd9",
+  "checks-modern-resting t0-s0.8": "c84a4d8ebb30d6bf",
+  "checks-modern-resting t0-s1": "ee100182b989a8a8",
+  "checks-modern-resting t0-s1.4": "bf195ae9cf542be5",
+  "checks-modern-resting t1-s0.8": "4e1835be6eabcdda",
+  "checks-modern-resting t1-s1.4": "ab92ae7ce8ea8451",
+  "checks-modern-resting t2-s0.8": "4691f0c6a27fe078",
+  "checks-modern-resting t2-s1.4": "de531ab691a84d76",
+  "checks-modern-resting t3-s0.8": "7d15a80d2ed69046",
+  "checks-modern-resting t3-s1.4": "3f77d876e7284e76",
+  "checks-modern-resting t4-s0.8": "846eb7679a982521",
+  "checks-modern-resting t4-s1.4": "78e64c053c60f899",
+  "checks-modern-resting t5-s0.8": "b3a9c64be0218fa9",
+  "checks-modern-resting t5-s1.4": "173c412e854696b2",
+  "checks-modern-resting t6-s0.8": "c6141279990a27bb",
+  "checks-modern-resting t6-s1.4": "efd6b941974cd807",
+  "checks-modern-resting t7-s0.8": "2a6c6c581dccf3f7",
+  "checks-modern-resting t7-s1.4": "494df081f6dfab7c",
+  "checks-modern-resting t8-s0.8": "f4ed88dc69c73e95",
+  "checks-modern-resting t8-s1.4": "a1e7ff7c10628bd0",
   "checks-played t0-s0.8": "eac3c8787ad6f59b",
   "checks-played t0-s1": "8737693f10bdcef9",
   "checks-played t0-s1.4": "d638d4e3f9f68f11",
@@ -643,44 +643,44 @@
   "overview t7-s1.4": "325397b3bb0c75ff",
   "overview t8-s0.8": "21c08a9df7d419c4",
   "overview t8-s1.4": "c9282b81a53a3c9d",
-  "overview-beta-off t0-s0.8": "b02f77e7a442b27a",
-  "overview-beta-off t0-s1": "1d6906a2635b6db0",
-  "overview-beta-off t0-s1.4": "0f9bc49a34f077a1",
-  "overview-beta-off t1-s0.8": "05dba06cf095d91a",
-  "overview-beta-off t1-s1.4": "1160860c605ccbde",
-  "overview-beta-off t2-s0.8": "8e16893b4fbf639f",
-  "overview-beta-off t2-s1.4": "446db5560853231b",
-  "overview-beta-off t3-s0.8": "61190c8e849cd730",
-  "overview-beta-off t3-s1.4": "bbd468fdfc1681e0",
-  "overview-beta-off t4-s0.8": "eb34cbaeb0bcfb78",
-  "overview-beta-off t4-s1.4": "fcfbf244107dc8c8",
-  "overview-beta-off t5-s0.8": "c4495d1dbbe8d9e7",
-  "overview-beta-off t5-s1.4": "8c4b1e003aeb1ec0",
-  "overview-beta-off t6-s0.8": "9d0dbf8d3ac3f31c",
-  "overview-beta-off t6-s1.4": "61e33a428c82c291",
-  "overview-beta-off t7-s0.8": "9921ed520ea338c8",
-  "overview-beta-off t7-s1.4": "264f3ec7cde97516",
-  "overview-beta-off t8-s0.8": "e04a4889af0f8b8f",
-  "overview-beta-off t8-s1.4": "596f53f59624b36d",
-  "overview-beta-on t0-s0.8": "99fd600f8544e829",
-  "overview-beta-on t0-s1": "8cbb83a7e07df0f3",
-  "overview-beta-on t0-s1.4": "75ae13c5c0a263f5",
-  "overview-beta-on t1-s0.8": "0c24aa966e8e83eb",
-  "overview-beta-on t1-s1.4": "9aba4c6029be218d",
-  "overview-beta-on t2-s0.8": "1e06ab27aa4d451e",
-  "overview-beta-on t2-s1.4": "c9243a364c8ff73b",
-  "overview-beta-on t3-s0.8": "88b8e133f5c7324d",
-  "overview-beta-on t3-s1.4": "de8f8abe089a0a06",
-  "overview-beta-on t4-s0.8": "6df7febc0ef1913f",
-  "overview-beta-on t4-s1.4": "16cca0c7e2ae1cd0",
-  "overview-beta-on t5-s0.8": "a915bf077d8ea250",
-  "overview-beta-on t5-s1.4": "9a17b9f4d1f4f77b",
-  "overview-beta-on t6-s0.8": "a086cc5731848e1a",
-  "overview-beta-on t6-s1.4": "ede883f72aaf835c",
-  "overview-beta-on t7-s0.8": "1b026e43a3a807b6",
-  "overview-beta-on t7-s1.4": "c6d5234f3b2bde36",
-  "overview-beta-on t8-s0.8": "3c22645dc96de262",
-  "overview-beta-on t8-s1.4": "5518e6c9bc201ff3",
+  "overview-beta-off t0-s0.8": "fbb702ea8722c4e6",
+  "overview-beta-off t0-s1": "e0485c8fa5e40e33",
+  "overview-beta-off t0-s1.4": "020c0ae9ba94e047",
+  "overview-beta-off t1-s0.8": "a298b1951c55110c",
+  "overview-beta-off t1-s1.4": "5ed88e65088685bd",
+  "overview-beta-off t2-s0.8": "67373bec34694c15",
+  "overview-beta-off t2-s1.4": "d5ca048a5794b1d0",
+  "overview-beta-off t3-s0.8": "9957a339cd00adfa",
+  "overview-beta-off t3-s1.4": "e32abb61ee599ab8",
+  "overview-beta-off t4-s0.8": "4a1059312d5d4115",
+  "overview-beta-off t4-s1.4": "8d85fb930bb0f534",
+  "overview-beta-off t5-s0.8": "791a35d74868fadd",
+  "overview-beta-off t5-s1.4": "9a33261e6ce328bc",
+  "overview-beta-off t6-s0.8": "50d5793030b54491",
+  "overview-beta-off t6-s1.4": "a96408b84bf5185d",
+  "overview-beta-off t7-s0.8": "4f77a8095054c0f1",
+  "overview-beta-off t7-s1.4": "511c783650bcb13c",
+  "overview-beta-off t8-s0.8": "ca0c766f75850d22",
+  "overview-beta-off t8-s1.4": "93fc76c72c5c0bd6",
+  "overview-beta-on t0-s0.8": "2ce8ef9ad39877d5",
+  "overview-beta-on t0-s1": "e1375f3718bf1985",
+  "overview-beta-on t0-s1.4": "32f77ac51e89f63e",
+  "overview-beta-on t1-s0.8": "1705968d905996ce",
+  "overview-beta-on t1-s1.4": "cdc24e800e09f071",
+  "overview-beta-on t2-s0.8": "ad36cf79fbf403bb",
+  "overview-beta-on t2-s1.4": "2d46f01148d9d409",
+  "overview-beta-on t3-s0.8": "86d7c0bcfa4fc79f",
+  "overview-beta-on t3-s1.4": "6ade6d77e3a05d62",
+  "overview-beta-on t4-s0.8": "e3aac64b512fd758",
+  "overview-beta-on t4-s1.4": "84d1c761514beab7",
+  "overview-beta-on t5-s0.8": "ea15bca9aa12fdbd",
+  "overview-beta-on t5-s1.4": "6141f5485790f757",
+  "overview-beta-on t6-s0.8": "9786c63ceeb62a41",
+  "overview-beta-on t6-s1.4": "c85d372e0c5eabc0",
+  "overview-beta-on t7-s0.8": "e625852cd3127cb8",
+  "overview-beta-on t7-s1.4": "00f6804b6900738e",
+  "overview-beta-on t8-s0.8": "e46f5a621463bd23",
+  "overview-beta-on t8-s1.4": "dcbf68791a31f05f",
   "overview-contrast t0-s0.8": "2e945dcc30063c94",
   "overview-contrast t0-s1": "9b4967fe70d0ef0e",
   "overview-contrast t0-s1.4": "fa98afb32236fa2c",
@@ -2741,7 +2741,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -2758,7 +2758,7 @@
    [
     "focus",
     0,
-    "550493738f74ba60"
+    "81d183065be01c77"
    ],
    [
     "labels",
@@ -2775,7 +2775,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -2792,7 +2792,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -2809,7 +2809,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -2826,7 +2826,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -2843,7 +2843,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -2860,7 +2860,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -2877,7 +2877,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -2894,7 +2894,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -2911,7 +2911,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -2928,7 +2928,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -2945,7 +2945,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -2962,7 +2962,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -2979,7 +2979,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -2996,7 +2996,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3013,7 +3013,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -3030,7 +3030,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3047,7 +3047,7 @@
    [
     "focus",
     0,
-    "737c870b1ceb8037"
+    "8f03b89ae2c28abb"
    ],
    [
     "labels",
@@ -3064,7 +3064,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3081,7 +3081,7 @@
    [
     "focus",
     0,
-    "b8e691debd743a27"
+    "66f2f05eaa3c50ba"
    ],
    [
     "labels",
@@ -3098,7 +3098,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3115,7 +3115,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3132,7 +3132,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3149,7 +3149,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3166,7 +3166,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3183,7 +3183,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3200,7 +3200,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3217,7 +3217,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3234,7 +3234,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3251,7 +3251,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3268,7 +3268,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3285,7 +3285,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3302,7 +3302,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3319,7 +3319,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3336,7 +3336,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3353,7 +3353,7 @@
    [
     "focus",
     0,
-    "5dc83f78f44fdc4d"
+    "6909bdf2cb8a9757"
    ],
    [
     "labels",
@@ -3370,7 +3370,7 @@
    [
     "focus",
     0,
-    "f2085f1e39907cb0"
+    "2319bf55e7b03f70"
    ],
    [
     "labels",
@@ -3387,7 +3387,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3404,7 +3404,7 @@
    [
     "focus",
     0,
-    "085beaac3678af46"
+    "da6f41e8b60026b0"
    ],
    [
     "labels",
@@ -3421,7 +3421,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -3438,7 +3438,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3455,7 +3455,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -3472,7 +3472,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3489,7 +3489,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -3506,7 +3506,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3523,7 +3523,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -3540,7 +3540,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3557,7 +3557,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -3574,7 +3574,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3591,7 +3591,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -3608,7 +3608,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3625,7 +3625,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -3642,7 +3642,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3659,7 +3659,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -3676,7 +3676,7 @@
    [
     "focus",
     0,
-    "bd8a9a2b1ad1f1af"
+    "64810f69fd3b1b0a"
    ],
    [
     "labels",
@@ -3693,7 +3693,7 @@
    [
     "focus",
     0,
-    "dd76951a0980c2f5"
+    "cb5798a9ef29c89f"
    ],
    [
     "labels",
@@ -15454,7 +15454,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15471,7 +15471,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15488,7 +15488,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15505,7 +15505,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15522,7 +15522,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15539,7 +15539,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15556,7 +15556,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15573,7 +15573,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15590,7 +15590,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15607,7 +15607,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15624,7 +15624,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15641,7 +15641,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15658,7 +15658,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15675,7 +15675,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15692,7 +15692,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15709,7 +15709,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15726,7 +15726,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15743,7 +15743,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -15760,7 +15760,7 @@
    [
     "labels",
     0,
-    "ef9c5b4fad41066e"
+    "95a2aa84e114d631"
    ],
    [
     "state",
@@ -34793,7 +34793,6 @@
   "080fc6d0fb35cd8b": "open 1 page 5 tab 0 player  records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 6 history 1 focus 0000000000000000 popup 0000000000000000 alerts 52",
   "08112d062c38d299": "open 0 page 1 tab 0 player 5f1c0007-7a2b-4c3d-9e8f-000000055433 records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 0000000000000000 popup 0000000000000000 alerts 52",
   "082e114b081ab2b0": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n79bcc9cbf0a5b150 665.2 1109.7 108.0 34.0\nbeb98756115ff2f4 1057.1 1109.7 57.4 34.0\n7097f03718a56932 1122.5 1109.7 94.7 34.0",
-  "085beaac3678af46": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\nf93c3b129ae5a73e 297.3 697.5 48.0 30.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb83f3f556e8419c4 413.3 194.5 272.0 34.0\n4ab4049f60187925 405.3 272.5 288.0 73.5\n1751a6263d769a85 639.3 295.3 44.0 28.0\n3363a137aa590909 405.3 348.1 288.0 73.5\nb09b0ec5aa7a0990 639.3 370.9 44.0 28.0\n94f2cf1b5eccf2fc 405.3 423.6 288.0 58.0\n94d53b4354f6852a 639.3 438.6 44.0 28.0\n4d581288032f5a39 405.3 483.6 288.0 73.5\n4aca32d448c3badc 639.3 506.4 44.0 28.0\nea2b7bf07d79837a 405.3 559.2 288.0 73.5\n898a2f248070380f 639.3 582.0 44.0 28.0\nb4500fb1aabedd2e 405.3 634.7 288.0 73.5\n6b1f65a1330fa3cc 639.3 657.5 44.0 28.0\n32d3dc31f132b29f 405.3 710.3 288.0 73.5\n6d30a173b97162e1 639.3 733.0 44.0 28.0\nc28346e4271f47b4 405.3 785.8 288.0 73.5\nad29429877fb7cb0 639.3 808.6 44.0 28.0\neb0e31ec58731519 405.3 861.4 288.0 73.5\n7789b0a6ea5f9284 639.3 884.1 44.0 28.0\nead33179df5a4f37 405.3 936.9 288.0 73.5\n676b95f612ee9293 639.3 959.7 44.0 28.0\n1769684fb933de55 405.3 1012.5 288.0 73.5\n69028ff403bcd6b9 639.3 1035.2 44.0 28.0\n4dc714ee1b89515b 405.3 1088.0 288.0 73.5\n6ea96e95f3087676 639.3 1110.8 44.0 28.0\nf092d19b28250185 405.3 1193.5 288.0 73.5\n0f8245717ab11c3d 639.3 1216.3 44.0 28.0\nd647cf33b8c3cb6f 405.3 1269.1 288.0 73.5\nb3faf54726ad81dd 639.3 1291.9 44.0 28.0\n267dc912655478ac 405.3 1344.6 288.0 73.5\n6134f98508e9bdee 639.3 1367.4 44.0 28.0\nda568d532dfbb22b 405.3 1420.2 288.0 73.5\nb026fc8ae44e414a 639.3 1443.0 44.0 28.0\n17e9247e9ad832c6 405.3 1495.7 288.0 73.5\n8993c60146d5088e 639.3 1518.5 44.0 28.0\n98945f7b439f9036 405.3 1571.3 288.0 73.5\n71e02f127b89fd92 639.3 1594.0 44.0 28.0\n8ce581641f063aba 405.3 1676.8 288.0 73.5\n7634b27e579c83ff 639.3 1699.6 44.0 28.0\n015359e68d11ab12 405.3 1752.4 288.0 73.5\nf2319030ebe80049 639.3 1775.1 44.0 28.0\nebc76f6ee1ff49a4 405.3 1827.9 288.0 73.5\n20c25e235663fe24 639.3 1850.7 44.0 28.0\n757a1512f2c73eff 405.3 1903.5 288.0 73.5\n6f6156a81f0b3569 639.3 1926.2 44.0 28.0\nfe3b70d06ebfa08a 405.3 1979.0 288.0 73.5\n9299fad9245d2633 639.3 2001.8 44.0 28.0\n6dc111056037a7b6 1211.3 200.5 48.0 30.0\n44ecab1b281cfe06 737.3 546.0 110.0 32.0\n44ecab1b281cfe39 847.3 546.0 110.0 32.0\n44ecab1b281cfe38 957.3 546.0 110.0 32.0\na48ef4150ec43e30 733.3 682.0 44.0 28.0\n4f96c8177acf2998 989.3 684.0 124.0 26.0\n4f96c8177acf299e 1119.3 684.0 60.0 24.0\n23e3d735711943dc 733.3 750.5 44.0 28.0\n83c5ebd650f887cf 989.3 752.5 124.0 26.0\n83c5ebd650f887c5 1119.3 752.5 60.0 24.0\n118cc4712e2a8d70 733.3 819.1 44.0 28.0\n144703507b52f608 989.3 821.1 124.0 26.0\n144703507b52f60e 1119.3 821.1 60.0 24.0\n63b24a289819df77 1003.3 972.9 168.0 28.0\n63b24a289819df62 1181.3 973.9 74.0 26.0\nbc568f399d74c245 1003.3 1051.7 168.0 28.0\nbc568f399d74c250 1181.3 1052.7 74.0 26.0\ncd43f0d0283b83af 1003.3 1138.8 168.0 28.0\ncd43f0d0283b839a 1181.3 1139.8 74.0 26.0\nd189bf625444586c 1003.3 1234.2 168.0 28.0\nd189bf6254445879 1181.3 1235.2 74.0 26.0\n0232d1f7fb2dfdce 1211.3 1312.0 48.0 30.0\nf0a44e508bd7c222 731.3 1356.0 147.3 28.0\n1eb6f9d46be8f83a 1003.3 1477.3 168.0 28.0\n1eb6f9d46be8f821 1181.3 1478.3 74.0 26.0\n843780383e4520d0 1003.3 1564.4 168.0 28.0\n843780383e4520ed 1181.3 1565.4 74.0 26.0\ne88b8500919aa9c7 1003.3 1659.7 168.0 28.0\ne88b8500919aa9f2 1181.3 1660.7 74.0 26.0\n2edbbd2cfdb3384c 1003.3 1755.1 168.0 28.0\n2edbbd2cfdb33859 1181.3 1756.1 74.0 26.0\n9fd39d44e2859e3b 731.3 1822.9 147.3 28.0\n43e7633c46132dec 1211.3 1943.2 48.0 30.0\nf6e035c62cb8025c 1003.3 2014.7 168.0 28.0\nf6e035c62cb80267 1181.3 2015.7 74.0 26.0\ne5a59ff4174b508b 1003.3 2085.3 168.0 28.0\ne5a59ff4174b50b0 1181.3 2086.3 74.0 26.0\n4d93e3764a88fc0e 1211.3 2220.8 48.0 30.0",
   "08819220ae24d422": "open 1 page 5 tab 0 player  records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 2 history 1 focus 0000000000000000 popup 0000000000000000 alerts 52",
   "088b0d9d4aabc1fe": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n79bcc9cbf0a5b150 257.3 599.9 108.7 34.0\nbeb98756115ff2f4 646.7 599.9 59.3 34.0\n7097f03718a56932 714.0 599.9 95.3 34.0",
   "088b7c321a6c65d8": "focus ff0a08ffd3a26d24 visible 1 rect 363.2 492.2 208.0 38.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 328.2 272.0 34.0\n4ab4049f60187925 619.2 406.2 288.0 73.1\n1751a6263d769a85 853.2 428.8 44.0 28.0\n3363a137aa590909 619.2 481.4 288.0 73.1\nb09b0ec5aa7a0990 853.2 503.9 44.0 28.0\n94f2cf1b5eccf2fc 619.2 556.5 288.0 58.0\n94d53b4354f6852a 853.2 571.5 44.0 28.0\n4d581288032f5a39 619.2 616.5 288.0 73.1\n4aca32d448c3badc 853.2 639.0 44.0 28.0\nea2b7bf07d79837a 619.2 691.6 288.0 73.1\n898a2f248070380f 853.2 714.1 44.0 28.0\nf092d19b28250185 619.2 796.7 288.0 73.1\n0f8245717ab11c3d 853.2 819.3 44.0 28.0\nd647cf33b8c3cb6f 619.2 871.8 288.0 73.1\nb3faf54726ad81dd 853.2 894.4 44.0 28.0\n267dc912655478ac 619.2 946.9 288.0 73.1\n6134f98508e9bdee 853.2 969.5 44.0 28.0\n8ce581641f063aba 619.2 1052.1 288.0 73.1\n7634b27e579c83ff 853.2 1074.6 44.0 28.0\n015359e68d11ab12 619.2 1127.2 288.0 73.1\nf2319030ebe80049 853.2 1149.7 44.0 28.0\nebc76f6ee1ff49a4 619.2 1202.3 288.0 73.1\n20c25e235663fe24 853.2 1224.9 44.0 28.0\n6dc111056037a7b6 1425.2 334.2 48.0 30.0\n4f29d8bbacd986ab 951.2 558.1 110.0 32.0\n4f29d8bbacd986aa 1061.2 558.1 110.0 32.0\n4f29d8bbacd986a9 1171.2 558.1 110.0 32.0\n50d770b573073fa4 947.2 694.1 44.0 28.0\nb89ef3f6eedb0aa1 1203.2 696.1 124.0 26.0\nb89ef3f6eedb0aaf 1333.2 696.1 60.0 24.0\nfb828c4ee6e7c74e 947.2 762.2 44.0 28.0\n4639bcc814118621 1203.2 764.2 124.0 26.0\n4639bcc81411863b 1333.2 764.2 60.0 24.0\nc298e414a020b1f5 947.2 830.4 44.0 28.0\nb78e53f20f5f942c 1203.2 832.4 124.0 26.0\nb78e53f20f5f942a 1333.2 832.4 60.0 24.0\n50bfe91e21bc2e44 947.2 898.5 44.0 28.0\nb2de5297577936e9 1203.2 900.5 124.0 26.0\nb2de5297577936f7 1333.2 900.5 60.0 24.0\n6f0e7f06ab4f1fbd 1425.2 1050.6 48.0 30.0\n719cc89b5a0c4e05 1217.2 1129.8 168.0 28.0\n719cc89b5a0c4e0e 1395.2 1130.8 74.0 26.0\ncf23d15480cf5359 1217.2 1216.1 168.0 28.0\ncf23d15480cf5354 1395.2 1217.1 74.0 26.0\nd2b18e467adbe9d5 1217.2 1302.3 168.0 28.0\nd2b18e467adbe9c0 1395.2 1303.3 74.0 26.0\nb65de5fda49038a8 945.2 1361.4 148.8 28.0\nd1e04c922ccf8403 1217.2 1482.5 168.0 28.0\nd1e04c922ccf8408 1395.2 1483.5 74.0 26.0\n54abf12f352f0a1c 1217.2 1568.7 168.0 28.0\n54abf12f352f0a27 1395.2 1569.7 74.0 26.0\n2e3729a850f1925b 1217.2 1663.0 168.0 28.0\n2e3729a850f19240 1395.2 1664.0 74.0 26.0\nc6647afb1dd90cfc 1217.2 1757.3 168.0 28.0\nc6647afb1dd90c07 1395.2 1758.3 74.0 26.0\n8834a689e6519161 945.2 1824.5 148.8 28.0\nc20f3e874f6b4acc 1425.2 1944.5 48.0 30.0\n19009c5a415d95f7 1217.2 2015.6 168.0 28.0\n19009c5a415d9508 1395.2 2016.6 74.0 26.0\nd5b4b914e73e0d85 1217.2 2085.8 168.0 28.0\nd5b4b914e73e0d90 1395.2 2086.8 74.0 26.0\n6502ebd9a837d9fe 1425.2 2220.9 48.0 30.0",
@@ -34863,6 +34862,7 @@
   "21b5fa7e22e0437b": "EVIDENCE\t68\tSnapped 149° onto Vale\tKestrel · KillAura · 7s ago\nEVIDENCE\t68\tSnapped 149° onto Vale\tKestrel · KillAura · 8s ago\nEVIDENCE\t68\tSnapped 149° onto Vale\tKestrel · KillAura · 9s ago\nEVIDENCE\t68\tSnapped 149° onto Vale\tKestrel · KillAura · 9s ago\nEVIDENCE\t68\tSnapped 149° onto Vale\tKestrel · KillAura · 10s ago\nEVIDENCE\t68\tSnapped 149° onto Vale\tKestrel · KillAura · 10s ago\nPLAYERS\t32\tKestrel\tSaved profile · 1m ago\nPLAYERS\t16\tKestrel\tConfirmed by you · Critical · In this game\nPLAYERS\t16\tMorrow\tWatching · Critical · In this game\nPLAYERS\t16\tLowhop_\tCritical · In this game\nPLAYERS\t16\tAshen\tCritical · In this game\nPLAYERS\t16\tQuill\tCritical · In this game\nSETTINGS\t15\tEvidence gain\tKillAura › Confidence\nSETTINGS\t15\tEvidence gain\tReach › Confidence\nSETTINGS\t15\tEvidence gain\tAutoClicker › Confidence\nSETTINGS\t15\tEvidence gain\tVelocity › Confidence\nSETTINGS\t15\tEvidence gain\tAutoBlock › Confidence\nSETTINGS\t15\tEvidence gain\tSpeed › Confidence",
   "22753571384fbe67": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nab1b0398e9ab9f12 862.0 -443.5 170.0 32.0\nde5bf9a151857fc7 1040.0 -443.5 177.3 32.0\n69081fab48772b25 1225.3 -442.5 30.0 30.0\nda99aa5d542de8a7 415.3 -379.5 46.0 30.0\nfbb4b54ef883b5af 1015.3 138.5 121.8 32.0\neeb4e5b5a359968e 849.3 240.5 121.8 32.0\ne5c8cb315cd949ea 979.1 240.5 120.0 32.0",
   "22980b8b894c1450": "open 1 page 0 tab 0 player  records 1 record 5f1c0063-7a2b-4c3d-9e8f-000000999999 search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 0 focus 0000000000000000 popup 0000000000000000 alerts 52",
+  "2319bf55e7b03f70": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\nf93c3b129ae5a73e 184.0 495.7 48.0 30.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb83f3f556e8419c4 300.0 154.0 272.0 34.0\n4ab4049f60187925 292.0 -8.0 288.0 73.0\n1751a6263d769a85 526.0 14.5 44.0 28.0\n3363a137aa590909 292.0 67.0 288.0 73.0\nb09b0ec5aa7a0990 526.0 89.5 44.0 28.0\n94f2cf1b5eccf2fc 292.0 142.0 288.0 58.0\n94d53b4354f6852a 526.0 157.0 44.0 28.0\n4d581288032f5a39 292.0 202.0 288.0 73.0\n4aca32d448c3badc 526.0 224.5 44.0 28.0\nea2b7bf07d79837a 292.0 277.0 288.0 73.0\n898a2f248070380f 526.0 299.5 44.0 28.0\nb4500fb1aabedd2e 292.0 352.0 288.0 73.0\n6b1f65a1330fa3cc 526.0 374.5 44.0 28.0\n32d3dc31f132b29f 292.0 427.0 288.0 73.0\n6d30a173b97162e1 526.0 449.5 44.0 28.0\nc28346e4271f47b4 292.0 502.0 288.0 73.0\nad29429877fb7cb0 526.0 524.5 44.0 28.0\neb0e31ec58731519 292.0 577.0 288.0 73.0\n7789b0a6ea5f9284 526.0 599.5 44.0 28.0\nead33179df5a4f37 292.0 652.0 288.0 73.0\n676b95f612ee9293 526.0 674.5 44.0 28.0\n1769684fb933de55 292.0 727.0 288.0 73.0\n69028ff403bcd6b9 526.0 749.5 44.0 28.0\n4dc714ee1b89515b 292.0 802.0 288.0 73.0\n6ea96e95f3087676 526.0 824.5 44.0 28.0\n60e2503dc1b8e700 292.0 877.0 288.0 73.0\n8fe64d049c4a92d7 526.0 899.5 44.0 28.0\nff45b40a3cad02ac 292.0 952.0 288.0 73.0\n50305d41051b656e 526.0 974.5 44.0 28.0\neff2d16c10b8497c 292.0 1027.0 288.0 73.0\n391a5874a132a40a 526.0 1049.5 44.0 28.0\nf092d19b28250185 292.0 1132.0 288.0 73.0\n0f8245717ab11c3d 526.0 1154.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 1207.0 288.0 73.0\nb3faf54726ad81dd 526.0 1229.5 44.0 28.0\n267dc912655478ac 292.0 1282.0 288.0 73.0\n6134f98508e9bdee 526.0 1304.5 44.0 28.0\nda568d532dfbb22b 292.0 1357.0 288.0 73.0\nb026fc8ae44e414a 526.0 1379.5 44.0 28.0\n17e9247e9ad832c6 292.0 1432.0 288.0 73.0\n8993c60146d5088e 526.0 1454.5 44.0 28.0\n98945f7b439f9036 292.0 1507.0 288.0 73.0\n71e02f127b89fd92 526.0 1529.5 44.0 28.0\n8ce581641f063aba 292.0 1612.0 288.0 73.0\n7634b27e579c83ff 526.0 1634.5 44.0 28.0\n015359e68d11ab12 292.0 1687.0 288.0 73.0\nf2319030ebe80049 526.0 1709.5 44.0 28.0\nebc76f6ee1ff49a4 292.0 1762.0 288.0 73.0\n20c25e235663fe24 526.0 1784.5 44.0 28.0\n757a1512f2c73eff 292.0 1837.0 288.0 73.0\n6f6156a81f0b3569 526.0 1859.5 44.0 28.0\nfe3b70d06ebfa08a 292.0 1912.0 288.0 73.0\n9299fad9245d2633 526.0 1934.5 44.0 28.0\n6dc111056037a7b6 936.7 160.0 48.0 30.0\nee2b0fb9724f2b1b 936.7 510.0 48.0 30.0\n4f29d8bbacd986ab 624.0 616.0 93.6 32.0\n4f29d8bbacd986aa 717.6 616.0 93.6 32.0\n4f29d8bbacd986a9 811.1 616.0 93.6 32.0\n50d770b573073fa4 620.0 768.0 44.0 28.0\nb89ef3f6eedb0aaf 844.7 770.0 60.0 24.0\nfb828c4ee6e7c74e 620.0 852.0 44.0 28.0\n4639bcc81411863b 844.7 854.0 60.0 24.0\nc298e414a020b1f5 620.0 936.0 44.0 28.0\nb78e53f20f5f942a 844.7 938.0 60.0 24.0\n50bfe91e21bc2e44 620.0 1020.0 44.0 28.0\nb2de5297577936f7 844.7 1022.0 60.0 24.0\ne10188070e594dea 620.0 1104.0 44.0 28.0\nf7d85579d76d07f6 844.7 1106.0 60.0 24.0\n6f0e7f06ab4f1fbd 936.7 1288.0 48.0 30.0\n719cc89b5a0c4e05 798.7 1376.0 98.0 28.0\n719cc89b5a0c4e0e 906.7 1377.0 74.0 26.0\ncf23d15480cf5359 798.7 1490.0 98.0 28.0\ncf23d15480cf5354 906.7 1491.0 74.0 26.0\nd2b18e467adbe9d5 798.7 1604.0 98.0 28.0\nd2b18e467adbe9c0 906.7 1605.0 74.0 26.0\nb65de5fda49038a8 618.0 1682.0 152.0 28.0\nd1e04c922ccf8403 796.7 1788.0 100.0 28.0\nd1e04c922ccf8408 906.7 1789.0 74.0 26.0\n54abf12f352f0a1c 798.7 1900.0 98.0 28.0\n54abf12f352f0a27 906.7 1901.0 74.0 26.0\n2e3729a850f1925b 798.7 2030.0 98.0 28.0\n2e3729a850f19240 906.7 2031.0 74.0 26.0\nc6647afb1dd90cfc 798.7 2144.0 98.0 28.0\nc6647afb1dd90c07 906.7 2145.0 74.0 26.0\n8834a689e6519161 618.0 2238.0 152.0 28.0\nc20f3e874f6b4acc 936.7 2366.0 48.0 30.0\n19009c5a415d95f7 794.0 2430.0 102.7 28.0\n19009c5a415d9508 906.7 2431.0 74.0 26.0\nd5b4b914e73e0d85 744.7 2510.0 152.0 28.0\nd5b4b914e73e0d90 906.7 2511.0 74.0 26.0\n6502ebd9a837d9fe 936.7 2678.0 48.0 30.0",
   "259872e139d4c643": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 200.0 120.0 24.0\n1412f7ea8b3493b6 764.7 270.0 115.0 30.0\n1412f7ea8b3493b5 879.7 270.0 115.0 30.0\n2d59d7ac350c871d 293.9 310.0 710.7 66.0\na97bcf9de03fb833 293.9 376.0 710.7 66.0\n05676615e7d056f3 293.9 442.0 710.7 66.0\n88b075b32534ff33 293.9 508.0 710.7 66.0\n9e96a7a3579931cb 293.9 574.0 710.7 66.0",
   "269cdcfd94f9ae96": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb82394f6b4b194a7 627.2 328.2 258.0 34.0\n32f78dbe49dc42bf 627.2 370.2 64.5 28.0\n32f78dbe49dc42be 691.7 370.2 64.5 28.0\n32f78dbe49dc42b9 756.2 370.2 64.5 28.0\n32f78dbe49dc42b8 820.7 370.2 64.5 28.0\n060d8cb0dd21526f 631.2 406.2 119.2 18.0\n22a4d0d79991ffe1 822.4 924.2 60.8 20.0\n95095da05630509f 619.2 432.2 274.0 54.0\n4231d13dc43bc601 619.2 488.2 274.0 54.0\n3cf98e20e802bb41 619.2 544.2 274.0 54.0\n37dc82916781594d 619.2 600.2 274.0 54.0\n9bcbbfe6235e28d1 619.2 656.2 274.0 54.0\n62d81ac412bd9f63 619.2 712.2 274.0 54.0\n05cc42851e1cfbdd 619.2 768.2 274.0 54.0\nfcfcb570ff8e8027 619.2 824.2 274.0 54.0\n506e6aa39ce4bb55 619.2 880.2 274.0 54.0\nf77de65f8731eac7 1394.0 330.2 91.2 34.0\nb8a5dc894133eadc 1350.0 330.2 34.0 34.0\n692f0a501a3a9f8b 1310.0 330.2 34.0 34.0\na1bd441f326e0344 1270.0 330.2 34.0 34.0\nd561f0bee12b94b0 1230.0 330.2 34.0 34.0\n9fa0d7820ecb963c 911.2 412.2 74.8 32.0\n9fa0d7820ecb9633 996.0 412.2 72.5 32.0\n9fa0d7820ecb9632 1078.5 412.2 70.1 32.0\n9fa0d7820ecb9631 1158.6 412.2 63.1 32.0\ne0c8cf84de7f46cc 1267.2 622.2 226.0 76.2\ne0c8cf84de7f46cd 1267.2 700.5 226.0 61.1\ne0c8cf84de7f46f2 1267.2 763.6 226.0 61.1\n4b2aa76cc0986202 1089.0 377.2 290.0 46.0\n4b2aa76cc0986203 1089.0 423.2 290.0 46.0\n4b2aa76cc098620c 1089.0 469.2 290.0 46.0\n4b2aa76cc098620d 1089.0 515.2 290.0 46.0",
   "26dd5d79c7a66c07": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb7751ec7e6c1d9b4 399.3 180.5 212.0 36.0\n4812e0ec0977b36b 399.3 218.5 212.0 36.0\nb4b0ef19efdf96e5 399.3 256.5 212.0 36.0\n5fcad34abf4285dd 399.3 294.5 212.0 36.0\n3a4994ab7cc61dd8 399.3 332.5 212.0 36.0\n090bf463ecb18bf6 399.3 370.5 212.0 36.0\n222ec30c31c454ac 399.3 408.5 212.0 36.0\nae79bb6a88c76a84 399.3 446.5 212.0 36.0\nbc59d82ef5b0e8d6 399.3 484.5 212.0 36.0\n453864bff438caf1 399.3 522.5 212.0 36.0\nb43712e0c213c550 649.3 324.5 173.6 32.0\nf74b594a843d9754 1213.3 438.5 48.0 30.0\ne29484452641a385 1005.3 510.1 168.0 28.0\ne29484452641a38e 1183.3 511.1 74.0 26.0",
@@ -34992,7 +34992,6 @@
   "53cc616aaa6604d5": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb82394f6b4b194a7 300.0 154.0 258.0 34.0\n32f78dbe49dc42bf 300.0 196.0 64.5 28.0\n32f78dbe49dc42be 364.5 196.0 64.5 28.0\n32f78dbe49dc42b9 429.0 196.0 64.5 28.0\n32f78dbe49dc42b8 493.5 196.0 64.5 28.0\n060d8cb0dd21526f 304.0 232.0 132.0 18.0\n22a4d0d79991ffe1 488.7 588.7 67.3 20.0\n95095da05630509f 292.0 258.0 274.0 54.0\n4231d13dc43bc601 292.0 314.0 274.0 54.0\n3cf98e20e802bb41 292.0 370.0 274.0 54.0\n37dc82916781594d 292.0 426.0 274.0 54.0\n9bcbbfe6235e28d1 292.0 482.0 274.0 54.0\n62d81ac412bd9f63 292.0 538.0 274.0 54.0\nf77de65f8731eac7 962.7 156.0 34.0 34.0\nb8a5dc894133eadc 922.7 156.0 34.0 34.0\n692f0a501a3a9f8b 882.7 156.0 34.0 34.0\na1bd441f326e0344 842.7 156.0 34.0 34.0\nd561f0bee12b94b0 802.7 156.0 34.0 34.0\n9fa0d7820ecb963c 584.0 238.0 77.3 32.0\n9fa0d7820ecb9633 671.3 238.0 75.3 32.0\n9fa0d7820ecb9632 756.7 238.0 72.7 32.0\n9fa0d7820ecb9631 839.3 238.0 64.0 32.0\ne0c8cf84de7f46cc 846.0 448.0 158.7 76.0\ne0c8cf84de7f46cd 846.0 526.0 158.7 76.0\n4b2aa76cc0986202 661.7 203.0 290.0 46.0\n4b2aa76cc0986203 661.7 249.0 290.0 46.0\n4b2aa76cc098620c 661.7 295.0 290.0 46.0\n4b2aa76cc098620d 661.7 341.0 290.0 46.0",
   "53fdc67a6b2103f7": "focus c03c789949cadf61 visible 1 rect 36.0 208.0 208.0 38.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 212.0 120.0 24.0\n1412f7ea8b3493b6 764.7 282.0 115.0 30.0\n1412f7ea8b3493b5 879.7 282.0 115.0 30.0\n2d59d7ac350c871d 294.0 322.0 710.7 66.0\na97bcf9de03fb833 294.0 388.0 710.7 66.0\n05676615e7d056f3 294.0 454.0 710.7 66.0\n9e96a7a3579931cb 294.0 520.0 710.7 66.0\n88b075b32534ff33 294.0 586.0 710.7 66.0",
   "5502c593337110d4": "open 1 page 0 tab 0 player  records 0 record  search 1 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 0 focus f0f4778ecdd3a366 popup 0000000000000000 alerts 50",
-  "550493738f74ba60": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\nf93c3b129ae5a73e 297.3 697.5 48.0 30.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb83f3f556e8419c4 413.3 194.5 272.0 34.0\n4ab4049f60187925 405.3 272.5 288.0 73.5\n1751a6263d769a85 639.3 295.3 44.0 28.0\n3363a137aa590909 405.3 348.1 288.0 73.5\nb09b0ec5aa7a0990 639.3 370.9 44.0 28.0\n94f2cf1b5eccf2fc 405.3 423.6 288.0 58.0\n94d53b4354f6852a 639.3 438.6 44.0 28.0\n4d581288032f5a39 405.3 483.6 288.0 73.5\n4aca32d448c3badc 639.3 506.4 44.0 28.0\nea2b7bf07d79837a 405.3 559.2 288.0 73.5\n898a2f248070380f 639.3 582.0 44.0 28.0\nb4500fb1aabedd2e 405.3 634.7 288.0 73.5\n6b1f65a1330fa3cc 639.3 657.5 44.0 28.0\n32d3dc31f132b29f 405.3 710.3 288.0 73.5\n6d30a173b97162e1 639.3 733.0 44.0 28.0\nc28346e4271f47b4 405.3 785.8 288.0 73.5\nad29429877fb7cb0 639.3 808.6 44.0 28.0\neb0e31ec58731519 405.3 861.4 288.0 73.5\n7789b0a6ea5f9284 639.3 884.1 44.0 28.0\nead33179df5a4f37 405.3 936.9 288.0 73.5\n676b95f612ee9293 639.3 959.7 44.0 28.0\n1769684fb933de55 405.3 1012.5 288.0 73.5\n69028ff403bcd6b9 639.3 1035.2 44.0 28.0\n4dc714ee1b89515b 405.3 1088.0 288.0 73.5\n6ea96e95f3087676 639.3 1110.8 44.0 28.0\nf092d19b28250185 405.3 1193.5 288.0 73.5\n0f8245717ab11c3d 639.3 1216.3 44.0 28.0\nd647cf33b8c3cb6f 405.3 1269.1 288.0 73.5\nb3faf54726ad81dd 639.3 1291.9 44.0 28.0\n267dc912655478ac 405.3 1344.6 288.0 73.5\n6134f98508e9bdee 639.3 1367.4 44.0 28.0\nda568d532dfbb22b 405.3 1420.2 288.0 73.5\nb026fc8ae44e414a 639.3 1443.0 44.0 28.0\n17e9247e9ad832c6 405.3 1495.7 288.0 73.5\n8993c60146d5088e 639.3 1518.5 44.0 28.0\n98945f7b439f9036 405.3 1571.3 288.0 73.5\n71e02f127b89fd92 639.3 1594.0 44.0 28.0\n8ce581641f063aba 405.3 1676.8 288.0 73.5\n7634b27e579c83ff 639.3 1699.6 44.0 28.0\n015359e68d11ab12 405.3 1752.4 288.0 73.5\nf2319030ebe80049 639.3 1775.1 44.0 28.0\nebc76f6ee1ff49a4 405.3 1827.9 288.0 73.5\n20c25e235663fe24 639.3 1850.7 44.0 28.0\n757a1512f2c73eff 405.3 1903.5 288.0 73.5\n6f6156a81f0b3569 639.3 1926.2 44.0 28.0\nfe3b70d06ebfa08a 405.3 1979.0 288.0 73.5\n9299fad9245d2633 639.3 2001.8 44.0 28.0\n6dc111056037a7b6 1211.3 200.5 48.0 30.0\nee2b0fb9724f2b1b 1211.3 478.0 48.0 30.0\n4f29d8bbacd986ab 737.3 584.0 110.0 32.0\n4f29d8bbacd986aa 847.3 584.0 110.0 32.0\n4f29d8bbacd986a9 957.3 584.0 110.0 32.0\n50d770b573073fa4 733.3 720.0 44.0 28.0\nb89ef3f6eedb0aa1 989.3 722.0 124.0 26.0\nb89ef3f6eedb0aaf 1119.3 722.0 60.0 24.0\nfb828c4ee6e7c74e 733.3 788.5 44.0 28.0\n4639bcc814118621 989.3 790.5 124.0 26.0\n4639bcc81411863b 1119.3 790.5 60.0 24.0\nc298e414a020b1f5 733.3 857.1 44.0 28.0\nb78e53f20f5f942c 989.3 859.1 124.0 26.0\nb78e53f20f5f942a 1119.3 859.1 60.0 24.0\n50bfe91e21bc2e44 733.3 925.6 44.0 28.0\nb2de5297577936e9 989.3 927.6 124.0 26.0\nb2de5297577936f7 1119.3 927.6 60.0 24.0\n6f0e7f06ab4f1fbd 1211.3 1078.5 48.0 30.0\n719cc89b5a0c4e05 1003.3 1166.5 168.0 28.0\n719cc89b5a0c4e0e 1181.3 1167.5 74.0 26.0\ncf23d15480cf5359 1003.3 1261.9 168.0 28.0\ncf23d15480cf5354 1181.3 1262.9 74.0 26.0\nd2b18e467adbe9d5 1003.3 1349.0 168.0 28.0\nd2b18e467adbe9c0 1181.3 1350.0 74.0 26.0\nb65de5fda49038a8 731.3 1408.5 147.3 28.0\nd1e04c922ccf8403 1003.3 1529.8 168.0 28.0\nd1e04c922ccf8408 1181.3 1530.8 74.0 26.0\n54abf12f352f0a1c 1003.3 1616.9 168.0 28.0\n54abf12f352f0a27 1181.3 1617.9 74.0 26.0\n2e3729a850f1925b 1003.3 1712.3 168.0 28.0\n2e3729a850f19240 1181.3 1713.3 74.0 26.0\nc6647afb1dd90cfc 1003.3 1807.6 168.0 28.0\nc6647afb1dd90c07 1181.3 1808.6 74.0 26.0\n8834a689e6519161 731.3 1875.5 147.3 28.0\nc20f3e874f6b4acc 1211.3 1995.7 48.0 30.0\n19009c5a415d95f7 1003.3 2067.3 168.0 28.0\n19009c5a415d9508 1181.3 2068.3 74.0 26.0\nd5b4b914e73e0d85 1003.3 2137.8 168.0 28.0\nd5b4b914e73e0d90 1181.3 2138.8 74.0 26.0\n6502ebd9a837d9fe 1211.3 2273.4 48.0 30.0",
   "56d44442aaddd807": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n8de03a395fe2229f 18.0 837.1 304.0 54.0\n79bcc9cbf0a5b150 451.3 152.0 105.3 34.0\nbeb98756115ff2f4 842.7 152.0 58.0 34.0\n7097f03718a56932 908.7 152.0 94.5 34.0",
   "5707ad54bad6d0a7": "focus ff0a08ffd3a26d24 visible 1 rect 36.0 318.0 208.0 38.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd828fba11943dab2 300.0 154.0 302.0 34.0\n4ec986daab69f062 300.0 196.0 75.5 28.0\n4ec986daab69f063 375.5 196.0 75.5 28.0\n4ec986daab69f060 451.0 196.0 75.5 28.0\n4ec986daab69f061 526.5 196.0 75.5 28.0\nae487afe515b5001 300.0 234.0 156.0 30.0\ndbfb0975704f9f63 292.0 276.0 318.0 56.0\nbe122fe8eb9b2c47 292.0 334.0 318.0 56.0\n105165faadb28b58 954.7 234.0 34.0 34.0\n139688a9b1c39fd3 914.7 234.0 34.0 34.0\n8748e18332c83760 874.7 234.0 34.0 34.0\n991265286c3e0ffb 834.7 234.0 34.0 34.0\n85adb513ef029b38 696.0 235.0 128.7 32.0\n9dd98d48f7eb2a3b 652.0 388.0 64.0 24.0\na174903b55fcebc9 722.0 388.0 56.0 24.0\n3079a762540139f0 784.0 388.0 85.3 24.0\n6993fe41227a2bf3 875.3 388.0 66.0 24.0\n7423f7bc31e13e9a 652.0 418.0 77.3 24.0\n0d6484017d75aff1 735.3 418.0 57.3 24.0\n57a6ec47682153a1 798.7 418.0 52.0 24.0\na4a231c882d4c5fa 856.7 418.0 63.3 24.0\n212ab2729bf7262a 652.0 448.0 120.7 24.0\nd45eb11e03ee3bf2 778.7 448.0 98.7 24.0\n37dfb17e4a592f6a 883.3 448.0 78.0 24.0\n8bfc94e502b2469c 652.0 478.0 52.7 24.0\nbc2fbf792c507c38 652.0 514.0 330.7 34.0\n7234f501973b9c32 644.0 686.0 346.7 36.0",
   "579a3f9d7b194448": "focus df5b6da3dac64d99 visible 1 rect 1481.2 218.2 32.0 32.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb82394f6b4b194a7 627.2 328.2 258.0 34.0\n32f78dbe49dc42bf 627.2 370.2 64.5 28.0\n32f78dbe49dc42be 691.7 370.2 64.5 28.0\n32f78dbe49dc42b9 756.2 370.2 64.5 28.0\n32f78dbe49dc42b8 820.7 370.2 64.5 28.0\n060d8cb0dd21526f 631.2 406.2 119.2 18.0\n22a4d0d79991ffe1 822.4 924.2 60.8 20.0\n95095da05630509f 619.2 432.2 274.0 54.0\n4231d13dc43bc601 619.2 488.2 274.0 54.0\n37dc82916781594d 619.2 544.2 274.0 54.0\n3cf98e20e802bb41 619.2 600.2 274.0 54.0\n9bcbbfe6235e28d1 619.2 656.2 274.0 54.0\n62d81ac412bd9f63 619.2 712.2 274.0 54.0\n05cc42851e1cfbdd 619.2 768.2 274.0 54.0\nfcfcb570ff8e8027 619.2 824.2 274.0 54.0\n506e6aa39ce4bb55 619.2 880.2 274.0 54.0\nf77de65f8731eac7 1394.0 330.2 91.2 34.0\nb8a5dc894133eadc 1350.0 330.2 34.0 34.0\n692f0a501a3a9f8b 1310.0 330.2 34.0 34.0\na1bd441f326e0344 1270.0 330.2 34.0 34.0\nd561f0bee12b94b0 1230.0 330.2 34.0 34.0\n9fa0d7820ecb963c 911.2 412.2 74.8 32.0\n9fa0d7820ecb9633 996.0 412.2 72.5 32.0\n9fa0d7820ecb9632 1078.5 412.2 70.1 32.0\n9fa0d7820ecb9631 1158.6 412.2 63.1 32.0\ne0c8cf84de7f46cc 1267.2 622.2 226.0 76.2\ne0c8cf84de7f46cd 1267.2 700.5 226.0 61.1\ne0c8cf84de7f46f2 1267.2 763.6 226.0 61.1",
@@ -35012,7 +35011,6 @@
   "5cccf3ea2eb7259f": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n8de03a395fe2229f 18.0 1104.5 304.0 54.0\n79bcc9cbf0a5b150 665.2 152.0 108.0 34.0\nbeb98756115ff2f4 1057.1 152.0 57.4 34.0\n7097f03718a56932 1122.5 152.0 94.7 34.0",
   "5cff1a523f436bbc": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb82394f6b4b194a7 413.3 194.5 258.0 34.0\n32f78dbe49dc42bf 413.3 236.5 64.5 28.0\n32f78dbe49dc42be 477.8 236.5 64.5 28.0\n32f78dbe49dc42b9 542.3 236.5 64.5 28.0\n32f78dbe49dc42b8 606.8 236.5 64.5 28.0\n060d8cb0dd21526f 417.3 272.5 125.3 18.0\n05cc42851e1cfbdd 405.3 298.5 274.0 54.0\nf77de65f8731eac7 1181.3 196.5 90.0 34.0\nb8a5dc894133eadc 1137.3 196.5 34.0 34.0\n692f0a501a3a9f8b 1097.3 196.5 34.0 34.0\na1bd441f326e0344 1057.3 196.5 34.0 34.0\nd561f0bee12b94b0 1017.3 196.5 34.0 34.0\n9fa0d7820ecb963c 697.3 278.5 72.4 32.0\n9fa0d7820ecb9633 779.6 278.5 71.5 32.0\n9fa0d7820ecb9632 861.1 278.5 68.7 32.0\n9fa0d7820ecb9631 939.8 278.5 62.4 32.0\ne0c8cf84de7f46cc 1053.3 488.5 226.0 77.1\ne0c8cf84de7f46cd 1053.3 567.6 226.0 61.5\ne0c8cf84de7f46f2 1053.3 631.2 226.0 61.5",
   "5d5d9b29b2244ac8": "open 1 page 2 tab 0 player  records 1 record 5f1c0063-7a2b-4c3d-9e8f-000000999999 search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 0000000000000000 popup 0000000000000000 alerts 49",
-  "5dc83f78f44fdc4d": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\nf93c3b129ae5a73e 511.2 831.2 48.0 30.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 328.2 272.0 34.0\n4ab4049f60187925 619.2 406.2 288.0 73.1\n1751a6263d769a85 853.2 428.8 44.0 28.0\n3363a137aa590909 619.2 481.4 288.0 73.1\nb09b0ec5aa7a0990 853.2 503.9 44.0 28.0\n94f2cf1b5eccf2fc 619.2 556.5 288.0 58.0\n94d53b4354f6852a 853.2 571.5 44.0 28.0\n4d581288032f5a39 619.2 616.5 288.0 73.1\n4aca32d448c3badc 853.2 639.0 44.0 28.0\nea2b7bf07d79837a 619.2 691.6 288.0 73.1\n898a2f248070380f 853.2 714.1 44.0 28.0\nb4500fb1aabedd2e 619.2 766.7 288.0 73.1\n6b1f65a1330fa3cc 853.2 789.3 44.0 28.0\n32d3dc31f132b29f 619.2 841.8 288.0 73.1\n6d30a173b97162e1 853.2 864.4 44.0 28.0\nc28346e4271f47b4 619.2 916.9 288.0 73.1\nad29429877fb7cb0 853.2 939.5 44.0 28.0\neb0e31ec58731519 619.2 992.1 288.0 73.1\n7789b0a6ea5f9284 853.2 1014.6 44.0 28.0\nead33179df5a4f37 619.2 1067.2 288.0 73.1\n676b95f612ee9293 853.2 1089.7 44.0 28.0\n1769684fb933de55 619.2 1142.3 288.0 73.1\n69028ff403bcd6b9 853.2 1164.9 44.0 28.0\n4dc714ee1b89515b 619.2 1217.4 288.0 73.1\n6ea96e95f3087676 853.2 1240.0 44.0 28.0\nf092d19b28250185 619.2 1322.5 288.0 73.1\n0f8245717ab11c3d 853.2 1345.1 44.0 28.0\nd647cf33b8c3cb6f 619.2 1397.6 288.0 73.1\nb3faf54726ad81dd 853.2 1420.2 44.0 28.0\n267dc912655478ac 619.2 1472.8 288.0 73.1\n6134f98508e9bdee 853.2 1495.3 44.0 28.0\nda568d532dfbb22b 619.2 1547.9 288.0 73.1\nb026fc8ae44e414a 853.2 1570.4 44.0 28.0\n17e9247e9ad832c6 619.2 1623.0 288.0 73.1\n8993c60146d5088e 853.2 1645.6 44.0 28.0\n98945f7b439f9036 619.2 1698.1 288.0 73.1\n71e02f127b89fd92 853.2 1720.7 44.0 28.0\n8ce581641f063aba 619.2 1803.2 288.0 73.1\n7634b27e579c83ff 853.2 1825.8 44.0 28.0\n015359e68d11ab12 619.2 1878.4 288.0 73.1\nf2319030ebe80049 853.2 1900.9 44.0 28.0\nebc76f6ee1ff49a4 619.2 1953.5 288.0 73.1\n20c25e235663fe24 853.2 1976.0 44.0 28.0\n757a1512f2c73eff 619.2 2028.6 288.0 73.1\n6f6156a81f0b3569 853.2 2051.1 44.0 28.0\nfe3b70d06ebfa08a 619.2 2103.7 288.0 73.1\n9299fad9245d2633 853.2 2126.3 44.0 28.0\n6dc111056037a7b6 1425.2 334.2 48.0 30.0\nee2b0fb9724f2b1b 1425.2 614.5 48.0 30.0\n4f29d8bbacd986ab 951.2 720.5 110.0 32.0\n4f29d8bbacd986aa 1061.2 720.5 110.0 32.0\n4f29d8bbacd986a9 1171.2 720.5 110.0 32.0\n50d770b573073fa4 947.2 856.5 44.0 28.0\nb89ef3f6eedb0aa1 1203.2 858.5 124.0 26.0\nb89ef3f6eedb0aaf 1333.2 858.5 60.0 24.0\nfb828c4ee6e7c74e 947.2 924.6 44.0 28.0\n4639bcc814118621 1203.2 926.6 124.0 26.0\n4639bcc81411863b 1333.2 926.6 60.0 24.0\nc298e414a020b1f5 947.2 992.7 44.0 28.0\nb78e53f20f5f942c 1203.2 994.7 124.0 26.0\nb78e53f20f5f942a 1333.2 994.7 60.0 24.0\n50bfe91e21bc2e44 947.2 1060.8 44.0 28.0\nb2de5297577936e9 1203.2 1062.8 124.0 26.0\nb2de5297577936f7 1333.2 1062.8 60.0 24.0\n6f0e7f06ab4f1fbd 1425.2 1213.0 48.0 30.0\n719cc89b5a0c4e05 1217.2 1292.2 168.0 28.0\n719cc89b5a0c4e0e 1395.2 1293.2 74.0 26.0\ncf23d15480cf5359 1217.2 1378.4 168.0 28.0\ncf23d15480cf5354 1395.2 1379.4 74.0 26.0\nd2b18e467adbe9d5 1217.2 1464.6 168.0 28.0\nd2b18e467adbe9c0 1395.2 1465.6 74.0 26.0\nb65de5fda49038a8 945.2 1523.8 148.8 28.0\nd1e04c922ccf8403 1217.2 1644.8 168.0 28.0\nd1e04c922ccf8408 1395.2 1645.8 74.0 26.0\n54abf12f352f0a1c 1217.2 1731.1 168.0 28.0\n54abf12f352f0a27 1395.2 1732.1 74.0 26.0\n2e3729a850f1925b 1217.2 1825.4 168.0 28.0\n2e3729a850f19240 1395.2 1826.4 74.0 26.0\nc6647afb1dd90cfc 1217.2 1919.6 168.0 28.0\nc6647afb1dd90c07 1395.2 1920.6 74.0 26.0\n8834a689e6519161 945.2 1986.8 148.8 28.0\nc20f3e874f6b4acc 1425.2 2106.9 48.0 30.0\n19009c5a415d95f7 1217.2 2178.0 168.0 28.0\n19009c5a415d9508 1395.2 2179.0 74.0 26.0\nd5b4b914e73e0d85 1217.2 2248.1 168.0 28.0\nd5b4b914e73e0d90 1395.2 2249.1 74.0 26.0\n6502ebd9a837d9fe 1425.2 2383.2 48.0 30.0",
   "5de46a8a1554c3c3": "SETTINGS\t99\tSound volume\tAccessibility\nSETTINGS\t69\tAlert sound\tAlerts\nSETTINGS\t68\tInterface sounds\tAccessibility",
   "5e0717568e765253": "focus 822c96b70bd9fc10 visible 1 rect 363.2 572.2 208.0 38.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 328.2 272.0 34.0\n4ab4049f60187925 619.2 406.2 288.0 73.1\n1751a6263d769a85 853.2 428.8 44.0 28.0\n3363a137aa590909 619.2 481.4 288.0 73.1\nb09b0ec5aa7a0990 853.2 503.9 44.0 28.0\n94f2cf1b5eccf2fc 619.2 556.5 288.0 58.0\n94d53b4354f6852a 853.2 571.5 44.0 28.0\n4d581288032f5a39 619.2 616.5 288.0 73.1\n4aca32d448c3badc 853.2 639.0 44.0 28.0\nea2b7bf07d79837a 619.2 691.6 288.0 73.1\n898a2f248070380f 853.2 714.1 44.0 28.0\nf092d19b28250185 619.2 796.7 288.0 73.1\n0f8245717ab11c3d 853.2 819.3 44.0 28.0\nd647cf33b8c3cb6f 619.2 871.8 288.0 73.1\nb3faf54726ad81dd 853.2 894.4 44.0 28.0\n267dc912655478ac 619.2 946.9 288.0 73.1\n6134f98508e9bdee 853.2 969.5 44.0 28.0\n8ce581641f063aba 619.2 1052.1 288.0 73.1\n7634b27e579c83ff 853.2 1074.6 44.0 28.0\n015359e68d11ab12 619.2 1127.2 288.0 73.1\nf2319030ebe80049 853.2 1149.7 44.0 28.0\nebc76f6ee1ff49a4 619.2 1202.3 288.0 73.1\n20c25e235663fe24 853.2 1224.9 44.0 28.0\n6dc111056037a7b6 1425.2 334.2 48.0 30.0\n4f29d8bbacd986ab 951.2 558.1 110.0 32.0\n4f29d8bbacd986aa 1061.2 558.1 110.0 32.0\n4f29d8bbacd986a9 1171.2 558.1 110.0 32.0\n50d770b573073fa4 947.2 694.1 44.0 28.0\nb89ef3f6eedb0aa1 1203.2 696.1 124.0 26.0\nb89ef3f6eedb0aaf 1333.2 696.1 60.0 24.0\nfb828c4ee6e7c74e 947.2 762.2 44.0 28.0\n4639bcc814118621 1203.2 764.2 124.0 26.0\n4639bcc81411863b 1333.2 764.2 60.0 24.0\nc298e414a020b1f5 947.2 830.4 44.0 28.0\nb78e53f20f5f942c 1203.2 832.4 124.0 26.0\nb78e53f20f5f942a 1333.2 832.4 60.0 24.0\n50bfe91e21bc2e44 947.2 898.5 44.0 28.0\nb2de5297577936e9 1203.2 900.5 124.0 26.0\nb2de5297577936f7 1333.2 900.5 60.0 24.0\n6f0e7f06ab4f1fbd 1425.2 1050.6 48.0 30.0\n719cc89b5a0c4e05 1217.2 1129.8 168.0 28.0\n719cc89b5a0c4e0e 1395.2 1130.8 74.0 26.0\ncf23d15480cf5359 1217.2 1216.1 168.0 28.0\ncf23d15480cf5354 1395.2 1217.1 74.0 26.0\nd2b18e467adbe9d5 1217.2 1302.3 168.0 28.0\nd2b18e467adbe9c0 1395.2 1303.3 74.0 26.0\nb65de5fda49038a8 945.2 1361.4 148.8 28.0\nd1e04c922ccf8403 1217.2 1482.5 168.0 28.0\nd1e04c922ccf8408 1395.2 1483.5 74.0 26.0\n54abf12f352f0a1c 1217.2 1568.7 168.0 28.0\n54abf12f352f0a27 1395.2 1569.7 74.0 26.0\n2e3729a850f1925b 1217.2 1663.0 168.0 28.0\n2e3729a850f19240 1395.2 1664.0 74.0 26.0\nc6647afb1dd90cfc 1217.2 1757.3 168.0 28.0\nc6647afb1dd90c07 1395.2 1758.3 74.0 26.0\n8834a689e6519161 945.2 1824.5 148.8 28.0\nc20f3e874f6b4acc 1425.2 1944.5 48.0 30.0\n19009c5a415d95f7 1217.2 2015.6 168.0 28.0\n19009c5a415d9508 1395.2 2016.6 74.0 26.0\nd5b4b914e73e0d85 1217.2 2085.8 168.0 28.0\nd5b4b914e73e0d90 1395.2 2086.8 74.0 26.0\n6502ebd9a837d9fe 1425.2 2220.9 48.0 30.0",
   "5e43a4ac98c6e7fb": "open 1 page 0 tab 0 player  records 0 record  search 0 index 0 onboarding 1 step 1 scope 0 sort 0 check 0 section 0 history 0 focus 0000000000000000 popup 0000000000000000 alerts 50",
@@ -35036,13 +35034,16 @@
   "63c4cb49b0c487c6": "open 1 page 6 tab 0 player  records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 0000000000000000 popup 0000000000000000 alerts 49",
   "63f30774227f6cab": "open 1 page 0 tab 0 player  records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 0 focus 0000000000000000 popup 0000000000000000 alerts 51",
   "64715b53ea3c3ac7": "PAGES\t100\tRecords\tPlayers you confirmed, watch or exempted, and saved profiles. Kept across sessions.\nPLAYERS\t32\tVexley\tConfirmed by you · Records · added by name\nPLAYERS\t31\tHalloway\tWatching · Records\nACTIONS\t30\tImport a profile\tRecords › Saved\nACTIONS\t27\tConfirm, watch or exempt a player by name\tRecords\nSETTINGS\t15\tDebug output\tKillAura › Debug\nSETTINGS\t15\tDebug output\tReach › Debug\nSETTINGS\t15\tDebug output\tAutoClicker › Debug\nSETTINGS\t15\tDebug output\tVelocity › Debug\nSETTINGS\t15\tDebug output\tAutoBlock › Debug\nSETTINGS\t15\tDebug output\tSpeed › Debug",
+  "64810f69fd3b1b0a": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\nf93c3b129ae5a73e 511.2 831.2 48.0 30.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 328.2 272.0 34.0\n4ab4049f60187925 619.2 406.2 288.0 73.1\n1751a6263d769a85 853.2 428.8 44.0 28.0\n3363a137aa590909 619.2 481.4 288.0 73.1\nb09b0ec5aa7a0990 853.2 503.9 44.0 28.0\n94f2cf1b5eccf2fc 619.2 556.5 288.0 58.0\n94d53b4354f6852a 853.2 571.5 44.0 28.0\n4d581288032f5a39 619.2 616.5 288.0 73.1\n4aca32d448c3badc 853.2 639.0 44.0 28.0\nea2b7bf07d79837a 619.2 691.6 288.0 73.1\n898a2f248070380f 853.2 714.1 44.0 28.0\nb4500fb1aabedd2e 619.2 766.7 288.0 73.1\n6b1f65a1330fa3cc 853.2 789.3 44.0 28.0\n32d3dc31f132b29f 619.2 841.8 288.0 73.1\n6d30a173b97162e1 853.2 864.4 44.0 28.0\nc28346e4271f47b4 619.2 916.9 288.0 73.1\nad29429877fb7cb0 853.2 939.5 44.0 28.0\neb0e31ec58731519 619.2 992.1 288.0 73.1\n7789b0a6ea5f9284 853.2 1014.6 44.0 28.0\nead33179df5a4f37 619.2 1067.2 288.0 73.1\n676b95f612ee9293 853.2 1089.7 44.0 28.0\n1769684fb933de55 619.2 1142.3 288.0 73.1\n69028ff403bcd6b9 853.2 1164.9 44.0 28.0\n4dc714ee1b89515b 619.2 1217.4 288.0 73.1\n6ea96e95f3087676 853.2 1240.0 44.0 28.0\n60e2503dc1b8e700 619.2 1292.5 288.0 73.1\n8fe64d049c4a92d7 853.2 1315.1 44.0 28.0\nff45b40a3cad02ac 619.2 1367.6 288.0 73.1\n50305d41051b656e 853.2 1390.2 44.0 28.0\neff2d16c10b8497c 619.2 1442.8 288.0 73.1\n391a5874a132a40a 853.2 1465.3 44.0 28.0\nf092d19b28250185 619.2 1547.9 288.0 73.1\n0f8245717ab11c3d 853.2 1570.4 44.0 28.0\nd647cf33b8c3cb6f 619.2 1623.0 288.0 73.1\nb3faf54726ad81dd 853.2 1645.6 44.0 28.0\n267dc912655478ac 619.2 1698.1 288.0 73.1\n6134f98508e9bdee 853.2 1720.7 44.0 28.0\nda568d532dfbb22b 619.2 1773.2 288.0 73.1\nb026fc8ae44e414a 853.2 1795.8 44.0 28.0\n17e9247e9ad832c6 619.2 1848.4 288.0 73.1\n8993c60146d5088e 853.2 1870.9 44.0 28.0\n98945f7b439f9036 619.2 1923.5 288.0 73.1\n71e02f127b89fd92 853.2 1946.0 44.0 28.0\n8ce581641f063aba 619.2 2028.6 288.0 73.1\n7634b27e579c83ff 853.2 2051.1 44.0 28.0\n015359e68d11ab12 619.2 2103.7 288.0 73.1\nf2319030ebe80049 853.2 2126.3 44.0 28.0\nebc76f6ee1ff49a4 619.2 2178.8 288.0 73.1\n20c25e235663fe24 853.2 2201.4 44.0 28.0\n757a1512f2c73eff 619.2 2253.9 288.0 73.1\n6f6156a81f0b3569 853.2 2276.5 44.0 28.0\nfe3b70d06ebfa08a 619.2 2329.1 288.0 73.1\n9299fad9245d2633 853.2 2351.6 44.0 28.0\n6dc111056037a7b6 1425.2 334.2 48.0 30.0\n44ecab1b281cfe06 951.2 666.4 110.0 32.0\n44ecab1b281cfe39 1061.2 666.4 110.0 32.0\n44ecab1b281cfe38 1171.2 666.4 110.0 32.0\na48ef4150ec43e30 947.2 802.4 44.0 28.0\n4f96c8177acf2998 1203.2 804.4 124.0 26.0\n4f96c8177acf299e 1333.2 804.4 60.0 24.0\n23e3d735711943dc 947.2 870.5 44.0 28.0\n83c5ebd650f887cf 1203.2 872.5 124.0 26.0\n83c5ebd650f887c5 1333.2 872.5 60.0 24.0\n118cc4712e2a8d70 947.2 938.6 44.0 28.0\n144703507b52f608 1203.2 940.6 124.0 26.0\n144703507b52f60e 1333.2 940.6 60.0 24.0\n63b24a289819df77 1217.2 1091.8 168.0 28.0\n63b24a289819df62 1395.2 1092.8 74.0 26.0\nbc568f399d74c245 1217.2 1169.9 168.0 28.0\nbc568f399d74c250 1395.2 1170.9 74.0 26.0\ncd43f0d0283b83af 1217.2 1256.2 168.0 28.0\ncd43f0d0283b839a 1395.2 1257.2 74.0 26.0\nd189bf625444586c 1217.2 1350.5 168.0 28.0\nd189bf6254445879 1395.2 1351.5 74.0 26.0\n0232d1f7fb2dfdce 1425.2 1427.6 48.0 30.0\nf0a44e508bd7c222 945.2 1471.6 148.8 28.0\n1eb6f9d46be8f83a 1217.2 1592.7 168.0 28.0\n1eb6f9d46be8f821 1395.2 1593.7 74.0 26.0\n843780383e4520d0 1217.2 1678.9 168.0 28.0\n843780383e4520ed 1395.2 1679.9 74.0 26.0\ne88b8500919aa9c7 1217.2 1773.2 168.0 28.0\ne88b8500919aa9f2 1395.2 1774.2 74.0 26.0\n2edbbd2cfdb3384c 1217.2 1867.5 168.0 28.0\n2edbbd2cfdb33859 1395.2 1868.5 74.0 26.0\n9fd39d44e2859e3b 945.2 1934.7 148.8 28.0\n43e7633c46132dec 1425.2 2054.8 48.0 30.0\nf6e035c62cb8025c 1217.2 2125.9 168.0 28.0\nf6e035c62cb80267 1395.2 2126.9 74.0 26.0\ne5a59ff4174b508b 1217.2 2196.0 168.0 28.0\ne5a59ff4174b50b0 1395.2 2197.0 74.0 26.0\n4d93e3764a88fc0e 1425.2 2331.1 48.0 30.0",
   "659317efd16a2429": "open 1 page 5 tab 0 player 5f1c0004-7a2b-4c3d-9e8f-000000031676 records 0 record 5f1c0004-7a2b-4c3d-9e8f-000000031676 search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 5 focus 0000000000000000 popup 0000000000000000 alerts 50",
   "6684b9dba28b7585": "focus 56d9f2666ae45faf visible 1 rect 363.2 532.2 208.0 38.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd2332c02d75ec483 691.2 386.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 456.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 456.2 115.0 30.0\n2d59d7ac350c871d 621.2 496.2 872.0 66.0\na97bcf9de03fb833 621.2 562.2 872.0 66.0\n05676615e7d056f3 621.2 628.2 872.0 66.0\n9e96a7a3579931cb 621.2 694.2 872.0 66.0\n88b075b32534ff33 621.2 760.2 872.0 66.0",
   "66befa9a1dba7902": "open 1 page 3 tab 0 player  records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 11 section 0 history 1 focus 0000000000000000 popup 0000000000000000 alerts 51",
+  "66f2f05eaa3c50ba": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\nf93c3b129ae5a73e 297.3 697.5 48.0 30.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb83f3f556e8419c4 413.3 194.5 272.0 34.0\n4ab4049f60187925 405.3 32.5 288.0 73.5\n1751a6263d769a85 639.3 55.3 44.0 28.0\n3363a137aa590909 405.3 108.1 288.0 73.5\nb09b0ec5aa7a0990 639.3 130.9 44.0 28.0\n94f2cf1b5eccf2fc 405.3 183.6 288.0 58.0\n94d53b4354f6852a 639.3 198.6 44.0 28.0\n4d581288032f5a39 405.3 243.6 288.0 73.5\n4aca32d448c3badc 639.3 266.4 44.0 28.0\nea2b7bf07d79837a 405.3 319.2 288.0 73.5\n898a2f248070380f 639.3 342.0 44.0 28.0\nb4500fb1aabedd2e 405.3 394.7 288.0 73.5\n6b1f65a1330fa3cc 639.3 417.5 44.0 28.0\n32d3dc31f132b29f 405.3 470.3 288.0 73.5\n6d30a173b97162e1 639.3 493.0 44.0 28.0\nc28346e4271f47b4 405.3 545.8 288.0 73.5\nad29429877fb7cb0 639.3 568.6 44.0 28.0\neb0e31ec58731519 405.3 621.4 288.0 73.5\n7789b0a6ea5f9284 639.3 644.1 44.0 28.0\nead33179df5a4f37 405.3 696.9 288.0 73.5\n676b95f612ee9293 639.3 719.7 44.0 28.0\n1769684fb933de55 405.3 772.5 288.0 73.5\n69028ff403bcd6b9 639.3 795.2 44.0 28.0\n4dc714ee1b89515b 405.3 848.0 288.0 73.5\n6ea96e95f3087676 639.3 870.8 44.0 28.0\n60e2503dc1b8e700 405.3 923.5 288.0 73.5\n8fe64d049c4a92d7 639.3 946.3 44.0 28.0\nff45b40a3cad02ac 405.3 999.1 288.0 73.5\n50305d41051b656e 639.3 1021.9 44.0 28.0\neff2d16c10b8497c 405.3 1074.6 288.0 73.5\n391a5874a132a40a 639.3 1097.4 44.0 28.0\nf092d19b28250185 405.3 1180.2 288.0 73.5\n0f8245717ab11c3d 639.3 1203.0 44.0 28.0\nd647cf33b8c3cb6f 405.3 1255.7 288.0 73.5\nb3faf54726ad81dd 639.3 1278.5 44.0 28.0\n267dc912655478ac 405.3 1331.3 288.0 73.5\n6134f98508e9bdee 639.3 1354.0 44.0 28.0\nda568d532dfbb22b 405.3 1406.8 288.0 73.5\nb026fc8ae44e414a 639.3 1429.6 44.0 28.0\n17e9247e9ad832c6 405.3 1482.4 288.0 73.5\n8993c60146d5088e 639.3 1505.1 44.0 28.0\n98945f7b439f9036 405.3 1557.9 288.0 73.5\n71e02f127b89fd92 639.3 1580.7 44.0 28.0\n8ce581641f063aba 405.3 1663.5 288.0 73.5\n7634b27e579c83ff 639.3 1686.2 44.0 28.0\n015359e68d11ab12 405.3 1739.0 288.0 73.5\nf2319030ebe80049 639.3 1761.8 44.0 28.0\nebc76f6ee1ff49a4 405.3 1814.5 288.0 73.5\n20c25e235663fe24 639.3 1837.3 44.0 28.0\n757a1512f2c73eff 405.3 1890.1 288.0 73.5\n6f6156a81f0b3569 639.3 1912.9 44.0 28.0\nfe3b70d06ebfa08a 405.3 1965.6 288.0 73.5\n9299fad9245d2633 639.3 1988.4 44.0 28.0\n6dc111056037a7b6 1211.3 200.5 48.0 30.0\nee2b0fb9724f2b1b 1211.3 478.0 48.0 30.0\n4f29d8bbacd986ab 737.3 584.0 110.0 32.0\n4f29d8bbacd986aa 847.3 584.0 110.0 32.0\n4f29d8bbacd986a9 957.3 584.0 110.0 32.0\n50d770b573073fa4 733.3 720.0 44.0 28.0\nb89ef3f6eedb0aa1 989.3 722.0 124.0 26.0\nb89ef3f6eedb0aaf 1119.3 722.0 60.0 24.0\nfb828c4ee6e7c74e 733.3 788.5 44.0 28.0\n4639bcc814118621 989.3 790.5 124.0 26.0\n4639bcc81411863b 1119.3 790.5 60.0 24.0\nc298e414a020b1f5 733.3 857.1 44.0 28.0\nb78e53f20f5f942c 989.3 859.1 124.0 26.0\nb78e53f20f5f942a 1119.3 859.1 60.0 24.0\n50bfe91e21bc2e44 733.3 925.6 44.0 28.0\nb2de5297577936e9 989.3 927.6 124.0 26.0\nb2de5297577936f7 1119.3 927.6 60.0 24.0\ne10188070e594dea 733.3 994.2 44.0 28.0\nf7d85579d76d07fc 989.3 996.2 124.0 26.0\nf7d85579d76d07f6 1119.3 996.2 60.0 24.0\n6f0e7f06ab4f1fbd 1211.3 1163.5 48.0 30.0\n719cc89b5a0c4e05 1003.3 1251.6 168.0 28.0\n719cc89b5a0c4e0e 1181.3 1252.6 74.0 26.0\ncf23d15480cf5359 1003.3 1347.0 168.0 28.0\ncf23d15480cf5354 1181.3 1348.0 74.0 26.0\nd2b18e467adbe9d5 1003.3 1434.1 168.0 28.0\nd2b18e467adbe9c0 1181.3 1435.1 74.0 26.0\nb65de5fda49038a8 731.3 1493.6 147.3 28.0\nd1e04c922ccf8403 1003.3 1614.9 168.0 28.0\nd1e04c922ccf8408 1181.3 1615.9 74.0 26.0\n54abf12f352f0a1c 1003.3 1702.0 168.0 28.0\n54abf12f352f0a27 1181.3 1703.0 74.0 26.0\n2e3729a850f1925b 1003.3 1797.4 168.0 28.0\n2e3729a850f19240 1181.3 1798.4 74.0 26.0\nc6647afb1dd90cfc 1003.3 1892.7 168.0 28.0\nc6647afb1dd90c07 1181.3 1893.7 74.0 26.0\n8834a689e6519161 731.3 1960.5 147.3 28.0\nc20f3e874f6b4acc 1211.3 2080.8 48.0 30.0\n19009c5a415d95f7 1003.3 2152.4 168.0 28.0\n19009c5a415d9508 1181.3 2153.4 74.0 26.0\nd5b4b914e73e0d85 1003.3 2222.9 168.0 28.0\nd5b4b914e73e0d90 1181.3 2223.9 74.0 26.0\n6502ebd9a837d9fe 1211.3 2358.5 48.0 30.0",
   "676fe9fd173f0122": "focus 2d59d7ac350c871d visible 1 rect 621.2 496.2 872.0 66.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd2332c02d75ec483 691.2 386.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 456.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 456.2 115.0 30.0\n2d59d7ac350c871d 621.2 496.2 872.0 66.0\na97bcf9de03fb833 621.2 562.2 872.0 66.0\n05676615e7d056f3 621.2 628.2 872.0 66.0\n88b075b32534ff33 621.2 694.2 872.0 66.0\n9e96a7a3579931cb 621.2 760.2 872.0 66.0",
   "67d0103b3a95c131": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nab1b0398e9ab9f12 862.0 326.5 170.0 32.0\nde5bf9a151857fc7 1040.0 326.5 177.3 32.0\n69081fab48772b25 1225.3 327.5 30.0 30.0\nda99aa5d542de8a7 415.3 390.5 46.0 30.0\nfbb4b54ef883b5af 1015.3 908.5 121.8 32.0\neeb4e5b5a359968e 849.3 1010.5 121.8 32.0\ne5c8cb315cd949ea 979.1 1010.5 120.0 32.0",
   "684308b03ddeab6f": "focus ff2d7d32ab7be9a6 visible 1 rect 1137.2 217.2 330.0 34.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd2332c02d75ec483 691.2 386.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 456.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 456.2 115.0 30.0\n2d59d7ac350c871d 621.2 496.2 872.0 66.0\na97bcf9de03fb833 621.2 562.2 872.0 66.0\n05676615e7d056f3 621.2 628.2 872.0 66.0\n88b075b32534ff33 621.2 694.2 872.0 66.0\n9e96a7a3579931cb 621.2 760.2 872.0 66.0",
   "68710d1606349762": "focus d2332c02d75ec483 visible 1 rect 691.2 386.2 120.0 24.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd2332c02d75ec483 691.2 386.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 456.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 456.2 115.0 30.0\n2d59d7ac350c871d 621.2 496.2 872.0 66.0\na97bcf9de03fb833 621.2 562.2 872.0 66.0\n88b075b32534ff33 621.2 628.2 872.0 66.0\n05676615e7d056f3 621.2 694.2 872.0 66.0\n9e96a7a3579931cb 621.2 760.2 872.0 66.0",
+  "6909bdf2cb8a9757": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\nf93c3b129ae5a73e 511.2 831.2 48.0 30.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 328.2 272.0 34.0\n4ab4049f60187925 619.2 406.2 288.0 73.1\n1751a6263d769a85 853.2 428.8 44.0 28.0\n3363a137aa590909 619.2 481.4 288.0 73.1\nb09b0ec5aa7a0990 853.2 503.9 44.0 28.0\n94f2cf1b5eccf2fc 619.2 556.5 288.0 58.0\n94d53b4354f6852a 853.2 571.5 44.0 28.0\n4d581288032f5a39 619.2 616.5 288.0 73.1\n4aca32d448c3badc 853.2 639.0 44.0 28.0\nea2b7bf07d79837a 619.2 691.6 288.0 73.1\n898a2f248070380f 853.2 714.1 44.0 28.0\nb4500fb1aabedd2e 619.2 766.7 288.0 73.1\n6b1f65a1330fa3cc 853.2 789.3 44.0 28.0\n32d3dc31f132b29f 619.2 841.8 288.0 73.1\n6d30a173b97162e1 853.2 864.4 44.0 28.0\nc28346e4271f47b4 619.2 916.9 288.0 73.1\nad29429877fb7cb0 853.2 939.5 44.0 28.0\neb0e31ec58731519 619.2 992.1 288.0 73.1\n7789b0a6ea5f9284 853.2 1014.6 44.0 28.0\nead33179df5a4f37 619.2 1067.2 288.0 73.1\n676b95f612ee9293 853.2 1089.7 44.0 28.0\n1769684fb933de55 619.2 1142.3 288.0 73.1\n69028ff403bcd6b9 853.2 1164.9 44.0 28.0\n4dc714ee1b89515b 619.2 1217.4 288.0 73.1\n6ea96e95f3087676 853.2 1240.0 44.0 28.0\n60e2503dc1b8e700 619.2 1292.5 288.0 73.1\n8fe64d049c4a92d7 853.2 1315.1 44.0 28.0\nff45b40a3cad02ac 619.2 1367.6 288.0 73.1\n50305d41051b656e 853.2 1390.2 44.0 28.0\neff2d16c10b8497c 619.2 1442.8 288.0 73.1\n391a5874a132a40a 853.2 1465.3 44.0 28.0\nf092d19b28250185 619.2 1547.9 288.0 73.1\n0f8245717ab11c3d 853.2 1570.4 44.0 28.0\nd647cf33b8c3cb6f 619.2 1623.0 288.0 73.1\nb3faf54726ad81dd 853.2 1645.6 44.0 28.0\n267dc912655478ac 619.2 1698.1 288.0 73.1\n6134f98508e9bdee 853.2 1720.7 44.0 28.0\nda568d532dfbb22b 619.2 1773.2 288.0 73.1\nb026fc8ae44e414a 853.2 1795.8 44.0 28.0\n17e9247e9ad832c6 619.2 1848.4 288.0 73.1\n8993c60146d5088e 853.2 1870.9 44.0 28.0\n98945f7b439f9036 619.2 1923.5 288.0 73.1\n71e02f127b89fd92 853.2 1946.0 44.0 28.0\n8ce581641f063aba 619.2 2028.6 288.0 73.1\n7634b27e579c83ff 853.2 2051.1 44.0 28.0\n015359e68d11ab12 619.2 2103.7 288.0 73.1\nf2319030ebe80049 853.2 2126.3 44.0 28.0\nebc76f6ee1ff49a4 619.2 2178.8 288.0 73.1\n20c25e235663fe24 853.2 2201.4 44.0 28.0\n757a1512f2c73eff 619.2 2253.9 288.0 73.1\n6f6156a81f0b3569 853.2 2276.5 44.0 28.0\nfe3b70d06ebfa08a 619.2 2329.1 288.0 73.1\n9299fad9245d2633 853.2 2351.6 44.0 28.0\n6dc111056037a7b6 1425.2 334.2 48.0 30.0\nee2b0fb9724f2b1b 1425.2 614.5 48.0 30.0\n4f29d8bbacd986ab 951.2 720.5 110.0 32.0\n4f29d8bbacd986aa 1061.2 720.5 110.0 32.0\n4f29d8bbacd986a9 1171.2 720.5 110.0 32.0\n50d770b573073fa4 947.2 856.5 44.0 28.0\nb89ef3f6eedb0aa1 1203.2 858.5 124.0 26.0\nb89ef3f6eedb0aaf 1333.2 858.5 60.0 24.0\nfb828c4ee6e7c74e 947.2 924.6 44.0 28.0\n4639bcc814118621 1203.2 926.6 124.0 26.0\n4639bcc81411863b 1333.2 926.6 60.0 24.0\nc298e414a020b1f5 947.2 992.7 44.0 28.0\nb78e53f20f5f942c 1203.2 994.7 124.0 26.0\nb78e53f20f5f942a 1333.2 994.7 60.0 24.0\n50bfe91e21bc2e44 947.2 1060.8 44.0 28.0\nb2de5297577936e9 1203.2 1062.8 124.0 26.0\nb2de5297577936f7 1333.2 1062.8 60.0 24.0\ne10188070e594dea 947.2 1128.9 44.0 28.0\nf7d85579d76d07fc 1203.2 1130.9 124.0 26.0\nf7d85579d76d07f6 1333.2 1130.9 60.0 24.0\n6f0e7f06ab4f1fbd 1425.2 1297.2 48.0 30.0\n719cc89b5a0c4e05 1217.2 1376.4 168.0 28.0\n719cc89b5a0c4e0e 1395.2 1377.4 74.0 26.0\ncf23d15480cf5359 1217.2 1462.6 168.0 28.0\ncf23d15480cf5354 1395.2 1463.6 74.0 26.0\nd2b18e467adbe9d5 1217.2 1548.9 168.0 28.0\nd2b18e467adbe9c0 1395.2 1549.9 74.0 26.0\nb65de5fda49038a8 945.2 1608.0 148.8 28.0\nd1e04c922ccf8403 1217.2 1729.1 168.0 28.0\nd1e04c922ccf8408 1395.2 1730.1 74.0 26.0\n54abf12f352f0a1c 1217.2 1815.3 168.0 28.0\n54abf12f352f0a27 1395.2 1816.3 74.0 26.0\n2e3729a850f1925b 1217.2 1909.6 168.0 28.0\n2e3729a850f19240 1395.2 1910.6 74.0 26.0\nc6647afb1dd90cfc 1217.2 2003.9 168.0 28.0\nc6647afb1dd90c07 1395.2 2004.9 74.0 26.0\n8834a689e6519161 945.2 2071.1 148.8 28.0\nc20f3e874f6b4acc 1425.2 2191.1 48.0 30.0\n19009c5a415d95f7 1217.2 2262.2 168.0 28.0\n19009c5a415d9508 1395.2 2263.2 74.0 26.0\nd5b4b914e73e0d85 1217.2 2332.4 168.0 28.0\nd5b4b914e73e0d90 1395.2 2333.4 74.0 26.0\n6502ebd9a837d9fe 1425.2 2467.5 48.0 30.0",
   "6b3f1941ad211d16": "focus 2d68fca2f58c1cc2 visible 1 rect 363.2 312.2 208.0 38.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd2332c02d75ec483 691.2 386.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 456.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 456.2 115.0 30.0\n2d59d7ac350c871d 621.2 496.2 872.0 66.0\na97bcf9de03fb833 621.2 562.2 872.0 66.0\n88b075b32534ff33 621.2 628.2 872.0 66.0\n05676615e7d056f3 621.2 694.2 872.0 66.0\n9e96a7a3579931cb 621.2 760.2 872.0 66.0",
   "6b74450726733877": "ACTIONS\t95\tConfirm, watch or exempt a player by name\tRecords\nSETTINGS\t67\tHighlight confirmed players\tSuspect Highlight\nSETTINGS\t15\tMatch briefing\tAlerts\nSETTINGS\t14\tInterface sounds\tAccessibility\nPLAYERS\t32\tKestrel\tConfirmed by you · Critical · In this game\nPLAYERS\t32\tVexley\tConfirmed by you · Records · added by name\nPAGES\t32\tRecords\tPlayers you confirmed, watch or exempted, and saved profiles. Kept across sessions.",
   "6b7e2fad35241476": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 142.9 208.0 38.0\nc03c789949cadf61 36.0 212.9 208.0 38.0\n69376bb14bfba6b5 36.0 252.9 208.0 38.0\nff0a08ffd3a26d24 36.0 322.9 208.0 38.0\n56d9f2666ae45faf 36.0 362.9 208.0 38.0\n822c96b70bd9fc10 36.0 402.9 208.0 38.0\n2599dc871b050500 38.0 547.6 204.0 84.0\nd03d05af8b5dab8c 286.0 49.9 30.0 30.0\nff2d7d32ab7be9a6 648.7 47.9 330.0 34.0\ndf5b6da3dac64d99 992.7 48.9 32.0 32.0\nb7751ec7e6c1d9b4 286.0 144.9 212.0 36.0\n4812e0ec0977b36b 286.0 182.9 212.0 36.0\nb4b0ef19efdf96e5 286.0 220.9 212.0 36.0\n5fcad34abf4285dd 286.0 258.9 212.0 36.0\n3a4994ab7cc61dd8 286.0 296.9 212.0 36.0\n090bf463ecb18bf6 286.0 334.9 212.0 36.0\n222ec30c31c454ac 286.0 372.9 212.0 36.0\nae79bb6a88c76a84 286.0 410.9 212.0 36.0\nbc59d82ef5b0e8d6 286.0 448.9 212.0 36.0\n453864bff438caf1 286.0 486.9 212.0 36.0\nf79fe1f272c0954d 532.0 -397.1 104.7 136.0\n8cd9c2a49314b3f0 648.7 -397.1 104.7 136.0\necb5d62314abbcac 765.3 -397.1 104.7 136.0\n7cbb08a3fb8852a6 882.0 -397.1 104.7 136.0\n518add23d74eadc5 532.0 -249.1 104.7 136.0\n730bcd0814bb2e27 648.7 -249.1 104.7 136.0\n9e83ce8a845e1f0c 765.3 -249.1 104.7 136.0\n575fa71cc917818d 882.0 -249.1 104.7 136.0\n7e01c9bde48e8555 532.0 -101.1 104.7 136.0\nae0579b29881a1ab 648.7 -101.1 104.7 136.0\n56f7f9f7efcd8fd6 682.7 123.9 300.0 30.0\n84bda4076ceba988 730.7 188.9 168.0 28.0\n84bda4076ceba87f 908.7 189.9 74.0 26.0\n2f4919b9dea9052f 730.7 252.9 168.0 28.0\n2f4919b9dea90520 908.7 253.9 74.0 26.0\n3c29fba3d5a644b3 730.7 316.9 168.0 28.0\n3c29fba3d5a644ce 908.7 317.9 74.0 26.0\n9a4437c7f8ef2d00 730.7 380.9 168.0 28.0\n9a4437c7f8ef2d37 908.7 381.9 74.0 26.0\nad0e9897fadb29b8 730.7 444.9 168.0 28.0\nad0e9897fadb29b5 908.7 445.9 74.0 26.0\n7418b9397ef60b7c 730.7 574.9 168.0 28.0\n7418b9397ef60b69 908.7 575.9 74.0 26.0\n7418b9397ef60b71 696.7 574.9 28.0 28.0\n5428c385619e31ab 730.7 638.9 168.0 28.0\n5428c385619e31d6 908.7 639.9 74.0 26.0",
@@ -35059,7 +35060,6 @@
   "70eee1afdcb18580": "focus ff0a08ffd3a26d24 visible 1 rect 36.0 318.0 208.0 38.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb83f3f556e8419c4 300.0 154.0 272.0 34.0\n4ab4049f60187925 292.0 232.0 288.0 73.0\n1751a6263d769a85 526.0 254.5 44.0 28.0\n3363a137aa590909 292.0 307.0 288.0 73.0\nb09b0ec5aa7a0990 526.0 329.5 44.0 28.0\n94f2cf1b5eccf2fc 292.0 382.0 288.0 58.0\n94d53b4354f6852a 526.0 397.0 44.0 28.0\n4d581288032f5a39 292.0 442.0 288.0 73.0\n4aca32d448c3badc 526.0 464.5 44.0 28.0\nea2b7bf07d79837a 292.0 517.0 288.0 73.0\n898a2f248070380f 526.0 539.5 44.0 28.0\nf092d19b28250185 292.0 622.0 288.0 73.0\n0f8245717ab11c3d 526.0 644.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 697.0 288.0 73.0\nb3faf54726ad81dd 526.0 719.5 44.0 28.0\n267dc912655478ac 292.0 772.0 288.0 73.0\n6134f98508e9bdee 526.0 794.5 44.0 28.0\n8ce581641f063aba 292.0 877.0 288.0 73.0\n7634b27e579c83ff 526.0 899.5 44.0 28.0\n015359e68d11ab12 292.0 952.0 288.0 73.0\nf2319030ebe80049 526.0 974.5 44.0 28.0\nebc76f6ee1ff49a4 292.0 1027.0 288.0 73.0\n20c25e235663fe24 526.0 1049.5 44.0 28.0\n6dc111056037a7b6 936.7 160.0 48.0 30.0\n4f29d8bbacd986ab 624.0 422.0 93.6 32.0\n4f29d8bbacd986aa 717.6 422.0 93.6 32.0\n4f29d8bbacd986a9 811.1 422.0 93.6 32.0\n50d770b573073fa4 620.0 574.0 44.0 28.0\nb89ef3f6eedb0aaf 844.7 576.0 60.0 24.0\nfb828c4ee6e7c74e 620.0 658.0 44.0 28.0\n4639bcc81411863b 844.7 660.0 60.0 24.0\nc298e414a020b1f5 620.0 742.0 44.0 28.0\nb78e53f20f5f942a 844.7 744.0 60.0 24.0\n50bfe91e21bc2e44 620.0 826.0 44.0 28.0\nb2de5297577936f7 844.7 828.0 60.0 24.0\n6f0e7f06ab4f1fbd 936.7 994.0 48.0 30.0\n719cc89b5a0c4e05 798.7 1082.0 98.0 28.0\n719cc89b5a0c4e0e 906.7 1083.0 74.0 26.0\ncf23d15480cf5359 798.7 1196.0 98.0 28.0\ncf23d15480cf5354 906.7 1197.0 74.0 26.0\nd2b18e467adbe9d5 798.7 1310.0 98.0 28.0\nd2b18e467adbe9c0 906.7 1311.0 74.0 26.0\nb65de5fda49038a8 618.0 1388.0 152.0 28.0\nd1e04c922ccf8403 796.7 1494.0 100.0 28.0\nd1e04c922ccf8408 906.7 1495.0 74.0 26.0\n54abf12f352f0a1c 798.7 1606.0 98.0 28.0\n54abf12f352f0a27 906.7 1607.0 74.0 26.0\n2e3729a850f1925b 798.7 1736.0 98.0 28.0\n2e3729a850f19240 906.7 1737.0 74.0 26.0\nc6647afb1dd90cfc 798.7 1850.0 98.0 28.0\nc6647afb1dd90c07 906.7 1851.0 74.0 26.0\n8834a689e6519161 618.0 1944.0 152.0 28.0\nc20f3e874f6b4acc 936.7 2072.0 48.0 30.0\n19009c5a415d95f7 794.0 2136.0 102.7 28.0\n19009c5a415d9508 906.7 2137.0 74.0 26.0\nd5b4b914e73e0d85 744.7 2216.0 152.0 28.0\nd5b4b914e73e0d90 906.7 2217.0 74.0 26.0\n6502ebd9a837d9fe 936.7 2384.0 48.0 30.0",
   "71163bfdd886fc3d": "focus 1412f7ea8b3493b5 visible 1 rect 1368.2 456.2 115.0 30.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd2332c02d75ec483 691.2 386.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 456.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 456.2 115.0 30.0\n2d59d7ac350c871d 621.2 496.2 872.0 66.0\na97bcf9de03fb833 621.2 562.2 872.0 66.0\n05676615e7d056f3 621.2 628.2 872.0 66.0\n88b075b32534ff33 621.2 694.2 872.0 66.0\n9e96a7a3579931cb 621.2 760.2 872.0 66.0",
   "72cb6db84f2bb9f6": "open 1 page 1 tab 0 player 5f1c000d-7a2b-4c3d-9e8f-000000102947 records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 0000000000000000 popup 0000000000000000 alerts 50",
-  "737c870b1ceb8037": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\nf93c3b129ae5a73e 184.0 495.7 48.0 30.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb83f3f556e8419c4 300.0 154.0 272.0 34.0\n4ab4049f60187925 292.0 232.0 288.0 73.0\n1751a6263d769a85 526.0 254.5 44.0 28.0\n3363a137aa590909 292.0 307.0 288.0 73.0\nb09b0ec5aa7a0990 526.0 329.5 44.0 28.0\n94f2cf1b5eccf2fc 292.0 382.0 288.0 58.0\n94d53b4354f6852a 526.0 397.0 44.0 28.0\n4d581288032f5a39 292.0 442.0 288.0 73.0\n4aca32d448c3badc 526.0 464.5 44.0 28.0\nea2b7bf07d79837a 292.0 517.0 288.0 73.0\n898a2f248070380f 526.0 539.5 44.0 28.0\nb4500fb1aabedd2e 292.0 592.0 288.0 73.0\n6b1f65a1330fa3cc 526.0 614.5 44.0 28.0\n32d3dc31f132b29f 292.0 667.0 288.0 73.0\n6d30a173b97162e1 526.0 689.5 44.0 28.0\nc28346e4271f47b4 292.0 742.0 288.0 73.0\nad29429877fb7cb0 526.0 764.5 44.0 28.0\neb0e31ec58731519 292.0 817.0 288.0 73.0\n7789b0a6ea5f9284 526.0 839.5 44.0 28.0\nead33179df5a4f37 292.0 892.0 288.0 73.0\n676b95f612ee9293 526.0 914.5 44.0 28.0\n1769684fb933de55 292.0 967.0 288.0 73.0\n69028ff403bcd6b9 526.0 989.5 44.0 28.0\n4dc714ee1b89515b 292.0 1042.0 288.0 73.0\n6ea96e95f3087676 526.0 1064.5 44.0 28.0\nf092d19b28250185 292.0 1147.0 288.0 73.0\n0f8245717ab11c3d 526.0 1169.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 1222.0 288.0 73.0\nb3faf54726ad81dd 526.0 1244.5 44.0 28.0\n267dc912655478ac 292.0 1297.0 288.0 73.0\n6134f98508e9bdee 526.0 1319.5 44.0 28.0\nda568d532dfbb22b 292.0 1372.0 288.0 73.0\nb026fc8ae44e414a 526.0 1394.5 44.0 28.0\n17e9247e9ad832c6 292.0 1447.0 288.0 73.0\n8993c60146d5088e 526.0 1469.5 44.0 28.0\n98945f7b439f9036 292.0 1522.0 288.0 73.0\n71e02f127b89fd92 526.0 1544.5 44.0 28.0\n8ce581641f063aba 292.0 1627.0 288.0 73.0\n7634b27e579c83ff 526.0 1649.5 44.0 28.0\n015359e68d11ab12 292.0 1702.0 288.0 73.0\nf2319030ebe80049 526.0 1724.5 44.0 28.0\nebc76f6ee1ff49a4 292.0 1777.0 288.0 73.0\n20c25e235663fe24 526.0 1799.5 44.0 28.0\n757a1512f2c73eff 292.0 1852.0 288.0 73.0\n6f6156a81f0b3569 526.0 1874.5 44.0 28.0\nfe3b70d06ebfa08a 292.0 1927.0 288.0 73.0\n9299fad9245d2633 526.0 1949.5 44.0 28.0\n6dc111056037a7b6 936.7 160.0 48.0 30.0\nee2b0fb9724f2b1b 936.7 510.0 48.0 30.0\n4f29d8bbacd986ab 624.0 616.0 93.6 32.0\n4f29d8bbacd986aa 717.6 616.0 93.6 32.0\n4f29d8bbacd986a9 811.1 616.0 93.6 32.0\n50d770b573073fa4 620.0 768.0 44.0 28.0\nb89ef3f6eedb0aaf 844.7 770.0 60.0 24.0\nfb828c4ee6e7c74e 620.0 852.0 44.0 28.0\n4639bcc81411863b 844.7 854.0 60.0 24.0\nc298e414a020b1f5 620.0 936.0 44.0 28.0\nb78e53f20f5f942a 844.7 938.0 60.0 24.0\n50bfe91e21bc2e44 620.0 1020.0 44.0 28.0\nb2de5297577936f7 844.7 1022.0 60.0 24.0\n6f0e7f06ab4f1fbd 936.7 1188.0 48.0 30.0\n719cc89b5a0c4e05 798.7 1276.0 98.0 28.0\n719cc89b5a0c4e0e 906.7 1277.0 74.0 26.0\ncf23d15480cf5359 798.7 1390.0 98.0 28.0\ncf23d15480cf5354 906.7 1391.0 74.0 26.0\nd2b18e467adbe9d5 798.7 1504.0 98.0 28.0\nd2b18e467adbe9c0 906.7 1505.0 74.0 26.0\nb65de5fda49038a8 618.0 1582.0 152.0 28.0\nd1e04c922ccf8403 796.7 1688.0 100.0 28.0\nd1e04c922ccf8408 906.7 1689.0 74.0 26.0\n54abf12f352f0a1c 798.7 1800.0 98.0 28.0\n54abf12f352f0a27 906.7 1801.0 74.0 26.0\n2e3729a850f1925b 798.7 1930.0 98.0 28.0\n2e3729a850f19240 906.7 1931.0 74.0 26.0\nc6647afb1dd90cfc 798.7 2044.0 98.0 28.0\nc6647afb1dd90c07 906.7 2045.0 74.0 26.0\n8834a689e6519161 618.0 2138.0 152.0 28.0\nc20f3e874f6b4acc 936.7 2266.0 48.0 30.0\n19009c5a415d95f7 794.0 2330.0 102.7 28.0\n19009c5a415d9508 906.7 2331.0 74.0 26.0\nd5b4b914e73e0d85 744.7 2410.0 152.0 28.0\nd5b4b914e73e0d90 906.7 2411.0 74.0 26.0\n6502ebd9a837d9fe 936.7 2578.0 48.0 30.0",
   "73ce1ac14585d0ce": "focus 37dc82916781594d visible 1 rect 619.2 544.6 274.0 54.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb82394f6b4b194a7 627.2 328.6 258.0 34.0\n32f78dbe49dc42bf 627.2 370.6 64.5 28.0\n32f78dbe49dc42be 691.7 370.6 64.5 28.0\n32f78dbe49dc42b9 756.2 370.6 64.5 28.0\n32f78dbe49dc42b8 820.7 370.6 64.5 28.0\n060d8cb0dd21526f 631.2 406.6 119.2 18.0\n22a4d0d79991ffe1 822.4 924.6 60.8 20.0\n95095da05630509f 619.2 432.6 274.0 54.0\n4231d13dc43bc601 619.2 488.6 274.0 54.0\n37dc82916781594d 619.2 544.6 274.0 54.0\n9bcbbfe6235e28d1 619.2 600.6 274.0 54.0\n3cf98e20e802bb41 619.2 656.6 274.0 54.0\n62d81ac412bd9f63 619.2 712.6 274.0 54.0\n05cc42851e1cfbdd 619.2 768.6 274.0 54.0\nfcfcb570ff8e8027 619.2 824.6 274.0 54.0\n506e6aa39ce4bb55 619.2 880.6 274.0 54.0\naf713220082777e9 1394.0 330.6 91.2 34.0\ne37d57c4b9c6da62 1350.0 330.6 34.0 34.0\n12fbeef7524e07b1 1310.0 330.6 34.0 34.0\n2a511b8290c7cd0e 1270.0 330.6 34.0 34.0\n9c4e6b953d3fcb86 1230.0 330.6 34.0 34.0\n9fa0d7820ecb963c 911.2 412.6 74.8 32.0\n9fa0d7820ecb9633 996.0 412.6 72.5 32.0\n9fa0d7820ecb9632 1078.5 412.6 70.1 32.0\n9fa0d7820ecb9631 1158.6 412.6 63.1 32.0\ne0c8cf84de7f46f6 1267.2 622.6 226.0 61.1\ne0c8cf84de7f46f7 1267.2 685.7 226.0 61.1",
   "74b983051572c396": "focus e7d67964acf649b5 visible 1 rect 292.0 334.4 318.0 56.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd828fba11943dab2 300.0 154.4 302.0 34.0\n4ec986daab69f062 300.0 196.4 75.5 28.0\n4ec986daab69f063 375.5 196.4 75.5 28.0\n4ec986daab69f060 451.0 196.4 75.5 28.0\n4ec986daab69f061 526.5 196.4 75.5 28.0\nae487afe515b5001 300.0 234.4 145.3 30.0\n087797572dc0cb85 292.0 276.4 318.0 56.0\ne7d67964acf649b5 292.0 334.4 318.0 56.0\n27edabd1a453b936 954.7 234.4 34.0 34.0\ne91b446d86930735 914.7 234.4 34.0 34.0\n131a759b6008131a 874.7 234.4 34.0 34.0\n9eb11a81ceaabd19 834.7 234.4 34.0 34.0\nda49a122f4ce5b46 652.0 390.4 330.7 34.0",
   "74bbe174f0e58b78": "focus ff0a08ffd3a26d24 visible 1 rect 36.0 318.0 208.0 38.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 212.0 120.0 24.0\n1412f7ea8b3493b6 764.7 282.0 115.0 30.0\n1412f7ea8b3493b5 879.7 282.0 115.0 30.0\n2d59d7ac350c871d 294.0 322.0 710.7 66.0\na97bcf9de03fb833 294.0 388.0 710.7 66.0\n05676615e7d056f3 294.0 454.0 710.7 66.0\n9e96a7a3579931cb 294.0 520.0 710.7 66.0\n88b075b32534ff33 294.0 586.0 710.7 66.0",
@@ -35103,6 +35103,7 @@
   "8056360da4e78f5b": "SETTINGS\t99\tContrast\tTheme editor\nSETTINGS\t69\tText contrast\tAccessibility\nTHEMES\t31\tSignal theme\tHigh contrast, easy to read",
   "80a8ddbb957972c6": "open 1 page 3 tab 0 player  records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 0000000000000000 popup 0000000000000000 alerts 52",
   "8199c537fb51b2e9": "focus 32f78dbe49dc42bf visible 1 rect 627.2 370.2 64.5 28.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb82394f6b4b194a7 627.2 328.2 258.0 34.0\n32f78dbe49dc42bf 627.2 370.2 64.5 28.0\n32f78dbe49dc42be 691.7 370.2 64.5 28.0\n32f78dbe49dc42b9 756.2 370.2 64.5 28.0\n32f78dbe49dc42b8 820.7 370.2 64.5 28.0\n060d8cb0dd21526f 631.2 406.2 119.2 18.0\n22a4d0d79991ffe1 822.4 924.2 60.8 20.0\n95095da05630509f 619.2 432.2 274.0 54.0\n4231d13dc43bc601 619.2 488.2 274.0 54.0\n37dc82916781594d 619.2 544.2 274.0 54.0\n3cf98e20e802bb41 619.2 600.2 274.0 54.0\n9bcbbfe6235e28d1 619.2 656.2 274.0 54.0\n62d81ac412bd9f63 619.2 712.2 274.0 54.0\n05cc42851e1cfbdd 619.2 768.2 274.0 54.0\nfcfcb570ff8e8027 619.2 824.2 274.0 54.0\n506e6aa39ce4bb55 619.2 880.2 274.0 54.0\nf77de65f8731eac7 1394.0 330.2 91.2 34.0\nb8a5dc894133eadc 1350.0 330.2 34.0 34.0\n692f0a501a3a9f8b 1310.0 330.2 34.0 34.0\na1bd441f326e0344 1270.0 330.2 34.0 34.0\nd561f0bee12b94b0 1230.0 330.2 34.0 34.0\n9fa0d7820ecb963c 911.2 412.2 74.8 32.0\n9fa0d7820ecb9633 996.0 412.2 72.5 32.0\n9fa0d7820ecb9632 1078.5 412.2 70.1 32.0\n9fa0d7820ecb9631 1158.6 412.2 63.1 32.0\ne0c8cf84de7f46cc 1267.2 622.2 226.0 76.2\ne0c8cf84de7f46cd 1267.2 700.5 226.0 61.1\ne0c8cf84de7f46f2 1267.2 763.6 226.0 61.1",
+  "81d183065be01c77": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\nf93c3b129ae5a73e 297.3 697.5 48.0 30.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb83f3f556e8419c4 413.3 194.5 272.0 34.0\n4ab4049f60187925 405.3 272.5 288.0 73.5\n1751a6263d769a85 639.3 295.3 44.0 28.0\n3363a137aa590909 405.3 348.1 288.0 73.5\nb09b0ec5aa7a0990 639.3 370.9 44.0 28.0\n94f2cf1b5eccf2fc 405.3 423.6 288.0 58.0\n94d53b4354f6852a 639.3 438.6 44.0 28.0\n4d581288032f5a39 405.3 483.6 288.0 73.5\n4aca32d448c3badc 639.3 506.4 44.0 28.0\nea2b7bf07d79837a 405.3 559.2 288.0 73.5\n898a2f248070380f 639.3 582.0 44.0 28.0\nb4500fb1aabedd2e 405.3 634.7 288.0 73.5\n6b1f65a1330fa3cc 639.3 657.5 44.0 28.0\n32d3dc31f132b29f 405.3 710.3 288.0 73.5\n6d30a173b97162e1 639.3 733.0 44.0 28.0\nc28346e4271f47b4 405.3 785.8 288.0 73.5\nad29429877fb7cb0 639.3 808.6 44.0 28.0\neb0e31ec58731519 405.3 861.4 288.0 73.5\n7789b0a6ea5f9284 639.3 884.1 44.0 28.0\nead33179df5a4f37 405.3 936.9 288.0 73.5\n676b95f612ee9293 639.3 959.7 44.0 28.0\n1769684fb933de55 405.3 1012.5 288.0 73.5\n69028ff403bcd6b9 639.3 1035.2 44.0 28.0\n4dc714ee1b89515b 405.3 1088.0 288.0 73.5\n6ea96e95f3087676 639.3 1110.8 44.0 28.0\n60e2503dc1b8e700 405.3 1163.5 288.0 73.5\n8fe64d049c4a92d7 639.3 1186.3 44.0 28.0\nff45b40a3cad02ac 405.3 1239.1 288.0 73.5\n50305d41051b656e 639.3 1261.9 44.0 28.0\neff2d16c10b8497c 405.3 1314.6 288.0 73.5\n391a5874a132a40a 639.3 1337.4 44.0 28.0\nf092d19b28250185 405.3 1420.2 288.0 73.5\n0f8245717ab11c3d 639.3 1443.0 44.0 28.0\nd647cf33b8c3cb6f 405.3 1495.7 288.0 73.5\nb3faf54726ad81dd 639.3 1518.5 44.0 28.0\n267dc912655478ac 405.3 1571.3 288.0 73.5\n6134f98508e9bdee 639.3 1594.0 44.0 28.0\nda568d532dfbb22b 405.3 1646.8 288.0 73.5\nb026fc8ae44e414a 639.3 1669.6 44.0 28.0\n17e9247e9ad832c6 405.3 1722.4 288.0 73.5\n8993c60146d5088e 639.3 1745.1 44.0 28.0\n98945f7b439f9036 405.3 1797.9 288.0 73.5\n71e02f127b89fd92 639.3 1820.7 44.0 28.0\n8ce581641f063aba 405.3 1903.5 288.0 73.5\n7634b27e579c83ff 639.3 1926.2 44.0 28.0\n015359e68d11ab12 405.3 1979.0 288.0 73.5\nf2319030ebe80049 639.3 2001.8 44.0 28.0\nebc76f6ee1ff49a4 405.3 2054.5 288.0 73.5\n20c25e235663fe24 639.3 2077.3 44.0 28.0\n757a1512f2c73eff 405.3 2130.1 288.0 73.5\n6f6156a81f0b3569 639.3 2152.9 44.0 28.0\nfe3b70d06ebfa08a 405.3 2205.6 288.0 73.5\n9299fad9245d2633 639.3 2228.4 44.0 28.0\n6dc111056037a7b6 1211.3 200.5 48.0 30.0\nee2b0fb9724f2b1b 1211.3 478.0 48.0 30.0\n4f29d8bbacd986ab 737.3 584.0 110.0 32.0\n4f29d8bbacd986aa 847.3 584.0 110.0 32.0\n4f29d8bbacd986a9 957.3 584.0 110.0 32.0\n50d770b573073fa4 733.3 720.0 44.0 28.0\nb89ef3f6eedb0aa1 989.3 722.0 124.0 26.0\nb89ef3f6eedb0aaf 1119.3 722.0 60.0 24.0\nfb828c4ee6e7c74e 733.3 788.5 44.0 28.0\n4639bcc814118621 989.3 790.5 124.0 26.0\n4639bcc81411863b 1119.3 790.5 60.0 24.0\nc298e414a020b1f5 733.3 857.1 44.0 28.0\nb78e53f20f5f942c 989.3 859.1 124.0 26.0\nb78e53f20f5f942a 1119.3 859.1 60.0 24.0\n50bfe91e21bc2e44 733.3 925.6 44.0 28.0\nb2de5297577936e9 989.3 927.6 124.0 26.0\nb2de5297577936f7 1119.3 927.6 60.0 24.0\ne10188070e594dea 733.3 994.2 44.0 28.0\nf7d85579d76d07fc 989.3 996.2 124.0 26.0\nf7d85579d76d07f6 1119.3 996.2 60.0 24.0\n6f0e7f06ab4f1fbd 1211.3 1163.5 48.0 30.0\n719cc89b5a0c4e05 1003.3 1251.6 168.0 28.0\n719cc89b5a0c4e0e 1181.3 1252.6 74.0 26.0\ncf23d15480cf5359 1003.3 1347.0 168.0 28.0\ncf23d15480cf5354 1181.3 1348.0 74.0 26.0\nd2b18e467adbe9d5 1003.3 1434.1 168.0 28.0\nd2b18e467adbe9c0 1181.3 1435.1 74.0 26.0\nb65de5fda49038a8 731.3 1493.6 147.3 28.0\nd1e04c922ccf8403 1003.3 1614.9 168.0 28.0\nd1e04c922ccf8408 1181.3 1615.9 74.0 26.0\n54abf12f352f0a1c 1003.3 1702.0 168.0 28.0\n54abf12f352f0a27 1181.3 1703.0 74.0 26.0\n2e3729a850f1925b 1003.3 1797.4 168.0 28.0\n2e3729a850f19240 1181.3 1798.4 74.0 26.0\nc6647afb1dd90cfc 1003.3 1892.7 168.0 28.0\nc6647afb1dd90c07 1181.3 1893.7 74.0 26.0\n8834a689e6519161 731.3 1960.5 147.3 28.0\nc20f3e874f6b4acc 1211.3 2080.8 48.0 30.0\n19009c5a415d95f7 1003.3 2152.4 168.0 28.0\n19009c5a415d9508 1181.3 2153.4 74.0 26.0\nd5b4b914e73e0d85 1003.3 2222.9 168.0 28.0\nd5b4b914e73e0d90 1181.3 2223.9 74.0 26.0\n6502ebd9a837d9fe 1211.3 2358.5 48.0 30.0",
   "8208488312c1a35f": "player Kestrel tier No concern sus 0.000 concern  presence In this game marks 1100 trend 0.000\nplayer Morrow tier No concern sus 0.000 concern  presence In this game marks 1000 trend 0.000\nplayer Ashen tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Brightwater tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Harrow tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Lowhop_ tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Disguised tier No concern sus 0.000 concern  presence In this game marks 0001 trend 0.000\nplayer Fennick tier No concern sus 0.000 concern  presence In this game marks 0010 trend 0.000\nplayer Nimbus tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Quill tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Sorrel tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Vale tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Wren tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer You tier No concern sus 0.000 concern  presence You marks 0000 trend 0.000\nplayer tidewalker tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Corvid tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nplayer Ember tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nplayer Thistle tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nbriefing players 14\nentry Kestrel|Confirmed by you · KillAura|0|0.000\nentry Morrow|On your watchlist|1|0.000\nentry Disguised|Nicked · likely Halcyon|4|0.000\nhealth 0 Monitoring|Match · BED WARS|0",
   "8212e9f51cfa7371": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb82394f6b4b194a7 300.0 154.0 258.0 34.0\n32f78dbe49dc42bf 300.0 196.0 64.5 28.0\n32f78dbe49dc42be 364.5 196.0 64.5 28.0\n32f78dbe49dc42b9 429.0 196.0 64.5 28.0\n32f78dbe49dc42b8 493.5 196.0 64.5 28.0\n060d8cb0dd21526f 304.0 232.0 132.0 18.0\n22a4d0d79991ffe1 488.7 588.7 67.3 20.0\n95095da05630509f 292.0 258.0 274.0 54.0\n4231d13dc43bc601 292.0 314.0 274.0 54.0\n3cf98e20e802bb41 292.0 370.0 274.0 54.0\n37dc82916781594d 292.0 426.0 274.0 54.0\n9bcbbfe6235e28d1 292.0 482.0 274.0 54.0\n62d81ac412bd9f63 292.0 538.0 274.0 54.0\nd54982a52706f2e1 962.7 156.0 34.0 34.0\nd736c28b127d7eaa 922.7 156.0 34.0 34.0\na580ebb774aae069 882.7 156.0 34.0 34.0\na3d93296f6695096 842.7 156.0 34.0 34.0\n3a1ac6de8498b7ae 802.7 156.0 34.0 34.0\n9fa0d7820ecb963c 584.0 238.0 77.3 32.0\n9fa0d7820ecb9633 671.3 238.0 75.3 32.0\n9fa0d7820ecb9632 756.7 238.0 72.7 32.0\n9fa0d7820ecb9631 839.3 238.0 64.0 32.0\ne0c8cf84de7f469d 846.0 448.0 158.7 76.0\ne0c8cf84de7f4697 846.0 526.0 158.7 76.0",
   "82131519e2a96bc1": "focus b7751ec7e6c1d9b4 visible 1 rect 613.2 314.2 212.0 36.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb7751ec7e6c1d9b4 613.2 314.2 212.0 36.0\n4812e0ec0977b36b 613.2 352.2 212.0 36.0\nb4b0ef19efdf96e5 613.2 390.2 212.0 36.0\n5fcad34abf4285dd 613.2 428.2 212.0 36.0\n3a4994ab7cc61dd8 613.2 466.2 212.0 36.0\n090bf463ecb18bf6 613.2 504.2 212.0 36.0\n222ec30c31c454ac 613.2 542.2 212.0 36.0\nae79bb6a88c76a84 613.2 580.2 212.0 36.0\nbc59d82ef5b0e8d6 613.2 618.2 212.0 36.0\n453864bff438caf1 613.2 656.2 212.0 36.0\nf79fe1f272c0954d 859.2 412.2 113.6 136.0\n8cd9c2a49314b3f0 984.8 412.2 113.6 136.0\necb5d62314abbcac 1110.4 412.2 113.6 136.0\n7cbb08a3fb8852a6 1236.0 412.2 113.6 136.0\n518add23d74eadc5 1361.6 412.2 113.6 136.0\n730bcd0814bb2e27 859.2 560.2 113.6 136.0\n9e83ce8a845e1f0c 984.8 560.2 113.6 136.0\n575fa71cc917818d 1110.4 560.2 113.6 136.0\n7e01c9bde48e8555 1236.0 560.2 113.6 136.0\nae0579b29881a1ab 1361.6 560.2 113.6 136.0\ne7ff2cd5ce938096 1001.2 712.2 30.0 30.0\n6a0fdf28f16276f2 1043.2 712.2 30.0 30.0\nd86dff1785bea80f 1085.2 712.2 30.0 30.0\n323735470d2cb89d 1127.2 712.2 30.0 30.0\n537a36de3e307706 1169.2 712.2 30.0 30.0\n0f8d0935cc5d67e6 1211.2 712.2 30.0 30.0\n3330e756356181fa 1253.2 712.2 30.0 30.0\n7418b9397ef60b7c 1219.2 853.3 168.0 28.0\n7418b9397ef60b69 1397.2 854.3 74.0 26.0\n7418b9397ef60b71 1185.2 853.3 28.0 28.0\n5428c385619e31ab 1219.2 923.4 168.0 28.0\n5428c385619e31d6 1397.2 924.4 74.0 26.0",
@@ -35132,6 +35133,7 @@
   "8e6116d4f4416fa3": "focus 0000000000000000 visible 0 rect 623.2 286.2 636.0 42.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb82394f6b4b194a7 627.2 328.2 258.0 34.0\n32f78dbe49dc42bf 627.2 370.2 64.5 28.0\n32f78dbe49dc42be 691.7 370.2 64.5 28.0\n32f78dbe49dc42b9 756.2 370.2 64.5 28.0\n32f78dbe49dc42b8 820.7 370.2 64.5 28.0\n060d8cb0dd21526f 631.2 406.2 119.2 18.0\n22a4d0d79991ffe1 822.4 924.2 60.8 20.0\n95095da05630509f 619.2 432.2 274.0 54.0\n4231d13dc43bc601 619.2 488.2 274.0 54.0\n3cf98e20e802bb41 619.2 544.2 274.0 54.0\n37dc82916781594d 619.2 600.2 274.0 54.0\n9bcbbfe6235e28d1 619.2 656.2 274.0 54.0\n62d81ac412bd9f63 619.2 712.2 274.0 54.0\n05cc42851e1cfbdd 619.2 768.2 274.0 54.0\nfcfcb570ff8e8027 619.2 824.2 274.0 54.0\n506e6aa39ce4bb55 619.2 880.2 274.0 54.0\nf77de65f8731eac7 1394.0 330.2 91.2 34.0\nb8a5dc894133eadc 1350.0 330.2 34.0 34.0\n692f0a501a3a9f8b 1310.0 330.2 34.0 34.0\na1bd441f326e0344 1270.0 330.2 34.0 34.0\nd561f0bee12b94b0 1230.0 330.2 34.0 34.0\n9fa0d7820ecb963c 911.2 412.2 74.8 32.0\n9fa0d7820ecb9633 996.0 412.2 72.5 32.0\n9fa0d7820ecb9632 1078.5 412.2 70.1 32.0\n9fa0d7820ecb9631 1158.6 412.2 63.1 32.0\ne0c8cf84de7f46cc 1267.2 622.2 226.0 76.2\ne0c8cf84de7f46cd 1267.2 700.5 226.0 61.1\ne0c8cf84de7f46f2 1267.2 763.6 226.0 61.1",
   "8ebc49d70b4360a2": "focus f0f4778ecdd3a366 visible 0 rect 215.3 112.0 636.0 42.0\nf0f4778ecdd3a366 215.3 112.0 636.0 42.0\n27d85dab97373520 209.3 194.0 648.0 46.0\n27d85dab973735af 209.3 240.0 648.0 46.0\n27d85dab9737342a 209.3 286.0 648.0 46.0\n27d85dab973734a9 209.3 332.0 648.0 46.0\n27d85dab97373b35 209.3 406.0 648.0 46.0\n27d85dab97373bb0 209.3 452.0 648.0 46.0\n27d85dab97373a3f 209.3 498.0 648.0 46.0\n27d85dab97373aba 209.3 544.0 648.0 46.0\n27d85dab97373939 209.3 590.0 648.0 46.0\n27d85dab97373844 209.3 636.0 648.0 46.0\n27d85dab973738c3 209.3 682.0 648.0 46.0",
   "8f02c972b71d6b55": "open 1 page 0 tab 0 player  records 0 record  search 0 index 0 onboarding 1 step 1 scope 0 sort 0 check 0 section 0 history 0 focus 0000000000000000 popup 0000000000000000 alerts 49",
+  "8f03b89ae2c28abb": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\nf93c3b129ae5a73e 184.0 495.7 48.0 30.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb83f3f556e8419c4 300.0 154.0 272.0 34.0\n4ab4049f60187925 292.0 232.0 288.0 73.0\n1751a6263d769a85 526.0 254.5 44.0 28.0\n3363a137aa590909 292.0 307.0 288.0 73.0\nb09b0ec5aa7a0990 526.0 329.5 44.0 28.0\n94f2cf1b5eccf2fc 292.0 382.0 288.0 58.0\n94d53b4354f6852a 526.0 397.0 44.0 28.0\n4d581288032f5a39 292.0 442.0 288.0 73.0\n4aca32d448c3badc 526.0 464.5 44.0 28.0\nea2b7bf07d79837a 292.0 517.0 288.0 73.0\n898a2f248070380f 526.0 539.5 44.0 28.0\nb4500fb1aabedd2e 292.0 592.0 288.0 73.0\n6b1f65a1330fa3cc 526.0 614.5 44.0 28.0\n32d3dc31f132b29f 292.0 667.0 288.0 73.0\n6d30a173b97162e1 526.0 689.5 44.0 28.0\nc28346e4271f47b4 292.0 742.0 288.0 73.0\nad29429877fb7cb0 526.0 764.5 44.0 28.0\neb0e31ec58731519 292.0 817.0 288.0 73.0\n7789b0a6ea5f9284 526.0 839.5 44.0 28.0\nead33179df5a4f37 292.0 892.0 288.0 73.0\n676b95f612ee9293 526.0 914.5 44.0 28.0\n1769684fb933de55 292.0 967.0 288.0 73.0\n69028ff403bcd6b9 526.0 989.5 44.0 28.0\n4dc714ee1b89515b 292.0 1042.0 288.0 73.0\n6ea96e95f3087676 526.0 1064.5 44.0 28.0\n60e2503dc1b8e700 292.0 1117.0 288.0 73.0\n8fe64d049c4a92d7 526.0 1139.5 44.0 28.0\nff45b40a3cad02ac 292.0 1192.0 288.0 73.0\n50305d41051b656e 526.0 1214.5 44.0 28.0\neff2d16c10b8497c 292.0 1267.0 288.0 73.0\n391a5874a132a40a 526.0 1289.5 44.0 28.0\nf092d19b28250185 292.0 1372.0 288.0 73.0\n0f8245717ab11c3d 526.0 1394.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 1447.0 288.0 73.0\nb3faf54726ad81dd 526.0 1469.5 44.0 28.0\n267dc912655478ac 292.0 1522.0 288.0 73.0\n6134f98508e9bdee 526.0 1544.5 44.0 28.0\nda568d532dfbb22b 292.0 1597.0 288.0 73.0\nb026fc8ae44e414a 526.0 1619.5 44.0 28.0\n17e9247e9ad832c6 292.0 1672.0 288.0 73.0\n8993c60146d5088e 526.0 1694.5 44.0 28.0\n98945f7b439f9036 292.0 1747.0 288.0 73.0\n71e02f127b89fd92 526.0 1769.5 44.0 28.0\n8ce581641f063aba 292.0 1852.0 288.0 73.0\n7634b27e579c83ff 526.0 1874.5 44.0 28.0\n015359e68d11ab12 292.0 1927.0 288.0 73.0\nf2319030ebe80049 526.0 1949.5 44.0 28.0\nebc76f6ee1ff49a4 292.0 2002.0 288.0 73.0\n20c25e235663fe24 526.0 2024.5 44.0 28.0\n757a1512f2c73eff 292.0 2077.0 288.0 73.0\n6f6156a81f0b3569 526.0 2099.5 44.0 28.0\nfe3b70d06ebfa08a 292.0 2152.0 288.0 73.0\n9299fad9245d2633 526.0 2174.5 44.0 28.0\n6dc111056037a7b6 936.7 160.0 48.0 30.0\nee2b0fb9724f2b1b 936.7 510.0 48.0 30.0\n4f29d8bbacd986ab 624.0 616.0 93.6 32.0\n4f29d8bbacd986aa 717.6 616.0 93.6 32.0\n4f29d8bbacd986a9 811.1 616.0 93.6 32.0\n50d770b573073fa4 620.0 768.0 44.0 28.0\nb89ef3f6eedb0aaf 844.7 770.0 60.0 24.0\nfb828c4ee6e7c74e 620.0 852.0 44.0 28.0\n4639bcc81411863b 844.7 854.0 60.0 24.0\nc298e414a020b1f5 620.0 936.0 44.0 28.0\nb78e53f20f5f942a 844.7 938.0 60.0 24.0\n50bfe91e21bc2e44 620.0 1020.0 44.0 28.0\nb2de5297577936f7 844.7 1022.0 60.0 24.0\ne10188070e594dea 620.0 1104.0 44.0 28.0\nf7d85579d76d07f6 844.7 1106.0 60.0 24.0\n6f0e7f06ab4f1fbd 936.7 1288.0 48.0 30.0\n719cc89b5a0c4e05 798.7 1376.0 98.0 28.0\n719cc89b5a0c4e0e 906.7 1377.0 74.0 26.0\ncf23d15480cf5359 798.7 1490.0 98.0 28.0\ncf23d15480cf5354 906.7 1491.0 74.0 26.0\nd2b18e467adbe9d5 798.7 1604.0 98.0 28.0\nd2b18e467adbe9c0 906.7 1605.0 74.0 26.0\nb65de5fda49038a8 618.0 1682.0 152.0 28.0\nd1e04c922ccf8403 796.7 1788.0 100.0 28.0\nd1e04c922ccf8408 906.7 1789.0 74.0 26.0\n54abf12f352f0a1c 798.7 1900.0 98.0 28.0\n54abf12f352f0a27 906.7 1901.0 74.0 26.0\n2e3729a850f1925b 798.7 2030.0 98.0 28.0\n2e3729a850f19240 906.7 2031.0 74.0 26.0\nc6647afb1dd90cfc 798.7 2144.0 98.0 28.0\nc6647afb1dd90c07 906.7 2145.0 74.0 26.0\n8834a689e6519161 618.0 2238.0 152.0 28.0\nc20f3e874f6b4acc 936.7 2366.0 48.0 30.0\n19009c5a415d95f7 794.0 2430.0 102.7 28.0\n19009c5a415d9508 906.7 2431.0 74.0 26.0\nd5b4b914e73e0d85 744.7 2510.0 152.0 28.0\nd5b4b914e73e0d90 906.7 2511.0 74.0 26.0\n6502ebd9a837d9fe 936.7 2678.0 48.0 30.0",
   "8f449dde41eac7db": "focus d03d05af8b5dab8c visible 1 rect 613.2 219.2 30.0 30.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nab1b0398e9ab9f12 1072.6 460.2 172.4 32.0\nde5bf9a151857fc7 1252.9 460.2 178.2 32.0\n69081fab48772b25 1439.2 461.2 30.0 30.0\nda99aa5d542de8a7 629.2 524.2 46.0 30.0\nfbb4b54ef883b5af 1229.2 1042.2 122.9 32.0\neeb4e5b5a359968e 1063.2 1144.2 124.1 32.0\ne5c8cb315cd949ea 1195.3 1144.2 120.6 32.0",
   "905d096762db1c4a": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\nf93c3b129ae5a73e 184.0 495.7 48.0 30.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 212.0 120.0 24.0\n1412f7ea8b3493b6 764.7 282.0 115.0 30.0\n1412f7ea8b3493b5 879.7 282.0 115.0 30.0\n2d59d7ac350c871d 294.0 322.0 710.7 66.0\na97bcf9de03fb833 294.0 388.0 710.7 66.0\n88b075b32534ff33 294.0 454.0 710.7 66.0\n05676615e7d056f3 294.0 520.0 710.7 66.0\n9e96a7a3579931cb 294.0 586.0 710.7 66.0",
   "90a34840ae6c4cbb": "open 1 page 2 tab 0 player  records 0 record 5f1c0004-7a2b-4c3d-9e8f-000000031676 search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 92e7ed1f57fad558 popup 39ca928dec5f57d7 alerts 52",
@@ -35143,6 +35145,7 @@
   "94bb2de5c292f370": "focus e7d67964acf649b5 visible 1 rect 292.0 334.0 318.0 56.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd828fba11943dab2 300.0 154.0 302.0 34.0\n4ec986daab69f062 300.0 196.0 75.5 28.0\n4ec986daab69f063 375.5 196.0 75.5 28.0\n4ec986daab69f060 451.0 196.0 75.5 28.0\n4ec986daab69f061 526.5 196.0 75.5 28.0\nae487afe515b5001 300.0 234.0 145.3 30.0\n087797572dc0cb85 292.0 276.0 318.0 56.0\ne7d67964acf649b5 292.0 334.0 318.0 56.0\n27edabd1a453b936 954.7 234.0 34.0 34.0\ne91b446d86930735 914.7 234.0 34.0 34.0\n131a759b6008131a 874.7 234.0 34.0 34.0\n9eb11a81ceaabd19 834.7 234.0 34.0 34.0\nda49a122f4ce5b46 652.0 390.0 330.7 34.0",
   "94edfa78edc315fc": "focus d2332c02d75ec483 visible 1 rect 364.0 212.0 120.0 24.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 212.0 120.0 24.0\n1412f7ea8b3493b6 764.7 282.0 115.0 30.0\n1412f7ea8b3493b5 879.7 282.0 115.0 30.0\n2d59d7ac350c871d 294.0 322.0 710.7 66.0\na97bcf9de03fb833 294.0 388.0 710.7 66.0\n88b075b32534ff33 294.0 454.0 710.7 66.0\n05676615e7d056f3 294.0 520.0 710.7 66.0\n9e96a7a3579931cb 294.0 586.0 710.7 66.0",
   "9555d780ebd1d22a": "SETTINGS\t99\tMonitoring\tMonitoring\nACTIONS\t68\tPause monitoring\tMaster switch\nPAGES\t15\tOverview\tWhat is happening right now.",
+  "95a2aa84e114d631": "player Kestrel tier Critical sus 99.751 concern TriggerBot presence In this game marks 1100 trend 99.751\nplayer Morrow tier Critical sus 99.939 concern TriggerBot presence In this game marks 1000 trend 99.939\nplayer Brightwater tier Critical sus 98.497 concern TriggerBot presence In this game marks 0000 trend 98.497\nplayer Harrow tier Critical sus 98.497 concern TriggerBot presence In this game marks 0000 trend 98.497\nplayer Lowhop_ tier Critical sus 95.832 concern BHop presence In this game marks 0000 trend 95.832\nplayer Ashen tier Critical sus 94.584 concern Velocity presence In this game marks 0000 trend 94.584\nplayer Disguised tier No concern sus 0.000 concern  presence In this game marks 0001 trend 0.000\nplayer Fennick tier No concern sus 0.000 concern  presence In this game marks 0010 trend 0.000\nplayer Nimbus tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Quill tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Sorrel tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Vale tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Wren tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer You tier No concern sus 0.000 concern  presence You marks 0000 trend 0.000\nplayer tidewalker tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Corvid tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nplayer Ember tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nplayer Thistle tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nbriefing players 14\nentry Kestrel|Confirmed by you · KillAura|0|99.751\nentry Morrow|On your watchlist|1|99.939\nentry Brightwater|High suspicion in an earlier game|3|98.497\nentry Harrow|High suspicion in an earlier game|3|98.497\nentry Lowhop_|High suspicion in an earlier game|3|95.832\nentry Ashen|High suspicion in an earlier game|3|94.584\nentry Disguised|Nicked · likely Halcyon|4|0.000\nhealth 0 Monitoring|Match · BED WARS|0",
   "9629fdd008f7114c": "open 1 page 0 tab 0 player  records 0 record  search 0 index 0 onboarding 0 step 1 scope 0 sort 0 check 0 section 0 history 0 focus 0000000000000000 popup 0000000000000000 alerts 52",
   "9632d7e860dcf205": "focus ff2d7d32ab7be9a6 visible 1 rect 648.7 43.0 330.0 34.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb83f3f556e8419c4 300.0 154.0 272.0 34.0\n4ab4049f60187925 292.0 232.0 288.0 73.0\n1751a6263d769a85 526.0 254.5 44.0 28.0\n3363a137aa590909 292.0 307.0 288.0 73.0\nb09b0ec5aa7a0990 526.0 329.5 44.0 28.0\n94f2cf1b5eccf2fc 292.0 382.0 288.0 58.0\n94d53b4354f6852a 526.0 397.0 44.0 28.0\n4d581288032f5a39 292.0 442.0 288.0 73.0\n4aca32d448c3badc 526.0 464.5 44.0 28.0\nea2b7bf07d79837a 292.0 517.0 288.0 73.0\n898a2f248070380f 526.0 539.5 44.0 28.0\nf092d19b28250185 292.0 622.0 288.0 73.0\n0f8245717ab11c3d 526.0 644.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 697.0 288.0 73.0\nb3faf54726ad81dd 526.0 719.5 44.0 28.0\n267dc912655478ac 292.0 772.0 288.0 73.0\n6134f98508e9bdee 526.0 794.5 44.0 28.0\n8ce581641f063aba 292.0 877.0 288.0 73.0\n7634b27e579c83ff 526.0 899.5 44.0 28.0\n015359e68d11ab12 292.0 952.0 288.0 73.0\nf2319030ebe80049 526.0 974.5 44.0 28.0\nebc76f6ee1ff49a4 292.0 1027.0 288.0 73.0\n20c25e235663fe24 526.0 1049.5 44.0 28.0\n6dc111056037a7b6 936.7 160.0 48.0 30.0\n4f29d8bbacd986ab 624.0 422.0 93.6 32.0\n4f29d8bbacd986aa 717.6 422.0 93.6 32.0\n4f29d8bbacd986a9 811.1 422.0 93.6 32.0\n50d770b573073fa4 620.0 574.0 44.0 28.0\nb89ef3f6eedb0aaf 844.7 576.0 60.0 24.0\nfb828c4ee6e7c74e 620.0 658.0 44.0 28.0\n4639bcc81411863b 844.7 660.0 60.0 24.0\nc298e414a020b1f5 620.0 742.0 44.0 28.0\nb78e53f20f5f942a 844.7 744.0 60.0 24.0\n50bfe91e21bc2e44 620.0 826.0 44.0 28.0\nb2de5297577936f7 844.7 828.0 60.0 24.0\n6f0e7f06ab4f1fbd 936.7 994.0 48.0 30.0\n719cc89b5a0c4e05 798.7 1082.0 98.0 28.0\n719cc89b5a0c4e0e 906.7 1083.0 74.0 26.0\ncf23d15480cf5359 798.7 1196.0 98.0 28.0\ncf23d15480cf5354 906.7 1197.0 74.0 26.0\nd2b18e467adbe9d5 798.7 1310.0 98.0 28.0\nd2b18e467adbe9c0 906.7 1311.0 74.0 26.0\nb65de5fda49038a8 618.0 1388.0 152.0 28.0\nd1e04c922ccf8403 796.7 1494.0 100.0 28.0\nd1e04c922ccf8408 906.7 1495.0 74.0 26.0\n54abf12f352f0a1c 798.7 1606.0 98.0 28.0\n54abf12f352f0a27 906.7 1607.0 74.0 26.0\n2e3729a850f1925b 798.7 1736.0 98.0 28.0\n2e3729a850f19240 906.7 1737.0 74.0 26.0\nc6647afb1dd90cfc 798.7 1850.0 98.0 28.0\nc6647afb1dd90c07 906.7 1851.0 74.0 26.0\n8834a689e6519161 618.0 1944.0 152.0 28.0\nc20f3e874f6b4acc 936.7 2072.0 48.0 30.0\n19009c5a415d95f7 794.0 2136.0 102.7 28.0\n19009c5a415d9508 906.7 2137.0 74.0 26.0\nd5b4b914e73e0d85 744.7 2216.0 152.0 28.0\nd5b4b914e73e0d90 906.7 2217.0 74.0 26.0\n6502ebd9a837d9fe 936.7 2384.0 48.0 30.0",
   "96a1dd84a0555c7f": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb82394f6b4b194a7 413.3 194.5 258.0 34.0\n32f78dbe49dc42bf 413.3 236.5 64.5 28.0\n32f78dbe49dc42be 477.8 236.5 64.5 28.0\n32f78dbe49dc42b9 542.3 236.5 64.5 28.0\n32f78dbe49dc42b8 606.8 236.5 64.5 28.0\n060d8cb0dd21526f 417.3 272.5 125.3 18.0\nc1c02162ff26bf27 415.3 792.5 121.1 20.0\n95095da05630509f 405.3 298.5 274.0 54.0\n4231d13dc43bc601 405.3 354.5 274.0 54.0\ne377ac0d80ba4391 405.3 440.5 226.0 54.0\nefe1befae558e137 639.3 453.5 28.0 28.0\n8296d16fc8e5e877 405.3 496.5 226.0 54.0\n3875b77d43de2849 639.3 509.5 28.0 28.0\n04357b4a59f44cb9 405.3 552.5 226.0 54.0\nf1f507470f3e72bf 639.3 565.5 28.0 28.0\nf77de65f8731eac7 1181.3 196.5 90.0 34.0\nb8a5dc894133eadc 1137.3 196.5 34.0 34.0\n692f0a501a3a9f8b 1097.3 196.5 34.0 34.0\na1bd441f326e0344 1057.3 196.5 34.0 34.0\nd561f0bee12b94b0 1017.3 196.5 34.0 34.0\n9fa0d7820ecb963c 697.3 278.5 72.4 32.0\n9fa0d7820ecb9633 779.6 278.5 71.5 32.0\n9fa0d7820ecb9632 861.1 278.5 68.7 32.0\n9fa0d7820ecb9631 939.8 278.5 62.4 32.0\ne0c8cf84de7f46cc 1053.3 488.5 226.0 77.1\ne0c8cf84de7f46cd 1053.3 567.6 226.0 61.5\ne0c8cf84de7f46f2 1053.3 631.2 226.0 61.5",
@@ -35228,7 +35231,6 @@
   "b75c931450da7138": "focus 822c96b70bd9fc10 visible 1 rect 363.2 572.2 208.0 38.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb7751ec7e6c1d9b4 613.2 314.2 212.0 36.0\n4812e0ec0977b36b 613.2 352.2 212.0 36.0\nb4b0ef19efdf96e5 613.2 390.2 212.0 36.0\n5fcad34abf4285dd 613.2 428.2 212.0 36.0\n3a4994ab7cc61dd8 613.2 466.2 212.0 36.0\n090bf463ecb18bf6 613.2 504.2 212.0 36.0\n222ec30c31c454ac 613.2 542.2 212.0 36.0\nae79bb6a88c76a84 613.2 580.2 212.0 36.0\nbc59d82ef5b0e8d6 613.2 618.2 212.0 36.0\n453864bff438caf1 613.2 656.2 212.0 36.0\nf79fe1f272c0954d 859.2 412.2 113.6 136.0\n8cd9c2a49314b3f0 984.8 412.2 113.6 136.0\necb5d62314abbcac 1110.4 412.2 113.6 136.0\n7cbb08a3fb8852a6 1236.0 412.2 113.6 136.0\n518add23d74eadc5 1361.6 412.2 113.6 136.0\n730bcd0814bb2e27 859.2 560.2 113.6 136.0\n9e83ce8a845e1f0c 984.8 560.2 113.6 136.0\n575fa71cc917818d 1110.4 560.2 113.6 136.0\n7e01c9bde48e8555 1236.0 560.2 113.6 136.0\nae0579b29881a1ab 1361.6 560.2 113.6 136.0\ne7ff2cd5ce938096 1001.2 712.2 30.0 30.0\n6a0fdf28f16276f2 1043.2 712.2 30.0 30.0\nd86dff1785bea80f 1085.2 712.2 30.0 30.0\n323735470d2cb89d 1127.2 712.2 30.0 30.0\n537a36de3e307706 1169.2 712.2 30.0 30.0\n0f8d0935cc5d67e6 1211.2 712.2 30.0 30.0\n3330e756356181fa 1253.2 712.2 30.0 30.0\n7418b9397ef60b7c 1219.2 853.3 168.0 28.0\n7418b9397ef60b69 1397.2 854.3 74.0 26.0\n7418b9397ef60b71 1185.2 853.3 28.0 28.0\n5428c385619e31ab 1219.2 923.4 168.0 28.0\n5428c385619e31d6 1397.2 924.4 74.0 26.0",
   "b7d0056b80eecc25": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb7751ec7e6c1d9b4 399.3 180.5 212.0 36.0\n4812e0ec0977b36b 399.3 218.5 212.0 36.0\nb4b0ef19efdf96e5 399.3 256.5 212.0 36.0\n5fcad34abf4285dd 399.3 294.5 212.0 36.0\n3a4994ab7cc61dd8 399.3 332.5 212.0 36.0\n090bf463ecb18bf6 399.3 370.5 212.0 36.0\n222ec30c31c454ac 399.3 408.5 212.0 36.0\nae79bb6a88c76a84 399.3 446.5 212.0 36.0\nbc59d82ef5b0e8d6 399.3 484.5 212.0 36.0\n453864bff438caf1 399.3 522.5 212.0 36.0\n0cb08f94e06f5153 1213.3 300.8 48.0 30.0\nb265c8c87ec85f0d 1005.3 364.1 168.0 28.0\nb265c8c87ec85ff8 1183.3 365.1 74.0 26.0\ne45f105a0ea1f98f 1213.3 417.1 48.0 30.0\n71bb9999e8d5c055 1213.3 479.4 48.0 30.0\n9c43e14d7bfc7f39 1005.3 542.6 168.0 28.0\n9c43e14d7bfc7f22 1183.3 543.6 74.0 26.0\nfe28eac07cb3f3a0 1213.3 595.6 48.0 30.0",
   "b8d9eef1d583a727": "focus 060d8cb0dd21526f visible 1 rect 304.0 232.0 132.0 18.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb82394f6b4b194a7 300.0 154.0 258.0 34.0\n32f78dbe49dc42bf 300.0 196.0 64.5 28.0\n32f78dbe49dc42be 364.5 196.0 64.5 28.0\n32f78dbe49dc42b9 429.0 196.0 64.5 28.0\n32f78dbe49dc42b8 493.5 196.0 64.5 28.0\n060d8cb0dd21526f 304.0 232.0 132.0 18.0\n22a4d0d79991ffe1 488.7 588.7 67.3 20.0\n95095da05630509f 292.0 258.0 274.0 54.0\n4231d13dc43bc601 292.0 314.0 274.0 54.0\n37dc82916781594d 292.0 370.0 274.0 54.0\n3cf98e20e802bb41 292.0 426.0 274.0 54.0\n9bcbbfe6235e28d1 292.0 482.0 274.0 54.0\n62d81ac412bd9f63 292.0 538.0 274.0 54.0\nf77de65f8731eac7 962.7 156.0 34.0 34.0\nb8a5dc894133eadc 922.7 156.0 34.0 34.0\n692f0a501a3a9f8b 882.7 156.0 34.0 34.0\na1bd441f326e0344 842.7 156.0 34.0 34.0\nd561f0bee12b94b0 802.7 156.0 34.0 34.0\n9fa0d7820ecb963c 584.0 238.0 77.3 32.0\n9fa0d7820ecb9633 671.3 238.0 75.3 32.0\n9fa0d7820ecb9632 756.7 238.0 72.7 32.0\n9fa0d7820ecb9631 839.3 238.0 64.0 32.0\ne0c8cf84de7f46cc 846.0 448.0 158.7 76.0\ne0c8cf84de7f46cd 846.0 526.0 158.7 76.0",
-  "b8e691debd743a27": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\nf93c3b129ae5a73e 297.3 697.5 48.0 30.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb83f3f556e8419c4 413.3 194.5 272.0 34.0\n4ab4049f60187925 405.3 32.5 288.0 73.5\n1751a6263d769a85 639.3 55.3 44.0 28.0\n3363a137aa590909 405.3 108.1 288.0 73.5\nb09b0ec5aa7a0990 639.3 130.9 44.0 28.0\n94f2cf1b5eccf2fc 405.3 183.6 288.0 58.0\n94d53b4354f6852a 639.3 198.6 44.0 28.0\n4d581288032f5a39 405.3 243.6 288.0 73.5\n4aca32d448c3badc 639.3 266.4 44.0 28.0\nea2b7bf07d79837a 405.3 319.2 288.0 73.5\n898a2f248070380f 639.3 342.0 44.0 28.0\nb4500fb1aabedd2e 405.3 394.7 288.0 73.5\n6b1f65a1330fa3cc 639.3 417.5 44.0 28.0\n32d3dc31f132b29f 405.3 470.3 288.0 73.5\n6d30a173b97162e1 639.3 493.0 44.0 28.0\nc28346e4271f47b4 405.3 545.8 288.0 73.5\nad29429877fb7cb0 639.3 568.6 44.0 28.0\neb0e31ec58731519 405.3 621.4 288.0 73.5\n7789b0a6ea5f9284 639.3 644.1 44.0 28.0\nead33179df5a4f37 405.3 696.9 288.0 73.5\n676b95f612ee9293 639.3 719.7 44.0 28.0\n1769684fb933de55 405.3 772.5 288.0 73.5\n69028ff403bcd6b9 639.3 795.2 44.0 28.0\n4dc714ee1b89515b 405.3 848.0 288.0 73.5\n6ea96e95f3087676 639.3 870.8 44.0 28.0\nf092d19b28250185 405.3 953.5 288.0 73.5\n0f8245717ab11c3d 639.3 976.3 44.0 28.0\nd647cf33b8c3cb6f 405.3 1029.1 288.0 73.5\nb3faf54726ad81dd 639.3 1051.9 44.0 28.0\n267dc912655478ac 405.3 1104.6 288.0 73.5\n6134f98508e9bdee 639.3 1127.4 44.0 28.0\nda568d532dfbb22b 405.3 1180.2 288.0 73.5\nb026fc8ae44e414a 639.3 1203.0 44.0 28.0\n17e9247e9ad832c6 405.3 1255.7 288.0 73.5\n8993c60146d5088e 639.3 1278.5 44.0 28.0\n98945f7b439f9036 405.3 1331.3 288.0 73.5\n71e02f127b89fd92 639.3 1354.0 44.0 28.0\n8ce581641f063aba 405.3 1436.8 288.0 73.5\n7634b27e579c83ff 639.3 1459.6 44.0 28.0\n015359e68d11ab12 405.3 1512.4 288.0 73.5\nf2319030ebe80049 639.3 1535.1 44.0 28.0\nebc76f6ee1ff49a4 405.3 1587.9 288.0 73.5\n20c25e235663fe24 639.3 1610.7 44.0 28.0\n757a1512f2c73eff 405.3 1663.5 288.0 73.5\n6f6156a81f0b3569 639.3 1686.2 44.0 28.0\nfe3b70d06ebfa08a 405.3 1739.0 288.0 73.5\n9299fad9245d2633 639.3 1761.8 44.0 28.0\n6dc111056037a7b6 1211.3 200.5 48.0 30.0\nee2b0fb9724f2b1b 1211.3 478.0 48.0 30.0\n4f29d8bbacd986ab 737.3 584.0 110.0 32.0\n4f29d8bbacd986aa 847.3 584.0 110.0 32.0\n4f29d8bbacd986a9 957.3 584.0 110.0 32.0\n50d770b573073fa4 733.3 720.0 44.0 28.0\nb89ef3f6eedb0aa1 989.3 722.0 124.0 26.0\nb89ef3f6eedb0aaf 1119.3 722.0 60.0 24.0\nfb828c4ee6e7c74e 733.3 788.5 44.0 28.0\n4639bcc814118621 989.3 790.5 124.0 26.0\n4639bcc81411863b 1119.3 790.5 60.0 24.0\nc298e414a020b1f5 733.3 857.1 44.0 28.0\nb78e53f20f5f942c 989.3 859.1 124.0 26.0\nb78e53f20f5f942a 1119.3 859.1 60.0 24.0\n50bfe91e21bc2e44 733.3 925.6 44.0 28.0\nb2de5297577936e9 989.3 927.6 124.0 26.0\nb2de5297577936f7 1119.3 927.6 60.0 24.0\n6f0e7f06ab4f1fbd 1211.3 1078.5 48.0 30.0\n719cc89b5a0c4e05 1003.3 1166.5 168.0 28.0\n719cc89b5a0c4e0e 1181.3 1167.5 74.0 26.0\ncf23d15480cf5359 1003.3 1261.9 168.0 28.0\ncf23d15480cf5354 1181.3 1262.9 74.0 26.0\nd2b18e467adbe9d5 1003.3 1349.0 168.0 28.0\nd2b18e467adbe9c0 1181.3 1350.0 74.0 26.0\nb65de5fda49038a8 731.3 1408.5 147.3 28.0\nd1e04c922ccf8403 1003.3 1529.8 168.0 28.0\nd1e04c922ccf8408 1181.3 1530.8 74.0 26.0\n54abf12f352f0a1c 1003.3 1616.9 168.0 28.0\n54abf12f352f0a27 1181.3 1617.9 74.0 26.0\n2e3729a850f1925b 1003.3 1712.3 168.0 28.0\n2e3729a850f19240 1181.3 1713.3 74.0 26.0\nc6647afb1dd90cfc 1003.3 1807.6 168.0 28.0\nc6647afb1dd90c07 1181.3 1808.6 74.0 26.0\n8834a689e6519161 731.3 1875.5 147.3 28.0\nc20f3e874f6b4acc 1211.3 1995.7 48.0 30.0\n19009c5a415d95f7 1003.3 2067.3 168.0 28.0\n19009c5a415d9508 1181.3 2068.3 74.0 26.0\nd5b4b914e73e0d85 1003.3 2137.8 168.0 28.0\nd5b4b914e73e0d90 1181.3 2138.8 74.0 26.0\n6502ebd9a837d9fe 1211.3 2273.4 48.0 30.0",
   "b8fd754ce17b442e": "open 1 page 1 tab 0 player 5f1c0004-7a2b-4c3d-9e8f-000000031676 records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 0000000000000000 popup a86bbad52c86c9f4 alerts 52",
   "b953094fbf424ec8": "focus 822c96b70bd9fc10 visible 1 rect 363.2 572.2 208.0 38.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd828fba11943dab2 627.2 328.2 302.0 34.0\n4ec986daab69f062 627.2 370.2 75.5 28.0\n4ec986daab69f063 702.7 370.2 75.5 28.0\n4ec986daab69f060 778.2 370.2 75.5 28.0\n4ec986daab69f061 853.7 370.2 75.5 28.0\nae487afe515b5001 627.2 408.2 152.4 30.0\ndbfb0975704f9f63 619.2 450.2 318.0 56.0\nbe122fe8eb9b2c47 619.2 508.2 318.0 56.0\n105165faadb28b58 1443.2 330.2 34.0 34.0\n139688a9b1c39fd3 1403.2 330.2 34.0 34.0\n8748e18332c83760 1363.2 330.2 34.0 34.0\n991265286c3e0ffb 1323.2 330.2 34.0 34.0\n85adb513ef029b38 1350.7 368.2 126.5 32.0\n9dd98d48f7eb2a3b 979.2 520.2 58.5 24.0\na174903b55fcebc9 1043.6 520.2 52.6 24.0\n3079a762540139f0 1102.2 520.2 78.5 24.0\n6993fe41227a2bf3 1186.7 520.2 60.8 24.0\n7423f7bc31e13e9a 1253.5 520.2 71.4 24.0\n0d6484017d75aff1 1330.9 520.2 54.9 24.0\n57a6ec47682153a1 1391.9 520.2 50.2 24.0\na4a231c882d4c5fa 979.2 550.2 59.6 24.0\n212ab2729bf7262a 1044.8 550.2 110.2 24.0\nd45eb11e03ee3bf2 1161.1 550.2 90.2 24.0\n37dfb17e4a592f6a 1257.3 550.2 72.6 24.0\n8bfc94e502b2469c 1335.9 550.2 49.1 24.0\nbc2fbf792c507c38 979.2 586.2 492.0 34.0\n7234f501973b9c32 971.2 758.2 508.0 36.0",
   "b9ada53cef7ad37f": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd2332c02d75ec483 691.2 386.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 456.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 456.2 115.0 30.0\n2d59d7ac350c871d 621.2 496.2 872.0 66.0\na97bcf9de03fb833 621.2 562.2 872.0 66.0\n05676615e7d056f3 621.2 628.2 872.0 66.0\n88b075b32534ff33 621.2 694.2 872.0 66.0\n9e96a7a3579931cb 621.2 760.2 872.0 66.0",
@@ -35246,7 +35248,6 @@
   "bd362b2ac8f24f52": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 324.0 208.0 38.0\nc03c789949cadf61 36.0 394.0 208.0 38.0\n69376bb14bfba6b5 36.0 434.0 208.0 38.0\nff0a08ffd3a26d24 36.0 504.0 208.0 38.0\n56d9f2666ae45faf 36.0 544.0 208.0 38.0\n822c96b70bd9fc10 36.0 584.0 208.0 38.0\n2599dc871b050500 38.0 890.0 204.0 84.0\nd03d05af8b5dab8c 286.0 231.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 229.0 330.0 34.0\ndf5b6da3dac64d99 992.7 230.0 32.0 32.0\nb83f3f556e8419c4 300.0 340.0 272.0 34.0\n4ab4049f60187925 292.0 418.0 288.0 74.6\n1751a6263d769a85 526.0 441.3 44.0 28.0\n3363a137aa590909 292.0 494.6 288.0 74.6\nb09b0ec5aa7a0990 526.0 517.8 44.0 28.0\n94f2cf1b5eccf2fc 292.0 571.1 288.0 58.0\n94d53b4354f6852a 526.0 586.1 44.0 28.0\n4d581288032f5a39 292.0 631.1 288.0 74.6\n4aca32d448c3badc 526.0 654.4 44.0 28.0\nea2b7bf07d79837a 292.0 707.7 288.0 74.6\n898a2f248070380f 526.0 730.9 44.0 28.0\nf092d19b28250185 292.0 814.2 288.0 74.6\n0f8245717ab11c3d 526.0 837.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 890.8 288.0 74.6\nb3faf54726ad81dd 526.0 914.1 44.0 28.0\n267dc912655478ac 292.0 967.3 288.0 74.6\n6134f98508e9bdee 526.0 990.6 44.0 28.0\n8ce581641f063aba 292.0 1073.9 288.0 74.6\n7634b27e579c83ff 526.0 1097.2 44.0 28.0\n015359e68d11ab12 292.0 1150.4 288.0 74.6\nf2319030ebe80049 526.0 1173.7 44.0 28.0\nebc76f6ee1ff49a4 292.0 1227.0 288.0 74.6\n20c25e235663fe24 526.0 1250.3 44.0 28.0\n6dc111056037a7b6 936.7 346.0 48.0 30.0\n4f29d8bbacd986ab 624.0 612.0 93.6 32.0\n4f29d8bbacd986aa 717.6 612.0 93.6 32.0\n4f29d8bbacd986a9 811.1 612.0 93.6 32.0\n50d770b573073fa4 620.0 765.6 44.0 28.0\nb89ef3f6eedb0aaf 844.7 767.6 60.0 24.0\nfb828c4ee6e7c74e 620.0 852.7 44.0 28.0\n4639bcc81411863b 844.7 854.7 60.0 24.0\nc298e414a020b1f5 620.0 939.8 44.0 28.0\nb78e53f20f5f942a 844.7 941.8 60.0 24.0\n50bfe91e21bc2e44 620.0 1026.9 44.0 28.0\nb2de5297577936f7 844.7 1028.9 60.0 24.0\n6f0e7f06ab4f1fbd 936.7 1198.8 48.0 30.0\n719cc89b5a0c4e05 798.7 1287.6 98.0 28.0\n719cc89b5a0c4e0e 906.7 1288.6 74.0 26.0\ncf23d15480cf5359 798.7 1403.1 98.0 28.0\ncf23d15480cf5354 906.7 1404.1 74.0 26.0\nd2b18e467adbe9d5 798.7 1518.7 98.0 28.0\nd2b18e467adbe9c0 906.7 1519.7 74.0 26.0\nb65de5fda49038a8 618.0 1598.2 151.1 28.0\nd1e04c922ccf8403 795.3 1704.2 101.3 28.0\nd1e04c922ccf8408 906.7 1705.2 74.0 26.0\n54abf12f352f0a1c 798.7 1817.8 98.0 28.0\n54abf12f352f0a27 906.7 1818.8 74.0 26.0\n2e3729a850f1925b 798.7 1950.9 98.0 28.0\n2e3729a850f19240 906.7 1951.9 74.0 26.0\nc6647afb1dd90cfc 798.7 2066.4 98.0 28.0\nc6647afb1dd90c07 906.7 2067.4 74.0 26.0\n8834a689e6519161 618.0 2163.6 151.1 28.0\nc20f3e874f6b4acc 936.7 2293.1 48.0 30.0\n19009c5a415d95f7 794.2 2358.7 102.4 28.0\n19009c5a415d9508 906.7 2359.7 74.0 26.0\nd5b4b914e73e0d85 744.2 2440.2 152.4 28.0\nd5b4b914e73e0d90 906.7 2441.2 74.0 26.0\n6502ebd9a837d9fe 936.7 2611.3 48.0 30.0",
   "bd4ebb003ce90e79": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb7751ec7e6c1d9b4 286.0 140.0 212.0 36.0\n4812e0ec0977b36b 286.0 178.0 212.0 36.0\nb4b0ef19efdf96e5 286.0 216.0 212.0 36.0\n5fcad34abf4285dd 286.0 254.0 212.0 36.0\n3a4994ab7cc61dd8 286.0 292.0 212.0 36.0\n090bf463ecb18bf6 286.0 330.0 212.0 36.0\n222ec30c31c454ac 286.0 368.0 212.0 36.0\nae79bb6a88c76a84 286.0 406.0 212.0 36.0\nbc59d82ef5b0e8d6 286.0 444.0 212.0 36.0\n453864bff438caf1 286.0 482.0 212.0 36.0\n7b6bf38466286d6c 938.7 -405.3 48.0 30.0\n9311a8034efae6a7 938.7 -269.3 48.0 30.0\nb549e4407383e1ab 938.7 -199.3 48.0 30.0\n9b15858152aa2d3a 938.7 -121.3 48.0 30.0\ne99ee0ce34d8c030 938.7 -43.3 48.0 30.0\nb03963a561d83417 702.7 77.7 280.0 30.0\nff0403621dcbd606 702.7 173.7 280.0 30.0\n6ae02e81f80c6659 536.0 330.7 264.7 30.0\n5c5516fabeb47cee 810.7 330.7 65.0 30.0\n5c5516fabeb47cef 875.7 330.7 65.0 30.0\ndc5c13cab1b995d6 952.7 330.7 30.0 30.0\ndbe473b8fb10cb9a 536.0 368.7 414.7 30.0\ne98f0f4a0393d06a 536.0 420.7 264.7 30.0\na53127ef645a726b 810.7 420.7 65.0 30.0\na53127ef645a726a 875.7 420.7 65.0 30.0\n7487dbe41d0df321 952.7 420.7 30.0 30.0\n4a52358680cd1a77 536.0 458.7 414.7 30.0\n4610876790113062 536.0 556.7 176.0 32.0",
   "bd4fe3e8101bbb54": "focus 2d68fca2f58c1cc2 visible 1 rect 36.0 138.0 208.0 38.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb82394f6b4b194a7 300.0 156.6 258.0 34.0\n32f78dbe49dc42bf 300.0 198.6 64.5 28.0\n32f78dbe49dc42be 364.5 198.6 64.5 28.0\n32f78dbe49dc42b9 429.0 198.6 64.5 28.0\n32f78dbe49dc42b8 493.5 198.6 64.5 28.0\n060d8cb0dd21526f 304.0 234.6 132.0 18.0\n22a4d0d79991ffe1 488.7 591.2 67.3 20.0\n95095da05630509f 292.0 260.6 274.0 54.0\n4231d13dc43bc601 292.0 316.6 274.0 54.0\n37dc82916781594d 292.0 372.6 274.0 54.0\n9bcbbfe6235e28d1 292.0 428.6 274.0 54.0\n3cf98e20e802bb41 292.0 484.6 274.0 54.0\n62d81ac412bd9f63 292.0 540.6 274.0 54.0\nf77de65f8731eac7 962.7 158.6 34.0 34.0\nb8a5dc894133eadc 922.7 158.6 34.0 34.0\n692f0a501a3a9f8b 882.7 158.6 34.0 34.0\na1bd441f326e0344 842.7 158.6 34.0 34.0\nd561f0bee12b94b0 802.7 158.6 34.0 34.0\n9fa0d7820ecb963c 584.0 240.6 77.3 32.0\n9fa0d7820ecb9633 671.3 240.6 75.3 32.0\n9fa0d7820ecb9632 756.7 240.6 72.7 32.0\n9fa0d7820ecb9631 839.3 240.6 64.0 32.0\ne0c8cf84de7f46cc 846.0 450.6 158.7 76.0\ne0c8cf84de7f46cd 846.0 528.6 158.7 76.0",
-  "bd8a9a2b1ad1f1af": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\nf93c3b129ae5a73e 511.2 831.2 48.0 30.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 328.2 272.0 34.0\n4ab4049f60187925 619.2 406.2 288.0 73.1\n1751a6263d769a85 853.2 428.8 44.0 28.0\n3363a137aa590909 619.2 481.4 288.0 73.1\nb09b0ec5aa7a0990 853.2 503.9 44.0 28.0\n94f2cf1b5eccf2fc 619.2 556.5 288.0 58.0\n94d53b4354f6852a 853.2 571.5 44.0 28.0\n4d581288032f5a39 619.2 616.5 288.0 73.1\n4aca32d448c3badc 853.2 639.0 44.0 28.0\nea2b7bf07d79837a 619.2 691.6 288.0 73.1\n898a2f248070380f 853.2 714.1 44.0 28.0\nb4500fb1aabedd2e 619.2 766.7 288.0 73.1\n6b1f65a1330fa3cc 853.2 789.3 44.0 28.0\n32d3dc31f132b29f 619.2 841.8 288.0 73.1\n6d30a173b97162e1 853.2 864.4 44.0 28.0\nc28346e4271f47b4 619.2 916.9 288.0 73.1\nad29429877fb7cb0 853.2 939.5 44.0 28.0\neb0e31ec58731519 619.2 992.1 288.0 73.1\n7789b0a6ea5f9284 853.2 1014.6 44.0 28.0\nead33179df5a4f37 619.2 1067.2 288.0 73.1\n676b95f612ee9293 853.2 1089.7 44.0 28.0\n1769684fb933de55 619.2 1142.3 288.0 73.1\n69028ff403bcd6b9 853.2 1164.9 44.0 28.0\n4dc714ee1b89515b 619.2 1217.4 288.0 73.1\n6ea96e95f3087676 853.2 1240.0 44.0 28.0\nf092d19b28250185 619.2 1322.5 288.0 73.1\n0f8245717ab11c3d 853.2 1345.1 44.0 28.0\nd647cf33b8c3cb6f 619.2 1397.6 288.0 73.1\nb3faf54726ad81dd 853.2 1420.2 44.0 28.0\n267dc912655478ac 619.2 1472.8 288.0 73.1\n6134f98508e9bdee 853.2 1495.3 44.0 28.0\nda568d532dfbb22b 619.2 1547.9 288.0 73.1\nb026fc8ae44e414a 853.2 1570.4 44.0 28.0\n17e9247e9ad832c6 619.2 1623.0 288.0 73.1\n8993c60146d5088e 853.2 1645.6 44.0 28.0\n98945f7b439f9036 619.2 1698.1 288.0 73.1\n71e02f127b89fd92 853.2 1720.7 44.0 28.0\n8ce581641f063aba 619.2 1803.2 288.0 73.1\n7634b27e579c83ff 853.2 1825.8 44.0 28.0\n015359e68d11ab12 619.2 1878.4 288.0 73.1\nf2319030ebe80049 853.2 1900.9 44.0 28.0\nebc76f6ee1ff49a4 619.2 1953.5 288.0 73.1\n20c25e235663fe24 853.2 1976.0 44.0 28.0\n757a1512f2c73eff 619.2 2028.6 288.0 73.1\n6f6156a81f0b3569 853.2 2051.1 44.0 28.0\nfe3b70d06ebfa08a 619.2 2103.7 288.0 73.1\n9299fad9245d2633 853.2 2126.3 44.0 28.0\n6dc111056037a7b6 1425.2 334.2 48.0 30.0\n44ecab1b281cfe06 951.2 666.4 110.0 32.0\n44ecab1b281cfe39 1061.2 666.4 110.0 32.0\n44ecab1b281cfe38 1171.2 666.4 110.0 32.0\na48ef4150ec43e30 947.2 802.4 44.0 28.0\n4f96c8177acf2998 1203.2 804.4 124.0 26.0\n4f96c8177acf299e 1333.2 804.4 60.0 24.0\n23e3d735711943dc 947.2 870.5 44.0 28.0\n83c5ebd650f887cf 1203.2 872.5 124.0 26.0\n83c5ebd650f887c5 1333.2 872.5 60.0 24.0\n118cc4712e2a8d70 947.2 938.6 44.0 28.0\n144703507b52f608 1203.2 940.6 124.0 26.0\n144703507b52f60e 1333.2 940.6 60.0 24.0\n63b24a289819df77 1217.2 1091.8 168.0 28.0\n63b24a289819df62 1395.2 1092.8 74.0 26.0\nbc568f399d74c245 1217.2 1169.9 168.0 28.0\nbc568f399d74c250 1395.2 1170.9 74.0 26.0\ncd43f0d0283b83af 1217.2 1256.2 168.0 28.0\ncd43f0d0283b839a 1395.2 1257.2 74.0 26.0\nd189bf625444586c 1217.2 1350.5 168.0 28.0\nd189bf6254445879 1395.2 1351.5 74.0 26.0\n0232d1f7fb2dfdce 1425.2 1427.6 48.0 30.0\nf0a44e508bd7c222 945.2 1471.6 148.8 28.0\n1eb6f9d46be8f83a 1217.2 1592.7 168.0 28.0\n1eb6f9d46be8f821 1395.2 1593.7 74.0 26.0\n843780383e4520d0 1217.2 1678.9 168.0 28.0\n843780383e4520ed 1395.2 1679.9 74.0 26.0\ne88b8500919aa9c7 1217.2 1773.2 168.0 28.0\ne88b8500919aa9f2 1395.2 1774.2 74.0 26.0\n2edbbd2cfdb3384c 1217.2 1867.5 168.0 28.0\n2edbbd2cfdb33859 1395.2 1868.5 74.0 26.0\n9fd39d44e2859e3b 945.2 1934.7 148.8 28.0\n43e7633c46132dec 1425.2 2054.8 48.0 30.0\nf6e035c62cb8025c 1217.2 2125.9 168.0 28.0\nf6e035c62cb80267 1395.2 2126.9 74.0 26.0\ne5a59ff4174b508b 1217.2 2196.0 168.0 28.0\ne5a59ff4174b50b0 1395.2 2197.0 74.0 26.0\n4d93e3764a88fc0e 1425.2 2331.1 48.0 30.0",
   "bf7a69e14eda8d48": "focus 2d68fca2f58c1cc2 visible 1 rect 36.0 138.0 208.0 38.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 212.0 120.0 24.0\n1412f7ea8b3493b6 764.7 282.0 115.0 30.0\n1412f7ea8b3493b5 879.7 282.0 115.0 30.0\n2d59d7ac350c871d 294.0 322.0 710.7 66.0\na97bcf9de03fb833 294.0 388.0 710.7 66.0\n88b075b32534ff33 294.0 454.0 710.7 66.0\n05676615e7d056f3 294.0 520.0 710.7 66.0\n9e96a7a3579931cb 294.0 586.0 710.7 66.0",
   "c01d752a0a4b1beb": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb82394f6b4b194a7 413.3 194.5 258.0 34.0\n32f78dbe49dc42bf 413.3 236.5 64.5 28.0\n32f78dbe49dc42be 477.8 236.5 64.5 28.0\n32f78dbe49dc42b9 542.3 236.5 64.5 28.0\n32f78dbe49dc42b8 606.8 236.5 64.5 28.0\n060d8cb0dd21526f 417.3 272.5 125.3 18.0\n22a4d0d79991ffe1 603.6 790.5 65.6 20.0\n95095da05630509f 405.3 298.5 274.0 54.0\n4231d13dc43bc601 405.3 354.5 274.0 54.0\n3cf98e20e802bb41 405.3 410.5 274.0 54.0\n37dc82916781594d 405.3 466.5 274.0 54.0\n9bcbbfe6235e28d1 405.3 522.5 274.0 54.0\n62d81ac412bd9f63 405.3 578.5 274.0 54.0\n05cc42851e1cfbdd 405.3 634.5 274.0 54.0\nfcfcb570ff8e8027 405.3 690.5 274.0 54.0\n506e6aa39ce4bb55 405.3 746.5 274.0 54.0\nf77de65f8731eac7 1181.3 196.5 90.0 34.0\nb8a5dc894133eadc 1137.3 196.5 34.0 34.0\n692f0a501a3a9f8b 1097.3 196.5 34.0 34.0\na1bd441f326e0344 1057.3 196.5 34.0 34.0\nd561f0bee12b94b0 1017.3 196.5 34.0 34.0\n9fa0d7820ecb963c 697.3 278.5 72.4 32.0\n9fa0d7820ecb9633 779.6 278.5 71.5 32.0\n9fa0d7820ecb9632 861.1 278.5 68.7 32.0\n9fa0d7820ecb9631 939.8 278.5 62.4 32.0\nc768563e4569be42 987.3 334.5 70.5 28.0\nc768563e4569be43 1057.8 334.5 70.5 28.0\nc768563e4569be40 1128.3 334.5 70.5 28.0\nc768563e4569be41 1198.8 334.5 70.5 28.0\na8f5d202131d37f0 833.6 548.9 31.6 20.0\nc2854f0221787675 871.3 548.9 58.9 20.0\n00481a27ce1e8f56 705.3 578.9 293.5 46.0\n00481a27ce1e8f55 705.3 624.9 293.5 46.0\n00481a27ce1e8f54 705.3 670.9 293.5 46.0\n00481a27ce1e8f50 705.3 716.9 293.5 46.0\n00481a27ce1e8f5f 705.3 762.9 293.5 46.0\n00481a27ce1e8f5e 705.3 808.9 293.5 46.0\na71830e4948830c4 1032.8 548.9 90.0 28.0\na71830e4948830c5 1122.8 548.9 90.0 28.0\n3fee6e3dfc778b90 1032.8 1069.4 165.5 24.0",
   "c093f408ae2c019a": "CHECKS\t99\tScaffold (Flat)\tFast bridging without sneaking or jumping\nCHECKS\t98\tScaffold (Keep-Y)\tBridging while jumping without gaining height\nSETTINGS\t32\tEnabled\tScaffold (Keep-Y) › General\nSETTINGS\t32\tRadius\tScaffold (Keep-Y) › Sampling\nSETTINGS\t32\tEnabled\tScaffold (Flat) › General\nSETTINGS\t32\tRadius\tScaffold (Flat) › Sampling\nSETTINGS\t31\tSensitivity\tScaffold (Keep-Y) › General\nSETTINGS\t31\tAlert threshold\tScaffold (Keep-Y) › Confidence",
@@ -35268,6 +35269,7 @@
   "c9079664a1ef8188": "focus 4ab4049f60187925 visible 1 rect 619.2 406.2 288.0 73.1\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 328.2 272.0 34.0\n4ab4049f60187925 619.2 406.2 288.0 73.1\n1751a6263d769a85 853.2 428.8 44.0 28.0\n3363a137aa590909 619.2 481.4 288.0 73.1\nb09b0ec5aa7a0990 853.2 503.9 44.0 28.0\n94f2cf1b5eccf2fc 619.2 556.5 288.0 58.0\n94d53b4354f6852a 853.2 571.5 44.0 28.0\n4d581288032f5a39 619.2 616.5 288.0 73.1\n4aca32d448c3badc 853.2 639.0 44.0 28.0\nea2b7bf07d79837a 619.2 691.6 288.0 73.1\n898a2f248070380f 853.2 714.1 44.0 28.0\nf092d19b28250185 619.2 796.7 288.0 73.1\n0f8245717ab11c3d 853.2 819.3 44.0 28.0\nd647cf33b8c3cb6f 619.2 871.8 288.0 73.1\nb3faf54726ad81dd 853.2 894.4 44.0 28.0\n267dc912655478ac 619.2 946.9 288.0 73.1\n6134f98508e9bdee 853.2 969.5 44.0 28.0\n8ce581641f063aba 619.2 1052.1 288.0 73.1\n7634b27e579c83ff 853.2 1074.6 44.0 28.0\n015359e68d11ab12 619.2 1127.2 288.0 73.1\nf2319030ebe80049 853.2 1149.7 44.0 28.0\nebc76f6ee1ff49a4 619.2 1202.3 288.0 73.1\n20c25e235663fe24 853.2 1224.9 44.0 28.0\n6dc111056037a7b6 1425.2 334.2 48.0 30.0\n4f29d8bbacd986ab 951.2 558.1 110.0 32.0\n4f29d8bbacd986aa 1061.2 558.1 110.0 32.0\n4f29d8bbacd986a9 1171.2 558.1 110.0 32.0\n50d770b573073fa4 947.2 694.1 44.0 28.0\nb89ef3f6eedb0aa1 1203.2 696.1 124.0 26.0\nb89ef3f6eedb0aaf 1333.2 696.1 60.0 24.0\nfb828c4ee6e7c74e 947.2 762.2 44.0 28.0\n4639bcc814118621 1203.2 764.2 124.0 26.0\n4639bcc81411863b 1333.2 764.2 60.0 24.0\nc298e414a020b1f5 947.2 830.4 44.0 28.0\nb78e53f20f5f942c 1203.2 832.4 124.0 26.0\nb78e53f20f5f942a 1333.2 832.4 60.0 24.0\n50bfe91e21bc2e44 947.2 898.5 44.0 28.0\nb2de5297577936e9 1203.2 900.5 124.0 26.0\nb2de5297577936f7 1333.2 900.5 60.0 24.0\n6f0e7f06ab4f1fbd 1425.2 1050.6 48.0 30.0\n719cc89b5a0c4e05 1217.2 1129.8 168.0 28.0\n719cc89b5a0c4e0e 1395.2 1130.8 74.0 26.0\ncf23d15480cf5359 1217.2 1216.1 168.0 28.0\ncf23d15480cf5354 1395.2 1217.1 74.0 26.0\nd2b18e467adbe9d5 1217.2 1302.3 168.0 28.0\nd2b18e467adbe9c0 1395.2 1303.3 74.0 26.0\nb65de5fda49038a8 945.2 1361.4 148.8 28.0\nd1e04c922ccf8403 1217.2 1482.5 168.0 28.0\nd1e04c922ccf8408 1395.2 1483.5 74.0 26.0\n54abf12f352f0a1c 1217.2 1568.7 168.0 28.0\n54abf12f352f0a27 1395.2 1569.7 74.0 26.0\n2e3729a850f1925b 1217.2 1663.0 168.0 28.0\n2e3729a850f19240 1395.2 1664.0 74.0 26.0\nc6647afb1dd90cfc 1217.2 1757.3 168.0 28.0\nc6647afb1dd90c07 1395.2 1758.3 74.0 26.0\n8834a689e6519161 945.2 1824.5 148.8 28.0\nc20f3e874f6b4acc 1425.2 1944.5 48.0 30.0\n19009c5a415d95f7 1217.2 2015.6 168.0 28.0\n19009c5a415d9508 1395.2 2016.6 74.0 26.0\nd5b4b914e73e0d85 1217.2 2085.8 168.0 28.0\nd5b4b914e73e0d90 1395.2 2086.8 74.0 26.0\n6502ebd9a837d9fe 1425.2 2220.9 48.0 30.0",
   "ca6716a73528ce89": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nd828fba11943dab2 413.3 194.5 302.0 34.0\n4ec986daab69f062 413.3 236.5 75.5 28.0\n4ec986daab69f063 488.8 236.5 75.5 28.0\n4ec986daab69f060 564.3 236.5 75.5 28.0\n4ec986daab69f061 639.8 236.5 75.5 28.0\nae487afe515b5001 413.3 274.5 141.8 30.0\n087797572dc0cb85 405.3 316.5 318.0 56.0\ne7d67964acf649b5 405.3 374.5 318.0 56.0\n312eb87d5387eee2 1229.3 196.5 34.0 34.0\ne98dc0fe4eedc4b9 1189.3 196.5 34.0 34.0\ne89b3fe7a49baa06 1149.3 196.5 34.0 34.0\n25c7b520d28e4265 1109.3 196.5 34.0 34.0\n22c40175c082dd46 1137.8 234.5 125.5 32.0\nb2b45c11e87f6fa2 765.3 387.5 492.0 34.0",
   "cb2ebf030dbe9e57": "open 1 page 0 tab 0 player  records 0 record  search 0 index 0 onboarding 1 step 2 scope 0 sort 0 check 0 section 0 history 0 focus 0000000000000000 popup 0000000000000000 alerts 52",
+  "cb5798a9ef29c89f": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\nf93c3b129ae5a73e 184.0 495.7 48.0 30.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb83f3f556e8419c4 300.0 154.0 272.0 34.0\n4ab4049f60187925 292.0 232.0 288.0 73.0\n1751a6263d769a85 526.0 254.5 44.0 28.0\n3363a137aa590909 292.0 307.0 288.0 73.0\nb09b0ec5aa7a0990 526.0 329.5 44.0 28.0\n94f2cf1b5eccf2fc 292.0 382.0 288.0 58.0\n94d53b4354f6852a 526.0 397.0 44.0 28.0\n4d581288032f5a39 292.0 442.0 288.0 73.0\n4aca32d448c3badc 526.0 464.5 44.0 28.0\nea2b7bf07d79837a 292.0 517.0 288.0 73.0\n898a2f248070380f 526.0 539.5 44.0 28.0\nb4500fb1aabedd2e 292.0 592.0 288.0 73.0\n6b1f65a1330fa3cc 526.0 614.5 44.0 28.0\n32d3dc31f132b29f 292.0 667.0 288.0 73.0\n6d30a173b97162e1 526.0 689.5 44.0 28.0\nc28346e4271f47b4 292.0 742.0 288.0 73.0\nad29429877fb7cb0 526.0 764.5 44.0 28.0\neb0e31ec58731519 292.0 817.0 288.0 73.0\n7789b0a6ea5f9284 526.0 839.5 44.0 28.0\nead33179df5a4f37 292.0 892.0 288.0 73.0\n676b95f612ee9293 526.0 914.5 44.0 28.0\n1769684fb933de55 292.0 967.0 288.0 73.0\n69028ff403bcd6b9 526.0 989.5 44.0 28.0\n4dc714ee1b89515b 292.0 1042.0 288.0 73.0\n6ea96e95f3087676 526.0 1064.5 44.0 28.0\n60e2503dc1b8e700 292.0 1117.0 288.0 73.0\n8fe64d049c4a92d7 526.0 1139.5 44.0 28.0\nff45b40a3cad02ac 292.0 1192.0 288.0 73.0\n50305d41051b656e 526.0 1214.5 44.0 28.0\neff2d16c10b8497c 292.0 1267.0 288.0 73.0\n391a5874a132a40a 526.0 1289.5 44.0 28.0\nf092d19b28250185 292.0 1372.0 288.0 73.0\n0f8245717ab11c3d 526.0 1394.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 1447.0 288.0 73.0\nb3faf54726ad81dd 526.0 1469.5 44.0 28.0\n267dc912655478ac 292.0 1522.0 288.0 73.0\n6134f98508e9bdee 526.0 1544.5 44.0 28.0\nda568d532dfbb22b 292.0 1597.0 288.0 73.0\nb026fc8ae44e414a 526.0 1619.5 44.0 28.0\n17e9247e9ad832c6 292.0 1672.0 288.0 73.0\n8993c60146d5088e 526.0 1694.5 44.0 28.0\n98945f7b439f9036 292.0 1747.0 288.0 73.0\n71e02f127b89fd92 526.0 1769.5 44.0 28.0\n8ce581641f063aba 292.0 1852.0 288.0 73.0\n7634b27e579c83ff 526.0 1874.5 44.0 28.0\n015359e68d11ab12 292.0 1927.0 288.0 73.0\nf2319030ebe80049 526.0 1949.5 44.0 28.0\nebc76f6ee1ff49a4 292.0 2002.0 288.0 73.0\n20c25e235663fe24 526.0 2024.5 44.0 28.0\n757a1512f2c73eff 292.0 2077.0 288.0 73.0\n6f6156a81f0b3569 526.0 2099.5 44.0 28.0\nfe3b70d06ebfa08a 292.0 2152.0 288.0 73.0\n9299fad9245d2633 526.0 2174.5 44.0 28.0\n6dc111056037a7b6 936.7 160.0 48.0 30.0\n44ecab1b281cfe06 624.0 526.0 93.6 32.0\n44ecab1b281cfe39 717.6 526.0 93.6 32.0\n44ecab1b281cfe38 811.1 526.0 93.6 32.0\na48ef4150ec43e30 620.0 678.0 44.0 28.0\n4f96c8177acf299e 844.7 680.0 60.0 24.0\n23e3d735711943dc 620.0 762.0 44.0 28.0\n83c5ebd650f887c5 844.7 764.0 60.0 24.0\n118cc4712e2a8d70 620.0 830.0 44.0 28.0\n144703507b52f60e 844.7 832.0 60.0 24.0\n63b24a289819df77 778.7 984.0 118.0 28.0\n63b24a289819df62 906.7 985.0 74.0 26.0\nbc568f399d74c245 798.7 1096.0 98.0 28.0\nbc568f399d74c250 906.7 1097.0 74.0 26.0\ncd43f0d0283b83af 780.7 1178.0 116.0 28.0\ncd43f0d0283b839a 906.7 1179.0 74.0 26.0\nd189bf625444586c 798.7 1290.0 98.0 28.0\nd189bf6254445879 906.7 1291.0 74.0 26.0\n0232d1f7fb2dfdce 936.7 1402.0 48.0 30.0\nf0a44e508bd7c222 618.0 1454.0 152.0 28.0\n1eb6f9d46be8f83a 796.7 1560.0 100.0 28.0\n1eb6f9d46be8f821 906.7 1561.0 74.0 26.0\n843780383e4520d0 798.7 1672.0 98.0 28.0\n843780383e4520ed 906.7 1673.0 74.0 26.0\ne88b8500919aa9c7 798.7 1802.0 98.0 28.0\ne88b8500919aa9f2 906.7 1803.0 74.0 26.0\n2edbbd2cfdb3384c 798.7 1916.0 98.0 28.0\n2edbbd2cfdb33859 906.7 1917.0 74.0 26.0\n9fd39d44e2859e3b 618.0 2010.0 152.0 28.0\n43e7633c46132dec 936.7 2138.0 48.0 30.0\nf6e035c62cb8025c 794.0 2202.0 102.7 28.0\nf6e035c62cb80267 906.7 2203.0 74.0 26.0\ne5a59ff4174b508b 744.7 2282.0 152.0 28.0\ne5a59ff4174b50b0 906.7 2283.0 74.0 26.0\n4d93e3764a88fc0e 936.7 2450.0 48.0 30.0",
   "cb7e07d92d7b0490": "focus ff2d7d32ab7be9a6 visible 1 rect 1137.2 217.2 330.0 34.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd828fba11943dab2 627.2 328.2 302.0 34.0\n4ec986daab69f062 627.2 370.2 75.5 28.0\n4ec986daab69f063 702.7 370.2 75.5 28.0\n4ec986daab69f060 778.2 370.2 75.5 28.0\n4ec986daab69f061 853.7 370.2 75.5 28.0\nae487afe515b5001 627.2 408.2 152.4 30.0\ndbfb0975704f9f63 619.2 450.2 318.0 56.0\nbe122fe8eb9b2c47 619.2 508.2 318.0 56.0\n105165faadb28b58 1443.2 330.2 34.0 34.0\n139688a9b1c39fd3 1403.2 330.2 34.0 34.0\n8748e18332c83760 1363.2 330.2 34.0 34.0\n991265286c3e0ffb 1323.2 330.2 34.0 34.0\n85adb513ef029b38 1350.7 368.2 126.5 32.0\n9dd98d48f7eb2a3b 979.2 520.2 58.5 24.0\na174903b55fcebc9 1043.6 520.2 52.6 24.0\n3079a762540139f0 1102.2 520.2 78.5 24.0\n6993fe41227a2bf3 1186.7 520.2 60.8 24.0\n7423f7bc31e13e9a 1253.5 520.2 71.4 24.0\n0d6484017d75aff1 1330.9 520.2 54.9 24.0\n57a6ec47682153a1 1391.9 520.2 50.2 24.0\na4a231c882d4c5fa 979.2 550.2 59.6 24.0\n212ab2729bf7262a 1044.8 550.2 110.2 24.0\nd45eb11e03ee3bf2 1161.1 550.2 90.2 24.0\n37dfb17e4a592f6a 1257.3 550.2 72.6 24.0\n8bfc94e502b2469c 1335.9 550.2 49.1 24.0\nbc2fbf792c507c38 979.2 586.2 492.0 34.0\n7234f501973b9c32 971.2 758.2 508.0 36.0",
   "cb9b60fde47506bc": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb7751ec7e6c1d9b4 286.0 128.0 212.0 36.0\n4812e0ec0977b36b 286.0 166.0 212.0 36.0\nb4b0ef19efdf96e5 286.0 204.0 212.0 36.0\n5fcad34abf4285dd 286.0 242.0 212.0 36.0\n3a4994ab7cc61dd8 286.0 280.0 212.0 36.0\n090bf463ecb18bf6 286.0 318.0 212.0 36.0\n222ec30c31c454ac 286.0 356.0 212.0 36.0\nae79bb6a88c76a84 286.0 394.0 212.0 36.0\nbc59d82ef5b0e8d6 286.0 432.0 212.0 36.0\n453864bff438caf1 286.0 470.0 212.0 36.0\n7b6bf38466286d6c 938.7 248.0 48.0 30.0\n9311a8034efae6a7 938.7 384.0 48.0 30.0\nb549e4407383e1ab 938.7 454.0 48.0 30.0\n9b15858152aa2d3a 938.7 532.0 48.0 30.0\ne99ee0ce34d8c030 938.7 610.0 48.0 30.0\nb03963a561d83417 702.7 731.0 280.0 30.0\nff0403621dcbd606 702.7 827.0 280.0 30.0\n4610876790113062 536.0 1010.0 176.0 32.0",
   "cc04020a323c7592": "focus e7d67964acf649b5 visible 1 rect 292.0 334.1 318.0 56.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 200.0 120.0 24.0\n1412f7ea8b3493b6 764.7 270.0 115.0 30.0\n1412f7ea8b3493b5 879.7 270.0 115.0 30.0\n2d59d7ac350c871d 292.5 310.0 710.7 66.0\na97bcf9de03fb833 292.5 376.0 710.7 66.0\n05676615e7d056f3 292.5 442.0 710.7 66.0\n9e96a7a3579931cb 292.5 508.0 710.7 66.0\n88b075b32534ff33 292.5 574.0 710.7 66.0",
@@ -35294,6 +35296,7 @@
   "da0af71d3c0f7242": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nd2332c02d75ec483 477.3 252.5 120.0 24.0\n1412f7ea8b3493b6 1039.3 322.5 115.0 30.0\n1412f7ea8b3493b5 1154.3 322.5 115.0 30.0\n2d59d7ac350c871d 407.3 362.5 872.0 66.0\na97bcf9de03fb833 407.3 428.5 872.0 66.0\n88b075b32534ff33 407.3 494.5 872.0 66.0\n05676615e7d056f3 407.3 560.5 872.0 66.0\n9e96a7a3579931cb 407.3 626.5 872.0 66.0",
   "da39a3ee5e6b4b0d": "",
   "da5616d2e49a154b": "focus d03d05af8b5dab8c visible 1 rect 613.2 219.2 30.0 30.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb82394f6b4b194a7 627.2 328.2 258.0 34.0\n32f78dbe49dc42bf 627.2 370.2 64.5 28.0\n32f78dbe49dc42be 691.7 370.2 64.5 28.0\n32f78dbe49dc42b9 756.2 370.2 64.5 28.0\n32f78dbe49dc42b8 820.7 370.2 64.5 28.0\n060d8cb0dd21526f 631.2 406.2 119.2 18.0\n22a4d0d79991ffe1 822.4 924.2 60.8 20.0\n95095da05630509f 619.2 432.2 274.0 54.0\n4231d13dc43bc601 619.2 488.2 274.0 54.0\n37dc82916781594d 619.2 544.2 274.0 54.0\n3cf98e20e802bb41 619.2 600.2 274.0 54.0\n9bcbbfe6235e28d1 619.2 656.2 274.0 54.0\n62d81ac412bd9f63 619.2 712.2 274.0 54.0\n05cc42851e1cfbdd 619.2 768.2 274.0 54.0\nfcfcb570ff8e8027 619.2 824.2 274.0 54.0\n506e6aa39ce4bb55 619.2 880.2 274.0 54.0\nf77de65f8731eac7 1394.0 330.2 91.2 34.0\nb8a5dc894133eadc 1350.0 330.2 34.0 34.0\n692f0a501a3a9f8b 1310.0 330.2 34.0 34.0\na1bd441f326e0344 1270.0 330.2 34.0 34.0\nd561f0bee12b94b0 1230.0 330.2 34.0 34.0\n9fa0d7820ecb963c 911.2 412.2 74.8 32.0\n9fa0d7820ecb9633 996.0 412.2 72.5 32.0\n9fa0d7820ecb9632 1078.5 412.2 70.1 32.0\n9fa0d7820ecb9631 1158.6 412.2 63.1 32.0\ne0c8cf84de7f46cc 1267.2 622.2 226.0 76.2\ne0c8cf84de7f46cd 1267.2 700.5 226.0 61.1\ne0c8cf84de7f46f2 1267.2 763.6 226.0 61.1",
+  "da6f41e8b60026b0": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 149.3 178.5 208.0 38.0\nc03c789949cadf61 149.3 248.5 208.0 38.0\n69376bb14bfba6b5 149.3 288.5 208.0 38.0\nff0a08ffd3a26d24 149.3 358.5 208.0 38.0\n56d9f2666ae45faf 149.3 398.5 208.0 38.0\n822c96b70bd9fc10 149.3 438.5 208.0 38.0\nf93c3b129ae5a73e 297.3 697.5 48.0 30.0\n2599dc871b050500 151.3 744.5 204.0 84.0\nd03d05af8b5dab8c 399.3 85.5 30.0 30.0\nff2d7d32ab7be9a6 923.3 83.5 330.0 34.0\ndf5b6da3dac64d99 1267.3 84.5 32.0 32.0\nb83f3f556e8419c4 413.3 194.5 272.0 34.0\n4ab4049f60187925 405.3 272.5 288.0 73.5\n1751a6263d769a85 639.3 295.3 44.0 28.0\n3363a137aa590909 405.3 348.1 288.0 73.5\nb09b0ec5aa7a0990 639.3 370.9 44.0 28.0\n94f2cf1b5eccf2fc 405.3 423.6 288.0 58.0\n94d53b4354f6852a 639.3 438.6 44.0 28.0\n4d581288032f5a39 405.3 483.6 288.0 73.5\n4aca32d448c3badc 639.3 506.4 44.0 28.0\nea2b7bf07d79837a 405.3 559.2 288.0 73.5\n898a2f248070380f 639.3 582.0 44.0 28.0\nb4500fb1aabedd2e 405.3 634.7 288.0 73.5\n6b1f65a1330fa3cc 639.3 657.5 44.0 28.0\n32d3dc31f132b29f 405.3 710.3 288.0 73.5\n6d30a173b97162e1 639.3 733.0 44.0 28.0\nc28346e4271f47b4 405.3 785.8 288.0 73.5\nad29429877fb7cb0 639.3 808.6 44.0 28.0\neb0e31ec58731519 405.3 861.4 288.0 73.5\n7789b0a6ea5f9284 639.3 884.1 44.0 28.0\nead33179df5a4f37 405.3 936.9 288.0 73.5\n676b95f612ee9293 639.3 959.7 44.0 28.0\n1769684fb933de55 405.3 1012.5 288.0 73.5\n69028ff403bcd6b9 639.3 1035.2 44.0 28.0\n4dc714ee1b89515b 405.3 1088.0 288.0 73.5\n6ea96e95f3087676 639.3 1110.8 44.0 28.0\n60e2503dc1b8e700 405.3 1163.5 288.0 73.5\n8fe64d049c4a92d7 639.3 1186.3 44.0 28.0\nff45b40a3cad02ac 405.3 1239.1 288.0 73.5\n50305d41051b656e 639.3 1261.9 44.0 28.0\neff2d16c10b8497c 405.3 1314.6 288.0 73.5\n391a5874a132a40a 639.3 1337.4 44.0 28.0\nf092d19b28250185 405.3 1420.2 288.0 73.5\n0f8245717ab11c3d 639.3 1443.0 44.0 28.0\nd647cf33b8c3cb6f 405.3 1495.7 288.0 73.5\nb3faf54726ad81dd 639.3 1518.5 44.0 28.0\n267dc912655478ac 405.3 1571.3 288.0 73.5\n6134f98508e9bdee 639.3 1594.0 44.0 28.0\nda568d532dfbb22b 405.3 1646.8 288.0 73.5\nb026fc8ae44e414a 639.3 1669.6 44.0 28.0\n17e9247e9ad832c6 405.3 1722.4 288.0 73.5\n8993c60146d5088e 639.3 1745.1 44.0 28.0\n98945f7b439f9036 405.3 1797.9 288.0 73.5\n71e02f127b89fd92 639.3 1820.7 44.0 28.0\n8ce581641f063aba 405.3 1903.5 288.0 73.5\n7634b27e579c83ff 639.3 1926.2 44.0 28.0\n015359e68d11ab12 405.3 1979.0 288.0 73.5\nf2319030ebe80049 639.3 2001.8 44.0 28.0\nebc76f6ee1ff49a4 405.3 2054.5 288.0 73.5\n20c25e235663fe24 639.3 2077.3 44.0 28.0\n757a1512f2c73eff 405.3 2130.1 288.0 73.5\n6f6156a81f0b3569 639.3 2152.9 44.0 28.0\nfe3b70d06ebfa08a 405.3 2205.6 288.0 73.5\n9299fad9245d2633 639.3 2228.4 44.0 28.0\n6dc111056037a7b6 1211.3 200.5 48.0 30.0\n44ecab1b281cfe06 737.3 546.0 110.0 32.0\n44ecab1b281cfe39 847.3 546.0 110.0 32.0\n44ecab1b281cfe38 957.3 546.0 110.0 32.0\na48ef4150ec43e30 733.3 682.0 44.0 28.0\n4f96c8177acf2998 989.3 684.0 124.0 26.0\n4f96c8177acf299e 1119.3 684.0 60.0 24.0\n23e3d735711943dc 733.3 750.5 44.0 28.0\n83c5ebd650f887cf 989.3 752.5 124.0 26.0\n83c5ebd650f887c5 1119.3 752.5 60.0 24.0\n118cc4712e2a8d70 733.3 819.1 44.0 28.0\n144703507b52f608 989.3 821.1 124.0 26.0\n144703507b52f60e 1119.3 821.1 60.0 24.0\n63b24a289819df77 1003.3 972.9 168.0 28.0\n63b24a289819df62 1181.3 973.9 74.0 26.0\nbc568f399d74c245 1003.3 1051.7 168.0 28.0\nbc568f399d74c250 1181.3 1052.7 74.0 26.0\ncd43f0d0283b83af 1003.3 1138.8 168.0 28.0\ncd43f0d0283b839a 1181.3 1139.8 74.0 26.0\nd189bf625444586c 1003.3 1234.2 168.0 28.0\nd189bf6254445879 1181.3 1235.2 74.0 26.0\n0232d1f7fb2dfdce 1211.3 1312.0 48.0 30.0\nf0a44e508bd7c222 731.3 1356.0 147.3 28.0\n1eb6f9d46be8f83a 1003.3 1477.3 168.0 28.0\n1eb6f9d46be8f821 1181.3 1478.3 74.0 26.0\n843780383e4520d0 1003.3 1564.4 168.0 28.0\n843780383e4520ed 1181.3 1565.4 74.0 26.0\ne88b8500919aa9c7 1003.3 1659.7 168.0 28.0\ne88b8500919aa9f2 1181.3 1660.7 74.0 26.0\n2edbbd2cfdb3384c 1003.3 1755.1 168.0 28.0\n2edbbd2cfdb33859 1181.3 1756.1 74.0 26.0\n9fd39d44e2859e3b 731.3 1822.9 147.3 28.0\n43e7633c46132dec 1211.3 1943.2 48.0 30.0\nf6e035c62cb8025c 1003.3 2014.7 168.0 28.0\nf6e035c62cb80267 1181.3 2015.7 74.0 26.0\ne5a59ff4174b508b 1003.3 2085.3 168.0 28.0\ne5a59ff4174b50b0 1181.3 2086.3 74.0 26.0\n4d93e3764a88fc0e 1211.3 2220.8 48.0 30.0",
   "daac499db2036f2e": "open 1 page 0 tab 0 player  records 0 record  search 0 index 0 onboarding 1 step 3 scope 0 sort 0 check 0 section 0 history 0 focus 0000000000000000 popup 0000000000000000 alerts 0",
   "db119bb26acbd5df": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n79bcc9cbf0a5b150 237.3 492.9 108.7 34.0\nbeb98756115ff2f4 682.0 492.9 59.3 34.0\n7097f03718a56932 749.3 492.9 80.0 34.0",
   "db2f2e92f428d21d": "focus 56d9f2666ae45faf visible 1 rect 363.2 532.2 208.0 38.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb7751ec7e6c1d9b4 613.2 314.2 212.0 36.0\n4812e0ec0977b36b 613.2 352.2 212.0 36.0\nb4b0ef19efdf96e5 613.2 390.2 212.0 36.0\n5fcad34abf4285dd 613.2 428.2 212.0 36.0\n3a4994ab7cc61dd8 613.2 466.2 212.0 36.0\n090bf463ecb18bf6 613.2 504.2 212.0 36.0\n222ec30c31c454ac 613.2 542.2 212.0 36.0\nae79bb6a88c76a84 613.2 580.2 212.0 36.0\nbc59d82ef5b0e8d6 613.2 618.2 212.0 36.0\n453864bff438caf1 613.2 656.2 212.0 36.0\nf79fe1f272c0954d 859.2 412.2 113.6 136.0\n8cd9c2a49314b3f0 984.8 412.2 113.6 136.0\necb5d62314abbcac 1110.4 412.2 113.6 136.0\n7cbb08a3fb8852a6 1236.0 412.2 113.6 136.0\n518add23d74eadc5 1361.6 412.2 113.6 136.0\n730bcd0814bb2e27 859.2 560.2 113.6 136.0\n9e83ce8a845e1f0c 984.8 560.2 113.6 136.0\n575fa71cc917818d 1110.4 560.2 113.6 136.0\n7e01c9bde48e8555 1236.0 560.2 113.6 136.0\nae0579b29881a1ab 1361.6 560.2 113.6 136.0\ne7ff2cd5ce938096 1001.2 712.2 30.0 30.0\n6a0fdf28f16276f2 1043.2 712.2 30.0 30.0\nd86dff1785bea80f 1085.2 712.2 30.0 30.0\n323735470d2cb89d 1127.2 712.2 30.0 30.0\n537a36de3e307706 1169.2 712.2 30.0 30.0\n0f8d0935cc5d67e6 1211.2 712.2 30.0 30.0\n3330e756356181fa 1253.2 712.2 30.0 30.0\n7418b9397ef60b7c 1219.2 853.3 168.0 28.0\n7418b9397ef60b69 1397.2 854.3 74.0 26.0\n7418b9397ef60b71 1185.2 853.3 28.0 28.0\n5428c385619e31ab 1219.2 923.4 168.0 28.0\n5428c385619e31d6 1397.2 924.4 74.0 26.0",
@@ -35302,7 +35305,6 @@
   "dc9b8fbb6f2733e7": "focus 32f78dbe49dc42be visible 1 rect 364.5 196.0 64.5 28.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb82394f6b4b194a7 300.0 154.0 258.0 34.0\n32f78dbe49dc42bf 300.0 196.0 64.5 28.0\n32f78dbe49dc42be 364.5 196.0 64.5 28.0\n32f78dbe49dc42b9 429.0 196.0 64.5 28.0\n32f78dbe49dc42b8 493.5 196.0 64.5 28.0\n060d8cb0dd21526f 304.0 232.0 132.0 18.0\n22a4d0d79991ffe1 488.7 588.7 67.3 20.0\n95095da05630509f 292.0 258.0 274.0 54.0\n4231d13dc43bc601 292.0 314.0 274.0 54.0\n37dc82916781594d 292.0 370.0 274.0 54.0\n3cf98e20e802bb41 292.0 426.0 274.0 54.0\n9bcbbfe6235e28d1 292.0 482.0 274.0 54.0\n62d81ac412bd9f63 292.0 538.0 274.0 54.0\nf77de65f8731eac7 962.7 156.0 34.0 34.0\nb8a5dc894133eadc 922.7 156.0 34.0 34.0\n692f0a501a3a9f8b 882.7 156.0 34.0 34.0\na1bd441f326e0344 842.7 156.0 34.0 34.0\nd561f0bee12b94b0 802.7 156.0 34.0 34.0\n9fa0d7820ecb963c 584.0 238.0 77.3 32.0\n9fa0d7820ecb9633 671.3 238.0 75.3 32.0\n9fa0d7820ecb9632 756.7 238.0 72.7 32.0\n9fa0d7820ecb9631 839.3 238.0 64.0 32.0\ne0c8cf84de7f46cc 846.0 448.0 158.7 76.0\ne0c8cf84de7f46cd 846.0 526.0 158.7 76.0",
   "dcc0e91701c76abd": "open 1 page 5 tab 0 player  records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 5 history 1 focus 0000000000000000 popup 0000000000000000 alerts 52",
   "dccf746a477d84e1": "open 1 page 0 tab 0 player  records 0 record  search 0 index 0 onboarding 1 step 4 scope 0 sort 0 check 0 section 0 history 0 focus 0000000000000000 popup 0000000000000000 alerts 0",
-  "dd76951a0980c2f5": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\nf93c3b129ae5a73e 184.0 495.7 48.0 30.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb83f3f556e8419c4 300.0 154.0 272.0 34.0\n4ab4049f60187925 292.0 232.0 288.0 73.0\n1751a6263d769a85 526.0 254.5 44.0 28.0\n3363a137aa590909 292.0 307.0 288.0 73.0\nb09b0ec5aa7a0990 526.0 329.5 44.0 28.0\n94f2cf1b5eccf2fc 292.0 382.0 288.0 58.0\n94d53b4354f6852a 526.0 397.0 44.0 28.0\n4d581288032f5a39 292.0 442.0 288.0 73.0\n4aca32d448c3badc 526.0 464.5 44.0 28.0\nea2b7bf07d79837a 292.0 517.0 288.0 73.0\n898a2f248070380f 526.0 539.5 44.0 28.0\nb4500fb1aabedd2e 292.0 592.0 288.0 73.0\n6b1f65a1330fa3cc 526.0 614.5 44.0 28.0\n32d3dc31f132b29f 292.0 667.0 288.0 73.0\n6d30a173b97162e1 526.0 689.5 44.0 28.0\nc28346e4271f47b4 292.0 742.0 288.0 73.0\nad29429877fb7cb0 526.0 764.5 44.0 28.0\neb0e31ec58731519 292.0 817.0 288.0 73.0\n7789b0a6ea5f9284 526.0 839.5 44.0 28.0\nead33179df5a4f37 292.0 892.0 288.0 73.0\n676b95f612ee9293 526.0 914.5 44.0 28.0\n1769684fb933de55 292.0 967.0 288.0 73.0\n69028ff403bcd6b9 526.0 989.5 44.0 28.0\n4dc714ee1b89515b 292.0 1042.0 288.0 73.0\n6ea96e95f3087676 526.0 1064.5 44.0 28.0\nf092d19b28250185 292.0 1147.0 288.0 73.0\n0f8245717ab11c3d 526.0 1169.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 1222.0 288.0 73.0\nb3faf54726ad81dd 526.0 1244.5 44.0 28.0\n267dc912655478ac 292.0 1297.0 288.0 73.0\n6134f98508e9bdee 526.0 1319.5 44.0 28.0\nda568d532dfbb22b 292.0 1372.0 288.0 73.0\nb026fc8ae44e414a 526.0 1394.5 44.0 28.0\n17e9247e9ad832c6 292.0 1447.0 288.0 73.0\n8993c60146d5088e 526.0 1469.5 44.0 28.0\n98945f7b439f9036 292.0 1522.0 288.0 73.0\n71e02f127b89fd92 526.0 1544.5 44.0 28.0\n8ce581641f063aba 292.0 1627.0 288.0 73.0\n7634b27e579c83ff 526.0 1649.5 44.0 28.0\n015359e68d11ab12 292.0 1702.0 288.0 73.0\nf2319030ebe80049 526.0 1724.5 44.0 28.0\nebc76f6ee1ff49a4 292.0 1777.0 288.0 73.0\n20c25e235663fe24 526.0 1799.5 44.0 28.0\n757a1512f2c73eff 292.0 1852.0 288.0 73.0\n6f6156a81f0b3569 526.0 1874.5 44.0 28.0\nfe3b70d06ebfa08a 292.0 1927.0 288.0 73.0\n9299fad9245d2633 526.0 1949.5 44.0 28.0\n6dc111056037a7b6 936.7 160.0 48.0 30.0\n44ecab1b281cfe06 624.0 526.0 93.6 32.0\n44ecab1b281cfe39 717.6 526.0 93.6 32.0\n44ecab1b281cfe38 811.1 526.0 93.6 32.0\na48ef4150ec43e30 620.0 678.0 44.0 28.0\n4f96c8177acf299e 844.7 680.0 60.0 24.0\n23e3d735711943dc 620.0 762.0 44.0 28.0\n83c5ebd650f887c5 844.7 764.0 60.0 24.0\n118cc4712e2a8d70 620.0 830.0 44.0 28.0\n144703507b52f60e 844.7 832.0 60.0 24.0\n63b24a289819df77 778.7 984.0 118.0 28.0\n63b24a289819df62 906.7 985.0 74.0 26.0\nbc568f399d74c245 798.7 1096.0 98.0 28.0\nbc568f399d74c250 906.7 1097.0 74.0 26.0\ncd43f0d0283b83af 780.7 1178.0 116.0 28.0\ncd43f0d0283b839a 906.7 1179.0 74.0 26.0\nd189bf625444586c 798.7 1290.0 98.0 28.0\nd189bf6254445879 906.7 1291.0 74.0 26.0\n0232d1f7fb2dfdce 936.7 1402.0 48.0 30.0\nf0a44e508bd7c222 618.0 1454.0 152.0 28.0\n1eb6f9d46be8f83a 796.7 1560.0 100.0 28.0\n1eb6f9d46be8f821 906.7 1561.0 74.0 26.0\n843780383e4520d0 798.7 1672.0 98.0 28.0\n843780383e4520ed 906.7 1673.0 74.0 26.0\ne88b8500919aa9c7 798.7 1802.0 98.0 28.0\ne88b8500919aa9f2 906.7 1803.0 74.0 26.0\n2edbbd2cfdb3384c 798.7 1916.0 98.0 28.0\n2edbbd2cfdb33859 906.7 1917.0 74.0 26.0\n9fd39d44e2859e3b 618.0 2010.0 152.0 28.0\n43e7633c46132dec 936.7 2138.0 48.0 30.0\nf6e035c62cb8025c 794.0 2202.0 102.7 28.0\nf6e035c62cb80267 906.7 2203.0 74.0 26.0\ne5a59ff4174b508b 744.7 2282.0 152.0 28.0\ne5a59ff4174b50b0 906.7 2283.0 74.0 26.0\n4d93e3764a88fc0e 936.7 2450.0 48.0 30.0",
   "de2945bb2f0505e1": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\nf93c3b129ae5a73e 511.2 831.2 48.0 30.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 328.2 272.0 34.0\n4ab4049f60187925 619.2 406.2 288.0 73.1\n1751a6263d769a85 853.2 428.8 44.0 28.0\n3363a137aa590909 619.2 481.4 288.0 73.1\nb09b0ec5aa7a0990 853.2 503.9 44.0 28.0\n94f2cf1b5eccf2fc 619.2 556.5 288.0 58.0\n94d53b4354f6852a 853.2 571.5 44.0 28.0\n4d581288032f5a39 619.2 616.5 288.0 73.1\n4aca32d448c3badc 853.2 639.0 44.0 28.0\nea2b7bf07d79837a 619.2 691.6 288.0 73.1\n898a2f248070380f 853.2 714.1 44.0 28.0\neb0e31ec58731519 619.2 766.7 288.0 73.1\n7789b0a6ea5f9284 853.2 789.3 44.0 28.0\n77916aed350b0a5d 619.2 841.8 288.0 73.1\nd7e7e52f3a44dfb3 853.2 864.4 44.0 28.0\nf092d19b28250185 619.2 946.9 288.0 73.1\n0f8245717ab11c3d 853.2 969.5 44.0 28.0\nd647cf33b8c3cb6f 619.2 1022.1 288.0 73.1\nb3faf54726ad81dd 853.2 1044.6 44.0 28.0\n267dc912655478ac 619.2 1097.2 288.0 73.1\n6134f98508e9bdee 853.2 1119.7 44.0 28.0\n8ce581641f063aba 619.2 1202.3 288.0 73.1\n7634b27e579c83ff 853.2 1224.9 44.0 28.0\n015359e68d11ab12 619.2 1277.4 288.0 73.1\nf2319030ebe80049 853.2 1300.0 44.0 28.0\nebc76f6ee1ff49a4 619.2 1352.5 288.0 73.1\n20c25e235663fe24 853.2 1375.1 44.0 28.0\n757a1512f2c73eff 619.2 1427.6 288.0 73.1\n6f6156a81f0b3569 853.2 1450.2 44.0 28.0\nfe3b70d06ebfa08a 619.2 1502.8 288.0 73.1\n9299fad9245d2633 853.2 1525.3 44.0 28.0\n6dc111056037a7b6 1425.2 334.2 48.0 30.0\n4f29d8bbacd986ab 951.2 558.1 110.0 32.0\n4f29d8bbacd986aa 1061.2 558.1 110.0 32.0\n4f29d8bbacd986a9 1171.2 558.1 110.0 32.0\n50d770b573073fa4 947.2 694.1 44.0 28.0\nb89ef3f6eedb0aa1 1203.2 696.1 124.0 26.0\nb89ef3f6eedb0aaf 1333.2 696.1 60.0 24.0\nfb828c4ee6e7c74e 947.2 762.2 44.0 28.0\n4639bcc814118621 1203.2 764.2 124.0 26.0\n4639bcc81411863b 1333.2 764.2 60.0 24.0\nc298e414a020b1f5 947.2 830.4 44.0 28.0\nb78e53f20f5f942c 1203.2 832.4 124.0 26.0\nb78e53f20f5f942a 1333.2 832.4 60.0 24.0\n50bfe91e21bc2e44 947.2 898.5 44.0 28.0\nb2de5297577936e9 1203.2 900.5 124.0 26.0\nb2de5297577936f7 1333.2 900.5 60.0 24.0\n6f0e7f06ab4f1fbd 1425.2 1050.6 48.0 30.0\n719cc89b5a0c4e05 1217.2 1129.8 168.0 28.0\n719cc89b5a0c4e0e 1395.2 1130.8 74.0 26.0\ncf23d15480cf5359 1217.2 1216.1 168.0 28.0\ncf23d15480cf5354 1395.2 1217.1 74.0 26.0\nd2b18e467adbe9d5 1217.2 1302.3 168.0 28.0\nd2b18e467adbe9c0 1395.2 1303.3 74.0 26.0\nb65de5fda49038a8 945.2 1361.4 148.8 28.0\nd1e04c922ccf8403 1217.2 1482.5 168.0 28.0\nd1e04c922ccf8408 1395.2 1483.5 74.0 26.0\n54abf12f352f0a1c 1217.2 1568.7 168.0 28.0\n54abf12f352f0a27 1395.2 1569.7 74.0 26.0\n2e3729a850f1925b 1217.2 1663.0 168.0 28.0\n2e3729a850f19240 1395.2 1664.0 74.0 26.0\nc6647afb1dd90cfc 1217.2 1757.3 168.0 28.0\nc6647afb1dd90c07 1395.2 1758.3 74.0 26.0\n8834a689e6519161 945.2 1824.5 148.8 28.0\nc20f3e874f6b4acc 1425.2 1944.5 48.0 30.0\n19009c5a415d95f7 1217.2 2015.6 168.0 28.0\n19009c5a415d9508 1395.2 2016.6 74.0 26.0\nd5b4b914e73e0d85 1217.2 2085.8 168.0 28.0\nd5b4b914e73e0d90 1395.2 2086.8 74.0 26.0\n6502ebd9a837d9fe 1425.2 2220.9 48.0 30.0",
   "dec2810ef865133f": "open 1 page 2 tab 0 player  records 3 record Kestrel-20231114-161320 search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 0000000000000000 popup 0000000000000000 alerts 52",
   "dec668c917532f6e": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 363.2 326.2 208.0 38.0\nc03c789949cadf61 363.2 396.2 208.0 38.0\n69376bb14bfba6b5 363.2 436.2 208.0 38.0\nff0a08ffd3a26d24 363.2 506.2 208.0 38.0\n56d9f2666ae45faf 363.2 546.2 208.0 38.0\n822c96b70bd9fc10 363.2 586.2 208.0 38.0\n2599dc871b050500 365.2 892.2 204.0 84.0\nff2d7d32ab7be9a6 1137.2 231.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 232.2 32.0 32.0\nd2332c02d75ec483 691.2 400.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 470.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 470.2 115.0 30.0\n2d59d7ac350c871d 621.2 510.2 872.0 66.0\na97bcf9de03fb833 621.2 576.2 872.0 66.0\n88b075b32534ff33 621.2 642.2 872.0 66.0\n05676615e7d056f3 621.2 708.2 872.0 66.0\n9e96a7a3579931cb 621.2 774.2 872.0 66.0",
@@ -35350,7 +35352,6 @@
   "ef1000f9759c7d42": "focus df5b6da3dac64d99 visible 1 rect 992.7 44.0 32.0 32.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 212.0 120.0 24.0\n1412f7ea8b3493b6 764.7 282.0 115.0 30.0\n1412f7ea8b3493b5 879.7 282.0 115.0 30.0\n2d59d7ac350c871d 294.0 322.0 710.7 66.0\na97bcf9de03fb833 294.0 388.0 710.7 66.0\n05676615e7d056f3 294.0 454.0 710.7 66.0\n88b075b32534ff33 294.0 520.0 710.7 66.0\n9e96a7a3579931cb 294.0 586.0 710.7 66.0",
   "ef758dcf3ddf3d1d": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 359.3 208.0 38.0\nc03c789949cadf61 36.0 429.3 208.0 38.0\n69376bb14bfba6b5 36.0 469.3 208.0 38.0\nff0a08ffd3a26d24 36.0 539.3 208.0 38.0\n56d9f2666ae45faf 36.0 579.3 208.0 38.0\n822c96b70bd9fc10 36.0 619.3 208.0 38.0\n2599dc871b050500 38.0 925.3 204.0 84.0\nd03d05af8b5dab8c 286.0 266.3 30.0 30.0\nff2d7d32ab7be9a6 711.4 264.3 330.0 34.0\ndf5b6da3dac64d99 1055.4 265.3 32.0 32.0\nd828fba11943dab2 300.0 375.3 302.0 34.0\n4ec986daab69f062 300.0 417.3 75.5 28.0\n4ec986daab69f063 375.5 417.3 75.5 28.0\n4ec986daab69f060 451.0 417.3 75.5 28.0\n4ec986daab69f061 526.5 417.3 75.5 28.0\na593d9c43f2953a7 300.0 455.3 91.2 30.0\n3a55930406283231 399.2 455.3 30.0 30.0\n96e63c69ceddbe48 292.0 497.3 318.0 56.0\n9ea0a41045093c8a 1025.4 463.3 34.0 34.0\n190f4b8359168d33 985.4 463.3 34.0 34.0\n00d846e68ac2434f 857.2 463.3 118.2 34.0\n010345bc592b377f 724.0 429.3 335.4 26.0\n071996422e4c9c96 628.0 521.3 74.8 32.0\n071996422e4c9c97 712.8 521.3 72.5 32.0\n071996422e4c9c94 795.3 521.3 70.1 32.0\ne0c8cf84de7f46cc 901.0 731.3 166.4 76.2\ne0c8cf84de7f46cd 901.0 809.5 166.4 76.2\ne0c8cf84de7f46f2 901.0 887.8 166.4 76.2",
   "ef841c451e529fb4": "focus 2d68fca2f58c1cc2 visible 1 rect 363.2 312.2 208.0 38.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb83f3f556e8419c4 627.2 330.8 272.0 34.0\n4ab4049f60187925 619.2 408.8 288.0 73.1\n1751a6263d769a85 853.2 431.4 44.0 28.0\n3363a137aa590909 619.2 483.9 288.0 73.1\nb09b0ec5aa7a0990 853.2 506.5 44.0 28.0\n94f2cf1b5eccf2fc 619.2 559.0 288.0 58.0\n94d53b4354f6852a 853.2 574.0 44.0 28.0\n4d581288032f5a39 619.2 619.0 288.0 73.1\n4aca32d448c3badc 853.2 641.6 44.0 28.0\nea2b7bf07d79837a 619.2 694.1 288.0 73.1\n898a2f248070380f 853.2 716.7 44.0 28.0\nf092d19b28250185 619.2 799.3 288.0 73.1\n0f8245717ab11c3d 853.2 821.8 44.0 28.0\nd647cf33b8c3cb6f 619.2 874.4 288.0 73.1\nb3faf54726ad81dd 853.2 896.9 44.0 28.0\n267dc912655478ac 619.2 949.5 288.0 73.1\n6134f98508e9bdee 853.2 972.1 44.0 28.0\n8ce581641f063aba 619.2 1054.6 288.0 73.1\n7634b27e579c83ff 853.2 1077.2 44.0 28.0\n015359e68d11ab12 619.2 1129.7 288.0 73.1\nf2319030ebe80049 853.2 1152.3 44.0 28.0\nebc76f6ee1ff49a4 619.2 1204.9 288.0 73.1\n20c25e235663fe24 853.2 1227.4 44.0 28.0\n6dc111056037a7b6 1425.2 336.8 48.0 30.0\n4f29d8bbacd986ab 951.2 560.7 110.0 32.0\n4f29d8bbacd986aa 1061.2 560.7 110.0 32.0\n4f29d8bbacd986a9 1171.2 560.7 110.0 32.0\n50d770b573073fa4 947.2 696.7 44.0 28.0\nb89ef3f6eedb0aa1 1203.2 698.7 124.0 26.0\nb89ef3f6eedb0aaf 1333.2 698.7 60.0 24.0\nfb828c4ee6e7c74e 947.2 764.8 44.0 28.0\n4639bcc814118621 1203.2 766.8 124.0 26.0\n4639bcc81411863b 1333.2 766.8 60.0 24.0\nc298e414a020b1f5 947.2 832.9 44.0 28.0\nb78e53f20f5f942c 1203.2 834.9 124.0 26.0\nb78e53f20f5f942a 1333.2 834.9 60.0 24.0\n50bfe91e21bc2e44 947.2 901.0 44.0 28.0\nb2de5297577936e9 1203.2 903.0 124.0 26.0\nb2de5297577936f7 1333.2 903.0 60.0 24.0\n6f0e7f06ab4f1fbd 1425.2 1053.2 48.0 30.0\n719cc89b5a0c4e05 1217.2 1132.4 168.0 28.0\n719cc89b5a0c4e0e 1395.2 1133.4 74.0 26.0\ncf23d15480cf5359 1217.2 1218.6 168.0 28.0\ncf23d15480cf5354 1395.2 1219.6 74.0 26.0\nd2b18e467adbe9d5 1217.2 1304.9 168.0 28.0\nd2b18e467adbe9c0 1395.2 1305.9 74.0 26.0\nb65de5fda49038a8 945.2 1364.0 148.8 28.0\nd1e04c922ccf8403 1217.2 1485.0 168.0 28.0\nd1e04c922ccf8408 1395.2 1486.0 74.0 26.0\n54abf12f352f0a1c 1217.2 1571.3 168.0 28.0\n54abf12f352f0a27 1395.2 1572.3 74.0 26.0\n2e3729a850f1925b 1217.2 1665.6 168.0 28.0\n2e3729a850f19240 1395.2 1666.6 74.0 26.0\nc6647afb1dd90cfc 1217.2 1759.9 168.0 28.0\nc6647afb1dd90c07 1395.2 1760.9 74.0 26.0\n8834a689e6519161 945.2 1827.0 148.8 28.0\nc20f3e874f6b4acc 1425.2 1947.1 48.0 30.0\n19009c5a415d95f7 1217.2 2018.2 168.0 28.0\n19009c5a415d9508 1395.2 2019.2 74.0 26.0\nd5b4b914e73e0d85 1217.2 2088.3 168.0 28.0\nd5b4b914e73e0d90 1395.2 2089.3 74.0 26.0\n6502ebd9a837d9fe 1425.2 2223.4 48.0 30.0",
-  "ef9c5b4fad41066e": "player Kestrel tier Critical sus 99.722 concern TriggerBot presence In this game marks 1100 trend 99.722\nplayer Morrow tier Critical sus 99.923 concern TriggerBot presence In this game marks 1000 trend 99.923\nplayer Brightwater tier Critical sus 98.072 concern TriggerBot presence In this game marks 0000 trend 98.072\nplayer Harrow tier Critical sus 98.072 concern TriggerBot presence In this game marks 0000 trend 98.072\nplayer Lowhop_ tier Critical sus 95.832 concern BHop presence In this game marks 0000 trend 95.832\nplayer Ashen tier Critical sus 94.584 concern Velocity presence In this game marks 0000 trend 94.584\nplayer Disguised tier No concern sus 0.000 concern  presence In this game marks 0001 trend 0.000\nplayer Fennick tier No concern sus 0.000 concern  presence In this game marks 0010 trend 0.000\nplayer Nimbus tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Quill tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Sorrel tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Vale tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Wren tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer You tier No concern sus 0.000 concern  presence You marks 0000 trend 0.000\nplayer tidewalker tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Corvid tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nplayer Ember tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nplayer Thistle tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nbriefing players 14\nentry Kestrel|Confirmed by you · KillAura|0|99.722\nentry Morrow|On your watchlist|1|99.923\nentry Brightwater|High suspicion in an earlier game|3|98.072\nentry Harrow|High suspicion in an earlier game|3|98.072\nentry Lowhop_|High suspicion in an earlier game|3|95.832\nentry Ashen|High suspicion in an earlier game|3|94.584\nentry Disguised|Nicked · likely Halcyon|4|0.000\nhealth 0 Monitoring|Match · BED WARS|0",
   "f00042d45e33f875": "CHECKS\t99\tVelocity\tReduced or cancelled knockback\nSETTINGS\t32\tEnabled\tVelocity › General\nSETTINGS\t32\tRadius\tVelocity › Sampling\nSETTINGS\t31\tSensitivity\tVelocity › General\nSETTINGS\t31\tAlert threshold\tVelocity › Confidence\nSETTINGS\t31\tEvidence window\tVelocity › Confidence\nSETTINGS\t31\tAlert cooldown\tVelocity › Confidence",
   "f093607a1af9ab1a": "player Kestrel tier Critical sus 94.605 concern KillAura presence In this game marks 1100 trend 0.000\nplayer Morrow tier Critical sus 96.465 concern Reach presence In this game marks 1000 trend 0.085\nplayer Lowhop_ tier Critical sus 95.148 concern BHop presence In this game marks 0000 trend 0.017\nplayer Ashen tier Critical sus 94.657 concern Velocity presence In this game marks 0000 trend -0.000\nplayer Quill tier Critical sus 85.705 concern AutoClicker presence In this game marks 0000 trend -0.384\nplayer Brightwater tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Disguised tier No concern sus 0.000 concern  presence In this game marks 0001 trend 0.000\nplayer Fennick tier No concern sus 0.000 concern  presence In this game marks 0010 trend 0.000\nplayer Harrow tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Nimbus tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Sorrel tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Vale tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Wren tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer You tier No concern sus 0.000 concern  presence You marks 0000 trend 0.000\nplayer tidewalker tier No concern sus 0.000 concern  presence In this game marks 0000 trend 0.000\nplayer Corvid tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nplayer Ember tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nplayer Thistle tier No concern sus 0.000 concern  presence Earlier game marks 0000 trend 0.000\nbriefing players 14\nentry Kestrel|Confirmed by you · KillAura|0|94.605\nentry Morrow|On your watchlist|1|96.465\nentry Lowhop_|High suspicion in an earlier game|3|95.148\nentry Ashen|High suspicion in an earlier game|3|94.657\nentry Quill|High suspicion in an earlier game|3|85.705\nentry Disguised|Nicked · likely Halcyon|4|0.000\nhealth 0 Monitoring|Match · BED WARS|0",
   "f0f3a9dd0198fa84": "focus e7d67964acf649b5 visible 1 rect 619.2 508.3 318.0 56.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nd2332c02d75ec483 691.2 374.2 120.0 24.0\n1412f7ea8b3493b6 1253.2 444.2 115.0 30.0\n1412f7ea8b3493b5 1368.2 444.2 115.0 30.0\n2d59d7ac350c871d 619.7 484.2 872.0 66.0\na97bcf9de03fb833 619.7 550.2 872.0 66.0\n05676615e7d056f3 619.7 616.2 872.0 66.0\n9e96a7a3579931cb 619.7 682.2 872.0 66.0\n88b075b32534ff33 619.7 748.2 872.0 66.0",
@@ -35358,7 +35359,6 @@
   "f1277cbf8dddfc78": "focus 56d9f2666ae45faf visible 1 rect 36.0 358.0 208.0 38.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb7751ec7e6c1d9b4 286.0 140.0 212.0 36.0\n4812e0ec0977b36b 286.0 178.0 212.0 36.0\nb4b0ef19efdf96e5 286.0 216.0 212.0 36.0\n5fcad34abf4285dd 286.0 254.0 212.0 36.0\n3a4994ab7cc61dd8 286.0 292.0 212.0 36.0\n090bf463ecb18bf6 286.0 330.0 212.0 36.0\n222ec30c31c454ac 286.0 368.0 212.0 36.0\nae79bb6a88c76a84 286.0 406.0 212.0 36.0\nbc59d82ef5b0e8d6 286.0 444.0 212.0 36.0\n453864bff438caf1 286.0 482.0 212.0 36.0\nf79fe1f272c0954d 532.0 238.0 104.7 136.0\n8cd9c2a49314b3f0 648.7 238.0 104.7 136.0\necb5d62314abbcac 765.3 238.0 104.7 136.0\n7cbb08a3fb8852a6 882.0 238.0 104.7 136.0\n518add23d74eadc5 532.0 386.0 104.7 136.0\n730bcd0814bb2e27 648.7 386.0 104.7 136.0\n9e83ce8a845e1f0c 765.3 386.0 104.7 136.0\n575fa71cc917818d 882.0 386.0 104.7 136.0\n7e01c9bde48e8555 532.0 534.0 104.7 136.0\nae0579b29881a1ab 648.7 534.0 104.7 136.0\ne7ff2cd5ce938096 674.0 686.0 30.0 30.0\n6a0fdf28f16276f2 716.0 686.0 30.0 30.0\nd86dff1785bea80f 758.0 686.0 30.0 30.0\n323735470d2cb89d 800.0 686.0 30.0 30.0\n537a36de3e307706 842.0 686.0 30.0 30.0\n0f8d0935cc5d67e6 884.0 686.0 30.0 30.0\n3330e756356181fa 926.0 686.0 30.0 30.0\n7418b9397ef60b7c 730.7 812.0 168.0 28.0\n7418b9397ef60b69 908.7 813.0 74.0 26.0\n7418b9397ef60b71 696.7 812.0 28.0 28.0\n5428c385619e31ab 730.7 876.0 168.0 28.0\n5428c385619e31d6 908.7 877.0 74.0 26.0",
   "f1336d72f480fa39": "focus 2599dc871b050500 visible 1 rect 38.0 542.7 204.0 84.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nd2332c02d75ec483 364.0 212.0 120.0 24.0\n1412f7ea8b3493b6 764.7 282.0 115.0 30.0\n1412f7ea8b3493b5 879.7 282.0 115.0 30.0\n2d59d7ac350c871d 294.0 322.0 710.7 66.0\na97bcf9de03fb833 294.0 388.0 710.7 66.0\n05676615e7d056f3 294.0 454.0 710.7 66.0\n88b075b32534ff33 294.0 520.0 710.7 66.0\n9e96a7a3579931cb 294.0 586.0 710.7 66.0",
   "f16f95777d766c30": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 359.3 208.0 38.0\nc03c789949cadf61 36.0 429.3 208.0 38.0\n69376bb14bfba6b5 36.0 469.3 208.0 38.0\nff0a08ffd3a26d24 36.0 539.3 208.0 38.0\n56d9f2666ae45faf 36.0 579.3 208.0 38.0\n822c96b70bd9fc10 36.0 619.3 208.0 38.0\n2599dc871b050500 38.0 925.3 204.0 84.0\nd03d05af8b5dab8c 286.0 266.3 30.0 30.0\nff2d7d32ab7be9a6 711.4 264.3 330.0 34.0\ndf5b6da3dac64d99 1055.4 265.3 32.0 32.0\nb82394f6b4b194a7 300.0 375.3 258.0 34.0\n32f78dbe49dc42bf 300.0 417.3 64.5 28.0\n32f78dbe49dc42be 364.5 417.3 64.5 28.0\n32f78dbe49dc42b9 429.0 417.3 64.5 28.0\n32f78dbe49dc42b8 493.5 417.3 64.5 28.0\n060d8cb0dd21526f 304.0 453.3 119.2 18.0\n22a4d0d79991ffe1 495.2 971.3 60.8 20.0\n95095da05630509f 292.0 479.3 274.0 54.0\n4231d13dc43bc601 292.0 535.3 274.0 54.0\n3cf98e20e802bb41 292.0 591.3 274.0 54.0\n37dc82916781594d 292.0 647.3 274.0 54.0\n9bcbbfe6235e28d1 292.0 703.3 274.0 54.0\n62d81ac412bd9f63 292.0 759.3 274.0 54.0\n05cc42851e1cfbdd 292.0 815.3 274.0 54.0\nfcfcb570ff8e8027 292.0 871.3 274.0 54.0\n506e6aa39ce4bb55 292.0 927.3 274.0 54.0\nf77de65f8731eac7 968.2 377.3 91.2 34.0\nb8a5dc894133eadc 924.2 377.3 34.0 34.0\n692f0a501a3a9f8b 884.2 377.3 34.0 34.0\na1bd441f326e0344 844.2 377.3 34.0 34.0\nd561f0bee12b94b0 804.2 377.3 34.0 34.0\n9fa0d7820ecb963c 584.0 459.3 74.8 32.0\n9fa0d7820ecb9633 668.8 459.3 72.5 32.0\n9fa0d7820ecb9632 751.3 459.3 70.1 32.0\n9fa0d7820ecb9631 831.4 459.3 63.1 32.0\nc768563e4569be42 775.4 515.3 70.5 28.0\nc768563e4569be43 845.9 515.3 70.5 28.0\nc768563e4569be40 916.4 515.3 70.5 28.0\nc768563e4569be41 986.9 515.3 70.5 28.0\na8f5d202131d37f0 721.6 729.7 29.8 20.0\nc2854f0221787675 757.4 729.7 54.5 20.0\n00481a27ce1e8f56 592.0 759.7 240.3 46.0\n00481a27ce1e8f55 592.0 805.7 240.3 46.0\n00481a27ce1e8f54 592.0 851.7 240.3 46.0\n00481a27ce1e8f50 592.0 897.7 240.3 46.0\n00481a27ce1e8f5f 592.0 943.7 240.3 46.0\n00481a27ce1e8f5e 592.0 989.7 240.3 46.0\na71830e4948830c4 866.3 729.7 90.0 28.0\na71830e4948830c5 956.3 729.7 90.0 28.0\n3fee6e3dfc778b90 866.3 1290.3 167.6 24.0",
-  "f2085f1e39907cb0": "focus 0000000000000000 visible 0 rect 0.0 0.0 0.0 0.0\n2d68fca2f58c1cc2 36.0 138.0 208.0 38.0\nc03c789949cadf61 36.0 208.0 208.0 38.0\n69376bb14bfba6b5 36.0 248.0 208.0 38.0\nff0a08ffd3a26d24 36.0 318.0 208.0 38.0\n56d9f2666ae45faf 36.0 358.0 208.0 38.0\n822c96b70bd9fc10 36.0 398.0 208.0 38.0\nf93c3b129ae5a73e 184.0 495.7 48.0 30.0\n2599dc871b050500 38.0 542.7 204.0 84.0\nd03d05af8b5dab8c 286.0 45.0 30.0 30.0\nff2d7d32ab7be9a6 648.7 43.0 330.0 34.0\ndf5b6da3dac64d99 992.7 44.0 32.0 32.0\nb83f3f556e8419c4 300.0 154.0 272.0 34.0\n4ab4049f60187925 292.0 -8.0 288.0 73.0\n1751a6263d769a85 526.0 14.5 44.0 28.0\n3363a137aa590909 292.0 67.0 288.0 73.0\nb09b0ec5aa7a0990 526.0 89.5 44.0 28.0\n94f2cf1b5eccf2fc 292.0 142.0 288.0 58.0\n94d53b4354f6852a 526.0 157.0 44.0 28.0\n4d581288032f5a39 292.0 202.0 288.0 73.0\n4aca32d448c3badc 526.0 224.5 44.0 28.0\nea2b7bf07d79837a 292.0 277.0 288.0 73.0\n898a2f248070380f 526.0 299.5 44.0 28.0\nb4500fb1aabedd2e 292.0 352.0 288.0 73.0\n6b1f65a1330fa3cc 526.0 374.5 44.0 28.0\n32d3dc31f132b29f 292.0 427.0 288.0 73.0\n6d30a173b97162e1 526.0 449.5 44.0 28.0\nc28346e4271f47b4 292.0 502.0 288.0 73.0\nad29429877fb7cb0 526.0 524.5 44.0 28.0\neb0e31ec58731519 292.0 577.0 288.0 73.0\n7789b0a6ea5f9284 526.0 599.5 44.0 28.0\nead33179df5a4f37 292.0 652.0 288.0 73.0\n676b95f612ee9293 526.0 674.5 44.0 28.0\n1769684fb933de55 292.0 727.0 288.0 73.0\n69028ff403bcd6b9 526.0 749.5 44.0 28.0\n4dc714ee1b89515b 292.0 802.0 288.0 73.0\n6ea96e95f3087676 526.0 824.5 44.0 28.0\nf092d19b28250185 292.0 907.0 288.0 73.0\n0f8245717ab11c3d 526.0 929.5 44.0 28.0\nd647cf33b8c3cb6f 292.0 982.0 288.0 73.0\nb3faf54726ad81dd 526.0 1004.5 44.0 28.0\n267dc912655478ac 292.0 1057.0 288.0 73.0\n6134f98508e9bdee 526.0 1079.5 44.0 28.0\nda568d532dfbb22b 292.0 1132.0 288.0 73.0\nb026fc8ae44e414a 526.0 1154.5 44.0 28.0\n17e9247e9ad832c6 292.0 1207.0 288.0 73.0\n8993c60146d5088e 526.0 1229.5 44.0 28.0\n98945f7b439f9036 292.0 1282.0 288.0 73.0\n71e02f127b89fd92 526.0 1304.5 44.0 28.0\n8ce581641f063aba 292.0 1387.0 288.0 73.0\n7634b27e579c83ff 526.0 1409.5 44.0 28.0\n015359e68d11ab12 292.0 1462.0 288.0 73.0\nf2319030ebe80049 526.0 1484.5 44.0 28.0\nebc76f6ee1ff49a4 292.0 1537.0 288.0 73.0\n20c25e235663fe24 526.0 1559.5 44.0 28.0\n757a1512f2c73eff 292.0 1612.0 288.0 73.0\n6f6156a81f0b3569 526.0 1634.5 44.0 28.0\nfe3b70d06ebfa08a 292.0 1687.0 288.0 73.0\n9299fad9245d2633 526.0 1709.5 44.0 28.0\n6dc111056037a7b6 936.7 160.0 48.0 30.0\nee2b0fb9724f2b1b 936.7 510.0 48.0 30.0\n4f29d8bbacd986ab 624.0 616.0 93.6 32.0\n4f29d8bbacd986aa 717.6 616.0 93.6 32.0\n4f29d8bbacd986a9 811.1 616.0 93.6 32.0\n50d770b573073fa4 620.0 768.0 44.0 28.0\nb89ef3f6eedb0aaf 844.7 770.0 60.0 24.0\nfb828c4ee6e7c74e 620.0 852.0 44.0 28.0\n4639bcc81411863b 844.7 854.0 60.0 24.0\nc298e414a020b1f5 620.0 936.0 44.0 28.0\nb78e53f20f5f942a 844.7 938.0 60.0 24.0\n50bfe91e21bc2e44 620.0 1020.0 44.0 28.0\nb2de5297577936f7 844.7 1022.0 60.0 24.0\n6f0e7f06ab4f1fbd 936.7 1188.0 48.0 30.0\n719cc89b5a0c4e05 798.7 1276.0 98.0 28.0\n719cc89b5a0c4e0e 906.7 1277.0 74.0 26.0\ncf23d15480cf5359 798.7 1390.0 98.0 28.0\ncf23d15480cf5354 906.7 1391.0 74.0 26.0\nd2b18e467adbe9d5 798.7 1504.0 98.0 28.0\nd2b18e467adbe9c0 906.7 1505.0 74.0 26.0\nb65de5fda49038a8 618.0 1582.0 152.0 28.0\nd1e04c922ccf8403 796.7 1688.0 100.0 28.0\nd1e04c922ccf8408 906.7 1689.0 74.0 26.0\n54abf12f352f0a1c 798.7 1800.0 98.0 28.0\n54abf12f352f0a27 906.7 1801.0 74.0 26.0\n2e3729a850f1925b 798.7 1930.0 98.0 28.0\n2e3729a850f19240 906.7 1931.0 74.0 26.0\nc6647afb1dd90cfc 798.7 2044.0 98.0 28.0\nc6647afb1dd90c07 906.7 2045.0 74.0 26.0\n8834a689e6519161 618.0 2138.0 152.0 28.0\nc20f3e874f6b4acc 936.7 2266.0 48.0 30.0\n19009c5a415d95f7 794.0 2330.0 102.7 28.0\n19009c5a415d9508 906.7 2331.0 74.0 26.0\nd5b4b914e73e0d85 744.7 2410.0 152.0 28.0\nd5b4b914e73e0d90 906.7 2411.0 74.0 26.0\n6502ebd9a837d9fe 936.7 2578.0 48.0 30.0",
   "f2b0ff32c797d555": "focus 2599dc871b050500 visible 1 rect 365.2 878.2 204.0 84.0\n2d68fca2f58c1cc2 363.2 312.2 208.0 38.0\nc03c789949cadf61 363.2 382.2 208.0 38.0\n69376bb14bfba6b5 363.2 422.2 208.0 38.0\nff0a08ffd3a26d24 363.2 492.2 208.0 38.0\n56d9f2666ae45faf 363.2 532.2 208.0 38.0\n822c96b70bd9fc10 363.2 572.2 208.0 38.0\n2599dc871b050500 365.2 878.2 204.0 84.0\nd03d05af8b5dab8c 613.2 219.2 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.2 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.2 32.0 32.0\nb82394f6b4b194a7 627.2 328.2 258.0 34.0\n32f78dbe49dc42bf 627.2 370.2 64.5 28.0\n32f78dbe49dc42be 691.7 370.2 64.5 28.0\n32f78dbe49dc42b9 756.2 370.2 64.5 28.0\n32f78dbe49dc42b8 820.7 370.2 64.5 28.0\n060d8cb0dd21526f 631.2 406.2 119.2 18.0\n22a4d0d79991ffe1 822.4 924.2 60.8 20.0\n95095da05630509f 619.2 432.2 274.0 54.0\n4231d13dc43bc601 619.2 488.2 274.0 54.0\n37dc82916781594d 619.2 544.2 274.0 54.0\n3cf98e20e802bb41 619.2 600.2 274.0 54.0\n9bcbbfe6235e28d1 619.2 656.2 274.0 54.0\n62d81ac412bd9f63 619.2 712.2 274.0 54.0\n05cc42851e1cfbdd 619.2 768.2 274.0 54.0\nfcfcb570ff8e8027 619.2 824.2 274.0 54.0\n506e6aa39ce4bb55 619.2 880.2 274.0 54.0\nf77de65f8731eac7 1394.0 330.2 91.2 34.0\nb8a5dc894133eadc 1350.0 330.2 34.0 34.0\n692f0a501a3a9f8b 1310.0 330.2 34.0 34.0\na1bd441f326e0344 1270.0 330.2 34.0 34.0\nd561f0bee12b94b0 1230.0 330.2 34.0 34.0\n9fa0d7820ecb963c 911.2 412.2 74.8 32.0\n9fa0d7820ecb9633 996.0 412.2 72.5 32.0\n9fa0d7820ecb9632 1078.5 412.2 70.1 32.0\n9fa0d7820ecb9631 1158.6 412.2 63.1 32.0\ne0c8cf84de7f46cc 1267.2 622.2 226.0 76.2\ne0c8cf84de7f46cd 1267.2 700.5 226.0 61.1\ne0c8cf84de7f46f2 1267.2 763.6 226.0 61.1",
   "f3398ac567467d46": "open 1 page 1 tab 0 player 5f1c0007-7a2b-4c3d-9e8f-000000055433 records 0 record  search 0 index 0 onboarding 0 step 0 scope 0 sort 0 check 0 section 0 history 1 focus 0000000000000000 popup 0000000000000000 alerts 52",
   "f3a5669211c8b272": "focus f0f4778ecdd3a366 visible 0 rect 623.2 286.2 636.0 42.0\n2d68fca2f58c1cc2 363.2 312.3 208.0 38.0\nc03c789949cadf61 363.2 382.3 208.0 38.0\n69376bb14bfba6b5 363.2 422.3 208.0 38.0\nff0a08ffd3a26d24 363.2 492.3 208.0 38.0\n56d9f2666ae45faf 363.2 532.3 208.0 38.0\n822c96b70bd9fc10 363.2 572.3 208.0 38.0\n2599dc871b050500 365.2 878.3 204.0 84.0\nd03d05af8b5dab8c 613.2 219.3 30.0 30.0\nff2d7d32ab7be9a6 1137.2 217.3 330.0 34.0\ndf5b6da3dac64d99 1481.2 218.3 32.0 32.0\nb82394f6b4b194a7 627.2 328.3 258.0 34.0\n32f78dbe49dc42bf 627.2 370.3 64.5 28.0\n32f78dbe49dc42be 691.7 370.3 64.5 28.0\n32f78dbe49dc42b9 756.2 370.3 64.5 28.0\n32f78dbe49dc42b8 820.7 370.3 64.5 28.0\n060d8cb0dd21526f 631.2 406.3 119.2 18.0\n22a4d0d79991ffe1 822.4 924.3 60.8 20.0\n95095da05630509f 619.2 432.3 274.0 54.0\n4231d13dc43bc601 619.2 488.3 274.0 54.0\n37dc82916781594d 619.2 544.3 274.0 54.0\n9bcbbfe6235e28d1 619.2 600.3 274.0 54.0\n3cf98e20e802bb41 619.2 656.3 274.0 54.0\n62d81ac412bd9f63 619.2 712.3 274.0 54.0\n05cc42851e1cfbdd 619.2 768.3 274.0 54.0\nfcfcb570ff8e8027 619.2 824.3 274.0 54.0\n506e6aa39ce4bb55 619.2 880.3 274.0 54.0\nf77de65f8731eac7 1394.0 330.3 91.2 34.0\nb8a5dc894133eadc 1350.0 330.3 34.0 34.0\n692f0a501a3a9f8b 1310.0 330.3 34.0 34.0\na1bd441f326e0344 1270.0 330.3 34.0 34.0\nd561f0bee12b94b0 1230.0 330.3 34.0 34.0\n9fa0d7820ecb963c 911.2 412.3 74.8 32.0\n9fa0d7820ecb9633 996.0 412.3 72.5 32.0\n9fa0d7820ecb9632 1078.5 412.3 70.1 32.0\n9fa0d7820ecb9631 1158.6 412.3 63.1 32.0\ne0c8cf84de7f46cc 1267.2 622.3 226.0 76.2\ne0c8cf84de7f46cd 1267.2 700.5 226.0 61.1\ne0c8cf84de7f46f2 1267.2 763.7 226.0 61.1",

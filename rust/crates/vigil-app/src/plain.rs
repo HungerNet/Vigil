@@ -7,6 +7,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("killaura", "outside_view") => "Hits players they are not looking at",
         ("killaura", "multi_target") => "Hits two players at once",
         ("killaura", "snap") => "Aim jumps to a player and stops dead",
+        ("killaura", "back") => "Looks at a player for the hit only",
         ("killaura", "tracking") => "Aim sticks to a moving player",
         ("reach", "distance") => "Hits from too far away",
         ("reach", "consistency") => "Hits a little too far, again and again",
@@ -25,6 +26,14 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("autoblock", "timed") => "Raises the sword right before each hit",
         ("lungeswap", "alike") => "Lunges with a spear as evenly as a machine",
         ("triggerbot", "rhythm") => "Hits in the rhythm of a machine",
+        ("triggerbot", "row") => "Never hits a moment early or late",
+        ("hitboxes", "beside") => "Hits players beside their body",
+        ("breachswap", "alike") => "Swaps to the mace as evenly as a machine",
+        ("autoanchor", "fast") => "Charges anchors faster than hands can",
+        ("lungeswap", "atonce") => "Swaps, lunges and swaps back at once",
+        ("autopearlcatch", "view") => "View jumps up for a pearl and back",
+        ("shieldbreaker", "knew") => "Has the axe before the shield is up",
+        ("crystalaura", "go") => "Block, crystal and explosion at once",
         ("autopearlcatch", "atonce") => "Catches pearls faster than a hand can",
         ("fakelag", "push") => "Is pushed late by some hits only",
         ("fakelag", "ground") => "Is pushed later on the ground than in air",
@@ -84,7 +93,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(all.len(), 57);
+        assert_eq!(all.len(), 66);
         assert_eq!(what("reach", "none"), None);
     }
 }

@@ -1,16 +1,20 @@
 //! The eleven checks of 1.8.9, those of newer versions, and their registry.
 
+pub mod autoanchor;
 pub mod autoblock;
 pub mod autoclicker;
 pub mod automace;
 pub mod autopearlcatch;
 pub mod autototem;
 pub mod bhop;
+pub mod breachswap;
 pub mod criticals;
 pub mod crystalaura;
 pub mod fakelag;
 mod flight;
 pub mod fly;
+mod habit;
+pub mod hitboxes;
 pub mod killaura;
 mod latency;
 pub mod lungeswap;
@@ -44,6 +48,9 @@ pub fn create_modern_checks() -> Vec<Check> {
         lungeswap::make(),
         autopearlcatch::make(),
         triggerbot::make(),
+        hitboxes::make(),
+        breachswap::make(),
+        autoanchor::make(),
     ]
 }
 
@@ -53,10 +60,11 @@ pub fn create_newer_checks() -> Vec<Check> {
     vec![fakelag::make(), nuker::make(), safewalk::make(), throwpot::make()]
 }
 
-/// `createAllChecks` (checks/registry.cpp): every check, in display order; `newer`: with what they learned since the C++ engine.
-pub fn create_all_checks(newer: bool) -> Vec<Check> {
+/// `createAllChecks` (checks/registry.cpp): every check, in display order; `newer`: with what they learned since the C++ engine; `modern`:
+/// with what they learned for newer versions than 1.8.9.
+pub fn create_all_checks(newer: bool, modern: bool) -> Vec<Check> {
     vec![
-        killaura::make(),
+        killaura::make(modern),
         reach::make(),
         autoclicker::make(),
         velocity::make(newer),

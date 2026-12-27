@@ -92,6 +92,8 @@ const LATE_TURN: f64 = 0.1;
 const LATE_AWAY: f64 = 0.1;
 /// So long after the first step up the server can still take somebody to be in the air who has landed, and then it does not lift them (ticks).
 const HOP: Tick = 8;
+/// And so long after they came down again.
+const JUST_LANDED: Tick = 2;
 /// Less than this nobody can tell (blocks).
 const LITTLE: f64 = 0.15;
 /// Positions come every second tick; behind a longer pause nobody knows what was left out.
@@ -343,10 +345,15 @@ fn shielded(t: &PlayerTrack, ago: Tick) -> bool {
     (cpp::max(0, ago - SHIELD)..=ago + SHIELD).filter(|&k| t.has(k)).any(|k| t.back(k).using_item || t.back(k).blocking)
 }
 
-/// Whether they had just been in the air when they were hit: the server can still take them to be there.
+/// Whether they had just been in the air when they were hit: the server can still take them to be there. (Who was thrown up is there for eleven
+/// ticks: what counts then is when they came down, and that news takes its time.)
 fn hopped(game: Game, t: &PlayerTrack, hit: Tick) -> bool {
+    let news = JUST_LANDED + Tick::from(cpp::clamp(t.cur().ping_ms, 0, 400)) / 50;
     game != Game::V1_8_9
-        && t.air_segments().iter().any(|air| (hit - HOP..=hit).contains(&air.takeoff_tick) && air.takeoff_tick < hit)
+        && t.air_segments().iter().any(|air| {
+            air.takeoff_tick < hit
+                && ((hit - HOP..=hit).contains(&air.takeoff_tick) || (hit - news..=hit + 1).contains(&air.land_tick))
+        })
 }
 
 /// Whether somebody's hurt began in frame `k`.

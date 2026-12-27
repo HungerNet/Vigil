@@ -1,6 +1,7 @@
 //! An ender pearl and a wind charge after it, which catches the pearl and carries its owner up, changed in the hand within one tick, again and
 //! again. The trick itself is an honest one; a hand needs a few ticks for each of the two. Only from 1.21.11 on: 1.8.9 has no wind charges.
 
+use super::habit::{Habit, Limits};
 use super::latency::chance_of;
 use super::prelude::*;
 use crate::body::WIND_CHARGE;
@@ -18,6 +19,14 @@ const ANEW: usize = 2;
 const FAST_BY_CHANCE: f64 = 0.25;
 const UNLIKELY: f64 = 3e-3;
 
+/// Software turns the view up for the throw and back where it was, for the server alone: so far at least within so many ticks, and back to it as
+/// exactly as this (degrees) no later than so long after the pearl came (ticks).
+const JUMP: f32 = 45.0;
+const JUMP_TICKS: i32 = 2;
+const SAME: f32 = 2.0;
+const BACK: Tick = 14;
+const VIEWS: Limits = Limits { told: 8, anew: 1, by_hand: 0.1, unlikely: 2e-3 };
+
 #[derive(Clone, Copy)]
 enum Step {
     /// Since when the pearl is in the hand, and what was there before.
@@ -31,11 +40,15 @@ struct CatchState {
     step: Option<Step>,
     /// The last catches: whether one of the two was in the hand for a tick only.
     catches: VecDeque<bool>,
+    /// When the pearl of the last catch came, until its view was looked at.
+    pearl: Option<Tick>,
+    views: Habit,
 }
 
 #[derive(Debug, Default)]
 struct AutoPearlCatch {
     i_at_once: i32,
+    i_view: i32,
     at_once: ParamId,
 }
 
@@ -80,6 +93,12 @@ impl CheckImpl for AutoPearlCatch {
             "The pearl or the wind charge after it is in the hand for a single tick, every time.",
             1.6,
         );
+        self.i_view = r.indicator(
+            "view",
+            "The view jumps up and back",
+            "The view jumps up for the throw and is back exactly where it was, every time.",
+            1.6,
+        );
         self.at_once = r.float(
             "minAtOnce",
             "Fast catches",
@@ -95,9 +114,10 @@ impl CheckImpl for AutoPearlCatch {
         let st = state::<CatchState>(s);
         let now = ctx.tick();
         if !t.has(1) || t.tick_at(1) != now - 1 {
-            st.step = None;
+            (st.step, st.pearl) = (None, None);
             return;
         }
+        self.view(ctx, t, st);
         let (was, is) = (t.back(1).held_item, t.cur().held_item);
         if was == is {
             return;
@@ -108,6 +128,7 @@ impl CheckImpl for AutoPearlCatch {
                 return;
             }
             Some(Step::Pearl(since, before)) if is == WIND_CHARGE && now - since <= KEPT => {
+                st.pearl = Some(since).filter(|since| now - since < BACK);
                 if before != WIND_CHARGE {
                     st.step = Some(Step::Charge(now, now - since, before));
                     return;
@@ -152,6 +173,44 @@ impl CheckImpl for AutoPearlCatch {
                 all
             ),
             vec![V::limited("Catches like this", f64::from(such), "", f64::from(all))],
+            none(),
+        );
+    }
+}
+
+/// Whether the view jumped for the pearl that came in tick `pearl` and is back where it was.
+fn jumped_and_back(t: &PlayerTrack, pearl: Tick) -> Option<bool> {
+    let at = t.exactly_at(pearl)?;
+    let pitch = |k: i32| t.has(k).then(|| t.back(k).pitch);
+    // (The turn can come a tick before the pearl or after it.)
+    let jump = (at - 1..=at + 2).find_map(|k| {
+        let (up, before) = (pitch(k)?, pitch(k + JUMP_TICKS)?);
+        ((up - before).abs() >= JUMP).then_some((k, up, before))
+    });
+    let Some((k, up, before)) = jump else { return Some(false) };
+    let held = pitch(k - 1).is_some_and(|p| (p - up).abs() <= SAME);
+    Some(held && (0..k).any(|k| pitch(k).is_some_and(|p| (p - before).abs() <= SAME)))
+}
+
+impl AutoPearlCatch {
+    fn view(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut CatchState) {
+        let Some(pearl) = st.pearl.filter(|pearl| ctx.tick() - pearl >= BACK) else { return };
+        st.pearl = None;
+        let Some(so) = jumped_and_back(t, pearl) else { return };
+        let Some(again) = st.views.again(so, &VIEWS) else { return };
+        ctx.emit(
+            t,
+            self.i_view,
+            again.severity(),
+            text("The view jumped up for a pearl and back"),
+            fmt!(
+                "At %d of the last %d catches the view jumped at least %.0f\u{b0} for the throw and was back exactly where it was within %d ms. A hand moves there and back, and never ends in the same place every time.",
+                again.such,
+                again.all,
+                f64::from(JUMP),
+                BACK as i32 * 50
+            ),
+            vec![V::limited("Catches like this", f64::from(again.such), "", f64::from(again.all))],
             none(),
         );
     }

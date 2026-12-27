@@ -32,7 +32,7 @@ on:
         description: The version.yaml release switch
         value: ${{ jobs.metadata.outputs.run }}
       asset:
-        description: Release file name of the Vigil injection (Vigil-<version>.exe)
+        description: Release file name of the Vigil injection (Vigil-Inject-<version>-windows.exe)
         value: ${{ jobs.metadata.outputs.asset }}
       mod_asset:
         description: Release file name of the Vigil mod (Vigil-Mod-<version>.jar)

@@ -1,6 +1,7 @@
 //! End crystals that somebody makes explode without looking at them, or before they can have seen them. Only from 1.21.11 on, whose reader
 //! says who blew up which ([`crate::body::Crystal`]).
 
+use super::habit::{Habit, Limits};
 use super::latency::chance_of;
 use super::prelude::*;
 use crate::types::angle_outside_box;
@@ -38,6 +39,13 @@ const LOOSE: f64 = 0.5;
 const AS_HIGH: f64 = 0.5;
 /// The share of them that must have been like the last one.
 const MOST: f64 = 0.75;
+/// An end crystal in the hand.
+const CRYSTAL: i32 = 258;
+/// From the obsidian in the hand to the explosion: what takes longer than this is not one go, and what takes no longer than this, with the way
+/// there and back, was not done by hand (ticks). (Take it, set it down, take the crystal, set it down, see it, hit it.)
+const ONE_GO: Tick = 40;
+const GO_AT_ONCE: Tick = 4;
+const GOES: Limits = Limits { told: 10, anew: 2, by_hand: 0.15, unlikely: 2e-3 };
 
 #[derive(Default)]
 struct CrystalState {
@@ -54,6 +62,9 @@ struct CrystalState {
     heights: VecDeque<(f64, f64)>,
     new_heights: usize,
     way: Option<f64>,
+    /// Since when a block was in the hand that the crystal follows, and the last crystals on a block of their own.
+    block: Option<Tick>,
+    goes: Habit,
 }
 
 #[derive(Debug, Default)]
@@ -62,6 +73,7 @@ struct CrystalAura {
     i_early: i32,
     i_rhythm: i32,
     i_height: i32,
+    i_go: i32,
     angle: ParamId,
     share: ParamId,
 }
@@ -123,6 +135,28 @@ impl CrystalState {
         }
     }
 
+    /// Since when the block was in the hand that the crystal in it followed, if that is what is there.
+    fn block_before(&mut self, t: &PlayerTrack, now: Tick) -> Option<Tick> {
+        if !t.has(1) || t.tick_at(1) != now - 1 {
+            self.block = None;
+            return None;
+        }
+        let (was, is) = (t.back(1).held_item, t.cur().held_item);
+        if was != is {
+            self.block = match is {
+                _ if mc::is_block_item(is) => Some(now),
+                CRYSTAL if mc::is_block_item(was) => self.block,
+                _ => None,
+            };
+        }
+        let since = self.block.filter(|since| now - since <= ONE_GO && is == CRYSTAL);
+        // (The next crystal is on the same block.)
+        if t.body(0).blew_up.is_some() {
+            self.block = None;
+        }
+        since
+    }
+
     /// Milliseconds there and back, at the best of the last minutes: a number that lags behind must accuse nobody.
     fn best_ping(&self, now: Tick) -> Option<i32> {
         self.pings.front().filter(|(since, _)| now - *since >= KNOWN)?;
@@ -166,6 +200,12 @@ impl CheckImpl for CrystalAura {
             "Turns from one crystal to the other and aims at exactly the same height of each.",
             1.6,
         );
+        self.i_go = r.indicator(
+            "go",
+            "Block, crystal and explosion at once",
+            "Again and again set down a block and a crystal on it and blew it up, faster than a hand can change items.",
+            1.6,
+        );
         self.angle = r.float(
             "angle",
             "Angle beside the crystal",
@@ -187,11 +227,15 @@ impl CheckImpl for CrystalAura {
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<CrystalState>(s);
         st.connection(ctx.tick(), t.cur().ping_ms);
+        let block = st.block_before(t, ctx.tick());
         let Some(crystal) = t.body(0).blew_up else { return };
         let ex = ctx.exemptions(t);
         let swung = ctx.tick() - t.last_swing_tick() <= Tick::from(LATELY);
         if !swung || ex.teleport || ex.fresh || ex.dead || ex.stall {
             return;
+        }
+        if let Some(block) = block {
+            self.go(ctx, t, st, ctx.tick() - block);
         }
         self.rhythm(ctx, t, st, crystal.ticks);
         self.height(ctx, t, st, crystal.at);
@@ -277,6 +321,34 @@ fn in_common(heights: &VecDeque<(f64, f64)>) -> (usize, f64) {
 }
 
 impl CrystalAura {
+    /// Whether the block, the crystal on it and the explosion came in one go that is too fast for a hand.
+    fn go(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut CrystalState, took: Tick) {
+        // The crystal is hit when the server has shown it.
+        let way = Tick::from(st.best_ping(ctx.tick()).unwrap_or(0).clamp(0, 400)) / 50;
+        let most = GO_AT_ONCE + way;
+        let again = st.goes.again(took <= most, &GOES);
+        if ctx.debug_enabled() {
+            ctx.debug(t, fmt!("block, crystal and explosion within %d ticks (limit %d)", took as i32, most as i32));
+        }
+        let Some(again) = again else { return };
+        ctx.emit(
+            t,
+            self.i_go,
+            again.severity(),
+            fmt!("Block, crystal and explosion within %d ms", took as i32 * 50),
+            fmt!(
+                "So at %d of the last %d crystals on a block of their own. A hand has to take the block, set it down, take the crystal, set it down, and hit it once it is there.",
+                again.such,
+                again.all
+            ),
+            vec![
+                V::limited("Time for all of it", took as f64 * 50.0, "ms", most as f64 * 50.0),
+                V::limited("Crystals like this", f64::from(again.such), "", f64::from(again.all)),
+            ],
+            none(),
+        );
+    }
+
     /// Whether they look at the same height of every crystal, however far they turn to it.
     fn height(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut CrystalState, at: [i32; 3]) {
         let Some((height, way)) = looks_at(t, at) else { return };

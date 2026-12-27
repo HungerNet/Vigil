@@ -26,11 +26,13 @@ pub fn is_plain(v: &str) -> bool {
     !v.is_empty() && v.len() < 40 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
 }
 
-/// The version that a release's `SHA256SUMS` names: `<hash>  Vigil-<version>.exe`.
+/// The version that a release's `SHA256SUMS` names: `<hash>  Vigil-Inject-<version>-windows.exe`, up to 1.0-alpha.3 `Vigil-<version>.exe`.
 pub fn version_in_sums(file: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(file).ok()?;
-    let version =
-        |l: &str| Some(l.split_whitespace().nth(1)?.strip_prefix("Vigil-")?.strip_suffix(".exe")?.to_string());
+    let version = |l: &str| {
+        let name = l.split_whitespace().nth(1)?.strip_prefix("Vigil-")?.strip_suffix(".exe")?;
+        Some(name.strip_prefix("Inject-").and_then(|n| n.strip_suffix("-windows")).unwrap_or(name).to_string())
+    };
     text.lines().find_map(version).filter(|v| is_plain(v))
 }
 
@@ -71,9 +73,17 @@ mod tests {
         let hash = "0".repeat(64);
         let named = |name: &str| version_in_sums(format!("{hash}  {name}\n").as_bytes());
         assert_eq!(named("Vigil-1.0-dev.39.exe").as_deref(), Some("1.0-dev.39"));
+        assert_eq!(named("Vigil-Inject-1.0-alpha.4-windows.exe").as_deref(), Some("1.0-alpha.4"));
         let two = format!("{hash}  Vigil.jar\r\n{hash}  Vigil-2.0.exe\r\n");
         assert_eq!(version_in_sums(two.as_bytes()).as_deref(), Some("2.0"));
-        for bad in ["Vigil-.exe", "Vigil-2.0/../../x.exe", "Vigil-2.0", "Other-2.0.exe", "Vigil-2.0?a=b.exe"] {
+        for bad in [
+            "Vigil-.exe",
+            "Vigil-Inject--windows.exe",
+            "Vigil-2.0/../../x.exe",
+            "Vigil-2.0",
+            "Other-2.0.exe",
+            "Vigil-2.0?a=b.exe",
+        ] {
             assert_eq!(named(bad), None, "{bad}");
         }
         assert_eq!(version_in_sums(b"<html>Sign in to the wireless network</html>"), None);

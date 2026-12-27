@@ -17,7 +17,7 @@ Vigil comes in two versions, which do the same in the game. Take one of them.
 |---|---|---|
 | What it is | A program that connects to the game while it runs | A mod that the game loads when it starts |
 | For | Vanilla, Lunar Client, or any mod loader | Fabric or Forge (1.8.9, and 1.21.11 and later), NeoForge (1.21.11 and later) |
-| Windows | `Vigil-<version>.exe` | `Vigil-Mod-<version>.jar` |
+| Windows | `Vigil-Inject-<version>-windows.exe` | `Vigil-Mod-<version>.jar` |
 | Linux (x64) | `Vigil-Inject-<version>-linux` | the same file |
 | macOS | `Vigil-Inject-<version>-macos.dmg` | the same file |
 
@@ -28,7 +28,7 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-<version>.exe`** (for example `Vigil-1.0-dev.9.exe`) from the latest
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.4-windows.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
    1.8.9 (Lunar Client, Vanilla, Forge or Fabric) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
@@ -110,7 +110,7 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
   player's real movement modifiers; measurements account for latency, lag catch-ups and server
   stalls. In 1.8.9, LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot are in beta, and in 1.21.11 and later all of them (Throwpot is in 1.8.9 only): they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
-- **Nine more for newer versions:** Fly, AutoTotem, AutoMace, LungeSwap, AutoPearlCatch, TriggerBot, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on and in beta as well.
+- **Twelve more for newer versions:** Fly, AutoTotem, AutoMace, LungeSwap, AutoPearlCatch, TriggerBot, HitBoxes, BreachSwap, ShieldBreaker, CrystalAura, AutoAnchor and Criticals, from Minecraft 1.21.11 on and in beta as well.
   Which checks fit a server's combat, 1.8's or modern, Vigil finds out itself, or you choose.
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
@@ -164,7 +164,7 @@ Vigil loads itself into the game process — the same technique every in-game mo
 some antivirus products may warn about it. Vigil does not hide or obfuscate anything: it writes
 one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, and its own program if you install it (the mod: `Vigil\mod\<hash>\Vigil-mod.dll`), never asks for
 administrator rights, and each release publishes `SHA256SUMS` so you can verify your download
-(`Get-FileHash Vigil-<version>.exe`). `Vigil-<version>.exe --self-check report.json` checks that
+(`Get-FileHash Vigil-Inject-<version>-windows.exe`). `Vigil-Inject-<version>-windows.exe --self-check report.json` checks that
 the file and the runtime inside it belong together, without starting anything.
 See [docs/TRUST_AUDIT.md](docs/TRUST_AUDIT.md) and the [code signing policy](docs/CODE_SIGNING.md).
 
@@ -194,7 +194,7 @@ and `tests/probe-game/expected`, and CTest compares with it on every build
 ([docs/VALIDATION.md](docs/VALIDATION.md)). The tests that draw are skipped without OpenGL framebuffer
 objects, the probe game without a JDK.
 
-`build\Release\Vigil.exe` is the distributable (published as `Vigil-<version>.exe`); it embeds
+`build\Release\Vigil.exe` is the distributable (published as `Vigil-Inject-<version>-windows.exe`); it embeds
 `Vigil.dll`. CMake builds both through cargo with their resources (`rust/crates/vigil-dll`, `vigil-launcher`). The
 version comes from `version.yaml`. The Java shims (`java/classes/`, embedded in the Rust runtime) are
 generated from `java/src` with `python tools/build_java.py`, which builds the Vigil mod's classes (`java/mod`,
