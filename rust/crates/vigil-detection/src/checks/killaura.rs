@@ -409,7 +409,8 @@ impl CheckImpl for KillAura {
             }
             st.snaps.pop_front();
         }
-        while let Some(hit) = st.glances.pop_front_if(|hit| subject.tick_at(0) - hit.hit >= LOOKED_AT_AFTER) {
+        while st.glances.front().is_some_and(|hit| subject.tick_at(0) - hit.hit >= LOOKED_AT_AFTER) {
+            let Some(hit) = st.glances.pop_front() else { break };
             let glance = glanced(subject, &hit);
             let Some(again) = st.back_again.again(glance.is_some(), &BACK_AGAIN) else { continue };
             let aside = glance.unwrap_or_default();
