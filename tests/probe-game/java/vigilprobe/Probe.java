@@ -33,7 +33,8 @@ public final class Probe {
     public static boolean glDrawing = false;
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 4) {
+        // (What follows the four is only there to be seen: a planted sign-in token, as a real game has one.)
+        if (args.length < 4) {
             System.err.println("usage: vigilprobe.Probe <VigilProbeHost.dll> <Vigil.dll> <script> <out.txt>");
             System.exit(2);
         }
