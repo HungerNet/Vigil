@@ -10,15 +10,16 @@ What is still to do, in this order. What is done: [HISTORY.md](docs/HISTORY.md).
 | A2 | After it updated itself, Vigil Inject asks about a game that is already open, if "Ask before connecting" is on ([#9](https://github.com/HungerNet/Vigil/issues/9)) | The same: **in 1.0-alpha.5** |
 | B1 | Fewer documents | **Done** |
 | B2 | Reference tests that serve today's Vigil instead of the C++ code | **Done**: how they work is in [VALIDATION.md](docs/VALIDATION.md) |
-| B3 | Technical debt: leftover settings in `config.json`; settings changed during a trace; a clipboard that tests can use; the probe game required on GitHub once it has been stable ([TECH_DEBT.md](docs/TECH_DEBT.md)) | Each on its own, with its test |
-| C1 | Longer runs for what only collected evidence so far: shield breaking, lunges, hits into the past, a longer reach | Measured; honest recordings stay silent |
-| C2 | AutoClicker for modern combat: not clicks a second, but how exactly each hit falls on the end of the pause. NoSlow and FastEat by the items' own times | In beta, with honest recordings |
+| B3 | Technical debt: leftover settings in `config.json`; settings changed during a trace; a clipboard that tests can use (**done**). The probe game required on GitHub ([TECH_DEBT.md](docs/TECH_DEBT.md)) | It has been stable there for a while |
+| C1 | Longer runs for what only collected evidence so far: shield breaking, lunges, hits into the past, a longer reach | **Done**: all alert but the longer reach, and honest play stays silent ([TRIED_AGAINST.md](docs/TRIED_AGAINST.md)) |
+| C2 | AutoClicker for modern combat, NoSlow and FastEat by the items' own times | **Done, without a new check**: NoSlow goes by them already; modern clicks look like a hand's, and those that wait for the weapon are TriggerBot's; FastEat works only on a server that is a 1.8, and waits for a recording of one |
+| C3 | Reach in newer versions: remember far hits for longer | Known how often honest players do it, from many more real matches |
 
 ## Needs people
 
 * **Honest matches with "Beta checks" on**, one of them with Vigil Mod, and three to five on Hypixel with a modern version. If honest players stay clean, the checks there leave Beta; if not and it cannot be
   corrected, modern Hypixel is dropped.
-* **Recordings** of elytra swaps and shields (for the checks Elytra swap and AutoShield), of a potion duel in 1.8.9, and of a server that is a 1.8 with a newer game on it.
+* **Recordings** of elytra swaps (for the check Elytra swap), of a potion duel in 1.8.9, and of a server that is a 1.8 with a newer game on it.
 * **Somebody with a Mac**, with a real graphics card, and **somebody with Linux**: how Vigil looks, its icon and notifications, what macOS says to the download, and Lunar Client's line for Java.
 * The [open live tests](docs/LIVE_VALIDATION.md).
 
