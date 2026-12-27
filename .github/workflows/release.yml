@@ -1,4 +1,4 @@
-# Release — publishes the Vigil injection (Vigil-<version>.exe; Vigil-Inject-<version>-linux and -macos.dmg) and
+# Release — publishes the Vigil injection (Vigil-Inject-<version>-windows.exe, -linux and -macos.dmg) and
 # the Vigil mod (Vigil-Mod-<version>.jar) with one version number, only after the Validate workflow succeeded in this same run, and only from the exact
 # artifacts Validate built and checked.
 #
@@ -77,6 +77,8 @@ jobs:
       VERSION: ${{ needs.validate.outputs.version }}
       ASSET: ${{ needs.validate.outputs.asset }}
       MOD: ${{ needs.validate.outputs.mod_asset }}
+      # Vigil Inject for Windows once more, under the name that copies up to 1.0-alpha.3 fetch (docs/RELEASE_PROCESS.md §4).
+      OLD_NAME: Vigil-${{ needs.validate.outputs.version }}.exe
       FOR_LINUX: Vigil-Inject-${{ needs.validate.outputs.version }}-linux
       FOR_MACOS: Vigil-Inject-${{ needs.validate.outputs.version }}-macos.dmg
     steps:
@@ -118,6 +120,7 @@ jobs:
           $after = Get-Content $report -Raw | ConvertFrom-Json
           if ($before.runtimeSha256 -ne $after.runtimeSha256 -or $after.exeVersion -ne $env:VERSION) { throw "Artifact changed after validation." }
           Copy-Item ./validated/build/Release/Vigil.exe $env:ASSET
+          Copy-Item $env:ASSET $env:OLD_NAME
           # The mod carries the same library for Windows as Vigil.exe.
           Copy-Item "./validated-mod/$env:MOD" $env:MOD
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -138,7 +141,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Vigil Inject for Linux or macOS is not what it should be." }
           $hash = (Get-FileHash $env:ASSET -Algorithm SHA256).Hash.ToLower()
           # LF: sha256sum -c would take a CR as part of the file name.
-          $sums = foreach ($name in $env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS) {
+          # The old name first: copies up to 1.0-alpha.3 read the version from the first line with an .exe.
+          $sums = foreach ($name in $env:OLD_NAME, $env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS) {
             "$((Get-FileHash $name -Algorithm SHA256).Hash.ToLower())  $name`n"
           }
           $sums -join '' | Set-Content -Encoding ascii -NoNewline SHA256SUMS
@@ -172,7 +176,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @($env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS, 'SHA256SUMS', 'Vigil.update', 'Vigil-Mod.update') | Where-Object { Test-Path $_ }
+          $files = @($env:ASSET, $env:OLD_NAME, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS, 'SHA256SUMS', 'Vigil.update', 'Vigil-Mod.update') | Where-Object { Test-Path $_ }
           gh release create `
             "${env:VERSION}" `
             @files `
@@ -187,11 +191,11 @@ jobs:
         run: |
           $rel = gh release view $env:VERSION --json assets | ConvertFrom-Json
           $names = $rel.assets | ForEach-Object { $_.name }
-          $wanted = @($env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS, 'SHA256SUMS') + @('Vigil.update', 'Vigil-Mod.update' | Where-Object { Test-Path $_ })
+          $wanted = @($env:ASSET, $env:OLD_NAME, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS, 'SHA256SUMS') + @('Vigil.update', 'Vigil-Mod.update' | Where-Object { Test-Path $_ })
           foreach ($want in $wanted) {
             if ($names -notcontains $want) { throw "Release is missing $want (has: $($names -join ', '))." }
           }
-          foreach ($name in $env:ASSET, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS) {
+          foreach ($name in $env:ASSET, $env:OLD_NAME, $env:MOD, $env:FOR_LINUX, $env:FOR_MACOS) {
             $file = $rel.assets | Where-Object { $_.name -eq $name }
             if ($file.size -ne (Get-Item $name).Length) { throw "Published $name has a different size." }
           }

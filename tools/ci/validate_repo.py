@@ -41,7 +41,7 @@ def read_version():
 
 def asset_name(version):
     # Windows- and URL-safe: GitHub turns spaces in asset names into dots (PLAN.md §10.2).
-    return f"Vigil-{version}.exe"
+    return f"Vigil-Inject-{version}-windows.exe"
 
 
 def mod_asset_name(version):

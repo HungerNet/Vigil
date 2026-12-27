@@ -1,10 +1,9 @@
 run: true
-version: '1.0-alpha.3'
+version: '1.0-alpha.4'
 description: |
-  **The menu beside the clock (Vigil Inject for Windows)**
-  - A right click on Vigil's icon now opens a menu in Vigil's own look, with the status at the top
-  - What can be on or off has a switch, and the menu stays open while you switch it
-  - With a screen reader or a high contrast it is Windows' own menu, as before
+  **All downloads are named alike**
+  - Vigil Inject for Windows is now `Vigil-Inject-<version>-windows.exe`, like the ones for Linux and macOS
+  - Installed copies update themselves as before
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
@@ -13,7 +12,9 @@ description: |
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-1.0-alpha.3.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.3-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.3-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.3.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.4-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.4-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.4-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.4.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.4.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download

@@ -880,8 +880,8 @@ class Releases:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def offer(self, version: str, exe: bytes, file: bytes) -> None:
-        sums = f"{hashlib.sha256(exe).hexdigest()}  Vigil-{version}.exe\n".encode()
-        self.files = {"/latest/download/Vigil.update": file, "/latest/download/SHA256SUMS": sums, f"/download/{version}/Vigil-{version}.exe": exe}
+        sums = f"{hashlib.sha256(exe).hexdigest()}  Vigil-Inject-{version}-windows.exe\n".encode()
+        self.files = {"/latest/download/Vigil.update": file, "/latest/download/SHA256SUMS": sums, f"/download/{version}/Vigil-Inject-{version}-windows.exe": exe}
 
 
 def inst_update(t: Tools, a) -> None:
