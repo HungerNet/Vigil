@@ -60,10 +60,11 @@ pub fn create_newer_checks() -> Vec<Check> {
     vec![fakelag::make(), nuker::make(), safewalk::make(), throwpot::make()]
 }
 
-/// `createAllChecks` (checks/registry.cpp): every check, in display order; `newer`: with what they learned since the C++ engine.
-pub fn create_all_checks(newer: bool) -> Vec<Check> {
+/// `createAllChecks` (checks/registry.cpp): every check, in display order; `newer`: with what they learned since the C++ engine; `modern`:
+/// with what they learned for newer versions than 1.8.9.
+pub fn create_all_checks(newer: bool, modern: bool) -> Vec<Check> {
     vec![
-        killaura::make(),
+        killaura::make(modern),
         reach::make(),
         autoclicker::make(),
         velocity::make(newer),

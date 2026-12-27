@@ -7,6 +7,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("killaura", "outside_view") => "Hits players they are not looking at",
         ("killaura", "multi_target") => "Hits two players at once",
         ("killaura", "snap") => "Aim jumps to a player and stops dead",
+        ("killaura", "back") => "Looks at a player for the hit only",
         ("killaura", "tracking") => "Aim sticks to a moving player",
         ("reach", "distance") => "Hits from too far away",
         ("reach", "consistency") => "Hits a little too far, again and again",
@@ -92,7 +93,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(all.len(), 65);
+        assert_eq!(all.len(), 66);
         assert_eq!(what("reach", "none"), None);
     }
 }

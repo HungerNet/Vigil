@@ -204,7 +204,7 @@ impl Engine {
     /// schema's defaults. With the first engine's checks only, whose results are kept to compare with; what is played has
     /// [`Engine::of`].
     pub fn new() -> Engine {
-        Self::with(create_all_checks(false), true)
+        Self::with(create_all_checks(false, false), true)
     }
 
     /// The engine whose declaration (the bytes of its schema's document) this is.
@@ -216,7 +216,7 @@ impl Engine {
     /// With the checks that this version of Minecraft has: 1.8.9's, and from 1.21.11 on those for what has come since. (How they judge is
     /// told by [`Engine::set_rules`].)
     pub fn of(game: Game) -> Engine {
-        let mut checks = create_all_checks(true);
+        let mut checks = create_all_checks(true, game != Game::V1_8_9);
         if game != Game::V1_8_9 {
             checks.extend(create_modern_checks());
         } else {

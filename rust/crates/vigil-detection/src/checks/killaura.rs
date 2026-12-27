@@ -1,5 +1,6 @@
 //! `checks/killaura.cpp` — automated aiming and target selection.
 
+use super::habit::{Habit, Limits};
 use super::prelude::*;
 use crate::rules::{Game, TURN_ARRIVES_WITHIN};
 
@@ -18,6 +19,8 @@ struct Snap {
 }
 
 struct KillAuraState {
+    glances: VecDeque<Snap>,
+    back_again: Habit,
     snaps: VecDeque<Snap>,
     hits: VecDeque<Hit>,
     track_victim: i32,
@@ -33,6 +36,8 @@ struct KillAuraState {
 impl Default for KillAuraState {
     fn default() -> Self {
         KillAuraState {
+            glances: VecDeque::new(),
+            back_again: Habit::default(),
             snaps: VecDeque::new(),
             hits: VecDeque::new(),
             track_victim: -1,
@@ -49,10 +54,12 @@ impl Default for KillAuraState {
 
 #[derive(Debug, Default)]
 struct KillAura {
+    modern: bool,
     i_outside: i32,
     i_multi: i32,
     i_snap: i32,
     i_track: i32,
+    i_back: i32,
     unambiguous: ParamId,
     outside_angle: ParamId,
     multi_window: ParamId,
@@ -63,7 +70,7 @@ struct KillAura {
     track_motion: ParamId,
 }
 
-pub fn make() -> Check {
+pub fn make(modern: bool) -> Check {
     let mut b = CheckBase::new(
         "killaura",
         "KillAura",
@@ -74,7 +81,35 @@ pub fn make() -> Check {
     b.def_alert = 70.0;
     b.def_half_life = 45.0;
     b.def_min_evidence = 3;
-    Check::new(b, Box::new(KillAura::default()))
+    Check::new(b, Box::new(KillAura { modern, ..KillAura::default() }))
+}
+
+/// Newer than 1.8.9: a view that is this far beside the victim (degrees), this near them for the hit, and then back to within so much of where it
+/// was. Its owner does not see any of it. It takes so many ticks at the most, and is looked for from a tick before the hit on.
+const BESIDE: f64 = 20.0;
+const ONTO: f64 = 10.0;
+const JUMPED: f64 = 15.0;
+const BACK: f64 = 2.5;
+const FOR_THE_HIT: Tick = 5;
+const LOOKED_AT_AFTER: Tick = TURN_ARRIVES_WITHIN as Tick + FOR_THE_HIT + 1;
+/// A hand that flicks onto somebody and off again hardly ever ends where it began.
+const BACK_AGAIN: Limits = Limits { told: 20, anew: 3, by_hand: 0.05, unlikely: 5e-4 };
+
+/// How far beside the victim the view was, if it came onto them for this hit only and went back to where it was.
+fn glanced(t: &PlayerTrack, snap: &Snap) -> Option<f64> {
+    let view = |tick: Tick| t.exactly_at(tick).map(|k| (t.back(k).yaw, t.back(k).pitch));
+    let error = |yaw: f32| wrap_degrees(snap.bearing - f64::from(yaw)).abs();
+    let apart = |a: f32, b: f32| wrap_degrees(f64::from(a - b)).abs();
+    (snap.hit - 1..=snap.hit + Tick::from(TURN_ARRIVES_WITHIN)).find_map(|onto| {
+        // (The height of a view may arrive up to two ticks before its direction does.)
+        let (before, there) = ((view(onto - 2)?.0, view(onto - 4)?.1), view(onto)?);
+        if error(before.0) < BESIDE || error(there.0) > ONTO || apart(before.0, there.0) < JUMPED || catches_up(t, onto)
+        {
+            return None;
+        }
+        let back = |v: (f32, f32)| apart(v.0, before.0) <= BACK && f64::from((v.1 - before.1).abs()) <= BACK;
+        (onto + 1..=onto + FOR_THE_HIT).filter_map(view).any(back).then(|| error(before.0))
+    })
 }
 
 /// Newer than 1.8.9: whether somebody's connection had just been held up for this long (ticks) when the turn seen at `tick` arrived. They stood
@@ -168,6 +203,14 @@ impl CheckImpl for KillAura {
             "Aim stays locked onto a moving target with near-zero error for a sustained period.",
             1.0,
         );
+        if self.modern {
+            self.i_back = r.indicator(
+            "back",
+            "Looks at them for the hit only",
+            "The view is beside the victim, on them for the moment of the hit, and back where it was, hit after hit.",
+            1.6,
+        );
+        }
         self.unambiguous = r.boolean(
             "unambiguous",
             "Unambiguous hits only",
@@ -327,6 +370,9 @@ impl CheckImpl for KillAura {
             let k = (attacker.tick_at(0) - ev.tick) as i32;
             self.judge_snap(ctx, attacker, &snap, (k + 2, k, k - 2), ev.yaw_error);
         } else {
+            if self.modern {
+                st.glances.push_back(Snap { victim: snap.victim.clone(), ..snap });
+            }
             st.snaps.push_back(snap);
         }
 
@@ -362,6 +408,29 @@ impl CheckImpl for KillAura {
                 }
             }
             st.snaps.pop_front();
+        }
+        while let Some(hit) = st.glances.pop_front_if(|hit| subject.tick_at(0) - hit.hit >= LOOKED_AT_AFTER) {
+            let glance = glanced(subject, &hit);
+            let Some(again) = st.back_again.again(glance.is_some(), &BACK_AGAIN) else { continue };
+            let aside = glance.unwrap_or_default();
+            ctx.emit(
+                subject,
+                self.i_back,
+                again.severity(),
+                fmt!("Looked at %s for the hit only, %d times of %d", &hit.victim, again.such, again.all),
+                fmt!(
+                    "Their view was %.0f° beside %s, came onto them for the hit and was back where it had been within %d ms. A hand that turns there and back ends somewhere else.",
+                    aside,
+                    &hit.victim,
+                    FOR_THE_HIT as i32 * 50
+                ),
+                vec![
+                    V::plain("Beside before and after", aside, "°"),
+                    V::plain("Such hits", f64::from(again.such), ""),
+                    V::plain("Of the last", f64::from(again.all), ""),
+                ],
+                hit.victim.clone(),
+            );
         }
         if st.track_victim < 0 || ctx.tick() > st.track_until {
             st.track_victim = -1;

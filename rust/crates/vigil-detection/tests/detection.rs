@@ -1736,6 +1736,49 @@ fn a_mace_for_equally_long_at_every_hit() {
     assert_eq!(in_the_hand(&hands.repeat(4), "breachswap"), 0, "quick hands");
 }
 
+/// Hits on somebody at 0° whose owner looks at the first angle before it, at the second for the hit and at the third afterwards.
+fn glances(views: &[(f32, f32, f32)]) -> i32 {
+    let mut w = modern_world();
+    observer(&mut w);
+    let (who, other) = (w.add(Sim::new(2, "Glancer")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    w[who].f.held_item = A_SWORD;
+    for (before, onto, after) in views {
+        for t in 0..24 {
+            w[who].f.yaw = match t {
+                0..=10 => *before,
+                11..=13 => *onto,
+                _ => *after,
+            };
+            (w[who].f.swing_in_progress, w[who].f.swing_progress) = ((10..14).contains(&t), t - 10);
+            w[other].f.hurt_time = if (10..20).contains(&t) { 20 - t } else { 0 };
+            let hurt_by = if (10..13).contains(&t) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+            w.engine.set_bodies(vec![(3, Body { hurt_by, ..body::of_1_8_9(&w[other].f) })]);
+            w.frame();
+        }
+    }
+    let back =
+        |x: &&vigil_detection::evidence::Evidence| String::from_utf8_lossy(&x.summary).contains("for the hit only");
+    w.engine.session().players().iter().flat_map(|p| p.evidence.iter()).filter(back).count() as i32
+}
+
+#[test]
+fn a_view_that_is_on_them_for_the_hit_only() {
+    assert!(glances(&[(30.0, 0.0, 30.0), (-25.0, 1.0, -25.0), (40.0, -1.0, 40.0)].repeat(6)) >= 3, "software");
+    // A hand flicks onto somebody and stays, or goes on, or ends near where it began; now and then right there.
+    let hand = [
+        (30.0, 0.0, 0.0),
+        (-28.0, 2.0, 25.0),
+        (35.0, 1.0, 28.0),
+        (-24.0, 0.0, -31.0),
+        (3.0, 0.0, 3.0),
+        (30.0, 0.0, 22.0),
+    ];
+    assert_eq!(glances(&hand.repeat(6)), 0);
+    let once = [&hand[..], &hand[..], &[(30.0, 0.0, 30.0)][..]].concat();
+    assert_eq!(glances(&once.repeat(3)), 0, "one of thirteen");
+}
+
 /// Hits from two and a half blocks away that aim so far beside the middle of the other one (degrees).
 fn hits_beside(held: i32, aims: &[f32]) -> i32 {
     let mut w = modern_world();

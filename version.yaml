@@ -1,6 +1,13 @@
 run: true
 version: '1.0-alpha.4'
 description: |
+  **More to find, from Minecraft 1.21.11 on**
+  - Three new checks: HitBoxes, for hits beside the body; BreachSwap, for a mace that is in the hand for equally long at every hit; AutoAnchor, for respawn anchors that go off faster than hands can
+  - AutoTotem also looks at totems in the main hand, CrystalAura at crystals at a hit, ShieldBreaker at an axe that knows of the shield too early, LungeSwap at lunges in the same moment as the spear, AutoPearlCatch at a view that jumps, TriggerBot at long rows of equal hits
+  - KillAura also looks at a view that is on the opponent for the moment of the hit only
+  - Velocity no longer suspects players who had just landed when they were hit
+  - All of these are in Beta: they collect evidence, and alert only while "Beta checks" is on
+
   **All downloads are named alike**
   - Vigil Inject for Windows is now `Vigil-Inject-<version>-windows.exe`, like the ones for Linux and macOS
   - Installed copies update themselves as before
