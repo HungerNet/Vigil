@@ -18,17 +18,24 @@ const ANEW: usize = 4;
 /// hand's. (Vape v4: 12 of 12; with its strongest randomization up to 9.)
 const EQUAL_BY_HAND: f64 = 0.35;
 const UNLIKELY: f64 = 2e-3;
+/// In a longer row nearly every pause is the usual one, a tick more or less: so often a person's are (of the most even one, 11 of 14), over so many
+/// hits, and how many the next word needs anew. (Software: 38 of 38.)
+const NEAR_BY_HAND: f64 = 0.8;
+const ROW: usize = 36;
+const ROW_ANEW: usize = 8;
 
 #[derive(Default)]
 struct RhythmState {
     last: Option<Tick>,
     /// The last pauses between two hits (ticks).
     pauses: VecDeque<Tick>,
+    row: VecDeque<Tick>,
 }
 
 #[derive(Debug, Default)]
 struct TriggerBot {
     i_rhythm: i32,
+    i_row: i32,
     equal: ParamId,
 }
 
@@ -64,6 +71,12 @@ impl CheckImpl for TriggerBot {
             "The pause between two hits is the same to the tick, again and again.",
             1.6,
         );
+        self.i_row = r.indicator(
+            "row",
+            "Never sooner, never later",
+            "In a long row of hits every pause is as long as the others, a tick more or less.",
+            1.6,
+        );
         self.equal = r.float(
             "minEqual",
             "Equal pauses",
@@ -96,6 +109,7 @@ impl CheckImpl for TriggerBot {
         if !PAUSES.contains(&pause) {
             return;
         }
+        self.row(ctx, t, &mut st.row, pause);
         st.pauses.push_back(pause);
         while st.pauses.len() > TOLD {
             st.pauses.pop_front();
@@ -130,6 +144,37 @@ impl CheckImpl for TriggerBot {
                 all
             ),
             vec![V::plain("Pause", pause as f64 * 50.0, "ms"), V::limited("Hits like this", f64::from(such), "", f64::from(all))],
+            none(),
+        );
+    }
+}
+
+impl TriggerBot {
+    fn row(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, row: &mut VecDeque<Tick>, pause: Tick) {
+        row.push_back(pause);
+        while row.len() > ROW {
+            row.pop_front();
+        }
+        if row.len() < ROW {
+            return;
+        }
+        let near = |middle: Tick| row.iter().filter(|p| (*p - middle).abs() <= 1).count() as i32;
+        let (such, middle) = PAUSES.map(|m| (near(m), m)).max().unwrap_or_default();
+        if chance_of(such, ROW as i32, NEAR_BY_HAND) > UNLIKELY {
+            return;
+        }
+        row.drain(..ROW_ANEW);
+        ctx.emit(
+            t,
+            self.i_row,
+            0.85,
+            fmt!("Hit %d times in a row after %d ms, a tick more or less", such, middle as i32 * 50),
+            fmt!(
+                "%d of the last %d pauses between two hits were no more than 50 ms shorter or longer than usual. Hands are now and then early, late or beside.",
+                such,
+                ROW as i32
+            ),
+            vec![V::plain("Pause", middle as f64 * 50.0, "ms"), V::limited("Hits like this", f64::from(such), "", ROW as f64)],
             none(),
         );
     }

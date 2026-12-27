@@ -17,6 +17,10 @@ pub const POTION: i32 = 373;
 pub const AXE: i32 = 279;
 /// Any spear. (The number of a golden shovel.)
 pub const SPEAR: i32 = 284;
+/// A respawn anchor, which explodes where nobody can respawn at it. (No block of 1.8.9 has the number.)
+pub const ANCHOR: i32 = 255;
+/// What an anchor is charged with.
+pub const GLOWSTONE: i32 = 89;
 
 pub fn of_1_8_9(f: &PlayerFrame) -> Body {
     Body {

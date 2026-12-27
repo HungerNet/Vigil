@@ -17,9 +17,25 @@ const SAME_TICK: f64 = 0.25;
 /// Software has a quickest time, and takes just that whenever nothing is in its way. So many of a person's end in the tick of their quickest one.
 const QUICKEST_TICK: f64 = 0.12;
 
+/// Somebody with a totem in each hand uses up the one in the main hand first: each hand is looked at for itself.
 #[derive(Default)]
 struct TotemState {
-    /// When the totem in the other hand was used up, while that hand is still empty.
+    off_hand: HandState,
+    main_hand: HandState,
+}
+
+/// What a hand held before, and what it holds now.
+struct Hand {
+    had: bool,
+    has: bool,
+    empty: bool,
+    /// The totem went over to the other hand.
+    moved: bool,
+}
+
+#[derive(Default)]
+struct HandState {
+    /// When the totem in this hand was used up, while the hand is still empty.
     used_up: Option<Tick>,
     /// How long the last replacements took (ticks).
     took: VecDeque<i32>,
@@ -56,7 +72,7 @@ pub fn make() -> Check {
         "AutoTotem",
         CheckCategory::Combat,
         "The next totem is in the hand at once",
-        "When a totem of undying saves somebody, the hand that held it is empty. A person has to notice that and to act; software puts the next totem there as soon as its connection allows, every time. Vigil measures how long the other hand stays empty, and takes the connection into account.",
+        "When a totem of undying saves somebody, the hand that held it is empty. A person has to notice that and to act; software puts the next totem there as soon as its connection allows, every time. Vigil measures how long that hand stays empty, and takes the connection into account.",
     );
     b.def_alert = 75.0;
     b.def_half_life = 90.0;
@@ -91,12 +107,12 @@ impl CheckImpl for AutoTotem {
         self.quickest = r.int(
             "maxTicks",
             "Refill time",
-            2,
+            3,
             range(1.0, 6.0, 1.0, 0, "ticks"),
             "A replacement within this time, after the player's own latency, is faster than a person reacts.",
         );
         r.warn(self.quickest, "Practiced players can refill within a quarter of a second.", |s| s.value > 4.0);
-        r.preset(self.quickest, 1.0, 2.0, 3.0);
+        r.preset(self.quickest, 2.0, 3.0, 4.0);
         self.share = r.float_in(
             "share",
             "Share of refills",
@@ -123,22 +139,41 @@ impl CheckImpl for AutoTotem {
             return;
         }
         let (now, before) = (t.body(0).totems, t.body(1).totems);
+        let off = Hand {
+            had: before.off_hand,
+            has: now.off_hand,
+            empty: now.off_hand_empty,
+            moved: now.main_hand && !before.main_hand,
+        };
+        let main = Hand {
+            had: before.main_hand,
+            has: now.main_hand,
+            empty: t.cur().held_item <= 0,
+            moved: now.off_hand && !before.off_hand,
+        };
+        self.look_at(ctx, t, &mut st.off_hand, &off);
+        self.look_at(ctx, t, &mut st.main_hand, &main);
+    }
+}
+
+impl AutoTotem {
+    fn look_at(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut HandState, hand: &Hand) {
         if t.cur().dead {
             st.used_up = None;
             return;
         }
-        // A totem that was put away leaves the hand too: used up is one that goes while its owner is hurt, and not into the main hand.
-        if before.off_hand && now.off_hand_empty {
+        // A totem that was put away leaves the hand too: used up is one that goes while its owner is hurt, and not into the other hand.
+        if hand.had && hand.empty {
             let hurt = (0..4).any(|k| t.has(k) && t.back(k).hurt_time > 0);
-            st.used_up = (hurt && !(now.main_hand && !before.main_hand)).then(|| ctx.tick());
+            st.used_up = (hurt && !hand.moved).then(|| ctx.tick());
             return;
         }
         let Some(since) = st.used_up else { return };
-        if now.off_hand_empty && ctx.tick() - since <= BELONGS_TO_IT {
+        if hand.empty && ctx.tick() - since <= BELONGS_TO_IT {
             return;
         }
         st.used_up = None;
-        if !now.off_hand {
+        if !hand.has {
             return;
         }
         let took = (ctx.tick() - since) as i32;

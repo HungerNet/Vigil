@@ -1,16 +1,20 @@
 //! The eleven checks of 1.8.9, those of newer versions, and their registry.
 
+pub mod autoanchor;
 pub mod autoblock;
 pub mod autoclicker;
 pub mod automace;
 pub mod autopearlcatch;
 pub mod autototem;
 pub mod bhop;
+pub mod breachswap;
 pub mod criticals;
 pub mod crystalaura;
 pub mod fakelag;
 mod flight;
 pub mod fly;
+mod habit;
+pub mod hitboxes;
 pub mod killaura;
 mod latency;
 pub mod lungeswap;
@@ -44,6 +48,9 @@ pub fn create_modern_checks() -> Vec<Check> {
         lungeswap::make(),
         autopearlcatch::make(),
         triggerbot::make(),
+        hitboxes::make(),
+        breachswap::make(),
+        autoanchor::make(),
     ]
 }
 

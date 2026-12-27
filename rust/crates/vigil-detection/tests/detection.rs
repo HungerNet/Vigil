@@ -833,6 +833,31 @@ fn autototem() {
     assert_eq!(totems(&[1; 6], 0, -1.0, true), 0, "the health is hidden");
 }
 
+/// The same with a totem in each hand: the one in the main hand is used up first, and the next one is there after so many ticks.
+#[test]
+fn a_totem_in_each_hand() {
+    let main_hand = |refill: &[i32]| {
+        let mut w = modern_world();
+        observer(&mut w);
+        let who = w.add(Sim::new(2, "Saved"));
+        for refill in refill {
+            for t in 0..40 {
+                let gone = t - 20;
+                let empty = (0..*refill).contains(&gone);
+                w[who].f.hurt_time = if (0..10).contains(&gone) { 10 - gone } else { 0 };
+                w[who].f.health = if gone < 0 { 20.0 } else { 1.0 };
+                w[who].f.held_item = if empty { -1 } else { 257 };
+                let totems = Totems { main_hand: !empty, off_hand: true, off_hand_empty: false };
+                w.engine.set_bodies(vec![(2, Body { totems, ..body::of_1_8_9(&w[who].f) })]);
+                w.frame();
+            }
+        }
+        w.evidence(who, "autototem")
+    };
+    assert!(main_hand(&[3, 3, 2, 2, 2, 3, 2, 2]) >= 5, "software");
+    assert_eq!(main_hand(&[7, 5, 9, 2, 6, 8, 11, 5]), 0, "a practised hand");
+}
+
 /// Swapped to the main hand and back while hurt: the other hand is empty in between.
 #[test]
 fn a_totem_that_changes_hands_is_not_used_up() {
@@ -1161,6 +1186,9 @@ fn hits_in_the_rhythm_of_a_machine() {
     let relayed: Vec<i32> = (0..60).map(|n| if n % 9 == 4 { 12 } else { 13 }).collect();
     assert!(hits(&relayed) >= 3);
     assert_eq!(hits(&[13; 12]), 0, "too few to say anything");
+    // As soon as the weapon has recovered, seen through a connection: never a tick more beside it.
+    let near: Vec<i32> = [13, 13, 14, 13, 12, 13, 14, 12].repeat(9);
+    assert!(hits(&near) >= 3);
     // Players: about as soon as the sword is ready; the pauses of the most even one that was recorded.
     let person: Vec<i32> = [12, 13, 12, 14, 12, 15, 13, 12, 11, 13, 12, 17, 12, 14].repeat(8);
     assert_eq!(hits(&person), 0);
@@ -1658,6 +1686,175 @@ fn every_crystal_at_the_same_height() {
     assert_eq!(crystals_around(|n, exact| exact + if n % 3 == 0 { 4.0 } else { 0.0 }, true), 0);
 }
 
+fn modern_world() -> World {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    w
+}
+
+/// Somebody who has these things in the hand, one after the other, each for so many ticks, over and over; with `swings` they use each of them.
+fn in_the_hand(rounds: &[&[(i32, i32)]], check: &str) -> i32 {
+    let mut w = modern_world();
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Swapper"));
+    for round in rounds {
+        for (n, (held, ticks)) in round.iter().enumerate() {
+            for t in 0..*ticks {
+                w[who].f.held_item = *held;
+                (w[who].f.swing_in_progress, w[who].f.swing_progress) = (n > 0 && t < 6, t);
+                w.frame();
+            }
+        }
+    }
+    w.evidence(who, check)
+}
+
+const A_SWORD: i32 = 276;
+
+#[test]
+fn anchors_faster_than_hands() {
+    let anchor =
+        |first, between, glow| [(A_SWORD, 30), (body::ANCHOR, first), (A_SWORD, between), (body::GLOWSTONE, glow)];
+    let (fast, fastest) = (anchor(1, 1, 1), anchor(2, 0, 1));
+    assert!(in_the_hand(&[&fast[..], &fastest[..]].repeat(6), "autoanchor") >= 3);
+    assert_eq!(in_the_hand(&[&fast[..]; 3], "autoanchor"), 0, "too few to say anything");
+    // Quick hands, which are that quick now and then.
+    let hands = [anchor(3, 0, 3), anchor(4, 0, 2), anchor(2, 0, 2), anchor(5, 0, 4), anchor(3, 0, 2), anchor(2, 0, 5)];
+    let hands: Vec<&[(i32, i32)]> = hands.iter().map(|x| &x[..]).collect();
+    assert_eq!(in_the_hand(&hands.repeat(8), "autoanchor"), 0);
+    // Any other block is a bridge.
+    assert_eq!(in_the_hand(&[&[(A_SWORD, 30), (1, 1), (A_SWORD, 1), (1, 1)][..]; 12], "autoanchor"), 0);
+}
+
+#[test]
+fn a_mace_for_equally_long_at_every_hit() {
+    let hit = |held| [(A_SWORD, 13), (body::MACE, held)];
+    let same = hit(2);
+    assert!(in_the_hand(&[&same[..]; 24], "breachswap") >= 3);
+    let hands: Vec<_> = [2, 1, 3, 2, 4, 1, 2, 3, 5, 2, 1, 3].map(hit).to_vec();
+    let hands: Vec<&[(i32, i32)]> = hands.iter().map(|x| &x[..]).collect();
+    assert_eq!(in_the_hand(&hands.repeat(4), "breachswap"), 0, "quick hands");
+}
+
+/// Hits from two and a half blocks away that aim so far beside the middle of the other one (degrees).
+fn hits_beside(held: i32, aims: &[f32]) -> i32 {
+    let mut w = modern_world();
+    observer(&mut w);
+    let (who, other) = (w.add(Sim::new(2, "Hitter")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    w[who].f.held_item = held;
+    for aim in aims {
+        for t in 0..24 {
+            w[who].f.yaw = *aim;
+            (w[who].f.swing_in_progress, w[who].f.swing_progress) = ((10..14).contains(&t), t - 10);
+            w[other].f.hurt_time = if (10..20).contains(&t) { 20 - t } else { 0 };
+            let hurt_by = if (10..13).contains(&t) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+            w.engine.set_bodies(vec![(3, Body { hurt_by, ..body::of_1_8_9(&w[other].f) })]);
+            w.frame();
+        }
+    }
+    w.evidence(who, "hitboxes")
+}
+
+#[test]
+fn hits_beside_the_body() {
+    let wide = [0.0, 22.0, 3.0, -24.0, 2.0, 20.0, -5.0, 23.0];
+    assert!(hits_beside(A_SWORD, &wide.repeat(5)) >= 3);
+    // Good and bad aim that the game lets hit, and now and then a mistake of a connection.
+    assert_eq!(hits_beside(A_SWORD, &[0.0, 6.0, -5.0, 3.0, -7.0].repeat(8)), 0);
+    assert_eq!(hits_beside(A_SWORD, &[0.0, 6.0, -5.0, 3.0, -7.0, 2.0, 4.0, 1.0, 0.0, 22.0].repeat(5)), 0);
+    // What was thrown hits wherever they look.
+    assert_eq!(hits_beside(332, &wide.repeat(5)), 0);
+}
+
+/// Somebody sets down a block, a crystal on it and blows it up, so many ticks after they had the block.
+fn whole_goes(goes: &[i32]) -> i32 {
+    let mut w = modern_world();
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Bomber"));
+    w[who].set_pos(v3(0.5, 64.0, 0.5));
+    for go in goes {
+        for t in -20..=*go {
+            w[who].f.held_item = if t < 0 {
+                A_SWORD
+            } else if t < (*go / 2).max(1) {
+                1
+            } else {
+                258
+            };
+            (w[who].f.swing_in_progress, w[who].f.swing_progress) = (t >= 0, t.max(0));
+            let blew_up = (t == *go).then_some(Crystal { at: [0, 65, 2], ticks: 2 });
+            w.engine.set_bodies(vec![(2, Body { blew_up, ..body::of_1_8_9(&w[who].f) })]);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "crystalaura", "go")
+}
+
+#[test]
+fn block_crystal_and_explosion_at_once() {
+    assert!(whole_goes(&[3; 14]) >= 4);
+    assert_eq!(whole_goes(&[3; 3]), 0, "too few to say anything");
+    assert_eq!(whole_goes(&[9, 7, 11, 6, 8, 4, 10, 7, 12, 5, 8].repeat(4)), 0, "quick hands");
+}
+
+/// Somebody takes the axe so many ticks after a shield is seen to be up.
+fn axes_for_shields(after: &[i32]) -> i32 {
+    let mut w = modern_world();
+    observer(&mut w);
+    let (who, other) = (w.add(Sim::new(2, "Breaker")), w.add(Sim::new(3, "Target")));
+    w[other].set_pos(v3(0.0, 64.0, 2.5));
+    for after in after {
+        for t in -30..60 {
+            w[who].f.held_item = if (*after..*after + 9).contains(&t) { body::AXE } else { A_SWORD };
+            w[other].f.blocking = (0..30).contains(&t);
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "shieldbreaker", "knew")
+}
+
+#[test]
+fn an_axe_that_knows_of_the_shield() {
+    assert!(axes_for_shields(&[-2, -2, -1, -2, -2, -1, -2, -2, -2, -1, -2, -2]) >= 3, "software");
+    assert_eq!(axes_for_shields(&[2, 0, 4, 1, -1, 6, 3, 1, 0, 2, 5, 1, 3, -1, 2, 4]), 0, "quick hands");
+    assert_eq!(axes_for_shields(&[-12; 16]), 0, "an axe that was there before");
+}
+
+/// Somebody looks up for the pearl and back: how far each step goes, up and down (degrees), and where they look again afterwards.
+fn views_of_catches(step: f32, back_to: &[f32]) -> i32 {
+    let mut w = modern_world();
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Catcher"));
+    let mut pitch = 10.0f32;
+    for back_to in back_to {
+        for t in 0..60 {
+            let to = match t {
+                _ if t < 30 => 10.0,
+                _ if t < 39 => -90.0,
+                _ => *back_to,
+            };
+            pitch += (to - pitch).clamp(-step, step);
+            w[who].f.pitch = pitch;
+            w[who].f.held_item = match t {
+                _ if t < 31 => A_SWORD,
+                _ if t < 35 => 368,
+                _ if t < 38 => 332,
+                _ => A_SWORD,
+            };
+            w.frame();
+        }
+    }
+    w.indicator_count(who, "autopearlcatch", "view")
+}
+
+#[test]
+fn a_view_that_jumps_up_for_a_pearl() {
+    assert!(views_of_catches(180.0, &[10.0; 8]) >= 3, "software");
+    assert_eq!(views_of_catches(20.0, &[10.0; 8]), 0, "turned by hand");
+    assert_eq!(views_of_catches(180.0, &[13.0, 24.0, -3.0, 15.0, 6.0, 31.0, 11.0, -8.0]), 0, "it ends elsewhere");
+}
+
 /// 1.8.9 has the checks that it always had, with the same numbers in both.
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
@@ -1683,7 +1880,10 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
                 "shieldbreaker",
                 "lungeswap",
                 "autopearlcatch",
-                "triggerbot"
+                "triggerbot",
+                "hitboxes",
+                "breachswap",
+                "autoanchor"
             ][..]
         )
     );

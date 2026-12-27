@@ -2,6 +2,7 @@
 //! by hand, however quickly; to be equally quick to the tick each time is not what a hand does. Only from 1.21.11 on: 1.8.9 has no shields.
 
 use super::automace::shield_down;
+use super::habit::{Habit, Limits};
 use super::latency::chance_of;
 use super::prelude::*;
 use crate::body::{AXE, MACE, SPEAR};
@@ -18,6 +19,16 @@ const ANEW: usize = 3;
 const ALIKE_BY_HAND: f64 = 0.45;
 const NOT_BY_HAND: f64 = 5e-3;
 
+/// A raised shield works, and is seen to, five ticks after the hand began to raise it. Eyes and hand need four at the very least, and the way
+/// there and back. Who has the axe before that knew it from software; who has it still earlier had it for something else (ticks).
+const RAISING: Tick = 4;
+const REACTS: Tick = -1;
+/// A shield that is up for longer than this is no news (ticks).
+const NEWS: Tick = 40;
+/// Nobody breaks a shield that is farther away than this (blocks).
+const NEAR: f64 = 6.0;
+const LIMITS: Limits = Limits { told: 12, anew: 2, by_hand: 0.3, unlikely: 2e-3 };
+
 /// One shield: how long after the axe was taken it went down, and how long the axe was in the hand (ticks).
 type Swap = (Tick, Tick);
 
@@ -28,11 +39,16 @@ struct BreakerState {
     /// It was put away: since when it was in the hand, and until when.
     away: Option<(Tick, Tick)>,
     swaps: VecDeque<Swap>,
+    /// When an axe was taken whose shield is still looked for, and when the last shield went up that one was taken for.
+    drawn: Option<Tick>,
+    raised: Tick,
+    knew: Habit,
 }
 
 #[derive(Debug, Default)]
 struct ShieldBreaker {
     i_swap: i32,
+    i_knew: i32,
     alike: ParamId,
 }
 
@@ -68,6 +84,12 @@ impl CheckImpl for ShieldBreaker {
             "Again and again an axe took a shield down after exactly the same time, and the former item was back after exactly the same time.",
             2.6,
         );
+        self.i_knew = r.indicator(
+            "knew",
+            "The axe comes with the shield",
+            "Again and again the axe was in the hand before anybody can have seen the shield.",
+            1.6,
+        );
         self.alike = r.float(
             "minAlike",
             "Equal times",
@@ -82,10 +104,14 @@ impl CheckImpl for ShieldBreaker {
         let st = state::<BreakerState>(s);
         let now = ctx.tick();
         if !t.has(1) || t.tick_at(1) != now - 1 {
-            (st.taken, st.away) = (None, None);
+            (st.taken, st.away, st.drawn) = (None, None, None);
             return;
         }
         let (was, is) = (t.back(1).held_item, t.cur().held_item);
+        if was != is && is == AXE {
+            st.drawn = Some(now);
+        }
+        self.reacts(ctx, t, st);
         if was != is {
             match st.taken.take() {
                 // (With a mace after it, it is AutoMace's.)
@@ -137,6 +163,53 @@ impl CheckImpl for ShieldBreaker {
                 held
             ),
             vec![V::plain("Time in the hand", held, "ms"), V::limited("Shields like this", f64::from(alike), "", f64::from(all))],
+            none(),
+        );
+    }
+}
+
+/// When the shield went up that somebody near holds up now or did a moment ago; none if it is not known.
+fn went_up(t: &PlayerTrack, v: &PlayerTrack, now: Tick) -> Option<Tick> {
+    if v.entity_id() == t.entity_id() || (pos(v.cur()) - pos(t.cur())).horizontal_length() > NEAR {
+        return None;
+    }
+    let up = |k: i32| v.has(k + 1) && v.back(k).blocking && !v.back(k + 1).blocking;
+    (0..(NEWS + RAISING) as i32).find(|&k| up(k)).map(|k| v.tick_at(k)).filter(|up| now - up <= NEWS + RAISING)
+}
+
+impl ShieldBreaker {
+    /// Whether the axe was there sooner than eyes and hand can bring it.
+    fn reacts(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, st: &mut BreakerState) {
+        let now = ctx.tick();
+        // (The shield is seen to work only after the axe.)
+        let Some(drawn) = st.drawn.filter(|drawn| now - drawn >= RAISING) else { return };
+        st.drawn = None;
+        let Some(up) = ctx.everybody().filter_map(|v| went_up(t, v, now)).max() else { return };
+        // (Only the first axe after a shield was taken for it.)
+        if up == st.raised {
+            return;
+        }
+        st.raised = up;
+        let way = Tick::from(cpp::clamp(t.cur().ping_ms, 0, 400)) / 50;
+        let after = drawn - up;
+        let so = (-RAISING..=REACTS + way).contains(&after);
+        let again = st.knew.again(so, &LIMITS);
+        if ctx.debug_enabled() {
+            let (such, all) = st.knew.told();
+            ctx.debug(t, fmt!("the axe came %d ticks after the shield; %d of %d too soon", after as i32, such, all));
+        }
+        let Some(again) = again else { return };
+        ctx.emit(
+            t,
+            self.i_knew,
+            again.severity(),
+            text("Had the axe before the shield was up"),
+            fmt!(
+                "So at %d of the last %d shields. A shield works a quarter of a second after the hand begins to raise it. Whoever sees that and takes an axe needs about as long, and seldom less.",
+                again.such,
+                again.all
+            ),
+            vec![V::limited("Shields like this", f64::from(again.such), "", f64::from(again.all))],
             none(),
         );
     }

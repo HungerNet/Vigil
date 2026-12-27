@@ -20,6 +20,8 @@ const PASSABLE: i32 = 31;
 const MACE: i32 = vigil_detection::body::MACE;
 const AXE: i32 = vigil_detection::body::AXE;
 const SPEAR: i32 = vigil_detection::body::SPEAR;
+const ANCHOR: i32 = vigil_detection::body::ANCHOR;
+const GLOWSTONE: i32 = vigil_detection::body::GLOWSTONE;
 
 /// The part of a registered name behind "minecraft:".
 fn plain(name: &str) -> &str {
@@ -44,6 +46,8 @@ pub fn item(name: &str, is_block: bool) -> i32 {
         "totem_of_undying" => TOTEM,
         "mace" => MACE,
         "end_crystal" => CRYSTAL,
+        "respawn_anchor" => ANCHOR,
+        "glowstone" => GLOWSTONE,
         name if name.ends_with("_spear") => SPEAR,
         "wooden_axe" | "stone_axe" | "copper_axe" | "iron_axe" | "golden_axe" | "diamond_axe" | "netherite_axe" => AXE,
         "milk_bucket" => 335,
@@ -117,6 +121,7 @@ mod tests {
         // A carrot is planted, and berries too: they are eaten far more often than they are a bridge.
         assert!(!mc::is_block_item(item("minecraft:sweet_berries", true)) && !mc::is_block_item(item("carrot", true)));
         assert!(mc::is_block_item(item("minecraft:white_wool", true)));
+        assert!([ANCHOR, GLOWSTONE].iter().all(|id| mc::is_block_item(*id)));
         for other in ["minecraft:iron_axe", "minecraft:wooden_spear", "minecraft:mace", "some_mod:thing"] {
             let id = item(other, false);
             assert!(

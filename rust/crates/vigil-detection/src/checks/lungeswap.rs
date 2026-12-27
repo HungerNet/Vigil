@@ -1,6 +1,7 @@
 //! A spear that is in the hand for equally long at every lunge. To take it only for the lunge is a good way to move by hand, however quickly; to
 //! be equally quick to the tick each time is not what a hand does. Only from 1.21.11 on: 1.8.9 has no spears.
 
+use super::habit::{Habit, Limits};
 use super::latency::chance_of;
 use super::prelude::*;
 use crate::body::SPEAR;
@@ -17,18 +18,23 @@ const ANEW: usize = 4;
 const TO_COMPARE: usize = 8;
 const ALIKE_BY_CHANCE: f64 = 0.45;
 const UNLIKELY: f64 = 3e-3;
+/// Who has the spear, swings it in the very same tick and has it away within so many more did three things at once.
+const AT_ONCE: i32 = 2;
+const LIMITS: Limits = Limits { told: 12, anew: 4, by_hand: 0.4, unlikely: 1e-3 };
 
 #[derive(Default)]
 struct LungeState {
-    /// Since when a spear is in the hand, and whether the hand swung with it.
-    spear: Option<(Tick, bool)>,
+    /// Since when a spear is in the hand, whether the hand swung with it, and whether that began in the tick in which the spear came.
+    spear: Option<(Tick, bool, bool)>,
     /// How long it was there, the last times (ticks).
     lunges: VecDeque<i32>,
+    at_once: Habit,
 }
 
 #[derive(Debug, Default)]
 struct LungeSwap {
     i_alike: i32,
+    i_at_once: i32,
     alike: ParamId,
 }
 
@@ -68,6 +74,12 @@ impl CheckImpl for LungeSwap {
             "The spear of a lunge is in the hand for the same few ticks, again and again.",
             1.6,
         );
+        self.i_at_once = r.indicator(
+            "atonce",
+            "Swap and lunge at once",
+            "Again and again the spear came, was used and went within two ticks, the lunge in the very tick in which it came.",
+            1.6,
+        );
         self.alike = r.float(
             "minAlike",
             "Equal times",
@@ -88,21 +100,22 @@ impl CheckImpl for LungeSwap {
         }
         let (was, is, swings) = (t.back(1).held_item, t.cur().held_item, t.cur().swing_in_progress);
         // (One's own swing is seen the tick after the spear, when that is gone already.)
-        if let Some((_, swung)) = &mut st.spear {
+        if let Some((_, swung, _)) = &mut st.spear {
             *swung |= swings;
         }
         if was == is {
             return;
         }
         if is == SPEAR {
-            st.spear = Some((now, swings));
+            st.spear = Some((now, swings, t.swing_started()));
             return;
         }
-        let Some((since, swung)) = st.spear.take() else { return };
+        let Some((since, swung, with_it)) = st.spear.take() else { return };
         if !swung || now - since > KEPT {
             return;
         }
         let lasted = (now - since) as i32;
+        self.at_once(ctx, t, &mut st.at_once, with_it && lasted <= AT_ONCE);
         st.lunges.push_back(lasted);
         while st.lunges.len() > TOLD {
             st.lunges.pop_front();
@@ -137,6 +150,27 @@ impl CheckImpl for LungeSwap {
                 all
             ),
             vec![V::plain("Time in the hand", f64::from(lasted) * 50.0, "ms"), V::limited("Lunges like this", f64::from(such), "", f64::from(all))],
+            none(),
+        );
+    }
+}
+
+impl LungeSwap {
+    /// The spear came with its swing and was gone at once.
+    fn at_once(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, habit: &mut Habit, so: bool) {
+        let Some(again) = habit.again(so, &LIMITS) else { return };
+        ctx.emit(
+            t,
+            self.i_at_once,
+            again.severity(),
+            text("Took the spear, lunged and put it away at once"),
+            fmt!(
+                "At %d of the last %d lunges the spear came and was used in the same tick, and was gone within %d ms. Those are a key, a click and another key: a hand does not do all three at once every time.",
+                again.such,
+                again.all,
+                AT_ONCE * 50
+            ),
+            vec![V::limited("Lunges like this", f64::from(again.such), "", f64::from(again.all))],
             none(),
         );
     }
