@@ -201,7 +201,7 @@ MORE_SETTINGS = {"utilities.partyQueue": True, "utilities.autoWho.key": 0x75, "u
                  "ui.onboarded": True}
 
 
-# Switches of the C++ runtime, gone with it: a config.json that still has them changes nothing.
+# Settings of earlier versions that are gone: a config.json that still has them changes nothing, and loses them.
 OLD_SWITCHES = {"diagnostics.runtime": 1, "diagnostics.jniShadow": True}
 
 

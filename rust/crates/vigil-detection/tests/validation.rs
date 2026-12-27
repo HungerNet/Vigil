@@ -6,7 +6,7 @@
 mod common;
 
 use common::sim::World;
-use common::{Expect, TempFile, judge_others_only, read_all, repo, without_cr};
+use common::{Expect, TempFile, judge_others_only, read_all, repo};
 use vigil_detection::config::ConfigRead;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams, EvidenceValue, derive_envelope};

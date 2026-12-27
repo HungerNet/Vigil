@@ -155,6 +155,20 @@ pub struct Settings {
     dirty_since_ms: f64,
 }
 
+/// Settings that earlier versions had and that say nothing to this one. The next save leaves them out of the file.
+const GONE: [&[u8]; 10] = [
+    b"diagnostics.cppEngine",
+    b"diagnostics.cppServices",
+    b"diagnostics.cppUi",
+    b"diagnostics.engineShadow",
+    b"diagnostics.jniShadow",
+    b"diagnostics.runtime",
+    b"diagnostics.servicesShadow",
+    b"diagnostics.viewQueries",
+    b"exempt.teammates",
+    b"general.analyzeSelf",
+];
+
 impl Settings {
     pub fn new(written_by: &[u8]) -> Settings {
         Settings {
@@ -306,6 +320,9 @@ impl Settings {
         self.unknown.clear();
         for (key, v) in root.get("settings").members() {
             let Some(i) = std::str::from_utf8(key).ok().and_then(|k| self.index(k)) else {
+                if GONE.contains(&key.as_slice()) {
+                    continue;
+                }
                 // Another version's key: kept and written back unchanged.
                 if self.unknown.len() < 512 {
                     self.unknown.push((key.clone(), json::write(v, -1)));

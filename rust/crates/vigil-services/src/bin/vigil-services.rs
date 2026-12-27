@@ -4,7 +4,7 @@
 //!   vigil-services settings <out.json>        the settings declaration document
 //!
 //! `tools/ci/services_parity.py` compares the results with the frozen reference
-//! (tests/fixtures/services-reference); docs/VALIDATION.md §13.
+//! (tests/fixtures/services-reference); docs/VALIDATION.md.
 
 use std::process::ExitCode;
 

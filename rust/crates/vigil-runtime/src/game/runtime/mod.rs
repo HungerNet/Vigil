@@ -49,7 +49,7 @@ use crate::match_recorder::MatchRecorder;
 use crate::parts::services::IdentityHooks;
 use crate::registry::Settings;
 use crate::services::{ServicesCaller, ServicesDriver};
-use crate::support::{SettingsSync, TraceWriter};
+use crate::support::{SettingsSync, TraceWriter, changed_settings};
 use crate::turns::Turns;
 use crate::ui_driver::UiDriver;
 use crate::ui_host::version;
@@ -61,6 +61,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use vigil_app::host::InterfaceInfo;
 use vigil_detection::rules::Rules;
+use vigil_formats::config::EngineConfig;
 use vigil_formats::servers::Kind;
 use vigil_formats::trace::{GameContext, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
@@ -106,6 +107,8 @@ pub struct Core {
     trace: TraceWriter,
     last_trace_path: String,
     recorder: MatchRecorder,
+    /// The engine's settings as the recording has them; `None` before its first frame.
+    trace_settings: Option<EngineConfig>,
     extras: Extras,
     extras_1_8_9: super::extras::Extras,
     throws: Throws,
@@ -252,6 +255,7 @@ impl Core {
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
             recorder: MatchRecorder::default(),
+            trace_settings: None,
             extras: Extras::new(find_class),
             extras_1_8_9: super::extras::Extras::default(),
             throws: Throws::default(),
@@ -632,11 +636,16 @@ impl Runtime {
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
             if c.trace.active() {
-                let more = if crate::names::is_modern() {
+                let mut more = if crate::names::is_modern() {
                     c.extras.read(env, mc, &frame)
                 } else {
                     c.extras_1_8_9.read(env, mc, &frame)
                 };
+                let (schema, config) = (c.host.schema(), c.host.config());
+                more.settings = changed_settings(schema, c.trace_settings.as_ref(), config);
+                if !more.settings.is_empty() || c.trace_settings.is_none() {
+                    c.trace_settings = Some(config.clone());
+                }
                 c.trace.write(&frame, &bodies, &more);
                 if !c.trace.active() {
                     logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));

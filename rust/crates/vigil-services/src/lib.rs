@@ -13,7 +13,7 @@
 //!
 //! `Vigil.dll` runs the utilities through the script runner, call by call, and the identity service as the threaded
 //! [`service::Service`] with the runtime's transport as its fetcher. What they give is compared with a frozen reference that C++
-//! services wrote (tests/fixtures/services-reference; docs/VALIDATION.md §13); that code is in git's history (commit 227451b).
+//! services wrote (tests/fixtures/services-reference; docs/VALIDATION.md); that code is in git's history (commit 227451b).
 
 #![forbid(unsafe_code)]
 

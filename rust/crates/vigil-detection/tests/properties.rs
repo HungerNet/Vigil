@@ -1,8 +1,8 @@
-//! Property tests for the invariants of docs/VALIDATION.md §5: each one checked
+//! Property tests for the invariants of docs/VALIDATION.md: each one checked
 //! over seeded random inputs — operation sequences on the confidence model, random simulated
 //! sessions through the engine, random marks actions and profiles — instead of the few fixed
 //! cases the C++ suites use. No dependency: a small seeded generator, so every failure reproduces.
-//! Every property was falsified once by breaking the engine on purpose (P3B report §5).
+//! Every property was seen to fail once, with the engine broken on purpose.
 
 mod common;
 
