@@ -1,5 +1,5 @@
 //! The 2D renderer: shapes, clipping and images as anti-aliased triangles, written into a list (`draw`) that a back end draws
-//! when the frame ends (`gl1`; docs/plans/DRAWING.md).
+//! when the frame ends (`gl1`; docs/DESIGN.md).
 //!
 //! Coordinates are in density-independent units ("dp"); the renderer converts to device pixels with a
 //! global scale so every edge can be anti-aliased with an exact 1 px feather.

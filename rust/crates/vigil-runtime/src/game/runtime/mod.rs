@@ -49,7 +49,7 @@ use crate::match_recorder::MatchRecorder;
 use crate::parts::services::IdentityHooks;
 use crate::registry::Settings;
 use crate::services::{ServicesCaller, ServicesDriver};
-use crate::support::{SettingsSync, TraceWriter};
+use crate::support::{SettingsSync, TraceWriter, changed_settings};
 use crate::turns::Turns;
 use crate::ui_driver::UiDriver;
 use crate::ui_host::version;
@@ -61,6 +61,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use vigil_app::host::InterfaceInfo;
 use vigil_detection::rules::Rules;
+use vigil_formats::config::EngineConfig;
 use vigil_formats::servers::Kind;
 use vigil_formats::trace::{GameContext, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
@@ -106,6 +107,8 @@ pub struct Core {
     trace: TraceWriter,
     last_trace_path: String,
     recorder: MatchRecorder,
+    /// The engine's settings as the recording has them; `None` before its first frame.
+    trace_settings: Option<EngineConfig>,
     extras: Extras,
     extras_1_8_9: super::extras::Extras,
     throws: Throws,
@@ -252,6 +255,7 @@ impl Core {
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
             recorder: MatchRecorder::default(),
+            trace_settings: None,
             extras: Extras::new(find_class),
             extras_1_8_9: super::extras::Extras::default(),
             throws: Throws::default(),
@@ -451,15 +455,13 @@ impl Runtime {
         let schema = c.host.schema().clone();
         register_engine_settings(&mut c.settings, &schema);
         register_runtime_settings(&mut c.settings);
-        if crate::names::is_modern() || crate::replay::has_settings_of(4) {
-            register_trial_setting(&mut c.settings);
-        }
+        register_trial_setting(&mut c.settings);
         if crate::names::is_modern() {
             register_combat_setting(&mut c.settings);
             register_recorder_setting(&mut c.settings);
         }
         register_interface_settings(&mut c.settings);
-        if crate::names::place().by_mod && crate::replay::has_settings_of(5) {
+        if crate::names::place().by_mod {
             register_mod_settings(&mut c.settings);
         }
         let s = &mut c.settings;
@@ -586,7 +588,7 @@ impl Runtime {
         env.delete_local_ref(mc_class);
         jni_failed(env);
         c.hypixel = is_hypixel_server_active();
-        if crate::replay::has_settings_of(6) && c.servers.follow(&c.settings, &c.server_host) {
+        if c.servers.follow(&c.settings, &c.server_host) {
             logf(b"runtime", format!("server profile: {}", c.servers.name()));
         }
         let allowed = c.hypixel || c.servers.are_wanted() || c.on("general.anyServer");
@@ -616,10 +618,7 @@ impl Runtime {
         if sampled {
             frame.time_ms = now;
             let mut bodies = c.sampler.take_bodies();
-            if !crate::names::is_modern()
-                && crate::replay::sees_throws()
-                && c.throws.may_have_thrown(&frame, world_changed)
-            {
+            if !crate::names::is_modern() && c.throws.may_have_thrown(&frame, world_changed) {
                 let potions = c.extras_1_8_9.potions(env, mc);
                 c.throws.tell(&frame, &potions, &mut bodies);
             }
@@ -637,11 +636,16 @@ impl Runtime {
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
             if c.trace.active() {
-                let more = if crate::names::is_modern() {
+                let mut more = if crate::names::is_modern() {
                     c.extras.read(env, mc, &frame)
                 } else {
                     c.extras_1_8_9.read(env, mc, &frame)
                 };
+                let (schema, config) = (c.host.schema(), c.host.config());
+                more.settings = changed_settings(schema, c.trace_settings.as_ref(), config);
+                if !more.settings.is_empty() || c.trace_settings.is_none() {
+                    c.trace_settings = Some(config.clone());
+                }
                 c.trace.write(&frame, &bodies, &more);
                 if !c.trace.active() {
                     logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));

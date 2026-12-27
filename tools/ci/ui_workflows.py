@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
-"""UI workflows (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md V2, §4.2): the Rust interface does what
-the C++ interface did when it was removed.
+"""UI workflows: what somebody reaches with the mouse, the keyboard and the clipboard in Vigil's interface.
 
-Until 1.0-dev.28 every workflow ran on both interfaces from the same seeded state with the same scripted
-input, and their results were compared. P7C-1 removed the C++ interface; before it did, the results of both
-(required equal) were frozen into tests/fixtures/ui-reference/workflows.json. The check now runs each
-workflow on the Rust interface and compares its results with the frozen ones:
+Each workflow starts from the same demonstration, gets a script of input, and must leave behind what
+tests/fixtures/ui-reference/workflows.json holds (--record writes it anew):
 
   marks.json   the marks store (watch, confirm with reasons, unconfirm, exempt, remove, add by name,
                notes); mark times masked
   settings     every setting's value after the workflow (rows, sliders, typed values, choices,
-               key capture, presets, resets); the settings P7C-1 retired are left out
+               key capture, presets, resets)
   records      the profiles/, exports/ and imports/ folders, file by file (save, export, note,
                delete, import); save times, ids and the writing version masked; each file is kept as
                its name and the SHA-1 of its masked text (the run's dump in --work holds the text)
   actions      the host's action log (report, open folder, new session, trace start/stop)
-  probes       the navigation state after the workflow
+  state        where the interface is after the workflow
+  clipboard    what was copied: only for the words that a workflow expects (a report tells of the computer)
 
 Each workflow must also change something (a workflow whose result equals the untouched state proves
-nothing): its expected changes are checked, and the untouched run itself is checked against its frozen
-result.
+nothing): its expected changes are checked, and the untouched run itself is compared as well.
 
   python tools/ci/ui_workflows.py --preview build/cargo/release/vigil-app-preview.exe --work ui-workflows
 
@@ -38,8 +35,6 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REFERENCE = os.path.join(HERE, "..", "..", "tests", "fixtures", "ui-reference", "workflows.json")
-# Settings P7C-1 removed with the C++ interface (P7C_COMPLETION_PLAN.md §3.1): not part of the comparison.
-RETIRED_SETTINGS = ("diagnostics.cppUi",)
 
 
 def click(f, x, y):
@@ -126,9 +121,9 @@ WORKFLOWS = {
     "settings-own-servers": (
         ["--page", "settings", "--section", "general"],
         ["5 move 900 600", "6 wheel -12"]
-        + click(40, 808, 852) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
-        + click(90, 1300, 701)           # PvP
-        + click(98, 1000, 743) + ["104 char play.example.net:25565,10.0.0.7"],
+        + click(40, 808, 624) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
+        + click(90, 1300, 473)           # PvP
+        + click(98, 1000, 515) + ["104 char play.example.net:25565,10.0.0.7"],
         [("settings.txt", 'servers.own = 0 text {"profiles":[{"name":"Friends","kind":"pvp","combat":"automatic","addresses":["play.example.net","10.0.0.7"]}]}')],
     ),
     "keybind-capture": (
@@ -156,6 +151,31 @@ WORKFLOWS = {
         + ["20 key 40", "22 key 13", "30 trace state"],
         [("records.txt", "== imports/"), ("records.txt", "== profiles/")],
     ),
+    # The same button with something on the clipboard (the preview's own, never the computer's): two files copied in Explorer,
+    # of which one is not a profile, a file's path in quotation marks, and a profile's text.
+    "import-copied-files": (
+        ["--page", "records", "--option", "records=3"],
+        [f"3 copied-files {FIXTURES}/session-aura.json|{FIXTURES}/refused-not-a-profile.json"] + click(8, 505, 318),
+        [("records.txt", "== profiles/Aura")],
+    ),
+    "import-copied-path": (
+        ["--page", "records", "--option", "records=3"],
+        [f'3 copied "{FIXTURES}/session-aura.json"|'] + click(8, 505, 318),
+        [("records.txt", "== profiles/Aura")],
+    ),
+    "import-copied-text": (
+        ["--page", "records", "--option", "records=3"],
+        [f"3 copied-text-of {FIXTURES}/session-aura.json|"] + click(8, 505, 318),
+        [("records.txt", "== profiles/Aura")],
+    ),
+    "paste": (
+        ["--page", "records", "--option", "records=1"],
+        ["3 copied Seen bridging in lobby 3|"]
+        + click(6, 620, 380)             # Halloway
+        + click(12, 1110, 444)           # the note field
+        + ["18 char \x16", "24 key 13"],         # Ctrl+V, as Windows gives it to a text field
+        [("marks.json", "Seen bridging in lobby 3")],
+    ),
     "actions": (
         ["--page", "overview"],
         ["3 search new session|", "8 key 13", "14 search data folder|", "18 key 13", "24 open players|Morrow"]
@@ -166,10 +186,11 @@ WORKFLOWS = {
     "status": (
         ["--page", "status"],
         ["2 move 900 700", "3 wheel -2"]
-        + click(40, 1183, 837)           # Open folder (never Copy report: it would replace the clipboard)
+        + click(40, 1183, 837)           # Open folder
         + ["46 move 900 700", "47 wheel -12"]
-        + click(84, 1145, 283),          # Save report
-        [("actions.txt", "open ")],
+        + click(84, 1145, 283)           # Save report
+        + click(92, 1020, 283),          # Copy report
+        [("actions.txt", "open "), ("clipboard.txt", "Vigil diagnostics report"), ("clipboard.txt", "[Game & hooks]")],
     ),
     # The first start: the sample alert is opened with the menu key (released first: it opened the menu), every choice is
     # made, Enter ends it.
@@ -246,11 +267,6 @@ def records_masked(text):
     return "".join(sorted(mask(e) for e in entries))
 
 
-def settings_kept(text):
-    return "".join(line for line in text.splitlines(True)
-                   if not any(line.startswith(k + " ") or line.startswith(k + "=") for k in RETIRED_SETTINGS))
-
-
 def state_probe(text):
     m = re.search(r"^trace \w+ state\n(.*?)\nend trace", text.replace("\r", ""), re.S | re.M)
     return m.group(1) if m else ""
@@ -281,9 +297,10 @@ def one(preview, work, soft, name, args, script):
         dump = os.path.join(d, "dump")
         result = {f: mask(read(os.path.join(dump, f)) or "") for f in FILES}
         result["records.txt"] = records_masked(read(os.path.join(dump, "records.txt")) or "")
-        result["settings.txt"] = settings_kept(result["settings.txt"])
         result["state"] = mask(state_probe(text))
-    # V6 since the P7D completion: the Rust engine ran throughout (no view is left to repair).
+        # Only for what a workflow expects: a copied report tells of the computer.
+        result["clipboard.txt"] = read(os.path.join(dump, "clipboard.txt")) or ""
+    # The engine must have run throughout.
     rep = re.search(r"engine host: (\w+), \d+ frames, \d+ runtime queries, (\d+) restarts", text)
     repairs = None if rep is None else ("0" if rep.group(1) == "running" and rep.group(2) == "0" else f"{rep.group(1)}, {rep.group(2)} restarts")
     return name, rc, text, result, repairs
@@ -354,7 +371,7 @@ def check(args):
             failures += 1
             continue
         if repairs not in (None, "0"):
-            print(f"ui workflows: {name}: the engine host did not run throughout (V6): {repairs}")
+            print(f"ui workflows: {name}: the engine host did not run throughout: {repairs}")
             differences += 1
         want = ref.get(name)
         if want is None:

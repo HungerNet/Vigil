@@ -1,0 +1,14 @@
+a_sword_that_goes_up_just_in_time 1: Blocks autoblock/timed x83 strength 74.400 peak 95.7 alerts 7 words ad8adc67
+a_sword_that_goes_up_just_in_time 10: Blocks autoblock/timed x81 strength 72.600 peak 94.7 alerts 8 words 15e107ee
+a_sword_that_goes_up_just_in_time 11: Blocks autoblock/timed x92 strength 82.800 peak 95.2 alerts 8 words 2b860d96
+a_sword_that_goes_up_just_in_time 12: Blocks autoblock/timed x76 strength 67.800 peak 94.8 alerts 7 words a2e5c590
+a_sword_that_goes_up_just_in_time 2: Blocks autoblock/timed x83 strength 74.100 peak 95.3 alerts 7 words 2426fd5b
+a_sword_that_goes_up_just_in_time 3: Blocks autoblock/timed x76 strength 68.400 peak 94.8 alerts 6 words 658c4e2f
+a_sword_that_goes_up_just_in_time 4: Blocks autoblock/timed x81 strength 72.600 peak 94.7 alerts 8 words 15e107ee
+a_sword_that_goes_up_just_in_time 5: Blocks autoblock/timed x92 strength 82.800 peak 95.2 alerts 8 words 2b860d96
+a_sword_that_goes_up_just_in_time 6: Blocks autoblock/timed x76 strength 67.800 peak 94.8 alerts 7 words a2e5c590
+a_sword_that_goes_up_just_in_time 7: Blocks autoblock/timed x83 strength 74.400 peak 95.7 alerts 7 words ad8adc67
+a_sword_that_goes_up_just_in_time 8: Blocks autoblock/timed x83 strength 74.100 peak 95.3 alerts 7 words 2426fd5b
+a_sword_that_goes_up_just_in_time 9: Blocks autoblock/timed x76 strength 68.400 peak 94.8 alerts 6 words 658c4e2f
+swords_of_people_go_up_at_any_time 45: Blocks autoblock/timed x1 strength 0.600 peak 18.7 alerts 0 words c5068fec
+swords_of_people_go_up_at_any_time 93: Blocks autoblock/timed x1 strength 0.600 peak 18.7 alerts 0 words c5068fec

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use vigil_detection::body::{self, Body};
 use vigil_detection::engine::Engine;
 use vigil_detection::parity::{Out, dump_engine};
-use vigil_detection::replay::replay_trace;
+use vigil_detection::replay::{How, replay_trace};
 use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_formats::config::{EngineConfig, ParamType};
 use vigil_formats::trace::{self, GameContext, PlayerFrame, Trace, WorldFrame};
@@ -177,7 +177,7 @@ fn duel(game: Game, ticks: i64, play: impl Fn(i64, &mut PlayerFrame, &mut Body))
     let read = trace::read(&trace::write(&trace)).expect("it reads back");
     assert_eq!(read, trace);
     let mut e = Engine::new();
-    replay_trace(&mut e, &read, true).expect("a game it knows");
+    replay_trace(&mut e, &read, How { trial_alerts: true, ..How::default() }).expect("a game it knows");
     e
 }
 
@@ -253,9 +253,27 @@ fn using_an_item_slows_as_much_as_the_item_says() {
 #[test]
 fn a_trace_of_an_unknown_game_is_refused() {
     let mut trace = Trace { frames: golden(), ..Trace::default() };
-    assert!(replay_trace(&mut Engine::new(), &trace, false).is_ok());
+    assert!(replay_trace(&mut Engine::new(), &trace, How::default()).is_ok());
     trace.header.game = b"1.99".to_vec();
-    assert!(replay_trace(&mut Engine::new(), &trace, false).is_err());
+    assert!(replay_trace(&mut Engine::new(), &trace, How::default()).is_err());
+}
+
+/// The settings of whoever recorded it count from the frame on in which they were changed, and only if they are asked for.
+#[test]
+fn a_trace_is_judged_with_its_own_settings() {
+    let mut trace = Trace { frames: golden(), ..Trace::default() };
+    let found = |trace: &Trace, recorded_settings: bool| {
+        let o = replay_trace(&mut Engine::new(), trace, How { recorded_settings, ..How::default() }).expect("replayed");
+        o.players.values().map(|p| p.evidence.values().sum::<i32>()).sum::<i32>()
+    };
+    let all = found(&trace, false);
+    assert!(all > 0 && found(&trace, true) == all);
+    let monitoring = |v: f64| vec![(b"general.monitoring".to_vec(), v), (b"gone.setting".to_vec(), 1.0)];
+    trace.settings = vec![(0, monitoring(0.0))];
+    assert_eq!((found(&trace, true), found(&trace, false)), (0, all));
+    trace.settings.push((300, monitoring(1.0)));
+    let half = found(&trace, true);
+    assert!(0 < half && half < all, "{half} of {all}");
 }
 
 #[test]

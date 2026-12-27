@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vigil in the real Minecraft 1.8.9: Vanilla and Forge on Windows (docs/plans/GAME_PROFILES.md, N8), its mod for Forge and for Fabric (Legacy Fabric) on Linux and macOS too.
+"""Vigil in the real Minecraft 1.8.9: Vanilla and Forge on Windows (docs/DESIGN.md), its mod for Forge and for Fabric (Legacy Fabric) on Linux and macOS too.
 
   play_1_8_9.py --exe Vigil.exe --to DIR --work DIR [--java java.exe] [--forge | --fabric]
   play_1_8_9.py --mod Vigil-mod.jar --to DIR --work DIR [--java java.exe] [--fabric]

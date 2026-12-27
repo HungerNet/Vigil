@@ -5,7 +5,7 @@
 //! (tests/common/rng.rs) and so produce the same frames.
 //!
 //! `json & settings` mirrors its JSON half; the settings-registry half (step snapping, clamping and
-//! persistence of a free-standing setting) is the runtime's registry (tests/test-parity.json).
+//! persistence of a free-standing setting) is the runtime's registry.
 
 // The expectations are written as the C++ tests write them (`airTicks + 1 >= 11`).
 #![allow(clippy::int_plus_one)]
@@ -587,6 +587,31 @@ fn reach() {
     x.finish();
 }
 
+/// Whoever moves faster than 1.2 blocks a tick is shown too far from where they are: how far away they were hit is not known then.
+#[test]
+fn a_reach_to_somebody_very_fast_is_not_judged() {
+    let found = |speed: f64| {
+        let (mut w, a, v) = duel_world("LongArm", "Flung", false);
+        let start = w[a].pos();
+        for t in 0..240 {
+            let along = v3(start.x + speed * f64::from(t), start.y, start.z);
+            w[a].set_pos(along);
+            w[v].set_pos(v3(along.x, along.y, along.z + 4.3));
+            w.look_at(a, v);
+            match t % 12 {
+                0 => w[a].swing(),
+                1 => w[v].hurt(),
+                _ => w[v].f.hurt_time = (w[v].f.hurt_time - 1).max(0),
+            }
+            w[a].tick_animations();
+            w.frame();
+        }
+        w.evidence(a, "reach")
+    };
+    let (known, unknown) = (found(1.15), found(1.25));
+    assert!(known >= 8 && unknown == 0, "{known} {unknown}");
+}
+
 #[test]
 fn velocity() {
     let mut x = Expect::new("velocity");
@@ -1154,7 +1179,7 @@ fn spears_for_equally_long() {
     // Scrolled past, without a lunge; and a mace that is there only for the hit is a good way to fight.
     assert_eq!(lunges(SPEAR, &software, false), 0);
     assert_eq!(lunges(MACE, &software, true), 0);
-    // One's own hand is judged like everybody's. (Recorded with Vape v4: one tick at 80 of 80 lunges.)
+    // One's own hand is judged like everybody's. (Recorded with a cheat client: one tick at 80 of 80 lunges.)
     assert!(lunges_of(true, SPEAR, &[1; 30], true) >= 3);
     assert_eq!(lunges_of(true, SPEAR, &person, true), 0);
 }
@@ -1181,7 +1206,7 @@ fn hits_after(held: i32, combat: Combat, beside: f64, pauses: &[i32]) -> i32 {
 fn hits_in_the_rhythm_of_a_machine() {
     const SWORD: i32 = 276;
     let hits = |pauses: &[i32]| hits_after(SWORD, Combat::Modern, 2.5, pauses);
-    // Vape v4: 13 ticks at 46 of 46; and as another player may see it, with a tick more or less now and then.
+    // A cheat client: 13 ticks at 46 of 46; and as another player may see it, with a tick more or less now and then.
     assert!(hits(&[13; 40]) >= 3);
     let relayed: Vec<i32> = (0..60).map(|n| if n % 9 == 4 { 12 } else { 13 }).collect();
     assert!(hits(&relayed) >= 3);
@@ -1223,7 +1248,7 @@ fn pearls_caught_within_a_tick() {
     const SWORD: i32 = 276;
     const CHARGE: i32 = 332;
     for oneself in [false, true] {
-        // Vape v4 at once, with a wait before the wind charge, and with the wind charge in the hand all along.
+        // A cheat client at once, with a wait before the wind charge, and with the wind charge in the hand all along.
         assert!(catches(oneself, SWORD, &[(1, 1); 12]) >= 3);
         assert!(catches(oneself, SWORD, &[(5, 1), (4, 1), (5, 2), (6, 1)].repeat(4)) >= 3);
         assert!(catches(oneself, CHARGE, &[(1, 0); 12]) >= 3);
@@ -1902,15 +1927,13 @@ fn a_view_that_jumps_up_for_a_pearl() {
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
-    let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
-    assert_eq!(old.len(), 11);
+    let (old, new) = (ids(&Engine::of(Game::V1_8_9)), ids(&Engine::of(Game::V1_21_11)));
     // Those that came later are behind them in 1.8.9 as well.
-    let played = ids(&Engine::of(Game::V1_8_9));
-    assert_eq!((&played[..11], &played[11..]), (&old[..], &["fakelag", "nuker", "safewalk", "throwpot"][..]));
+    assert_eq!(old[11..], ["fakelag", "nuker", "safewalk", "throwpot"]);
     assert_eq!(
         (&new[..11], &new[11..]),
         (
-            &old[..],
+            &old[..11],
             &[
                 "autototem",
                 "fly",
@@ -1968,7 +1991,7 @@ fn noslow() {
     x.finish();
 }
 
-/// V1/V2: the victim's knockback reaches the observer only after their latency.
+/// The victim's knockback reaches the observer only after their latency.
 fn run_latency_velocity(relay_delay: i32, ping_ms: i32, anti_kb: bool) -> (i32, i32) {
     let mut w = World::new();
     observer(&mut w);
@@ -2043,12 +2066,7 @@ fn velocity_waits_for_the_victims_latency() {
 /// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later. Before the hit
 /// they stand still for `stands` ticks.
 fn run_into_hits(game: Game, pushed: bool, stands: i32, sees_one_in: i64) -> (i32, i32) {
-    run_into_hits_as(game, pushed, stands, sees_one_in, true)
-}
-
-fn run_into_hits_as(game: Game, pushed: bool, stands: i32, sees_one_in: i64, careful: bool) -> (i32, i32) {
     let mut w = World::new();
-    w.engine.set_careful(careful);
     w.sees_one_in = sees_one_in;
     w.engine.set_rules(Rules { game, trial_alerts: true, ..Rules::default() });
     observer(&mut w);
@@ -2214,7 +2232,6 @@ fn a_turn_after_a_pause_of_the_connection() {
     assert!(stands >= 4, "somebody who stood still was not held up: {stands}");
 }
 
-// (`Expect` is for the tests that the C++ engine had too: tools/ci/test_parity.py compares each of those with its last C++ run.)
 #[test]
 fn a_turn_that_is_seen_after_its_hit() {
     let old = snap_onto_hits(Game::V1_8_9, 0, 1);
@@ -2240,8 +2257,6 @@ fn a_push_counts_from_where_a_runner_turned_round() {
         let cheat = run_into_hits(game, false, 11, 1);
         assert!(cheat.0 >= 5 && cheat.1 >= 5, "{game:?}, somebody whom no hit moves, and who stood before: {cheat:?}");
     }
-    let before = run_into_hits_as(Game::V1_8_9, true, 0, 1, false);
-    assert!(before.0 >= 5 && before.1 == 0, "measured from the hit, the honest one looked held back: {before:?}");
 }
 
 #[test]

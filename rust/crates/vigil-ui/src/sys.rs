@@ -10,6 +10,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
+use std::sync::{Mutex, PoisonError};
 
 pub mod modern;
 pub mod opengl;
@@ -557,9 +558,26 @@ unsafe extern "system" {
     fn GlobalUnlock(h: Handle) -> i32;
 }
 
+/// A clipboard of the program's own, for the tests of the interface: with one, neither the computer's clipboard is read nor
+/// is anything put on it.
+static OWN_CLIPBOARD: Mutex<Option<ClipboardImport>> = Mutex::new(None);
+
+/// From now on this program has a clipboard of its own, which holds `content`.
+pub fn use_own_clipboard(content: ClipboardImport) {
+    *OWN_CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = Some(content);
+}
+
+/// What is on the program's own clipboard; None when it uses the computer's.
+pub fn own_clipboard() -> Option<ClipboardImport> {
+    OWN_CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
 /// The clipboard's `CF_TEXT` bytes (up to the NUL), as `textField` reads them; None when it cannot be
 /// opened or holds no text.
 pub fn clipboard_text() -> Option<Vec<u8>> {
+    if let Some(own) = own_clipboard() {
+        return Some(own.text).filter(|t| !t.is_empty());
+    }
     if OpenClipboard(0) == 0 {
         return None;
     }
@@ -618,6 +636,9 @@ unsafe extern "system" {
 
 /// `copyToClipboard`: `text` (UTF-8, cut at the first NUL as the C string is) as `CF_UNICODETEXT`.
 pub fn copy_to_clipboard(text: &[u8]) {
+    if own_clipboard().is_some() {
+        return use_own_clipboard(ClipboardImport { files: Vec::new(), text: text.to_vec() });
+    }
     if OpenClipboard(0) == 0 {
         return;
     }
@@ -656,6 +677,9 @@ pub struct ClipboardImport {
 }
 
 pub fn read_clipboard_for_import() -> ClipboardImport {
+    if let Some(own) = own_clipboard() {
+        return own;
+    }
     let mut out = ClipboardImport::default();
     if OpenClipboard(0) == 0 {
         return out;

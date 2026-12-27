@@ -1,42 +1,19 @@
-//! Shared by the mirrored C++ suites (detection, validation, records), the property tests and the
+//! Shared by the suites (detection, validation, records), the property tests and the
 //! fixture tests:
 //!
-//! * [`Expect`] / `expect!` — the C++ tests' `EXPECT`: every expectation is counted, a
-//!   failing one is reported with its message and the test continues; [`Expect::finish`] prints
-//!   `expectations <n> <C++ test name>` (read by tools/ci/test_parity.py) and fails the test if any
-//!   expectation failed;
-//! * `sim` — the simulated world feeding an engine; `scenarios` — the golden arena. The simulator, the
+//! * [`Expect`] / `expect!` — every expectation is counted, a failing one is reported and the test goes on;
+//!   [`Expect::finish`] fails the test if any failed;
+//! * `sim` — the simulated world feeding an engine. The simulator, the
 //!   C++ tests' random numbers and the stand-in for the settings registry are `vigil-testgen`'s, which
 //!   the session generators use too;
 //! * [`TempFile`] / [`temp_dir`] — files under `%TEMP%` removed afterwards.
 #![allow(dead_code, unused_macros)]
 
 pub mod duel;
-pub mod scenarios;
+pub mod outcomes;
 pub mod sim;
 
-use std::cell::Cell;
 use std::path::{Path, PathBuf};
-
-const FNV_OFFSET: u64 = 1_469_598_103_934_665_603;
-
-thread_local! {
-    /// The frames the running test fed to engines (`frameDigest()` / `framesFed()` of
-    /// the C++ `FrameWorld`): FNV-1a over their trace lines. Each test runs on its own thread.
-    static FRAMES: Cell<(u64, i64)> = const { Cell::new((FNV_OFFSET, 0)) };
-}
-
-/// `feedFrameDigest`: called by `World::frame` with the frame's trace line.
-pub fn feed_frame(line: &[u8]) {
-    FRAMES.with(|f| {
-        let (mut h, n) = f.get();
-        for &c in line.iter().chain(b"\n") {
-            h ^= u64::from(c);
-            h = h.wrapping_mul(1_099_511_628_211);
-        }
-        f.set((h, n + 1));
-    });
-}
 
 /// `EXPECT(cond, fmt, ...)`.
 macro_rules! expect {
@@ -45,7 +22,7 @@ macro_rules! expect {
     };
 }
 
-/// The expectations of one mirrored test.
+/// The expectations of one test.
 #[derive(Debug)]
 pub struct Expect {
     name: &'static str,
@@ -54,9 +31,8 @@ pub struct Expect {
 }
 
 impl Expect {
-    /// `name` is the C++ test's name, exactly.
+    /// `name` is what the test is about.
     pub fn new(name: &'static str) -> Expect {
-        FRAMES.with(|f| f.set((FNV_OFFSET, 0)));
         Expect { name, count: 0, failures: Vec::new() }
     }
 
@@ -78,15 +54,8 @@ impl Expect {
         self.failures.len()
     }
 
-    /// Prints the count and the frame digest for the test parity matrix and fails the test on any
-    /// failed expectation.
+    /// Fails the test if an expectation failed.
     pub fn finish(self) {
-        let (h, n) = FRAMES.with(Cell::get);
-        println!("expectations {} {}", self.count, self.name);
-        println!("frames {h:016x} {n} {}", self.name);
-        if !self.failures.is_empty() {
-            println!("failed {} {}", self.failures.len(), self.name);
-        }
         assert!(
             self.failures.is_empty(),
             "{}: {} of {} expectations failed",
@@ -126,6 +95,15 @@ impl Drop for TempFile {
         tmp.push(".tmp");
         let _ = std::fs::remove_file(PathBuf::from(tmp));
     }
+}
+
+/// Only the others are analyzed, as when the two switches of "Who is analyzed" are off.
+pub fn judge_others_only(e: &mut vigil_detection::engine::Engine) {
+    let mut c = e.config().clone();
+    for key in [&b"general.judge.self"[..], b"general.judge.teammates"] {
+        c.values[e.schema().find(key).unwrap()] = 0.0;
+    }
+    assert!(e.set_config(&c));
 }
 
 /// `tempDir`: an empty directory under %TEMP%.

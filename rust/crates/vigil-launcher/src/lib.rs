@@ -16,7 +16,7 @@
 //!   words      the words that each system has of its own
 //!   watch      which game to connect to, for the Vigil that waits beside the clock
 //!   taskbar    the pinned-taskbar label
-//!   install    installing, replacing and removing Vigil (docs/plans/INSTALLING.md)
+//!   install    installing, replacing and removing Vigil (docs/DESIGN.md)
 //!   update     looking for a new version that is signed, and fetching it
 //!   version    which version comes after which
 //!   kept       what Vigil keeps in its data folder

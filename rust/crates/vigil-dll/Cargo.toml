@@ -1,6 +1,6 @@
 [package]
 name = "vigil-dll"
-description = "Vigil.dll (RUST_PLAN.md P10): DllMain, the thread it starts, and the join of the platform (hooks, bootstrap) with the game runtime. CMake builds it under the `dll` profile with the resources and the build's version"
+description = "Vigil.dll: DllMain, the thread it starts, and the join of the platform (hooks, bootstrap) with the game runtime. CMake builds it under the `dll` profile with the resources and the build's version"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

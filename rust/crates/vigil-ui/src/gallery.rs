@@ -1,6 +1,6 @@
 //! The gallery's scene language: one text description of frames, input and toolkit
 //! calls that `vigil-preview --gallery` interprets with this crate. The C++ toolkit had an interpreter of its own
-//! until P7C-1; its captures are frozen (tests/fixtures/ui-reference/gallery.json), so the pixels are compared byte
+//! for a while; its captures are frozen (tests/fixtures/ui-reference/gallery.json), so the pixels are compared byte
 //! for byte.
 //!
 //! A scene is lines of whitespace-separated tokens; `#` starts a comment; strings are quoted (`\"`,

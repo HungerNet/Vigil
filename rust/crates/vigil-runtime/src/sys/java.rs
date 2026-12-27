@@ -1,4 +1,4 @@
-//! Java on any thread (docs/plans/LINUX_MACOS.md, X4), and with it what Windows does for Vigil elsewhere: the clipboard and the sounds.
+//! Java on any thread (docs/DESIGN.md), and with it what Windows does for Vigil elsewhere: the clipboard and the sounds.
 
 use crate::game::bootstrap;
 use crate::names::Named;

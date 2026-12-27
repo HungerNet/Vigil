@@ -1,6 +1,6 @@
 //! vigil-app-preview — the interface through this runtime's own host and drivers, outside the game: a simulated arena (legitimate
 //! players and players who cheat in known ways) under the engine host, and the interface behind the UI driver, as in Vigil.dll. The
-//! interface's instruments run it (`page_parity.py`, `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py`): their frozen
+//! interface's instruments run it (`page_parity.py`, `ui_workflows.py`, `ui_switch.py`): their frozen
 //! references depend on its arena, demo data, command line and printed lines.
 //!
 //!   vigil-app-preview                       an interactive window (Esc closes and opens the interface)
@@ -11,8 +11,7 @@
 //!   vigil-app-preview … --game G            as in that game, and not as a preview: "inject lunar none 1.8.9", "mod vanilla fabric 26.4.1"
 //!   vigil-app-preview … --newer V[=fetch|fetching|failed|ready]   with a newer version of Vigil, as the mod tells of it
 //!   vigil-app-preview … --rules R           with the checks and the combat of a version as it is played: "26.4.1 modern", "1.21.11 1.8",
-//!                                           "1.8.9 1.8" (without it: the checks that the C++ engine had)
-//!   vigil-app-preview --declarations out.txt
+//!                                           "1.8.9 1.8" (without it: those of 1.8.9)
 //!
 //! Exit codes: 0 written or closed, 1 an output error, 2 usage, 77 no OpenGL framebuffer objects (CTest skips).
 
@@ -28,7 +27,7 @@ use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
 use vigil_runtime::declarations::{
-    dump, register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
+    register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
     register_runtime_settings, register_trial_setting,
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
@@ -780,7 +779,6 @@ struct Options {
     restart_at: i32,
     place: Place,
     core: Option<i32>,
-    declarations: String,
     reference: bool,
 }
 
@@ -865,7 +863,6 @@ fn parse_options() -> Result<Options, u8> {
             "--soft" => o.place = Place::Memory,
             "--both" => o.place = Place::Both,
             "--core" => o.core = Some(atoi(&next())),
-            "--declarations" => o.declarations = next(),
             "--reference" => {
                 o.reference = true;
                 o.fixed_clock = true;
@@ -925,6 +922,16 @@ fn run_script_line(ui: &mut UiDriver, p: &mut Preview, s: &ScriptLine, records: 
             }
         }
         "close" => ui.request_close(p),
+        // What somebody has copied: a text, a file's text, or files (as Explorer copies them).
+        "copied" => sys::use_own_clipboard(ClipboardImport { files: Vec::new(), text: s.arg(0).into() }),
+        "copied-text-of" => {
+            let text = std::fs::read(s.arg(0)).unwrap_or_default();
+            sys::use_own_clipboard(ClipboardImport { files: Vec::new(), text });
+        }
+        "copied-files" => {
+            let files = s.args.iter().filter(|a| !a.is_empty()).map(PathBuf::from).collect();
+            sys::use_own_clipboard(ClipboardImport { files, text: Vec::new() });
+        }
         "place" if !s.args.is_empty() => {
             // A file put in the records' imports folder (the import workflows).
             let dir = records.join("imports");
@@ -950,9 +957,10 @@ fn emit_trace(ui: &mut UiDriver, p: &mut Preview, probe: &[u8]) {
     let _ = std::io::stdout().lock().write_all(&[b"trace rust ", probe, b"\n", &body, b"end trace\n"].concat());
 }
 
-/// What a workflow left behind: the marks file, every setting, the records folders, the host's actions.
+/// What a workflow left behind: the marks file, every setting, the records folders, the host's actions, the clipboard.
 fn dump_state(dir: &Path, p: &Preview, records: &Path) {
     let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(dir.join("clipboard.txt"), sys::own_clipboard().unwrap_or_default().text);
     let _ = std::fs::copy(&p.marks, dir.join("marks.json"));
     let mut settings = Vec::new();
     for s in p.settings.all() {
@@ -1075,21 +1083,16 @@ pub fn main() -> ExitCode {
         game: o.game.clone(),
     };
     p.engine.set_rules(rules);
-    // What the pages show is compared with what they showed before the later corrections, when Vigil knew 1.8.9 only.
-    p.engine.set_careful(!o.rules.is_empty());
     p.engine.initialize();
-    // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's. The declarations'
-    // reference is without the runtime's.
+    // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's.
     let schema = p.engine.schema().clone();
     register_engine_settings(&mut p.settings, &schema);
-    if o.declarations.is_empty() {
-        register_runtime_settings(&mut p.settings);
-        if !o.rules.is_empty() {
-            register_trial_setting(&mut p.settings);
-        }
-        if !o.rules.is_empty() && !o.rules.starts_with("1.8.9 ") {
-            register_combat_setting(&mut p.settings);
-        }
+    register_runtime_settings(&mut p.settings);
+    if !o.rules.is_empty() {
+        register_trial_setting(&mut p.settings);
+    }
+    if !o.rules.is_empty() && !o.rules.starts_with("1.8.9 ") {
+        register_combat_setting(&mut p.settings);
     }
     register_interface_settings(&mut p.settings);
     if place_of(&o.game).by_mod {
@@ -1107,9 +1110,6 @@ pub fn main() -> ExitCode {
             _ => How::ByHand,
         };
         vigil_app::new_version::set(version, how);
-    }
-    if !o.declarations.is_empty() {
-        return ExitCode::from(u8::from(std::fs::write(&o.declarations, dump(&p.settings)).is_err()));
     }
     let mut settings_sync = SettingsSync::default();
     let identity: Arc<Mutex<Config>> = Arc::default();
@@ -1214,6 +1214,10 @@ pub fn main() -> ExitCode {
         ui.rust().command(&mut p, 16, &[b"1"]);
     }
     let script = if o.script.is_empty() { Vec::new() } else { read_script(&o.script) };
+    if !o.shot.is_empty() {
+        // A test neither reads the clipboard of the person at this computer nor replaces it.
+        sys::use_own_clipboard(ClipboardImport::default());
+    }
     let menu = !o.hud && !o.activation;
     if menu {
         ui.open(&mut p);

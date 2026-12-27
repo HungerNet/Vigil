@@ -1,4 +1,4 @@
-//! The Vigil that waits beside the clock and connects by itself (docs/plans/INSTALLING.md, I2–I4). `Background` is the logic, asked every two
+//! The Vigil that waits beside the clock and connects by itself (docs/DESIGN.md). `Background` is the logic, asked every two
 //! seconds; `Icon` shows it.
 
 use crate::flow::{self, Env, Shared};
@@ -80,7 +80,7 @@ pub struct Note {
     pub update: bool,
 }
 
-/// How the question whether to connect is put: a program of its own (docs/plans/ASK_FIRST.md, Q3).
+/// How the question whether to connect is put: a program of its own (docs/DESIGN.md).
 #[derive(Clone, Debug)]
 pub struct Asker {
     pub program: PathBuf,

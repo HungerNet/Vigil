@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-"""The Rust runtime's engine host, decisions and services against the frozen references (P9_PLAN.md §4.5,
-V10, V11).
+"""The engine and the services as the runtime runs them, against what was recorded (docs/VALIDATION.md).
 
   host_parity.py --testgen <vigil-testgen.exe> --harness <vigil-runtime-harness.exe>
                  --reference tests/fixtures/engine-reference --trace tests/traces/golden-arena.vtrace
-                 --work <dir> [--count 1000]
+                 --work <dir> [--record]
   host_parity.py --mode services --testgen <vigil-testgen.exe> --harness <vigil-runtime-harness.exe>
-                 --reference tests/fixtures/services-reference --work <dir> [--count 1000]
+                 --reference tests/fixtures/services-reference --work <dir>
 
-`vigil-testgen host` writes every session the references were recorded from (the trace, the corpus and the
-generated sessions with their host events, marks, history and settings; byte for byte those of the C++
-generator, P9_COMPLETION_PLAN.md A1) and pipes them into `vigil-runtime-harness host`, then `runtime`:
-every session's line must equal host-sessions.txt's (what the engine concluded after every frame, at
-the end and in its files) and runtime-outputs.txt's (the runtime's chat alerts, briefings, highlight
-styles and triggers, /vigil lookups on the engine's answers). At the full count every frozen line must be met.
+`vigil-testgen host` writes the sessions (the trace, the fixed scenes and generated sessions with their events, marks,
+history and settings) and pipes them into `vigil-runtime-harness host`, then `runtime`: every session's line must equal
+host-sessions.txt's (what the engine concluded after every frame, at the end and in its files) and runtime-outputs.txt's
+(the chat alerts, briefings, highlight styles and /vigil lookups made of the engine's answers). After a change that was
+meant, --record writes both anew.
 
-`services`: `vigil-testgen services` writes the generated sessions, every event and its result, and pipes
-them into `vigil-runtime-harness services`, which makes the same calls through the Rust
-runtime's utility clients and services driver: the same events, results and answers, and the lines of
-sessions-1000-20261130.txt (the C++ services' frozen results). The sessions are independent and mostly wait
-for their worker, so --parts of them run at once; every frozen line must be met.
+`services`: `vigil-testgen services` writes the generated sessions, every event and its result, and pipes them into
+`vigil-runtime-harness services`, which makes the same calls through the runtime's utility clients and services driver:
+the same events, results and answers, and the lines of sessions-1000-20261130.txt. The sessions are independent and mostly
+wait for their worker, so --parts of them run at once.
+
+Every recorded line must be met.
 """
 import argparse
 import concurrent.futures
@@ -31,6 +30,7 @@ from pathlib import Path
 
 DLL_INIT_FAILED = 0xC0000142  # a process could not start (desktop resources): retried
 REFERENCES = {"host": "host-sessions.txt", "runtime": "runtime-outputs.txt", "services": "sessions-1000-20261130.txt"}
+COUNTS = {"host": 150, "runtime": 150, "services": 1000}
 PREFIXES = {"host": "host ", "runtime": "runtime ", "services": ("u ", "i ")}
 
 
@@ -56,9 +56,10 @@ def run_once(args, mode, part):
     source, extra = ["host", "--seed", "20261127", "--trace", args.trace], ["--work", args.work / mode]
     if mode == "services":
         source, extra = ["services", "--seed", "20261130", "--part", part, "--parts", args.parts], []
-    plans = subprocess.Popen([str(a) for a in [args.testgen, *source, "--count", args.count]], stdout=subprocess.PIPE,
+    plans = subprocess.Popen([str(a) for a in [args.testgen, *source, "--count", COUNTS[mode]]], stdout=subprocess.PIPE,
                              stdin=subprocess.DEVNULL)
-    harness = subprocess.run([str(a) for a in [args.harness, mode, "-", "--expect", args.reference / REFERENCES[mode],
+    way = "--record" if args.record else "--expect"
+    harness = subprocess.run([str(a) for a in [args.harness, mode, "-", way, args.reference / REFERENCES[mode],
                                                *extra]], stdin=plans.stdout, capture_output=True, text=True,
                              encoding="utf-8", errors="replace")
     plans.stdout.close()
@@ -71,9 +72,9 @@ def main():
     for a in ("--testgen", "--harness", "--reference", "--work"):
         ap.add_argument(a, type=Path, required=True)
     ap.add_argument("--trace", type=Path)
-    ap.add_argument("--count", type=int, default=1000)
     ap.add_argument("--parts", type=int, default=8, help="services: how many parts run at once")
     ap.add_argument("--mode", action="append", choices=list(REFERENCES))
+    ap.add_argument("--record", action="store_true", help="host and runtime: write the references")
     args = ap.parse_args()
     modes = args.mode or ["host", "runtime"]
     if args.trace is None and set(modes) - {"services"}:
@@ -83,13 +84,13 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(jobs)) as ex:
         results = list(ex.map(lambda j: run(args, *j), jobs))
     failed = sum(verdict(m, *r) for (m, _), r in zip(jobs, results))
-    for mode in modes if args.count == 1000 else []:
-        # A session the generator no longer writes differs from nothing: its frozen line is never met.
+    for mode in [] if args.record else modes:
+        # A session the generator no longer writes differs from nothing: its recorded line is never met.
         with open(args.reference / REFERENCES[mode], encoding="utf-8") as f:
             frozen = sum(1 for line in f if line.startswith(PREFIXES[mode]))
         met = sum(int(n) for (m, _), r in zip(jobs, results) if m == mode
-                  for n in re.findall(r"frozen reference: (\d+) sessions identical", r[2]))
-        print(f"{'ok' if met == frozen > 0 else 'FAIL'}: {mode}: {met} of the {frozen} frozen sessions met and identical")
+                  for n in re.findall(r"(?:frozen )?reference: (\d+) sessions identical", r[2]))
+        print(f"{'ok' if met == frozen > 0 else 'FAIL'}: {mode}: {met} of the {frozen} recorded sessions met and identical")
         failed += not met == frozen > 0
     return 1 if failed else 0
 

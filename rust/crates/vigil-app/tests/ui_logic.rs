@@ -1,4 +1,4 @@
-//! The C++ interface's `ui_logic` suite, mirrored by name with the same expectations (tests/test-parity.json has its last run):
+//! The C++ interface's `ui_logic` suite, test for test:
 //! typed slider values, keyboard focus order, the words used for uncertain findings, interface sounds and the higher-contrast
 //! option. "Uncertain finding language" tests the pages' `suspicion` module over the engine, the others the toolkit
 //! (`vigil-ui`) beneath it.

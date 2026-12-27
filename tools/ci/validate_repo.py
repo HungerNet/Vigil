@@ -10,7 +10,7 @@
     python tools/ci/validate_repo.py golden
         The golden trace and its expected outcome exist and are well formed.
     python tools/ci/validate_repo.py engine-globals
-        The detection engine owns no global state (RUST_PLAN.md P1): in rust/crates/vigil-detection no
+        The detection engine owns no global state: in rust/crates/vigil-detection no
         static is mutable (static mut, an atomic, a lock or a cell, a thread_local), and the crate
         depends only on the format crate, so it cannot reach the settings registry: every value comes
         in through its EngineConfig.
@@ -40,7 +40,7 @@ def read_version():
 
 
 def asset_name(version):
-    # Windows- and URL-safe: GitHub turns spaces in asset names into dots (PLAN.md §10.2).
+    # Windows- and URL-safe: GitHub turns spaces in asset names into dots.
     return f"Vigil-Inject-{version}-windows.exe"
 
 

@@ -1,4 +1,4 @@
-// VigilTestOverlay.dll: another overlay in the probe game (P10_PLAN.md §4, I4), test code only. It hooks as real ones
+// VigilTestOverlay.dll: another overlay in the probe game, test code only. It hooks as real ones
 // do, before or after Vigil:
 //
 //   inline  the first bytes of gdi32!SwapBuffers become a jump; the function is called by putting them back for the call

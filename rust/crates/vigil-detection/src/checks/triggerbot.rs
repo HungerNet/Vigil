@@ -15,7 +15,7 @@ const CLOSE: f64 = 4.5;
 const TOLD: usize = 12;
 const ANEW: usize = 4;
 /// So often a person's pauses are the same to the tick (at most 5 of 12, by four players), and how unlikely it has to be that they were a
-/// hand's. (Vape v4: 12 of 12; with its strongest randomization up to 9.)
+/// hand's. (A cheat client: 12 of 12; with its strongest randomization up to 9.)
 const EQUAL_BY_HAND: f64 = 0.35;
 const UNLIKELY: f64 = 2e-3;
 /// In a longer row nearly every pause is the usual one, a tick more or less: so often a person's are (of the most even one, 11 of 14), over so many

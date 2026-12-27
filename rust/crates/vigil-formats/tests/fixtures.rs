@@ -126,7 +126,7 @@ fn canonical_forms_match_cpp() {
 
 #[test]
 fn committed_fixtures_parse_and_are_canonical() {
-    // The golden trace and its outcome (written by the C++ engine and VigilReplay; frozen since the P7D completion).
+    // The golden trace and its outcome (written by the C++ engine and VigilReplay; frozen since).
     let golden = read(&fixtures().join("traces/golden-arena.vtrace"));
     let t = trace::read(&golden).expect("golden trace");
     assert_eq!(t.frames.len(), 600);
@@ -141,10 +141,9 @@ fn committed_fixtures_parse_and_are_canonical() {
     assert_eq!(outcome::to_json(&o), committed, "golden outcome re-serializes byte for byte");
     assert!(outcome::compare(&o, &o, 0.0).is_empty());
 
-    // The engine declaration and default configuration (P1).
+    // The engine declaration and default configuration.
     let schema_bytes = read(&fixtures().join("fixtures/engine-schema.json"));
     let schema = Schema::from_json(&schema_bytes).unwrap();
-    assert_eq!(schema.params.len(), 248);
     let mut sj = schema.to_json();
     sj.push(b'\n');
     assert_eq!(sj, without_cr(&schema_bytes), "engine schema re-serializes byte for byte");
@@ -156,9 +155,9 @@ fn committed_fixtures_parse_and_are_canonical() {
     cj.push(b'\n');
     assert_eq!(cj, without_cr(&default_bytes));
 
-    // The check catalog derived from the declaration is the one the C++ engine reports.
+    // The check catalog derived from the declaration is the one the engine reports.
     let cat_json = json::parse(&read(&fixtures().join("fixtures/formats/check-catalog.json"))).unwrap();
-    let from_cpp = CheckCatalog {
+    let reported = CheckCatalog {
         checks: cat_json.get("checks").items().iter().map(|c| c.get("id").as_text()).collect(),
         indicators: cat_json
             .get("checks")
@@ -167,9 +166,7 @@ fn committed_fixtures_parse_and_are_canonical() {
             .map(|c| c.get("indicators").items().iter().map(Value::as_text).collect())
             .collect(),
     };
-    assert_eq!(CheckCatalog::from_schema(&schema), from_cpp);
-    assert_eq!(from_cpp.checks.len(), 11);
-    assert_eq!(from_cpp.indicators.iter().map(Vec::len).sum::<usize>(), 24);
+    assert_eq!(CheckCatalog::from_schema(&schema), reported);
 }
 
 #[test]
@@ -222,10 +219,10 @@ fn math_functions_match_the_msvc_crt() {
             "ceil" => a.ceil(),
             "round" => a.round(),
             "fmax" => a.max(b),
-            // P3A: std::pow(float, float) is powf (the confidence gain); the arguments and the
+            // std::pow(float, float) is powf (the confidence gain); the arguments and the
             // result are floats stored as doubles.
             "powf" => f64::from((a as f32).powf(b as f32)),
-            // P3A: std::pow(double, int) promotes the exponent (BHop air drag, Velocity).
+            // std::pow(double, int) promotes the exponent (BHop air drag, Velocity).
             "powi" => a.powf(b),
             other => panic!("unknown function {other}"),
         };

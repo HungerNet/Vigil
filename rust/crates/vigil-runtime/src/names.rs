@@ -1,12 +1,12 @@
-//! The game's names (docs/plans/GAME_PROFILES.md). Vigil speaks of Minecraft's classes, fields and methods in the names that Lunar Client
+//! The game's names (docs/DESIGN.md). Vigil speaks of Minecraft's classes, fields and methods in the names that Lunar Client
 //! has (MCP's). The game as Mojang ships it has short, scrambled ones, and Forge has the readable classes with members called `func_…` and
 //! `field_…`, Fabric (Legacy Fabric) names of its own for everything: there [`Named`], between the runtime and Java, says each name as the game has it. `names/1.8.9.txt` is the table, made by
 //! `tools/names/make_names.py`.
 //!
-//! Of 1.21.11 Vigil speaks in the names that Mojang gave (docs/plans/MC_1_21_11.md). NeoForge has them in the running game; the game as Mojang
+//! Of 1.21.11 Vigil speaks in the names that Mojang gave (docs/DESIGN.md). NeoForge has them in the running game; the game as Mojang
 //! ships it has scrambled ones, and Fabric its own, for the classes too: `names/1.21.11.txt`, made by `tools/names/make_modern_names.py`.
 //!
-//! From 26.1 on every loader has the names that Mojang gave (docs/plans/MC_26.md). Vigil still says those of 1.21.11, and where a version has
+//! From 26.1 on every loader has the names that Mojang gave (docs/DESIGN.md). Vigil still says those of 1.21.11, and where a version has
 //! renamed something, `names/26.txt` tells its name there; made by `tools/names/make_readable_names.py`.
 //!
 //! In a game with readable names it passes every call on as it is, so that Java sees the same calls with it and without it.

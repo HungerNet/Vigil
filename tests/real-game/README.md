@@ -1,7 +1,7 @@
 # Vigil in a real Minecraft
 
 The probe game ([tests/probe-game](../probe-game)) is a stand-in: it has what we know of the game. Here Vigil runs in the game itself,
-1.21.11 ([MC_1_21_11.md](../../docs/plans/MC_1_21_11.md), M2b), and 26.1.2 to 26.4.1 ([MC_26.md](../../docs/plans/MC_26.md)). Not part of CTest:
+1.21.11 ([DESIGN.md](../../docs/DESIGN.md)), and 26.1.2 to 26.4.1 ([DESIGN.md](../../docs/DESIGN.md)). Not part of CTest:
 by hand on Windows, or on one of GitHub's computers, where it is slow (about 30 frames a second).
 
 ```powershell
@@ -13,7 +13,7 @@ python tests\real-game\play.py C:\games\test\1.21.11\launch-vanilla.json --dll b
 `--runtime` brings the Java that Mojang's launcher runs that version with (21 for 1.21.11, 25 for 26). `javac` of Java 21 has to be on the path,
 or named with `--javac`; the game runs in Mojang's Java, or in the one named with `--java`.
 
-With `--mod build\Release\Vigil-mod.jar` instead of `--dll`, the first client starts with the Vigil mod ([MOD.md](../../docs/plans/MOD.md); Fabric and
+With `--mod build\Release\Vigil-mod.jar` instead of `--dll`, the first client starts with the Vigil mod ([DESIGN.md](../../docs/DESIGN.md); Fabric and
 NeoForge). Nothing is loaded from outside then.
 
 With `--exe build\Release\Vigil.exe` instead, `Vigil.exe` is started beside the first client and connects by itself, as for a player.
@@ -39,7 +39,7 @@ addresses lead nowhere.
 Leave the computer alone while it runs, and compile nothing: the clients and their server share it, and a step that comes late looks like
 a longer one to the checks. The answer to each order says how many of its ticks a client left out, because it could not keep up.
 
-From 26.4 on the game may draw with Vulkan, and then it draws Vigil's picture as well ([MC_26.md](../../docs/plans/MC_26.md), "Drawing
+From 26.4 on the game may draw with Vulkan, and then it draws Vigil's picture as well ([DESIGN.md](../../docs/DESIGN.md), "Drawing
 without OpenGL"). `--game-draws` does the same in 1.21.11 and later where the game has OpenGL: run it once with and once without, and compare
 the pictures. Such a run leaves no recording.
 
@@ -57,7 +57,7 @@ On a Mac without a graphics card (GitHub's have a virtual one that knows no Open
 last three GitHub's Intel Macs end the game from 26.2 on, before it has a window: it tries Vulkan first, and the virtual card's Metal calls `abort()`. One processor
 draws everything then, 3 to 10 pictures a second at 960 × 540: `mac.SLOW = 3` holds the keys longer, and smaller windows after the shop make the rest quick enough.
 
-`--game-input` takes keys, text and the mouse from the game instead of the window ([LINUX_MACOS.md](../../docs/plans/LINUX_MACOS.md), X3), as it is where
+`--game-input` takes keys, text and the mouse from the game instead of the window ([DESIGN.md](../../docs/DESIGN.md)), as it is where
 Vigil has no hook of the window; 1.21.11 and later. The menu opens with F9 then, for what is typed in the chat goes to the game alone. No recording either.
 
 With the variable `VIGIL_COMPATIBILITY_DOWNLOAD=1` Vigil also fetches `compatibility.json` from GitHub, as it does for a player, and the scripts say whether that

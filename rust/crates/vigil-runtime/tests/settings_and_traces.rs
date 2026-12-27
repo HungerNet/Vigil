@@ -1,6 +1,6 @@
 //! The settings registry with the engine's declaration, the settings reaching the engine through the host, the diagnostics
 //! settings, and the trace recorder. The expectations come from the C++ suite `host`; vigil-detection's tests of the same names
-//! use a stand-in of the registry. tests/test-parity.json ("removed") names what stands for each.
+//! use a stand-in of the registry.
 
 mod common;
 
@@ -14,9 +14,8 @@ use vigil_formats::json;
 use vigil_formats::trace::{More, TraceHeader, WorldFrame, frame_line};
 use vigil_runtime::declarations::{register_engine_settings, register_runtime_settings};
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions, config_digest};
-use vigil_runtime::parts::engine::rust_warns;
 use vigil_runtime::registry::Settings;
-use vigil_runtime::support::{SettingsSync, TraceWriter, config_from_settings};
+use vigil_runtime::support::{SettingsSync, TraceWriter, changed_settings, config_from_settings};
 
 const DIGEST_CONFIG: u32 = 5;
 
@@ -94,21 +93,13 @@ fn run_golden(frames: &[WorldFrame], config: Option<&EngineConfig>) -> Vec<u8> {
 
 // ── The declaration in the registry ──────────────────────────────────────────────────────────
 
-/// The registry's defaults are the engine's, and its warnings ask the engine's predicates: those of the engine that is played, and through the
-/// library those of the first one.
+/// The registry's defaults are the engine's, and its warnings ask the engine's predicates.
 #[test]
 fn the_registry_declares_the_engines_defaults() {
     let played = Engine::of(Game::V1_8_9);
     let warns = |n: usize, value: f64| played.warn_predicates()[n].is_some_and(|f| f(ParamView { value }));
     let (host, s) = host_and_registry();
     declares_the_defaults(&host, s, &warns);
-    let mut first = EngineHost::new();
-    first.set_careful(false);
-    first.initialize();
-    let mut s = Settings::new(b"test");
-    register_engine_settings(&mut s, first.schema());
-    declares_the_defaults(&first, s, &rust_warns);
-    assert!(first.schema().params.len() < host.schema().params.len());
 }
 
 fn declares_the_defaults(host: &EngineHost, mut s: Settings, warns: &dyn Fn(usize, f64) -> bool) {
@@ -284,10 +275,9 @@ fn the_diagnostics_settings_load() {
     assert!(!s.get(i).b(), "the default");
 }
 
-/// Two switches in a config.json from 1.0-dev.34 or before: not declared, and kept as they are when the file is saved, so that
-/// an older Vigil still finds them.
+/// Settings of earlier versions that are gone leave the file when it is saved; one that this version only does not know stays.
 #[test]
-fn the_old_runtime_switches_are_kept_and_ignored() {
+fn settings_that_are_gone_leave_the_file() {
     let _serial = serial();
     let dir = Dir::new("old-switches");
     let path = dir.0.join("config.json");
@@ -295,15 +285,18 @@ fn the_old_runtime_switches_are_kept_and_ignored() {
     register_runtime_settings(&mut s);
     assert!(s.index("diagnostics.runtime").is_none() && s.index("diagnostics.jniShadow").is_none());
     s.set_path(&path);
-    std::fs::write(&path, r#"{"format":1,"settings":{"diagnostics.jniShadow":false,"diagnostics.runtime":1}}"#)
-        .unwrap();
+    std::fs::write(
+        &path,
+        r#"{"format":1,"settings":{"diagnostics.jniShadow":false,"diagnostics.runtime":1,"later.setting":7}}"#,
+    )
+    .unwrap();
     assert!(s.load());
     s.set(s.index("diagnostics.recordTape").unwrap(), 1.0);
     assert!(s.save());
     let saved = vigil_formats::json::parse(&std::fs::read(&path).unwrap()).unwrap();
     let settings = saved.get("settings");
-    assert_eq!(settings.get("diagnostics.runtime").as_number(), 1.0);
-    assert!(settings.get("diagnostics.jniShadow").is_bool() && !settings.get("diagnostics.jniShadow").as_bool());
+    assert!(settings.find("diagnostics.runtime").is_none() && settings.find("diagnostics.jniShadow").is_none());
+    assert_eq!(settings.get("later.setting").as_number(), 7.0);
     assert!(settings.get("diagnostics.recordTape").as_bool());
 }
 
@@ -328,6 +321,22 @@ fn the_trace_recorder_writes_what_it_was_given() {
     assert_eq!((&back.header.vigil[..], &back.header.build[..]), (&b"test"[..], &b"runtime tests"[..]));
     let lines = |f: &[WorldFrame]| f.iter().map(frame_line).collect::<Vec<_>>();
     assert_eq!(lines(&back.frames), lines(&frames[..50]));
+}
+
+/// The first frame says which settings are not the default, a later one what has changed.
+#[test]
+fn a_recording_holds_the_settings_that_were_changed() {
+    let (host, _) = host_and_registry();
+    let (schema, defaults) = (host.schema(), EngineConfig::defaults(host.schema()));
+    let k = schema.find(b"checks.reach.threshold").unwrap();
+    let mut other = defaults.clone();
+    other.values[k] += 0.25;
+    let changed = vec![(b"checks.reach.threshold".to_vec(), other.values[k])];
+    assert_eq!(changed_settings(schema, None, &defaults), []);
+    assert_eq!(changed_settings(schema, None, &other), changed);
+    assert_eq!(changed_settings(schema, Some(&other), &other), []);
+    let back = vec![(b"checks.reach.threshold".to_vec(), defaults.values[k])];
+    assert_eq!(changed_settings(schema, Some(&other), &defaults), back);
 }
 
 /// The user's data folder is found when `VIGIL_DATA_DIR` names none (paths::tests covers the choice).

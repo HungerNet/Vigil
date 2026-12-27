@@ -1,4 +1,4 @@
-// V1 (P9_PLAN.md §4.1): every function slot of the JDK's JNINativeInterface_ (jni.h, offsetof) is the slot
+// Every function slot of the JDK's JNINativeInterface_ (jni.h, offsetof) is the slot
 // vigil-jni calls, by name, and the table has the same size. A wrong slot cannot reach a JVM.
 //
 // Builds against any JDK from 9 on. A jni.h older than JDK 19 has no IsVirtualThread (the last slot, which

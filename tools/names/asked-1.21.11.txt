@@ -1,4 +1,4 @@
-# What Vigil needs in Minecraft 1.21.11, in the names that Mojang gave (docs/plans/MC_1_21_11.md): a class, below it what it declares.
+# What Vigil needs in Minecraft 1.21.11, in the names that Mojang gave (docs/DESIGN.md): a class, below it what it declares.
 # NeoForge has these names in the running game. make_modern_names.py finds the scrambled ones and Fabric's.
 
 # The game

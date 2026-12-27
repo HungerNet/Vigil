@@ -50,7 +50,7 @@ def _norm(a):
 
 
 def construction():
-    """Mirrors logo_outline() in rust/crates/vigil-ui/src/icons.rs (the C++ src/ui/icons.cpp until P8)."""
+    """Mirrors logo_outline() in rust/crates/vigil-ui/src/icons.rs (the C++ src/ui/icons.cpp before that)."""
     dl = _norm(_sub(APEX, A))
     inward = (dl[1], -dl[0])
     o = _add(A, _mul(inward, ARM))

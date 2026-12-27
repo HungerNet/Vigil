@@ -6,8 +6,8 @@
 //! platform ([`fail`]).
 
 use crate::game::{class_finder, failure, jvm, runtime};
+use crate::log;
 use crate::names::{self, Naming};
-use crate::{log, replay};
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -265,7 +265,7 @@ pub fn note_the_loader(env: &dyn Jni) {
 /// of `names.rs`.
 fn find_minecraft(env: &dyn Jni) -> Obj {
     let class = class_finder::find_class(env, MINECRAFT);
-    if !class.is_null() || !replay::knows_other_names() {
+    if !class.is_null() {
         return class;
     }
     // Where mods are loaded, Java's own loader may have the scrambled classes as well, and nobody uses those: only the loader of the game's
@@ -361,7 +361,7 @@ fn minecraft_globals(env: &dyn Jni, pump_native: usize) -> Result<(), i32> {
     let first = if names::is_modern() { GET_INSTANCE } else { GET_MINECRAFT };
     let mut get_minecraft = env.get_static_method_id(mc_global, first.0, first.1);
     let mut missing = env.exception_check() || get_minecraft.is_null();
-    if missing && replay::knows_other_names() {
+    if missing {
         for (naming, get) in [(Naming::Forge, GET_MINECRAFT), (Naming::NeoForge12111, GET_INSTANCE)] {
             env.exception_clear();
             names::set(naming);

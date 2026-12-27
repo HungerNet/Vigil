@@ -1,4 +1,4 @@
-//! As `busy.rs`, in a context that has only the modern functions (docs/plans/DRAWING.md, D7). Vigil must also cause no OpenGL error
+//! As `busy.rs`, in a context that has only the modern functions (docs/DESIGN.md). Vigil must also cause no OpenGL error
 //! there: the game writes them to its log.
 
 use super::{Game, glIsEnabled, ints, wglGetProcAddress};

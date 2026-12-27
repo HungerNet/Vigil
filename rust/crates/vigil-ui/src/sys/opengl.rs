@@ -1,5 +1,5 @@
 //! OpenGL 1.x and what came after it, as far as the old kind of drawing needs it (`gl1.rs`, and the highlight of 1.8.9): on Windows
-//! from opengl32.dll, elsewhere from the library that the game has loaded (docs/plans/LINUX_MACOS.md, "Minecraft 1.8.9").
+//! from opengl32.dll, elsewhere from the library that the game has loaded (docs/DESIGN.md).
 #![allow(unsafe_code)]
 #![allow(non_snake_case, clippy::too_many_arguments, missing_debug_implementations)]
 

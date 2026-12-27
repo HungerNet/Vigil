@@ -12,6 +12,7 @@
 use std::path::Path;
 
 use vigil_detection::engine::Engine;
+use vigil_detection::rules::Game;
 use vigil_formats::config::{EngineConfig, ParamType, Schema};
 use vigil_formats::json::{self, Text, Value};
 use vigil_formats::trace::{self, TraceHeader, WorldFrame};
@@ -184,8 +185,8 @@ impl Change {
             }
             Change::Roles => {
                 if i == n / 10 {
-                    r.set_key("general.analyzeSelf", 1.0);
-                    r.set_key("exempt.teammates", 0.0);
+                    r.set_key("general.judge.self", 0.0);
+                    r.set_key("general.judge.teammates", 0.0);
                 }
                 if i == n / 3 {
                     r.set_key("general.runIn.lobby", 1.0);
@@ -234,9 +235,10 @@ fn variants(r: &Registry) -> Vec<(String, Change)> {
     v
 }
 
-/// The corpus plan. Returns (configurations, scenarios).
-pub fn corpus(dir: &Path) -> Result<(usize, usize)> {
-    let engine = Engine::new();
+/// The corpus plan for one version of Minecraft. Returns (configurations, scenarios). Every parameter is moved in 1.8.9 only: the scenarios are
+/// fights of 1.8.9, in which what only newer versions have does nothing.
+pub fn corpus(dir: &Path, game: Game) -> Result<(usize, usize)> {
+    let engine = Engine::of(game);
     let schema = engine.schema();
     let fresh = Registry::register(schema);
     let corpus = scenario_corpus();
@@ -248,9 +250,13 @@ pub fn corpus(dir: &Path) -> Result<(usize, usize)> {
         scenarios.push(object([("name", Value::from(*name)), ("trace", Value::from(trace_of(name).as_str()))]));
     }
     header.set("mode", Value::from("corpus"));
+    header.set("game", Value::from(game.version()));
     header.set("scenarios", scenarios);
     plan.line(&header);
-    let all = variants(&fresh);
+    let mut all = variants(&fresh);
+    if game != Game::V1_8_9 {
+        all.retain(|(_, change)| !matches!(change, Change::Moved { .. }));
+    }
     for (variant, change) in &all {
         for (name, frames) in &corpus {
             let mut r = fresh.clone(); // every run starts from a fresh install
@@ -346,11 +352,12 @@ fn sink_toggles(r: &mut Mt19937_64, configs: &mut Vec<(i64, EngineConfig)>, sche
 }
 
 /// The generated plan. Returns the frames written.
-pub fn generated(dir: &Path, count: i32, seed: u64) -> Result<usize> {
-    let engine = Engine::new();
+pub fn generated(dir: &Path, count: i32, seed: u64, game: Game) -> Result<usize> {
+    let engine = Engine::of(game);
     let schema = engine.schema();
     let (mut plan, mut header) = Plan::new("vigil-parity-plan");
     header.set("mode", Value::from("generated"));
+    header.set("game", Value::from(game.version()));
     header.set("count", Value::from(count));
     header.set("seed", Value::Number(seed as f64));
     plan.line(&header);

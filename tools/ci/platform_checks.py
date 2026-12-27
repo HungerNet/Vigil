@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Vigil.dll by itself (P10_PLAN.md §4, §6): the shape of the file, and what it leaves in a process where it cannot start.
+"""Vigil.dll by itself: the shape of the file, and what it leaves in a process where it cannot start.
 
   python platform_checks.py shape  --dll Vigil.dll
   python platform_checks.py unload --dll Vigil.dll --work DIR [--runs 10]
 
-shape   (V10) exports DllMain, what the mod's Java asks for a screen (vigil.mod.Config), and nothing else; no TLS callback (Windows would call it for every thread of the game);
+shape   exports DllMain, what the mod's Java asks for a screen (vigil.mod.Config), and nothing else; no TLS callback (Windows would call it for every thread of the game);
         only system libraries Vigil has always used; four fonts; a version and a build; where its symbols are, without
         a path of the computer that built it.
-unload  (V5) a start that is refused or fails, each in throwaway processes that play the game and the launcher:
+unload  a start that is refused or fails, each in throwaway processes that play the game and the launcher:
           claimed  another runtime holds the game: ten loads one after another in each process
           no-java  the process has no Java runtime (Vigil waits 45 s for one)
           panic    the runtime cannot be started: the DLL stays, because threads of it may run

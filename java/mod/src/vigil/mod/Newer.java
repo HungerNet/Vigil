@@ -26,7 +26,7 @@ import java.util.zip.ZipInputStream;
  * <p>There are two such folders: {@code next} has the newest version, {@code good} the last one that did well, for when the newest does not.
  *
  * <p>Anything could have been put into them. So nothing in it is used before the offer's signature is Vigil's owner's, and the file is
- * exactly the one that was signed for (docs/plans/MOD.md).
+ * exactly the one that was signed for (docs/DESIGN.md).
  */
 final class Newer {
     /** The number of these classes. An offer says which it needs: a library that calls something new in them needs a new file of the mod. */

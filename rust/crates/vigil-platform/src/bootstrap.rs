@@ -8,7 +8,7 @@
 //! 6. Every 50 ms the hooks are checked and the runtime schedules its client pump, so that Vigil runs on the client
 //!    thread even when no frame is shown (menus, minimized).
 //!
-//! The Vigil mod has Java load the DLL while the game still starts (docs/plans/MOD.md). Then nobody waits for an answer, the
+//! The Vigil mod has Java load the DLL while the game still starts (docs/DESIGN.md). Then nobody waits for an answer, the
 //! game's window may take its time, and a failure is a line in the log: no message box stands in the way of a game that
 //! starts, and the DLL stays, because Java holds on to it.
 

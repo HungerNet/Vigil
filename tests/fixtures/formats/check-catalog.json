@@ -29,13 +29,16 @@
       "id": "velocity",
       "indicators": [
         "vertical",
-        "horizontal"
+        "horizontal",
+        "cut"
       ]
     },
     {
       "id": "autoblock",
       "indicators": [
-        "swing_block"
+        "swing_block",
+        "timed",
+        "length"
       ]
     },
     {
@@ -77,7 +80,40 @@
     {
       "id": "legitscaff",
       "indicators": [
-        "edge_taps"
+        "edge_taps",
+        "edge"
+      ]
+    },
+    {
+      "id": "fakelag",
+      "indicators": [
+        "fights",
+        "push",
+        "ground",
+        "hits",
+        "silence",
+        "aware",
+        "ping",
+        "past"
+      ]
+    },
+    {
+      "id": "nuker",
+      "indicators": [
+        "elsewhere",
+        "through"
+      ]
+    },
+    {
+      "id": "safewalk",
+      "indicators": [
+        "edge"
+      ]
+    },
+    {
+      "id": "throwpot",
+      "indicators": [
+        "unseen"
       ]
     }
   ]

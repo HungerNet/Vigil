@@ -1,4 +1,4 @@
-//! Keys, text, the mouse and the window's size from the game itself, for 1.21.11 and later (docs/plans/LINUX_MACOS.md, X3): where Vigil has no hook of the
+//! Keys, text, the mouse and the window's size from the game itself, for 1.21.11 and later (docs/DESIGN.md): where Vigil has no hook of the
 //! window. While its menu is open, the game tells `VigilInputScreen` everything; the keys that work without the menu are asked for with every pump.
 //!
 //! The game numbers keys as GLFW does, and since 26.3 as SDL does (by their place on a keyboard); Vigil's settings have Windows' numbers.

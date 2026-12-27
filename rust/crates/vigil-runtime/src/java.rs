@@ -1,4 +1,4 @@
-//! What Java does for Vigil where there is no Windows (docs/plans/LINUX_MACOS.md, X4): it asks web servers and plays sounds, and the game's
+//! What Java does for Vigil where there is no Windows (docs/DESIGN.md): it asks web servers and plays sounds, and the game's
 //! own code has the clipboard. Java is spoken to through whatever [`Jni`] the caller has; `sys::java` gives any thread one.
 //!
 //! 1.8.9 runs on Java 8: only what that has can be asked for here.

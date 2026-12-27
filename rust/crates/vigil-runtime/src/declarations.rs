@@ -4,15 +4,13 @@
 //! * the interface's, the utilities' and the identity tools';
 //! * the runtime's own.
 //!
-//! [`dump`] writes the preview's `--declarations` text, so the first two are checked against the frozen
-//! reference `tests/fixtures/ui-reference/settings-declarations.txt`.
+//! They are held to the committed `tests/fixtures/ui-reference/settings-declarations.txt`.
 
-use crate::registry::{SettingRange, SettingType, Settings, Warn};
+use crate::registry::{SettingRange, Settings, Warn};
 use vigil_detection::config::ParamView;
 use vigil_detection::engine::Engine;
 use vigil_detection::rules::Game;
 use vigil_formats::config::{ParamType, Schema};
-use vigil_formats::json::format_g;
 
 pub const VK_RSHIFT: i32 = 0xA1;
 
@@ -43,32 +41,15 @@ fn intern(unit: &str) -> &'static str {
     u
 }
 
-/// The engine's declaration: the Rust library's schema document (`rustDeclaration`), read and
-/// required to write back byte for byte. `Err` is the host's reason, after which no engine parameter is declared.
-/// The library declares the first engine (`first`), whose results are kept to compare with. What is played has more checks, and says so
-/// itself.
-pub fn engine_declaration(game: Game, first: bool) -> Result<Schema, String> {
-    let mut document = crate::parts::engine::rust_declaration()?;
-    if game != Game::V1_8_9 || !first {
-        document = Engine::of(game).schema().to_json();
-    }
-    let schema =
-        Schema::from_json(&document).map_err(|why| format!("the Rust declaration could not be read: {why}"))?;
-    if schema.to_json() != document {
-        return Err("the Rust declaration did not read back exactly".into());
-    }
-    Ok(schema)
+/// What the engine for this version of Minecraft declares.
+pub fn engine_declaration(game: Game) -> Schema {
+    Engine::of(game).schema().clone()
 }
 
 /// The engine's settings from its declaration. A parameter that the document marks `warns` asks the engine whether a value is
 /// worth a warning.
 pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
-    // The library knows the first engine only.
-    let document = schema.to_json();
-    let newer = match Engine::declared_as(&document) {
-        Some(e) if Engine::new().schema().to_json() != document => e.warn_predicates().to_vec(),
-        _ => Vec::new(),
-    };
+    let warns = Engine::declared_as(&schema.to_json()).map_or_else(Vec::new, |e| e.warn_predicates().to_vec());
     for (n, p) in schema.params.iter().enumerate() {
         let (key, label, tooltip) = (text(&p.key), text(&p.label), text(&p.tooltip));
         let unit = intern(std::str::from_utf8(&p.unit).unwrap_or(""));
@@ -87,11 +68,8 @@ pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
         if !p.warning.is_empty() {
             m.warning = text(&p.warning);
         }
-        if p.warns {
-            m.warn_when = Some(match newer.get(n).copied().flatten() {
-                Some(warns) => Warn::new(move |reg, i| warns(ParamView { value: reg.get(i).value })),
-                None => Warn::new(move |reg, i| crate::parts::engine::rust_warns(n, reg.get(i).value)),
-            });
+        if let Some(warns) = warns.get(n).copied().flatten() {
+            m.warn_when = Some(Warn::new(move |reg, i| warns(ParamView { value: reg.get(i).value })));
         }
     }
 }
@@ -203,7 +181,7 @@ fn register_identity_settings(s: &mut Settings) {
     let i = s.add_bool(
         "identity.skinDenick",
         "Skin denicker",
-        crate::replay::skin_denicker_from_the_start(),
+        false,
         "Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts \
          Mojang's public profile service.",
     );
@@ -315,16 +293,14 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Where detection notifications appear on screen.",
     );
     grp(s, i, "Alerts", false);
-    if crate::replay::has_settings_of(2) {
-        let i = s.add_choice(
-            "ui.toastSize",
-            "Notification size",
-            0,
-            names(&["Compact", "Detailed"]),
-            "Compact says who, which check and why in two lines. Detailed adds how the confidence changed in the last minute.",
-        );
-        grp(s, i, "Alerts", false);
-    }
+    let i = s.add_choice(
+        "ui.toastSize",
+        "Notification size",
+        0,
+        names(&["Compact", "Detailed"]),
+        "Compact says who, which check and why in two lines. Detailed adds how the confidence changed in the last minute.",
+    );
+    grp(s, i, "Alerts", false);
     let i = s.add_choice(
         "alerts.briefing",
         "Match briefing",
@@ -343,16 +319,14 @@ pub fn register_interface_settings(s: &mut Settings) {
     grp(s, i, "Keybinds", false);
     let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");
     s.meta(i).group = String::new();
-    if crate::replay::has_settings_of(2) {
-        let i = s.add_int(
-            "ui.hintsSeen",
-            "Hints seen",
-            0,
-            range(0.0, 127.0, 1.0, 0, ""),
-            "The pages whose hint was seen, one bit each.",
-        );
-        s.meta(i).group = String::new();
-    }
+    let i = s.add_int(
+        "ui.hintsSeen",
+        "Hints seen",
+        0,
+        range(0.0, 127.0, 1.0, 0, ""),
+        "The pages whose hint was seen, one bit each.",
+    );
+    s.meta(i).group = String::new();
     let i = s.add_choice(
         "ui.custom.base",
         "Start from",
@@ -572,57 +546,36 @@ pub fn register_runtime_settings(s: &mut Settings) {
     let m = s.meta(i);
     m.warning = "Other servers use different scoreboards and mechanics; contexts may be misread.".into();
     m.warn_when = Some(Warn::new(|reg, i| reg.get(i).b()));
-    if crate::replay::has_settings_of(6) {
-        const TYPED: &str = "Several addresses with commas between them; example.net also stands for play.example.net.";
-        let i = s.add_text(
-            SMPS,
-            "SMP servers",
-            b"",
-            &format!(
-                "Vigil observes here too, from the moment you join: an SMP has no lobbies and no matches. {TYPED}"
-            ),
-        );
-        grp(s, i, "Your servers", false);
-        let i = s.add_text(
-            PVP_SERVERS,
-            "PvP servers",
-            b"",
-            &format!("Vigil observes here too. The checks begin with the first hit between two players. {TYPED}"),
-        );
-        grp(s, i, "Your servers", false);
-        let i = s.add_text(
-            OWN_SERVERS,
-            "Your server profiles",
-            b"",
-            "Servers with a name of their own: whether it is an SMP or a server for PvP, how people fight there, and its addresses.",
-        );
-        grp(s, i, "Your servers", false);
-    }
-    if crate::replay::has_settings_of(3) {
-        let i = s.add_bool(
-            "general.compatibility",
-            "Look up what Vigil works with",
-            true,
-            "Once a day, gets the newest list of the games and clients Vigil was tried in from its project on GitHub. Status shows what it \
-             says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.",
-        );
-        grp(s, i, "Online", false);
-    }
-    if crate::replay::old_switches() {
-        s.add_int(
-            "diagnostics.runtime",
-            "Runtime",
-            0,
-            range(0.0, 2.0, 1.0, 0, ""),
-            "Which runtime drives the game integration: 0 = this release's default, 1 = C++, 2 = Rust. Read at start.",
-        );
-        s.add_bool(
-            "diagnostics.jniShadow",
-            "JNI shadow",
-            true,
-            "Let the Rust adapter read the game beside the C++ one and compare (Status, Diagnostics). Read at start.",
-        );
-    }
+    const TYPED: &str = "Several addresses with commas between them; example.net also stands for play.example.net.";
+    let i = s.add_text(
+        SMPS,
+        "SMP servers",
+        b"",
+        &format!("Vigil observes here too, from the moment you join: an SMP has no lobbies and no matches. {TYPED}"),
+    );
+    grp(s, i, "Your servers", false);
+    let i = s.add_text(
+        PVP_SERVERS,
+        "PvP servers",
+        b"",
+        &format!("Vigil observes here too. The checks begin with the first hit between two players. {TYPED}"),
+    );
+    grp(s, i, "Your servers", false);
+    let i = s.add_text(
+        OWN_SERVERS,
+        "Your server profiles",
+        b"",
+        "Servers with a name of their own: whether it is an SMP or a server for PvP, how people fight there, and its addresses.",
+    );
+    grp(s, i, "Your servers", false);
+    let i = s.add_bool(
+        "general.compatibility",
+        "Look up what Vigil works with",
+        true,
+        "Once a day, gets the newest list of the games and clients Vigil was tried in from its project on GitHub. Status shows what it \
+         says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.",
+    );
+    grp(s, i, "Online", false);
     s.add_bool(
         "diagnostics.recordTape",
         "Record the runtime tape",
@@ -632,66 +585,78 @@ pub fn register_runtime_settings(s: &mut Settings) {
     );
 }
 
-/// The preview's `--declarations` text: every setting's declaration, in registry order.
-pub fn dump(s: &Settings) -> Vec<u8> {
-    let num = |v: f64| format_g(v, 17);
-    let mut o = String::new();
-    for (i, st) in s.all().iter().enumerate() {
-        let kind = match st.kind {
-            SettingType::Bool => 0,
-            SettingType::Int => 1,
-            SettingType::Float => 2,
-            SettingType::Choice => 3,
-            SettingType::Key => 4,
-            SettingType::Text => 5,
-        };
-        o += &format!(
-            "{}\ttype={kind}\tlabel={}\tgroup={}\tadvanced={}\tdeferred={}\tdef={}\ttextDef={}\trange={},{},{},{},{}\t\
-             choices={}\twarnWhen={}\twarningAtDefault={}\n\ttooltip={}\n\twarning={}\n",
-            st.key,
-            st.label,
-            st.group,
-            u8::from(st.advanced),
-            u8::from(st.deferred),
-            num(st.def),
-            String::from_utf8_lossy(&st.text_def),
-            num(st.range.min),
-            num(st.range.max),
-            num(st.range.step),
-            st.range.decimals,
-            st.range.unit,
-            st.choices.join("|"),
-            u8::from(st.warn_when.is_some()),
-            u8::from(s.warning_active(i)),
-            st.tooltip,
-            st.warning,
-        );
-    }
-    o.into_bytes()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::registry::SettingType;
+    use vigil_formats::json::format_g;
 
+    /// Every setting's declaration, in registry order.
+    fn dump(s: &Settings) -> Vec<u8> {
+        let num = |v: f64| format_g(v, 17);
+        let mut o = String::new();
+        for (i, st) in s.all().iter().enumerate() {
+            let kind = match st.kind {
+                SettingType::Bool => 0,
+                SettingType::Int => 1,
+                SettingType::Float => 2,
+                SettingType::Choice => 3,
+                SettingType::Key => 4,
+                SettingType::Text => 5,
+            };
+            o += &format!(
+                "{}\ttype={kind}\tlabel={}\tgroup={}\tadvanced={}\tdeferred={}\tdef={}\ttextDef={}\trange={},{},{},{},{}\t\
+                 choices={}\twarnWhen={}\twarningAtDefault={}\n\ttooltip={}\n\twarning={}\n",
+                st.key,
+                st.label,
+                st.group,
+                u8::from(st.advanced),
+                u8::from(st.deferred),
+                num(st.def),
+                String::from_utf8_lossy(&st.text_def),
+                num(st.range.min),
+                num(st.range.max),
+                num(st.range.step),
+                st.range.decimals,
+                st.range.unit,
+                st.choices.join("|"),
+                u8::from(st.warn_when.is_some()),
+                u8::from(s.warning_active(i)),
+                st.tooltip,
+                st.warning,
+            );
+        }
+        o.into_bytes()
+    }
+
+    /// A changed declaration changes the settings file and the Settings page. After an intended change, look at the
+    /// difference that `VIGIL_RECORD=1 cargo test -p vigil-runtime --lib declarations` writes.
     #[test]
-    fn engine_and_interface_declarations_are_the_frozen_reference() {
+    fn declarations_are_the_committed_ones() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut s = Settings::new(b"test");
-        register_engine_settings(&mut s, &engine_declaration(Game::V1_8_9, true).unwrap());
+        register_engine_settings(&mut s, &engine_declaration(Game::V1_8_9));
+        let before = s.all().len();
+        register_runtime_settings(&mut s);
+        assert_eq!(s.all().len(), before + 16);
         register_interface_settings(&mut s);
         let path =
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui-reference/settings-declarations.txt");
+        let got = dump(&s);
+        if std::env::var_os("VIGIL_RECORD").is_some() {
+            std::fs::write(path, &got).unwrap();
+        }
         let expect = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
-        let got = String::from_utf8(dump(&s)).unwrap();
+        let got = String::from_utf8(got).unwrap();
         for (n, (a, b)) in expect.lines().zip(got.lines()).enumerate() {
             assert_eq!(a, b, "line {}", n + 1);
         }
         assert_eq!(expect.lines().count(), got.lines().count());
 
-        // The runtime's own come after (Runtime::initialize's order) and are idempotent.
-        let before = s.all().len();
+        // Registering them again adds nothing.
+        let all = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 16);
+        assert_eq!(s.all().len(), all);
         let any = s.index("general.anyServer").unwrap();
         assert!(!s.warning_active(any));
         s.set(any, 1.0);

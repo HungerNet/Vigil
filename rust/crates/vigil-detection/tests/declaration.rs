@@ -1,16 +1,31 @@
-//! The Rust engine declares itself exactly like the C++ engine: its parameter
-//! schema, default configuration, check catalog and check metadata (names, texts, requirements,
-//! sampling support, presets) are byte-identical to the fixtures the C++ side wrote.
+//! What the engine declares is what is committed: its parameters, default configuration, check catalog and
+//! check metadata (names, texts, requirements, presets). A changed key loses what a user has set, a changed
+//! default changes what is reported, so neither may happen by accident. After an intended change, look at
+//! the difference that `VIGIL_RECORD=1 cargo test -p vigil-detection --test declaration` writes.
 
 use std::path::{Path, PathBuf};
 
 use vigil_detection::check::category_name;
 use vigil_detection::engine::Engine;
+use vigil_detection::rules::Game;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::json::{self, Value};
 
 fn tests_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests")
+}
+
+/// Both sets of checks, and what the names of their files end with.
+const GAMES: [(Game, &str); 2] = [(Game::V1_8_9, ""), (Game::V1_21_11, "-modern")];
+
+/// The document is the committed one, or becomes it when asked to record.
+#[track_caller]
+fn same(rel: &str, mut mine: Vec<u8>) {
+    mine.push(b'\n');
+    if std::env::var_os("VIGIL_RECORD").is_some() {
+        std::fs::write(tests_dir().join(rel), &mine).unwrap();
+    }
+    assert_eq!(String::from_utf8_lossy(&mine), String::from_utf8_lossy(&committed(rel)), "{rel}");
 }
 
 /// A committed text file without `\r`.
@@ -19,39 +34,32 @@ fn committed(rel: &str) -> Vec<u8> {
     bytes.into_iter().filter(|&b| b != b'\r').collect()
 }
 
-fn with_newline(mut v: Vec<u8>) -> Vec<u8> {
-    v.push(b'\n');
-    v
-}
-
 #[test]
 fn the_schema_is_the_committed_declaration() {
     let e = Engine::new();
-    assert_eq!(e.schema().params.len(), 248);
-    let fixture = committed("fixtures/engine-schema.json");
-    assert_eq!(String::from_utf8_lossy(&with_newline(e.schema().to_json())), String::from_utf8_lossy(&fixture));
-    assert_eq!(&Schema::from_json(&fixture).unwrap(), e.schema());
-    // Every parameter with a warning text declares a predicate and vice versa (VigilParity probes
-    // the predicates themselves across each range).
-    let warns = e.warn_predicates();
-    for (p, w) in e.schema().params.iter().zip(warns) {
-        assert_eq!(p.warns, w.is_some(), "{}", String::from_utf8_lossy(&p.key));
+    same("fixtures/engine-schema.json", e.schema().to_json());
+    assert_eq!(&Schema::from_json(&committed("fixtures/engine-schema.json")).unwrap(), e.schema());
+    // Every parameter with a warning text declares a predicate and vice versa.
+    for (game, _) in GAMES {
+        let e = Engine::of(game);
+        for (p, w) in e.schema().params.iter().zip(e.warn_predicates()) {
+            assert_eq!(p.warns, w.is_some(), "{}", String::from_utf8_lossy(&p.key));
+        }
     }
 }
 
 #[test]
 fn the_defaults_are_the_committed_configuration() {
-    let e = Engine::new();
-    let defaults = EngineConfig::defaults(e.schema());
-    assert_eq!(&defaults, e.config());
-    assert_eq!(
-        String::from_utf8_lossy(&with_newline(defaults.to_json(e.schema(), 2))),
-        String::from_utf8_lossy(&committed("fixtures/engine-config.default.json"))
-    );
+    for (game, name) in GAMES {
+        let e = Engine::of(game);
+        let defaults = EngineConfig::defaults(e.schema());
+        assert_eq!(&defaults, e.config());
+        same(&format!("fixtures/engine-config.default{name}.json"), defaults.to_json(e.schema(), 2));
+    }
 }
 
 #[test]
-fn the_check_catalog_matches_cpp() {
+fn the_check_catalog_is_the_committed_one() {
     let e = Engine::new();
     let mut root = Value::object();
     root.set("kind", Value::from("vigil-check-catalog"));
@@ -66,15 +74,17 @@ fn the_check_catalog_matches_cpp() {
         })
         .collect();
     root.set("checks", Value::Array(checks));
-    assert_eq!(
-        String::from_utf8_lossy(&with_newline(json::write(&root, 2))),
-        String::from_utf8_lossy(&committed("fixtures/formats/check-catalog.json"))
-    );
+    same("fixtures/formats/check-catalog.json", json::write(&root, 2));
 }
 
 #[test]
-fn check_metadata_and_presets_match_cpp() {
-    let e = Engine::new();
+fn check_metadata_and_presets_are_the_committed_ones() {
+    for (game, name) in GAMES {
+        metadata(&Engine::of(game), &format!("fixtures/formats/checks{name}.json"));
+    }
+}
+
+fn metadata(e: &Engine, file: &str) {
     let mut root = Value::object();
     root.set("kind", Value::from("vigil-checks"));
     let mut checks = Vec::new();
@@ -105,11 +115,8 @@ fn check_metadata_and_presets_match_cpp() {
         checks.push(j);
     }
     root.set("checks", Value::Array(checks));
-    assert_eq!(
-        String::from_utf8_lossy(&with_newline(json::write(&root, 2))),
-        String::from_utf8_lossy(&committed("fixtures/formats/checks.json"))
-    );
-    // Invariant of the C++ registration: every preset's Balanced value is the parameter's default.
+    same(file, json::write(&root, 2));
+    // Every preset's Balanced value is the parameter's default.
     for c in e.checks() {
         for p in &c.base.presets {
             assert_eq!(p.balanced, e.schema().params[p.param as usize].default, "{}", c.base.id);

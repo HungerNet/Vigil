@@ -1,4 +1,4 @@
-// Stand-in (P9_PLAN.md §4.4): the client, its scheduled tasks and the fields Vigil reads.
+// Stand-in: the client, its scheduled tasks and the fields Vigil reads.
 package net.minecraft.client;
 
 import com.google.common.util.concurrent.ListenableFuture;

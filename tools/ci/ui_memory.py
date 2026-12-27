@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The interface's memory does not grow with the number of frames (docs/plans/DRAWING.md, D8).
+"""The interface's memory does not grow with the number of frames (docs/DESIGN.md).
 
 Every page is drawn for 300 and for 1500 frames by vigil-app-preview, one program at a time. The most memory it had at any
 time may differ by at most --growth MB and stay under --limit MB. The preview gives itself a hard limit first

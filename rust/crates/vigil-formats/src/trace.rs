@@ -434,7 +434,12 @@ pub struct More {
     /// By the entities' numbers.
     pub players: Vec<(i32, Look)>,
     pub things: Vec<Thing>,
+    /// The engine's settings that are not what they were in the frame before; in the first frame, those that are not the default.
+    pub settings: Vec<Setting>,
 }
+
+/// The key of a setting and its value.
+pub type Setting = (Text, f64);
 
 /// What is known of one player; `None`: as before.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -455,7 +460,7 @@ pub struct Thing {
     pub pos: [f64; 3],
 }
 
-/// [`frame_line_with`], with more: `x`, `sv` and `kr` of a player, `th` of the frame.
+/// [`frame_line_with`], with more: `x`, `sv` and `kr` of a player, `th` and `cf` of the frame.
 pub fn frame_line_more(f: &WorldFrame, bodies: &[(i32, Body)], more: &More) -> Vec<u8> {
     let mut line = frame_line_with(f, bodies);
     if *more == More::default() {
@@ -485,6 +490,13 @@ pub fn frame_line_more(f: &WorldFrame, bodies: &[(i32, Body)], more: &More) -> V
         };
         j.set("th", Value::Array(more.things.iter().map(thing).collect()));
     }
+    if !more.settings.is_empty() {
+        let mut settings = Value::object();
+        for (key, value) in &more.settings {
+            settings.set(key, Value::Number(*value));
+        }
+        j.set("cf", settings);
+    }
     line = json::write(&j, -1);
     line
 }
@@ -508,7 +520,13 @@ pub fn more_of(line: &[u8]) -> Result<More, String> {
         let pos = std::array::from_fn(|i| t.at(2 + i).as_number());
         more.things.push(Thing { kind: t.at(0).as_text(), id: to_i32(t.at(1).as_number()), pos });
     }
+    more.settings = settings_of(&j);
     Ok(more)
+}
+
+fn settings_of(frame: &Value) -> Vec<Setting> {
+    let of = |(key, v): &(Text, Value)| v.is_number().then(|| (key.clone(), v.as_number()));
+    frame.get("cf").members().iter().filter_map(of).collect()
 }
 
 /// `parseTraceFrame`.
@@ -550,6 +568,8 @@ pub struct Trace {
     pub frames: Vec<WorldFrame>,
     /// The bodies of each frame's players. Empty for a trace of 1.8.9.
     pub bodies: Vec<Vec<(i32, Body)>>,
+    /// What changed in the engine's settings, and before which frame ([`More::settings`]). [`write`] leaves it out.
+    pub settings: Vec<(usize, Vec<Setting>)>,
 }
 
 impl Trace {
@@ -576,20 +596,24 @@ pub fn read(bytes: &[u8]) -> Result<Trace, String> {
     let mut lines = getlines(bytes);
     let first = lines.next().ok_or_else(|| "empty trace".to_string())?;
     let header = parse_header(strip_cr(first))?;
-    let (mut frames, mut bodies) = (Vec::new(), Vec::new());
+    let (mut frames, mut bodies, mut settings) = (Vec::new(), Vec::new(), Vec::new());
     for (n, line) in (2..).zip(lines) {
         let line = strip_cr(line);
         if line.is_empty() {
             continue;
         }
         let (frame, of_frame) = parse_frame_with(line).map_err(|e| format!("line {n}: {e}"))?;
+        if line.windows(5).any(|w| w == b"\"cf\":") {
+            let changed = json::parse(line).map(|j| settings_of(&j)).unwrap_or_default();
+            settings.push((frames.len(), changed));
+        }
         frames.push(frame);
         bodies.push(of_frame);
     }
     if bodies.iter().all(Vec::is_empty) {
         bodies.clear();
     }
-    Ok(Trace { header, frames, bodies })
+    Ok(Trace { header, frames, bodies, settings })
 }
 
 /// The file a trace recorder writes for these frames.

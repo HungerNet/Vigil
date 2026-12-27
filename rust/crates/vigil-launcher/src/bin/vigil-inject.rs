@@ -1,4 +1,4 @@
-//! Vigil Inject for Linux and macOS (docs/plans/INJECT_LINUX_MACOS.md): `Vigil.exe`'s window, questions and icon, with Java's own way into the
+//! Vigil Inject for Linux and macOS (docs/DESIGN.md): `Vigil.exe`'s window, questions and icon, with Java's own way into the
 //! game. The program is `unix/program.rs`.
 
 #[cfg(unix)]

@@ -1,4 +1,4 @@
-// The probe's scripts: what the scripted world does on each tick (P9_PLAN.md §4.4).
+// The probe's scripts: what the scripted world does on each tick.
 package vigilprobe;
 
 import net.minecraft.client.Minecraft;

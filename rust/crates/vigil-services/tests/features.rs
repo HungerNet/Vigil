@@ -1,6 +1,4 @@
-//! The C++ `features` suite, mirrored test for test: the
-//! same names, the same expectations in the same order, so tools/ci/test_parity.py can require equal
-//! counts. `identity service` runs the threaded Rust service with an injected fetcher, as the C++
+//! The C++ `features` suite, test for test. `identity service` runs the threaded Rust service with an injected fetcher, as the C++
 //! test ran the C++ one; its two settings (set through the C++ registry there) are its `Config`.
 
 #[macro_use]

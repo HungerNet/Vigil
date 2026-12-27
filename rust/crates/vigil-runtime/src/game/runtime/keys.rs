@@ -177,9 +177,7 @@ impl Runtime {
         }
         match msg {
             WM_CLOSE | WM_DESTROY => {
-                if crate::replay::saves_at_close() {
-                    self.save_unsaved();
-                }
+                self.save_unsaved();
                 (false, 0)
             }
             _ if input::from_the_game() => (false, 0),
@@ -304,7 +302,7 @@ impl Runtime {
                 if !mc.is_null() {
                     let screen = current_screen(env, mc);
                     screen_open = !screen.is_null();
-                    may_open = !screen_open || crate::replay::has_settings_of(5) && lets_vigil_open(env, screen);
+                    may_open = !screen_open || lets_vigil_open(env, screen);
                     if !screen.is_null() {
                         env.delete_local_ref(screen);
                     }

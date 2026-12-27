@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The texts of the interface that do not fit where they are drawn and end in "…" (FUTURE_ROADMAP.md, section 6).
+"""The texts of the interface that do not fit where they are drawn and end in "…".
 
   python tools/ci/ui_cuts.py --preview build/cargo/release/vigil-app-preview.exe [--only NAME …] [--fail]
 

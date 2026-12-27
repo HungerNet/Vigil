@@ -5,7 +5,7 @@
 //!
 //! When the player wants it, the newer mod's file and its signed offer are put into `mod/next/`, and the mod loads the library in it at the next
 //! start: only if Vigil's owner has signed the offer, which the mod's own classes look at (`java/mod/src/vigil/mod/Newer.java`,
-//! docs/plans/MOD.md). A release without such an offer is only told of, by the version in its `SHA256SUMS`.
+//! docs/DESIGN.md). A release without such an offer is only told of, by the version in its `SHA256SUMS`.
 //!
 //! Those classes count each start of a fetched version, and leave it alone after two that did not end well. What "well" means is said here:
 //! the game was closed without a crash, or had been played for a while ([`it_ended`], [`in_a_world`]). The last version that did well is kept

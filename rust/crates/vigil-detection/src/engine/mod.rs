@@ -135,9 +135,8 @@ struct GlobalParams {
     run_lobby: ParamId,
     run_replay: ParamId,
     analyze_self: ParamId,
-    /// Whether to judge teammates; [`Engine::new`] has the C++ engine's setting, which says the opposite.
+    /// Whether to judge teammates.
     teammates: ParamId,
-    teammates_as_cpp: bool,
     kb_ticks: ParamId,
     teleport_ticks: ParamId,
     ice_ticks: ParamId,
@@ -190,7 +189,6 @@ pub struct Engine {
     rules: Rules,
     /// Of the next frame's players, where a newer version than 1.8.9 is played.
     bodies: FastMap<i32, Body>,
-    careful: bool,
 }
 
 impl Default for Engine {
@@ -200,34 +198,31 @@ impl Default for Engine {
 }
 
 impl Engine {
-    /// Creates the checks, declares every parameter, starts on the
-    /// schema's defaults. With the first engine's checks only, whose results are kept to compare with; what is played has
-    /// [`Engine::of`].
+    /// The engine for 1.8.9.
     pub fn new() -> Engine {
-        Self::with(create_all_checks(false, false), true)
+        Self::of(Game::V1_8_9)
     }
 
     /// The engine whose declaration (the bytes of its schema's document) this is.
     pub fn declared_as(document: &[u8]) -> Option<Engine> {
-        let all = std::iter::once_with(Self::new).chain([Game::V1_8_9, Game::V1_21_11].into_iter().map(Self::of));
-        all.into_iter().find(|e| e.schema().to_json() == document)
+        [Game::V1_8_9, Game::V1_21_11].into_iter().map(Self::of).find(|e| e.schema().to_json() == document)
     }
 
-    /// With the checks that this version of Minecraft has: 1.8.9's, and from 1.21.11 on those for what has come since. (How they judge is
+    /// Creates the checks, declares every parameter and starts on the defaults, with the checks that this version of Minecraft has: 1.8.9's, and from 1.21.11 on those for what has come since. (How they judge is
     /// told by [`Engine::set_rules`].)
     pub fn of(game: Game) -> Engine {
-        let mut checks = create_all_checks(true, game != Game::V1_8_9);
+        let mut checks = create_all_checks(game != Game::V1_8_9);
         if game != Game::V1_8_9 {
             checks.extend(create_modern_checks());
         } else {
             checks.extend(create_newer_checks());
         }
-        Self::with(checks, false)
+        Self::with(checks)
     }
 
-    fn with(mut checks: Vec<Check>, as_cpp: bool) -> Engine {
+    fn with(mut checks: Vec<Check>) -> Engine {
         let mut schema = SchemaBuilder::default();
-        let p = register_global_params(&mut schema, as_cpp);
+        let p = register_global_params(&mut schema);
         for (i, c) in checks.iter_mut().enumerate() {
             c.base.index = i as i32;
             c.register_all(&mut schema);
@@ -272,7 +267,6 @@ impl Engine {
             log: LogSlot::default(),
             rules: Rules::default(),
             bodies: FastMap::default(),
-            careful: true,
         };
         engine.follow_rules();
         engine
@@ -312,10 +306,8 @@ impl Engine {
     }
     fn follow_rules(&mut self) {
         let rules = self.rules;
-        // (The C++ engine knew no beta.)
-        let all_on = self.p.teammates_as_cpp && rules.game == Game::V1_8_9;
         for c in &mut self.checks {
-            c.base.standing = if all_on { Standing::On } else { rules.game.standing_with(c.base.id, rules.combat) };
+            c.base.standing = rules.game.standing_with(c.base.id, rules.combat);
             for i in &mut c.base.indicators {
                 i.unavailable = rules.game.missing(c.base.id, i.id);
             }
@@ -334,12 +326,6 @@ impl Engine {
     /// The check only collects evidence: it is in beta, and the user has not asked for alerts from such checks.
     pub fn only_collects(&self, check: usize) -> bool {
         matches!(self.checks[check].base.standing, Standing::Trial(_)) && !self.rules.trial_alerts
-    }
-
-    /// Whether positions are read with what they leave out ([`PlayerTrack::set_careful`]). On; off where the engine is compared
-    /// with frozen results that are older.
-    pub fn set_careful(&mut self, on: bool) {
-        self.careful = on;
     }
 
     /// Replaces the user's marks (they take the engine's clock).
@@ -586,8 +572,8 @@ impl Engine {
     }
 }
 
-/// `Engine::registerGlobalParams`; `as_cpp`: with whom the C++ engine judged, else everybody, the user and their team as well.
-fn register_global_params(s: &mut SchemaBuilder, as_cpp: bool) -> GlobalParams {
+/// `Engine::registerGlobalParams`.
+fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
     let mut p = GlobalParams {
         monitoring: s.add_bool(
             "general.monitoring",
@@ -636,43 +622,23 @@ fn register_global_params(s: &mut SchemaBuilder, as_cpp: bool) -> GlobalParams {
         "Lobby mechanics (launch pads, parkour, double jump) produce movement that resembles cheats.",
         |v| v.b(),
     );
-    p.teammates_as_cpp = as_cpp;
-    if as_cpp {
-        p.analyze_self = s.add_bool(
-            "general.analyzeSelf",
-            "Analyze yourself",
-            false,
-            "Runs every check on your own player. Use it to calibrate thresholds: anything Vigil reports about you while playing legitimately is a false positive.",
-            "Calibration",
-            false,
-        );
-        p.teammates = s.add_bool(
-            "exempt.teammates",
-            "Ignore teammates",
-            true,
-            "Skip players on your team (resolved from scoreboard team colors).",
-            "Exemptions",
-            false,
-        );
-    } else {
-        // (Keys of their own: the old ones are in every configuration file, with the old defaults.)
-        p.analyze_self = s.add_bool(
-            "general.judge.self",
-            "Analyze yourself",
-            true,
-            "Runs every check on your own player as well. What Vigil reports about you while you play by hand is a false alarm.",
-            "Who is analyzed",
-            false,
-        );
-        p.teammates = s.add_bool(
-            "general.judge.teammates",
-            "Analyze teammates",
-            true,
-            "Runs every check on the players of your team as well (known by the colors of the scoreboard).",
-            "Who is analyzed",
-            false,
-        );
-    }
+    // (Keys of their own: the old ones are in every configuration file, with the old defaults.)
+    p.analyze_self = s.add_bool(
+        "general.judge.self",
+        "Analyze yourself",
+        true,
+        "Runs every check on your own player as well. What Vigil reports about you while you play by hand is a false alarm.",
+        "Who is analyzed",
+        false,
+    );
+    p.teammates = s.add_bool(
+        "general.judge.teammates",
+        "Analyze teammates",
+        true,
+        "Runs every check on the players of your team as well (known by the colors of the scoreboard).",
+        "Who is analyzed",
+        false,
+    );
     p.kb_ticks = s.add_int(
         "exempt.knockbackTicks",
         "Knockback grace",

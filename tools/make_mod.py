@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the Vigil mod: one file for Fabric, NeoForge and Forge (docs/plans/MOD.md).
+"""Make the Vigil mod: one file for Fabric, NeoForge and Forge (docs/DESIGN.md).
 
   python tools/make_mod.py --dll build/Release/Vigil.dll [--so libvigil_dll.so] [--dylib libvigil.dylib]
                            --out build/Release/Vigil-mod.jar
@@ -67,7 +67,7 @@ def entries(libraries: dict[str, bytes], version: str, versions: list[str]) -> d
     }
     files = {"META-INF/MANIFEST.MF":
              f"Manifest-Version: 1.0\r\nImplementation-Title: Vigil\r\nImplementation-Version: {version}\r\n"
-             # (Java's own two starts of it, without a mod loader: docs/plans/INJECT_LINUX_MACOS.md.)
+             # (Java's own two starts of it, without a mod loader: docs/DESIGN.md.)
              "Premain-Class: vigil.mod.Agent\r\nAgent-Class: vigil.mod.Agent\r\n\r\n".encode()}
     for source, name in META.items():
         text = (MOD / "meta" / source).read_text(encoding="utf-8")

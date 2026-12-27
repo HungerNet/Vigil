@@ -2,7 +2,7 @@
 //!
 //! The checks' limits were found in Minecraft 1.8.9. Another version has other rules, so a check starts there in beta: it writes down
 //! what it finds, but it alerts nobody and makes no player look suspicious. It goes to [`Standing::On`] when recordings of honest play in
-//! that version stay clean (docs/plans/MC_1_21_11.md).
+//! that version stay clean (docs/DESIGN.md).
 
 use vigil_formats::json::Value;
 
@@ -224,8 +224,6 @@ mod tests {
             assert!(beta || c.base.standing == Standing::On);
             assert_eq!(Game::V1_8_9.standing_with(id, Combat::Modern), c.base.standing);
         }
-        // The C++ engine's checks judge as they did there.
-        assert!(Engine::new().checks().iter().all(|c| c.base.standing == Standing::On));
         for c in Engine::of(Game::V26_4_1).checks() {
             let id = c.base.id;
             for game in &Game::ALL[1..] {

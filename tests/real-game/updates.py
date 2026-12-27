@@ -1,4 +1,4 @@
-"""The Vigil mod starts versions of itself that were fetched, in a real game (docs/plans/MOD.md, "How it updates itself").
+"""The Vigil mod starts versions of itself that were fetched, in a real game (docs/DESIGN.md).
 
     updates.py LAUNCH.json --dll Vigil.dll --work DIR --javac javac
 

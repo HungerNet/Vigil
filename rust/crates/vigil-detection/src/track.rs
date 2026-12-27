@@ -82,8 +82,6 @@ pub struct PlayerTrack {
     airborne: bool,
     ground_ticks: i32,
     air_ticks: i32,
-    /// See [`PlayerTrack::set_careful`].
-    careful: bool,
     /// How far the last position that arrived was above the one before it.
     last_rise: f64,
     /// The ground was touched between the last two positions, at this height.
@@ -126,7 +124,6 @@ impl Default for PlayerTrack {
             airborne: false,
             ground_ticks: 0,
             air_ticks: 0,
-            careful: false,
             last_rise: 0.0,
             touched: None,
             swing_started: false,
@@ -289,7 +286,7 @@ impl PlayerTrack {
     /// The speed over so many ticks on the ground. A position that comes a tick late makes the way after it look faster than it was; where
     /// that counts, it is the lowest speed of several ways, which begin at different positions. `None`: not on the ground for long enough.
     pub fn ground_speed(&self, window: i32) -> Option<f64> {
-        let windows = window..=if self.careful { window + 4 } else { window };
+        let windows = window..=window + 4;
         (self.ground_ticks >= *windows.end())
             .then(|| windows.map(|w| self.horizontal_speed_fresh(w)).fold(f64::INFINITY, f64::min))
     }
@@ -365,7 +362,7 @@ impl PlayerTrack {
     /// over four ticks an even run can seem to speed up by half. `late` is -1 for the fastest it can have been, 1 for the slowest.
     fn speed_in_the_air(&self, k: i32, late: Tick) -> (Vec3, f64) {
         let Some((way, ticks)) = self.moved(k, 4) else { return (Vec3::default(), 1.0) };
-        let doubt = if self.careful { ticks as f64 / (ticks + late).max(1) as f64 } else { 1.0 };
+        let doubt = ticks as f64 / (ticks + late).max(1) as f64;
         ((way * (1.0 / ticks as f64)).horizontal(), doubt)
     }
 
@@ -494,15 +491,6 @@ impl PlayerTrack {
     }
     pub fn air_ticks(&self) -> i32 {
         self.air_ticks
-    }
-
-    /// Whether the track allows for what positions leave out. A server passes on where somebody is every second tick, with
-    /// whether they stood on the ground at that moment. Who jumps without a pause does so for one tick of twelve: the server's
-    /// rhythm either shows every one of these ticks or none, and then ten jumps look like a single one of 120 ticks. And a
-    /// position can come a tick late, which looks like speed. The frozen results are older than this and are still compared
-    /// without it.
-    pub fn set_careful(&mut self, on: bool) {
-        self.careful = on;
     }
 
     pub fn push(&mut self, f: &PlayerFrame, body: Body, tick: Tick) {
@@ -637,6 +625,9 @@ impl PlayerTrack {
     }
 
     /// `prev`: the previous frame's position and block above the head.
+    /// The track allows for what positions leave out. A server passes on where somebody is every second tick, with whether they stood on the
+    /// ground at that moment. Who jumps without a pause does so for one tick of twelve: the server's rhythm either shows every one of these
+    /// ticks or none, and then ten jumps look like a single one of 120 ticks. And a position can come a tick late, which looks like speed.
     fn update_air(&mut self, f: &PlayerFrame, prev: Option<(Vec3, i32)>, tick: Tick) {
         self.took_off = false;
         self.landed = false;
@@ -644,7 +635,7 @@ impl PlayerTrack {
             self.airborne = !f.on_ground;
             return;
         };
-        let touch = if self.careful { self.unseen_touch(f, pp, tick) } else { None };
+        let touch = self.unseen_touch(f, pp, tick);
         let touched = self.touched.take();
         if self.teleported || self.hurt_started || f.riding || f.in_water || f.in_lava || f.on_ladder || f.in_web {
             self.current_air.clean = false;
@@ -725,9 +716,8 @@ mod tests {
     const JUMP: [f64; 12] = [0.0, 0.42, 0.7532, 1.0013, 1.1661, 1.2492, 1.2522, 1.1768, 1.0244, 0.7967, 0.4952, 0.1213];
 
     /// Somebody who jumps ten times without a pause, as others see it: every second tick, beginning with `phase`.
-    fn hopping(phase: usize, careful: bool, change: impl Fn(usize, &mut PlayerFrame)) -> PlayerTrack {
+    fn hopping(phase: usize, change: impl Fn(usize, &mut PlayerFrame)) -> PlayerTrack {
         let mut t = PlayerTrack::default();
-        t.set_careful(careful);
         let mut f = PlayerFrame { entity_id: 7, on_ground: true, pos: [0.0, 64.0, 0.0], ..PlayerFrame::default() };
         for tick in 0..120 {
             if tick % 2 == phase {
@@ -743,7 +733,7 @@ mod tests {
 
     #[test]
     fn jumps_whose_landings_nobody_shows_are_still_jumps() {
-        let unseen = hopping(1, true, |_, _| {});
+        let unseen = hopping(1, |_, _| {});
         let all = unseen.air_segments();
         assert_eq!(all.len(), 9);
         for jump in all {
@@ -753,7 +743,6 @@ mod tests {
             assert!((speed - 0.3).abs() < 0.03, "{speed}");
         }
         assert!(unseen.air_ticks() < 12);
-        assert_eq!(hopping(1, false, |_, _| {}).air_segments().len(), 0, "as it was in C++");
     }
 
     #[test]
@@ -761,9 +750,8 @@ mod tests {
         // Seen in 26.3: an even sprint-jump, whose second position in the air came a tick late.
         let way = [0.0, 0.914, 0.914, 0.914, 1.62, 1.62, 2.3, 2.3, 2.96, 2.96, 3.6, 3.6, 4.23];
         let high = [0.0, 0.42, 0.42, 0.42, 1.0, 1.0, 1.25, 1.25, 1.18, 1.18, 0.8, 0.8, 0.0];
-        let gained = |careful: bool| {
+        let gained = {
             let mut t = PlayerTrack::default();
-            t.set_careful(careful);
             for tick in 0..way.len() {
                 let f = PlayerFrame {
                     entity_id: 7,
@@ -777,35 +765,28 @@ mod tests {
             jump.end_velocity.horizontal_length() * jump.end_doubt
                 - jump.start_velocity.horizontal_length() * jump.start_doubt
         };
-        assert!(gained(true) < 0.0 && gained(false) > 0.08, "{} {}", gained(true), gained(false));
+        assert!(gained < 0.0, "{gained}");
     }
 
     #[test]
     fn landings_that_are_shown_stay_as_they_are() {
-        // Only how sure the speeds at both ends are is new, see `speed_in_the_air`.
-        let shown = |careful: bool| {
-            let still = |s: &AirSegment| AirSegment { start_doubt: 1.0, end_doubt: 1.0, ..s.clone() };
-            hopping(0, careful, |_, _| {}).air_segments().iter().map(still).collect::<Vec<_>>()
-        };
-        assert_eq!(shown(true), shown(false));
-        let with = hopping(0, true, |_, _| {});
+        let with = hopping(0, |_, _| {});
         assert!(with.air_segments().len() == 9 && with.air_segments().iter().all(|s| s.clean));
     }
 
     #[test]
     fn a_hit_or_a_ride_lifts_somebody_without_the_ground() {
-        let hit = hopping(1, true, |tick, f| f.hurt_time = if tick % 12 == 1 { 10 } else { 0 });
+        let hit = hopping(1, |tick, f| f.hurt_time = if tick % 12 == 1 { 10 } else { 0 });
         assert_eq!(hit.air_segments().len(), 0);
-        assert_eq!(hopping(1, true, |_, f| f.riding = true).air_segments().len(), 0);
-        assert_eq!(hopping(1, true, |_, f| f.in_water = true).air_segments().len(), 0);
+        assert_eq!(hopping(1, |_, f| f.riding = true).air_segments().len(), 0);
+        assert_eq!(hopping(1, |_, f| f.in_water = true).air_segments().len(), 0);
     }
 
     #[test]
     fn a_position_that_comes_a_tick_late_is_no_speed_on_the_ground() {
         // An even sprint of 0.281 blocks a tick. The position of tick 30 comes a tick later than the others do.
-        let fastest = |careful: bool, speed: f64| {
+        let fastest = |speed: f64| {
             let mut t = PlayerTrack::default();
-            t.set_careful(careful);
             let mut f = PlayerFrame { entity_id: 7, on_ground: true, pos: [0.0, 64.0, 0.0], ..PlayerFrame::default() };
             let mut fastest = 0.0f64;
             for tick in 0..60 {
@@ -818,12 +799,7 @@ mod tests {
             }
             fastest
         };
-        assert!(
-            fastest(false, 0.281) > 0.30 && fastest(true, 0.281) < 0.29,
-            "{} {}",
-            fastest(false, 0.281),
-            fastest(true, 0.281)
-        );
-        assert!(fastest(true, 0.36) > 0.35, "who is faster still is: {}", fastest(true, 0.36));
+        assert!(fastest(0.281) < 0.29, "{}", fastest(0.281));
+        assert!(fastest(0.36) > 0.35, "who is faster still is: {}", fastest(0.36));
     }
 }

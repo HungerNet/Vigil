@@ -1,4 +1,4 @@
-//! A recorded frame (docs/plans/DRAWING.md): what `gfx::Renderer` and `font::Fonts` write and a `Backend` draws. No graphics
+//! A recorded frame (docs/DESIGN.md): what `gfx::Renderer` and `font::Fonts` write and a `Backend` draws. No graphics
 //! library is known here.
 //!
 //! Positions are pixels from the upper left corner. Colours stay `f32`: rounding them to 8 bits here would change what the
