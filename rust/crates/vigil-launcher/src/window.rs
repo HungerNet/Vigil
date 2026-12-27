@@ -110,7 +110,9 @@ pub fn run<W: Window>(what: What, open: impl FnOnce(Place) -> Result<W, String>)
         game = games::hold(pid);
         (env.only_pid, env.asks, env.waits) = (pid, Asks::Always, true);
     } else if setting.is_some() && update::Memory::read(&env.data_dir).asks {
-        env.asks = Asks::IfItOpensLater;
+        // Who opens Vigil wants it in the game that is open. An update opens it too, and there the player was not asked (issue 9).
+        let by_itself = installed == Installed::This && update::Memory::is_first_window_of(&env.data_dir, &env.version);
+        env.asks = if by_itself { Asks::Always } else { Asks::IfItOpensLater };
         asking_window = Some(Signal::create(background::WINDOW));
     }
 

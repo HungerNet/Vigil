@@ -3,6 +3,56 @@
 What comes after [RUST_PLAN.md](docs/history/RUST_PLAN.md) (P1 to P10), in which order and why. Written 2026-12-22, while 1.0-dev.36 is being
 tried live (L33); changed 2026-12-23 after the user's answers. Each step gets a plan of its own before its code. What follows after it: [FUTURE_ROADMAP.md](FUTURE_ROADMAP.md).
 
+## What comes next
+
+Planned on 2026-12-26, after 1.0-alpha.4; **nothing of it is begun**. In this order. Steps 1 to 9 below are released; what they still
+lack is under "Needs people".
+
+| # | What | Done when |
+|---|---|---|
+| A1 | A security report that came in privately. Details follow with its fix | Fixed, with a test |
+| A2 | After it updated itself, Vigil Inject asks about a game that is already open, if "Ask before connecting" is on ([#9](https://github.com/HungerNet/Vigil/issues/9)) | A test plays it: update, open game, question |
+| A3 | `SECURITY.md`: how to report a problem privately | It is there |
+| A4 | The next alpha, with A1 to A3 | Published, after asking |
+| B1 | Fewer documents (below) | Links are checked; no file of the program changes but comments |
+| B2 | Reference tests that serve today's Vigil instead of the C++ code (below) | Each kind of fault that a removed test could find is still found by another |
+| B3 | Technical debt: leftover settings in `config.json`; settings changed during a trace; a clipboard that tests can use; the probe game required on GitHub once it has been stable; [TECH_DEBT.md](docs/TECH_DEBT.md) brought up to date | Each on its own, with its test |
+| C1 | Longer runs for what only collected evidence so far: shield breaking, lunges, hits into the past, a longer reach | Measured; honest recordings stay silent |
+| C2 | AutoClicker, NoSlow and FastEat for modern combat ([FUTURE_ROADMAP.md](FUTURE_ROADMAP.md), part 3) | In beta, with honest recordings |
+
+### B1: fewer documents
+
+About 88 files with 1.6 MB, 1.15 MB of them finished plans and reports. What goes stays in Git, under a tag.
+
+1. Comments in the code that point to an old plan say the reason themselves, or point to a document that stays.
+2. `docs/history` becomes one page: what was done when, and the tag with the originals.
+3. The plans in `docs/plans` are built: what still holds goes into [ARCHITECTURE.md](docs/ARCHITECTURE.md), the plans go.
+4. This file and FUTURE_ROADMAP.md become one, with open work only.
+5. LIVE_VALIDATION.md keeps the open tests and a short table of the finished ones; VALIDATION.md describes the tests that exist.
+6. RELEASE_NOTES.md (still about 1.0-dev.17) goes. README and TRUST_AUDIT.md get shorter.
+
+Kept as they are: privacy, compatibility, the release process, brand, code signing, what Vigil was tried against.
+
+### B2: reference tests
+
+They proved that the Rust code does exactly what the C++ code did. That is settled, and the C++ code is gone. What they are still good for is showing that
+a change altered something nobody meant to change. So:
+
+| Test | Then |
+|---|---|
+| `test_parity`: a list of what stands for each C++ test | Goes. The Rust tests themselves stay |
+| `engine_parity`, `runtime_host_parity`: long generated sessions, compared byte for byte (the two slowest) | One shorter set, recorded from today's Vigil |
+| `runtime_reference`: 38 tapes of the C++ runtime, 13 MB | A smaller set, recorded from today's Vigil, which can be recorded again after a change that was meant |
+| Golden trace, pictures of the pages, services, honest recordings, probe game | Stay |
+
+Before a test goes, faults are planted on purpose, and what is left has to find them. Only then may what imitates C++ go as well (its sorting order,
+its number texts, the old shapes of the records), each on its own, with the results of the checks unchanged on the recordings.
+
+### Needs people
+
+Honest matches with "Beta checks" on, one of them with Vigil Mod; recordings of elytra swaps, shields and a potion duel in 1.8.9; somebody with a Mac and
+somebody with Linux; the open live tests L35, L39, L41 (a match) and L42.
+
 ## 1. Goals
 
 1. A faster and simpler Vigil, now that nothing has to look like C++ any more.
@@ -59,8 +109,8 @@ What follows from it:
 |---|---|---|---|
 | 1 | Drawing without old OpenGL | — | 1.0-dev.39; drawing by the game itself, for Vulkan: 1.0-dev.43 |
 | 2 | First start and interface | — | 1.0-dev.39 |
-| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; open: starting with Windows and removing it, tried by a person (L35); it tells of new versions, and replacing itself waits for a key. [Asking before it connects](docs/plans/ASK_FIRST.md): 1.0-dev.47 (L42) |
-| 4 | Reorganization and clean-up | 1.0-dev.42 to .47 tried by a person | built on `next-tidy`, nothing in it that a player sees; it is merged once no fix of those versions is expected any more |
+| 3 | Installing, starting with the game, updating | — | 1.0-dev.39; open: starting with Windows and removing it, tried by a person (L35); it replaces itself with a signed new version since 1.0-dev.61. [Asking before it connects](docs/plans/ASK_FIRST.md): 1.0-dev.47 (L42) |
+| 4 | Reorganization and clean-up | 1.0-dev.42 to .47 tried by a person | 1.0-dev.66 |
 | 5 | Game profiles; Vanilla and Forge 1.8.9 | 3 | 1.0-dev.40; Fabric 1.8.9: 1.0-dev.47 |
 | 6 | 1.21.11: Vanilla, Fabric, NeoForge, Lunar Client | 1, 5 | 1.0-dev.42; open: a match on Hypixel (L39), whose recording then decides the limits of its checks |
 | 7 | The Vigil mod | 6 | 1.0-dev.44, on GitHub; open: a match with it (L41), and Modrinth |

@@ -30,7 +30,7 @@ pub fn identity_config(s: &Settings) -> Config {
         skin_denick: s.get_bool("identity.skinDenick", false),
         auto_lookup: s.get_bool("identity.autoLookup", false),
         number_denick: s.get_bool("identity.numberDenick", false),
-        bordic_key: s.find("identity.bordicKey").map(|x| x.text.clone()).unwrap_or_default(),
+        bordic_key: s.find(crate::secrets::KEY).map(|x| x.text.clone()).unwrap_or_default(),
         announce: s.get_bool("identity.announce", false),
     }
 }

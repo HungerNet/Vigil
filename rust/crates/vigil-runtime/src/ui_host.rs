@@ -3,7 +3,7 @@
 
 use crate::registry::{SettingType, Settings};
 use crate::services::ServicesDriver;
-use crate::{log, utilities};
+use crate::{log, secrets, utilities};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use vigil_app::compatibility::{Loader, Place};
@@ -69,6 +69,10 @@ pub trait Host {
 pub trait UiHost {
     fn answer(&mut self, kind: u32, arg: &[u8]) -> Vec<u8>;
     fn perform(&mut self, kind: u32, arg: &[u8], number: f64) -> i32;
+    /// The values of the settings as a tape may hold them: without the user's key.
+    fn values_for_a_tape(&mut self) -> Vec<u8> {
+        Vec::new()
+    }
 }
 
 impl<T: Host> UiHost for T {
@@ -77,6 +81,9 @@ impl<T: Host> UiHost for T {
     }
     fn perform(&mut self, kind: u32, arg: &[u8], number: f64) -> i32 {
         perform(self, kind, arg, number)
+    }
+    fn values_for_a_tape(&mut self) -> Vec<u8> {
+        settings_values(self.settings(), true)
     }
 }
 
@@ -147,19 +154,29 @@ pub(crate) fn settings_list(s: &Settings) -> Vec<u8> {
     w.finish()
 }
 
+/// Every setting's value, on request without the user's key.
+fn settings_values(s: &Settings, hidden: bool) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.u64(s.revision()).count(s.all().len());
+    for (i, st) in s.all().iter().enumerate() {
+        w.f64(st.value);
+        if hidden && st.key == secrets::KEY {
+            w.bytes(&secrets::stars(&st.text))
+        } else {
+            w.bytes(&st.text)
+        };
+        w.bool(s.warning_active(i));
+    }
+    w.finish()
+}
+
 /// `Impl::answer`: the record for a query (empty: none).
 pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
     let mut w = Writer::new();
     let mut r = Reader::new(arg);
     match kind {
         1 => return settings_list(h.settings()),
-        2 => {
-            let s = h.settings();
-            w.u64(s.revision()).count(s.all().len());
-            for (i, st) in s.all().iter().enumerate() {
-                w.f64(st.value).bytes(&st.text).bool(s.warning_active(i));
-            }
-        }
+        2 => return settings_values(h.settings(), false),
         3 => {
             w.u64(h.settings().revision());
         }

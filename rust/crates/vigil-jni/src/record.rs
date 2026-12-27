@@ -22,6 +22,8 @@ pub const DEFAULT_MAX_BYTES: u64 = 256 * 1024 * 1024;
 pub const DEFAULT_MAX_MS: u64 = 10 * 60 * 1000;
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Whether what is typed goes into a text field: the tape does not say which keys.
+static TYPING: AtomicBool = AtomicBool::new(false);
 static RECORDS: AtomicU64 = AtomicU64::new(0);
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 
@@ -463,6 +465,47 @@ fn write(st: &mut State, rec: &Record) {
     }
 }
 
+/// While a text field takes the keyboard, the tape says that something was typed, and not what: a key, a name, a search.
+pub fn hide_typing(on: bool) {
+    TYPING.store(on, Ordering::Relaxed);
+}
+
+/// A window message or an input to the interface with every letter, digit and sign as an "x". The keys that write nothing stay.
+fn typed_values(tag_: u8, op: u16, mut values: Vec<Value>) -> Vec<Value> {
+    const X: u64 = 0x58;
+    const SCAN_OF_X: i64 = 0x2D;
+    let writes = |vk: u64| matches!(vk, 0x30..=0x39 | 0x41..=0x5A | 0x60..=0x6F | 0xBA..=0xC0 | 0xDB..=0xDF | 0xE2);
+    let number = |v: Option<&Value>| match v {
+        Some(Value::U64(n)) => Some(*n),
+        Some(Value::Int(n)) => u64::try_from(*n).ok(),
+        _ => None,
+    };
+    let (what, second) = (number(values.first()), number(values.get(1)));
+    if tag_ == tape::tag::ENTRY && op == crate::taps::entry::WINDOW_MESSAGE {
+        let Some(typed) = second else { return values };
+        match what {
+            // Keys down and up; the last value has the place of the key on the keyboard.
+            Some(0x100 | 0x101 | 0x104 | 0x105) if writes(typed) => {
+                values[1] = Value::U64(X);
+                if let Some(Value::Long(l)) = values.get_mut(2) {
+                    *l = *l & !0xFF_0000 | SCAN_OF_X << 16;
+                }
+            }
+            // Characters.
+            Some(0x102 | 0x103 | 0x106 | 0x109) if typed > 0x20 => values[1] = Value::U64(0x78),
+            _ => {}
+        }
+    } else if tag_ == tape::tag::ABI && op == crate::taps::abi::UI_INPUT {
+        // The interface, the kind of input, which.
+        match (second, number(values.get(2))) {
+            (Some(4), Some(c)) if c > 0x20 => values[2] = Value::Int(0x78),
+            (Some(5), Some(vk)) if writes(vk) => values[2] = Value::Int(X as i32),
+            _ => {}
+        }
+    }
+    values
+}
+
 /// Records the start of a call. `values` builds its values with the recorder's handle table.
 pub fn begin_with(tag: u8, op: u16, values: impl FnOnce(&mut Handles) -> Vec<Value>) {
     if !active() {
@@ -474,7 +517,10 @@ pub fn begin_with(tag: u8, op: u16, values: impl FnOnce(&mut Handles) -> Vec<Val
         if !active() {
             return;
         }
-        let values = file_values(tag, values(&mut st.handles));
+        let mut values = file_values(tag, values(&mut st.handles));
+        if TYPING.load(Ordering::Relaxed) {
+            values = typed_values(tag, op, values);
+        }
         let objs = &st.handles.objs;
         let values = log_pointers(tag, values, |v| objs.get(&(v as usize)).copied());
         write(st, &Record { begin: true, thread, tag, op, values });
@@ -519,7 +565,29 @@ pub fn with_handles<R>(f: impl FnOnce(&mut Handles) -> R) -> Option<R> {
 
 #[cfg(test)]
 mod tests {
-    use super::pointer_names;
+    use super::{pointer_names, typed_values};
+    use crate::tape::{Value, tag};
+    use crate::taps::{abi, entry};
+
+    #[test]
+    fn a_tape_does_not_say_what_was_typed() {
+        let message = |m: u64, w: u64, l: i64| {
+            let v = typed_values(tag::ENTRY, entry::WINDOW_MESSAGE, vec![Value::U64(m), Value::U64(w), Value::Long(l)]);
+            (v[1].as_u64(), v[2].as_i64())
+        };
+        assert_eq!(message(0x100, 0x41, 0x401E_0001), (0x58, 0x402D_0001), "a key down, without its place either");
+        assert_eq!(message(0x101, 0xBD, 0x0C_0001).0, 0x58);
+        assert_eq!(message(0x102, 0x41, 1).0, 0x78);
+        for (m, w) in [(0x100, 0x0D), (0x100, 0x11), (0x102, 0x08), (0x200, 0x41), (0x201, 1)] {
+            assert_eq!(message(m, w, 0x1E_0001), (w, 0x1E_0001), "Enter, Ctrl, the way back and the mouse stay");
+        }
+        let input = |kind: u64, a: i32| {
+            let v = vec![Value::Obj(3), Value::U64(kind), Value::Int(a), Value::Int(1)];
+            typed_values(tag::ABI, abi::UI_INPUT, v)[2].clone()
+        };
+        assert_eq!((input(4, 0x41), input(5, 0x41)), (Value::Int(0x78), Value::Int(0x58)));
+        assert_eq!((input(5, 0x1B), input(1, 0x41)), (Value::Int(0x1B), Value::Int(0x41)));
+    }
 
     #[test]
     fn known_references_in_log_text_become_tape_identities() {

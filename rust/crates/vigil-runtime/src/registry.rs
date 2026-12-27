@@ -382,7 +382,7 @@ impl Settings {
         }
         self.dirty = false;
         if ok {
-            file_replaced(&sys::ansi(&self.path), &text);
+            file_replaced(&sys::ansi(&self.path), &crate::secrets::config(&text));
         }
         ok
     }
