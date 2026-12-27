@@ -62,7 +62,7 @@ fn outcome(engine: &Engine) -> Vec<String> {
                 let (mut strength, mut words) = (0.0, 0xcbf2_9ce4_8422_2325u64);
                 for e in p.evidence.iter().filter(|e| e.check == c.index && e.indicator == i as i32) {
                     strength += f64::from(e.severity);
-                    for b in e.summary.iter().chain(b"\n") {
+                    for b in e.summary.iter().chain(b"\n").chain(e.detail.iter()) {
                         words = (words ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3);
                     }
                 }

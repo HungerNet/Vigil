@@ -32,8 +32,8 @@ MODERN = "1.21.11"
 PLANS = [
     ("corpus-1.8.9", ["corpus", "--game", "1.8.9"]),
     ("corpus-modern", ["corpus", "--game", MODERN]),
-    ("generated-1.8.9", ["generated", "--game", "1.8.9", "--count", "150", "--seed", "20261127"]),
-    ("generated-modern", ["generated", "--game", MODERN, "--count", "100", "--seed", "20261227"]),
+    ("generated-1.8.9", ["generated", "--game", "1.8.9", "--count", "1000", "--seed", "20261127"]),
+    ("generated-modern", ["generated", "--game", MODERN, "--count", "400", "--seed", "20261227"]),
     ("marks", ["marks", "--count", "100", "--seed", "20261128"]),
 ]
 

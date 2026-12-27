@@ -587,6 +587,31 @@ fn reach() {
     x.finish();
 }
 
+/// Whoever moves faster than 1.2 blocks a tick is shown too far from where they are: how far away they were hit is not known then.
+#[test]
+fn a_reach_to_somebody_very_fast_is_not_judged() {
+    let found = |speed: f64| {
+        let (mut w, a, v) = duel_world("LongArm", "Flung", false);
+        let start = w[a].pos();
+        for t in 0..240 {
+            let along = v3(start.x + speed * f64::from(t), start.y, start.z);
+            w[a].set_pos(along);
+            w[v].set_pos(v3(along.x, along.y, along.z + 4.3));
+            w.look_at(a, v);
+            match t % 12 {
+                0 => w[a].swing(),
+                1 => w[v].hurt(),
+                _ => w[v].f.hurt_time = (w[v].f.hurt_time - 1).max(0),
+            }
+            w[a].tick_animations();
+            w.frame();
+        }
+        w.evidence(a, "reach")
+    };
+    let (known, unknown) = (found(1.15), found(1.25));
+    assert!(known >= 8 && unknown == 0, "{known} {unknown}");
+}
+
 #[test]
 fn velocity() {
     let mut x = Expect::new("velocity");
