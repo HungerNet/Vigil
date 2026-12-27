@@ -1,16 +1,13 @@
 run: true
-version: '1.0-alpha.4'
+version: '1.0-alpha.5'
 description: |
-  **More to find, from Minecraft 1.21.11 on**
-  - Three new checks: HitBoxes, for hits beside the body; BreachSwap, for a mace that is in the hand for equally long at every hit; AutoAnchor, for respawn anchors that go off faster than hands can
-  - AutoTotem also looks at totems in the main hand, CrystalAura at crystals at a hit, ShieldBreaker at an axe that knows of the shield too early, LungeSwap at lunges in the same moment as the spear, AutoPearlCatch at a view that jumps, TriggerBot at long rows of equal hits
-  - KillAura also looks at a view that is on the opponent for the moment of the hit only
-  - Velocity no longer suspects players who had just landed when they were hit
-  - All of these are in Beta: they collect evidence, and alert only while "Beta checks" is on
+  **Security**
+  - The technical recording for finding faults in Vigil (a `.vtape` file; hidden, and off unless switched on by hand) held your Bordic key and the game's command line, in which launchers pass the token that signs you in. It holds neither now, and not what you type either
+  - "Record this session" and "Make a copy to send" never held them. **If you sent somebody a `.vtape` file, make a new Bordic key**, and sign out of Minecraft and in again
+  - How to report a problem privately: `SECURITY.md`
 
-  **All downloads are named alike**
-  - Vigil Inject for Windows is now `Vigil-Inject-<version>-windows.exe`, like the ones for Linux and macOS
-  - Installed copies update themselves as before
+  **Corrected**
+  - After it updated itself, Vigil Inject connected to a game that was already open, although "Ask before connecting" was on. Now it asks
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
@@ -19,9 +16,9 @@ description: |
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.4-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.4-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.4-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.4.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.5-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.5-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.5-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.5.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.4.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.5.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download

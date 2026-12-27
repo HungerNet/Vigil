@@ -28,6 +28,7 @@ pub mod parts;
 pub mod paths;
 pub mod registry;
 pub mod replay;
+pub mod secrets;
 pub mod services;
 pub mod services_parity;
 pub mod start;

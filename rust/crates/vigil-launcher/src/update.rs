@@ -152,6 +152,8 @@ pub struct Memory {
     pub told: String,
     /// Vigil asks before it connects to a game (docs/plans/ASK_FIRST.md).
     pub asks: bool,
+    /// The version whose window was opened last while Vigil was to ask.
+    pub opened: String,
 }
 
 /// How often the Vigil beside the clock looks. New versions come several times a day, and the question is one small file.
@@ -169,6 +171,7 @@ impl Memory {
             looked_at: doc.get("lookedAt").as_number_or(0.0) as u64,
             told: String::from_utf8_lossy(doc.get("told").as_bytes()).into_owned(),
             asks: doc.get("asksFirst").as_bool(),
+            opened: String::from_utf8_lossy(doc.get("opened").as_bytes()).into_owned(),
         }
     }
     pub fn write(&self, data: &Path) -> std::io::Result<()> {
@@ -177,8 +180,19 @@ impl Memory {
         doc.set("lookedAt", Value::num(self.looked_at as f64));
         doc.set("told", Value::str(&self.told));
         doc.set("asksFirst", Value::Bool(self.asks));
+        doc.set("opened", Value::str(&self.opened));
         std::fs::create_dir_all(data)?;
         std::fs::write(Memory::file(data), json::write(&doc, 2))
+    }
+    /// Whether this is the first window of this version, which an update opens by itself: nobody asked it to connect. (The version that was
+    /// replaced opens it, so it cannot be told in another way.) The next one was opened by the player.
+    pub fn is_first_window_of(data: &Path, version: &str) -> bool {
+        let memory = Memory::read(data);
+        let first = memory.opened != version;
+        if first && (Memory { opened: version.to_string(), ..memory }).write(data).is_err() {
+            logfile::launcher("could not write launcher.json");
+        }
+        first
     }
     /// Every few hours; also when the clock was turned back.
     pub fn is_due(&self, now: u64) -> bool {
@@ -298,7 +312,7 @@ mod tests {
 
     #[test]
     fn every_few_hours_and_only_if_wanted() {
-        let m = Memory { looks: true, looked_at: 1_000_000, told: "1.0".into(), asks: true };
+        let m = Memory { looks: true, looked_at: 1_000_000, told: "1.0".into(), asks: true, opened: "1.1".into() };
         assert!(!m.is_due(1_000_000 + PAUSE - 1));
         assert!(m.is_due(1_000_000 + PAUSE));
         assert!(m.is_due(999_999), "the clock was turned back");
@@ -307,6 +321,10 @@ mod tests {
         assert_eq!(Memory::read(&dir), Memory::default());
         m.write(&dir).unwrap();
         assert_eq!(Memory::read(&dir), m);
+        assert!(!Memory::is_first_window_of(&dir, "1.1"));
+        assert!(Memory::is_first_window_of(&dir, "1.2"), "after an update");
+        assert!(!Memory::is_first_window_of(&dir, "1.2"), "then the player opens it");
+        assert_eq!(Memory::read(&dir), Memory { opened: "1.2".into(), ..m }, "the rest stays");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

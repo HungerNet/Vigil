@@ -508,6 +508,24 @@ mod tests {
         assert!(!ui.text_input_active(&mut h));
     }
 
+    /// What the interface is told of the settings goes on a tape too: with as many stars as the key has characters.
+    #[test]
+    fn a_tape_gets_the_settings_without_the_key() {
+        use crate::ui_host::UiHost;
+        let mut settings = Settings::new(b"test");
+        settings.add_text("another.text", "Another", b"shown", "");
+        let key = settings.add_text(crate::secrets::KEY, "Key", b"", "");
+        let mut h = TestHost::new(settings);
+        let values = vigil_app::host::Query::SettingsValues as u32;
+        assert_eq!(h.values_for_a_tape(), h.answer(values, &[]), "without a key they are the same");
+        h.settings.set_text(key, b"5ecret-key");
+        let (told, taped) = (h.answer(values, &[]), h.values_for_a_tape());
+        assert!(told.windows(10).any(|w| w == b"5ecret-key") && !taped.windows(10).any(|w| w == b"5ecret-key"));
+        h.settings.set_text(key, b"**********");
+        let replayed = h.answer(values, &[]);
+        assert_eq!(replayed[8..], taped[8..], "a replay says what is on the tape (but for the count of changes)");
+    }
+
     /// The pages read what the runtime writes about itself. Only another game than Lunar Client is named: an answer without a name is the
     /// one that recordings hold.
     #[test]

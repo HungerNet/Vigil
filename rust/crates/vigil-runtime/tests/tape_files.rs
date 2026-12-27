@@ -60,7 +60,10 @@ fn a_recording_keeps_every_file_written_and_never_the_key() {
     let mut s = Settings::new(b"test");
     register_runtime_settings(&mut s);
     s.set_path(&config);
+    let key = s.add_text(vigil_runtime::secrets::KEY, "Key", b"", "");
+    s.set_text(key, KEY.as_bytes());
     assert!(s.save());
+    assert!(std::fs::read_to_string(&config).unwrap().contains(KEY), "the user's own file has it");
 
     let frames = golden();
     let trace = dir.0.join("t.vtrace");
@@ -87,7 +90,7 @@ fn a_recording_keeps_every_file_written_and_never_the_key() {
         (op, vec![Value::Bytes(path), Value::U64(data.len() as u64), Value::U64(digest(data))])
     };
     let mut want = vec![
-        event(ops::REPLACE, "config.json", &std::fs::read(&config).unwrap()),
+        event(ops::REPLACE, "config.json", &vigil_runtime::secrets::config(&std::fs::read(&config).unwrap())),
         event(ops::REPLACE, "t.vtrace", &line(header_line(&header))),
     ];
     want.extend(frames[..5].iter().map(|f| event(ops::APPEND, "t.vtrace", &line(frame_line(f)))));

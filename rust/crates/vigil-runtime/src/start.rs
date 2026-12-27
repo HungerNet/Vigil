@@ -3,7 +3,7 @@
 
 use crate::game::failure::{self, entry};
 use crate::ui_host::{BUILD_ID, VERSION};
-use crate::{log, paths, sys};
+use crate::{log, paths, secrets, sys};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -78,7 +78,11 @@ fn start_tape(data: &Path, config: Option<&[u8]>) {
     let name =
         format!("{:04}{:02}{:02}-{:02}{:02}{:02}-rust.vtape", t.year, t.month, t.day, t.hour, t.minute, t.second);
     let path = data.join("tapes").join(name);
-    let header = tape_header(&sys::os_build(), &anonymous(&sys::command_line(), std::env::var_os), config);
+    let header = tape_header(
+        &sys::os_build(),
+        &anonymous(&secrets::command_line(&sys::command_line()), std::env::var_os),
+        config,
+    );
     match record::start(&path, &header, record::DEFAULT_MAX_BYTES, record::DEFAULT_MAX_MS) {
         Ok(()) => {
             let mut line = b"recording the runtime tape to ".to_vec();
@@ -91,7 +95,7 @@ fn start_tape(data: &Path, config: Option<&[u8]>) {
 }
 
 /// The header: the recording runtime and the initial config.json, which strict replay
-/// starts from.
+/// starts from, without the user's key.
 fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
     let mut header = Value::object();
     header.set("vigil", Value::str(VERSION));
@@ -107,7 +111,7 @@ fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
     header.set("os", Value::str(os));
     header.set("commandLine", Value::str(command_line));
     if let Some(text) = config {
-        header.set("config", Value::str(text));
+        header.set("config", Value::str(secrets::config(text)));
     }
     json::write_string(&header, -1)
 }
@@ -237,12 +241,14 @@ mod tests {
 
     #[test]
     fn the_header_is_what_the_platform_wrote() {
-        let h = tape_header("10.0.1", r#"a "b""#, Some(b"{\"x\":\t\xc3\xa9}\r\n"));
+        let h = tape_header("10.0.1", r#"a "b""#, Some(b"{\"x\":\t\"\xc3\xa9\"}\r\n"));
         let head = format!(
             r#"{{"vigil":"{VERSION}","build":"{BUILD_ID}","runtime":"rust","savesAtClose":"yes","contextEndsWithWorld":"yes","knowsOtherNames":"yes","knowsNoTeam":"yes","newerChecks":"yes","seesThrows":"yes","settings":"{}","os":"10.0.1","#,
             crate::replay::SETTINGS
         );
-        assert_eq!(h, head.clone() + r#""commandLine":"a \"b\"","config":"{\"x\":\té}\r\n"}"#);
+        assert_eq!(h, head.clone() + r#""commandLine":"a \"b\"","config":"{\"x\":\t\"é\"}\r\n"}"#);
         assert_eq!(tape_header("10.0.1", "c", None), head + r#""commandLine":"c"}"#);
+        let secret = br#"{"settings":{"identity.bordicKey":"5ecret"}}"#;
+        assert!(!tape_header("10.0.1", "c", Some(secret)).contains("5ecret"));
     }
 }

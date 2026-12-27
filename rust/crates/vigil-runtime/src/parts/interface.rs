@@ -2,6 +2,7 @@
 
 use super::engine::Handle;
 use super::{Failed, Given, Part, View, at_most, crossing_with, library, named_with, once};
+use crate::secrets;
 use crate::ui_host::UiHost;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -56,11 +57,17 @@ impl vigil_app::host::Host for Answers<'_> {
     fn query(&mut self, q: Query, arg: &[u8]) -> Vec<u8> {
         record::begin_with(tag::CALLBACK, cb::UI_QUERY, |_| vec![Value::U64(q as u64), Value::bytes(arg)]);
         let answer = catch_unwind(AssertUnwindSafe(|| self.0.answer(q as u32, arg))).unwrap_or_default();
-        record::end_with(tag::CALLBACK, |_| vec![Value::bytes(&answer)]);
+        if record::active() && secrets::is_in(q) {
+            let shown = self.0.values_for_a_tape();
+            record::end(tag::CALLBACK, vec![Value::Bytes(shown)]);
+        } else {
+            record::end_with(tag::CALLBACK, |_| vec![Value::bytes(&answer)]);
+        }
         answer
     }
     fn action(&mut self, a: Action, arg: &[u8], number: f64) -> i32 {
-        let inputs = |_: &mut Handles| vec![Value::U64(a as u64), Value::bytes(arg), Value::f64(number)];
+        let inputs =
+            |_: &mut Handles| vec![Value::U64(a as u64), Value::Bytes(secrets::action(a, arg)), Value::f64(number)];
         record::begin_with(tag::CALLBACK, cb::UI_ACTION, inputs);
         let answer = catch_unwind(AssertUnwindSafe(|| self.0.perform(a as u32, arg, number))).unwrap_or(0);
         record::end(tag::CALLBACK, vec![Value::Int(answer)]);
@@ -309,6 +316,7 @@ impl RustUi {
         self.ask(host, ops::UI_RENDER, "a frame of the interface", inputs, |ui, host| {
             let edits = engine
                 .read(|e| ui.app.render(host, e.map(Handle::engine), generation, width, height, now_ms, in_game_hud));
+            record::hide_typing(ui.app.text_input_active());
             ui.frames += 1;
             if !edits.is_empty() {
                 let planted = ui.planted(4);

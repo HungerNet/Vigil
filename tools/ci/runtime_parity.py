@@ -199,11 +199,22 @@ MORE_SETTINGS = {"utilities.partyQueue": True, "utilities.autoWho.key": 0x75, "u
 OLD_SWITCHES = {"diagnostics.runtime": 1, "diagnostics.jniShadow": True}
 
 
+# A key and a sign-in token that no tape may hold, whatever the scripts do in the menu.
+PLANTED_KEY, PLANTED_TOKEN = "pl4nted-b0rdic-key", "pl4nted-t0ken"
+
+
+def told_secret(tape):
+    """Which planted secret is on the tape, if any."""
+    data = tape.read_bytes()
+    return next((s for s in (PLANTED_KEY, PLANTED_TOKEN) if s.encode() in data or s.encode("utf-16-le") in data), None)
+
+
 def probe_config(mode, script):
     return {"settings": {
         "diagnostics.recordTape": mode in ("record", "ends"),
         **(OLD_SWITCHES if script == "idle" else {}),
         "identity.skinDenick": False,
+        "identity.bordicKey": PLANTED_KEY,
         # Features off by default, on so the probe reaches their bindings (the shop, /who, parties).
         "utilities.fastBuy": True,
         "utilities.autoWho": True,
@@ -273,7 +284,7 @@ def prepare_probe(args, classes, script, variant, panic=None):
         fault += [f"-Dvigil.probe.minutes={args.minutes}", "-Xms256m", "-Xmx256m", "-XX:+AlwaysPreTouch",
                   "-XX:+UseSerialGC", "-XX:-UseDynamicNumberOfCompilerThreads"]
     cmd = [java, *checkjni, *fault, "-cp", str(classes), "vigilprobe.Probe",
-           str(args.host), str(args.dll), script, str(out)]
+           str(args.host), str(args.dll), script, str(out), "--accessToken", PLANTED_TOKEN]
     return run_dir, cmd, env
 
 
@@ -454,6 +465,9 @@ def run_one(args, say, classes, script, variant):
     tag = f"{script} {variant}"
     if code != 0:
         say(f"FAIL {tag}: the probe exited {code}; events: {events[-3:]}")
+        return 1
+    if tape and (secret := told_secret(tape)):
+        say(f"FAIL {tag}: the tape holds {secret}")
         return 1
     if variant.startswith("fault-") and f"fault {variant[len('fault-'):]} fired" not in events:
         say(f"FAIL {tag}: the fault never fired")

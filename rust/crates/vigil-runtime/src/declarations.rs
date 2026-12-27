@@ -225,7 +225,7 @@ fn register_identity_settings(s: &mut Settings) {
     );
     grp(s, i, g, false);
     let i = s.add_text(
-        "identity.bordicKey",
+        crate::secrets::KEY,
         "Bordic API key",
         b"",
         "Your personal key for the number denicker (Hypixel only). Stored only in Vigil's configuration file and sent only to Bordic.",
