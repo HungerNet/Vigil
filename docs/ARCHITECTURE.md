@@ -71,7 +71,7 @@ tools, `ui_driver.rs` and `ui_host.rs` the interface; `registry.rs` and `declara
 * **The tape (`vigil-jni`).** With `diagnostics.recordTape`, every call across the runtime's boundary — JNI,
   the components, Win32, clocks, files, HTTPS — is recorded in order with its arguments and result
   (`tapes/*.vtape`; it holds names and chat, is off by default, and stops after 10 minutes). `vigil-runtime-harness replay`
-  runs the same runtime against the tape and compares every call (VALIDATION.md §17).
+  runs the same runtime against the tape and compares every call ([VALIDATION.md](VALIDATION.md)).
 
 **The parts (`vigil-runtime/src/parts/`).** The runtime holds the engine, the services and the interface each in a `Part`:
 every call goes through one place that catches a panic, refuses every later call of a part that had one, and writes the
@@ -190,7 +190,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 
 | Path | Owner | Format | Version rules |
 |---|---|---|---|
-| `config.json` | `Settings` | `{format:1, writtenBy, settings{}}` | Unknown keys are kept and written back (so are `diagnostics.runtime` and `diagnostics.jniShadow` of 1.0-dev.33 and .34, which do nothing since) |
+| `config.json` | `Settings` | `{format:1, writtenBy, settings{}}` | Unknown keys are kept and written back; those of settings that are gone (`registry.rs`, `GONE`) are left out |
 | `history/players.json` | The Rust engine's session | cross-session player history | — |
 | `history/marks.json` | The Rust engine's marks (the Rust interface edits the engine after its frame); without a running engine, the interface's own store | format 2 (watch, confirmed, exempt, notes) | Format 1 loads; newer formats open read-only |
 | `profiles/*.json` | The Rust interface's records service (`SnapshotStore`) | `vigil-profile` format 1 | Checks referenced by id; newer formats refused with a message |
@@ -233,15 +233,14 @@ killed keeps what was written before. `"diagnostics.shutdownHook": false` in `co
 | `rust/crates/vigil-app` | The interface: pages, HUD, onboarding, shell, records, search; the host bridge (`host.rs`, `wire.rs`), the marks edits |
 | `rust/crates/vigil-launcher` | `Vigil.exe`; `vigil-inject` for Linux and macOS; `vigil-launcher-harness` |
 | `assets/resources.h` | Resource ids shared by the `.rc` scripts and their readers: the fonts, the icon, the embedded runtime (twin: `vigil-launcher/src/lib.rs` `res`) |
-| `vigil-runtime-harness` | A tape dumped, checked, summarized or replayed; the engine host, services, text, registry and transport instruments (VALIDATION.md §17) |
-| `vigil-app-preview` | The interface outside the game: a simulated arena under the engine host; a window, captures, scripts, probes, planted failures (VALIDATION.md §15) |
+| `vigil-runtime-harness` | A tape dumped, checked, summarized or replayed; the engine host, services, text, registry and transport instruments ([VALIDATION.md](VALIDATION.md)) |
+| `vigil-app-preview` | The interface outside the game: a simulated arena under the engine host; a window, captures, scripts, probes, planted failures ([VALIDATION.md](VALIDATION.md)) |
 | `tests/probe-game/` | The probe game: Java stand-ins of Minecraft's classes and a native window, for `Vigil.dll` in a real JVM |
-| `tests/launcher/`, `tests/fixtures/launcher-reference/` | The launcher's instruments (VALIDATION.md §16) |
+| `tests/launcher/`, `tests/fixtures/launcher-reference/` | The launcher's instruments ([VALIDATION.md](VALIDATION.md)) |
 
 ## 6. The engine contract (what a port must preserve)
 
-Written for the C++ engine and preserved by the Rust port: the contract is anchored to the C++ engine's last
-outputs (`tests/fixtures/engine-reference`, VALIDATION.md §9). A deliberate change of any point below is a
+Held to what the engine was recorded to do (`tests/fixtures/engine-reference`, [VALIDATION.md](VALIDATION.md)). A deliberate change of any point below is a
 behavior change, reviewed as such.
 
 * **Input:** a sequence of `WorldFrame`s and an `EngineConfig`, which may be
@@ -259,7 +258,7 @@ behavior change, reviewed as such.
 * **Comparison:** an outcome (`vigil-detection/src/replay.rs`, `replay-check`) reduces an engine's state to
   what two implementations must agree on (per player and check: observations, detections, confidence);
   `vigil-parity` compares the *full* state (every evidence value, contribution, timeline entry and alert)
-  across a scenario corpus and every parameter (VALIDATION.md §9).
+  across a scenario corpus and every parameter ([VALIDATION.md](VALIDATION.md)).
 * **Order is part of the contract:** the engine visits entities in `std::unordered_map<int, …>`
   order, which decides the order records are created, evidence and detection ids are assigned,
   alerts are queued and equal combat candidates are tie-broken. A port reproduces MSVC's iteration

@@ -1,34 +1,15 @@
-# The C++ engine's last outputs (frozen reference)
+# What the engine was recorded to do
 
-Vigil's detection engine was written in C++ first and ported to Rust (RUST_PLAN.md P3–P5); the
-Rust engine was proven byte-identical to it on every build. When the C++ engine was removed
-(P5 completion, [its plan](../../../docs/HISTORY.md)), its outputs on the
-offline instruments were recorded here, so that every comparison that used to run against a live
-C++ engine still runs — against what the C++ engine said.
+Every build compares the detection engine with these files, byte for byte ([docs/VALIDATION.md](../../../docs/VALIDATION.md)). They were recorded from
+Vigil itself, after 1.0-alpha.4. `vigil-testgen` writes the inputs, the same for the same seed.
 
-Recorded from a clean build of commit `8a3d2b4` (1.0-dev.20, the last release with the C++ engine),
-CI configuration, on 2026-11-29. The tools it names were C++ and left with the C++ runtime (P9 Stage 3; the last
-commit that has them is `227451b`); `vigil-testgen` writes the same inputs, byte for byte, for the same seeds.
-
-| File | Produced by (on `8a3d2b4`) | Checked by |
+| File | What | Compared by |
 |---|---|---|
-| `corpus.txt.gz` | `VigilParity out.txt` — the registry declaration, the corpus shapes, 2 912 full-state digests (7 scenarios × 416 configurations) and the full default dumps. SHA-256 of the uncompressed file `BD8432B13BF958C2064B0E2D593353B944D7CB42FCFDD0E456A066F2CC3FDFBB` | `tools/ci/engine_parity.py` (CTest `engine_parity`) |
-| `generated-1000-20261127.txt.gz` | `VigilParity --generate <dir> --count 1000 --seed 20261127`, its `expected.txt` — per scenario one digest, summary, sinks and shadow line. SHA-256 `9C97E24A52B7ED319FF8AE6A23882DD58E3E291332F81E98286EC54507676944` | the same, per scenario (any count up to 1 000 with this seed) |
-| `marks-300-20261128.txt.gz` | `VigilParity --marks <dir> --count 300 --seed 20261128`, its `expected.txt`. SHA-256 `30FFE6B7BBB6B743EF8CD5DA757778C89A0D0924C26F6B728856AD5C3564F3FC` | the same |
-| `host-sessions.txt` | `VigilShadow --reference cpp <out> --count 1000 --trace tests/traces/golden-arena.vtrace` — the baseline tool with the per-session line added (docs/RUST_P5_COMPLETION_REPORT.md §3): one line per session (golden trace, corpus, 1 000 generated sessions with live-like host events, seed 20261127) with the C++ engine driving the engine host alone. A second run with the Rust engine driving alone produced the same 1 008 lines | `tools/ci/host_parity.py --mode host` (CTest `runtime_host_parity`): the runtime's engine host |
-| `runtime-outputs.txt` | RUST_PLAN P7D (not from `8a3d2b4`): `VigilShadow --runtime-reference <out> --count 1000 --trace tests/traces/golden-arena.vtrace` on the P7D switch build, 2026-12-18 — per session (the same 1 008) a fold of the runtime's outputs after every frame: chat alerts in three forms, the briefing clock and lines, highlight styles under five settings, hook triggers, `/vigil` lookups, the records note. In the same run each of the 28.5 million outputs equaled the pre-switch runtime code on the C++ engine model (`tools/shadow/runtime_reference.*`), so the file records what the C++ model-backed runtime said | `tools/ci/host_parity.py --mode runtime` (CTest `runtime_host_parity`): the runtime's own decisions |
+| `corpus-1.8.9.txt.gz` | The fixed scenes: with the defaults, the presets, every parameter moved up and down on its own, and settings changed while they run. A digest of the whole state for each, the full state for the defaults | `engine_parity.py` |
+| `corpus-modern.txt.gz` | The same scenes as a newer version of Minecraft | the same |
+| `generated-1.8.9.txt.gz`, `generated-modern.txt.gz` | 150 and 100 generated sessions: a digest, a summary, the files the engine writes, and what it told after every frame | the same |
+| `marks.txt.gz` | 100 scripts of random actions on the user's marks | the same |
+| `host-sessions.txt` | One line for each of 158 sessions through the runtime's engine host | `host_parity.py` |
+| `runtime-outputs.txt` | The same sessions: chat alerts, briefings, highlights and `/vigil` answers after every frame, folded into one line for each | the same |
 
-The `.gz` files are gzip with a zero timestamp (`gzip.compress(data, 9, mtime=0)`), so the same
-input always gives the same bytes. The three C++ tests that were removed with the engine (they
-tested its units directly) are recorded in `tests/test-parity.json` (class `retired`).
-
-## Changing a reference
-
-Never to make a failing check pass. A difference means the Rust engine (or the host, or the
-tooling) no longer reproduces what the C++ engine did: find out why first (VALIDATION.md §9).
-
-Only an **intended behavior change** of the engine — reviewed like a change of the golden
-expectation — may replace a file, in the same pull request as the change, with the reason. From
-then on that file describes the Rust engine, not the C++ engine; say so in this table. The new content is what
-the instruments write in their `--work` folder (`engine_parity.py`: the corpus, generated and marks outputs, to be
-gzipped with a zero timestamp; `host_parity.py`: the session lines). Review the lines that changed.
+After a change that was meant, `--record` writes them anew. Look at what differs first, and say in the commit what changed and why.

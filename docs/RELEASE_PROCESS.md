@@ -8,7 +8,7 @@ what protects each step.
 1. On `dev`, set `version` in `version.yaml` (`1.0-dev.N`), replace `description` with what changed since the last
    release, and keep `run: true`. `description` is the GitHub release body; it holds this release only.
 2. Push `dev` and wait for Validate; run the probe game's tests on a machine with a graphics card and a JDK
-   ([VALIDATION.md](VALIDATION.md) §7), which GitHub's machines can only report on.
+   ([VALIDATION.md](VALIDATION.md)), which GitHub's machines can only report on.
    A job may end as *cancelled* without a step in its log: GitHub had no free computer for it (a Mac, mostly). Then nothing was tested, so it
    counts as not passed: run the workflow again. Two exceptions. When no Intel Mac came, *macOS library and its tests, on the other kind of Mac*
    does the same work; GitHub calls such a run cancelled, but *Validation complete* is green, and that is what decides. *Apple silicon* is a
@@ -48,7 +48,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | A compiler warning regression | `VIGIL_WARNINGS_AS_ERRORS=ON` (`/WX`) |
 | A behavior change in detection | `cargo test`, golden trace replay, `engine_parity.py` (the C++ engine's frozen outputs); corpus determinism (`vigil-parity` twice) |
 | The engine reading global state again | `validate_repo.py engine-globals` |
-| A change in what the runtime does in the game | the frozen tapes (`runtime_reference`), `runtime_host_parity`, `runtime_services_parity`; before a release also the probe game (docs/VALIDATION.md §7) |
+| A change in what the runtime does in the game | the frozen tapes (`runtime_reference`), `runtime_host_parity`, `runtime_services_parity`; before a release also the probe game (docs/VALIDATION.md) |
 | A file format drifting from its committed fixtures | `cargo test` |
 | Rust code that is unformatted or has lint warnings | `cargo fmt --check`, `cargo clippy -D warnings` |
 | `Vigil.exe` embedding a stale or foreign `Vigil.dll` | self-check (version + build ID of the embedded runtime) and SHA-256 of the embedded runtime == the DLL built in this run |

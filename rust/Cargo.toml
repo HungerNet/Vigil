@@ -9,7 +9,7 @@
 # README.md has a row for each.
 #
 #   cargo fmt --check · cargo clippy --all-targets -- -D warnings · cargo test
-#   (from this directory; docs/VALIDATION.md §8)
+#   (from this directory; docs/VALIDATION.md)
 
 [workspace]
 resolver = "2"

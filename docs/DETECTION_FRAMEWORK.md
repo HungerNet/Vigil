@@ -1,8 +1,7 @@
 # Detection framework
 
 `rust/crates/vigil-detection` is pure Rust. It has no JNI, OpenGL or Windows dependencies and no `unsafe`, so the
-same code runs in the game, in the tests and in the interface's preview. (It was ported from C++ expression for
-expression and is still compared with the C++ engine's frozen results: [VALIDATION.md](VALIDATION.md) §9.) The files
+same code runs in the game, in the tests and in the interface's preview. (Every build compares it with what was recorded: [VALIDATION.md](VALIDATION.md).) The files
 named below are in its `src` folder.
 
 ## Pipeline
@@ -129,11 +128,9 @@ session journal and player history.
    there is the order in the interface.
 5. Add a legitimate and a cheating scenario in a file of their own under `tests/` (`mod common;`, then a `World` with
    `Sim`s, as in `detection.rs`).
-6. A new check changes what the engine declares, so frozen files change with it, on purpose and in the same pull
-   request: `tests/fixtures/engine-schema.json`, `engine-config.default.json`, `formats/check-catalog.json` and
-   `formats/checks.json` (`tests/declaration.rs` also counts the parameters), the engine and host references
-   (VALIDATION.md §9, §12), and the interface's settings declarations and pages (§15). Run every instrument; each
-   names what differs. Review it, and say in each reference's README what changed and why.
+6. A new check changes what the engine declares, so recorded files change with it, in the same commit: its parameters and texts, the engine and
+   host references, the settings and the pages. [VALIDATION.md](VALIDATION.md) says how each is recorded anew. Run everything first, look at every
+   difference, and record only what was meant.
 
 The Checks page renders the new check's settings, indicators and evidence without UI code.
 

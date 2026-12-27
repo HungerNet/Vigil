@@ -1,27 +1,16 @@
 #!/usr/bin/env python3
-"""The launcher instruments: the Rust launcher
-against the frozen references in tests/fixtures/launcher-reference, recorded from the C++ launcher it
-replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882a1ce).
+"""Vigil.exe does and draws what it was recorded to (tests/fixtures/launcher-reference).
 
-    launcher_parity.py --build <dir> --rust-dir <dir> --scratch <dir> [--refs <dir>] [--cpp-dir <dir>]
-                       [--only about,selfcheck,render,flows,background,update,score,catalog,perf] [--freeze] [--record]
-                       [--scales 1,1.25,1.5,1.75,2] [--time N] [--freeze-perf]
+    launcher_parity.py --build <dir> --rust-dir <dir> --scratch <dir> [--refs <dir>]
+                       [--only about,selfcheck,render,menu,flows,background,update,score,perf] [--record]
+                       [--scales 1,1.25,1.5,1.75,2] [--time N]
 
-  --build     the CMake output folder: Vigil.exe (the Rust launcher), Vigil.dll, VigilLauncherProbe.exe,
-              VigilTestRuntime*.dll
+  --build     the CMake output folder: Vigil.exe, Vigil.dll, VigilLauncherProbe.exe, VigilTestRuntime*.dll
   --rust-dir  cargo's `launcher` profile folder: vigil-launcher-harness.exe
-  --cpp-dir   optional: the output folder of a build that still has the C++ launcher (1.0-dev.31, commit
-              882a1ce: VigilLauncherCpp.exe, VigilLauncherHarness.exe and that build's probe, test
-              runtimes and Vigil.dll). Every instrument then also compares the C++ launcher with the Rust
-              one, each side with its own build's runtimes, version and build ID
-  --freeze    write the references from the C++ launcher (needs --cpp-dir; an intended, reviewed change only).
-              catalog.txt is never written by a run: it is the C++ launcher's strings, changed by hand where a text was changed on purpose
-  --record    after an intended change of the window's look or words: write render.json, pages.txt, probes.txt and flows.txt from this run
-  --time N    also run perf: N frames of every scene, best of 5 runs
-  --freeze-perf  record the C++ launcher's frame cost on this machine into perf.json (needs --cpp-dir)
+  --record    after an intended change of what it does, says or looks like: write the references from this run
+  --time N    also run perf: N frames of every scene, best of 5 runs; with --record this machine's cost is written too
 
-Instruments (the Rust launcher against the references; with --cpp-dir also against the C++ launcher, byte
-for byte, tolerance 0):
+Instruments:
   about      the harness's "<version> <build>" and the executable's --version output agree; the executable is
              described "Vigil <version>.exe", which Windows shortens to "Vigil <version>" for a taskbar pin
   selfcheck  --self-check on intact and damaged copies of the executable (resources rewritten with
@@ -40,10 +29,8 @@ for byte, tolerance 0):
              looks every few hours, only if the player wants it, and tells of a version once. Without a key it tells of one all the
              same and installs nothing
   score      the game-window score of every line of tests/launcher/score_corpus.txt
-  catalog    every user-visible string of the C++ launcher (catalog.txt) appears in the Rust sources
-  perf       the Rust launcher's frame cost over every scene may be at most 1.10x the C++ launcher's: the
-             one frozen for this machine (perf.json, keyed by renderer and CPU) and, with --cpp-dir, the
-             one measured in the same run. On another machine without --cpp-dir it is reported only
+  perf       the frame cost over every scene may be at most 1.10x the one recorded for this machine (perf.json, keyed by
+             renderer and CPU). On another machine it is reported only
 
 Exit status 0 when every instrument passes.
 """
@@ -71,9 +58,7 @@ REPO = Path(__file__).resolve().parents[2]
 SCENES = REPO / "tests" / "launcher" / "scenes.json"
 FLOWS = REPO / "tests" / "launcher" / "flows.json"
 CORPUS = REPO / "tests" / "launcher" / "score_corpus.txt"
-# The launcher, and what it shares with Vigil.dll.
-RUST_SOURCES = sorted(p for crate in ("vigil-launcher", "vigil-handshake")
-                      for p in (REPO / "rust" / "crates" / crate / "src").rglob("*.rs"))
+
 
 failures: list[str] = []
 
@@ -94,10 +79,12 @@ def run(cmd: list[str], timeout: float = 120, **kw) -> subprocess.CompletedProce
 def write_ref(refs: Path, name: str, data: bytes) -> None:
     refs.mkdir(parents=True, exist_ok=True)
     (refs / name).write_bytes(data)
-    print(f"  froze {name} ({len(data)} bytes)")
+    print(f"  recorded {name} ({len(data)} bytes)")
 
 
-def check_ref(refs: Path, name: str, data: bytes, what: str) -> None:
+def check_ref(refs: Path, name: str, data: bytes, what: str, record: bool = False) -> None:
+    if record:
+        return write_ref(refs, name, data)
     p = refs / name
     if not p.exists():
         fail(f"{what}: no reference {p}")
@@ -112,13 +99,15 @@ def check_ref(refs: Path, name: str, data: bytes, what: str) -> None:
         print(f"  {what}: equal to the reference {name}")
 
 
-class Side:
-    """One launcher and the build it came from: its executable, harness, probe, test runtimes and DLL."""
+class Tools:
+    """The build: its executable, harness, probe, test runtimes and DLL."""
 
-    def __init__(self, name: str, build: Path, exe: str, harness: Path):
-        self.name = name
-        self.exe = build / exe
-        self.harness = harness
+    def __init__(self, a: argparse.Namespace):
+        build = Path(a.build).resolve()
+        self.refs = Path(a.refs).resolve()
+        self.scratch = Path(a.scratch).resolve()  # the flows write absolute <work> paths
+        self.exe = build / "Vigil.exe"
+        self.harness = harness = Path(a.rust_dir).resolve() / "vigil-launcher-harness.exe"
         self.probe = build / "VigilLauncherProbe.exe"
         self.runtimes = {"runtime": build / "VigilTestRuntime.dll", "bare": build / "VigilTestRuntimeBare.dll",
                          "old": build / "VigilTestRuntimeOld.dll", "other-build": build / "VigilTestRuntimeOtherBuild.dll"}
@@ -136,25 +125,6 @@ class Side:
         return self._about
 
 
-class Tools:
-    def __init__(self, a: argparse.Namespace):
-        b = Path(a.build).resolve()
-        self.rust = Side("rust", b, "Vigil.exe", Path(a.rust_dir).resolve() / "vigil-launcher-harness.exe")
-        self.cpp: Side | None = None
-        if a.cpp_dir:
-            c = Path(a.cpp_dir).resolve()
-            self.cpp = Side("cpp", c, "VigilLauncherCpp.exe", c / "VigilLauncherHarness.exe")
-        self.refs = Path(a.refs).resolve()
-        self.scratch = Path(a.scratch).resolve()  # the flows write absolute <work> paths
-
-    def sides(self) -> list[Side]:
-        return ([self.cpp] if self.cpp else []) + [self.rust]
-
-    def recorded(self, a) -> Side:
-        """The side whose output becomes the reference with --freeze."""
-        return self.cpp if a.freeze and self.cpp else self.rust
-
-
 # ── about ───────────────────────────────────────────────────────────────────────────────────
 
 def file_description(exe: Path) -> str:
@@ -170,25 +140,22 @@ def file_description(exe: Path) -> str:
 
 def inst_about(t: Tools, a) -> None:
     print("about")
-    for side in t.sides():
-        out = t.scratch / f"version-{side.name}.txt"
-        r = run([side.exe, "--version", out])
-        got = (r.returncode, out.read_bytes() if out.exists() else b"")
-        v, bld = side.about()
-        if got != (0, f"{v} {bld}\n".encode()):
-            fail(f"{side.exe.name} --version is {got!r}, its harness says {v} {bld}")
-        else:
-            print(f"  {side.name}: {v} {bld}: harness and executable agree")
-        if side is not t.rust:
-            continue  # the C++ launcher's description ended with the version
-        shown = file_description(side.exe)
-        # As Windows names a new pin: the spaces at the end go first, then what looks like an extension.
-        cut = ctypes.create_unicode_buffer(shown.rstrip(), 260)
-        ctypes.WinDLL("shlwapi").PathRemoveExtensionW(cut)
-        if cut.value != f"Vigil {v}":
-            fail(f"{side.exe.name} is described {shown!r}, which a taskbar pin shows as {cut.value!r}")
-        else:
-            print(f"  {side.name}: a taskbar pin shows {cut.value!r}")
+    out = t.scratch / "version.txt"
+    r = run([t.exe, "--version", out])
+    got = (r.returncode, out.read_bytes() if out.exists() else b"")
+    v, bld = t.about()
+    if got != (0, f"{v} {bld}\n".encode()):
+        fail(f"{t.exe.name} --version is {got!r}, its harness says {v} {bld}")
+    else:
+        print(f"  {v} {bld}: harness and executable agree")
+    shown = file_description(t.exe)
+    # As Windows names a new pin: the spaces at the end go first, then what looks like an extension.
+    cut = ctypes.create_unicode_buffer(shown.rstrip(), 260)
+    ctypes.WinDLL("shlwapi").PathRemoveExtensionW(cut)
+    if cut.value != f"Vigil {v}":
+        fail(f"{t.exe.name} is described {shown!r}, which a taskbar pin shows as {cut.value!r}")
+    else:
+        print(f"  a taskbar pin shows {cut.value!r}")
 
 
 # ── selfcheck ───────────────────────────────────────────────────────────────────────────────
@@ -228,27 +195,27 @@ def set_resource(path: Path, rtype: int, rid: int, data: bytes | None) -> None:
         raise OSError(ctypes.get_last_error(), "EndUpdateResourceW")
 
 
-def selfcheck_side(t: Tools, side: Side) -> tuple[list[tuple[int, str]], list[str]]:
-    """Every case on copies of one side's executable, with its own build's blobs: (exit, masked report)."""
-    dll = side.dll.read_bytes()
-    blobs = {"vigil-dll": dll, "test-runtime": side.runtimes["runtime"].read_bytes(), "bare": side.runtimes["bare"].read_bytes(),
-             "old": side.runtimes["old"].read_bytes(), "other-build": side.runtimes["other-build"].read_bytes(),
-             "truncated": dll[:0x180], "header-only": dll[:0x400], "an-exe": side.probe.read_bytes()}
+def selfcheck_cases(t: Tools) -> list[tuple[str, tuple[int, str]]]:
+    """Every case on copies of the executable: (exit, masked report)."""
+    dll = t.dll.read_bytes()
+    blobs = {"vigil-dll": dll, "test-runtime": t.runtimes["runtime"].read_bytes(), "bare": t.runtimes["bare"].read_bytes(),
+             "old": t.runtimes["old"].read_bytes(), "other-build": t.runtimes["other-build"].read_bytes(),
+             "truncated": dll[:0x180], "header-only": dll[:0x400], "an-exe": t.probe.read_bytes()}
     cases: list[tuple[str, int, int, bytes | None]] = [("intact", 0, 0, b"")]
     cases.append(("no-runtime", RT_RCDATA, 301, None))
     for k in ("test-runtime", "bare", "old", "other-build", "truncated", "header-only", "an-exe"):
         cases.append((f"runtime-{k}", RT_RCDATA, 301, blobs[k]))
     cases.append(("no-version-resource", RT_VERSION, 1, None))
-    v, bld = side.about()
+    v, bld = t.about()
     masks = [(sha(b), f"<sha:{k}>") for k, b in blobs.items()] + [(bld, "<build>"), (v, "<version>")]
     sizes = {len(b): k for k, b in blobs.items()}
     out = []
     for case, rtype, rid, data in cases:
-        d = t.scratch / "selfcheck" / side.name / case
+        d = t.scratch / "selfcheck" / case
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
         copy = d / "Vigil.exe"
-        shutil.copyfile(side.exe, copy)
+        shutil.copyfile(t.exe, copy)
         if rtype:
             set_resource(copy, rtype, rid, data)
         report = d / "report.json"
@@ -258,70 +225,51 @@ def selfcheck_side(t: Tools, side: Side) -> tuple[list[tuple[int, str]], list[st
             text = text.replace(s_, m)
         text = re.sub(r'"runtimeSize": (\d+)', lambda m_: f'"runtimeSize": "<size:{sizes.get(int(m_.group(1)), m_.group(1))}>"', text)
         text = re.sub(r'"detail": "(\d+) bytes"', lambda m_: f'"detail": "<size:{sizes.get(int(m_.group(1)), m_.group(1))}> bytes"', text)
-        out.append((r.returncode, text))
-    return out, [c[0] for c in cases]
+        out.append((case, (r.returncode, text)))
+    return out
 
 
 def inst_selfcheck(t: Tools, a) -> None:
     print("selfcheck")
-    results = {}
-    names: list[str] = []
-    for side in t.sides():
-        results[side.name], names = selfcheck_side(t, side)
-    frozen = []
-    for i, case in enumerate(names):
-        if t.cpp and results["cpp"][i] != results["rust"][i]:
-            fail(f"self-check {case}: C++ exit {results['cpp'][i][0]}, Rust exit {results['rust'][i][0]}; reports "
-                 f"{'equal' if results['cpp'][i][1] == results['rust'][i][1] else 'differ'} (masked)")
-        code, text = results[t.recorded(a).name][i]
+    recorded = []
+    for case, (code, text) in selfcheck_cases(t):
         expect_ok = case in ("intact", "runtime-test-runtime")
         if (code == 0) != expect_ok:
             fail(f"self-check {case}: exit {code}, expected {'0' if expect_ok else '1'}")
-        frozen.append(f"== {case} exit {code}\n{text}\n")
-        print(f"  {case}: exit {code}" + (" (C++ and Rust identical)" if t.cpp and results["cpp"][i] == results["rust"][i] else ""))
-    data = "".join(frozen).encode()
-    if a.freeze:
-        write_ref(t.refs, "selfcheck.txt", data)
-    else:
-        check_ref(t.refs, "selfcheck.txt", data, "self-check")
+        recorded.append(f"== {case} exit {code}\n{text}\n")
+        print(f"  {case}: exit {code}")
+    check_ref(t.refs, "selfcheck.txt", "".join(recorded).encode(), "self-check", a.record)
 
 
 # ── render ──────────────────────────────────────────────────────────────────────────────────
 
-def render_with(cmd: list[str], out: Path, t: "Tools", scales: str, *more: str) -> tuple[int, str]:
+def render_with(t: Tools, out: Path, scales: str, *more: str) -> tuple[int, str]:
     shutil.rmtree(out, ignore_errors=True)
-    # The Rust harness draws with the fonts Vigil.exe carries (its RCDATA, read by the product's reader);
-    # the C++ harness with its own resources (it ignores the option).
-    args = cmd + ["--render", str(SCENES), "--out", str(out), "--scales", scales, "--fonts-exe", str(t.rust.exe), *more]
+    # With the fonts that Vigil.exe carries, read as the product reads them.
+    args = [str(t.harness), "--render", str(SCENES), "--out", str(out), "--scales", scales, "--fonts-exe", str(t.exe), *more]
     r = run(args, timeout=1800)
     line = r.stdout.decode("utf-8", "replace").strip().splitlines()
     renderer = line[0][len("renderer "):] if line and line[0].startswith("renderer ") else "?"
     if r.returncode not in (0, 77):
-        fail(f"render {cmd[0]}: exit {r.returncode}: {r.stderr.decode(errors='replace')}")
+        fail(f"render: exit {r.returncode}: {r.stderr.decode(errors='replace')}")
     return r.returncode, renderer
 
 
 def inst_render(t: Tools, a) -> None:
     print("render")
     out = t.scratch / "render"
-    code, renderer = render_with(t.rust.cmd, out, t, a.scales, "--both")
+    code, renderer = render_with(t, out, a.scales, "--both")
     if code == 77:
         print("  no graphics card with OpenGL framebuffers here: drawn in memory only")
-        code, renderer = render_with(t.rust.cmd, out, t, a.scales, "--soft")
+        code, renderer = render_with(t, out, a.scales, "--soft")
     else:
         print(f"  the frames of {renderer} are {'close' if code == 0 else 'NOT close'} to those drawn in memory")
     digests = {p.stem: sha(p.read_bytes()) for p in sorted(out.glob("*.rgba")) if not p.stem.endswith(".card")}
     probes, pages = (out / "probes.txt").read_bytes(), (out / "pages.txt").read_bytes()
     if code == 0:
         shutil.rmtree(out, ignore_errors=True)  # the captures are large; their digests are kept
-    if a.freeze or a.record:
-        write_ref(t.refs, "probes.txt", probes)
-    else:
-        check_ref(t.refs, "probes.txt", probes, "render probes")
-    if a.record:
-        write_ref(t.refs, "pages.txt", pages)
-    else:
-        check_ref(t.refs, "pages.txt", pages, "buttons of the pages")
+    check_ref(t.refs, "probes.txt", probes, "render probes", a.record)
+    check_ref(t.refs, "pages.txt", pages, "buttons of the pages", a.record)
     if a.record:
         doc = {"scales": a.scales, "captures": digests}
         write_ref(t.refs, "render.json", (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode())
@@ -337,7 +285,7 @@ def inst_render(t: Tools, a) -> None:
 def inst_menu(t: Tools, a) -> None:
     """The window of the menu beside the clock: opened again and again, outside of the screen."""
     print("menu")
-    r = run([t.rust.harness, "--menu-window", "200", "--fonts-exe", t.rust.exe], timeout=300)
+    r = run([t.harness, "--menu-window", "200", "--fonts-exe", t.exe], timeout=300)
     for line in r.stdout.decode("utf-8", "replace").strip().splitlines():
         print(f"  {line.strip()}")
     if r.returncode != 0:
@@ -358,61 +306,55 @@ def machine_key(renderer: str) -> str:
 def inst_perf(t: Tools, a) -> None:
     print("perf")
     n = a.time or 100
-    best: dict[str, dict[str, float]] = {}
+    now: dict[str, float] = {}
     renderer = "?"
     for _ in range(5):
-        for side in t.sides():
-            out = t.scratch / "perf" / side.name
-            code, renderer = render_with(side.cmd, out, t, "1", "--time", str(n))
-            if code == 77:
-                print("  no OpenGL framebuffers here: perf skipped")
-                return
-            for line in (out / "timing.txt").read_text().splitlines():
-                scene, us = line.rsplit(" ", 1)
-                best.setdefault(side.name, {})[scene] = min(best.get(side.name, {}).get(scene, 1e18), float(us))
-            shutil.rmtree(out, ignore_errors=True)
-    (t.scratch / "perf.json").write_text(json.dumps(best, indent=1))
-    rust = best["rust"]
-    r = sum(rust.values())
+        out = t.scratch / "perf"
+        code, renderer = render_with(t, out, "1", "--time", str(n))
+        if code == 77:
+            print("  no OpenGL framebuffers here: perf skipped")
+            return
+        for line in (out / "timing.txt").read_text().splitlines():
+            scene, us = line.rsplit(" ", 1)
+            now[scene] = min(now.get(scene, 1e18), float(us))
+        shutil.rmtree(out, ignore_errors=True)
+    (t.scratch / "perf.json").write_text(json.dumps(now, indent=1))
     key = machine_key(renderer)
     path = t.refs / "perf.json"
     doc = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"machines": {}}
-
-    def compare(label: str, cpp: dict[str, float]) -> None:
-        c = sum(cpp[s] for s in rust)
-        worst = max(rust, key=lambda s: rust[s] / max(cpp[s], 1e-9))
-        print(f"  mean frame: C++ ({label}) {c / len(rust):.1f} us, Rust {r / len(rust):.1f} us "
-              f"(Rust/C++ {r / c:.3f}); worst scene {worst} {rust[worst] / cpp[worst]:.3f}")
-        if r > c * 1.10:
-            fail(f"perf: the Rust launcher's frames cost {r / c:.3f}x the C++ launcher's ({label}; budget 1.10)")
-
-    if t.cpp:
-        compare("measured now", best["cpp"])
-        if a.freeze_perf:
-            doc["machines"][key] = {"frames": n, "runs": 5, "scenes_us": best["cpp"]}
-            write_ref(t.refs, "perf.json", (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode())
-    frozen = doc["machines"].get(key)
-    if frozen is None:
-        print(f"  no frozen C++ frame cost for {key!r}: Rust {r / len(rust):.1f} us per frame (reported only)")
-    elif set(frozen["scenes_us"]) != set(rust):
-        fail("perf: the scenes differ from the ones perf.json was frozen with")
-    else:
-        compare("frozen for this machine", frozen["scenes_us"])
+    if a.record:
+        doc["machines"][key] = {"frames": n, "runs": 5, "scenes_us": now}
+        write_ref(t.refs, "perf.json", (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode())
+        return
+    recorded = doc["machines"].get(key)
+    mean = sum(now.values()) / len(now)
+    if recorded is None:
+        print(f"  no frame cost recorded for {key!r}: {mean:.1f} us per frame (reported only)")
+        return
+    then = recorded["scenes_us"]
+    if set(then) != set(now):
+        fail("perf: the scenes differ from the ones in perf.json")
+        return
+    share = sum(now.values()) / sum(then.values())
+    worst = max(now, key=lambda s: now[s] / max(then[s], 1e-9))
+    print(f"  mean frame: {mean:.1f} us, {share:.3f} of the recorded; worst scene {worst} {now[worst] / then[worst]:.3f}")
+    if share > 1.10:
+        fail(f"perf: the frames cost {share:.3f}x what was recorded (budget 1.10)")
 
 
 # ── flows ───────────────────────────────────────────────────────────────────────────────────
 
 def make_link(t: Tools, lnk: Path, target: str, desc: str) -> None:
     lnk.parent.mkdir(parents=True, exist_ok=True)
-    r = run([t.rust.harness, "--make-link", lnk, target, desc])
+    r = run([t.harness, "--make-link", lnk, target, desc])
     if r.returncode != 0 or not lnk.exists():
         raise RuntimeError(f"could not make {lnk}")
 
 
-def run_scenario(t: Tools, side: Side, sc: dict, work: Path) -> bytes:
-    """One scenario with one side's harness, probe and test runtimes (its own build's version and build)."""
-    v, bld = side.about()
-    cmd = side.cmd
+def run_scenario(t: Tools, sc: dict, work: Path) -> bytes:
+    """One scenario with the harness, the probe and the test runtimes."""
+    v, bld = t.about()
+    cmd = t.cmd
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     dll = f"Vigil-{v}.dll"
@@ -423,7 +365,7 @@ def run_scenario(t: Tools, side: Side, sc: dict, work: Path) -> bytes:
     for item in sc.get("seed", []):
         p = work / fill(item["path"])
         p.parent.mkdir(parents=True, exist_ok=True)
-        data = side.runtimes[item["copy"]].read_bytes() if "copy" in item else item["text"].encode()
+        data = t.runtimes[item["copy"]].read_bytes() if "copy" in item else item["text"].encode()
         p.write_bytes(data + item.get("append", "").encode())
     for link in sc.get("links", []):
         make_link(t, work / fill(link["path"]), fill(link["target"]), fill(link["description"]))
@@ -433,7 +375,7 @@ def run_scenario(t: Tools, side: Side, sc: dict, work: Path) -> bytes:
         if "probe" in sc:
             signal = work.parent / (work.name + ".pid")
             signal.unlink(missing_ok=True)
-            probe = subprocess.Popen([str(side.probe), "--signal", str(signal), *[fill(x) for x in sc["probe"]]],
+            probe = subprocess.Popen([str(t.probe), "--signal", str(signal), *[fill(x) for x in sc["probe"]]],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             deadline = time.time() + 15
             while time.time() < deadline and not (signal.exists() and signal.read_text().strip()):
@@ -441,7 +383,7 @@ def run_scenario(t: Tools, side: Side, sc: dict, work: Path) -> bytes:
                     raise RuntimeError(f"probe exited {probe.returncode}: {probe.stderr.read().decode(errors='replace')}")
                 time.sleep(0.02)
             pid = int(signal.read_text().strip())
-        embedded = "none" if sc["embedded"] == "none" else str(side.runtimes[sc["embedded"]])
+        embedded = "none" if sc["embedded"] == "none" else str(t.runtimes[sc["embedded"]])
         transcript = work.parent / (work.name + ".txt")
         args = cmd + ["--flow", "--work", str(work), "--embedded", embedded, "--pid", str(pid),
                       "--inject-timeout", str(sc.get("inject_timeout", 20000)),
@@ -463,7 +405,7 @@ def run_scenario(t: Tools, side: Side, sc: dict, work: Path) -> bytes:
             probe.kill()
             probe.wait()
     # The test runtimes are rebuilt by every build: name them instead of their hashes.
-    for k, p in side.runtimes.items():
+    for k, p in t.runtimes.items():
         out = out.replace(sha(p.read_bytes()).encode(), f"<{k}>".encode())
         out = out.replace(sha(p.read_bytes() + b"trailing bytes").encode(), f"<{k}+trailing>".encode())
     return out
@@ -474,32 +416,20 @@ def inst_flows(t: Tools, a) -> None:
     scenarios = json.loads(FLOWS.read_text(encoding="utf-8"))["scenarios"]
     if a.flow:
         scenarios = [s for s in scenarios if s["name"] in a.flow.split(",")]
-    frozen = []
+    recorded = []
     for sc in scenarios:
-        outs = {}
-        for side in t.sides():
-            name = side.name
-            try:
-                outs[name] = run_scenario(t, side, sc, t.scratch / "flows" / name / sc["name"])
-            except Exception as e:  # noqa: BLE001 - reported as the scenario's failure
-                outs[name] = f"<error: {e}>".encode()
-                fail(f"flow {sc['name']} ({name}): {e}")
-        if t.cpp and outs["cpp"] != outs["rust"]:
-            a_, b_ = outs["cpp"].decode(errors="replace").splitlines(), outs["rust"].decode(errors="replace").splitlines()
-            first = next((i for i in range(min(len(a_), len(b_))) if a_[i] != b_[i]), min(len(a_), len(b_)))
-            fail(f"flow {sc['name']}: C++ and Rust differ at line {first + 1}: "
-                 f"{a_[first] if first < len(a_) else '<end>'!r} | {b_[first] if first < len(b_) else '<end>'!r}")
-        res = outs["rust"].decode("utf-8", "replace")
-        headline = next((ln[9:] for ln in res.splitlines() if ln.startswith("headline ")), "?")
-        print(f"  {sc['name']}: {headline}" + (" (C++ and Rust identical)" if t.cpp and outs['cpp'] == outs['rust'] else ""))
-        frozen.append(f"== {sc['name']}\n".encode() + outs[t.recorded(a).name])
-    data = b"".join(frozen)
+        try:
+            out = run_scenario(t, sc, t.scratch / "flows" / sc["name"])
+        except Exception as e:  # noqa: BLE001 - reported as the scenario's failure
+            out = f"<error: {e}>".encode()
+            fail(f"flow {sc['name']}: {e}")
+        headline = next((ln[9:] for ln in out.decode("utf-8", "replace").splitlines() if ln.startswith("headline ")), "?")
+        print(f"  {sc['name']}: {headline}")
+        recorded.append(f"== {sc['name']}\n".encode() + out)
+    data = b"".join(recorded)
     if a.flow:
         return
-    if a.freeze or a.record:
-        write_ref(t.refs, "flows.txt", data)
-    else:
-        check_ref(t.refs, "flows.txt", data, "flows")
+    check_ref(t.refs, "flows.txt", data, "flows", a.record)
 
 
 # ── background ──────────────────────────────────────────────────────────────────────────────
@@ -509,7 +439,7 @@ class Waiting:
 
     def __init__(self, t: Tools, name: str, more: list[str] | None = None, memory: dict | None = None,
                  asks: bool = False):
-        self.side = t.rust
+        self.side = t
         self.more, self.note = more or [], "as expected"
         self.work = t.scratch / "background" / name
         shutil.rmtree(self.work, ignore_errors=True)
@@ -895,8 +825,8 @@ def inst_update(t: Tools, a) -> None:
     keys = [work / "key.pem", work / "another.pem"]
     for k in keys:
         sign_update.new_key(k)
-    version, _ = t.rust.about()
-    exe = t.rust.exe.read_bytes()
+    version, _ = t.about()
+    exe = t.exe.read_bytes()
     news = ["One thing", "Another \u00fc"]
     text = keys[0].read_text(encoding="ascii")
     lines = text.split("\n")
@@ -962,7 +892,7 @@ def inst_update(t: Tools, a) -> None:
         place = work / name.replace(" ", "-").replace(",", "")
         place.mkdir()
         (place / "Vigil.exe").write_bytes(old)
-        r = run([*t.rust.cmd, "--update", page.address, "--key", sign_update.public_key(keys[0]), "--version", mine, "--program", str(place)], timeout=90,
+        r = run([*t.cmd, "--update", page.address, "--key", sign_update.public_key(keys[0]), "--version", mine, "--program", str(place)], timeout=90,
                 creationflags=0x04000000)  # Windows' message boxes are on (CREATE_DEFAULT_ERROR_MODE): none may appear and wait for a click.
         said = r.stdout.decode().strip()
         now = (place / "Vigil.exe").read_bytes()
@@ -994,7 +924,7 @@ def inst_update(t: Tools, a) -> None:
         place = work / f"no-key-{offered}-{code}-{bool(sums)}"
         place.mkdir()
         (place / "Vigil.exe").write_bytes(old)
-        r = run([*t.rust.cmd, "--update", page.address, "--key", "none", "--version", version, "--program", str(place)], timeout=90)
+        r = run([*t.cmd, "--update", page.address, "--key", "none", "--version", version, "--program", str(place)], timeout=90)
         said = r.stdout.decode().strip()
         good_end = (r.returncode, said, page.asked) == (code, says, ["/latest/download/SHA256SUMS"]) and [p.name for p in place.iterdir()] == ["Vigil.exe"]
         print(f"  without a key, {name}: {said if good_end else 'failed'}")
@@ -1044,47 +974,11 @@ def inst_update(t: Tools, a) -> None:
 
 def inst_score(t: Tools, a) -> None:
     print("score")
-    outs = {}
-    for side in t.sides():
-        out = t.scratch / f"score-{side.name}.txt"
-        r = run(side.cmd + ["--score", str(CORPUS), "--out", str(out)])
-        outs[side.name] = out.read_bytes() if r.returncode == 0 else b"<failed>"
-    if t.cpp and outs["cpp"] != outs["rust"]:
-        fail("score: C++ and Rust differ")
-    print(f"  {len(outs['rust'].splitlines())} windows scored" + (" (C++ and Rust identical)" if t.cpp else ""))
-    if a.freeze:
-        write_ref(t.refs, "score.txt", outs[t.recorded(a).name])
-    else:
-        check_ref(t.refs, "score.txt", outs["rust"], "score")
-
-
-# ── catalog ─────────────────────────────────────────────────────────────────────────────────
-
-def rust_text() -> str:
-    t = "\n".join(p.read_text(encoding="utf-8") for p in RUST_SOURCES)
-    return re.sub(r"\\\n\s*", "", t)  # string continuation lines
-
-
-def inst_catalog(t: Tools, a) -> None:
-    """catalog.txt holds the C++ launcher's user-visible strings (frozen at the P8 switch from its sources,
-    removed at the completion): every one must still appear in the Rust launcher's sources."""
-    print("catalog")
-    ref = t.refs / "catalog.txt"
-    if not ref.exists():
-        fail("catalog: no reference catalog.txt")
-        return
-    entries = [json.loads(ln) for ln in ref.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    rust = rust_text()
-    missing = []
-    for e in entries:
-        frags = [f for f in re.split(r"%[-0-9.]*l?[sduxX]|%08lx", e) if f.strip()]
-        for f in frags:
-            if f not in rust:
-                missing.append(f)
-    if missing:
-        fail(f"catalog: {len(missing)} strings of the C++ launcher are not in the Rust launcher: {missing[:6]}")
-    else:
-        print(f"  {len(entries)} user-visible strings, every one in the Rust launcher")
+    out = t.scratch / "score.txt"
+    r = run([*t.cmd, "--score", CORPUS, "--out", out])
+    data = out.read_bytes() if r.returncode == 0 else b"<failed>"
+    print(f"  {len(data.splitlines())} windows scored")
+    check_ref(t.refs, "score.txt", data, "score", a.record)
 
 
 def main() -> int:
@@ -1093,22 +987,17 @@ def main() -> int:
     ap.add_argument("--rust-dir", required=True)
     ap.add_argument("--refs", default=str(REPO / "tests" / "fixtures" / "launcher-reference"))
     ap.add_argument("--scratch", required=True)
-    ap.add_argument("--only", default="about,selfcheck,render,menu,flows,background,update,score,catalog")
+    ap.add_argument("--only", default="about,selfcheck,render,menu,flows,background,update,score")
     ap.add_argument("--flow", default="", help="run only these flow scenarios (no reference check)")
-    ap.add_argument("--cpp-dir", default="", help="a build with the C++ launcher (1.0-dev.31) to compare with")
-    ap.add_argument("--freeze", action="store_true")
-    ap.add_argument("--freeze-perf", action="store_true")
-    ap.add_argument("--record", action="store_true", help="write render.json from this run (an intended change of the look)")
+    ap.add_argument("--record", action="store_true", help="write the references from this run, after an intended change")
     ap.add_argument("--scales", default="1,1.25,1.5,1.75,2")
     ap.add_argument("--time", type=int, default=0)
     a = ap.parse_args()
-    if (a.freeze or a.freeze_perf) and not a.cpp_dir:
-        sys.exit("--freeze and --freeze-perf record the C++ launcher: they need --cpp-dir")
     t = Tools(a)
     t.scratch.mkdir(parents=True, exist_ok=True)
-    only = a.only.split(",") + (["perf"] if (a.time or a.freeze_perf) and "perf" not in a.only else [])
+    only = a.only.split(",") + (["perf"] if a.time and "perf" not in a.only else [])
     for name, fn in [("about", inst_about), ("selfcheck", inst_selfcheck), ("render", inst_render), ("menu", inst_menu), ("flows", inst_flows),
-                     ("background", inst_background), ("update", inst_update), ("score", inst_score), ("catalog", inst_catalog), ("perf", inst_perf)]:
+                     ("background", inst_background), ("update", inst_update), ("score", inst_score), ("perf", inst_perf)]:
         if name in only:
             fn(t, a)
     if failures:

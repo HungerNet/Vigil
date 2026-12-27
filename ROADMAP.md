@@ -9,25 +9,10 @@ What is still to do, in this order. What is done: [HISTORY.md](docs/HISTORY.md).
 | A1 | A security report that came in privately | Fixed, with a test: **in 1.0-alpha.5** |
 | A2 | After it updated itself, Vigil Inject asks about a game that is already open, if "Ask before connecting" is on ([#9](https://github.com/HungerNet/Vigil/issues/9)) | The same: **in 1.0-alpha.5** |
 | B1 | Fewer documents | **Done** |
-| B2 | Reference tests that serve today's Vigil instead of the C++ code (below) | Each kind of fault that a removed test could find is still found by another |
+| B2 | Reference tests that serve today's Vigil instead of the C++ code | **Done**: how they work is in [VALIDATION.md](docs/VALIDATION.md) |
 | B3 | Technical debt: leftover settings in `config.json`; settings changed during a trace; a clipboard that tests can use; the probe game required on GitHub once it has been stable ([TECH_DEBT.md](docs/TECH_DEBT.md)) | Each on its own, with its test |
 | C1 | Longer runs for what only collected evidence so far: shield breaking, lunges, hits into the past, a longer reach | Measured; honest recordings stay silent |
 | C2 | AutoClicker for modern combat: not clicks a second, but how exactly each hit falls on the end of the pause. NoSlow and FastEat by the items' own times | In beta, with honest recordings |
-
-### B2: reference tests
-
-They proved that the Rust code does exactly what the C++ code did. That is settled, and the C++ code is gone. What they are still good for is showing that
-a change altered something nobody meant to change. So:
-
-| Test | Then |
-|---|---|
-| `test_parity`: a list of what stands for each C++ test | Goes. The Rust tests themselves stay |
-| `engine_parity`, `runtime_host_parity`: long generated sessions, compared byte for byte (the two slowest) | One shorter set, recorded from today's Vigil |
-| `runtime_reference`: 38 tapes of the C++ runtime, 13 MB | A smaller set, recorded from today's Vigil, which can be recorded again after a change that was meant |
-| Golden trace, pictures of the pages, services, honest recordings, probe game | Stay |
-
-Before a test goes, faults are planted on purpose, and what is left has to find them. Only then may what imitates C++ go as well (its sorting order,
-its number texts, the old shapes of the records), each on its own, with the results of the checks unchanged on the recordings.
 
 ## Needs people
 
