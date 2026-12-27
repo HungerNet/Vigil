@@ -20,16 +20,16 @@ import net.minecraft.client.entity.EntityPlayerSP;
 public final class Probe {
     static final List<String> events = new ArrayList<String>();
     static int exitCode = 0;
-    // V15: the script's frames' cost (the loop's work, not its sleep) and the world pass's, with
+    // The script's frames' cost (the loop's work, not its sleep) and the world pass's, with
     // -Dvigil.probe.timing=<file>.
     static boolean timing = false;
     static long frameNs = 0, worldNs = 0, frames = 0;
-    // V13: each script frame's world pass in a framebuffer object (pixels and GL state digests), with
+    // Each script frame's world pass in a framebuffer object (pixels and GL state digests), with
     // -Dvigil.probe.gl=<file>.
     static final String glFile = System.getProperty("vigil.probe.gl");
     static final List<String> glFrames = new ArrayList<String>();
     static boolean glMissing = false;
-    /** V13: the world pass is being captured (the stand-ins draw as vanilla does). */
+    /** The world pass is being captured (the stand-ins draw as vanilla does). */
     public static boolean glDrawing = false;
 
     public static void main(String[] args) throws Exception {
@@ -138,7 +138,7 @@ public final class Probe {
         if (OVERLAY != null && OVERLAY[2].startsWith("before")) overlayEnters();
         System.load(dll);
         // The game runs while the runtime starts, as it does when Lunar injects it. With
-        // vigil.probe.goOn (V14: a runtime that stops before it signals, or cannot start) the script runs anyway.
+        // vigil.probe.goOn (a runtime that stops before it signals, or cannot start) the script runs anyway.
         int wait = Integer.getInteger("vigil.probe.readyWait", 60);
         boolean goOn = Boolean.getBoolean("vigil.probe.goOn");
         long deadline = System.currentTimeMillis() + wait * 1000L;

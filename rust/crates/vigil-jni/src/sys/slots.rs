@@ -245,7 +245,7 @@ pub const SLOT_NAMES: [&str; SLOT_COUNT] = [
 ];
 
 /// The index of a slot by name, at compile time (an unknown name fails the build), so the indices the proxy
-/// and `RawJni` call come from [`SLOT_NAMES`] alone and V1 checks them.
+/// and `RawJni` call come from [`SLOT_NAMES`] alone and `tests/jni` checks them.
 pub const fn find(name: &str) -> usize {
     let n = name.as_bytes();
     let mut i = 0;

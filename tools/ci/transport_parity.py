@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""V17: the HTTPS transport's answers: the status, body and error text the C++ transport gave
+"""The HTTPS transport's answers: the status, body and error text the C++ transport gave
 for the same URLs (tests/fixtures/runtime/transport.txt, the offline cases, frozen before it was removed).
 
   transport_parity.py --rust <vigil-runtime-harness.exe> [--network]

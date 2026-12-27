@@ -1,5 +1,5 @@
 # Primitives: every Renderer shape, gradients, strokes, shadows, arcs, lines, polygons, clips,
-# alpha and offset stacks, textures (P7B_PLAN.md §3.2). Static: one frame is enough.
+# alpha and offset stacks, textures. Static: one frame is enough.
 size 900 620
 frames 2
 vgrad 0 0 900 620 0 windowTop windowBottom

@@ -38,7 +38,7 @@ pub extern "C" fn vigil_rs_jni_slot_count() -> i32 {
     slots::SLOT_COUNT as i32
 }
 
-/// The slot of a `JNINativeInterface_` member by name, or -1 (V1).
+/// The slot of a `JNINativeInterface_` member by name, or -1.
 ///
 /// # Safety
 /// Pointer arguments are null or valid for the lengths given (C strings NUL-terminated).

@@ -1,4 +1,4 @@
-# P4: the static CRT (/MT), so that Vigil.dll and Vigil.exe need no runtime
+# The static CRT (/MT), so that Vigil.dll and Vigil.exe need no runtime
 # library installed. Applying it to every build of the workspace means the CRT
 # fixtures (math, printf, sort order, hash order) and the whole parity suite prove the engine under
 # the runtime the DLL actually uses.

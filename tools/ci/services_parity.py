@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Services parity (since the P7A completion against the C++ services' frozen results).
+"""Services parity (against the C++ services' frozen results).
 
 The C++ services were removed after the services switch; what they produced on the generated sessions
 is frozen in tests/fixtures/services-reference (tools/ci/services_reference.py). This check replays the

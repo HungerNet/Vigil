@@ -11,7 +11,7 @@ publish.workspace = true
 [dependencies]
 vigil-detection = { path = "../vigil-detection" }
 
-# P7C: Vigil.dll registers the fonts from its own resources (font::set_font_data); only the preview
+# Vigil.dll registers the fonts from its own resources (font::set_font_data); only the preview
 # harness and the tests embed them.
 [features]
 default = ["embedded-fonts"]

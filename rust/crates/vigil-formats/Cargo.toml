@@ -16,4 +16,4 @@ workspace = true
 name = "vigil-fmt"
 path = "src/bin/vigil-fmt.rs"
 
-# `replay-check` moved to vigil-detection in P3A, where it can replay traces through the engine.
+# `replay-check` is in vigil-detection, where it can replay traces through the engine.

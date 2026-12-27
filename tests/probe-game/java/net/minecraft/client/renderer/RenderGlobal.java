@@ -13,7 +13,7 @@ public class RenderGlobal {
         this.mc = mc;
     }
 
-    /** Draws as vanilla does while the probe captures the world pass (V13); otherwise nothing. */
+    /** Draws as vanilla does while the probe captures the world pass; otherwise nothing. */
     public static void drawOutlinedBoundingBox(AxisAlignedBB box, int red, int green, int blue, int alpha) {
         if (vigilprobe.Probe.glDrawing) {
             vigilprobe.Host.drawOutlinedBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, red, green, blue, alpha);

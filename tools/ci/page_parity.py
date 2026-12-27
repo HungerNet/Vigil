@@ -2,18 +2,18 @@
 """Page references: the Rust interface shows
 and does what the C++ interface did when it was removed.
 
-Until 1.0-dev.28 a preview drew both interfaces in one process and compared them. P7C-1 removed the C++
+Until 1.0-dev.28 a preview drew both interfaces in one process and compared them. 1.0-dev.29 removed the C++
 interface; before it did, every capture was frozen from that comparison into
 tests/fixtures/ui-reference/pages.json: the frame's digest (FNV-1a 64 of its RGBA bytes) and every probe
 (focus order and focused control, navigation state, labels, search results). The check now runs the Rust
 interface (`vigil-app-preview --reference`: fixed clock, fixed version, the world band cleared) and
 compares both. Nothing differs from run to run, so the tolerance is 0.
 
-  views     every page, tab, overlay and state (V1) under every theme at 0.8 and 1.4, and at 1.0 under
+  views     every page, tab, overlay and state under every theme at 0.8 and 1.4, and at 1.0 under
             theme 0; the state, focus and labels probes after the capture
   keyboard  scripted key sequences (Tab, Shift+Tab, Ctrl+1..7, Ctrl+K, /, arrows, Enter, Backspace,
-            Escape layering) with a probe after every key (V3)
-  search    a corpus of queries; the result lists (group, score, title, subtitle) (V4)
+            Escape layering) with a probe after every key
+  search    a corpus of queries; the result lists (group, score, title, subtitle)
 
 The frames are drawn in memory (vigil_ui::soft), the same on every computer, so their digests are exact everywhere; where there
 is a graphics card (--both, the default) its last frame must also be close to the one drawn in memory. Without one (hosted
@@ -236,12 +236,12 @@ def digest_of(text, side):
 
 
 def repairs_bad(text):
-    """V6 since the P7D completion (no view is left to repair): the Rust engine ran throughout - the engine
+    """The engine ran throughout - the engine
     host is running, or restarted where the case asked for it (--restart-at), never stopped or unavailable."""
     m = re.search(r"engine host: (\w+), \d+ frames, \d+ runtime queries, (\d+) restarts", text)
     if m is None:   # a run that ends before the capture (the refused interface) prints none, as before
         return []
-    return [] if m.group(1) in ("running", "restarted") else [("engine host (V6)", "running", m.group(1))]
+    return [] if m.group(1) in ("running", "restarted") else [("engine host", "running", m.group(1))]
 
 
 def body_hash(body):

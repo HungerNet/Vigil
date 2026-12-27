@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The interface's failure handling.
 
-Since P7C-1 there is no fallback interface: when the Rust interface fails (a caught panic or a
+There is no fallback interface: when the Rust interface fails (a caught panic or a
 refusal) the UI driver replaces it once with a fresh one, and stops it if it fails again. Through the
 driver, as Vigil.dll runs it (`vigil-app-preview`):
 

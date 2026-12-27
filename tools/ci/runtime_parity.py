@@ -9,7 +9,7 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
   runtime_parity.py probe --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
                           --work <dir> [--script NAME ...] [--variant NAME ...]
 
-  failure the D11 failure policy (V14): the bedwars script with a panic planted in one runtime entry
+  failure the failure policy: the bedwars script with a panic planted in one runtime entry
           at a time (VIGIL_PROBE_PANIC). The game must run to its end every time; the runtime restarts
           once (exactly), stops at the second failure (an entry the script reaches every frame must
           stop), and then passes every window message to the game. After one panic in the middle of
@@ -19,14 +19,14 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py failure --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--entry NAME ...]
 
-  perf    V15: the bedwars script's frame cost and world-pass cost (no recorder, no CheckJNI), best of 5:
+  perf    the bedwars script's frame cost and world-pass cost (no recorder, no CheckJNI), best of 5:
           at most 1.10 x the C++ runtime's, frozen for this machine (tests/fixtures/runtime/perf.json, by
           renderer and processor; on another machine the cost is only reported). Reports Vigil.dll's
           size, imports and exports.
 
   runtime_parity.py perf --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--runs N]
 
-  gl      V13: the world pass's GL drawing. The bedwars script with each frame's world pass drawn into a
+  gl      the world pass's GL drawing. The bedwars script with each frame's world pass drawn into a
           framebuffer object (a fixed camera and state, VigilProbeHost.dll): the pixels' digest, the
           digest of the GL state the pass left, and the pixels drawn. On the renderer the C++ runtime's
           were frozen on (tests/fixtures/runtime/highlight-gl.txt) every line must equal them; on another
@@ -35,12 +35,12 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py gl --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir>
 
-  endure  P10's V11, by hand: a script again and again for --minutes; what the process holds (memory, handles,
+  endure  by hand: a script again and again for --minutes; what the process holds (memory, handles,
           threads, GDI and USER objects) must not grow after the first quarter.
 
   runtime_parity.py endure --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--minutes 30] [--script match]
 
-  ends    P10's V7 and V12: the match script, then a setting changed in the last frame and the game's end in each
+  ends    the match script, then a setting changed in the last frame and the game's end in each
           way (ENDS): what must be on the disk, what vigil.log says, how long the process lives on (at most 2 s
           longer than without Vigil's shutdown hook), CheckJNI, and the tape's check and strict replay.
 
@@ -60,7 +60,7 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py replay --harness <vigil-runtime-harness.exe> --work <dir> [--reference DIR]
 
-  live    V6 and V8, on tapes of the real game (docs/LIVE_VALIDATION.md): --tapes holds one folder per
+  live    on tapes of the real game (docs/LIVE_VALIDATION.md): --tapes holds one folder per
           Lunar Client build. Each tape is checked and strictly replayed (a tape of the Rust runtime twice,
           with the same outcome), and the members both builds and both runtimes found are compared. Then it
           lists what no tape of a build reached. It prints no name, chat or address; the details go to
@@ -68,18 +68,18 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py live --harness <vigil-runtime-harness.exe> --work <dir> --tapes <dir>
 
-Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
+Every script runs under every variant: mcp (the real names), obfuscated (the confirmed
 fallback names, tools/ci/probe_classes.py), vanilla, forge and fabric (every name as those games have it) and missing-<member class>; fault-<point> (a Java
 exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS);
 jni-<seed> (asked for by name) lets calls into Java fail all over the runtime, chosen by the seed
 (vigil-jni/src/plant.rs): what reaches the game then depends on the failures, so only the strict replay is
 compared; overlay-<how>-<when> (with --overlay) has another overlay in the game (tests/probe-game/overlay), which
 must see every frame and every message once, while the game's events stay the same. Each script has its expected events in tests/probe-game/expected, and a variant its own where they
-differ; likewise the CheckJNI warning kinds (V9: no kind that the C++ runtime did not have). Where the
+differ; likewise the CheckJNI warning kinds (no kind that the C++ runtime did not have). Where the
 runtime needed its RenderGlobal hook, its log must say that the hook is installed (the game sees no
 difference). The runs share nothing (each has its own process, window, handshake names and data folder), so
 --jobs of them go at once. Every tape is checked by `vigil-runtime-harness check` (its structure and JNI
-hygiene, §4.2) before its strict replay.
+hygiene) before its strict replay.
 
 Every run has its own data folder under --work, named by VIGIL_DATA_DIR (G8): nothing reads or writes
 the real %LOCALAPPDATA%\\Vigil. Identity lookups are off in the probe's configuration, and a tape that
@@ -103,7 +103,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "tests" / "probe-game"
-EXPECTED = PROBE / "expected"  # <script>.events.txt: what reaches the game, whichever runtime drives (V3)
+EXPECTED = PROBE / "expected"  # <script>.events.txt: what reaches the game, whichever runtime drives
 SKIP = 77
 SCRIPTS = ["idle", "bedwars", "lobby", "queue", "commands", "match"]
 # Each fault, and the scripts that reach its point.
@@ -118,12 +118,12 @@ OVERLAYS = {f"overlay-{how}-{when}": ["commands", "match"] if how == "all" else 
             for how in ("inline", "import", "window", "all")
             for when in ("before", "after", "before-leaves", "after-leaves")}
 OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
-PERF_LIMIT = 1.10  # V15: at most 1.10 x the C++ runtime
+PERF_LIMIT = 1.10  # at most 1.10 x what was recorded
 JOBS = max(1, min(8, (os.cpu_count() or 2) // 2))  # a probe run is a JVM drawing 60 frames a second, then a replay
 # The runtime entries (game/failure.rs).
 ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "window-message",
            "client-pump", "schedule-pump"]
-# The runtime fails before it drives (V14): the start is refused, and vigil.log says why.
+# The runtime fails before it drives: the start is refused, and vigil.log says why.
 REFUSED_STARTS = {"start": "startup failed: the runtime could not be started",
                   "initialize": "startup failed: the runtime could not initialize"}
 # One panic in the middle of an entry's work (`-n`: the nth time it gets there). The restart must bring everything
@@ -138,11 +138,11 @@ INSIDE_HIGHLIGHT = "inside-render-entities-30"  # the same in the highlight's dr
 # A program Vigil cannot run in (Starts.java): what vigil.log says. Vigil waits 45 s first.
 IMPOSSIBLE_STARTS = {"no-window": "startup failed: game window was not found after retries",
                      "not-minecraft": "startup failed: Minecraft class was not found after retries"}
-# V14: the entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
+# The entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
 EVERY_FRAME = {"pump", "render-entities", "swap-buffers", "window-message", "schedule-pump"}
 REFERENCE = ROOT / "tests" / "fixtures" / "runtime-reference"  # the C++ runtime's tapes and tapes.txt
-HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # V13, recorded from C++
-PERF = ROOT / "tests" / "fixtures" / "runtime" / "perf.json"  # V15, the C++ runtime's cost by machine
+HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # recorded from C++
+PERF = ROOT / "tests" / "fixtures" / "runtime" / "perf.json"  # what it costs, by machine
 
 
 @functools.cache
@@ -283,7 +283,7 @@ def prepare_probe(args, classes, script, variant, panic=None):
         fault = fault + [f"-Dvigil.probe.gl={run_dir / 'gl.txt'}"]
         if variant != "mcp":
             fault.append("-Dvigil.probe.cameraMoves=true")
-    # A runtime stopped before it signals ready (V14) leaves the game running: the script goes on.
+    # A runtime stopped before it signals ready leaves the game running: the script goes on.
     if args.mode == "failure" or variant.startswith("jni-"):
         fault += ["-Dvigil.probe.readyWait=15", "-Dvigil.probe.goOn=true"]
     if args.mode == "endure":  # Java's own memory and threads all there from the start: what grows is not Java's
@@ -366,7 +366,7 @@ CHECKJNI = re.compile(r"^(WARNING|FATAL ERROR) in native method: (.*)$")
 
 
 def checkjni_kinds(java_out):
-    """The CheckJNI warning kinds of a run (V9): the message, with the JNI function's V/A/plain
+    """The CheckJNI warning kinds of a run: the message, with the JNI function's V/A/plain
     variant folded (the C++ runtime called CallIntMethodV where this one calls CallIntMethodA)."""
     kinds = set()
     for line in java_out.splitlines():
@@ -776,7 +776,7 @@ def cmd_live(args):
 
 
 def run_refused_start(args, print, classes, panic):
-    """A failure before the runtime drives (V14); returns 0, 1 or SKIP. print takes its lines."""
+    """A failure before the runtime drives; returns 0, 1 or SKIP. print takes its lines."""
     code, events, _, data = run_probe(args, classes, "bedwars", "mcp", panic)
     tag = f"bedwars {panic}"
     if code == SKIP:
@@ -833,7 +833,7 @@ def run_impossible_start(args, print, classes, start):
 
 
 def run_failure(args, print, classes, panic):
-    """One planted failure (V14); returns 0, 1 or SKIP. print takes its lines."""
+    """One planted failure; returns 0, 1 or SKIP. print takes its lines."""
     if panic in REFUSED_STARTS:
         return run_refused_start(args, print, classes, panic)
     if panic in IMPOSSIBLE_STARTS:
@@ -1007,7 +1007,7 @@ ENDS = {
     "halt": (True, None),  # the window destroyed, then Runtime.halt: Java tells nobody
     "kill": (False, None),  # from outside: what was on the disk stays whole
     "inside": (False, "the game closed before Vigil had saved everything"),  # System.exit in a call of Vigil's
-    "panic": (False, "Vigil could not stop cleanly when the game closed"),  # planted in the stop itself (V14)
+    "panic": (False, "Vigil could not stop cleanly when the game closed"),  # planted in the stop itself
 }
 END_LIMIT = 2.5  # seconds longer than quit-off: the hook's 2, and the machine's own differences
 
@@ -1096,7 +1096,7 @@ def check_end(args, classes, way):
 
 
 def cmd_ends(args):
-    """V7 and V12 of P10: every way a game ends."""
+    """Every way a game ends."""
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
         return SKIP
@@ -1158,7 +1158,7 @@ GROWTH = (4096, 10, 3, 3, 3)
 
 
 def cmd_endure(args):
-    """V11 of P10: a script again and again; what the process holds does not grow after the first quarter."""
+    """A script again and again; what the process holds does not grow after the first quarter."""
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
         return SKIP

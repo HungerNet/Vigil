@@ -1,4 +1,4 @@
-// V2: the recording proxy forwards every JNI function Vigil uses unchanged.
+// The recording proxy forwards every JNI function Vigil uses unchanged.
 //
 // A checking fake JNI (its own function table) logs every argument it receives and answers fixed results.
 // One script of calls — through the C++ convenience wrappers (so the `…V` functions with a va_list) and

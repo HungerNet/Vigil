@@ -1966,7 +1966,7 @@ fn noslow() {
     x.finish();
 }
 
-/// V1/V2: the victim's knockback reaches the observer only after their latency.
+/// The victim's knockback reaches the observer only after their latency.
 fn run_latency_velocity(relay_delay: i32, ping_ms: i32, anti_kb: bool) -> (i32, i32) {
     let mut w = World::new();
     observer(&mut w);

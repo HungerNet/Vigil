@@ -126,7 +126,7 @@ fn canonical_forms_match_cpp() {
 
 #[test]
 fn committed_fixtures_parse_and_are_canonical() {
-    // The golden trace and its outcome (written by the C++ engine and VigilReplay; frozen since the P7D completion).
+    // The golden trace and its outcome (written by the C++ engine and VigilReplay; frozen since).
     let golden = read(&fixtures().join("traces/golden-arena.vtrace"));
     let t = trace::read(&golden).expect("golden trace");
     assert_eq!(t.frames.len(), 600);
@@ -141,7 +141,7 @@ fn committed_fixtures_parse_and_are_canonical() {
     assert_eq!(outcome::to_json(&o), committed, "golden outcome re-serializes byte for byte");
     assert!(outcome::compare(&o, &o, 0.0).is_empty());
 
-    // The engine declaration and default configuration (P1).
+    // The engine declaration and default configuration.
     let schema_bytes = read(&fixtures().join("fixtures/engine-schema.json"));
     let schema = Schema::from_json(&schema_bytes).unwrap();
     let mut sj = schema.to_json();
@@ -219,10 +219,10 @@ fn math_functions_match_the_msvc_crt() {
             "ceil" => a.ceil(),
             "round" => a.round(),
             "fmax" => a.max(b),
-            // P3A: std::pow(float, float) is powf (the confidence gain); the arguments and the
+            // std::pow(float, float) is powf (the confidence gain); the arguments and the
             // result are floats stored as doubles.
             "powf" => f64::from((a as f32).powf(b as f32)),
-            // P3A: std::pow(double, int) promotes the exponent (BHop air drag, Velocity).
+            // std::pow(double, int) promotes the exponent (BHop air drag, Velocity).
             "powi" => a.powf(b),
             other => panic!("unknown function {other}"),
         };

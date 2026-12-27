@@ -10,7 +10,7 @@ captures must also be close to them; it draws while OpenGL is as a game may leav
 and every value must be as before afterwards (`--busy`, docs/DESIGN.md). The preview checks both. Hosted runners
 have no graphics card (--soft). --core 32,46 draws with modern OpenGL instead, in contexts of these versions that have only
 that (D7); without a graphics card that has them: exit 77. First, every hostile scene of
-tests/fixtures/ui/hostile-scenes.txt must be refused: exit 1 with a message and nothing written (V7).
+tests/fixtures/ui/hostile-scenes.txt must be refused: exit 1 with a message and nothing written.
 
   python tools/ci/toolkit_parity.py --rust build/cargo/release/vigil-preview.exe \\
       --scenes tests/fixtures/ui/gallery --work toolkit-parity
@@ -119,7 +119,7 @@ def check(args, core=()):
 
     options = ["--soft"] if args.soft else ["--both", "--busy", *core]
 
-    # V7: every hostile scene is refused — exit 1 with a message, nothing written.
+    # Every hostile scene is refused — exit 1 with a message, nothing written.
     hostile = hostile_scenes(os.path.join(os.path.dirname(os.path.normpath(args.scenes)), "hostile-scenes.txt"))
     hdir = os.path.join(args.work, "hostile")
     os.makedirs(hdir)
