@@ -2,8 +2,8 @@
 
 For developers working on Vigil. How the pieces fit, where data flows, which thread owns what,
 what is persisted, and which boundaries must not be crossed. Testing is in
-[VALIDATION.md](VALIDATION.md); releases in [RELEASE_PROCESS.md](RELEASE_PROCESS.md); the
-long-term Rust plan in [../RUST_PLAN.md](history/RUST_PLAN.md).
+[VALIDATION.md](VALIDATION.md); releases in [RELEASE_PROCESS.md](RELEASE_PROCESS.md); why
+things are as they are in [DESIGN.md](DESIGN.md).
 
 ## 1. Shape
 
@@ -21,7 +21,7 @@ long-term Rust plan in [../RUST_PLAN.md](history/RUST_PLAN.md).
 ```
 
 Both products are Rust, and cargo links both. The C++ engine, services, interface, launcher, runtime and platform
-were replaced one after the other and removed ([RUST_PLAN.md](history/RUST_PLAN.md)); what they did is kept as frozen
+were replaced one after the other and removed ([HISTORY.md](HISTORY.md)); what they did is kept as frozen
 references that every build is compared with ([VALIDATION.md](VALIDATION.md)). The comments in the Rust code name the
 C++ file each part was ported from; those files are in the git history (the last commit with the C++ runtime is
 `227451b`, with the C++ platform `2d150be`).
@@ -38,7 +38,7 @@ C++ file each part was ported from; those files are in the git history (the last
 | `vigil-app` | `vigil-ui`, `vigil-detection`, `vigil-formats` | The host bridge's queries and actions | `unsafe`; JNI |
 | `vigil-ui` | `vigil-detection` (printf) | OpenGL (`gl1.rs`, old, and `gl3.rs`, 3.2 core and newer, only: shapes and text write a list of triangles, a back end draws it), GDI, winmm, the clipboard | `unsafe` outside `sys.rs` and its part `sys/modern.rs` |
 | `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats`; on Linux and macOS `vigil-attach` | Windows: Win32, COM, version.dll, WinHTTP and CNG (updates). Linux: X11 and D-Bus over their sockets. macOS: AppKit | JNI; anything of the game's process; `unsafe` outside `sys.rs`, `sys/` and `unix/mac/objc.rs` |
-| `vigil-attach` | `vigil-handshake` | Unix sockets and a signal: how Vigil Inject comes into a game on Linux and macOS ([plans/INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md)) | The game's memory; what the game was started with, but for its version; `unsafe` outside `sys.rs` |
+| `vigil-attach` | `vigil-handshake` | Unix sockets and a signal: how Vigil Inject comes into a game on Linux and macOS ([DESIGN.md](DESIGN.md)) | The game's memory; what the game was started with, but for its version; `unsafe` outside `sys.rs` |
 
 **The platform (`vigil-platform`).** It knows the runtime only as the trait `Runtime`: start, attach, detach,
 initialize, schedule the pump, swap, window message, the log line and the tape's marks. `vigil-dll/src/join.rs` implements it
@@ -104,10 +104,10 @@ is the icon beside the clock (`sys/tray.rs`). Its menu is drawn in memory (`menu
 desktop draws it. Every two seconds `background.rs` looks at the list of windows, `watch.rs` picks
 each supported game once, and `flow.rs` does the same work as for the window. `install.rs` puts the program, the shortcut and
 the registry's entries into their places and removes them, `ask.rs` is what the window asks before that, and `update.rs` looks for
-a signed newer version (`sys/http.rs`, `sys/crypto.rs`). The plan with its reasons: [INSTALLING.md](plans/INSTALLING.md). The rest: the taskbar label (`taskbar.rs`), `launcher.log`, the 2.0
+a signed newer version (`sys/http.rs`, `sys/crypto.rs`). The reasons: [DESIGN.md](DESIGN.md). The rest: the taskbar label (`taskbar.rs`), `launcher.log`, the 2.0
 migration (`paths.rs`), `--self-check` and `--version` (`selfcheck.rs`), the frame on `vigil-ui` (`view.rs`).
 On Linux and macOS the same crate is `vigil-inject`: the window's course (`window.rs`), the questions, the waiting Vigil and the updates are the same code;
-`src/unix` has the way into the game, the window, the icon and the installation ([INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md)).
+`src/unix` has the way into the game, the window, the icon and the installation ([DESIGN.md](DESIGN.md)).
 
 ## 2. Data flow (one client tick)
 
@@ -203,9 +203,9 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `shadow/services-difference-*.txt` | No longer written (the services' difference reports of the two-implementation releases, P6–P7A; old files are left alone) | plain text | Contain chat lines and names; the Bordic key is masked |
 | `logs/<channel>.log` | `log.rs` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
-| `mod/<hash>/Vigil-mod.dll` | the Vigil mod ([MOD.md](plans/MOD.md)) | the same runtime, for Java to load | Compared with the mod's own copy at every start; earlier versions' are removed |
+| `mod/<hash>/Vigil-mod.dll` | the Vigil mod ([DESIGN.md](DESIGN.md)) | the same runtime, for Java to load | Compared with the mod's own copy at every start; earlier versions' are removed |
 | `run/` | Vigil Inject on Linux and macOS | empty files, held locked | What one running Vigil tells another (`signals.rs`); Windows has named events for it |
-| `launcher.json` | launcher | `{looksForUpdates, lookedAt, told}` | Only an installed Vigil that can update. The start with Windows is not here: the registry's entry is the switch |
+| `launcher.json` | launcher | `{looksForUpdates, lookedAt, told, asksFirst, opened}` | Only an installed Vigil. The start with Windows is not here: the registry's entry is the switch |
 
 **When the game ends.** `config.json` is written a second after a change and the history once a minute. What is newer is
 written at two moments. When the game's window closes (`WM_CLOSE`, `WM_DESTROY`), the settings and the history are saved and
@@ -288,7 +288,7 @@ behavior change, reviewed as such.
 4. JNI calls happen on the Minecraft thread only, through `vigil-runtime/src/game`.
 5. The UI never blocks: file and network work is small (records) or on the identity worker.
 6. Persisted formats carry a format number; readers never destroy what they don't understand.
-7. Every entry of the runtime and of the component boundary catches panics (RUST_PLAN §5); a failure restarts
+7. Every entry of the runtime and of the component boundary catches panics; a failure restarts
    or stops the part, it never reaches the game.
 8. One writer per file: the Rust engine while it runs; the interface's standby store only when no
    Rust engine is left.

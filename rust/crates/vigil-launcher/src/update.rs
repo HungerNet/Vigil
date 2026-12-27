@@ -1,4 +1,4 @@
-//! A new version: looking for it, and putting it into its place (docs/plans/INSTALLING.md, I8–I11).
+//! A new version: looking for it, and putting it into its place (docs/DESIGN.md).
 //!
 //! A release carries, beside `Vigil-Inject-<version>-windows.exe`, the file `Vigil.update` of two lines: what is offered, as JSON, and the signature of
 //! exactly that line. Only the owner of the key can write one, and it names the program's bytes; so neither the page, nor the way
@@ -150,7 +150,7 @@ pub struct Memory {
     pub looked_at: u64,
     /// The version that was told; each is told once.
     pub told: String,
-    /// Vigil asks before it connects to a game (docs/plans/ASK_FIRST.md).
+    /// Vigil asks before it connects to a game (docs/DESIGN.md).
     pub asks: bool,
     /// The version whose window was opened last while Vigil was to ask.
     pub opened: String,

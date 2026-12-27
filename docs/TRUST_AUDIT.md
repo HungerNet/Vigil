@@ -17,26 +17,22 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Defines small Java classes in the game's JVM | Hosts the menu screen and schedules work on the game thread | **No** |
 | Starts with Windows (`HKCU\…\Run`), if the user ticks it when installing | To connect when the game starts | Yes — a box in the first window, a switch in the menu beside the clock and in Task Manager. Named, visible, no service, no scheduled task |
 | Copies its program to `%LOCALAPPDATA%\Programs\Vigil`, if the user installs it | One place, an entry in the Start menu and in Windows' list of apps | Yes — "Only this time" installs nothing |
-| Replaces its program with a downloaded one | Updates | Yes — asked before the first look and again before each update. Only a version that is newer, signed with Vigil's key and passes its own self-check is taken ([INSTALLING.md](plans/INSTALLING.md) I8–I11). A build without a key has no such function |
+| Replaces its program with a downloaded one | Updates | Yes — asked before the first look and again before each update. Only a version that is newer, signed with Vigil's key and passes its own self-check is taken ([DESIGN.md](DESIGN.md), "Updates"). A build without a key has no such function |
 | HTTPS requests (identity tools; the look for a new version) | Denickers | Yes — off by default (since 1.0-dev.37 the skin denicker too): the skin denicker asks Mojang, the number denicker Bordic; only for nicked players |
 | HTTPS request for `compatibility.json` (since 1.0-dev.46), kept in the data folder | What Status says about how far Vigil was tried in this game can change without a release | Yes — on by default, because it sends nothing but the request: once a day, one fixed address of this project on GitHub, not before the introduction, which has the switch. What comes is only shown; nothing in Vigil depends on it |
 
-## Changes made in this pass
+## How it is kept plain
 
-| Area | Before | After | Effect on trust |
-|---|---|---|---|
-| Distribution | Zip with `VigilLauncher.exe` + `Vigil.dll` | One `Vigil.exe` with the DLL as a **plain, uncompressed** resource | Users run one signed-ready file; the payload stays scannable byte-for-byte |
-| Extraction location | n/a (DLL beside launcher) | `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll` | Fixed, versioned, human-readable path. Never `%TEMP%`, never a random name, never deleted right after use (all classic dropper traits) |
-| Extraction behavior | n/a | Written once per version and reused when the content hash matches; older versions cleaned up only when not in use | No repeated drop-and-load pattern |
-| Injection call | `LoadLibraryA`, ANSI path | `LoadLibraryW`, full Unicode path | Correct for every user profile path |
-| Process rights | Minimal set | Same minimal set (+ `SYNCHRONIZE` to notice the game exiting) | No `PROCESS_ALL_ACCESS` |
-| Memory | `PAGE_READWRITE` path buffer, freed after load | Unchanged | No executable allocations in the game, no shellcode |
-| Success reporting | Message box as soon as `LoadLibrary` returned | Named event signaled by the DLL after its first rendered frame; failures signaled the same way | No OS popups; honest status |
-| Elevation | Unspecified | Application manifest: `asInvoker`, DPI-aware, Windows 10/11 | Never asks for administrator rights |
-| Metadata | Version info on both binaries | Full VERSIONINFO (company, product, description, original filename) on `Vigil.exe` and `Vigil.dll`, generated from `version.yaml` | Reputation systems can identify the product consistently |
-| Network | None | WinHTTP (a Windows component), HTTPS only, four documented endpoints (Mojang, Bordic, this project's releases and its `compatibility.json` on GitHub), generic user agent, no cookies | No bundled network stack; traffic is explainable |
-| Logs | `vigil/logs` beside the DLL | `%LOCALAPPDATA%\Vigil\logs`, readable text | Every action is inspectable |
-| Release | Zip | `Vigil.exe` + published SHA-256 | Users can verify what they downloaded |
+| Area | How |
+|---|---|
+| Distribution | One file with the DLL as a **plain, uncompressed** resource: a scanner sees every byte of it |
+| Where the DLL is written | `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`: fixed, versioned and readable. Never `%TEMP%`, never a random name, never deleted right after use. Written once per version and used again when its hash matches |
+| Loading | `LoadLibraryW` with the full path. The memory for the path is `PAGE_READWRITE` and freed afterwards; no executable memory, no shellcode |
+| Rights | The few on the game's process that this needs, never `PROCESS_ALL_ACCESS`. The manifest says `asInvoker`: Vigil never asks for administrator rights |
+| Version information | Company, product, description and file name on `Vigil.exe` and `Vigil.dll`, from `version.yaml` |
+| Network | WinHTTP, HTTPS only, four documented addresses (Mojang, Bordic, this project's releases and its `compatibility.json` on GitHub), a generic user agent, no cookies |
+| Logs | `%LOCALAPPDATA%\Vigil\logs`, readable text |
+| Release | `SHA256SUMS`, made on GitHub's computers with the files |
 
 ## What remains unavoidable
 
@@ -66,13 +62,3 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
    takes part.)
 5. **Explain it to users** (README → "Antivirus"): what Vigil does, where it writes, and how to
    verify the download.
-
-## Verified in this pass
-
-* `Vigil.exe` contains the runtime's own version resource exactly once (byte search), and the
-  executable is the DLL plus fonts and launcher code — no compression.
-* Running `Vigil.exe` wrote exactly one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-1.0-dev.7.dll`,
-  byte-identical in size to the built `Vigil.dll`.
-* Both binaries import only Windows system libraries (`dumpbin /dependents`):
-  `Vigil.dll` — KERNEL32, USER32, GDI32, OPENGL32, SHELL32, OLE32, WINHTTP;
-  `Vigil.exe` — KERNEL32, USER32, GDI32, OPENGL32, SHELL32, OLE32, DWMAPI.

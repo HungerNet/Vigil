@@ -1,4 +1,4 @@
-//! The handshake where there is no Windows (docs/plans/INJECT_LINUX_MACOS.md): one file for each game, in the folder where Java and its tools
+//! The handshake where there is no Windows (docs/DESIGN.md): one file for each game, in the folder where Java and its tools
 //! meet as well. The runtime makes it, says in it what it is and how far it got, and holds a lock on it: the system gives that back when the
 //! game ends, however it ends. So a file that nobody holds says nothing.
 //!

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""The Rust runtime's engine host, decisions and services against the frozen references (P9_PLAN.md §4.5,
-V10, V11).
+"""The Rust runtime's engine host, decisions and services against the frozen references.
 
   host_parity.py --testgen <vigil-testgen.exe> --harness <vigil-runtime-harness.exe>
                  --reference tests/fixtures/engine-reference --trace tests/traces/golden-arena.vtrace
@@ -10,7 +9,7 @@ V10, V11).
 
 `vigil-testgen host` writes every session the references were recorded from (the trace, the corpus and the
 generated sessions with their host events, marks, history and settings; byte for byte those of the C++
-generator, P9_COMPLETION_PLAN.md A1) and pipes them into `vigil-runtime-harness host`, then `runtime`:
+generator) and pipes them into `vigil-runtime-harness host`, then `runtime`:
 every session's line must equal host-sessions.txt's (what the engine concluded after every frame, at
 the end and in its files) and runtime-outputs.txt's (the runtime's chat alerts, briefings, highlight
 styles and triggers, /vigil lookups on the engine's answers). At the full count every frozen line must be met.

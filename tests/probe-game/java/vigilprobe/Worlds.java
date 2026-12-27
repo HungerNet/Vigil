@@ -1,4 +1,4 @@
-// The probe's scripted world (P9_PLAN.md §4.4): a synthetic server with players, teams, a sidebar,
+// The probe's scripted world: a synthetic server with players, teams, a sidebar,
 // a tab list, chat and a shop. Every name and value is made up and deterministic.
 package vigilprobe;
 

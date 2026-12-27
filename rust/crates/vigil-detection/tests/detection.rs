@@ -1154,7 +1154,7 @@ fn spears_for_equally_long() {
     // Scrolled past, without a lunge; and a mace that is there only for the hit is a good way to fight.
     assert_eq!(lunges(SPEAR, &software, false), 0);
     assert_eq!(lunges(MACE, &software, true), 0);
-    // One's own hand is judged like everybody's. (Recorded with Vape v4: one tick at 80 of 80 lunges.)
+    // One's own hand is judged like everybody's. (Recorded with a cheat client: one tick at 80 of 80 lunges.)
     assert!(lunges_of(true, SPEAR, &[1; 30], true) >= 3);
     assert_eq!(lunges_of(true, SPEAR, &person, true), 0);
 }
@@ -1181,7 +1181,7 @@ fn hits_after(held: i32, combat: Combat, beside: f64, pauses: &[i32]) -> i32 {
 fn hits_in_the_rhythm_of_a_machine() {
     const SWORD: i32 = 276;
     let hits = |pauses: &[i32]| hits_after(SWORD, Combat::Modern, 2.5, pauses);
-    // Vape v4: 13 ticks at 46 of 46; and as another player may see it, with a tick more or less now and then.
+    // A cheat client: 13 ticks at 46 of 46; and as another player may see it, with a tick more or less now and then.
     assert!(hits(&[13; 40]) >= 3);
     let relayed: Vec<i32> = (0..60).map(|n| if n % 9 == 4 { 12 } else { 13 }).collect();
     assert!(hits(&relayed) >= 3);
@@ -1223,7 +1223,7 @@ fn pearls_caught_within_a_tick() {
     const SWORD: i32 = 276;
     const CHARGE: i32 = 332;
     for oneself in [false, true] {
-        // Vape v4 at once, with a wait before the wind charge, and with the wind charge in the hand all along.
+        // A cheat client at once, with a wait before the wind charge, and with the wind charge in the hand all along.
         assert!(catches(oneself, SWORD, &[(1, 1); 12]) >= 3);
         assert!(catches(oneself, SWORD, &[(5, 1), (4, 1), (5, 2), (6, 1)].repeat(4)) >= 3);
         assert!(catches(oneself, CHARGE, &[(1, 0); 12]) >= 3);

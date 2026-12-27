@@ -286,7 +286,7 @@ const AT_THE_EDGE: std::ops::RangeInclusive<f64> = 0.12..=0.32;
 const EDGES: usize = 16;
 const ELSEWHERE: usize = 1;
 const NEW_EDGES: i32 = 8;
-/// All of them in a strip as narrow as this (blocks): software measures where it is, and only its clock and the connection blur that. (Vape v4
+/// All of them in a strip as narrow as this (blocks): software measures where it is, and only its clock and the connection blur that. (A cheat client
 /// stays within 0.12; people are spread over half a block.)
 const STRIP: f64 = 0.13;
 /// Software also stands up again just as long after each block it placed. Where both are always the same, fewer blocks say more: so many, so many of

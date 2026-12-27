@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The interface's settings declarations against their frozen reference (P7C_COMPLETION_PLAN.md V4).
+"""The interface's settings declarations against their frozen reference.
 
 `vigil-app-preview --declarations` writes the declaration of every setting of the engine and of the interface
 (vigil-runtime/src/declarations.rs) in registry order: key, type, label, group, flags, default, range,

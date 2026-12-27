@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runtime parity instruments (RUST_PLAN.md P9, P9_PLAN.md §4.4-§4.5). The C++ runtime these compare with was
+"""Runtime parity instruments. The C++ runtime these compare with was
 removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and tests/fixtures.
 
   probe   the probe game (tests/probe-game): the product Vigil.dll in a real JVM over Java stand-ins. What
@@ -54,7 +54,7 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py replay --harness <vigil-runtime-harness.exe> --work <dir> [--reference DIR]
 
-  live    V6 and V8, on tapes of the real game (docs/LIVE_VALIDATION.md §6.11): --tapes holds one folder per
+  live    V6 and V8, on tapes of the real game (docs/LIVE_VALIDATION.md): --tapes holds one folder per
           Lunar Client build. Each tape is checked and strictly replayed (a tape of the Rust runtime twice,
           with the same outcome), and the members both builds and both runtimes found are compared. Then it
           lists what no tape of a build reached. It prints no name, chat or address; the details go to
@@ -107,7 +107,7 @@ FAULTS = {"health-throws": ["bedwars", "match"], "nethandler-null": ["bedwars", 
           "json-throws": ["match"], "sound-throws": ["match"]}
 VARIANTS = (["mcp", "obfuscated", *probe_classes.GAMES] + [f"missing-{m}" for m in probe_classes.MISSING]
             + [f"fault-{f}" for f in FAULTS])
-# Another overlay in the game (P10_PLAN.md I4): how it hooks, and whether before or after Vigil and leaving halfway.
+# Another overlay in the game: how it hooks, and whether before or after Vigil and leaving halfway.
 OVERLAYS = {f"overlay-{how}-{when}": ["commands", "match"] if how == "all" else ["commands"]
             for how in ("inline", "import", "window", "all")
             for when in ("before", "after", "before-leaves", "after-leaves")}

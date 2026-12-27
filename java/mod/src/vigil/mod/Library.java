@@ -14,7 +14,7 @@ import java.util.Arrays;
 
 /**
  * Vigil itself is a library of machine code, on Windows the same one that Vigil.exe loads into a game. This puts the one for this
- * system on the disk, where it can be loaded from, and has Java load it. Everything else happens in the library (docs/plans/MOD.md).
+ * system on the disk, where it can be loaded from, and has Java load it. Everything else happens in the library (docs/DESIGN.md).
  *
  * <p>Whatever goes wrong is one line in the game's log: a mod must not keep the game from starting.
  */

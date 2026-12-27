@@ -22,7 +22,7 @@ const TOO_NEAR: f64 = 2.0;
 /// Such a jump ends on the target, or this close beside it (degrees).
 const ON_IT: f64 = 4.0;
 /// So often a person's view jumps like that before a smash, at the most, and so unlikely it must be that all of theirs were by hand.
-/// (A person who plays well: at 0 of 18 smashes. The same person with Vape v4: at 14 of 39.)
+/// (A person who plays well: at 0 of 18 smashes. The same person with a cheat client: at 14 of 39.)
 const JUMPS_BY_HAND: f64 = 0.1;
 const JUMPS_NOT_BY_HAND: f64 = 1e-2;
 const JUMPS: i32 = 4;
@@ -43,7 +43,7 @@ const ANEW: usize = 2;
 /// Somebody who keeps the mace for longer than the first (ticks) fights with it; for longer than the second it is there by hand, however evenly.
 const KEPT: Tick = 20;
 const EVEN: i32 = 4;
-/// How unlikely it must be that a hand was so even. (By hand, with every trick: 11 of 54 alike. The same person with Vape v4: 65 of 73, and 86 of
+/// How unlikely it must be that a hand was so even. (By hand, with every trick: 11 of 54 alike. The same person with a cheat client: 65 of 73, and 86 of
 /// 90 in their own hand.)
 const EVEN_BY_CHANCE: f64 = 3e-3;
 

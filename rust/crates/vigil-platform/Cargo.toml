@@ -1,6 +1,6 @@
 [package]
 name = "vigil-platform"
-description = "Vigil.dll's own work in the game's process (RUST_PLAN.md P10): the bootstrap, the claim, the window search, the input hook and the SwapBuffers hook. It knows the runtime only through a trait"
+description = "Vigil.dll's own work in the game's process: the bootstrap, the claim, the window search, the input hook and the SwapBuffers hook. It knows the runtime only through a trait"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vigil.dll by itself (P10_PLAN.md §4, §6): the shape of the file, and what it leaves in a process where it cannot start.
+"""Vigil.dll by itself: the shape of the file, and what it leaves in a process where it cannot start.
 
   python platform_checks.py shape  --dll Vigil.dll
   python platform_checks.py unload --dll Vigil.dll --work DIR [--runs 10]

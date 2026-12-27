@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the table of Minecraft 1.8.9's names (docs/plans/GAME_PROFILES.md).
+"""Makes the table of Minecraft 1.8.9's names (docs/DESIGN.md).
 
 Vigil speaks of the game's classes, fields and methods in the names that Lunar Client has (MCP). The game as Mojang ships it has short,
 scrambled names; Forge has the readable classes, and members called field_… and func_…; Fabric (Legacy Fabric) names of its own for the classes

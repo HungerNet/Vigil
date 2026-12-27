@@ -1,4 +1,4 @@
-// Stand-in (P9_PLAN.md §4.4): the world renderer; Vigil replaces it with its subclass.
+// Stand-in: the world renderer; Vigil replaces it with its subclass.
 package net.minecraft.client.renderer;
 
 import net.minecraft.client.Minecraft;

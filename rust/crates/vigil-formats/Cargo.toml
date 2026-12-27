@@ -6,7 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# No dependencies, by design (P2_PLAN.md §2.1).
+# No dependencies, by design.
 [dependencies]
 
 [lints]

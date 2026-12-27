@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the table of names of a scrambled modern Minecraft, 1.21.11 (docs/plans/MC_1_21_11.md).
+"""Makes the table of names of a scrambled modern Minecraft, 1.21.11 (docs/DESIGN.md).
 
 Vigil speaks of its classes, fields and methods in the names that Mojang gave, which NeoForge has in the running game. The game as Mojang
 ships it has short, scrambled names, and Fabric names of its own ("intermediary"). Every entry of asked-<version>.txt is looked up in the

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Engine parity (RUST_PLAN P3A/P3B/P5, P3A_PLAN.md §2, P3B_PLAN.md §3.6, docs/VALIDATION.md §9).
+"""Engine parity (docs/VALIDATION.md §9).
 
-vigil-testgen writes the inputs (byte for byte what the C++ generator wrote, P9_COMPLETION_PLAN.md A1),
+vigil-testgen writes the inputs (byte for byte what the C++ generator wrote),
 vigil-parity runs the engine on them, and the results must be byte-identical to what the C++ engine
 produced on the same inputs before it was removed (the frozen reference, tests/fixtures/engine-reference):
 
@@ -198,7 +198,7 @@ def main():
     p.add_argument("--rust", required=True, help="vigil-parity executable")
     p.add_argument("--reference", required=True, help="tests/fixtures/engine-reference (the C++ engine's outputs)")
     p.add_argument("--work", required=True, help="working directory (traces are large)")
-    p.add_argument("--count", type=int, default=1000, help="generated scenarios (RUST_PLAN P3: at least 1000); 0 skips them")
+    p.add_argument("--count", type=int, default=1000, help="generated scenarios (at least 1000); 0 skips them")
     p.add_argument("--seed", type=int, default=20261127)
     p.add_argument("--marks-count", type=int, default=300, help="marks action scripts (P3B); 0 skips them")
     p.add_argument("--marks-seed", type=int, default=20261128)

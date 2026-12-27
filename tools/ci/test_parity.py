@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test parity matrix: what stands for every C++ test Vigil had (RUST_PLAN P3B, P3B_PLAN.md §3.2; P9).
+"""Test parity matrix: what stands for every C++ test Vigil had (P9).
 
 Vigil's C++ engine, services, interface and runtime were removed one after the other, and their test suites with them.
 tests/test-parity.json keeps each test's last C++ run (--counts). For the suites with a mirror in Rust (detection,

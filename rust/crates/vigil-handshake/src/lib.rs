@@ -54,7 +54,7 @@ pub struct RuntimeInfo {
     pub path: String,
     /// It claimed the game and then could not start (since 1.0-dev.36).
     pub failed: bool,
-    /// The Vigil mod loaded it (docs/plans/MOD.md).
+    /// The Vigil mod loaded it (docs/DESIGN.md).
     pub by_mod: bool,
 }
 

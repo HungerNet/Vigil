@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Services parity (RUST_PLAN P6; since the P7A completion against the C++ services' frozen results).
+"""Services parity (since the P7A completion against the C++ services' frozen results).
 
 The C++ services were removed after the services switch; what they produced on the generated sessions
 is frozen in tests/fixtures/services-reference (tools/ci/services_reference.py). This check replays the
@@ -9,7 +9,7 @@ results and requests — through the Rust services:
   1. the full files agree with the digest lines of sessions-*.txt (the reference is one recording);
   2. vigil-services run <script> (the Rust services natively): every result line identical, and the
      requests the Rust state machine computed (every id.begin result) equal the C++ requests, in order,
-     per session — "network behavior identical (requests logged)" (RUST_PLAN §7 P6).
+     per session — "network behavior identical (requests logged)".
 
 The product path — the generated sessions through the runtime's clients, driver and threaded identity
 service — is CTest runtime_services_parity (host_parity.py --mode services).

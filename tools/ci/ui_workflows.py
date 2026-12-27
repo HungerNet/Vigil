@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI workflows (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md V2, §4.2): the Rust interface does what
+"""UI workflows: the Rust interface does what
 the C++ interface did when it was removed.
 
 Until 1.0-dev.28 every workflow ran on both interfaces from the same seeded state with the same scripted
@@ -38,7 +38,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REFERENCE = os.path.join(HERE, "..", "..", "tests", "fixtures", "ui-reference", "workflows.json")
-# Settings P7C-1 removed with the C++ interface (P7C_COMPLETION_PLAN.md §3.1): not part of the comparison.
+# Settings P7C-1 removed with the C++ interface: not part of the comparison.
 RETIRED_SETTINGS = ("diagnostics.cppUi",)
 
 

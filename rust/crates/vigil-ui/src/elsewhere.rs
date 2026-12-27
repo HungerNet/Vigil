@@ -1,4 +1,4 @@
-//! `sys` where there is no Windows (docs/plans/LINUX_MACOS.md): what Windows does for Vigil there, the program that Vigil runs in does here.
+//! `sys` where there is no Windows (docs/DESIGN.md): what Windows does for Vigil there, the program that Vigil runs in does here.
 //! The game does it, through Java, and Vigil asks it. The local time comes from the C library.
 #![allow(unsafe_code)]
 

@@ -1,4 +1,4 @@
-//! The window, where there is no Windows. Step X3 of docs/plans/LINUX_MACOS.md asks the game in its place; until then nobody knows its size.
+//! The window, where there is no Windows. The game is asked in its place (docs/DESIGN.md, "Linux and macOS").
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;

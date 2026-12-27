@@ -5,7 +5,7 @@
 //! A Vigil.exe that is not installed asks first whether it should be (`ask`).
 //!
 //!   Vigil.exe --background [--refused PID]  waits beside the clock and connects by itself (`background`), but not to this game
-//!   Vigil.exe --ask <PID>                   asks whether to connect to this game (docs/plans/ASK_FIRST.md)
+//!   Vigil.exe --ask <PID>                   asks whether to connect to this game (docs/DESIGN.md)
 //!   Vigil.exe --uninstall                   asks whether to remove Vigil
 //!   Vigil.exe --update                      looks for a new version, and asks whether to take it
 //!   Vigil.exe --self-check <report.json>

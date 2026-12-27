@@ -1,4 +1,4 @@
-// VigilProbeHost.dll: the probe game's native side (P9_PLAN.md §4.4), test code only.
+// VigilProbeHost.dll: the probe game's native side, test code only.
 //
 // The game's window as the product finds it: a Unicode window of class "LWJGL", visible (placed off-screen, never
 // activated), a GL context current on the client thread, SwapBuffers imported from GDI32 (so the

@@ -1,12 +1,12 @@
 [package]
 name = "vigil-jni"
-description = "Vigil's JNI bindings (RUST_PLAN.md P9, P9_PLAN.md §3): the JNI function table, a safe Env, and the runtime tape (format, recorder, the recording JNI proxy and the replay environment)"
+description = "Vigil's JNI bindings: the JNI function table, a safe Env, and the runtime tape (format, recorder, the recording JNI proxy and the replay environment)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# No dependencies: 43 JNI functions do not need the `jni` crate (P9_PLAN.md D2).
+# No dependencies: 43 JNI functions do not need the `jni` crate.
 [dependencies]
 
 [features]

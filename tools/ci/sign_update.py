@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vigil.update, the signed offer of a release (docs/plans/INSTALLING.md, I8), and Vigil-Mod.update, the mod's (docs/plans/MOD.md).
+"""Vigil.update, the signed offer of a release (docs/DESIGN.md), and Vigil-Mod.update, the mod's (docs/DESIGN.md).
 
     sign_update.py sign --exe <Vigil-Inject-<version>-windows.exe> --version <v> --key <private.pem> --out <Vigil.update> [--news <version.yaml>]
     sign_update.py sign --mod <Vigil-Mod-<version>.jar> --version <v> --key <private.pem> --out <Vigil-Mod.update> [--news <version.yaml>]

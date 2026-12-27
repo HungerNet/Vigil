@@ -1,4 +1,4 @@
-//! Characters of a TrueType font as pictures, without the system's help (docs/plans/LINUX_MACOS.md): on systems without GDI, `font`
+//! Characters of a TrueType font as pictures, without the system's help (docs/DESIGN.md): on systems without GDI, `font`
 //! draws Vigil's own four fonts with it.
 //!
 //! It reads the tables `head`, `hhea`, `OS/2`, `hmtx`, `cmap` (formats 4 and 12), `loca` and `glyf` (simple and compound shapes). It

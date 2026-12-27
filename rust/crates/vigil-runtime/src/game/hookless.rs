@@ -1,5 +1,5 @@
-//! Minecraft 1.8.9 where Vigil has no hook of the window nor of the call that shows a frame, as on Linux (docs/plans/LINUX_MACOS.md,
-//! "Minecraft 1.8.9"). What `modern/picture.rs`, `modern/input.rs` and `modern/shop.rs` are for the later versions:
+//! Minecraft 1.8.9 where Vigil has no hook of the window nor of the call that shows a frame, as on Linux (docs/DESIGN.md,
+//! "Linux and macOS"). What `modern/picture.rs`, `modern/input.rs` and `modern/shop.rs` are for the later versions:
 //!
 //! * [`draw_after_the_game`] puts a class of Vigil's in the place of the game's notes about achievements (`java/src/VigilNotes.java`), which the
 //!   game draws last. From then on the game calls Vigil for every frame, and Vigil draws with OpenGL into the picture that the game is making.

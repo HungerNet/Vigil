@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The launcher instruments (RUST_PLAN.md P8; P8_PLAN.md §4, P8_COMPLETION_PLAN.md §4): the Rust launcher
+"""The launcher instruments: the Rust launcher
 against the frozen references in tests/fixtures/launcher-reference, recorded from the C++ launcher it
 replaced (removed at the P8 completion; its last build is 1.0-dev.31, commit 882a1ce).
 

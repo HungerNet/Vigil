@@ -1,7 +1,6 @@
 # Technical debt report
 
-Last reviewed at P10's port (after 1.0-dev.35: the platform is Rust, no C++ is left in the product). Long-term direction: [RUST_PLAN.md](history/RUST_PLAN.md). Entries that the removals of P1–P9 settled are in
-this file's git history (the last version with all of them is at `227451b`) and in the phase reports.
+What could be better in the code and its tests, and why it is as it is. What will be done about it is in the [roadmap](../ROADMAP.md).
 
 ## Known defects
 
@@ -15,7 +14,7 @@ version resources the launcher reads.
 
 ## Shapes kept from the C++ code
 
-Behavior was ported first (RUST_PLAN §11.3). With no second implementation left these can be simplified, each as
+Vigil was a C++ program first ([HISTORY.md](HISTORY.md)). These can be simplified, each as
 a deliberate, reviewed change measured against the frozen references.
 
 | Item | Why it is there |
@@ -39,14 +38,14 @@ a deliberate, reviewed change measured against the frozen references.
 
 | Item | Why | When to revisit |
 |---|---|---|
-| **Every reference recorded from C++ is frozen**: nothing can record it again from C++. An intended change replaces the affected lines with the Rust side's, reviewed, and the reference says so | The C++ code is gone; `227451b` is the last commit that has it, and tag 1.0-dev.34 the last release | — |
+| **Every reference recorded from C++ is frozen**: nothing can record it again from C++. An intended change replaces the affected lines with the Rust side's, reviewed, and the reference says so | The C++ code is gone; its last commit is in [HISTORY.md](HISTORY.md) | — |
 | The probe game is informational in CI | It follows real-time timers and needs a window | Required after a stable streak |
 | The two cost budgets are **machine-bound** (`perf.json`), and only a machine with a graphics card compares its frames with the ones drawn in memory | Hosted runners have no usable OpenGL | The development machine's gate |
-| A cost budget of 1.10 × catches a regression beyond it, but one near it only usually (P8's falsification K16: 3 of 4 runs) | Timing noise of a few per cent | — |
+| A cost budget of 1.10 × catches a regression beyond it, but one near it only usually (3 of 4 runs with a planted one) | Timing noise of a few per cent | — |
 | Strict replay does not compare the wall-clock stamps and addresses inside the Status page's log lines | Neither is on the tape, and the lines themselves are compared where they are written | — |
 | The probe game never presses *Copy report* or *Open folder*, nor switches the trace on; clipboard imports are proven by review | They would replace the clipboard and open Explorer on the machine that runs the tests | A clipboard seam in `vigil-ui::sys` |
 | Injection into the real game, real monitors, the taskbar and antivirus products are proven only live (LIVE_VALIDATION) | A real Lunar Client cannot run in the instruments | — |
-| The "Windows denied access to the game process" branch of the launcher is proven by review only | It needs another integrity level or account | L13's optional item |
+| The "Windows denied access to the game process" branch of the launcher is proven by review only | It needs another integrity level or account | — |
 | A trace (`*.vtrace`) cannot carry non-finite numbers and does not record settings or marks changed mid-session | A format limit. The runtime tape has neither | A trace format 2, if a live difference ever needs it |
 
 ## Smaller items

@@ -1,4 +1,4 @@
-# What Vigil needs of Minecraft 26 that is not as in 1.21.11 (asked-1.21.11.txt; docs/plans/MC_26.md). Each version stands for the step from
+# What Vigil needs of Minecraft 26 that is not as in 1.21.11 (asked-1.21.11.txt; docs/DESIGN.md). Each version stands for the step from
 # the one before it. From 26.1 on the running game has the names that Mojang gave, with every loader; make_readable_names.py makes the table.
 #
 #   version 26.1.2

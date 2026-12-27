@@ -1,4 +1,4 @@
-//! Draws recorded frames in memory, without a graphics card (docs/plans/DRAWING.md): for tests on computers that have none.
+//! Draws recorded frames in memory, without a graphics card (docs/DESIGN.md): for tests on computers that have none.
 //!
 //! The rules are OpenGL's: a pixel belongs to the triangle that covers its middle, a shared edge to one of the two; colours are
 //! blended in floating point and stored in 8 bits. Only additions, multiplications and divisions are used, which give the

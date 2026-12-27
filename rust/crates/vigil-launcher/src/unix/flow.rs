@@ -1,4 +1,4 @@
-//! The work of Vigil Inject where there is no Windows (docs/plans/INJECT_LINUX_MACOS.md), on a worker thread while the window draws. The steps
+//! The work of Vigil Inject where there is no Windows (docs/DESIGN.md), on a worker thread while the window draws. The steps
 //! and the words are those of `Vigil.exe`; the way in is Java's own (`vigil-attach`):
 //!
 //!   1. Puts Vigil's file where it stays.

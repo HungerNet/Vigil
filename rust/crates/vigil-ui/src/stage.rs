@@ -1,4 +1,4 @@
-//! Where the test programs draw (docs/plans/DRAWING.md): in memory, on the graphics card, or both at once, to compare the two.
+//! Where the test programs draw (docs/DESIGN.md): in memory, on the graphics card, or both at once, to compare the two.
 //!
 //! What is drawn in memory is the same on every computer, so the references hold it. The graphics card's picture must
 //! come close to it.

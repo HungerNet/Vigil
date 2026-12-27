@@ -1,4 +1,4 @@
-# Vigil — Rust workspace (RUST_PLAN.md §6.2).
+# Vigil — Rust workspace.
 #
 # `vigil-dll` is Vigil.dll: `vigil-platform` (its entry thread and hooks) over `vigil-runtime` (the game runtime). In that:
 # `vigil-jni` (JNI bindings, the recording proxy, the runtime tape), and the components: `vigil-detection` (the engine), `vigil-services` (utilities and identity
@@ -29,7 +29,7 @@ missing_debug_implementations = "warn"
 all = { level = "warn", priority = -1 }
 
 [profile.release]
-# RUST_PLAN.md §5: unwinding, never abort, so the runtime's guard around its parts (parts/mod.rs) and its entries can
+# Unwinding, never abort, so the runtime's guard around its parts (parts/mod.rs) and its entries can
 # catch panics; that module does not compile without it.
 panic = "unwind"
 
@@ -42,12 +42,12 @@ overflow-checks = false
 [profile.test]
 overflow-checks = false
 
-# P8 (P8_PLAN.md §3.2): Vigil.exe and the launcher harness as CMake builds them — the release settings in
+# P8: Vigil.exe and the launcher harness as CMake builds them — the release settings in
 # an output folder of their own (target/launcher), so the workspace's `cargo build --release --bins`
 # (built without the launcher's resources and version) can never overwrite them.
 [profile.launcher]
 inherits = "release"
 
-# P10 (P10_PLAN.md D9): Vigil.dll as CMake builds it, for the same reason (target/dll).
+# P10: Vigil.dll as CMake builds it, for the same reason (target/dll).
 [profile.dll]
 inherits = "release"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Toolkit references (RUST_PLAN P7B, P7C completion; P7C_COMPLETION_PLAN.md §4.2): the Rust UI toolkit
+"""Toolkit references: the Rust UI toolkit
 draws what it drew when the references were recorded, byte for byte.
 
 Every gallery scene (tests/fixtures/ui/gallery/*.scene, the language in rust/crates/vigil-ui/src/gallery.rs)
@@ -7,7 +7,7 @@ is rendered by `vigil-preview --gallery` with the vigil-ui crate under every the
 captures are drawn in memory (vigil_ui::soft), the same on every computer, and the SHA-1 of each must equal
 the one in tests/fixtures/ui-reference/gallery.json. Where there is a graphics card (--both, the default) its
 captures must also be close to them; it draws while OpenGL is as a game may leave it (shaders, buffers, clip planes on ...),
-and every value must be as before afterwards (`--busy`, docs/plans/DRAWING.md D2). The preview checks both. Hosted runners
+and every value must be as before afterwards (`--busy`, docs/DESIGN.md). The preview checks both. Hosted runners
 have no graphics card (--soft). --core 32,46 draws with modern OpenGL instead, in contexts of these versions that have only
 that (D7); without a graphics card that has them: exit 77. First, every hostile scene of
 tests/fixtures/ui/hostile-scenes.txt must be refused: exit 1 with a message and nothing written (V7).

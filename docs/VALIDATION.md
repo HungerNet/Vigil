@@ -6,7 +6,7 @@ pipeline in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 
 ## 1. Layers
 
-Vigil's Rust code replaced a C++ program part by part (RUST_PLAN.md). What the C++ code did on a fixed set of
+Vigil's Rust code replaced a C++ program part by part. What the C++ code did on a fixed set of
 inputs is **frozen** in the repository, and most instruments compare the Rust code with it. The C++ side cannot
 be run from this tree any more; the last commit with both sides is `227451b`, and each reference's README names
 the build it was recorded from.
@@ -171,7 +171,7 @@ report and a temporary copy of the runtime in `%TEMP%` (deleted immediately).
 These commands are the local gate. Only it checks the probe game, the pixels and the cost on real hardware: run it on a
 fresh copy before a release.
 
-## 8. Rust formats (RUST_PLAN P2)
+## 8. Rust formats
 
 `rust/crates/vigil-formats` reads and writes every Vigil file format — traces, outcomes, saved
 profiles, marks, engine schema and configuration — **byte for byte like the C++ code did**, with no
@@ -190,9 +190,9 @@ bit for bit, and that 3 000+ mutated inputs never panic. **Deliberate difference
 nothing else does. Today there is one: hexadecimal float literals, which C's `strtod` reads and Rust refuses.
 
 **Changing a format:** add the new input and its canonical form (`vigil-fmt canon`), review the diff, and bump the
-format number (RUST_PLAN §11.5); readers keep accepting older formats, so the old fixtures stay.
+format number; readers keep accepting older formats, so the old fixtures stay.
 
-## 9. Engine parity (RUST_PLAN P3A, P3B)
+## 9. Engine parity
 
 `rust/crates/vigil-detection` is the C++ engine ported expression for expression. One claim is checked on every
 build: **for the same frames, marks and configuration snapshots, its entire state is byte-identical to the C++
@@ -224,7 +224,7 @@ make a check pass.
 save time, log timestamps) are masked: `vigil-parity` injects a clock and writes `NOW` for values inside its
 window. None of them influences a decision (ARCHITECTURE §6).
 
-## 10. Test parity (RUST_PLAN P3B, P9)
+## 10. Test parity
 
 The C++ suites are gone, and [`tests/test-parity.json`](../tests/test-parity.json) keeps what each of their tests
 was: `tools/ci/test_parity.py` (CTest `test_parity`) fails when one no longer has its counterpart.
@@ -247,10 +247,10 @@ python tools\ci\test_parity.py --rust-dir rust --markdown matrix.md
 ## 11. Two engines in one release — history
 
 From 1.0-dev.16 to 1.0-dev.20 the Rust and the C++ engine ran side by side in `Vigil.dll`, compared after every
-frame; the services, the interface and the game runtime went the same way later. Plans and results: RUST_PLAN.md §7
+frame; the services, the interface and the game runtime went the same way later. More: [HISTORY.md](HISTORY.md)
 and the reports it links.
 
-## 12. The engine host (RUST_PLAN P5, P7D)
+## 12. The engine host
 
 `vigil-runtime/src/host.rs` runs the engine in `Vigil.dll` (ARCHITECTURE §2): it keeps the configuration pushed and
 checked after every call, answers the runtime's queries, and after a failure starts a fresh engine once per game
@@ -270,7 +270,7 @@ Every line of a reference must be met: a session the generator no longer writes 
 restart or stop is a bug report: send the Diagnostics report, `runtime.log` and, where possible, a trace of the
 session.
 
-## 13. The services (RUST_PLAN P6, P7A)
+## 13. The services
 
 `rust/crates/vigil-services` holds the utilities and identity tools, ported from C++; what the C++ services
 produced is the frozen reference (`tests/fixtures/services-reference`, recorded from 1.0-dev.23). Everything is
@@ -294,10 +294,10 @@ pass.
 **Live**: Status → Diagnostics "Services" reads "Rust · N events · verified"; "restarted", "stopped" or
 "unavailable" is always a bug report (send the Diagnostics report and `runtime.log`).
 
-## 14. The UI toolkit (RUST_PLAN P7B)
+## 14. The UI toolkit
 
 `rust/crates/vigil-ui` is the C++ UI toolkit (`src/ui`: `gfx`, `font`, `theme`, `icons`, `anim`/`motion`,
-`sound`, `widgets`) ported expression for expression ([P7B_PLAN.md](history/P7B_PLAN.md)). It issues the same
+`sound`, `widgets`) ported expression for expression ([plan](HISTORY.md)). It issues the same
 OpenGL 1.x calls with the same values in the same order, so on the same driver it draws the same
 pixels — and that is what is checked, with **no tolerance**. Since P7C it is linked into `Vigil.dll`
 under the Rust interface (§15), without its embedded fonts. **Since P7C-1** the C++ `widgets` and
@@ -338,13 +338,13 @@ one scene, 13 there, none counted). The first list-drawn version was proven equa
 the graphics card the old references were recorded on (2026-12-23: 774 gallery, 1 214 page and 245 launcher captures); after that lines
 became one band and small dots eight corners, which moves edges by a fraction of a pixel.
 
-## 15. The interface (RUST_PLAN P7C)
+## 15. The interface
 
 `rust/crates/vigil-app` is the C++ interface (`src/ui`: the pages, the HUD, onboarding, the shell,
 search, records, the suspicion language) ported expression for expression onto `vigil-ui`
-([P7C_PLAN.md](history/P7C_PLAN.md), [report](history/RUST_P7C_REPORT.md)). It drives `Vigil.dll` (ABI 6). **Since
-P7C-1 it is Vigil's only interface** ([P7C_COMPLETION_PLAN.md](history/P7C_COMPLETION_PLAN.md),
-[report](history/RUST_P7C_COMPLETION_REPORT.md)): the C++ interface, its fallback (`diagnostics.cppUi`) and
+([plan](HISTORY.md), [report](HISTORY.md)). It drives `Vigil.dll` (ABI 6). **Since
+P7C-1 it is Vigil's only interface** ([plan](HISTORY.md),
+[report](HISTORY.md)): the C++ interface, its fallback (`diagnostics.cppUi`) and
 the take-over were removed, and every instrument that compared the two interfaces now compares the
 Rust interface with the C++ interface's **frozen references** (`tests/fixtures/ui-reference/`),
 recorded from 1.0-dev.28 before anything was removed, each freeze checked (C++ = Rust at freeze time;
@@ -360,7 +360,7 @@ ran).
 | Workflow reference | `tools/ci/ui_workflows.py` (CTest `runtime_ui_workflows`) against `workflows.json` | 18 scripted workflows and the untouched state: `marks.json`, every setting, the records folders (file by file, each kept as its masked name and the SHA-1 of its masked text), the host's actions and the navigation state equal to what the C++ interface left (frozen where both interfaces left the same), wall-clock times, ids and the version that wrote a profile masked; each workflow must also change what it is for (watch, confirm with two reasons, unconfirm, exempt, remove, add by name, notes; slider, keyboard and typed values, choices, key capture with a conflict, presets, indicators; save, export, a nicked player's profile, import of valid and refused files; new session, open folder, report; the first start with every choice made, and left early; the menu key). `diagnostics.cppUi`, no longer registered, is filtered from the frozen settings |
 | Settings declarations | `tools/ci/ui_declarations.py` (CTest `runtime_ui_declarations`) | `vigil-app-preview --declarations`: every registered setting's declaration (key, type, label, group, advanced, deferred, default, range, choices, warning predicate, tooltip, warning text) in registry order, byte for byte equal to `settings-declarations.txt` (283 settings), frozen from the C++ interface's registration before it was removed |
 | Failure handling | `tools/ci/ui_switch.py` (CTest `runtime_ui_switch`) | The Rust interface draws by default; a panic injected in its frame, input or command → a fresh interface draws that very frame ("Rust · restarted"), the menu open again on Overview, the failing input (Ctrl+3) not replayed, the log naming the panic, the GL state after the failed frame equal to before it (stack depths, bindings, viewport, blend, scissor, depth); the fresh interface does not take the alerts the failed one took; a second panic → "Stopped" (nothing drawn, the menu closed, GL unchanged both times, the engine still running); a refused start → "Unavailable"; a panic while its marks edits are applied restarts the engine and nothing else; after an engine restart the interface takes the fresh engine's alerts (B1) |
-| Memory | `tools/ci/ui_memory.py` (CTest `runtime_ui_memory`, `runtime_ui_memory_core` with modern OpenGL; skipped without a graphics card) | Four pages for 300 and for 1500 frames: the most memory the program had at any time differs by at most 40 MB and stays under 500 MB ([why](plans/DRAWING.md)) |
+| Memory | `tools/ci/ui_memory.py` (CTest `runtime_ui_memory`, `runtime_ui_memory_core` with modern OpenGL; skipped without a graphics card) | Four pages for 300 and for 1500 frames: the most memory the program had at any time differs by at most 40 MB and stays under 500 MB ([DESIGN.md](DESIGN.md)) |
 | `ui_logic` | `vigil-app/tests/ui_logic.rs`, `test_parity.py` | Retired C++ suite (§14): 5 tests by name, 60 = 60 expectations against the record |
 | Hostile records | `vigil-app/tests/hostile_host.rs`, `vigil-runtime/tests/parts.rs` | 210 hostile host records in every decoder and the settings cache: defaults, never a panic; unknown inputs and commands and extreme values accepted without ending the interface; a panic in a call ends it for good; the frame cache keeps answers until an action |
 
@@ -383,14 +383,14 @@ page element gets a view or a workflow step and a reference; a new key, a keyboa
 **UI cost.** The Diagnostics row *Interface* keeps the live frame time, `vigil-app-preview` prints the interface's
 cost per capture, and `runtime_perf` (§17) bounds the frame's.
 
-## 16. The launcher (RUST_PLAN P8)
+## 16. The launcher
 
 `rust/crates/vigil-launcher` is `Vigil.exe`: the C++ launcher (`src/platform/launcher*.cpp` and the
 launcher's half of `runtime_guard.cpp`) ported expression for expression, its window drawn by `vigil-ui`
-([P8_PLAN.md](history/P8_PLAN.md)). CMake compiles its resources (`assets/launcher.rc`: icon, fonts, manifest,
+([plan](HISTORY.md)). CMake compiles its resources (`assets/launcher.rc`: icon, fonts, manifest,
 version information; the generated `301 RCDATA` line: `Vigil.dll`) and cargo links them in
 (`build.rs`, profile `launcher`); the result is copied to `build/<config>/Vigil.exe`, so every script that
-names that path is unchanged. **Since the P8 completion** ([P8_COMPLETION_PLAN.md](history/P8_COMPLETION_PLAN.md);
+names that path is unchanged. **Since the P8 completion** ([plan](HISTORY.md);
 L13 passed on 1.0-dev.31) the C++ launcher and its harness are gone: every instrument compares the Rust
 launcher with the references frozen from the C++ launcher, and `--cpp-dir` brings the C++ side back from
 a build of 1.0-dev.31 (commit 882a1ce) when one is wanted.
@@ -442,10 +442,10 @@ there.
 Lunar Client and the real runtime's handshake, the window on real monitors, the taskbar, antivirus
 products, a game run as administrator (`OpenProcess` denied: not reproducible offline).
 
-## 17. The game runtime (RUST_PLAN P9)
+## 17. The game runtime
 
-`rust/crates/vigil-runtime` is the game runtime, ported from C++ ([P9_PLAN.md](history/P9_PLAN.md) §4, §6;
-[report](history/RUST_P9_REPORT.md), [completion report](history/RUST_P9_COMPLETION_REPORT.md)). It drives since 1.0-dev.34, and
+`rust/crates/vigil-runtime` is the game runtime, ported from C++ ([plan](HISTORY.md);
+[report](HISTORY.md), [completion report](HISTORY.md)). It drives since 1.0-dev.34, and
 since 1.0-dev.35 it is the only one. What the C++ runtime did in the probe game is frozen: its tapes
 (`tests/fixtures/runtime-reference`), the game's events (`tests/probe-game/expected`), its text, log, transport
 answers, world-pass pixels and cost (`tests/fixtures/runtime`).
@@ -516,10 +516,10 @@ difference call by call.
 
 **When it fails**, strict replay prints the first difference with the last 200 records of both sides.
 
-## 18. The platform (RUST_PLAN P10)
+## 18. The platform
 
 `rust/crates/vigil-platform` is what `Vigil.dll` does before and around the runtime: the thread `DllMain` starts, the window
-search and the two hooks. It is ported from C++ ([P10_PLAN.md](history/P10_PLAN.md), [report](history/RUST_P10_REPORT.md)); the last commit with
+search and the two hooks. It is ported from C++ ([plan](HISTORY.md), [report](HISTORY.md)); the last commit with
 the C++ code is `2d150be`.
 
 | Instrument | Where | Proves |

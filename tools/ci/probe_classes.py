@@ -1,4 +1,4 @@
-"""The probe game's binding variants (P9_PLAN.md §4.4): member renames applied to the compiled
+"""The probe game's binding variants: member renames applied to the compiled
 stand-ins, so one set of Java sources serves every variant.
 
 A rename changes a member's declaration and every reference to it, in every class: the stand-ins

@@ -1,4 +1,4 @@
-//! `replay-check` reads a trace and an outcome (RUST_PLAN.md P2 scope) and, with `--engine`,
+//! `replay-check` reads a trace and an outcome and, with `--engine`,
 //! replays the trace through the Rust engine (P3A).
 
 use std::path::{Path, PathBuf};

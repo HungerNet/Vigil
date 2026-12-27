@@ -189,7 +189,7 @@ python tools\ci\runtime_parity.py probe --dll build\Release\Vigil.dll --host bui
 Vigil is a Rust program: `Vigil.exe`, the launcher, and `Vigil.dll`, which runs in the game. The DLL is a small
 platform layer (its entry, the `SwapBuffers` and window hooks, the version handshake) and the game runtime over it, with
 the detection engine, the utilities and identity tools, and the interface. Each part replaced a C++ one that was removed
-([RUST_PLAN.md](docs/history/RUST_PLAN.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
+([how](docs/HISTORY.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
 and `tests/probe-game/expected`, and CTest compares with it on every build
 ([docs/VALIDATION.md](docs/VALIDATION.md)). The tests that draw are skipped without OpenGL framebuffer
 objects, the probe game without a JDK.
@@ -198,7 +198,7 @@ objects, the probe game without a JDK.
 `Vigil.dll`. CMake builds both through cargo with their resources (`rust/crates/vigil-dll`, `vigil-launcher`). The
 version comes from `version.yaml`. The Java shims (`java/classes/`, embedded in the Rust runtime) are
 generated from `java/src` with `python tools/build_java.py`, which builds the Vigil mod's classes (`java/mod`,
-[docs/plans/MOD.md](docs/plans/MOD.md)) too; brand assets with
+[docs/DESIGN.md](docs/DESIGN.md)) too; brand assets with
 `python tools/make_brand_assets.py`. CI and releases: [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
 ## Layout
@@ -218,18 +218,18 @@ tests/           golden trace, fixtures and the C++ code's frozen results
                  (tests/jni), the launcher's test programs (tests/launcher)
 tools/           the comparison instruments and repository checks (tools/ci), Java and brand
                  asset builders
-docs/            architecture, validation, release process, audits and reports
+docs/            architecture, design, validation, release process
 ```
 
 ## Documentation
 
 **For players:** [What works where](docs/COMPATIBILITY.md) · [Privacy](docs/PRIVACY.md) · [Trust audit](docs/TRUST_AUDIT.md) · [Code signing](docs/CODE_SIGNING.md)
 
-**How it works:** [Architecture](docs/ARCHITECTURE.md) · [Detection framework](docs/DETECTION_FRAMEWORK.md) · [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md)
+**How it works:** [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Detection framework](docs/DETECTION_FRAMEWORK.md) · [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md)
 
 **How it is checked:** [Validation](docs/VALIDATION.md) · [Live validation](docs/LIVE_VALIDATION.md) · [Tried against](docs/TRIED_AGAINST.md) · [Release process](docs/RELEASE_PROCESS.md) · [Tech debt](docs/TECH_DEBT.md)
 
-**Where it goes:** [Roadmap](ROADMAP.md) · [after that](FUTURE_ROADMAP.md) · [plans](docs/plans/) · [finished plans and reports](docs/history/README.md)
+**Where it goes:** [Roadmap](ROADMAP.md) · [History](docs/HISTORY.md)
 
 ## License
 

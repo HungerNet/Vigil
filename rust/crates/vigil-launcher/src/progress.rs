@@ -48,7 +48,7 @@ pub struct Found {
     pub name: String,
 }
 
-/// Whether the work asks before it connects (docs/plans/ASK_FIRST.md).
+/// Whether the work asks before it connects (docs/DESIGN.md).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Asks {
     #[default]

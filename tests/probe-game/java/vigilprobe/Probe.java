@@ -1,4 +1,4 @@
-// The probe game (P9_PLAN.md §4.4): a client loop on "Client thread" over the stand-ins, with the
+// The probe game: a client loop on "Client thread" over the stand-ins, with the
 // product Vigil.dll loaded into it. Records what reached the game.
 //
 //   java -Xcheck:jni -cp <classes> vigilprobe.Probe <VigilProbeHost.dll> <Vigil.dll> <script> <out.txt>

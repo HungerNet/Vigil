@@ -15,7 +15,7 @@ const KEPT: Tick = 20;
 const TOLD: usize = 12;
 const ANEW: usize = 3;
 /// So often a person hits after the same time and has the former item back after the same time, to the tick, at the most; and so unlikely it
-/// must be that all of theirs were by hand. (By hand, as fast as it goes: at 3 of 12 shields. Vape v4: at 9 of 10.)
+/// must be that all of theirs were by hand. (By hand, as fast as it goes: at 3 of 12 shields. A cheat client: at 9 of 10.)
 const ALIKE_BY_HAND: f64 = 0.45;
 const NOT_BY_HAND: f64 = 5e-3;
 

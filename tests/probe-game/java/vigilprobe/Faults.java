@@ -1,4 +1,4 @@
-// The probe's fault variant (P9_PLAN.md §4.4): scripted Java exceptions and nulls at chosen reads
+// The probe's fault variant: scripted Java exceptions and nulls at chosen reads
 // and writes. The fault is named by the system property vigil.probe.fault, and it fires only inside
 // the client frame (where the runtime runs: the window pump, scheduled tasks, the world pass and the
 // swap), so the script's own calls between frames still work. How often and when it fires follows

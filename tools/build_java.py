@@ -4,7 +4,7 @@
 Usage: python tools/build_java.py [--javac PATH]
 
   java/src      the classes that Vigil defines in the game, which vigil-runtime embeds
-  java/mod/src  the Vigil mod's (docs/plans/MOD.md), which tools/make_mod.py puts into its file
+  java/mod/src  the Vigil mod's (docs/DESIGN.md), which tools/make_mod.py puts into its file
 
 Each set is compiled against the stubs beside it (Java 8 bytecode, which every supported game loads) into the
 folder `classes` there. They are committed so that a build does not need a JDK.

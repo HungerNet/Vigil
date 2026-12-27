@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Page references (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md §4.2, V1): the Rust interface shows
+"""Page references: the Rust interface shows
 and does what the C++ interface did when it was removed.
 
 Until 1.0-dev.28 a preview drew both interfaces in one process and compared them. P7C-1 removed the C++

@@ -2,7 +2,7 @@
 //!
 //! The checks' limits were found in Minecraft 1.8.9. Another version has other rules, so a check starts there in beta: it writes down
 //! what it finds, but it alerts nobody and makes no player look suspicious. It goes to [`Standing::On`] when recordings of honest play in
-//! that version stay clean (docs/plans/MC_1_21_11.md).
+//! that version stay clean (docs/DESIGN.md).
 
 use vigil_formats::json::Value;
 

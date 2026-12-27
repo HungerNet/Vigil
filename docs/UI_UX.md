@@ -1,30 +1,23 @@
 # UI / UX
 
-> **Note (P8 completion):** this design record names the C++ files of its time. The interface and the
-> toolkit are Rust now — `rust/crates/vigil-app` and `rust/crates/vigil-ui`; `src/ui` was removed (its
-> interface in RUST_PLAN P7C-1, its drawing core with the C++ launcher at the P8 completion). The preview is
-> `vigil-app-preview` since the P9 completion.
-
-> **Update (1.0-dev.7):** the navigation was regrouped (Monitor · Investigate · Configure + Status), Evidence and Players merged into one profile, and the motion system was centralised in `src/ui/motion.h`. See [`PLAN.md`](history/PLAN.md) §3–5 and [`POLISH_REPORT.md`](history/POLISH_REPORT.md) §4–5.
-
 ![Overview](images/overview.png)
 
 ## Architecture
 
 The interface is drawn natively with OpenGL inside Minecraft's frame (SwapBuffers hook), not
-with Minecraft's GUI system. When the menu opens, Vigil displays its embedded `VigilMenuScreen`
+with Minecraft's GUI system. In Minecraft 1.21.11 and later Vigil draws into a picture that the game shows ([DESIGN.md](DESIGN.md), "Drawing"). When the menu opens, Vigil displays its embedded `VigilMenuScreen`
 subclass so the game releases the mouse and stops player input; window input is routed to the UI
 through the window-procedure hook.
 
-| Layer | File | Notes |
+| Layer | Where (`rust/crates`) | Notes |
 |---|---|---|
-| Renderer | `src/ui/gfx.*` | Anti-aliased rounded rects, gradients, soft shadows, rings, arcs, strokes, polygons; clip/alpha/offset stacks; frosted backdrop blur; full GL state save/restore |
-| Typography | `src/ui/font.*` | Embedded Inter (Regular, Medium, SemiBold, Display SemiBold) rasterized through GDI glyph outlines at exact pixel sizes; kerning; ellipsis and wrapping. A text that had to be shortened is shown in full in a tooltip, under the mouse or with the keyboard's focus; `font.rs` notes it, so no page can forget it. `tools/ci/ui_cuts.py` lists such texts |
-| Icons & mark | `src/ui/icons.*` | 45 original stroke icons on a 20-unit grid; the Vigil mark |
-| Motion | `src/ui/anim.h` | Springs with sub-stepping, curated easing curves, Full/Reduced/Off |
-| Themes | `src/ui/theme.*` | Five complete themes + accent choices |
-| Widgets | `src/ui/widgets.*` | Immediate-mode controls with retained animation state; setting rows generated from the registry |
-| Shell & pages | `src/ui/app.cpp`, `page_*.cpp` | Navigation rail, transitions, toasts, five pages |
+| Renderer | `vigil-ui/src/gfx.rs` | Anti-aliased rounded rects, gradients, soft shadows, rings, arcs, strokes, polygons; clip/alpha/offset stacks; frosted backdrop blur; full GL state save/restore |
+| Typography | `vigil-ui/src/font.rs` | Embedded Inter (Regular, Medium, SemiBold, Display SemiBold) rasterized through GDI glyph outlines at exact pixel sizes; kerning; ellipsis and wrapping. A text that had to be shortened is shown in full in a tooltip, under the mouse or with the keyboard's focus; `font.rs` notes it, so no page can forget it. `tools/ci/ui_cuts.py` lists such texts |
+| Icons & mark | `vigil-ui/src/icons.rs` | Original stroke icons on a 20-unit grid; the Vigil mark |
+| Motion | `vigil-ui/src/anim.rs` | Springs with sub-stepping, curated easing curves, Full/Reduced/Off |
+| Themes | `vigil-ui/src/theme.rs` | Nine themes, accent choices and one theme of the user's own |
+| Widgets | `vigil-ui/src/widgets` | Immediate-mode controls with retained animation state; setting rows generated from the registry |
+| Shell & pages | `vigil-app/src/app.rs`, `pages` | Navigation rail, transitions, toasts, seven pages |
 
 Layout is in density-independent units; the scale follows the window height and the user's
 *Interface scale* setting.
@@ -61,12 +54,12 @@ The menu key also closes the menu, unless a text field has the keyboard.
 * Plain words before figures: `vigil-app/src/plain.rs` has one sentence for every kind of evidence ("Is not pushed back when hit"), and
   a test that none is missing. The measurement stands below it, the reasoning one click away.
 
-## Workflow lessons (Vape V4, Prestige) — adapted, not copied
+## Finding things
 
 - Category → module → settings drill-down with inline toggles in the list.
 - Search over check names and summaries.
 - Presets before knobs; a check's advanced settings behind a disclosure, all others in one section of Settings.
-- Keyboard: `Ctrl+1…5` switches pages, `Esc` closes popups, then fields, then the menu.
+- Keyboard: `Ctrl+1…7` switches pages, `Esc` closes popups, then fields, then the menu.
 
 ## Education
 
@@ -123,6 +116,5 @@ automatically on light surfaces to keep contrast.
 
 `vigil-app-preview` (`rust/crates/vigil-runtime/src/bin`) renders the real interface and engine against a simulated
 arena and writes PNG screenshots (`vigil-app-preview --shot out.png --page players --theme 3`); without `--shot` it
-opens a window to use the interface in. All pages and all five
-themes were rendered and reviewed; layout defects found this way (indicator columns, truncated
-sensitivity text, header width) were fixed.
+opens a window to use the interface in. `tools/ci/page_parity.py` compares every page with
+its recorded picture.

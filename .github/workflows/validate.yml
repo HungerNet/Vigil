@@ -202,7 +202,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
-      # What has nothing of Windows in it (docs/plans/LINUX_MACOS.md, X2).
+      # What has nothing of Windows in it (docs/DESIGN.md).
       CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-runtime -p vigil-dll -p vigil-attach -p vigil-handshake -p vigil-launcher
     steps:
       - uses: actions/checkout@v7
@@ -335,7 +335,7 @@ jobs:
         run: |
           python3 tools/ci/mod_checks.py file --dll windows/Release/Vigil.dll --so linux/libvigil.so --dylib mac/libvigil.dylib --work "$RUNNER_TEMP/file"
           python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
-      # docs/plans/INJECT_LINUX_MACOS.md
+      # docs/DESIGN.md
       - name: Vigil Inject for Linux, which carries that file, and for macOS, as its Mac made it
         env:
           VIGIL_VERSION: ${{ needs.metadata.outputs.version }}
