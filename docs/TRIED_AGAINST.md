@@ -275,6 +275,7 @@ which hides how smooth a turn was.
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
 | BreachSwap | Second client | Alert | 5 | 1 | 19 | The mace is in the hand for equally long at every hit. |
+| BreachSwap | First client, 40 hits | Alert | 9 | 1 | 31 | For exactly two ticks each time; AutoMace says so too. |
 
 ### ShieldBreaker
 
