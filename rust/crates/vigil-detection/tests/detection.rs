@@ -5,7 +5,7 @@
 //! (tests/common/rng.rs) and so produce the same frames.
 //!
 //! `json & settings` mirrors its JSON half; the settings-registry half (step snapping, clamping and
-//! persistence of a free-standing setting) is the runtime's registry (tests/test-parity.json).
+//! persistence of a free-standing setting) is the runtime's registry.
 
 // The expectations are written as the C++ tests write them (`airTicks + 1 >= 11`).
 #![allow(clippy::int_plus_one)]
@@ -1902,15 +1902,13 @@ fn a_view_that_jumps_up_for_a_pearl() {
 #[test]
 fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
-    let (old, new) = (ids(&Engine::new()), ids(&Engine::of(Game::V1_21_11)));
-    assert_eq!(old.len(), 11);
+    let (old, new) = (ids(&Engine::of(Game::V1_8_9)), ids(&Engine::of(Game::V1_21_11)));
     // Those that came later are behind them in 1.8.9 as well.
-    let played = ids(&Engine::of(Game::V1_8_9));
-    assert_eq!((&played[..11], &played[11..]), (&old[..], &["fakelag", "nuker", "safewalk", "throwpot"][..]));
+    assert_eq!(old[11..], ["fakelag", "nuker", "safewalk", "throwpot"]);
     assert_eq!(
         (&new[..11], &new[11..]),
         (
-            &old[..],
+            &old[..11],
             &[
                 "autototem",
                 "fly",
@@ -2043,12 +2041,7 @@ fn velocity_waits_for_the_victims_latency() {
 /// Somebody runs at their attacker, sprinting, and is hit; `pushed`: the hit reaches them, as in vanilla, a few ticks later. Before the hit
 /// they stand still for `stands` ticks.
 fn run_into_hits(game: Game, pushed: bool, stands: i32, sees_one_in: i64) -> (i32, i32) {
-    run_into_hits_as(game, pushed, stands, sees_one_in, true)
-}
-
-fn run_into_hits_as(game: Game, pushed: bool, stands: i32, sees_one_in: i64, careful: bool) -> (i32, i32) {
     let mut w = World::new();
-    w.engine.set_careful(careful);
     w.sees_one_in = sees_one_in;
     w.engine.set_rules(Rules { game, trial_alerts: true, ..Rules::default() });
     observer(&mut w);
@@ -2214,7 +2207,6 @@ fn a_turn_after_a_pause_of_the_connection() {
     assert!(stands >= 4, "somebody who stood still was not held up: {stands}");
 }
 
-// (`Expect` is for the tests that the C++ engine had too: tools/ci/test_parity.py compares each of those with its last C++ run.)
 #[test]
 fn a_turn_that_is_seen_after_its_hit() {
     let old = snap_onto_hits(Game::V1_8_9, 0, 1);
@@ -2240,8 +2232,6 @@ fn a_push_counts_from_where_a_runner_turned_round() {
         let cheat = run_into_hits(game, false, 11, 1);
         assert!(cheat.0 >= 5 && cheat.1 >= 5, "{game:?}, somebody whom no hit moves, and who stood before: {cheat:?}");
     }
-    let before = run_into_hits_as(Game::V1_8_9, true, 0, 1, false);
-    assert!(before.0 >= 5 && before.1 == 0, "measured from the hit, the honest one looked held back: {before:?}");
 }
 
 #[test]

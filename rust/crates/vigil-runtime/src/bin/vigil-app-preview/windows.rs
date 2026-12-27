@@ -1,6 +1,6 @@
 //! vigil-app-preview — the interface through this runtime's own host and drivers, outside the game: a simulated arena (legitimate
 //! players and players who cheat in known ways) under the engine host, and the interface behind the UI driver, as in Vigil.dll. The
-//! interface's instruments run it (`page_parity.py`, `ui_workflows.py`, `ui_switch.py`, `ui_declarations.py`): their frozen
+//! interface's instruments run it (`page_parity.py`, `ui_workflows.py`, `ui_switch.py`): their frozen
 //! references depend on its arena, demo data, command line and printed lines.
 //!
 //!   vigil-app-preview                       an interactive window (Esc closes and opens the interface)
@@ -12,7 +12,6 @@
 //!   vigil-app-preview … --newer V[=fetch|fetching|failed|ready]   with a newer version of Vigil, as the mod tells of it
 //!   vigil-app-preview … --rules R           with the checks and the combat of a version as it is played: "26.4.1 modern", "1.21.11 1.8",
 //!                                           "1.8.9 1.8" (without it: the checks that the C++ engine had)
-//!   vigil-app-preview --declarations out.txt
 //!
 //! Exit codes: 0 written or closed, 1 an output error, 2 usage, 77 no OpenGL framebuffer objects (CTest skips).
 
@@ -28,7 +27,7 @@ use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
 use vigil_runtime::declarations::{
-    dump, register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
+    register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
     register_runtime_settings, register_trial_setting,
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
@@ -780,7 +779,6 @@ struct Options {
     restart_at: i32,
     place: Place,
     core: Option<i32>,
-    declarations: String,
     reference: bool,
 }
 
@@ -865,7 +863,6 @@ fn parse_options() -> Result<Options, u8> {
             "--soft" => o.place = Place::Memory,
             "--both" => o.place = Place::Both,
             "--core" => o.core = Some(atoi(&next())),
-            "--declarations" => o.declarations = next(),
             "--reference" => {
                 o.reference = true;
                 o.fixed_clock = true;
@@ -1075,21 +1072,16 @@ pub fn main() -> ExitCode {
         game: o.game.clone(),
     };
     p.engine.set_rules(rules);
-    // What the pages show is compared with what they showed before the later corrections, when Vigil knew 1.8.9 only.
-    p.engine.set_careful(!o.rules.is_empty());
     p.engine.initialize();
-    // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's. The declarations'
-    // reference is without the runtime's.
+    // The registry in Vigil.dll's order: the engine's settings, the runtime's, then the interface's.
     let schema = p.engine.schema().clone();
     register_engine_settings(&mut p.settings, &schema);
-    if o.declarations.is_empty() {
-        register_runtime_settings(&mut p.settings);
-        if !o.rules.is_empty() {
-            register_trial_setting(&mut p.settings);
-        }
-        if !o.rules.is_empty() && !o.rules.starts_with("1.8.9 ") {
-            register_combat_setting(&mut p.settings);
-        }
+    register_runtime_settings(&mut p.settings);
+    if !o.rules.is_empty() {
+        register_trial_setting(&mut p.settings);
+    }
+    if !o.rules.is_empty() && !o.rules.starts_with("1.8.9 ") {
+        register_combat_setting(&mut p.settings);
     }
     register_interface_settings(&mut p.settings);
     if place_of(&o.game).by_mod {
@@ -1107,9 +1099,6 @@ pub fn main() -> ExitCode {
             _ => How::ByHand,
         };
         vigil_app::new_version::set(version, how);
-    }
-    if !o.declarations.is_empty() {
-        return ExitCode::from(u8::from(std::fs::write(&o.declarations, dump(&p.settings)).is_err()));
     }
     let mut settings_sync = SettingsSync::default();
     let identity: Arc<Mutex<Config>> = Arc::default();

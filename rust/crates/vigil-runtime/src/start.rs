@@ -101,13 +101,7 @@ fn tape_header(os: &str, command_line: &str, config: Option<&[u8]>) -> String {
     header.set("vigil", Value::str(VERSION));
     header.set("build", Value::str(BUILD_ID));
     header.set("runtime", Value::str("rust"));
-    header.set("savesAtClose", Value::str("yes"));
-    header.set("contextEndsWithWorld", Value::str("yes"));
-    header.set("knowsOtherNames", Value::str("yes"));
-    header.set("knowsNoTeam", Value::str("yes"));
-    header.set("newerChecks", Value::str("yes"));
-    header.set("seesThrows", Value::str("yes"));
-    header.set("settings", Value::str(crate::replay::SETTINGS.to_string()));
+    header.set("behaviour", Value::str(crate::replay::BEHAVIOUR.to_string()));
     header.set("os", Value::str(os));
     header.set("commandLine", Value::str(command_line));
     if let Some(text) = config {
@@ -243,8 +237,8 @@ mod tests {
     fn the_header_is_what_the_platform_wrote() {
         let h = tape_header("10.0.1", r#"a "b""#, Some(b"{\"x\":\t\"\xc3\xa9\"}\r\n"));
         let head = format!(
-            r#"{{"vigil":"{VERSION}","build":"{BUILD_ID}","runtime":"rust","savesAtClose":"yes","contextEndsWithWorld":"yes","knowsOtherNames":"yes","knowsNoTeam":"yes","newerChecks":"yes","seesThrows":"yes","settings":"{}","os":"10.0.1","#,
-            crate::replay::SETTINGS
+            r#"{{"vigil":"{VERSION}","build":"{BUILD_ID}","runtime":"rust","behaviour":"{}","os":"10.0.1","#,
+            crate::replay::BEHAVIOUR
         );
         assert_eq!(h, head.clone() + r#""commandLine":"a \"b\"","config":"{\"x\":\t\"é\"}\r\n"}"#);
         assert_eq!(tape_header("10.0.1", "c", None), head + r#""commandLine":"c"}"#);

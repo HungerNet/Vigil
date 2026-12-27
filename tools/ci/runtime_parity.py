@@ -47,7 +47,13 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
   runtime_parity.py ends --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
                          --work <dir> [--end WAY]
 
-  replay  V5 without a JVM or a window: the frozen C++ tapes (tests/fixtures/runtime-reference), each
+  record  the tapes in tests/fixtures/runtime-reference anew (TAPES), after a change of what Vigil asks the game for or tells
+          it (vigil-runtime's replay.rs, BEHAVIOUR). Each run has to give its expected events and to replay first.
+
+  runtime_parity.py record --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
+                           --work <dir>
+
+  replay  those tapes, without a JVM or a window: each
           refused unless its SHA-256 and size are tapes.txt's, then checked and strictly replayed; the
           entries and calls compared must be the manifest's. A file without a line, or a line without a
           file, fails.
@@ -584,6 +590,57 @@ MANIFEST = "tapes.txt"
 REPLAYED = re.compile(r"^(\w+) tape: (\d+) entries, (\d+) outward calls compared", re.M)
 
 
+# The tapes that are kept: every script, the names of every kind of 1.8.9, and what goes wrong at different places.
+TAPES = ["idle.mcp", "bedwars.vanilla", "lobby.forge", "queue.fabric", "commands.mcp", "match.mcp", "bedwars.obfuscated",
+         "bedwars.missing-container", "lobby.missing-entity", "bedwars.missing-render", "bedwars.fault-scoreboard-null",
+         "commands.fault-screen-throws", "bedwars.jni-1", "lobby.jni-3", "match.jni-2"]
+
+
+def without_command_line(raw):
+    """A tape's bytes without the recording computer's paths."""
+    size = int.from_bytes(raw[8:12], "little")
+    header = json.loads(raw[12:12 + size])
+    header["commandLine"] = ""
+    header = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return raw[:8] + len(header).to_bytes(4, "little") + header + raw[12 + size:]
+
+
+def cmd_record(args):
+    if not jdk_tool("java") or not jdk_tool("javac"):
+        print("SKIP: no JDK (javac and java)")
+        return SKIP
+    args.mode, args.attempt, args.update_events = "record", ATTEMPTS, False
+    args.overlay = args.frame_ms = args.stall = None
+    args.work.mkdir(parents=True, exist_ok=True)
+    classes = compile_probe(args.work)
+
+    def one(name):
+        script, variant = name.split(".", 1)
+        lines = []
+        folder, _ = variant_classes(args.work, classes, variant)
+        if run_one(args, lines.append, folder, script, variant) != 0:
+            return name, None, lines
+        tape = max((args.work / f"{script}.{variant}-record.attempt-{ATTEMPTS}" / "data" / "tapes").glob("*.vtape"))
+        raw = without_command_line(tape.read_bytes())
+        counts = replay_tape(args, name, raw)
+        return (name, None, [*lines, counts]) if isinstance(counts, str) else (name, (raw, *counts[1:]), lines)
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        results = list(pool.map(one, TAPES))
+    print("\n".join(line for r in results for line in r[2]))
+    if any(r[1] is None for r in results):
+        return 1
+    for old in args.reference.glob("*.vtape.xz"):
+        old.unlink()
+    manifest = ["# run, SHA-256 of the tape, bytes, entries, outward calls compared"]
+    for name, (raw, entries, calls), _ in results:
+        (args.reference / f"{name}.vtape.xz").write_bytes(lzma.compress(raw, preset=9 | lzma.PRESET_EXTREME))
+        manifest.append(f"{name} {hashlib.sha256(raw).hexdigest()} {len(raw)} {entries} {calls}")
+    (args.reference / MANIFEST).write_text("\n".join(manifest) + "\n", encoding="utf-8", newline="\n")
+    print(f"ok: {len(results)} tapes recorded")
+    return 0
+
+
 def replay_tape(args, name, raw):
     """Checks and strictly replays one tape (bytes); returns (runtime, entries, calls), or the failure's text."""
     work = args.work / name
@@ -634,15 +691,15 @@ def cmd_replay(args):
         r = replay_tape(args, name, raw)
         if isinstance(r, str):
             return f"FAIL {name}: {r}", 0
-        if r != ("cpp", entries, calls):
-            return f"FAIL {name}: compared {r[1]} entries and {r[2]} calls of a {r[0]} tape, not {entries} and {calls}", 0
-        return f"ok   {name}: {entries} entries, {calls} calls equal to the C++ runtime's", calls
+        if r[1:] != (entries, calls):
+            return f"FAIL {name}: compared {r[1]} entries and {r[2]} calls, not {entries} and {calls}", 0
+        return f"ok   {name}: {entries} entries, {calls} calls as recorded", calls
 
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = list(pool.map(one, sorted(manifest)))
     print("\n".join(r[0] for r in results))
     failed = sum(1 for r in results if not r[1])
-    print(f"{'FAIL' if failed else 'ok'}: {len(results) - failed} of {len(results)} frozen C++ tapes replayed; "
+    print(f"{'FAIL' if failed else 'ok'}: {len(results) - failed} of {len(results)} tapes replayed; "
           f"{sum(r[1] for r in results)} calls compared")
     return 1 if failed else 0
 
@@ -1274,6 +1331,11 @@ def main():
         d.add_argument(a, type=Path, required=True)
     d.add_argument("--end", action="append", choices=list(ENDS))
     d.add_argument("--jobs", type=int, default=JOBS, help="games at once (default %(default)s)")
+    c = sub.add_parser("record")
+    for a in ("--dll", "--host", "--harness", "--work"):
+        c.add_argument(a, type=Path, required=True)
+    c.add_argument("--reference", type=Path, default=REFERENCE)
+    c.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     r = sub.add_parser("replay")
     for a in ("--harness", "--work"):
         r.add_argument(a, type=Path, required=True)
@@ -1289,7 +1351,7 @@ def main():
         if isinstance(value, Path):
             setattr(args, name, value.resolve())
     return {"probe": cmd_probe, "failure": cmd_failure, "perf": cmd_perf, "gl": cmd_gl, "endure": cmd_endure, "ends": cmd_ends,
-            "replay": cmd_replay, "live": cmd_live}[args.cmd](args)
+            "record": cmd_record, "replay": cmd_replay, "live": cmd_live}[args.cmd](args)
 
 
 if __name__ == "__main__":

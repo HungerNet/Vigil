@@ -140,6 +140,12 @@
           "relaxed": 0.08,
           "balanced": 0.15,
           "strict": 0.22
+        },
+        {
+          "key": "checks.velocity.minLeft",
+          "relaxed": 70,
+          "balanced": 85,
+          "strict": 90
         }
       ]
     },
@@ -170,6 +176,12 @@
           "relaxed": 4,
           "balanced": 3,
           "strict": 2
+        },
+        {
+          "key": "checks.autoblock.minTimed",
+          "relaxed": 75,
+          "balanced": 60,
+          "strict": 50
         }
       ]
     },
@@ -376,6 +388,147 @@
           "relaxed": 8,
           "balanced": 6,
           "strict": 5
+        }
+      ]
+    },
+    {
+      "id": "fakelag",
+      "name": "FakeLag",
+      "category": "Combat",
+      "summary": "Stands still and jumps ahead, but only in fights",
+      "about": "Software holds back what its owner does and sends it all at once, so that nobody hits them where they are. A bad connection looks the same, but it does not know when somebody fights. Vigil counts such jumps in every fight, and compares them with the time right before and after it.",
+      "requirements": [
+        "Server positions"
+      ],
+      "tickSampling": false,
+      "preset": "checks.fakelag.preset",
+      "entries": [
+        {
+          "key": "checks.fakelag.alert",
+          "relaxed": 92,
+          "balanced": 80,
+          "strict": 68
+        },
+        {
+          "key": "checks.fakelag.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.fakelag.minPause",
+          "relaxed": 7,
+          "balanced": 5,
+          "strict": 4
+        },
+        {
+          "key": "checks.fakelag.minLate",
+          "relaxed": 5,
+          "balanced": 4,
+          "strict": 3
+        },
+        {
+          "key": "checks.fakelag.minPast",
+          "relaxed": 6,
+          "balanced": 5,
+          "strict": 4
+        }
+      ]
+    },
+    {
+      "id": "nuker",
+      "name": "Nuker",
+      "category": "World",
+      "summary": "Breaks blocks that they do not look at",
+      "about": "The game only lets somebody break the block under their crosshair. Software breaks beds and other blocks around its owner whatever they look at, and through the blocks that cover them. The server shows everybody who breaks which block; Vigil compares it with where that player looks, and with what is around the block.",
+      "requirements": [
+        "Head rotation",
+        "Block probes"
+      ],
+      "tickSampling": false,
+      "preset": "checks.nuker.preset",
+      "entries": [
+        {
+          "key": "checks.nuker.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.nuker.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.nuker.angle",
+          "relaxed": 45,
+          "balanced": 30,
+          "strict": 20
+        }
+      ]
+    },
+    {
+      "id": "safewalk",
+      "name": "SafeWalk",
+      "category": "World",
+      "summary": "Stops at edges without sneaking",
+      "about": "Only sneaking keeps a player from walking over an edge, and it makes them slow. Software keeps its owner from falling at full speed. Vigil watches players who bridge without sneaking: whoever becomes slower always at the one place where the game would stop a sneaking player is held there by something.",
+      "requirements": [
+        "Server positions"
+      ],
+      "tickSampling": false,
+      "preset": "checks.safewalk.preset",
+      "entries": [
+        {
+          "key": "checks.safewalk.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.safewalk.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.safewalk.minShare",
+          "relaxed": 95,
+          "balanced": 90,
+          "strict": 80
+        }
+      ]
+    },
+    {
+      "id": "throwpot",
+      "name": "Throwpot",
+      "category": "Combat",
+      "summary": "Throws healing potions faster than a hand",
+      "about": "Before a potion flies, it is in the hand, and everybody sees it there for a moment. Software takes it and throws it at once, every time, and does the next thing after exactly the same moment. Vigil looks for many potions in a row that nobody ever saw in the hand. A few quick ones say nothing.",
+      "requirements": [
+        "Held items"
+      ],
+      "tickSampling": false,
+      "preset": "checks.throwpot.preset",
+      "entries": [
+        {
+          "key": "checks.throwpot.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.throwpot.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.throwpot.minPotions",
+          "relaxed": 16,
+          "balanced": 12,
+          "strict": 10
         }
       ]
     }

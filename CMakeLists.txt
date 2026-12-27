@@ -273,14 +273,9 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     add_test(NAME rust_tests
              COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" test --release
              WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust")
-    # Every removed C++ test has the Rust test, or the instrument, that stands for it (tests/test-parity.json,
-    # docs/VALIDATION.md §10).
-    add_test(NAME test_parity
-             COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
-                     "${Python3_EXECUTABLE}" "${tools}/test_parity.py" --rust-dir "${CMAKE_CURRENT_SOURCE_DIR}/rust" --cargo "${CARGO}")
     # The golden trace replays to its committed outcome.
     add_test(NAME golden_outcome COMMAND "${bin}/replay-check.exe" "${trace}.vtrace" "${trace}.expect.json" --strict --engine)
-    # The engine alone: full state, persistence sinks and marks scripts, byte for byte (§9).
+    # The engine alone, against what was recorded: its whole state, the files it writes and the user's marks.
     add_test(NAME engine_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/engine_parity.py" --testgen "${bin}/vigil-testgen.exe"
                      --rust "${bin}/vigil-parity.exe" --reference "${fixtures}/engine-reference"
@@ -289,8 +284,7 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     add_test(NAME services_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/services_parity.py" --rust "${bin}/vigil-services.exe"
                      --reference "${fixtures}/services-reference" --work "${CMAKE_BINARY_DIR}/services-parity")
-    # The runtime's engine host, its decisions, and its utility clients and services
-    # driver on the generated sessions.
+    # The same through the runtime's engine host, with its decisions, and its utility clients and services driver.
     add_test(NAME runtime_host_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/host_parity.py" --testgen "${bin}/vigil-testgen.exe" --harness "${harness}"
                      --reference "${fixtures}/engine-reference" --trace "${trace}.vtrace"
@@ -331,7 +325,7 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
              COMMAND "${Python3_EXECUTABLE}" "${tools}/ui_memory.py" --preview "${bin}/vigil-app-preview.exe" --core 32
                      --pages overview,players --work "${CMAKE_BINARY_DIR}/runtime-ui_memory_core")
     set_tests_properties(runtime_ui_memory runtime_ui_memory_core PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
-    foreach(t page_parity ui_workflows ui_switch ui_declarations)
+    foreach(t page_parity ui_workflows ui_switch)
         add_test(NAME runtime_${t}
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/${t}.py" --preview "${bin}/vigil-app-preview.exe"
                          --work "${CMAKE_BINARY_DIR}/runtime-${t}")

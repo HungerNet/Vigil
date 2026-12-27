@@ -224,8 +224,6 @@ mod tests {
             assert!(beta || c.base.standing == Standing::On);
             assert_eq!(Game::V1_8_9.standing_with(id, Combat::Modern), c.base.standing);
         }
-        // The C++ engine's checks judge as they did there.
-        assert!(Engine::new().checks().iter().all(|c| c.base.standing == Standing::On));
         for c in Engine::of(Game::V26_4_1).checks() {
             let id = c.base.id;
             for game in &Game::ALL[1..] {

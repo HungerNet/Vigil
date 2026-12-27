@@ -6,7 +6,6 @@ mod common;
 
 use std::path::Path;
 
-use common::scenarios::golden_arena;
 use common::{TempFile, read_all, repo, temp_dir, without_cr, write_all};
 use vigil_detection::clock::{Clock, LocalTime};
 use vigil_detection::engine::Engine;
@@ -18,6 +17,7 @@ use vigil_detection::snapshot::{capture, catalog_of};
 use vigil_formats::json;
 use vigil_formats::profile;
 use vigil_formats::trace::{self, WorldFrame};
+use vigil_testgen::corpus::golden_arena;
 
 fn golden() -> Vec<WorldFrame> {
     trace::read(&read_all(&repo().join("tests/traces/golden-arena.vtrace"))).unwrap().frames

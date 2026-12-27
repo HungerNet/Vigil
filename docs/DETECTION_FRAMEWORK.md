@@ -128,8 +128,7 @@ session journal and player history.
 4. Register it in `src/checks/mod.rs`: `pub mod mycheck;` and `mycheck::make()` in `create_all_checks`. The order
    there is the order in the interface.
 5. Add a legitimate and a cheating scenario in a file of their own under `tests/` (`mod common;`, then a `World` with
-   `Sim`s, as in `detection.rs`). `detection.rs` itself mirrors the C++ suite test for test, and `test_parity.py`
-   refuses a test there under a name the C++ suite did not have.
+   `Sim`s, as in `detection.rs`).
 6. A new check changes what the engine declares, so frozen files change with it, on purpose and in the same pull
    request: `tests/fixtures/engine-schema.json`, `engine-config.default.json`, `formats/check-catalog.json` and
    `formats/checks.json` (`tests/declaration.rs` also counts the parameters), the engine and host references

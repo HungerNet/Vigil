@@ -20,7 +20,6 @@ use vigil_detection::parity::{Out, RecordsText, dump_engine, engine_line, record
 use vigil_detection::rules::Rules;
 use vigil_detection::sinks::LogSink;
 use vigil_formats::config::EngineConfig;
-use vigil_formats::json::Value;
 use vigil_formats::trace::WorldFrame;
 
 /// At most this many log messages wait for the host; older ones are dropped (and counted) — a host
@@ -227,7 +226,7 @@ impl Handle {
         }
         let at = ours.iter().zip(document).position(|(a, b)| a != b).unwrap_or(ours.len().min(document.len()));
         Err(format!(
-            "the C++ and Rust engines declare different parameters (schema documents differ at byte {at}: {} vs {} bytes)",
+            "the host and the engine declare different parameters (schema documents differ at byte {at}: {} vs {} bytes)",
             document.len(),
             ours.len()
         ))
@@ -247,13 +246,10 @@ impl Handle {
         let document = vigil_formats::json::parse(document).map_err(|e| e.0.to_string())?;
         // The version that is played: only another one than 1.8.9 is named.
         let rules = Rules::from_value(document.get("rules"))?;
-        // Only a comparison with frozen results names it, to switch it off.
-        let careful = document.get("careful") != &Value::Bool(false);
         if !self.engine.set_config(&config) {
             return Err("configuration does not fit the engine's schema".into());
         }
         self.engine.set_rules(rules);
-        self.engine.set_careful(careful);
         Ok(())
     }
 

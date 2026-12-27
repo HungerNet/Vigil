@@ -7,7 +7,7 @@
 mod common;
 
 use common::sim::World;
-use common::{TempFile, read_all, write_all};
+use common::{TempFile, judge_others_only, read_all, write_all};
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
 use vigil_detection::marks::{MarkKind, Marks};
 use vigil_detection::matchtracker::GamePhase;
@@ -289,6 +289,7 @@ struct Session {
 /// leaving and returning.
 fn random_session(r: &mut Rng, marks: &TempFile) -> Session {
     let mut w = World::new();
+    judge_others_only(&mut w.engine);
     w.engine.set_marks_path(&marks.path);
     let mut local = Sim::new(1, "Observer");
     setup_local(&mut local);

@@ -973,8 +973,8 @@ impl Generator<'_> {
             any = true;
         }
         if self.chance(0.1) {
-            set(&mut c, "general.analyzeSelf", 1.0);
-            set(&mut c, "exempt.teammates", 0.0);
+            set(&mut c, "general.judge.self", 0.0);
+            set(&mut c, "general.judge.teammates", 0.0);
             any = true;
         }
         if self.chance(0.03) {

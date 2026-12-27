@@ -78,7 +78,6 @@ impl World {
         if w.tick % self.sees_one_in != 0 {
             return;
         }
-        super::feed_frame(&vigil_formats::trace::frame_line(&w)); // test parity (common::Expect)
         self.engine.on_frame(&w);
     }
 

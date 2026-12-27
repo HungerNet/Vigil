@@ -451,15 +451,13 @@ impl Runtime {
         let schema = c.host.schema().clone();
         register_engine_settings(&mut c.settings, &schema);
         register_runtime_settings(&mut c.settings);
-        if crate::names::is_modern() || crate::replay::has_settings_of(4) {
-            register_trial_setting(&mut c.settings);
-        }
+        register_trial_setting(&mut c.settings);
         if crate::names::is_modern() {
             register_combat_setting(&mut c.settings);
             register_recorder_setting(&mut c.settings);
         }
         register_interface_settings(&mut c.settings);
-        if crate::names::place().by_mod && crate::replay::has_settings_of(5) {
+        if crate::names::place().by_mod {
             register_mod_settings(&mut c.settings);
         }
         let s = &mut c.settings;
@@ -586,7 +584,7 @@ impl Runtime {
         env.delete_local_ref(mc_class);
         jni_failed(env);
         c.hypixel = is_hypixel_server_active();
-        if crate::replay::has_settings_of(6) && c.servers.follow(&c.settings, &c.server_host) {
+        if c.servers.follow(&c.settings, &c.server_host) {
             logf(b"runtime", format!("server profile: {}", c.servers.name()));
         }
         let allowed = c.hypixel || c.servers.are_wanted() || c.on("general.anyServer");
@@ -616,10 +614,7 @@ impl Runtime {
         if sampled {
             frame.time_ms = now;
             let mut bodies = c.sampler.take_bodies();
-            if !crate::names::is_modern()
-                && crate::replay::sees_throws()
-                && c.throws.may_have_thrown(&frame, world_changed)
-            {
+            if !crate::names::is_modern() && c.throws.may_have_thrown(&frame, world_changed) {
                 let potions = c.extras_1_8_9.potions(env, mc);
                 c.throws.tell(&frame, &potions, &mut bodies);
             }

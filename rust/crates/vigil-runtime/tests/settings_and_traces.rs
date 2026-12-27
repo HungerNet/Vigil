@@ -1,6 +1,6 @@
 //! The settings registry with the engine's declaration, the settings reaching the engine through the host, the diagnostics
 //! settings, and the trace recorder. The expectations come from the C++ suite `host`; vigil-detection's tests of the same names
-//! use a stand-in of the registry. tests/test-parity.json ("removed") names what stands for each.
+//! use a stand-in of the registry.
 
 mod common;
 
@@ -14,7 +14,6 @@ use vigil_formats::json;
 use vigil_formats::trace::{More, TraceHeader, WorldFrame, frame_line};
 use vigil_runtime::declarations::{register_engine_settings, register_runtime_settings};
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions, config_digest};
-use vigil_runtime::parts::engine::rust_warns;
 use vigil_runtime::registry::Settings;
 use vigil_runtime::support::{SettingsSync, TraceWriter, config_from_settings};
 
@@ -94,21 +93,13 @@ fn run_golden(frames: &[WorldFrame], config: Option<&EngineConfig>) -> Vec<u8> {
 
 // ── The declaration in the registry ──────────────────────────────────────────────────────────
 
-/// The registry's defaults are the engine's, and its warnings ask the engine's predicates: those of the engine that is played, and through the
-/// library those of the first one.
+/// The registry's defaults are the engine's, and its warnings ask the engine's predicates.
 #[test]
 fn the_registry_declares_the_engines_defaults() {
     let played = Engine::of(Game::V1_8_9);
     let warns = |n: usize, value: f64| played.warn_predicates()[n].is_some_and(|f| f(ParamView { value }));
     let (host, s) = host_and_registry();
     declares_the_defaults(&host, s, &warns);
-    let mut first = EngineHost::new();
-    first.set_careful(false);
-    first.initialize();
-    let mut s = Settings::new(b"test");
-    register_engine_settings(&mut s, first.schema());
-    declares_the_defaults(&first, s, &rust_warns);
-    assert!(first.schema().params.len() < host.schema().params.len());
 }
 
 fn declares_the_defaults(host: &EngineHost, mut s: Settings, warns: &dyn Fn(usize, f64) -> bool) {

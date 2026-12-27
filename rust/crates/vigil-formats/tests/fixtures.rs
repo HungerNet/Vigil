@@ -144,7 +144,6 @@ fn committed_fixtures_parse_and_are_canonical() {
     // The engine declaration and default configuration (P1).
     let schema_bytes = read(&fixtures().join("fixtures/engine-schema.json"));
     let schema = Schema::from_json(&schema_bytes).unwrap();
-    assert_eq!(schema.params.len(), 248);
     let mut sj = schema.to_json();
     sj.push(b'\n');
     assert_eq!(sj, without_cr(&schema_bytes), "engine schema re-serializes byte for byte");
@@ -156,9 +155,9 @@ fn committed_fixtures_parse_and_are_canonical() {
     cj.push(b'\n');
     assert_eq!(cj, without_cr(&default_bytes));
 
-    // The check catalog derived from the declaration is the one the C++ engine reports.
+    // The check catalog derived from the declaration is the one the engine reports.
     let cat_json = json::parse(&read(&fixtures().join("fixtures/formats/check-catalog.json"))).unwrap();
-    let from_cpp = CheckCatalog {
+    let reported = CheckCatalog {
         checks: cat_json.get("checks").items().iter().map(|c| c.get("id").as_text()).collect(),
         indicators: cat_json
             .get("checks")
@@ -167,9 +166,7 @@ fn committed_fixtures_parse_and_are_canonical() {
             .map(|c| c.get("indicators").items().iter().map(Value::as_text).collect())
             .collect(),
     };
-    assert_eq!(CheckCatalog::from_schema(&schema), from_cpp);
-    assert_eq!(from_cpp.checks.len(), 11);
-    assert_eq!(from_cpp.indicators.iter().map(Vec::len).sum::<usize>(), 24);
+    assert_eq!(CheckCatalog::from_schema(&schema), reported);
 }
 
 #[test]

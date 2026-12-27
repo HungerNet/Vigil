@@ -619,7 +619,6 @@ pub struct Ctx<'a> {
     pub(crate) debug_on: bool,
     pub(crate) game: Game,
     pub(crate) combat: Combat,
-    pub(crate) careful: bool,
     pub(crate) crowd: &'a Crowd,
     pub(crate) actions: Vec<Action>,
 }
@@ -693,10 +692,6 @@ impl<'a> Ctx<'a> {
     /// How fast the others here usually are, as a part of what Minecraft allows; 1 in 1.8.9, and never less.
     pub fn usual_pace(&self, subject: &PlayerTrack) -> f64 {
         if self.game == Game::V1_8_9 { 1.0 } else { self.crowd.pace(subject.entity_id()) }
-    }
-    /// Off where the engine is compared with the C++ one (`Engine::set_careful`).
-    pub fn careful(&self) -> bool {
-        self.careful
     }
     pub fn debug_enabled(&self) -> bool {
         self.debug_on

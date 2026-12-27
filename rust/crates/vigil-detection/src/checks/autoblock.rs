@@ -93,14 +93,12 @@ struct AutoBlockState {
 struct AutoBlock {
     i_swing: i32,
     min_block: ParamId,
-    /// What the C++ engine did not look at.
-    newer: bool,
     i_timed: i32,
     min_timed: ParamId,
     i_length: i32,
 }
 
-pub fn make(newer: bool) -> Check {
+pub fn make() -> Check {
     let mut b = CheckBase::new(
         "autoblock",
         "AutoBlock",
@@ -111,7 +109,7 @@ pub fn make(newer: bool) -> Check {
     b.def_alert = 70.0;
     b.def_half_life = 40.0;
     b.def_min_evidence = 4;
-    Check::new(b, Box::new(AutoBlock { newer, ..AutoBlock::default() }))
+    Check::new(b, Box::new(AutoBlock::default()))
 }
 
 impl CheckImpl for AutoBlock {
@@ -130,9 +128,6 @@ impl CheckImpl for AutoBlock {
             "How long the block must have been held before a swing counts. Fast legitimate block-hitting releases and re-raises the sword between swings.",
         );
         r.preset(self.min_block, 4.0, 3.0, 2.0);
-        if !self.newer {
-            return;
-        }
         self.i_timed = r.indicator(
             "timed",
             "Raised just in time",
@@ -156,16 +151,12 @@ impl CheckImpl for AutoBlock {
     }
 
     fn on_combat(&self, _: &mut Ctx<'_>, ev: &CombatEvent, _: &PlayerTrack, _: &PlayerTrack, s: &mut dyn Any) {
-        if self.newer {
-            remember(&mut state::<AutoBlockState>(s).landed, ev.tick, OLD);
-        }
+        remember(&mut state::<AutoBlockState>(s).landed, ev.tick, OLD);
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
-        if self.newer {
-            self.timing(ctx, t, state::<AutoBlockState>(s));
-            self.lengths(ctx, t, state::<AutoBlockState>(s));
-        }
+        self.timing(ctx, t, state::<AutoBlockState>(s));
+        self.lengths(ctx, t, state::<AutoBlockState>(s));
         let st = state::<AutoBlockState>(s);
         if ctx.game() != Game::V1_8_9 && t.held_up(ctx.tick(), ctx.tick()) {
             st.silences.push_back(t.back(1).blocking);

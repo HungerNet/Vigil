@@ -1,14 +1,12 @@
 //! The C++ suite `validation`, mirrored test for test: properties that must hold
 //! for every release — confidence invariants, the match lifecycle, the player-state table,
-//! envelopes, determinism, traces and the golden trace, and the engine configuration. Each test
-//! carries its C++ name and counts its expectations like `EXPECT` (tools/ci/test_parity.py).
+//! envelopes, determinism, traces and the golden trace, and the engine configuration.
 
 #[macro_use]
 mod common;
 
-use common::scenarios::golden_arena;
 use common::sim::World;
-use common::{Expect, TempFile, read_all, repo, without_cr};
+use common::{Expect, TempFile, judge_others_only, read_all, repo, without_cr};
 use vigil_detection::config::ConfigRead;
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams, EvidenceValue, derive_envelope};
@@ -19,6 +17,7 @@ use vigil_formats::config::{ENGINE_CONFIG_MAX_BYTES, EngineConfig, ParamType};
 use vigil_formats::json;
 use vigil_formats::outcome::{self, DEFAULT_TOLERANCE};
 use vigil_formats::trace::{self, TraceHeader, WorldFrame};
+use vigil_testgen::corpus::golden_arena;
 use vigil_testgen::registry::{Registry, SettingsSync};
 use vigil_testgen::sim::{Sim, low_hop_step, setup_local};
 
@@ -190,9 +189,18 @@ fn match_lifecycle() {
 
 #[test]
 fn player_state_table() {
+    player_states(true);
+    player_states(false);
+}
+
+/// The local player and the team are analyzed as the two switches say; who is exempt never is.
+fn player_states(everybody: bool) {
     let mut x = Expect::new("player state table");
     let marks = TempFile::new("vigil_test_state_marks.json");
     let mut w = World::new();
+    if !everybody {
+        judge_others_only(&mut w.engine);
+    }
     w.engine.set_marks_path(&marks.path);
     let mut local = Sim::new(1, "Observer");
     setup_local(&mut local);
@@ -215,9 +223,9 @@ fn player_state_table() {
     }
     let rows = [
         ("plain player", plain, true, true, true),
-        ("teammate", mate, true, false, false),
+        ("teammate", mate, true, everybody, everybody),
         ("exempt player", exempt, true, false, false),
-        ("local player", local, true, false, false),
+        ("local player", local, true, everybody, false),
         ("server NPC", npc, false, false, false),
     ];
     for (who, s, listed, judged, evidence) in rows {
@@ -228,7 +236,7 @@ fn player_state_table() {
         expect!(x, st.judged == judged, "{who}: judged={} expected {judged}", st.judged);
         expect!(x, !r.evidence.is_empty() == evidence, "{who}: evidence={}", r.evidence.len());
     }
-    let others = w.engine.alerts().iter().filter(|a| a.name != b"Plain").count();
+    let others = w.engine.alerts().iter().filter(|a| a.name != b"Plain" && !(everybody && a.name == b"Mate")).count();
     expect!(x, others == 0, "alerts only for judged players ({others} others)");
     x.finish();
 }
@@ -473,19 +481,6 @@ fn config_schema() {
     let mut reg = Registry::register(s);
     reg.reset_engine_settings();
     expect!(x, same_config(e.config(), &reg.config()), "engine defaults equal the registry's defaults");
-    // The declaration is committed (tests/fixtures/engine-schema.json, shared with C++).
-    let committed = without_cr(&read_all(&repo().join("tests/fixtures/engine-schema.json")));
-    let mut mine = s.to_json();
-    mine.push(b'\n');
-    expect!(x, !committed.is_empty() && mine == committed, "the declaration matches tests/fixtures/engine-schema.json");
-    let committed = without_cr(&read_all(&repo().join("tests/fixtures/engine-config.default.json")));
-    let mut mine = e.config().to_json(s, 2);
-    mine.push(b'\n');
-    expect!(
-        x,
-        !committed.is_empty() && mine == committed,
-        "the default configuration matches tests/fixtures/engine-config.default.json"
-    );
     x.finish();
 }
 

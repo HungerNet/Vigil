@@ -74,7 +74,7 @@ impl ContextDetector {
     }
     pub fn world_changed(&mut self) {
         self.fought = false;
-        self.left = crate::replay::context_ends_with_world();
+        self.left = true;
     }
     /// Whether the sidebar is to be read now.
     fn due(&mut self, now_ms: f64) -> bool {
